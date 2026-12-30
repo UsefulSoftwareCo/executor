@@ -49,6 +49,7 @@ import * as CatalogStore from "./internal/catalog-store.ts";
 import { answeredWithResponse } from "./internal/route-answer.ts";
 import * as Defects from "./internal/defects.ts";
 import * as PublicRoutes from "./internal/public-routes.ts";
+import * as RefusedSkills from "./internal/refused-skills.ts";
 import {
   ClusterCron,
   ClusterError,
@@ -531,6 +532,7 @@ const describeApp = async (appLayer: AppLayer, build: AppBuild): Promise<AppDesc
     const handler = HttpEffect.toWebHandlerWith(context)(
       answeredWithResponse(Context.get(context, HttpRouter.HttpRouter).asHttpEffect()) as never,
     ) as (request: Request) => Promise<Response>;
+    RefusedSkills.refusedSkills.length = 0;
     const discovered = await discoverMcp(handler, mcpPath).then(
       (found) => ({ found }),
       (error: unknown) => ({ failed: error instanceof Error ? error.message : String(error) }),
@@ -587,13 +589,20 @@ const describeApp = async (appLayer: AppLayer, build: AppBuild): Promise<AppDesc
         startFailure: { reason: "start-failed", message, settings: [], at: Date.now() },
       };
     }
+    const refusedSkills = [...RefusedSkills.refusedSkills];
     return {
       ...base,
       events: Events.described(),
       mcp:
-        mcp === null || McpServer.declarations.tools.length === 0
+        mcp === null
           ? mcp
-          : { ...mcp, ownTools: [...McpServer.declarations.tools] },
+          : {
+              ...mcp,
+              ...(McpServer.declarations.tools.length === 0
+                ? {}
+                : { ownTools: [...McpServer.declarations.tools] }),
+              ...(refusedSkills.length === 0 ? {} : { refusedSkills }),
+            },
       scheduledJobs: jobs,
       workflows,
       unknownReason: null,

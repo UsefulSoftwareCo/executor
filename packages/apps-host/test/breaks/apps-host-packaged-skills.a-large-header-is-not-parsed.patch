@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/packaged-skills.ts b/packages/apps-host/src/node/packaged-skills.ts
+--- a/packages/apps-host/src/node/packaged-skills.ts
++++ b/packages/apps-host/src/node/packaged-skills.ts
+@@ -21,7 +21,7 @@ const headerOf = (markdown: string) => {
+     const header = read.slice(1, Math.max(1, end.index));
+     return header.length > headerCharacters ? undefined : header;
+   }
+-  return markdown.length > start + headerCharacters ? undefined : "";
++  return markdown.length < start ? undefined : "";
+ };
+ 
+ const lineOf = (header: string, name: string) =>

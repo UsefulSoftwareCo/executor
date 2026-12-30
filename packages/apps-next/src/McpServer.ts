@@ -24,6 +24,7 @@ import * as Accounts from "./Accounts.ts";
 import * as Parts from "./Parts.ts";
 import { residentContext } from "./internal/resident.ts";
 import * as Events from "./internal/events.ts";
+import { refusedSkills } from "./internal/refused-skills.ts";
 
 export const McpServer = Base.McpServer;
 export type McpServer = Base.McpServer;
@@ -690,25 +691,67 @@ const recorder = (recorded: Array<Recorded>): Service => {
 
 const recordedOn = (server: Service) => recorders.get(server);
 
+const longestRefusal = 300;
+const longestSkillUri = 200;
+
+/** The servers on which one of the app's own skills is registered, not only recorded. */
+const servingOwnSkill = new WeakSet<Service>();
+
+/** Leaves out a skill Effect refuses, so the app's tools and its other skills are still served. */
+const orLeftOut = (
+  uri: string | undefined,
+  fresh: Service,
+  register: Effect.Effect<void, unknown, Scope.Scope>,
+) =>
+  Effect.matchEffect(
+    uri === undefined ? Effect.fail(new Error("it is registered without a uri")) : register,
+    {
+      onSuccess: () => Effect.sync(() => void servingOwnSkill.add(fresh)),
+      onFailure: (error) => {
+        const said = error instanceof Error ? error.message : String(error);
+        const refused = {
+          uri: (uri ?? "a skill without a uri").slice(0, longestSkillUri),
+          reason: said.replace(`Skill ${uri}: `, "").slice(0, longestRefusal),
+        };
+        const known = refusedSkills.some(
+          (earlier) => earlier.uri === refused.uri && earlier.reason === refused.reason,
+        );
+        if (known) return Effect.void;
+        refusedSkills.push(refused);
+        return Effect.logWarning(
+          "A skill the app registers is left out; its tools and its other skills stand",
+          refused,
+        );
+      },
+    },
+  );
+
 const replayLater = (
   kind: "skill" | "middleware",
   build: Effect.Effect<void, unknown, Base.McpServer | Scope.Scope>,
+  uri?: string,
 ) =>
   Effect.gen(function* () {
     const server = yield* Base.McpServer;
     const recorded = recordedOn(server);
     const context = yield* resident<never>();
     if (recorded === undefined) return yield* build;
+    const replayed: Replayed = (fresh) =>
+      Effect.provideContext(build, Context.add(context, Base.McpServer, fresh)) as Effect.Effect<
+        void,
+        unknown,
+        Scope.Scope
+      >;
     recorded.push({
       kind,
-      replay: (fresh) =>
-        Effect.provideContext(build, Context.add(context, Base.McpServer, fresh)) as Effect.Effect<
-          void,
-          unknown,
-          Scope.Scope
-        >,
+      replay: kind === "skill" ? (fresh) => orLeftOut(uri, fresh, replayed(fresh)) : replayed,
     });
   });
+
+const skillUri = (first: unknown, registration: unknown) => {
+  const uri = (registration ?? first) as { readonly uri?: unknown } | null | undefined;
+  return typeof uri?.uri === "string" ? uri.uri : undefined;
+};
 
 /** Effect's `McpServer.registerSkill`; under `apps`' server it is replayed on each request's server. */
 export const registerSkill: typeof Base.registerSkill = ((first: never, registration?: never) =>
@@ -717,6 +760,7 @@ export const registerSkill: typeof Base.registerSkill = ((first: never, registra
     (registration === undefined
       ? Base.registerSkill(first)
       : Base.registerSkill(first, registration)) as never,
+    skillUri(first, registration),
   )) as typeof Base.registerSkill;
 
 /** Effect's `McpServer.skill`; under `apps`' server it is replayed on each request's server. */
@@ -727,6 +771,7 @@ export const skill: typeof Base.skill = ((first: never, registration?: never) =>
       Layer.build(
         registration === undefined ? Base.skill(first) : Base.skill(first, registration),
       ) as never,
+      skillUri(first, registration),
     ),
   )) as typeof Base.skill;
 
@@ -1051,7 +1096,10 @@ const neverRead = Effect.fail(new McpSchema.InternalError({ message: "Never serv
 const hidden = (name: string) => new McpSchema.Tool({ name, inputSchema: { type: "object" } });
 
 /** Every path an MCP server in this bundle is mounted at, for `describe()`. */
-export const declarations: { readonly paths: Array<string>; readonly tools: Array<string> } = {
+export const declarations: {
+  readonly paths: Array<string>;
+  readonly tools: Array<string>;
+} = {
   paths: [],
   tools: [],
 };
@@ -1209,7 +1257,7 @@ export const layerHttpRequestScoped = <
               annotations: Context.make(McpSchema.EnabledWhen, () => false),
               handle: neverRead,
             });
-          if (skillCatalogs.length > 0 && !recorded.some((entry) => entry.kind === "skill"))
+          if (skillCatalogs.length > 0 && !servingOwnSkill.has(server))
             yield* Base.registerSkill({
               ...placeholderSkill("apps-catalog://presence/SKILL.md"),
               annotations: Context.make(McpSchema.EnabledWhen, () => false),
@@ -1794,7 +1842,7 @@ export const layerHttpRequestScoped = <
                   });
               }
               if (skillCatalogs.length > 0 && servesSkills(method)) {
-                let skillServed = !replayBase || replayed.some((entry) => entry.kind === "skill");
+                let skillServed = !replayBase || servingOwnSkill.has(server);
                 const gatedSkill = (uri: string) =>
                   Effect.gen(function* () {
                     const gated = yield* Layer.build(lister.layer);

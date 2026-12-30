@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A header past the limit must be named as such, or its author looks for a missing description."
+}

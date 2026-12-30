@@ -1648,6 +1648,54 @@ export const invariants = {
       "The old version has to stop answering and be replaced within one request, which a deploy on a real host does only by chance.",
     imports: ["../testing/deployment-skills.ts"],
   },
+  "apps-host-packages-every-readable-skill": {
+    file: "packages/apps-host/test/packaged-skills.test.ts",
+    rule: "A deploy of a new-format app packages each folder under skills/ with the name and description its SKILL.md states in YAML, or line by line where the YAML does not parse, and the folder's name where it states none. A skill that no answer could list is left out and reported with its file and what is wrong.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test reads the files with the function every host's deploy uses.",
+    imports: ["../src/node/packaged-skills.ts"],
+  },
+  "apps-host-parses-a-limited-skill-header": {
+    file: "packages/apps-host/test/packaged-skills.test.ts",
+    rule: "A deploy reads at most 8,192 characters of one skill's header. A longer header leaves its skill out with that reason, whatever it holds.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The time a deploy may take on a server that others share is what the limit holds.",
+    imports: ["../src/node/packaged-skills.ts"],
+  },
+  "apps-host-parses-limited-skill-headers-together": {
+    file: "packages/apps-host/test/packaged-skills.test.ts",
+    rule: "A deploy parses at most 65,536 characters of all of an app's skill headers as YAML. Past that, headers are read line by line, and a description over several lines leaves its skill out with that reason.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The time a deploy may take on a server that others share is what the limit holds.",
+    imports: ["../src/node/packaged-skills.ts"],
+  },
+  "apps-host-packages-skills-without-yaml": {
+    file: "packages/apps-host/test/packaged-skills.test.ts",
+    rule: "Packaging an app's skills never fails. When the YAML reader cannot be loaded or fails on a header, that header is read line by line, and a description over several lines leaves its skill out with that reason.",
+    whyNoSurface: "The YAML reader is part of the host, and no app can make it fail to load.",
+    imports: ["../src/node/packaged-skills.ts"],
+  },
+  "apps-host-limits-left-out-skill-messages": {
+    file: "packages/apps-host/test/packaged-skills.test.ts",
+    rule: "A deploy says the file and the reason of the first 20 skills it leaves out, and names up to 50 more in one message with the number of the rest, so its answer stays short however many there are.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test reads the messages of the function every host's deploy uses.",
+    imports: ["../src/node/packaged-skills.ts"],
+  },
+  "apps-host-reads-one-line-of-a-skill-header": {
+    file: "packages/apps-host/test/packaged-skills.test.ts",
+    rule: "Where a skill's header is read line by line, its name and description come from their own lines only. An empty one counts as missing, and a value that goes on below leaves the skill out with that reason.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test reads the files with the function every host's deploy uses.",
+    imports: ["../src/node/packaged-skills.ts"],
+  },
+  "apps-host-names-refused-skills": {
+    file: "packages/apps-host/test/refused-skills.test.ts",
+    rule: "A deploy of a new-format app names each skill that the app's own MCP server registers and had to leave out, with its address and at most 300 characters of the reason, under the code of any other skill left out.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test gives the messages the description such an app's host answers.",
+    imports: ["../src/node/refused-skills.ts"],
+  },
   "apps-host-leaves-out-only-unusable-skills": {
     file: "packages/apps-host/test/unusable-skills.test.ts",
     rule: "A stored skill whose name or description a skills answer may not carry is left out of the app's listing and bundle, which say its name and what is wrong with it. The app's other skills and its tools, and the skills of every other app in the same answer, are unaffected.",
