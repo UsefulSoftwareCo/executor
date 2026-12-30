@@ -118,7 +118,7 @@ import {
 import { appListOf, appsHostPlane } from "./executor.ts";
 import { declaredEventTypes } from "./events-sink.ts";
 import { relayedEvents } from "./relayed-events.ts";
-import { servedSkills, skillsRevision, type CatalogSkill } from "./served-skills.ts";
+import { servedSkills, skillsRevision, usableSkills, type CatalogSkill } from "./served-skills.ts";
 
 const toolOf = (deployment: ActiveDeployment, tool: McpTool): Tool & PerTool & AppOnly => ({
   name: ToolName.make(tool.name),
@@ -998,7 +998,7 @@ export const appsHostBackend = <E extends Error>(
     Effect.gen(function* () {
       const catalog = yield* catalogFrom(first, wanted);
       if (
-        catalog.unavailable === undefined &&
+        catalog.unread === undefined &&
         catalog.skills.every((skill) => skill.failure === undefined)
       )
         return catalog;
@@ -1026,10 +1026,13 @@ export const appsHostBackend = <E extends Error>(
       );
       const app = yield* skillApp(deployment);
       if (packaged === undefined) return yield* new StorageError();
+      const fromFiles = usableSkills(packaged);
+      const fromServer = usableSkills(catalog.skills);
+      const leftOut = [...fromFiles.leftOut, ...fromServer.leftOut];
       const { skills, replaced, shadowed } = servedSkills(
         instructions === undefined || instructions === null ? [] : [toolsSkill(instructions)],
-        packaged,
-        catalog.skills,
+        fromFiles.usable,
+        fromServer.usable,
       );
       for (const name of replaced) {
         const key = `${deployment.id}\u0000${name}`;
@@ -1049,12 +1052,20 @@ export const appsHostBackend = <E extends Error>(
           { app: deployment.app, version: deployment.id, skill: name },
         );
       }
+      const reasons = [
+        ...(catalog.failure === undefined ? [] : [catalog.failure]),
+        ...leftOut.map(({ reason }) => reason),
+      ];
       return {
         app,
         version: VersionId.make(deployment.id),
         revision: yield* sha256(skillsRevision(skills)),
         skills,
-        ...(catalog.failure === undefined ? {} : { unavailable: { reason: catalog.failure } }),
+        unread: catalog.failure,
+        leftOut,
+        ...(reasons.length === 0
+          ? {}
+          : { unavailable: { reason: reasons.join(" ").slice(0, 2_000) } }),
       };
     });
   const pendingApproval = (
@@ -1842,7 +1853,11 @@ export const appsHostBackend = <E extends Error>(
         const deployment = yield* active(input.app);
         if (deployment === undefined) return yield* new StorageError();
         if (deployment.deploying) return yield* notServingFailure(deployment, deployingState);
-        const catalog = yield* catalogOf(deployment, "none");
+        const {
+          unread: _unread,
+          leftOut: _leftOut,
+          ...catalog
+        } = yield* catalogOf(deployment, "none");
         const listed = {
           ...catalog,
           skills: catalog.skills.map(({ name, description }) => ({ name, description })),
@@ -1854,7 +1869,12 @@ export const appsHostBackend = <E extends Error>(
         const deployment = yield* active(input.app);
         if (deployment === undefined) return yield* new StorageError();
         if (deployment.deploying) return yield* notServingFailure(deployment, deployingState);
-        const { unavailable: _unavailable, ...catalog } = yield* catalogOf(deployment, "all");
+        const {
+          unavailable: _unavailable,
+          unread: _unread,
+          leftOut: _leftOut,
+          ...catalog
+        } = yield* catalogOf(deployment, "all");
         const bundle: AppSkillBundle = {
           ...catalog,
           skills: catalog.skills
@@ -1876,7 +1896,10 @@ export const appsHostBackend = <E extends Error>(
         const catalog = yield* catalogOf(deployment, { skill: input.name, file });
         const skill = catalog.skills.find((candidate) => candidate.name === input.name);
         const content = skill?.files[file];
-        const failure = skill === undefined ? catalog.unavailable?.reason : skill.failure;
+        const failure =
+          skill === undefined
+            ? (catalog.leftOut.find(({ name }) => name === input.name)?.reason ?? catalog.unread)
+            : skill.failure;
         if (failure !== undefined)
           return yield* new AppEvaluationFailed({
             app: AppId.make(input.app),

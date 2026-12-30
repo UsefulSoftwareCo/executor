@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/served-skills.ts b/packages/apps-host/src/node/served-skills.ts
+--- a/packages/apps-host/src/node/served-skills.ts
++++ b/packages/apps-host/src/node/served-skills.ts
+@@ -42,7 +42,7 @@ const isName = Schema.is(AppSkillName);
+ const isMetadata = Schema.is(AppSkillMetadata);
+ 
+ export const skillFault = ({ name, description }: Pick<StoredSkill, "name" | "description">) => {
+-  if (isMetadata({ name, description })) return undefined;
++  if (isMetadata({ name, description }) || isName(name)) return undefined;
+   if (!isName(name))
+     return "its name is not 1 to 64 lowercase letters and digits separated by single hyphens";
+   return description.trim() === ""

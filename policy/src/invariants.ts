@@ -1593,6 +1593,13 @@ export const invariants = {
       "The old version has to stop answering and be replaced within one request, which a deploy on a real host does only by chance.",
     imports: ["../testing/deployment-skills.ts"],
   },
+  "apps-host-leaves-out-only-unusable-skills": {
+    file: "packages/apps-host/test/unusable-skills.test.ts",
+    rule: "A stored skill whose name or description a skills answer may not carry is left out of the app's listing and bundle, which say its name and what is wrong with it. The app's other skills and its tools, and the skills of every other app in the same answer, are unaffected.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach, and a later deploy may refuse to store such a skill. The test stores one with the real gateway, control plane and storage.",
+    imports: ["../testing/deployment-skills.ts"],
+  },
   "apps-host-tools-read-no-skills": {
     file: "packages/apps-host/test/deployment-skills.test.ts",
     rule: "No statement run for tools/list in any tool mode, for a search or for a tool call selects a deployment's skills, and one skills listing selects them once for each app.",
@@ -5335,6 +5342,13 @@ export const invariants = {
     whyNoSurface:
       "A list that fails or hangs only the second time it is read cannot be arranged from a surface.",
     imports: ["../testing/large-tool-lists.ts"],
+  },
+  "mcp-one-app-never-fails-the-skills-listing": {
+    file: "packages/mcp/test/unlistable-skills.test.ts",
+    rule: "Each app's skills are checked against the answer's schema on their own. An app whose skills do not fit is listed as unavailable, and every other app's skills are answered.",
+    whyNoSurface:
+      "Every host leaves out a skill that cannot be listed before it reaches this answer. The test gives the answer one that was not.",
+    imports: ["../testing/unlistable-skills.ts"],
   },
   "mcp-skill-listing-holds-no-files": {
     file: "packages/mcp/test/large-skill-listing.test.ts",

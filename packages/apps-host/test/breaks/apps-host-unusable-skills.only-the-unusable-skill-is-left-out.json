@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A stored skill without a usable description reaches the answer, which then cannot be written for any app."
+}

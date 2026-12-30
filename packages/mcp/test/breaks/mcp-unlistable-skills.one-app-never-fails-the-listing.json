@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An app whose skills cannot be listed must be named, or its skills are gone without a word."
+}
