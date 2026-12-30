@@ -3815,6 +3815,13 @@
 @executor-js/sdk  ExecutorDatabase.checkMigration: Effect<undefined, StorageMigrationFailed, never>
 @executor-js/sdk  ExecutorDatabase.migrate: Effect<void, StorageMigrationFailed, never>
 @executor-js/sdk  ExecutorDatabase.migrateTables: Effect<void, StorageMigrationFailed, never>
+@executor-js/sdk  ExecutorDatabase.openedByEarlierRelease: Effect<boolean, {1} & UserFacingError, never>
+@executor-js/sdk  ExecutorDatabase.openedByEarlierRelease{1}._tag: "StorageError"
+@executor-js/sdk  ExecutorDatabase.openedByEarlierRelease{1}.mayHaveWritten?: true | undefined
+@executor-js/sdk  ExecutorDatabase.openedByEarlierRelease{1}.message?: string | undefined
+@executor-js/sdk  ExecutorDatabase.openedByEarlierRelease{1}.recovery?: undefined | {1}
+@executor-js/sdk  ExecutorDatabase.openedByEarlierRelease{1}.recovery?{1}.action: string
+@executor-js/sdk  ExecutorDatabase.openedByEarlierRelease{1}.recovery?{1}.instructions: string
 @executor-js/sdk  ExecutorDatabase.orm: (_version: "4.0.21") => Orm<Schema<"4.0.21", CreateSchemaTables<CreateSchemaTables<typeof version4019Tables, {1}>, RelationsMap<CreateSchemaTables<typeof version4019Tables, {2}>>>>, never>
 @executor-js/sdk  ExecutorDatabase.orm{1}.accounts: (__0: RelationBuilder<typeof version4019Tables, "accounts">) => {1}
 @executor-js/sdk  ExecutorDatabase.orm{1}.accounts{1}.providerDefinition: ExplicitRelationInit<"one", typeof version4019Tables, "providers">
@@ -3826,12 +3833,7 @@
 @executor-js/sdk  ExecutorDatabase.orm{2}.apps{1}.deployment: ExplicitRelationInit<"one", typeof version4019Tables, "deployments">
 @executor-js/sdk  ExecutorDatabase.reactivity: ReactiveStore
 @executor-js/sdk  ExecutorDatabase.toolSearch.dropListings: (listings: ReadonlyArray<string & Brand<"ToolSearchListing">>) => Effect<void, {1} & UserFacingError, never>
-@executor-js/sdk  ExecutorDatabase.toolSearch.dropListings{1}._tag: "StorageError"
-@executor-js/sdk  ExecutorDatabase.toolSearch.dropListings{1}.mayHaveWritten?: true | undefined
-@executor-js/sdk  ExecutorDatabase.toolSearch.dropListings{1}.message?: string | undefined
-@executor-js/sdk  ExecutorDatabase.toolSearch.dropListings{1}.recovery?: undefined | {1}
-@executor-js/sdk  ExecutorDatabase.toolSearch.dropListings{1}.recovery?{1}.action: string
-@executor-js/sdk  ExecutorDatabase.toolSearch.dropListings{1}.recovery?{1}.instructions: string
+@executor-js/sdk  ExecutorDatabase.toolSearch.dropListings{1}: same shape as ExecutorDatabase.openedByEarlierRelease{1}
 @executor-js/sdk  ExecutorDatabase.toolSearch.listing: (listing: string & Brand<"ToolSearchListing">, target: string) => Effect<undefined | {1}, {2} & UserFacingError, never>
 @executor-js/sdk  ExecutorDatabase.toolSearch.listings: (wanted: ReadonlyArray<{1}>) => Effect<Array<undefined | {2}>, {3} & UserFacingError, never>
 @executor-js/sdk  ExecutorDatabase.toolSearch.listings{1}.listing: string & Brand<"ToolSearchListing">
@@ -3840,12 +3842,12 @@
 @executor-js/sdk  ExecutorDatabase.toolSearch.listings{2}.digest: string
 @executor-js/sdk  ExecutorDatabase.toolSearch.listings{2}.routers: ReadonlyArray<ToolRouter>
 @executor-js/sdk  ExecutorDatabase.toolSearch.listings{2}.superseded: null | number
-@executor-js/sdk  ExecutorDatabase.toolSearch.listings{3}: same shape as ExecutorDatabase.toolSearch.dropListings{1}
+@executor-js/sdk  ExecutorDatabase.toolSearch.listings{3}: same shape as ExecutorDatabase.openedByEarlierRelease{1}
 @executor-js/sdk  ExecutorDatabase.toolSearch.listing{1}.at: number
 @executor-js/sdk  ExecutorDatabase.toolSearch.listing{1}.digest: string
 @executor-js/sdk  ExecutorDatabase.toolSearch.listing{1}.routers: ReadonlyArray<ToolRouter>
 @executor-js/sdk  ExecutorDatabase.toolSearch.listing{1}.superseded: null | number
-@executor-js/sdk  ExecutorDatabase.toolSearch.listing{2}: same shape as ExecutorDatabase.toolSearch.dropListings{1}
+@executor-js/sdk  ExecutorDatabase.toolSearch.listing{2}: same shape as ExecutorDatabase.openedByEarlierRelease{1}
 @executor-js/sdk  ExecutorDatabase.toolSearch.outline: (input: {1}) => Effect<ReadonlyArray<{2}>, {3} & UserFacingError, never>
 @executor-js/sdk  ExecutorDatabase.toolSearch.outline{1}.described: number
 @executor-js/sdk  ExecutorDatabase.toolSearch.outline{1}.targets: ReadonlyArray<RankedTarget>
@@ -3861,7 +3863,7 @@
 @executor-js/sdk  ExecutorDatabase.toolSearch.outline{2}.tools{1}.required: Json
 @executor-js/sdk  ExecutorDatabase.toolSearch.outline{2}.total: number
 @executor-js/sdk  ExecutorDatabase.toolSearch.outline{2}.version: string & Brand<"dpl">
-@executor-js/sdk  ExecutorDatabase.toolSearch.outline{3}: same shape as ExecutorDatabase.toolSearch.dropListings{1}
+@executor-js/sdk  ExecutorDatabase.toolSearch.outline{3}: same shape as ExecutorDatabase.openedByEarlierRelease{1}
 @executor-js/sdk  ExecutorDatabase.toolSearch.page: (input: {1}) => Effect<{2}, {3} & UserFacingError, never>
 @executor-js/sdk  ExecutorDatabase.toolSearch.page{1}.limit: number
 @executor-js/sdk  ExecutorDatabase.toolSearch.page{1}.offset: number
@@ -3901,16 +3903,16 @@
 @executor-js/sdk  ExecutorDatabase.toolSearch.page{2}.items{1}.tool: object
 @executor-js/sdk  ExecutorDatabase.toolSearch.page{2}.missing: ReadonlyArray<number>
 @executor-js/sdk  ExecutorDatabase.toolSearch.page{2}.total: number
-@executor-js/sdk  ExecutorDatabase.toolSearch.page{3}: same shape as ExecutorDatabase.toolSearch.dropListings{1}
+@executor-js/sdk  ExecutorDatabase.toolSearch.page{3}: same shape as ExecutorDatabase.openedByEarlierRelease{1}
 @executor-js/sdk  ExecutorDatabase.toolSearch.revive: (listing: string & Brand<"ToolSearchListing">) => Effect<boolean, {1} & UserFacingError, never>
-@executor-js/sdk  ExecutorDatabase.toolSearch.revive{1}: same shape as ExecutorDatabase.toolSearch.dropListings{1}
+@executor-js/sdk  ExecutorDatabase.toolSearch.revive{1}: same shape as ExecutorDatabase.openedByEarlierRelease{1}
 @executor-js/sdk  ExecutorDatabase.toolSearch.write: (row: SearchListingRow, content: {1}) => Effect<void, {2} & UserFacingError, never>
 @executor-js/sdk  ExecutorDatabase.toolSearch.write{1}.definitions: ReadonlyArray<Json>
 @executor-js/sdk  ExecutorDatabase.toolSearch.write{1}.tools: ReadonlyArray<SearchToolRow>
-@executor-js/sdk  ExecutorDatabase.toolSearch.write{2}: same shape as ExecutorDatabase.toolSearch.dropListings{1}
+@executor-js/sdk  ExecutorDatabase.toolSearch.write{2}: same shape as ExecutorDatabase.openedByEarlierRelease{1}
 @executor-js/sdk  ExecutorDatabase.toolSearch: object
 @executor-js/sdk  ExecutorDatabase.version: Effect<string | undefined, {1} & UserFacingError, never>
-@executor-js/sdk  ExecutorDatabase.version{1}: same shape as ExecutorDatabase.toolSearch.dropListings{1}
+@executor-js/sdk  ExecutorDatabase.version{1}: same shape as ExecutorDatabase.openedByEarlierRelease{1}
 @executor-js/sdk  ExecutorEvents  interface
 @executor-js/sdk  ExecutorEvents.definitions: (input: {1}) => Effect<ReadonlyArray<AppEventDefinition>, StorageError, never>
 @executor-js/sdk  ExecutorEvents.definitions{1}.app: string & Brand<"app">

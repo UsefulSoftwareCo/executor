@@ -113,6 +113,30 @@ To test or restore a backup, enter the archive path printed above. Docker assign
 
 Mount the printed volume at `/app/data` on a container with your original environment overrides. Keep access private while you verify the restore. Check that `/health` returns `{"status":"ok"}` and an existing account can sign in.
 
+## Update from an older beta
+
+A server last run on `2.0.0-beta.17` or earlier can't update straight to the current version: its linked accounts, profiles and saved sign-in clients would be lost. The current version then doesn't start and changes nothing in your data. Its log says `Executor did not start, and it changed nothing in your data`, and the browser shows `This server needs one extra update step`. Run `2.0.0-beta.85` on the same volume once:
+
+1. **Back up, then start `2.0.0-beta.85`.** Follow [Upgrade the Docker container](#upgrade-the-docker-container) with `2.0.0-beta.85` as the target version. It makes a backup first. The full image address, for x64 and ARM64, is `ghcr.io/usefulsoftwareco/executor-selfhost:2.0.0-beta.85`. If you build from source, back up the volume yourself and check out the tag `executor@2.0.0-beta.85`. If you set `EXECUTOR_DATA_STEPS`, leave it out for this start.
+2. **Wait until it is done.** This command waits and prints a line when it is, usually within a minute of the start. A server with many apps takes longer:
+
+   ```bash
+   until docker logs executor-v2 2>&1 | grep '12_store_agent_grant_modes' | grep complete; do sleep 5; done
+   ```
+
+   The line is logged only once. If you had already run `2.0.0-beta.85` to the end in an earlier container, press `Ctrl+C` and go on: the current version checks by itself that everything is done.
+
+3. **Update again right away**, to the version you wanted. `2.0.0-beta.85` is an old version without later fixes. If you update too early, the server stops with the same message and still changes nothing: go back to step 1.
+
+Your apps, accounts and API keys keep working, and accounts that sign in with OAuth don't need to be connected again. An app you used with more than one profile becomes one app for each profile, such as **Notes** and **Notes (Work)**.
+
+If the server last ran `2.0.0-beta.8` or earlier, repair two things by hand afterwards:
+
+- **The built-in Executor app** can be too old to run. Delete it, add **Executor** again from **Add app**, share it as before, and have each person connect their account to it.
+- **An app split by profile** can ask to be deployed. Open its source and deploy it. If the build names something to change, ask your agent to update the source first.
+
+If you already updated past `2.0.0-beta.86` and the links are gone, this route can't bring them back. Restore a backup from before that update and start from step 1, or link the accounts again.
+
 ## Move from a local Executor
 
 A self-hosted server starts empty. Data is not copied automatically from a **Local** Executor or from Executor 1, and both instances keep running independently.

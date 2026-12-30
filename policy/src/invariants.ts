@@ -5332,6 +5332,20 @@ export const invariants = {
       "Only a server killed in the middle of a vacuum shows the difference; the test opens a copy of storage taken when it confirms.",
     imports: ["../testing/upkept-database.ts"],
   },
+  "self-host-keeps-data-it-cannot-convert": {
+    file: "apps/hosted/self-host/test/older-data.test.ts",
+    rule: "Self-host does not start on data that only an older version can convert, says which version to run once, and leaves the data as it was.",
+    whyNoSurface:
+      "The test compares every row and column before and after a start that is refused, over data of versions no suite installs.",
+    imports: ["../testing/older-data.ts"],
+  },
+  "self-host-starts-with-converted-data": {
+    file: "apps/hosted/self-host/test/older-data.test.ts",
+    rule: "Self-host starts on older data when nothing in it is left for an older version to convert.",
+    whyNoSurface:
+      "The test starts on data left by versions no suite installs, some of it from conversions that never finished.",
+    imports: ["../testing/older-data.ts"],
+  },
   "self-host-upkeep-survives-a-crash": {
     file: "apps/hosted/self-host/test/database-upkeep.test.ts",
     rule: "When self-host ends after a large write to storage in the middle of its database upkeep, it starts again with every row and sound indexes.",

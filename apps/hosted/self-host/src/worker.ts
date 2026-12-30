@@ -30,6 +30,7 @@ import {
   HttpServer,
   HttpServerRequest,
 } from "effect/http";
+import { EarlierReleaseNeeded } from "@executor-js/app-management/data-steps";
 import { FirstPartyOAuthClientsInvalid } from "@executor-js/hosted-server";
 import { selfHostDatabaseSchema } from "./implementation/database-schema.ts";
 import {
@@ -285,6 +286,8 @@ const prepare = (state: DurableObjectState, env: Environment) =>
     }).pipe(Effect.provideContext(common));
   });
 
+const needsAnotherRelease =
+  "This server needs one extra update step. The server's logs say which one.\n";
 const hostProbeHeader = "x-executor-host-probe";
 const isHostProbe = (request: HttpServerRequest.HttpServerRequest) =>
   request.url === "/health" && request.headers[hostProbeHeader] === "1";
@@ -309,6 +312,7 @@ export class ExecutorProduct extends DurableObject<Environment> implements Produ
   async #open() {
     const scope = Scope.makeUnsafe();
     let settings: string | undefined;
+    let earlierRelease: EarlierReleaseNeeded | undefined;
     let failure: unknown;
     try {
       const config = await Effect.runPromise(configuration(this.#env.NATIVE));
@@ -324,6 +328,7 @@ export class ExecutorProduct extends DurableObject<Environment> implements Produ
         return opened.value;
       }
       const squashed = Cause.squash(opened.cause);
+      if (Schema.is(EarlierReleaseNeeded)(squashed)) earlierRelease = squashed;
       if (
         Schema.is(FirstPartyOAuthClientsInvalid)(squashed) ||
         Schema.is(SelfHostSettingInvalid)(squashed)
@@ -334,6 +339,10 @@ export class ExecutorProduct extends DurableObject<Environment> implements Produ
       failure = error;
     }
     await Effect.runPromise(Scope.close(scope, Exit.void));
+    if (earlierRelease !== undefined) {
+      await Effect.runPromise(Effect.logError(earlierRelease.message));
+      throw earlierRelease;
+    }
     throw new Error(
       settings ??
         "Executor product storage could not open. The original PostgreSQL directory has been preserved.",
@@ -341,7 +350,15 @@ export class ExecutorProduct extends DurableObject<Environment> implements Produ
     );
   }
   async fetch(request: Request): Promise<Response> {
-    return (await this.#product()).fetch(request);
+    try {
+      return await (await this.#product()).fetch(request);
+    } catch (error) {
+      if (!Schema.is(EarlierReleaseNeeded)(error)) throw error;
+      return new Response(needsAnotherRelease, {
+        status: 503,
+        headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
+      });
+    }
   }
   async workflow(request: Request): Promise<Response> {
     return (await this.#product()).workflow(request);
