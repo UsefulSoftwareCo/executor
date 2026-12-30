@@ -100,7 +100,6 @@ const accountChoice = "executorAccount";
 const lastAccounts = new Map<string, string>();
 const lastAccountsLimit = 10_000;
 
-/** Never replaces an account that was named, or that a view was opened with, by another one. */
 const chooseAccount = (caller: string, tool: UiTool, requested: unknown) => {
   const [first] = tool.accountIds;
   if (first === undefined) return { accountId: undefined };
@@ -127,11 +126,8 @@ const accountUnavailable = (tool: UiTool) =>
 interface UiTool {
   readonly entry: Entry;
   readonly name: string;
-  /** The linked accounts whose listing has this tool. */
   readonly accountIds: ReadonlyArray<string>;
-  /** Every linked account the choice is made from, including any whose listing failed. */
   readonly linkedIds: ReadonlyArray<string>;
-  /** `executorAccount` is Executor's argument here, not one of the tool's own. */
   readonly choosesAccount: boolean;
   readonly resourceUri?: string;
   readonly listed: boolean;

@@ -360,8 +360,6 @@ tests(declarations, {
         const other = "ui://boards/ui%3A%2F%2Ffixture%2Fsecret.html";
         expect((yield* host.read(other))["error"]).toBeDefined();
         expect(calls).toHaveLength(read);
-        // Two apps with UI tools have these, and Executor cannot tell whose view calls one. The other
-        // app's `archive` cannot be served itself, but its view can still call it.
         yield* host.call("open", {});
         yield* host.call("archive", {});
         expect(calls).toHaveLength(read);
