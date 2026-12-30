@@ -7,7 +7,7 @@ index d7b670a62d..298558f3ba 100644
  
  export const canReuseKnownResult = (step: StepDefinition, known: KnownResult) =>
 -  step.id !== "test" || known.tests === undefined || !isPreTestCrash(known.tests);
-+  step.id !== "test" || known.tests === undefined;
++  true;
  
  export const shouldRecordKnownResult = (
    step: StepDefinition,

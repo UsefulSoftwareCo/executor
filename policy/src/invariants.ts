@@ -6325,6 +6325,18 @@ export const invariants = {
       "The gate is not the product and has no surface a test can start; only its known-result store can reveal reuse of a real test failure.",
     imports: ["../src/contracts/gate.ts", "../src/implementation/gate/run.ts"],
   },
+  "gate-reuses-a-build-only-when-nothing-needs-its-files": {
+    file: "ci/test/gate-run.test.ts",
+    rule: "The gate's record of a passed step says nothing about the files the step left, which are gone with the machine that ran it. So a step that passed for the same inputs runs again when a step that needs it runs, directly or through another step, and is reused only when every step that needs it is reused.",
+    whyNoSurface:
+      "The gate is not the product and has no surface a test can start. A run cancelled between a build and its tests leaves a record of the build alone, which only two runs of the step runner over one known-result store can show.",
+    imports: [
+      "../src/contracts/gate.ts",
+      "../src/implementation/gate/known.ts",
+      "../src/implementation/gate/run.ts",
+      "@effect/platform-node",
+    ],
+  },
   "gate-passes-stay-cached": {
     file: "ci/test/gate-run.test.ts",
     rule: "A passing gate test run keeps the existing known-result behavior, so its pass is recorded and reused for unchanged inputs.",

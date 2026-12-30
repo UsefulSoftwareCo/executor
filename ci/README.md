@@ -29,7 +29,8 @@ gate.
 platform and the step's inputs, and reuses it when a later run has the same key
 (`ci/src/implementation/gate/inputs.ts`). For most checks the inputs are the whole commit tree, so
 any change runs them again; steps with narrower inputs are listed in
-`ci/src/implementation/gate/steps.ts`. Never re-run a failed gate to get a pass: the same inputs
+`ci/src/implementation/gate/steps.ts`. The key covers a result, not the files a step left: a step that passed
+runs again when a step that needs it runs. Never re-run a failed gate to get a pass: the same inputs
 give the same result.
 
 ## Adding a step to `bun run check`
