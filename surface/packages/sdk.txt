@@ -1526,9 +1526,6 @@
 @executor-js/sdk  DeclarationCache.get{1}|2{1}.at: number
 @executor-js/sdk  DeclarationCache.get{1}|2{1}.json: string
 @executor-js/sdk  DeclarationCache.get{1}|2{1}.kind: "json"
-@executor-js/sdk  DeclarationCache.largeListings: LargeListingTurns
-@executor-js/sdk  DeclarationCache.listingChars: (key: string) => number | undefined
-@executor-js/sdk  DeclarationCache.listingSized: (key: string, chars: number) => void
 @executor-js/sdk  DeclarationCache.outdated: (app: string, at: number) => boolean
 @executor-js/sdk  DeclarationCache.pending: (key: string) => PendingLoad | undefined
 @executor-js/sdk  DeclarationCache.recalls: Map<string, Handoff<undefined | {1}>>
@@ -1548,6 +1545,7 @@
 @executor-js/sdk  DeclarationCache.renewed: () => void
 @executor-js/sdk  DeclarationCache.renewing: () => boolean
 @executor-js/sdk  DeclarationCache.retains: (json: string) => boolean
+@executor-js/sdk  DeclarationCache.room: ListingRoom
 @executor-js/sdk  DeclarationCache.set: (key: string, entry: KeptEntry) => Effect<void, never, never>
 @executor-js/sdk  DeclarationCache.shared: (key: string, at: number) => unknown
 @executor-js/sdk  DeclarationCache.sharedLoads: Map<string, SharedLoad>
@@ -2506,74 +2504,30 @@
 @executor-js/sdk  Executor.tools.list{1}.version?: string & Brand<"dpl"> | undefined
 @executor-js/sdk  Executor.tools.list{2}.refreshStale?: undefined | boolean
 @executor-js/sdk  Executor.tools.list{2}.reportRunningAfterMillis?: number | undefined
+@executor-js/sdk  Executor.tools.list{2}.room?: undefined | {1}
+@executor-js/sdk  Executor.tools.list{2}.room?{1}.page: (...args: [number]) => Promise<PageRoom> | undefined
+@executor-js/sdk  Executor.tools.list{2}.room?{1}.scope.parent: undefined | {1}
+@executor-js/sdk  Executor.tools.list{2}.room?{1}.scope.parent{1}.parent: (recursive)
+@executor-js/sdk  Executor.tools.list{2}.room?{1}.scope.parent{1}.state: (recursive) | (recursive) | (recursive)
+@executor-js/sdk  Executor.tools.list{2}.room?{1}.scope.parent{1}.strategy: "parallel" | "sequential"
+@executor-js/sdk  Executor.tools.list{2}.room?{1}.scope.parent{1}.~effect/Scope: "~effect/Scope"
+@executor-js/sdk  Executor.tools.list{2}.room?{1}.scope.state: {1}
+@executor-js/sdk  Executor.tools.list{2}.room?{1}.scope.state{1}|_tag="Closed": {1}
+@executor-js/sdk  Executor.tools.list{2}.room?{1}.scope.state{1}|_tag="Closed"{1}._tag: "Closed"
+@executor-js/sdk  Executor.tools.list{2}.room?{1}.scope.state{1}|_tag="Closed"{1}.exit: (recursive) | (recursive)
+@executor-js/sdk  Executor.tools.list{2}.room?{1}.scope.state{1}|_tag="Empty": {1}
+@executor-js/sdk  Executor.tools.list{2}.room?{1}.scope.state{1}|_tag="Empty"{1}._tag: "Empty"
+@executor-js/sdk  Executor.tools.list{2}.room?{1}.scope.state{1}|_tag="Open": {1}
+@executor-js/sdk  Executor.tools.list{2}.room?{1}.scope.state{1}|_tag="Open"{1}._tag: "Open"
+@executor-js/sdk  Executor.tools.list{2}.room?{1}.scope.state{1}|_tag="Open"{1}.finalizer: (...args: [Exit<any, any>]) => Promise<void> | undefined
+@executor-js/sdk  Executor.tools.list{2}.room?{1}.scope.state{1}|_tag="Open"{1}.finalizerKey: (recursive) | undefined
+@executor-js/sdk  Executor.tools.list{2}.room?{1}.scope.state{1}|_tag="Open"{1}.finalizers: (recursive) | undefined
+@executor-js/sdk  Executor.tools.list{2}.room?{1}.scope.strategy: "parallel" | "sequential"
+@executor-js/sdk  Executor.tools.list{2}.room?{1}.scope.~effect/Scope/Closeable: "~effect/Scope/Closeable"
+@executor-js/sdk  Executor.tools.list{2}.room?{1}.scope.~effect/Scope: "~effect/Scope"
+@executor-js/sdk  Executor.tools.list{2}.room?{1}.scope: object
+@executor-js/sdk  Executor.tools.list{2}.room?{1}.written: (...args: [number]) => Promise<PageRoom>
 @executor-js/sdk  Executor.tools.list{2}.searchBatch?: ReadonlyArray<string & Brand<"app">> | undefined
-@executor-js/sdk  Executor.tools.list{2}.turn?: undefined | {1}
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.parent: (recursive) | undefined
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state: {1}
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed": {1}
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}._tag: "Closed"
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit: {1}
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Failure": {1}
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Failure"{1}.[NodeInspectSymbol]: object
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Failure"{1}.[Symbol.iterator]: object
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Failure"{1}.[Unify.ignoreSymbol]?: (recursive) | undefined
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Failure"{1}.[Unify.typeSymbol]?: unknown
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Failure"{1}.[Unify.unifySymbol]?: (recursive) | undefined
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Failure"{1}._tag: "Failure"
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Failure"{1}.cause.[NodeInspectSymbol]: object
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Failure"{1}.cause.pipe: (...args: [(_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown]) => Promise<unknown>
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Failure"{1}.cause.reasons: ReadonlyArray<(recursive) | (recursive) | (recursive)>
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Failure"{1}.cause.toJSON: object
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Failure"{1}.cause.toString: object
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Failure"{1}.cause.~effect/Cause: "~effect/Cause"
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Failure"{1}.cause.~effect/Equal: object
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Failure"{1}.cause.~effect/Hash: object
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Failure"{1}.cause: object
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Failure"{1}.pipe: (...args: [(_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown]) => Promise<unknown>
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Failure"{1}.toJSON: object
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Failure"{1}.toString: object
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Failure"{1}.~effect/Effect._A: (...args: [never]) => Promise<unknown>
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Failure"{1}.~effect/Effect._E: (...args: [never]) => Promise<unknown>
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Failure"{1}.~effect/Effect._R: (...args: [never]) => Promise<unknown>
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Failure"{1}.~effect/Effect: object
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Failure"{1}.~effect/Exit: "~effect/Exit"
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Success": {1}
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Success"{1}.[NodeInspectSymbol]: object
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Success"{1}.[Symbol.iterator]: object
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Success"{1}.[Unify.ignoreSymbol]?: (recursive) | undefined
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Success"{1}.[Unify.typeSymbol]?: unknown
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Success"{1}.[Unify.unifySymbol]?: (recursive) | undefined
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Success"{1}._tag: "Success"
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Success"{1}.pipe: (...args: [(_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown]) => Promise<unknown>
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Success"{1}.toJSON: object
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Success"{1}.toString: object
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Success"{1}.value: any
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Success"{1}.~effect/Effect._A: (...args: [never]) => Promise<unknown>
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Success"{1}.~effect/Effect._E: (...args: [never]) => Promise<unknown>
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Success"{1}.~effect/Effect._R: (...args: [never]) => Promise<unknown>
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Success"{1}.~effect/Effect: object
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Success"{1}.~effect/Exit: "~effect/Exit"
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Empty": {1}
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Empty"{1}._tag: "Empty"
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Open": {1}
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Open"{1}._tag: "Open"
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Open"{1}.finalizer: (...args: [Exit<any, any>]) => Promise<void> | undefined
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Open"{1}.finalizerKey: undefined | {}
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Open"{1}.finalizers: undefined | {1}
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Open"{1}.finalizers{1}.[Symbol.iterator]: object
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Open"{1}.finalizers{1}.[Symbol.toStringTag]: string
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Open"{1}.finalizers{1}.clear: object
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Open"{1}.finalizers{1}.delete: object
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Open"{1}.finalizers{1}.entries: object
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Open"{1}.finalizers{1}.forEach: object
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Open"{1}.finalizers{1}.get: object
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Open"{1}.finalizers{1}.has: object
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Open"{1}.finalizers{1}.keys: object
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Open"{1}.finalizers{1}.set: object
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Open"{1}.finalizers{1}.size: number
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Open"{1}.finalizers{1}.values: object
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.strategy: "parallel" | "sequential"
-@executor-js/sdk  Executor.tools.list{2}.turn?{1}.~effect/Scope: "~effect/Scope"
 @executor-js/sdk  Executor.tools.list{2}.unboundedPages?: true | undefined
 @executor-js/sdk  Executor.tools.pruneApprovals: (...args: [undefined | {1}?]) => Promise<void>
 @executor-js/sdk  Executor.tools.pruneApprovals{1}.owner?: string & Brand<"OwnerId"> | undefined
@@ -4423,6 +4377,9 @@
 @executor-js/sdk  Header@packages/utils/src/user-facing-error.ts type parameters: <Tag extends string>
 @executor-js/sdk  Header@packages/utils/src/user-facing-error.ts.status: number
 @executor-js/sdk  Header@packages/utils/src/user-facing-error.ts.tag: Tag
+@executor-js/sdk  HeldRoom  interface
+@executor-js/sdk  HeldRoom.bytes: number
+@executor-js/sdk  HeldRoom.seen: number
 @executor-js/sdk  HostAccountsInvalid  declared in packages/apps/src/contracts/protocols/current.ts, not exported
 @executor-js/sdk  HostAccountsInvalid  extends: {1} & YieldableError
 @executor-js/sdk  HostAccountsInvalid  extends{1}._tag: "HostAccountsInvalid"
@@ -4708,28 +4665,6 @@
 @executor-js/sdk  KeptEntry  type{1}|kind="value"{1}.bytes: number
 @executor-js/sdk  KeptEntry  type{1}|kind="value"{1}.kind: "value"
 @executor-js/sdk  KeptEntry  type{1}|kind="value"{1}.value: unknown
-@executor-js/sdk  LargeListingPolicy  interface
-@executor-js/sdk  LargeListingPolicy.buildMillis: number
-@executor-js/sdk  LargeListingPolicy.chars: number
-@executor-js/sdk  LargeListingPolicy.readMillis: number
-@executor-js/sdk  LargeListingPolicy.waitMillis: number
-@executor-js/sdk  LargeListingTurn  interface
-@executor-js/sdk  LargeListingTurn.end: Effect<void, never, never>
-@executor-js/sdk  LargeListingTurn.wanted: Effect<void, never, never>
-@executor-js/sdk  LargeListingTurns  interface
-@executor-js/sdk  LargeListingTurns.take: (input: {1}) => Effect<boolean, never, never>
-@executor-js/sdk  LargeListingTurns.take{1}.taken: (turn: LargeListingTurn) => void
-@executor-js/sdk  LargeListingTurns.take{1}.turnMillis: number
-@executor-js/sdk  LargeListingTurns.take{1}.waitMillis: number
-@executor-js/sdk  LargeListingTurns.take{1}.yields: () => boolean
-@executor-js/sdk  LargeLoad  interface
-@executor-js/sdk  LargeLoad.began: number | undefined
-@executor-js/sdk  LargeLoad.end: Effect<void, never, never>
-@executor-js/sdk  LargeLoad.found: Handoff<void>
-@executor-js/sdk  LargeLoad.hold: () => Effect<void, never, never>
-@executor-js/sdk  LargeLoad.readers: number
-@executor-js/sdk  LargeLoad.taken: (turn: LargeListingTurn) => void
-@executor-js/sdk  LargeLoad.turn: () => LargeListingTurn | undefined
 @executor-js/sdk  Last  declared in packages/fumadb-effect/src/contracts/database.ts, not exported
 @executor-js/sdk  Last  type: Last<T>
 @executor-js/sdk  Last type parameters: <T extends ReadonlyArray<unknown>>
@@ -4780,6 +4715,24 @@
 @executor-js/sdk  ListingPreviewFile  interface
 @executor-js/sdk  ListingPreviewFile.bytes: Uint8Array<ArrayBufferLike>
 @executor-js/sdk  ListingPreviewFile.path: string
+@executor-js/sdk  ListingRoom  interface
+@executor-js/sdk  ListingRoom.page: (policy: ListingRoomPolicy, bytes: number) => Effect<PageRoom, never, never>
+@executor-js/sdk  ListingRoom.refreshing: (policy: ListingRoomPolicy, now: number) => Effect<void, never, never> | undefined
+@executor-js/sdk  ListingRoom.take: (input: {1}) => Effect<boolean, never, never>
+@executor-js/sdk  ListingRoom.take{1}.bytes: number
+@executor-js/sdk  ListingRoom.take{1}.hold: RoomHold
+@executor-js/sdk  ListingRoom.take{1}.policy: ListingRoomPolicy
+@executor-js/sdk  ListingRoom.take{1}.waitMillis: number
+@executor-js/sdk  ListingRoom.take{1}.yields: () => boolean
+@executor-js/sdk  ListingRoomPolicy  interface
+@executor-js/sdk  ListingRoomPolicy.freeBytes: number
+@executor-js/sdk  ListingRoomPolicy.goneMillis: number
+@executor-js/sdk  ListingRoomPolicy.largeBytes: number
+@executor-js/sdk  ListingRoomPolicy.ordinary.bytes: number
+@executor-js/sdk  ListingRoomPolicy.ordinary.eachBytes: number
+@executor-js/sdk  ListingRoomPolicy.ordinary: object
+@executor-js/sdk  ListingRoomPolicy.refreshes: number
+@executor-js/sdk  ListingRoomPolicy.waitMillis: number
 @executor-js/sdk  ListingSkillLimit  const, type
 @executor-js/sdk  ListingSkillLimit  type: (typeof ListingSkillLimit)["Type"]
 @executor-js/sdk  ListingSkillLimit  value: Union<readonly [Struct<{1}>, Struct<{2}>]>
@@ -4790,6 +4743,16 @@
 @executor-js/sdk  ListingSkillSummary.description: string
 @executor-js/sdk  ListingSkillSummary.files: ReadonlyArray<string>
 @executor-js/sdk  ListingSkillSummary.name: string
+@executor-js/sdk  ListingUse  interface
+@executor-js/sdk  ListingUse.page: (bytes: number) => Effect<PageRoom, never, never> | undefined
+@executor-js/sdk  ListingUse.scope: Closeable
+@executor-js/sdk  ListingUse.written: (bytes: number) => Effect<PageRoom, never, never>
+@executor-js/sdk  LoadRoom  interface
+@executor-js/sdk  LoadRoom.hold: RoomHold
+@executor-js/sdk  LoadRoom.readers: number
+@executor-js/sdk  LoadRoom.share: () => Effect<void, never, never> | undefined
+@executor-js/sdk  LoadRoom.waited: number
+@executor-js/sdk  LoadRoom.waiting: boolean
 @executor-js/sdk  MainSelectResult  declared in packages/fumadb-effect/src/contracts/query.ts, not exported
 @executor-js/sdk  MainSelectResult  type: MainSelectResult<S, T>
 @executor-js/sdk  MainSelectResult type parameters: <S extends SelectClause<T>, T extends AnyTable>
@@ -5634,13 +5597,17 @@
 @executor-js/sdk  PageLimit  const, type
 @executor-js/sdk  PageLimit  type: (typeof PageLimit)["Type"]
 @executor-js/sdk  PageLimit  value: NumberFromString
+@executor-js/sdk  PageRoom  interface
+@executor-js/sdk  PageRoom.sent: Effect<void, never, never>
+@executor-js/sdk  PageRoom.shrunk: (bytes: number) => Effect<void, never, never>
+@executor-js/sdk  PageRoom.taken: Effect<void, never, never>
 @executor-js/sdk  Part  declared in packages/sdk/src/contracts/executor.ts, not exported
 @executor-js/sdk  Part  type: Part<T>
 @executor-js/sdk  Part type parameters: <T>
 @executor-js/sdk  PendingLoad  interface
 @executor-js/sdk  PendingLoad.done: Handoff<unknown>
-@executor-js/sdk  PendingLoad.large?: LargeLoad | undefined
 @executor-js/sdk  PendingLoad.overdue: boolean
+@executor-js/sdk  PendingLoad.room?: LoadRoom | undefined
 @executor-js/sdk  PendingLoad.started: number
 @executor-js/sdk  PendingLoad.unwatched: Handoff<void>
 @executor-js/sdk  PendingLoad.waiters: number
@@ -6586,6 +6553,9 @@
 @executor-js/sdk  RetainedVersion  value{1}.owner: brand<NonEmptyString, "OwnerId">
 @executor-js/sdk  RetainedVersion  value{1}.requirements: typeof AppRequirements
 @executor-js/sdk  RetainedVersion  value{1}.sourceCommit: NullOr<String>
+@executor-js/sdk  RoomHold  interface
+@executor-js/sdk  RoomHold.keep: (end: Effect<void, never, never>) => boolean
+@executor-js/sdk  RoomHold.release: Effect<void, never, never>
 @executor-js/sdk  RouterIcon  declared in packages/apps/src/contracts/router.ts, not exported
 @executor-js/sdk  RouterIcon  type: (typeof RouterIcon)["Type"]
 @executor-js/sdk  RouterIcon  value: Struct<{1}>
@@ -7868,8 +7838,8 @@
 @executor-js/sdk  ToolListOptions  extends: CatalogReadOptions
 @executor-js/sdk  ToolListOptions  interface
 @executor-js/sdk  ToolListOptions.reportRunningAfterMillis?: number | undefined
+@executor-js/sdk  ToolListOptions.room?: ListingUse | undefined
 @executor-js/sdk  ToolListOptions.searchBatch?: ReadonlyArray<string & Brand<"app">> | undefined
-@executor-js/sdk  ToolListOptions.turn?: Scope | undefined
 @executor-js/sdk  ToolListOptions.unboundedPages?: true | undefined
 @executor-js/sdk  ToolListingBusy  const, type
 @executor-js/sdk  ToolListingBusy  type: (typeof ToolListingBusy)["Type"]
@@ -7879,10 +7849,10 @@
 @executor-js/sdk  ToolListingBusy  value{1}.waitedMs: Number
 @executor-js/sdk  ToolListingPolicy  interface
 @executor-js/sdk  ToolListingPolicy.freshMillis: number
-@executor-js/sdk  ToolListingPolicy.large?: LargeListingPolicy | undefined
 @executor-js/sdk  ToolListingPolicy.loadMillis: number
 @executor-js/sdk  ToolListingPolicy.maxStaleMillis: number
 @executor-js/sdk  ToolListingPolicy.renewMillis: number
+@executor-js/sdk  ToolListingPolicy.room?: ListingRoomPolicy | undefined
 @executor-js/sdk  ToolListingPolicy.slowFailureMillis: number
 @executor-js/sdk  ToolListingTimedOut  const, type
 @executor-js/sdk  ToolListingTimedOut  type: (typeof ToolListingTimedOut)["Type"]
@@ -9004,12 +8974,10 @@
 @executor-js/sdk  isTextFile  signature: (file: SourceFile) => file is SourceTextFile
 @executor-js/sdk  isUpload  const
 @executor-js/sdk  isUpload  signature: (file: CommitFile) => file is SourceUpload
-@executor-js/sdk  isolateLargeListings  const
-@executor-js/sdk  isolateLargeListings  value: LargeListingPolicy
+@executor-js/sdk  isolateListingRoom  const
+@executor-js/sdk  isolateListingRoom  value: ListingRoomPolicy
 @executor-js/sdk  isolateStarts  const
 @executor-js/sdk  isolateStarts  value: ReadonlySet<"app" | "facet" | "facet-worker" | "runner" | "supervisor" | "supervisor-isolate">
-@executor-js/sdk  largeListingCallWaitMillis  const
-@executor-js/sdk  largeListingCallWaitMillis  value: 1000
 @executor-js/sdk  listingIconBuilds  const
 @executor-js/sdk  listingIconBuilds  value: 10
 @executor-js/sdk  listingReadmeMaxBytes  const
@@ -9018,6 +8986,8 @@
 @executor-js/sdk  listingRetry  value.firstMillis: 1000
 @executor-js/sdk  listingRetry  value.mostMillis: 30000
 @executor-js/sdk  listingRetry  value: object
+@executor-js/sdk  listingRoomCallWaitMillis  const
+@executor-js/sdk  listingRoomCallWaitMillis  value: 1000
 @executor-js/sdk  listingScreenshotLimits  const
 @executor-js/sdk  listingScreenshotLimits  value.bytes: number
 @executor-js/sdk  listingScreenshotLimits  value.count: 5

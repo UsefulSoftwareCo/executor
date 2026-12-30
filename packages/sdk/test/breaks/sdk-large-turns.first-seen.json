@@ -1,4 +1,0 @@
-{
-  "fails": "assertion",
-  "why": "If an evaluation started beside a slow saved copy keeps running, two copies of a very large listing are in memory at once."
-}

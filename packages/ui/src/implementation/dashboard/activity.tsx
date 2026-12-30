@@ -356,7 +356,7 @@ export const failureReason = (call: ToolCall): string | undefined => {
     case "ToolListingTimedOut":
       return "The app took too long to list its tools.";
     case "ToolListingBusy":
-      return "The server was busy with other very large tool lists.";
+      return "The server was busy with other large tool lists.";
     case "ToolNotFound":
       return "The app has no tool with this name.";
     case "ToolKindMismatch":

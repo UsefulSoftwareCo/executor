@@ -1,4 +1,0 @@
-{
-  "fails": "assertion",
-  "why": "If a background refresh keeps its turn, a reader of another very large listing waits for the whole refresh."
-}

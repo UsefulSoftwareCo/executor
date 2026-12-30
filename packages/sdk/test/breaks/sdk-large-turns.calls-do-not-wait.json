@@ -1,4 +1,0 @@
-{
-  "fails": "assertion",
-  "why": "If a call waits as long as a reader, every call to an app with a very large listing can take 20 seconds longer."
-}

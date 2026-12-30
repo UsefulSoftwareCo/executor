@@ -5,33 +5,35 @@ const pieceChars = 256 * 1024;
 const encodePage = Schema.encodeEffect(ToolPage);
 const encodeTool = Schema.encodeEffect(Tool);
 
-export const toolPageBody = (page: ToolPage) =>
+export const toolPageBody = (
+  page: ToolPage,
+  write: (piece: Uint8Array<ArrayBuffer>) => Effect.Effect<unknown>,
+) =>
   Effect.gen(function* () {
     const encoder = new TextEncoder();
-    const pieces: Array<Uint8Array<ArrayBuffer>> = [];
     let text = "";
     const add = (more: string) => {
       text += more;
-      if (text.length < pieceChars) return;
-      pieces.push(encoder.encode(text));
+      if (text.length < pieceChars) return Effect.void;
+      const piece = encoder.encode(text);
       text = "";
+      return write(piece);
     };
     let open = "{";
     for (const [key, value] of Object.entries(yield* encodePage({ ...page, items: [] }))) {
       const json: string | undefined = JSON.stringify(value);
       if (json === undefined) continue;
-      add(`${open}${JSON.stringify(key)}:`);
+      yield* add(`${open}${JSON.stringify(key)}:`);
       open = ",";
       if (key !== "items") {
-        add(json);
+        yield* add(json);
         continue;
       }
-      add("[");
+      yield* add("[");
       for (const [index, tool] of page.items.entries())
-        add(`${index === 0 ? "" : ","}${JSON.stringify(yield* encodeTool(tool))}`);
-      add("]");
+        yield* add(`${index === 0 ? "" : ","}${JSON.stringify(yield* encodeTool(tool))}`);
+      yield* add("]");
     }
-    add("}");
-    pieces.push(encoder.encode(text));
-    return pieces;
+    yield* add("}");
+    if (text !== "") yield* write(encoder.encode(text));
   }).pipe(Effect.orDie, Effect.withSpan("sdk.tools.page.encode"));

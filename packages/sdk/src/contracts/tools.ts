@@ -110,6 +110,21 @@ export interface ToolInvocationOptions {
    */
   readonly callerSession?: typeof CallerSession.Type;
 }
+/** The room of one read of a listing, for a caller that sends the page. */
+export interface ListingUse {
+  readonly scope: Scope.Closeable;
+  /** Set by the read. */
+  page: ((bytes: number) => Effect.Effect<PageRoom>) | undefined;
+  /** Give the listing's room back and keep `bytes` for what is left to send. */
+  readonly written: (bytes: number) => Effect.Effect<PageRoom>;
+}
+export interface PageRoom {
+  /** The client took more. A page nobody takes from does not keep its room. */
+  readonly taken: Effect.Effect<void>;
+  /** What is left to send now needs only `bytes`. */
+  readonly shrunk: (bytes: number) => Effect.Effect<void>;
+  readonly sent: Effect.Effect<void>;
+}
 /** How an in-process caller with its own wait bound reads a tool listing. Not an HTTP input. */
 export interface ToolListOptions extends CatalogReadOptions {
   /**
@@ -134,10 +149,10 @@ export interface ToolListOptions extends CatalogReadOptions {
    */
   readonly searchBatch?: ReadonlyArray<AppId>;
   /**
-   * Keep the turn of a very large listing until this scope closes; see `LargeListingPolicy`. A
-   * caller that writes the page into an answer closes it once the answer is written.
+   * Keeps the room this read takes; see `ListingRoomPolicy`. A caller that writes the page into an
+   * answer calls `written` once it no longer needs the page, or closes `scope`.
    */
-  readonly turn?: Scope.Scope;
+  readonly room?: ListingUse;
 }
 export {
   ElicitationFailed,
@@ -1409,18 +1424,18 @@ export const ToolListingTimedOut = UserFacingError.define({
 export type ToolListingTimedOut = typeof ToolListingTimedOut.Type;
 
 /**
- * This app's tool listing is very large and the server prepares such listings one at a time. The
- * read waited its turn for `waitedMs` and gave up. Nothing is wrong with the app.
+ * The server bounds the memory that tool listings take together. This app's listing waited
+ * `waitedMs` for room and gave up. Nothing is wrong with the app.
  */
 export const ToolListingBusy = UserFacingError.define({
   tag: "ToolListingBusy",
   status: 503,
   fields: { app: AppId, version: VersionId, waitedMs: Schema.Number },
   recorded: ({ waitedMs }) =>
-    `The server was preparing other very large tool lists for ${waitedMs}ms, longer than this request waits`,
+    `The server was preparing other large tool lists for ${waitedMs}ms, longer than this request waits`,
   presentation: ({ waitedMs }) => ({
     title: "Server is busy with large tool lists",
-    description: `This app has a very large tool list, and the server prepares those one at a time. This request waited ${waitedMs}ms for its turn.`,
+    description: `This app has a large tool list, and the server prepares only a few of those at once. This request waited ${waitedMs}ms for its turn.`,
     retryable: true,
     recovery: {
       action: "Try again in a few seconds.",

@@ -8,6 +8,8 @@ import {
   type EvaluatedSupervisor,
 } from "@executor-js/app-data/evaluated";
 import type { DurableDeclarations } from "../contracts/declarations.ts";
+import { ListingAdmission, savedListingBytes } from "./listing-room.ts";
+import { gunzipText, gzippedBytes } from "./packed-text.ts";
 
 class CompressionFailed extends Schema.TaggedError<CompressionFailed>()("CompressionFailed", {}) {}
 
@@ -41,20 +43,36 @@ export const evaluatedDeclarations = <E>(
 ): DurableDeclarations => ({
   get: (app, key) =>
     Effect.gen(function* () {
-      const reply = yield* timed("storage.evaluated.rpc_ms", send(app, { operation: "read", key }));
-      const entry = yield* Schema.decodeUnknownEffect(EvaluatedEntry)(reply);
-      const found = entry !== null && "body" in entry;
-      yield* Effect.annotateCurrentSpan("storage.evaluated.found", found);
-      if (entry !== null) yield* annotateSupervisor(entry.supervisor);
-      if (!found) return undefined;
-      yield* Effect.annotateCurrentSpan("storage.evaluated.bytes", entry.body.byteLength);
-      const text = new TextDecoder().decode(
-        yield* transform(Uint8Array.from(entry.body), new DecompressionStream("gzip")),
-      );
+      const read = Effect.gen(function* () {
+        const reply = yield* timed(
+          "storage.evaluated.rpc_ms",
+          send(app, { operation: "read", key }).pipe(Effect.timeout(readMillis)),
+        );
+        const entry = yield* Schema.decodeUnknownEffect(EvaluatedEntry)(reply);
+        const found = entry !== null && "body" in entry;
+        yield* Effect.annotateCurrentSpan("storage.evaluated.found", found);
+        if (entry !== null) yield* annotateSupervisor(entry.supervisor);
+        if (!found) return undefined;
+        yield* Effect.annotateCurrentSpan("storage.evaluated.bytes", entry.body.byteLength);
+        return { at: entry.at, body: entry.body };
+      });
+      const admit = yield* ListingAdmission;
+      let entry = yield* read;
+      if (entry !== undefined && admit !== undefined) {
+        const load = { bytes: savedListingBytes(gzippedBytes(entry.body)), at: entry.at };
+        const now = yield* admit({ ...load, wait: false });
+        if (now === "unwanted") return undefined;
+        if (now === "later") {
+          entry = undefined;
+          if ((yield* admit(load)) !== "admitted") return undefined;
+          entry = yield* read;
+        }
+      }
+      if (entry === undefined) return undefined;
+      const text = yield* gunzipText(entry.body);
       yield* Effect.annotateCurrentSpan("storage.evaluated.chars", text.length);
       return { at: entry.at, json: text };
     }).pipe(
-      Effect.timeout(readMillis),
       Effect.catch((error) =>
         Effect.logWarning("Evaluated result read failed", error).pipe(Effect.as(undefined)),
       ),

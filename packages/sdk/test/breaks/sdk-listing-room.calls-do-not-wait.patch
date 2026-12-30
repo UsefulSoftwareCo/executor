@@ -1,0 +1,11 @@
+--- a/packages/sdk/src/implementation/listings.ts
++++ b/packages/sdk/src/implementation/listings.ts
+@@ -490,7 +490,7 @@
+         evaluated,
+         read.retain !== false,
+       );
+-      const roomWaitMillis = read.roomWaitMillis ?? room?.waitMillis ?? 0;
++      const roomWaitMillis = room?.waitMillis ?? 0;
+       const outcome = (value: unknown, at: number) =>
+         Effect.gen(function* () {
+           if (value instanceof Evaluated) return { listing: value.listed.listing, at };

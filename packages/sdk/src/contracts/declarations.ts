@@ -1,4 +1,5 @@
 /** Evaluated app declarations and tool listings are metadata, served stale-while-revalidate. */
+import type { PageRoom } from "./tools.ts";
 import type { Effect } from "effect";
 import type { Handoff } from "../implementation/handoff.ts";
 
@@ -65,36 +66,51 @@ export interface ToolListingPolicy {
   readonly maxStaleMillis: number;
   readonly loadMillis: number;
   readonly slowFailureMillis: number;
-  /** Prepares very large listings one at a time in this process or isolate. Omitted, none waits. */
-  readonly large?: LargeListingPolicy;
+  /** Bounds the memory listings take in this process or isolate. Omitted, none waits. */
+  readonly room?: ListingRoomPolicy;
 }
 /**
- * A process with this policy decodes, evaluates and writes one very large listing at a time. A read
- * of one takes a turn first. A smaller listing never waits.
+ * How much memory, in bytes, the listings being read, evaluated and written may take together. A
+ * listing's size is known before its text is unpacked, so it waits for room before it takes any.
+ * Ordinary and large listings have room of their own, so an ordinary one never waits for a large
+ * one. A listing larger than the room for it is admitted once nothing else is in it.
  */
-export interface LargeListingPolicy {
-  /** The JSON text, in UTF-16 code units, from which a listing is very large. */
-  readonly chars: number;
-  /** How long a read waits for its turn before it fails with `ToolListingBusy`. */
+export interface ListingRoomPolicy {
+  /** A listing that takes no more than this never waits and is not counted. */
+  readonly freeBytes: number;
+  readonly ordinary: {
+    /** The most one listing takes to be an ordinary one. */
+    readonly eachBytes: number;
+    readonly bytes: number;
+  };
+  readonly largeBytes: number;
+  /** How long a reader waits for room before it fails with `ToolListingBusy`. */
   readonly waitMillis: number;
   /**
-   * The longest the turn of a read, and of an evaluation, lasts. After this long the next one
-   * takes over.
+   * A request that holds room shows every second that it still runs. Some hosts stop a request whose
+   * client left without running its finalizers, so after this long without a sign its room is free.
    */
-  readonly readMillis: number;
-  readonly buildMillis: number;
+  readonly goneMillis: number;
+  /**
+   * Background refreshes that run at once, of listings larger than `freeBytes`. Past this none
+   * starts, and a later read of the same listing starts it.
+   */
+  readonly refreshes: number;
 }
-export const isolateLargeListings: LargeListingPolicy = {
-  chars: 4 * 1024 * 1024,
-  waitMillis: 20_000,
-  readMillis: 20_000,
-  buildMillis: 60_000,
+const mebibyte = 1024 * 1024;
+export const isolateListingRoom: ListingRoomPolicy = {
+  freeBytes: 3 * mebibyte,
+  ordinary: { eachBytes: 8 * mebibyte, bytes: 24 * mebibyte },
+  largeBytes: 32 * mebibyte,
+  waitMillis: 30_000,
+  goneMillis: 5_000,
+  refreshes: 4,
 };
 /**
- * How long a tool call waits for the turn of a very large listing. The call only looks one tool up
- * in it, so after this it asks the app about that tool instead.
+ * How long a tool call waits for room for a saved listing. The call only looks one tool up in it,
+ * so after this it asks the app about that tool instead.
  */
-export const largeListingCallWaitMillis = 1_000;
+export const listingRoomCallWaitMillis = 1_000;
 export const defaultToolListingPolicy: ToolListingPolicy = {
   freshMillis: 30_000,
   renewMillis: 24 * 60 * 60_000,
@@ -204,7 +220,23 @@ export interface PendingLoad {
   readonly unwatched: Handoff<void>;
   /** Settles with what the evaluation left for its readers, however it ended. */
   readonly done: Handoff<unknown>;
-  readonly large?: LargeLoad;
+  readonly room?: LoadRoom;
+}
+
+/** The room of one listing in memory, evaluated or read from its saved copy. */
+export interface LoadRoom {
+  /** Waiters other than background work. While there is none, the evaluation waits behind readers. */
+  readers: number;
+  /** Whether its answer waits for room now, and how long it has waited. Neither is the app's time. */
+  waiting: boolean;
+  waited: number;
+  readonly hold: RoomHold;
+  /**
+   * Keep the hold for one more user of the listing, until the returned effect runs. It ends with
+   * its last user, so everyone who uses the same listing does so within it. Once it ended, there is
+   * nothing to share.
+   */
+  readonly share: () => Effect.Effect<void> | undefined;
 }
 
 export interface SharedLoad {
@@ -264,53 +296,39 @@ export interface DeclarationCache {
    */
   readonly renewing: () => boolean;
   readonly renewed: () => void;
-  /**
-   * The JSON text length a listing had when this process last decoded or evaluated it, so the next
-   * read knows a very large one before it holds it.
-   */
-  readonly listingChars: (key: string) => number | undefined;
-  readonly listingSized: (key: string, chars: number) => void;
-  readonly largeListings: LargeListingTurns;
+  readonly room: ListingRoom;
 }
 
-/** One turn of `LargeListingTurns`. */
-export interface LargeListingTurn {
-  readonly end: Effect.Effect<void>;
-  /** Resumes once a reader waits for this turn to end. */
-  readonly wanted: Effect.Effect<void>;
-}
-
-/** The turns of `LargeListingPolicy`, shared by every request of the process or isolate. */
-export interface LargeListingTurns {
+/** The room of `ListingRoomPolicy`, shared by every request of the process or isolate. */
+export interface ListingRoom {
   /**
-   * Wait for a turn, at most `waitMillis`, and return whether it came. `taken` gets the turn in
-   * the step that starts it, so an interrupted wait never leaves one behind. While `yields` holds,
-   * nobody waits for this work, so it starts only once no reader waits.
+   * Wait for room, first come first served and at most `waitMillis`, and return whether it came. `hold` gets it in the step that
+   * grants it, so an interrupted wait never leaves any behind. While `yields` holds, nobody waits
+   * for this work, so readers go first.
    */
   readonly take: (input: {
+    readonly policy: ListingRoomPolicy;
+    readonly bytes: number;
     readonly waitMillis: number;
-    readonly turnMillis: number;
     readonly yields: () => boolean;
-    readonly taken: (turn: LargeListingTurn) => void;
+    readonly hold: RoomHold;
   }) => Effect.Effect<boolean>;
-}
-
-/** What an evaluation needs to take a turn; see `LargeListingPolicy`. */
-export interface LargeLoad {
-  /** When the evaluation itself began, or undefined while it waits for a turn. */
-  began: number | undefined;
-  /** Waiters other than background work. While there is none, the evaluation gives way. */
-  readers: number;
-  /** Settles when a reader learns from the saved copy that this listing is very large. */
-  readonly found: Handoff<void>;
-  readonly taken: (turn: LargeListingTurn) => void;
-  readonly turn: () => LargeListingTurn | undefined;
-  readonly end: Effect.Effect<void>;
+  /** Take room at once for a page that is being sent. The listing it came from had more. */
+  readonly page: (policy: ListingRoomPolicy, bytes: number) => Effect.Effect<PageRoom>;
   /**
-   * Keep the turn for one more user of the evaluated listing, until the returned effect runs. The
-   * turn ends with its last user, so readers who joined write their answers within it.
+   * Count one more background refresh of a listing larger than `freeBytes`, until the returned
+   * effect runs, or return undefined when `refreshes` run already.
    */
-  readonly hold: () => Effect.Effect<void>;
+  readonly refreshing: (policy: ListingRoomPolicy, now: number) => Effect.Effect<void> | undefined;
+}
+export interface HeldRoom {
+  bytes: number;
+  seen: number;
+}
+export interface RoomHold {
+  /** Run `end` when this hold ends, or return false because it already has. */
+  readonly keep: (end: Effect.Effect<void>) => boolean;
+  readonly release: Effect.Effect<void>;
 }
 
 /**

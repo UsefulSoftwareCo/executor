@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a wait ends early, readers are turned away while the listings before them are about to finish."
+}
