@@ -1215,6 +1215,7 @@
 @executor-js/sdk  CatalogReadOptions.refreshStale?: undefined | boolean
 @executor-js/sdk  CheckOAuthSetup  const
 @executor-js/sdk  CheckOAuthSetup  value: Struct<{1}>
+@executor-js/sdk  CheckOAuthSetup  value{1}.account: optional<brand<String, "acc">>
 @executor-js/sdk  CheckOAuthSetup  value{1}.method: NonEmptyString
 @executor-js/sdk  CheckOAuthSetup  value{1}.owner: brand<NonEmptyString, "OwnerId">
 @executor-js/sdk  CheckOAuthSetup  value{1}.provider: brand<String, "prv">
@@ -1991,6 +1992,7 @@
 @executor-js/sdk  Executor.accountConnections.get{1}.connection: string & Brand<"con">
 @executor-js/sdk  Executor.accountConnections.get{1}.owner?: string & Brand<"OwnerId"> | undefined
 @executor-js/sdk  Executor.accountConnections.oauthSetup: (...args: [{1}]) => Promise<OAuthClientSetup>
+@executor-js/sdk  Executor.accountConnections.oauthSetup{1}.account?: string & Brand<"acc"> | undefined
 @executor-js/sdk  Executor.accountConnections.oauthSetup{1}.method: string
 @executor-js/sdk  Executor.accountConnections.oauthSetup{1}.owner: string & Brand<"OwnerId">
 @executor-js/sdk  Executor.accountConnections.oauthSetup{1}.provider: string & Brand<"prv">
@@ -4031,6 +4033,7 @@
 @executor-js/sdk  FlatExecutor.accountConnections.get{1}.connection: brand<String, "con">
 @executor-js/sdk  FlatExecutor.accountConnections.get{2}.owner: optional<brand<NonEmptyString, "OwnerId">>
 @executor-js/sdk  FlatExecutor.accountConnections.oauthSetup: (input: {1}) => Effect<OAuthClientSetup, AuthMethodInvalid | CredentialsError | OAuthSetupFailed | ProviderNotFound | StorageError, never>
+@executor-js/sdk  FlatExecutor.accountConnections.oauthSetup{1}.account?: string & Brand<"acc"> | undefined
 @executor-js/sdk  FlatExecutor.accountConnections.oauthSetup{1}.method: string
 @executor-js/sdk  FlatExecutor.accountConnections.oauthSetup{1}.owner: string & Brand<"OwnerId">
 @executor-js/sdk  FlatExecutor.accountConnections.oauthSetup{1}.provider: string & Brand<"prv">
@@ -5159,6 +5162,7 @@
 @executor-js/sdk  OAuthClientSetup  const, type
 @executor-js/sdk  OAuthClientSetup  type: (typeof OAuthClientSetup)["Type"]
 @executor-js/sdk  OAuthClientSetup  value: Union<readonly [Struct<{1}>, Struct<{2}>]>
+@executor-js/sdk  OAuthClientSetup  value{1}.callbackUnknown: optionalKey<Literal<true>>
 @executor-js/sdk  OAuthClientSetup  value{1}.chooseAgain: optionalKey<Literal<true>>
 @executor-js/sdk  OAuthClientSetup  value{1}.firstParty: typeof clientSetup.firstParty
 @executor-js/sdk  OAuthClientSetup  value{1}.grant: Literal<"authorization_code">
@@ -5232,6 +5236,7 @@
 @executor-js/sdk  OAuthConnectOptions  const, type
 @executor-js/sdk  OAuthConnectOptions  type: (typeof OAuthConnectOptions)["Type"]
 @executor-js/sdk  OAuthConnectOptions  value: Union<readonly [Struct<{1}>, Struct<{2}>]>
+@executor-js/sdk  OAuthConnectOptions  value{1}.callbackUnknown: optionalKey<Literal<true>>
 @executor-js/sdk  OAuthConnectOptions  value{1}.chooseAgain: optionalKey<Literal<true>>
 @executor-js/sdk  OAuthConnectOptions  value{1}.clients: typeof clients.clients
 @executor-js/sdk  OAuthConnectOptions  value{1}.firstParty: typeof clientSetup.firstParty

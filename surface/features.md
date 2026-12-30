@@ -19,7 +19,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## Counts
 
 - features: 74
-- behaviors: 427
+- behaviors: 428
 - features on `local-web`: 35
 - features on `cloud-web`: 55
 - features on `self-host-web`: 49
@@ -325,6 +325,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `choose-saved-client` works: When more than one saved OAuth client could sign a new account in, the form asks which one to use and Connect waits until one is chosen.
 - behavior `choose-saved-client` proof: The service's sign-in is for the chosen client, and approving it connects the account.
 - behavior `choose-saved-client` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `old-client-may-not-allow-redirect` works: Reconnecting an account whose OAuth client was saved before Executor's redirect URL changed, when Executor cannot tell whether the client allows the new one, says so, shows the redirect URL to add and offers another client.
+- behavior `old-client-may-not-allow-redirect` proof: Reconnect keeps the current client until the person chooses another.
+- behavior `old-client-may-not-allow-redirect` only on: `cloud-web`
 - behavior `desktop-return` works: Started from the desktop app, the sign-in finishes in the browser and returns to the desktop app.
 - behavior `desktop-return` proof: The desktop window shows the account connected.
 - behavior `desktop-return` only on: `local-web`

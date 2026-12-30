@@ -152,6 +152,12 @@ export const OAuthClientSetup = Schema.Union([
      * registers clients.
      */
     chooseAgain: Schema.optionalKey(Schema.Literal(true)),
+    /**
+     * Reconnecting `account` keeps an OAuth client saved before this host's callback moved, and
+     * nothing says whether that client allows the callback the sign-in sends. If the service
+     * refuses it, add the callback to the client or choose another one.
+     */
+    callbackUnknown: Schema.optionalKey(Schema.Literal(true)),
   }),
   Schema.Struct({
     ...clientSetup,
@@ -166,6 +172,8 @@ export const CheckOAuthSetup = Schema.Struct({
   provider: ProviderId,
   method: AuthMethodName,
   redirectUri: Schema.optional(HttpUrl),
+  /** The account a reconnect would sign in again; adds `callbackUnknown`. */
+  account: Schema.optional(AccountId),
 });
 
 /** No client was named and none can be created automatically for this provider method. */

@@ -2363,6 +2363,7 @@ POST /dashboard/api/accounts/oauth/complete  error 500: CredentialsError | Stora
 POST /dashboard/api/accounts/oauth/complete  error 503: AuthStorageError
 POST /dashboard/api/accounts/oauth/setup  200 Success
 POST /dashboard/api/accounts/oauth/setup  200 application/json: closed object | closed object
+POST /dashboard/api/accounts/oauth/setup  200 application/json|1.callbackUnknown?: true
 POST /dashboard/api/accounts/oauth/setup  200 application/json|1.chooseAgain?: true
 POST /dashboard/api/accounts/oauth/setup  200 application/json|1.clients: Array<closed object>
 POST /dashboard/api/accounts/oauth/setup  200 application/json|1.clients[].clientId: string (minLength 1)

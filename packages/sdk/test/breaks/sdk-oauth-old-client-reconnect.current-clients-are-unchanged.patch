@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/implementation/oauth.ts
+index 149efa500f..e5a70c9ec6 100644
+--- a/packages/sdk/src/implementation/oauth.ts
++++ b/packages/sdk/src/implementation/oauth.ts
+@@ -1021,7 +1021,7 @@ export const makeOAuth = (
+       const replaceable =
+         row.source !== "manual" ||
+         (callback?.href !== resolved.redirect?.href && (yield* provenRegistered(row, grant)));
+-      return { replaceable, callback };
++      return { replaceable, callback: callback ?? resolved.previous[0] };
+     });
+ 
+   const storedRow = (id: OAuthClientId, input: ClientScope) =>

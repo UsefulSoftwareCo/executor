@@ -534,6 +534,41 @@ export const invariants = {
       "A discovery that succeeds lists the same tools whether its spans failed or not; span status reaches only the operator's trace collector, which no surface returns.",
     imports: ["../src/implementation/mcp.ts", "@executor-js/telemetry"],
   },
+  "oauth-reconnect-replaces-registered-client": {
+    file: "packages/sdk/test/oauth-old-client-reconnect.test.ts",
+    rule: "A reconnect whose old client cannot use the current callback signs in with an automatic client when the grant proves Executor registered the old one.",
+    whyNoSurface:
+      "Only Executor Cloud has a previous callback, and only a client saved before October 2026 can be recorded as entered though Executor registered it; no journey can create one. The test signs in through the SDK's real sign-in over a real database, against a stand-in service that accepts only a client's registered redirect URLs.",
+    imports: ["../testing/oauth-callbacks.ts"],
+  },
+  "oauth-reconnect-keeps-entered-client": {
+    file: "packages/sdk/test/oauth-old-client-reconnect.test.ts",
+    rule: "A reconnect never replaces a client a person entered, and sends the callback that client is known to allow, even after the service changed the scopes or metadata it advertises.",
+    whyNoSurface:
+      "Only Executor Cloud has a previous callback, and only a client saved before October 2026 can be recorded as entered though Executor registered it; no journey can create one. The test signs in through the SDK's real sign-in over a real database, against a stand-in service that accepts only a client's registered redirect URLs.",
+    imports: ["../testing/oauth-callbacks.ts"],
+  },
+  "oauth-reconnect-keeps-current-client": {
+    file: "packages/sdk/test/oauth-old-client-reconnect.test.ts",
+    rule: "A reconnect of an account connected at the current callback keeps its client and callback, whether Executor registered the client or a person entered it.",
+    whyNoSurface:
+      "Only Executor Cloud has a previous callback, and only a client saved before October 2026 can be recorded as entered though Executor registered it; no journey can create one. The test signs in through the SDK's real sign-in over a real database, against a stand-in service that accepts only a client's registered redirect URLs.",
+    imports: ["../testing/oauth-callbacks.ts"],
+  },
+  "oauth-reconnect-without-registration-keeps-client": {
+    file: "packages/sdk/test/oauth-old-client-reconnect.test.ts",
+    rule: "Where the service registers no clients, a reconnect keeps an old client Executor registered and sends the previous callback it was registered at.",
+    whyNoSurface:
+      "Only Executor Cloud has a previous callback, and only a client saved before October 2026 can be recorded as entered though Executor registered it; no journey can create one. The test signs in through the SDK's real sign-in over a real database, against a stand-in service that accepts only a client's registered redirect URLs.",
+    imports: ["../testing/oauth-callbacks.ts"],
+  },
+  "oauth-reconnect-reports-unknown-callback": {
+    file: "packages/sdk/test/oauth-old-client-reconnect.test.ts",
+    rule: "When nothing stored says which callback an old client allows, or who made it, a reconnect keeps it and the setup check for that account says so, so the form can offer the choice.",
+    whyNoSurface:
+      "Only Executor Cloud has a previous callback, and only a client saved before October 2026 can be recorded as entered though Executor registered it; no journey can create one. The test signs in through the SDK's real sign-in over a real database, against a stand-in service that accepts only a client's registered redirect URLs.",
+    imports: ["../testing/oauth-callbacks.ts"],
+  },
   "oauth-renewal-survives-process-death": {
     file: "packages/sdk/test/oauth-renewal-crash.test.ts",
     rule: "When a process is killed after a service replaced a refresh token and before the new one is saved, the next process saves that answer instead of sending the spent token. The spent token is sent once, and an answer found after its access token expired is renewed again.",

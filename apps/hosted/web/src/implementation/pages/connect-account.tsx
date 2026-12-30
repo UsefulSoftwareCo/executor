@@ -240,7 +240,14 @@ export function HostedAccountForm<A extends HostedOAuthSignIn>({
       onSaved={saved}
       {...(onPendingChange ? { onPendingChange } : {})}
       oauth={({ method, disabled, clientGuide, onPendingChange, access }) => (
-        <OAuthSetup query={oauthSetupAtom({ organization, provider: provider.id, method })}>
+        <OAuthSetup
+          query={oauthSetupAtom({
+            organization,
+            provider: provider.id,
+            method,
+            ...(account ? { account: account.id } : {}),
+          })}
+        >
           {({ setup, action, refresh }) => (
             <OAuthFields
               providerName={provider.definition.name}

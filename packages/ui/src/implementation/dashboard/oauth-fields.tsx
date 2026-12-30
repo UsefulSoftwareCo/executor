@@ -139,9 +139,16 @@ export function OAuthFields<A, E>({
     manualClient || editClient !== undefined ? { kind: "manual" } : undefined,
   );
   const choice = chosenClient(choices, picked);
+  const callbackUnknown =
+    account !== undefined &&
+    options !== "unresolved" &&
+    options.grant === "authorization_code" &&
+    options.callbackUnknown === true;
+  const automaticOffered = choices.some((offered) => offered.kind === "automatic");
   const asksForClient =
     choices.length > 1 &&
     (choice === undefined ||
+      callbackUnknown ||
       (account === undefined && choices.filter((offered) => offered.kind !== "manual").length > 1));
   const [prominent, setProminent] = useState(asksForClient);
   if (asksForClient && !prominent) setProminent(true);
@@ -310,7 +317,14 @@ export function OAuthFields<A, E>({
           <p className="text-[13px] leading-5 text-pretty text-muted-foreground">{guidance}</p>
         )
       )}
-      {manual && !machine && (
+      {choice?.kind === "current" && callbackUnknown && (
+        <p role="note" className="text-[13px] leading-5 text-pretty text-muted-foreground">
+          This account’s OAuth client was saved before Executor’s redirect URL changed. If{" "}
+          {providerName} refuses the redirect URL, add this one to the client, or choose{" "}
+          {automaticOffered ? "Automatic" : "another client"} above.
+        </p>
+      )}
+      {((manual && !machine) || (choice?.kind === "current" && callbackUnknown)) && (
         <div className="field-label flex flex-col gap-2.25 text-[13px] font-medium">
           <span>Redirect URL</span>
           <div className="oauth-redirect flex min-h-9 items-center gap-1 rounded-md border bg-muted/60 py-0.5 pr-0.5 pl-3">
