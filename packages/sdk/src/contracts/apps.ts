@@ -1008,6 +1008,9 @@ export const AppsGroup = HttpApiGroup.make("apps")
     HttpApiEndpoint.post("deploy", "/v1/apps/deploy", {
       payload: AppInputs.deploy,
       success: Schema.Struct({
+        warnings: Schema.optionalKey(
+          Schema.Array(Schema.Struct({ code: Schema.String, message: Schema.String })),
+        ),
         app: DeployedApp,
         version: VersionMetadata,
         /** For an app built with apps 2 or later: its own address, and whether it answers yet. */
@@ -1021,9 +1024,6 @@ export const AppsGroup = HttpApiGroup.make("apps")
         ),
         /** For an app built with apps 2 or later: the settings it declares, never a value. */
         settings: Schema.optionalKey(DeploySettings),
-        warnings: Schema.optionalKey(
-          Schema.Array(Schema.Struct({ code: Schema.String, message: Schema.String })),
-        ),
         /** For an app built with apps 2 or later: how many hooks run when an account is linked or unlinked. */
         accountHooks: Schema.optionalKey(
           Schema.Struct({ onLink: Schema.Number, onUnlink: Schema.Number }),

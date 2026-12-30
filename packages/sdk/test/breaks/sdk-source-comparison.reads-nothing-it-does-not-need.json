@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Reading sources without room for them can stop a server that is preparing large tool lists."
+}

@@ -6,6 +6,7 @@ import { StorageHost } from "../contracts/storage.ts";
 import { PrefetchHost } from "../contracts/tools.ts";
 import { AppListHost } from "../contracts/apps.ts";
 import { gitSourceStorage } from "./git-sources.ts";
+import { makeSourceComparison } from "./source-comparison.ts";
 import { makeRegistry } from "./registry.ts";
 import { remoteRegistry } from "./remote-registry.ts";
 import { aesGcmCredentials } from "./credentials.ts";
@@ -135,6 +136,13 @@ export const createExecutor = (
         options.markdown,
         options.hooks,
       ),
+      compareSources: makeSourceComparison({
+        db,
+        blobs,
+        sources,
+        room: cache.room,
+        policy: toolListings.room,
+      }),
       workflows: { list: workflows.definitions },
       workflowRuns: workflows.runs,
       pinnedWorkflowRuns: workflows.pinnedRuns,

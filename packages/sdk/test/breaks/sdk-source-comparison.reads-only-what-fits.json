@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Loading a large source before its size is known takes the memory the limit is there to save."
+}

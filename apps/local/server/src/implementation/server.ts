@@ -1,5 +1,6 @@
 import { requestBodyLimits, withRequestBodyLimit } from "@executor-js/utils/request-body";
 import { appsHostPlane, newFormatDeclared } from "@executor-js/apps-host/portable";
+import { withSourceWarnings } from "@executor-js/app-management";
 import { localSourceFormatter } from "@executor-js/app-management/source-format";
 import { mcpWhoamiPath } from "@executor-js/mcp-auth";
 import {
@@ -458,9 +459,9 @@ export const localApi = (
                 create: (input) => api.apps.create({ ...input, owner: localOwner }),
                 copy: (input) => api.apps.copy({ ...input, owner: localOwner }),
                 deploy: (input) =>
-                  api.apps.deploy(
-                    input.app === undefined ? { ...input, owner: localOwner } : input,
-                  ),
+                  input.app === undefined
+                    ? api.apps.deploy({ ...input, owner: localOwner })
+                    : withSourceWarnings(api.apps, input, api.apps.deploy(input)),
               },
               oauthClients: {
                 ...api.oauthClients,

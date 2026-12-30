@@ -169,6 +169,20 @@ export const invariants = {
       "Only Sentry receives these reports. The test reads the requests that the reporter sends.",
     imports: ["../testing/failures.ts", "../testing/sent-reports.ts"],
   },
+  "cloud-saved-copy-read-stays-within-its-limit": {
+    file: "apps/hosted/cloud/test/saved-copy.test.ts",
+    rule: "Reading an app's saved source within a limit asks for its saved copy once and learns the copy's size before any of its content is loaded. A larger copy is let go, and the repository is read with the same limit.",
+    whyNoSurface:
+      "The answer is the same either way. What differs is the memory a shared server takes, and the copy has to be replaced between two steps of one request.",
+    imports: ["../testing/saved-copy.ts"],
+  },
+  "cloud-saved-copy-read-checks-the-repository": {
+    file: "apps/hosted/cloud/test/saved-copy.test.ts",
+    rule: "Whenever the saved copy answers a read, the repository's current commit is checked in the background, and a copy that is behind it is forgotten.",
+    whyNoSurface:
+      "A saved copy is behind only after forgetting it failed, which no request can cause.",
+    imports: ["../testing/saved-copy.ts"],
+  },
   "cloud-dropped-cache-reads-run-once-more": {
     file: "apps/hosted/cloud/test/cache-calls.test.ts",
     rule: "When Cloudflare drops a call to an app's cache, a read or an acquire runs once more, after a random wait of a tenth to half a second, unless Cloudflare says the object is overloaded. A write, publish, claim, renew, release or invalidate never runs again. The next call always uses a new connection, and the trace records why the call was dropped. A cache that answers with an error is not asked again.",
@@ -4195,6 +4209,48 @@ export const invariants = {
     whyNoSurface:
       "A different fetch reaches the call only in a runtime that already provides one for something else (Cloud's telemetry, billing and analytics); the hosted surface's server provides none, so its tool calls pass either way.",
     imports: ["../src/node/control-plane.ts", "../src/node/host-client.ts", "effect/ai"],
+  },
+  "app-management-comparison-never-costs-a-deploy": {
+    file: "packages/app-management/test/deploy-source-warnings.test.ts",
+    rule: "Comparing a deployed version with the saved and running source never fails a deploy and holds a finished deploy back by at most two seconds; when it cannot be done, the answer says that nothing was compared.",
+    whyNoSurface:
+      "A host's source store does not fail or hang on request, and sources too large to compare take minutes to deploy.",
+    imports: ["../testing/deploy-source-warnings.ts"],
+  },
+  "app-management-comparison-time-is-bounded": {
+    file: "packages/app-management/test/deploy-source-warnings.test.ts",
+    rule: "Lines of more than 500 characters are compared only as a whole and the words compared have a limit, so a source of built or minified code holds the server no longer than ordinary code of the same size.",
+    whyNoSurface:
+      "The answer is the same either way. What differs is how long the server computes, which on a surface is hidden by the build beside it.",
+    imports: ["../testing/deploy-source-warnings.ts"],
+  },
+  "app-management-warns-only-of-left-out-changes": {
+    file: "packages/app-management/test/deploy-source-warnings.test.ts",
+    rule: "A deploy names unsaved changes of the version it replaces only when most of them are missing from the new one: not when it keeps, extends or edits them.",
+    whyNoSurface:
+      "A surface run deploys a few versions, each a real build. The test compares many made-up histories.",
+    imports: ["../testing/deploy-source-warnings.ts"],
+  },
+  "sdk-source-comparison-reads-within-limit": {
+    file: "packages/sdk/test/source-comparison.test.ts",
+    rule: "Judging a deploy against the version it replaces reads the running, saved and deployed source one after the other, each only when it fits what the limit leaves, and a built page, which is not compared, only counts for the memory its read takes.",
+    whyNoSurface:
+      "An answer that nothing was compared looks the same whether or not the sources were read first. The test records every read.",
+    imports: ["../testing/source-comparison.ts"],
+  },
+  "sdk-source-comparison-never-waits-for-room": {
+    file: "packages/sdk/test/source-comparison.test.ts",
+    rule: "A comparison takes its memory from the room large tool lists share, reads nothing and answers at once when there is none, and reads nothing at all when a commit replaces a version that was saved.",
+    whyNoSurface:
+      "Only a Cloud API server shares that room, and filling it takes several large tool lists at one moment.",
+    imports: ["../testing/source-comparison.ts"],
+  },
+  "apps-host-running-source-is-read": {
+    file: "packages/apps-host/test/kept-source.test.ts",
+    rule: "Reading an app's source answers the files of the running version, or of the version asked for, also for an app the app host runs, and its versions are listed newest first, both only for the version owner asked for; an app that runs nothing is still not deployed.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test reads through the functions every host's Executor serves, over a store of kept versions.",
+    imports: ["../testing/kept-source.ts"],
   },
   "apps-host-builds-deployed-app-pins": {
     file: "packages/apps-host/test/released-app-pins.test.ts",

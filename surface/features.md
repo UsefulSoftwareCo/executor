@@ -19,7 +19,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## Counts
 
 - features: 74
-- behaviors: 428
+- behaviors: 430
 - features on `local-web`: 35
 - features on `cloud-web`: 55
 - features on `self-host-web`: 49
@@ -1035,6 +1035,12 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `effect-schema` works: An app can import apps/effect to use an Effect Schema as a tool input.
 - behavior `effect-schema` proof: The app deploys and the tool returns a greeting using the decoded name.
 - behavior `effect-schema` only on: `local-api`
+- behavior `files-not-saved-is-said` works: Deploying files that differ from the app's saved source works, and the answer starts with a warning that they are not saved and the call that saves them.
+- behavior `files-not-saved-is-said` proof: After that call the same deploy answers without the warning.
+- behavior `files-not-saved-is-said` only on: `local-api`, `cloud-api`, `self-host-api`
+- behavior `left-out-changes-are-named` works: Deploying a version without the changes an earlier deploy ran and never saved works, and the answer starts with the files concerned and the call that reads the earlier version.
+- behavior `left-out-changes-are-named` proof: That call answers the earlier files, and a version with both changes deploys without that warning.
+- behavior `left-out-changes-are-named` only on: `local-api`, `cloud-api`, `self-host-api`
 - behavior `api-deploy` works: Deploying through the API builds the source into a new version and makes it active.
 - behavior `api-deploy` proof: The app's active version is the new one.
 - behavior `api-deploy` only on: `local-api`, `cloud-api`, `self-host-api`

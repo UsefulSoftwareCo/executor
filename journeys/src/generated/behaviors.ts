@@ -117,6 +117,8 @@ export const behaviorIds = [
   "apps.deploy/deploy-latest",
   "apps.deploy/effect-schema",
   "apps.deploy/failed-build-keeps-version",
+  "apps.deploy/files-not-saved-is-said",
+  "apps.deploy/left-out-changes-are-named",
   "apps.deploy/not-deployed-marker",
   "apps.deploy/package-conditions",
   "apps.deploy/package-imports",

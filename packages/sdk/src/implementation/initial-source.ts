@@ -8,17 +8,18 @@ import { database, query, type Query } from "./database.ts";
 import type { ExecutorDatabase } from "./storage.ts";
 import { storeBytes, uploadsFrom } from "./public-files.ts";
 
-const initialKey = (code: AppCodeId) => BlobKey.make(`app-source/${code}/initial.json`);
+export const initialSourceKey = (code: AppCodeId) =>
+  BlobKey.make(`app-source/${code}/initial.json`);
 
 export const writeInitialSource = (blobs: BlobStorage, code: AppCodeId, files: SourceFiles) =>
   blobs
-    .put(initialKey(code), new TextEncoder().encode(JSON.stringify(files)))
+    .put(initialSourceKey(code), new TextEncoder().encode(JSON.stringify(files)))
     .pipe(Effect.mapError(() => new SourceError({ reason: "storage" })));
 
 export const readInitialSource = (blobs: BlobStorage, code: AppCodeId) =>
   Effect.gen(function* () {
     const value = yield* blobs
-      .get(initialKey(code))
+      .get(initialSourceKey(code))
       .pipe(Effect.mapError(() => new SourceError({ reason: "storage" })));
     if (Option.isNone(value)) return yield* new SourceError({ reason: "not-found" });
     return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(SourceFiles))(

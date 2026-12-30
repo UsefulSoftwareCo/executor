@@ -53,6 +53,7 @@ import {
   type ControlPlane,
 } from "./control-plane.ts";
 import type { AppsHost, HostStart } from "./host-client.ts";
+import { runningKept, withKeptSource } from "./kept-source.ts";
 import { AppsHostUnavailable } from "../contracts/errors.ts";
 import {
   defaultDeployLimits,
@@ -1015,6 +1016,17 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
           }),
       apps: {
         ...executor.apps,
+        ...withKeptSource({
+          apps: executor.apps,
+          running: plane.active,
+          versions: options.pages?.versions,
+        }),
+        compareSources: (input, use) =>
+          executor.apps.compareSources(
+            input,
+            use,
+            runningKept({ running: plane.active, versions: options.pages?.versions }, input.app),
+          ),
         deploy,
         list: (input) =>
           Effect.flatMap(executor.apps.list(input), (apps) =>

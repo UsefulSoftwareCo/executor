@@ -782,6 +782,7 @@
 @executor-js/sdk  AppSourceStorage.file: (revision: SourceRevision, path: string) => Effect<Uint8Array<ArrayBufferLike>, SourceError, never>
 @executor-js/sdk  AppSourceStorage.read: (revision: SourceRevision) => Effect<SourceFiles, SourceError, never>
 @executor-js/sdk  AppSourceStorage.retain: (code: string & Brand<"code">, files: SourceFiles, basis: string) => Effect<SourceRevision, SourceError, never>
+@executor-js/sdk  AppSourceStorage.within: (code: string & Brand<"code">, ref: string, bytes: number) => Effect<SourceSnapshot, SourceError, never>
 @executor-js/sdk  AppSourceStorage.workspace: (code: string & Brand<"code">) => Effect<SourceSnapshot | null, SourceError, never>
 @executor-js/sdk  AppSqlStorage  declared in packages/apps/src/contracts/sql.ts, not exported
 @executor-js/sdk  AppSqlStorage.sql.exec: (query: string, ...bindings: Array<SqlValue>) => {1}
@@ -1285,6 +1286,14 @@
 @executor-js/sdk  CommittedSource  value: Struct<{1}>
 @executor-js/sdk  CommittedSource  value{1}.removed: typeof SourceRemovals
 @executor-js/sdk  CommittedSource  value{1}.revision: typeof SourceRevision
+@executor-js/sdk  ComparedSources  interface
+@executor-js/sdk  ComparedSources.running: Pick<RunningSource, "id" | "saved"> | undefined
+@executor-js/sdk  ComparedSources.sources: undefined | {1}
+@executor-js/sdk  ComparedSources.sources{1}.next: ReadonlyArray<SourceFile>
+@executor-js/sdk  ComparedSources.sources{1}.running: ReadonlyArray<SourceFile> | undefined
+@executor-js/sdk  ComparedSources.sources{1}.saved.commit: string | undefined
+@executor-js/sdk  ComparedSources.sources{1}.saved.files: ReadonlyArray<SourceFile>
+@executor-js/sdk  ComparedSources.sources{1}.saved: object
 @executor-js/sdk  CompleteConnectionOAuth  const
 @executor-js/sdk  CompleteConnectionOAuth  value: Struct<{1}>
 @executor-js/sdk  CompleteConnectionOAuth  value{1}.callbackUrl: RedactedFromValue<String>
@@ -2776,6 +2785,7 @@
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.build{1}.name: string
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.build{1}.owner: string & Brand<"OwnerId">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.build{2}.requirements: AppRequirements
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.compareSources: <A>(input: SourceComparisonInput, use: (sources: ComparedSources) => A, running?: Effect<RunningSource | undefined, StorageError, never> | undefined) => Effect<Option<A>, never, never>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.copyAs: (input: {1} & {2}) => Effect<App, AccountNotFound | AccountSelectionInvalid | AppHostUnavailable | AppNameTaken | AppNotDeployed | AppNotFound | AppSlugTaken | BuildMemoryExceeded | DeployLimitReached | MarkdownUnavailable | RegistryError | SourceError | SourcePathConflict | SourcePathNotUnicode | StorageError | VersionBuildFailed | VersionNotFound, never>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.copyAs{1}.from: AppCopySnapshot | PublicationReference | string & Brand<"app">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.copyAs{1}.name: string
@@ -6184,6 +6194,9 @@
 @executor-js/sdk  RepositoryBackend.head: (id: string & Brand<"code">, branch: string) => Effect<null | string, SourceError, never>
 @executor-js/sdk  RepositoryBackend.history: (id: string & Brand<"code">) => Effect<ReadonlyArray<GitCommit>, SourceError, never>
 @executor-js/sdk  RepositoryBackend.read: (id: string & Brand<"code">, ref: string) => Effect<{1}, SourceError, never>
+@executor-js/sdk  RepositoryBackend.readWithin: (id: string & Brand<"code">, ref: string, bytes: number) => Effect<{1}, SourceError, never>
+@executor-js/sdk  RepositoryBackend.readWithin{1}.commit: string
+@executor-js/sdk  RepositoryBackend.readWithin{1}.files: SourceFiles
 @executor-js/sdk  RepositoryBackend.read{1}.commit: string
 @executor-js/sdk  RepositoryBackend.read{1}.files: SourceFiles
 @executor-js/sdk  RepositoryBackend.request: (id: string & Brand<"code">, request: Request) => Effect<Response, SourceError, never>
@@ -6580,6 +6593,11 @@
 @executor-js/sdk  RunLease  interface
 @executor-js/sdk  RunLease.milliseconds: number
 @executor-js/sdk  RunLease.renewMilliseconds: number
+@executor-js/sdk  RunningSource  interface
+@executor-js/sdk  RunningSource.files: Effect<SourceFiles, unknown, never>
+@executor-js/sdk  RunningSource.id: string & Brand<"dpl">
+@executor-js/sdk  RunningSource.saved: boolean
+@executor-js/sdk  RunningSource.size: Effect<number, unknown, never>
 @executor-js/sdk  Runtime  interface
 @executor-js/sdk  Runtime type parameters: <Requirements = never>
 @executor-js/sdk  Runtime.asset?: (input: {1}) => Effect<RuntimePublicFile | undefined | {2}, RuntimeBuildUnavailable, Requirements> | undefined
@@ -7336,6 +7354,20 @@
 @executor-js/sdk  SourceBinaryFile  value{1}.path: String
 @executor-js/sdk  SourceCommit  const
 @executor-js/sdk  SourceCommit  value: String
+@executor-js/sdk  SourceComparisonInput  type
+@executor-js/sdk  SourceComparisonInput  type: {1}
+@executor-js/sdk  SourceComparisonInput  type{1}|1: {1} & {2}
+@executor-js/sdk  SourceComparisonInput  type{1}|1{1}.app: string & Brand<"app">
+@executor-js/sdk  SourceComparisonInput  type{1}|1{1}.characters: number
+@executor-js/sdk  SourceComparisonInput  type{1}|1{1}.owner: string & Brand<"OwnerId">
+@executor-js/sdk  SourceComparisonInput  type{1}|1{2}.commit: string
+@executor-js/sdk  SourceComparisonInput  type{1}|1{2}.files?: undefined
+@executor-js/sdk  SourceComparisonInput  type{1}|2: {1} & {2}
+@executor-js/sdk  SourceComparisonInput  type{1}|2{1}.app: string & Brand<"app">
+@executor-js/sdk  SourceComparisonInput  type{1}|2{1}.characters: number
+@executor-js/sdk  SourceComparisonInput  type{1}|2{1}.owner: string & Brand<"OwnerId">
+@executor-js/sdk  SourceComparisonInput  type{1}|2{2}.commit?: undefined
+@executor-js/sdk  SourceComparisonInput  type{1}|2{2}.files: SourceFiles
 @executor-js/sdk  SourceError  const, type
 @executor-js/sdk  SourceError  type: (typeof SourceError)["Type"]
 @executor-js/sdk  SourceError  value: Class<SourceError, ErrorFields@packages/utils/src/api-error.ts<"SourceError", {1}>, ApiError>

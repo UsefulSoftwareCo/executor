@@ -7,9 +7,9 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 | `local-web`     | 142       | 111            | 25      | 6       |
 | `cloud-web`     | 234       | 134            | 95      | 5       |
 | `self-host-web` | 205       | 119            | 81      | 5       |
-| `local-api`     | 36        | 19             | 7       | 10      |
-| `cloud-api`     | 47        | 22             | 8       | 17      |
-| `self-host-api` | 30        | 20             | 6       | 4       |
+| `local-api`     | 38        | 19             | 7       | 12      |
+| `cloud-api`     | 49        | 22             | 8       | 19      |
+| `self-host-api` | 32        | 20             | 6       | 6       |
 | `desktop`       | 39        | 0              | 5       | 34      |
 | `cli`           | 85        | 62             | 13      | 10      |
 | `mcp`           | 34        | 26             | 2       | 6       |
@@ -625,6 +625,8 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.delete-app/api-delete` (works): journey `api-apps.delete-local`
 - `apps.deploy/api-deploy` (works): journey `api-apps.deploy-local`
 - `apps.deploy/effect-schema` (works): none
+- `apps.deploy/files-not-saved-is-said` (works): none
+- `apps.deploy/left-out-changes-are-named` (works): none
 - `apps.deploy/package-conditions` (works): none
 - `apps.deploy/package-imports` (works): none
 - `apps.rename-app/api-rename` (works): journey `api-apps.rename-local`
@@ -665,6 +667,8 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.create-app/api-create` (works): journey `api-apps.create-cloud`
 - `apps.delete-app/api-delete` (works): journey `api-apps.delete-cloud`
 - `apps.deploy/api-deploy` (works): journey `api-apps.deploy-cloud`
+- `apps.deploy/files-not-saved-is-said` (works): none
+- `apps.deploy/left-out-changes-are-named` (works): none
 - `apps.rename-app/api-rename` (works): journey `api-apps.rename-cloud`
 - `apps.source/api-commit` (works): journey `api-apps.commit-cloud`
 - `automation.schedules/api-invalid-schedule` (refuses): none
@@ -715,6 +719,8 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.create-app/api-create` (works): journey `api-apps.create-self-host`
 - `apps.delete-app/api-delete` (works): journey `api-apps.delete-self-host`
 - `apps.deploy/api-deploy` (works): journey `api-apps.deploy-self-host`
+- `apps.deploy/files-not-saved-is-said` (works): none
+- `apps.deploy/left-out-changes-are-named` (works): none
 - `apps.rename-app/api-rename` (works): journey `api-apps.rename-self-host`
 - `apps.source/api-commit` (works): journey `api-apps.commit-self-host`
 - `automation.schedules/api-invalid-schedule` (refuses): none
