@@ -38,7 +38,7 @@ Executor places the managed access token in app requests to these hosts only if 
 ### Google (`Executor for Google`)
 
 1. In Google Cloud Console, create an OAuth 2.0 Web application client and add the effective [provider callback URL](#callback-url) as an authorized redirect URI.
-2. Enable the Google APIs your apps use and configure the OAuth consent screen for the scopes your apps request.
+2. Enable the Google APIs your apps use and configure the OAuth consent screen for the scopes your apps request. For [Google Workspace's MCP servers](/docs/apps/add#google-workspace), also enable each server's MCP service and turn on **Use this client for an AI-powered agent** for the client.
 3. Pass `EXECUTOR_OAUTH_GOOGLE_CLIENT_ID` and `EXECUTOR_OAUTH_GOOGLE_CLIENT_SECRET` to the container.
 
 ### GitHub (`Executor for GitHub`)

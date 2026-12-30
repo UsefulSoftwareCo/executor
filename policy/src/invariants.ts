@@ -548,6 +548,20 @@ export const invariants = {
       "@executor-js/telemetry/transport",
     ],
   },
+  "mcp-form-call-asks-the-person": {
+    file: "packages/apps/test/mcp-form-call.test.ts",
+    rule: "When an MCP server refuses a call because the request did not say its client can show forms (-32021), the app calls again over MCP 2026-07-28, shows each form the server returns, and sends the person's own answer back with the server's state.",
+    whyNoSurface:
+      "The servers that ask this way act on a real person's mail and files, and which requests reach them shows on no surface. The test stands in for one and reads each request.",
+    imports: ["../src/contracts/elicitation.ts", "../src/implementation/mcp.ts"],
+  },
+  "mcp-form-call-needs-forms": {
+    file: "packages/apps/test/mcp-form-call.test.ts",
+    rule: "When an MCP server refuses a call because the request did not say its client can show forms (-32021) and the caller cannot show forms, the app returns that refusal and calls nothing again.",
+    whyNoSurface:
+      "The servers that ask this way act on a real person's mail and files, and which requests reach them shows on no surface. The test stands in for one and reads each request.",
+    imports: ["../src/contracts/elicitation.ts", "../src/implementation/mcp.ts"],
+  },
   "mcp-optional-refusals-not-failures": {
     file: "packages/apps/test/mcp-optional-refusals.test.ts",
     rule: "When an MCP server refuses the optional event stream GET and the session-ending DELETE with 405, as the Streamable HTTP spec allows, a discovery that lists every tool records each refused request with its 405 response status and no error.",
@@ -5264,6 +5278,13 @@ export const invariants = {
     whyNoSurface:
       "Only a stand-in service can repeat tokens of each length at each position. The protocol test supplies those answers through an in-memory HTTP client.",
     imports: ["../src/contracts/oauth.ts", "../src/implementation/oauth-protocol.ts"],
+  },
+  "google-workspace-mcp-needs-sign-in": {
+    file: "packages/catalog/test/google-workspace.test.ts",
+    rule: "Adding one of Google Workspace's MCP servers by URL makes an app whose members connect Google accounts, although the server lists its tools without credentials. Sign-in asks for the scopes its tools need, not every scope the server advertises, and explains the OAuth client Google requires. Any other server that lists tools without credentials is still added without sign-in.",
+    whyNoSurface:
+      "Only Google's real addresses take this path, and a local stand-in has another address. The test serves Google's answers through an in-memory HTTP client and reads the app source the catalog prepares.",
+    imports: ["../src/index.ts"],
   },
   "google-sign-in-one-lookup": {
     file: "packages/sdk/test/oauth-google-discovery.test.ts",

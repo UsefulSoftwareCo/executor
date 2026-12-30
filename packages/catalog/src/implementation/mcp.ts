@@ -4,6 +4,7 @@ import { parseDestination, type UrlPolicy } from "@executor-js/utils/url-policy"
 import { CatalogImportFailed, type CatalogHost } from "../contracts/catalog.ts";
 import { McpDetection, McpRequestSignal, McpSignal } from "../contracts/detection.ts";
 import { detectMcpAccess } from "./detection.ts";
+import { googleWorkspaceSignIn } from "./google-workspace.ts";
 
 const fail = (code: CatalogImportFailed["code"], reason: string) =>
   new CatalogImportFailed({ code, reason });
@@ -145,13 +146,19 @@ export const generateMcpApp = (
       readonly code: CatalogImportFailed["code"];
       readonly reason: string;
     }): Decision => Effect.fail(new CatalogImportFailed({ ...failure, detection }));
+    const google = googleWorkspaceSignIn(url);
+    const signIn: McpSourceAccess = { kind: "oauth", discover: discovery, ...google };
     const access = yield* McpDetection.match(detection, {
-      OAuth: (): Decision => Effect.succeed({ kind: "oauth", discover: discovery }),
+      OAuth: (): Decision => Effect.succeed(signIn),
       Anonymous: ({ oauth }): Decision =>
-        Effect.succeed({
-          kind: "public",
-          ...(oauth === undefined ? {} : { offersOAuth: { discover: discovery } }),
-        }),
+        Effect.succeed(
+          google === undefined
+            ? {
+                kind: "public",
+                ...(oauth === undefined ? {} : { offersOAuth: { discover: discovery } }),
+              }
+            : signIn,
+        ),
       CredentialsRequired: (required) => failed(credentialsRequired(required)),
       Undetermined: (unknown) => failed(undetermined(unknown)),
     });

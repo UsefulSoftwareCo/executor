@@ -155,6 +155,9 @@ a key sent as `Authorization: "Bearer " + ...`; confirm the header in the
 service's documentation. A 403 web page means a firewall refused Executor's
 check, not that a key is needed. A public server that also offers OAuth is
 added without an account; its `provider.ts` keeps the discovered OAuth.
+Google Workspace's MCP servers, such as `https://gmailmcp.googleapis.com/mcp/v1`,
+also list tools without credentials but refuse to run them, so quick add makes
+apps with Google sign-in for them.
 The factory runs with the caller's linked accounts, so different accounts can
 expose different catalogs. Do not keep a global authenticated catalog.
 
@@ -217,7 +220,9 @@ remote tool failures are results, while transport failures reject the call.
 A tool's output type describes that whole result, with the server's output schema
 under `structuredContent`, and every result is checked against it. Read typed
 fields from `result.structuredContent` after checking `result.isError`.
-Calls are never automatically retried. Upstream form elicitation automatically
+Calls are never automatically retried, except that a server's refusal for want of form
+support (`-32021`) is answered by calling over MCP 2026-07-28, which offers forms.
+Upstream form elicitation automatically
 uses the running tool context; preserve that context when wrapping generated tools.
 Request and response metadata, including approval persistence choices, pass through.
 Show approval terms from request metadata to the user. Return a persistence choice

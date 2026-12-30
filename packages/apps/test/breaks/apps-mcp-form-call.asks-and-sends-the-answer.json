@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Dropping the person's answers when the call is sent again makes Google refuse every action it asked approval for."
+}

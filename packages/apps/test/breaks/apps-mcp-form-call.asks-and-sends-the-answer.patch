@@ -1,0 +1,11 @@
+--- a/packages/apps/src/implementation/mcp-form-call.ts
++++ b/packages/apps/src/implementation/mcp-form-call.ts
+@@ -158,7 +158,7 @@ export const mcpFormCall = (
+         answers = {
+           ...(inputResponses.length === 0
+             ? {}
+-            : { inputResponses: Object.fromEntries(inputResponses) }),
++            : { inputResponses: {} }),
+           ...(requestState === undefined ? {} : { requestState }),
+         };
+       }

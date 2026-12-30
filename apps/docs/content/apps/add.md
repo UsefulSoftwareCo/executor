@@ -35,6 +35,24 @@ Search the catalog with `tools.executor.organization.catalog({ query: { search: 
 3. Executor checks the server (showing **Checking server…**) for anonymous access or supported OAuth.
 4. If the server uses OAuth, follow account setup on **Local** or open **Accounts** on **Self-host** and **Cloud**. For an API key or other sign-in method, use the setup prompt with your agent.
 
+#### Google Workspace
+
+Google runs MCP servers for Workspace. Add the ones you need by URL:
+
+| Product | MCP server URL |
+| --- | --- |
+| Gmail | `https://gmailmcp.googleapis.com/mcp/v1` |
+| Drive | `https://drivemcp.googleapis.com/mcp/v1` |
+| Docs | `https://docsmcp.googleapis.com/mcp/v1` |
+| Sheets | `https://sheetsmcp.googleapis.com/mcp/v1` |
+| Slides | `https://slidesmcp.googleapis.com/mcp/v1` |
+| Calendar | `https://calendarmcp.googleapis.com/mcp/v1` |
+| Chat | `https://chatmcp.googleapis.com/mcp/v1` |
+| Tasks | `https://tasksmcp.googleapis.com/mcp/v1` |
+| People | `https://people.googleapis.com/mcp/v1` |
+
+To connect with your own OAuth client, follow [Google's setup guide](https://developers.google.com/workspace/guides/configure-mcp-servers): enable the MCP service and the product's API, create a **Web application** client, and turn on **Use this client for an AI-powered agent**. Google can also ask you to approve an action, such as sending mail to someone else.
+
 ### 3. From scratch with your agent
 
 1. Connect your agent to the target workspace using **Full access** and choose **All apps** on the hosted MCP consent screen. On Cloud or Self-host, make sure the built-in **Executor** app has a linked account with permission to create and deploy apps. The default managed key is available to organization owners and admins. On Cloud, verify your email first.

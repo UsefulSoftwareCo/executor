@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Trusting the anonymous tool list adds Google's servers as public apps that never ask for an account."
+}

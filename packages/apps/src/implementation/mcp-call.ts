@@ -22,7 +22,7 @@ import { fromPromise } from "./authoring.ts";
 import { prepareElicitation } from "./elicitation.ts";
 
 /** Bound upstream execution time while excluding overlapping human-input waits. */
-function callBudget(timeoutMs: number) {
+export function callBudget(timeoutMs: number) {
   return Effect.gen(function* () {
     const clock = yield* Clock.Clock;
     const changes = yield* Queue.unbounded<void>();
@@ -94,6 +94,45 @@ export const mcpToolResult = (result: unknown) =>
     ),
   );
 
+/** Deliver one form an upstream call asks for, off the call's clock, and check the answer. */
+export const answerForm = (
+  context: McpToolContext,
+  budget: Effect.Success<ReturnType<typeof callBudget>>,
+  params: unknown,
+) =>
+  Effect.gen(function* () {
+    const form = yield* prepareElicitation(params);
+    const deliver = context.elicit;
+    if (deliver === undefined) return yield* new ElicitationFailed({ reason: "unavailable" });
+    const answer = yield* budget
+      .waitForInput(
+        fromPromise(
+          deliver,
+          "elicitation",
+        )(form.request).pipe(
+          Effect.mapError((error) =>
+            Option.getOrElse(
+              Schema.decodeUnknownOption(ElicitationFailed)(error),
+              () => new ElicitationFailed({ reason: "transport" }),
+            ),
+          ),
+          Effect.timeoutOrElse({
+            duration: defaultElicitationLimits.timeoutMs,
+            orElse: () => Effect.fail(new ElicitationFailed({ reason: "expired" })),
+          }),
+        ),
+      )
+      .pipe(Effect.withSpan("provider.mcp.elicitation"));
+    return yield* form.respond(answer).pipe(
+      Effect.flatMap((response) =>
+        Effect.try({
+          try: () => ElicitResultSchema.parse(response),
+          catch: () => new ElicitationFailed({ reason: "invalid-response" }),
+        }),
+      ),
+    );
+  });
+
 /** Register prompts only around tools/call, preserve metadata, and close every callback with the call. Never retries. */
 export const mcpCall = (
   client: Client,
@@ -121,40 +160,9 @@ export const mcpCall = (
       );
       client.setRequestHandler(ElicitRequestSchema, (request, extra) => {
         const signal = AbortSignal.any([lifetime.signal, extra.signal]);
-        const interaction = Effect.gen(function* () {
-          const form = yield* prepareElicitation({
-            ...request.params,
-            mode: request.params.mode ?? "form",
-          });
-          const deliver = context.elicit;
-          if (deliver === undefined) return yield* new ElicitationFailed({ reason: "unavailable" });
-          const answer = yield* budget
-            .waitForInput(
-              fromPromise(
-                deliver,
-                "elicitation",
-              )(form.request).pipe(
-                Effect.mapError((error) =>
-                  Option.getOrElse(
-                    Schema.decodeUnknownOption(ElicitationFailed)(error),
-                    () => new ElicitationFailed({ reason: "transport" }),
-                  ),
-                ),
-                Effect.timeoutOrElse({
-                  duration: defaultElicitationLimits.timeoutMs,
-                  orElse: () => Effect.fail(new ElicitationFailed({ reason: "expired" })),
-                }),
-              ),
-            )
-            .pipe(Effect.withSpan("provider.mcp.elicitation"));
-          return yield* form.respond(answer).pipe(
-            Effect.flatMap((response) =>
-              Effect.try({
-                try: () => ElicitResultSchema.parse(response),
-                catch: () => new ElicitationFailed({ reason: "invalid-response" }),
-              }),
-            ),
-          );
+        const interaction = answerForm(context, budget, {
+          ...request.params,
+          mode: request.params.mode ?? "form",
         }).pipe(Effect.tapError((error) => Deferred.fail(failed, error)));
         // oxlint-disable-next-line executor/authored-code-through-adapter -- Executor's elicitation, whose app callback enters through fromPromise
         const callback = Effect.runPromiseWith(runtime)(interaction, { signal }).catch(() => {
