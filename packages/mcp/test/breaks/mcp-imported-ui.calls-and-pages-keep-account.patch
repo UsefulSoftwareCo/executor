@@ -1,0 +1,13 @@
+diff --git a/packages/mcp/src/implementation/mcp-apps.ts b/packages/mcp/src/implementation/mcp-apps.ts
+index dfc4344c0..3b6ead9b1 100644
+--- a/packages/mcp/src/implementation/mcp-apps.ts
++++ b/packages/mcp/src/implementation/mcp-apps.ts
+@@ -105,7 +105,7 @@ const chooseAccount = (caller: string, tool: UiTool, requested: unknown) => {
+   const [first] = tool.accountIds;
+   if (first === undefined) return { accountId: undefined };
+   const key = JSON.stringify([caller, tool.entry.target.id]);
+-  const remembered = lastAccounts.get(key);
++  const remembered: string | undefined = undefined;
+   const wanted =
+     requested ??
+     (remembered !== undefined && tool.linkedIds.includes(remembered) ? remembered : first);

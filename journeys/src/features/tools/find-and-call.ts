@@ -74,6 +74,14 @@ export const feature: Feature = {
       surfaces: ["mcp"],
     },
     {
+      id: "imported-ui",
+      outcome: "works",
+      observed:
+        "A client that shows MCP Apps lists the UI tools of imported MCP servers under their own names and shows their pages. Other clients list the same tools as before.",
+      proof: "Calling a listed UI tool shows the server's page with the call's result.",
+      surfaces: ["mcp"],
+    },
+    {
       id: "describe-unknown-path",
       outcome: "refuses",
       observed: "describe lists unknown paths as missing, with the closest paths.",

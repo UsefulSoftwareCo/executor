@@ -1,0 +1,13 @@
+diff --git a/packages/mcp/src/implementation/mcp-apps.ts b/packages/mcp/src/implementation/mcp-apps.ts
+index 2b13419..58778f5 100644
+--- a/packages/mcp/src/implementation/mcp-apps.ts
++++ b/packages/mcp/src/implementation/mcp-apps.ts
+@@ -287,7 +287,7 @@ export const importedUi = (
+     ...backend,
+     listApps: (options) =>
+       Effect.map(backend.listApps(options), (apps) =>
+-        apps.filter((app) => !unlistedApps.includes(app.slug)),
++        apps.filter((app) => app.slug !== ""),
+       ),
+   };
+   const list = Effect.gen(function* () {

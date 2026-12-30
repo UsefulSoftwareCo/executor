@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The catalog drops an app that takes more than ten seconds, so a client keeps a list without that app's UI tools for its whole session."
+}

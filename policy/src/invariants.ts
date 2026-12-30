@@ -245,6 +245,52 @@ export const invariants = {
       "A client that has gone receives no answer, so the difference shows only in Cloud's own traces and error reports.",
     imports: ["../src/implementation/mcp-forward.ts"],
   },
+  "mcp-imported-ui-opt-in": {
+    file: "packages/mcp/test/imported-ui.test.ts",
+    rule: "Imported MCP servers' UI tools and pages are served only to a client that declares MCP Apps or sends X-Executor-MCP-Apps, and only pages a tool names can be read.",
+    whyNoSurface:
+      "A journey cannot count the reads that reach an imported server for a client that did not opt in.",
+    imports: ["../src/index.ts", "@executor-js/sdk/core"],
+  },
+  "mcp-imported-ui-account": {
+    file: "packages/mcp/test/imported-ui.test.ts",
+    rule: "A view's calls and page reads without an account use the account that caller last used with the app.",
+    whyNoSurface:
+      "A journey cannot see which account a page read without one reached the server with.",
+    imports: ["../src/index.ts", "@executor-js/sdk/core"],
+  },
+  "mcp-imported-ui-account-refused": {
+    file: "packages/mcp/test/imported-ui.test.ts",
+    rule: "A UI call or page read never runs with another account because the one it names, or the one its view was opened with, is linked but unavailable.",
+    whyNoSurface:
+      "A journey cannot make one linked account's tools fail to load between two calls of a view.",
+    imports: ["../src/index.ts", "@executor-js/sdk/core"],
+  },
+  "mcp-imported-ui-approval": {
+    file: "packages/mcp/test/imported-ui.test.ts",
+    rule: "A UI tool that needs approval runs only after the user's answer, in every approval mode.",
+    whyNoSurface:
+      "A journey cannot hold a client without elicitation in each approval mode and count the calls that ran.",
+    imports: ["../src/index.ts", "@executor-js/sdk/core"],
+  },
+  "mcp-imported-ui-complete": {
+    file: "packages/mcp/test/imported-ui.test.ts",
+    rule: "A tool list for an MCP Apps client waits for apps that are still listing their tools, or is an error, because a client keeps the list for its whole session.",
+    whyNoSurface: "A journey cannot hold one app's tools back for longer than an app may take.",
+    imports: ["../src/index.ts", "@executor-js/sdk/core"],
+  },
+  "mcp-imported-ui-unlisted-apps": {
+    file: "packages/mcp/test/imported-ui.test.ts",
+    rule: "An app the host leaves out of the UI tool list stays available through call.",
+    whyNoSurface: "The setting is read when the server starts, so a journey cannot compare both.",
+    imports: ["../src/index.ts", "@executor-js/sdk/core"],
+  },
+  "mcp-router-ui-resources": {
+    file: "packages/apps/test/mcp-ui-resources.test.ts",
+    rule: "An MCP router reads a ui:// resource only when one of the server's tools names it, and tells the server Executor supports MCP Apps.",
+    whyNoSurface: "A journey cannot see a read that Executor refuses before it reaches the server.",
+    imports: ["../src/implementation/mcp-catalog.ts", "../src/implementation/router.ts"],
+  },
   "mcp-skill-listings-overlap-per-caller": {
     file: "packages/mcp/test/skill-listings.test.ts",
     rule: "Concurrent MCP skills/list requests for an app version load each caller's own skills. Sessions of the same caller share the in-flight load and a later listing starts a fresh load.",

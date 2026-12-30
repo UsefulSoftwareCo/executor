@@ -368,7 +368,7 @@ type Target = Place & {
   readonly version: VersionId;
   readonly linked: McpAppAccounts;
 };
-type Entry = {
+export type Entry = {
   readonly path: string;
   readonly tool: AppTool;
   readonly target: Target;
@@ -1205,6 +1205,7 @@ function catalog(
     const readings = new Map<AppId, Semaphore.Semaphore>();
     const wanted = new Set<string>();
     const wantedTools = new Map<string, AppTool>();
+    let keepsDefinitions = false;
     const loadedTargets = new Map<string, Target>();
     const indexed = new Map<string, ReadonlyArray<SearchTarget>>();
     const toLink = new Map<AppId, ReadonlyArray<string>>();
@@ -1411,7 +1412,7 @@ function catalog(
           app.slug,
           catalog.tools.map((tool) => {
             const path = `${namespace}.${toolPath(tool.name)}`;
-            if (wanted.has(path)) wantedTools.set(path, tool);
+            if (keepsDefinitions || wanted.has(path)) wantedTools.set(path, tool);
             return {
               path,
               tool: withoutDefinition(tool),
@@ -1603,11 +1604,15 @@ function catalog(
     const byPath = <A extends { readonly path: string }>(left: A, right: A) =>
       left.path < right.path ? -1 : left.path > right.path ? 1 : 0;
 
-    const described = (names: ReadonlyArray<string> | "all", loading = withTools) =>
+    const described = (
+      names: ReadonlyArray<string> | "all",
+      loading = withTools,
+      loadAll: typeof load = load,
+    ) =>
       Effect.gen(function* () {
         const selected = named(names).map(loading);
         if (names !== "all") for (const name of names) wanted.add(name);
-        yield* load(selected);
+        yield* loadAll(selected);
         if (names !== "all") yield* revealNamed(selected);
         const entries = selected
           .flatMap(({ app }) => (unique(app) ? (listed.get(app.slug) ?? []) : []))
@@ -1861,6 +1866,14 @@ function catalog(
           }),
         ),
       );
+    const describedWhole = (names: ReadonlyArray<string> | "all") =>
+      Effect.gen(function* () {
+        keepsDefinitions = true;
+        return yield* Effect.forEach(
+          yield* described(names, withTools, loadForProgram),
+          definition,
+        );
+      });
     const full = (entry: Entry): Effect.Effect<Entry> => {
       const describeTool = backend.describeTool;
       if (describeTool === undefined || (entry.tool as AppTool & PerTool).perTool !== true)
@@ -1889,6 +1902,7 @@ function catalog(
       call,
       described,
       describedAlone,
+      describedWhole,
       full,
       searchable,
       report: { lost, unlinked: reportUnlinked } satisfies Report,
@@ -3018,4 +3032,9 @@ export const describeCatalog = (backend: McpBackend<Error>, input: typeof Descri
       const unavailableApps = discovered.unavailableApps();
       return unavailableApps.length === 0 ? value : { ...value, unavailableApps };
     }),
+  );
+
+export const listedTools = (backend: McpBackend<Error>, apps: ReadonlyArray<string> | "all") =>
+  readCatalog(backend, (discovered) => discovered.describedWhole(apps)).pipe(
+    Effect.map(({ value }) => value),
   );

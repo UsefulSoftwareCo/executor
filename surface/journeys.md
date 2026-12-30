@@ -12,7 +12,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 | `self-host-api` | 30        | 20             | 6       | 4       |
 | `desktop`       | 39        | 0              | 5       | 34      |
 | `cli`           | 85        | 62             | 13      | 10      |
-| `mcp`           | 34        | 26             | 2       | 6       |
+| `mcp`           | 35        | 26             | 3       | 6       |
 | `docs`          | 4         | 0              | 0       | 4       |
 | `marketing`     | 11        | 0              | 1       | 10      |
 
@@ -886,6 +886,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `tools.find-and-call/call-service-refusal` (fails): none
 - `tools.find-and-call/describe` (works): journey `find-and-call.describe-mcp`
 - `tools.find-and-call/describe-unknown-path` (refuses): journey `find-and-call.describe-mcp`
+- `tools.find-and-call/imported-ui` (works): blocked: No journey driver is an MCP Apps host that renders a tool's page. The mcp-imported-ui invariants cover the list, calls and page reads.
 - `tools.find-and-call/local-stdio` (works): none
 - `tools.find-and-call/request-too-large` (refuses): none
 - `tools.find-and-call/search-by-words` (works): journey `find-and-call.search-mcp`

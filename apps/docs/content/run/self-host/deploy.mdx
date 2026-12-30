@@ -98,6 +98,7 @@ New-format apps (apps whose `package.json` depends on `apps` 2 or later) are off
 | `EXECUTOR_APP_WORKER_IDLE_SECONDS` | `300` | Unload an idle Worker after this many seconds even below the target (`0` keeps idle Workers loaded until the target is exceeded). |
 | `EXECUTOR_MCP_CLIENTS` | `512` | Maximum kept MCP client handlers in memory. Idle client handlers expire after 30 minutes (on a one-minute sweep). When full, the least-recently-used eligible idle client handler is evicted — discarded protocol sessions receive `404` and must re-initialize. Active calls and paused approvals are not evicted (`503` with `Retry-After: 1` when no eligible idle handler can be evicted). |
 | `EXECUTOR_MCP_CLIENTS_PER_USER` | `256` | Maximum kept MCP client handlers one member can hold before their own least-recently-used eligible idle handler is evicted. |
+| `EXECUTOR_MCP_UI_UNLISTED_APPS` | unset | App slugs, separated by commas, whose UI tools MCP Apps clients do not get in their tool list. Their tools stay available through `search`, `describe`, `call` and `execute`. |
 | `EXECUTOR_ENVIRONMENT` | `self-host` | Environment label for this instance. |
 | `EXECUTOR_CATALOG_URL` | `https://catalog.executor.sh/index.json` | Official app catalog feed; set to `off` for air-gapped instances to list only the built-in Executor app (independent of other outbound calls). |
 | `EXECUTOR_REGISTRY_URL` | `https://api.executor.sh` | Public app registry origin. |

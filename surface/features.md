@@ -19,7 +19,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## Counts
 
 - features: 74
-- behaviors: 426
+- behaviors: 427
 - features on `local-web`: 35
 - features on `cloud-web`: 55
 - features on `self-host-web`: 49
@@ -2845,6 +2845,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `app-tool-inputs` works: When a connection gives each app its own tool, that tool names its operations' fields. For an app that takes an account on each call, it says where the account goes and lists the linked accounts.
 - behavior `app-tool-inputs` proof: A call built only from the listed tool runs without a refused attempt first.
 - behavior `app-tool-inputs` only on: `mcp`
+- behavior `imported-ui` works: A client that shows MCP Apps lists the UI tools of imported MCP servers under their own names and shows their pages. Other clients list the same tools as before.
+- behavior `imported-ui` proof: Calling a listed UI tool shows the server's page with the call's result.
+- behavior `imported-ui` only on: `mcp`
 - behavior `describe-unknown-path` refuses: describe lists unknown paths as missing, with the closest paths.
 - behavior `describe-unknown-path` proof: No signature is returned for a missing path.
 - behavior `describe-unknown-path` only on: `mcp`, `cli`

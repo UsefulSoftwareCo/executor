@@ -180,6 +180,7 @@ tests(declarations, {
               list: Effect.die("not listed"),
               call: (_name, structuredContent) =>
                 Effect.succeed({ content: [], structuredContent }),
+              read: () => Effect.die("not read"),
             },
             { name: "greet", inputSchema: document, outputSchema: document },
           );

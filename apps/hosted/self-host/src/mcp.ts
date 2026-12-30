@@ -38,12 +38,21 @@ const idleMillis = Duration.toMillis(Duration.minutes(30));
 class McpClientsFull extends Schema.TaggedError<McpClientsFull>()("McpClientsFull", {}) {}
 
 export const selfHostMcp = Effect.gen(function* () {
-  const limits = yield* Schema.decodeUnknownEffect(McpLimits)({
-    ...defaultMcpLimits,
-    timeoutMs: yield* Config.Number("EXECUTOR_MCP_TIMEOUT_MS").pipe(
-      Config.withDefault(defaultMcpLimits.timeoutMs),
-    ),
-  });
+  const unlistedUiApps = yield* Config.String("EXECUTOR_MCP_UI_UNLISTED_APPS").pipe(
+    Config.withDefault(""),
+  );
+  const limits = {
+    ...(yield* Schema.decodeUnknownEffect(McpLimits)({
+      ...defaultMcpLimits,
+      timeoutMs: yield* Config.Number("EXECUTOR_MCP_TIMEOUT_MS").pipe(
+        Config.withDefault(defaultMcpLimits.timeoutMs),
+      ),
+    })),
+    unlistedUiApps: unlistedUiApps
+      .split(",")
+      .map((slug) => slug.trim())
+      .filter((slug) => slug !== ""),
+  };
   const bound = yield* mcpClientLimits;
   const appsHost = yield* appsPlatformOn;
   const build = Effect.map(

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Any resource the server holds can be read with the account, not only the pages its tools name."
+}

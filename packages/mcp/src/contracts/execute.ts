@@ -327,7 +327,8 @@ export const ResumeToolInput = Schema.Struct({
 });
 export const resumeResponseMissing =
   "resume needs response, the user's answer: {action: 'accept', content: {...}}, {action: 'decline'} or {action: 'cancel'}. Nothing was answered or run.";
-export const ExecutionResultMeta = { "anthropic/maxResultSizeChars": 500_000 };
+export const ModelOnlyMeta = { ui: { visibility: ["model"] } };
+export const ExecutionResultMeta = { "anthropic/maxResultSizeChars": 500_000, ...ModelOnlyMeta };
 
 export const ResumeTool = McpTool.make("resume", {
   description:
@@ -470,6 +471,7 @@ export interface ResultLimits {
 export type McpLimits = typeof McpLimits.Type & {
   readonly results?: ResultLimits;
   readonly keepsAlive?: boolean;
+  readonly unlistedUiApps?: ReadonlyArray<string>;
 };
 export const defaultMcpLimits: McpLimits = {
   timeoutMs: 5 * 60_000,
@@ -514,6 +516,7 @@ export const SearchTool = McpTool.make("search", {
   success: SearchToolResult,
   failure: CatalogUnavailable,
 })
+  .annotate(McpTool.Meta, ModelOnlyMeta)
   .annotate(McpTool.Strict, true)
   .annotate(McpTool.Readonly, true)
   .annotate(McpTool.Destructive, false);
@@ -524,6 +527,7 @@ export const DescribeTool = McpTool.make("describe", {
   success: DescribeToolResult,
   failure: CatalogUnavailable,
 })
+  .annotate(McpTool.Meta, ModelOnlyMeta)
   .annotate(McpTool.Readonly, true)
   .annotate(McpTool.Destructive, false);
 

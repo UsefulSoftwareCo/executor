@@ -1,0 +1,13 @@
+diff --git a/packages/mcp/src/implementation/execute.ts b/packages/mcp/src/implementation/execute.ts
+index f1512ea..83d1a26 100644
+--- a/packages/mcp/src/implementation/execute.ts
++++ b/packages/mcp/src/implementation/execute.ts
+@@ -1870,7 +1870,7 @@ function catalog(
+       Effect.gen(function* () {
+         keepsDefinitions = true;
+         return yield* Effect.forEach(
+-          yield* described(names, withTools, loadForProgram),
++          yield* described(names),
+           definition,
+         );
+       });

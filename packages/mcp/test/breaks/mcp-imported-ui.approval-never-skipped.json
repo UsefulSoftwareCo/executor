@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A UI tool that needs approval runs without the user's answer."
+}

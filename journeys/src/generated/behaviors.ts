@@ -414,6 +414,7 @@ export const behaviorIds = [
   "tools.find-and-call/call-service-refusal",
   "tools.find-and-call/describe",
   "tools.find-and-call/describe-unknown-path",
+  "tools.find-and-call/imported-ui",
   "tools.find-and-call/local-stdio",
   "tools.find-and-call/outbound-websocket",
   "tools.find-and-call/request-too-large",

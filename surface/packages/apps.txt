@@ -4722,6 +4722,12 @@ apps/contracts  maxInputProblems  const
 apps/contracts  maxInputProblems  value: 10
 apps/contracts  maxUpstreamMessageLength  const
 apps/contracts  maxUpstreamMessageLength  value: 1024
+apps/contracts  mcpUiExtension  const
+apps/contracts  mcpUiExtension  value: "io.modelcontextprotocol/ui"
+apps/contracts  mcpUiMimeType  const
+apps/contracts  mcpUiMimeType  value: "text/html;profile=mcp-app"
+apps/contracts  mcpUiResourceTool  const
+apps/contracts  mcpUiResourceTool  value: "resources/read"
 apps/contracts  minimumIntervalMilliseconds  const
 apps/contracts  minimumIntervalMilliseconds  value: 60000
 apps/contracts  networkRefusalHeader  const
@@ -5023,6 +5029,7 @@ apps/mcp/effect  mcpClientEffect{1}.list{1}.server{1}.version?: string | undefin
 apps/mcp/effect  mcpClientEffect{1}.list{1}.server{1}.websiteUrl?: string | undefined
 apps/mcp/effect  mcpClientEffect{1}.list{1}.tools: Array<{1}>
 apps/mcp/effect  mcpClientEffect{1}.list{1}.tools{1}: same shape as apps  McpTool  extends{1}
+apps/mcp/effect  mcpClientEffect{1}.read: (uri: string) => Effect<typeof openapiBinaryResultSchema, McpError | NetworkRefused | ProviderError, never>
 apps/mcp/effect  mcpHealthEffect  const
 apps/mcp/effect  mcpHealthEffect  signature: (check: McpHealthCheck, options: McpHealthOptions) => Effect<void, McpCredentialsUnverified | McpError | NetworkRefused | ProviderError, never>
 apps/mcp/effect  mcpToolsEffect  const

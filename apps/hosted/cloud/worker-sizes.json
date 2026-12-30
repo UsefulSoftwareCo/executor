@@ -65,8 +65,8 @@
     "why": "About 47.2 KB from changes merged since the last record, then 4.4 KB for reading an organization's apps together in skills/list, which sends about a sixth of the statements for eleven apps"
   },
   "mcp-server-apps": {
-    "bytes": 2834851,
-    "staticBytes": 2696776,
-    "why": "About 48.3 KB from changes merged since the last record, then 2.8 KB for reading ahead in an All tools list, which answers a list over 20 apps in about a quarter of the time"
+    "bytes": 2883811,
+    "staticBytes": 2747277,
+    "why": "About 41.4 KB from changes merged since the last record, then 9.1 KB for listing the UI tools of imported MCP servers, running calls from their views and serving their pages"
   }
 }

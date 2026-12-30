@@ -43,6 +43,7 @@ import { decodeSkillsInput, skills } from "./skills.ts";
 import { skillCatalog } from "./skill-catalog.ts";
 import { eventsHandler } from "./events.ts";
 import { withOperationSpan } from "./telemetry.ts";
+import { importedUi } from "./mcp-apps.ts";
 import { makeNativeApps } from "./native-apps.ts";
 import { type CatalogListing, CurrentCatalogListing, makeNativeCatalog } from "./native-catalog.ts";
 import {
@@ -283,6 +284,21 @@ const serveMcp = (options: McpOptions) =>
             sessionId,
           };
         });
+        const ui = importedUi(
+          options.backend,
+          executions,
+          Effect.serviceOption(HttpServerRequest.HttpServerRequest).pipe(
+            Effect.flatMap(
+              Option.match({
+                onNone: () => Effect.die("An MCP Apps request has no HTTP request"),
+                onSome: (request) =>
+                  Effect.provideService(caller, HttpServerRequest.HttpServerRequest, request),
+              }),
+            ),
+            Effect.map(({ id }) => id),
+          ),
+          options.limits.unlistedUiApps,
+        );
         const skill = (params: unknown) =>
           decodeSkillsInput(params).pipe(
             Effect.flatMap((input) =>
@@ -528,7 +544,8 @@ const serveMcp = (options: McpOptions) =>
                 );
         const answer = yield* Layer.mergeAll(
           toolkit,
-          surfaceSource(options.backend, dispatch),
+          surfaceSource(options.backend, dispatch, ui),
+          ui.pages,
           McpServer.events(eventsHandler(options.backend)),
           McpServer.skillCatalog(
             skillCatalog(options.backend, options.caller, options.permissions),

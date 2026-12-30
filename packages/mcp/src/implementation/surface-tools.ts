@@ -12,6 +12,7 @@ import {
   SearchToolResult,
 } from "../contracts/execute.ts";
 import { executionResultContent } from "../contracts/media.ts";
+import type { ImportedUi } from "./mcp-apps.ts";
 import { clientFamilyOfName, type ToolMode } from "../contracts/tool-mode.ts";
 import {
   appDetails,
@@ -175,15 +176,31 @@ const listPage = <E extends Error>(backend: McpBackend<E>, cursor: string | unde
     return { tools: page.shown.map(directTool), nextCursor: page.next };
   });
 
-export const surfaceSource = <E extends Error>(backend: McpBackend<E>, dispatch: SurfaceDispatch) =>
+export const surfaceSource = <E extends Error>(
+  backend: McpBackend<E>,
+  dispatch: SurfaceDispatch,
+  ui: ImportedUi,
+) =>
   McpServer.toolSource({
     owns: ownsName,
     listFirst: true,
-    listPage: (cursor) => listPage(backend, cursor),
+    listPage: (cursor) =>
+      Effect.gen(function* () {
+        const page = yield* listPage(backend, cursor);
+        if (cursor !== undefined) return page;
+        const shown = new Set(page.tools.map((tool) => tool.name));
+        return {
+          ...page,
+          tools: [...page.tools, ...(yield* ui.list).filter((tool) => !shown.has(tool.name))],
+        };
+      }),
     call: (name, payload) =>
       Effect.gen(function* () {
         const resolved = yield* resolveExposed(backend, name);
-        if (resolved === undefined) return yield* new Cause.NoSuchElementError();
+        if (resolved === undefined) {
+          const answered = yield* ui.call(name, payload);
+          return answered === undefined ? yield* new Cause.NoSuchElementError() : answered;
+        }
         const input = yield* decodeInput(payload).pipe(
           Effect.mapError((error) => new McpSchema.InvalidParams({ message: error.message })),
         );

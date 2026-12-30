@@ -1,0 +1,13 @@
+diff --git a/packages/apps/src/implementation/mcp-catalog.ts b/packages/apps/src/implementation/mcp-catalog.ts
+index e77fe9d..68747ec 100644
+--- a/packages/apps/src/implementation/mcp-catalog.ts
++++ b/packages/apps/src/implementation/mcp-catalog.ts
+@@ -216,7 +216,7 @@ export const mcpCatalog = (options: McpCatalogOptions, kinds: OperationKinds) =>
+                   Effect.mapError(() => new McpError({ phase: "call", reason: "invalid_input" })),
+                 );
+                 const tools = yield* catalog.list();
+-                if (!tools.some((tool) => uiResourceOf(tool) === uri))
++                if (tools.length === 0)
+                   return yield* new McpError({ phase: "call", reason: "invalid_input" });
+                 return yield* client.read(uri);
+               }),

@@ -12,7 +12,9 @@ export const nativeToolName = (slug: string, tool: string) => `${slug}.${tool}`;
 export const nativePageUri = (slug: string, uri: string) =>
   `ui://${slug}/${encodeURIComponent(uri)}`;
 
-const pageOf = (uri: string): { readonly slug: string; readonly uri: string } | undefined => {
+export const pageOf = (
+  uri: string,
+): { readonly slug: string; readonly uri: string } | undefined => {
   const match = /^ui:\/\/([^/]+)\/(.+)$/u.exec(uri);
   if (match === null) return undefined;
   const original = Option.getOrUndefined(Option.liftThrowable(decodeURIComponent)(match[2] ?? ""));

@@ -17,14 +17,14 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | `apps`          | 64        | 6    | 48           | 3         | 7       |
 | `publishing`    | 41        | 3    | 10           | 11        | 17      |
 | `accounts`      | 43        | 0    | 30           | 1         | 12      |
-| `tools`         | 37        | 3    | 25           | 8         | 1       |
+| `tools`         | 38        | 3    | 25           | 8         | 2       |
 | `skills`        | 12        | 2    | 9            | 0         | 1       |
 | `automation`    | 28        | 0    | 22           | 3         | 3       |
 | `approvals`     | 14        | 0    | 11           | 1         | 2       |
 | `connections`   | 22        | 0    | 17           | 0         | 5       |
 | `activity`      | 9         | 0    | 7            | 0         | 2       |
 | `desktop`       | 37        | 0    | 0            | 0         | 37      |
-| all             | 426       | 15   | 249          | 37        | 125     |
+| all             | 427       | 15   | 249          | 37        | 126     |
 
 ## Entrypoints
 
@@ -78,6 +78,13 @@ The only tests that reach code without a public surface. Each states a rule over
 - `cloud-sign-in-library-shared-once-started` in `apps/hosted/cloud/test/auth-start.test.ts`: Requests share the sign-in library only once it has started. No surface shows it: When the library has started is internal to a server. The test runs the library in Cloudflare's own runtime with Cloud's settings.
 - `cloud-mcp-half-sent-requests-stop-at-the-gateway` in `apps/hosted/cloud/test/client-left.test.ts`: When an MCP client leaves before it has sent its whole request, Cloud stops there: the session never receives it, and it is traced as 499 with when the client left. No surface shows it: The client has gone, so no surface receives the answer. It shows only in Cloud's own traces and error reports.
 - `cloud-mcp-session-failures-stay-errors` in `apps/hosted/cloud/test/client-left.test.ts`: An MCP request whose client leaves while the session works is traced as 499 with when the client left. A session that fails is still an error, whether or not the client is still there. No surface shows it: A client that has gone receives no answer, so the difference shows only in Cloud's own traces and error reports.
+- `mcp-imported-ui-opt-in` in `packages/mcp/test/imported-ui.test.ts`: Imported MCP servers' UI tools and pages are served only to a client that declares MCP Apps or sends X-Executor-MCP-Apps, and only pages a tool names can be read. No surface shows it: A journey cannot count the reads that reach an imported server for a client that did not opt in.
+- `mcp-imported-ui-account` in `packages/mcp/test/imported-ui.test.ts`: A view's calls and page reads without an account use the account that caller last used with the app. No surface shows it: A journey cannot see which account a page read without one reached the server with.
+- `mcp-imported-ui-account-refused` in `packages/mcp/test/imported-ui.test.ts`: A UI call or page read never runs with another account because the one it names, or the one its view was opened with, is linked but unavailable. No surface shows it: A journey cannot make one linked account's tools fail to load between two calls of a view.
+- `mcp-imported-ui-approval` in `packages/mcp/test/imported-ui.test.ts`: A UI tool that needs approval runs only after the user's answer, in every approval mode. No surface shows it: A journey cannot hold a client without elicitation in each approval mode and count the calls that ran.
+- `mcp-imported-ui-complete` in `packages/mcp/test/imported-ui.test.ts`: A tool list for an MCP Apps client waits for apps that are still listing their tools, or is an error, because a client keeps the list for its whole session. No surface shows it: A journey cannot hold one app's tools back for longer than an app may take.
+- `mcp-imported-ui-unlisted-apps` in `packages/mcp/test/imported-ui.test.ts`: An app the host leaves out of the UI tool list stays available through call. No surface shows it: The setting is read when the server starts, so a journey cannot compare both.
+- `mcp-router-ui-resources` in `packages/apps/test/mcp-ui-resources.test.ts`: An MCP router reads a ui:// resource only when one of the server's tools names it, and tells the server Executor supports MCP Apps. No surface shows it: A journey cannot see a read that Executor refuses before it reaches the server.
 - `mcp-skill-listings-overlap-per-caller` in `packages/mcp/test/skill-listings.test.ts`: Concurrent MCP skills/list requests for an app version load each caller's own skills. Sessions of the same caller share the in-flight load and a later listing starts a fresh load. No surface shows it: A journey cannot hold an app's skill load open while several callers list skills on one server or count how many times the backend loads the skills.
 - `mcp-skill-listings-independent-deadlines` in `packages/mcp/test/skill-listings.test.ts`: Each skills/list request waits up to five seconds for a running load. When one request times out, another request from the same caller can still use that load until its own deadline. No surface shows it: A journey cannot hold a skill load open across the first request's deadline and release it at a controlled time before the second session's deadline.
 - `mcp-truncated-text-valid-unicode` in `packages/mcp/test/truncated-text.test.ts`: Text the MCP surface shortens to a limit, such as a direct tool's description, a search result's summary or an error message, ends in … after whole characters only: a cut that would fall between the two halves of a surrogate pair drops the whole character, so the text stays valid Unicode. No surface shows it: Surface apps describe their tools in short ASCII text; only a description longer than the limit with an emoji or other astral character at the cut shows a split pair.
@@ -1253,6 +1260,7 @@ The green result stands on 8 known defects. A test answers each one's smallest c
 - `tools.find-and-call/search-pages` (works; cli, mcp): journey `find-and-call.search-cli (cli)`, `find-and-call.search-mcp (mcp)`
 - `tools.find-and-call/describe` (works; cli, mcp): journey `find-and-call.describe-cli (cli)`, `find-and-call.describe-mcp (mcp)`; test `local-mcp-discovery.describes-json-text-inputs`, `local-mcp-discovery.shows-router-descriptions`
 - `tools.find-and-call/app-tool-inputs` (works; mcp): test `local-router-account-input.app-tool-describes-the-account-to-choose`
+- `tools.find-and-call/imported-ui` (works; mcp): neither
 - `tools.find-and-call/describe-unknown-path` (refuses; cli, mcp): journey `find-and-call.describe-cli (cli)`, `find-and-call.describe-mcp (mcp)`
 - `tools.find-and-call/call` (works; cli, mcp): journey `find-and-call.call-cli (cli)`, `find-and-call.call-mcp (mcp)`
 - `tools.find-and-call/call-rejected-input` (refuses; mcp): test `local-tool-results.rejected-input`
