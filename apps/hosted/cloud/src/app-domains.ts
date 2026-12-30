@@ -58,6 +58,9 @@ const stepTimeout = "60 seconds";
 
 const inventoryTimeout = "5 minutes";
 
+// external: Cloudflare ends a Durable Object alarm after 30 seconds of CPU time unless the Worker sets its own limit.
+const workerLimits = { cpuMs: 120_000 };
+
 const makeAppDomainCoordinator = Effect.gen(function* () {
   const identity = yield* workerIdentity;
   const base = yield* cloudAppUiBase.pipe(Effect.orDie);
@@ -259,6 +262,7 @@ export default AppDomainController.make(
       ...(yield* cloudObservability),
       workersDev: false,
       compatibility: { date: "2026-09-08", flags: ["nodejs_compat", "no_brotli_content_encoding"] },
+      limits: workerLimits,
       env: {
         ...(yield* telemetryBindings("AppDomainController")),
         ...(yield* identityBindings("AppDomainController")),
