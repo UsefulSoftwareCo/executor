@@ -2,6 +2,7 @@ import { expect } from "@effect/vitest";
 import { property, tests } from "@executor-js/lab";
 import { Effect } from "effect";
 import { organizationWithWebhooks } from "../testing/organization-removal.ts";
+import { refusedRemovalInput, removalFrom } from "../testing/organization-removal-services.ts";
 import declarations from "./organization-removal.verifies.ts";
 
 tests(declarations, {
@@ -21,6 +22,28 @@ tests(declarations, {
           removed: "Success",
           apps: 0,
         });
+      }),
+    { runs: 1 },
+  ),
+  "an-operator-can-have-nothing-sent": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const organization = "org_here";
+        expect(yield* removalFrom({ organization }, { liveWebhook: false })).toEqual({
+          finished: "Success",
+          sent: ["POST /revoke"],
+          left: 0,
+          elsewhere: "signed out",
+        });
+        expect(
+          yield* removalFrom(
+            { organization, services: "send-nothing" },
+            { liveWebhook: true, stopsFirstAt: "purge-owner-store" },
+          ),
+        ).toEqual({ finished: "Success", sent: [], left: 0, elsewhere: "renewed" });
+        for (const unknown of [{ services: "none" }, { service: "send-nothing" }])
+          expect(yield* refusedRemovalInput({ organization, ...unknown })).toBe(true);
       }),
     { runs: 1 },
   ),

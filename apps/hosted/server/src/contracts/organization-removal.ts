@@ -78,6 +78,14 @@ export const OrganizationRemovalRecord = Schema.Struct({
 });
 export type OrganizationRemovalRecord = typeof OrganizationRemovalRecord.Type;
 
+export const OrganizationRemovalInput = Schema.Struct({
+  organization: OrganizationId,
+  services: Schema.optionalKey(Schema.Literal("send-nothing")),
+});
+export const decodeOrganizationRemovalInput = Schema.decodeUnknownEffect(OrganizationRemovalInput, {
+  onExcessProperty: "error",
+});
+
 export class OrganizationTombstones extends Context.Service<
   OrganizationTombstones,
   (organization: OrganizationId) => Effect.Effect<boolean, OrganizationRemovalUnavailable>

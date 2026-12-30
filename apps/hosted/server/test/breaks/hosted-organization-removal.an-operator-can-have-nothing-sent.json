@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A removal that sends nothing must not end its sign-ins at their services."
+}

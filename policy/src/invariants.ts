@@ -1287,6 +1287,13 @@ export const invariants = {
       "The removal finishes in the background after the organization can no longer be read. The test runs its steps on the real storage.",
     imports: ["../testing/organization-removal.ts"],
   },
+  "organization-removal-can-send-nothing": {
+    file: "apps/hosted/server/test/organization-removal.test.ts",
+    rule: "A removal whose run an operator starts with send-nothing erases the organization's apps, accounts, sign-ins and webhooks as every removal does, and sends no request to the services they were connected to. A run started again from the same input keeps that. Every other removal ends its sign-ins at their services. A run started with an unknown field erases nothing.",
+    whyNoSurface:
+      "No surface starts such a run: only an operator can, at the workflow engine. The test runs its steps on the real storage.",
+    imports: ["../testing/organization-removal-services.ts"],
+  },
   "hosted-background-links-carry-the-stored-provider": {
     file: "apps/hosted/server/test/background-account-links.test.ts",
     rule: "The app links and user links a hosted product gives background work name the provider each account was connected to, including one the app no longer requires, so a schedule or webhook runs on the accounts of the provider it requires now.",

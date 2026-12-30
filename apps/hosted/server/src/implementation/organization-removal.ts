@@ -3,7 +3,7 @@ import { organizationIconKey } from "./organization-icons.ts";
 import { browserOnly, requireOrganizationOwner } from "./access.ts";
 import { Effect, Schedule, Schema } from "effect";
 import { policyDatabase } from "./resource-policy.ts";
-import { StorageError, defaultWebhookLifecycleLimits } from "@executor-js/sdk/core";
+import { OwnerServices, StorageError, defaultWebhookLifecycleLimits } from "@executor-js/sdk/core";
 import { SessionAuthentication } from "../contracts/auth.ts";
 import { HostedExecutor } from "../contracts/executor.ts";
 import {
@@ -85,6 +85,10 @@ export const removeOrganizationDurably = <R = never>(
       "unregister-webhooks",
       providerRetries,
       Effect.gen(function* () {
+        if ((yield* OwnerServices) === "send-nothing")
+          return yield* Effect.logInfo("The organization's removal sends nothing to its services", {
+            organization,
+          });
         let left = 0;
         const apps = yield* executor.apps.list({ owner });
         for (const app of apps) {

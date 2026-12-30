@@ -4,6 +4,7 @@ import { Statement } from "effect/sql";
 import { pgliteLayer } from "fumadb-effect/pglite";
 import { AppSlug } from "../src/contracts/app-slug.ts";
 import type { Executor, ResourceLifecycle } from "../src/contracts/executor.ts";
+import type { OAuthOptions } from "../src/contracts/oauth.ts";
 import {
   AccountId,
   AppCodeId,
@@ -42,6 +43,8 @@ const definition = { name: "Desk", auth: { key: { type: "secrets", label: "Key",
 export const backgroundApps = (input: {
   readonly owner: string;
   readonly storage: ExecutorDatabase;
+  readonly oauth?: OAuthOptions;
+  readonly hooks?: ResourceLifecycle;
 }) =>
   Effect.gen(function* () {
     const { storage } = input;
@@ -105,6 +108,8 @@ export const backgroundApps = (input: {
       markdown: markdownRefusals,
       blobs: memoryBlobStore(),
       runtime: runtimeAdapter({} as never),
+      ...(input.oauth === undefined ? {} : { oauth: input.oauth }),
+      ...(input.hooks === undefined ? {} : { hooks: input.hooks }),
     } as never);
 
     return {
