@@ -1156,6 +1156,44 @@ export const invariants = {
       "fumadb-effect/pglite",
     ],
   },
+  "removed-organization-changes-no-seats": {
+    file: "apps/hosted/cloud/test/removed-organization-seats.test.ts",
+    rule: "A removed organization is not among those whose seats are checked, and nothing is sent to billing or recorded for it, also when it is removed while its billing is being read. Every other organization's seats are sent and recorded as before.",
+    whyNoSurface:
+      "Billing is an outside service, and a request cannot remove an organization while its billing is being read.",
+    imports: ["../testing/removed-organization-seats.ts"],
+  },
+  "suspended-owner-sets-up-no-webhook": {
+    file: "packages/sdk/test/webhook-source-suspension.test.ts",
+    rule: "While its owner is suspended, a webhook source waiting to be set up is left as it is, and does not keep another owner's source from being set up or tried again, even when it waited longer and fills the sweep. It is set up once the suspension ends.",
+    whyNoSurface:
+      "Which waiting sources a sweep takes, and in which order, shows only inside the sweep; a request cannot fill one with a suspended owner's sources.",
+    imports: [
+      "../src/contracts/app-slug.ts",
+      "../src/contracts/shared.ts",
+      "../src/implementation/database.ts",
+      "../src/implementation/host-crypto.ts",
+      "../src/implementation/storage.ts",
+      "../src/implementation/webhook-sources.ts",
+      "fumadb-effect/pglite",
+    ],
+  },
+  "suspended-owner-starts-no-run": {
+    file: "packages/sdk/test/scheduled-run-suspension.test.ts",
+    rule: "While its owner is suspended, a due schedule runs nothing and records no run, also when the suspension begins as the run is claimed. The schedule stays enabled with its next occurrence ahead, and runs again once the suspension ends. A run whose approval was just answered is cancelled without calling its tool. When the host cannot tell, nothing runs and the work stays due.",
+    whyNoSurface:
+      "A request cannot begin a suspension at the moment a run is claimed, or make the host's answer unreadable.",
+    imports: [
+      "../src/contracts/app-slug.ts",
+      "../src/contracts/schedules.ts",
+      "../src/contracts/shared.ts",
+      "../src/implementation/database.ts",
+      "../src/implementation/host-crypto.ts",
+      "../src/implementation/schedules.ts",
+      "../src/implementation/storage.ts",
+      "fumadb-effect/pglite",
+    ],
+  },
   "scheduled-run-outlives-its-coordinator": {
     file: "packages/sdk/test/scheduled-run-leases.test.ts",
     rule: "A run executing under a lease stays running, and is never executed twice, however often a new coordinator recovers its runner. The executor renews the lease, and the next wake is no later than its end. A run whose executor stops renewing ends once the lease has passed: as RunnerStoppedBeforeStart and due again once if its tool was not called, otherwise as RunnerStopped and never repeated.",

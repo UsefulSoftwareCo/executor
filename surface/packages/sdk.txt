@@ -7136,6 +7136,7 @@
 @executor-js/sdk  ScheduledRunOptions.authorize: (target: ScheduleAuthority) => Effect<void, Error, never>
 @executor-js/sdk  ScheduledRunOptions.lease?: RunLease | undefined
 @executor-js/sdk  ScheduledRunOptions.runner: string
+@executor-js/sdk  ScheduledRunOptions.suspended?: (owner: string & Brand<"OwnerId">) => Effect<boolean, StorageError, never> | undefined
 @executor-js/sdk  ScheduledRunStatus  const
 @executor-js/sdk  ScheduledRunStatus  value: Literals<readonly ["running", "awaiting-approval", "ready", "succeeded", "failed", "denied", "cancelled", "expired", "interrupted"]>
 @executor-js/sdk  ScheduledRunsQuery  const
@@ -8288,7 +8289,7 @@
 @executor-js/sdk  WebhookSourceConfig  const
 @executor-js/sdk  WebhookSourceConfig  value: $Record<NonEmptyString, Codec<Json, Json, never, never>>
 @executor-js/sdk  WebhookSourceDispatcher  interface
-@executor-js/sdk  WebhookSourceDispatcher.tick: (limit: number) => Effect<boolean, StorageError, never>
+@executor-js/sdk  WebhookSourceDispatcher.tick: (limit: number, suspended?: (owner: string & Brand<"OwnerId">) => Effect<boolean, StorageError, never> | undefined) => Effect<boolean, StorageError, never>
 @executor-js/sdk  WebhookSourceFields  const
 @executor-js/sdk  WebhookSourceFields  value: Struct<{1}>
 @executor-js/sdk  WebhookSourceFields  value{1}.account: brand<String, "acc">
