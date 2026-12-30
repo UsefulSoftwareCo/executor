@@ -65,6 +65,7 @@ export class SelfHostFailed extends Schema.TaggedError<SelfHostFailed>()("SelfHo
 }
 
 const ready = /Executor is ready at /u;
+const readyOrRefused = /Executor is ready at |Executor did not start/u;
 
 const docker = (step: SelfHostFailed["step"], args: ReadonlyArray<string>) =>
   Effect.scoped(
@@ -295,6 +296,7 @@ export interface SelfHostInstance {
   readonly network: string;
   readonly npmRegistry: string | undefined;
   readonly readyMs: number;
+  readonly healthy: Effect.Effect<boolean>;
   readonly halt: Effect.Effect<void, SelfHostFailed>;
   readonly stop: Effect.Effect<void>;
 }
@@ -546,6 +548,8 @@ export const startSelfHost = <E = never, R = never>(options: {
   readonly npmRegistry?: NpmRegistryOptions;
   readonly besides?: ReadonlyArray<BesideLauncher<E, R>>;
   readonly trustLabAsProxy?: boolean;
+  readonly mounts?: ReadonlyArray<readonly [volume: string, at: string]>;
+  readonly mayRefuse?: boolean;
 }) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -632,6 +636,7 @@ export const startSelfHost = <E = never, R = never>(options: {
         network,
         "--volume",
         `${volume}:/app/data`,
+        ...(options.mounts ?? []).flatMap(([from, at]) => ["--volume", `${from}:${at}`]),
         "--stop-timeout",
         String(scaled(selfHostDefaults.stopWithinSeconds)),
         ...Object.entries(environment).flatMap(([key, value]) => ["--env", `${key}=${value}`]),
@@ -681,7 +686,9 @@ export const startSelfHost = <E = never, R = never>(options: {
             .pipe(
               Effect.ignore,
               Effect.andThen(
-                ready.test(line) ? Deferred.succeed(announced, undefined) : Effect.void,
+                (options.mayRefuse === true ? readyOrRefused : ready).test(line)
+                  ? Deferred.succeed(announced, undefined)
+                  : Effect.void,
               ),
             ),
         ),
@@ -727,6 +734,10 @@ export const startSelfHost = <E = never, R = never>(options: {
       network,
       npmRegistry: registry,
       readyMs: (yield* Clock.currentTimeMillis) - begin,
+      healthy: docker("ready", ["exec", container, "executor-host", "health"]).pipe(
+        Effect.isSuccess,
+        Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+      ),
       halt: docker("run", [
         "stop",
         "--time",
@@ -738,4 +749,48 @@ export const startSelfHost = <E = never, R = never>(options: {
       ),
       stop,
     } satisfies SelfHostInstance;
+  });
+
+const executor1Files = {
+  stopped: `printf 'SQLite format 3\\0%s' 'CREATE TABLE "private_executor_selfhost_settings"' > data.db`,
+  killed: `printf 'SQLite format 3\\0' > data.db && printf '\\0%s' 'CREATE TABLE "private_executor_selfhost_settings"' > data.db-wal && : > data.db-shm`,
+} as const;
+
+export type Executor1State = keyof typeof executor1Files;
+
+export const executor1Volume = (state: Executor1State) =>
+  Effect.gen(function* () {
+    const volume = `executor-lab-${randomBytes(6).toString("hex")}`;
+    yield* Effect.acquireRelease(
+      docker("volume", ["volume", "create", "--label", selfHostDefaults.label, volume]),
+      () => docker("volume", ["volume", "rm", volume]).pipe(Effect.ignore),
+    );
+    const inVolume = (script: string, access: "ro" | "rw") =>
+      docker("volume", [
+        "run",
+        "--rm",
+        "--network",
+        "none",
+        "--label",
+        selfHostDefaults.label,
+        "--workdir",
+        "/data",
+        "--volume",
+        `${volume}:/data:${access}`,
+        selfHostDefaults.copyImage,
+        "sh",
+        "-ec",
+        script,
+      ]);
+    yield* inVolume(
+      `${executor1Files[state]}; echo made-up > secret.key; echo made-up > auth-secret.key; chmod 600 *.key; chown -R 65532:65532 .; chmod 755 .`,
+      "rw",
+    );
+    return {
+      volume,
+      contents: inVolume(
+        "find . -exec stat -c '%n %u:%g %a %Y %Z' {} + | sort; find . -type f -exec sha256sum {} + | sort",
+        "ro",
+      ),
+    };
   });
