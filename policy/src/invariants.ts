@@ -4217,6 +4217,13 @@ export const invariants = {
       "A different fetch reaches the call only in a runtime that already provides one for something else (Cloud's telemetry, billing and analytics); the hosted surface's server provides none, so its tool calls pass either way.",
     imports: ["../src/node/control-plane.ts", "../src/node/host-client.ts", "effect/ai"],
   },
+  "apps-host-says-the-stated-reason": {
+    file: "packages/apps-host/test/stated-reason.test.ts",
+    rule: "When a tool of a new-format app fails with the generic text of an internal error and its framework states a reason beside it with this call's own id, the agent is told that reason, and a tool that is not read-only still warns that it may have changed data. Any other text of the app stands as it is.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test reads the answers with the function every host's gateway uses.",
+    imports: ["../src/node/gateway.ts", "../../apps-next/src/internal/defects.ts"],
+  },
   "app-management-comparison-never-costs-a-deploy": {
     file: "packages/app-management/test/deploy-source-warnings.test.ts",
     rule: "Comparing a deployed version with the saved and running source never fails a deploy and holds a finished deploy back by at most two seconds; when it cannot be done, the answer says that nothing was compared.",

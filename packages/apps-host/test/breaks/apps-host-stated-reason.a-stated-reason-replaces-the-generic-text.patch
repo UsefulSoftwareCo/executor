@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/gateway.ts b/packages/apps-host/src/node/gateway.ts
+--- a/packages/apps-host/src/node/gateway.ts
++++ b/packages/apps-host/src/node/gateway.ts
+@@ -387,7 +387,7 @@ const REASON_META = "io.executor/reason";
+ 
+ const statedReason = (result: McpCallResult, invocation: string) => {
+   const stated = objectOf(objectOf(result._meta)?.[REASON_META]);
+-  const message = stated?.invocation === invocation ? stated.message : undefined;
++  const message = stated?.invocation === "" ? stated.message : undefined;
+   return typeof message === "string" && message.trim() !== "" ? message : undefined;
+ };
+ 

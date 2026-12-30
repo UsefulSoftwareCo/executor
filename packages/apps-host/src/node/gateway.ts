@@ -383,7 +383,15 @@ const declaredFailureOf = (result: McpCallResult, failure: AppFailure) => {
   };
 };
 
-const appFailureOf = (result: McpCallResult): AppFailure => {
+const REASON_META = "io.executor/reason";
+
+const statedReason = (result: McpCallResult, invocation: string) => {
+  const stated = objectOf(objectOf(result._meta)?.[REASON_META]);
+  const message = stated?.invocation === invocation ? stated.message : undefined;
+  return typeof message === "string" && message.trim() !== "" ? message : undefined;
+};
+
+const appFailureOf = (result: McpCallResult, invocation: string): AppFailure => {
   const text = result.content
     .flatMap((part) => {
       const block = objectOf(part);
@@ -411,7 +419,9 @@ const appFailureOf = (result: McpCallResult): AppFailure => {
       ? parsed.message
       : typeof parsed?._tag === "string"
         ? "declared by the tool"
-        : text
+        : text.trim() === INTERNAL_TOOL_ERROR
+          ? (statedReason(result, invocation) ?? text)
+          : text
     ).slice(0, 2_000),
     ...(Object.keys(fields).length === 0 ? {} : { fields }),
   };
@@ -421,6 +431,19 @@ const appFailureOf = (result: McpCallResult): AppFailure => {
         ({ source: "app", errorName: "Error", message: candidate.message }) as AppFailure,
     ),
   );
+};
+
+export const toolErrorOf = (result: McpCallResult, readOnly: boolean, invocation: string) => {
+  const failure = appFailureOf(result, invocation);
+  const declared = declaredFailureOf(result, failure);
+  return {
+    reason: declared === undefined ? appFailureText(failure) : declared.message,
+    failure,
+    ...(declared === undefined ? {} : { response: declared }),
+    ...(!readOnly && declared === undefined && failure.source === "app"
+      ? { mayHaveWritten: true as const }
+      : {}),
+  };
 };
 
 const approvalInvocation = (
@@ -1564,19 +1587,12 @@ export const appsHostBackend = <E extends Error>(
       }
       if (result === undefined) return yield* failed("The tool kept asking questions.");
       if (result.isError === true) {
-        const failure = appFailureOf(result);
-        const declared = declaredFailureOf(result, failure);
         return yield* newFormatFailure(
           new ToolCallFailed({
             app: input.app,
             version,
             tool: input.tool,
-            reason: declared === undefined ? appFailureText(failure) : declared.message,
-            failure,
-            ...(declared === undefined ? {} : { response: declared }),
-            ...(!tool.readOnly && declared === undefined && failure.source === "app"
-              ? { mayHaveWritten: true as const }
-              : {}),
+            ...toolErrorOf(result, tool.readOnly, callKey),
           }),
         );
       }

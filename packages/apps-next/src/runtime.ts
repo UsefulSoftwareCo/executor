@@ -1575,7 +1575,13 @@ class Invocation {
       if (cause instanceof StartFailed) return failureResponse(forCaller(request, cause.failure));
       throw cause;
     }
-    return Defects.withRedactedFailure(request, response, firstResponseBy(request), slot);
+    const until = firstResponseBy(request);
+    return Defects.withRedactedFailure(
+      request,
+      await Defects.withReason(request, response, until, slot),
+      until,
+      slot,
+    );
   }
 
   /**
