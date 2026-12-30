@@ -22,14 +22,13 @@ import { setQuickJSModule } from "@executor-js/runtime-quickjs";
 // `makeQuickJsExecutor()` reuse it. Preloaded once per isolate.
 // ---------------------------------------------------------------------------
 
-let preloaded: Promise<void> | null = null;
+let preloaded = false;
 
-export const preloadQuickJs = (): Promise<void> => {
-  if (!preloaded) {
-    const variant = newVariant(baseVariant, { wasmModule });
-    preloaded = newQuickJSWASMModuleFromVariant(variant).then((mod) => {
-      setQuickJSModule(mod);
-    });
-  }
-  return preloaded;
+export const preloadQuickJs = async (): Promise<void> => {
+  if (preloaded) return;
+  const variant = newVariant(baseVariant, { wasmModule });
+  const mod = await newQuickJSWASMModuleFromVariant(variant);
+  if (preloaded) return;
+  setQuickJSModule(mod);
+  preloaded = true;
 };

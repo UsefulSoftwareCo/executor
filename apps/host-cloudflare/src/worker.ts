@@ -22,12 +22,19 @@ let handlerPromise: Promise<{
   readonly mcp: (request: Request, env: CloudflareEnv, ctx: ExecutionContext) => Promise<Response>;
 }> | null = null;
 
-const resolveHandler = (env: CloudflareEnv) => {
+const resolveHandler = (env: CloudflareEnv, ctx: ExecutionContext) => {
   if (!handlerPromise) {
-    handlerPromise = makeCloudflareApp(env).then(({ toWebHandler, mcpAgentHandler }) => ({
+    const pending = makeCloudflareApp(env).then(({ toWebHandler, mcpAgentHandler }) => ({
       app: toWebHandler().handler,
       mcp: mcpAgentHandler,
     }));
+    handlerPromise = pending;
+    ctx.waitUntil(
+      // oxlint-disable-next-line executor/no-promise-catch -- boundary: the Worker entry caches a plain Promise; the caller still receives the rejection
+      pending.catch(() => {
+        if (handlerPromise === pending) handlerPromise = null;
+      }),
+    );
   }
   return handlerPromise;
 };
@@ -48,7 +55,7 @@ export default {
       return accessConfigErrorResponse(missingAccessVars);
     }
 
-    const serve = await resolveHandler(env);
+    const serve = await resolveHandler(env, ctx);
     const resource = mcpResourceFromPath(new URL(request.url).pathname);
     if (resource !== null) {
       return serve.mcp(request, env, ctx);
