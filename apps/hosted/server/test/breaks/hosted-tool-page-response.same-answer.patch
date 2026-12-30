@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/server/src/implementation/tool-page-response.ts b/apps/hosted/server/src/implementation/tool-page-response.ts
+--- a/apps/hosted/server/src/implementation/tool-page-response.ts
++++ b/apps/hosted/server/src/implementation/tool-page-response.ts
+@@ -11,7 +11,7 @@
+   let at = 0;
+   for (const piece of pieces) {
+     whole.set(piece, at);
+-    at += piece.byteLength;
++    at += piece.byteLength - 1;
+   }
+   return whole;
+ };

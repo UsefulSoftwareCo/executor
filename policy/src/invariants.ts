@@ -809,6 +809,86 @@ export const invariants = {
       "No surface can delay one read of a stored listing past another. The test stores both.",
     imports: ["../testing/large-listing.ts"],
   },
+  "very-large-listings-take-turns": {
+    file: "packages/sdk/test/large-turns.test.ts",
+    rule: "In a process that prepares very large tool listings one at a time, only one such listing is evaluated, saved or written into an answer at any moment. Every reader gets its own whole listing or an error that says the server is busy, and a small listing never waits.",
+    whyNoSurface:
+      "A surface shows only the listing itself. The test counts what is prepared together on a test clock.",
+    imports: ["../testing/large-turns.ts"],
+  },
+  "a-wait-for-a-large-listing-ends": {
+    file: "packages/sdk/test/large-turns.test.ts",
+    rule: "A reader waits 20 seconds for its turn to read a very large listing, then fails with ToolListingBusy. The app is not remembered as failing, and the same read works once the turn is free.",
+    whyNoSurface:
+      "No surface can hold a server's turn for 20 seconds. The test holds it on a test clock.",
+    imports: ["../testing/large-turns.ts"],
+  },
+  "a-lost-large-listing-turn-ends": {
+    file: "packages/sdk/test/large-turns.test.ts",
+    rule: "A read's turn lasts at most 20 seconds. After that the next reader takes over, whether or not the turn was ended.",
+    whyNoSurface: "Every surface ends its turn. The test never ends one.",
+    imports: ["../testing/large-turns.ts"],
+  },
+  "whole-large-evaluations-take-turns": {
+    file: "packages/sdk/test/large-turns.test.ts",
+    rule: "An app that cannot answer for one tool, or for its schedules alone, answers with its whole listing. When that listing is very large, the evaluation takes a turn like a read does. After 20 seconds without a turn it goes on, so a tool call never fails for want of one.",
+    whyNoSurface: "The result is the same. The test counts what is prepared together.",
+    imports: ["../testing/large-turns.ts"],
+  },
+  "large-listing-readers-share-an-evaluation": {
+    file: "packages/sdk/test/large-turns.test.ts",
+    rule: "While a very large listing is evaluated for one reader, another reader of the same listing waits for that evaluation and gets its result, also when it takes longer than a wait for a turn may.",
+    whyNoSurface:
+      "A surface cannot make an app's listing take a chosen time on a server's clock. The test counts evaluations on a test clock.",
+    imports: ["../testing/large-turns.ts"],
+  },
+  "a-failed-large-listing-read-ends-its-turn": {
+    file: "packages/sdk/test/large-turns.test.ts",
+    rule: "A read of a very large listing that fails ends its turn at once, although the caller's answer is not written yet. A read that succeeds keeps it until then.",
+    whyNoSurface:
+      "A surface shows only how long an answer takes. The test reads two listings for one answer on a test clock.",
+    imports: ["../testing/large-turns.ts"],
+  },
+  "large-refreshes-give-way-to-readers": {
+    file: "packages/sdk/test/large-turns.test.ts",
+    rule: "While nobody waits for a background refresh of a very large listing, a reader of another very large listing stops it and is answered as fast as if none ran. The refresh starts again once no reader waits.",
+    whyNoSurface:
+      "A surface cannot tell a refresh that was stopped from one that is slow. The test counts evaluations on a test clock.",
+    imports: ["../testing/large-turns.ts"],
+  },
+  "large-loads-beside-a-saved-copy-take-turns": {
+    file: "packages/sdk/test/large-turns.test.ts",
+    rule: "When a saved listing takes longer than 100 ms to arrive, an evaluation starts beside it. If the saved copy turns out to be very large, that evaluation stops and starts over in its turn, after the reader's answer is written.",
+    whyNoSurface: "A surface shows only the saved listing either way. The test counts evaluations.",
+    imports: ["../testing/large-turns.ts"],
+  },
+  "calls-hardly-wait-for-large-listings": {
+    file: "packages/sdk/test/large-turns.test.ts",
+    rule: "A read that only looks one tool up for a call waits at most one second for a turn.",
+    whyNoSurface: "The call then asks the app about that tool, with the same result.",
+    imports: ["../testing/large-turns.ts"],
+  },
+  "large-listing-turns-pass-between-requests": {
+    file: "packages/sdk/test/large-turns.test.ts",
+    rule: "On Workers, turns for very large tool listings pass between requests of one isolate: each waits until the one before it ends, then goes on at once. When a request finished without ending its turn, the next one goes on once that turn runs out.",
+    whyNoSurface:
+      "Requests that share an isolate cannot be arranged from outside. The test runs them in one local workerd.",
+    imports: ["../testing/large-turns-workerd.ts"],
+  },
+  "hosted-tool-pages-answer-the-same-json": {
+    file: "apps/hosted/server/test/tool-page-response.test.ts",
+    rule: "The hosted tools list answers a page with the JSON its schema gives, as application/json and with its exact length, whatever its size.",
+    whyNoSurface:
+      "A client reads the same JSON either way. The test compares the bytes and headers of pages of many sizes.",
+    imports: ["../testing/tool-page-response.ts"],
+  },
+  "tool-pages-in-pieces-are-the-same": {
+    file: "packages/sdk/test/large-turns.test.ts",
+    rule: "A page of tools written tool by tool is byte for byte the text its schema gives when encoded whole, and the pages of a listing hold every tool exactly once, in order.",
+    whyNoSurface:
+      "A client reads the same JSON either way, so no surface shows how it was written.",
+    imports: ["../testing/large-turns.ts"],
+  },
   "cloud-mcp-listing-waits-its-turn": {
     file: "apps/hosted/cloud/test/mcp-listing-queue.test.ts",
     rule: "A Cloud MCP session runs at most 64 list requests at once. Later ones wait and start in the order they came, and a request that fails or leaves, waiting or running, gives its place to the next. One that waits 30 seconds is answered 503 with Retry-After, having done nothing. Tool calls, direct reads such as skills/get, open streams, answers to questions, notifications, initialize and JSON-RPC batches, which can carry tool calls, never wait.",

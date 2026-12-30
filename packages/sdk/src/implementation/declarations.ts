@@ -23,6 +23,7 @@ import { appCacheNamespace, type HostApiCheck } from "../contracts/host-api.ts";
 import { type AccountId, type OwnerId, StorageError } from "../contracts/shared.ts";
 import type { makeOAuth } from "./oauth.ts";
 import { makeHandoff } from "./handoff.ts";
+import { makeLargeListingTurns } from "./large-turns.ts";
 import { joinWork } from "./shared-work.ts";
 import { resolve, type InvocationSnapshot } from "./tools.ts";
 import { accountAuthority } from "./selection.ts";
@@ -54,6 +55,7 @@ export const makeDeclarationCache = (
   const loads = new Map<string, PendingLoad>();
   const changes = new Map<string, number>();
   const checks = new Map<string, number>();
+  const listingChars = new Map<string, number>();
   let bytes = 0;
   let renewals = 0;
   const size = (entry: KeptEntry) => (entry.kind === "json" ? entry.json.length * 2 : entry.bytes);
@@ -142,6 +144,16 @@ export const makeDeclarationCache = (
     renewed: () => {
       renewals = Math.max(0, renewals - 1);
     },
+    listingChars: (key) => listingChars.get(key),
+    listingSized: (key, chars) => {
+      listingChars.delete(key);
+      listingChars.set(key, chars);
+      for (const oldest of listingChars.keys()) {
+        if (listingChars.size <= limits.entries) break;
+        listingChars.delete(oldest);
+      }
+    },
+    largeListings: makeLargeListingTurns(),
   };
 };
 

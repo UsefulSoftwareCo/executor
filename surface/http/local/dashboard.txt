@@ -1236,7 +1236,7 @@ GET /dashboard/api/apps/:app/tools  error 409: AccountRequired | AppNotDeployed 
 GET /dashboard/api/apps/:app/tools  error 422: AccountSelectionInvalid
 GET /dashboard/api/apps/:app/tools  error 500: CredentialsError | StorageError
 GET /dashboard/api/apps/:app/tools  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
-GET /dashboard/api/apps/:app/tools  error 503: AuthStorageError
+GET /dashboard/api/apps/:app/tools  error 503: AuthStorageError | ToolListingBusy
 GET /dashboard/api/apps/:app/tools  error 504: ToolDiscoveryTimedOut | ToolListingTimedOut
 GET /dashboard/api/apps/:app/tools  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 GET /dashboard/api/apps/:app/tools  path app: string (pattern "^app_[\\s\\S]+$")
@@ -1290,7 +1290,7 @@ GET /dashboard/api/apps/:app/tools/:tool  error 409: AccountRequired | AppNotDep
 GET /dashboard/api/apps/:app/tools/:tool  error 422: AccountSelectionInvalid
 GET /dashboard/api/apps/:app/tools/:tool  error 500: CredentialsError | StorageError
 GET /dashboard/api/apps/:app/tools/:tool  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
-GET /dashboard/api/apps/:app/tools/:tool  error 503: AuthStorageError
+GET /dashboard/api/apps/:app/tools/:tool  error 503: AuthStorageError | ToolListingBusy
 GET /dashboard/api/apps/:app/tools/:tool  error 504: ToolDiscoveryTimedOut | ToolListingTimedOut
 GET /dashboard/api/apps/:app/tools/:tool  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 GET /dashboard/api/apps/:app/tools/:tool  path app: string (pattern "^app_[\\s\\S]+$")

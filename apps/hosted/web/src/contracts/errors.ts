@@ -123,6 +123,7 @@ const errorMessage = Match.type<HostedError>().pipe(
     AppProviderFailed: (error) => `${error.description} ${error.recovery.action}`,
     AppEvaluationFailed: (error) => `${error.description} ${error.recovery.action}`,
     ToolListingTimedOut: (error) => `${error.description} ${error.recovery.action}`,
+    ToolListingBusy: (error) => `${error.description} ${error.recovery.action}`,
     ToolNotFound: () => "This tool is no longer available. Reload the app’s tools and try again.",
     FrameworkVersionMismatch: () =>
       "This server documents a different framework version. Search again without a version.",

@@ -15,7 +15,12 @@ import {
   withExecutorAnalytics,
 } from "@executor-js/hosted-server";
 import type { HostedApiDocument } from "@executor-js/hosted-server/contracts";
-import { AppRepositoryRecovery, RepositoryHost, StorageError } from "@executor-js/sdk/core";
+import {
+  AppRepositoryRecovery,
+  isolateLargeListings,
+  RepositoryHost,
+  StorageError,
+} from "@executor-js/sdk/core";
 import { makeExecutionMemo } from "alchemy/Runtime/ExecutionMemo";
 import { RuntimeContext } from "alchemy";
 import type * as Cloudflare from "alchemy/Cloudflare";
@@ -25,6 +30,7 @@ import { AppDomainDatabase } from "../implementation/app-domain-records.ts";
 import { RemovedOrganizations } from "../implementation/organization-removal.ts";
 import { UiFailed } from "apps/ui/contracts";
 import type { ArtifactsTokens } from "@executor-js/app-source/cloudflare";
+import { LargeListings } from "./large-listings.ts";
 import { cloudMarkdownReader } from "./markdown-reader.ts";
 import { cloudProductServices } from "./product-services.ts";
 import { cloudAppSources } from "./source.ts";
@@ -47,7 +53,7 @@ export const cloudProduct = Effect.fn(function* (
           storage: makeAtprotoRegistryStorage(packageRegistry, git),
         })),
       ),
-  );
+  ).pipe(Effect.provideService(LargeListings, isolateLargeListings));
   const hosts = yield* cloudHosts.pipe(Effect.orDie);
   const apiOrigin = hosts.resourceOrigins.api[0];
   const access = yield* makeExecutionMemo(

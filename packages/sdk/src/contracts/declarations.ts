@@ -65,7 +65,36 @@ export interface ToolListingPolicy {
   readonly maxStaleMillis: number;
   readonly loadMillis: number;
   readonly slowFailureMillis: number;
+  /** Prepares very large listings one at a time in this process or isolate. Omitted, none waits. */
+  readonly large?: LargeListingPolicy;
 }
+/**
+ * A process with this policy decodes, evaluates and writes one very large listing at a time. A read
+ * of one takes a turn first. A smaller listing never waits.
+ */
+export interface LargeListingPolicy {
+  /** The JSON text, in UTF-16 code units, from which a listing is very large. */
+  readonly chars: number;
+  /** How long a read waits for its turn before it fails with `ToolListingBusy`. */
+  readonly waitMillis: number;
+  /**
+   * The longest the turn of a read, and of an evaluation, lasts. After this long the next one
+   * takes over.
+   */
+  readonly readMillis: number;
+  readonly buildMillis: number;
+}
+export const isolateLargeListings: LargeListingPolicy = {
+  chars: 4 * 1024 * 1024,
+  waitMillis: 20_000,
+  readMillis: 20_000,
+  buildMillis: 60_000,
+};
+/**
+ * How long a tool call waits for the turn of a very large listing. The call only looks one tool up
+ * in it, so after this it asks the app about that tool instead.
+ */
+export const largeListingCallWaitMillis = 1_000;
 export const defaultToolListingPolicy: ToolListingPolicy = {
   freshMillis: 30_000,
   renewMillis: 24 * 60 * 60_000,
@@ -175,6 +204,7 @@ export interface PendingLoad {
   readonly unwatched: Handoff<void>;
   /** Settles with what the evaluation left for its readers, however it ended. */
   readonly done: Handoff<unknown>;
+  readonly large?: LargeLoad;
 }
 
 export interface SharedLoad {
@@ -234,6 +264,53 @@ export interface DeclarationCache {
    */
   readonly renewing: () => boolean;
   readonly renewed: () => void;
+  /**
+   * The JSON text length a listing had when this process last decoded or evaluated it, so the next
+   * read knows a very large one before it holds it.
+   */
+  readonly listingChars: (key: string) => number | undefined;
+  readonly listingSized: (key: string, chars: number) => void;
+  readonly largeListings: LargeListingTurns;
+}
+
+/** One turn of `LargeListingTurns`. */
+export interface LargeListingTurn {
+  readonly end: Effect.Effect<void>;
+  /** Resumes once a reader waits for this turn to end. */
+  readonly wanted: Effect.Effect<void>;
+}
+
+/** The turns of `LargeListingPolicy`, shared by every request of the process or isolate. */
+export interface LargeListingTurns {
+  /**
+   * Wait for a turn, at most `waitMillis`, and return whether it came. `taken` gets the turn in
+   * the step that starts it, so an interrupted wait never leaves one behind. While `yields` holds,
+   * nobody waits for this work, so it starts only once no reader waits.
+   */
+  readonly take: (input: {
+    readonly waitMillis: number;
+    readonly turnMillis: number;
+    readonly yields: () => boolean;
+    readonly taken: (turn: LargeListingTurn) => void;
+  }) => Effect.Effect<boolean>;
+}
+
+/** What an evaluation needs to take a turn; see `LargeListingPolicy`. */
+export interface LargeLoad {
+  /** When the evaluation itself began, or undefined while it waits for a turn. */
+  began: number | undefined;
+  /** Waiters other than background work. While there is none, the evaluation gives way. */
+  readers: number;
+  /** Settles when a reader learns from the saved copy that this listing is very large. */
+  readonly found: Handoff<void>;
+  readonly taken: (turn: LargeListingTurn) => void;
+  readonly turn: () => LargeListingTurn | undefined;
+  readonly end: Effect.Effect<void>;
+  /**
+   * Keep the turn for one more user of the evaluated listing, until the returned effect runs. The
+   * turn ends with its last user, so readers who joined write their answers within it.
+   */
+  readonly hold: () => Effect.Effect<void>;
 }
 
 /**
