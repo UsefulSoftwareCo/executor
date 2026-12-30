@@ -3972,6 +3972,19 @@ export const invariants = {
       "A stored row restores only after a session object loses its memory, on eviction or deploy, and only rows written by the previous Effect release show whether the upgrade still reads them; a surface run writes its rows with the release under test.",
     imports: ["../src/infrastructure/mcp-session-store.ts", "effect/ai", "effect/http"],
   },
+  "cloud-mcp-session-store-rows-read-by-earlier-release": {
+    file: "apps/hosted/cloud/test/mcp-session-store.test.ts",
+    rule: "A session row Cloud's MCP session store writes keeps the time of last use as `at` and the session as `session`, the two fields the release before `usedAgain` reads, so a deploy that goes back to it still restores the session.",
+    whyNoSurface:
+      "Only a deploy of the earlier release over rows written by this one shows it, and a surface run has one release.",
+    imports: ["../src/infrastructure/mcp-session-store.ts", "effect/ai", "effect/http"],
+  },
+  "cloud-mcp-session-store-expires-idle-sessions": {
+    file: "apps/hosted/cloud/test/mcp-session-store.test.ts",
+    rule: "A stored session last used more than seven days ago is not restored: the request that names it gets 404 and its row is deleted. Counting that request as use never makes the session current again first.",
+    whyNoSurface: "A surface run would have to leave a session unused for seven real days.",
+    imports: ["../src/infrastructure/mcp-session-store.ts", "effect/ai", "effect/http"],
+  },
   "cloud-session-connections-close-after-a-minute": {
     file: "apps/hosted/cloud/test/session-window.test.ts",
     rule: "A session object on Cloud with no waiting program opens one connection pool for its requests, keeps it usable for as long as a request runs, starts the 60 s again with every request, and closes it 60 s after the last one ends.",
@@ -4019,6 +4032,27 @@ export const invariants = {
     rule: "An idle session object leaves memory 70 s after its last request, the shortest time Cloudflare allows while a timer is set, and the next request with the same session id is answered by a new activation from the stored session.",
     whyNoSurface:
       "Cloudflare decides when an object leaves memory, and a client cannot tell a new activation from the old one.",
+    imports: ["../testing/session-object.ts"],
+  },
+  "cloud-sessions-in-use-stay-stored": {
+    file: "apps/hosted/cloud/test/session-window.test.ts",
+    rule: "A session object stores the 2,048 sessions opened last and, counted apart, the 2,048 used again last, and at most 64 more between two clean-ups. So a client that opens thousands of sessions through one session object does not push out one it used again, and that one continues after the object restarts.",
+    whyNoSurface:
+      "Only a restart of the object shows which sessions it stored, and Cloudflare decides when that happens.",
+    imports: ["../src/infrastructure/mcp-session-store.ts", "../testing/session-object.ts"],
+  },
+  "cloud-sessions-in-use-keep-their-place": {
+    file: "apps/hosted/cloud/test/session-window.test.ts",
+    rule: "Storing a session again, as a change of its log level does, keeps it counted among the sessions used again. So the change does not put it back among the sessions only opened, where thousands of new ones could push it out.",
+    whyNoSurface:
+      "Only a restart of the object shows which sessions it stored, and Cloudflare decides when that happens.",
+    imports: ["../src/infrastructure/mcp-session-store.ts", "../testing/session-object.ts"],
+  },
+  "cloud-sessions-with-a-request-stay-stored": {
+    file: "apps/hosted/cloud/test/session-window.test.ts",
+    rule: "A session object never drops the stored session of a request that is still running, however many sessions open meanwhile, and counts it as used again. So a session whose first call was running when the object restarted continues, also when the client opens another session first.",
+    whyNoSurface:
+      "Cloudflare decides when an object restarts, and a surface run cannot place that inside a call.",
     imports: ["../testing/session-object.ts"],
   },
   "mcp-media-content-copy-on-write": {

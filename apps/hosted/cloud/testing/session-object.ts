@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { Socket } from "node:net";
 import { makeControlledClock } from "@executor-js/lab";
 import { defaultMcpLimits, makeMcp, type McpBackend } from "@executor-js/mcp";
@@ -126,6 +127,7 @@ interface Activation {
   readonly alive: { alive: boolean };
   readonly scope: Scope.Closeable;
   readonly mcp: Effect.Success<ReturnType<typeof makeMcp>>;
+  readonly stored: ReturnType<typeof mcpSessionStore>;
   readonly hold: Effect.Effect<void>;
   readonly database: Effect.Success<ReturnType<OpenDatabase>>;
 }
@@ -173,6 +175,7 @@ export const sessionObject = Effect.gen(function* () {
     const storage = storageOf(rows, object, alive);
     const scope = yield* Scope.make();
     database.port = yield* listening(connected).pipe(Scope.provide(scope));
+    const stored = mcpSessionStore(storage);
     const mcp = yield* makeMcp({
       backend: backendOf(slow),
       caller: Effect.succeed("test"),
@@ -180,7 +183,7 @@ export const sessionObject = Effect.gen(function* () {
       instructions: "# Executor",
       limits: { ...defaultMcpLimits, keepsAlive: false },
       annotateSkillRead: () => Effect.void,
-      sessions: mcpSessionStore(storage),
+      sessions: stored.sessions,
       interactions: mcpInteractionStore(storage.kv, () =>
         controlled.clock.currentTimeMillisUnsafe(),
       ),
@@ -190,6 +193,7 @@ export const sessionObject = Effect.gen(function* () {
       alive,
       scope,
       mcp,
+      stored,
       hold,
       database: yield* objectDatabase(mcp.programs),
     });
@@ -244,6 +248,8 @@ export const sessionObject = Effect.gen(function* () {
     Effect.gen(function* () {
       yield* running;
       const active = yield* activate;
+      const used = headers["mcp-session-id"];
+      if (used !== undefined) yield* active.stored.inUse(used);
       const services = yield* active.database.sql;
       const sql = yield* SqlClient.SqlClient.pipe(Effect.provide(services));
       yield* sql`select 1`;
@@ -279,7 +285,7 @@ export const sessionObject = Effect.gen(function* () {
       return answered;
     }).pipe(Effect.scoped, Effect.provideService(Clock.Clock, controlled.clock));
 
-  const { session } = yield* send(
+  const open = send(
     "initialize",
     {
       protocolVersion: protocol,
@@ -288,6 +294,7 @@ export const sessionObject = Effect.gen(function* () {
     },
     {},
   );
+  const { session } = yield* open;
   const call = (name: string, args: unknown) =>
     send(
       "tools/call",
@@ -339,6 +346,42 @@ export const sessionObject = Effect.gen(function* () {
         yield* idle(seconds);
         yield* Deferred.succeed(slow.finish, undefined);
         return yield* Fiber.join(running);
+      }),
+    openSession: open,
+    setLogLevel: send(
+      "logging/setLevel",
+      { level: "info" },
+      { "mcp-session-id": session, "mcp-protocol-version": protocol },
+    ),
+    openSessions: (count: number) =>
+      Effect.gen(function* () {
+        yield* idle(1);
+        const { save } = (yield* activate).stored.sessions("model");
+        const opened = {
+          initialize: {
+            protocolVersion: protocol,
+            capabilities: {},
+            clientInfo: { name: "test", version: "1" },
+          },
+        };
+        for (let index = 0; index < count; index += 1) yield* save(randomUUID(), opened);
+      }).pipe(Effect.provideService(Clock.Clock, controlled.clock)),
+    storedSessions: Effect.sync(
+      () => [...rows.keys()].filter((key) => key.startsWith("mcp-session:")).length,
+    ),
+    restart: Effect.suspend(() =>
+      object.active === undefined ? Effect.void : evict(object.active),
+    ),
+    restartDuringCall: <A, E>(before: Effect.Effect<A, E>) =>
+      Effect.gen(function* () {
+        const running = yield* Effect.forkChild(call("call", callOf("slow")));
+        yield* Deferred.await(slow.started);
+        yield* before;
+        const active = yield* activate;
+        active.alive.alive = false;
+        object.active = undefined;
+        yield* Fiber.interrupt(running);
+        yield* Scope.close(active.scope, Exit.void);
       }),
     idle,
     now: Effect.sync(() => ({

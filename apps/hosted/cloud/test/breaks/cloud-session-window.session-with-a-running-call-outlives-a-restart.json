@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the clean-up does not leave out sessions with a request running, a session whose first call is still running is deleted while thousands of others open, and gets 404 after the object restarts."
+}
