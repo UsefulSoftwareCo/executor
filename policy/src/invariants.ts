@@ -224,6 +224,13 @@ export const invariants = {
       "The app stopped waiting for the cancelled request, so no surface receives its status. It shows only in Cloud's own traces.",
     imports: ["../src/implementation/app-egress.ts"],
   },
+  "cloud-sign-in-library-shared-once-started": {
+    file: "apps/hosted/cloud/test/auth-start.test.ts",
+    rule: "Requests share the sign-in library only once it has started.",
+    whyNoSurface:
+      "When the library has started is internal to a server. The test runs the library in Cloudflare's own runtime with Cloud's settings.",
+    imports: ["../testing/auth-start/workerd.ts", "../testing/production-workers.ts"],
+  },
   "cloud-mcp-half-sent-requests-stop-at-the-gateway": {
     file: "apps/hosted/cloud/test/client-left.test.ts",
     rule: "When an MCP client leaves before it has sent its whole request, Cloud stops there: the session never receives it, and it is traced as 499 with when the client left.",

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The library must be ready before it is shared."
+}

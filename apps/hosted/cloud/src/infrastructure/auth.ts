@@ -63,6 +63,7 @@ import { v1CapturedApiKeys } from "../implementation/v1-captured-api-keys.ts";
 import { cloudV1WorkOSKeys } from "./v1-api-key-settings.ts";
 import { resolveLegacyResource } from "../implementation/v1-legacy-resource.ts";
 import { authAudit } from "../implementation/auth-audit.ts";
+import { sharedWhenReady } from "../implementation/shared-when-ready.ts";
 
 export const cloudAuth = (send: SendAuthEmail) =>
   Effect.gen(function* () {
@@ -195,10 +196,10 @@ export const cloudAuth = (send: SendAuthEmail) =>
           backgroundTasks: { handler: database.background },
         },
       });
-    let instance: ReturnType<typeof makeInstance> | undefined;
+    const shared = sharedWhenReady(makeInstance, (instance) => instance.$context);
     let routes: ReturnType<typeof routeTemplates> | undefined;
     const native = secrets.authSecret.pipe(
-      Effect.map((secret) => (instance ??= makeInstance(Redacted.value(secret)))),
+      Effect.flatMap((secret) => Effect.promise(() => shared(Redacted.value(secret)))),
     );
     const bound = Effect.all([native, database.bind]).pipe(Effect.provide(RuntimeContext.phantom));
     const nativeCall = <A>(call: (instance: ReturnType<typeof makeInstance>) => Promise<A>) =>
