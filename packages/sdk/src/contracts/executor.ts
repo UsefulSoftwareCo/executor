@@ -574,16 +574,23 @@ export type Executor = Omit<
      * fails with `AppVersionChanged` and records no version. For a host that replaces a version
      * it has checked, so a concurrent deploy or activation is never overwritten or mistaken for
      * its own. A build the host's compiler or runner did not answer is `BuildUnanswered`, as for
-     * `build`.
+     * `build`. `accept` sees what the built version declares before anything is migrated, recorded
+     * or activated; its failure fails the deploy with that error and the app keeps its version.
      */
-    readonly deployReplacing: (input: {
-      readonly owner: OwnerId;
-      readonly app: AppId;
-      readonly files: SourceFiles;
-      readonly expectedVersion: VersionId;
-    }) => Effect.Effect<
+    readonly deployReplacing: <E = never>(
+      input: {
+        readonly owner: OwnerId;
+        readonly app: AppId;
+        readonly files: SourceFiles;
+        readonly expectedVersion: VersionId;
+      },
+      accept?: (requirements: AppRequirements) => Effect.Effect<void, E>,
+    ) => Effect.Effect<
       Effect.Success<ReturnType<FlatExecutor["apps"]["deploy"]>>,
-      Effect.Error<ReturnType<FlatExecutor["apps"]["deploy"]>> | AppVersionChanged | BuildUnanswered
+      | Effect.Error<ReturnType<FlatExecutor["apps"]["deploy"]>>
+      | AppVersionChanged
+      | BuildUnanswered
+      | E
     >;
     /**
      * Host-only: `deploy` to an existing app, calling `beforeWrite` with the app the deploy read

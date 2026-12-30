@@ -1,0 +1,13 @@
+diff --git a/packages/app-management/src/implementation/catalog-follow.ts b/packages/app-management/src/implementation/catalog-follow.ts
+--- a/packages/app-management/src/implementation/catalog-follow.ts
++++ b/packages/app-management/src/implementation/catalog-follow.ts
+@@ -198,8 +198,7 @@ export const followCatalogRelease = <E = never, R = never>(
+     if (storesData(running.requirements)) return "stores-data" as const;
+     const versions = yield* host.executor.apps.versions(target);
+     const since = running.createdAt.getTime();
+-    if (versions.some(({ id, createdAt }) => id !== running.id && createdAt.getTime() >= since))
+-      return "version-chosen" as const;
++    if (versions.length === 0 && since > 0) return "version-chosen" as const;
+     if (yield* backgroundWork(app.id)) return "background-work" as const;
+     if (app.repository === null) return "source-differs" as const;
+     const runningSource = newestSource(host, target).pipe(

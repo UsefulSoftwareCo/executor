@@ -283,9 +283,9 @@ export const createExecutor = (
                 app.activeVersion === version.id ? activated(app.id) : Effect.void,
               ),
             ),
-        deployReplacing: (input) =>
+        deployReplacing: (input, accept) =>
           apps
-            .deployReplacing(input)
+            .deployReplacing(input, accept)
             .pipe(
               Effect.tap(({ app, version }) =>
                 app.activeVersion === version.id ? activated(app.id) : Effect.void,

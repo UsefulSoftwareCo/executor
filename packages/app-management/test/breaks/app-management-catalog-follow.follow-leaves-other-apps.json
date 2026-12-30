@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a version someone went back to counts as untouched, the update they undid is put on their app again."
+}

@@ -5253,6 +5253,34 @@ export const invariants = {
       "Data steps run only from Cloud's background job and host startup; no surface starts one or shows its outcomes. The test runs the step through the real data step runner and journal over a real database, against deployments recorded with the real apps-host storage; only the redeploy is a stand-in, since a real one needs the app host's worker build.",
     imports: ["../testing/apps-host-contract-rebuild.ts"],
   },
+  "catalog-follow-keeps-linked-accounts": {
+    file: "packages/app-management/test/catalog-follow.test.ts",
+    rule: "Moving a catalog app to a newer release never activates a version whose sign-in, hosts, account requirements or storage differ from the running one. The app keeps its version, its linked accounts keep fitting and its tools keep answering.",
+    whyNoSurface:
+      "No surface starts this yet: no host calls it. The test runs it over a real database, account link check and guarded deploy; only the compiler and the app's own code are stand-ins.",
+    imports: ["../testing/catalog-follow.ts"],
+  },
+  "catalog-follow-moves-untouched-copies": {
+    file: "packages/app-management/test/catalog-follow.test.ts",
+    rule: "An untouched catalog copy moves to a reviewed release with its ID, name, slug, origin and linked accounts unchanged. Its saved source moves with it, also when an earlier attempt was interrupted.",
+    whyNoSurface:
+      "No surface starts this yet: no host calls it. The test runs it over a real database, account link check and guarded deploy; only the compiler and the app's own code are stand-ins.",
+    imports: ["../testing/catalog-follow.ts"],
+  },
+  "catalog-follow-needs-the-saved-source": {
+    file: "packages/app-management/test/catalog-follow.test.ts",
+    rule: "A catalog app moves to a newer release only while its running version is exactly its saved source, compared by content. After the build the release is saved on condition that nothing newer was saved, and only then goes live, so an edit saved at any moment is kept and stops the move. A release that was saved but did not go live is taken back out of the source, also after an interruption. An app deployed directly, holding an unpublished edit, or whose source cannot be read is left as it is.",
+    whyNoSurface:
+      "No surface starts this yet: no host calls it. The test runs it over a real database, account link check and guarded deploy; only the compiler and the app's own code are stand-ins.",
+    imports: ["../testing/catalog-follow.ts"],
+  },
+  "catalog-follow-leaves-other-apps": {
+    file: "packages/app-management/test/catalog-follow.test.ts",
+    rule: "Only an untouched copy of the official catalog moves, and only from a version its release was reviewed against. An app that was edited, that someone put back on an older version, that came from elsewhere, that has schedules, webhooks or workflow runs, that stores data, or that is the built-in Executor app is left as it is. A report changes nothing.",
+    whyNoSurface:
+      "No surface starts this yet: no host calls it. The test runs it over a real database, account link check and guarded deploy; only the compiler and the app's own code are stand-ins.",
+    imports: ["../testing/catalog-follow.ts"],
+  },
   "live-answers-wait-for-the-viewer": {
     file: "packages/sdk/test/live-answers.test.ts",
     rule: "A live app page on Cloud makes another answer only as its viewer takes the ones before. When a viewer stops reading, at most one finished answer waits for it, however often the data changes, and gets the newest data once it reads again. Every page in a Worker shares its memory, so answers piling up for one slow viewer would end all of them.",

@@ -1,0 +1,12 @@
+diff --git a/packages/app-management/src/implementation/catalog-follow.ts b/packages/app-management/src/implementation/catalog-follow.ts
+--- a/packages/app-management/src/implementation/catalog-follow.ts
++++ b/packages/app-management/src/implementation/catalog-follow.ts
+@@ -239,7 +239,7 @@ export const followCatalogRelease = <E = never, R = never>(
+     });
+     const goLive = host.executor.apps.deployReplacing(
+       { ...target, files: release.files, expectedVersion: running.id },
+-      (requirements) => requirementsUnchanged(requirements).pipe(Effect.andThen(saveRelease)),
++      () => saveRelease,
+     );
+     const deployed = yield* goLive.pipe(
+       Effect.tapError(() =>

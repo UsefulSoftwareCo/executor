@@ -358,6 +358,7 @@ export const makeApps = (
         activates: boolean,
       ) => Effect.Effect<void, E>;
       readonly unanswered: (name: string) => U;
+      readonly accept?: ((requirements: AppRequirements) => Effect.Effect<void, E>) | undefined;
     },
     beforeWrite?: (app: AppBeforeWrite, files: SourceFiles) => Effect.Effect<void, E>,
   ) =>
@@ -418,6 +419,7 @@ export const makeApps = (
             ? undefined
             : { unanswered: () => replacing.unanswered(deployName) },
         );
+      if (replacing?.accept !== undefined) yield* replacing.accept(requirements);
       const appId = before?.id ?? reserved ?? AppId.make(`app_${yield* crypto.random.uuidV4()}`);
       const droppedMigrations = (target: Query, app: AppCodeId) =>
         requirements.sql === true
@@ -753,8 +755,11 @@ export const makeApps = (
   return {
     ...authoring,
     deploy: (input: DeployInput) => deploy(input),
-    deployReplacing: (input: Parameters<Executor["apps"]["deployReplacing"]>[0]) =>
-      deploy(
+    deployReplacing: <E = never>(
+      input: Parameters<Executor["apps"]["deployReplacing"]>[0],
+      accept?: (requirements: AppRequirements) => Effect.Effect<void, E>,
+    ) =>
+      deploy<AppVersionChanged | E, BuildUnanswered>(
         { owner: input.owner, app: input.app, files: input.files },
         null,
         undefined,
@@ -771,6 +776,7 @@ export const makeApps = (
                   }),
                 ),
           unanswered: (name) => new BuildUnanswered({ owner: input.owner, name }),
+          accept,
         },
       ).pipe(Effect.withSpan("sdk.apps.deploy_replacing")),
     build: (input: Parameters<Executor["apps"]["build"]>[0]) =>
