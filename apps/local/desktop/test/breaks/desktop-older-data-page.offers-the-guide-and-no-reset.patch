@@ -1,0 +1,13 @@
+diff --git a/apps/local/desktop/src/implementation/recovery.ts b/apps/local/desktop/src/implementation/recovery.ts
+index 05393ecb84..15668848e0 100644
+--- a/apps/local/desktop/src/implementation/recovery.ts
++++ b/apps/local/desktop/src/implementation/recovery.ts
+@@ -95,7 +95,7 @@ const page = (recovery: DesktopRecovery): Page => {
+             title: "Your data needs an older Executor first",
+             detail:
+               "An older version last used this data, and updating it straight to this version would lose linked accounts, profiles and saved sign-in clients. Your data has not been changed. The guide shows how to run the version in between once.",
+-            actions: ["guide", "restart", "quit"],
++            actions: ["guide", "restart", "reset", "quit"],
+           };
+         case "io":
+           return {

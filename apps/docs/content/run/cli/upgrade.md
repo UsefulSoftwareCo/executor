@@ -42,6 +42,25 @@ Your `~/.executor/v2/cli` data directory stays the same when beta transitions to
 
 The desktop app shares the background Executor with the CLI, but checks for and confirms desktop app updates separately from `executor upgrade`. Beta installs follow beta releases and move to stable once stable is newer. On Linux, only the AppImage auto-updates; for `.deb` packages, install the newer `.deb` over the existing one.
 
+## Update Local from an older beta
+
+A Local Executor last run on `2.0.0-beta.17` or earlier can't update straight to the current version: its linked accounts, profiles and saved sign-in clients would be lost. The current version then doesn't start, changes nothing in your data, and names the version to run first. Run `2.0.0-beta.85` on the same data once:
+
+1. **Back up.** Quit the desktop app, run `executor service stop` if you use the command line, and copy your `~/.executor/v2/cli` folder somewhere safe. Don't reset your data: nothing is wrong with it.
+2. **Start `2.0.0-beta.85` once.** Leave out `EXECUTOR_DATA_STEPS` if you normally set it.
+   - **With Node.js:** run `npx executor@2.0.0-beta.85 serve`. This doesn't change your installed Executor.
+   - **With the desktop app:** download [Executor 2.0.0-beta.85](https://github.com/UsefulSoftwareCo/executor/releases/tag/executor%402.0.0-beta.85) for your computer, install it over the current one and open it.
+   - **With an install script:** run `executor upgrade 2.0.0-beta.85 --yes`, then `executor serve`.
+   - **With Homebrew:** use one of the other ways. It only installs the current version.
+3. **Wait until it is done.** That is when the terminal prints `Executor: http://127.0.0.1:…`, or when the desktop app shows your apps instead of **Starting Executor**. In a terminal, stop it with `Ctrl+C`.
+4. **Update again right away.** `2.0.0-beta.85` is an old version without later fixes. With `npx`, start your installed Executor again. In the desktop app, choose **Updates → Check for updates…**, or install the current version over it. With an install script, run `executor upgrade`.
+
+Your apps, accounts and API key keep working, and accounts that sign in with OAuth don't need to be connected again. An app you used with more than one profile becomes one app for each profile, such as **Notes** and **Notes (Work)**.
+
+If Local last ran `2.0.0-beta.8` or earlier, an app split by profile can ask to be deployed. Open its source and deploy it. If the build names something to change, ask your agent to update the source first.
+
+If you already updated past `2.0.0-beta.86` and the links are gone, this route can't bring them back. Restore a backup from before that update and start from step 2, or link the accounts again.
+
 ## Coming from Executor 1
 
 If `executor --version` still reports v1 after installing Executor 2, your shell is resolving an older install earlier on `PATH`. Check which binary wins:

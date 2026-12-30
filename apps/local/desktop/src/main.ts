@@ -40,7 +40,9 @@ import { holdsData } from "./implementation/data-directory.ts";
 import { developmentRuntime, packagedRuntime } from "./implementation/runtime.ts";
 import {
   isRecoveryLink,
+  needsOlderVersion,
   recoveryAction,
+  olderDataGuide,
   recoveryActions,
   recoveryUrl,
 } from "./implementation/recovery.ts";
@@ -355,6 +357,7 @@ const desktop = Effect.gen(function* () {
         };
         let loads = 0;
         let requested: string | undefined;
+        const resetOffered = () => view.kind !== "recovery" || !needsOlderVersion(view.recovery);
         let dashboardFailures = 0;
         const followDashboard = (
           current: BrowserWindow,
@@ -436,6 +439,7 @@ const desktop = Effect.gen(function* () {
               }),
             );
             view = { kind: "recovery", recovery };
+            rebuildMenu();
             if (window === undefined || window.isDestroyed()) {
               if (accounts.isActive("local") || early !== undefined) createWindow(undefined);
             } else showView();
@@ -454,6 +458,7 @@ const desktop = Effect.gen(function* () {
           onStarting: Effect.sync(() => {
             installedApps.serverGone();
             view = { kind: "starting" };
+            rebuildMenu();
             showView();
           }),
           onStopped: Effect.sync(() => {
@@ -565,6 +570,8 @@ const desktop = Effect.gen(function* () {
             case "start":
             case "restart":
               return run(connection.start);
+            case "guide":
+              return openExternal(olderDataGuide);
             case "logs":
               return showLogs();
             case "reset":
@@ -781,7 +788,7 @@ const desktop = Effect.gen(function* () {
             help: [
               { label: "Show diagnostics folder", click: () => void shell.openPath(diagnostics) },
               { label: "Export diagnostics…", click: () => run(exportDiagnostics) },
-              ...(!localRunning
+              ...(!localRunning || !resetOffered()
                 ? []
                 : [
                     { type: "separator" as const },

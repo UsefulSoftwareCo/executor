@@ -126,7 +126,7 @@ A refused key setup reports one reason: `credential-unavailable` (the
 directory needs an OS store and there is none), `credential-denied`,
 `credential-missing`, `invalid` (a damaged record or key), `misconfigured`
 (`EXECUTOR_KEY_STORAGE` or supplied keys cannot apply to this directory),
-`locked` or `io`. The desktop receives that reason too, so it can choose
+`locked`, `older-data` (an older version must convert the data first) or `io`. The desktop receives that reason too, so it can choose
 recovery actions.
 
 `executor service rotate-key` replaces the saved API key in place, in the OS credential

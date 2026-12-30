@@ -5976,6 +5976,32 @@ export const invariants = {
       "A vacuum shows on a surface only as a short wait; the test reads from the database which tables were vacuumed.",
     imports: ["@effect/platform-node", "../src/implementation/storage.ts"],
   },
+  "local-keeps-data-it-cannot-convert": {
+    file: "apps/local/server/test/older-data.test.ts",
+    rule: "Local does not start on data that only an older version can convert, says which version to run once, and leaves the data as it was.",
+    whyNoSurface:
+      "The test compares every row before and after a start that is refused, over data of versions no suite installs.",
+    imports: ["@effect/platform-node", "../testing/older-data.ts"],
+  },
+  "local-says-why-older-data-is-refused": {
+    file: "apps/local/server/test/older-data.test.ts",
+    rule: "A background server that refuses older data tells the client that started it so, with a reason of its own.",
+    whyNoSurface:
+      "The desktop reads the reason from the server it starts; no suite starts one on data of versions it does not install.",
+    imports: ["@effect/platform-node", "../testing/older-data.ts"],
+  },
+  "local-starts-with-converted-data": {
+    file: "apps/local/server/test/older-data.test.ts",
+    rule: "Local starts on older data when nothing in it is left for an older version to convert.",
+    whyNoSurface: "The test starts on data left by versions no suite installs.",
+    imports: ["@effect/platform-node", "../testing/older-data.ts"],
+  },
+  "desktop-offers-no-reset-for-older-data": {
+    file: "apps/local/desktop/test/older-data-page.test.ts",
+    rule: "When an older version has to convert Local's data first, the desktop says the data is unchanged, links the guide and does not offer to reset the data.",
+    whyNoSurface: "The desktop shows this page only for data of versions no suite installs.",
+    imports: ["../src/implementation/recovery.ts"],
+  },
   "local-database-vacuum-passes-a-damaged-table": {
     file: "apps/local/server/test/database-upkeep.test.ts",
     rule: "When a table cannot be vacuumed, Local logs a warning with its name and the error, and vacuums the others.",
