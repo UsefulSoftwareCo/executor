@@ -6577,6 +6577,19 @@ export const invariants = {
       "It takes an app unshared between two reads of one search, which no surface can time. The test unshares it as the shared access read answers.",
     imports: ["../testing/execute-search.ts"],
   },
+  "ended-plan-sends-no-seats": {
+    file: "apps/hosted/cloud/test/organization-seats.test.ts",
+    rule: "An organization whose plan ended has no seats to send, so the daily seat check passes over it. That is noted once, on the first check after the plan ended. When the organization takes a plan again, the next check sends its seats, even if its members did not change in between.",
+    whyNoSurface:
+      "A plan ends at the billing service, and only the daily check shows which counts it sent there.",
+    imports: ["../testing/organization-seats.ts"],
+  },
+  "seat-check-reports-each-organization": {
+    file: "apps/hosted/cloud/test/organization-seats.test.ts",
+    rule: "When billing cannot answer for some organizations, the daily seat check still sends the seats of the others, names those it could not check once, and reports a partial run. It reports a failed run only when no organization could be checked.",
+    whyNoSurface: "The daily check runs on a timer and its outcome is only recorded in telemetry.",
+    imports: ["../testing/organization-seats.ts"],
+  },
 } as const satisfies Readonly<Record<string, Invariant>>;
 
 export type InvariantId = keyof typeof invariants;

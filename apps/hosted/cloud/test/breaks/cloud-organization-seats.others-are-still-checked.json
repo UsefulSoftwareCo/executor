@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Counting only the failures as attempted reports the whole run as failed when one organization could not be checked."
+}
