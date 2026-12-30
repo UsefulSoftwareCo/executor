@@ -3416,6 +3416,20 @@ export const invariants = {
       "It takes an autovacuum running at the moment of a deploy, which no surface can arrange.",
     imports: ["../src/implementation/vacuum-pace.ts", "../testing/scratch-postgres.ts"],
   },
+  "app-address-status-is-saved-for-any-number-of-organizations": {
+    file: "apps/hosted/cloud/test/app-domain-records.test.ts",
+    rule: "Cloud saves the app address status of every organization in groups, and skips an organization that was removed in the meantime.",
+    whyNoSurface:
+      "A surface shows the status of one organization. The test saves the statuses of many in a real Postgres.",
+    imports: ["../src/implementation/app-domain-records.ts", "../testing/scratch-postgres.ts"],
+  },
+  "app-address-status-groups-are-saved-independently": {
+    file: "apps/hosted/cloud/test/app-domain-records.test.ts",
+    rule: "When one group of app address statuses is not saved, the groups before and after it are, the run reports it, and the next run saves the rest.",
+    whyNoSurface:
+      "No surface shows which statuses were saved together. The test reads them from a real Postgres.",
+    imports: ["../src/implementation/app-domain-records.ts", "../testing/scratch-postgres.ts"],
+  },
   "sessions-and-events-connect-under-one-name": {
     file: "apps/hosted/cloud/test/database-connection-name.test.ts",
     rule: "Every MCP session object and every Worker event opens its Cloud database connections with the same startup parameters, the application name among them.",
