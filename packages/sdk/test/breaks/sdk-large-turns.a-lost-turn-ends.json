@@ -1,4 +1,0 @@
-{
-  "fails": "assertion",
-  "why": "If a turn never expires, one that nobody ends keeps later readers of very large listings waiting."
-}

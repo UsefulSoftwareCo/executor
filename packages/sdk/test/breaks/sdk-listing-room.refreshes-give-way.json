@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If refreshes go first, a person waits for work that nobody asked for."
+}

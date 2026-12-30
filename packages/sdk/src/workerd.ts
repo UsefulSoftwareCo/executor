@@ -27,7 +27,9 @@ export {
   remoteAppRunner,
   RunnerUnanswered,
   serveAppRunner,
+  RemoteAnswer,
   type RemoteAppRunner,
+  type ServedAppRunner,
   type RemoteCapabilities,
 } from "./implementation/remote-app-runner.ts";
 export {

@@ -1,8 +1,8 @@
 --- a/packages/sdk/src/implementation/listings.ts
 +++ b/packages/sdk/src/implementation/listings.ts
-@@ -667,7 +667,7 @@
-         if (veryLarge(id)) yield* turn.wait;
-         return yield* serve(kept.at, kept.value, "memory");
+@@ -668,7 +668,7 @@
+         }
+         return yield* serve({ ...kept, value: kept.value }, "memory");
        }
 -      if (kept?.value instanceof Failed && read.reportRunningAfterMillis !== undefined) {
 +      if (kept?.value instanceof Failed) {

@@ -816,71 +816,85 @@ export const invariants = {
       "No surface can delay one read of a stored listing past another. The test stores both.",
     imports: ["../testing/large-listing.ts"],
   },
-  "very-large-listings-take-turns": {
-    file: "packages/sdk/test/large-turns.test.ts",
-    rule: "In a process that prepares very large tool listings one at a time, only one such listing is evaluated, saved or written into an answer at any moment. Every reader gets its own whole listing or an error that says the server is busy, and a small listing never waits.",
+  "listings-share-bounded-room": {
+    file: "packages/sdk/test/listing-room.test.ts",
+    rule: "A process counts the memory of the tool listings it reads, evaluates and writes at the same time, and starts no more of them than fit its limits. Ordinary and large listings have limits of their own. A listing larger than the limit is prepared with no other large one beside it. Every reader gets its own whole listing or an error that says the server is busy, and a small listing never waits.",
     whyNoSurface:
       "A surface shows only the listing itself. The test counts what is prepared together on a test clock.",
-    imports: ["../testing/large-turns.ts"],
+    imports: ["../testing/listing-room.ts"],
   },
-  "a-wait-for-a-large-listing-ends": {
-    file: "packages/sdk/test/large-turns.test.ts",
-    rule: "A reader waits 20 seconds for its turn to read a very large listing, then fails with ToolListingBusy. The app is not remembered as failing, and the same read works once the turn is free.",
+  "a-wait-for-listing-room-ends": {
+    file: "packages/sdk/test/listing-room.test.ts",
+    rule: "A reader waits 30 seconds for room for a listing, then fails with ToolListingBusy. The app is not remembered as failing, and the same read works once there is room.",
     whyNoSurface:
-      "No surface can hold a server's turn for 20 seconds. The test holds it on a test clock.",
-    imports: ["../testing/large-turns.ts"],
+      "No surface can keep a server's room taken for 30 seconds. The test does on a test clock.",
+    imports: ["../testing/listing-room.ts"],
   },
-  "a-lost-large-listing-turn-ends": {
-    file: "packages/sdk/test/large-turns.test.ts",
-    rule: "A read's turn lasts at most 20 seconds. After that the next reader takes over, whether or not the turn was ended.",
-    whyNoSurface: "Every surface ends its turn. The test never ends one.",
-    imports: ["../testing/large-turns.ts"],
+  "listing-room-is-given-back": {
+    file: "packages/sdk/test/listing-room.test.ts",
+    rule: "The room of a listing is free at once when its answer is written or when its read fails, is refused or is cancelled, at any moment. An evaluation that others may still use keeps its room until it is saved.",
+    whyNoSurface:
+      "A surface shows only how long the next answer takes. The test asks for all of the room afterwards.",
+    imports: ["../testing/listing-room.ts"],
   },
-  "whole-large-evaluations-take-turns": {
-    file: "packages/sdk/test/large-turns.test.ts",
-    rule: "An app that cannot answer for one tool, or for its schedules alone, answers with its whole listing. When that listing is very large, the evaluation takes a turn like a read does. After 20 seconds without a turn it goes on, so a tool call never fails for want of one.",
-    whyNoSurface: "The result is the same. The test counts what is prepared together.",
-    imports: ["../testing/large-turns.ts"],
+  "a-page-nobody-takes-gives-its-room-back": {
+    file: "packages/sdk/test/listing-room.test.ts",
+    rule: "A page being sent counts until its client has it all. When the client takes nothing for five seconds, as after it left, the page counts no longer.",
+    whyNoSurface:
+      "No surface can stop between two parts of one answer. The test sends a page on a test clock.",
+    imports: ["../testing/listing-room.ts"],
   },
   "large-listing-readers-share-an-evaluation": {
-    file: "packages/sdk/test/large-turns.test.ts",
-    rule: "While a very large listing is evaluated for one reader, another reader of the same listing waits for that evaluation and gets its result, also when it takes longer than a wait for a turn may.",
+    file: "packages/sdk/test/listing-room.test.ts",
+    rule: "While a large listing is evaluated for one reader, another reader of the same listing waits for that evaluation and gets its result, also when it takes longer than a wait for room may.",
     whyNoSurface:
       "A surface cannot make an app's listing take a chosen time on a server's clock. The test counts evaluations on a test clock.",
-    imports: ["../testing/large-turns.ts"],
+    imports: ["../testing/listing-room.ts"],
   },
-  "a-failed-large-listing-read-ends-its-turn": {
-    file: "packages/sdk/test/large-turns.test.ts",
-    rule: "A read of a very large listing that fails ends its turn at once, although the caller's answer is not written yet. A read that succeeds keeps it until then.",
+  "listing-refreshes-give-way-to-readers": {
+    file: "packages/sdk/test/listing-room.test.ts",
+    rule: "A background refresh takes room only once its app has answered, and while it waits for room every reader goes first. At most four refreshes of listings that need room run at once. One that did not start is started by a later read.",
     whyNoSurface:
-      "A surface shows only how long an answer takes. The test reads two listings for one answer on a test clock.",
-    imports: ["../testing/large-turns.ts"],
+      "A surface cannot tell a refresh that waits from one that is slow. The test counts evaluations on a test clock.",
+    imports: ["../testing/listing-room.ts"],
   },
-  "large-refreshes-give-way-to-readers": {
-    file: "packages/sdk/test/large-turns.test.ts",
-    rule: "While nobody waits for a background refresh of a very large listing, a reader of another very large listing stops it and is answered as fast as if none ran. The refresh starts again once no reader waits.",
+  "a-listing-refresh-keeps-no-earlier-listing": {
+    file: "packages/sdk/test/listing-room.test.ts",
+    rule: "While a background refresh runs, nothing in it refers to the listing that its reader was given, so that listing's memory is free once the reader is done.",
     whyNoSurface:
-      "A surface cannot tell a refresh that was stopped from one that is slow. The test counts evaluations on a test clock.",
-    imports: ["../testing/large-turns.ts"],
-  },
-  "large-loads-beside-a-saved-copy-take-turns": {
-    file: "packages/sdk/test/large-turns.test.ts",
-    rule: "When a saved listing takes longer than 100 ms to arrive, an evaluation starts beside it. If the saved copy turns out to be very large, that evaluation stops and starts over in its turn, after the reader's answer is written.",
-    whyNoSurface: "A surface shows only the saved listing either way. The test counts evaluations.",
-    imports: ["../testing/large-turns.ts"],
+      "Memory is not visible on a surface. The test collects garbage and looks for the listing.",
+    imports: ["../testing/listing-memory.ts"],
   },
   "calls-hardly-wait-for-large-listings": {
-    file: "packages/sdk/test/large-turns.test.ts",
-    rule: "A read that only looks one tool up for a call waits at most one second for a turn.",
+    file: "packages/sdk/test/listing-room.test.ts",
+    rule: "A read that only looks one tool up for a call waits at most one second for room.",
     whyNoSurface: "The call then asks the app about that tool, with the same result.",
-    imports: ["../testing/large-turns.ts"],
+    imports: ["../testing/listing-room.ts"],
   },
-  "large-listing-turns-pass-between-requests": {
-    file: "packages/sdk/test/large-turns.test.ts",
-    rule: "On Workers, turns for very large tool listings pass between requests of one isolate: each waits until the one before it ends, then goes on at once. When a request finished without ending its turn, the next one goes on once that turn runs out.",
+  "whole-listing-lookups-are-counted": {
+    file: "packages/sdk/test/listing-room.test.ts",
+    rule: "An app that cannot answer for one tool, or for its schedules alone, answers with its whole listing, which takes room like a read does. After 30 seconds without room, looking a tool up ends with ToolListingBusy, and a tool call goes on as if the tool may write. Reading schedules waits as long as it takes, and never starts without room.",
+    whyNoSurface: "The result is the same. The test fills the room on a test clock.",
+    imports: ["../testing/listing-room.ts"],
+  },
+  "a-saved-listing-is-sized-before-it-is-unpacked": {
+    file: "packages/sdk/test/listing-room.test.ts",
+    rule: "The size of a saved listing is known, exactly, from its packed copy. A reader that has to wait for room drops that copy and reads it again afterwards, and one whose copy is no longer wanted never unpacks it.",
+    whyNoSurface: "The result is the same. The test counts the reads and compares the size.",
+    imports: ["../testing/packed-lists.ts"],
+  },
+  "packed-app-answers-are-the-same": {
+    file: "packages/sdk/test/listing-room.test.ts",
+    rule: "A large answer of an app that travels packed unpacks to exactly the text the app gave, and says its size in advance.",
+    whyNoSurface: "A client reads the same answer either way. The test compares texts.",
+    imports: ["../testing/packed-lists.ts"],
+  },
+  "listing-room-passes-between-requests": {
+    file: "packages/sdk/test/listing-room.test.ts",
+    rule: "On Workers, room for tool listings passes between requests of one isolate: a request that waits goes on as soon as another gives its room back. When a request ended without doing so, the next one goes on seconds later.",
     whyNoSurface:
       "Requests that share an isolate cannot be arranged from outside. The test runs them in one local workerd.",
-    imports: ["../testing/large-turns-workerd.ts"],
+    imports: ["../testing/listing-room-workerd.ts"],
   },
   "hosted-tool-pages-answer-the-same-json": {
     file: "apps/hosted/server/test/tool-page-response.test.ts",
@@ -889,12 +903,19 @@ export const invariants = {
       "A client reads the same JSON either way. The test compares the bytes and headers of pages of many sizes.",
     imports: ["../testing/tool-page-response.ts"],
   },
+  "hosted-tool-pages-wait-packed": {
+    file: "apps/hosted/server/test/tool-page-response.test.ts",
+    rule: "A large page of the hosted tools list is counted in full while it is sent. When its client takes nothing for a second or two, what is left is packed and counted as such, and it arrives whole when the client goes on. When the client leaves, nothing of it is counted.",
+    whyNoSurface:
+      "A client reads the same JSON either way. The test reads a page in parts and records what is counted.",
+    imports: ["../testing/tool-page-response.ts"],
+  },
   "tool-pages-in-pieces-are-the-same": {
-    file: "packages/sdk/test/large-turns.test.ts",
+    file: "packages/sdk/test/listing-room.test.ts",
     rule: "A page of tools written tool by tool is byte for byte the text its schema gives when encoded whole, and the pages of a listing hold every tool exactly once, in order.",
     whyNoSurface:
       "A client reads the same JSON either way, so no surface shows how it was written.",
-    imports: ["../testing/large-turns.ts"],
+    imports: ["../testing/listing-room.ts"],
   },
   "cloud-mcp-listing-waits-its-turn": {
     file: "apps/hosted/cloud/test/mcp-listing-queue.test.ts",

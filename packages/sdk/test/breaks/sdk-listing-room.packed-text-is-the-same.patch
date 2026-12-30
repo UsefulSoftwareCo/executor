@@ -1,0 +1,11 @@
+--- a/packages/sdk/src/implementation/packed-text.ts
++++ b/packages/sdk/src/implementation/packed-text.ts
+@@ -19,7 +19,7 @@
+         if (at >= text.length) return controller.close();
+         const next = Math.min(at + sliceChars, text.length);
+         const end =
+-          next < text.length && highSurrogate(text.charCodeAt(next - 1)) ? next - 1 : next;
++          next < text.length && highSurrogate(text.charCodeAt(next - 1)) ? next : next;
+         controller.enqueue(encoder.encode(text.slice(at, end)));
+         at = end;
+       },

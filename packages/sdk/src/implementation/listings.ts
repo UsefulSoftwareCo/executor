@@ -9,16 +9,18 @@ import {
   Schema,
   Scope,
   Semaphore,
+  Tracer,
 } from "effect";
 import {
   defaultToolListingPolicy,
   durableHeadStartMillis,
-  largeListingCallWaitMillis,
+  listingRoomCallWaitMillis,
   listingRetry,
   type BackgroundWork,
   type DeclarationCache,
-  type LargeListingTurn,
+  type LoadRoom,
   type PendingLoad,
+  type RoomHold,
   type ToolListingPolicy,
 } from "../contracts/declarations.ts";
 import {
@@ -39,7 +41,14 @@ import type { OwnerId, VersionId } from "../contracts/shared.ts";
 import type { Declarations } from "./declarations.ts";
 import { makeHandoff } from "./handoff.ts";
 import { decodeListing, shareListing } from "./listing-json.ts";
-import { listingReaches, makeLargeLoad } from "./large-turns.ts";
+import {
+  type Admit,
+  ListingAdmission,
+  makeLoadRoom,
+  makeRoomHold,
+  savedListingBytes,
+  withListingUse,
+} from "./listing-room.ts";
 import type { makeOAuth } from "./oauth.ts";
 import { reconnectReported, resolve, type InvocationSnapshot } from "./tools.ts";
 import type { ToolSearch } from "./tool-search.ts";
@@ -79,13 +88,15 @@ interface ListingRead extends ToolListOptions {
   readonly hosted?: boolean;
   readonly followChanges?: boolean;
   readonly newerThan?: number;
-  readonly turnWaitMillis?: number;
+  readonly roomWaitMillis?: number;
 }
 
 class Listed {
   readonly listing: ToolListing;
-  constructor(listing: ToolListing) {
+  room: LoadRoom | undefined;
+  constructor(listing: ToolListing, room?: LoadRoom) {
     this.listing = listing;
+    this.room = room;
   }
 }
 class Evaluated {
@@ -93,8 +104,8 @@ class Evaluated {
   readonly bytes: number;
   readonly sizes: ReturnType<typeof shareListing>["sizes"];
   readonly json: ReturnType<typeof shareListing>["json"];
-  constructor(shared: ReturnType<typeof shareListing>) {
-    this.listed = new Listed({ ...shared.listing, itemChars: shared.itemChars });
+  constructor(shared: ReturnType<typeof shareListing>, room?: LoadRoom) {
+    this.listed = new Listed({ ...shared.listing, itemChars: shared.itemChars }, room);
     this.bytes = shared.bytes;
     this.sizes = shared.sizes;
     this.json = shared.json;
@@ -159,6 +170,20 @@ const passing = (error: ListingFailure, quick: boolean) => {
   }
 };
 
+const withParentSpanByIds = <A, E, R>(work: Effect.Effect<A, E, R>) =>
+  Effect.flatMap(Effect.option(Effect.currentParentSpan), (parent) =>
+    Option.isNone(parent)
+      ? work
+      : Effect.withParentSpan(
+          work,
+          Tracer.externalSpan({
+            spanId: parent.value.spanId,
+            traceId: parent.value.traceId,
+            sampled: parent.value.sampled,
+          }),
+        ),
+  );
+
 export const makeListings = (options: {
   readonly cache: DeclarationCache;
   readonly background: BackgroundWork | undefined;
@@ -172,106 +197,48 @@ export const makeListings = (options: {
   const searchFillLimit = 2;
   const searchFillGate = Semaphore.makeUnsafe(searchFillLimit);
   const renewalRetryMillis = Math.min(10 * 60_000, policy.renewMillis);
-  const large = policy.large;
-  const veryLarge = (id: string) =>
-    large !== undefined && (cache.listingChars(id) ?? 0) >= large.chars;
-  const readerTurn = Effect.fnUntraced(function* (
-    scope: Scope.Scope,
-    identity: Pick<typeof ToolListingBusy.Type, "app" | "version">,
-    options: {
-      readonly background: boolean;
-      readonly waitMillis: number;
-      readonly turnMillis?: number;
-    },
-  ) {
-    let turn: LargeListingTurn | undefined;
-    const end = Effect.suspend(() => {
-      const ending = turn;
-      turn = undefined;
-      return ending === undefined ? Effect.void : ending.end;
-    });
-    yield* Scope.addFinalizer(scope, end);
-    const take = (waitMillis: number) =>
-      Effect.suspend(() =>
-        large === undefined || turn !== undefined
-          ? Effect.succeed(true)
-          : cache.largeListings.take({
-              waitMillis,
-              turnMillis: options.turnMillis ?? large.readMillis,
-              yields: () => options.background,
-              taken: (next) => {
-                turn = next;
-              },
-            }),
-      );
-    const wait = Effect.gen(function* () {
-      const from = yield* Clock.currentTimeMillis;
-      if (yield* take(options.waitMillis)) return;
-      const waitedMs = (yield* Clock.currentTimeMillis) - from;
-      return yield* Effect.fail(new ToolListingBusy({ ...identity, waitedMs }));
-    }).pipe(Effect.withSpan("sdk.tools.listing.turn"));
-    return { take, wait, end };
-  });
-  type ReaderTurn = Effect.Success<ReturnType<typeof readerTurn>>;
-  const turnUnlessLoaded = (turn: ReaderTurn, load: PendingLoad) =>
-    Effect.gen(function* () {
-      const came = yield* Effect.raceFirst(
-        turn.wait.pipe(
-          Effect.as(true),
-          Effect.catchTag("ToolListingBusy", (busy) =>
-            load.done.isSettled() || load.large?.began !== undefined
-              ? Effect.succeed(false)
-              : Effect.fail(busy),
-          ),
-        ),
-        load.done.await.pipe(
-          Effect.as(false),
-          Effect.catchDefect(() => Effect.never),
-        ),
-      );
-      if (!came) yield* turn.end;
-      return came;
-    });
-  const recallInTurn = <A extends { readonly json: string }, E, R>(
-    id: string,
-    turn: ReaderTurn,
-    recall: Effect.Effect<A | undefined, E, R>,
-    options: {
-      readonly usable?: (recalled: A) => boolean;
-      readonly found?: Effect.Effect<unknown>;
-    } = {},
-  ) =>
-    Effect.gen(function* () {
-      const usable = Effect.map(recall, (recalled) => {
-        if (recalled === undefined) return undefined;
-        const unusable = options.usable?.(recalled) === false;
-        if (large !== undefined)
-          cache.listingSized(
-            id,
-            unusable
-              ? Math.max(cache.listingChars(id) ?? 0, recalled.json.length)
-              : recalled.json.length,
-          );
-        return unusable ? undefined : recalled;
-      });
-      if (!veryLarge(id)) {
-        const first = yield* Effect.flatMap(usable, (recalled) =>
+  const room = policy.room;
+  const held = (scope: Scope.Scope) => {
+    const hold = makeRoomHold();
+    return Effect.as(Scope.addFinalizer(scope, hold.release), hold);
+  };
+  const admission = (use: {
+    readonly hold: RoomHold;
+    readonly waitMillis: number;
+    readonly yields?: () => boolean;
+    readonly wanted?: (at: number) => boolean;
+    readonly seen?: Effect.Effect<void>;
+    readonly before?: Effect.Effect<void>;
+    readonly after?: (waitedMs: number) => Effect.Effect<void>;
+    readonly refused: (waitedMs: number) => Effect.Effect<"admitted" | "unwanted">;
+  }): Admit | undefined =>
+    room === undefined
+      ? undefined
+      : ({ bytes, at, wait }) =>
           Effect.gen(function* () {
-            if (!veryLarge(id)) return { recalled };
-            if (recalled !== undefined) yield* options.found ?? Effect.void;
-            const free = recalled === undefined || (yield* turn.take(0));
-            const beside = cache.pending(id)?.large;
-            if (beside !== undefined) yield* beside.found.settle(undefined);
-            return free ? { recalled } : undefined;
-          }),
-        );
-        if (first !== undefined) return first.recalled;
-      }
-      yield* turn.wait;
-      const recalled = yield* usable;
-      if (recalled === undefined) yield* turn.end;
-      return recalled;
-    });
+            if (at !== undefined && use.wanted?.(at) === false) return "unwanted";
+            yield* use.seen ?? Effect.void;
+            if (bytes <= room.freeBytes) return "admitted";
+            yield* use.before ?? Effect.void;
+            const from = yield* Clock.currentTimeMillis;
+            const came = yield* cache.room
+              .take({
+                policy: room,
+                bytes,
+                waitMillis: wait === false ? 0 : use.waitMillis,
+                yields: use.yields ?? (() => false),
+                hold: use.hold,
+              })
+              .pipe(
+                Effect.withSpan("sdk.tools.listing.room", {
+                  attributes: { "executor.listing.room_bytes": bytes },
+                }),
+              );
+            const waitedMs = (yield* Clock.currentTimeMillis) - from;
+            yield* use.after?.(waitedMs) ?? Effect.void;
+            if (came) return "admitted";
+            return wait === false ? "later" : yield* use.refused(waitedMs);
+          });
   const renewalKey = (id: string) => `${id}:renewal`;
   const index = (state: InvocationSnapshot, id: string, listing: ToolListing, at: number) =>
     search
@@ -312,19 +279,193 @@ export const makeListings = (options: {
       value: new Renewal(failure),
       bytes: 0,
     });
+  const evaluationOf = (
+    state: InvocationSnapshot,
+    id: string,
+    evaluated: Effect.Effect<ToolListing, AppEvaluationFailed | AppProviderFailed | ResolveError>,
+    retain: boolean,
+  ) => {
+    const identity = { app: state.app.id, version: state.version.id };
+    const timedOut = (elapsedMs: number, running: boolean) =>
+      new ToolListingTimedOut({ ...identity, elapsedMs, running });
+    const busy = (waitedMs: number) => new ToolListingBusy({ ...identity, waitedMs });
+    const pendingLoad = (started: number): PendingLoad => ({
+      started,
+      waiters: 0,
+      overdue: false,
+      unwatched: makeHandoff(),
+      done: makeHandoff(),
+      ...(room === undefined ? {} : { room: makeLoadRoom() }),
+    });
+    const spent = (load: PendingLoad, at: number) => at - load.started - (load.room?.waited ?? 0);
+
+    const quickFailures = Effect.map(cache.get(id), (known) =>
+      known?.kind === "value" && known.value instanceof Failed ? known.value.quickInARow : 0,
+    );
+    const keep = (outcome: Outcome, load: PendingLoad) =>
+      Effect.gen(function* () {
+        if (outcome instanceof Evaluated) {
+          yield* Effect.annotateCurrentSpan(outcome.sizes);
+          if (partial(outcome.listed.listing.routers)) return;
+          if (retain)
+            return yield* cache.set(id, {
+              kind: "value",
+              app: state.app.id,
+              at: load.started,
+              value: outcome.listed,
+              bytes: outcome.bytes,
+            });
+          if ((yield* quickFailures) > 0) cache.forget(id);
+          return;
+        }
+        if (!(outcome instanceof Failed)) return;
+        const quick =
+          outcome.error._tag !== "ToolListingTimedOut" &&
+          spent(load, outcome.at) < policy.slowFailureMillis;
+        if (passing(outcome.error, quick)) return;
+        const current = yield* cache.get(id);
+        if (
+          current?.kind === "value" &&
+          current.value instanceof Listed &&
+          outcome.at - current.at < policy.maxStaleMillis
+        )
+          return;
+        yield* cache.set(id, {
+          kind: "value",
+          app: state.app.id,
+          at: load.started,
+          value: quick
+            ? new Failed(outcome.error, outcome.at, (yield* quickFailures) + 1)
+            : outcome,
+          bytes: 0,
+        });
+      });
+    const store = (outcome: Outcome, load: PendingLoad) =>
+      outcome instanceof Evaluated && !partial(outcome.listed.listing.routers)
+        ? options.declarations
+            .persist(
+              state.app.id,
+              id,
+              outcome.json.pipe(
+                Effect.map((json) => ({
+                  at: load.started,
+                  json,
+                  until: load.started + policy.maxStaleMillis,
+                })),
+              ),
+            )
+            .pipe(Effect.andThen(index(state, id, outcome.listed.listing, load.started)))
+        : Effect.void;
+    const unwatched = (load: PendingLoad) =>
+      Effect.gen(function* () {
+        yield* Effect.sleep(policy.loadMillis);
+        while (true) {
+          const left = policy.loadMillis - spent(load, yield* Clock.currentTimeMillis);
+          if (left <= 0 && load.room?.waiting !== true) break;
+          yield* Effect.sleep(Math.max(left, 1_000));
+        }
+        if (load.waiters > 0) yield* load.unwatched.await;
+        const at = yield* Clock.currentTimeMillis;
+        return new Failed(timedOut(spent(load, at), false), at) as Outcome;
+      });
+    const answered = (load: PendingLoad) => {
+      const own = load.room;
+      if (room === undefined || own === undefined) return evaluated;
+      const refused = makeHandoff<number>();
+      return evaluated.pipe(
+        Effect.provideService(
+          ListingAdmission,
+          admission({
+            hold: own.hold,
+            waitMillis: room.waitMillis,
+            yields: () => own.readers === 0,
+            before: Effect.sync(() => {
+              own.waiting = true;
+            }),
+            after: (waitedMs) =>
+              Effect.sync(() => {
+                own.waiting = false;
+                own.waited += waitedMs;
+              }),
+            refused: (waitedMs) => Effect.andThen(refused.settle(waitedMs), Effect.never),
+          }),
+        ),
+        Effect.raceFirst(Effect.flatMap(refused.await, (waitedMs) => Effect.fail(busy(waitedMs)))),
+      );
+    };
+    const run = (load: PendingLoad, owner: "host" | "reader") =>
+      answered(load).pipe(
+        Effect.flatMap((listing) =>
+          Effect.sync((): Outcome => new Evaluated(shareListing(listing), load.room)).pipe(
+            Effect.withSpan("sdk.tools.listing.share"),
+          ),
+        ),
+        Effect.catch((error) =>
+          Clock.currentTimeMillis.pipe(
+            Effect.map((at): Outcome =>
+              error._tag === "AppEvaluationFailed" || error._tag === "AppProviderFailed"
+                ? new Failed(error, at)
+                : new Unkept(error),
+            ),
+          ),
+        ),
+        Effect.raceFirst(unwatched(load)),
+        Effect.tap((outcome) => keep(outcome, load)),
+        Effect.onExit((exit) =>
+          Effect.gen(function* () {
+            if (Exit.isSuccess(exit)) return yield* load.done.settle(exit.value);
+            const at = yield* Clock.currentTimeMillis;
+            if (
+              load.room?.waiting !== true &&
+              ((owner === "host" && Cause.hasInterruptsOnly(exit.cause)) ||
+                spent(load, at) >= policy.loadMillis)
+            )
+              yield* keep(new Failed(timedOut(spent(load, at), false), at), load);
+            cache.end(id, load);
+            yield* load.done.settle(new Stopped(spent(load, at)));
+          }),
+        ),
+        Effect.flatMap((outcome) => store(outcome, load)),
+        Effect.ensuring(Effect.sync(() => cache.end(id, load))),
+        Effect.ensuring(load.room?.share() ?? Effect.void),
+        Effect.withSpan("sdk.tools.listing.evaluate"),
+        Effect.interruptible,
+      );
+    const refresh = (chars: number) =>
+      Effect.uninterruptible(
+        Effect.gen(function* () {
+          if (background === undefined || cache.pending(id) !== undefined) return;
+          const started = yield* Clock.currentTimeMillis;
+          const counted = room !== undefined && savedListingBytes(chars) > room.freeBytes;
+          const refreshed = counted ? cache.room.refreshing(room, started) : Effect.void;
+          if (refreshed === undefined) return;
+          const load = pendingLoad(started);
+          cache.begin(id, load);
+          if (yield* withParentSpanByIds(background(Effect.ensuring(run(load, "host"), refreshed))))
+            return;
+          yield* refreshed;
+          cache.end(id, load);
+          yield* load.done.settle(new Stopped(0));
+        }),
+      );
+    return { timedOut, busy, pendingLoad, spent, run, refresh };
+  };
   const readAt = (
     state: InvocationSnapshot,
     evaluate: Evaluate,
     read: ListingRead = {},
     earlier?: PendingLoad,
-  ) =>
-    read.turn === undefined
-      ? Effect.scopedWith((scope) => readIn(scope, state, evaluate, read, earlier))
-      : Effect.flatMap(Scope.fork(read.turn), (scope) =>
-          readIn(scope, state, evaluate, read, earlier).pipe(
-            Effect.onError((cause) => Scope.close(scope, Exit.failCause(cause))),
-          ),
-        );
+  ) => {
+    const use = read.room;
+    if (use === undefined)
+      return Effect.scopedWith((scope) => readIn(scope, state, evaluate, read, earlier));
+    if (room !== undefined) use.page = (bytes) => cache.room.page(room, bytes);
+    return Effect.flatMap(Scope.fork(use.scope), (scope) =>
+      readIn(scope, state, evaluate, read, earlier).pipe(
+        Effect.onError((cause) => Scope.close(scope, Exit.failCause(cause))),
+      ),
+    );
+  };
   const readIn = (
     scope: Scope.Scope,
     state: InvocationSnapshot,
@@ -333,7 +474,6 @@ export const makeListings = (options: {
     earlier: PendingLoad | undefined,
   ) =>
     Effect.gen(function* () {
-      const identity = { app: state.app.id, version: state.version.id };
       const evaluated = (
         read.resolved === undefined
           ? resolve(state, options.resolveAccount)
@@ -344,190 +484,13 @@ export const makeListings = (options: {
       const id = yield* options.declarations.key("tools.list", state);
       const authorize =
         read.authorized === true ? Effect.void : options.declarations.authorize(state);
-      const turn = yield* readerTurn(scope, identity, {
-        background: read.hosted === true,
-        waitMillis: read.turnWaitMillis ?? large?.waitMillis ?? 0,
-      });
-      const timedOut = (elapsedMs: number, running: boolean) =>
-        new ToolListingTimedOut({ ...identity, elapsedMs, running });
-      const pendingLoad = (started: number): PendingLoad => ({
-        started,
-        waiters: 0,
-        overdue: false,
-        unwatched: makeHandoff(),
-        done: makeHandoff(),
-        ...(large === undefined ? {} : { large: makeLargeLoad() }),
-      });
-
-      const quickFailures = Effect.map(cache.get(id), (known) =>
-        known?.kind === "value" && known.value instanceof Failed ? known.value.quickInARow : 0,
+      const { timedOut, busy, pendingLoad, spent, run, refresh } = evaluationOf(
+        state,
+        id,
+        evaluated,
+        read.retain !== false,
       );
-      const keep = (outcome: Outcome, load: PendingLoad) =>
-        Effect.gen(function* () {
-          if (outcome instanceof Evaluated) {
-            yield* Effect.annotateCurrentSpan(outcome.sizes);
-            if (large !== undefined) cache.listingSized(id, outcome.bytes / 2);
-            if (partial(outcome.listed.listing.routers)) return;
-            if (read.retain !== false)
-              return yield* cache.set(id, {
-                kind: "value",
-                app: state.app.id,
-                at: load.started,
-                value: outcome.listed,
-                bytes: outcome.bytes,
-              });
-            if ((yield* quickFailures) > 0) cache.forget(id);
-            return;
-          }
-          if (!(outcome instanceof Failed)) return;
-          const quick =
-            outcome.error._tag !== "ToolListingTimedOut" &&
-            outcome.at - began(load) < policy.slowFailureMillis;
-          if (passing(outcome.error, quick)) return;
-          const current = yield* cache.get(id);
-          if (
-            current?.kind === "value" &&
-            current.value instanceof Listed &&
-            outcome.at - current.at < policy.maxStaleMillis
-          )
-            return;
-          yield* cache.set(id, {
-            kind: "value",
-            app: state.app.id,
-            at: load.started,
-            value: quick
-              ? new Failed(outcome.error, outcome.at, (yield* quickFailures) + 1)
-              : outcome,
-            bytes: 0,
-          });
-        });
-      const store = (outcome: Outcome, load: PendingLoad) =>
-        outcome instanceof Evaluated && !partial(outcome.listed.listing.routers)
-          ? options.declarations
-              .persist(
-                state.app.id,
-                id,
-                outcome.json.pipe(
-                  Effect.map((json) => ({
-                    at: load.started,
-                    json,
-                    until: load.started + policy.maxStaleMillis,
-                  })),
-                ),
-              )
-              .pipe(Effect.andThen(index(state, id, outcome.listed.listing, load.started)))
-          : Effect.void;
-      const began = (load: PendingLoad) => load.large?.began ?? load.started;
-      const unwatched = (load: PendingLoad) =>
-        Effect.gen(function* () {
-          yield* Effect.sleep(policy.loadMillis);
-          if (load.waiters > 0) yield* load.unwatched.await;
-          const at = yield* Clock.currentTimeMillis;
-          return new Failed(timedOut(at - began(load), false), at);
-        });
-      const largeEvaluation = (
-        load: PendingLoad,
-        loaded: Effect.Effect<ToolListing | Failed | Unkept>,
-      ) => {
-        const own = load.large;
-        if (large === undefined || own === undefined) return undefined;
-        const take = Effect.gen(function* () {
-          const waited = (yield* Clock.currentTimeMillis) - load.started;
-          return yield* cache.largeListings.take({
-            waitMillis: Math.max(0, large.waitMillis - waited),
-            turnMillis: large.buildMillis,
-            yields: () => own.readers === 0,
-            taken: own.taken,
-          });
-        });
-        const busy = Effect.map(
-          Clock.currentTimeMillis,
-          (at) => new Unkept(new ToolListingBusy({ ...identity, waitedMs: at - load.started })),
-        );
-        const inTurn: Effect.Effect<ToolListing | Failed | Unkept> = Effect.gen(function* () {
-          if (!(yield* take)) return yield* busy;
-          const wanted = own.turn()?.wanted ?? Effect.never;
-          const done = yield* Effect.raceFirst(
-            loaded,
-            Effect.flatMap(wanted, () =>
-              own.readers > 0 ? Effect.never : Effect.succeed(undefined),
-            ),
-          );
-          if (done !== undefined) return done;
-          own.began = undefined;
-          yield* own.end;
-          return yield* inTurn;
-        });
-        return Effect.gen(function* () {
-          if (veryLarge(id)) return yield* inTurn;
-          const done = yield* Effect.raceFirst(loaded, Effect.asVoid(own.found.await));
-          if (done === undefined) {
-            own.began = undefined;
-            return yield* inTurn;
-          }
-          if (done instanceof Failed || done instanceof Unkept) return done;
-          if (!listingReaches(done.items, large.chars) || (yield* take)) return done;
-          return yield* busy;
-        });
-      };
-      const run = (load: PendingLoad, owner: "host" | "reader") => {
-        const loaded: Effect.Effect<ToolListing | Failed | Unkept> = Effect.gen(function* () {
-          if (load.large !== undefined) load.large.began = yield* Clock.currentTimeMillis;
-          return yield* evaluated.pipe(
-            Effect.catch((error) =>
-              Clock.currentTimeMillis.pipe(
-                Effect.map((at) =>
-                  error._tag === "AppEvaluationFailed" || error._tag === "AppProviderFailed"
-                    ? new Failed(error, at)
-                    : new Unkept(error),
-                ),
-              ),
-            ),
-            Effect.raceFirst(unwatched(load)),
-          );
-        });
-        const inTurn = largeEvaluation(load, loaded);
-        return (inTurn ?? loaded).pipe(
-          Effect.flatMap((listing) =>
-            listing instanceof Failed || listing instanceof Unkept
-              ? Effect.succeed<Outcome>(listing)
-              : Effect.sync((): Outcome => new Evaluated(shareListing(listing))).pipe(
-                  Effect.withSpan("sdk.tools.listing.share"),
-                ),
-          ),
-          Effect.tap((outcome) => keep(outcome, load)),
-          Effect.onExit((exit) =>
-            Effect.gen(function* () {
-              if (Exit.isSuccess(exit)) return yield* load.done.settle(exit.value);
-              const at = yield* Clock.currentTimeMillis;
-              const asked = load.large === undefined || load.large.began !== undefined;
-              if (
-                asked &&
-                ((owner === "host" && Cause.hasInterruptsOnly(exit.cause)) ||
-                  at - began(load) >= policy.loadMillis)
-              )
-                yield* keep(new Failed(timedOut(at - began(load), false), at), load);
-              cache.end(id, load);
-              yield* load.done.settle(new Stopped(at - began(load)));
-            }),
-          ),
-          Effect.flatMap((outcome) => store(outcome, load)),
-          Effect.ensuring(Effect.sync(() => cache.end(id, load))),
-          Effect.ensuring(load.large?.hold() ?? Effect.void),
-          Effect.withSpan("sdk.tools.listing.evaluate"),
-          Effect.interruptible,
-        );
-      };
-      const refresh = Effect.uninterruptible(
-        Effect.gen(function* () {
-          if (background === undefined || cache.pending(id) !== undefined) return;
-          const load = pendingLoad(yield* Clock.currentTimeMillis);
-          cache.begin(id, load);
-          if (yield* background(run(load, "host"))) return;
-          cache.end(id, load);
-          yield* load.done.settle(new Stopped(0));
-        }),
-      );
+      const roomWaitMillis = read.roomWaitMillis ?? room?.waitMillis ?? 0;
       const outcome = (value: unknown, at: number) =>
         Effect.gen(function* () {
           if (value instanceof Evaluated) return { listing: value.listed.listing, at };
@@ -536,13 +499,16 @@ export const makeListings = (options: {
           const elapsed = value instanceof Stopped ? value.elapsedMs : 0;
           return yield* Effect.fail(timedOut(elapsed, false));
         });
+      const attend = (load: PendingLoad) =>
+        Effect.suspend(() => {
+          if (load.room === undefined) return Effect.void;
+          if (read.hosted !== true) load.room.readers += 1;
+          return Scope.addFinalizer(scope, load.room.share() ?? Effect.void);
+        });
       const join = (load: PendingLoad) =>
         Effect.gen(function* () {
           load.waiters += 1;
-          if (load.large !== undefined) {
-            yield* Scope.addFinalizer(scope, load.large.hold());
-            if (read.hosted !== true) load.large.readers += 1;
-          }
+          yield* attend(load);
           const bound = read.reportRunningAfterMillis;
           const done = yield* load.done.await.pipe(
             Effect.onInterrupt(() =>
@@ -555,11 +521,11 @@ export const makeListings = (options: {
             Effect.ensuring(
               Effect.suspend(() => {
                 load.waiters -= 1;
-                if (load.large !== undefined && read.hosted !== true) load.large.readers -= 1;
+                if (load.room !== undefined && read.hosted !== true) load.room.readers -= 1;
                 return load.waiters === 0
                   ? Clock.currentTimeMillis.pipe(
                       Effect.flatMap((at) =>
-                        at - began(load) >= policy.loadMillis
+                        spent(load, at) >= policy.loadMillis
                           ? load.unwatched.settle(undefined)
                           : Effect.void,
                       ),
@@ -571,7 +537,6 @@ export const makeListings = (options: {
           );
           yield* authorize;
           if (Exit.isFailure(done)) return yield* Effect.failCause(done.cause);
-          if (veryLarge(id) && load.large?.turn() === undefined) yield* turn.wait;
           return yield* outcome(done.value, load.started);
         });
 
@@ -580,7 +545,26 @@ export const makeListings = (options: {
         (read.newerThan === undefined || at > read.newerThan) &&
         (now - at < policy.freshMillis ||
           (now - at < policy.maxStaleMillis && (background !== undefined || !refreshes)));
-      const serve = (at: number, listed: Listed, source: "memory" | "durable") =>
+      const saved = makeLoadRoom();
+      const leaveSaved = saved.share() ?? Effect.void;
+      yield* Scope.addFinalizer(scope, leaveSaved);
+      const inRoom = (listed: Listed, chars: number) =>
+        Effect.suspend(() => {
+          if (room === undefined || savedListingBytes(chars) <= room.freeBytes)
+            return Effect.succeed(true);
+          const leave = listed.room?.share();
+          return leave === undefined
+            ? Effect.succeed(false)
+            : Effect.as(Scope.addFinalizer(scope, leave), true);
+        });
+      const serve = (
+        {
+          at,
+          value: listed,
+          chars,
+        }: { readonly at: number; readonly value: Listed; readonly chars: number },
+        source: "memory" | "durable",
+      ) =>
         Effect.gen(function* () {
           yield* authorize;
           const stale = now - at >= policy.freshMillis;
@@ -589,7 +573,7 @@ export const makeListings = (options: {
             "executor.declarations.source": source,
             "executor.declarations.age_ms": now - at,
           });
-          if (stale && refreshes) yield* refresh;
+          if (stale && refreshes) yield* refresh(chars);
           return { listing: listed.listing, at };
         });
 
@@ -599,73 +583,90 @@ export const makeListings = (options: {
           Effect.map((entry) =>
             entry?.kind === "value" &&
             (entry.value instanceof Listed || entry.value instanceof Failed)
-              ? { at: entry.at, value: entry.value }
+              ? { at: entry.at, value: entry.value, chars: entry.bytes / 2 }
               : undefined,
           ),
         );
       if (read.followChanges !== false) yield* options.declarations.followChanges(state.app.id);
-      const early = veryLarge(id) ? undefined : yield* keptListing;
-      if (early?.value instanceof Listed && servable(early.at))
-        return yield* serve(early.at, early.value, "memory");
+      const early = yield* keptListing;
+      if (
+        early?.value instanceof Listed &&
+        servable(early.at) &&
+        (yield* inRoom(early.value, early.chars))
+      )
+        return yield* serve({ ...early, value: early.value }, "memory");
       const before = cache.pending(id) ?? earlier;
-      const savedLarge = makeHandoff<void>();
-      const saved = recallInTurn(id, turn, options.declarations.recall(state.app.id, id), {
-        usable: ({ at }) => servable(at) && !cache.outdated(state.app.id, at),
-        found: savedLarge.settle(undefined),
+      const found = makeHandoff<void>();
+      const refused = makeHandoff<number>();
+      const usable = (at: number) => servable(at) && !cache.outdated(state.app.id, at);
+      const admitted = admission({
+        hold: saved.hold,
+        waitMillis: roomWaitMillis,
+        wanted: usable,
+        seen: Effect.asVoid(found.settle(undefined)),
+        refused: (waitedMs) => Effect.andThen(refused.settle(waitedMs), Effect.never),
       });
       const recalling = yield* Effect.forkChild(
-        Effect.gen(function* () {
-          if (veryLarge(id)) {
-            const shared = (before?.large?.readers ?? 0) > 0 ? before : undefined;
-            if (shared === undefined) yield* turn.wait;
-            else if (!(yield* turnUnlessLoaded(turn, shared))) return undefined;
-            const live = yield* keptListing;
-            if (live?.value instanceof Listed && servable(live.at))
-              return { at: live.at, listed: live.value, source: "memory" as const };
-          }
-          return yield* Effect.flatMap(saved, (recalled) =>
+        options.declarations.recall(state.app.id, id).pipe(
+          Effect.provideService(ListingAdmission, admitted),
+          Effect.flatMap((recalled) =>
             Effect.gen(function* () {
-              if (recalled === undefined) return undefined;
-              const listed = yield* recalledListing(state, id, recalled);
-              if (listed !== undefined)
-                return { at: recalled.at, listed, source: "durable" as const };
-              yield* turn.end;
-              return undefined;
+              if (recalled === undefined || !usable(recalled.at)) return undefined;
+              const value = yield* recalledListing(state, id, recalled);
+              if (value !== undefined) value.room = saved;
+              return value === undefined
+                ? undefined
+                : { at: recalled.at, value, chars: recalled.json.length };
             }),
-          );
-        }),
+          ),
+          Effect.tap((recalled) => (recalled === undefined ? leaveSaved : Effect.void)),
+          Effect.raceFirst(
+            Effect.flatMap(refused.await, (waitedMs) => Effect.fail(busy(waitedMs))),
+          ),
+        ),
       );
-      if (large !== undefined) yield* Scope.addFinalizer(scope, Fiber.interrupt(recalling));
-      const recalled = yield* Fiber.join(recalling).pipe(
-        refreshes && !veryLarge(id)
-          ? Effect.timeoutOption(durableHeadStartMillis)
-          : Effect.map(Option.some),
+      yield* Scope.addFinalizer(scope, Fiber.interrupt(recalling));
+      const headStart = yield* Fiber.join(recalling).pipe(
+        refreshes ? Effect.timeoutOption(durableHeadStartMillis) : Effect.map(Option.some),
       );
+      const recalled =
+        Option.isNone(headStart) && found.isSettled()
+          ? Option.some(yield* Fiber.join(recalling))
+          : headStart;
       if (Option.isSome(recalled) && recalled.value !== undefined)
-        return yield* serve(recalled.value.at, recalled.value.listed, recalled.value.source);
+        return yield* serve(recalled.value, "durable");
       const orRecalled = <E, R>(evaluation: Effect.Effect<Served, E, R>) =>
         Option.isSome(recalled)
           ? evaluation
           : Effect.gen(function* () {
-              const evaluated = yield* Effect.raceFirst(
+              const first = yield* Effect.raceFirst(
                 evaluation,
-                Effect.raceFirst(
-                  Effect.asVoid(savedLarge.await),
-                  Effect.flatMap(Fiber.join(recalling), (found) =>
-                    found === undefined ? Effect.never : Effect.void,
-                  ),
+                Effect.flatMap(Fiber.join(recalling), (saved) =>
+                  saved === undefined ? Effect.never : Effect.succeed({ saved }),
                 ),
               );
-              if (evaluated !== undefined) return evaluated;
-              const found = yield* Fiber.join(recalling);
-              return found === undefined
-                ? yield* evaluation
-                : yield* serve(found.at, found.listed, found.source);
+              if ("saved" in first) return yield* serve(first.saved, "durable");
+              yield* Fiber.interrupt(recalling);
+              yield* leaveSaved;
+              return first;
             });
       const kept = yield* keptListing;
       if (kept?.value instanceof Listed && servable(kept.at)) {
-        if (veryLarge(id)) yield* turn.wait;
-        return yield* serve(kept.at, kept.value, "memory");
+        if (!(yield* inRoom(kept.value, kept.chars))) {
+          const again = makeLoadRoom();
+          yield* Scope.addFinalizer(scope, again.share() ?? Effect.void);
+          const admit = admission({
+            hold: again.hold,
+            waitMillis: roomWaitMillis,
+            refused: (waitedMs) => Effect.andThen(refused.settle(waitedMs), Effect.never),
+          });
+          yield* Effect.raceFirst(
+            admit?.({ bytes: savedListingBytes(kept.chars) }) ?? Effect.void,
+            Effect.flatMap(refused.await, (waitedMs) => Effect.fail(busy(waitedMs))),
+          );
+          kept.value.room = again;
+        }
+        return yield* serve({ ...kept, value: kept.value }, "memory");
       }
       if (kept?.value instanceof Failed && read.reportRunningAfterMillis !== undefined) {
         const checkedAt = yield* Clock.currentTimeMillis;
@@ -673,7 +674,7 @@ export const makeListings = (options: {
         if (age >= 0 && age < policy.freshMillis) {
           yield* authorize;
           yield* Effect.annotateCurrentSpan("executor.declarations.cache", "failed");
-          if (checkedAt >= kept.value.retryAt) yield* refresh;
+          if (checkedAt >= kept.value.retryAt) yield* refresh(0);
           return yield* Effect.fail(kept.value.error);
         }
       }
@@ -711,10 +712,7 @@ export const makeListings = (options: {
           : yield* Effect.uninterruptible(background(run(load, "host")));
       if (detached) return yield* orRecalled(join(load));
       load.waiters = 1;
-      if (load.large !== undefined) {
-        yield* Scope.addFinalizer(scope, load.large.hold());
-        if (read.hosted !== true) load.large.readers = 1;
-      }
+      yield* attend(load);
       yield* run(load, read.hosted === true ? "host" : "reader");
       return yield* outcome(yield* load.done.await, load.started);
     }).pipe(
@@ -811,21 +809,20 @@ export const makeListings = (options: {
           return Effect.succeed<ToolListing | undefined>(memory.value.listing);
         const beyond: Effect.Effect<ToolListing | undefined> = Effect.scopedWith((scope) =>
           Effect.gen(function* () {
-            const turn = yield* readerTurn(
-              scope,
-              { app: state.app.id, version: state.version.id },
-              { background: false, waitMillis: largeListingCallWaitMillis },
-            );
-            const recalled = yield* recallInTurn(
-              id,
-              turn,
-              options.declarations.recall(state.app.id, id),
+            const recalled = yield* options.declarations.recall(state.app.id, id).pipe(
+              Effect.provideService(
+                ListingAdmission,
+                admission({
+                  hold: yield* held(scope),
+                  waitMillis: listingRoomCallWaitMillis,
+                  refused: () => Effect.succeed("unwanted" as const),
+                }),
+              ),
             );
             if (recalled === undefined || !(yield* fresh(recalled.at))) return undefined;
             return (yield* recalledListing(state, id, recalled))?.listing;
           }),
         ).pipe(
-          Effect.catchTag("ToolListingBusy", () => Effect.succeed(undefined)),
           Effect.tap((listing) =>
             Effect.annotateCurrentSpan("executor.declarations.recalled", listing !== undefined),
           ),
@@ -839,31 +836,51 @@ export const makeListings = (options: {
           attributes: { "executor.app.id": state.app.id },
         }),
       ),
-    whole: <A extends { readonly tools: ReadonlyArray<unknown> }, E, R>(
-      state: InvocationSnapshot,
-      evaluation: Effect.Effect<A, E, R>,
-    ) =>
-      Effect.gen(function* () {
-        if (large === undefined) return yield* evaluation;
-        const id = yield* options.declarations.key("tools.list", state);
-        if (!veryLarge(id))
-          return yield* Effect.tap(evaluation, ({ tools }) =>
-            Effect.sync(() => {
-              if (listingReaches(tools, large.chars)) cache.listingSized(id, large.chars);
+    whole: <A, E, R>(state: InvocationSnapshot, evaluation: Effect.Effect<A, E, R>) =>
+      room === undefined
+        ? evaluation
+        : Effect.scopedWith((scope) =>
+            Effect.gen(function* () {
+              const refused = makeHandoff<number>();
+              return yield* evaluation.pipe(
+                Effect.provideService(
+                  ListingAdmission,
+                  admission({
+                    hold: yield* held(scope),
+                    waitMillis: room.waitMillis,
+                    refused: (waitedMs) => Effect.andThen(refused.settle(waitedMs), Effect.never),
+                  }),
+                ),
+                Effect.raceFirst(
+                  Effect.flatMap(refused.await, (waitedMs) =>
+                    Effect.fail(
+                      new ToolListingBusy({
+                        app: state.app.id,
+                        version: state.version.id,
+                        waitedMs,
+                      }),
+                    ),
+                  ),
+                ),
+              );
             }),
-          );
-        return yield* Effect.scopedWith((scope) =>
-          Effect.gen(function* () {
-            const turn = yield* readerTurn(
-              scope,
-              { app: state.app.id, version: state.version.id },
-              { background: false, waitMillis: large.waitMillis, turnMillis: large.buildMillis },
-            );
-            yield* turn.take(large.waitMillis);
-            return yield* evaluation;
-          }),
-        );
-      }),
+          ),
+    patient: <A, E, R>(evaluation: Effect.Effect<A, E, R>) =>
+      room === undefined
+        ? evaluation
+        : Effect.scopedWith((scope) =>
+            Effect.flatMap(held(scope), (hold) =>
+              Effect.provideService(
+                evaluation,
+                ListingAdmission,
+                admission({
+                  hold,
+                  waitMillis: Number.POSITIVE_INFINITY,
+                  refused: () => Effect.never,
+                }),
+              ),
+            ),
+          ),
     searchable: (
       state: InvocationSnapshot,
       evaluate: Evaluate,
@@ -956,9 +973,14 @@ export const makeListings = (options: {
                 ? "partial"
                 : "stale",
         );
-        const routers = yield* Effect.scopedWith((turn) =>
+        const routers = yield* withListingUse((use) =>
           Effect.gen(function* () {
-            const found = yield* readAt(state, gated, { ...read, retain: false, turn }, running);
+            const found = yield* readAt(
+              state,
+              gated,
+              { ...read, retain: false, room: use },
+              running,
+            );
             yield* search
               .write(state, listing, found.listing, found.at)
               .pipe(

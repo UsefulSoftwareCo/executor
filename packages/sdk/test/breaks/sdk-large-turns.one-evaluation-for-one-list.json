@@ -1,4 +1,0 @@
-{
-  "fails": "assertion",
-  "why": "If a second reader waits for a turn of its own, it is refused while the list it wants is still loading."
-}

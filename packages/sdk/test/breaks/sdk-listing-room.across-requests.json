@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a request waits only for a word from the one before it, and that one ended without giving any, it waits until it gives up."
+}

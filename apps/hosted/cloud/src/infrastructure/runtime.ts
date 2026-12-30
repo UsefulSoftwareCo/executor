@@ -17,6 +17,7 @@ import {
   appRuntime,
   assembleWorkerBundle,
   declarationFailed,
+  RemoteAnswer,
   remoteAppRunner,
   RunnerUnanswered,
   runsInFacet,
@@ -72,7 +73,7 @@ const NativeNamespace = Schema.declare(
     typeof value.getByName === "function",
 );
 
-const SupervisorRun = Schema.UndefinedOr(Schema.String);
+const SupervisorRun = Schema.UndefinedOr(RemoteAnswer);
 
 const currentTrace = Effect.currentSpan.pipe(
   Effect.map((span) => span.traceId),
