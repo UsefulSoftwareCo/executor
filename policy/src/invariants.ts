@@ -46,6 +46,27 @@ export const invariants = {
       "The rehearsal repository holds too few releases to fill a page, so a rehearsed publication cannot tell a lookup that stops after the first one.",
     imports: ["../src/implementation/published-releases.ts"],
   },
+  "npm-publish-recovers-with-stored-token": {
+    file: "ci/test/npm-publish.test.ts",
+    rule: "When npm accepts the job's identity and then refuses the publish as not allowed, the publisher tries once more with only the stored token. Without a token, or when the token is refused too, it fails with npm's own errors.",
+    whyNoSurface:
+      "npm accepts the identity only of the jobs its packages name and does not fail on demand, so only a stand-in registry can refuse, hang or drop a publish. The test drives the real npm client.",
+    imports: ["../src/implementation/npm-publish.ts", "@effect/platform-node", "node:http"],
+  },
+  "npm-publish-sends-an-unclear-publish-once": {
+    file: "ci/test/npm-publish.test.ts",
+    rule: "After a timeout, a dropped connection, a server error or any other answer that is not a refusal, the publisher never sends the version again. When the registry then holds the archive it sent under the right tag, the version is published.",
+    whyNoSurface:
+      "npm accepts the identity only of the jobs its packages name and does not fail on demand, so only a stand-in registry can refuse, hang or drop a publish. The test drives the real npm client.",
+    imports: ["../src/implementation/npm-publish.ts", "@effect/platform-node", "node:http"],
+  },
+  "npm-publish-trusts-only-its-own-archive-and-tag": {
+    file: "ci/test/npm-publish.test.ts",
+    rule: "After an unclear answer, a version the registry does not serve, holds with another archive or names under another tag is not taken as published, and the publisher fails with npm's own error.",
+    whyNoSurface:
+      "npm accepts the identity only of the jobs its packages name and does not fail on demand, so only a stand-in registry can refuse, hang or drop a publish. The test drives the real npm client.",
+    imports: ["../src/implementation/npm-publish.ts", "@effect/platform-node", "node:http"],
+  },
   "cloud-retired-test-addresses-skip-the-database": {
     file: "apps/hosted/cloud/test/retired-test-addresses.test.ts",
     rule: "Cloud answers 404 for an app address under a generated test stage's name before any handler or database lookup runs. Every other address, including those of a live test stage, reaches the handler.",
