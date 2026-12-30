@@ -1526,6 +1526,9 @@
 @executor-js/sdk  DeclarationCache.get{1}|2{1}.at: number
 @executor-js/sdk  DeclarationCache.get{1}|2{1}.json: string
 @executor-js/sdk  DeclarationCache.get{1}|2{1}.kind: "json"
+@executor-js/sdk  DeclarationCache.largeListings: LargeListingTurns
+@executor-js/sdk  DeclarationCache.listingChars: (key: string) => number | undefined
+@executor-js/sdk  DeclarationCache.listingSized: (key: string, chars: number) => void
 @executor-js/sdk  DeclarationCache.outdated: (app: string, at: number) => boolean
 @executor-js/sdk  DeclarationCache.pending: (key: string) => PendingLoad | undefined
 @executor-js/sdk  DeclarationCache.recalls: Map<string, Handoff<undefined | {1}>>
@@ -2504,6 +2507,73 @@
 @executor-js/sdk  Executor.tools.list{2}.refreshStale?: undefined | boolean
 @executor-js/sdk  Executor.tools.list{2}.reportRunningAfterMillis?: number | undefined
 @executor-js/sdk  Executor.tools.list{2}.searchBatch?: ReadonlyArray<string & Brand<"app">> | undefined
+@executor-js/sdk  Executor.tools.list{2}.turn?: undefined | {1}
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.parent: (recursive) | undefined
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state: {1}
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed": {1}
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}._tag: "Closed"
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit: {1}
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Failure": {1}
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Failure"{1}.[NodeInspectSymbol]: object
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Failure"{1}.[Symbol.iterator]: object
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Failure"{1}.[Unify.ignoreSymbol]?: (recursive) | undefined
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Failure"{1}.[Unify.typeSymbol]?: unknown
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Failure"{1}.[Unify.unifySymbol]?: (recursive) | undefined
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Failure"{1}._tag: "Failure"
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Failure"{1}.cause.[NodeInspectSymbol]: object
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Failure"{1}.cause.pipe: (...args: [(_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown]) => Promise<unknown>
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Failure"{1}.cause.reasons: ReadonlyArray<(recursive) | (recursive) | (recursive)>
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Failure"{1}.cause.toJSON: object
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Failure"{1}.cause.toString: object
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Failure"{1}.cause.~effect/Cause: "~effect/Cause"
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Failure"{1}.cause.~effect/Equal: object
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Failure"{1}.cause.~effect/Hash: object
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Failure"{1}.cause: object
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Failure"{1}.pipe: (...args: [(_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown]) => Promise<unknown>
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Failure"{1}.toJSON: object
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Failure"{1}.toString: object
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Failure"{1}.~effect/Effect._A: (...args: [never]) => Promise<unknown>
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Failure"{1}.~effect/Effect._E: (...args: [never]) => Promise<unknown>
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Failure"{1}.~effect/Effect._R: (...args: [never]) => Promise<unknown>
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Failure"{1}.~effect/Effect: object
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Failure"{1}.~effect/Exit: "~effect/Exit"
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Success": {1}
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Success"{1}.[NodeInspectSymbol]: object
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Success"{1}.[Symbol.iterator]: object
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Success"{1}.[Unify.ignoreSymbol]?: (recursive) | undefined
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Success"{1}.[Unify.typeSymbol]?: unknown
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Success"{1}.[Unify.unifySymbol]?: (recursive) | undefined
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Success"{1}._tag: "Success"
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Success"{1}.pipe: (...args: [(_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown, (_: unknown) => unknown]) => Promise<unknown>
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Success"{1}.toJSON: object
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Success"{1}.toString: object
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Success"{1}.value: any
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Success"{1}.~effect/Effect._A: (...args: [never]) => Promise<unknown>
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Success"{1}.~effect/Effect._E: (...args: [never]) => Promise<unknown>
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Success"{1}.~effect/Effect._R: (...args: [never]) => Promise<unknown>
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Success"{1}.~effect/Effect: object
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Closed"{1}.exit{1}|_tag="Success"{1}.~effect/Exit: "~effect/Exit"
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Empty": {1}
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Empty"{1}._tag: "Empty"
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Open": {1}
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Open"{1}._tag: "Open"
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Open"{1}.finalizer: (...args: [Exit<any, any>]) => Promise<void> | undefined
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Open"{1}.finalizerKey: undefined | {}
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Open"{1}.finalizers: undefined | {1}
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Open"{1}.finalizers{1}.[Symbol.iterator]: object
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Open"{1}.finalizers{1}.[Symbol.toStringTag]: string
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Open"{1}.finalizers{1}.clear: object
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Open"{1}.finalizers{1}.delete: object
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Open"{1}.finalizers{1}.entries: object
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Open"{1}.finalizers{1}.forEach: object
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Open"{1}.finalizers{1}.get: object
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Open"{1}.finalizers{1}.has: object
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Open"{1}.finalizers{1}.keys: object
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Open"{1}.finalizers{1}.set: object
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Open"{1}.finalizers{1}.size: number
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.state{1}|_tag="Open"{1}.finalizers{1}.values: object
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.strategy: "parallel" | "sequential"
+@executor-js/sdk  Executor.tools.list{2}.turn?{1}.~effect/Scope: "~effect/Scope"
 @executor-js/sdk  Executor.tools.list{2}.unboundedPages?: true | undefined
 @executor-js/sdk  Executor.tools.pruneApprovals: (...args: [undefined | {1}?]) => Promise<void>
 @executor-js/sdk  Executor.tools.pruneApprovals{1}.owner?: string & Brand<"OwnerId"> | undefined
@@ -2893,16 +2963,16 @@
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.call{1}.kind?: "mutation" | "query" | undefined
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.call{1}.tool: string & Brand<"ToolName">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.call{1}.version?: string & Brand<"dpl"> | undefined
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.get: (input: {1}) => Effect<Tool, AccountChoiceUnsupported | AccountNotFound | AccountRequired | AccountSelectionInvalid | AppEvaluationFailed | AppNotDeployed | AppNotFound | AppProviderFailed | CredentialsError | OAuthReconnectRequired | OAuthRenewalFailed | StorageError | ToolListingTimedOut | ToolNotFound | VersionNotFound, never>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.get: (input: {1}) => Effect<Tool, AccountChoiceUnsupported | AccountNotFound | AccountRequired | AccountSelectionInvalid | AppEvaluationFailed | AppNotDeployed | AppNotFound | AppProviderFailed | CredentialsError | OAuthReconnectRequired | OAuthRenewalFailed | StorageError | ToolListingBusy | ToolListingTimedOut | ToolNotFound | VersionNotFound, never>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.get{1}.accounts?: AppAccounts | undefined
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.get{1}.app: string & Brand<"app">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.get{1}.tool: string & Brand<"ToolName">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.get{1}.version?: string & Brand<"dpl"> | undefined
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.index: (input: {1}) => Effect<ToolIndex, AccountChoiceUnsupported | AccountNotFound | AccountRequired | AccountSelectionInvalid | AppEvaluationFailed | AppNotDeployed | AppNotFound | AppProviderFailed | CredentialsError | OAuthReconnectRequired | OAuthRenewalFailed | StorageError | ToolListingTimedOut | VersionNotFound, never>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.index: (input: {1}) => Effect<ToolIndex, AccountChoiceUnsupported | AccountNotFound | AccountRequired | AccountSelectionInvalid | AppEvaluationFailed | AppNotDeployed | AppNotFound | AppProviderFailed | CredentialsError | OAuthReconnectRequired | OAuthRenewalFailed | StorageError | ToolListingBusy | ToolListingTimedOut | VersionNotFound, never>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.index{1}.accounts?: AppAccounts | undefined
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.index{1}.app: string & Brand<"app">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.index{1}.version?: string & Brand<"dpl"> | undefined
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.list: (input: {1}, options?: ToolListOptions | undefined) => Effect<ToolPage, AccountChoiceUnsupported | AccountNotFound | AccountRequired | AccountSelectionInvalid | AppEvaluationFailed | AppNotDeployed | AppNotFound | AppProviderFailed | CredentialsError | OAuthReconnectRequired | OAuthRenewalFailed | StorageError | ToolListingTimedOut | VersionNotFound, never>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.list: (input: {1}, options?: ToolListOptions | undefined) => Effect<ToolPage, AccountChoiceUnsupported | AccountNotFound | AccountRequired | AccountSelectionInvalid | AppEvaluationFailed | AppNotDeployed | AppNotFound | AppProviderFailed | CredentialsError | OAuthReconnectRequired | OAuthRenewalFailed | StorageError | ToolListingBusy | ToolListingTimedOut | VersionNotFound, never>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.list{1}.accounts?: AppAccounts | undefined
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.list{1}.app: string & Brand<"app">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.list{1}.cursor?: string & Brand<"Cursor"> | undefined
@@ -2918,7 +2988,7 @@
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{2}.approval{1}.owner?: string & Brand<"OwnerId"> | undefined
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{2}.approval{1}.requestId: string & Brand<"apr">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{2}.search: (input: ToolSearchInput & {1}) => Effect<ToolSearchPage, StorageError, never>
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{2}.searchable: (input: Omit<{1}, "cursor" | "limit">, options?: ToolListOptions | undefined) => Effect<SearchableTools, AccountChoiceUnsupported | AccountNotFound | AccountRequired | AccountSelectionInvalid | AppEvaluationFailed | AppNotDeployed | AppNotFound | AppProviderFailed | CredentialsError | OAuthReconnectRequired | OAuthRenewalFailed | StorageError | ToolListingTimedOut | ToolSearchUnavailable | VersionNotFound, never>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{2}.searchable: (input: Omit<{1}, "cursor" | "limit">, options?: ToolListOptions | undefined) => Effect<SearchableTools, AccountChoiceUnsupported | AccountNotFound | AccountRequired | AccountSelectionInvalid | AppEvaluationFailed | AppNotDeployed | AppNotFound | AppProviderFailed | CredentialsError | OAuthReconnectRequired | OAuthRenewalFailed | StorageError | ToolListingBusy | ToolListingTimedOut | ToolSearchUnavailable | VersionNotFound, never>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{2}.searchable{1}.accounts?: AppAccounts | undefined
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{2}.searchable{1}.app: string & Brand<"app">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{2}.searchable{1}.cursor?: string & Brand<"Cursor"> | undefined
@@ -3284,18 +3354,18 @@
 @executor-js/sdk  ExecutorApi  type{1}|"tools"{1}|"call"{2} | typeof ToolNotFound
 @executor-js/sdk  ExecutorApi  type{1}|"tools"{1}|"call"{2} | typeof ToolPolicyFailed
 @executor-js/sdk  ExecutorApi  type{1}|"tools"{1}|"call"{2} | typeof VersionNotFound
-@executor-js/sdk  ExecutorApi  type{1}|"tools"{1}|"get": HttpApiEndpoint<"get", "GET", "/v1/tools/get", never, toCodecStringTree<withLegacyKeys<Struct<{1}>, {2}>>, never, never, toCodecJson<typeof Tool>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof StorageError | typeof ToolListingTimedOut | typeof ToolNotFound | typeof VersionNotFound>, RequestRejection, never>
+@executor-js/sdk  ExecutorApi  type{1}|"tools"{1}|"get": HttpApiEndpoint<"get", "GET", "/v1/tools/get", never, toCodecStringTree<withLegacyKeys<Struct<{1}>, {2}>>, never, never, toCodecJson<typeof Tool>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof StorageError | typeof ToolListingBusy | typeof ToolListingTimedOut | typeof ToolNotFound | typeof VersionNotFound>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  type{1}|"tools"{1}|"get"{1}.accounts: typeof AppAccountsQuery
 @executor-js/sdk  ExecutorApi  type{1}|"tools"{1}|"get"{1}.app: brand<String, "app">
 @executor-js/sdk  ExecutorApi  type{1}|"tools"{1}|"get"{1}.tool: brand<NonEmptyString, "ToolName">
 @executor-js/sdk  ExecutorApi  type{1}|"tools"{1}|"get"{1}.version: optional<brand<String, "dpl">>
 @executor-js/sdk  ExecutorApi  type{1}|"tools"{1}|"get"{2}.version: "deployment"
-@executor-js/sdk  ExecutorApi  type{1}|"tools"{1}|"index": HttpApiEndpoint<"index", "GET", "/v1/tools/index", never, toCodecStringTree<withLegacyKeys<Struct<{1}>, {2}>>, never, never, toCodecJson<typeof ToolIndex>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof StorageError | typeof ToolListingTimedOut | typeof VersionNotFound>, RequestRejection, never>
+@executor-js/sdk  ExecutorApi  type{1}|"tools"{1}|"index": HttpApiEndpoint<"index", "GET", "/v1/tools/index", never, toCodecStringTree<withLegacyKeys<Struct<{1}>, {2}>>, never, never, toCodecJson<typeof ToolIndex>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof StorageError | typeof ToolListingBusy | typeof ToolListingTimedOut | typeof VersionNotFound>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  type{1}|"tools"{1}|"index"{1}.accounts: typeof AppAccountsQuery
 @executor-js/sdk  ExecutorApi  type{1}|"tools"{1}|"index"{1}.app: brand<String, "app">
 @executor-js/sdk  ExecutorApi  type{1}|"tools"{1}|"index"{1}.version: optional<brand<String, "dpl">>
 @executor-js/sdk  ExecutorApi  type{1}|"tools"{1}|"index"{2}.version: "deployment"
-@executor-js/sdk  ExecutorApi  type{1}|"tools"{1}|"list": HttpApiEndpoint<"list", "GET", "/v1/tools", never, toCodecStringTree<withLegacyKeys<Struct<{1}>, {2}>>, never, never, toCodecJson<typeof ToolPage>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof StorageError | typeof ToolListingTimedOut | typeof VersionNotFound>, RequestRejection, never>
+@executor-js/sdk  ExecutorApi  type{1}|"tools"{1}|"list": HttpApiEndpoint<"list", "GET", "/v1/tools", never, toCodecStringTree<withLegacyKeys<Struct<{1}>, {2}>>, never, never, toCodecJson<typeof ToolPage>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof StorageError | typeof ToolListingBusy | typeof ToolListingTimedOut | typeof VersionNotFound>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  type{1}|"tools"{1}|"list"{1}.accounts: typeof AppAccountsQuery
 @executor-js/sdk  ExecutorApi  type{1}|"tools"{1}|"list"{1}.app: brand<String, "app">
 @executor-js/sdk  ExecutorApi  type{1}|"tools"{1}|"list"{1}.cursor: optional<brand<NonEmptyString, "Cursor">>
@@ -3687,18 +3757,18 @@
 @executor-js/sdk  ExecutorApi  value{1}|"tools"{1}|"call"{2} | typeof ToolNotFound
 @executor-js/sdk  ExecutorApi  value{1}|"tools"{1}|"call"{2} | typeof ToolPolicyFailed
 @executor-js/sdk  ExecutorApi  value{1}|"tools"{1}|"call"{2} | typeof VersionNotFound
-@executor-js/sdk  ExecutorApi  value{1}|"tools"{1}|"get": HttpApiEndpoint<"get", "GET", "/v1/tools/get", never, toCodecStringTree<withLegacyKeys<Struct<{1}>, {2}>>, never, never, toCodecJson<typeof Tool>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof StorageError | typeof ToolListingTimedOut | typeof ToolNotFound | typeof VersionNotFound>, RequestRejection, never>
+@executor-js/sdk  ExecutorApi  value{1}|"tools"{1}|"get": HttpApiEndpoint<"get", "GET", "/v1/tools/get", never, toCodecStringTree<withLegacyKeys<Struct<{1}>, {2}>>, never, never, toCodecJson<typeof Tool>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof StorageError | typeof ToolListingBusy | typeof ToolListingTimedOut | typeof ToolNotFound | typeof VersionNotFound>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  value{1}|"tools"{1}|"get"{1}.accounts: typeof AppAccountsQuery
 @executor-js/sdk  ExecutorApi  value{1}|"tools"{1}|"get"{1}.app: brand<String, "app">
 @executor-js/sdk  ExecutorApi  value{1}|"tools"{1}|"get"{1}.tool: brand<NonEmptyString, "ToolName">
 @executor-js/sdk  ExecutorApi  value{1}|"tools"{1}|"get"{1}.version: optional<brand<String, "dpl">>
 @executor-js/sdk  ExecutorApi  value{1}|"tools"{1}|"get"{2}.version: "deployment"
-@executor-js/sdk  ExecutorApi  value{1}|"tools"{1}|"index": HttpApiEndpoint<"index", "GET", "/v1/tools/index", never, toCodecStringTree<withLegacyKeys<Struct<{1}>, {2}>>, never, never, toCodecJson<typeof ToolIndex>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof StorageError | typeof ToolListingTimedOut | typeof VersionNotFound>, RequestRejection, never>
+@executor-js/sdk  ExecutorApi  value{1}|"tools"{1}|"index": HttpApiEndpoint<"index", "GET", "/v1/tools/index", never, toCodecStringTree<withLegacyKeys<Struct<{1}>, {2}>>, never, never, toCodecJson<typeof ToolIndex>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof StorageError | typeof ToolListingBusy | typeof ToolListingTimedOut | typeof VersionNotFound>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  value{1}|"tools"{1}|"index"{1}.accounts: typeof AppAccountsQuery
 @executor-js/sdk  ExecutorApi  value{1}|"tools"{1}|"index"{1}.app: brand<String, "app">
 @executor-js/sdk  ExecutorApi  value{1}|"tools"{1}|"index"{1}.version: optional<brand<String, "dpl">>
 @executor-js/sdk  ExecutorApi  value{1}|"tools"{1}|"index"{2}.version: "deployment"
-@executor-js/sdk  ExecutorApi  value{1}|"tools"{1}|"list": HttpApiEndpoint<"list", "GET", "/v1/tools", never, toCodecStringTree<withLegacyKeys<Struct<{1}>, {2}>>, never, never, toCodecJson<typeof ToolPage>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof StorageError | typeof ToolListingTimedOut | typeof VersionNotFound>, RequestRejection, never>
+@executor-js/sdk  ExecutorApi  value{1}|"tools"{1}|"list": HttpApiEndpoint<"list", "GET", "/v1/tools", never, toCodecStringTree<withLegacyKeys<Struct<{1}>, {2}>>, never, never, toCodecJson<typeof ToolPage>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof StorageError | typeof ToolListingBusy | typeof ToolListingTimedOut | typeof VersionNotFound>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  value{1}|"tools"{1}|"list"{1}.accounts: typeof AppAccountsQuery
 @executor-js/sdk  ExecutorApi  value{1}|"tools"{1}|"list"{1}.app: brand<String, "app">
 @executor-js/sdk  ExecutorApi  value{1}|"tools"{1}|"list"{1}.cursor: optional<brand<NonEmptyString, "Cursor">>
@@ -3745,6 +3815,13 @@
 @executor-js/sdk  ExecutorDatabase.checkMigration: Effect<undefined, StorageMigrationFailed, never>
 @executor-js/sdk  ExecutorDatabase.migrate: Effect<void, StorageMigrationFailed, never>
 @executor-js/sdk  ExecutorDatabase.migrateTables: Effect<void, StorageMigrationFailed, never>
+@executor-js/sdk  ExecutorDatabase.openedByEarlierRelease: Effect<boolean, {1} & UserFacingError, never>
+@executor-js/sdk  ExecutorDatabase.openedByEarlierRelease{1}._tag: "StorageError"
+@executor-js/sdk  ExecutorDatabase.openedByEarlierRelease{1}.mayHaveWritten?: true | undefined
+@executor-js/sdk  ExecutorDatabase.openedByEarlierRelease{1}.message?: string | undefined
+@executor-js/sdk  ExecutorDatabase.openedByEarlierRelease{1}.recovery?: undefined | {1}
+@executor-js/sdk  ExecutorDatabase.openedByEarlierRelease{1}.recovery?{1}.action: string
+@executor-js/sdk  ExecutorDatabase.openedByEarlierRelease{1}.recovery?{1}.instructions: string
 @executor-js/sdk  ExecutorDatabase.orm: (_version: "4.0.21") => Orm<Schema<"4.0.21", CreateSchemaTables<CreateSchemaTables<typeof version4019Tables, {1}>, RelationsMap<CreateSchemaTables<typeof version4019Tables, {2}>>>>, never>
 @executor-js/sdk  ExecutorDatabase.orm{1}.accounts: (__0: RelationBuilder<typeof version4019Tables, "accounts">) => {1}
 @executor-js/sdk  ExecutorDatabase.orm{1}.accounts{1}.providerDefinition: ExplicitRelationInit<"one", typeof version4019Tables, "providers">
@@ -3756,12 +3833,7 @@
 @executor-js/sdk  ExecutorDatabase.orm{2}.apps{1}.deployment: ExplicitRelationInit<"one", typeof version4019Tables, "deployments">
 @executor-js/sdk  ExecutorDatabase.reactivity: ReactiveStore
 @executor-js/sdk  ExecutorDatabase.toolSearch.dropListings: (listings: ReadonlyArray<string & Brand<"ToolSearchListing">>) => Effect<void, {1} & UserFacingError, never>
-@executor-js/sdk  ExecutorDatabase.toolSearch.dropListings{1}._tag: "StorageError"
-@executor-js/sdk  ExecutorDatabase.toolSearch.dropListings{1}.mayHaveWritten?: true | undefined
-@executor-js/sdk  ExecutorDatabase.toolSearch.dropListings{1}.message?: string | undefined
-@executor-js/sdk  ExecutorDatabase.toolSearch.dropListings{1}.recovery?: undefined | {1}
-@executor-js/sdk  ExecutorDatabase.toolSearch.dropListings{1}.recovery?{1}.action: string
-@executor-js/sdk  ExecutorDatabase.toolSearch.dropListings{1}.recovery?{1}.instructions: string
+@executor-js/sdk  ExecutorDatabase.toolSearch.dropListings{1}: same shape as ExecutorDatabase.openedByEarlierRelease{1}
 @executor-js/sdk  ExecutorDatabase.toolSearch.listing: (listing: string & Brand<"ToolSearchListing">, target: string) => Effect<undefined | {1}, {2} & UserFacingError, never>
 @executor-js/sdk  ExecutorDatabase.toolSearch.listings: (wanted: ReadonlyArray<{1}>) => Effect<Array<undefined | {2}>, {3} & UserFacingError, never>
 @executor-js/sdk  ExecutorDatabase.toolSearch.listings{1}.listing: string & Brand<"ToolSearchListing">
@@ -3770,12 +3842,12 @@
 @executor-js/sdk  ExecutorDatabase.toolSearch.listings{2}.digest: string
 @executor-js/sdk  ExecutorDatabase.toolSearch.listings{2}.routers: ReadonlyArray<ToolRouter>
 @executor-js/sdk  ExecutorDatabase.toolSearch.listings{2}.superseded: null | number
-@executor-js/sdk  ExecutorDatabase.toolSearch.listings{3}: same shape as ExecutorDatabase.toolSearch.dropListings{1}
+@executor-js/sdk  ExecutorDatabase.toolSearch.listings{3}: same shape as ExecutorDatabase.openedByEarlierRelease{1}
 @executor-js/sdk  ExecutorDatabase.toolSearch.listing{1}.at: number
 @executor-js/sdk  ExecutorDatabase.toolSearch.listing{1}.digest: string
 @executor-js/sdk  ExecutorDatabase.toolSearch.listing{1}.routers: ReadonlyArray<ToolRouter>
 @executor-js/sdk  ExecutorDatabase.toolSearch.listing{1}.superseded: null | number
-@executor-js/sdk  ExecutorDatabase.toolSearch.listing{2}: same shape as ExecutorDatabase.toolSearch.dropListings{1}
+@executor-js/sdk  ExecutorDatabase.toolSearch.listing{2}: same shape as ExecutorDatabase.openedByEarlierRelease{1}
 @executor-js/sdk  ExecutorDatabase.toolSearch.outline: (input: {1}) => Effect<ReadonlyArray<{2}>, {3} & UserFacingError, never>
 @executor-js/sdk  ExecutorDatabase.toolSearch.outline{1}.described: number
 @executor-js/sdk  ExecutorDatabase.toolSearch.outline{1}.targets: ReadonlyArray<RankedTarget>
@@ -3791,7 +3863,7 @@
 @executor-js/sdk  ExecutorDatabase.toolSearch.outline{2}.tools{1}.required: Json
 @executor-js/sdk  ExecutorDatabase.toolSearch.outline{2}.total: number
 @executor-js/sdk  ExecutorDatabase.toolSearch.outline{2}.version: string & Brand<"dpl">
-@executor-js/sdk  ExecutorDatabase.toolSearch.outline{3}: same shape as ExecutorDatabase.toolSearch.dropListings{1}
+@executor-js/sdk  ExecutorDatabase.toolSearch.outline{3}: same shape as ExecutorDatabase.openedByEarlierRelease{1}
 @executor-js/sdk  ExecutorDatabase.toolSearch.page: (input: {1}) => Effect<{2}, {3} & UserFacingError, never>
 @executor-js/sdk  ExecutorDatabase.toolSearch.page{1}.limit: number
 @executor-js/sdk  ExecutorDatabase.toolSearch.page{1}.offset: number
@@ -3831,16 +3903,16 @@
 @executor-js/sdk  ExecutorDatabase.toolSearch.page{2}.items{1}.tool: object
 @executor-js/sdk  ExecutorDatabase.toolSearch.page{2}.missing: ReadonlyArray<number>
 @executor-js/sdk  ExecutorDatabase.toolSearch.page{2}.total: number
-@executor-js/sdk  ExecutorDatabase.toolSearch.page{3}: same shape as ExecutorDatabase.toolSearch.dropListings{1}
+@executor-js/sdk  ExecutorDatabase.toolSearch.page{3}: same shape as ExecutorDatabase.openedByEarlierRelease{1}
 @executor-js/sdk  ExecutorDatabase.toolSearch.revive: (listing: string & Brand<"ToolSearchListing">) => Effect<boolean, {1} & UserFacingError, never>
-@executor-js/sdk  ExecutorDatabase.toolSearch.revive{1}: same shape as ExecutorDatabase.toolSearch.dropListings{1}
+@executor-js/sdk  ExecutorDatabase.toolSearch.revive{1}: same shape as ExecutorDatabase.openedByEarlierRelease{1}
 @executor-js/sdk  ExecutorDatabase.toolSearch.write: (row: SearchListingRow, content: {1}) => Effect<void, {2} & UserFacingError, never>
 @executor-js/sdk  ExecutorDatabase.toolSearch.write{1}.definitions: ReadonlyArray<Json>
 @executor-js/sdk  ExecutorDatabase.toolSearch.write{1}.tools: ReadonlyArray<SearchToolRow>
-@executor-js/sdk  ExecutorDatabase.toolSearch.write{2}: same shape as ExecutorDatabase.toolSearch.dropListings{1}
+@executor-js/sdk  ExecutorDatabase.toolSearch.write{2}: same shape as ExecutorDatabase.openedByEarlierRelease{1}
 @executor-js/sdk  ExecutorDatabase.toolSearch: object
 @executor-js/sdk  ExecutorDatabase.version: Effect<string | undefined, {1} & UserFacingError, never>
-@executor-js/sdk  ExecutorDatabase.version{1}: same shape as ExecutorDatabase.toolSearch.dropListings{1}
+@executor-js/sdk  ExecutorDatabase.version{1}: same shape as ExecutorDatabase.openedByEarlierRelease{1}
 @executor-js/sdk  ExecutorEvents  interface
 @executor-js/sdk  ExecutorEvents.definitions: (input: {1}) => Effect<ReadonlyArray<AppEventDefinition>, StorageError, never>
 @executor-js/sdk  ExecutorEvents.definitions{1}.app: string & Brand<"app">
@@ -4636,6 +4708,28 @@
 @executor-js/sdk  KeptEntry  type{1}|kind="value"{1}.bytes: number
 @executor-js/sdk  KeptEntry  type{1}|kind="value"{1}.kind: "value"
 @executor-js/sdk  KeptEntry  type{1}|kind="value"{1}.value: unknown
+@executor-js/sdk  LargeListingPolicy  interface
+@executor-js/sdk  LargeListingPolicy.buildMillis: number
+@executor-js/sdk  LargeListingPolicy.chars: number
+@executor-js/sdk  LargeListingPolicy.readMillis: number
+@executor-js/sdk  LargeListingPolicy.waitMillis: number
+@executor-js/sdk  LargeListingTurn  interface
+@executor-js/sdk  LargeListingTurn.end: Effect<void, never, never>
+@executor-js/sdk  LargeListingTurn.wanted: Effect<void, never, never>
+@executor-js/sdk  LargeListingTurns  interface
+@executor-js/sdk  LargeListingTurns.take: (input: {1}) => Effect<boolean, never, never>
+@executor-js/sdk  LargeListingTurns.take{1}.taken: (turn: LargeListingTurn) => void
+@executor-js/sdk  LargeListingTurns.take{1}.turnMillis: number
+@executor-js/sdk  LargeListingTurns.take{1}.waitMillis: number
+@executor-js/sdk  LargeListingTurns.take{1}.yields: () => boolean
+@executor-js/sdk  LargeLoad  interface
+@executor-js/sdk  LargeLoad.began: number | undefined
+@executor-js/sdk  LargeLoad.end: Effect<void, never, never>
+@executor-js/sdk  LargeLoad.found: Handoff<void>
+@executor-js/sdk  LargeLoad.hold: () => Effect<void, never, never>
+@executor-js/sdk  LargeLoad.readers: number
+@executor-js/sdk  LargeLoad.taken: (turn: LargeListingTurn) => void
+@executor-js/sdk  LargeLoad.turn: () => LargeListingTurn | undefined
 @executor-js/sdk  Last  declared in packages/fumadb-effect/src/contracts/database.ts, not exported
 @executor-js/sdk  Last  type: Last<T>
 @executor-js/sdk  Last type parameters: <T extends ReadonlyArray<unknown>>
@@ -5545,6 +5639,7 @@
 @executor-js/sdk  Part type parameters: <T>
 @executor-js/sdk  PendingLoad  interface
 @executor-js/sdk  PendingLoad.done: Handoff<unknown>
+@executor-js/sdk  PendingLoad.large?: LargeLoad | undefined
 @executor-js/sdk  PendingLoad.overdue: boolean
 @executor-js/sdk  PendingLoad.started: number
 @executor-js/sdk  PendingLoad.unwatched: Handoff<void>
@@ -7774,9 +7869,17 @@
 @executor-js/sdk  ToolListOptions  interface
 @executor-js/sdk  ToolListOptions.reportRunningAfterMillis?: number | undefined
 @executor-js/sdk  ToolListOptions.searchBatch?: ReadonlyArray<string & Brand<"app">> | undefined
+@executor-js/sdk  ToolListOptions.turn?: Scope | undefined
 @executor-js/sdk  ToolListOptions.unboundedPages?: true | undefined
+@executor-js/sdk  ToolListingBusy  const, type
+@executor-js/sdk  ToolListingBusy  type: (typeof ToolListingBusy)["Type"]
+@executor-js/sdk  ToolListingBusy  value: Class<ToolListingBusy, ErrorFields@packages/utils/src/user-facing-error.ts<"ToolListingBusy", {1}>, UserFacingError>
+@executor-js/sdk  ToolListingBusy  value{1}.app: brand<String, "app">
+@executor-js/sdk  ToolListingBusy  value{1}.version: brand<String, "dpl">
+@executor-js/sdk  ToolListingBusy  value{1}.waitedMs: Number
 @executor-js/sdk  ToolListingPolicy  interface
 @executor-js/sdk  ToolListingPolicy.freshMillis: number
+@executor-js/sdk  ToolListingPolicy.large?: LargeListingPolicy | undefined
 @executor-js/sdk  ToolListingPolicy.loadMillis: number
 @executor-js/sdk  ToolListingPolicy.maxStaleMillis: number
 @executor-js/sdk  ToolListingPolicy.renewMillis: number
@@ -7989,18 +8092,18 @@
 @executor-js/sdk  ToolsGroup  value{1}|"call"{2} | typeof ToolNotFound
 @executor-js/sdk  ToolsGroup  value{1}|"call"{2} | typeof ToolPolicyFailed
 @executor-js/sdk  ToolsGroup  value{1}|"call"{2} | typeof VersionNotFound
-@executor-js/sdk  ToolsGroup  value{1}|"get": HttpApiEndpoint<"get", "GET", "/v1/tools/get", never, toCodecStringTree<withLegacyKeys<Struct<{1}>, {2}>>, never, never, toCodecJson<typeof Tool>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof StorageError | typeof ToolListingTimedOut | typeof ToolNotFound | typeof VersionNotFound>, never, never>
+@executor-js/sdk  ToolsGroup  value{1}|"get": HttpApiEndpoint<"get", "GET", "/v1/tools/get", never, toCodecStringTree<withLegacyKeys<Struct<{1}>, {2}>>, never, never, toCodecJson<typeof Tool>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof StorageError | typeof ToolListingBusy | typeof ToolListingTimedOut | typeof ToolNotFound | typeof VersionNotFound>, never, never>
 @executor-js/sdk  ToolsGroup  value{1}|"get"{1}.accounts: typeof AppAccountsQuery
 @executor-js/sdk  ToolsGroup  value{1}|"get"{1}.app: brand<String, "app">
 @executor-js/sdk  ToolsGroup  value{1}|"get"{1}.tool: brand<NonEmptyString, "ToolName">
 @executor-js/sdk  ToolsGroup  value{1}|"get"{1}.version: optional<brand<String, "dpl">>
 @executor-js/sdk  ToolsGroup  value{1}|"get"{2}.version: "deployment"
-@executor-js/sdk  ToolsGroup  value{1}|"index": HttpApiEndpoint<"index", "GET", "/v1/tools/index", never, toCodecStringTree<withLegacyKeys<Struct<{1}>, {2}>>, never, never, toCodecJson<typeof ToolIndex>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof StorageError | typeof ToolListingTimedOut | typeof VersionNotFound>, never, never>
+@executor-js/sdk  ToolsGroup  value{1}|"index": HttpApiEndpoint<"index", "GET", "/v1/tools/index", never, toCodecStringTree<withLegacyKeys<Struct<{1}>, {2}>>, never, never, toCodecJson<typeof ToolIndex>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof StorageError | typeof ToolListingBusy | typeof ToolListingTimedOut | typeof VersionNotFound>, never, never>
 @executor-js/sdk  ToolsGroup  value{1}|"index"{1}.accounts: typeof AppAccountsQuery
 @executor-js/sdk  ToolsGroup  value{1}|"index"{1}.app: brand<String, "app">
 @executor-js/sdk  ToolsGroup  value{1}|"index"{1}.version: optional<brand<String, "dpl">>
 @executor-js/sdk  ToolsGroup  value{1}|"index"{2}.version: "deployment"
-@executor-js/sdk  ToolsGroup  value{1}|"list": HttpApiEndpoint<"list", "GET", "/v1/tools", never, toCodecStringTree<withLegacyKeys<Struct<{1}>, {2}>>, never, never, toCodecJson<typeof ToolPage>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof StorageError | typeof ToolListingTimedOut | typeof VersionNotFound>, never, never>
+@executor-js/sdk  ToolsGroup  value{1}|"list": HttpApiEndpoint<"list", "GET", "/v1/tools", never, toCodecStringTree<withLegacyKeys<Struct<{1}>, {2}>>, never, never, toCodecJson<typeof ToolPage>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof StorageError | typeof ToolListingBusy | typeof ToolListingTimedOut | typeof VersionNotFound>, never, never>
 @executor-js/sdk  ToolsGroup  value{1}|"list"{1}.accounts: typeof AppAccountsQuery
 @executor-js/sdk  ToolsGroup  value{1}|"list"{1}.app: brand<String, "app">
 @executor-js/sdk  ToolsGroup  value{1}|"list"{1}.cursor: optional<brand<NonEmptyString, "Cursor">>
@@ -8901,8 +9004,12 @@
 @executor-js/sdk  isTextFile  signature: (file: SourceFile) => file is SourceTextFile
 @executor-js/sdk  isUpload  const
 @executor-js/sdk  isUpload  signature: (file: CommitFile) => file is SourceUpload
+@executor-js/sdk  isolateLargeListings  const
+@executor-js/sdk  isolateLargeListings  value: LargeListingPolicy
 @executor-js/sdk  isolateStarts  const
 @executor-js/sdk  isolateStarts  value: ReadonlySet<"app" | "facet" | "facet-worker" | "runner" | "supervisor" | "supervisor-isolate">
+@executor-js/sdk  largeListingCallWaitMillis  const
+@executor-js/sdk  largeListingCallWaitMillis  value: 1000
 @executor-js/sdk  listingIconBuilds  const
 @executor-js/sdk  listingIconBuilds  value: 10
 @executor-js/sdk  listingReadmeMaxBytes  const

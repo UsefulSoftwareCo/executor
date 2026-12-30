@@ -1,0 +1,18 @@
+diff --git a/apps/hosted/self-host/src/implementation/database-schema.ts b/apps/hosted/self-host/src/implementation/database-schema.ts
+index 7e1fabaa50..4e2fc6fc1f 100644
+--- a/apps/hosted/self-host/src/implementation/database-schema.ts
++++ b/apps/hosted/self-host/src/implementation/database-schema.ts
+@@ -26,12 +26,12 @@ export const selfHostDatabaseSchema = Layer.effect(
+     const db = yield* makeAuthDatabase;
+     const database = AuthDatabase.of({ db, type: "postgres", transaction: true });
+     const settings = yield* selfHostAuthSettings;
+-    yield* refuseUpdateThatLosesLinks;
+     yield* migrateHostedSchemas({
+       ...selfHostAuthOptions(settings, [], null),
+       database,
+       secret: Redacted.value(settings.secret),
+     });
++    yield* refuseUpdateThatLosesLinks;
+     yield* pgliteUpkeep;
+     return database;
+   }),

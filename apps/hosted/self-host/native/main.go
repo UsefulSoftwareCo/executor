@@ -29,6 +29,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 )
@@ -938,7 +939,45 @@ func startingGate(opened <-chan struct{}, next http.Handler) http.Handler {
 // publicHandler serves the public listener. fullDuplex sits outside the compressor so it reaches
 // the connection's own writer; Git's streamed requests and responses pass through unencoded.
 func publicHandler(proxy http.Handler) http.Handler {
-	return fullDuplex(compressedHandler(proxy))
+	return fullDuplex(pausedUploads(compressedHandler(proxy), uploadPauseLimit))
+}
+
+// A request body may not pause for longer than this.
+const uploadPauseLimit = 60 * time.Second
+
+// pausedUploads ends a request whose body stops arriving. Only a read in progress has a deadline:
+// a product that reads slowly, or an answer that streams for hours, is not affected.
+func pausedUploads(next http.Handler, limit time.Duration) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Body != nil && r.Body != http.NoBody {
+			paused := new(atomic.Bool)
+			r = r.WithContext(context.WithValue(r.Context(), uploadPaused{}, paused))
+			r.Body = &pausingBody{ReadCloser: r.Body, connection: http.NewResponseController(w), limit: limit, paused: paused}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// uploadPaused is the context key of whether a request's body paused too long. The proxy's error
+// does not always say so: the transport can report the connection it closed as a result instead.
+type uploadPaused struct{}
+
+type pausingBody struct {
+	io.ReadCloser
+	connection *http.ResponseController
+	limit      time.Duration
+	paused     *atomic.Bool
+}
+
+func (b *pausingBody) Read(data []byte) (int, error) {
+	b.connection.SetReadDeadline(time.Now().Add(b.limit))
+	n, err := b.ReadCloser.Read(data)
+	if errors.Is(err, os.ErrDeadlineExceeded) {
+		b.paused.Store(true)
+	} else {
+		b.connection.SetReadDeadline(time.Time{})
+	}
+	return n, err
 }
 
 // fullDuplex lets a response start before its request body is read. A Git push streams its
@@ -1048,6 +1087,11 @@ func productProxy(socket string, upstreamIdleTimeout time.Duration, trusted ...n
 			// Until workerd listens, its socket is missing or refuses connections.
 			if errors.Is(err, syscall.ENOENT) || errors.Is(err, syscall.ECONNREFUSED) {
 				http.Error(w, "Executor is starting", http.StatusServiceUnavailable)
+				return
+			}
+			if paused, _ := r.Context().Value(uploadPaused{}).(*atomic.Bool); paused != nil && paused.Load() {
+				w.Header().Set("Connection", "close")
+				http.Error(w, "The request stopped arriving, so Executor ended it. Send it again.", http.StatusRequestTimeout)
 				return
 			}
 			if r.Context().Err() == nil {

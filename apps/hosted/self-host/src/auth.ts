@@ -1,4 +1,10 @@
 import {
+  authRequestTooLarge,
+  isBodyTooLarge,
+  requestBodyLimits,
+  toWebWithin,
+} from "@executor-js/utils/request-body";
+import {
   selfHostAuthOptions,
   selfHostAuthSettings,
   selfHostSsoDiscovery,
@@ -148,7 +154,7 @@ export const selfHostAuth = Effect.gen(function* () {
   const routes = routeTemplates(authEndpointTemplates(auth.api));
   const handler = Effect.gen(function* () {
     const request = yield* HttpServerRequest.HttpServerRequest;
-    const incoming = yield* HttpServerRequest.toWeb(request);
+    const incoming = yield* toWebWithin(requestBodyLimits.auth);
     yield* routes.record(new URL(incoming.url).pathname);
     const web = new Request(incoming, { headers: withExactCookies(new Headers(incoming.headers)) });
     web.headers.delete("x-executor-client-ip");
@@ -165,6 +171,7 @@ export const selfHostAuth = Effect.gen(function* () {
     Effect.catchTag("AuthenticationUnavailable", () =>
       Effect.succeed(HttpServerResponse.empty({ status: 503 })),
     ),
+    Effect.catchIf(isBodyTooLarge, () => Effect.succeed(authRequestTooLarge())),
   );
   const appSessions = Layer.succeed(
     HostedAppSessions,

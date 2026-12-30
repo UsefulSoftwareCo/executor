@@ -48,6 +48,12 @@ import { SqlClient } from "effect/sql";
 import type { SendAuthEmail } from "../contracts/email.ts";
 import { cloudSecrets } from "./secrets.ts";
 import { recordAuthRefusal } from "../implementation/auth-refusals.ts";
+import {
+  authRequestTooLarge,
+  isBodyTooLarge,
+  requestBodyLimits,
+  toWebWithin,
+} from "@executor-js/utils/request-body";
 import { cloudAuthRateLimit } from "./stage.ts";
 import { AuthDatabase, appSessionsPerCall, boundAuthAdapter } from "./auth-database.ts";
 import { invocationSql } from "./invocation-database.ts";
@@ -343,24 +349,27 @@ export const cloudAuth = (send: SendAuthEmail) =>
       ),
     );
     const requestHandler = Effect.gen(function* () {
-      const request = yield* HttpServerRequest.HttpServerRequest;
-      const web = yield* HttpServerRequest.toWeb(request).pipe(Effect.orDie);
+      const web = yield* toWebWithin(requestBodyLimits.auth).pipe(
+        Effect.map(Option.some),
+        Effect.catch((error) => (isBodyTooLarge(error) ? Effect.succeedNone : Effect.die(error))),
+      );
+      if (Option.isNone(web)) return authRequestTooLarge();
       const [instance, bind] = yield* bound;
       routes ??= routeTemplates(authEndpointTemplates(instance.api));
-      const pathname = new URL(web.url).pathname;
+      const pathname = new URL(web.value.url).pathname;
       yield* routes.record(pathname);
       const context = yield* Effect.context<
         RuntimeContext | HttpServerRequest.HttpServerRequest | Scope.Scope
       >();
       const response = yield* Effect.promise((signal) =>
-        callbacks.run({ context, signal }, () => bind(() => instance.handler(web))),
+        callbacks.run({ context, signal }, () => bind(() => instance.handler(web.value))),
       );
       if (response.body === null) {
-        yield* recordAuthRefusal(response.status, pathname, new Uint8Array(), web.headers);
+        yield* recordAuthRefusal(response.status, pathname, new Uint8Array(), web.value.headers);
         return HttpServerResponse.fromWeb(response);
       }
       const body = new Uint8Array(yield* Effect.promise(() => response.arrayBuffer()));
-      yield* recordAuthRefusal(response.status, pathname, body, web.headers);
+      yield* recordAuthRefusal(response.status, pathname, body, web.value.headers);
       return HttpServerResponse.setBody(
         HttpServerResponse.fromWeb(response),
         HttpBody.uint8Array(body, response.headers.get("content-type") ?? undefined),

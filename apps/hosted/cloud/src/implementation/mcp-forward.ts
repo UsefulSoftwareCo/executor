@@ -1,9 +1,15 @@
-import { Cause, Effect, Option, Schema, Stream } from "effect";
+import { Cause, Effect, Option, Result, Schema, Stream } from "effect";
 import { HttpBody, HttpServerRequest, HttpServerResponse } from "effect/http";
 import type { HttpServerError } from "effect/http/HttpServerError";
 import { mcpRequestAttributes, parseMcpBody } from "./mcp-request-method.ts";
 import { type RootsNotice, rootsNotice } from "./mcp-roots-changed.ts";
 import { providerFailureCode } from "./provider-failure.ts";
+import {
+  isBodyTooLarge,
+  mcpRequestTooLarge as mcpTooLargeAnswer,
+  requestBodyLimits,
+} from "@executor-js/utils/request-body";
+import { readTextWithin } from "./request-body.ts";
 
 export const refuseTooDeep = <E, R>(
   forward: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>,
@@ -188,6 +194,16 @@ export interface McpRequestBody {
   readonly rootsNotice: RootsNotice | undefined;
 }
 
+export class McpRequestTooLarge extends Schema.TaggedError<McpRequestTooLarge>()(
+  "McpRequestTooLarge",
+  {},
+) {}
+
+export const mcpRequestTooLarge = Effect.annotateCurrentSpan(
+  "executor.mcp.refused",
+  "body-too-large",
+).pipe(Effect.map(mcpTooLargeAnswer));
+
 const describeBody = (
   text: string | undefined,
   unread?: { readonly error: unknown },
@@ -206,15 +222,10 @@ const describeBody = (
 export const readMcpRequestBody = Effect.gen(function* () {
   const request = yield* HttpServerRequest.HttpServerRequest;
   if (request.method !== "POST") return describeBody(undefined);
-  return yield* HttpServerRequest.toWeb(request).pipe(
-    Effect.flatMap((web) =>
-      Effect.tryPromise({ try: () => web.text(), catch: (error): unknown => error }),
-    ),
-    Effect.match({
-      onSuccess: (text) => describeBody(text),
-      onFailure: (error) => describeBody(undefined, { error }),
-    }),
-  );
+  const read = yield* Effect.result(readTextWithin(requestBodyLimits.toolInput));
+  if (Result.isSuccess(read)) return describeBody(read.success);
+  if (isBodyTooLarge(read.failure)) return yield* new McpRequestTooLarge();
+  return describeBody(undefined, { error: read.failure });
 });
 
 export const clientLeftStatus = 499;

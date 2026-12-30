@@ -13,10 +13,15 @@ const lastPage = (response: {
   return typeof page === "number" && typeof total === "number" && page >= total;
 };
 
-export const appDomainDnsRecords = (zoneId: string, suffix: string) =>
+export const appDomainDnsRecordPages = (zoneId: string, suffix: string) =>
   listRecords.pages({ zoneId, type: "AAAA", name: { endswith: `.${suffix}` }, perPage: 5000 }).pipe(
     Stream.takeUntil(lastPage),
-    Stream.flatMap((page) => Stream.fromIterable(page.result)),
+    Stream.map((page) => page.result),
+  );
+
+export const appDomainDnsRecords = (zoneId: string, suffix: string) =>
+  appDomainDnsRecordPages(zoneId, suffix).pipe(
+    Stream.flatMap((records) => Stream.fromIterable(records)),
     Stream.runCollect,
   );
 

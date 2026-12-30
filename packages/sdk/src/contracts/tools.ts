@@ -20,7 +20,16 @@ import { type ErrorPresentation, UserFacingError } from "@executor-js/utils/user
 import { isNewFormatFailure, newFormatFailure } from "./new-format-failure.ts";
 import { callPresentation, type CausePresentation, MayHaveWritten } from "./call-presentation.ts";
 /** Tool discovery and calls, using the accounts each operation names. */
-import { Context, type Effect, type Fiber, Match, Option, type Result, Schema } from "effect";
+import {
+  Context,
+  type Effect,
+  type Fiber,
+  Match,
+  Option,
+  type Result,
+  Schema,
+  type Scope,
+} from "effect";
 import {
   ApprovalElicitation,
   ApprovalResponse,
@@ -124,6 +133,11 @@ export interface ToolListOptions extends CatalogReadOptions {
    * it the read takes its own state alone.
    */
   readonly searchBatch?: ReadonlyArray<AppId>;
+  /**
+   * Keep the turn of a very large listing until this scope closes; see `LargeListingPolicy`. A
+   * caller that writes the page into an answer closes it once the answer is written.
+   */
+  readonly turn?: Scope.Scope;
 }
 export {
   ElicitationFailed,
@@ -1394,6 +1408,29 @@ export const ToolListingTimedOut = UserFacingError.define({
 });
 export type ToolListingTimedOut = typeof ToolListingTimedOut.Type;
 
+/**
+ * This app's tool listing is very large and the server prepares such listings one at a time. The
+ * read waited its turn for `waitedMs` and gave up. Nothing is wrong with the app.
+ */
+export const ToolListingBusy = UserFacingError.define({
+  tag: "ToolListingBusy",
+  status: 503,
+  fields: { app: AppId, version: VersionId, waitedMs: Schema.Number },
+  recorded: ({ waitedMs }) =>
+    `The server was preparing other very large tool lists for ${waitedMs}ms, longer than this request waits`,
+  presentation: ({ waitedMs }) => ({
+    title: "Server is busy with large tool lists",
+    description: `This app has a very large tool list, and the server prepares those one at a time. This request waited ${waitedMs}ms for its turn.`,
+    retryable: true,
+    recovery: {
+      action: "Try again in a few seconds.",
+      instructions:
+        "Repeat the same request after a few seconds. The app and its accounts work; do not change them. To read less at once, get one tool by name or search the app's tools.",
+    },
+  }),
+});
+export type ToolListingBusy = typeof ToolListingBusy.Type;
+
 const searchFailures = {
   unsaved: "Executor could not save this app's tools for search, so search cannot rank them.",
   removed:
@@ -2478,6 +2515,7 @@ export const ToolsGroup = HttpApiGroup.make("tools")
         VersionNotFound,
         AppEvaluationFailed,
         ToolListingTimedOut,
+        ToolListingBusy,
         AppProviderFailed,
         AccountNotFound,
         AccountRequired,
@@ -2505,6 +2543,7 @@ export const ToolsGroup = HttpApiGroup.make("tools")
         VersionNotFound,
         AppEvaluationFailed,
         ToolListingTimedOut,
+        ToolListingBusy,
         AppProviderFailed,
         AccountNotFound,
         AccountRequired,
@@ -2532,6 +2571,7 @@ export const ToolsGroup = HttpApiGroup.make("tools")
         VersionNotFound,
         AppEvaluationFailed,
         ToolListingTimedOut,
+        ToolListingBusy,
         AppProviderFailed,
         AccountNotFound,
         AccountRequired,

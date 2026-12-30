@@ -1,0 +1,14 @@
+diff --git a/apps/hosted/server/src/implementation/organization-icons.ts b/apps/hosted/server/src/implementation/organization-icons.ts
+--- a/apps/hosted/server/src/implementation/organization-icons.ts
++++ b/apps/hosted/server/src/implementation/organization-icons.ts
+@@ -17,7 +17,9 @@
+ export const readOrganizationIconUpload = Effect.gen(function* () {
+   const request = yield* HttpServerRequest.HttpServerRequest;
+   const limit = 3 * 1024 * 1024;
+-  const body = yield* request.stream.pipe(
++  const body = yield* Stream.fromEffect(
++    Effect.map(request.arrayBuffer, (buffer) => new Uint8Array(buffer)),
++  ).pipe(
+     Stream.runFoldEffect(
+       () => ({ bytes: new Uint8Array(limit), length: 0 }),
+       (current, chunk) => {

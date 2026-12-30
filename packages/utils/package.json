@@ -20,6 +20,7 @@
     "./url": "./src/url.ts",
     "./redirect-target": "./src/redirect-target.ts",
     "./paging": "./src/paging.ts",
+    "./request-body": "./src/request-body.ts",
     "./within": "./src/within.ts"
   },
   "dependencies": {

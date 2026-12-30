@@ -1,3 +1,4 @@
+import { requestBodyLimits, withRequestBodyLimit } from "@executor-js/utils/request-body";
 import { appsHostPlane, newFormatDeclared } from "@executor-js/apps-host/portable";
 import { localSourceFormatter } from "@executor-js/app-management/source-format";
 import { mcpWhoamiPath } from "@executor-js/mcp-auth";
@@ -725,7 +726,11 @@ export const localApi = (
                     requestTiming,
                   )
                 : appHandler.pipe(requestTiming);
-          }).pipe(recordRequestRejections, Effect.provideService(CurrentActor, localActor)),
+          }).pipe(
+            withRequestBodyLimit(requestBodyLimits.toolInput),
+            recordRequestRejections,
+            Effect.provideService(CurrentActor, localActor),
+          ),
         ),
       );
     }),

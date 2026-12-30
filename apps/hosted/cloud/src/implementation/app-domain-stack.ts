@@ -1,9 +1,11 @@
+import type { DurableObjectStorage } from "@cloudflare/workers-types";
 import { Record as DnsRecord, RecordProvider } from "alchemy/Cloudflare/DNS";
 import { Providers, CloudflareEnvironment } from "alchemy/CloudflareRuntimeServices";
 import { Credentials, type ApiTokenCredentials } from "@distilled.cloud/cloudflare/Credentials";
 import { batchRecord, type listRecords } from "@distilled.cloud/cloudflare/dns";
-import { appDomainDnsRecords } from "./app-domain-inventory.ts";
+import { appDomainDnsRecordPages, appDomainDnsRecords } from "./app-domain-inventory.ts";
 import { appDomainHttpClient } from "./app-domain-http.ts";
+import { appDomainJournal, appDomainState } from "./app-domain-state.ts";
 import { AlchemyContext } from "alchemy/AlchemyContext";
 import { apply } from "alchemy/Apply";
 import { make as plan } from "alchemy/Plan";
@@ -13,7 +15,7 @@ import type { StackSpec } from "alchemy/Stack";
 import { Stage } from "alchemy/Stage";
 import { InstanceId } from "alchemy/InstanceId";
 import { State, type StateService } from "alchemy/State/State";
-import { Effect, Exit, Layer, Option, Request, RequestResolver, Schema } from "effect";
+import { Effect, Exit, Layer, Option, Request, RequestResolver, Schema, Stream } from "effect";
 import { HttpClient } from "effect/http";
 
 export interface TeamDomain {
@@ -23,14 +25,14 @@ export interface TeamDomain {
 
 const teamResource = (team: TeamDomain) => `team-${team.slug}`;
 
-export const appDomainShard = (fqn: string, count: number) => {
+const appDomainShard = (fqn: string, count: number) => {
   let hash = 0x811c9dc5;
   for (let index = 0; index < fqn.length; index++)
     hash = Math.imul(hash ^ fqn.charCodeAt(index), 0x01000193);
   return (hash >>> 0) % count;
 };
 
-export const teamDomainShard = (team: TeamDomain, count: number) =>
+const teamDomainShard = (team: TeamDomain, count: number) =>
   appDomainShard(teamResource(team), count);
 
 const ObservedRecord = Schema.Struct({
@@ -44,18 +46,39 @@ const ObservedRecord = Schema.Struct({
   modifiedOn: Schema.optional(Schema.NullOr(Schema.String)),
 });
 
-const planningRecords = (zoneId: string, suffix: string) =>
+const stackName = "executor-team-domains";
+
+interface ObservedRecords {
+  readonly byId: ReadonlyMap<string, typeof ObservedRecord.Type>;
+  readonly names: ReadonlySet<string>;
+}
+
+const observeRecords = (zoneId: string, suffix: string) =>
+  Effect.gen(function* () {
+    const byId = new Map<string, typeof ObservedRecord.Type>();
+    const names = new Set<string>();
+    const decode = Schema.decodeUnknownEffect(Schema.Array(ObservedRecord));
+    yield* appDomainDnsRecordPages(zoneId, suffix).pipe(
+      Stream.mapEffect((page) => decode(page)),
+      Stream.runForEach((records) =>
+        Effect.sync(() => {
+          for (const record of records) {
+            byId.set(record.id, record);
+            names.add(record.name);
+          }
+        }),
+      ),
+    );
+    return { byId, names } satisfies ObservedRecords;
+  }).pipe(Effect.withSpan("app_domains.records"), Effect.timeout("60 seconds"));
+
+const planningRecords = (zoneId: string, suffix: string, { byId, names }: ObservedRecords) =>
   providerEffect(
     DnsRecord,
     Effect.gen(function* () {
       const provider = yield* DnsRecord.Provider;
       const read = provider.read;
       if (!read) return yield* Effect.die(new Error("DNS provider must support ownership reads"));
-      const records = yield* appDomainDnsRecords(zoneId, suffix).pipe(
-        Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(ObservedRecord))),
-      );
-      const byId = new Map(records.map((record) => [record.id, record]));
-      const names = new Set(records.map((record) => record.name));
       return DnsRecord.Provider.of({
         ...provider,
         diff: Effect.fn(function* (input) {
@@ -240,21 +263,26 @@ const batchingRecords = (zoneId: string, suffix: string) =>
     }),
   ).pipe(Layer.provide(RecordProvider()));
 
-export const reconcileAppDomainStack = (input: {
-  readonly stage: string;
+interface AppDomainZone {
   readonly accountId: string;
   readonly zoneId: string;
   readonly zoneName: string;
   readonly suffix: string;
   readonly credentials: ApiTokenCredentials;
-  readonly teams: ReadonlyArray<TeamDomain>;
-  readonly state: StateService;
-}) =>
+}
+
+const reconcileAppDomainStack = (
+  input: AppDomainZone & {
+    readonly teams: ReadonlyArray<TeamDomain>;
+    readonly state: StateService;
+    readonly observed: ObservedRecords;
+  },
+) =>
   Effect.scoped(
     Effect.gen(function* () {
       const stack: Omit<StackSpec, "output"> = {
-        name: "executor-team-domains",
-        stage: input.stage,
+        name: stackName,
+        stage: input.suffix,
         resources: {},
         bindings: {},
         actions: {},
@@ -279,7 +307,7 @@ export const reconcileAppDomainStack = (input: {
         const desired = yield* plan({ ...stack, output: {} }).pipe(
           Effect.provide(
             Layer.effect(Providers, collection([DnsRecord])).pipe(
-              Layer.provide(planningRecords(input.zoneId, input.suffix)),
+              Layer.provide(planningRecords(input.zoneId, input.suffix, input.observed)),
             ),
           ),
         );
@@ -287,7 +315,7 @@ export const reconcileAppDomainStack = (input: {
       }).pipe(
         Effect.provide(providers),
         Effect.provideService(StackContext, stack),
-        Effect.provideService(Stage, input.stage),
+        Effect.provideService(Stage, input.suffix),
         Effect.provideService(State, Effect.succeed(input.state)),
         Effect.provideService(AlchemyContext, {
           dotAlchemy: "/tmp/alchemy",
@@ -308,3 +336,43 @@ export const reconcileAppDomainStack = (input: {
       );
     }),
   );
+
+const teamsPerPass = 500;
+
+export const appDomainPasses = (
+  input: AppDomainZone & {
+    readonly teams: ReadonlyArray<TeamDomain>;
+    readonly storage: DurableObjectStorage;
+  },
+) =>
+  Effect.gen(function* () {
+    const observed = yield* observeRecords(input.zoneId, input.suffix).pipe(
+      Effect.provideService(Credentials, Effect.succeed(input.credentials)),
+      Effect.provide(appDomainHttpClient),
+    );
+    const journal = yield* appDomainJournal(input.storage);
+    const count = Math.max(1, Math.ceil(Math.max(input.teams.length, journal.size) / teamsPerPass));
+    return Array.from({ length: count }, (_, shard) => {
+      const teams = input.teams.filter((team) => teamDomainShard(team, count) === shard);
+      return reconcileAppDomainStack({
+        ...input,
+        teams,
+        observed,
+        state: appDomainState(
+          input.storage,
+          journal,
+          (fqn) => appDomainShard(fqn, count) === shard,
+          stackName,
+          input.suffix,
+        ),
+      }).pipe(
+        Effect.withSpan("app_domains.dns", {
+          attributes: {
+            "app_domains.teams": teams.length,
+            "app_domains.shard": shard,
+            "app_domains.shards": count,
+          },
+        }),
+      );
+    });
+  });

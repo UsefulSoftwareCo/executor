@@ -15,10 +15,11 @@ import {
 import { CurrentUserId, CurrentOrganization } from "@executor-js/hosted-server";
 import { isRequestRejection } from "@executor-js/telemetry/http";
 import { recordedError } from "@executor-js/telemetry/recorded-failure";
+import { isBodyTooLarge } from "@executor-js/utils/request-body";
 import { expectedFailure, sampleOf } from "./expected-failure.ts";
 
 const isClientRejection = (error: unknown) => {
-  if (isRequestRejection(error)) return true;
+  if (isRequestRejection(error) || isBodyTooLarge(error)) return true;
   if (!(error instanceof Error) || !Schema.isSchema(error.constructor)) return false;
   const status = SchemaAST.resolveAt<unknown>("httpApiStatus")(error.constructor.ast);
   return typeof status === "number" && status >= 400 && status < 500;

@@ -9,6 +9,9 @@ import { previewActivity } from "./infrastructure/preview-activity.ts";
 import { previewLifetime } from "./infrastructure/test-stage-expiry.ts";
 import { issuerAuthorizationPath, issuerBackChannelPaths } from "./contracts/issuer-endpoints.ts";
 import { ExecutorCloudApi, executorCloudApiDocument } from "./contracts/api.ts";
+import { requestBodyLimits, withRequestBodyLimit } from "@executor-js/utils/request-body";
+import { raisedBodyLimits } from "./contracts/endpoint-body-limits.ts";
+import { withRaisedBodyLimit } from "./implementation/request-body.ts";
 import { hostedAppUi, appAddresses } from "@executor-js/hosted-server/app-ui";
 import { cloudAppUiBase } from "./contracts/app-ui.ts";
 import { cloudAppDomains } from "./infrastructure/app-domains.ts";
@@ -458,12 +461,14 @@ export const apiRuntime = Effect.suspend(() =>
       ),
       ...Object.values(ExecutorCloudApi.groups).flatMap((group) =>
         Object.values(group.endpoints).map((endpoint) => {
+          const raised = raisedBodyLimits.get(endpoint);
+          const api = raised === undefined ? apiRequest : withRaisedBodyLimit(raised)(apiRequest);
           const handler =
             endpoint.path === oauthCallbackResolvePath
               ? forwardWhenNamed((named) =>
                   callbackResolveDecision(named).pipe(Effect.provide(executor)),
-                )(apiRequest)
-              : apiRequest;
+                )(api)
+              : api;
           return HttpRouter.route(
             endpoint.method,
             endpoint.path,
@@ -755,6 +760,7 @@ export const apiRuntime = Effect.suspend(() =>
       ...mcpBrowserGrantRpc(auth.mcpBrowserGrant),
       fetch: handle.pipe(
         roleHosts,
+        withRequestBodyLimit(requestBodyLimits.default),
         withNotFoundDocument,
         Effect.tapCause(reportCloudFailure),
         Effect.catchTag("AuthenticationUnavailable", () =>

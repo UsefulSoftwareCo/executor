@@ -15,6 +15,9 @@ import { storageMigrationFailed } from "./storage-migration-error.ts";
 import { makeToolSearchStore } from "./tool-search-store.ts";
 
 const latestVersion = storageSchemas.at(-1)?.version;
+const earlierReleaseStorage = "4.0.17";
+const versionIndex = (version: string) =>
+  storageSchemas.findIndex((entry) => entry.version === version);
 
 export const makeExecutorStorage = (options: { readonly provider: SqlProvider }) =>
   Effect.gen(function* () {
@@ -67,6 +70,10 @@ export const makeExecutorStorage = (options: { readonly provider: SqlProvider })
       Effect.provideService(SqlClient.SqlClient, sql),
       Effect.mapError(() => new StorageError()),
     );
+    const openedByEarlierRelease = Effect.map(version, (current) => {
+      const index = current === undefined ? -1 : versionIndex(current);
+      return index >= 0 && index <= versionIndex(earlierReleaseStorage);
+    });
     return {
       orm: (_version: "4.0.21") => db,
       reactivity,
@@ -75,6 +82,7 @@ export const makeExecutorStorage = (options: { readonly provider: SqlProvider })
       migrateTables,
       migrate,
       version,
+      openedByEarlierRelease,
     };
   });
 export type ExecutorDatabase = Effect.Success<ReturnType<typeof makeExecutorStorage>>;

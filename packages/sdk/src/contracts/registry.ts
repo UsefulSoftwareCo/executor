@@ -166,10 +166,12 @@ export interface ListingSkillSummary {
   readonly description: string;
   readonly files: ReadonlyArray<SourceFilePath>;
 }
+const isYamlBlank = (character: string | undefined) => character === " " || character === "\t";
 const stripInlineYamlComment = (raw: string): string => {
   const trimmed = raw.trim();
-  const match = /(?:^|[ \t])#.*$/u.exec(trimmed);
-  return (match === null ? trimmed : trimmed.slice(0, match.index)).trim();
+  let hash = trimmed.indexOf("#");
+  while (hash > 0 && !isYamlBlank(trimmed[hash - 1])) hash = trimmed.indexOf("#", hash + 1);
+  return hash === -1 ? trimmed : trimmed.slice(0, hash).trim();
 };
 const yamlNonStringLiteral = /^(?:null|~|true|false)$/iu;
 const parseYamlScalar = (raw: string): string | undefined => {
@@ -213,6 +215,10 @@ const parseYamlScalar = (raw: string): string | undefined => {
   const plain = stripInlineYamlComment(trimmed);
   return yamlNonStringLiteral.test(plain) ? undefined : plain;
 };
+const yamlValueAfter = (line: string, colon: number): string | null => {
+  const value = line.slice(colon + 1);
+  return /[\n\r\u2028\u2029]/u.test(value) ? null : value.trim();
+};
 const parseYamlMappingLine = (
   line: string,
 ): { readonly key: string; readonly rest: string } | null => {
@@ -241,11 +247,15 @@ const parseYamlMappingLine = (
       key += ch;
     }
     if (end === -1) return null;
-    const after = /^[ \t]*:[ \t]*(.*)$/u.exec(line.slice(end + 1));
-    return after === null ? null : { key, rest: after[1]! };
+    let colon = end + 1;
+    while (isYamlBlank(line[colon])) colon++;
+    const rest = line[colon] === ":" ? yamlValueAfter(line, colon) : null;
+    return rest === null ? null : { key, rest };
   }
-  const field = /^([^:#\s][^:]*?)[ \t]*:[ \t]*(.*)$/u.exec(line);
-  return field === null ? null : { key: field[1]!.trim(), rest: field[2]! };
+  const colon = line.indexOf(":");
+  if (colon === -1 || /^[:#\s]/u.test(line)) return null;
+  const rest = yamlValueAfter(line, colon);
+  return rest === null ? null : { key: line.slice(0, colon).trim(), rest };
 };
 const truncateUtf16 = (value: string, maxUnits: number): string => {
   if (value.length <= maxUnits) return value;
@@ -278,7 +288,7 @@ const parseFrontmatterFields = (
     const { key } = field;
     if (seenKeys.has(key)) return { valid: false, body };
     seenKeys.add(key);
-    const rest = field.rest.trim();
+    const { rest } = field;
     if (/^[|>][+-]?\d*(?:[ \t]+#.*)?$/u.test(rest)) {
       const folded = rest.startsWith(">");
       const block: Array<string> = [];

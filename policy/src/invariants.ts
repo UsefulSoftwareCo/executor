@@ -809,6 +809,86 @@ export const invariants = {
       "No surface can delay one read of a stored listing past another. The test stores both.",
     imports: ["../testing/large-listing.ts"],
   },
+  "very-large-listings-take-turns": {
+    file: "packages/sdk/test/large-turns.test.ts",
+    rule: "In a process that prepares very large tool listings one at a time, only one such listing is evaluated, saved or written into an answer at any moment. Every reader gets its own whole listing or an error that says the server is busy, and a small listing never waits.",
+    whyNoSurface:
+      "A surface shows only the listing itself. The test counts what is prepared together on a test clock.",
+    imports: ["../testing/large-turns.ts"],
+  },
+  "a-wait-for-a-large-listing-ends": {
+    file: "packages/sdk/test/large-turns.test.ts",
+    rule: "A reader waits 20 seconds for its turn to read a very large listing, then fails with ToolListingBusy. The app is not remembered as failing, and the same read works once the turn is free.",
+    whyNoSurface:
+      "No surface can hold a server's turn for 20 seconds. The test holds it on a test clock.",
+    imports: ["../testing/large-turns.ts"],
+  },
+  "a-lost-large-listing-turn-ends": {
+    file: "packages/sdk/test/large-turns.test.ts",
+    rule: "A read's turn lasts at most 20 seconds. After that the next reader takes over, whether or not the turn was ended.",
+    whyNoSurface: "Every surface ends its turn. The test never ends one.",
+    imports: ["../testing/large-turns.ts"],
+  },
+  "whole-large-evaluations-take-turns": {
+    file: "packages/sdk/test/large-turns.test.ts",
+    rule: "An app that cannot answer for one tool, or for its schedules alone, answers with its whole listing. When that listing is very large, the evaluation takes a turn like a read does. After 20 seconds without a turn it goes on, so a tool call never fails for want of one.",
+    whyNoSurface: "The result is the same. The test counts what is prepared together.",
+    imports: ["../testing/large-turns.ts"],
+  },
+  "large-listing-readers-share-an-evaluation": {
+    file: "packages/sdk/test/large-turns.test.ts",
+    rule: "While a very large listing is evaluated for one reader, another reader of the same listing waits for that evaluation and gets its result, also when it takes longer than a wait for a turn may.",
+    whyNoSurface:
+      "A surface cannot make an app's listing take a chosen time on a server's clock. The test counts evaluations on a test clock.",
+    imports: ["../testing/large-turns.ts"],
+  },
+  "a-failed-large-listing-read-ends-its-turn": {
+    file: "packages/sdk/test/large-turns.test.ts",
+    rule: "A read of a very large listing that fails ends its turn at once, although the caller's answer is not written yet. A read that succeeds keeps it until then.",
+    whyNoSurface:
+      "A surface shows only how long an answer takes. The test reads two listings for one answer on a test clock.",
+    imports: ["../testing/large-turns.ts"],
+  },
+  "large-refreshes-give-way-to-readers": {
+    file: "packages/sdk/test/large-turns.test.ts",
+    rule: "While nobody waits for a background refresh of a very large listing, a reader of another very large listing stops it and is answered as fast as if none ran. The refresh starts again once no reader waits.",
+    whyNoSurface:
+      "A surface cannot tell a refresh that was stopped from one that is slow. The test counts evaluations on a test clock.",
+    imports: ["../testing/large-turns.ts"],
+  },
+  "large-loads-beside-a-saved-copy-take-turns": {
+    file: "packages/sdk/test/large-turns.test.ts",
+    rule: "When a saved listing takes longer than 100 ms to arrive, an evaluation starts beside it. If the saved copy turns out to be very large, that evaluation stops and starts over in its turn, after the reader's answer is written.",
+    whyNoSurface: "A surface shows only the saved listing either way. The test counts evaluations.",
+    imports: ["../testing/large-turns.ts"],
+  },
+  "calls-hardly-wait-for-large-listings": {
+    file: "packages/sdk/test/large-turns.test.ts",
+    rule: "A read that only looks one tool up for a call waits at most one second for a turn.",
+    whyNoSurface: "The call then asks the app about that tool, with the same result.",
+    imports: ["../testing/large-turns.ts"],
+  },
+  "large-listing-turns-pass-between-requests": {
+    file: "packages/sdk/test/large-turns.test.ts",
+    rule: "On Workers, turns for very large tool listings pass between requests of one isolate: each waits until the one before it ends, then goes on at once. When a request finished without ending its turn, the next one goes on once that turn runs out.",
+    whyNoSurface:
+      "Requests that share an isolate cannot be arranged from outside. The test runs them in one local workerd.",
+    imports: ["../testing/large-turns-workerd.ts"],
+  },
+  "hosted-tool-pages-answer-the-same-json": {
+    file: "apps/hosted/server/test/tool-page-response.test.ts",
+    rule: "The hosted tools list answers a page with the JSON its schema gives, as application/json and with its exact length, whatever its size.",
+    whyNoSurface:
+      "A client reads the same JSON either way. The test compares the bytes and headers of pages of many sizes.",
+    imports: ["../testing/tool-page-response.ts"],
+  },
+  "tool-pages-in-pieces-are-the-same": {
+    file: "packages/sdk/test/large-turns.test.ts",
+    rule: "A page of tools written tool by tool is byte for byte the text its schema gives when encoded whole, and the pages of a listing hold every tool exactly once, in order.",
+    whyNoSurface:
+      "A client reads the same JSON either way, so no surface shows how it was written.",
+    imports: ["../testing/large-turns.ts"],
+  },
   "cloud-mcp-listing-waits-its-turn": {
     file: "apps/hosted/cloud/test/mcp-listing-queue.test.ts",
     rule: "A Cloud MCP session runs at most 64 list requests at once. Later ones wait and start in the order they came, and a request that fails or leaves, waiting or running, gives its place to the next. One that waits 30 seconds is answered 503 with Retry-After, having done nothing. Tool calls, direct reads such as skills/get, open streams, answers to questions, notifications, initialize and JSON-RPC batches, which can carry tool calls, never wait.",
@@ -2727,6 +2807,51 @@ export const invariants = {
       "lab starts Cloud only as local development on loopback; production and deployed stages cannot be started by a test, so their limit cannot be reached through an endpoint.",
     imports: ["../src/infrastructure/stage.ts", "alchemy/Stage"],
   },
+  "cloud-mcp-request-body-read-is-bounded": {
+    file: "apps/hosted/cloud/test/request-body-limit.test.ts",
+    rule: "Cloud's MCP gateway reads a POST body up to its tool input limit and fails a larger one as too large.",
+    whyNoSurface:
+      "The refusal is proven through Cloud's /mcp by cloud-request-too-large; a response does not show where a read stopped.",
+    imports: ["../src/implementation/mcp-forward.ts", "@executor-js/utils/request-body"],
+  },
+  "cloud-large-body-read-ends-at-its-limit": {
+    file: "apps/hosted/cloud/test/request-body-limit.test.ts",
+    rule: "A Cloud reader for large bodies accepts a body one byte under or exactly at its limit and fails one byte over as too large, however the body is cut into chunks and whether or not it declares its length; a body that declares more than the limit is refused without being read.",
+    whyNoSurface:
+      "The network cuts a body into its own chunks, and a response does not show where a read stopped.",
+    imports: ["../src/implementation/request-body.ts"],
+  },
+  "cloud-slow-body-read-is-accepted-and-abandoned-with-its-caller": {
+    file: "apps/hosted/cloud/test/request-body-limit.test.ts",
+    rule: "A body that arrives slowly is read to its end like any other, and when its caller goes away the read ends and the body's source is cancelled.",
+    whyNoSurface:
+      "Whether an abandoned request's body source was cancelled is not visible to the caller that went away.",
+    imports: ["../src/implementation/request-body.ts"],
+  },
+  "cloud-membership-forward-body-read-is-bounded": {
+    file: "apps/hosted/cloud/test/request-body-limit.test.ts",
+    rule: "With a named-organisation list set, Cloud's forward decision for leaving an organisation or removing a member reads the request body up to its limit and fails a larger one as too large.",
+    whyNoSurface:
+      "lab starts Cloud with no named-organisation list, so the decision is not reached through an endpoint.",
+    imports: [
+      "../src/infrastructure/accounts-forward.ts",
+      "@executor-js/hosted-server/auth",
+      "@executor-js/mcp-auth",
+    ],
+  },
+  "cloud-membership-forward-refuses-an-oversized-body": {
+    file: "apps/hosted/cloud/test/request-body-limit.test.ts",
+    rule: "With a named-organisation list set, Cloud's forward answers 413 to a leave or remove-member body past its limit, and neither runs the handler it guards nor forwards to the twin.",
+    whyNoSurface:
+      "lab starts Cloud with no named-organisation list, so this refusal is not reached through an endpoint.",
+    imports: ["../src/infrastructure/organization-route.ts", "@executor-js/sdk/core"],
+  },
+  "app-address-events-refusal-body-read-is-bounded": {
+    file: "packages/apps-host/test/events-refusal.test.ts",
+    rule: "An app's own address refuses an MCP events request after reading its body up to a fixed limit, and answers a larger one 413 with the JSON-RPC refusal.",
+    whyNoSurface: "A response does not show where a read stopped.",
+    imports: ["../src/node/events-answer.ts"],
+  },
   "hosted-tool-call-log-writes-calls-together": {
     file: "apps/hosted/server/test/tool-call-log-batch.test.ts",
     rule: "The tool calls a request logs while one of its log writes is under way wait and go together in the next write, at most the insert's row limit per write; every call is written exactly once and in order, gets the ID the write returned for it or none, and a call logged after the writes finish starts a new one.",
@@ -3429,6 +3554,13 @@ export const invariants = {
     whyNoSurface:
       "No surface shows which statuses were saved together. The test reads them from a real Postgres.",
     imports: ["../src/implementation/app-domain-records.ts", "../testing/scratch-postgres.ts"],
+  },
+  "app-address-runs-read-dns-once": {
+    file: "apps/hosted/cloud/test/app-domain-passes.test.ts",
+    rule: "A run of the app address job reads the zone's DNS records once for all of its groups, adds and removes only the addresses of organizations that changed, and leaves every other record alone.",
+    whyNoSurface:
+      "No surface shows how often the job reads the zone. The test runs it against a DNS service in memory.",
+    imports: ["../src/implementation/app-domain-stack.ts", "../testing/dns-zone.ts"],
   },
   "sessions-and-events-connect-under-one-name": {
     file: "apps/hosted/cloud/test/database-connection-name.test.ts",
@@ -4775,6 +4907,13 @@ export const invariants = {
       "A local stand-in has a different resource identifier. The protocol test supplies the real resource address through an in-memory HTTP client and compares the resulting sign-in URLs.",
     imports: ["../src/implementation/oauth-protocol.ts"],
   },
+  "service-sign-in-errors-replace-signed-tokens": {
+    file: "packages/sdk/test/oauth-service-errors.test.ts",
+    rule: "What a service says when it refuses a sign-in renewal keeps its words and replaces every signed token among them, however long the token is and wherever the length limit falls. Text that only resembles a signed token stays as written.",
+    whyNoSurface:
+      "Only a stand-in service can repeat tokens of each length at each position. The protocol test supplies those answers through an in-memory HTTP client.",
+    imports: ["../src/contracts/oauth.ts", "../src/implementation/oauth-protocol.ts"],
+  },
   "google-sign-in-one-lookup": {
     file: "packages/sdk/test/oauth-google-discovery.test.ts",
     rule: "Finding out how to sign in with Google asks accounts.google.com only for its authorization server metadata, and gives the settings that the protected resource lookups before it gave too. Every other address, including one with a path on that host, still gets the full lookup.",
@@ -5192,6 +5331,20 @@ export const invariants = {
     whyNoSurface:
       "Only a server killed in the middle of a vacuum shows the difference; the test opens a copy of storage taken when it confirms.",
     imports: ["../testing/upkept-database.ts"],
+  },
+  "self-host-keeps-data-it-cannot-convert": {
+    file: "apps/hosted/self-host/test/older-data.test.ts",
+    rule: "Self-host does not start on data that only an older version can convert, says which version to run once, and leaves the data as it was.",
+    whyNoSurface:
+      "The test compares every row and column before and after a start that is refused, over data of versions no suite installs.",
+    imports: ["../testing/older-data.ts"],
+  },
+  "self-host-starts-with-converted-data": {
+    file: "apps/hosted/self-host/test/older-data.test.ts",
+    rule: "Self-host starts on older data when nothing in it is left for an older version to convert.",
+    whyNoSurface:
+      "The test starts on data left by versions no suite installs, some of it from conversions that never finished.",
+    imports: ["../testing/older-data.ts"],
   },
   "self-host-upkeep-survives-a-crash": {
     file: "apps/hosted/self-host/test/database-upkeep.test.ts",

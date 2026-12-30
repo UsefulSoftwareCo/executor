@@ -8,6 +8,7 @@ import {
   hostObservedEvaluation,
   isNewFormatFailure,
   ToolCallFailed,
+  ToolListingBusy,
   ToolListingTimedOut,
   ToolSearchStale,
   ToolSearchUnavailable,
@@ -74,6 +75,7 @@ const phaseOf = (error: Error, operation: FailureSite["operation"]): McpFailureP
   if (Schema.is(AppEvaluationFailed)(error) && hostObservedEvaluation(error)) return "evaluate";
   if (
     Schema.is(ToolListingTimedOut)(error) ||
+    Schema.is(ToolListingBusy)(error) ||
     Schema.is(AppDiscoveryTimedOut)(error) ||
     Schema.is(ToolSearchUnavailable)(error) ||
     Schema.is(ToolSearchStale)(error)
