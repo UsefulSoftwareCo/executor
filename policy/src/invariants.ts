@@ -224,6 +224,13 @@ export const invariants = {
       "The app stopped waiting for the cancelled request, so no surface receives its status. It shows only in Cloud's own traces.",
     imports: ["../src/implementation/app-egress.ts"],
   },
+  "cloud-sign-in-library-shared-once-started": {
+    file: "apps/hosted/cloud/test/auth-start.test.ts",
+    rule: "Requests share the sign-in library only once it has started.",
+    whyNoSurface:
+      "When the library has started is internal to a server. The test runs the library in Cloudflare's own runtime with Cloud's settings.",
+    imports: ["../testing/auth-start/workerd.ts", "../testing/production-workers.ts"],
+  },
   "cloud-mcp-half-sent-requests-stop-at-the-gateway": {
     file: "apps/hosted/cloud/test/client-left.test.ts",
     rule: "When an MCP client leaves before it has sent its whole request, Cloud stops there: the session never receives it, and it is traced as 499 with when the client left.",
@@ -809,71 +816,85 @@ export const invariants = {
       "No surface can delay one read of a stored listing past another. The test stores both.",
     imports: ["../testing/large-listing.ts"],
   },
-  "very-large-listings-take-turns": {
-    file: "packages/sdk/test/large-turns.test.ts",
-    rule: "In a process that prepares very large tool listings one at a time, only one such listing is evaluated, saved or written into an answer at any moment. Every reader gets its own whole listing or an error that says the server is busy, and a small listing never waits.",
+  "listings-share-bounded-room": {
+    file: "packages/sdk/test/listing-room.test.ts",
+    rule: "A process counts the memory of the tool listings it reads, evaluates and writes at the same time, and starts no more of them than fit its limits. Ordinary and large listings have limits of their own. A listing larger than the limit is prepared with no other large one beside it. Every reader gets its own whole listing or an error that says the server is busy, and a small listing never waits.",
     whyNoSurface:
       "A surface shows only the listing itself. The test counts what is prepared together on a test clock.",
-    imports: ["../testing/large-turns.ts"],
+    imports: ["../testing/listing-room.ts"],
   },
-  "a-wait-for-a-large-listing-ends": {
-    file: "packages/sdk/test/large-turns.test.ts",
-    rule: "A reader waits 20 seconds for its turn to read a very large listing, then fails with ToolListingBusy. The app is not remembered as failing, and the same read works once the turn is free.",
+  "a-wait-for-listing-room-ends": {
+    file: "packages/sdk/test/listing-room.test.ts",
+    rule: "A reader waits 30 seconds for room for a listing, then fails with ToolListingBusy. The app is not remembered as failing, and the same read works once there is room.",
     whyNoSurface:
-      "No surface can hold a server's turn for 20 seconds. The test holds it on a test clock.",
-    imports: ["../testing/large-turns.ts"],
+      "No surface can keep a server's room taken for 30 seconds. The test does on a test clock.",
+    imports: ["../testing/listing-room.ts"],
   },
-  "a-lost-large-listing-turn-ends": {
-    file: "packages/sdk/test/large-turns.test.ts",
-    rule: "A read's turn lasts at most 20 seconds. After that the next reader takes over, whether or not the turn was ended.",
-    whyNoSurface: "Every surface ends its turn. The test never ends one.",
-    imports: ["../testing/large-turns.ts"],
+  "listing-room-is-given-back": {
+    file: "packages/sdk/test/listing-room.test.ts",
+    rule: "The room of a listing is free at once when its answer is written or when its read fails, is refused or is cancelled, at any moment. An evaluation that others may still use keeps its room until it is saved.",
+    whyNoSurface:
+      "A surface shows only how long the next answer takes. The test asks for all of the room afterwards.",
+    imports: ["../testing/listing-room.ts"],
   },
-  "whole-large-evaluations-take-turns": {
-    file: "packages/sdk/test/large-turns.test.ts",
-    rule: "An app that cannot answer for one tool, or for its schedules alone, answers with its whole listing. When that listing is very large, the evaluation takes a turn like a read does. After 20 seconds without a turn it goes on, so a tool call never fails for want of one.",
-    whyNoSurface: "The result is the same. The test counts what is prepared together.",
-    imports: ["../testing/large-turns.ts"],
+  "a-page-nobody-takes-gives-its-room-back": {
+    file: "packages/sdk/test/listing-room.test.ts",
+    rule: "A page being sent counts until its client has it all. When the client takes nothing for five seconds, as after it left, the page counts no longer.",
+    whyNoSurface:
+      "No surface can stop between two parts of one answer. The test sends a page on a test clock.",
+    imports: ["../testing/listing-room.ts"],
   },
   "large-listing-readers-share-an-evaluation": {
-    file: "packages/sdk/test/large-turns.test.ts",
-    rule: "While a very large listing is evaluated for one reader, another reader of the same listing waits for that evaluation and gets its result, also when it takes longer than a wait for a turn may.",
+    file: "packages/sdk/test/listing-room.test.ts",
+    rule: "While a large listing is evaluated for one reader, another reader of the same listing waits for that evaluation and gets its result, also when it takes longer than a wait for room may.",
     whyNoSurface:
       "A surface cannot make an app's listing take a chosen time on a server's clock. The test counts evaluations on a test clock.",
-    imports: ["../testing/large-turns.ts"],
+    imports: ["../testing/listing-room.ts"],
   },
-  "a-failed-large-listing-read-ends-its-turn": {
-    file: "packages/sdk/test/large-turns.test.ts",
-    rule: "A read of a very large listing that fails ends its turn at once, although the caller's answer is not written yet. A read that succeeds keeps it until then.",
+  "listing-refreshes-give-way-to-readers": {
+    file: "packages/sdk/test/listing-room.test.ts",
+    rule: "A background refresh takes room only once its app has answered, and while it waits for room every reader goes first. At most four refreshes of listings that need room run at once. One that did not start is started by a later read.",
     whyNoSurface:
-      "A surface shows only how long an answer takes. The test reads two listings for one answer on a test clock.",
-    imports: ["../testing/large-turns.ts"],
+      "A surface cannot tell a refresh that waits from one that is slow. The test counts evaluations on a test clock.",
+    imports: ["../testing/listing-room.ts"],
   },
-  "large-refreshes-give-way-to-readers": {
-    file: "packages/sdk/test/large-turns.test.ts",
-    rule: "While nobody waits for a background refresh of a very large listing, a reader of another very large listing stops it and is answered as fast as if none ran. The refresh starts again once no reader waits.",
+  "a-listing-refresh-keeps-no-earlier-listing": {
+    file: "packages/sdk/test/listing-room.test.ts",
+    rule: "While a background refresh runs, nothing in it refers to the listing that its reader was given, so that listing's memory is free once the reader is done.",
     whyNoSurface:
-      "A surface cannot tell a refresh that was stopped from one that is slow. The test counts evaluations on a test clock.",
-    imports: ["../testing/large-turns.ts"],
-  },
-  "large-loads-beside-a-saved-copy-take-turns": {
-    file: "packages/sdk/test/large-turns.test.ts",
-    rule: "When a saved listing takes longer than 100 ms to arrive, an evaluation starts beside it. If the saved copy turns out to be very large, that evaluation stops and starts over in its turn, after the reader's answer is written.",
-    whyNoSurface: "A surface shows only the saved listing either way. The test counts evaluations.",
-    imports: ["../testing/large-turns.ts"],
+      "Memory is not visible on a surface. The test collects garbage and looks for the listing.",
+    imports: ["../testing/listing-memory.ts"],
   },
   "calls-hardly-wait-for-large-listings": {
-    file: "packages/sdk/test/large-turns.test.ts",
-    rule: "A read that only looks one tool up for a call waits at most one second for a turn.",
+    file: "packages/sdk/test/listing-room.test.ts",
+    rule: "A read that only looks one tool up for a call waits at most one second for room.",
     whyNoSurface: "The call then asks the app about that tool, with the same result.",
-    imports: ["../testing/large-turns.ts"],
+    imports: ["../testing/listing-room.ts"],
   },
-  "large-listing-turns-pass-between-requests": {
-    file: "packages/sdk/test/large-turns.test.ts",
-    rule: "On Workers, turns for very large tool listings pass between requests of one isolate: each waits until the one before it ends, then goes on at once. When a request finished without ending its turn, the next one goes on once that turn runs out.",
+  "whole-listing-lookups-are-counted": {
+    file: "packages/sdk/test/listing-room.test.ts",
+    rule: "An app that cannot answer for one tool, or for its schedules alone, answers with its whole listing, which takes room like a read does. After 30 seconds without room, looking a tool up ends with ToolListingBusy, and a tool call goes on as if the tool may write. Reading schedules waits as long as it takes, and never starts without room.",
+    whyNoSurface: "The result is the same. The test fills the room on a test clock.",
+    imports: ["../testing/listing-room.ts"],
+  },
+  "a-saved-listing-is-sized-before-it-is-unpacked": {
+    file: "packages/sdk/test/listing-room.test.ts",
+    rule: "The size of a saved listing is known, exactly, from its packed copy. A reader that has to wait for room drops that copy and reads it again afterwards, and one whose copy is no longer wanted never unpacks it.",
+    whyNoSurface: "The result is the same. The test counts the reads and compares the size.",
+    imports: ["../testing/packed-lists.ts"],
+  },
+  "packed-app-answers-are-the-same": {
+    file: "packages/sdk/test/listing-room.test.ts",
+    rule: "A large answer of an app that travels packed unpacks to exactly the text the app gave, and says its size in advance.",
+    whyNoSurface: "A client reads the same answer either way. The test compares texts.",
+    imports: ["../testing/packed-lists.ts"],
+  },
+  "listing-room-passes-between-requests": {
+    file: "packages/sdk/test/listing-room.test.ts",
+    rule: "On Workers, room for tool listings passes between requests of one isolate: a request that waits goes on as soon as another gives its room back. When a request ended without doing so, the next one goes on seconds later.",
     whyNoSurface:
       "Requests that share an isolate cannot be arranged from outside. The test runs them in one local workerd.",
-    imports: ["../testing/large-turns-workerd.ts"],
+    imports: ["../testing/listing-room-workerd.ts"],
   },
   "hosted-tool-pages-answer-the-same-json": {
     file: "apps/hosted/server/test/tool-page-response.test.ts",
@@ -882,12 +903,19 @@ export const invariants = {
       "A client reads the same JSON either way. The test compares the bytes and headers of pages of many sizes.",
     imports: ["../testing/tool-page-response.ts"],
   },
+  "hosted-tool-pages-wait-packed": {
+    file: "apps/hosted/server/test/tool-page-response.test.ts",
+    rule: "A large page of the hosted tools list is counted in full while it is sent. When its client takes nothing for a second or two, what is left is packed and counted as such, and it arrives whole when the client goes on. When the client leaves, nothing of it is counted.",
+    whyNoSurface:
+      "A client reads the same JSON either way. The test reads a page in parts and records what is counted.",
+    imports: ["../testing/tool-page-response.ts"],
+  },
   "tool-pages-in-pieces-are-the-same": {
-    file: "packages/sdk/test/large-turns.test.ts",
+    file: "packages/sdk/test/listing-room.test.ts",
     rule: "A page of tools written tool by tool is byte for byte the text its schema gives when encoded whole, and the pages of a listing hold every tool exactly once, in order.",
     whyNoSurface:
       "A client reads the same JSON either way, so no surface shows how it was written.",
-    imports: ["../testing/large-turns.ts"],
+    imports: ["../testing/listing-room.ts"],
   },
   "cloud-mcp-listing-waits-its-turn": {
     file: "apps/hosted/cloud/test/mcp-listing-queue.test.ts",
@@ -1272,6 +1300,34 @@ export const invariants = {
     whyNoSurface:
       "Linking refuses these accounts, and removing a member or an account removes its links. The test writes the links a race could leave behind.",
     imports: ["../testing/background-account-links.ts"],
+  },
+  "hosted-changed-executor-app-uses-chosen-accounts": {
+    file: "apps/hosted/server/test/executor-app-links.test.ts",
+    rule: "The Executor app an organization starts with is linked automatically to an account of each owner and admin while it runs the version Executor supplied. When someone activates another version, that person's link and the links people chose stay, the other automatic links end with the keys Executor made for them, and no link is made automatically until the supplied version runs again. A person whose link ended decides whether to link an account.",
+    whyNoSurface:
+      "The Executor app and its links are set up in the background from published packages, which the hosted test hosts do not have. The test runs the hosted rules on the real storage.",
+    imports: ["../testing/executor-app-links.ts"],
+  },
+  "hosted-executor-app-updates-keep-links": {
+    file: "apps/hosted/server/test/executor-app-links.test.ts",
+    rule: "A version of the Executor app that Executor itself supplies keeps every link and key, and counts as the supplied version from then on, so a new owner or admin gets an account linked automatically.",
+    whyNoSurface:
+      "The Executor app and its links are set up in the background from published packages, which the hosted test hosts do not have. The test runs the hosted rules on the real storage.",
+    imports: ["../testing/executor-app-links.ts"],
+  },
+  "hosted-executor-app-links-leave-other-apps-alone": {
+    file: "apps/hosted/server/test/executor-app-links.test.ts",
+    rule: "When an automatic link of the Executor app ends, an account its person also linked to another app keeps its key, so the other app keeps working.",
+    whyNoSurface:
+      "The Executor app and its links are set up in the background from published packages, which the hosted test hosts do not have. The test runs the hosted rules on the real storage.",
+    imports: ["../testing/executor-app-links.ts"],
+  },
+  "hosted-executor-app-version-and-links-change-together": {
+    file: "apps/hosted/server/test/executor-app-links.test.ts",
+    rule: "Activating another version of the Executor app and ending its automatic links are one change: when the links or keys cannot be updated, the app keeps the version, links and keys it had.",
+    whyNoSurface:
+      "No surface can make this one write fail while the rest succeeds. The test has the database refuse it.",
+    imports: ["../testing/executor-app-links.ts"],
   },
   "required-accounts-as-the-full-read": {
     file: "apps/hosted/server/test/required-accounts.test.ts",
@@ -2937,6 +2993,13 @@ export const invariants = {
       "Endpoints that take a URL each check only the spellings their own flow produces, and under the test's egress guard an admitted private address fails the same way a refused one does; the rule over every spelling can only be stated over the check.",
     imports: ["../src/url-policy.ts"],
   },
+  "app-egress-reaches-only-listed-private-origins": {
+    file: "packages/utils/test/url-policy.test.ts",
+    rule: "While private addresses are closed to app code, a URL goes out on a network that reaches private addresses only when its whole origin (scheme, canonical host and port) is one of the origins a self-host operator lists; any spelling of a private, loopback, link-local or metadata address, a listed host under another scheme or port, and an origin a listed entry only starts with or extends are refused, and with no list nothing private is let out.",
+    whyNoSurface:
+      "A surface shows one destination at a time, and under the test's egress guard a private address that is let out fails the same way a refused one does; the rule over every spelling and every list can only be stated over the check.",
+    imports: ["../src/url-policy.ts"],
+  },
   "resolved-name-never-reaches-a-private-address": {
     file: "packages/utils/test/url-policy.test.ts",
     rule: "The connection guard refuses a name when any address it resolves to is not public, unless that address is loopback and loopback is allowed, and admits it otherwise.",
@@ -3515,6 +3578,20 @@ export const invariants = {
     whyNoSurface:
       "The listing is an input of the surface snapshot itself. The docs build writes those pages into content/ without tracking them, so a listing read from the disk alone would differ between a clean checkout and one that has built the docs, and no journey reads the snapshot.",
     imports: ["../src/implementation/surface/sites.ts"],
+  },
+  "app-outbound-private-network-only-for-listed-origins": {
+    file: "packages/sdk/test/app-egress.test.ts",
+    rule: "With private addresses closed, an app's request goes out on the network that reaches private addresses only when its whole origin is one a self-host operator lists, and then with redirect: manual; a private address in any spelling, the metadata address, or a listed host under another scheme or port is refused with NetworkRefused (private_address) and sent nowhere; with Cloud's empty list nothing goes out on that network; any other name goes out only on the public-only network.",
+    whyNoSurface:
+      "Which network a request leaves on is invisible to app code when the destination answers, and under the test's egress guard a private address sent on either network fails the same way; the routing over every spelling and list can only be stated over the outbound.",
+    imports: ["../src/implementation/credential-handles.ts"],
+  },
+  "app-outbound-private-network-never-follows-redirects": {
+    file: "packages/sdk/test/app-egress.test.ts",
+    rule: "A redirect a listed private origin answers is returned to the app as it came, never followed on the network that reaches private addresses, and the app's next hop to an unlisted private address (another port or scheme, a name for the same address, an IPv4-mapped spelling, the metadata address or another private address) is refused with NetworkRefused (private_address) without being sent.",
+    whyNoSurface:
+      "A redirect followed inside the outbound and one refused there both fail under the test's egress guard; whether the private network itself followed it can only be seen at the outbound.",
+    imports: ["../src/implementation/credential-handles.ts"],
   },
   "prepared-statements-send-what-hyperdrive-accepts": {
     file: "apps/hosted/cloud/test/prepared-statement-wire.test.ts",
@@ -5927,6 +6004,32 @@ export const invariants = {
       "A vacuum shows on a surface only as a short wait; the test reads from the database which tables were vacuumed.",
     imports: ["@effect/platform-node", "../src/implementation/storage.ts"],
   },
+  "local-keeps-data-it-cannot-convert": {
+    file: "apps/local/server/test/older-data.test.ts",
+    rule: "Local does not start on data that only an older version can convert, says which version to run once, and leaves the data as it was.",
+    whyNoSurface:
+      "The test compares every row before and after a start that is refused, over data of versions no suite installs.",
+    imports: ["@effect/platform-node", "../testing/older-data.ts"],
+  },
+  "local-says-why-older-data-is-refused": {
+    file: "apps/local/server/test/older-data.test.ts",
+    rule: "A background server that refuses older data tells the client that started it so, with a reason of its own.",
+    whyNoSurface:
+      "The desktop reads the reason from the server it starts; no suite starts one on data of versions it does not install.",
+    imports: ["@effect/platform-node", "../testing/older-data.ts"],
+  },
+  "local-starts-with-converted-data": {
+    file: "apps/local/server/test/older-data.test.ts",
+    rule: "Local starts on older data when nothing in it is left for an older version to convert.",
+    whyNoSurface: "The test starts on data left by versions no suite installs.",
+    imports: ["@effect/platform-node", "../testing/older-data.ts"],
+  },
+  "desktop-offers-no-reset-for-older-data": {
+    file: "apps/local/desktop/test/older-data-page.test.ts",
+    rule: "When an older version has to convert Local's data first, the desktop says the data is unchanged, links the guide and does not offer to reset the data.",
+    whyNoSurface: "The desktop shows this page only for data of versions no suite installs.",
+    imports: ["../src/implementation/recovery.ts"],
+  },
   "local-database-vacuum-passes-a-damaged-table": {
     file: "apps/local/server/test/database-upkeep.test.ts",
     rule: "When a table cannot be vacuumed, Local logs a warning with its name and the error, and vacuums the others.",
@@ -6548,6 +6651,19 @@ export const invariants = {
     whyNoSurface:
       "It takes an app unshared between two reads of one search, which no surface can time. The test unshares it as the shared access read answers.",
     imports: ["../testing/execute-search.ts"],
+  },
+  "ended-plan-sends-no-seats": {
+    file: "apps/hosted/cloud/test/organization-seats.test.ts",
+    rule: "An organization whose plan ended has no seats to send, so the daily seat check passes over it. That is noted once, on the first check after the plan ended. When the organization takes a plan again, the next check sends its seats, even if its members did not change in between.",
+    whyNoSurface:
+      "A plan ends at the billing service, and only the daily check shows which counts it sent there.",
+    imports: ["../testing/organization-seats.ts"],
+  },
+  "seat-check-reports-each-organization": {
+    file: "apps/hosted/cloud/test/organization-seats.test.ts",
+    rule: "When billing cannot answer for some organizations, the daily seat check still sends the seats of the others, names those it could not check once, and reports a partial run. It reports a failed run only when no organization could be checked.",
+    whyNoSurface: "The daily check runs on a timer and its outcome is only recorded in telemetry.",
+    imports: ["../testing/organization-seats.ts"],
   },
 } as const satisfies Readonly<Record<string, Invariant>>;
 

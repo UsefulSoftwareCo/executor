@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If Executor's own update counted as a change by a person, every update would unlink everybody's account."
+}

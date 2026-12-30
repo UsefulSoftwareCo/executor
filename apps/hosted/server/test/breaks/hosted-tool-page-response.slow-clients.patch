@@ -1,0 +1,11 @@
+--- a/apps/hosted/server/src/implementation/tool-page-response.ts
++++ b/apps/hosted/server/src/implementation/tool-page-response.ts
+@@ -29,7 +29,7 @@
+   const packWhenIdle: Effect.Effect<void> = Effect.gen(function* () {
+     let before = -1;
+     while (left.length > 0) {
+-      if (takes === before) {
++      if (takes < before) {
+         left = left.map((piece) => Uint8Array.from(gzipSync(piece, { level: 1 })));
+         packed = true;
+         return yield* room.shrunk(total(left) + unpackedWhileSent);

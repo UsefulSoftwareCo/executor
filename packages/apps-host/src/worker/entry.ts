@@ -102,7 +102,7 @@ import {
   PINS_HEADER,
   type CallPins,
 } from "../contracts/host-api.ts";
-import { isPrivateHostname } from "@executor-js/utils/url-policy";
+import { privateOriginAccess } from "@executor-js/utils/url-policy";
 import {
   isNamedOwner,
   parseNamedOrganizations,
@@ -156,7 +156,7 @@ export interface Environment {
   readonly FIRST_RESPONSE_CEILING_MS: number;
   readonly PUBLIC_FETCH: Fetcher;
   readonly APPS_PRIVATE_FETCH?: boolean;
-  readonly APPS_ALLOWED_ORIGINS?: ReadonlyArray<string>;
+  readonly APPS_PRIVATE_ORIGINS?: ReadonlyArray<string>;
   readonly EXECUTOR_APPS_PLATFORM_ORGANIZATIONS?: string;
 }
 
@@ -475,23 +475,26 @@ const refusal = (url: URL, reason: string) =>
 export class AppOutbound extends WorkerEntrypoint<Environment> {
   async fetch(request: Request): Promise<Response> {
     const open = this.env.APPS_PRIVATE_FETCH === true;
-    const allowed = new Set(this.env.APPS_ALLOWED_ORIGINS ?? []);
+    const privateOrigins = this.env.APPS_PRIVATE_ORIGINS ?? [];
     let current = request;
     for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
       const url = new URL(current.url);
       if (!["http:", "https:", "ws:", "wss:"].includes(url.protocol))
         throw refusal(url, "apps may only reach http, https, ws and wss addresses.");
-      const exact = allowed.has(url.origin);
-      if (!open && !exact && isPrivateHostname(url.hostname))
+      const access = privateOriginAccess(url, privateOrigins);
+      if (!open && access === "refused")
         throw refusal(
           url,
           "it is a loopback, link-local or private address, which apps on this Executor may not reach.",
         );
       if (open) return fetch(current);
       const sending = new Request(current, { redirect: "manual" });
-      const response: Response = exact
-        ? await fetch(sending)
-        : ((await this.env.PUBLIC_FETCH.fetch(sending as never)) as unknown as Response);
+      // external: global fetch reaches private addresses, so a listed origin goes out one hop at a
+      // time with redirect: "manual" and every Location comes back through this loop's check.
+      const response: Response =
+        access === "listed"
+          ? await fetch(sending)
+          : ((await this.env.PUBLIC_FETCH.fetch(sending as never)) as unknown as Response);
       const location = response.headers.get("location");
       if (
         current.redirect === "manual" ||
@@ -533,7 +536,7 @@ const fetchIcon = async (
   | { readonly ok: false; readonly reason: string }
 > => {
   const signal = AbortSignal.timeout(ICON_FETCH_MS);
-  const allowed = new Set(env.APPS_ALLOWED_ORIGINS ?? []);
+  const privateOrigins = env.APPS_PRIVATE_ORIGINS ?? [];
   let url: URL;
   try {
     url = new URL(address);
@@ -546,12 +549,12 @@ const fetchIcon = async (
       if (url.protocol !== "https:" && url.protocol !== "http:")
         return { ok: false, reason: "its address is not http or https" };
       if (url.host !== first.host) return { ok: false, reason: "it redirected to another host" };
-      const exact = allowed.has(url.origin);
-      if (env.APPS_PRIVATE_FETCH !== true && !exact && isPrivateHostname(url.hostname))
+      const access = privateOriginAccess(url, privateOrigins);
+      if (env.APPS_PRIVATE_FETCH !== true && access === "refused")
         return { ok: false, reason: "its address is a private one" };
       const sending = new Request(url, { redirect: "manual", signal });
       const response: Response =
-        exact || env.APPS_PRIVATE_FETCH === true
+        access === "listed" || env.APPS_PRIVATE_FETCH === true
           ? await fetch(sending)
           : ((await env.PUBLIC_FETCH.fetch(sending as never)) as unknown as Response);
       const location = response.headers.get("location");

@@ -19,7 +19,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## Counts
 
 - features: 74
-- behaviors: 426
+- behaviors: 427
 - features on `local-web`: 35
 - features on `cloud-web`: 55
 - features on `self-host-web`: 49
@@ -95,6 +95,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/accounts/user/:requirement`
 - reach `self-host-api` 1 http: `PUT /api/organizations/:organization/apps/:app/accounts/app/:requirement/:account`
 - reach `self-host-api` 1 http: `PUT /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account`
+- behavior `changed-executor-app` works: When someone changed the Executor app the organization started with, a person with no account linked to it is told that Executor doesn't link their access by itself and that they can connect an account.
+- behavior `changed-executor-app` proof: The note is gone once an account is linked, and the app's tools then run with that account.
+- behavior `changed-executor-app` only on: `cloud-web`, `self-host-web`
 - behavior `link-existing` works: Choosing a saved account for an app's requirement links it without copying the credentials.
 - behavior `link-existing` proof: The tab shows the account under the requirement, and the app's tools use it.
 - behavior `link-existing` only on: `local-web`, `cloud-web`, `self-host-web`

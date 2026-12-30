@@ -1,0 +1,10 @@
+--- a/packages/sdk/src/implementation/listing-room.ts
++++ b/packages/sdk/src/implementation/listing-room.ts
+@@ -115,7 +115,6 @@
+       let used = 0;
+       for (const held of space.held) used += held.bytes;
+       for (const waiting of [...readers, ...others]) {
+-        if (used > 0 && used + waiting.bytes > capacity) break;
+         space.queue = space.queue.filter((other) => other !== waiting);
+         waiting.came = true;
+         const held = waiting.granted(now);

@@ -21,7 +21,7 @@ import {
   serveAppRunner,
   type AppDataHost,
   type AppRunnerHost,
-  type RemoteAppRunner,
+  type ServedAppRunner,
   type RemoteCapabilities,
 } from "@executor-js/sdk/workerd";
 import { owned, withRemoteSpan } from "@executor-js/telemetry";
@@ -206,7 +206,7 @@ const AppDataSupervisorLive = AppDataSupervisor.make(
       const colo = () =>
         coloOf((lookup) => state.raw.waitUntil(Effect.runPromise(lookup)), environment);
       colo();
-      const served: { runner?: RemoteAppRunner<Effect.Effect<string>> } = {};
+      const served: { runner?: ServedAppRunner } = {};
       const supervisorRunner = Effect.suspend(() =>
         served.runner === undefined
           ? runnerFor({
@@ -312,7 +312,7 @@ export default AppData.make(
     // external: a binding naming this Worker's own script is checked against the live version, which lacks the class on the deploy that adds it, and Cloudflare refuses that deploy.
     yield* AppCluster;
     const runnerFor = yield* runnerBindings;
-    const served: { runner?: RemoteAppRunner<Effect.Effect<string>> } = {};
+    const served: { runner?: ServedAppRunner } = {};
     const buildRunner = Effect.gen(function* () {
       const { waitUntil } = yield* Effect.promise(() => import("cloudflare:workers"));
       return yield* runnerFor({

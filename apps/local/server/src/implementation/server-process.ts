@@ -431,7 +431,7 @@ const serve = (
         listener,
         { ...settings, password },
         { product: "cli", web },
-      );
+      ).pipe(reportRefusal(options.mode));
       switch (options.mode) {
         case "foreground": {
           const link = yield* server.issuePairingLink;

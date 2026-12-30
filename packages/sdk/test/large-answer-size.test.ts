@@ -45,7 +45,7 @@ tests(declarations, {
             return span;
           },
         });
-        const answer = yield* serveAppRunner(
+        const answered = yield* serveAppRunner(
           {
             invoke: () => Effect.succeed("".padEnd(chars, text)),
             declare: () => Effect.die("unused"),
@@ -53,7 +53,10 @@ tests(declarations, {
           () => Effect.die("unused"),
         )
           .invoke(invocation, capabilities)
-          .pipe(Effect.withTracer(tracer));
+          .pipe(
+            Effect.map((sent) => (typeof sent === "string" ? sent.length : sent.chars)),
+            Effect.withTracer(tracer),
+          );
 
         const sizes = ended.filter((span) => span.name === "runtime.app.answer.large");
         expect(sizes.length).toBe(chars < limit - envelope ? 0 : 1);
@@ -62,8 +65,8 @@ tests(declarations, {
           expect(Option.map(span.parent, ({ spanId }) => spanId)).toEqual(Option.some(caller));
           expect(Object.fromEntries(span.attributes)).toEqual({
             "executor.app.id": "app_notes",
-            "executor.answer.chars": answer.length,
-            "executor.answer.bytes": answer.length * (text === "plain " ? 1 : 2),
+            "executor.answer.chars": answered,
+            "executor.answer.bytes": answered * (text === "plain " ? 1 : 2),
           });
         }
       }),

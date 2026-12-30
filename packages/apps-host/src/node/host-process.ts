@@ -202,7 +202,7 @@ export const startAppsHost = (options: {
           JsonBinding.local("DATABASE_BYTES_LIMIT", limits.databaseBytes),
           JsonBinding.local("RECORDS_BYTES_LIMIT", limits.recordsBytes),
           JsonBinding.local("APPS_PRIVATE_FETCH", options.egress?.allowPrivateAppFetch === true),
-          JsonBinding.local("APPS_ALLOWED_ORIGINS", [...(options.egress?.allowedOrigins ?? [])]),
+          JsonBinding.local("APPS_PRIVATE_ORIGINS", [...(options.egress?.privateOrigins ?? [])]),
           JsonBinding.local(
             "EXECUTOR_APPS_PLATFORM_ORGANIZATIONS",
             options.namedOrganizations ?? "",

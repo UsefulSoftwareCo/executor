@@ -65,6 +65,7 @@ export {
   type SharedReads,
 } from "./implementation/shared-reads.ts";
 export { OrganizationDefaults } from "./contracts/organization-defaults.ts";
+export { suppliedByExecutor } from "./implementation/executor-app-links.ts";
 export { organizationDefaults } from "./implementation/organization-defaults.ts";
 export {
   lookupMembership,

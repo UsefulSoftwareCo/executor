@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a listed origin's request went out following redirects, the network that reaches private addresses would follow one to an unlisted private address without the app's next hop being checked."
+}

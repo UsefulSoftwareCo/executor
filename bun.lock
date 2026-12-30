@@ -38,7 +38,7 @@
     },
     "apps/cli": {
       "name": "executor",
-      "version": "2.0.0-beta.119",
+      "version": "2.0.0-beta.120",
     },
     "apps/docs": {
       "name": "@executor-js/docs",

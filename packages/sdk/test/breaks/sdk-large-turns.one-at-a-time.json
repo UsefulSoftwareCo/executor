@@ -1,4 +1,0 @@
-{
-  "fails": "assertion",
-  "why": "If two very large listings are prepared at once, a server holds several of them where it should hold one."
-}

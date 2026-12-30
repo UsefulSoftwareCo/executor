@@ -1,0 +1,11 @@
+--- a/packages/sdk/src/implementation/listings.ts
++++ b/packages/sdk/src/implementation/listings.ts
+@@ -441,7 +441,7 @@
+           if (refreshed === undefined) return;
+           const load = pendingLoad(started);
+           cache.begin(id, load);
+-          if (yield* withParentSpanByIds(background(Effect.ensuring(run(load, "host"), refreshed))))
++          if (yield* background(Effect.ensuring(run(load, "host"), refreshed)))
+             return;
+           yield* refreshed;
+           cache.end(id, load);

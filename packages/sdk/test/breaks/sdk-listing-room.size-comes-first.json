@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a reader keeps the packed copy while it waits, many waiting readers together hold a lot of memory that nothing counts."
+}

@@ -1,4 +1,0 @@
-{
-  "fails": "assertion",
-  "why": "If a failed read keeps its turn, the next read for the same answer waits for itself."
-}

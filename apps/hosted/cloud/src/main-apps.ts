@@ -349,7 +349,6 @@ export const apiRuntime = Effect.suspend(() =>
       reportErrors,
       Effect.scoped,
       Effect.withSpan("job.billing.reconcile"),
-      Effect.as(jobCompleted),
       handledJob(Effect.logError("Billing seat reconciliation failed")),
     );
     const agentGrantExpiry = expireIdleAgentGrants(auth.agentGrants).pipe(

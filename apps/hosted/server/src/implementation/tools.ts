@@ -18,6 +18,7 @@ import {
   type Executor,
   type ToolInvocationOptions,
   type ToolListOptions,
+  withListingUse,
 } from "@executor-js/sdk/core";
 import { ApprovalResponse, approvalElicitation } from "apps/contracts";
 import {
@@ -236,8 +237,10 @@ const reviewedTool = (app: AppId, requestId: ApprovalRequestId) =>
 export const hostedToolHandlers = HttpApiBuilder.group(HostedApi, "tools", (handlers) =>
   handlers
     .handle("list", ({ params, query }) =>
-      Effect.scopedWith((turn) =>
-        listTools({ app: params.app, ...query }, { turn }).pipe(Effect.flatMap(toolPageResponse)),
+      withListingUse((room) =>
+        listTools({ app: params.app, ...query }, { room }).pipe(
+          Effect.flatMap((page) => toolPageResponse(page, room)),
+        ),
       ),
     )
     .handle("index", ({ params, query }) => indexTools({ app: params.app, ...query }))

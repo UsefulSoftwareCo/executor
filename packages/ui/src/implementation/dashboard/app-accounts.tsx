@@ -334,9 +334,13 @@ const scoped = (app: App, scope: AccountScope): readonly RequirementEntry[] =>
   );
 
 export interface LinkEditing<E> {
-  readonly choices: (
-    slot: string,
-  ) => Query<{ readonly accounts: readonly RequirementChoice<Account>[] }, E>;
+  readonly choices: (slot: string) => Query<
+    {
+      readonly accounts: readonly RequirementChoice<Account>[];
+      readonly changedApp?: true | undefined;
+    },
+    E
+  >;
   readonly link: (slot: string, account: AccountId) => Atom.AtomResultFn<void, unknown, E>;
   readonly unlink: (slot: string, account: AccountId) => Atom.AtomResultFn<void, unknown, E>;
   readonly connect: (slot: string, requirement: AccountRequirement) => void;
@@ -754,6 +758,12 @@ function EditableChoices<E>({
         <div className="px-3.5 py-2.5 text-xs">
           <Failure cause={result.cause} retry={refresh} retrying={result.waiting} />
         </div>
+      )}
+      {linked.length === 0 && Option.exists(loaded, (value) => value.changedApp === true) && (
+        <p className="text-pretty px-3.5 py-2.5 text-[13px] text-muted-foreground">
+          This app was changed in your organization, so Executor doesn't link your access to it by
+          itself. Connect a new account if you want this version to use your access.
+        </p>
       )}
       {choices.length > 0 &&
         (plain ? (

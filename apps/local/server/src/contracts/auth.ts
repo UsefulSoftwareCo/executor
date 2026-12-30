@@ -89,6 +89,7 @@ export const LocalConfigurationReason = Schema.Literals([
   "invalid",
   "misconfigured",
   "locked",
+  "older-data",
   "io",
 ]);
 export type LocalConfigurationReason = typeof LocalConfigurationReason.Type;

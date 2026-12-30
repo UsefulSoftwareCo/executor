@@ -1,11 +1,11 @@
 --- a/packages/sdk/src/implementation/listings.ts
 +++ b/packages/sdk/src/implementation/listings.ts
-@@ -383,7 +383,7 @@
-           const quick =
-             outcome.error._tag !== "ToolListingTimedOut" &&
-             outcome.at - began(load) < policy.slowFailureMillis;
--          if (passing(outcome.error, quick)) return;
-+          if (outcome.error._tag === "AppEvaluationFailed" && refusedHostApi(outcome.error.failure)) return;
-           const current = yield* cache.get(id);
-           if (
-             current?.kind === "value" &&
+@@ -322,7 +322,7 @@
+         const quick =
+           outcome.error._tag !== "ToolListingTimedOut" &&
+           spent(load, outcome.at) < policy.slowFailureMillis;
+-        if (passing(outcome.error, quick)) return;
++        if (outcome.error._tag === "AppEvaluationFailed" && refusedHostApi(outcome.error.failure)) return;
+         const current = yield* cache.get(id);
+         if (
+           current?.kind === "value" &&

@@ -207,6 +207,16 @@ export interface ResourceLifecycle {
   ) => Effect.Effect<void, StorageError | AccountConnectionRefused>;
   /** Called once after inserting a new configured app, before its transaction commits. */
   readonly appCreated: (app: App) => Effect.Effect<void, StorageError>;
+  /**
+   * Called when another version of an existing app is about to become active, by a deploy or by
+   * going back to an earlier version: in the same transaction and under the app's lock, before the
+   * version can run. A failure keeps the current version active.
+   */
+  readonly appVersionActivating?: (input: {
+    readonly app: { readonly id: AppId; readonly owner: OwnerId };
+    readonly from: VersionId | null;
+    readonly to: VersionId;
+  }) => Effect.Effect<void, StorageError>;
   /** Called after active-work checks, before deleting the app in the same transaction. */
   readonly appRemoving: (app: AppId) => Effect.Effect<void, StorageError>;
   /**

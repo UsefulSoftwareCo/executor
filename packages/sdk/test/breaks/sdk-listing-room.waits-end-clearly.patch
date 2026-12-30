@@ -1,0 +1,11 @@
+--- a/packages/sdk/src/implementation/listing-room.ts
++++ b/packages/sdk/src/implementation/listing-room.ts
+@@ -200,7 +200,7 @@
+             if (kept !== undefined) yield* Effect.forkDetach(stillThere(space, kept));
+             return true;
+           }
+-          const left = from + waitMillis - now;
++          const left = from + waitMillis / 2 - now;
+           if (left <= 0) return false;
+           own.woken = makeHandoff();
+           yield* Effect.timeoutOption(own.woken.await, Math.min(left, pollMillis));

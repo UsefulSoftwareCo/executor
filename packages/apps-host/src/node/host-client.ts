@@ -164,7 +164,7 @@ export interface HostStart {
 
 export interface AppEgress {
   readonly allowPrivateAppFetch?: boolean | undefined;
-  readonly allowedOrigins?: ReadonlyArray<string> | undefined;
+  readonly privateOrigins?: ReadonlyArray<string> | undefined;
 }
 
 export interface StoredObject {

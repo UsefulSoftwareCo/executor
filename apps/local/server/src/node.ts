@@ -7,7 +7,7 @@ import { localTelemetry, type LocalTelemetryOptions } from "@executor-js/telemet
 import { Deferred, Effect, Layer, Option, Redacted, Ref, Schema, Scope } from "effect";
 import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { NetAddress } from "effect/net";
-import { AuthForbidden } from "./contracts/auth.ts";
+import { AuthForbidden, LocalConfigurationError } from "./contracts/auth.ts";
 import type { ServerConfig } from "./contracts/config.ts";
 import type { LocalServerOptions } from "./contracts/server.ts";
 export type { LocalServerOptions, LocalWeb } from "./contracts/server.ts";
@@ -161,8 +161,13 @@ export const composeLocalServer = (
     yield* Effect.logInfo("Starting local server");
     yield* Effect.addFinalizer(() => Effect.logInfo("Local server stopped"));
     const config = { ...settings, port: listener.port };
-    const authentication = yield* Deferred.make<LocalAuth, StartupFailed>();
-    yield* makeLocalAuth(globalThis.crypto, config.directory).pipe(
+    const authentication = yield* Deferred.make<
+      LocalAuth,
+      StartupFailed | LocalConfigurationError
+    >();
+    const dataAccepted = yield* Deferred.make<void>();
+    yield* Deferred.await(dataAccepted).pipe(
+      Effect.andThen(makeLocalAuth(globalThis.crypto, config.directory)),
       startupPhase("authentication"),
       Deferred.into(authentication),
       Effect.forkScoped,
@@ -171,6 +176,7 @@ export const composeLocalServer = (
     const handler = yield* HttpRouter.toHttpEffect(
       localApi(config, globalThis.crypto, Deferred.await(authentication), {
         ...options,
+        dataAccepted,
         platform: { os: process.platform, arch: process.arch },
       }),
     ).pipe(Effect.provideService(ScheduleHostReady, Deferred.await(ready)));
@@ -203,11 +209,21 @@ export const reportStartupFailure = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
             "error.type": "StartupFailed",
             ...(error.code === undefined ? {} : { "error.code": error.code }),
           }
-        : Schema.is(ServiceFailed)(error) && error.reason === "port-in-use"
-          ? { "startup.stage": "listen", "error.type": "ServiceFailed", "error.code": "EADDRINUSE" }
-          : Schema.is(ServiceFailed)(error) && error.reason === "directory-in-use"
-            ? { "startup.stage": "lock", "error.type": "ServiceFailed" }
-            : undefined;
+        : Schema.is(LocalConfigurationError)(error) && error.reason === "older-data"
+          ? {
+              "startup.stage": "storage",
+              "startup.reason": error.reason,
+              "error.type": "LocalConfigurationError",
+            }
+          : Schema.is(ServiceFailed)(error) && error.reason === "port-in-use"
+            ? {
+                "startup.stage": "listen",
+                "error.type": "ServiceFailed",
+                "error.code": "EADDRINUSE",
+              }
+            : Schema.is(ServiceFailed)(error) && error.reason === "directory-in-use"
+              ? { "startup.stage": "lock", "error.type": "ServiceFailed" }
+              : undefined;
       return annotations === undefined
         ? Effect.void
         : Effect.logError("Local server startup failed").pipe(Effect.annotateLogs(annotations));

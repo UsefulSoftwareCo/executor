@@ -1,9 +1,14 @@
 import { makeExecutorStorage } from "@executor-js/sdk/core";
-import { createDataStepJournal } from "@executor-js/app-management/data-steps";
+import {
+  createDataStepJournal,
+  earlierRelease,
+  earlierReleaseConverts,
+} from "@executor-js/app-management/data-steps";
+import { LocalConfigurationError } from "../contracts/auth.ts";
 import { startupPhase } from "./startup-diagnostics.ts";
 import { localDatabase } from "./local-database.ts";
 import { migrateToolCallLog } from "./tool-call-log.ts";
-import { Context, Effect, FileSystem, Layer, Path } from "effect";
+import { Context, Deferred, Effect, FileSystem, Layer, Path } from "effect";
 import { SqlClient } from "effect/sql";
 import * as Migrator from "effect/sql/Migrator";
 
@@ -68,7 +73,15 @@ const migrateLocalProduct = Effect.gen(function* () {
   });
 });
 
-export const openStorage = (directory: string) =>
+const guide = "https://executor.sh/docs/run/cli/upgrade#update-local-from-an-older-beta";
+
+const olderData = (directory: string) =>
+  new LocalConfigurationError({
+    reason: "older-data",
+    message: `Executor did not start, and it changed nothing in your data. An older version last used this data. Updating it straight to this version would lose linked accounts, profiles and saved sign-in clients. Back up ${directory}, start ${earlierRelease} on it once, stop it as soon as it prints its address, then start this version again:\n\n  npx executor@${earlierRelease} serve\n\nFor the desktop app and other installs: ${guide}`,
+  });
+
+export const openStorage = (directory: string, accepted?: Deferred.Deferred<void>) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
@@ -81,6 +94,13 @@ export const openStorage = (directory: string) =>
     const storage = yield* makeExecutorStorage({ provider: "postgresql" }).pipe(
       Effect.provideService(SqlClient.SqlClient, sql),
     );
+    if (
+      yield* earlierReleaseConverts("private_local").pipe(
+        Effect.provideService(SqlClient.SqlClient, sql),
+      )
+    )
+      return yield* olderData(directory);
+    if (accepted !== undefined) yield* Deferred.succeed(accepted, undefined);
     yield* storage.migrate;
     yield* migrateLocalProduct.pipe(Effect.provideService(SqlClient.SqlClient, sql));
     return { storage, sql };

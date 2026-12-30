@@ -560,13 +560,20 @@ export const makeApps = (
               activatedSequence: sequence,
             });
             if (lifecycle) yield* lifecycle.appCreated({ ...app, requirements });
-          } else if (promote)
+          } else if (promote) {
+            if (lifecycle?.appVersionActivating)
+              yield* lifecycle.appVersionActivating({
+                app,
+                from: existing.activeVersion,
+                to: version.id,
+              });
             yield* query(() =>
               tx.updateMany("apps", {
                 where: (b) => b("id", "=", app.id),
                 set: { activeDeployment: version.id, activatedSequence: sequence },
               }),
             );
+          }
           if (promote) yield* webhookSourcesPending(tx, app.id);
           const projected = promote
             ? { ...app, requirements }
@@ -858,6 +865,12 @@ export const makeApps = (
             );
           }
           const version = yield* storedVersion(tx, app, input.version);
+          if (lifecycle?.appVersionActivating && version.id !== app.activeVersion)
+            yield* lifecycle.appVersionActivating({
+              app,
+              from: app.activeVersion,
+              to: version.id,
+            });
           yield* query(() =>
             tx.updateMany("apps", {
               where: (b) => b("id", "=", app.id),

@@ -40,7 +40,6 @@ import {
   connectionTokenValid,
   connectionUrl,
 } from "./account-connections.ts";
-import { urlPolicyConfig } from "@executor-js/utils/url-policy";
 import type { SqlClient } from "effect/sql";
 import type { ServerConfig } from "../contracts/config.ts";
 import { appFromHost, appOrigin, appSessionCookie } from "../contracts/app-ui.ts";
@@ -145,7 +144,6 @@ export const withLocalAppsHost =
       const environment = yield* Config.String("EXECUTOR_ENVIRONMENT").pipe(Config.option);
       const key = yield* connectionKey(config, globalThis.crypto);
       const dashboard = config.browserOrigin ?? `http://localhost:${config.port}`;
-      const { allowedHttpOrigins: allowedOrigins } = yield* urlPolicyConfig;
       const pageBuilds =
         Option.getOrUndefined(environment) === "e2e"
           ? Option.getOrUndefined(
@@ -191,7 +189,7 @@ export const withLocalAppsHost =
           directory: path.join(directory, "apps-host"),
           npmRegistry: Option.getOrUndefined(registry),
           fileLimits: defaultFileLimits,
-          egress: { allowPrivateAppFetch: true, allowedOrigins },
+          egress: { allowPrivateAppFetch: true },
         }),
         sql,
         toolSearch: storage.toolSearch,

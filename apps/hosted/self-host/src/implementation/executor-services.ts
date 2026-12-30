@@ -52,6 +52,7 @@ import {
   withDeploySetupWake,
   withExecutorAnalytics,
   pruneToolCallLog,
+  suppliedByExecutor,
 } from "@executor-js/hosted-server";
 import { hostedResourceLifecycle } from "@executor-js/hosted-server/resource-lifecycle";
 import { hostedEventAuthority } from "@executor-js/hosted-server/events";
@@ -210,7 +211,7 @@ export const selfHostExecutorServices = <E, R, E1 = never, R1 = never, E2 = neve
           ...(appsHostContractRebuild === undefined ? {} : { appsHostContractRebuild }),
         },
         "private_hosted",
-      );
+      ).pipe(suppliedByExecutor);
       yield* Effect.forkScoped(
         expireIdleAgentGrants(auth.agentGrants).pipe(
           repeatEvery("1 day", "Idle agent grant expiry failed"),

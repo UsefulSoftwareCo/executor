@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a refused read keeps its room until the whole answer is written, a request that reads two listings can wait for itself."
+}
