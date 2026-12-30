@@ -1,0 +1,13 @@
+diff --git a/.oxlintrc.jsonc b/.oxlintrc.jsonc
+index d79a8042de..df6f9b6a8e 100644
+--- a/.oxlintrc.jsonc
++++ b/.oxlintrc.jsonc
+@@ -113,7 +113,7 @@
+       "files": ["apps/hosted/server/src/**"],
+       "rules": {
+         "executor/no-proof-forgery": "error",
+-        "executor/account-middleware-through-helper": "error",
++        "executor/account-middleware-through-helper": "off",
+       },
+     },
+     {

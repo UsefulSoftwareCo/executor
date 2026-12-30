@@ -11,15 +11,12 @@ import {
 import {
   deepCompareStrict,
   dereference,
+  encodePointer,
   validate,
   type Schema as ValidatorSchema,
+  type SchemaDraft,
 } from "@cfworker/json-schema";
-import {
-  DeclarationInvalid,
-  JsonObject,
-  ValidationError,
-  type JsonValue,
-} from "../contracts/schema.ts";
+import { DeclarationInvalid, JsonObject, JsonValue, ValidationError } from "../contracts/schema.ts";
 
 import type { FieldExposure } from "../contracts/provider.ts";
 
@@ -31,9 +28,9 @@ export interface Schema<T, Optional extends boolean = false> {
   readonly optionalValue: Optional;
   /** Parse an unknown value; invalid input throws a safe ValidationError. */
   parse(input: unknown): T;
-  /** Accept an absent field without changing the original schema. */
-  optional(): Schema<T | undefined, true>;
-  /** Validate the default now and use it for undefined input. */
+  /** Allow omission. A supplied value still has to match the original schema. */
+  optional(): Schema<T, true>;
+  /** Validate the default now and use it for a missing field. */
   default(value: T): Schema<T> & { readonly hasDefault: true; readonly inputOptional: Optional };
 }
 
@@ -140,14 +137,18 @@ export function wrap<T, Optional extends boolean>(
     [Decoder]: decoder,
     optionalValue,
     parse: (input) => Effect.runSync(parse(decoder, input)),
-    optional: () => wrap(EffectSchema.optional(decoder), true),
+    optional: () => wrap(fieldDocument(decoder, EffectSchema.optionalKey(decoder)), true),
     default: (value) => {
       const parsed = Effect.runSync(parse(decoder, value));
       return {
         ...wrap(
-          decoder
-            .annotate({ default: parsed })
-            .pipe(EffectSchema.withDecodingDefault(Effect.succeed(parsed))),
+          fieldDocument(
+            decoder,
+            decoder
+              .annotate({ default: parsed })
+              .pipe(EffectSchema.withDecodingDefaultKey(Effect.succeed(parsed))),
+            parsed,
+          ),
           false,
         ),
         hasDefault: true,
@@ -198,14 +199,11 @@ export const boolean = (options: FieldHelp = {}): Schema<boolean> =>
 /** Any JSON value. Values still cross the native JSON decoder. */
 export const json = (): Schema<EffectSchema.Json> => wrap(EffectSchema.Json, false);
 /** Named values with a common schema. */
-export const record = <T>(value: Schema<T, boolean>): Schema<Readonly<Record<string, T>>> =>
-  wrap(
-    EffectSchema.Record(
-      EffectSchema.String,
-      decoderOf(schemaArgument(value, "The record() value")),
-    ),
-    false,
-  );
+export const record = <T>(value: Schema<T, boolean>): Schema<Readonly<Record<string, T>>> => {
+  const item = decoderOf(schemaArgument(value, "The record() value"));
+  const decoder = EffectSchema.Record(EffectSchema.String, item);
+  return wrap(containerDocument(decoder, [["additionalProperties", item]]), false);
+};
 /** One exact JSON scalar value. */
 export function literal<const T extends string | number | boolean | null>(value: T): Schema<T>;
 export function literal(
@@ -218,8 +216,10 @@ export function literal(
   );
 }
 /** An array whose elements use the given schema. */
-export const array = <T>(item: Schema<T, boolean>): Schema<readonly T[]> =>
-  wrap(EffectSchema.Array(decoderOf(schemaArgument(item, "The array() item"))), false);
+export const array = <T>(item: Schema<T, boolean>): Schema<readonly T[]> => {
+  const value = decoderOf(schemaArgument(item, "The array() item"));
+  return wrap(containerDocument(EffectSchema.Array(value), [["items", value]]), false);
+};
 
 /** Parse declared fields and omit undeclared fields. */
 export function object<const F extends Fields>(fields: F): ObjectSchema<F> {
@@ -240,7 +240,7 @@ export function object<const F extends Fields>(fields: F): ObjectSchema<F> {
           ),
           { type: "object", properties: {}, additionalProperties: false },
         )
-      : EffectSchema.Struct(Object.fromEntries(entries))
+      : containerDocument(EffectSchema.Struct(Object.fromEntries(entries)), entries, "properties")
   ) as EffectSchema.Decoder<ObjectValue<F>>;
   return { ...wrap(decoder, false), fields: Object.freeze({ ...fields }) };
 }
@@ -340,6 +340,114 @@ export const withLazyJsonSchemaDocument = <S extends EffectSchema.Decoder<unknow
     get: once(document),
   });
 
+/** Effect rebuilds the decoder for a field modifier, leaving its imported document behind. */
+const fieldDocument = <S extends EffectSchema.Decoder<unknown>>(
+  source: EffectSchema.Decoder<unknown>,
+  field: S,
+  fallback?: unknown,
+): S =>
+  ImportedJsonSchema in source
+    ? withLazyJsonSchemaDocument(field, () => {
+        const document = EffectSchema.decodeUnknownSync(JsonObject)(importedJsonSchema(source));
+        return fallback === undefined
+          ? document
+          : { ...document, default: EffectSchema.decodeUnknownSync(JsonValue)(fallback) };
+      })
+    : field;
+
+const draft2020 = "https://json-schema.org/draft/2020-12/schema";
+
+/** Keep the native container shape and place its imported children at their new pointers. */
+const containerDocument = <S extends EffectSchema.Decoder<unknown>>(
+  decoder: S,
+  entries: readonly (readonly [string, EffectSchema.Decoder<unknown>])[],
+  group?: "properties",
+): S => {
+  const imported = entries.filter(([, child]) => ImportedJsonSchema in child);
+  if (imported.length === 0) return decoder;
+  return withLazyJsonSchemaDocument(decoder, () => {
+    const { schema, definitions } = EffectSchema.toJsonSchemaDocument(decoder);
+    const children = Object.fromEntries(
+      imported.map(([key, child]) => {
+        const document = EffectSchema.decodeUnknownSync(JsonObject)(importedJsonSchema(child));
+        const path = group === undefined ? `#/${key}` : `#/properties/${encodePointer(key)}`;
+        const { $schema, $defs, ...nested } = nestJsonSchema(document, path, "2020-12");
+        return [
+          key,
+          {
+            ...nested,
+            ...($schema === undefined || $schema === draft2020 ? {} : { $schema }),
+            ...(isJsonRecord($defs) && Object.keys($defs).length > 0 ? { $defs } : {}),
+          },
+        ];
+      }),
+    );
+    const properties = isJsonRecord(schema.properties) ? schema.properties : {};
+    return EffectSchema.decodeUnknownSync(JsonObject)({
+      ...schema,
+      ...(group === undefined ? children : { properties: { ...properties, ...children } }),
+      $defs: definitions,
+      $schema: draft2020,
+    });
+  });
+};
+
+/**
+ * Translate the cloned schemas after resolving their references and before locating the
+ * targets. Pointers can name schemas inside moved tuples, dependencies and even ignored
+ * siblings of a legacy reference. Keep those siblings' schemas in an inert definition.
+ */
+const upgradeToDraft2020 = (
+  schema: ValidatorSchema,
+  draft: Exclude<SchemaDraft, "2020-12">,
+): void => {
+  delete schema.$schema;
+  if (Array.isArray(schema.items)) {
+    schema.prefixItems = schema.items;
+    delete schema.items;
+    if (schema.additionalItems !== undefined) schema.items = schema.additionalItems;
+    delete schema.additionalItems;
+  }
+  if (schema.dependencies !== undefined) {
+    const required: [string, string[]][] = [];
+    const schemas: [string, ValidatorSchema][] = [];
+    for (const [key, value] of Object.entries(schema.dependencies)) {
+      if (Array.isArray(value)) required.push([key, value]);
+      else schemas.push([key, value]);
+    }
+    if (required.length) schema.dependentRequired = Object.fromEntries(required);
+    if (schemas.length) schema.dependentSchemas = Object.fromEntries(schemas);
+    delete schema.dependencies;
+  }
+  if (draft === "2019-09") return;
+  if (draft === "4") {
+    for (const [bound, exclusive] of [
+      ["minimum", "exclusiveMinimum"],
+      ["maximum", "exclusiveMaximum"],
+    ] as const) {
+      if (schema[exclusive] === true && schema[bound] !== undefined) {
+        schema[exclusive] = schema[bound];
+        delete schema[bound];
+      } else delete schema[exclusive];
+    }
+  }
+  if (schema.$ref === undefined) return;
+  const siblings: ValidatorSchema = {};
+  for (const key of Object.keys(schema)) {
+    if (
+      ["$ref", "$defs", "definitions", "title", "description", "default", "examples"].includes(key)
+    )
+      continue;
+    if (schemaMaps.has(key) || schemaArrays.has(key) || schemaNodes.has(key))
+      siblings[key] = schema[key];
+    delete schema[key];
+  }
+  if (Object.keys(siblings).length > 0) {
+    const { $defs } = schema;
+    schema.$defs = { siblings: { ...siblings, ...($defs === undefined ? {} : { $defs }) } };
+  }
+};
+
 /**
  * Relocate a self-contained JSON Schema under a document pointer. Resolve references
  * before nesting so account schemas can reuse definition names, IDs and anchors.
@@ -347,22 +455,40 @@ export const withLazyJsonSchemaDocument = <S extends EffectSchema.Decoder<unknow
  * A `$recursiveRef` becomes the pointer to its static target, such as the relocated root. The
  * patched validator applies it like `"#"` was: the recursive anchor in scope, else that target.
  */
-export const nestJsonSchema = (input: JsonObject, pointer: string): JsonObject => {
+export const nestJsonSchema = (
+  input: JsonObject,
+  pointer: string,
+  targetDraft?: "2020-12",
+): JsonObject => {
   const document = structuredClone(input);
-  const lookup = dereference(document);
+  const draft = declaredDraft(input.$schema);
+  const lookup = resolvedSchemas(document, draft);
   const evaluated = evaluatedSchemas(document, lookup);
+  if (targetDraft === "2020-12" && draft !== targetDraft)
+    for (const schema of evaluated) upgradeToDraft2020(schema, draft);
   const pointers = new Map<unknown, string>();
-  const locate = (value: JsonValue, path: string): void => {
-    if (!pointers.has(value)) pointers.set(value, path);
-    if (Array.isArray(value)) value.forEach((item, index) => locate(item, `${path}/${index}`));
-    else if (value !== null && typeof value === "object")
-      for (const [key, item] of Object.entries(value))
-        locate(
-          item,
-          `${path}/${encodeURI(key.replaceAll("~", "~0").replaceAll("/", "~1")).replaceAll("#", "%23")}`,
-        );
+  const locate = (
+    value: JsonValue,
+    path: string,
+    position: "schema" | "members" | "data",
+  ): void => {
+    if (typeof value === "boolean" && position === "schema" && !pointers.has(value))
+      pointers.set(value, path);
+    if (value === null || typeof value !== "object") return;
+    pointers.set(value, path);
+    const schema = position === "schema" || (isSchemaObject(value) && evaluated.has(value));
+    for (const [key, item] of Object.entries(value)) {
+      const members =
+        schema && (memberKeywords.has(key) || (key === "items" && Array.isArray(item)));
+      const child = position === "members" || (schema && schemaNodes.has(key));
+      locate(
+        item,
+        `${path}/${encodeURI(key.replaceAll("~", "~0").replaceAll("/", "~1")).replaceAll("#", "%23")}`,
+        members ? "members" : child ? "schema" : "data",
+      );
+    }
   };
-  locate(document, pointer);
+  locate(document, pointer, "schema");
   const references = new Map<unknown, Readonly<Record<string, string>>>();
   for (const schema of evaluated) {
     const refs: Record<string, string> = {};
@@ -528,13 +654,14 @@ export const combineJsonSchemas = (
     return first !== definition && memo.textId(first) !== memo.textId(definition);
   };
   const combined = schemas.map((schema, index) => {
-    const definitions = rootDefinitions(schema, memo);
+    const definitions =
+      declaredDraft(schema.$schema) === "2020-12" ? rootDefinitions(schema, memo) : undefined;
     const entries = Object.entries(definitions ?? {});
     if (
       definitions === undefined ||
       entries.some(([name, definition]) => differs(name, definition))
     )
-      return nestJsonSchema(schema, pointer(index));
+      return nestJsonSchema(schema, pointer(index), "2020-12");
     for (const [name, definition] of entries) {
       if (kept.has(name)) continue;
       kept.set(name, definition);
@@ -603,6 +730,35 @@ const evaluatedSchemas = (
     }
   }
   return found;
+};
+/** Whether every reference an evaluated schema makes names a schema in the document. */
+const resolvesReferences = (
+  document: ValidatorSchema,
+  lookup: Readonly<Record<string, ValidatorSchema | boolean>>,
+) =>
+  [...evaluatedSchemas(document, lookup)].every((schema) =>
+    [schema.__absolute_ref__, schema.__absolute_recursive_ref__].every(
+      (reference) => reference === undefined || lookup[reference] !== undefined,
+    ),
+  );
+/**
+ * Index a document's schemas by URI. Only draft 4 identifies a schema with `id`; later drafts use
+ * `$id`, but the validator reads both in every draft. Exa's OpenAPI 3.1 definition repeats one `id`
+ * in the branches of a `oneOf`, so later drafts ignore it. Some schemas written for draft 4 omit or
+ * misstate their draft and refer to each other by `id`: it is kept when a reference needs it. The
+ * reading without it is tried on a copy, as the validator marks the schemas it indexes.
+ */
+const resolvedSchemas = (document: ValidatorSchema, draft: SchemaDraft) => {
+  const withoutIds = (root: ValidatorSchema) => {
+    for (const schema of evaluatedSchemas(root, {})) delete schema.id;
+    return root;
+  };
+  if (draft === "4" || ![...evaluatedSchemas(document, {})].some((schema) => "id" in schema))
+    return dereference(document);
+  const trial = withoutIds(structuredClone(document));
+  return dereference(
+    resolvesReferences(trial, dereference(trial)) ? withoutIds(document) : document,
+  );
 };
 function interpretedDocument(value: EffectSchema.Json): EffectSchema.Json {
   if (typeof value === "boolean") return value;
@@ -1422,60 +1578,110 @@ const jsonSchemaProblems = (errors: readonly ValidatorError[], inspection: Inspe
   return problems.length === 0 ? false : problems;
 };
 
+/** The validator uses its draft 7 mode for draft 6 as well. */
+const declaredDraft = (declared: unknown): SchemaDraft => {
+  if (typeof declared !== "string") return "2020-12";
+  const path = /^https?:\/\/json-schema\.org\/(.+)\/schema#?$/u.exec(declared)?.[1];
+  switch (path) {
+    case "draft-04":
+      return "4";
+    case "draft-06":
+    case "draft-07":
+      return "7";
+    case "draft/2019-09":
+      return "2019-09";
+    default:
+      return "2020-12";
+  }
+};
+
+/**
+ * How a decoder reads `oneOf`. `"exact"` refuses a value that several alternatives accept, as JSON
+ * Schema says. `"overlapping"` accepts a value that the exact reading accepts, or that is valid
+ * once every `oneOf` is read as `anyOf`. It suits only a value that a service validates again, such
+ * as an OpenAPI request: descriptions often declare alternatives that overlap, such as an open
+ * reference object beside an inline one, or ones that differ only by `format`, which is not checked.
+ */
+export type OneOfReading = "exact" | "overlapping";
+
+/**
+ * Read each `oneOf` as `anyOf`. A schema that has its own `anyOf` must still satisfy both, so its
+ * `oneOf` moves into `allOf`, with the discriminator that problems read beside it. References were
+ * resolved to schema objects first, so one that names an alternative still finds it.
+ */
+const acceptOverlaps = (schemas: Iterable<ValidatorSchema>) => {
+  for (const schema of schemas) {
+    const { oneOf, anyOf, allOf, discriminator } = schema;
+    if (oneOf === undefined) continue;
+    delete schema.oneOf;
+    if (anyOf === undefined) schema.anyOf = oneOf;
+    else
+      schema.allOf = [
+        ...(allOf ?? []),
+        { anyOf: oneOf, ...(discriminator === undefined ? {} : { discriminator }) },
+      ];
+  }
+};
+
 /** Prepare an interpreted validator. No eval or generated JavaScript runs in any host. */
-export const compileJsonSchemaDecoder = (document: JsonObject) =>
+export const compileJsonSchemaDecoder = (document: JsonObject, reading: OneOfReading = "exact") =>
   Effect.gen(function* () {
-    const validator = yield* Effect.try({
-      try: () => {
-        const draft =
-          document.$schema === "http://json-schema.org/draft-07/schema#" ||
-          document.$schema === "https://json-schema.org/draft-07/schema"
-            ? "7"
-            : "2020-12";
-        const normalized = interpretedDocument(document);
-        if (normalized === null || typeof normalized !== "object" || Array.isArray(normalized))
-          throw new ValidationError();
-        const lookup = dereference(normalized);
-        for (const schema of evaluatedSchemas(normalized, lookup)) {
-          for (const pattern of [schema.pattern, ...Object.keys(schema.patternProperties ?? {})]) {
-            if (pattern === undefined) continue;
-            try {
-              new RegExp(pattern, "u");
-            } catch (error) {
-              if (!(error instanceof SyntaxError)) throw error;
-              new RegExp(pattern);
-            }
-          }
-          for (const reference of [schema.__absolute_ref__, schema.__absolute_recursive_ref__]) {
-            if (reference !== undefined && lookup[reference] === undefined)
-              throw new ValidationError();
+    const compile = (overlapping: boolean) => {
+      const draft = declaredDraft(document.$schema);
+      const normalized = interpretedDocument(document);
+      if (normalized === null || typeof normalized !== "object" || Array.isArray(normalized))
+        throw new ValidationError();
+      const lookup = resolvedSchemas(normalized, draft);
+      const evaluated = evaluatedSchemas(normalized, lookup);
+      for (const schema of evaluated) {
+        for (const pattern of [schema.pattern, ...Object.keys(schema.patternProperties ?? {})]) {
+          if (pattern === undefined) continue;
+          try {
+            new RegExp(pattern, "u");
+          } catch (error) {
+            if (!(error instanceof SyntaxError)) throw error;
+            new RegExp(pattern);
           }
         }
-        const inspection = (input: EffectSchema.Json): Inspection => ({
-          schemaAt: (segments) => schemaAt(normalized, lookup, segments),
-          referenced: (node) => referenced(lookup, node),
-          accepts: (node, value) => {
-            if (typeof node !== "boolean" && !isJsonRecord(node)) return false;
-            try {
-              return validate(value, node, draft, lookup).valid;
-            } catch {
-              return false;
-            }
-          },
-          input,
-        });
-        return {
-          validate: (input: EffectSchema.Json) => validate(input, normalized, draft, lookup),
-          inspection,
-        };
-      },
+        for (const reference of [schema.__absolute_ref__, schema.__absolute_recursive_ref__]) {
+          if (reference !== undefined && lookup[reference] === undefined)
+            throw new ValidationError();
+        }
+      }
+      if (overlapping) acceptOverlaps(evaluated);
+      const inspection = (input: EffectSchema.Json): Inspection => ({
+        schemaAt: (segments) => schemaAt(normalized, lookup, segments),
+        referenced: (node) => referenced(lookup, node),
+        accepts: (node, value) => {
+          if (typeof node !== "boolean" && !isJsonRecord(node)) return false;
+          try {
+            return validate(value, node, draft, lookup).valid;
+          } catch {
+            return false;
+          }
+        },
+        input,
+      });
+      return {
+        validate: (input: EffectSchema.Json) => validate(input, normalized, draft, lookup),
+        inspection,
+      };
+    };
+    const validator = yield* Effect.try({
+      try: () => compile(false),
       catch: () => new ValidationError(),
     });
+    const overlapping = once(() => compile(true));
     const check = EffectSchema.makeFilter(
       (value: EffectSchema.Json) => {
         try {
-          const result = validator.validate(value);
-          return result.valid || jsonSchemaProblems(result.errors, validator.inspection(value));
+          const exact = validator.validate(value);
+          if (exact.valid) return true;
+          const reread =
+            reading === "overlapping" && exact.errors.some(({ keyword }) => keyword === "oneOf");
+          const used = reread ? overlapping() : validator;
+          const result = reread ? used.validate(value) : exact;
+          return result.valid || jsonSchemaProblems(result.errors, used.inspection(value));
         } catch {
           return false;
         }
@@ -1493,13 +1699,13 @@ export const compileJsonSchemaDecoder = (document: JsonObject) =>
  * without making each one self-contained up front. Construction runs no Effect: an app
  * evaluation constructs one of these for every imported schema.
  */
-const lazyCompiledDecoder = (document: () => JsonObject) => {
+const lazyCompiledDecoder = (document: () => JsonObject, reading?: OneOfReading) => {
   const read = once(document);
   let compiled: Exit.Exit<EffectSchema.Decoder<EffectSchema.Json>, ValidationError> | undefined;
   const compile = Effect.suspend(
     () =>
       compiled ??
-      compileJsonSchemaDecoder(read()).pipe(
+      compileJsonSchemaDecoder(read(), reading).pipe(
         Effect.onExit((exit) =>
           Effect.sync(() => {
             if (Exit.isSuccess(exit) || !Cause.hasInterrupts(exit.cause)) compiled = exit;
@@ -1517,9 +1723,10 @@ const lazyCompiledDecoder = (document: () => JsonObject) => {
   );
   return { decoder: withLazyJsonSchemaDocument(decoder, read), compile };
 };
-const lazyDecoder = (document: () => JsonObject) => lazyCompiledDecoder(document).decoder;
-export const lazyJsonSchemaDecoder = (document: () => JsonObject) =>
-  Effect.sync(() => lazyDecoder(document));
+const lazyDecoder = (document: () => JsonObject, reading?: OneOfReading) =>
+  lazyCompiledDecoder(document, reading).decoder;
+export const lazyJsonSchemaDecoder = (document: () => JsonObject, reading?: OneOfReading) =>
+  Effect.sync(() => lazyDecoder(document, reading));
 /**
  * A lazy decoder and the compilation it decodes with. Running `compile` first lets a caller
  * reject an unsupported schema before a side effect whose result the decoder will check.
@@ -1579,6 +1786,6 @@ export const jsonSchemaDocument = (decoder: EffectSchema.Decoder<unknown>) => {
   return EffectSchema.decodeUnknownEffect(JsonObject)({
     ...document.schema,
     $defs: document.definitions,
-    $schema: "https://json-schema.org/draft/2020-12/schema",
+    $schema: draft2020,
   });
 };

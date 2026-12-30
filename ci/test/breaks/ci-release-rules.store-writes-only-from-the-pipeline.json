@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If pull requests may write, a branch's workflow can store bytes under the key of main's inputs, and a release would ship them."
+}

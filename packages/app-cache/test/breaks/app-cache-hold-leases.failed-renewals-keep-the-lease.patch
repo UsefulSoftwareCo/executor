@@ -1,0 +1,16 @@
+diff --git a/packages/app-cache/src/index.ts b/packages/app-cache/src/index.ts
+--- a/packages/app-cache/src/index.ts
++++ b/packages/app-cache/src/index.ts
+@@ -274,7 +274,11 @@
+         Effect.map((reply) => {
+           if (reply !== true && held.get(key) === lease) held.delete(key);
+         }),
+-        Effect.catch(() => Effect.annotateCurrentSpan("cache.lease.renew.failed", true)),
++        Effect.catch(() =>
++          Effect.sync(() => {
++            if (held.get(key) === lease) held.delete(key);
++          }),
++        ),
+       );
+     const renew = Effect.suspend(() => {
+       const leases = [...held];

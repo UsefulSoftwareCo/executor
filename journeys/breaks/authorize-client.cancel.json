@@ -1,0 +1,4 @@
+{
+  "fails": "consent",
+  "why": "Cancel connects the client as if the person had chosen Connect."
+}

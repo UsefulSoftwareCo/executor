@@ -1,0 +1,12 @@
+diff --git a/packages/app-source/src/git-client.ts b/packages/app-source/src/git-client.ts
+--- a/packages/app-source/src/git-client.ts
++++ b/packages/app-source/src/git-client.ts
+@@ -131,7 +131,7 @@ const gitHttp = (remote: string): Git.HttpClient => ({
+     const response = await fetch(url, {
+       method,
+       headers,
+-      redirect: "error",
++      redirect: "follow",
+       ...(body === undefined ? {} : { body: await arrayBuffer(body) }),
+     });
+     return {

@@ -26,6 +26,7 @@ import {
   verifySsoDomainAtom,
   type SsoConnection,
 } from "../../contracts/sso.ts";
+import { useSettled } from "@executor-js/ui/hooks/settle";
 
 export function SsoSettings() {
   const organization = useOrganizationRoute();
@@ -177,7 +178,7 @@ function SetupForm({
   );
   const [type, setType] = useState<"oidc" | "saml">("oidc");
   const [error, setError] = useState<string>();
-  const save = useAtomSet(registerSsoAtom(organizationId), { mode: "promiseExit" });
+  const save = useSettled(useAtomSet(registerSsoAtom(organizationId), { mode: "promiseExit" }));
   const saving = useAtomValue(registerSsoAtom(organizationId)).waiting;
   return (
     <form
@@ -308,14 +309,20 @@ function Connection({
   readonly connection: SsoConnection;
   readonly slug: string;
 }) {
-  const token = useAtomSet(ssoDomainTokenAtom(connection.providerId), { mode: "promiseExit" });
+  const token = useSettled(
+    useAtomSet(ssoDomainTokenAtom(connection.providerId), { mode: "promiseExit" }),
+  );
   const tokenState = useAtomValue(ssoDomainTokenAtom(connection.providerId));
-  const verify = useAtomSet(verifySsoDomainAtom(connection.organizationId), {
-    mode: "promiseExit",
-  });
+  const verify = useSettled(
+    useAtomSet(verifySsoDomainAtom(connection.organizationId), {
+      mode: "promiseExit",
+    }),
+  );
   const verifying = useAtomValue(verifySsoDomainAtom(connection.organizationId)).waiting;
-  const signIn = useAtomSet(ssoSignInAtom, { mode: "promiseExit" });
-  const remove = useAtomSet(deleteSsoAtom(connection.organizationId), { mode: "promiseExit" });
+  const signIn = useSettled(useAtomSet(ssoSignInAtom, { mode: "promiseExit" }));
+  const remove = useSettled(
+    useAtomSet(deleteSsoAtom(connection.organizationId), { mode: "promiseExit" }),
+  );
   const removing = useAtomValue(deleteSsoAtom(connection.organizationId)).waiting;
   const [editing, setEditing] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
@@ -446,7 +453,9 @@ function RotateCredentials({
   readonly connection: SsoConnection;
   readonly onClose: () => void;
 }) {
-  const update = useAtomSet(updateSsoAtom(connection.providerId), { mode: "promiseExit" });
+  const update = useSettled(
+    useAtomSet(updateSsoAtom(connection.providerId), { mode: "promiseExit" }),
+  );
   const pending = useAtomValue(updateSsoAtom(connection.providerId)).waiting;
   const [error, setError] = useState<string>();
   return (

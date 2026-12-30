@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The lookup reads only the newest 100 releases, so an older release such as the desktop update feed looks missing."
+}

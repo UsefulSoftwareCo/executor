@@ -1,0 +1,13 @@
+diff --git a/apps/local/web/src/implementation/app.tsx b/apps/local/web/src/implementation/app.tsx
+index 6c9a0f1c8c..72c22aad28 100644
+--- a/apps/local/web/src/implementation/app.tsx
++++ b/apps/local/web/src/implementation/app.tsx
+@@ -56,7 +56,7 @@ function SessionGate({
+   readonly loading: ReactNode;
+ }) {
+   const session = useAtomValue(sessionAtom);
+-  if (AsyncResult.isFailure(session)) return <Connect unavailable />;
++  if (AsyncResult.isFailure(session)) return <Connect />;
+   if (!AsyncResult.isSuccess(session)) return loading;
+   return session.value.authenticated ? children : <Connect />;
+ }

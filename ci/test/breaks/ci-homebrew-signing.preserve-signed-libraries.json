@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the .node files in the archive, Homebrew relocates the Keychain module and replaces the signature that the hardened CLI requires to load it."
+}

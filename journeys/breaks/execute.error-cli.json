@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "A program that throws returns a generic error instead of its own."
+}

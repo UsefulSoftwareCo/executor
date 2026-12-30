@@ -1,0 +1,102 @@
+→ GET /api/organizations/<organization>/apps/<id:1>/ui
+  authorization: Bearer <the client's OAuth access token>
+← 200
+  {
+    "status": "ready",
+    "url": "http://notes.executor.<loopback>",
+    "name": "Notes",
+    "icon": false,
+    "menuBar": false
+  }
+
+→ POST /api/organizations/<organization>/app-sign-ins
+  (no authorization header)
+  cookie: <the person's dashboard session>
+  origin: http://<loopback>
+  {
+    "request": "<id:2>"
+  }
+← 403
+(location is shown as <redacted>: the approved answer carries a one-time code for the web view's sign-in)
+(request is shown as an <id:N>: each sign-in attempt has a new random id)
+  {
+    "_tag": "AppSignInRefused",
+    "reason": "forbidden",
+    "message": "This token cannot sign in to this app page. Use an OAuth grant with full access to the app's organization."
+  }
+
+→ POST /api/organizations/<organization>/app-sign-ins
+  authorization: Bearer <this organization's token>
+  {
+    "request": "<id:2>"
+  }
+← 403
+(location is shown as <redacted>: the approved answer carries a one-time code for the web view's sign-in)
+(request is shown as an <id:N>: each sign-in attempt has a new random id)
+  {
+    "_tag": "AppSignInRefused",
+    "reason": "forbidden",
+    "message": "This token cannot sign in to this app page. Use an OAuth grant with full access to the app's organization."
+  }
+
+→ POST /api/organizations/<organization>/app-sign-ins
+  authorization: Bearer <the client's OAuth access token>
+  {
+    "request": "<id:2>"
+  }
+← 200
+(location is shown as <redacted>: the approved answer carries a one-time code for the web view's sign-in)
+(request is shown as an <id:N>: each sign-in attempt has a new random id)
+  {
+    "location": "<redacted>"
+  }
+
+→ POST /api/organizations/<organization>/app-sign-ins
+  authorization: Bearer <the client's OAuth access token>
+  {
+    "request": "<id:2>"
+  }
+← 403
+(location is shown as <redacted>: the approved answer carries a one-time code for the web view's sign-in)
+(request is shown as an <id:N>: each sign-in attempt has a new random id)
+  {
+    "_tag": "AppSignInRefused",
+    "reason": "ended",
+    "message": "This app sign-in request has ended or was already used. Open the app again."
+  }
+
+→ POST /api/auth/mcp/grants/narrow
+  (no authorization header)
+  cookie: <the person's dashboard session>
+  origin: http://<loopback>
+  {
+    "id": "<id:3>",
+    "policy": {
+      "kind": "tools",
+      "apps": [],
+      "approval": "client"
+    }
+  }
+← 200
+(id is shown as an <id:N>: the grant's id is random)
+  {
+    "updated": true
+  }
+
+→ POST /api/organizations/<organization>/app-sign-ins
+  authorization: Bearer <the client's OAuth access token>
+  {
+    "request": "<id:4>"
+  }
+← 403
+(location is shown as <redacted>: the approved answer carries a one-time code for the web view's sign-in)
+(request is shown as an <id:N>: each sign-in attempt has a new random id)
+  {
+    "_tag": "OrganizationForbidden",
+    "message": "Your current membership or role does not allow this action in this organization.",
+    "recovery": {
+      "action": "Check that you’re using the right account and organization. Copy the fix prompt into your agent to investigate the missing access.",
+      "instructions": "Check the signed-in identity, organization, and permission required for the failed operation. Identify a wrong context or a missing access grant and the supported way to resolve it. Do not bypass authorization or assume changing integration code can grant access."
+    }
+  }
+

@@ -1,0 +1,5 @@
+- main:
+  - text: executor
+  - heading "Connect to Executor" [level=1]
+  - paragraph: Your device is connected.
+  - status: Return to your device. It finishes signing in on its own; you can close this page.

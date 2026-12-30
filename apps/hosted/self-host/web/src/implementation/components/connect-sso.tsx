@@ -14,11 +14,12 @@ import {
 import { accountSettingClass } from "@executor-js/hosted-web/account";
 import { configurationAtom, connectSsoAtom, ssoConnectedAtom } from "../../contracts/auth.ts";
 import { ssoLinkRefusalExplanation } from "../../contracts/sso.ts";
+import { useSettled } from "@executor-js/ui/hooks/settle";
 
 export function ConnectSso({ refused }: { readonly refused: string | undefined }) {
   const configuration = useAtomValue(configurationAtom);
   const connected = useAtomValue(ssoConnectedAtom);
-  const connect = useAtomSet(connectSsoAtom, { mode: "promiseExit" });
+  const connect = useSettled(useAtomSet(connectSsoAtom, { mode: "promiseExit" }));
   const state = useAtomValue(connectSsoAtom);
   const [error, setError] = useState<string>();
   if (!AsyncResult.isSuccess(configuration) || !configuration.value.sso) return null;

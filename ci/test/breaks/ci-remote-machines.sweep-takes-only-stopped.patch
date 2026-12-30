@@ -1,0 +1,14 @@
+diff --git a/ci/src/implementation/remote-machines.ts b/ci/src/implementation/remote-machines.ts
+--- a/ci/src/implementation/remote-machines.ts
++++ b/ci/src/implementation/remote-machines.ts
+@@ -28,7 +28,9 @@
+ export const sweepOf = (machines: ReadonlyArray<RemoteMachine>): Sweep => {
+   const ours = machines.filter(ofThisRepository);
+   return {
+-    deleted: ours.filter((machine) => stoppedStates.includes(machine.state)),
++    deleted: ours.filter(
++      (machine) => !["running", "provisioned", "provisioning", "cloning"].includes(machine.state),
++    ),
+     left: ours
+       .filter((machine) => !stoppedStates.includes(machine.state))
+       .map((machine) => ({

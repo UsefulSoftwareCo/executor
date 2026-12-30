@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If newly recorded trees count as expected changes and modified ones do not, a moved checkpoint the author recorded fails the gate while an unplanned one passes."
+}

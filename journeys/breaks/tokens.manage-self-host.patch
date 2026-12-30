@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/web/src/implementation/pages/tokens.tsx b/apps/hosted/web/src/implementation/pages/tokens.tsx
+index 9723e0011c..26272b1533 100644
+--- a/apps/hosted/web/src/implementation/pages/tokens.tsx
++++ b/apps/hosted/web/src/implementation/pages/tokens.tsx
+@@ -532,7 +532,7 @@ export function TokensPage({
+               disabled={revoking}
+               onClick={async () => {
+                 if (!target || revoking) return;
+-                const result = await revoke(target.id);
++                const result = Exit.succeed({ success: true });
+                 if (Exit.isFailure(result)) setError(errorMessage(result.cause));
+                 else {
+                   setTarget(undefined);

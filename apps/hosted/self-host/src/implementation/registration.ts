@@ -10,7 +10,7 @@ import type {
 } from "@better-auth/core";
 import { APIError, createAuthEndpoint, isAPIError } from "better-auth/api";
 import { setSessionCookie } from "better-auth/cookies";
-import { inviterMayInvite } from "@executor-js/hosted-server";
+import { inviterMayInvite, joinOrganization } from "@executor-js/hosted-server";
 import { SsoRefusal } from "@executor-js/hosted-self-host-web/sso";
 import { Cause, Effect, Exit, Schema } from "effect";
 import { z } from "zod";
@@ -154,14 +154,10 @@ export const selfHostUserHooks = (settings: Effect.Success<typeof selfHostAuthSe
                     "Use an account from an approved SSO domain.",
                   );
                 yield* call(() =>
-                  adapter.create({
-                    model: "member",
-                    data: {
-                      organizationId: org.id,
-                      userId: user.id,
-                      role: "member",
-                      createdAt: new Date(),
-                    },
+                  joinOrganization(ctx.context.adapter, {
+                    organizationId: org.id,
+                    userId: user.id,
+                    role: "member",
                   }),
                 );
               }
@@ -273,10 +269,7 @@ const register = (
                 return created;
               });
               yield* call(() =>
-                adapter.create({
-                  model: "member",
-                  data: { organizationId, userId: user.id, role, createdAt: new Date() },
-                }),
+                joinOrganization(ctx.context.adapter, { organizationId, userId: user.id, role }),
               );
               const session = yield* call(() => ctx.context.internalAdapter.createSession(user.id));
               if (!session) return yield* Effect.fail(new APIError("INTERNAL_SERVER_ERROR"));

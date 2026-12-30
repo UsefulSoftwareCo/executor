@@ -1,0 +1,101 @@
+- link "Skip to content":
+  - /url: "#main"
+- complementary:
+  - link "executor":
+    - /url: /org/executor/apps
+  - navigation "Main navigation":
+    - link "Apps":
+      - /url: /org/executor/apps
+    - link "Connections":
+      - /url: /org/executor/connect
+    - link "Accounts":
+      - /url: /org/executor/accounts
+    - link "Approvals":
+      - /url: /org/executor/approvals
+    - link "Groups":
+      - /url: /org/executor/groups
+    - link "Activity":
+      - /url: /org/executor/activity
+    - link "Settings":
+      - /url: /org/executor/organization
+  - link "Docs":
+    - /url: https://executor.sh/docs/
+  - link "Feedback":
+    - /url: https://github.com/UsefulSoftwareCo/executor/issues
+  - link "Star on GitHub":
+    - /url: https://github.com/UsefulSoftwareCo/executor
+  - 'button "Organization: Lab"': Lab
+  - 'button "Account: Lab Administrator"': Lab Administrator
+- main:
+  - link "Back to apps":
+    - /url: /org/executor/apps
+    - text: Apps
+  - heading "Notebook overview" [level=1]:
+    - link "Notebook overview":
+      - /url: /org/executor/apps/<id:1>
+      - text: Notebook
+  - button "Publish" [disabled]
+  - navigation "App navigation":
+    - link "Overview":
+      - /url: /org/executor/apps/<id:1>?view=overview
+    - link "Accounts":
+      - /url: /org/executor/apps/<id:1>?view=accounts
+    - link "Tools":
+      - /url: /org/executor/apps/<id:1>?view=tools
+    - link "Skills":
+      - /url: /org/executor/apps/<id:1>?view=skills
+    - link "Workflows":
+      - /url: /org/executor/apps/<id:1>?view=workflows
+    - link "Schedules":
+      - /url: /org/executor/apps/<id:1>?view=schedules
+    - link "Webhooks":
+      - /url: /org/executor/apps/<id:1>?view=webhooks
+    - link "Source":
+      - /url: /org/executor/apps/<id:1>?view=source
+    - link "Versions":
+      - /url: /org/executor/apps/<id:1>?view=versions
+    - link "Settings":
+      - /url: /org/executor/apps/<id:1>?view=settings
+  - complementary:
+    - heading "Tools" [level=2]
+    - text: "4"
+    - textbox "Search tools…"
+    - navigation "App tools":
+      - list:
+        - listitem:
+          - button "double" [pressed]: Double
+        - listitem:
+          - button "list": List
+        - listitem:
+          - button "record": Record
+        - listitem:
+          - button "refuse": Refuse
+  - heading "double" [level=2]
+  - button "Copy tool name": Copy name
+  - heading "Double" [level=2]
+  - code: double
+  - text: Only reads data
+  - paragraph: Double a number
+  - region "Inputs":
+    - heading "Inputs" [level=3]
+    - paragraph: What to provide when using this tool
+    - tablist:
+      - tab "Fields" [selected]
+      - tab "JSON"
+    - tabpanel "Fields":
+      - list:
+        - listitem:
+          - text: Value Number Required
+          - paragraph: The number
+  - heading "Input" [level=3]
+  - tablist "Input format":
+    - tab "Form" [selected]
+    - tab "JSON"
+  - tabpanel "Form":
+    - text: Value Required
+    - spinbutton "Value": "21"
+    - paragraph: The number
+  - button "Run tool"
+  - region "Tool result":
+    - button "Copy result": Copy
+    - code: "{ \"value\": 42 }"

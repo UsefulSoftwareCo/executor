@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A session that a deploy or the memory limit restarted answers with a bare HTTP 500, so nobody learns what happened or that the lost work may already be done."
+}

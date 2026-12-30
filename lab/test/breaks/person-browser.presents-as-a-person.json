@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With the browser's own user agent the product's renderer takes the journeys' browser for a crawler and holds every page until the whole tree has rendered, which no person's browser sees."
+}

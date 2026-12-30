@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If each write takes one call, a program's calls each queue their own insert behind its reads again."
+}

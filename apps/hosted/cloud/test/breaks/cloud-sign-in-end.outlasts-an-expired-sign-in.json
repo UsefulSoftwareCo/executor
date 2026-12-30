@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Access that a client cannot renew would outlast the browser sign-in it is bound to."
+}

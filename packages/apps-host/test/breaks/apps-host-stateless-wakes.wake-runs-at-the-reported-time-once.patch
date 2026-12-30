@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/worker/entry.ts b/packages/apps-host/src/worker/entry.ts
+--- a/packages/apps-host/src/worker/entry.ts
++++ b/packages/apps-host/src/worker/entry.ts
+@@ -2037,7 +2037,7 @@ export class AppHost extends DurableObject<Environment> {
+     const before = this.ctx.storage.kv.get<number | null>(APP_WAKE) ?? null;
+     if (options.from === "wake") {
+       if (options.failed !== true)
+-        this.#putWake(earliest(report.nextWakeAt, this.#reportedDuringWake));
++        this.#wakeBy(earliest(report.nextWakeAt, this.#reportedDuringWake));
+     } else this.#wakeBy(report.nextWakeAt);
+     await this.#measureDatabase(active.build);
+     if ((this.ctx.storage.kv.get<number | null>(APP_WAKE) ?? null) !== before) await this.#rearm();

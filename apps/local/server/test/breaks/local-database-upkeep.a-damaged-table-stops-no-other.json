@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a failed vacuum ends the pass, one damaged table keeps every table after it from being vacuumed."
+}

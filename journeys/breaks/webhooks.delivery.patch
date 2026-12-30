@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/webhook-http.ts b/packages/sdk/src/implementation/webhook-http.ts
+index fd88600329..f14cf5c56f 100644
+--- a/packages/sdk/src/implementation/webhook-http.ts
++++ b/packages/sdk/src/implementation/webhook-http.ts
+@@ -42,7 +42,7 @@ export const webhookCallback = (executor: Executor) =>
+       url: new URL(incoming.url, "http://webhooks.internal").href,
+       method: incoming.method,
+       headers,
+-      body: Base64.encode(new Uint8Array(body)),
++      body: Base64.encode(new Uint8Array(0)),
+     });
+     const response = yield* executor.webhooks.deliver({
+       app: appId,

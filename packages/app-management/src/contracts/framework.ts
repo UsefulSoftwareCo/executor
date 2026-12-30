@@ -38,6 +38,11 @@ export class FrameworkDocumentation extends Context.Service<
   Effect.Effect<FrameworkReference>
 >()("app-management/FrameworkDocumentation") {}
 
+export class NewFormatFrameworkDocumentation extends Context.Service<
+  NewFormatFrameworkDocumentation,
+  Effect.Effect<FrameworkReference>
+>()("app-management/NewFormatFrameworkDocumentation") {}
+
 export class FrameworkVersionMismatch extends Schema.TaggedError<FrameworkVersionMismatch>()(
   "FrameworkVersionMismatch",
   { served: Identity, message: Schema.String },

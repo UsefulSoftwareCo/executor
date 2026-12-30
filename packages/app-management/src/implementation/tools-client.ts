@@ -31,6 +31,7 @@ import {
   WhoamiUnavailable,
 } from "../client-error.ts";
 import type { ToolsTarget } from "./hosts.ts";
+import { parseUrl } from "@executor-js/utils/url";
 
 const toolResponseTimeoutMs = 15 * 60_000;
 
@@ -42,15 +43,40 @@ const clientInfo = {
 const authorizedFetch =
   <E>(target: ToolsTarget<E>, failures: Array<unknown>): FetchLike =>
   async (input, init) => {
-    const token = await Effect.runPromiseExit(target.token);
-    if (Exit.isFailure(token)) {
-      failures.push(Option.getOrUndefined(Exit.findErrorOption(token)));
-      throw new Error("The credential for this request could not be resolved.");
+    const send = async () => {
+      const token = await Effect.runPromiseExit(target.token);
+      if (Exit.isFailure(token)) {
+        failures.push(Option.getOrUndefined(Exit.findErrorOption(token)));
+        throw new Error("The credential for this request could not be resolved.");
+      }
+      const headers = new Headers(init?.headers);
+      for (const [name, value] of Object.entries(target.headers(input))) headers.set(name, value);
+      headers.set("authorization", `Bearer ${Redacted.value(token.value)}`);
+      return fetch(input, { ...init, headers, redirect: "error" });
+    };
+    const refresh = target.refresh;
+    if (refresh === undefined) return send();
+    const replayable =
+      init?.body === undefined || init.body === null || typeof init.body === "string";
+    let first: Response;
+    try {
+      first = await send();
+    } catch (error) {
+      await Effect.runPromise(refresh);
+      if (replayable && connectionRefused(error)) return send();
+      throw error;
     }
-    const headers = new Headers(init?.headers);
-    headers.set("authorization", `Bearer ${Redacted.value(token.value)}`);
-    return fetch(input, { ...init, headers, redirect: "error" });
+    if (first.status !== 401) return first;
+    await Effect.runPromise(refresh);
+    if (!replayable) return first;
+    await first.body?.cancel();
+    return send();
   };
+
+const refusedCode = (error: unknown) =>
+  error instanceof Error && "code" in error && error.code === "ECONNREFUSED";
+const connectionRefused = (error: unknown) =>
+  refusedCode(error) || (error instanceof Error && refusedCode(error.cause));
 
 const httpStatus = (error: unknown) => {
   if (error instanceof StreamableHTTPError) return error.code;
@@ -64,10 +90,11 @@ const toolFailure =
   (error: unknown) => {
     const credential = failures.find((failure) => failure !== undefined);
     if (credential !== undefined) return credential;
-    const path = URL.parse(target.url)?.pathname ?? "/mcp";
+    const path = parseUrl(target.url)?.pathname ?? "/mcp";
     const status = httpStatus(error);
     if (status !== undefined && status > 0) {
-      if (status === 401) return new ToolsSignInRequired({ host: target.host });
+      if (status === 401)
+        return new ToolsSignInRequired({ host: target.host, profile: target.profile });
       if (status === 403) return new AppClientError({ reason: "forbidden" });
       return new HostRequestFailed({ reason: "status", method: "POST", path, status });
     }
@@ -141,7 +168,7 @@ export const callTool = <E>(
       return yield* new HostRequestFailed({
         reason: "response",
         method: "POST",
-        path: URL.parse(target.url)?.pathname ?? "/mcp",
+        path: parseUrl(target.url)?.pathname ?? "/mcp",
       });
     return { value: json.value, content, session: used };
   }).pipe(Effect.scoped);
@@ -165,7 +192,10 @@ export const whoami = <E>(target: ToolsTarget<E>) =>
     const url = new URL(mcpWhoamiPath, target.url);
     const token = yield* target.token;
     const response = yield* HttpClient.execute(
-      HttpClientRequest.get(url).pipe(HttpClientRequest.bearerToken(token)),
+      HttpClientRequest.get(url).pipe(
+        HttpClientRequest.setHeaders(target.headers(url)),
+        HttpClientRequest.bearerToken(token),
+      ),
     ).pipe(
       Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
       Effect.provide(FetchHttpClient.layer),
@@ -174,7 +204,8 @@ export const whoami = <E>(target: ToolsTarget<E>) =>
       ),
     );
     if (response.status === 404) return yield* new WhoamiUnavailable({ host: target.host });
-    if (response.status === 401) return yield* new ToolsSignInRequired({ host: target.host });
+    if (response.status === 401)
+      return yield* new ToolsSignInRequired({ host: target.host, profile: target.profile });
     if (response.status === 403) return yield* new AppClientError({ reason: "forbidden" });
     if (response.status !== 200)
       return yield* new HostRequestFailed({
@@ -200,10 +231,16 @@ const InitializeResult = Schema.Struct({
 });
 const DiscoverResult = Schema.Struct({ instructions: Schema.optional(Schema.String) });
 
-const withRelayInstructions = (instructions: string | undefined) =>
-  instructions === undefined || instructions === ""
-    ? relayInstructions
-    : `${instructions}\n\n${relayInstructions}`;
+const withRelayInstructions = (instructions: string | undefined, profile: string | undefined) =>
+  [
+    instructions,
+    relayInstructions,
+    ...(profile === undefined
+      ? []
+      : [`Pass --profile ${profile} to these CLI commands to use this MCP server's sign-in.`]),
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 
 const Stateless = Schema.Struct({
   params: Schema.Struct({
@@ -228,13 +265,17 @@ const hostAnswer = (error: unknown, id: string | number) => {
 };
 
 const relayRefusal = (failure: unknown) => {
-  if (Schema.is(ToolsSignInRequired)(failure))
-    return "Executor refused this CLI's sign-in. Run `executor login` in a terminal, then restart this MCP server.";
+  if (Schema.is(ToolsSignInRequired)(failure)) {
+    const profile = failure.profile === undefined ? "" : ` --profile ${failure.profile}`;
+    return `Executor refused this CLI's sign-in. Run \`executor login${profile}\` in a terminal, then restart this MCP server.`;
+  }
   if (Schema.is(AppClientError)(failure)) return "Executor refused this request (HTTP 403).";
   if (Schema.is(HostRequestFailed)(failure))
-    return failure.status === undefined
+    return failure.reason === "network"
       ? "Executor did not answer. Check that it is running and reachable, then retry."
-      : `Executor answered HTTP ${failure.status}.`;
+      : failure.reason === "response"
+        ? "Executor's answer could not be read; this CLI and Executor may be different releases."
+        : `Executor answered HTTP ${failure.status ?? "error"}.`;
   return "Executor did not answer this request.";
 };
 
@@ -305,7 +346,7 @@ export const relay = <E>(target: ToolsTarget<E>) =>
                 ...message,
                 result: {
                   ...message.result,
-                  instructions: withRelayInstructions(instructions.value),
+                  instructions: withRelayInstructions(instructions.value, target.profile),
                 },
               };
           }

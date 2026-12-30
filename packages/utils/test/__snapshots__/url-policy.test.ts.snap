@@ -1,0 +1,13 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`utils-url-policy > utils-url-policy.no-private-destination: no spelling of a private address is admitted as a destination > what the generated inputs reached 1`] = `
+{
+  "known: ipv4-compatible-address-counts-as-public": 72,
+}
+`;
+
+exports[`utils-url-policy > utils-url-policy.no-private-resolution: a name that resolves to any private address is refused > what the generated inputs reached 1`] = `
+{
+  "known: ipv4-compatible-address-counts-as-public": 28,
+}
+`;

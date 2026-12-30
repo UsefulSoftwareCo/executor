@@ -1,13 +1,13 @@
 import { Array as Arr, Clock, Effect, Schema } from "effect";
-import type { SqlClient } from "effect/sql";
+import type { SqlClient, Statement } from "effect/sql";
 import type { SqlError } from "effect/sql/SqlError";
 import {
   Json,
   StorageError,
   type AppId,
-  type VersionId,
+  VersionId,
   type OwnerId,
-  type ToolName,
+  ToolName,
 } from "../contracts/shared.ts";
 import { ToolRouter, ToolSearchListing, type ToolSearchScope } from "../contracts/tools.ts";
 import { query, type Query } from "./database.ts";
@@ -69,6 +69,25 @@ const Ranked = Schema.Struct({
   definitions: Schema.Array(Schema.Tuple([Schema.String, Schema.Int, Json])),
 });
 export type RankedPage = typeof Ranked.Type;
+const OutlinedInput = Schema.Struct({
+  properties: Schema.NullOr(Schema.Array(Schema.String)),
+  required: Schema.NullOr(Json),
+});
+export type OutlinedInput = typeof OutlinedInput.Type;
+const Outlined = Schema.Struct({
+  target: Schema.Int,
+  version: VersionId,
+  total: Schema.Int,
+  tools: Schema.Array(
+    Schema.Struct({
+      name: ToolName,
+      readOnly: Schema.Boolean,
+      ...OutlinedInput.fields,
+      accountInput: Schema.NullOr(OutlinedInput),
+    }),
+  ),
+});
+export type OutlinedTarget = typeof Outlined.Type;
 
 const batchRows = 500;
 const batchChars = 1_000_000;
@@ -78,6 +97,10 @@ export const supersededRetentionMillis = 60 * 60_000;
 const BM25 = { k1: 1.2, b: 0.75 } as const;
 
 export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
+  const keysOf = (properties: Statement.Fragment) =>
+    sql`case when json_typeof(${properties}) = 'object' then
+      (select coalesce(json_agg(p.key order by p.at), '[]'::json)
+        from json_object_keys(${properties}) with ordinality as p(key, at)) end`;
   const failed = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     effect.pipe(Effect.mapError(() => new StorageError()));
   const inScope = (scope: ToolSearchScope) =>
@@ -198,6 +221,12 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
             ),
             failed,
           ),
+    dropListings: (listings: ReadonlyArray<ToolSearchListing>) =>
+      Effect.gen(function* () {
+        if (listings.length === 0) return;
+        yield* removeRows(listings);
+        yield* sql`delete from executor_tool_search_listings where listing in ${sql.in(listings)}`;
+      }).pipe(failed),
     revive: (listing: ToolSearchListing) =>
       sql`update executor_tool_search_listings set superseded = null
         where listing = ${listing} returning listing`.pipe(
@@ -287,40 +316,131 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
         );
         yield* supersede(row, now);
       }).pipe(sql.withTransaction, failed),
+    outline: (input: {
+      readonly targets: ReadonlyArray<RankedTarget>;
+      readonly tools: number;
+      readonly described: number;
+    }) =>
+      input.targets.length === 0
+        ? Effect.succeed([])
+        : Effect.gen(function* () {
+            const { values, permitted } = targets(input.targets);
+            return yield* sql`with t(ordinal, listing, app, target, labels, length) as (values ${values}),
+              present as materialized (
+                select t.ordinal, l.listing, l.deployment from t
+                join executor_tool_search_listings l
+                  on l.listing = t.listing and l.app = t.app and l.target = t.target),
+              scope as (
+                select t.ordinal, min(s.id) as id, s.name, bool_and(s.read_only) as read_only
+                from present t join executor_tool_search s on s.listing = t.listing
+                where ${permitted}
+                group by t.ordinal, s.name, s.signature),
+              ranked as (
+                select ordinal, id, name, read_only,
+                  row_number() over (partition by ordinal order by name collate "C", id) as rank,
+                  count(*) over (partition by ordinal) as total
+                from scope)
+              select present.ordinal::int as target, present.deployment as version,
+                coalesce(max(ranked.total), 0)::int as total,
+                coalesce(json_agg(json_build_object(
+                  'name', ranked.name, 'readOnly', ranked.read_only,
+                  'properties', described.properties, 'required', described.required,
+                  'accountInput', described.account_input)
+                  order by ranked.rank) filter (where ranked.id is not null), '[]'::json) as tools
+              from present
+              left join ranked
+                on ranked.ordinal = present.ordinal and ranked.rank <= ${input.tools}
+              left join lateral (
+                select i.required, ${keysOf(sql`i.properties`)} as properties,
+                  case when json_typeof(per_account.input) = 'object'
+                      and coalesce(per_account."accountId" -> 'const', per_account."accountId" -> 'enum')
+                        is not null then
+                    json_build_object('properties', ${keysOf(sql`own.properties`)},
+                      'required', own.required) end as account_input
+                from executor_tool_search s
+                cross join lateral json_to_record(s.tool) as f("inputSchema" json)
+                cross join lateral json_to_record(f."inputSchema")
+                  as i(properties json, required json, "anyOf" json)
+                cross join lateral (select i."anyOf" -> 0 -> 'properties' offset 0) as branch(properties)
+                left join lateral json_to_record(
+                  case when json_typeof(branch.properties) = 'object' then branch.properties end)
+                  as per_account("accountId" json, input json) on true
+                left join lateral json_to_record(
+                  case when json_typeof(per_account.input) = 'object' then per_account.input end)
+                  as own(properties json, required json) on true
+                where s.id = case when ranked.rank <= ${input.described} then ranked.id end) described on true
+              group by present.ordinal, present.deployment
+              order by present.ordinal`.pipe(
+              Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(Outlined))),
+            );
+          }).pipe(failed),
     page: (input: {
       readonly targets: ReadonlyArray<RankedTarget>;
       readonly terms: ReadonlyArray<string>;
       readonly offset: number;
       readonly limit: number;
+      readonly omitOutput: boolean;
     }) =>
       Effect.gen(function* () {
         if (input.targets.length === 0)
           return { total: 0, missing: [], items: [], definitions: [] } satisfies RankedPage;
         const { values, permitted } = targets(input.targets);
         const terms = input.terms.join(" ");
+        const listings = [...new Set(input.targets.map((target) => target.listing))];
+        // external: Postgres fails to take apart json holding an escaped NUL or half a surrogate pair
+        const unreadable = sql`strpos(s.tool::text, '\\u') > 0`;
+        const kept = input.omitOutput
+          ? sql`case when ${unreadable} then s.tool else
+                (select json_object_agg(f.key, case f.key when 'shared' then
+                    (select coalesce(json_agg(k.key), '[]'::json)
+                      from json_array_elements_text(f.value) as k(key) where k.key <> 'outputSchema')
+                    else f.value end order by f.at)
+                  from json_each(s.tool) with ordinality as f(key, value, at)
+                  where f.key <> 'outputSchema') end as tool,
+              case when ${unreadable} then s.definitions else
+                (select coalesce(json_agg(d.value), '[]'::json)
+                  from json_to_record(s.tool) as f("inputSchema" json),
+                    json_to_record(f."inputSchema") as i("$defs" json),
+                    json_each(case json_typeof(i."$defs") when 'object' then i."$defs" end) as d)
+                end as definitions`
+          : sql`s.tool, s.definitions`;
+        // external: Postgres must not search the word index, which holds every owner's tools. Behind offset 0 it
+        // guesses that few tools hold a word and may compare every tool with each; coalesce makes it guess half.
+        const held = sql`select s.id, string_to_array(s.terms, ' ') as words
+          from executor_tool_search s where s.listing in ${sql.in(listings)} offset 0`;
         const scored =
           input.terms.length === 0
-            ? sql`scored as (select ordinal, id, name, signature, 0::float8 as score from scope)`
+            ? sql`scored as (select app, name, signature, 0::float8 as score from scope)`
             : sql`q(term) as (select distinct unnest(string_to_array(${terms}::text, ' '))),
               stats as materialized (
                 select count(*)::float8 as n, coalesce(nullif(avg(length), 0), 1)::float8 as avgdl
                 from scope),
+              own as materialized (
+                select held.id, held.words
+                from (${held}) held
+                where coalesce(held.words && string_to_array(${terms}::text, ' '), false)),
+              labelled as materialized (
+                select t.ordinal from t
+                where string_to_array(t.labels, ' ') && string_to_array(${terms}::text, ' ')),
               hits as materialized (
-                select scope.ordinal, scope.id, scope.name, scope.signature, scope.length, w.term,
+                select scope.ordinal, scope.id, scope.app, scope.name, scope.signature, scope.length, w.term,
                   count(*)::float8 as tf
-                from scope, unnest(scope.own || scope.labels) as w(term)
-                where (scope.own && string_to_array(${terms}::text, ' ')
-                    or scope.labels && string_to_array(${terms}::text, ' '))
+                from scope
+                join t using (ordinal)
+                left join own using (id),
+                unnest(coalesce(own.words, '{}'::text[]) || string_to_array(t.labels, ' '))
+                  as w(term)
+                where (own.id is not null or scope.ordinal in (select ordinal from labelled))
                   and w.term in (select term from q)
-                group by scope.ordinal, scope.id, scope.name, scope.signature, scope.length, w.term),
+                group by scope.ordinal, scope.id, scope.app, scope.name, scope.signature, scope.length, w.term),
               df as materialized (select term, count(*)::float8 as df from hits group by term),
               scored as (
-                select hits.ordinal, hits.id, hits.name, hits.signature,
+                select hits.app, hits.name, hits.signature,
                   sum(ln(1 + (stats.n - df.df + 0.5) / (df.df + 0.5)) * hits.tf * ${BM25.k1 + 1}::float8
                     / (hits.tf + ${BM25.k1}::float8 * (${1 - BM25.b}::float8
                       + ${BM25.b}::float8 * hits.length / stats.avgdl)))::float8 as score
                 from hits join df using (term) cross join stats
-                group by hits.ordinal, hits.id, hits.name, hits.signature)`;
+                group by hits.ordinal, hits.id, hits.app, hits.name, hits.signature)`;
         const [page] =
           yield* sql`with t(ordinal, listing, app, target, labels, length) as (values ${values}),
           present as (
@@ -328,17 +448,16 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
             join executor_tool_search_listings l
               on l.listing = t.listing and l.app = t.app and l.target = t.target),
           scope as materialized (
-            select t.ordinal, t.app, s.id, s.name, s.signature, string_to_array(s.terms, ' ') as own,
-              string_to_array(t.labels, ' ') as labels, s.length + t.length as length
+            select t.ordinal, t.app, s.id, s.name, s.signature, s.length + t.length as length
             from t
             join present using (ordinal)
             join executor_tool_search s on s.listing = t.listing
             where ${permitted}),
           ${scored},
           best as (
-            select scope.app, scored.name, scored.signature, max(scored.score) as score
-            from scored join scope using (ordinal, id)
-            group by scope.app, scored.name, scored.signature),
+            select app, name, signature, max(score) as score
+            from scored
+            group by app, name, signature),
           merged as (
             select (array_agg(scope.id order by scope.ordinal, scope.id))[1] as id,
               min(scope.ordinal) as target, best.name, best.score,
@@ -355,7 +474,7 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
             order by score desc, target, name collate "C"
             offset ${input.offset} limit ${input.limit}),
           shown as (
-            select page.rank, page.target, page.ordinals, s.listing, s.tool, s.definitions,
+            select page.rank, page.target, page.ordinals, s.listing, ${kept},
               l.routers
             from page
             join executor_tool_search s on s.id = page.id

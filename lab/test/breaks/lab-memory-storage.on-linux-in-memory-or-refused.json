@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An instance started on a memory filesystem with too little free space fills it mid-journey, and the journey fails with a full disk instead of the lab refusing before it starts."
+}

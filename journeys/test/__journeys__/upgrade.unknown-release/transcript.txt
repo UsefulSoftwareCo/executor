@@ -1,0 +1,12 @@
+$ executor upgrade 2.99.0
+(<registry> stands for the journey's stand-in npm registry)
+stderr:
+  http://<loopback> has no Executor release v2.99.0. Nothing was changed.
+exit 1
+
+$ executor --version
+(<registry> stands for the journey's stand-in npm registry)
+stdout:
+  executor v2.1.0
+exit 0
+

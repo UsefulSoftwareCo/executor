@@ -1,0 +1,13 @@
+diff --git a/.oxlintrc.jsonc b/.oxlintrc.jsonc
+index 7770520ab9..5a0098999c 100644
+--- a/.oxlintrc.jsonc
++++ b/.oxlintrc.jsonc
+@@ -87,7 +87,7 @@
+     },
+     {
+       "files": ["apps/**/src/infrastructure/**"],
+-      "rules": { "executor/one-name-per-layer": "error" },
++      "rules": { "executor/one-name-per-layer": "off" },
+     },
+     {
+       // Worker entry points: initialization runs once per isolate, for every request it serves.

@@ -1,0 +1,12 @@
+diff --git a/packages/apps/src/implementation/document-text.ts b/packages/apps/src/implementation/document-text.ts
+index 6809c349d1..0f71efb28f 100644
+--- a/packages/apps/src/implementation/document-text.ts
++++ b/packages/apps/src/implementation/document-text.ts
+@@ -42,7 +42,6 @@ const asciiJson = () => {
+         codes[length++] = code;
+         continue;
+       }
+-      if (escaping) return undefined;
+       codes[length++] = backslash;
+       codes[length++] = 0x75;
+       for (let shift = 12; shift >= 0; shift -= 4)

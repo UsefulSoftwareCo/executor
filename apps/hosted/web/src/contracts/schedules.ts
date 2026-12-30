@@ -1,4 +1,5 @@
 import { hydrated } from "@executor-js/ui/contracts/http";
+import { settles } from "@executor-js/ui/hooks/settle";
 import { revalidated } from "@executor-js/ui/contracts/refresh";
 import { protectedQuery } from "./protected-query.ts";
 import { browserApproval } from "@executor-js/ui/contracts/browser-approval";
@@ -26,6 +27,7 @@ class ScheduleKey extends Data.Class<{
 const settings = Atom.family((key: AppKey) =>
   HostedClient.query("schedules", "list", hydrated({ params: key })).pipe(
     revalidated,
+    settles,
     protectedQuery,
   ),
 );
@@ -33,7 +35,10 @@ const polledSettings = Atom.family((key: AppKey) =>
   pollingQuery(settings(key), { active: runningSchedules }),
 );
 const definitions = Atom.family((key: AppKey) =>
-  HostedClient.query("schedules", "definitions", hydrated({ params: key })).pipe(revalidated),
+  HostedClient.query("schedules", "definitions", hydrated({ params: key })).pipe(
+    revalidated,
+    settles,
+  ),
 );
 export const refreshScheduleDiscovery = (
   get: Atom.FnContext,
@@ -136,26 +141,28 @@ const runsSource = Atom.family((organization: OrganizationReference) =>
       params: { organization },
       query: { pending: true },
     }),
-  ).pipe(revalidated, protectedQuery),
+  ).pipe(revalidated, settles, protectedQuery),
 );
 const runsQuery = Atom.family((organization: OrganizationReference) =>
   pollingQuery(runsSource(organization), steadyPolling),
 );
 export const pendingApprovalsAtom = Atom.family((organization: OrganizationReference) =>
-  HostedClient.runtime.atom((get) =>
-    Effect.gen(function* () {
-      const [runs, inventory] = yield* Effect.all(
-        [get.result(runsQuery(organization)), get.result(inventoryAtom(organization))],
-        { concurrency: "unbounded" },
-      );
-      return runs.map((run): ApprovalListItem => ({
-        run,
-        app: {
-          id: run.app,
-          name: inventory.apps.find((app) => app.id === run.app)?.name ?? "App unavailable",
-        },
-      }));
-    }),
+  settles(
+    HostedClient.runtime.atom((get) =>
+      Effect.gen(function* () {
+        const [runs, inventory] = yield* Effect.all(
+          [get.result(runsQuery(organization)), get.result(inventoryAtom(organization))],
+          { concurrency: "unbounded" },
+        );
+        return runs.map((run): ApprovalListItem => ({
+          run,
+          app: {
+            id: run.app,
+            name: inventory.apps.find((app) => app.id === run.app)?.name ?? "App unavailable",
+          },
+        }));
+      }),
+    ),
   ),
 );
 

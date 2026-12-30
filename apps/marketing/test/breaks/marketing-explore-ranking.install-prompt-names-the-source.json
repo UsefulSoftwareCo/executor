@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Naming the package name instead of the catalog entry gives apps.install an entry the catalog does not list."
+}

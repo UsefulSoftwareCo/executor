@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "Listing accounts leaves out every account saved with a token, so an account connected through a token form is missing from the list."
+}

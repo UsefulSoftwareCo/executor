@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "executor apps deploy --files saves the directory under a fixed message instead of the one given."
+}

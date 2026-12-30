@@ -10,6 +10,9 @@ import {
   type FolderSkillsOptions,
 } from "../contracts/skills.ts";
 
+const FrontmatterMap = Schema.Record(Schema.String, Schema.Unknown);
+const ToolList = Schema.Array(Schema.String);
+
 /** Parse one skill directory, retaining its full document and validating an optional source name. */
 export const skillFromFiles = (
   input: readonly SkillFile[],
@@ -39,7 +42,17 @@ export const skillFromFiles = (
       },
       catch: () => invalid("frontmatter"),
     });
-    const metadata = yield* Schema.decodeUnknownEffect(AppSkillMetadata)(value).pipe(
+    if (!Schema.is(FrontmatterMap)(value)) return yield* invalid("metadata");
+    const normalized = { ...value };
+    if (Schema.is(FrontmatterMap)(value.metadata)) {
+      normalized.metadata = Object.fromEntries(
+        Object.entries(value.metadata).filter(([, item]) => typeof item === "string"),
+      );
+    }
+    if (Schema.is(ToolList)(value["allowed-tools"])) {
+      normalized["allowed-tools"] = value["allowed-tools"].join(" ");
+    }
+    const metadata = yield* Schema.decodeUnknownEffect(AppSkillMetadata)(normalized).pipe(
       Effect.mapError(() => invalid("metadata")),
     );
     if (source.name !== undefined && metadata.name !== source.name)

@@ -1,0 +1,4 @@
+{
+  "fails": "refused",
+  "why": "If returning from a sign-in someone else started shows only a generic failure, the person is not told to sign in as that user and open the link again."
+}

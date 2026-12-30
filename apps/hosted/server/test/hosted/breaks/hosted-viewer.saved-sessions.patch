@@ -1,0 +1,11 @@
+--- a/apps/hosted/server/src/implementation/device-accounts.ts
++++ b/apps/hosted/server/src/implementation/device-accounts.ts
+@@ -155,7 +155,7 @@ export const deviceAccounts = {
+       {
+         matcher: (ctx) => ctx.path === "/sign-out",
+         handler: createAuthMiddleware(async (ctx) => {
+-          const all = ctx.request?.headers.get("x-executor-sign-out-all") === "1";
++          const all = false;
+           if (all) {
+             const tokens = await savedTokens(ctx);
+             if (!tokens.length) return;

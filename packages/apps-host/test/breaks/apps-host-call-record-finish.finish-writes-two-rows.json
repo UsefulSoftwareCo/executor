@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If finishing replaced the row, it would delete and write the row and all five of its index rows again."
+}

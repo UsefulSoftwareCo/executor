@@ -1,0 +1,13 @@
+diff --git a/journeys/src/implementation/listings.ts b/journeys/src/implementation/listings.ts
+index 4ec1a19b9a..ec2c45cad8 100644
+--- a/journeys/src/implementation/listings.ts
++++ b/journeys/src/implementation/listings.ts
+@@ -13,7 +13,7 @@ const hasSiblings = (tree: string, items: string) => {
+     const indent = indentOf(line);
+     for (const next of lines.slice(index + 1)) {
+       if (indentOf(next) < indent) return false;
+-      if (indentOf(next) === indent) return next.trimStart().startsWith(`- ${items}`);
++      if (indentOf(next) === indent) return false;
+     }
+     return false;
+   });

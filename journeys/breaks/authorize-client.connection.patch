@@ -1,0 +1,13 @@
+diff --git a/packages/mcp-auth/src/contracts/grant-enforcement.ts b/packages/mcp-auth/src/contracts/grant-enforcement.ts
+index a805b604bc..77c61e2fdb 100644
+--- a/packages/mcp-auth/src/contracts/grant-enforcement.ts
++++ b/packages/mcp-auth/src/contracts/grant-enforcement.ts
+@@ -34,7 +34,7 @@ export const GrantRefusal = Schema.Union([
+ export type GrantRefusal = typeof GrantRefusal.Type;
+ 
+ export const grantAuthorization = (policy: GrantPolicy): AuthorizationPolicy =>
+-  policy.kind === "all"
++  policy.kind === "all" || policy.kind === "tools"
+     ? fullAuthority
+     : selectedAuthority(["discover", "run"], { kind: "tools", apps: policy.apps });
+ export const approvalRefusal = (

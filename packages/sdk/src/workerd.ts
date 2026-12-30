@@ -42,3 +42,8 @@ export {
   outboundGroupHeader,
 } from "./implementation/app-network.ts";
 export { HostApiCheck } from "./contracts/host-api.ts";
+export {
+  renewalRelayScript,
+  type RenewalRelay,
+  type RenewalRelays,
+} from "./implementation/oauth-renewal-relay.ts";

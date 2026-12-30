@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If readiness drops the icon publishing would pack, the Publish dialog shows a letter where the listing will show the app's built icon."
+}

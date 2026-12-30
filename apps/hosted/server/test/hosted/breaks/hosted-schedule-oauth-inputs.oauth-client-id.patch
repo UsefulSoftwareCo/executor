@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/server/src/contracts/oauth-clients.ts b/apps/hosted/server/src/contracts/oauth-clients.ts
+--- a/apps/hosted/server/src/contracts/oauth-clients.ts
++++ b/apps/hosted/server/src/contracts/oauth-clients.ts
+@@ -113,7 +113,7 @@
+     HttpApiEndpoint.patch("update", `${prefix}/:client`, {
+       params: client,
+       payload: Schema.Struct({
+-        clientId: OAuthClientInputs.update.fields.clientId,
++        clientId: Schema.optional(Schema.NonEmptyString),
+         clientSecret: OAuthClientInputs.update.fields.clientSecret,
+         audience: Schema.optional(AppAudience),
+         revision: AccessRevision,

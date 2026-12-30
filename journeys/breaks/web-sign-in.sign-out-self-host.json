@@ -1,0 +1,4 @@
+{
+  "fails": "signed-out",
+  "why": "Sign out leaves the page as if it signed out but never ends the session."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "deploy-first",
+  "why": "An undeployed app says it has no schedules instead of asking for a deploy."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Passing only the raw body to Effect loses workerd's WebSocket on an accepted upgrade, so the app cannot return the echo."
+}

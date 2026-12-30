@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Answering 200 for a handle with nothing published serves an empty profile as a real page instead of the 404 the missing publisher needs."
+}

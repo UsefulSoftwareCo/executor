@@ -1,0 +1,42 @@
+diff --git a/packages/app-data/src/cloudflare.ts b/packages/app-data/src/cloudflare.ts
+--- a/packages/app-data/src/cloudflare.ts
++++ b/packages/app-data/src/cloudflare.ts
+@@ -101,7 +101,7 @@ export default class extends workers.WorkerEntrypoint {
+   compatibilityDate: "2026-07-30",
+ };
+ const Retirable = Schema.declare(
+-  (value): value is { retire: () => Promise<false | ReadableStream<Uint8Array>> } =>
++  (value): value is { retire: () => Promise<unknown> } =>
+     ((typeof value === "object" && value !== null) || typeof value === "function") &&
+     "retire" in value &&
+     typeof value.retire === "function",
+@@ -114,10 +114,11 @@ export const unloadWorker = (loader: Pick<WorkerLoader, "get">, name: string) =>
+ const unloadLoaded = async (loader: Pick<WorkerLoader, "get">, loaded: string) => {
+   const worker = loader.get(loaded, async () => unloadedWorker);
+   const entry = Schema.decodeUnknownSync(Retirable)(worker.getEntrypoint());
+-  const retirement = await entry.retire();
+-  if (retirement === false) return false;
+-  await retirement.pipeTo(new WritableStream());
+-  return true;
++  try {
++    return (await entry.retire()) !== false;
++  } catch {
++    return true;
++  }
+ };
+ export const failedColdStart = (cause: unknown) =>
+   coldStartToken !== undefined && describe(cause).includes(coldStartToken);
+diff --git a/packages/app-data/src/contracts/worker-bundle.ts b/packages/app-data/src/contracts/worker-bundle.ts
+--- a/packages/app-data/src/contracts/worker-bundle.ts
++++ b/packages/app-data/src/contracts/worker-bundle.ts
+@@ -67,9 +67,4 @@
+ export const retireMethod = `retire() {
+     if (typeof workers.abortIsolate !== "function") return false;
+-    const { readable, writable } = new IdentityTransformStream();
+-    const writer = writable.getWriter();
+-    void writer.write(Uint8Array.of(1))
+-      .then(() => writer.close())
+-      .then(() => workers.abortIsolate("Unloaded by the app Worker budget"));
+-    return readable;
++    workers.abortIsolate("Unloaded by the app Worker budget");
+   }`;

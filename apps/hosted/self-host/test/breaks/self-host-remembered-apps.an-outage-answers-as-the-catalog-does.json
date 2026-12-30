@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a program none of whose tools started fails with the bare error, it lists a call that never ran, and the caller is not told that the request can be sent again."
+}

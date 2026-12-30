@@ -1,0 +1,12 @@
+diff --git a/lab/src/implementation/memory-storage.ts b/lab/src/implementation/memory-storage.ts
+--- a/lab/src/implementation/memory-storage.ts
++++ b/lab/src/implementation/memory-storage.ts
+@@ -107,7 +107,7 @@
+     yield* Effect.addFinalizer(() => fs.remove(check.storage, { force: true }).pipe(Effect.ignore));
+     yield* Effect.gen(function* () {
+       if (yield* fs.exists(check.storage)) {
+-        for (const entry of yield* fs.readDirectory(check.storage))
++        for (const entry of (yield* fs.readDirectory(check.storage)).slice(1))
+           yield* fs.copy(join(check.storage, entry), join(memory, entry));
+         yield* fs.remove(check.storage, { recursive: true });
+       }

@@ -1,6 +1,38 @@
 import { Option, Schema } from "effect";
 import { OrganizationId } from "./organization.ts";
 import type { ResourceOrigins } from "@executor-js/mcp-auth";
+import { sameOriginTarget } from "@executor-js/utils/redirect-target";
+
+const hostOnly = "__Host-";
+
+export const hostOnlyCookiePrefix = (origin: string, prefix: string): string =>
+  new URL(origin).protocol === "https:" ? `${hostOnly}${prefix}` : prefix;
+
+export const isHostOnlyCookie = (name: string): boolean => name.startsWith(hostOnly);
+
+export const sessionCookieName = (origin: string, prefix: string): string =>
+  `${
+    new URL(origin).protocol === "https:" && !isHostOnlyCookie(prefix) ? "__Secure-" : ""
+  }${prefix}.session_token`;
+
+const cookieName = /^[!#$%&'*+\-.^_`|~\w]+$/u;
+
+const isBlank = (character: string | undefined) => character === " " || character === "\t";
+
+export const withoutBlanksAround = (text: string): string => {
+  let start = 0;
+  let end = text.length;
+  while (start < end && isBlank(text[start])) start += 1;
+  while (end > start && isBlank(text[end - 1])) end -= 1;
+  return text.slice(start, end);
+};
+
+export const exactCookies = (header: string): string =>
+  header
+    .split(";")
+    .map(withoutBlanksAround)
+    .filter((pair) => cookieName.test(pair.slice(0, Math.max(0, pair.indexOf("=")))))
+    .join("; ");
 
 export const BrowserSession = Schema.NullOr(
   Schema.Struct({
@@ -17,28 +49,19 @@ export const BrowserSession = Schema.NullOr(
   }),
 );
 export type BrowserSession = typeof BrowserSession.Type;
-const isControl = (character: string): boolean => {
-  const code = character.codePointAt(0) ?? 0;
-  return code <= 0x1f || (code >= 0x7f && code <= 0x9f);
-};
 
 export const browserReturnTo = (value: unknown): string => {
-  if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//")) return "/";
-  if (value.includes("\\") || [...value].some(isControl)) return "/";
-  const [inputPath] = value.split(/[?#]/);
-  if (inputPath !== undefined && /%2f|%5c/i.test(inputPath)) return "/";
-  const target = URL.parse(value, "https://executor.invalid");
+  const target = sameOriginTarget(value, "https://executor.invalid");
   if (
     target === null ||
-    target.origin !== "https://executor.invalid" ||
+    /%2f|%5c/i.test(target.pathname) ||
     target.pathname === "/login" ||
     target.pathname.startsWith("/login/") ||
     target.pathname === "/api" ||
     target.pathname.startsWith("/api/")
   )
     return "/";
-  const path = target.pathname + target.search + target.hash;
-  return path.startsWith("/") && !path.startsWith("//") ? path : "/";
+  return target.pathname + target.search + target.hash;
 };
 
 export interface HostedDocumentContext {

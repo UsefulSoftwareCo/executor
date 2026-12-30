@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/self-host/web/src/implementation/routes/org.$organizationSlug.api-keys.tsx b/apps/hosted/self-host/web/src/implementation/routes/org.$organizationSlug.api-keys.tsx
+index 53487eeae5..08343bf00f 100644
+--- a/apps/hosted/self-host/web/src/implementation/routes/org.$organizationSlug.api-keys.tsx
++++ b/apps/hosted/self-host/web/src/implementation/routes/org.$organizationSlug.api-keys.tsx
+@@ -4,7 +4,7 @@ export const Route = createFileRoute("/org/$organizationSlug/api-keys")({
+   beforeLoad: ({ params }) => {
+     throw redirect({
+       to: "/account/tokens",
+-      search: { organization: params.organizationSlug },
++      search: {},
+       replace: true,
+     });
+   },

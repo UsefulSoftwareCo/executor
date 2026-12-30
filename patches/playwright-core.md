@@ -42,15 +42,11 @@ did while a route was registered. The edit is in `lib/coreBundle.js`, the built
 file 1.63.0 publishes. Upstream's source is
 `packages/playwright-core/src/server/chromium/crNetworkManager.ts`.
 
-`playwright-routes.spec.ts` (`bun run e2e:playwright-routes`, in CI's
-`tooling-cloud` job) runs real Playwright and Chromium against a local server. It checks a
-`{ times: 1 }` route that expires, and a route its handler `unroute`s, while the
-page sends four reads on the answer; each case runs 3,000 rounds. It also checks
-that the HTTP cache is off only while a route is registered. Unpatched, a read
-was lost within 18 rounds in every run (18 losses in 127 rounds).
+Measured when this was written: a `{ times: 1 }` route that expires, and a route its handler
+`unroute`s, while the page sends four reads on the answer, 3,000 rounds each; unpatched, a read was
+lost within 18 rounds in every run (18 losses in 127 rounds). No test in this repository checks this at present.
 
 Drop this patch when the repository moves to a Playwright release that never
 leaves a request paused when its last route goes away. 1.65.0 is not that
-release: it has only upstream's change, and the third case above is in
-Chromium. Run `playwright-routes.spec.ts` against the new version without the
-patch to decide.
+release: it has only upstream's change. Repeat the measurement above against the new version
+without the patch to decide.

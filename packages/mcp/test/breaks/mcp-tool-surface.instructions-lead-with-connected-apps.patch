@@ -1,0 +1,13 @@
+diff --git a/packages/mcp/src/implementation/tool-surface.ts b/packages/mcp/src/implementation/tool-surface.ts
+--- a/packages/mcp/src/implementation/tool-surface.ts
++++ b/packages/mcp/src/implementation/tool-surface.ts
+@@ -422,8 +422,8 @@
+     layout.kind === "routers" ? apps.slice(0, layout.routed).map((app) => app.id) : [],
+   );
+   const head = [
+-    firstLine(apps),
+     "# Executor",
++    firstLine(apps),
+     layoutText(layout),
+     `Connected apps (${apps.length}):`,
+   ];

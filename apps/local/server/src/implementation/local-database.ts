@@ -1,4 +1,5 @@
 import { PGlite } from "@electric-sql/pglite";
+import { pgliteUpkeep } from "@executor-js/sdk/pglite-upkeep";
 import { createPgliteDatabase, pgliteLayer } from "fumadb-effect/pglite";
 import { Effect, Layer, Schema } from "effect";
 import { LocalDatabaseName, StartupCode, StartupFailed } from "../contracts/startup.ts";
@@ -17,6 +18,10 @@ export const localDatabase = (dataDir: string) =>
             ...(Schema.is(StartupCode)(error.code) ? { code: error.code } : {}),
           }),
       ),
-      Effect.as(pgliteLayer({ dataDir, startParams })),
+      Effect.as(
+        Layer.effectDiscard(pgliteUpkeep).pipe(
+          Layer.provideMerge(pgliteLayer({ dataDir, startParams })),
+        ),
+      ),
     ),
   );

@@ -1,5 +1,12 @@
+import { orNewFormatAccounts } from "@executor-js/apps-host";
+import { newFormatRequireRequirement } from "./new-format-app-accounts.ts";
 import { Effect, Layer, Redacted } from "effect";
-import { Hex } from "effect/encoding";
+import {
+  accountConnectKey,
+  accountConnectValid,
+  signAccountConnect,
+  withAccountConnectToken,
+} from "@executor-js/apps-host/connect-return";
 import { HttpApiBuilder } from "effect/http-api";
 import {
   type Executor,
@@ -33,6 +40,25 @@ export const connectForApp = (
     .pipe(Effect.andThen(executor.accountConnections.create({ ...input, owner })));
 };
 
+export const connectionKey = (config: ServerConfig, crypto: Crypto) =>
+  accountConnectKey(crypto, Redacted.value(config.apiKey)).pipe(
+    Effect.mapError(() => new CredentialsError()),
+  );
+
+export const connectionTokenValid = accountConnectValid;
+
+export const connectionUrl = (crypto: Crypto, key: CryptoKey, connection: string, origin: string) =>
+  Effect.map(
+    signAccountConnect(crypto, key, connection).pipe(Effect.mapError(() => new CredentialsError())),
+    (token) =>
+      new URL(
+        withAccountConnectToken(
+          new URL(`/account-connect/${encodeURIComponent(connection)}`, origin).href,
+          token,
+        ),
+      ),
+  );
+
 export const accountConnectHandlers = (
   executor: Executor,
   config: ServerConfig,
@@ -41,35 +67,16 @@ export const accountConnectHandlers = (
 ) =>
   Layer.unwrap(
     Effect.gen(function* () {
-      const key = yield* Effect.tryPromise({
-        try: () =>
-          crypto.subtle.importKey(
-            "raw",
-            new TextEncoder().encode(Redacted.value(config.apiKey)),
-            { name: "HMAC", hash: "SHA-256" },
-            false,
-            ["sign", "verify"],
-          ),
-        catch: () => new CredentialsError(),
-      });
-      const message = (connection: string) =>
-        new TextEncoder().encode(`executor:account-connect:v1:${connection}`);
+      const key = yield* connectionKey(config, crypto);
       const authorize = (grant: ConnectionGrant) =>
         Effect.gen(function* () {
           const request = yield* localRequest(config.port, config.browserOrigin);
-          const decoded = Hex.decode(Redacted.value(grant.token));
-          if (decoded._tag === "Failure") return yield* new ConnectionLinkRejected();
-          const signature = decoded.success;
-          const valid = yield* Effect.tryPromise({
-            try: () =>
-              crypto.subtle.verify(
-                "HMAC",
-                key,
-                new Uint8Array(signature),
-                message(grant.connection),
-              ),
-            catch: () => new ConnectionLinkRejected(),
-          });
+          const valid = yield* accountConnectValid(
+            crypto,
+            key,
+            grant.connection,
+            Redacted.value(grant.token),
+          );
           if (!valid) return yield* new ConnectionLinkRejected();
           return request;
         });
@@ -82,15 +89,12 @@ export const accountConnectHandlers = (
           if (payload.account === managed.account || payload.target.app === managed.app)
             return yield* new ConnectionLinkRejected();
           const connection = yield* connectForApp(executor, managed.app, payload);
-          const signed = yield* Effect.tryPromise({
-            try: () => crypto.subtle.sign("HMAC", key, message(connection.id)),
-            catch: () => new CredentialsError(),
-          });
-          const url = new URL(
-            `/account-connect/${encodeURIComponent(connection.id)}`,
+          const url = yield* connectionUrl(
+            crypto,
+            key,
+            connection.id,
             requestOrigin(config, request),
           );
-          url.hash = `token=${Hex.encode(new Uint8Array(signed))}`;
           return {
             connection: connection.id,
             url: Redacted.make(url.href),
@@ -106,7 +110,11 @@ export const accountConnectHandlers = (
           readonly params: { readonly app: AppId; readonly requirement: string };
           readonly payload: { readonly account?: AccountId | undefined };
         }) =>
-          requireScopedRequirement(executor, { ...params, scope }).pipe(
+          orNewFormatAccounts(
+            executor,
+            params.app,
+            newFormatRequireRequirement(executor, { ...params, scope }),
+          )(requireScopedRequirement(executor, { ...params, scope })).pipe(
             Effect.andThen(
               issue({
                 target: { app: params.app, requirement: params.requirement, scope },

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A host error during renewal is reported as a missing sign-in that says to run executor login."
+}

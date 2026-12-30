@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The split view's boundary takes its parent's new props in the urgent render, so an update before the view's code loads makes React draw the view again from scratch, and the details element the person opened is replaced by a closed one."
+}

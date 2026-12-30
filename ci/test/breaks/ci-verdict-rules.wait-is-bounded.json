@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the deadline were counted twice, the tool would keep waiting past --max and outlast the tool call it runs in."
+}

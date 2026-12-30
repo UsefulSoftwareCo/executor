@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/listing-icon.ts b/packages/sdk/src/implementation/listing-icon.ts
+--- a/packages/sdk/src/implementation/listing-icon.ts
++++ b/packages/sdk/src/implementation/listing-icon.ts
+@@ -73,7 +73,7 @@ const newFormatIcon = (files: SourceFiles): PublicationIcon | undefined => {
+   const content = sourceText(files, appUiIcon.source);
+   if (content === undefined) return undefined;
+   const body = new TextEncoder().encode(content);
+-  if (body.length > appUiIconMaxBytes || uiIconProblem(content) !== undefined) return undefined;
++  if (body.length > appUiIconMaxBytes) return undefined;
+   const icon = { src: `data:image/svg+xml;base64,${encodeBase64(body)}` };
+   return Schema.is(PublicationIcon)(icon) ? icon : undefined;
+ };

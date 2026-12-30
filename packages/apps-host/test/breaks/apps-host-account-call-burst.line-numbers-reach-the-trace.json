@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the span, nobody can see an app's account requests waiting or being turned away, and the next burst is as hard to trace as the first."
+}

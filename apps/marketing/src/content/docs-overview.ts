@@ -12,7 +12,7 @@ export const docsOverview = async () => {
   return buildDocsOverview(await scanProject(root, { mode: "build" }));
 };
 
-export const desktopAppsPath = "/docs/desktop-apps";
+const desktopAppsPath = "/docs/desktop-apps";
 export const docsIndexPath = "/docs/llms.txt";
 export const overviewNote = "This overview is not exhaustive.";
 

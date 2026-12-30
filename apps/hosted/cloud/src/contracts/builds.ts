@@ -11,6 +11,7 @@ import {
 } from "@executor-js/sdk/workerd";
 import { Schema, type Effect } from "effect";
 import type { RpcCallError } from "alchemy/Rpc";
+import type { BuildReporting } from "./release.ts";
 export { CloudBundle };
 export { RetainedWorkerBuild as RetainedCloudBuild } from "@executor-js/sdk/workerd";
 
@@ -27,7 +28,7 @@ export const CompiledCloudApp = Schema.Struct({
       }),
     ),
   ),
-  sourceMap: Schema.String,
+  sourceMap: Schema.UndefinedOr(Schema.String),
 });
 
 export const isolateBuildCacheBytes = 32 * 1024 * 1024;
@@ -47,10 +48,11 @@ export const CloudCompileResult = Schema.Union([
   }),
 ]);
 
-export type CloudCompiler = {
+export type CloudCompiler = BuildReporting & {
   readonly compile: (
     files: CodeFiles,
     publicPaths: ReadonlyArray<string>,
     headers: Readonly<Record<string, string>>,
+    lean?: boolean,
   ) => Effect.Effect<typeof CloudCompileResult.Encoded, RpcCallError>;
 };

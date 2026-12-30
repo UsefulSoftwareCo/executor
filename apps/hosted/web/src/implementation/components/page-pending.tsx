@@ -1,26 +1,19 @@
-import { useEffect, useState, type ComponentProps, type ReactNode } from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { FilterIcon } from "@hugeicons/core-free-icons";
-import { useHydrated } from "@executor-js/ui/hooks/hydrated";
+import type { ReactNode } from "react";
 import { OrganizationSettingsPending } from "./organization-settings-pending.tsx";
 import { AddAppBack } from "./add-app.tsx";
-import { Button } from "@executor-js/ui/components/button";
 import { Skeleton } from "@executor-js/ui/components/skeleton";
-import { SearchInput } from "@executor-js/ui/dashboard/common";
+import { ActivityPending } from "@executor-js/ui/dashboard/activity";
 import { AppDetailPending } from "@executor-js/ui/dashboard/app-loading";
 import { PageFrame, PageHeader } from "@executor-js/ui/dashboard/page";
+import { parseToolCallSearch } from "@executor-js/ui/contracts/tool-calls";
 import { parseAppSearch } from "../../contracts/navigation.ts";
-import {
-  appliedFilterCount,
-  parseToolCallSearch,
-  type ToolCallSearch,
-} from "../../contracts/tool-calls.ts";
 import { Link, useLocation } from "@tanstack/react-router";
 import {
   ApprovalCardPending,
   ApprovalsPending,
   CatalogPageSkeleton,
   InventoryPageSkeleton,
+  LoadingAnnouncement,
   PageSkeleton,
   WebhookSetupFrame,
   WebhookSetupLoading,
@@ -50,72 +43,6 @@ export function GroupsLoading() {
   );
 }
 
-export const activityTitle = "Activity";
-export const activityDescription =
-  "Which tools were called, by whom, and how each call ended. Calls are kept for 30 days.";
-
-export function ActivityFrame({ children }: { readonly children: ReactNode }) {
-  return (
-    <PageFrame>
-      <PageHeader title={activityTitle} description={activityDescription} />
-      {children}
-    </PageFrame>
-  );
-}
-
-export const activitySearchPlaceholder = "Search or paste a reference";
-
-export function ActivityFilterButton({
-  count,
-  ...props
-}: { readonly count: number } & Omit<ComponentProps<typeof Button>, "children">) {
-  return (
-    <Button
-      variant="outline"
-      size="sm"
-      aria-label={count === 0 ? "Filter" : `Filter, ${count} applied`}
-      {...props}
-    >
-      <HugeiconsIcon icon={FilterIcon} strokeWidth={2} aria-hidden />
-      Filter
-      {count > 0 && (
-        <span
-          aria-hidden
-          className="rounded-full bg-foreground px-1.5 text-[11px] leading-4.5 text-background"
-        >
-          {count}
-        </span>
-      )}
-    </Button>
-  );
-}
-
-export function ActivityToolbarPending({ search }: { readonly search: ToolCallSearch }) {
-  return (
-    <div inert className="mb-2.5 flex items-center gap-2">
-      <SearchInput
-        value={search.q ?? ""}
-        onChange={() => {}}
-        placeholder={activitySearchPlaceholder}
-      />
-      <ActivityFilterButton count={appliedFilterCount(search)} />
-    </div>
-  );
-}
-
-export function ActivityListPending() {
-  return (
-    <>
-      <div className="mb-3 flex min-h-6 items-center">
-        <Skeleton className="h-3.5 w-48" />
-      </div>
-      <div className="min-h-64 border-t">
-        <LoadingAnnouncement>Loading tool calls…</LoadingAnnouncement>
-      </div>
-    </>
-  );
-}
-
 export function ScheduledApprovalFrame({
   organizationSlug,
   children,
@@ -134,22 +61,6 @@ export function ScheduledApprovalFrame({
       </Link>
       {children}
     </main>
-  );
-}
-
-const announceAfterMs = 100;
-
-export function LoadingAnnouncement({ children }: { readonly children: string }) {
-  const hydrated = useHydrated();
-  const [said, setSaid] = useState(!hydrated);
-  useEffect(() => {
-    const timer = setTimeout(() => setSaid(true), announceAfterMs);
-    return () => clearTimeout(timer);
-  }, []);
-  return (
-    <p role="status" className="sr-only">
-      {said ? children : ""}
-    </p>
   );
 }
 
@@ -213,13 +124,7 @@ export function PagePending({
         <GroupsLoading />
       </GroupsFrame>
     );
-  if (page === "activity")
-    return (
-      <ActivityFrame>
-        <ActivityToolbarPending search={parseToolCallSearch(search)} />
-        <ActivityListPending />
-      </ActivityFrame>
-    );
+  if (page === "activity") return <ActivityPending search={parseToolCallSearch(search)} />;
   if (page === "webhooks")
     return (
       <WebhookSetupFrame>

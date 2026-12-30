@@ -1,0 +1,13 @@
+diff --git a/packages/app-atproto/src/implementation/registry.ts b/packages/app-atproto/src/implementation/registry.ts
+index c342583451..8939e363d7 100644
+--- a/packages/app-atproto/src/implementation/registry.ts
++++ b/packages/app-atproto/src/implementation/registry.ts
+@@ -724,8 +724,6 @@ export const makePackageRegistry = (options: PackageRegistryOptions) => {
+       if (
+         !Schema.is(Handle)(handle) ||
+         handles.authoritative(handle) ||
+-        isPrivateHostname(handle) ||
+-        disallowedTlds.has(handle.slice(handle.lastIndexOf(".") + 1)) ||
+         !Schema.is(PackageName)(`@${handle}/a`)
+       )
+         return yield* fail("invalid-handle");

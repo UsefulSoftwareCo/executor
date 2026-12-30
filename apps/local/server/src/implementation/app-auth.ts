@@ -1,4 +1,5 @@
-import { type Executor } from "@executor-js/sdk/core";
+import { type Executor, isDeployed, isNewFormat } from "@executor-js/sdk/core";
+import { NewFormatReturnPath } from "@executor-js/apps-host/contracts/return-path";
 import { localOwner } from "./owners.ts";
 import {
   AppReturnPath,
@@ -81,7 +82,7 @@ export const appAuthentication = (
     const usable = (target: AppSessionTarget) =>
       executor.apps.get({ app: target.app, owner: localOwner }).pipe(
         Effect.flatMap((app) =>
-          app.activeVersion === null ? Effect.fail(unavailable()) : Effect.void,
+          !isDeployed(app) ? Effect.fail(unavailable()) : Effect.succeed(app),
         ),
         Effect.catchTags({
           AppNotFound: () => Effect.fail(new UiForbidden()),
@@ -97,11 +98,11 @@ export const appAuthentication = (
       });
     const begin = Effect.gen(function* () {
       const { target, request } = yield* appRequest(config.port);
-      yield* usable(target);
+      const app = yield* usable(target);
       const url = new URL(request.url, target.origin);
-      const returnTo = yield* Schema.decodeUnknownEffect(AppReturnPath)(
-        url.pathname + url.search,
-      ).pipe(Effect.mapError(() => new UiForbidden()));
+      const returnTo = yield* Schema.decodeUnknownEffect(
+        isNewFormat(app) ? NewFormatReturnPath : AppReturnPath,
+      )(url.pathname + url.search).pipe(Effect.mapError(() => new UiForbidden()));
       const id = AppSignInId.make(Redacted.value(yield* nonce));
       const proof = yield* nonce;
       const verifier = yield* digest(proof);

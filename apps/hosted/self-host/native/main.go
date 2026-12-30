@@ -29,6 +29,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 )
@@ -318,11 +319,18 @@ func (b *bridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Minute)
 		defer cancel()
-		command := exec.CommandContext(ctx, "git", append([]string{"-c", "core.hooksPath=/dev/null"}, input.Args...)...)
-		if !b.gitEnvironment(command, input.Environment) {
+		args, allowed := b.gitArguments(input.Args)
+		if !allowed {
+			http.Error(w, "Invalid Git command", 400)
+			return
+		}
+		environment, allowed := b.gitEnvironment(b.commandVariables(), input.Environment)
+		if !allowed {
 			http.Error(w, "Invalid Git environment", 400)
 			return
 		}
+		command := exec.CommandContext(ctx, "git", args...)
+		command.Env = environment
 		command.Stdin = bytes.NewReader(input.Input)
 		command.Stderr = io.Discard
 		output := &limitedOutput{maximum: 64 << 20}
@@ -354,11 +362,13 @@ func (b *bridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Invalid host request", 400)
 			return
 		}
-		command := exec.CommandContext(r.Context(), "git", "-c", "core.hooksPath=/dev/null", "http-backend")
-		if !b.gitEnvironment(command, environment) {
+		processEnvironment, allowed := b.gitEnvironment(b.backendVariables(), environment)
+		if !allowed {
 			http.Error(w, "Invalid Git environment", 400)
 			return
 		}
+		command := exec.CommandContext(r.Context(), "git", append(append([]string{}, safeConfig...), "http-backend")...)
+		command.Env = processEnvironment
 		command.Stdin = r.Body
 		command.Stderr = io.Discard
 		output, err := command.StdoutPipe()
@@ -398,7 +408,7 @@ func (b *bridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if !decode(w, r, &input) {
 			return
 		}
-		if filepath.Dir(input.Path) != b.repositories || !regexp.MustCompile(`^[a-zA-Z0-9_-]+\.git$`).MatchString(filepath.Base(input.Path)) {
+		if !b.repository(input.Path) {
 			http.Error(w, "Invalid repository", 400)
 			return
 		}
@@ -440,18 +450,6 @@ func (b *bridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	default:
 		http.NotFound(w, r)
 	}
-}
-
-// Git runs with a fixed environment plus the CGI and Git variables a request names.
-func (b *bridge) gitEnvironment(command *exec.Cmd, environment map[string]string) bool {
-	command.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + b.temporary, "GIT_TERMINAL_PROMPT=0", "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null"}
-	for name, value := range environment {
-		if !strings.HasPrefix(name, "GIT_") && !strings.HasPrefix(name, "CONTENT_") && !strings.HasPrefix(name, "REQUEST_") && name != "PATH_INFO" && name != "QUERY_STRING" && name != "REMOTE_USER" && name != "SERVER_PROTOCOL" && name != "HTTP_CONTENT_ENCODING" {
-			return false
-		}
-		command.Env = append(command.Env, name+"="+value)
-	}
-	return true
 }
 
 type limitedOutput struct {
@@ -531,12 +529,20 @@ func serve(mode string) error {
 	if os.SameFile(productInfo, telemetryInfo) {
 		return errors.New("Telemetry and product data cannot share a datastore")
 	}
-	paths := map[string]string{"product-data": filepath.Join(directory, "product"), "legacy-data": filepath.Join(directory, "hosted.pglite"), "app-data": filepath.Join(directory, "workerd"), "workflow-data": filepath.Join(directory, "workerd", "workflows"), "builds": filepath.Join(directory, "builds")}
+	appsPlatform := values[appsPlatformSetting] != "false"
+	paths := map[string]string{"product-data": filepath.Join(directory, "product"), "app-data": filepath.Join(directory, "workerd"), "workflow-data": filepath.Join(directory, "workerd", "workflows"), "builds": filepath.Join(directory, "builds")}
+	if appsPlatform {
+		paths["apps-host-data"] = filepath.Join(directory, "apps-host", "data")
+		paths["apps-host-objects"] = filepath.Join(directory, "apps-host", "objects")
+	}
 	if mode == "export" {
 		// Export must not wake retained workflow alarms while their product callbacks
 		// are offline. Only the product actor opens its live durable store.
 		paths["app-data"] = filepath.Join(temporary, "apps")
 		paths["workflow-data"] = filepath.Join(temporary, "workflows")
+		if appsPlatform {
+			paths["apps-host-objects"] = filepath.Join(temporary, "apps-host-objects")
+		}
 	}
 	for _, path := range paths {
 		if err = os.MkdirAll(path, 0700); err != nil {
@@ -546,12 +552,6 @@ func serve(mode string) error {
 	repositories := filepath.Join(directory, "repositories")
 	if err = os.MkdirAll(repositories, 0700); err != nil {
 		return err
-	}
-	for _, old := range []string{"app-data", "workflow-engine"} {
-		entries, err := os.ReadDir(filepath.Join(directory, old))
-		if err == nil && len(entries) > 0 {
-			return errors.New("legacy app storage needs migration before this image can start")
-		}
 	}
 	socket := filepath.Join(temporary, "native.sock")
 	listener, err := net.Listen("unix", socket)
@@ -563,7 +563,11 @@ func serve(mode string) error {
 	defer server.Close()
 	serverError := make(chan error, 1)
 	go func() { serverError <- server.Serve(listener) }()
-	config, err := os.ReadFile(filepath.Join(runtime, "workerd.capnp"))
+	configFile := "workerd-without-apps-platform.capnp"
+	if appsPlatform {
+		configFile = "workerd.capnp"
+	}
+	config, err := os.ReadFile(filepath.Join(runtime, configFile))
 	if err != nil {
 		return err
 	}
@@ -578,6 +582,17 @@ func serve(mode string) error {
 		return errors.New("EXECUTOR_APPS_ALLOW_PRIVATE_FETCH must be true or false")
 	}
 	config = bytes.ReplaceAll(config, []byte("@@APPS_PRIVATE_FETCH@@"), []byte(privateFetch))
+	allowedOrigins := []string{}
+	if value := values["EXECUTOR_URL_ALLOW_HTTP_ORIGINS"]; value != "" {
+		if err := json.Unmarshal([]byte(value), &allowedOrigins); err != nil {
+			return errors.New("EXECUTOR_URL_ALLOW_HTTP_ORIGINS must be a JSON array of origins")
+		}
+	}
+	allowedJSON, err := json.Marshal(allowedOrigins)
+	if err != nil {
+		return err
+	}
+	config = bytes.ReplaceAll(config, []byte(`"@@APPS_ALLOWED_ORIGINS@@"`), []byte(strconv.Quote(string(allowedJSON))))
 	// The most app Workers workerd keeps loaded; the apps Worker applies its default for null.
 	appWorkers := "null"
 	if value := values["EXECUTOR_APP_WORKERS"]; value != "" {
@@ -613,6 +628,36 @@ func serve(mode string) error {
 		}
 	}
 	config = bytes.ReplaceAll(config, []byte("@@NPM_REGISTRY@@"), []byte(strconv.Quote(registry)))
+	if appsPlatform {
+		// The vendor sets this release ships.
+		shipped := filepath.Join(runtime, "apps-host-shipped", "vendor")
+		if err := os.MkdirAll(shipped, 0o755); err != nil && !exists(shipped) {
+			return err
+		}
+		config = bytes.ReplaceAll(config, []byte("@@APPS_HOST_SHIPPED@@"), []byte(strings.Trim(strconv.Quote(shipped), "\"")))
+		shippedSets := []byte("[]")
+		if manifest, err := os.ReadFile(filepath.Join(shipped, "supported.json")); err == nil {
+			if !json.Valid(manifest) {
+				return errors.New("the shipped vendor sets' supported.json is not JSON")
+			}
+			shippedSets = manifest
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		config = bytes.ReplaceAll(config, []byte(`"@@APPS_HOST_SHIPPED_SETS@@"`), []byte(strconv.Quote(string(shippedSets))))
+		pageVendor := []byte("null")
+		if set, err := os.ReadFile(filepath.Join(shipped, "page-files.json")); err == nil {
+			if !json.Valid(set) {
+				return errors.New("the shipped page vendor set's page-files.json is not JSON")
+			}
+			pageVendor = set
+		} else if errors.Is(err, os.ErrNotExist) {
+			fmt.Fprintln(os.Stderr, "The app host ships no page vendor set, so it builds no page without its own build configuration: such a deploy is refused with the page's own words")
+		} else {
+			return err
+		}
+		config = bytes.ReplaceAll(config, []byte(`"@@APPS_HOST_PAGE_VENDOR@@"`), []byte(strconv.Quote(string(pageVendor))))
+	}
 	config = bytes.ReplaceAll(config, []byte("@@RUNTIME@@"), []byte(strings.Trim(strconv.Quote(runtime), "\"")))
 	service := `"product"`
 	if mode == "export" {
@@ -766,7 +811,7 @@ func serve(mode string) error {
 		return err
 	case <-stalled:
 		endWatching()
-		return stopStalled(command.Process, stopped, stallGrace)
+		return stopStalled(public, command.Process, stopped, stallGrace)
 	case <-signals:
 	case err := <-serverError:
 		if !errors.Is(err, http.ErrServerClosed) {
@@ -774,6 +819,7 @@ func serve(mode string) error {
 		}
 	}
 	endWatching()
+	stopPublicServer(public)
 	command.Process.Signal(syscall.SIGTERM)
 	select {
 	case err := <-stopped:
@@ -784,9 +830,24 @@ func serve(mode string) error {
 	}
 }
 
+// stopPublicServer closes the listener and every active client connection before the
+// supervised workerd begins its shutdown. This keeps host shutdown bounded by workerd's grace period even when a client left a request open.
+func stopPublicServer(public *http.Server) {
+	ctx, cancel := context.WithTimeout(context.Background(), publicShutdownGrace)
+	defer cancel()
+	if err := public.Shutdown(ctx); err != nil {
+		_ = public.Close()
+	}
+}
+
+const publicShutdownGrace = time.Second
+
 // collectorBounds are the bounds the image gives its telemetry collector, the ones it gave Motel:
 // four exports at once of at most 16 MiB each, a week of telemetry in at most 1 GiB.
 var collectorBounds = []string{"--max-pending=4", "--max-export-bytes=16777216", "--max-store-mb=1024", "--retention-hours=168"}
+
+// appsPlatformSetting switches new-format apps off when it is exactly "false"; they are on otherwise.
+const appsPlatformSetting = "EXECUTOR_APPS_PLATFORM"
 
 // startupProgressInterval is how often the log says the product is still opening.
 const startupProgressInterval = 15 * time.Second
@@ -878,7 +939,45 @@ func startingGate(opened <-chan struct{}, next http.Handler) http.Handler {
 // publicHandler serves the public listener. fullDuplex sits outside the compressor so it reaches
 // the connection's own writer; Git's streamed requests and responses pass through unencoded.
 func publicHandler(proxy http.Handler) http.Handler {
-	return fullDuplex(compressedHandler(proxy))
+	return fullDuplex(pausedUploads(compressedHandler(proxy), uploadPauseLimit))
+}
+
+// A request body may not pause for longer than this.
+const uploadPauseLimit = 60 * time.Second
+
+// pausedUploads ends a request whose body stops arriving. Only a read in progress has a deadline:
+// a product that reads slowly, or an answer that streams for hours, is not affected.
+func pausedUploads(next http.Handler, limit time.Duration) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Body != nil && r.Body != http.NoBody {
+			paused := new(atomic.Bool)
+			r = r.WithContext(context.WithValue(r.Context(), uploadPaused{}, paused))
+			r.Body = &pausingBody{ReadCloser: r.Body, connection: http.NewResponseController(w), limit: limit, paused: paused}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// uploadPaused is the context key of whether a request's body paused too long. The proxy's error
+// does not always say so: the transport can report the connection it closed as a result instead.
+type uploadPaused struct{}
+
+type pausingBody struct {
+	io.ReadCloser
+	connection *http.ResponseController
+	limit      time.Duration
+	paused     *atomic.Bool
+}
+
+func (b *pausingBody) Read(data []byte) (int, error) {
+	b.connection.SetReadDeadline(time.Now().Add(b.limit))
+	n, err := b.ReadCloser.Read(data)
+	if errors.Is(err, os.ErrDeadlineExceeded) {
+		b.paused.Store(true)
+	} else {
+		b.connection.SetReadDeadline(time.Time{})
+	}
+	return n, err
 }
 
 // fullDuplex lets a response start before its request body is read. A Git push streams its
@@ -988,6 +1087,11 @@ func productProxy(socket string, upstreamIdleTimeout time.Duration, trusted ...n
 			// Until workerd listens, its socket is missing or refuses connections.
 			if errors.Is(err, syscall.ENOENT) || errors.Is(err, syscall.ECONNREFUSED) {
 				http.Error(w, "Executor is starting", http.StatusServiceUnavailable)
+				return
+			}
+			if paused, _ := r.Context().Value(uploadPaused{}).(*atomic.Bool); paused != nil && paused.Load() {
+				w.Header().Set("Connection", "close")
+				http.Error(w, "The request stopped arriving, so Executor ended it. Send it again.", http.StatusRequestTimeout)
 				return
 			}
 			if r.Context().Err() == nil {

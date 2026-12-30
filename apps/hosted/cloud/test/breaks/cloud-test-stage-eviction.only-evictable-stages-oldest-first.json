@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Eviction without the evictable filter tears down the oldest stage whatever it is, a stage a person deployed and retained included, which is what main did before #5614."
+}

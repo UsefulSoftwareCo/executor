@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/implementation/document-transfer.ts b/apps/hosted/cloud/src/implementation/document-transfer.ts
+--- a/apps/hosted/cloud/src/implementation/document-transfer.ts
++++ b/apps/hosted/cloud/src/implementation/document-transfer.ts
+@@ -7,7 +7,7 @@
+ // in, so the body is pumped under the Dashboard's own pending work.
+ // Retire both Response branches once neither Worker can serve or roll back to a pre-stream build.
+ export const sendDocument = (response: Response, body?: WritableStream<Uint8Array>) => {
+-  if (body === undefined) {
++  if (body === undefined || response.body !== null) {
+     if (response.body === null) return { head: response, sent: Promise.resolve() };
+     const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
+     return { head: new Response(readable, response), sent: response.body.pipeTo(writable) };

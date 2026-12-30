@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/api-apps.ts b/apps/hosted/cloud/src/api-apps.ts
+index df8d468b40..1f2306b3ce 100644
+--- a/apps/hosted/cloud/src/api-apps.ts
++++ b/apps/hosted/cloud/src/api-apps.ts
+@@ -51,7 +51,6 @@ export default ApiApps.make(
+         ...(origin === undefined ? {} : yield* appCatalogBinding),
+       },
+       workersDev: false,
+-      ...(placement === undefined ? {} : { placement }),
+       limits: { subrequests: 50_000 },
+       compatibility: {
+         date: "2026-09-08",

@@ -1,0 +1,21 @@
+diff --git a/apps/hosted/server/src/implementation/api.ts b/apps/hosted/server/src/implementation/api.ts
+index 37be9122e7..5955e0c126 100644
+--- a/apps/hosted/server/src/implementation/api.ts
++++ b/apps/hosted/server/src/implementation/api.ts
+@@ -78,15 +78,7 @@ const apiContext = HttpApiBuilder.group(HostedApi, "context", (handlers) =>
+           const request = yield* HttpServerRequest.HttpServerRequest;
+           const caller = yield* auth.authenticate(new Headers(request.headers));
+           if (caller.grant === undefined) return yield* new OrganizationForbidden();
+-          yield* connections
+-            .revokeAgent(
+-              { userId: caller.userId, resource: caller.access.organization },
+-              caller.grant.id,
+-            )
+-            .pipe(
+-              Effect.catchTag("ConnectedAgentNotFound", () => Effect.void),
+-              Effect.mapError(() => new AuthenticationUnavailable()),
+-            );
++          yield* Effect.void;
+         }),
+       );
+   }),

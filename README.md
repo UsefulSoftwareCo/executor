@@ -94,7 +94,7 @@ export default defineApp(
 ```
 
 Declare the accounts it needs and Executor asks the person using it to connect
-them. Read [Author an app](https://executor.sh/docs/author-an-app) for accounts,
+them. Read [Build an app](https://executor.sh/docs/build) for accounts,
 approvals, stored data and deploying. Or skip the reading and ask your agent to
 build one: it can read the same guide through the `skills` tool.
 
@@ -111,7 +111,8 @@ build one: it can read the same guide through the `skills` tool.
 
 Issues and pull requests are welcome. [DEVELOPMENT.md](DEVELOPMENT.md) covers
 running Executor from source, the repository layout and how the pieces fit
-together. Executor 1 lives on the [`main`](https://github.com/UsefulSoftwareCo/executor/tree/main)
+together; [AGENTS.md](AGENTS.md) gives the rules every change follows, including how it is tested
+and proven. Executor 1 lives on the [`main`](https://github.com/UsefulSoftwareCo/executor/tree/main)
 branch.
 
 To report a security problem, follow [SECURITY.md](SECURITY.md) rather than

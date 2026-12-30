@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/server/src/implementation/tool-call-log.ts b/apps/hosted/server/src/implementation/tool-call-log.ts
+--- a/apps/hosted/server/src/implementation/tool-call-log.ts
++++ b/apps/hosted/server/src/implementation/tool-call-log.ts
+@@ -427,7 +427,7 @@
+     const background = yield* HostedBackground;
+     const work = Effect.gen(function* () {
+       const kind = yield* awaitKind(lookup);
+-      if (kind === undefined) return;
++      if (kind !== undefined) return;
+       const sql = yield* logDatabase;
+       yield* sql`update hosted_tool_calls set kind = ${kind} where id = ${id} and kind is null`;
+     }).pipe(

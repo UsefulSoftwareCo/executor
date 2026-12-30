@@ -1,0 +1,7 @@
+- 'menu "Account: Lab Member"':
+  - text: Lab Member member@example.com
+  - separator
+  - menuitem "Add account"
+  - separator
+  - menuitem "Account settings"
+  - menuitem "Sign out"

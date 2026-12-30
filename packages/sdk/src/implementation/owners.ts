@@ -152,9 +152,6 @@ export const makeOwners = (
           if (appIds.length > 0) {
             yield* query(() => tx.deleteMany("events", { where: (b) => b("app", "in", appIds) }));
             yield* query(() =>
-              tx.deleteMany("appRecords", { where: (b) => b("app", "in", appIds) }),
-            );
-            yield* query(() =>
               tx.deleteMany("accountChecks", { where: (b) => b("app", "in", appIds) }),
             );
             yield* removeToolSearch(tx, appIds);

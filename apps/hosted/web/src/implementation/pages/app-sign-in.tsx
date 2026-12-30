@@ -1,4 +1,6 @@
+import { activeId } from "@executor-js/sdk";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
+import { leaveDocument } from "@executor-js/ui/hooks/settle";
 import type { App } from "@executor-js/sdk";
 import { Button } from "@executor-js/ui/components/button";
 import { AsyncResult, type Atom } from "effect/reactivity";
@@ -27,7 +29,7 @@ export function AppSignInPage({
 }) {
   const pending = failure === undefined && request !== undefined;
   useEffect(() => {
-    if (pending) window.location.replace(window.location.href);
+    if (pending) leaveDocument((here) => here.replace(window.location.href));
   }, [pending]);
   return (
     <div className="auth-pending min-h-dvh flex items-center justify-center gap-4">
@@ -41,14 +43,15 @@ export function AppSignInPage({
 }
 
 export function OpenAppAction({ app }: { readonly app: App }) {
-  return app.activeVersion === null ? (
+  const active = activeId(app);
+  return active === null ? (
     <DesktopAppActions
       app={app.id}
       handoff={undefined}
       ui={{ status: "unavailable", reason: "Deploy this app before opening its page." }}
     />
   ) : (
-    <DeployedOpenAppAction app={app} version={app.activeVersion} />
+    <DeployedOpenAppAction app={app} version={active} />
   );
 }
 
@@ -66,6 +69,7 @@ const checkAgain = (message: string, refresh: () => void) => (
 );
 
 const appUi = (
+  app: App["id"],
   result: Atom.Type<ReturnType<typeof appUiLocationAtom>>,
   refresh: () => void,
 ): DesktopAppUi => {
@@ -82,7 +86,11 @@ const appUi = (
       status: "ready",
       browserOpen: (
         <Button variant="outline" asChild>
-          <a href={location.url} target="_blank" rel="noopener noreferrer">
+          <a
+            href={`/app-auth?${new URLSearchParams({ app, open: location.url })}`}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
             Open app
           </a>
         </Button>
@@ -138,7 +146,7 @@ function DeployedOpenAppAction({
           ? undefined
           : { name: app.name, organization: id, ...(name === undefined ? {} : { team: name }) }
       }
-      ui={appUi(result, refresh)}
+      ui={appUi(app.id, result, refresh)}
     />
   );
 }
@@ -146,10 +154,11 @@ function DeployedOpenAppAction({
 export function AppDesktopSettings({ app }: { readonly app: App }) {
   const host = useDesktopHost();
   if (host === undefined) return null;
-  return app.activeVersion === null ? (
+  const active = activeId(app);
+  return active === null ? (
     <DesktopAppSection app={app.id} uiReady={false} />
   ) : (
-    <DeployedDesktopSettings app={app} version={app.activeVersion} />
+    <DeployedDesktopSettings app={app} version={active} />
   );
 }
 

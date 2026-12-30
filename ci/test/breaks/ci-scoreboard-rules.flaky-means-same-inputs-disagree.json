@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If results are compared by check alone, a check that passes on one tree and fails on another is listed as flaky though its inputs differed."
+}

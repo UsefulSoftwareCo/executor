@@ -1,0 +1,11 @@
+diff --git a/ci/src/implementation/gate/machine-costs.ts b/ci/src/implementation/gate/machine-costs.ts
+--- a/ci/src/implementation/gate/machine-costs.ts
++++ b/ci/src/implementation/gate/machine-costs.ts
+@@ -121,6 +121,7 @@
+   const imageWaitMs = wholeMs(recorded?.trim());
+   if (imageWaitMs !== undefined) return { imageWaitMs };
+   if (!startedSelfHost) return {};
++  if (recorded === undefined) return { imageWaitMs: 0 };
+   return {
+     imageWaitMissing:
+       recorded === undefined

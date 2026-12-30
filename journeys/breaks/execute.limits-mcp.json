@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "A program is allowed one tool call past its limit before it is stopped, so its fourth call runs."
+}

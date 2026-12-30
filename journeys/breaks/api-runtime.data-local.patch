@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/app-runtime.ts b/packages/sdk/src/implementation/app-runtime.ts
+index 9ec35efb6b..c6dee40c0d 100644
+--- a/packages/sdk/src/implementation/app-runtime.ts
++++ b/packages/sdk/src/implementation/app-runtime.ts
+@@ -378,7 +378,7 @@ export const appRuntime = (host: AppRuntimeHost) =>
+       mutate: (input) =>
+         dispatch(
+           input,
+-          { operation: "mutate", name: input.name, input: input.input },
++          { operation: "query", name: input.name, input: input.input },
+           Json,
+           HostDataError,
+         ).pipe(traced("mutate", app(input))),

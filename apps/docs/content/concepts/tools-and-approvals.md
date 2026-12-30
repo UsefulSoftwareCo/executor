@@ -86,6 +86,8 @@ Declining or cancelling fails that tool call. It does not undo tool calls that a
 
 Executor may evaluate an app and resolve its linked accounts before checking a tool's approval. Approval governs the selected tool call, not your trust in the app's code — install and deploy apps you trust.
 
+Approval rules live in each app's code, so anyone who can deploy an app can change its rules. A client signed in with **All apps** can create, change, and deploy the apps you can manage, through the built-in [Executor app](/docs/apps/executor-app) or directly over the HTTP API as `executor apps` does. Neither asks for approval, in any approval mode. To give an agent tools without app management, use a [scoped connection](/docs/mcp/scoped-connections#keep-app-management-separate).
+
 Skill text and `allowed-tools` metadata grant no permissions. Tool calls still require the connection's authorization and pass through any tool approval rule.
 
 ## What is coming later

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a changed record of a released protocol is not compared, a wire break to retained app bundles passes."
+}

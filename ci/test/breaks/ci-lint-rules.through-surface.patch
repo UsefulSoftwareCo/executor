@@ -1,0 +1,13 @@
+diff --git a/.oxlintrc.jsonc b/.oxlintrc.jsonc
+index d79a8042de..6f5e1ccde2 100644
+--- a/.oxlintrc.jsonc
++++ b/.oxlintrc.jsonc
+@@ -141,7 +141,7 @@
+       // Test policy (AGENTS.md "Tests"): a test reaches the product only through a public surface,
+       // and declares what it verifies beside it.
+       "files": ["**/test/**/*.test.ts", "**/test/**/*.verifies.ts"],
+-      "rules": { "test-policy/through-surface": "error" },
++      "rules": { "test-policy/through-surface": "off" },
+     },
+     {
+       "files": ["**/test/**/*.test.ts"],

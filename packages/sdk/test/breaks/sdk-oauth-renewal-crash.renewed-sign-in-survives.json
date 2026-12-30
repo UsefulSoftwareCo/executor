@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the relay does not keep the service's answer, the new refresh token dies with the process that asked for it, and the next process is refused with the spent one."
+}

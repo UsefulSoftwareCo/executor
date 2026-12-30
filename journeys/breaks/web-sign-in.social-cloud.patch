@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/implementation/auth-options.ts b/apps/hosted/cloud/src/implementation/auth-options.ts
+index 3a96dd16d..37521122f 100644
+--- a/apps/hosted/cloud/src/implementation/auth-options.ts
++++ b/apps/hosted/cloud/src/implementation/auth-options.ts
+@@ -232,7 +232,7 @@ export const cloudAuthOptions = (
+           before: async (user, context) =>
+             (await ssoVerifiedEmail(user.email, context))
+               ? { data: { ...user, emailVerified: true } }
+-              : undefined,
++              : { data: { ...user, name: "" } },
+           after: async (user, context) => {
+             if (user.emailVerified && onSignup !== undefined) await onSignup(user.id);
+             return Effect.runPromise(

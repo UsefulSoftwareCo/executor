@@ -8,7 +8,9 @@ import {
 
 export const DesktopId = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{1,128}$/u));
 export const AccountKey = Schema.String.check(
-  Schema.isPattern(/^[A-Za-z0-9_-]{1,128}(?:\.[A-Za-z0-9_-]{1,128})?$/u),
+  Schema.isPattern(
+    /^[A-Za-z0-9_-]{1,128}(?:\.[A-Za-z0-9_-]{1,128}(?:\.[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})?)?$/u,
+  ),
 );
 export type AccountKey = typeof AccountKey.Type;
 

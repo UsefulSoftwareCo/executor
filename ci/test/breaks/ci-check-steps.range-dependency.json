@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Accepting every spec lets a range into a manifest, and bun.lock and the patches drift from it."
+}

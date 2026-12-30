@@ -100,6 +100,3 @@ The product decides whether to supply an action. The shared page knows only
 its presentation. Server authorization remains required. Account forms receive
 a submit operation that returns an Effect Exit; credentials are redacted before
 submission and are never read back into the form.
-
-See [code sharing](../../notes/code-sharing.md) for the adapter decision and
-what remains separate.

@@ -1,0 +1,12 @@
+diff --git a/ci/src/implementation/verdict.ts b/ci/src/implementation/verdict.ts
+--- a/ci/src/implementation/verdict.ts
++++ b/ci/src/implementation/verdict.ts
+@@ -479,7 +479,7 @@
+       why: `the ${gateReportArtifact} artifact does not decode against this checkout's gate contract: ${String(decoded.failure).split("\n")[0]?.slice(0, 160) ?? ""}`,
+     };
+   const run = decoded.success.run;
+-  if (input.attempt !== undefined && run !== undefined && run.attempt !== input.attempt)
++  if (input.attempt !== undefined && run !== undefined && run.attempt !== run.attempt)
+     return {
+       read: "unusable",
+       why: `run ${input.runId}'s newest ${gateReportArtifact} artifact is attempt ${run.attempt}'s, not attempt ${input.attempt}'s: GitHub removes some of an earlier attempt's artifacts each time every job is re-run, so this attempt's report is gone or was never made`,

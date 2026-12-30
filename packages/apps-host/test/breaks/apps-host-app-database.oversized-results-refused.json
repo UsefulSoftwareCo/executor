@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the host read every row an app's statement returns into its own memory, one query of an app could exhaust the app host's isolate and fail every app it serves."
+}

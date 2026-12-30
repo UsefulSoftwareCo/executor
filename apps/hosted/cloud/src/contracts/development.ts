@@ -4,6 +4,7 @@ import { LoopbackOrigin } from "@executor-js/utils/url-policy";
 export const cloudDevelopmentOrigin = "https://127.0.0.1:5395";
 
 const Port = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 65535 }));
+const ListenPort = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 65535 }));
 export const cloudDevelopment = Config.all({
   origin: Config.String("BETTER_AUTH_URL"),
   apiPort: Config.Number("CLOUD_DEV_API_PORT").pipe(Config.withDefault(4411)),
@@ -30,7 +31,7 @@ export const cloudDevelopment = Config.all({
             },
           ),
         ),
-        apiPort: Port,
+        apiPort: ListenPort,
         databasePort: Port,
         dashboard: Schema.Literals(["source", "built"]),
         webPort: Schema.Option(Port),
@@ -39,8 +40,12 @@ export const cloudDevelopment = Config.all({
           (configuration) =>
             configuration.dashboard === "source" ||
             (new URL(configuration.origin).protocol === "http:" &&
-              Number(new URL(configuration.origin).port) === configuration.apiPort),
-          { message: "Built Cloud previews must use the HTTP Worker listener as their origin" },
+              (configuration.apiPort === 0 ||
+                Number(new URL(configuration.origin).port) === configuration.apiPort)),
+          {
+            message:
+              "Built Cloud previews must use the HTTP Worker listener as their origin, or port 0 behind a forwarder that owns the origin",
+          },
         ),
       ),
     ),

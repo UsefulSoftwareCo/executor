@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the runner's own timers count as the test's handles, every test waits after it ends for vitest's update timer, and longer when nothing wakes the process."
+}

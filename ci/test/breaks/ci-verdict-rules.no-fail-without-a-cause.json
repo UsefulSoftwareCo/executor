@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a failure with no readable cause were reported as a fail, an agent would be told to fix code that nothing shows is wrong, as it was on 67f1b2fdf4 before the run's report was read."
+}

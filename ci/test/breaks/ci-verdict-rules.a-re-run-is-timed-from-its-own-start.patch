@@ -1,0 +1,22 @@
+diff --git a/ci/src/contracts/verdict.ts b/ci/src/contracts/verdict.ts
+--- a/ci/src/contracts/verdict.ts
++++ b/ci/src/contracts/verdict.ts
+@@ -577,15 +577,10 @@
+   gate: GateCheck,
+ ): VerdictTimeline | undefined => {
+   const limitSeconds = pullRequestVerdictDuration.maxMinutes * 60;
+-  const clock = report?.timeline?.clock;
+-  const rerun =
+-    clock === undefined && run !== undefined && run.attempt > 1 ? run.startedAt : undefined;
++  const clock = undefined as { readonly startedAt: string; readonly from: "push" | "re-run" } | undefined;
++  const rerun = undefined as string | undefined;
+   const pushedAt = report?.timeline?.pushedAt;
+-  const startsAt =
+-    clock?.startedAt ??
+-    rerun ??
+-    (run !== undefined && run.attempt > 1 ? undefined : pushedAt) ??
+-    run?.createdAt;
++  const startsAt = pushedAt ?? run?.createdAt;
+   const verdictAt = gate.completedAt ?? undefined;
+   if (startsAt === undefined || verdictAt === undefined) return undefined;
+   const seconds = secondsBetween(startsAt, verdictAt);

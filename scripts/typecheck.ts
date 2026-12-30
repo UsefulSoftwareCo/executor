@@ -1,10 +1,12 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { availableParallelism, constants } from "node:os";
+import { existsSync, readdirSync } from "node:fs";
 
 type Step = {
   readonly name: string;
   readonly command: string;
   readonly args: ReadonlyArray<string>;
+  readonly mustFinishFirst?: Step;
 };
 type Project = { readonly path: string; readonly needs?: Step };
 
@@ -14,16 +16,48 @@ const frameworkBuild: Step = {
   args: ["apps/hosted/cloud/scripts/build-framework.ts"],
 };
 
+const appsNextInstall: Step = {
+  name: "apps-next:install",
+  command: "bun",
+  args: ["install", "--cwd", "packages/apps-next", "--frozen-lockfile"],
+};
+
+const appsNextAuthorSetup: Step = {
+  name: "apps-next:author-setup",
+  command: process.execPath,
+  args: ["packages/apps-next/testing/author-setup.ts"],
+  mustFinishFirst: appsNextInstall,
+};
+
+// external: tsc fails a project with no input files, and test-apps/ can hold none.
+const hasTypeScript = (directory: string): boolean =>
+  existsSync(directory) &&
+  readdirSync(directory, { recursive: true, encoding: "utf8" }).some(
+    (file) => /\.tsx?$/u.test(file) && !file.split("/").includes("node_modules"),
+  );
+
 const projects: ReadonlyArray<Project> = [
   { path: ".", needs: frameworkBuild },
-  { path: "e2e" },
+  ...(existsSync("packages/apps-next")
+    ? [
+        { path: "packages/apps-next", needs: appsNextInstall },
+        { path: ".local/apps-next-author", needs: appsNextAuthorSetup },
+        { path: ".local/apps-next-author/tsconfig.skill.json", needs: appsNextAuthorSetup },
+        ...(hasTypeScript("packages/apps-next/test-apps")
+          ? [{ path: "packages/apps-next/test-apps", needs: appsNextInstall }]
+          : []),
+      ]
+    : []),
   { path: "apps/hosted/cloud/web" },
   { path: "apps/hosted/self-host/web" },
   { path: "apps/hosted/web" },
+  { path: "apps/marketing/test" },
   { path: "apps/local/web" },
   { path: "apps/marketing" },
   { path: "scripts/releases" },
   { path: "apps/docs" },
+  { path: "apps/mobile" },
+  { path: "apps/mobile/test" },
 ];
 
 const override = process.env.TYPECHECK_CONCURRENCY;
@@ -115,7 +149,7 @@ const run = (step: Step): Promise<Result> =>
       const seconds = ((performance.now() - started) / 1000).toFixed(1);
       const status = code === 0 ? "ok" : `failed (${signal ?? `exit ${exit}`})`;
       const streams = [Buffer.concat(stdout).toString(), Buffer.concat(stderr).toString()];
-      const split = streams.map(splitWarnings);
+      const split = streams.map((raw) => ({ raw, ...splitWarnings(raw) }));
       const hidden = split.flatMap((stream) => stream.warnings);
       const summarize =
         !allWarnings &&
@@ -124,16 +158,31 @@ const run = (step: Step): Promise<Result> =>
       const counted = summarize ? `, ${hidden.length} warnings counted at the end` : "";
       process.stdout.write(`\n── ${step.name}: ${status} in ${seconds}s${counted}\n`);
       if (summarize) warnings.push(...hidden);
-      for (const [index, stream] of split.entries())
-        process.stdout.write(summarize ? stream.kept : streams[index]);
+      for (const stream of split) process.stdout.write(summarize ? stream.kept : stream.raw);
       resolve({ name: step.name, code });
     });
   });
 
+// external: projects typecheck in parallel and several need the same step (one bun install for packages/apps-next and test-apps), so each step runs once and every project that needs it awaits that one run.
+const prepared = new Map<Step, Promise<Result>>();
+const prepare = (step: Step): Promise<Result> => {
+  const known = prepared.get(step);
+  if (known !== undefined) return known;
+  const started = (async (): Promise<Result> => {
+    if (step.mustFinishFirst !== undefined) {
+      const before = await prepare(step.mustFinishFirst);
+      if (before.code !== 0) return { name: step.name, code: before.code };
+    }
+    return run(step);
+  })();
+  prepared.set(step, started);
+  return started;
+};
+
 const typecheck = async (project: Project): Promise<Result> => {
   const name = `tsc-rs -p ${project.path}`;
   if (project.needs) {
-    const before = await run(project.needs);
+    const before = await prepare(project.needs);
     if (before.code !== 0) return { name, code: before.code };
     if (stoppedBy) return { name, code: 1 };
   }

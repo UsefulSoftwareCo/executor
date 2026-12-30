@@ -221,10 +221,12 @@ export const WebhookSource = WebhookSourceFields.pipe(
   withLegacyKeys({ reconciledVersion: "reconciledDeployment" }),
 );
 export type WebhookSource = typeof WebhookSource.Type;
-/** A listed webhook source, with its account's label so views can name it. */
+/** A listed webhook source, with its account's label and provider name so views can name it. */
 export const WebhookSourceSummary = Schema.Struct({
   ...WebhookSourceFields.fields,
   label: Schema.String,
+  /** Absent when the server predates it or the provider's stored definition has no name. */
+  providerName: Schema.optionalKey(Schema.String),
 }).pipe(withLegacyKeys({ reconciledVersion: "reconciledDeployment" }));
 export type WebhookSourceSummary = typeof WebhookSourceSummary.Type;
 /** Change a webhook source's configuration. */
@@ -274,51 +276,6 @@ export interface WebhookSourceDispatcher {
   readonly tick: (limit: number) => Effect.Effect<boolean, StorageError>;
 }
 
-/**
- * Host-only, for data step `11_unremovable_webhook_registrations`: subscriptions whose saved
- * registration lacks their own source account. Every apps framework refuses a webhook command whose
- * source is not among its accounts, before any of the app's code runs, so such a registration was
- * never made at the provider by the attempt that saved it, and removing it with those accounts is
- * refused on every attempt. Before #3915 a registration could save them when the source lost its
- * link while it registered.
- */
-export const UnremovableWebhooksHost = Symbol.for("executor/UnremovableWebhooksHost");
-/**
- * What the step did with one subscription, or would do in a report:
- * - `disabled` / `would_disable`: a stopping subscription with such a registration now waits, or
- *   would wait, as `disabled` for a person to remove it at the provider and confirm.
- * - `registering`: a pending subscription with such a registration. It is left as it is: the next
- *   registration replaces it once the source is linked again.
- * - `unchanged`: the subscription no longer has such a registration or is no longer stopping.
- * - `busy`: an attempt holds its lease; a later pass looks again.
- * - `conflict`: it changed while the step wrote; a later pass looks again.
- * - `absent`: it was removed with its app or owner.
- */
-export const UnremovableWebhookOutcome = Schema.Literals([
-  "disabled",
-  "would_disable",
-  "registering",
-  "unchanged",
-  "busy",
-  "conflict",
-  "absent",
-]);
-export type UnremovableWebhookOutcome = typeof UnremovableWebhookOutcome.Type;
-export interface UnremovableWebhooks {
-  /** Every pending or stopping subscription whose saved registration lacks its source, in ID order. */
-  readonly list: Effect.Effect<
-    ReadonlyArray<{ readonly id: WebhookId; readonly owner: OwnerId }>,
-    StorageError
-  >;
-  /**
-   * Read the subscription again and, when it is still stopping with such a registration and no
-   * attempt holds it, disable it if `apply` is set. Writes nothing otherwise.
-   */
-  readonly disable: (
-    subscription: WebhookId,
-    apply: boolean,
-  ) => Effect.Effect<UnremovableWebhookOutcome, StorageError>;
-}
 /** Host-created delivery envelope; public callback senders supply only the enclosed request. */
 export const DeliverWebhook = Schema.Struct({ ...subscription, request: WebhookRequestData });
 /** Programmatic management surfaces are shared with the normal Executor management app. */

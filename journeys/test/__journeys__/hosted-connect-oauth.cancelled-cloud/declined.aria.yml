@@ -1,0 +1,9 @@
+- main:
+  - text: executor
+  - region "Connection cancelled":
+    - heading "Connection cancelled" [level=1]
+    - alert: No account was connected. You can return to the app and try again.
+    - link "Back to app":
+      - /url: /org/<team-slug>/apps/<id:1>?view=accounts
+    - link "Edit client details":
+      - /url: /org/<team-slug>/connections/<id:2>?client=<id:3>

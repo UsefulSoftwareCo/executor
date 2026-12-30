@@ -138,6 +138,7 @@ export const previewBranchSettings = (stage: TestStage) =>
     const shape = previewShape(stage);
     const settings = yield* Command.Exec("PreviewPoolSize", {
       command: "node scripts/preview-pool-size.ts",
+      memo: { include: ["scripts/preview-pool-size.ts"] },
       env: {
         TEST_STAGE_DATABASE: yield* Config.NonEmptyString("TEST_STAGE_DATABASE"),
         TEST_STAGE_DATABASE_BRANCH: Output.all(

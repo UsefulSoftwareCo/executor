@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A reader whose old parts have been reclaimed fails or reports a missing tool if it never reads the newer revision."
+}

@@ -1,7 +1,7 @@
 import {
+  readableWorkflowRuns,
   requireWorkflowAccess,
   requireWorkflowReplayAccess,
-  workflowRunAccessAs,
 } from "./workflow-access.ts";
 import { Effect } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
@@ -45,15 +45,7 @@ export const hostedWorkflowHandlers = HttpApiBuilder.group(HostedApi, "workflows
           executor = yield* Effect.flatten(HostedExecutor);
         const { actor } = yield* requireCurrentAppAccess(params.app, "use");
         const page = yield* executor.apps.workflowRuns.list({ ...params, ...query });
-        const items = yield* Effect.filter(page.items, (run) =>
-          workflowRunAccessAs(executor, owner, params.app, actor, run.id).pipe(
-            Effect.as(true),
-            Effect.catchTags({
-              OrganizationForbidden: () => Effect.succeed(false),
-              AccountNotFound: () => Effect.succeed(false),
-            }),
-          ),
-        );
+        const items = yield* readableWorkflowRuns(executor, owner, params.app, actor, page.items);
         return { ...page, items };
       }),
     )

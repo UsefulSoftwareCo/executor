@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/web/src/implementation/pages/billing.tsx b/apps/hosted/cloud/web/src/implementation/pages/billing.tsx
+index cf30b94f0a..9aed7ad26e 100644
+--- a/apps/hosted/cloud/web/src/implementation/pages/billing.tsx
++++ b/apps/hosted/cloud/web/src/implementation/pages/billing.tsx
+@@ -288,7 +288,7 @@ export function BillingPage({ returned, onCheckoutSettled }: BillingProps) {
+           >
+             Manage billing
+           </Button>
+-          <Button disabledReason="Only organization owners and admins can change the billing plan.">
++          <Button disabledReason="The plan cannot be changed right now.">
+             Change plan
+           </Button>
+         </div>

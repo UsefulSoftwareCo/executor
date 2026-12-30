@@ -1,6 +1,7 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import type { WorkerProps } from "alchemy/Cloudflare";
 import { Effect, FileSystem, Path } from "effect";
+import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import {
   attributeChunk,
@@ -20,7 +21,19 @@ export type WorkerName =
   | "authoring"
   | "compiler"
   | "marketing"
-  | "edge";
+  | "app-cards"
+  | "edge"
+  | "apps-host"
+  | "apps-builder"
+  | "apps-capabilities"
+  | "apps-control"
+  | "api-apps"
+  | "mcp-server-apps"
+  | "app-pages-apps";
+
+const appsPlatformUploadBudgets: Partial<Record<WorkerName, number>> = {
+  "mcp-server": 3_800_000,
+};
 
 const uploadBudgets: Record<WorkerName, number> = {
   api: 6_000_000,
@@ -32,7 +45,28 @@ const uploadBudgets: Record<WorkerName, number> = {
   authoring: 1_000_000,
   compiler: 1_700_000,
   marketing: 1_000_000,
+  "app-cards": 900_000,
   edge: 400_000,
+  "apps-host": 1_000_000,
+  "apps-builder": 2_000_000,
+  "apps-capabilities": 1_500_000,
+  "apps-control": 5_000_000,
+  "api-apps": 6_000_000,
+  "mcp-server-apps": 3_800_000,
+  "app-pages-apps": 2_700_000,
+};
+
+export const budgetedWorkers = Object.keys(uploadBudgets) as ReadonlyArray<WorkerName>;
+
+export const unmeasuredBudgetedWorkers: Partial<Record<WorkerName, string>> = {
+  "apps-control":
+    "Bundled by alchemy deploy directly; its bindings trigger npm vendor-set publishing during stack evaluation.",
+  "apps-host":
+    "Bundled by alchemy deploy directly; its platform assets trigger npm vendor-set publishing during stack evaluation.",
+  "apps-builder":
+    "Bundled by alchemy deploy directly; its platform assets trigger npm vendor-set publishing during stack evaluation.",
+  "apps-capabilities":
+    "Bundled by alchemy deploy directly; its platform assets trigger npm vendor-set publishing during stack evaluation.",
 };
 
 type OutputBundle = Record<
@@ -53,7 +87,7 @@ type OutputBundle = Record<
 
 export const uploadedModulesPlugin = "executor-uploaded-modules";
 
-const uploadedModules = (worker: WorkerName) => ({
+const uploadedModules = (worker: WorkerName, appsPlatform = false) => ({
   name: uploadedModulesPlugin,
   async generateBundle(options: { readonly dir?: string }, bundle: OutputBundle) {
     const reach = (dynamic: boolean) => {
@@ -77,10 +111,17 @@ const uploadedModules = (worker: WorkerName) => ({
     }
     let bytes = 0;
     const sources = new Map<string, number>();
+    const modules = new Map<string, string>();
+    const digest = (contents: string | Uint8Array) =>
+      createHash("sha256").update(contents).digest("hex");
     for (const [name, output] of Object.entries(bundle)) {
-      if (output.type !== "chunk") continue;
+      if (output.type !== "chunk") {
+        if (!name.endsWith(".map")) modules.set(name, digest(output.source));
+        continue;
+      }
       if (reachable.has(name)) {
         bytes += Buffer.byteLength(output.code);
+        modules.set(name, digest(output.code));
         const unmapped = `(no source map: ${name.replace(/-[\w-]{8}\.js$/, ".js")})`;
         if (output.map === null)
           sources.set(unmapped, (sources.get(unmapped) ?? 0) + Buffer.byteLength(output.code));
@@ -100,9 +141,11 @@ const uploadedModules = (worker: WorkerName) => ({
     const upload: WorkerUpload = {
       worker,
       bytes,
-      budget: uploadBudgets[worker],
+      budget:
+        (appsPlatform ? appsPlatformUploadBudgets[worker] : undefined) ?? uploadBudgets[worker],
       staticBytes,
       sources: Object.fromEntries([...sources].toSorted((a, b) => b[1] - a[1])),
+      modules: Object.fromEntries([...modules].toSorted(([a], [b]) => a.localeCompare(b))),
     };
     await writeWorkerUpload(upload);
     if (bytes > upload.budget)
@@ -143,29 +186,74 @@ const sentryArtifacts = (worker: WorkerName) => ({
     ),
 });
 
-export const localTestModules: ReadonlyArray<readonly [passThrough: string, hook: string]> = [
-  ["mcp-interaction-faults.ts", "mcp-interaction-faults-local.ts"],
-];
+export const appsPlatformSwaps: Partial<
+  Record<WorkerName, ReadonlyArray<readonly [original: string, variant: string]>>
+> = {
+  api: [
+    ["product-services.ts", "product-services-apps.ts"],
+    ["executor.ts", "executor-apps.ts"],
+    ["../implementation/api.ts", "../implementation/api-apps.ts"],
+    ["../main.ts", "../main-apps.ts"],
+    ["../contracts/api.ts", "../contracts/api-apps.ts"],
+    [
+      "../../../../../packages/app-source/src/implementation/cloudflare-git.ts",
+      "../../../../../packages/app-source/src/implementation/cloudflare-git-apps.ts",
+    ],
+  ],
+  "mcp-server": [
+    ["product-services.ts", "product-services-apps.ts"],
+    ["executor.ts", "executor-apps.ts"],
+    ["../contracts/api.ts", "../contracts/api-apps.ts"],
+  ],
+  "app-pages": [["served-request.ts", "served-request-apps.ts"]],
+  "apps-control": [["executor.ts", "executor-apps.ts"]],
+  "api-apps": [
+    ["product-services.ts", "product-services-apps.ts"],
+    ["executor.ts", "executor-apps.ts"],
+    ["../implementation/api.ts", "../implementation/api-apps.ts"],
+    ["../contracts/api.ts", "../contracts/api-apps.ts"],
+    [
+      "../../../../../packages/app-source/src/implementation/cloudflare-git.ts",
+      "../../../../../packages/app-source/src/implementation/cloudflare-git-apps.ts",
+    ],
+  ],
+  "mcp-server-apps": [
+    ["product-services.ts", "product-services-apps.ts"],
+    ["executor.ts", "executor-apps.ts"],
+    ["../contracts/api.ts", "../contracts/api-apps.ts"],
+  ],
+  "app-pages-apps": [["served-request.ts", "served-request-apps.ts"]],
+  authoring: [
+    ["../../.generated/executor-authoring.json", "../../.generated/executor-authoring-apps.json"],
+  ],
+};
 
-const localTestHooks = () => {
+const twinWorkers: ReadonlySet<WorkerName> = new Set([
+  "api-apps",
+  "mcp-server-apps",
+  "app-pages-apps",
+]);
+
+const appsPlatformAliases = (worker: WorkerName) => {
   const directory = new URL(".", import.meta.url);
   return Object.fromEntries(
-    localTestModules.map(([passThrough, hook]) => [
-      fileURLToPath(new URL(passThrough, directory)),
-      fileURLToPath(new URL(hook, directory)),
+    (appsPlatformSwaps[worker] ?? []).map(([original, variant]) => [
+      fileURLToPath(new URL(original, directory)),
+      fileURLToPath(new URL(variant, directory)),
     ]),
   );
 };
 
 export const workerBuild = (
   worker: WorkerName,
-  options: { readonly localTestHooks?: boolean } = {},
-): NonNullable<WorkerProps["build"]> =>
-  worker === "compiler"
-    ? { output: { plugins: [uploadedModules(worker)] } }
+  options: { readonly appsPlatform?: boolean } = {},
+): NonNullable<WorkerProps["build"]> => {
+  const appsPlatform = options.appsPlatform === true || twinWorkers.has(worker);
+  return worker === "compiler"
+    ? { output: { plugins: [uploadedModules(worker, appsPlatform)] } }
     : {
-        ...(options.localTestHooks === true
-          ? { input: { resolve: { alias: localTestHooks() } } }
+        ...(appsPlatform && appsPlatformSwaps[worker] !== undefined
+          ? { input: { resolve: { alias: appsPlatformAliases(worker) } } }
           : {}),
         output: {
           entryFileNames: `${worker}-[name].js`,
@@ -182,10 +270,14 @@ export const workerBuild = (
           keepNames: false,
           sourcemap: "hidden",
           plugins: [
-            uploadedModules(worker),
-            ...(worker === "api" || worker === "app-pages" || worker === "mcp-server"
+            uploadedModules(worker, appsPlatform),
+            ...(worker === "api" ||
+            worker === "app-pages" ||
+            worker === "mcp-server" ||
+            twinWorkers.has(worker)
               ? [sentryArtifacts(worker)]
               : []),
           ],
         },
       };
+};

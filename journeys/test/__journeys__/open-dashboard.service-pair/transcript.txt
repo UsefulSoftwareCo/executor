@@ -1,0 +1,18 @@
+$ executor service start
+stdout:
+  http://<loopback>
+stderr:
+  Starting background Executor...
+  EXECUTOR_KEY_STORAGE=file; keys saved to <journey>/instance/data/keys.json
+exit 0
+
+$ executor service pair
+stdout:
+  http://<loopback>/#pair=<id:1>
+exit 0
+
+$ executor service pair
+stdout:
+  http://<loopback>/#pair=<id:2>
+exit 0
+

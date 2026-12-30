@@ -27,7 +27,7 @@ read for the stylesheet. Each package must have a licence file of its own: a non
 `LICENCE` or `COPYING`, optionally with a suffix such as `-MIT` and an extension such as `.md` or
 `.txt`. The build fails, naming the package, when one has none; a `NOTICE`, `COPYRIGHT` or
 third-party notices file is copied beside the licence but does not stand in for it. The layout is
-the one `scripts/releases/runtime-bundle.ts` writes for a release, so the two can be merged.
+the layout the release pipeline writes for a release, so the two can be merged.
 
 ## Lists
 

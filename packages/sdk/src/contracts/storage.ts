@@ -15,7 +15,7 @@ import {
   CredentialsError,
   StorageError,
 } from "./shared.ts";
-import { AccountConnectionDestination } from "./account-connection.ts";
+import { AccountCheckWarning, AccountConnectionDestination } from "./account-connection.ts";
 import type { Redacted } from "effect";
 import type { OAuthClientId, OAuthAttemptId } from "./oauth.ts";
 
@@ -46,6 +46,11 @@ export const StoredVersion = Schema.Struct({
 /** Parsed version storage record with its declared account requirements. */
 export type StoredVersion = typeof StoredVersion.Type;
 
+const addressMatchesName = Schema.makeFilter(
+  (app: { readonly slug: string; readonly name: string }) => app.slug === appSlug(app.name),
+  { message: "The app address must match its current name" },
+);
+
 /**
  * An app stores its source identity and active version; callers choose its accounts.
  * Public App.requirements is read from that version rather than duplicated.
@@ -56,13 +61,16 @@ export const StoredApp = Schema.Struct({
   activatedSequence: Schema.Int,
 })
   .pipe(Schema.encodeKeys({ activeVersion: "activeDeployment" }))
-  .check(
-    Schema.makeFilter((app) => app.slug === appSlug(app.name), {
-      message: "The app address must match its current name",
-    }),
-  );
+  .check(addressMatchesName);
 /** Parsed configured app storage record, without derived requirements. */
 export type StoredApp = typeof StoredApp.Type;
+
+/** The columns a list that reads no requirements selects. */
+export const StoredListedApp = AppFields.mapFields(
+  Struct.pick(["id", "name", "slug", "activeVersion"]),
+)
+  .pipe(Schema.encodeKeys({ activeVersion: "activeDeployment" }))
+  .check(addressMatchesName);
 
 /**
  * The `accountConnections.state` column. `failure` holds an `AccountConnectionFailure` encoded in
@@ -73,7 +81,11 @@ export type StoredApp = typeof StoredApp.Type;
 export const StoredConnectionState = Schema.Union([
   Schema.Struct({ status: Schema.Literal("pending"), failure: Schema.optional(Schema.Json) }),
   Schema.Struct({ status: Schema.Literal("cancelled") }),
-  Schema.Struct({ status: Schema.Literal("completed"), account: Account }),
+  Schema.Struct({
+    status: Schema.Literal("completed"),
+    account: Account,
+    check: Schema.optionalKey(AccountCheckWarning),
+  }),
 ]);
 export type StoredConnectionState = typeof StoredConnectionState.Type;
 
@@ -86,6 +98,8 @@ export const StoredConnectionTarget = Schema.Struct({
   ...AccountConnectionDestination.fields,
   owner: OwnerId,
   scope: AccountScope.pipe(Schema.withDecodingDefaultKey(Effect.succeed("user" as const))),
+  /** Captured for a new-format app; absent for any other. Completion requires the same format. */
+  format: Schema.optionalKey(Schema.Literal("new")),
 });
 export type StoredConnectionTarget = typeof StoredConnectionTarget.Type;
 

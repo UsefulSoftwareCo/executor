@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Removing a person must end every membership they hold in the organization."
+}

@@ -2,6 +2,7 @@ import {
   AccountNotFound,
   AccountSelectionInvalid,
   AppNotFound,
+  NewFormatAppAccounts,
   StorageError,
 } from "@executor-js/sdk/core";
 import {
@@ -37,6 +38,7 @@ const saveErrors = [
   AppNotFound,
   AccountNotFound,
   AccountSelectionInvalid,
+  NewFormatAppAccounts,
 ] as const;
 export const HostedMcpConnections = HttpApiGroup.make("mcpConnections")
   .add(
@@ -62,6 +64,7 @@ export const HostedMcpConnections = HttpApiGroup.make("mcpConnections")
       payload: Schema.Struct({
         name: ConnectionName,
         apps: ConnectionInput.fields.apps,
+        toolMode: ConnectionInput.fields.toolMode,
       }),
       success: ConnectionView,
       error: [...saveErrors, ConnectionNotFound],

@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/worker/report.ts b/packages/apps-host/src/worker/report.ts
+--- a/packages/apps-host/src/worker/report.ts
++++ b/packages/apps-host/src/worker/report.ts
+@@ -136,8 +136,6 @@
+   const report = fieldsOf(raw);
+   if (report === undefined) return refused("it is not an object");
+   const { nextWakeAt, pagesChanged, eventsDropped } = report;
+-  if (nextWakeAt !== null && !isTime(nextWakeAt))
+-    return refused("nextWakeAt is neither null nor a time");
+   if (typeof pagesChanged !== "boolean") return refused("pagesChanged is not true or false");
+   const status = checkStatus(report["status"]);
+   if (!status.ok) return status;

@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "An app session no longer checks that its grant still has full access, so after the grant is narrowed the reopened page loads instead of asking to sign in again."
+}

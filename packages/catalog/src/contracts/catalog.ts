@@ -2,7 +2,7 @@ import { Config, Schema, SchemaGetter, type Effect } from "effect";
 import { ApiError } from "@executor-js/utils/api-error";
 import { UserFacingError } from "@executor-js/utils/user-facing-error";
 import { TemplateErrorCode } from "@executor-js/app-templates/contracts";
-import { AppCopyOrigin, SourceFiles } from "@executor-js/sdk";
+import { AppCopyOrigin, SourceFiles } from "@executor-js/sdk/contracts";
 import type { HostEgress } from "@executor-js/utils/url-policy";
 import type { CustomAppInput } from "./imports.ts";
 import { McpDetection } from "./detection.ts";

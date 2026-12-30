@@ -1,5 +1,4 @@
 import {
-  Config,
   Console,
   Effect,
   FileSystem,
@@ -19,7 +18,7 @@ import {
   HttpClientRequest,
   type HttpClientResponse,
 } from "effect/http";
-import { HttpApiClient } from "effect/http-api";
+import type { HttpApiClient } from "effect/http-api";
 import { isPlatformError } from "effect/PlatformError";
 import {
   AppId,
@@ -33,49 +32,47 @@ import {
   compiledFileLimit,
   publicFileLimits,
   sourceLimits,
-  wireRevision,
-  wireRevisionHeader,
 } from "@executor-js/sdk/core";
-import { GitPushRefused, readCommitBlobs } from "@executor-js/app-source/git-client";
-import {
-  codeOnly,
-  fitsRequest,
-  formatBytes,
-  formatCount,
-  ignoredSource,
-  pushSource,
-  readSource,
-  requestFiles,
-  type LocalFile,
-} from "./implementation/cli-source.ts";
+import { GitPushRefused } from "@executor-js/app-source/git-errors";
+import { formatBytes, formatCount, ignoredSource } from "./implementation/format.ts";
+import type { LocalFile } from "./implementation/cli-source.ts";
 import { UserFacingError } from "@executor-js/utils/user-facing-error";
 import {
   AppClientError,
+  DomainClaimRefused,
+  HeaderVariableUnset,
   HostRecovery,
   HostRequestFailed,
   LoginFailed,
   SignInStateInvalid,
+  SignOutUnconfirmed,
+  SourceOutputNotEmpty,
   SourceRejected,
+  PageNotBuiltLocally,
   ToolCallRefused,
   ToolInputInvalid,
   ToolsSignInRequired,
   WhoamiUnavailable,
 } from "./client-error.ts";
-import { hostFlag, namedHost, type LocalServer } from "./implementation/hosts.ts";
 import {
-  AppAccess,
-  AppAccessDenied,
-  AppOperationError,
-  appManagementApi,
-  appOperationErrors,
-} from "./contracts/api.ts";
-import { frameworkApi } from "./contracts/framework.ts";
+  credentials,
+  targetFlags,
+  targetHost,
+  type LocalServer,
+  type TargetFlags,
+} from "./implementation/hosts.ts";
+import type { AppAccess, appManagementApi } from "./contracts/api.ts";
+import type { frameworkApi } from "./contracts/framework.ts";
 import {
   RegistryOrigin,
   appManagementSession,
   gitSession,
+  hostHeaders,
   sessionRefreshMarginMs,
+  type HostHeaders,
 } from "./implementation/node-auth.ts";
+import { canParseUrl } from "@executor-js/utils/url";
+import { headerEnvSetting } from "./contracts/header-env.ts";
 
 const organization = Flag.String("organization").pipe(
   Flag.withDescription(
@@ -83,7 +80,7 @@ const organization = Flag.String("organization").pipe(
   ),
   Flag.optional,
 );
-const connection = { host: hostFlag, organization };
+const connection = { host: targetFlags, organization };
 const app = Flag.String("app").pipe(
   Flag.withSchema(AppId),
   Flag.withDescription("App ID, such as app_…; executor apps list prints each app's id"),
@@ -109,51 +106,64 @@ const publication = {
   ),
   commit: commit("of the published version to install"),
 };
+const domain = Flag.String("domain").pipe(
+  Flag.withDescription(
+    "Public domain you control to publish under, such as example.com or apps.example.com. It must already serve this organization's DID, as executor apps publisher prints it, as text/plain at https://<domain>/.well-known/atproto-did",
+  ),
+);
+const visibility = Flag.Literals("visibility", ["public", "private"]).pipe(
+  Flag.withDescription(
+    "public (the default) lets anyone resolve and install the version; private keeps it visible to this organization only. A package keeps the visibility of its first version",
+  ),
+  Flag.optional,
+);
 export type { LocalServer } from "./implementation/hosts.ts";
 export class LocalServerUnavailable extends Schema.TaggedError<LocalServerUnavailable>()(
   "LocalServerUnavailable",
   { message: Schema.String },
 ) {}
+export class CliModuleUnavailable extends Schema.TaggedError<CliModuleUnavailable>()(
+  "CliModuleUnavailable",
+  { module: Schema.String, message: Schema.String },
+) {}
+export const loadModule = <M>(module: string, load: () => Promise<M>) =>
+  Effect.tryPromise({
+    try: load,
+    catch: (cause) =>
+      new CliModuleUnavailable({
+        module,
+        message: `Executor could not load ${module} (${cause instanceof Error ? cause.message : String(cause)}). Reinstall the CLI: npm i -g executor@beta --include=optional`,
+      }),
+  });
 interface Host {
   readonly origin: string;
-  readonly local?: Redacted.Redacted<string>;
+  readonly source: Effect.Success<ReturnType<typeof credentials>>;
 }
-const access = ({ origin: host, local: localToken }: Host, organization: Option.Option<string>) =>
+const access = ({ origin: host, source }: Host, organization: Option.Option<string>) =>
   Effect.gen(function* () {
-    if (localToken !== undefined) {
-      if (Option.isSome(organization))
-        return yield* new AppClientError({ reason: "authentication" });
-      return { token: localToken, organization: undefined };
-    }
-    yield* Schema.decodeUnknownEffect(RegistryOrigin)(host).pipe(
-      Effect.mapError(() => new AppClientError({ reason: "authentication" })),
-    );
-    const token = yield* Config.Redacted("EXECUTOR_ACCESS_TOKEN").pipe(Config.option);
-    if (Option.isSome(token)) {
+    if (source.kind === "token") {
       if (Option.isNone(organization))
         return yield* new AppClientError({ reason: "authentication" });
-      return { token: token.value, organization: organization.value };
+      return { token: source.token, organization: organization.value };
     }
-    const local = yield* Config.Redacted("EXECUTOR_API_KEY").pipe(Config.option);
-    if (
-      Option.isSome(local) &&
-      Option.isNone(organization) &&
-      ["127.0.0.1", "localhost", "[::1]"].includes(new URL(host).hostname)
-    )
-      return { token: local.value, organization: undefined };
-    const session = Redacted.value(yield* appManagementSession(host));
+    if (source.kind === "local") {
+      if (Option.isSome(organization))
+        return yield* new AppClientError({ reason: "authentication" });
+      return { token: source.token, organization: undefined };
+    }
+    const session = Redacted.value(yield* appManagementSession(host, source.key));
     if (Option.isSome(organization) && organization.value !== session.organization)
       return yield* new AppClientError({ reason: "forbidden" });
     return { token: Redacted.make(session.accessToken), organization: session.organization };
   });
-const transport = (host: string, token: Redacted.Redacted<string>, path = (url: string) => url) =>
+const transport = (host: string, token: Redacted.Redacted<string>, headers: HostHeaders) =>
   Effect.map(HttpClient.HttpClient, (client) =>
     client.pipe(
       HttpClient.mapRequest((request) =>
         request.pipe(
-          HttpClientRequest.updateUrl((url) => host + path(url)),
+          HttpClientRequest.updateUrl((url) => host + url),
+          HttpClientRequest.setHeaders(headers(host)),
           HttpClientRequest.bearerToken(token),
-          HttpClientRequest.setHeader(wireRevisionHeader, String(wireRevision)),
         ),
       ),
       HttpClient.transform((response) =>
@@ -188,7 +198,7 @@ const hostFailure = (error: HttpClientError.HttpClientError | Schema.SchemaError
       return new HostRequestFailed({ reason: "response" });
     const request = {
       method: error.request.method,
-      ...(URL.canParse(error.request.url) ? { path: new URL(error.request.url).pathname } : {}),
+      ...(canParseUrl(error.request.url) ? { path: new URL(error.request.url).pathname } : {}),
     };
     const response = error.response;
     if (response === undefined) return new HostRequestFailed({ reason: "network", ...request });
@@ -207,16 +217,29 @@ const isTransportFailure = (
   error: unknown,
 ): error is HttpClientError.HttpClientError | Schema.SchemaError =>
   HttpClientError.isHttpClientError(error) || Schema.isSchemaError(error);
-const localManagementApi = appManagementApi("/api", AppAccess);
-const hostedManagementApi = appManagementApi("/api/organizations/:organization", AppAccess);
-const localFrameworkApi = frameworkApi("/api", AppAccess);
-const hostedFrameworkApi = frameworkApi("/api/organizations/:organization", AppAccess);
-type Management = HttpApiClient.ForApi<typeof localManagementApi>["appManagement"];
-type Framework = HttpApiClient.ForApi<typeof localFrameworkApi>["framework"];
+type Access = typeof AppAccess;
+type Management = HttpApiClient.ForApi<
+  ReturnType<typeof appManagementApi<Access["Identifier"], Access["Service"]>>
+>["appManagement"];
+type Framework = HttpApiClient.ForApi<
+  ReturnType<typeof frameworkApi<Access["Identifier"], Access["Service"]>>
+>["framework"];
 const connect = (host: Host, organization: Option.Option<string>) =>
   Effect.gen(function* () {
     const target = yield* access(host, organization);
-    const httpClient = yield* transport(host.origin, target.token);
+    const httpClient = yield* transport(host.origin, target.token, yield* hostHeaders(host.origin));
+    const [{ HttpApiClient }, { AppAccess, appManagementApi }, { frameworkApi }] =
+      yield* loadModule("the app management API", () =>
+        Promise.all([
+          import("effect/http-api"),
+          import("./contracts/api.ts"),
+          import("./contracts/framework.ts"),
+        ]),
+      );
+    const localManagementApi = appManagementApi("/api", AppAccess);
+    const hostedManagementApi = appManagementApi("/api/organizations/:organization", AppAccess);
+    const localFrameworkApi = frameworkApi("/api", AppAccess);
+    const hostedFrameworkApi = frameworkApi("/api/organizations/:organization", AppAccess);
     if (target.organization === undefined) {
       const client = yield* HttpApiClient.makeWith(localManagementApi, { httpClient });
       const management: Management = client.appManagement;
@@ -254,8 +277,15 @@ const print =
 const workingSource = (host: Host, organization: Option.Option<string>, app: AppId) =>
   manage(host, organization, (api, tenant) => api.source({ params: { ...tenant, app } }));
 
-const gitAuthorization = (host: Host, organization: Option.Option<string>) =>
-  access(host, organization).pipe(Effect.map(({ token }) => `Bearer ${Redacted.value(token)}`));
+const gitHeaders = (host: Host, organization: Option.Option<string>, url: string) =>
+  Effect.gen(function* () {
+    const { token } = yield* access(host, organization);
+    const headers = yield* hostHeaders(host.origin);
+    return Redacted.make({
+      ...headers(url),
+      authorization: `Bearer ${Redacted.value(token)}`,
+    });
+  });
 
 type WorkingSource = Effect.Success<ReturnType<typeof workingSource>>;
 
@@ -269,6 +299,10 @@ const saveSource = (input: {
   readonly read?: WorkingSource;
 }) =>
   Effect.gen(function* () {
+    const { fitsRequest, pushSource, requestFiles } = yield* loadModule(
+      "the app source uploader",
+      () => import("./implementation/cli-source.ts"),
+    );
     if (fitsRequest(input.files)) {
       const files = yield* requestFiles(input.files);
       return yield* manage(input.host, input.organization, (api, tenant) =>
@@ -286,7 +320,7 @@ const saveSource = (input: {
       });
     const pushed = yield* pushSource({
       url: source.gitUrl,
-      authorization: yield* gitAuthorization(input.host, input.organization),
+      headers: yield* gitHeaders(input.host, input.organization, source.gitUrl),
       expected: input.expected,
       remote: source.files,
       files: input.files,
@@ -329,9 +363,11 @@ export type AppCommandFailure = typeof AppCommandFailure.Type;
 
 const updateCli =
   "Check executor --version, then install the current release: npm i -g executor@beta --include=optional";
-const encodeOperationError = Schema.encodeUnknownOption(Schema.toCodecJson(AppOperationError));
-const operationStatus = (error: unknown) => {
-  for (const member of appOperationErrors)
+const operationStatus = (
+  errors: typeof import("./contracts/api.ts").packageOperationErrors,
+  error: unknown,
+) => {
+  for (const member of errors)
     if (Schema.is(member)(error)) return SchemaAST.resolveAt<number>("httpApiStatus")(member.ast);
   return undefined;
 };
@@ -408,9 +444,85 @@ const hostRequestFailure = (error: HostRequestFailed): AppCommandFailure => {
   };
 };
 
-export const describeAppFailure = (error: unknown): AppCommandFailure | undefined => {
-  if (Schema.is(LocalServerUnavailable)(error))
-    return { code: "LocalServerUnavailable", message: error.message };
+export const describeAppFailure = (error: unknown): Effect.Effect<AppCommandFailure | undefined> =>
+  Schema.is(LocalServerUnavailable)(error)
+    ? Effect.succeed({ code: "LocalServerUnavailable", message: error.message })
+    : loadModule("the app management API", () => import("./contracts/api.ts")).pipe(
+        Effect.map((api) => describeLoaded(api, error)),
+        Effect.catch((unavailable) =>
+          Effect.succeed<AppCommandFailure>({
+            code: "CliModuleUnavailable",
+            message: unavailable.message,
+          }),
+        ),
+      );
+
+const verificationFile = (domain: string) => `https://${domain}/.well-known/atproto-did`;
+const domainClaimFailure = (error: DomainClaimRefused): AppCommandFailure => {
+  const details = {
+    details: {
+      reason: error.reason,
+      domain: error.domain,
+      ...(error.expectedDid === undefined ? {} : { expectedDid: error.expectedDid }),
+      ...(error.actualDid === undefined ? {} : { actualDid: error.actualDid }),
+    },
+  };
+  const claim = (target: string) => `executor apps publisher claim --domain ${target}`;
+  if (error.reason === "handle-mismatch" && error.expectedDid !== undefined) {
+    const serve = (target: string) =>
+      `serve ${error.expectedDid} as the whole body of ${verificationFile(target)}, with HTTP 200 and Content-Type text/plain`;
+    if (error.actualDid !== undefined)
+      return {
+        code: "DomainClaimRefused",
+        status: 400,
+        message: `${error.domain} already serves another ATProto DID, ${error.actualDid}, at ${verificationFile(error.domain)}, not this organization's ${error.expectedDid}. Nothing was claimed.`,
+        recovery: {
+          action: `Use a subdomain such as apps.${error.domain}: ${serve(`apps.${error.domain}`)}, then run ${claim(`apps.${error.domain}`)}.`,
+          instructions: `The domain is already an ATProto handle, often a Bluesky account's; replacing its /.well-known/atproto-did would break that handle. Do not overwrite it unless the user confirms that account should stop using ${error.domain}. Recommend a subdomain instead: deploy a static file at /.well-known/atproto-did on apps.${error.domain} whose body is exactly ${error.expectedDid}, check it with curl -s ${verificationFile(`apps.${error.domain}`)}, then run ${claim(`apps.${error.domain}`)}.`,
+        },
+        ...details,
+      };
+    return {
+      code: "DomainClaimRefused",
+      status: 400,
+      message: `${verificationFile(error.domain)} does not serve this organization's DID, ${error.expectedDid}. Nothing was claimed.`,
+      recovery: {
+        action: `${serve(error.domain).replace(/^s/u, "S")}, then run ${claim(error.domain)} again.`,
+        instructions: `Deploy a static file at /.well-known/atproto-did on ${error.domain} whose whole body is ${error.expectedDid}, served over HTTPS with HTTP 200 and Content-Type text/plain (not an HTML page, a single-page app fallback or a redirect to one). Check it with curl -s ${verificationFile(error.domain)}, which must print exactly that DID, then run ${claim(error.domain)}.`,
+      },
+      ...details,
+    };
+  }
+  if (error.reason === "invalid-handle")
+    return {
+      code: "DomainClaimRefused",
+      status: 400,
+      message: `${error.domain} cannot be claimed: ${error.message}`,
+      recovery: {
+        action: `Run ${claim("<domain>")} with a public domain you control, such as apps.example.com.`,
+        instructions:
+          "Packages already publish under the organization's executor.community handle without claiming it. A custom domain must be a public DNS name served over HTTPS, not an executor.community name, an IP address, localhost or a private name such as .local or .internal.",
+      },
+      ...details,
+    };
+  if (error.reason === "network")
+    return {
+      code: "DomainClaimRefused",
+      status: 400,
+      message: `Executor could not reach ${verificationFile(error.domain)}. Nothing was claimed.`,
+      recovery: {
+        action: `Check that ${error.domain} resolves publicly and serves HTTPS, then run ${claim(error.domain)} again.`,
+        instructions: `The host fetches ${verificationFile(error.domain)} over the public internet. Confirm DNS for ${error.domain} points at a deployed site with a valid TLS certificate, then retry.`,
+      },
+      ...details,
+    };
+  return { code: "DomainClaimRefused", status: 400, message: error.message, ...details };
+};
+
+const describeLoaded = (
+  { AppAccessDenied, packageOperationErrors }: typeof import("./contracts/api.ts"),
+  error: unknown,
+): AppCommandFailure | undefined => {
   if (
     (Schema.is(AppClientError)(error) || Schema.is(AppAccessDenied)(error)) &&
     error.reason === "authentication"
@@ -428,6 +540,18 @@ export const describeAppFailure = (error: unknown): AppCommandFailure | undefine
         "This account cannot perform that action. Check the host, selected organization, and your role.",
     };
   if (Schema.is(HostRequestFailed)(error)) return hostRequestFailure(error);
+  if (Schema.is(PageNotBuiltLocally)(error))
+    return {
+      code: "PageNotBuilt",
+      message: `${error.detail} Nothing was uploaded.`,
+      details: { reason: error.reason },
+    };
+  if (Schema.is(SourceOutputNotEmpty)(error))
+    return {
+      code: "SourceRejected",
+      message: `${error.directory} is not empty.`,
+      details: { reason: "invalid", paths: [] },
+    };
   if (Schema.is(SourceRejected)(error))
     return {
       code: "SourceRejected",
@@ -452,6 +576,7 @@ export const describeAppFailure = (error: unknown): AppCommandFailure | undefine
           message: `Pushing the source with Git failed: ${error.detail}. The app's working source is unchanged.`,
           details: { reason: error.reason },
         };
+  if (Schema.is(DomainClaimRefused)(error)) return domainClaimFailure(error);
   if (Schema.is(LoginFailed)(error))
     return {
       code: "LoginFailed",
@@ -462,7 +587,10 @@ export const describeAppFailure = (error: unknown): AppCommandFailure | undefine
     return {
       code: "NotSignedIn",
       ...(error.host === undefined ? {} : { status: 401 }),
-      message: toolsNotSignedIn(error.host),
+      message:
+        error.host !== undefined && error.profile !== undefined && error.profile !== "default"
+          ? `Profile ${error.profile} needs a new sign-in. Run executor login --host ${error.host} --profile ${error.profile}.`
+          : toolsNotSignedIn(error.host),
     };
   if (Schema.is(ToolCallRefused)(error))
     return {
@@ -477,20 +605,37 @@ export const describeAppFailure = (error: unknown): AppCommandFailure | undefine
       status: 404,
       message: `${error.host} does not report what its tools sign-in reaches; it runs a release from before executor whoami. Tool commands still work with this sign-in.`,
     };
+  if (Schema.is(SignOutUnconfirmed)(error))
+    return {
+      code: "SignOutUnconfirmed",
+      message: `The CLI removed its saved sign-in for ${error.host}, but could not read the system credential store to confirm it holds none. Unlock the store (for example GNOME Keyring or KWallet), then run executor logout --host ${error.host} --profile ${error.profile} again.`,
+    };
+  if (Schema.is(HeaderVariableUnset)(error))
+    return {
+      code: "HeaderVariableUnset",
+      message: `The ${error.header} header for ${error.host} comes from the environment variable ${error.variable}, which is not set. Nothing was sent.`,
+      recovery: {
+        action: `Set ${error.variable}, then run the command again.`,
+        instructions: `--header-env, passed to this command or saved by executor login for this host, sends ${error.header} with every request to ${error.host}, valued from ${error.variable}. Export ${error.variable} in the environment that runs executor, or run executor login --host ${error.host} --header-env ${error.header}=<VARIABLE> to read it from another variable.`,
+      },
+      details: { host: error.host, header: error.header, variable: error.variable },
+    };
   if (Schema.is(SignInStateInvalid)(error))
     return {
       code: "SignInStateInvalid",
-      message: `${error.file} is not a record this CLI wrote. Run executor logout to clear it, or remove the file.`,
+      message: `${error.file} is not a record this CLI wrote. Check the saved sign-in data or restore this file from a backup.`,
     };
   if (isPlatformError(error)) return { code: "LocalFileError", message: error.message };
-  const wire = encodeOperationError(error);
+  const wire = Schema.encodeUnknownOption(Schema.toCodecJson(Schema.Union(packageOperationErrors)))(
+    error,
+  );
   if (Option.isSome(wire)) {
     const fields = Schema.decodeUnknownOption(Schema.Record(Schema.String, Schema.Json))(
       wire.value,
     );
     const known = Schema.decodeUnknownOption(WireError)(wire.value);
     if (Option.isSome(fields) && Option.isSome(known)) {
-      const status = operationStatus(error);
+      const status = operationStatus(packageOperationErrors, error);
       return {
         code: known.value._tag,
         ...(status === undefined ? {} : { status }),
@@ -528,18 +673,21 @@ export const encodeAppFailure = (failure: AppCommandFailure): string =>
 export const appsCommand = <E = never, R = never>(
   localServer?: Effect.Effect<LocalServer, E, R>,
 ) => {
-  const withHost = <A, E2, R2>(
-    flag: Option.Option<string>,
-    run: (host: Host) => Effect.Effect<A, E2, R2>,
-  ) =>
+  const withHost = <A, E2, R2>(flag: TargetFlags, run: (host: Host) => Effect.Effect<A, E2, R2>) =>
     Effect.gen(function* () {
-      const named = yield* namedHost(flag);
-      if (Option.isSome(named)) return yield* run({ origin: named.value });
+      const named = yield* targetHost(flag);
+      if (Option.isSome(named)) {
+        const origin = yield* Schema.decodeUnknownEffect(RegistryOrigin)(named.value).pipe(
+          Effect.mapError(() => new AppClientError({ reason: "authentication" })),
+        );
+        return yield* run({ origin, source: yield* credentials(origin, flag.profile) });
+      }
       if (localServer === undefined) return yield* new AppClientError({ reason: "authentication" });
       const { url, token } = yield* localServer;
-      return yield* run({ origin: url, local: token });
+      return yield* run({ origin: url, source: { kind: "local", token } });
     });
   return Command.make("apps").pipe(
+    Command.withGlobalFlags([headerEnvSetting]),
     Command.withDescription(
       `Create, edit, deploy, share, and install apps. Output is JSON on stdout. A failure exits 1 and prints the error's message, code, HTTP status and recovery on stderr; when stdout is not a terminal it also prints them as {"error": {"code", "status", "message", "recovery", "details", "update"}} on stdout; "update" says when a newer CLI release exists. Commands use --host, then EXECUTOR_HOST, then the host you signed in to last, then the local background Executor; --organization defaults to the one you signed in to`,
     ),
@@ -572,7 +720,7 @@ export const appsCommand = <E = never, R = never>(
       ),
       Command.make("create", { ...connection, name, files }).pipe(
         Command.withDescription(
-          "Create an app from source files: a root index.ts and a package.json whose dependencies.apps is the version executor apps framework prints. Saving source does not run the app. Prints the app, including its id",
+          "Create an app from source files: a root index.ts and a package.json whose dependencies.apps is the version executor apps framework prints, or, for an app in the new format (apps 2 and later), the apps 2 version the app-authoring skill names: 2.0.0-next.4, installed with npm install --save-exact apps@2.0.0-next.4 (the next tag, never latest or beta). Saving source does not run the app. Prints the app, including its id",
         ),
         Command.withExamples([
           {
@@ -587,7 +735,14 @@ export const appsCommand = <E = never, R = never>(
         Command.withHandler((args) =>
           withHost(args.host, (host) =>
             Effect.gen(function* () {
-              const local = yield* readSource(args.files);
+              const [{ readAppSource }, { codeOnly, fitsRequest, pushSource, requestFiles }] =
+                yield* loadModule("the app source reader", () =>
+                  Promise.all([
+                    import("./implementation/cli-page.ts"),
+                    import("./implementation/cli-source.ts"),
+                  ]),
+                );
+              const local = yield* readAppSource(args.files);
               if (fitsRequest(local)) {
                 const files = yield* requestFiles(local);
                 return yield* manage(host, args.organization, (api, tenant) =>
@@ -614,7 +769,7 @@ export const appsCommand = <E = never, R = never>(
               const source = yield* workingSource(host, args.organization, created.id);
               yield* pushSource({
                 url: source.gitUrl,
-                authorization: yield* gitAuthorization(host, args.organization),
+                headers: yield* gitHeaders(host, args.organization, source.gitUrl),
                 expected: source.revision.commit,
                 remote: source.files,
                 files: local,
@@ -627,7 +782,7 @@ export const appsCommand = <E = never, R = never>(
       ),
       Command.make("framework", connection).pipe(
         Command.withDescription(
-          "Print the exact apps framework version this host runs. Declare it as dependencies.apps in each app's package.json",
+          "Print the exact apps framework version this host runs for today's format (defineApp). Declare it as dependencies.apps in each app's package.json. A new-format app (apps 2) declares 2.0.0-next.4 instead, installed with npm install --save-exact apps@2.0.0-next.4",
         ),
         Command.withHandler((args) =>
           withHost(args.host, (host) =>
@@ -671,11 +826,7 @@ export const appsCommand = <E = never, R = never>(
                   const fs = yield* FileSystem.FileSystem;
                   const path = yield* Path.Path;
                   if ((yield* fs.exists(out)) && (yield* fs.readDirectory(out)).length > 0)
-                    return yield* new SourceRejected({
-                      reason: "invalid",
-                      detail: `${out} is not empty.`,
-                      paths: [],
-                    });
+                    return yield* new SourceOutputNotEmpty({ directory: out });
                   const source = yield* workingSource(host, args.organization, args.app);
                   const write = (file: string, bytes: Uint8Array) =>
                     Effect.gen(function* () {
@@ -689,10 +840,14 @@ export const appsCommand = <E = never, R = never>(
                       stored.set(file.object, [...(stored.get(file.object) ?? []), file.path]);
                     else yield* write(file.path, inlineBytes(file));
                   }
-                  if (stored.size > 0)
+                  if (stored.size > 0) {
+                    const { readCommitBlobs } = yield* loadModule(
+                      "the Git client",
+                      () => import("@executor-js/app-source/git-client"),
+                    );
                     yield* readCommitBlobs({
                       url: source.gitUrl,
-                      authorization: yield* gitAuthorization(host, args.organization),
+                      headers: yield* gitHeaders(host, args.organization, source.gitUrl),
                       commit: source.revision.commit,
                       objects: [...stored.keys()],
                       write: (object, bytes) =>
@@ -700,6 +855,7 @@ export const appsCommand = <E = never, R = never>(
                           discard: true,
                         }).pipe(Effect.mapError(() => new SourceError({ reason: "storage" }))),
                     });
+                  }
                   yield* Console.log(
                     JSON.stringify(
                       { revision: source.revision, files: source.files.length, out },
@@ -729,7 +885,7 @@ export const appsCommand = <E = never, R = never>(
       ),
       Command.make("git", { ...connection, app }).pipe(
         Command.withDescription(
-          "Print the app's Git remote URL. Configure executor apps credential as the Git credential helper",
+          "Print the app's Git remote URL. Configure executor apps credential as the Git credential helper. The helper uses saved --header-env settings when renewing your sign-in. For Git requests through a proxy, configure Git’s http.<url>.extraHeader separately for that remote",
         ),
         Command.withExamples([
           {
@@ -774,7 +930,11 @@ export const appsCommand = <E = never, R = never>(
         Command.withHandler((args) =>
           withHost(args.host, (host) =>
             Effect.gen(function* () {
-              const files = yield* readSource(args.files);
+              const { readAppSource } = yield* loadModule(
+                "the app source reader",
+                () => import("./implementation/cli-page.ts"),
+              );
+              const files = yield* readAppSource(args.files);
               const committed = yield* saveSource({
                 host,
                 organization: args.organization,
@@ -829,7 +989,11 @@ export const appsCommand = <E = never, R = never>(
               const target = Option.isSome(args.commit)
                 ? args.commit.value
                 : yield* Effect.gen(function* () {
-                    const local = yield* readSource(Option.getOrThrow(args.files));
+                    const { readAppSource } = yield* loadModule(
+                      "the app source reader",
+                      () => import("./implementation/cli-page.ts"),
+                    );
+                    const local = yield* readAppSource(Option.getOrThrow(args.files));
                     const head = yield* workingSource(host, args.organization, args.app);
                     const saved = yield* saveSource({
                       host,
@@ -950,7 +1114,104 @@ export const appsCommand = <E = never, R = never>(
           ),
         ),
       ),
+      Command.make("publish-version", {
+        ...connection,
+        app,
+        commit: commit("to publish"),
+        visibility,
+      }).pipe(
+        Command.withDescription(
+          "Publish a commit as an immutable, signed package version under the organization's DID. package.json supplies the name, under the organization's executor.community handle or its claimed custom domain (@<domain>/<name>), and a semantic version; publish a new version for every change. Prints the resolved version: its DID, record CID and sha256 integrity, which pin it. Organization admins only",
+        ),
+        Command.withHandler((args) =>
+          withHost(args.host, (host) =>
+            manage(host, args.organization, (api, tenant) =>
+              api
+                .publishVersion({
+                  params: { ...tenant, app: args.app },
+                  payload: {
+                    commit: args.commit,
+                    ...(Option.isSome(args.visibility)
+                      ? { visibility: args.visibility.value }
+                      : {}),
+                  },
+                  responseMode: "decoded-and-response",
+                })
+                .pipe(Effect.flatMap(printResponse)),
+            ),
+          ),
+        ),
+      ),
+      Command.make("publisher", connection).pipe(
+        Command.withDescription(
+          "Show the organization's permanent publisher DID and the handles its signed packages publish under: its executor.community handle and, once claimed, its custom domain (customHandle). To publish as @<domain>/<name>, serve did as text/plain at https://<domain><verificationPath>, then run executor apps publisher claim --domain <domain>",
+        ),
+        Command.withHandler((args) =>
+          withHost(args.host, (host) =>
+            manage(host, args.organization, (api, tenant) =>
+              api
+                .publisher({ params: tenant, responseMode: "decoded-and-response" })
+                .pipe(Effect.flatMap(printResponse)),
+            ),
+          ),
+        ),
+        Command.withSubcommands([
+          Command.make("claim", { ...connection, domain }).pipe(
+            Command.withDescription(
+              "Claim a domain as the organization's custom publisher handle. The host fetches https://<domain>/.well-known/atproto-did now and claims the domain only if it serves the organization's DID; a refusal names the DID to serve, and says when the domain already serves another DID, such as a Bluesky handle's, so a subdomain is needed. Organization admins only",
+            ),
+            Command.withHandler((args) =>
+              withHost(args.host, (host) =>
+                manage(host, args.organization, (api, tenant) =>
+                  api
+                    .claimPublisherDomain({
+                      params: tenant,
+                      payload: { domain: args.domain },
+                      responseMode: "decoded-and-response",
+                    })
+                    .pipe(
+                      Effect.catchTag("PackageRegistryError", (error) =>
+                        Effect.fail(
+                          new DomainClaimRefused({
+                            domain: args.domain.trim().toLowerCase(),
+                            reason: error.reason,
+                            message: error.message,
+                            ...(error.expectedDid === undefined
+                              ? {}
+                              : { expectedDid: error.expectedDid }),
+                            ...(error.actualDid === undefined
+                              ? {}
+                              : { actualDid: error.actualDid }),
+                          }),
+                        ),
+                      ),
+                      Effect.flatMap(printResponse),
+                    ),
+                ),
+              ),
+            ),
+          ),
+          Command.make("unclaim", connection).pipe(
+            Command.withDescription(
+              "Remove the organization's custom domain. Nothing new publishes under it, and versions already published stay under the organization's DID. Organization admins only",
+            ),
+            Command.withHandler((args) =>
+              withHost(args.host, (host) =>
+                manage(host, args.organization, (api, tenant) =>
+                  api
+                    .removePublisherDomain({
+                      params: tenant,
+                      responseMode: "decoded-and-response",
+                    })
+                    .pipe(Effect.flatMap(printResponse)),
+                ),
+              ),
+            ),
+          ),
+        ]),
+      ),
       Command.make("credential", {
+        host: targetFlags,
         action: Argument.Literals("action", ["get", "store", "erase"]).pipe(
           Argument.withDescription(
             "Operation Git passes to the helper. get supplies the signed-in session for the remote's Git paths, including remotes on another origin than the host you signed in to; store and erase are ignored",
@@ -960,7 +1221,7 @@ export const appsCommand = <E = never, R = never>(
         Command.withDescription(
           "Git credential helper; set credential.useHttpPath=true, after an empty credential.helper so other helpers do not keep its short-lived tokens",
         ),
-        Command.withHandler(({ action }) =>
+        Command.withHandler(({ action, host }) =>
           Effect.gen(function* () {
             if (action !== "get") return;
             const stdio = yield* Stdio.Stdio;
@@ -973,15 +1234,18 @@ export const appsCommand = <E = never, R = never>(
             );
             const origin = `${fields.get("protocol")}://${fields.get("host")}`;
             if (!Schema.is(RegistryOrigin)(origin)) return;
-            const found = yield* gitSession(origin).pipe(
-              Effect.catch((error) => {
-                const failure = describeAppFailure(error);
-                return Console.error(
-                  failure === undefined
-                    ? "Executor could not supply a Git credential for this remote."
-                    : renderAppFailure(failure),
-                ).pipe(Effect.as(Option.none()));
-              }),
+            const found = yield* gitSession(origin, host.origin, host.profile).pipe(
+              Effect.catch((error) =>
+                describeAppFailure(error).pipe(
+                  Effect.flatMap((failure) =>
+                    Console.error(
+                      failure === undefined
+                        ? "Executor could not supply a Git credential for this remote."
+                        : renderAppFailure(failure),
+                    ).pipe(Effect.as(Option.none())),
+                  ),
+                ),
+              ),
             );
             if (Option.isNone(found)) return;
             const session = Redacted.value(found.value);

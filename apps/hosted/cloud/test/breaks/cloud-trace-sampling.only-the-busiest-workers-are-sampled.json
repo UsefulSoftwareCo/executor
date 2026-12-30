@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Sampling by default keeps 1% of the traces of every Worker, and AppCompiler, with about 1,800 requests and 77 memory kills a day, is left with almost none."
+}

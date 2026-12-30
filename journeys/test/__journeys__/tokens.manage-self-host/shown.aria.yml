@@ -1,0 +1,8 @@
+- dialog "Save your token":
+  - heading "Save your token" [level=2]
+  - paragraph: Copy this token now. You cannot view it again after closing this dialog.
+  - textbox "New token": exp_<key>
+  - button "Show key"
+  - button "Done"
+  - button "Copy token"
+  - button "Close"

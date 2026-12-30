@@ -1,16 +1,32 @@
+import { settles } from "@executor-js/ui/hooks/settle";
 import { hydrated } from "@executor-js/ui/contracts/http";
 import { acknowledge, acknowledgedQuery } from "@executor-js/ui/contracts/mutations";
-import { Data, Effect } from "effect";
-import { Atom, type AtomRegistry } from "effect/reactivity";
+import { Data, Effect, Equal, Option } from "effect";
+import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
 import { withCheckedApps } from "@executor-js/ui/contracts/dashboard";
 import type { AccountHealth, AccountId, AccountScope, AppId, VersionId } from "@executor-js/sdk";
 import { DashboardClient, overviewAtom } from "./api.ts";
+import type { DashboardOverview } from "@executor-js/local-server/contracts";
 import { refreshAppDiscovery } from "./app-discovery.ts";
 
-const followInventory = <A>(source: Atom.Atom<A>) =>
+const inventoryFor = (data: DashboardOverview, app: AppId) => ({
+  user: data.links.filter((link) => link.app === app),
+  app: data.appLinks.filter((link) => link.app === app),
+  accounts: data.accounts,
+});
+
+const followInventory = <A>(app: AppId, source: Atom.Atom<A>) =>
   Atom.readable(
     (get) => {
-      get.subscribe(overviewAtom, () => get.refresh(source));
+      let inventory = Option.map(AsyncResult.value(get.registry.get(overviewAtom)), (data) =>
+        inventoryFor(data, app),
+      );
+      get.subscribe(overviewAtom, (result) => {
+        const next = Option.map(AsyncResult.value(result), (data) => inventoryFor(data, app));
+        if (Equal.equals(inventory, next)) return;
+        inventory = next;
+        get.refresh(source);
+      });
       return get(source);
     },
     (refresh) => refresh(source),
@@ -18,17 +34,19 @@ const followInventory = <A>(source: Atom.Atom<A>) =>
 
 const appLinks = Atom.family((app: AppId) =>
   DashboardClient.query("dashboard", "appList", hydrated({ params: { app } })).pipe(
+    settles,
     acknowledgedQuery,
   ),
 );
 const userLinks = Atom.family((app: AppId) =>
   DashboardClient.query("dashboard", "userList", hydrated({ params: { app } })).pipe(
+    settles,
     acknowledgedQuery,
   ),
 );
 const lists = { app: appLinks, user: userLinks };
-export const appLinksAtom = Atom.family((app: AppId) => followInventory(appLinks(app)));
-export const userLinksAtom = Atom.family((app: AppId) => followInventory(userLinks(app)));
+export const appLinksAtom = Atom.family((app: AppId) => followInventory(app, appLinks(app)));
+export const userLinksAtom = Atom.family((app: AppId) => followInventory(app, userLinks(app)));
 
 class RequirementKey extends Data.Class<{
   readonly app: AppId;
@@ -40,17 +58,17 @@ const appChoices = Atom.family((key: RequirementKey) =>
     "dashboard",
     "appGet",
     hydrated({ params: { app: key.app, requirement: key.requirement } }),
-  ).pipe(acknowledgedQuery),
+  ).pipe(settles, acknowledgedQuery),
 );
 const userChoices = Atom.family((key: RequirementKey) =>
   DashboardClient.query(
     "dashboard",
     "userGet",
     hydrated({ params: { app: key.app, requirement: key.requirement } }),
-  ).pipe(acknowledgedQuery),
+  ).pipe(settles, acknowledgedQuery),
 );
 const choices = (key: RequirementKey) => (key.scope === "app" ? appChoices(key) : userChoices(key));
-const liveChoices = Atom.family((key: RequirementKey) => followInventory(choices(key)));
+const liveChoices = Atom.family((key: RequirementKey) => followInventory(key.app, choices(key)));
 export const requirementChoicesAtom = (key: ConstructorParameters<typeof RequirementKey>[0]) =>
   liveChoices(new RequirementKey({ app: key.app, scope: key.scope, requirement: key.requirement }));
 

@@ -1,0 +1,35 @@
+$ executor login
+stdout:
+  {
+    "error": {
+      "code": "LoginFailed",
+      "message": "Sign-in was cancelled or denied in the browser. Run executor login to try again.",
+      "details": {
+        "reason": "denied"
+      }
+    }
+  }
+stderr:
+  
+  To sign in, open http://<loopback>/device?user_code=<user-code>
+  and check that it shows the code <user-code>
+  
+  Waiting for approval...
+  Error: Sign-in was cancelled or denied in the browser. Run executor login to try again.
+  Code: LoginFailed
+exit 1
+
+$ executor apps list
+stdout:
+  {
+    "error": {
+      "code": "NotSignedIn",
+      "status": 401,
+      "message": "Not signed in to this host for app commands. Run executor login, which signs in to hosted Executor and makes later commands use it, or executor login --host <origin> for another host. A self-hosted Executor from before app commands used that sign-in refuses it: update the host. Commands use --host, then EXECUTOR_HOST, then the host you signed in to last, then the local background Executor; for a local server at --host, set EXECUTOR_API_KEY to its API key."
+    }
+  }
+stderr:
+  Error: Not signed in to this host for app commands. Run executor login, which signs in to hosted Executor and makes later commands use it, or executor login --host <origin> for another host. A self-hosted Executor from before app commands used that sign-in refuses it: update the host. Commands use --host, then EXECUTOR_HOST, then the host you signed in to last, then the local background Executor; for a local server at --host, set EXECUTOR_API_KEY to its API key.
+  Code: NotSignedIn (HTTP 401)
+exit 1
+

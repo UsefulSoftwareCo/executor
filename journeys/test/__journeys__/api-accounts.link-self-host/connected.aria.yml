@@ -1,0 +1,81 @@
+- link "Skip to content":
+  - /url: "#main"
+- complementary:
+  - link "executor":
+    - /url: /org/executor/apps
+  - navigation "Main navigation":
+    - link "Apps":
+      - /url: /org/executor/apps
+    - link "Connections":
+      - /url: /org/executor/connect
+    - link "Accounts":
+      - /url: /org/executor/accounts
+    - link "Approvals":
+      - /url: /org/executor/approvals
+    - link "Groups":
+      - /url: /org/executor/groups
+    - link "Activity":
+      - /url: /org/executor/activity
+    - link "Settings":
+      - /url: /org/executor/organization
+  - link "Docs":
+    - /url: https://executor.sh/docs/
+  - link "Feedback":
+    - /url: https://github.com/UsefulSoftwareCo/executor/issues
+  - link "Star on GitHub":
+    - /url: https://github.com/UsefulSoftwareCo/executor
+  - 'button "Organization: Lab"': Lab
+  - 'button "Account: Lab Administrator"': Lab Administrator
+- main:
+  - link "Back to apps":
+    - /url: /org/executor/apps
+    - text: Apps
+  - heading "Ledger overview" [level=1]:
+    - link "Ledger overview":
+      - /url: /org/executor/apps/<id:1>
+      - text: Ledger
+  - button "Publish" [disabled]
+  - navigation "App navigation":
+    - link "Overview":
+      - /url: /org/executor/apps/<id:1>?view=overview
+    - link "Accounts":
+      - /url: /org/executor/apps/<id:1>?view=accounts
+    - link "Tools":
+      - /url: /org/executor/apps/<id:1>?view=tools
+    - link "Skills":
+      - /url: /org/executor/apps/<id:1>?view=skills
+    - link "Workflows":
+      - /url: /org/executor/apps/<id:1>?view=workflows
+    - link "Schedules":
+      - /url: /org/executor/apps/<id:1>?view=schedules
+    - link "Webhooks":
+      - /url: /org/executor/apps/<id:1>?view=webhooks
+    - link "Source":
+      - /url: /org/executor/apps/<id:1>?view=source
+    - link "Versions":
+      - /url: /org/executor/apps/<id:1>?view=versions
+    - link "Settings":
+      - /url: /org/executor/apps/<id:1>?view=settings
+  - region "App accounts":
+    - heading "App accounts" [level=2]
+    - paragraph: Linked for everyone
+    - heading "No app accounts" [level=3]
+    - paragraph:
+      - text: One account linked for everyone, such as a team API key. Callers, schedules and webhooks all use it, and the app reads it as
+      - code: ctx.app.accounts
+      - text: .
+    - button "Copy prompt to add an app account": Copy prompt
+  - region "Your accounts":
+    - heading "Your accounts" [level=2]
+    - paragraph: Linked for you
+    - region "Notebook service":
+      - paragraph: Notebook service
+      - paragraph: The app uses this account when you use it.
+      - radiogroup "Notebook service account":
+        - list "Notebook service accounts":
+          - listitem:
+            - radio "Default" [checked]
+            - text: Default Working
+            - time: <time>
+            - button "Manage Default"
+      - button "Connect new account"

@@ -1,7 +1,6 @@
 import type { AuthContext } from "@better-auth/core";
 import type { BetterAuthPlugin } from "better-auth";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
-import { runAuth, sessionGrantResource } from "@executor-js/mcp-auth/oauth";
 import { Option, Schema } from "effect";
 import {
   OrganizationDetailsUpdate,
@@ -9,6 +8,7 @@ import {
   OrganizationRole,
   OrganizationSlug,
 } from "../contracts/organization.ts";
+import { outsideOrganization, pinnedOrganization } from "./session-organization.ts";
 
 const Target = Schema.Struct({
   organizationId: OrganizationId,
@@ -32,6 +32,9 @@ const InviteMember = Schema.Struct({
   role: Schema.Literals(["admin", "member"]),
 });
 const Membership = Schema.Struct({ role: OrganizationRole });
+const Removal = Schema.Struct({ ...Target.fields, memberIdOrEmail: Schema.NonEmptyString });
+const NamedPerson = Schema.Struct({ userId: Schema.NonEmptyString });
+const HeldMembership = Schema.Struct({ id: Schema.NonEmptyString, role: OrganizationRole });
 const StoredInvitation = Schema.Struct({
   role: InviteMember.fields.role,
   status: Schema.String,
@@ -76,29 +79,51 @@ const SentInvitation = Schema.Struct({
 
 type HookContext = Parameters<Parameters<typeof createAuthMiddleware>[0]>[0];
 
-const pinnedOrganization = async (context: HookContext) => {
-  const session = await getSessionFromCtx(context);
-  if (session === null) return undefined;
-  return Option.getOrUndefined(
-    await runAuth(sessionGrantResource(context.context.adapter, session.session.id)),
+const strongestMembership = async (context: HookContext) => {
+  const { organizationId, memberIdOrEmail } = Schema.decodeUnknownSync(Removal)(context.body);
+  const adapter = context.context.adapter;
+  const named = Schema.decodeUnknownOption(NamedPerson)(
+    memberIdOrEmail.includes("@")
+      ? await adapter
+          .findOne<{ id: string }>({
+            model: "user",
+            where: [{ field: "email", value: memberIdOrEmail.toLowerCase() }],
+            select: ["id"],
+          })
+          .then((user) => user && { userId: user.id })
+      : await adapter.findOne({
+          model: "member",
+          where: [
+            { field: "id", value: memberIdOrEmail },
+            { field: "organizationId", value: organizationId },
+          ],
+        }),
   );
+  if (Option.isNone(named)) return undefined;
+  const held = Schema.decodeUnknownOption(Schema.Array(HeldMembership))(
+    await adapter.findMany({
+      model: "member",
+      where: [
+        { field: "userId", value: named.value.userId },
+        { field: "organizationId", value: organizationId },
+      ],
+    }),
+  );
+  if (Option.isNone(held)) return undefined;
+  return (["owner", "admin", "member"] as const)
+    .flatMap((role) => held.value.filter((membership) => membership.role === role))
+    .at(0)?.id;
 };
 
 const PinTarget = Schema.Struct({ organizationId: Schema.String });
 const ListedOrganization = Schema.Struct({ id: Schema.String });
-const outsidePin = () =>
-  new APIError("FORBIDDEN", {
-    message:
-      "This window is signed in to one organization from the Executor desktop app, so it can't open or change another.",
-  });
-
 const refuseOutsidePin = async (context: HookContext, pinned: string) => {
   switch (context.path) {
     case "/organization/list":
       return;
     case "/organization/create":
     case "/organization/accept-invitation":
-      throw outsidePin();
+      throw outsideOrganization();
     case "/organization/cancel-invitation": {
       const invitation = Schema.decodeUnknownOption(Invitation)(context.body);
       const row = Option.isNone(invitation)
@@ -109,14 +134,16 @@ const refuseOutsidePin = async (context: HookContext, pinned: string) => {
             select: ["organizationId"],
           });
       const target = Schema.decodeUnknownOption(JoinedMember)(row);
-      if (Option.isNone(target) || target.value.organizationId !== pinned) throw outsidePin();
+      if (Option.isNone(target) || target.value.organizationId !== pinned)
+        throw outsideOrganization();
       return;
     }
     default: {
-      const target = Option.orElse(Schema.decodeUnknownOption(PinTarget)(context.query), () =>
-        Schema.decodeUnknownOption(PinTarget)(context.body),
+      const targets = [context.query, context.body].flatMap((input) =>
+        Option.toArray(Schema.decodeUnknownOption(PinTarget)(input)),
       );
-      if (Option.isNone(target) || target.value.organizationId !== pinned) throw outsidePin();
+      if (targets.length === 0 || targets.some((target) => target.organizationId !== pinned))
+        throw outsideOrganization();
     }
   }
 };
@@ -189,8 +216,13 @@ export const explicitOrganizationAuth = {
                 });
               return { context: { body: invitation.value } };
             }
-            case "/organization/remove-member":
-              return require(Target, context.body);
+            case "/organization/remove-member": {
+              require(Removal, context.body);
+              const strongest = await strongestMembership(context);
+              return strongest === undefined
+                ? undefined
+                : { context: { body: { ...context.body, memberIdOrEmail: strongest } } };
+            }
             case "/organization/accept-invitation": {
               const invitation = Schema.decodeUnknownOption(Invitation)(context.body);
               if (Option.isNone(invitation))
@@ -209,7 +241,7 @@ export const explicitOrganizationAuth = {
                 throw new APIError("BAD_REQUEST", {
                   message: "This invitation is invalid. Ask an administrator for a new invitation.",
                 });
-              if (stored.value.status === "accepted") {
+              if (stored.value.status === "accepted" || stored.value.status === "pending") {
                 const member = await context.context.adapter.findOne<Record<string, unknown>>({
                   model: "member",
                   where: [
@@ -227,12 +259,22 @@ export const explicitOrganizationAuth = {
                 if (
                   Option.isSome(Schema.decodeUnknownOption(JoinedMember)(member)) &&
                   Option.isSome(organization)
-                )
+                ) {
+                  if (stored.value.status === "pending")
+                    await context.context.adapter.updateMany({
+                      model: "invitation",
+                      where: [
+                        { field: "id", value: invitation.value.invitationId },
+                        { field: "status", value: "pending" },
+                      ],
+                      update: { status: "accepted" },
+                    });
                   return context.json({
-                    invitation: row,
+                    invitation: { ...row, status: "accepted" },
                     member,
                     alreadyMember: { name: organization.value.name },
                   });
+                }
               }
               if (!(await inviterMayInvite(context.context.adapter, stored.value)))
                 throw new APIError("BAD_REQUEST", {
@@ -310,6 +352,14 @@ export const explicitOrganizationAuth = {
             ? Option.map(Schema.decodeUnknownOption(RemovedMember)(returned), (r) => r.member)
             : Schema.decodeUnknownOption(ChangedMember)(returned);
           if (Option.isNone(member) || (!removed && mayInvite(member.value.role))) return;
+          if (removed)
+            await context.context.adapter.deleteMany({
+              model: "member",
+              where: [
+                { field: "organizationId", value: member.value.organizationId },
+                { field: "userId", value: member.value.userId },
+              ],
+            });
           await context.context.adapter.updateMany({
             model: "invitation",
             where: [

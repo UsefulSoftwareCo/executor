@@ -142,9 +142,8 @@ no autocapture, no session replay and no exception capture. The pages are
 static, so no product cookie and no authorization header exists to leak.
 
 The key is never in this repository. `blume.config.ts` reads
-`PUBLIC_POSTHOG_KEY`, `PUBLIC_POSTHOG_PATH`, `PUBLIC_POSTHOG_HOST`,
-`PUBLIC_EXECUTOR_ENVIRONMENT` and `PUBLIC_EXECUTOR_RELEASE` from the build
-environment. `apps/hosted/cloud/src/main.ts` binds them onto the Site build
+`PUBLIC_POSTHOG_KEY`, `PUBLIC_POSTHOG_PATH`, `PUBLIC_POSTHOG_HOST` and
+`PUBLIC_EXECUTOR_ENVIRONMENT` from the build environment. `apps/hosted/cloud/src/main.ts` binds them onto the Site build
 command from the PostHog stack outputs, and that command runs
 `hosted:cloud:site:build`, so the documentation build inherits the same values
 as the marketing build. Without `PUBLIC_POSTHOG_KEY` the config emits no

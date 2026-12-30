@@ -1,10 +1,14 @@
 import { useSyncExternalStore } from "react";
+import { useSettling } from "./settle.ts";
 
 const unchanging = () => () => {};
 
-export const useHydrated = () =>
-  useSyncExternalStore(
+export const useHydrated = () => {
+  const hydrated = useSyncExternalStore(
     unchanging,
     () => true,
     () => false,
   );
+  useSettling(!hydrated);
+  return hydrated;
+};

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A link that lives one millisecond longer is still accepted at exactly five minutes."
+}

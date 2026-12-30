@@ -1,0 +1,4 @@
+{
+  "fails": "chosen",
+  "why": "If the sign-in drops the approval mode the person chose, a call that needs approval is answered somewhere they never picked."
+}

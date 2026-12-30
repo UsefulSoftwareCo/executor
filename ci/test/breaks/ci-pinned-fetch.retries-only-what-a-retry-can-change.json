@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A download that also retries a 404 or another refusal asks the release host again for an answer that cannot change, and a machine waits through every attempt before it says the pin names a missing release."
+}

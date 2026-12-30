@@ -315,7 +315,6 @@ export function SchemaSection({
             ) : shapes.length > 0 ? (
               <ol className="divide-y">
                 {shapes.map((shape, i) => (
-                  // oxlint-disable-next-line react/no-array-index-key -- shapes have no identity beyond order
                   <li key={i} className="py-3.5 first:pt-0 last:pb-0">
                     <p className="mb-2.5 text-[11px] font-medium text-muted-foreground uppercase">
                       Option {i + 1} of {shapes.length}

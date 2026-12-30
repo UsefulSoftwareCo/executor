@@ -1,3 +1,4 @@
+import { CornerSessionMenu } from "../components/auth.tsx";
 import { EmptyState } from "@executor-js/ui/dashboard/empty-state";
 import { reportBrowserUsage } from "../../contracts/product-analytics.ts";
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
@@ -30,6 +31,7 @@ import {
 import { organizationsAtom, type OrganizationSummary } from "../../contracts/organization.ts";
 import { useResourceOrigins } from "../resource-origin.ts";
 import { useGrantChoices } from "../components/grant-choices.tsx";
+import { useSettled } from "@executor-js/ui/hooks/settle";
 
 export const deviceSearch = (search: Record<string, unknown>) => ({
   user_code: typeof search.user_code === "string" ? search.user_code : "",
@@ -176,7 +178,7 @@ function DeviceDecision({
   readonly organizations: readonly OrganizationSummary[];
   readonly onDecided: (decision: "approved" | "denied") => void;
 }) {
-  const decide = useAtomSet(deviceDecisionAtom, { mode: "promiseExit" });
+  const decide = useSettled(useAtomSet(deviceDecisionAtom, { mode: "promiseExit" }));
   const state = useAtomValue(deviceDecisionAtom);
   const [error, setError] = useState<string | null>(null);
   const choices = useGrantChoices({ target, organizations, disabled: state.waiting });
@@ -236,6 +238,7 @@ function DeviceDecision({
         connectDisabled={!choices.ready}
         waiting={state.waiting}
       />
+      <CornerSessionMenu consent disabled={state.waiting} />
     </McpConsentLayout>
   );
 }

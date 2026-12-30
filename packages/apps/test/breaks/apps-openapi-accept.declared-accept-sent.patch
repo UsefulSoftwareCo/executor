@@ -1,0 +1,10 @@
+diff --git a/packages/apps/src/implementation/openapi-request.ts b/packages/apps/src/implementation/openapi-request.ts
+--- a/packages/apps/src/implementation/openapi-request.ts
++++ b/packages/apps/src/implementation/openapi-request.ts
+@@ -305,5 +305,5 @@
+               const value = group === undefined ? undefined : object(group)[p.name];
+               if (p.in === "header" && p.name.toLowerCase() === "accept") {
+-                if (value !== undefined && value !== "") accept = scalar(value);
++                if (value !== undefined && value !== "") void scalar(value);
+                 return false;
+               }

@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/tool-search-store.ts b/packages/sdk/src/implementation/tool-search-store.ts
+--- a/packages/sdk/src/implementation/tool-search-store.ts
++++ b/packages/sdk/src/implementation/tool-search-store.ts
+@@ -400,7 +400,7 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
+               own as materialized (
+                 select held.id, held.words
+                 from (${held}) held
+-                where coalesce(held.words && string_to_array(${terms}::text, ' '), false)),
++                where held.words && string_to_array(${terms}::text, ' ')),
+               labelled as materialized (
+                 select t.ordinal from t
+                 where string_to_array(t.labels, ' ') && string_to_array(${terms}::text, ' ')),

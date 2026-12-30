@@ -1,0 +1,4 @@
+{
+  "fails": "first-page",
+  "why": "Local's first page holds 60 calls, so 55 calls fit on it and none is left for Load more."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With executor/exportable-schema-pattern off, lint passes code it exists to refuse: a pattern without the u flag is dropped from JSON Schema and OpenAPI documents."
+}

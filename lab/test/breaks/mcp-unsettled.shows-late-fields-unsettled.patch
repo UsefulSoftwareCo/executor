@@ -1,0 +1,12 @@
+diff --git a/lab/src/implementation/agent.ts b/lab/src/implementation/agent.ts
+--- a/lab/src/implementation/agent.ts
++++ b/lab/src/implementation/agent.ts
+@@ -65,7 +65,7 @@
+       ? Object.fromEntries(
+           Object.entries(value).map(([key, item]) => [
+             key,
+-            key === field ? "<unsettled>" : withUnsettled(item, field),
++            key === field ? "<unsettled>" : item,
+           ]),
+         )
+       : value;

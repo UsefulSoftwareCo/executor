@@ -1,0 +1,12 @@
+diff --git a/packages/apps/src/implementation/openapi-compile.ts b/packages/apps/src/implementation/openapi-compile.ts
+--- a/packages/apps/src/implementation/openapi-compile.ts
++++ b/packages/apps/src/implementation/openapi-compile.ts
+@@ -367,7 +367,7 @@
+   const notHeld = declared.filter((name) => !held.has(name));
+   const names = new Set(declared);
+   for (const name of routeNames)
+-    if (!names.has(name))
++    if (!names.has(name) && notHeld.length === 0)
+       fail(
+         "operation_path",
+         `The path uses {${name}}, but the operation declares no path parameter named ${name}.${

@@ -1,0 +1,13 @@
+diff --git a/ci/src/contracts/scoreboard.ts b/ci/src/contracts/scoreboard.ts
+index 79b1a66b0d..c6af8beb35 100644
+--- a/ci/src/contracts/scoreboard.ts
++++ b/ci/src/contracts/scoreboard.ts
+@@ -261,7 +261,7 @@ export const trendOf = (requirement: DurationRequirementId, samples: ReadonlyArr
+ };
+ 
+ const observationKey = (observation: Observation) =>
+-  `${observation.check}\u0000${observation.input}`;
++  observation.check;
+ 
+ export const flakyEventsOf = (
+   observations: ReadonlyArray<Observation>,

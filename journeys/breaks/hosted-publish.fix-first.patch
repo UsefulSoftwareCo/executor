@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/publish-app.tsx b/packages/ui/src/implementation/dashboard/publish-app.tsx
+index bf650ad..c9249f9 100644
+--- a/packages/ui/src/implementation/dashboard/publish-app.tsx
++++ b/packages/ui/src/implementation/dashboard/publish-app.tsx
+@@ -56,7 +56,7 @@ function publicationRepair(issue: PublicationIssue, suggestedName: string | null
+       };
+     case "missing-name":
+       return {
+-        title: "Add a package name",
++        title: "Check the package details",
+         detail: "package.json does not contain a name.",
+         rename: true,
+         task: nameTask(issue.reason, suggestedName),

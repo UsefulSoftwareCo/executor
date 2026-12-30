@@ -1,0 +1,11 @@
+--- a/packages/sdk/src/implementation/ascii-json.ts
++++ b/packages/sdk/src/implementation/ascii-json.ts
+@@ -25,7 +25,7 @@
+ const mostWideUnits = (messageBytes - messageHeaderBytes) / 2;
+ 
+ export const smallestJson = (text: string) => {
+-  if (text.length > mostWideUnits || !beyondOneByte.test(text)) return text;
++  if (!beyondOneByte.test(text)) return text;
+   const most = text.length / 5;
+   let wide = 0;
+   for (let at = 0; at < text.length; at++)

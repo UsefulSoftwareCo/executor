@@ -14,6 +14,7 @@ import {
 } from "../../contracts/desktop.ts";
 import { cn } from "../lib/utils.ts";
 import { useDesktopHost } from "./desktop-app.tsx";
+import { useSettled } from "../hooks/settle.ts";
 
 const markColors = ["#4b5bd6", "#2c8a63", "#8a4bd6", "#c2372f", "#c27a1f", "#1f7ac2"];
 const markColor = (name: string) =>
@@ -82,7 +83,7 @@ function DesktopAccountButton({
   readonly onSettings: (() => void) | undefined;
 }) {
   const result = useAtomValue(desktopAccountAtom);
-  const openMenu = useAtomSet(desktopAccountMenuAtom, { mode: "promiseExit" });
+  const openMenu = useSettled(useAtomSet(desktopAccountMenuAtom, { mode: "promiseExit" }));
   const [failed, setFailed] = useState(false);
   const value = AsyncResult.value(result);
   if (Option.isNone(value)) return AsyncResult.isFailure(result) ? fallback : <PillSkeleton />;

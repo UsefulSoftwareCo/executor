@@ -37,24 +37,22 @@ export const socialCallbackOrigin = (hosts: CloudHosts) =>
     onSome: (roles) => roles.edge,
   });
 
+const configuredOAuthProxy = Config.all({
+  productionUrl: Config.String("OAUTH_PROXY_PRODUCTION_URL").pipe(Config.option),
+  secret: Config.Redacted("OAUTH_PROXY_SECRET").pipe(Config.option),
+}).pipe(Effect.flatMap(Schema.decodeUnknownEffect(OAuthProxySettings)), Effect.map(Option.all));
+
+const emulatedSignInsSkipTheProxy: Effect.Success<typeof configuredOAuthProxy> = Option.none();
+
 export const cloudOAuthProxy = Effect.gen(function* () {
-  const emulators = yield* cloudEmulators;
-  const names = Option.isSome(emulators)
-    ? {
-        productionUrl: "EXECUTOR_EMULATED_OAUTH_PROXY_PRODUCTION_URL",
-        secret: "EXECUTOR_EMULATED_OAUTH_PROXY_SECRET",
-      }
-    : { productionUrl: "OAUTH_PROXY_PRODUCTION_URL", secret: "OAUTH_PROXY_SECRET" };
-  const settings = yield* Config.all({
-    productionUrl: Config.String(names.productionUrl).pipe(Config.option),
-    secret: Config.Redacted(names.secret).pipe(Config.option),
-  }).pipe(Effect.flatMap(Schema.decodeUnknownEffect(OAuthProxySettings)), Effect.map(Option.all));
-  return { names, settings };
+  return Option.isSome(yield* cloudEmulators)
+    ? emulatedSignInsSkipTheProxy
+    : yield* configuredOAuthProxy;
 });
 
 export const cloudAccountSignIns = Effect.gen(function* () {
   const hosts = yield* cloudHosts;
-  const { settings } = yield* cloudOAuthProxy;
+  const settings = yield* cloudOAuthProxy;
   const production = Option.filter(
     Option.map(settings, (proxy) => proxy.productionUrl),
     (url) => url !== socialCallbackOrigin(hosts),
@@ -89,5 +87,5 @@ export const cloudAccountRedirectUri = Effect.gen(function* () {
 
 export const isOAuthProxyProduction = (
   hosts: CloudHosts,
-  proxy: Effect.Success<typeof cloudOAuthProxy>["settings"],
+  proxy: Effect.Success<typeof cloudOAuthProxy>,
 ) => Option.exists(proxy, (settings) => settings.productionUrl === socialCallbackOrigin(hosts));

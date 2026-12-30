@@ -21,17 +21,22 @@ import {
   Semaphore,
 } from "effect";
 import type { DesktopAccount } from "../../../../../packages/apps/src/contracts/desktop.ts";
+import executorMark from "../../../web/public/favicon.png";
 import { writeAtomically } from "../../../server/src/implementation/atomic-file.ts";
 import { desktopChannels } from "../contracts/bridge-channels.ts";
-import { DesktopUnavailable, type MenuAnchor } from "../contracts/installed-apps.ts";
-import { AccountPreferences, preferencesFileName, serverOfAccount } from "../contracts/servers.ts";
+import { AccountKey, DesktopUnavailable, type MenuAnchor } from "../contracts/installed-apps.ts";
+import {
+  AccountPreferences,
+  preferencesFileName,
+  serverOfAccount,
+  type SignInExpectation,
+} from "../contracts/servers.ts";
 import {
   type HostedServers,
   hostOf,
   plainHttpWarning,
   plainStorageWarning,
   serverOrigin,
-  type SignInExpectation,
   type SignInOutcome,
 } from "./hosted-servers.ts";
 import type { InstalledApps } from "./installed-apps.ts";
@@ -54,7 +59,7 @@ const localAccount = "local";
 const prewarmLimit = 3;
 const MenuChoice = Schema.Struct({
   action: Schema.String.check(Schema.isMaxLength(32)),
-  account: Schema.NullOr(Schema.String.check(Schema.isMaxLength(300))),
+  account: Schema.NullOr(AccountKey),
 });
 const PreferencesJson = Schema.fromJsonString(AccountPreferences);
 const background = () => (nativeTheme.shouldUseDarkColors ? "#0a0a0a" : "#ffffff");
@@ -338,6 +343,7 @@ export const makeAccounts = (options: {
         if (entry !== undefined) return waitingPage(entry.host);
       }
       return welcomePage({
+        executorMark,
         message: welcomeMessage,
         note: hosted.plainStorage ? plainStorageWarning : undefined,
         local: !local.running(),
@@ -493,13 +499,13 @@ export const makeAccounts = (options: {
       showLocal(currentWindow());
     };
 
-    const prompt = (shown: Prompt) =>
-      Effect.callback<boolean>((resume) => {
+    const showPrompt = (shown: Prompt) =>
+      Effect.callback<ReturnType<typeof pageAction>>((resume) => {
         if (prompting !== undefined && !prompting.isDestroyed()) prompting.destroy();
         const parent = currentWindow();
         const window = new BrowserWindow({
           width: 420,
-          height: 250,
+          height: shown.choices === undefined ? 280 : 400,
           useContentSize: true,
           resizable: false,
           minimizable: false,
@@ -519,12 +525,12 @@ export const makeAccounts = (options: {
         });
         prompting = window;
         let answered = false;
-        const answer = (accepted: boolean) => {
+        const answer = (choice: ReturnType<typeof pageAction>) => {
           if (answered) return;
           answered = true;
           if (prompting === window) prompting = undefined;
           if (!window.isDestroyed()) window.destroy();
-          resume(Effect.succeed(accepted));
+          resume(Effect.succeed(choice));
         };
         window.on("page-title-updated", (event) => event.preventDefault());
         window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
@@ -532,12 +538,20 @@ export const makeAccounts = (options: {
         window.once("ready-to-show", () => reveal(window));
         window.webContents.on("will-navigate", (event, url) => {
           event.preventDefault();
-          answer(pageAction(promptScheme, url)?.action === "accept");
+          answer(pageAction(promptScheme, url));
         });
-        window.once("closed", () => answer(false));
+        window.once("closed", () => answer(undefined));
         void window.loadURL(promptPage(shown)).catch(() => undefined);
-        return Effect.sync(() => answer(false));
+        return Effect.sync(() => answer(undefined));
       });
+
+    const prompt = (shown: Prompt) =>
+      showPrompt(shown).pipe(Effect.map((choice) => choice?.action === "accept"));
+
+    const chooseAccount = (shown: Prompt) =>
+      showPrompt(shown).pipe(
+        Effect.map((choice) => (choice?.action === "choose" ? choice.params.get("account") : null)),
+      );
 
     const localEntry = (): MenuAccount => ({
       id: installedApps.localServer() ?? localAccount,
@@ -564,13 +578,7 @@ export const makeAccounts = (options: {
       });
 
     const menuAccounts = (): ReadonlyArray<MenuAccount> => [
-      ...hosted.views().map((view): MenuAccount => ({
-        id: view.id,
-        kind: view.kind,
-        team: view.team,
-        host: view.host,
-        state: view.state,
-      })),
+      ...hosted.views(),
       ...(local.running() ? [localEntry()] : []),
     ];
 
@@ -586,17 +594,17 @@ export const makeAccounts = (options: {
       readonly finish: (chosen: "settings" | null) => void;
     }
     let menu: OpenMenu | undefined;
-    const menuWidth = 264;
+    const menuWidth = 300;
     const menuGap = 6;
 
     const menuOf = (open: OpenMenu): AccountMenu | undefined => {
-      const current = ownAccount(open.server);
+      const accounts = menuAccounts();
+      const current = accounts.find((entry) => entry.id === open.server);
       if (current === undefined) return undefined;
       return {
         view: open.view,
         current,
-        email: hosted.accountOf(open.server)?.email,
-        accounts: menuAccounts(),
+        accounts,
         local: local.running(),
         settings: open.settings,
       };
@@ -672,7 +680,7 @@ export const makeAccounts = (options: {
           title: `Sign out of ${view.team}?`,
           body: [
             {
-              text: `Your installed ${view.team} apps stay on this computer. They'll ask you to sign in again when you open them.`,
+              text: `Your apps for ${view.email} stay on this computer. They'll ask you to sign in again when you open them.`,
             },
           ],
           app: view.team,
@@ -697,7 +705,7 @@ export const makeAccounts = (options: {
           title: `Remove ${view.team} from this computer?`,
           body: [
             {
-              text: `This signs out${apps.length > 0 ? `, uninstalls ${listNames(apps)} from this computer` : ""} and clears ${view.team}'s saved data and permissions here. Nothing changes on ${view.host}; the apps stay in your team.`,
+              text: `This signs out ${view.email}${apps.length > 0 ? `, uninstalls ${listNames(apps)} from this computer` : ""} and clears this account's saved data and permissions here. Nothing changes on ${view.host}; the apps stay in your team.`,
             },
           ],
           app: view.team,
@@ -989,6 +997,7 @@ export const makeAccounts = (options: {
       showCurrent,
       push,
       prompt,
+      chooseAccount,
       signInForLink: waitForSignIn,
       signInAgain,
       askToRunLocally,

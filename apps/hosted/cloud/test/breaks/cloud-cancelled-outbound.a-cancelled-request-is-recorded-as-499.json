@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An interrupted handler is traced as a 503 error, so requests an app cancelled look like a failing service."
+}

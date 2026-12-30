@@ -1,0 +1,4 @@
+{
+  "fails": "returned",
+  "why": "If finishing an OAuth sign-in saves the account but never completes the connection, the API started reports the sign-in pending forever and the app never gets the account."
+}

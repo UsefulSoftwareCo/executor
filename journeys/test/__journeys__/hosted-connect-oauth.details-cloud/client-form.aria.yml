@@ -1,0 +1,28 @@
+- main:
+  - region "App accounts":
+    - button "Copy prompt to add an app account": Copy prompt
+- dialog "Connect Vault":
+  - heading "Connect Vault" [level=2]
+  - paragraph: Connect an account for Vault.
+  - paragraph: Executor can’t set up sign-in for Vault automatically. Create an OAuth app there with this redirect URL, then enter its client ID and secret.
+  - text: Redirect URL
+  - code: http://<loopback>/api/oauth/callback
+  - button "Copy redirect URL"
+  - region "OAuth client guide":
+    - paragraph: Register an OAuth application in Vault's developer settings.
+  - text: Client ID
+  - textbox "Client ID"
+  - text: Client secret
+  - textbox "Client secret"
+  - heading "Permissions to add to the OAuth app 1" [level=3]
+  - region "Permissions to add to the OAuth app":
+    - code: read:user
+  - text: Who can use this client
+  - combobox "Who can use this client": Everyone in the organization
+  - paragraph: Registered for the organization before sign-in.
+  - paragraph:
+    - img
+    - text: The app can read your Vault sign-in and send it anywhere. You can ask your agent to limit where it is sent.
+  - group "Connection options":
+    - button "Connect Vault" [disabled]
+  - button "Close"

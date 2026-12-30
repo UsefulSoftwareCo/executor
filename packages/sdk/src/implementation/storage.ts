@@ -15,13 +15,16 @@ import { storageMigrationFailed } from "./storage-migration-error.ts";
 import { makeToolSearchStore } from "./tool-search-store.ts";
 
 const latestVersion = storageSchemas.at(-1)?.version;
+const earlierReleaseStorage = "4.0.17";
+const versionIndex = (version: string) =>
+  storageSchemas.findIndex((entry) => entry.version === version);
 
 export const makeExecutorStorage = (options: { readonly provider: SqlProvider }) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const reactivity = yield* makeReactiveStore({ namespace: "executor" });
     const client = executorDatabase.client(sqlAdapter({ provider: options.provider }));
-    const db = bindOrm(client.orm("4.0.17"), sql, reactivity);
+    const db = bindOrm(client.orm("4.0.21"), sql, reactivity);
     const checkMigration = Effect.gen(function* () {
       const migrator = yield* client.createMigrator;
       const version = yield* migrator.version;
@@ -67,14 +70,19 @@ export const makeExecutorStorage = (options: { readonly provider: SqlProvider })
       Effect.provideService(SqlClient.SqlClient, sql),
       Effect.mapError(() => new StorageError()),
     );
+    const openedByEarlierRelease = Effect.map(version, (current) => {
+      const index = current === undefined ? -1 : versionIndex(current);
+      return index >= 0 && index <= versionIndex(earlierReleaseStorage);
+    });
     return {
-      orm: (_version: "4.0.17") => db,
+      orm: (_version: "4.0.21") => db,
       reactivity,
       toolSearch: makeToolSearchStore(sql),
       checkMigration,
       migrateTables,
       migrate,
       version,
+      openedByEarlierRelease,
     };
   });
 export type ExecutorDatabase = Effect.Success<ReturnType<typeof makeExecutorStorage>>;

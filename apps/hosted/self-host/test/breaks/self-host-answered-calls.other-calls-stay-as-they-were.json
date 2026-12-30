@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a connection without pins is treated as a pinned one, its calls are limited to accounts nobody chose."
+}

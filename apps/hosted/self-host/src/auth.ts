@@ -1,13 +1,24 @@
 import {
+  authRequestTooLarge,
+  isBodyTooLarge,
+  requestBodyLimits,
+  toWebWithin,
+} from "@executor-js/utils/request-body";
+import {
   selfHostAuthOptions,
   selfHostAuthSettings,
   selfHostSsoDiscovery,
 } from "./implementation/auth-options.ts";
 import { selfHostRegistration, selfHostUserHooks } from "./implementation/registration.ts";
+import {
+  SelfHostMemberDeparted,
+  selfHostMemberDeparture,
+} from "./implementation/member-departure.ts";
 import { betterAuth } from "better-auth";
 import { HostedAppSessions, hostedAppSessions } from "@executor-js/hosted-server/app-ui";
 import {
   McpAuthentication,
+  McpOAuthServer,
   mcpBrowserGrantError,
   mcpConnectionStore,
   provisionHostedOAuthResources,
@@ -21,11 +32,12 @@ import {
   sessionPrincipal,
   lookupMembership,
   lookupOrganizationSlug,
-  resolveOrganizationReference,
+  lookupOrganization,
   deleteOrganizationRecords,
   deleteUserRecords,
   grantExpiry,
   authEndpointTemplates,
+  withExactCookies,
 } from "@executor-js/hosted-server";
 import { routeTemplates } from "@executor-js/telemetry";
 import { Context, Effect, Layer, Option, Redacted } from "effect";
@@ -39,9 +51,14 @@ export const selfHostAuth = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const discovery = yield* selfHostSsoDiscovery(settings);
   const base = selfHostAuthOptions(settings, ["x-executor-client-ip"], discovery);
+  const departed = yield* SelfHostMemberDeparted;
   const options = {
     ...base,
-    plugins: [...base.plugins, selfHostRegistration(settings)],
+    plugins: [
+      ...base.plugins,
+      selfHostRegistration(settings),
+      ...(departed === undefined ? [] : [selfHostMemberDeparture(departed)]),
+    ],
     databaseHooks: selfHostUserHooks(settings),
     database,
     secret: Redacted.value(settings.secret),
@@ -66,17 +83,17 @@ export const selfHostAuth = Effect.gen(function* () {
       Effect.tryPromise({
         try: () =>
           auth.api.getSession({
-            headers,
+            headers: withExactCookies(headers),
             query: { disableRefresh: true, disableCookieCache: true },
           }),
         catch: () => new AuthenticationUnavailable(),
       })
-        .pipe(Effect.flatMap(sessionPrincipal))
+        .pipe(Effect.flatMap((session) => sessionPrincipal(session, headers)))
         .pipe(Effect.withSpan("auth.current")),
-    organization: (reference) => resolveOrganizationReference(context.adapter, reference),
+    organization: (reference) => lookupOrganization(context.adapter, reference),
     organizationSlug: (headers, organizationId) =>
       lookupOrganizationSlug(() =>
-        auth.api.getOrganization({ headers, query: { organizationId } }),
+        auth.api.getOrganization({ headers: withExactCookies(headers), query: { organizationId } }),
       ).pipe(Effect.withSpan("auth.organizationSlug")),
     membership: (principal, organizationId) =>
       lookupMembership(context.adapter, principal, organizationId).pipe(
@@ -89,10 +106,10 @@ export const selfHostAuth = Effect.gen(function* () {
     removeUser: (user) =>
       deleteUserRecords(context.adapter, user).pipe(Effect.withSpan("auth.removeUser")),
   });
-  const mcpIdentity = Layer.succeed(McpAuthentication, {
+  const mcpAuthentication = Layer.succeed(McpAuthentication, {
     ...origins,
-    authenticate: (headers, mode, organization) =>
-      mcpBearerAccess(origins, { headers, mode, organization }).pipe(
+    authenticate: (headers, named, organization) =>
+      mcpBearerAccess(origins, { headers, ...named, organization }).pipe(
         Effect.provideService(SqlClient.SqlClient, sql),
         Effect.tap(({ access, userId }) =>
           Effect.annotateCurrentSpan(callerSpanAttributes(access.organization, userId)),
@@ -101,11 +118,14 @@ export const selfHostAuth = Effect.gen(function* () {
       ),
     browserGrant: (headers, id) =>
       Effect.tryPromise({
-        try: () => auth.api.getMcpBrowserAccess({ headers, body: { id } }),
+        try: () =>
+          auth.api.getMcpBrowserAccess({ headers: withExactCookies(headers), body: { id } }),
         catch: mcpBrowserGrantError,
       }),
     describe: (access) =>
       describeMcpAccess(access).pipe(Effect.provideService(SqlClient.SqlClient, sql)),
+  });
+  const mcpOAuthServer = Layer.succeed(McpOAuthServer, {
     metadata: Effect.tryPromise({
       try: () => auth.api.getOAuthServerConfig(),
       catch: () => new AuthenticationUnavailable(),
@@ -114,6 +134,7 @@ export const selfHostAuth = Effect.gen(function* () {
       Effect.tryPromise({ try: () => run(auth.api), catch: (cause) => cause }),
     ),
   });
+  const mcpIdentity = Layer.merge(mcpAuthentication, mcpOAuthServer);
   const apiIdentity = Layer.succeed(BearerAuthentication, {
     ...origins,
     authenticate: (headers, organization, options) =>
@@ -133,9 +154,9 @@ export const selfHostAuth = Effect.gen(function* () {
   const routes = routeTemplates(authEndpointTemplates(auth.api));
   const handler = Effect.gen(function* () {
     const request = yield* HttpServerRequest.HttpServerRequest;
-    const incoming = yield* HttpServerRequest.toWeb(request);
+    const incoming = yield* toWebWithin(requestBodyLimits.auth);
     yield* routes.record(new URL(incoming.url).pathname);
-    const web = new Request(incoming, { headers: new Headers(incoming.headers) });
+    const web = new Request(incoming, { headers: withExactCookies(new Headers(incoming.headers)) });
     web.headers.delete("x-executor-client-ip");
     if (Option.isSome(request.remoteAddress))
       web.headers.set("x-executor-client-ip", request.remoteAddress.value);
@@ -150,6 +171,7 @@ export const selfHostAuth = Effect.gen(function* () {
     Effect.catchTag("AuthenticationUnavailable", () =>
       Effect.succeed(HttpServerResponse.empty({ status: 503 })),
     ),
+    Effect.catchIf(isBodyTooLarge, () => Effect.succeed(authRequestTooLarge())),
   );
   const appSessions = Layer.succeed(
     HostedAppSessions,

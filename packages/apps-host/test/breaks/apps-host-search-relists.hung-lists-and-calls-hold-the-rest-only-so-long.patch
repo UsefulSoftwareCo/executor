@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/relist-turns.ts b/packages/apps-host/src/node/relist-turns.ts
+--- a/packages/apps-host/src/node/relist-turns.ts
++++ b/packages/apps-host/src/node/relist-turns.ts
+@@ -46,7 +46,7 @@ export const makeRelistTurns = (
+       waiting.delete(app);
+       const ended = yield* Deferred.make<void>();
+       yield* background(Effect.ensuring(Effect.asVoid(relist), Deferred.succeed(ended, undefined)));
+-      yield* Effect.timeoutOption(Deferred.await(ended), limits.turnMs);
++      yield* Deferred.await(ended);
+     });
+     return {
+       duringCall: <A, E, R>(call: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>

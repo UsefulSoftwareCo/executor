@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the live check at publish, an organization keeps publishing under a domain after the domain stops serving its DID."
+}

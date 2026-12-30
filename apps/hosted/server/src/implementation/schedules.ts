@@ -1,4 +1,4 @@
-import { requireAppAccess } from "./resource-policy.ts";
+import { requireAppAccess, visibleApps } from "./resource-policy.ts";
 import { GroupDatabase } from "../contracts/groups.ts";
 import { CurrentOrganization } from "../contracts/organization.ts";
 import { Effect, Result, Schema } from "effect";
@@ -11,6 +11,7 @@ import {
   type Executor,
   type OwnerId,
   ScheduleNotFound,
+  scheduleToRun,
   type ScheduleAuthority,
   type ScheduleId,
   type ScheduleSettings,
@@ -21,11 +22,7 @@ import { HostedApi } from "../contracts/api.ts";
 import { HostedExecutor } from "../contracts/executor.ts";
 import { ScheduleWakeup } from "../contracts/schedules.ts";
 import { CurrentUserId, Forbidden } from "../contracts/auth.ts";
-import {
-  OrganizationForbidden,
-  OrganizationRole,
-  OrganizationId,
-} from "../contracts/organization.ts";
+import { OrganizationForbidden, OrganizationId } from "../contracts/organization.ts";
 import {
   browserOnly,
   currentOwner,
@@ -38,7 +35,8 @@ import {
 } from "./access.ts";
 import { callerAccounts } from "./app-accounts.ts";
 import { actorUsesApp } from "./resource-lifecycle.ts";
-import { policyDatabase } from "./resource-policy.ts";
+import { policyDatabase, resourceAuthority } from "./resource-policy.ts";
+import { organizationPresent } from "./organization-removals.ts";
 
 export const makeScheduledAuthority = (executor: Executor) =>
   Effect.gen(function* () {
@@ -51,32 +49,24 @@ export const makeScheduledAuthority = (executor: Executor) =>
         ).pipe(Effect.mapError(() => new OrganizationForbidden()));
         if (target.actor === null) {
           const apps = yield* sql`select id from hosted_app_access
-            where id = ${target.app} and organization_id = ${organization}`.pipe(
+            where id = ${target.app} and organization_id = ${organization}
+              and ${organizationPresent(sql, organization)}`.pipe(
             Effect.mapError(() => new StorageError()),
           );
           if (apps.length !== 1) return yield* new OrganizationForbidden();
           return;
         }
-        const rows =
-          yield* sql`select role from member where "organizationId" = ${organization} and "userId" = ${target.actor}`.pipe(
-            Effect.mapError(() => new StorageError()),
-          );
-        const members = yield* Schema.decodeUnknownEffect(
-          Schema.Array(Schema.Struct({ role: OrganizationRole })),
-        )(rows).pipe(Effect.mapError(() => new StorageError()));
-        if (members.length !== 1 || members[0] === undefined)
-          return yield* new OrganizationForbidden();
-        const actor = target.actor;
+        const actor = yield* resourceAuthority(organization, target.actor);
         yield* usableApp(executor, target.owner, target.app).pipe(
-          Effect.provideService(GroupDatabase, Effect.succeed(sql)),
-          Effect.provideService(CurrentUserId, actor),
+          Effect.provideService(CurrentUserId, actor.user),
           Effect.provideService(CurrentOrganization, {
             organization,
             owner: target.owner,
-            role: members[0].role,
+            role: actor.role,
+            memberId: actor.member,
           }),
         );
-      });
+      }).pipe(Effect.provideService(GroupDatabase, Effect.succeed(sql)));
   });
 const wake = Effect.flatten(ScheduleWakeup);
 const perApp = <A, E, R>(check: (app: AppId) => Effect.Effect<A, E, R>) => {
@@ -182,12 +172,10 @@ export const hostedScheduleHandlers = HttpApiBuilder.group(HostedApi, "schedules
         if (actor === undefined) return yield* new Forbidden();
         const owner = yield* currentOwner;
         yield* usableApp(executor, owner, params.app);
-        const copy = yield* executor.schedules.copy({
-          app: params.app,
-          name: params.name,
-          owner,
-          actor,
-        });
+        const settings = yield* executor.schedules.list({ app: params.app, owner });
+        const copy = scheduleToRun(settings, { name: params.name, actor });
+        if (copy === undefined) return yield* new ScheduleNotFound();
+        yield* actorManagerOwner(params.app, copy.actor);
         return yield* runCopy(executor, owner, copy);
       }),
     )
@@ -239,27 +227,35 @@ export const hostedScheduleHandlers = HttpApiBuilder.group(HostedApi, "schedules
         const owner = yield* currentOwner;
         const executor = yield* Effect.flatten(HostedExecutor);
         if (query.app !== undefined) yield* requireAppAccess(query.app, "read");
-        const runs = yield* executor.schedules.runs({ ...query, owner });
+        const usable = yield* executor.apps
+          .list({ owner, ...(query.app === undefined ? {} : { ids: [query.app] }) })
+          .pipe(
+            Effect.flatMap(visibleApps),
+            Effect.catchTag("OrganizationForbidden", () => Effect.succeed([])),
+          );
+        const runs = yield* executor.schedules.runs({
+          ...query,
+          owner,
+          apps: usable.map((app) => app.id),
+        });
+        if (query.pending !== true) return runs;
         const actors = new Map(
-          query.pending
-            ? yield* Effect.forEach([...new Set(runs.map((run) => run.app))], (app) =>
-                scheduleActors(executor, owner, app).pipe(
-                  Effect.map((byId) => [app, byId] as const),
-                  Effect.catchTag("AppNotFound", () => Effect.succeed([app, new Map()] as const)),
-                ),
-              )
-            : [],
+          yield* Effect.forEach(
+            [...new Set(runs.map((run) => run.app))],
+            (app) =>
+              scheduleActors(executor, owner, app).pipe(
+                Effect.map((byId) => [app, byId] as const),
+                Effect.catchTag("AppNotFound", () => Effect.succeed([app, new Map()] as const)),
+              ),
+            { concurrency: 4 },
+          ),
         );
         const caller = yield* CurrentUserId;
-        const usable = perApp((app) => usableApp(executor, owner, app));
         const manages = perApp((app) => requireAppAccess(app, "manage"));
         return yield* Effect.filter(runs, (run) =>
           Effect.gen(function* () {
-            yield* usable(run.app);
-            if (query.pending) {
-              const actor = actors.get(run.app)?.get(run.scheduleId) ?? null;
-              if (actor === null || actor !== caller) yield* manages(run.app);
-            }
+            const actor = actors.get(run.app)?.get(run.scheduleId) ?? null;
+            if (actor === null || actor !== caller) yield* manages(run.app);
             return true;
           }).pipe(
             Effect.catchTags({

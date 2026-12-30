@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a call whose reads failed forgets the app, the next call lists the caller's apps again."
+}

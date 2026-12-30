@@ -5,6 +5,7 @@ import {
   desktopLinkProtocol,
   parseDesktopInstallLink,
 } from "../../../../../packages/apps/src/contracts/desktop.ts";
+import type { SignInExpectation } from "../contracts/servers.ts";
 import { AppUnavailable } from "../contracts/installed-apps.ts";
 import type { InstalledApps } from "./installed-apps.ts";
 import {
@@ -13,10 +14,9 @@ import {
   hostOf,
   identify,
   impersonation,
-  type SignInExpectation,
   type SignInOutcome,
 } from "./hosted-servers.ts";
-import type { Prompt } from "./pages.ts";
+import { chooseInstallAccount, type Prompt } from "./pages.ts";
 
 const maximumWaiting = 4;
 const localStartTimeout = "3 minutes";
@@ -39,6 +39,7 @@ export const makeInstallLinks = (options: {
   readonly localRunning: () => boolean;
   readonly askToRunLocally: (message: string) => void;
   readonly prompt: (prompt: Prompt) => Effect.Effect<boolean>;
+  readonly chooseAccount: (prompt: Prompt) => Effect.Effect<string | null>;
   readonly signIn: (
     origin: string,
     expected: SignInExpectation | undefined,
@@ -110,6 +111,7 @@ export const makeInstallLinks = (options: {
     const signedInTo = (
       link: DesktopInstallLink,
       expected: SignInExpectation | undefined,
+      serverId: string,
       organization: string,
     ) =>
       Effect.gen(function* () {
@@ -118,7 +120,11 @@ export const makeInstallLinks = (options: {
         if (outcome.kind === "failed")
           return yield* refuse(`Executor did not install ${appName(link)}`, outcome.message);
         const account = hostedServers.accountOf(outcome.account);
-        if (account === undefined || account.organizationId !== organization)
+        if (
+          account === undefined ||
+          account.serverId !== serverId ||
+          account.organizationId !== organization
+        )
           return yield* refuse(
             `${appName(link)} is in another team`,
             `You signed in to ${account?.team ?? "another team"}, but ${appName(link)} is in ${link.team ?? "another team"}. Open the link again and choose ${link.team ?? "that team"} when you sign in.`,
@@ -142,7 +148,14 @@ export const makeInstallLinks = (options: {
             `${problem} Executor did not install ${name}.`,
           );
         const onServer = all.filter((view) => view.serverId === identity.serverId);
-        const exact = onServer.find((view) => view.organizationId === organization);
+        const exact = yield* chooseInstallAccount(
+          onServer,
+          organization,
+          name,
+          host,
+          options.chooseAccount,
+        );
+        if (exact === null) return;
         if (exact !== undefined && exact.state !== "sign-in-again")
           return yield* install(exact.id, link, host);
         if (!hostedServers.usable)
@@ -150,6 +163,8 @@ export const makeInstallLinks = (options: {
             "Executor could not install this app",
             "This computer's list of accounts could not be read, so Executor can't add one.",
           );
+        const expected = exact === undefined ? undefined : hostedServers.expectation(exact.id);
+        if (exact !== undefined && expected === undefined) return;
         const accepted = yield* options.prompt(
           exact !== undefined
             ? reauthentication(exact, name)
@@ -158,11 +173,7 @@ export const makeInstallLinks = (options: {
               : firstSignIn(all, link, name, host),
         );
         if (!accepted) return;
-        const account = yield* signedInTo(
-          link,
-          exact === undefined ? undefined : hostedServers.expectation(exact.id),
-          organization,
-        );
+        const account = yield* signedInTo(link, expected, identity.serverId, organization);
         if (Option.isNone(account)) return;
         yield* install(account.value, link, host);
       });
@@ -172,7 +183,9 @@ export const makeInstallLinks = (options: {
       body: [
         { text: "This computer's sign-in to " },
         { text: account.team, strong: true },
-        { text: ` on ${account.host} ended. Sign in again and ${name} opens as an app here.` },
+        {
+          text: ` as ${account.email} on ${account.host} ended. Sign in again and ${name} opens as an app here.`,
+        },
       ],
       app: name,
       team: account.team,

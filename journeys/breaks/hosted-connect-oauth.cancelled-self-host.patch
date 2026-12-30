@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/implementation/oauth.ts
+index 57b46c84f5..7391f4c6fb 100644
+--- a/packages/sdk/src/implementation/oauth.ts
++++ b/packages/sdk/src/implementation/oauth.ts
+@@ -531,7 +531,6 @@ const callbackFailed = (error: OAuthProtocolFailed, sent: OAuthResourceIndicator
+         : error.code !== "OAUTH_AUTHORIZATION_RESPONSE_ERROR"
+           ? "callback_malformed"
+           : Match.value(error.providerError).pipe(
+-              Match.when("access_denied", () => "denied" as const),
+               Match.whenOr(
+                 "invalid_client",
+                 "unauthorized_client",

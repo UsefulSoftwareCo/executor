@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/event-worker.ts b/packages/sdk/src/implementation/event-worker.ts
+--- a/packages/sdk/src/implementation/event-worker.ts
++++ b/packages/sdk/src/implementation/event-worker.ts
+@@ -12,7 +12,7 @@ export const deliverEvents = (executor: { readonly events: Pick<Executor["events
+       Effect.repeat({ while: (more) => more }),
+       Effect.withTracerEnabled(false),
+       traceFailure("events.dispatch"),
+-      Effect.catchCause(() => Effect.logError("Event delivery failed")),
++      Effect.catch(() => Effect.logError("Event delivery failed")),
+       Effect.repeat(Schedule.spaced("2 seconds")),
+     );
+   });

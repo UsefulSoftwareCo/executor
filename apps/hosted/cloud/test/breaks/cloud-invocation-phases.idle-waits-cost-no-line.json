@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the summary does not read a response without a wait record as a wait of 0, almost every invocation loses its wait time, and one that never responded claims it waited 0 ms."
+}

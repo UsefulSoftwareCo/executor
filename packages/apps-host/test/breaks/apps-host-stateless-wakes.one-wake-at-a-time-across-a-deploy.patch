@@ -1,0 +1,14 @@
+diff --git a/packages/apps-host/src/worker/entry.ts b/packages/apps-host/src/worker/entry.ts
+--- a/packages/apps-host/src/worker/entry.ts
++++ b/packages/apps-host/src/worker/entry.ts
+@@ -3465,9 +3465,7 @@
+   }
+ 
+   #runWake(active: Active, via: "alarm" | "deploy"): Promise<Woken> {
+-    const woken = this.#wakes.then(() => this.#wakeOnce(active, via));
+-    this.#wakes = woken;
+-    return woken;
++    return this.#wakeOnce(active, via);
+   }
+ 
+   async #wakeOnce(active: Active, via: "alarm" | "deploy"): Promise<Woken> {

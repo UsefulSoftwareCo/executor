@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With executor/no-test-wall-clock off, lint passes code it exists to refuse: a test that reads the wall clock gives a different result on another run."
+}

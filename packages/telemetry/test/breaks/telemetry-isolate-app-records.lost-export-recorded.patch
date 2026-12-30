@@ -1,0 +1,12 @@
+diff --git a/packages/telemetry/src/isolate.ts b/packages/telemetry/src/isolate.ts
+--- a/packages/telemetry/src/isolate.ts
++++ b/packages/telemetry/src/isolate.ts
+@@ -209,7 +209,7 @@ export const isolateTelemetry = (
+               ),
+             )
+             .pipe(
+-              Effect.catch(() => Effect.sync(() => lost.push({ signal, records }))),
++              Effect.ignore,
+               Effect.asVoid,
+             );
+     };

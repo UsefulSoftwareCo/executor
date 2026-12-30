@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/catalog.tsx b/packages/ui/src/implementation/dashboard/catalog.tsx
+index bdcf14e6d1..c880c6cb86 100644
+--- a/packages/ui/src/implementation/dashboard/catalog.tsx
++++ b/packages/ui/src/implementation/dashboard/catalog.tsx
+@@ -167,7 +167,7 @@ export function CatalogPage<E, IE>({
+   const term = search.trim().toLowerCase();
+   const entries = (Option.isSome(listing) ? listing.value.apps : [])
+     .filter((entry) =>
+-      `${entry.name} ${entry.package} ${entry.category ?? ""} ${entry.description}`
++      `${entry.category ?? ""} ${entry.description}`
+         .toLowerCase()
+         .includes(term),
+     )

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the dashboard view keeps one deployment lookup for its whole life, as it does when the local server builds it once at startup, the Tools tab keeps listing an app's first deployment after every redeploy until Executor restarts, while agents over MCP already call the new tools."
+}

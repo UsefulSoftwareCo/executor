@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/tool-approvals.ts b/packages/sdk/src/implementation/tool-approvals.ts
+index 9d69ae93f8..6f3d0c07df 100644
+--- a/packages/sdk/src/implementation/tool-approvals.ts
++++ b/packages/sdk/src/implementation/tool-approvals.ts
+@@ -194,8 +194,6 @@ export function makeToolApprovals(
+             requestId: input.requestId,
+             reason: "expired" as const,
+           };
+-        if (input.response.action === "decline")
+-          return { status: "denied" as const, requestId: input.requestId };
+         if (input.response.action === "cancel")
+           return { status: "cancelled" as const, requestId: input.requestId };
+         const payload = yield* decrypt(consumed.original);

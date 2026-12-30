@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a saved renewal leaves no new mark on the grant, a service that repeats its tokens returns the grant to its earlier state, and the old answer is replayed instead of asking again."
+}

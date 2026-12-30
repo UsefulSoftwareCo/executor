@@ -1,0 +1,12 @@
+diff --git a/apps/local/server/src/implementation/mcp-oauth.ts b/apps/local/server/src/implementation/mcp-oauth.ts
+--- a/apps/local/server/src/implementation/mcp-oauth.ts
++++ b/apps/local/server/src/implementation/mcp-oauth.ts
+@@ -178,7 +178,7 @@
+       Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ id: ConnectionId })))),
+       Effect.mapError(() => new LocalMcpAuthUnavailable()),
+     );
+-    yield* Effect.forEach(active, ({ id }) => oauth.provisionConnectionResources(context, id), {
++    yield* Effect.forEach(active, () => oauth.provisionResources(context), {
+       discard: true,
+     }).pipe(Effect.mapError(() => new LocalMcpAuthUnavailable()));
+     const makeSession = () =>

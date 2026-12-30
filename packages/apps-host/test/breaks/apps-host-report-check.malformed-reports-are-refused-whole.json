@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the host took an app's next wake unchecked, a report with a string, a negative or an infinite time would set the app's alarm to nonsense or wake it in a loop."
+}

@@ -1,0 +1,13 @@
+diff --git a/packages/mcp/src/implementation/execute.ts b/packages/mcp/src/implementation/execute.ts
+index d7a643337f..100cab324d 100644
+--- a/packages/mcp/src/implementation/execute.ts
++++ b/packages/mcp/src/implementation/execute.ts
+@@ -767,7 +767,7 @@ function catalog(
+         return true;
+       });
+     };
+-    const unavailableApps = () => apps.flatMap((app) => unavailableOf(app.id));
++    const unavailableApps = () => [];
+     const reveal = (entry: typeof UnavailableApp.Type) =>
+       Effect.sync(() => {
+         const app = apps.find((candidate) => candidate.id === entry.app);

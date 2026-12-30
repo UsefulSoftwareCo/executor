@@ -1,0 +1,226 @@
+→ POST /api/organizations/<organization>/apps/<id:1>/accounts/user/vault/connections
+  authorization: Bearer <this organization's token>
+  {}
+← 200
+(url is shown as <redacted>: it carries the connection form's one-time token)
+  {
+    "id": "<id:2>",
+    "owner": "organization:<organization>",
+    "provider": {
+      "id": "<id:3>",
+      "definition": {
+        "name": "Vault",
+        "auth": {
+          "oauth": {
+            "type": "oauth2",
+            "tokenEndpointAuthMethod": "client_secret_post",
+            "authorizationUrl": "http://<loopback>/login/oauth/authorize",
+            "tokenUrl": "http://<loopback>/login/oauth/access_token",
+            "scopes": [
+              "read:user"
+            ],
+            "pkce": false,
+            "clientGuide": "Register an OAuth application in Vault's developer settings.",
+            "response": {
+              "type": "object",
+              "properties": {
+                "access_token": "<redacted>"
+              },
+              "required": [
+                "access_token"
+              ],
+              "additionalProperties": true,
+              "$defs": {},
+              "$schema": "https://json-schema.org/draft/2020-12/schema"
+            }
+          }
+        }
+      }
+    },
+    "reconnectAccount": null,
+    "target": {
+      "app": "<id:1>",
+      "requirement": "vault",
+      "name": "Vault"
+    },
+    "createdAt": "<time>",
+    "expiresAt": "<time>",
+    "state": {
+      "status": "pending"
+    },
+    "url": "<redacted>",
+    "redirectUri": "http://<loopback>/api/oauth/callback"
+  }
+
+→ POST /api/organizations/<organization>/connections/<id:2>/oauth/start
+  authorization: Bearer <this organization's token>
+  {
+    "method": "oauth",
+    "client": {
+      "clientId": "<redacted>",
+      "clientSecret": "<redacted>"
+    }
+  }
+← 200
+(authorizationUrl is shown as <redacted>: it carries the sign-in's one-time state and the OAuth client's id)
+  {
+    "status": "redirect",
+    "authorizationUrl": "<redacted>",
+    "expiresAt": "<time>",
+    "redirectUri": "http://<loopback>/api/oauth/callback"
+  }
+
+→ GET /api/organizations/<organization>/connections/<id:2>
+  authorization: Bearer <this organization's token>
+← 200
+  {
+    "id": "<id:2>",
+    "owner": "organization:<organization>",
+    "provider": {
+      "id": "<id:3>",
+      "definition": {
+        "name": "Vault",
+        "auth": {
+          "oauth": {
+            "type": "oauth2",
+            "tokenEndpointAuthMethod": "client_secret_post",
+            "authorizationUrl": "http://<loopback>/login/oauth/authorize",
+            "tokenUrl": "http://<loopback>/login/oauth/access_token",
+            "scopes": [
+              "read:user"
+            ],
+            "pkce": false,
+            "clientGuide": "Register an OAuth application in Vault's developer settings.",
+            "response": {
+              "type": "object",
+              "properties": {
+                "access_token": "<redacted>"
+              },
+              "required": [
+                "access_token"
+              ],
+              "additionalProperties": true,
+              "$defs": {},
+              "$schema": "https://json-schema.org/draft/2020-12/schema"
+            }
+          }
+        }
+      }
+    },
+    "reconnectAccount": null,
+    "target": {
+      "app": "<id:1>",
+      "requirement": "vault",
+      "name": "Vault"
+    },
+    "createdAt": "<time>",
+    "expiresAt": "<time>",
+    "state": {
+      "status": "pending"
+    },
+    "url": "http://<loopback>/org/<team-slug>/connections/<id:2>",
+    "redirectUri": "http://<loopback>/api/oauth/callback",
+    "checkable": true
+  }
+
+→ GET /api/organizations/<organization>/connections/<id:2>
+  authorization: Bearer <this organization's token>
+← 200
+  {
+    "id": "<id:2>",
+    "owner": "organization:<organization>",
+    "provider": {
+      "id": "<id:3>",
+      "definition": {
+        "name": "Vault",
+        "auth": {
+          "oauth": {
+            "type": "oauth2",
+            "tokenEndpointAuthMethod": "client_secret_post",
+            "authorizationUrl": "http://<loopback>/login/oauth/authorize",
+            "tokenUrl": "http://<loopback>/login/oauth/access_token",
+            "scopes": [
+              "read:user"
+            ],
+            "pkce": false,
+            "clientGuide": "Register an OAuth application in Vault's developer settings.",
+            "response": {
+              "type": "object",
+              "properties": {
+                "access_token": "<redacted>"
+              },
+              "required": [
+                "access_token"
+              ],
+              "additionalProperties": true,
+              "$defs": {},
+              "$schema": "https://json-schema.org/draft/2020-12/schema"
+            }
+          }
+        }
+      }
+    },
+    "reconnectAccount": null,
+    "target": {
+      "app": "<id:1>",
+      "requirement": "vault",
+      "name": "Vault"
+    },
+    "createdAt": "<time>",
+    "expiresAt": "<time>",
+    "state": {
+      "status": "completed",
+      "account": {
+        "id": "<id:4>",
+        "provider": "<id:3>",
+        "method": "oauth",
+        "label": "Default",
+        "description": null,
+        "owner": "organization:<organization>",
+        "createdAt": "<time>"
+      }
+    },
+    "url": "http://<loopback>/org/<team-slug>/connections/<id:2>",
+    "redirectUri": "http://<loopback>/api/oauth/callback",
+    "checkable": true
+  }
+
+→ GET /api/organizations/<organization>/apps/<id:1>/accounts/user
+  authorization: Bearer <this organization's token>
+← 200
+  [
+    {
+      "requirement": "vault",
+      "account": {
+        "id": "<id:4>",
+        "provider": "<id:3>",
+        "method": "oauth",
+        "label": "Vault as admin",
+        "description": null,
+        "owner": "organization:<organization>",
+        "createdAt": "<time>"
+      },
+      "createdAt": "<time>",
+      "signIn": {
+        "state": "saved",
+        "reconnectAt": null
+      },
+      "health": {
+        "account": "<id:4>",
+        "info": null,
+        "infoCheckedAt": null,
+        "apps": [
+          {
+            "app": "<id:1>",
+            "checkable": true,
+            "check": {
+              "status": "healthy",
+              "checkedAt": "<time>",
+              "current": true
+            }
+          }
+        ]
+      }
+    }
+  ]
+

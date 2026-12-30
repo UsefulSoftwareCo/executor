@@ -34,7 +34,7 @@ To create an additional user-scoped subscription, call `webhooks.create` in the 
 
 Open the app and select the **Webhooks** tab:
 
-1. **Configure:** if a webhook defines required `config` fields, open **Webhook configuration for `<label>`**, enter a JSON object keyed by webhook name (for example `{"issueEvents":{"project":"demo"}}`), and click **Save webhook configuration**.
+1. **Configure:** if a webhook defines required `config` fields, open the section for your account, for example **Webhook configuration for Default (Discord)**. If two titles match, use the account ID shown in each title to tell them apart. Enter a JSON object keyed by webhook name (for example `{"issueEvents":{"project":"demo"}}`), and click **Save webhook configuration**.
 2. **Complete manual setup:** once the subscription appears with `setup required`, click **Complete setup** (opens `/webhooks/<app>/<subscriptionId>` locally or `/org/<slug>/webhooks/<app>/<subscriptionId>` on hosted—keep this setup URL if you need to remove the active subscription later).
    - Copy **Callback URL**.
    - If `signingSecret` is `"executor"`, click **Show**/**Hide** or copy **Signing secret** and paste it into your provider. If `"provider"`, paste the secret from your provider into **Provider signing secret**.
@@ -170,7 +170,8 @@ To test delivery on Local:
 ## Limits
 
 - **45-second timeout and 1 MiB body limit:** `handle`, `register`, and `unregister` each time out after 45 seconds. Requests over 1 MiB receive HTTP 413; stopping, disabled, and stopped subscriptions return HTTP 410; delivery failures return HTTP 503.
-- **Synchronous HTTP response, no `elicit`:** the callback HTTP request waits for `handle` to return a `Response`, and there is no live user session to answer `elicit`. Return quickly and start a [workflow](/docs/workflows) with `ctx.workflows.start` for longer work.
+- Webhook handlers cannot prompt for [interactive input](/docs/build/input-and-approvals#interactive-input-in-automations).
+- The callback HTTP request waits for `handle` to return a `Response`. Return quickly and start a [workflow](/docs/workflows) with `ctx.workflows.start` for longer work.
 - **No automatic deduplication or replay:** Executor forwards each delivery directly to `handle`. Implement idempotency checks (for example by provider event ID in SQLite) inside your handler.
 - **Reconciliation across versions and removal:** each subscription has a source account, and Executor reconciles account-linked subscriptions when the app version changes. A compatible managed manual subscription can keep the same callback URL and signing secret across versions. Before deleting an app or unlinking an account, finish any manual provider removal and resolve any failed cleanup.
 
@@ -178,7 +179,7 @@ To test delivery on Local:
 
 - [Workflows](/docs/workflows)
 - [Schedules](/docs/schedules)
-- [Author an app](/docs/author-an-app)
+- [Build an app](/docs/build)
 - [Self-host Executor](/docs/run/self-host)
 
 Using Executor CLI 2.0.0-beta.79? For app management and Git, run `executor apps login --host <your origin>`. For tool commands and MCP, run `executor login --host <your origin>`.

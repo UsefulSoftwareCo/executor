@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A pull request could add a root file that the public export refuses, and every export after its merge would fail."
+}

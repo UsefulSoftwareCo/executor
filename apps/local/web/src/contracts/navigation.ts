@@ -2,7 +2,7 @@ import { AppView, AppViewFromUrl } from "@executor-js/ui/contracts/dashboard";
 import { AccountId } from "@executor-js/sdk";
 import { Option, Schema } from "effect";
 
-export type NavigationSection = "apps" | "accounts" | "connect" | "approvals";
+export type NavigationSection = "apps" | "accounts" | "connect" | "approvals" | "activity";
 
 export interface AppSearch {
   readonly view?: AppView | undefined;

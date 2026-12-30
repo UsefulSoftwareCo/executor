@@ -1,0 +1,4 @@
+{
+  "fails": "switched",
+  "why": "Choosing an organization in the switcher opens the first organization listed instead."
+}

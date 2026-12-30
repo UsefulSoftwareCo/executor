@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/server/src/implementation/app-ui.ts b/apps/hosted/server/src/implementation/app-ui.ts
+--- a/apps/hosted/server/src/implementation/app-ui.ts
++++ b/apps/hosted/server/src/implementation/app-ui.ts
+@@ -367,7 +367,7 @@
+         const login = new URLSearchParams({ redirect: `/app-auth${url.search}` });
+         return appRedirect(`/login?${login}`);
+       }
+-      const isolated = hasSwitchedAccounts(request.cookies);
++      const isolated = false;
+       const location = Option.isSome(attempt)
+         ? authorizeAttempt(attempt.value, principal.sessionId, principal.userId, isolated)
+         : launch(open ?? "", url.searchParams.get("app"), isolated ? principal.userId : undefined);

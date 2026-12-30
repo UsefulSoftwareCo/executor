@@ -1,0 +1,13 @@
+diff --git a/packages/apps-host/src/node/accounts.ts b/packages/apps-host/src/node/accounts.ts
+index 35c66c2b5d..da58b5c8a0 100644
+--- a/packages/apps-host/src/node/accounts.ts
++++ b/packages/apps-host/src/node/accounts.ts
+@@ -606,7 +606,7 @@ export const makeBroker = (options: {
+       const rows = yield* preparedLinks(app, ref, candidates);
+       const held = yield* heldByMembers(owner, rows);
+       const first = (links: ReadonlyArray<PreparedLink>) =>
+-        pinned === undefined ? links[0] : firstInPinnedOrder(links, candidates ?? []);
++        links[0];
+       const link = first(held) ?? first(rows);
+       if (link === undefined) return yield* notLinked(app, ref);
+       if (!held.includes(link) && (yield* departedHook(app, ref, link, delivering)) === "refused")

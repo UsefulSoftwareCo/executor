@@ -1,0 +1,10 @@
+diff --git a/packages/apps/src/implementation/schema.ts b/packages/apps/src/implementation/schema.ts
+--- a/packages/apps/src/implementation/schema.ts
++++ b/packages/apps/src/implementation/schema.ts
+@@ -246,5 +246,5 @@
+           { type: "object", properties: {}, additionalProperties: false },
+         )
+-      : containerDocument(EffectSchema.Struct(Object.fromEntries(entries)), entries, "properties")
++      : EffectSchema.Struct(Object.fromEntries(entries))
+   ) as EffectSchema.Decoder<ObjectValue<F>>;
+   return { ...wrap(decoder, false), fields: Object.freeze({ ...fields }) };

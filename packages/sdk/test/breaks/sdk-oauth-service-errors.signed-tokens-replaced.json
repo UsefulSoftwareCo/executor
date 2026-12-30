@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The replacement applies only at the start of a run of characters, so the expected text differs."
+}

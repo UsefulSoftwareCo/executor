@@ -1,0 +1,29 @@
+{
+  "lexicon": 1,
+  "id": "sh.executor.package.label",
+  "description": "A signed signal about one version. Labels are appended, never deleted: the newest label of each value wins, and neg withdraws it. The record key is <label>:<version>:<sequence>.",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "any",
+      "record": {
+        "type": "object",
+        "required": ["subject", "val", "createdAt", "sig"],
+        "properties": {
+          "subject": { "type": "ref", "ref": "com.atproto.repo.strongRef" },
+          "val": {
+            "type": "string",
+            "knownValues": ["yanked", "deprecated", "advisory"],
+            "description": "yanked: never selected for new resolution, still fetchable when pinned by DID and integrity. deprecated: a warning. advisory: a security advisory with severity."
+          },
+          "neg": { "type": "boolean" },
+          "reason": { "type": "string", "maxLength": 1000 },
+          "severity": { "type": "string", "knownValues": ["low", "moderate", "high", "critical"] },
+          "url": { "type": "string", "format": "uri", "maxLength": 2000 },
+          "createdAt": { "type": "string", "format": "datetime" },
+          "sig": { "type": "bytes" }
+        }
+      }
+    }
+  }
+}

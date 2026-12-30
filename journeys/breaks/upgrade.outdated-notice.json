@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "A failing command no longer says that a newer CLI release exists."
+}

@@ -1,0 +1,18 @@
+diff --git a/apps/hosted/web/src/implementation/pages/oauth-callback.tsx b/apps/hosted/web/src/implementation/pages/oauth-callback.tsx
+index b7d26bfc29..b52a545d20 100644
+--- a/apps/hosted/web/src/implementation/pages/oauth-callback.tsx
++++ b/apps/hosted/web/src/implementation/pages/oauth-callback.tsx
+@@ -105,12 +105,7 @@ export function OAuthCallbackPage() {
+         AtomRegistry.getResult(registry, resolveOAuthCallbackAtom, { suspendOnWaiting: true }),
+       );
+       if (Exit.isFailure(resolved)) {
+-        if (
+-          Option.exists(
+-            Cause.findErrorOption(resolved.cause),
+-            (error) => error._tag === "OrganizationForbidden",
+-          )
+-        )
++        if (false)
+           return setState({
+             status: "failed",
+             message:

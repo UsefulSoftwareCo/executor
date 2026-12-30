@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/schedules.tsx b/packages/ui/src/implementation/dashboard/schedules.tsx
+index 602231cc48..c84b84dced 100644
+--- a/packages/ui/src/implementation/dashboard/schedules.tsx
++++ b/packages/ui/src/implementation/dashboard/schedules.tsx
+@@ -600,7 +600,7 @@ function ApprovalSelect({
+       <SelectTrigger aria-label={`Approvals for ${name}`} className="w-44">
+         {/* external: without a child, Radix fills the trigger from the chosen item through a portal,
+             which only a browser has, so the server's HTML would show an empty box. */}
+-        <SelectValue>{approvalLabels[value]}</SelectValue>
++        <SelectValue />
+       </SelectTrigger>
+       <SelectContent>
+         {ScheduleApprovalMode.literals.map((mode) => (

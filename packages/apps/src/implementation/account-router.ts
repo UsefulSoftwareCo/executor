@@ -1,6 +1,7 @@
 import { accountProviderError } from "./provider-error.ts";
+import { decodeToolOutput } from "./tool-output.ts";
 /** Combine account-bound protocol operations without changing their upstream inputs. */
-import { Effect, Result, Schema } from "effect";
+import { Context, Effect, Result, Schema } from "effect";
 import { HostedTool, HostedToolSummary } from "../contracts/host.ts";
 import type { AppOperation } from "../contracts/operations.ts";
 import type { AppNode, AppRouter, DynamicRouter } from "../contracts/router.ts";
@@ -16,6 +17,11 @@ import {
   withLazyJsonSchemaDocument,
   type SchemaMemo,
 } from "./schema.ts";
+
+/** Optional selected account id from a tool call's input, avoiding N-account fan-out on resolve. */
+export const ResolveAccountHint = Context.Reference<string | undefined>("apps/ResolveAccountHint", {
+  defaultValue: () => undefined,
+});
 
 type Selection = { readonly accountId: string; readonly input: unknown };
 
@@ -165,7 +171,7 @@ const combineOperation = (
         Effect.flatMap((output) =>
           operation.output === undefined
             ? Effect.succeed(output)
-            : Schema.decodeUnknownEffect(operation.output)(output),
+            : decodeToolOutput(operation.output, output),
         ),
       );
     },
@@ -359,19 +365,35 @@ const combineDynamic = (sources: ReadonlyMap<string, DynamicRouter>): DynamicRou
           return Effect.succeed(merge(name, variants, schemaMemo()));
         }),
       ),
-    resolve: (name: string) =>
-      eachAccount(sources, (source) => source.resolve(name)).pipe(
-        Effect.flatMap(({ values, failed }) => {
-          const operations = new Map(
-            [...values].flatMap(([accountId, operation]) =>
-              operation === undefined ? [] : [[accountId, operation] as const],
-            ),
-          );
-          if (operations.size === 0)
-            return failed.size > 0 ? Effect.fail(firstFailure(failed)) : Effect.succeed(undefined);
-          return Effect.succeed(combineOperation(operations, failed));
-        }),
-      ),
+    resolve: (name: string) => {
+      const resolveAll = () =>
+        eachAccount(sources, (source) => source.resolve(name)).pipe(
+          Effect.flatMap(({ values, failed }) => {
+            const operations = new Map(
+              [...values].flatMap(([accountId, operation]) =>
+                operation === undefined ? [] : [[accountId, operation] as const],
+              ),
+            );
+            if (operations.size === 0)
+              return failed.size > 0
+                ? Effect.fail(firstFailure(failed))
+                : Effect.succeed(undefined);
+            return Effect.succeed(combineOperation(operations, failed));
+          }),
+        );
+      return Effect.flatMap(ResolveAccountHint, (hint) => {
+        const selected = hint === undefined ? undefined : sources.get(hint);
+        if (selected === undefined) return resolveAll();
+        return selected.resolve(name).pipe(
+          Effect.mapError((error) => accountProviderError(error, hint!)),
+          Effect.flatMap((operation) =>
+            operation === undefined || (sources.size > 1 && operation.kind !== "mutation")
+              ? resolveAll()
+              : Effect.succeed(combineOperation(new Map([[hint!, operation]]))),
+          ),
+        );
+      });
+    },
   };
 };
 

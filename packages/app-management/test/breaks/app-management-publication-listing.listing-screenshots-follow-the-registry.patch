@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/contracts/registry.ts b/packages/sdk/src/contracts/registry.ts
+--- a/packages/sdk/src/contracts/registry.ts
++++ b/packages/sdk/src/contracts/registry.ts
+@@ -203,7 +203,7 @@ const packedScreenshot = (file: SourceFile | undefined) => {
+   if (file === undefined) return false;
+   const mime = screenshotMime(file.path);
+   const bytes = sourceFileBytes(file);
+-  if (mime === undefined || bytes <= 0 || bytes > listingScreenshotLimits.bytes) return false;
++  if (mime === undefined || bytes <= 0) return false;
+   const header = inlineHeader(file);
+   return header === undefined || validImageMagic(header, bytes, mime);
+ };

@@ -4,6 +4,7 @@ import {
   VersionNotFound,
   invocationAccounts,
   sameAccounts,
+  activeId,
 } from "@executor-js/sdk/core";
 import {
   requireAppAccess,
@@ -11,7 +12,6 @@ import {
   ownedAccountIds,
   currentResourceAuthority,
   policyDatabase,
-  resourceAuthorityForApp,
   resourceAuthorityForLinks,
   type AppAccountReads,
   type ResourceAuthority,
@@ -39,9 +39,9 @@ import {
 } from "../contracts/auth.ts";
 import { refuse } from "./auth-telemetry.ts";
 import {
-  appAccountReads,
   appLinkedAccounts,
   callerAccounts,
+  type SelectableApp,
   versionAccounts,
 } from "./app-accounts.ts";
 import {
@@ -61,12 +61,13 @@ export const currentOrganizationSlug = (
   api: BearerAuthentication["Service"],
 ) =>
   Effect.gen(function* () {
+    const current = yield* CurrentOrganization;
+    if (current.slug !== undefined) return current.slug;
     const request = yield* HttpServerRequest.HttpServerRequest;
     const headers = new Headers(request.headers);
-    const { organization } = yield* CurrentOrganization;
     return headers.has("authorization")
-      ? (yield* api.authenticate(headers, organization)).organizationSlug
-      : yield* auth.organizationSlug(headers, organization);
+      ? (yield* api.authenticate(headers, current.organization)).organizationSlug
+      : yield* auth.organizationSlug(headers, current.organization);
   });
 export const requireOrganizationAdmin = Effect.gen(function* () {
   const organization = yield* CurrentOrganization;
@@ -81,10 +82,6 @@ export const requireOrganizationOwner = Effect.gen(function* () {
   return organization;
 });
 export const currentOwner = Effect.map(CurrentOrganization, (organization) => organization.owner);
-export const adminOwner = Effect.map(
-  requireOrganizationAdmin,
-  (organization) => organization.owner,
-);
 
 export const checkAccounts = (owner: OwnerId, accounts: SelectedAccounts) =>
   Effect.flatMap(currentResourceAuthority, (actor) => checkAccountsAs(actor, owner, accounts));
@@ -139,7 +136,7 @@ export const readSelection = (executor: Executor, owner: OwnerId, app: AppId) =>
     app,
     current,
   }));
-const usableAppWithLinks = (
+export const usableAppWithLinks = (
   executor: Executor,
   owner: OwnerId,
   app: AppId,
@@ -150,27 +147,26 @@ const usableAppWithLinks = (
       read !== undefined && read.owner === owner && read.app === app && answered(read.current)
         ? read.current
         : undefined;
-    const current = ahead ?? (yield* Effect.result(executor.apps.get({ owner, app })));
     const organization = (yield* CurrentOrganization).organization;
     const user = yield* CurrentUserId;
     const fold = read === undefined ? undefined : yield* FoldReadAhead;
-    const { access, accounts } =
-      fold !== undefined &&
-      fold.organization === organization &&
-      fold.user === user &&
-      fold.app === app
-        ? yield* fold.result
-        : Result.isSuccess(current) &&
-            Object.keys(current.success.requirements.accounts).length === 0
-          ? yield* resourceAuthorityForApp(organization, user, app).pipe(
-              Effect.flatMap(({ actor, access }) =>
-                Effect.map(policyDatabase, (sql) => ({
-                  access,
-                  accounts: appAccountReads(sql, { subject: actor.user, app }),
-                })),
-              ),
-            )
-          : yield* resourceAuthorityForLinks(organization, user, app);
+    const [current, authority] = yield* Effect.all(
+      [
+        ahead === undefined
+          ? Effect.result(executor.apps.get({ owner, app }))
+          : Effect.succeed(ahead),
+        Effect.exit(
+          fold !== undefined &&
+            fold.organization === organization &&
+            fold.user === user &&
+            fold.app === app
+            ? fold.result
+            : resourceAuthorityForLinks(organization, user, app),
+        ),
+      ],
+      { concurrency: "unbounded" },
+    );
+    const { access, accounts } = yield* authority;
     if (!access.canUse) return yield* new OrganizationForbidden();
     return { app: yield* Effect.fromResult(current), linked: accounts };
   });
@@ -191,7 +187,7 @@ export const selectedVersion = (
 ) =>
   Effect.gen(function* () {
     const { app: current, linked } = yield* usableAppWithLinks(executor, owner, input.app);
-    if (input.version === undefined || input.version === current.activeVersion)
+    if (input.version === undefined || input.version === activeId(current))
       return yield* callerAccounts(current, linked);
     const retained = yield* executor.apps.version({
       owner,
@@ -204,15 +200,16 @@ export const selectedVersion = (
     );
   });
 export const pinnedActiveVersion = (
-  selected: { readonly app: App; readonly accounts: AppAccounts },
+  selected: { readonly app: SelectableApp; readonly accounts: AppAccounts },
   version: VersionId | undefined,
 ) =>
   Effect.gen(function* () {
     const { app, accounts } = selected;
-    if (version !== undefined && version !== app.activeVersion)
+    const active = activeId(app);
+    if (version !== undefined && version !== active)
       return yield* new VersionNotFound({ app: app.id, version });
-    if (app.activeVersion === null) return yield* new AppNotDeployed({ app: app.id });
-    return { version: app.activeVersion, accounts };
+    if (active === null) return yield* new AppNotDeployed({ app: app.id });
+    return { version: active, accounts };
   });
 export const selectedActiveVersion = (
   executor: Executor,
@@ -223,7 +220,7 @@ export const selectedActiveVersion = (
     pinnedActiveVersion(selected, input.version),
   );
 export const selectedAppFrom = (
-  app: App,
+  app: SelectableApp,
   access: typeof AppAccess.Type | undefined,
   links: AppAccountReads,
 ) =>
@@ -244,17 +241,16 @@ export const checkedToolCall = <E, R>(
 ) =>
   Effect.gen(function* () {
     const { app, accounts } = yield* selectedApp(executor, owner, input.app, read);
-    if (input.version !== undefined && input.version !== app.activeVersion)
+    const active = activeId(app);
+    if (input.version !== undefined && input.version !== active)
       return yield* new VersionNotFound({ app: app.id, version: input.version });
-    if (app.activeVersion === null) return yield* new AppNotDeployed({ app: app.id });
-    const version = app.activeVersion;
+    if (active === null) return yield* new AppNotDeployed({ app: app.id });
+    const version = active;
     const first = yield* check({ version, accounts });
     if (first.tool === undefined) return { version, accounts, kind: first.kind };
     const live = yield* callerAccounts(app);
-    const { kind } = yield* check(
-      { version, accounts: live },
-      sameAccounts(live, accounts) ? first.tool : undefined,
-    );
+    if (sameAccounts(live, accounts)) return { version, accounts: live, kind: first.kind };
+    const { kind } = yield* check({ version, accounts: live });
     return { version, accounts: live, kind };
   });
 

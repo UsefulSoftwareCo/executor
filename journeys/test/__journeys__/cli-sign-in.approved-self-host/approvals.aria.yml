@@ -1,0 +1,5 @@
+- listbox:
+  - option "Automatic Executor does not ask. Your agent's own permission prompts decide." [selected]
+  - option "Through your agent Your agent shows you the request and resumes the call."
+  - option "In your browser You review the call on an Executor page."
+  - option "In your client Your client prompts you, if it supports MCP prompts."

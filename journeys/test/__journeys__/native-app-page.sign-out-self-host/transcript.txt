@@ -1,0 +1,44 @@
+→ GET /api/organizations/<organization>/apps/<id:1>/ui
+  authorization: Bearer <the client's OAuth access token>
+← 200
+  {
+    "status": "ready",
+    "url": "http://notes.executor.<loopback>",
+    "name": "Notes",
+    "icon": false,
+    "menuBar": false
+  }
+
+→ POST /api/organizations/<organization>/app-sign-ins
+  authorization: Bearer <the client's OAuth access token>
+  {
+    "request": "<id:2>"
+  }
+← 200
+(location is shown as <redacted>: the approved answer carries a one-time code for the web view's sign-in)
+(request is shown as an <id:N>: each sign-in attempt has a new random id)
+  {
+    "location": "<redacted>"
+  }
+
+→ POST /api/context/revoke
+  authorization: Bearer <the client's OAuth access token>
+← 200
+
+→ POST /api/organizations/<organization>/app-sign-ins
+  authorization: Bearer <the client's OAuth access token>
+  {
+    "request": "<id:3>"
+  }
+← 401
+(location is shown as <redacted>: the approved answer carries a one-time code for the web view's sign-in)
+(request is shown as an <id:N>: each sign-in attempt has a new random id)
+  {
+    "_tag": "Unauthorized",
+    "message": "Executor needs a valid sign-in session to complete this action.",
+    "recovery": {
+      "action": "Sign in to Executor, then try the action again.",
+      "instructions": "Restore the user’s Executor session through the normal sign-in flow and retry the failed operation. If the session expires repeatedly, investigate session handling. Do not change the integration’s OAuth configuration to work around an Executor login failure."
+    }
+  }
+

@@ -5,7 +5,7 @@ import {
   Json,
   ToolResumeResult,
   ToolResumeResultReceived,
-} from "@executor-js/sdk/core";
+} from "@executor-js/sdk/contracts";
 import { UserFacingError } from "@executor-js/utils/user-facing-error";
 import { InteractionId, PendingInteraction, ElicitationResponseInvalid } from "./interactions.ts";
 import { ToolCallReference } from "./call-log.ts";
@@ -113,6 +113,10 @@ export interface BrowserApprovals {
     product: string,
     address: BrowserApprovalAddress,
   ) => Effect.Effect<BrowserApprovalView>;
+  readonly askedAccounts: (
+    product: string,
+    address: BrowserApprovalAddress,
+  ) => Effect.Effect<string | undefined>;
   readonly answer: (
     product: string,
     address: BrowserApprovalAddress,

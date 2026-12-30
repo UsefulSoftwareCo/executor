@@ -2,6 +2,7 @@
 import { Effect, Layer } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { Atom, AtomRegistry } from "effect/reactivity";
+import { dashboardFetch } from "@executor-js/ui/contracts/http";
 import { displayFormatAtom } from "@executor-js/ui/contracts/display";
 import type { DocumentApi } from "./document.ts";
 
@@ -10,9 +11,8 @@ export { inProcessOrigin } from "@executor-js/ui/contracts/http";
 const missingDocumentFetch: typeof globalThis.fetch = () =>
   Promise.reject(new TypeError("This render has no in-process API fetch"));
 
-const browserFetch: typeof globalThis.fetch = (input, init) => globalThis.fetch(input, init);
 export const apiFetchAtom = Atom.make((): typeof globalThis.fetch =>
-  import.meta.env.SSR ? missingDocumentFetch : browserFetch,
+  import.meta.env.SSR ? missingDocumentFetch : dashboardFetch,
 ).pipe(Atom.keepAlive);
 
 export const apiFetchLayer = Layer.effect(

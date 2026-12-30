@@ -1,0 +1,13 @@
+- main:
+  - status
+- dialog "Choose another name":
+  - heading "Choose another name" [level=2]
+  - paragraph: You already have an app named Ledger.
+  - text: App name
+  - textbox "App name": Ledger
+  - alert "Name already in use":
+    - heading "Name already in use" [level=3]
+    - text: Choose another app name to keep the existing app.
+  - button "Cancel"
+  - button "Add app"
+  - button "Close"

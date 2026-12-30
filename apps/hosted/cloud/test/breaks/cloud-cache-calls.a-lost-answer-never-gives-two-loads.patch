@@ -1,0 +1,11 @@
+--- a/packages/app-cache/src/sqlite.ts
++++ b/packages/app-cache/src/sqlite.ts
+@@ -249,7 +249,7 @@ export const sqliteCache = (storage: CacheSqlStorage) => {
+                 (command.version === undefined || (current?.version ?? null) === command.version) &&
+                 (command.refresh || current === null || now >= current.freshUntil);
+               const lease =
+-                wanted && (row === undefined || row.lease_until <= now) ? claim(command.key) : null;
++                wanted ? claim(command.key) : null;
+               if (command.reads === undefined || command.reads.length > cacheLimits.batchEntries)
+                 return { entry: current, lease };
+               let bytes = 0;

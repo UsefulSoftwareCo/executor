@@ -1,6 +1,7 @@
 import { Config, Schema } from "effect";
 import type { HttpClient } from "effect/http";
 import ipaddr from "ipaddr.js";
+import { parseUrl } from "./url.ts";
 
 export const isLoopbackHostname = (hostname: string): boolean => {
   const host = hostname.toLowerCase().replace(/\.$/, "");
@@ -33,7 +34,7 @@ export const LoopbackOrigin = Schema.String.check(
 export const HttpOrigin = Schema.String.check(
   Schema.makeFilter(
     (value) => {
-      const url = URL.parse(value);
+      const url = parseUrl(value);
       return (
         url !== null &&
         (url.protocol === "http:" || url.protocol === "https:") &&
@@ -61,7 +62,7 @@ export interface HostEgress {
 }
 
 export const parseEndpoint = (value: string, policy: UrlPolicy): URL | undefined => {
-  const url = URL.parse(value);
+  const url = parseUrl(value);
   if (url === null || url.username || url.password || url.href.includes("#")) return undefined;
   if (
     url.protocol === "https:" ||
@@ -123,7 +124,7 @@ export const redirectDestination = (
   from: URL | string,
   policy: UrlPolicy,
 ): URL | undefined => {
-  const resolved = URL.parse(location, from);
+  const resolved = parseUrl(location, from);
   return resolved === null ? undefined : parseDestination(resolved.href, policy);
 };
 
@@ -131,7 +132,7 @@ const urlsInText = /\b[a-z][a-z0-9+.-]*:\/\/\S+/giu;
 const trailingPunctuation = /[.,;:!?)\]}"'`>]+$/u;
 
 const urlWithoutSecrets = (candidate: string) => {
-  const url = URL.parse(candidate);
+  const url = parseUrl(candidate);
   if (url !== null && !/[^/]@/u.test(url.pathname)) {
     url.username = "";
     url.password = "";

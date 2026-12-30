@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A build that hands Bun's package cache to a Dockerfile with no cached install passes a build argument it does not read, and a base commit from before the cached install would take its packages from the registry while the run says they came from the cache."
+}

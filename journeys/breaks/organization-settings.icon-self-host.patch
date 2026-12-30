@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/web/src/implementation/pages/organization.tsx b/apps/hosted/web/src/implementation/pages/organization.tsx
+index 8f03e45abe..ab54f7f3e0 100644
+--- a/apps/hosted/web/src/implementation/pages/organization.tsx
++++ b/apps/hosted/web/src/implementation/pages/organization.tsx
+@@ -133,7 +133,7 @@ function OrganizationIcon({ disabled }: { readonly disabled: boolean }) {
+           if (pending || draft === undefined) return;
+           setError(undefined);
+           setSaved(false);
+-          const result = await save(draft.logo);
++          const result = await save(null);
+           if (Exit.isFailure(result)) setError(organizationError(result.cause));
+           else {
+             setDraft(undefined);

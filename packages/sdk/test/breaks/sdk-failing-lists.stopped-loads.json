@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a load the host stopped were forgotten, every search would wait again for an app that never answers."
+}

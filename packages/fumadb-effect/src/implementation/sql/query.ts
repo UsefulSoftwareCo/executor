@@ -92,7 +92,17 @@ const parameterBudget = (provider: Provider): number => {
   }
 };
 
+const inOwnTransaction = <A, E, R>(
+  sql: SqlClient,
+  effect: Effect.Effect<A, E, R>,
+): Effect.Effect<A, E | OrmError, R> =>
+  Effect.flatMap(Effect.serviceOption(sql.transactionService), (connection) =>
+    Option.isSome(connection) ? effect : sql.withTransaction(effect),
+  );
+
 type RawRow = Record<string, unknown>;
+
+type JoinIndex = Map<unknown, JoinIndex | Array<Row>>;
 
 const extendSelect = (
   original: AnySelectClause,
@@ -406,7 +416,9 @@ export const makeSqlOrmAdapter = (
         else join.cleanup(nested);
       }
     }
-    yield* Effect.forEach(subQueryJoins, (join) => runSubQueryJoin(records, join));
+    yield* Effect.forEach(subQueryJoins, (join) => runSubQueryJoin(records, join), {
+      concurrency: 4,
+    });
     for (const record of records) compiledSelect.removeExtendedKeys(record);
     return records;
   });
@@ -491,15 +503,51 @@ export const makeSqlOrmAdapter = (
       );
     }
 
+    const index = indexJoin(subRecords, relation);
     for (const record of records) {
-      const matched = subRecords.filter((subRecord) => matches(record, subRecord, relation));
+      const matched = relation.on.length === 0 ? subRecords : joinMatches(index, relation, record);
       record[relation.name] = relation.type === "one" ? (matched[0] ?? null) : matched;
     }
     for (const subRecord of subRecords) compiledSelect.removeExtendedKeys(subRecord);
   });
 
-  const matches = (record: Row, subRecord: Row, relation: AnyRelation): boolean =>
-    relation.on.every(([left, right]) => Equal.equals(record[left], subRecord[right]));
+  const indexJoin = (subRecords: ReadonlyArray<Row>, relation: AnyRelation): JoinIndex => {
+    const root: JoinIndex = new Map();
+    for (const subRecord of subRecords) {
+      let node = root;
+      relation.on.forEach(([, right], position) => {
+        const key = keyPart(subRecord[right]);
+        if (position === relation.on.length - 1) {
+          const bucket = node.get(key);
+          if (Array.isArray(bucket)) bucket.push(subRecord);
+          else node.set(key, [subRecord]);
+          return;
+        }
+        const next = node.get(key);
+        if (next instanceof Map) {
+          node = next;
+        } else {
+          const created: JoinIndex = new Map();
+          node.set(key, created);
+          node = created;
+        }
+      });
+    }
+    return root;
+  };
+
+  const joinMatches = (
+    index: JoinIndex,
+    relation: AnyRelation,
+    record: Row,
+  ): ReadonlyArray<Row> => {
+    let node: JoinIndex | Array<Row> | undefined = index;
+    for (const [left] of relation.on) {
+      if (!(node instanceof Map)) return [];
+      node = node.get(keyPart(record[left]));
+    }
+    return Array.isArray(node) ? node : [];
+  };
 
   const findManyImpl: (
     table: AnyTable,
@@ -646,16 +694,21 @@ export const makeSqlOrmAdapter = (
           column: idColumn.ormName,
         });
       }
-      yield* sql`INSERT INTO ${sql(table.names.sql)} ${insertFragment(sql, [prepared.encoded], undefined)}`;
-      const row = yield* selectById(table, id);
-      if (row === undefined) {
-        return yield* new QueryError({
-          reason: "UnexpectedResult",
-          message: "the created row could not be read back.",
-          table: table.ormName,
-        });
-      }
-      return row;
+      return yield* inOwnTransaction(
+        sql,
+        Effect.gen(function* () {
+          yield* sql`INSERT INTO ${sql(table.names.sql)} ${insertFragment(sql, [prepared.encoded], undefined)}`;
+          const row = yield* selectById(table, id);
+          if (row === undefined) {
+            return yield* new QueryError({
+              reason: "UnexpectedResult",
+              message: "the created row could not be read back.",
+              table: table.ormName,
+            });
+          }
+          return row;
+        }),
+      );
     }, operation("create"));
 
   const createManyImpl: (
@@ -797,38 +850,50 @@ export const makeSqlOrmAdapter = (
     }
 
     if (provider === "mssql" && Object.keys(prepared.encoded).length > 0) {
-      const output = options.returning
-        ? outputList(sql, table)
-        : sql`${sql(`INSERTED.${idColumn.names.sql}`)} AS ${sql(idColumn.ormName)}`;
-      const parts: Array<Statement.Fragment> = [
-        sql`UPDATE TOP (1) ${sql(table.names.sql)} SET ${assignments(sql, prepared.encoded)} OUTPUT ${output}`,
-      ];
-      if (options.where !== undefined) parts.push(yield* whereClause(sql, options.where));
-      const rows = yield* sql<RawRow>`${spaced(parts)}`;
-      const row = rows[0];
-      if (row !== undefined)
-        return options.returning ? yield* Effect.fromResult(decodeResult(row, table)) : undefined;
-      if (options.returning) return yield* createImpl(table, options.create);
-      yield* createManyImpl(table, [options.create]);
-      return undefined;
+      return yield* inOwnTransaction(
+        sql,
+        Effect.gen(function* () {
+          const output = options.returning
+            ? outputList(sql, table)
+            : sql`${sql(`INSERTED.${idColumn.names.sql}`)} AS ${sql(idColumn.ormName)}`;
+          const parts: Array<Statement.Fragment> = [
+            sql`UPDATE TOP (1) ${sql(table.names.sql)} SET ${assignments(sql, prepared.encoded)} OUTPUT ${output}`,
+          ];
+          if (options.where !== undefined) parts.push(yield* whereClause(sql, options.where));
+          const rows = yield* sql<RawRow>`${spaced(parts)}`;
+          const row = rows[0];
+          if (row !== undefined)
+            return options.returning
+              ? yield* Effect.fromResult(decodeResult(row, table))
+              : undefined;
+          if (options.returning) return yield* createImpl(table, options.create);
+          yield* createManyImpl(table, [options.create]);
+          return undefined;
+        }),
+      );
     }
 
-    const existing = yield* findManyImpl(table, {
-      select: [idColumn.ormName],
-      computed: [],
-      where: options.where,
-      orderBy: undefined,
-      join: undefined,
-      limit: 1,
-      offset: undefined,
-    });
-    const found = existing[0];
-    if (found === undefined) {
-      if (options.returning) return yield* createImpl(table, options.create);
-      yield* createManyImpl(table, [options.create]);
-      return undefined;
-    }
-    return yield* updateById(table, found[idColumn.ormName], options.update, options.returning);
+    return yield* inOwnTransaction(
+      sql,
+      Effect.gen(function* () {
+        const existing = yield* findManyImpl(table, {
+          select: [idColumn.ormName],
+          computed: [],
+          where: options.where,
+          orderBy: undefined,
+          join: undefined,
+          limit: 1,
+          offset: undefined,
+        });
+        const found = existing[0];
+        if (found === undefined) {
+          if (options.returning) return yield* createImpl(table, options.create);
+          yield* createManyImpl(table, [options.create]);
+          return undefined;
+        }
+        return yield* updateById(table, found[idColumn.ormName], options.update, options.returning);
+      }),
+    );
   }, operation("upsert"));
 
   return {

@@ -1,0 +1,4 @@
+{
+  "fails": "no-groups",
+  "why": "Selected groups with no group chosen is no longer flagged as needing one, so it can be saved."
+}

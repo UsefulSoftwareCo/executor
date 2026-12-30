@@ -99,7 +99,6 @@ export const startAnalytics = () => {
     fetch_options: ordinaryRequests,
     ui_host: import.meta.env.VITE_POSTHOG_HOST,
     autocapture: false,
-    opt_out_useragent_filter: import.meta.env.VITE_EXECUTOR_ENVIRONMENT === "test-local",
     property_denylist: deniedUrlProperties,
     capture_pageview: false,
     capture_pageleave: false,

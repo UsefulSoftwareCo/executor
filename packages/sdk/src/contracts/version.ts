@@ -137,9 +137,9 @@ export const BuildMemoryExceeded = UserFacingError.define({
     "This app's build needed more memory than Executor currently allows. No new version was activated.",
   recovery: {
     action:
-      "This is a current platform limit, and we plan to raise it. Until then, fewer or smaller dependencies can help the build fit.",
+      "Executor already retried with less memory, so the same source is unlikely to build. Move large data from .ts files into .json files that server code imports, or import less of a large package. We plan to raise this limit.",
     instructions:
-      "The build ran out of memory during compilation, not while the app was running. This is a current Executor limit that is planned to increase; it does not mean the app is too large to run. Tell the user the build hit the current limit. Do not remove features, swap libraries, or prebuild dependencies unless the user asks. If they want to deploy now, offer those workarounds as options.",
+      "The build ran out of memory while compiling; the app is not too large to run. Do not deploy the same source again. Tell the user it hit a limit that is planned to increase. Memory grows with the total code compiled, so splitting files does not help. If the user wants to deploy now, offer the recovery action's changes. Do not remove features, swap libraries, or prebuild dependencies unless asked.",
   },
 });
 /** A confirmed compiler memory failure with safe recovery details. */

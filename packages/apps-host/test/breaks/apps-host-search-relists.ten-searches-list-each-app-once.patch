@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/relist-turns.ts b/packages/apps-host/src/node/relist-turns.ts
+--- a/packages/apps-host/src/node/relist-turns.ts
++++ b/packages/apps-host/src/node/relist-turns.ts
+@@ -18,7 +18,7 @@ export const makeRelistTurns = (
+   background: (work: Effect.Effect<void>) => Effect.Effect<void>,
+ ) =>
+   Effect.gen(function* () {
+-    const turns = yield* Semaphore.make(1);
++    const turns = yield* Semaphore.make(8);
+     const waiting = new Map<
+       string,
+       { readonly relist: Effect.Effect<unknown>; readonly waitsUntil: number }

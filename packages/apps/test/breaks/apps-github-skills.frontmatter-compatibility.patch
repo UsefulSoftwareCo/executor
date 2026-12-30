@@ -1,0 +1,12 @@
+diff --git a/packages/apps/src/implementation/skill-files.ts b/packages/apps/src/implementation/skill-files.ts
+--- a/packages/apps/src/implementation/skill-files.ts
++++ b/packages/apps/src/implementation/skill-files.ts
+@@ -46,7 +46,7 @@
+     const normalized = { ...value };
+     if (Schema.is(FrontmatterMap)(value.metadata)) {
+       normalized.metadata = Object.fromEntries(
+-        Object.entries(value.metadata).filter(([, item]) => typeof item === "string"),
++        Object.entries(value.metadata),
+       );
+     }
+     if (Schema.is(ToolList)(value["allowed-tools"])) {

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Omitting HTTP 308 stops discovery when a provider permanently redirects its schema to a new path."
+}

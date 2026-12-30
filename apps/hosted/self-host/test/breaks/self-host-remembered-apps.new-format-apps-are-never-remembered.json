@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the version the gateway shows decides what is remembered, a new-format app is remembered, fails its check on every call and is listed again."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the request notes its apps as not served before the read answers, one failed read, or two lists read at the same time, hides every new-format app for the rest of that request."
+}

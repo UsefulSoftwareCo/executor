@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a program also kept the app's version, a deploy would stop every program that uses the app."
+}

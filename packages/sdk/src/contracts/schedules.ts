@@ -1,12 +1,14 @@
 import { ApiError } from "@executor-js/utils/api-error";
 /** Schedule controls and run review; timing and arguments remain authored app source. */
 import { Schema } from "effect";
-import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
+import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api";
 import { OperationSchedule, ScheduleTiming } from "apps/contracts";
 import {
   AppId,
   OwnerId,
   ApprovalRequestId,
+  Cursor,
+  PageLimit,
   StorageError,
   RequestInvalid,
   ToolName,
@@ -25,13 +27,16 @@ import { AccountId } from "./shared.ts";
 import { VersionNotFound } from "./version.ts";
 import { OAuthReconnectRequired, OAuthRenewalFailed } from "./oauth.ts";
 import { CredentialsError } from "./shared.ts";
+import { NonEmptyTextInput } from "./text-input.ts";
 import { AppProviderFailed, AppEvaluationFailed, ToolInvocation } from "./tools.ts";
 
+/** An app declaration name supplied to a schedule operation. */
+export const ScheduleName = NonEmptyTextInput;
 /** Stable configured schedule address, independent of app versions. */
-export const ScheduleId = Schema.NonEmptyString.pipe(Schema.brand("ScheduleId"));
+export const ScheduleId = NonEmptyTextInput.pipe(Schema.brand("ScheduleId"));
 export type ScheduleId = typeof ScheduleId.Type;
 /** One scheduled occurrence or explicit run-now attempt. */
-export const ScheduledRunId = Schema.NonEmptyString.pipe(Schema.brand("ScheduledRunId"));
+export const ScheduledRunId = NonEmptyTextInput.pipe(Schema.brand("ScheduledRunId"));
 export type ScheduledRunId = typeof ScheduledRunId.Type;
 /** Browser review is opt-in. Automatic accepts approval requests, never explicit denials. */
 export const ScheduleApprovalMode = Schema.Literals(["automatic", "browser"]);
@@ -105,6 +110,26 @@ export const ScheduledRun = Schema.Struct({
   failure: Schema.NullOr(Schema.String),
 });
 export type ScheduledRun = typeof ScheduledRun.Type;
+/** Runs in one page of history when the caller names no limit. */
+export const scheduledRunPageDefault = 200;
+export const ListedScheduledRun = Schema.Struct({
+  ...ScheduledRun.fields,
+  older: Schema.optionalKey(
+    Cursor.annotate({
+      description:
+        "Only on the last run of a page that is not the whole history: older runs exist. Pass it as `cursor` to read them.",
+    }),
+  ),
+});
+export type ListedScheduledRun = typeof ListedScheduledRun.Type;
+export const scheduledRunsDescription = `List scheduled runs, newest first, ${scheduledRunPageDefault} at a time unless \`limit\` says otherwise. When older runs exist, the last run listed has \`older\`: pass it as \`cursor\` for the next page. A page whose last run has no \`older\` ends the history. \`pending: true\` lists every run waiting for approval and takes neither \`limit\` nor \`cursor\`.`;
+/** Selection and paging shared by every HTTP surface that lists runs. */
+export const ScheduledRunsQuery = Schema.Struct({
+  app: Schema.optional(AppId),
+  pending: Schema.optional(Schema.Boolean),
+  limit: Schema.optional(PageLimit),
+  cursor: Schema.optional(Cursor),
+});
 /** Pending reviews reuse the SDK's exact saved invocation and expiration. */
 export const ScheduledApproval = Schema.Struct({
   run: ScheduledRun,
@@ -149,15 +174,18 @@ export const ScheduleInvalid = ApiError.define({
 });
 export type ScheduleInvalid = typeof ScheduleInvalid.Type;
 
+const actor = Schema.optional(NonEmptyTextInput);
+const scheduleParams = { app: AppId, name: ScheduleName };
+const copyParams = { ...scheduleParams, copy: ScheduleId };
 const app = {
   app: AppId,
   owner: Schema.optional(OwnerId),
 };
 const run = { run: ScheduledRunId, owner: Schema.optional(OwnerId) };
 /** One copy, under its declaration. A copy of another declaration is not found. */
-const copy = { ...app, name: Schema.NonEmptyString, copy: ScheduleId };
+const copy = { ...copyParams, owner: Schema.optional(OwnerId) };
 /** The actor's copy of a user declaration, or without an actor an app declaration's schedule. */
-const own = { ...app, name: Schema.NonEmptyString, actor: Schema.optional(Schema.NonEmptyString) };
+const own = { ...scheduleParams, owner: Schema.optional(OwnerId), actor };
 /** Runtime identity is supplied by the serving host; owner filters alone do not authorize changes. */
 export const ScheduleInputs = {
   list: Schema.Struct(app),
@@ -168,7 +196,7 @@ export const ScheduleInputs = {
   definitions: Schema.Struct({
     ...app,
     accounts: Schema.optional(AppAccounts),
-    actor: Schema.optional(Schema.NonEmptyString),
+    actor,
   }),
   /**
    * Configure the actor's copy, adding it when they have none; without an actor, the app
@@ -194,10 +222,14 @@ export const ScheduleInputs = {
    * finishes, then its record is removed.
    */
   remove: Schema.Struct(copy),
+  /**
+   * One page of history, newest first, or every run waiting for approval. `apps` narrows both to the
+   * apps a product lets its caller see, before the page is cut.
+   */
   runs: Schema.Struct({
+    ...ScheduledRunsQuery.fields,
     owner: Schema.optional(OwnerId),
-    app: Schema.optional(AppId),
-    pending: Schema.optional(Schema.Boolean),
+    apps: Schema.optional(Schema.Array(AppId)),
   }),
   approval: Schema.Struct(run),
   answer: Schema.Struct({ ...run, action: Schema.Literals(["accept", "decline"]) }),
@@ -238,7 +270,7 @@ export const SchedulesGroup = HttpApiGroup.make("schedules")
       query: {
         owner: Schema.optional(OwnerId),
         accounts: AppAccountsQuery,
-        actor: Schema.optional(Schema.NonEmptyString),
+        actor,
       },
       success: Schema.Array(AppSchedule),
       error: ScheduleErrors,
@@ -246,10 +278,10 @@ export const SchedulesGroup = HttpApiGroup.make("schedules")
   )
   .add(
     HttpApiEndpoint.patch("configure", "/v1/apps/:app/schedules/:name", {
-      params: { app: AppId, name: Schema.NonEmptyString },
+      params: scheduleParams,
       payload: Schema.Struct({
         owner: Schema.optional(OwnerId),
-        actor: Schema.optional(Schema.NonEmptyString),
+        actor,
         enabled: Schema.Boolean,
         approvalMode: Schema.optional(ScheduleApprovalMode),
       }),
@@ -259,10 +291,10 @@ export const SchedulesGroup = HttpApiGroup.make("schedules")
   )
   .add(
     HttpApiEndpoint.get("copy", "/v1/apps/:app/schedules/:name/copy", {
-      params: { app: AppId, name: Schema.NonEmptyString },
+      params: scheduleParams,
       query: {
         owner: Schema.optional(OwnerId),
-        actor: Schema.optional(Schema.NonEmptyString),
+        actor,
       },
       success: ScheduleSettings,
       error: ScheduleErrors,
@@ -270,7 +302,7 @@ export const SchedulesGroup = HttpApiGroup.make("schedules")
   )
   .add(
     HttpApiEndpoint.patch("update", "/v1/apps/:app/schedules/:name/copies/:copy", {
-      params: { app: AppId, name: Schema.NonEmptyString, copy: ScheduleId },
+      params: copyParams,
       payload: Schema.Struct({
         owner: Schema.optional(OwnerId),
         enabled: Schema.Boolean,
@@ -282,7 +314,7 @@ export const SchedulesGroup = HttpApiGroup.make("schedules")
   )
   .add(
     HttpApiEndpoint.post("runNow", "/v1/apps/:app/schedules/:name/copies/:copy/run", {
-      params: { app: AppId, name: Schema.NonEmptyString, copy: ScheduleId },
+      params: copyParams,
       payload: Schema.Struct({ owner: Schema.optional(OwnerId) }),
       success: ScheduleSettings,
       error: ScheduleErrors,
@@ -290,7 +322,7 @@ export const SchedulesGroup = HttpApiGroup.make("schedules")
   )
   .add(
     HttpApiEndpoint.delete("remove", "/v1/apps/:app/schedules/:name/copies/:copy", {
-      params: { app: AppId, name: Schema.NonEmptyString, copy: ScheduleId },
+      params: copyParams,
       query: { owner: Schema.optional(OwnerId) },
       success: ScheduleSettings,
       error: ScheduleErrors,
@@ -298,10 +330,14 @@ export const SchedulesGroup = HttpApiGroup.make("schedules")
   )
   .add(
     HttpApiEndpoint.get("runs", "/v1/scheduled-runs", {
-      query: ScheduleInputs.runs.fields,
-      success: Schema.Array(ScheduledRun),
+      query: {
+        ...ScheduledRunsQuery.fields,
+        owner: Schema.optional(OwnerId),
+        apps: Schema.optional(Schema.fromJsonString(Schema.Array(AppId))),
+      },
+      success: Schema.Array(ListedScheduledRun),
       error: ScheduleErrors,
-    }),
+    }).annotate(OpenApi.Description, scheduledRunsDescription),
   )
   .add(
     HttpApiEndpoint.get("approval", "/v1/scheduled-runs/:run/approval", {

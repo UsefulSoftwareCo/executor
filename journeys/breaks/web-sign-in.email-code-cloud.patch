@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/web/src/implementation/pages/login.tsx b/apps/hosted/cloud/web/src/implementation/pages/login.tsx
+index 4856737101..9b66099646 100644
+--- a/apps/hosted/cloud/web/src/implementation/pages/login.tsx
++++ b/apps/hosted/cloud/web/src/implementation/pages/login.tsx
+@@ -218,7 +218,7 @@ function CloudSignInForm(props: LoginProps & { readonly mode?: "signin" | "signu
+         </label>
+         {sent && (
+           <>
+-            <p>Enter the code sent to {email}. It expires in five minutes.</p>
++            <p>Check your inbox.</p>
+             <label>
+               {signingUp ? "Sign-up code" : "Sign-in code"}
+               <Input

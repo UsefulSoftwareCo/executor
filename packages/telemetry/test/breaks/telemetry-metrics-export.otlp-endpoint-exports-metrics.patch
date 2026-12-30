@@ -1,0 +1,12 @@
+diff --git a/packages/telemetry/src/config.ts b/packages/telemetry/src/config.ts
+index b2c7113ad7..3191d35419 100644
+--- a/packages/telemetry/src/config.ts
++++ b/packages/telemetry/src/config.ts
+@@ -89,6 +89,6 @@ export const telemetryConfig = (service: string) =>
+       metricsProtocol,
+       traces: yield* target("TRACES"),
+       logs: yield* target("LOGS"),
+-      metrics: yield* target("METRICS"),
++      metrics: undefined,
+     });
+   });

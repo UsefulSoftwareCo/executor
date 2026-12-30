@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/web/src/implementation/pages/app-detail.tsx b/apps/hosted/web/src/implementation/pages/app-detail.tsx
+index 55296e1..dfc03b1 100644
+--- a/apps/hosted/web/src/implementation/pages/app-detail.tsx
++++ b/apps/hosted/web/src/implementation/pages/app-detail.tsx
+@@ -212,7 +212,7 @@ export function AppDetailPage({
+                     ? "Checking organization access…"
+                     : role === "owner" || role === "admin"
+                       ? manageReason
+-                      : "Only organization owners and admins can publish apps."
++                      : "Publishing is not available on this server."
+                 }
+               >
+                 Publish

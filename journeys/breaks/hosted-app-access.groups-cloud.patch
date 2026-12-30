@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/resource-policy.ts b/apps/hosted/server/src/implementation/resource-policy.ts
+index eef1601..1407d1e 100644
+--- a/apps/hosted/server/src/implementation/resource-policy.ts
++++ b/apps/hosted/server/src/implementation/resource-policy.ts
+@@ -70,7 +70,7 @@ const appAccessOf = (found: typeof AppPolicy.Type, actor: ResourceAuthority) =>
+     canUse:
+       found.audience === "private"
+         ? found.creator === actor.user
+-        : found.audience === "everyone" || found.granted,
++        : found.audience === "everyone",
+   } satisfies typeof AppAccess.Type;
+ };
+ export const applicationAccesses = (apps: readonly AppId[], actor: ResourceAuthority) =>

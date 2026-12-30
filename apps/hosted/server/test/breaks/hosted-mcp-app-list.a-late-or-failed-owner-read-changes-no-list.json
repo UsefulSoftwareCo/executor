@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a request notes that the organization has no new-format apps before that read has answered, a late or failed read takes those apps' tools out of the list."
+}

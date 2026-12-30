@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Treating every redirect as one to another origin breaks trailing-slash and http-to-https redirects of the service itself."
+}

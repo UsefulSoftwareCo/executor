@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Serving a publisher without checking its organization still exists keeps a deleted organization's pinned releases, DID document and repository answering."
+}

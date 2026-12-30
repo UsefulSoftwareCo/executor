@@ -1,0 +1,13 @@
+diff --git a/packages/apps/src/implementation/openapi-request.ts b/packages/apps/src/implementation/openapi-request.ts
+index 9dfadb8859..e2a643285d 100644
+--- a/packages/apps/src/implementation/openapi-request.ts
++++ b/packages/apps/src/implementation/openapi-request.ts
+@@ -351,7 +351,7 @@ export function createRequest(config: {
+                 body = fields;
+               }
+             }
+-            const responseContentType = accept ?? answerType(op.request.responses);
++            const responseContentType = accept;
+             const prepared = swaggerRequest(
+               swagger.buildRequest({
+                 spec: {

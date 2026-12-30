@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "executor service stop returns without stopping the background server."
+}

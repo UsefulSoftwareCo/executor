@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a late verdict names the longest step of the last job, a machine that waited two minutes in its setup is reported as slow in its journeys, which took their usual time, and the stalled download goes unseen again."
+}

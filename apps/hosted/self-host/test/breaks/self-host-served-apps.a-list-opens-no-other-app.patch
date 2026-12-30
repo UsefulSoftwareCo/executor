@@ -1,0 +1,26 @@
+diff --git a/packages/apps-host/src/node/gateway.ts b/packages/apps-host/src/node/gateway.ts
+index 0eb7fedb57..0acbaba4ae 100644
+--- a/packages/apps-host/src/node/gateway.ts
++++ b/packages/apps-host/src/node/gateway.ts
+@@ -546,8 +546,7 @@ export const appsHostBackend = <E extends Error>(
+     servedAsToday.set(listed, made);
+     return made;
+   };
+-  const isServed = (listed: RequestListing, app: string) =>
+-    !todayIn(listed).has(app) && listed.ids.get(app) !== undefined;
++  const isServed = (listed: RequestListing, app: string) => !todayIn(listed).has(app);
+   const ownedIds = (owner: OwnerId) =>
+     Effect.gen(function* () {
+       const { owned } = yield* listing;
+@@ -1996,10 +1995,7 @@ export const appsHostBackend = <E extends Error>(
+   const newFormatUnderAdmit = <A>(
+     app: string,
+     newFormat: () => Effect.Effect<A, Error>,
+-  ): Effect.Effect<A, Error> =>
+-    options.admit === undefined
+-      ? newFormat()
+-      : Effect.andThen(options.admit(app), Effect.suspend(newFormat));
++  ): Effect.Effect<A, Error> => Effect.suspend(newFormat);
+   const dispatch = <A, Err>(
+     app: string,
+     newFormat: () => Effect.Effect<A, Error>,

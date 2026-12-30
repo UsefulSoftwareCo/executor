@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/worker/entry.ts b/packages/apps-host/src/worker/entry.ts
+--- a/packages/apps-host/src/worker/entry.ts
++++ b/packages/apps-host/src/worker/entry.ts
+@@ -2867,8 +2867,6 @@
+       const settling = live;
+       live = undefined;
+       if (settling === undefined) return;
+-      if (failed)
+-        settling.invocation.abortTransactions("The call failed with this transaction open");
+       this.ctx.waitUntil(
+         this.#settle(settling, active, "the call", { starts: true }, REPORT_AFTER_BODY_MS),
+       );

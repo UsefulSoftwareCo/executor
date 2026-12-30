@@ -57,7 +57,10 @@ export const hostRoleOf = (hosts: CloudHosts, host: string | undefined): Route |
 
 const sameRequestAt = (request: HttpServerRequest.HttpServerRequest, origin: string) => {
   const url = new URL(request.originalUrl);
-  return new URL(`${url.pathname}${url.search}`, origin).href;
+  const target = new URL(origin);
+  target.pathname = url.pathname;
+  target.search = url.search;
+  return target.href;
 };
 
 export const redirectTo = (origin: string, status: 302 | 307 | 308) =>

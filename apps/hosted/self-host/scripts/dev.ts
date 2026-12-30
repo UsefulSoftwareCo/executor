@@ -34,7 +34,7 @@ if (!existsSync(new URL("../web/dist/server/server.js", import.meta.url))) {
 }
 
 const api = `http://127.0.0.1:${await freePort()}`;
-start("bun", ["apps/hosted/self-host/src/main.ts"], root, {
+start("bun", ["apps/hosted/self-host/src/development-main.ts"], root, {
   HOST: "127.0.0.1",
   PORT: new URL(api).port,
   BETTER_AUTH_URL: origin,

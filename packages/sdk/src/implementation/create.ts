@@ -4,13 +4,14 @@ import { WorkflowHost } from "../contracts/workflow-runtime.ts";
 import { RepositoryHost } from "../contracts/source.ts";
 import { StorageHost } from "../contracts/storage.ts";
 import { PrefetchHost } from "../contracts/tools.ts";
+import { AppListHost } from "../contracts/apps.ts";
 import { gitSourceStorage } from "./git-sources.ts";
 import { makeRegistry } from "./registry.ts";
 import { remoteRegistry } from "./remote-registry.ts";
 import { aesGcmCredentials } from "./credentials.ts";
-import { hostedExecutorOrigin } from "../contracts/registry.ts";
+import { PublicListingIconsHost, hostedExecutorOrigin } from "../contracts/registry.ts";
 import { defaultToolListingPolicy } from "../contracts/declarations.ts";
-import { storedApp } from "./apps.ts";
+import { storedApp } from "./stored-apps.ts";
 import { initializeAppRepository, recoverAppRepositories } from "./initial-source.ts";
 import { makeWorkflowRuns } from "./workflows.ts";
 import { Effect } from "effect";
@@ -21,17 +22,13 @@ import { AppId, CredentialsError, NotImplemented, StorageError } from "../contra
 import { makeWebhooks } from "./webhooks.ts";
 import { makeAppData } from "./app-storage.ts";
 import { makeAccountConnections } from "./account-connections.ts";
-import { makeAccounts, storedAccount } from "./accounts.ts";
-import { makeSavedOAuthClients } from "./saved-oauth-clients.ts";
-import { makeOwnerMoves } from "./owner-moves.ts";
-import { SavedOAuthClientsHost } from "../contracts/oauth-clients.ts";
-import { OwnerMovesHost } from "../contracts/owner.ts";
-import { UnremovableWebhooksHost } from "../contracts/webhooks.ts";
+import { makeAccounts, storedAccountMetadata } from "./accounts.ts";
 import { makeAccountHealth } from "./account-health.ts";
-import { makeApps } from "./apps.ts";
+import { makeAppList, makeApps } from "./apps.ts";
 import { makeOwners } from "./owners.ts";
 import { makeSchedules } from "./schedules.ts";
 import { makeTools } from "./tools.ts";
+import { makeSkillsPrefetch } from "./skill-prefetch.ts";
 import { makeSkills } from "./skills.ts";
 import { toEffectRuntime, withTracedPuts } from "./runtime.ts";
 import { database } from "./database.ts";
@@ -140,6 +137,7 @@ export const createExecutor = (
       ),
       workflows: { list: workflows.definitions },
       workflowRuns: workflows.runs,
+      pinnedWorkflowRuns: workflows.pinnedRuns,
     };
     const search = makeToolSearch({ store: options.database.toolSearch, crypto });
     const tools = makeTools(
@@ -186,6 +184,7 @@ export const createExecutor = (
     );
     const webhookSources = makeWebhookSources(db, crypto, options.hooks, {
       webhooks: webhooks.webhooks,
+      managedUnlessStopped: webhooks.managedUnlessStopped,
       liveDefinitions: webhooks.liveDefinitions,
       retarget: webhooks.retarget,
       createManaged: webhooks.createManaged,
@@ -231,14 +230,10 @@ export const createExecutor = (
       [PrefetchHost]: {
         invocation: tools.prefetchInvocation,
         searchable: tools.prefetchSearchable,
+        skills: makeSkillsPrefetch(db, declarations),
       },
-      [SavedOAuthClientsHost]: makeSavedOAuthClients(db, credentials, crypto, options.hooks, [
-        ...(options.oauth?.savedClientCallbacks ?? []),
-        ...(options.oauth?.previousRedirectUris ?? []),
-        new URL("/api/oauth/callback", origin).href,
-      ]),
-      [OwnerMovesHost]: makeOwnerMoves(db, credentials),
-      [UnremovableWebhooksHost]: webhooks.unremovable,
+      [AppListHost]: makeAppList(db),
+      [PublicListingIconsHost]: catalog.listingIcons,
       scheduler: schedules.dispatcher,
       events,
       schedules: schedules.operations,
@@ -246,12 +241,13 @@ export const createExecutor = (
         ...accountOperations,
         ...accountHealth,
         revocation: (input) =>
-          storedAccount(db, input.account, input.owner).pipe(
+          storedAccountMetadata(db, input.account, input.owner).pipe(
             Effect.flatMap((account) => oauth.revocation(account.id)),
             Effect.withSpan("sdk.accounts.revocation"),
           ),
       },
       managedAccounts: { add, replaceCredentials },
+      brokeredAccounts: oauth.brokeredAccounts,
       accountConnections: {
         ...connections,
         ...oauth.connections,
@@ -266,6 +262,14 @@ export const createExecutor = (
         deploy: (input) =>
           apps
             .deploy(input)
+            .pipe(
+              Effect.tap(({ app, version }) =>
+                app.activeVersion === version.id ? activated(app.id) : Effect.void,
+              ),
+            ),
+        deployChecked: (input, beforeWrite) =>
+          apps
+            .deployChecked(input, beforeWrite)
             .pipe(
               Effect.tap(({ app, version }) =>
                 app.activeVersion === version.id ? activated(app.id) : Effect.void,

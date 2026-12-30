@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the serialized URL is set as a URL object, Effect reads its query into parameters and appends them again with form encoding, so an unexploded list's commas arrive as %2C and a space as +."
+}

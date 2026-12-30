@@ -1,0 +1,13 @@
+diff --git a/packages/app-atproto/src/implementation/registry.ts b/packages/app-atproto/src/implementation/registry.ts
+index c342583451..344e129723 100644
+--- a/packages/app-atproto/src/implementation/registry.ts
++++ b/packages/app-atproto/src/implementation/registry.ts
+@@ -360,7 +360,7 @@ export const makePackageRegistry = (options: PackageRegistryOptions) => {
+       const identity = yield* repository.publisherByDid(did);
+       if (identity === null) return null;
+       const names = yield* handlesOf(identity);
+-      return names.defaultHandle === null ? null : { identity, all: names.all };
++      return { identity, all: names.all };
+     });
+ 
+   const document = (did: Did) =>

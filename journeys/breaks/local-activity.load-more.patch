@@ -1,0 +1,13 @@
+diff --git a/apps/local/server/src/implementation/tool-call-log.ts b/apps/local/server/src/implementation/tool-call-log.ts
+index 49562c7a80..ec60ea54f9 100644
+--- a/apps/local/server/src/implementation/tool-call-log.ts
++++ b/apps/local/server/src/implementation/tool-call-log.ts
+@@ -297,7 +297,7 @@ export const localToolCallReads = (
+     Effect.gen(function* () {
+       const now = yield* Clock.currentTimeMillis;
+       const nowText = timestamp(now);
+-      const limit = query.limit ?? toolCallPage.default;
++      const limit = query.limit ?? 60;
+       const search = query.search?.trim() ?? "";
+       const reference = Schema.is(ToolCallId)(search) ? search : null;
+       const cursor =

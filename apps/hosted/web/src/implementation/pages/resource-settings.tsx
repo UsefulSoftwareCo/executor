@@ -10,9 +10,10 @@ import { groupsAtom } from "../../contracts/groups.ts";
 import { HostedFailure } from "../components/dashboard-bindings.tsx";
 import { useOrganizationRoute } from "../components/organization.tsx";
 import { SharingEditor } from "../components/sharing.tsx";
+import { useSettled } from "@executor-js/ui/hooks/settle";
 export function AppAccessSettings({ app }: { readonly app: AppId }) {
   const { organization } = useOrganizationRoute();
-  const save = useAtomSet(shareAppAtom({ organization, app }), { mode: "promiseExit" });
+  const save = useSettled(useAtomSet(shareAppAtom({ organization, app }), { mode: "promiseExit" }));
   usePreload(appAccessAtom({ organization, app }), groupsAtom(organization));
   const session = AsyncResult.value(useAtomValue(sessionAtom));
   const user = Option.isSome(session) ? session.value?.user.id : undefined;

@@ -11,6 +11,7 @@ import {
   type AppSchedule,
   type App,
   type ScheduleSettings,
+  isDeployed,
 } from "@executor-js/sdk";
 import { useState, type ComponentType, type ReactNode } from "react";
 import type { FailureProps } from "../../contracts/dashboard.ts";
@@ -30,6 +31,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../components/select.tsx";
+import { useSettled } from "../hooks/settle.ts";
 
 type Declaration = {
   readonly name: string;
@@ -61,7 +63,7 @@ export function AppSchedules<E>({
   readonly Failure: ComponentType<FailureProps<NoInfer<E>>>;
 }) {
   const { AppLink } = useDashboard();
-  if (app.activeVersion === null)
+  if (!isDeployed(app))
     return (
       <SchedulesLayout>
         <EmptyState
@@ -368,15 +370,7 @@ function DeclarationRow<E>({
         <div className="flex max-w-full flex-wrap items-center gap-2">
           {scope === "user" && (
             <DisabledTooltip reason={reason}>
-              <Select value={copy?.approvalMode ?? "automatic"} disabled>
-                <SelectTrigger aria-label={`Approvals for ${name}`} className="w-44">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="automatic">Skip approvals</SelectItem>
-                  <SelectItem value="browser">Browser approvals</SelectItem>
-                </SelectContent>
-              </Select>
+              <ApprovalSelect name={name} value={copy?.approvalMode ?? "automatic"} disabled />
             </DisabledTooltip>
           )}
           <Button size="sm" variant="outline" disabledReason={reason}>
@@ -439,7 +433,7 @@ function ScheduleActions<E>({
   readonly actions: ScheduleCopyControls<E> | undefined;
   readonly Failure: ComponentType<FailureProps<NoInfer<E>>>;
 }) {
-  const enable = useAtomSet(configure.configure, { mode: "promiseExit" });
+  const enable = useSettled(useAtomSet(configure.configure, { mode: "promiseExit" }));
   const enabling = useAtomValue(configure.configure).waiting;
   const [approvalMode, setApprovalMode] = useState<ApprovalMode>(copy?.approvalMode ?? "automatic");
   const [error, setError] = useState<Cause.Cause<E>>();
@@ -514,9 +508,9 @@ function CopyActions<E>({
   readonly act: (result: Promise<Exit.Exit<unknown, E>>) => Promise<void>;
   readonly children: ReactNode;
 }) {
-  const update = useAtomSet(actions.update, { mode: "promiseExit" });
-  const run = useAtomSet(actions.runNow, { mode: "promiseExit" });
-  const remove = useAtomSet(actions.remove, { mode: "promiseExit" });
+  const update = useSettled(useAtomSet(actions.update, { mode: "promiseExit" }));
+  const run = useSettled(useAtomSet(actions.runNow, { mode: "promiseExit" }));
+  const remove = useSettled(useAtomSet(actions.remove, { mode: "promiseExit" }));
   const updating = useAtomValue(actions.update).waiting,
     starting = useAtomValue(actions.runNow).waiting,
     removing = useAtomValue(actions.remove).waiting;
@@ -579,6 +573,11 @@ function CopyActions<E>({
   );
 }
 
+const approvalLabels: Readonly<Record<ApprovalMode, string>> = {
+  automatic: "Skip approvals",
+  browser: "Browser approvals",
+};
+
 function ApprovalSelect({
   name,
   value,
@@ -588,22 +587,27 @@ function ApprovalSelect({
   readonly name: string;
   readonly value: ApprovalMode;
   readonly disabled: boolean;
-  readonly onChange: (value: ApprovalMode) => void;
+  readonly onChange?: (value: ApprovalMode) => void;
 }) {
   return (
     <Select
       value={value}
       disabled={disabled}
       onValueChange={(next) => {
-        if (Schema.is(ScheduleApprovalMode)(next)) onChange(next);
+        if (Schema.is(ScheduleApprovalMode)(next)) onChange?.(next);
       }}
     >
       <SelectTrigger aria-label={`Approvals for ${name}`} className="w-44">
-        <SelectValue />
+        {/* external: without a child, Radix fills the trigger from the chosen item through a portal,
+            which only a browser has, so the server's HTML would show an empty box. */}
+        <SelectValue>{approvalLabels[value]}</SelectValue>
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value="automatic">Skip approvals</SelectItem>
-        <SelectItem value="browser">Browser approvals</SelectItem>
+        {ScheduleApprovalMode.literals.map((mode) => (
+          <SelectItem key={mode} value={mode}>
+            {approvalLabels[mode]}
+          </SelectItem>
+        ))}
       </SelectContent>
     </Select>
   );

@@ -37,24 +37,3 @@ export const cloudSecrets = Effect.gen(function* () {
   const authSecret = yield* Random("AuthSecret");
   return { authSecret: yield* authSecret.text, encryptionKey } satisfies CloudSecrets;
 });
-
-export const v1McpForwardSecretName = "V1_MCP_FORWARD_SECRET";
-
-export const v1SessionHandoffSecretName = "V1_SESSION_HANDOFF_SECRET";
-
-const v1SharedSecret = (name: string) =>
-  Effect.gen(function* () {
-    const secret = (yield* Config.Redacted(name).pipe(Config.option)).pipe(
-      Option.filter((value) => Redacted.value(value) !== ""),
-    );
-    if (
-      Option.isSome(secret) &&
-      Option.isNone(Schema.decodeUnknownOption(SigningSecret)(secret.value))
-    )
-      return yield* Effect.die(new Error(`${name} must be at least 32 characters`));
-    return secret;
-  });
-
-export const v1McpForwardSecret = v1SharedSecret(v1McpForwardSecretName);
-
-export const v1SessionHandoffSecret = v1SharedSecret(v1SessionHandoffSecretName);

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the invocation's captured telemetry leaves out the HTTP client span name generator, its fetch spans are named by the bare method, which app telemetry records as app.unrecognized."
+}

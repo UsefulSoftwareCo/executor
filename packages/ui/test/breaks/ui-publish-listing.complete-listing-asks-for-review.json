@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a complete listing still gets a list of fixes, the prompt asks the agent to change a listing that is already complete."
+}

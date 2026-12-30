@@ -1,0 +1,14 @@
+diff --git a/apps/local/server/src/implementation/server.ts b/apps/local/server/src/implementation/server.ts
+index 3276969435..e3e64a6087 100644
+--- a/apps/local/server/src/implementation/server.ts
++++ b/apps/local/server/src/implementation/server.ts
+@@ -381,7 +381,8 @@ export const localApi = (
+             (request.method === "DELETE" && target === `/v1/apps/${managed.app}`) ||
+             (request.method === "PATCH" && target === `/v1/apps/${managed.app}/name`) ||
+             ((request.method === "DELETE" || request.method === "PATCH") &&
+-              target === `/v1/accounts/${managed.account}`)
++              target === `/v1/accounts/${managed.account}`) ||
++            (request.method === "POST" && target === `/v1/accounts/${managed.account}/health`)
+           )
+             return HttpServerResponse.empty({ status: 403 });
+           return yield* httpEffect;

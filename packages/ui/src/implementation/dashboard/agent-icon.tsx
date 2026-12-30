@@ -15,6 +15,7 @@ import {
   WindsurfLogo,
   ZedLogo,
 } from "./assistant-logos.tsx";
+import { canParseUrl } from "@executor-js/utils/url";
 
 type Mark = typeof ClaudeLogo;
 
@@ -66,7 +67,7 @@ export function AgentIcon({
   readonly className?: string;
 }) {
   const [failed, setFailed] = useState<readonly string[]>([]);
-  const own = icon !== null && URL.canParse(icon) && new URL(icon).protocol === "https:";
+  const own = icon !== null && canParseUrl(icon) && new URL(icon).protocol === "https:";
   const mark = productMark(name);
   const sources = [...(own ? [icon] : []), ...(typeof mark === "string" ? [mark] : [])].filter(
     (source) => !failed.includes(source),

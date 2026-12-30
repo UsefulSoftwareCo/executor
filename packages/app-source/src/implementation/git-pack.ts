@@ -213,6 +213,9 @@ const objectHeader = (type: ObjectType, size: number) => {
   return Uint8Array.from(bytes);
 };
 
+const PACK_CONCURRENCY = 8;
+const PACK_BATCH_BYTES = 8 * 1024 * 1024;
+
 const deflate = (bytes: Uint8Array) =>
   Stream.fromReadableStream({
     evaluate: () =>
@@ -223,6 +226,61 @@ const deflate = (bytes: Uint8Array) =>
 export const packStream = (objects: ReadonlyArray<PackObject>) =>
   Stream.suspend(() => packRun(objects));
 
+const packObjectBytes = (object: PackObject) =>
+  Effect.gen(function* () {
+    const bytes = yield* object.read;
+    if (bytes.length !== object.size || objectId(object.type, bytes) !== object.object)
+      return yield* new SourceError({ reason: "storage" });
+    return bytes;
+  });
+
+const packOne = (object: PackObject) =>
+  Stream.unwrap(
+    Effect.map(packObjectBytes(object), (bytes) =>
+      Stream.concat(Stream.succeed(objectHeader(object.type, bytes.length)), deflate(bytes)),
+    ),
+  );
+
+const packPart = (object: PackObject) =>
+  Effect.gen(function* () {
+    const bytes = yield* packObjectBytes(object);
+    return {
+      header: objectHeader(object.type, bytes.length),
+      body: yield* deflate(bytes).pipe(Stream.runCollect),
+    };
+  });
+
+const packBatch = (batch: ReadonlyArray<PackObject>) =>
+  batch.length === 1 && batch[0] !== undefined
+    ? packOne(batch[0])
+    : Stream.unwrap(
+        Effect.forEach(batch, packPart, { concurrency: PACK_CONCURRENCY }).pipe(
+          Effect.map((parts) =>
+            Stream.fromIterable(parts.flatMap((part) => [part.header, ...part.body])),
+          ),
+        ),
+      );
+
+const packBatches = (objects: ReadonlyArray<PackObject>) => {
+  const batches: Array<Array<PackObject>> = [];
+  let current: Array<PackObject> = [];
+  let bytes = 0;
+  for (const object of objects) {
+    if (
+      current.length > 0 &&
+      (current.length >= PACK_CONCURRENCY || bytes + object.size > PACK_BATCH_BYTES)
+    ) {
+      batches.push(current);
+      current = [];
+      bytes = 0;
+    }
+    current.push(object);
+    bytes += object.size;
+  }
+  if (current.length > 0) batches.push(current);
+  return batches;
+};
+
 const packRun = (objects: ReadonlyArray<PackObject>) => {
   const hash = new Sha1();
   const header = new Uint8Array(12);
@@ -230,23 +288,7 @@ const packRun = (objects: ReadonlyArray<PackObject>) => {
   const view = new DataView(header.buffer);
   view.setUint32(4, 2);
   view.setUint32(8, objects.length);
-  const body = Stream.fromIterable(objects).pipe(
-    Stream.flatMap(
-      (object) =>
-        Stream.unwrap(
-          Effect.gen(function* () {
-            const bytes = yield* object.read;
-            if (bytes.length !== object.size || objectId(object.type, bytes) !== object.object)
-              return yield* new SourceError({ reason: "storage" });
-            return Stream.concat(
-              Stream.succeed(objectHeader(object.type, bytes.length)),
-              deflate(bytes),
-            );
-          }),
-        ),
-      { concurrency: 1 },
-    ),
-  );
+  const body = Stream.fromIterable(packBatches(objects)).pipe(Stream.flatMap(packBatch));
   return Stream.concat(Stream.succeed(header), body).pipe(
     Stream.tap((chunk) => Effect.sync(() => hash.update(chunk))),
     Stream.concat(Stream.suspend(() => Stream.succeed(hash.digest()))),

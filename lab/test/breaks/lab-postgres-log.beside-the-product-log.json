@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A Postgres log under one name for every product in a directory mixes the template's database with the run's, so a failed run's evidence cannot say which database logged what."
+}

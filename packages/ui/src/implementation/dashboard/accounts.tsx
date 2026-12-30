@@ -2,14 +2,14 @@ import { LocalTime, shortMoment } from "../components/local-time.tsx";
 import { PageFrame, PageHeader } from "./page.tsx";
 import { Option } from "effect";
 import { AccountRowsSkeleton } from "./loading.tsx";
-import { AccountCheckDot, AccountIdentity } from "./account-health.tsx";
+import { AccountCheckDot, AccountIdentity, signInLabels } from "./account-health.tsx";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { QueryResult, useQuery, useDashboard } from "./context.tsx";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowUpRight01Icon } from "@hugeicons/core-free-icons";
 import type { AccountId } from "@executor-js/sdk";
 import type { Inventory, AccountSummary, QueryProps } from "../../contracts/dashboard.ts";
-import { accountNeedsSignIn } from "../../contracts/dashboard.ts";
+import { accountAppStatus, accountSignInWarning } from "../../contracts/dashboard.ts";
 
 import { Empty, ProviderIcon, SearchInput } from "./common.tsx";
 import { Button } from "../components/button.tsx";
@@ -87,6 +87,22 @@ function AccountsList({
   useEffect(() => {
     highlighted.current?.scrollIntoView({ block: "center" });
   }, [highlight]);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const next = Math.min(
+      ...data.accounts.map(({ signIn }) =>
+        signIn?.state === "saved" && signIn.reconnectAt && signIn.reconnectAt.getTime() > now
+          ? signIn.reconnectAt.getTime()
+          : Infinity,
+      ),
+    );
+    if (!Number.isFinite(next)) return;
+    const timer = setTimeout(
+      () => setNow(Date.now()),
+      Math.min(2_147_483_647, Math.max(0, next - Date.now())),
+    );
+    return () => clearTimeout(timer);
+  }, [data.accounts, now]);
   const accounts = data.accounts.filter((account) =>
     `${account.label} ${account.providerName ?? ""}`.toLowerCase().includes(search.toLowerCase()),
   );
@@ -114,6 +130,7 @@ function AccountsList({
             <span className="sr-only">Actions</span>
           </div>
           {accounts.map((account) => {
+            const warning = accountSignInWarning(account, now);
             const apps = data.apps.filter((app) =>
               [...data.links, ...data.appLinks].some(
                 (link) => link.app === app.id && link.account === account.id,
@@ -156,14 +173,9 @@ function AccountsList({
                           <AccountIdentity info={account.health.info} />
                         </>
                       )}
-                      {accountNeedsSignIn(account) && (
+                      {warning !== undefined && (
                         <span className="sign-in-status text-sign-in-warning text-[11px] font-medium whitespace-nowrap [.app-account-setup_h2_&]:ml-2">
-                          Needs sign-in
-                        </span>
-                      )}
-                      {account.signIn?.state === "unavailable" && (
-                        <span className="sign-in-status text-sign-in-warning text-[11px] font-medium whitespace-nowrap [.app-account-setup_h2_&]:ml-2">
-                          Account unavailable
+                          {signInLabels[warning]}
                         </span>
                       )}
                     </div>
@@ -178,9 +190,7 @@ function AccountsList({
                   ) : (
                     apps.map((app) => (
                       <AppLink app={app.id} view="accounts" key={app.id}>
-                        <AccountCheckDot
-                          health={account.health?.apps.find((entry) => entry.app === app.id)}
-                        />
+                        <AccountCheckDot status={accountAppStatus(account, app.id, now)} />
                         {app.name}
                         <HugeiconsIcon
                           icon={ArrowUpRight01Icon}

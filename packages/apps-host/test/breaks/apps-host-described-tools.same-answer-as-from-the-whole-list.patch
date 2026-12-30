@@ -1,0 +1,11 @@
+--- a/packages/mcp/src/implementation/execute.ts
++++ b/packages/mcp/src/implementation/execute.ts
+@@ -283,7 +283,7 @@
+     if (paths.includes("")) return yield* whole;
+     const named = yield* listTools(backend, app, accounts, paged, undefined, paths.map(toolName));
+     const found = new Set(named.tools.map((tool) => toolPath(tool.name)));
+-    return named.namedOnly && !paths.every((path) => found.has(path)) ? yield* whole : named;
++    return named;
+   });
+ }
+ 

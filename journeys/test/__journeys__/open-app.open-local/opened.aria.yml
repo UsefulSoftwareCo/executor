@@ -1,0 +1,9 @@
+- main:
+  - heading "Notes" [level=1]
+  - paragraph:
+    - text: Opened at
+    - code: /
+  - list "Notes":
+    - listitem: "Kitchen: Water the plants"
+    - listitem: "Kitchen: Call the plumber"
+  - status: Signed in

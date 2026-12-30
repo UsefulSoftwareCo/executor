@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Accepting any DID the domain serves lets an organization claim a domain that names someone else, such as a Bluesky account."
+}

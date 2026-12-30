@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A planner that cannot load before install would pass, and the gate's first job fails on every run."
+}

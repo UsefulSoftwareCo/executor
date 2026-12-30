@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "Submitting the connection form saves the account but leaves the connection pending, so a client reading the connection never learns the person finished."
+}

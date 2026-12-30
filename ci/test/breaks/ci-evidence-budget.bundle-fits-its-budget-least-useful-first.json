@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the first thing left out is the trace of a journey that failed or changed, the run whose proof the owner most needs to read loses the evidence of its failure while the traces of journeys that passed unchanged stay in."
+}

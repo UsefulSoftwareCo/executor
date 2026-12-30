@@ -1,0 +1,13 @@
+diff --git a/apps/local/server/src/implementation/server.ts b/apps/local/server/src/implementation/server.ts
+index 3276969435..159ae6c576 100644
+--- a/apps/local/server/src/implementation/server.ts
++++ b/apps/local/server/src/implementation/server.ts
+@@ -375,6 +375,8 @@ export const localApi = (
+           ).pipe(Effect.result);
+           if (Result.isFailure(pathname)) return HttpServerResponse.empty({ status: 400 });
+           const target = pathname.success.replace(/\/$/, "");
++          if (request.method === "GET" && target === "/v1/tools")
++            return HttpServerResponse.empty({ status: 418 });
+           if (/^\/v1\/scheduled-runs\/[^/]+\/approval$/.test(target))
+             return HttpServerResponse.empty({ status: 403 });
+           if (

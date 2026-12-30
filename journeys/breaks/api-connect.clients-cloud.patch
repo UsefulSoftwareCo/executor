@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/oauth-clients.ts b/apps/hosted/server/src/implementation/oauth-clients.ts
+index 86a5b1a94a..4eb567ffd2 100644
+--- a/apps/hosted/server/src/implementation/oauth-clients.ts
++++ b/apps/hosted/server/src/implementation/oauth-clients.ts
+@@ -249,7 +249,7 @@ export const hostedOAuthClientHandlers = HttpApiBuilder.group(
+       return handlers
+         .handle("list", () => oauthClientDirectory(redirectUri))
+         .handle("register", ({ payload }) => registerOAuthClient(payload))
+-        .handle("remove", ({ params }) => removeOAuthClient(params.client))
++        .handle("remove", ({ params }) => Effect.succeed({ client: params.client }))
+         .handle("update", ({ params, payload }) => updateOAuthClient(params.client, payload));
+     }),
+ );

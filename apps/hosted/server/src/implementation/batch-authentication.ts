@@ -1,6 +1,7 @@
+import { viewerHeader } from "@executor-js/dashboard-start/document-api";
 import { dashboardBatchPath, maxBatchReads } from "@executor-js/dashboard-start/batch";
 import { Cache, Context, Data, Duration, Effect, Exit, Option } from "effect";
-import { HttpRouter, HttpServerRequest } from "effect/http";
+import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { SessionAuthentication, type Principal } from "../contracts/auth.ts";
 import { OrganizationTombstones } from "../contracts/organization-removal.ts";
 import type { OrganizationId } from "../contracts/organization.ts";
@@ -49,6 +50,11 @@ export const batchAuthentication = HttpRouter.middleware(
           capacity: 1,
           timeToLive: answersOnly,
         });
+        if (headers.has(viewerHeader)) {
+          const current = yield* Cache.get(sessions, undefined).pipe(Effect.result);
+          if (current._tag === "Failure") return HttpServerResponse.empty({ status: 503 });
+          if (current.success === null) return HttpServerResponse.empty({ status: 401 });
+        }
         const organizations = yield* Cache.makeWith(native.organization, {
           capacity: maxBatchReads,
           timeToLive: answersOnly,

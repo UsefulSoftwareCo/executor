@@ -1,0 +1,44 @@
+- link "Skip to content":
+  - /url: "#main"
+- complementary:
+  - link "executor":
+    - /url: /
+  - navigation "Main navigation":
+    - link "Profile":
+      - /url: /account/profile
+    - link "Security":
+      - /url: /account/security
+    - link "Tokens":
+      - /url: /account/tokens
+  - link "Docs":
+    - /url: http://<loopback>/docs/
+  - link "Feedback":
+    - /url: https://github.com/UsefulSoftwareCo/executor/issues
+  - link "Star on GitHub":
+    - /url: https://github.com/UsefulSoftwareCo/executor
+  - button "Get support"
+  - link "Organizations":
+    - /url: /
+  - 'button "Account: <person>"': <person>
+- main:
+  - heading "Security" [level=1]
+  - paragraph: How you sign in, and where you are signed in.
+  - heading "Passkeys" [level=2]
+  - text: Sign in with your fingerprint, face, or password manager.
+  - list "Passkeys":
+    - listitem:
+      - text: Passkey Device-bound · Added
+      - time: <time>
+      - button "Remove Passkey": Remove
+  - paragraph: A passkey replaces email codes on devices that have one.
+  - button "Add passkey"
+  - heading "Active sessions" [level=2]
+  - text: Browsers and clients signed in as you.
+  - list "Active sessions":
+    - listitem:
+      - text: API client This browser <address:1> · Last active
+      - time: <time>
+      - text: · Signed in
+      - time: <time>
+  - paragraph: Signing out a session does not revoke personal access tokens.
+  - button "Sign out other sessions" [disabled]

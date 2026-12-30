@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/web/src/implementation/pages/app-accounts.tsx b/apps/hosted/web/src/implementation/pages/app-accounts.tsx
+index 7b610e7a0c..5c1e09677c 100644
+--- a/apps/hosted/web/src/implementation/pages/app-accounts.tsx
++++ b/apps/hosted/web/src/implementation/pages/app-accounts.tsx
+@@ -184,7 +184,7 @@ export function AppAccounts({
+         appAccounts={scopeAccounts(
+           "app",
+           appLinks,
+-          canManage && deployed,
++          (canManage || canUse) && deployed,
+           canManage ? notDeployed : "Only people who can edit this app can change these accounts.",
+         )}
+         yourAccounts={scopeAccounts("user", userLinks, canUse && deployed, notDeployed)}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a listing collects each app's skills with their files and checks them at the end, it holds the contents of every app read so far."
+}

@@ -28,6 +28,7 @@ import {
   userRemovalError,
   userRemovalPreviewAtom,
 } from "../../contracts/user-removal.ts";
+import { useSettled, leaveDocument } from "@executor-js/ui/hooks/settle";
 
 const count = (value: number, noun: string) => `${value} ${noun}${value === 1 ? "" : "s"}`;
 const outcomeLabel = {
@@ -87,7 +88,7 @@ function Consequences({ preview }: { readonly preview: UserRemovalPreview }) {
 export function DeleteUser({ email }: { readonly email: string }) {
   const preview = useAtomValue(userRemovalPreviewAtom);
   const retry = useAtomRefresh(userRemovalPreviewAtom);
-  const remove = useAtomSet(deleteUserAtom, { mode: "promiseExit" });
+  const remove = useSettled(useAtomSet(deleteUserAtom, { mode: "promiseExit" }));
   const state = useAtomValue(deleteUserAtom);
   const [open, setOpen] = useState(false);
   const [confirmation, setConfirmation] = useState("");
@@ -195,7 +196,7 @@ export function DeleteUser({ email }: { readonly email: string }) {
                   return;
                 }
                 clearLastOrganization();
-                window.location.replace("/");
+                leaveDocument((here) => here.replace("/"));
               }}
             >
               Delete account

@@ -1,0 +1,15 @@
+- main:
+  - region "App accounts":
+    - button "Copy prompt to add an app account": Copy prompt
+- dialog "Name this account":
+  - heading "Name this account" [level=2]
+  - paragraph: Name the Notebook service account you connected.
+  - paragraph: Notebook service is connected. Choose a name you’ll recognize.
+  - text: Account name
+  - textbox "Account name": Default
+  - text: Description for agents
+  - textbox "Description for agents":
+    - /placeholder: e.g. Production workspace. Reads only; use the sandbox account for writes.
+  - text: Optional. Agents read it with the name to choose between accounts.
+  - button "Save name"
+  - button "Close"

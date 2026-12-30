@@ -6,12 +6,13 @@ import { acceptInvitationAtom } from "../../contracts/organization.ts";
 import { organizationError, OrganizationDestination } from "../components/organization.tsx";
 import { Button } from "@executor-js/ui/components/button";
 import { LoginFrame } from "./login-frame.tsx";
+import { useSettled } from "@executor-js/ui/hooks/settle";
 
 export const inviteSearch = (search: Record<string, unknown>) => ({
   invitation: typeof search.invitation === "string" ? search.invitation : "",
 });
 export function InvitePage({ invitation }: { readonly invitation: string }) {
-  const accept = useAtomSet(acceptInvitationAtom, { mode: "promiseExit" });
+  const accept = useSettled(useAtomSet(acceptInvitationAtom, { mode: "promiseExit" }));
   const state = useAtomValue(acceptInvitationAtom);
   const [joined, setJoined] = useState<{
     readonly organization: OrganizationId;

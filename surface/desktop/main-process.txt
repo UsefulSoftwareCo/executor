@@ -1,0 +1,91 @@
+# IPC the desktop app's Electron main process answers and sends, and the requests its call channels accept.
+# Channels are read from the desktop sources with the TypeScript checker: every ipcMain.handle, on and once
+# registration and every webContents.send outside the preloads. Requests are the JSON Schema of the HostCall and
+# AppCall schemas each call channel decodes, one block per method. Running Electron is not needed for either.
+executor-app:call  main process answers with ipcMain.handle
+executor-app:call  request closeNotification.id: string (format "uuid", pattern "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$")
+executor-app:call  request closeNotification.method: "closeNotification"
+executor-app:call  request closeNotification: object
+executor-app:call  request notify.body: string (maxLength 4000)
+executor-app:call  request notify.id: string (format "uuid", pattern "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$")
+executor-app:call  request notify.method: "notify"
+executor-app:call  request notify.path: string (pattern "^\\/(?!\\/)[^\\s\\\\#]*$", maxLength 2048) | null
+executor-app:call  request notify.silent: boolean
+executor-app:call  request notify.tag: string (maxLength 1000)
+executor-app:call  request notify.title: string (maxLength 1000)
+executor-app:call  request notify: object
+executor-app:call  request openWindow.method: "openWindow"
+executor-app:call  request openWindow.options.floating?: boolean
+executor-app:call  request openWindow.options.height?: integer (minimum 200, maximum 4096)
+executor-app:call  request openWindow.options.width?: integer (minimum 200, maximum 4096)
+executor-app:call  request openWindow.options: object
+executor-app:call  request openWindow.path: string (pattern "^\\/(?!\\/)[^\\s\\\\#]*$", maxLength 2048)
+executor-app:call  request openWindow: object
+executor-app:call  request permission.method: "permission"
+executor-app:call  request permission.name: "menuBar" | "shortcuts" | "floating" | "startAtLogin" | "microphone" | "camera" | "systemAudio" | "clipboardRead" | "notifications"
+executor-app:call  request permission: object
+executor-app:call  request prepareCapture.method: "prepareCapture"
+executor-app:call  request prepareCapture.names: Array<"microphone" | "camera"> (minItems 1, maxItems 2)
+executor-app:call  request prepareCapture: object
+executor-app:call  request registerShortcut.accelerator: string (pattern "^[\\p{L}\\p{N}+]+$", minLength 1, maxLength 64)
+executor-app:call  request registerShortcut.method: "registerShortcut"
+executor-app:call  request registerShortcut: object
+executor-app:call  request requestPermission.method: "requestPermission"
+executor-app:call  request requestPermission.name: "menuBar" | "shortcuts" | "floating" | "startAtLogin" | "microphone" | "camera" | "systemAudio" | "clipboardRead" | "notifications"
+executor-app:call  request requestPermission: object
+executor-app:call  request setBadge.count: integer (minimum 0, maximum 99999) | null
+executor-app:call  request setBadge.method: "setBadge"
+executor-app:call  request setBadge: object
+executor-app:call  request setFloating.method: "setFloating"
+executor-app:call  request setFloating.on: boolean
+executor-app:call  request setFloating: object
+executor-app:call  request setMenuBarTitle.method: "setMenuBarTitle"
+executor-app:call  request setMenuBarTitle.text: string (pattern "^[^\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]*$", maxLength 24) | null
+executor-app:call  request setMenuBarTitle: object
+executor-app:call  request systemAudio.method: "systemAudio"
+executor-app:call  request systemAudio: object
+executor-app:call  request unregisterShortcut.id: string (pattern "^[a-f0-9-]{36}$")
+executor-app:call  request unregisterShortcut.method: "unregisterShortcut"
+executor-app:call  request unregisterShortcut: object
+executor-app:call  request windowAction.action: "show" | "hide" | "focus" | "toggle"
+executor-app:call  request windowAction.method: "windowAction"
+executor-app:call  request windowAction: object
+executor-app:hello  main process answers with ipcMain.on
+executor-app:notification  main process sends it to renderers with webContents.send
+executor-app:shortcut  main process sends it to renderers with webContents.send
+executor-app:window-event  main process sends it to renderers with webContents.send
+executor-host:account  main process sends it to renderers with webContents.send
+executor-host:call  main process answers with ipcMain.handle
+executor-host:call  request account.method: "account"
+executor-host:call  request account: object
+executor-host:call  request accountMenu.anchor.height: number (minimum -100000, maximum 100000)
+executor-host:call  request accountMenu.anchor.width: number (minimum -100000, maximum 100000)
+executor-host:call  request accountMenu.anchor.x: number (minimum -100000, maximum 100000)
+executor-host:call  request accountMenu.anchor.y: number (minimum -100000, maximum 100000)
+executor-host:call  request accountMenu.anchor: object
+executor-host:call  request accountMenu.method: "accountMenu"
+executor-host:call  request accountMenu.settings: boolean
+executor-host:call  request accountMenu: object
+executor-host:call  request install.app: string (pattern "^[A-Za-z0-9_-]{1,128}$")
+executor-host:call  request install.method: "install"
+executor-host:call  request install: object
+executor-host:call  request installed.app: string (pattern "^[A-Za-z0-9_-]{1,128}$")
+executor-host:call  request installed.method: "installed"
+executor-host:call  request installed: object
+executor-host:call  request open.app: string (pattern "^[A-Za-z0-9_-]{1,128}$")
+executor-host:call  request open.method: "open"
+executor-host:call  request open: object
+executor-host:call  request permissions.app: string (pattern "^[A-Za-z0-9_-]{1,128}$")
+executor-host:call  request permissions.method: "permissions"
+executor-host:call  request permissions: object
+executor-host:call  request setPermission.app: string (pattern "^[A-Za-z0-9_-]{1,128}$")
+executor-host:call  request setPermission.method: "setPermission"
+executor-host:call  request setPermission.name: "menuBar" | "shortcuts" | "floating" | "startAtLogin" | "microphone" | "camera" | "systemAudio" | "clipboardRead" | "notifications"
+executor-host:call  request setPermission.state: "granted" | "denied" | "prompt"
+executor-host:call  request setPermission: object
+executor-host:call  request uninstall.app: string (pattern "^[A-Za-z0-9_-]{1,128}$")
+executor-host:call  request uninstall.method: "uninstall"
+executor-host:call  request uninstall: object
+executor-host:installed  main process sends it to renderers with webContents.send
+executor-host:server  main process answers with ipcMain.on
+executor-menu:choice  main process answers with ipcMain.on

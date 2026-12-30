@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An MCP request must be read within the tool input limit, not the default one."
+}

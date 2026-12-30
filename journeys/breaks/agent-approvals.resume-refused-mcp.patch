@@ -1,0 +1,13 @@
+diff --git a/packages/mcp/src/implementation/executions.ts b/packages/mcp/src/implementation/executions.ts
+index 425c63d136..610915be68 100644
+--- a/packages/mcp/src/implementation/executions.ts
++++ b/packages/mcp/src/implementation/executions.ts
+@@ -194,7 +194,7 @@ export const makeExecutions = (
+         requestId,
+         reason,
+         message: resumeUnavailableMessage(reason),
+-        pending: open(caller, now),
++        pending: [],
+       };
+     };
+     const failure = (

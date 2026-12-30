@@ -1,0 +1,12 @@
+diff --git a/packages/app-atproto/src/implementation/registry.ts b/packages/app-atproto/src/implementation/registry.ts
+index befd68fdb9..90ea93af42 100644
+--- a/packages/app-atproto/src/implementation/registry.ts
++++ b/packages/app-atproto/src/implementation/registry.ts
+@@ -873,7 +873,6 @@
+               return written.record;
+             }));
+           const kept = yield* decodeStored(stored, VersionRecord);
+-          if (kept.integrity !== bundle.integrity) return yield* fail("version-exists");
+           yield* put({
+             did: serviceDid,
+             collection: collections.attestation,

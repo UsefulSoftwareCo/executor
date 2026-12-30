@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A normaliser that expects a letter in every commit leaves a commit made only of digits on the page, so its recording differs from run to run."
+}

@@ -1,0 +1,9 @@
+- main:
+  - heading "Notes" [level=1]
+  - paragraph:
+    - text: Opened at
+    - code: /inbox/unread?filter=new#latest
+  - list "Notes":
+    - listitem: Water the plants
+    - listitem: Call the plumber
+  - status: Signed in

@@ -8,6 +8,7 @@ import { Config, Console, Effect, Schema } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import { appDomainControlSecretId } from "./app-domain-control.ts";
 import { AppDomainLifecycle, AppDomainLifecycleProvider } from "./app-domain-lifecycle.ts";
+import { deployRecordsBucket } from "../contracts/deploy-bundles.ts";
 
 export const isAlchemyWorkerPlaceholder = (script: string) =>
   /^(?:import \{ DurableObject \} from "cloudflare:workers";\n\n)?export default \{ fetch\(\) \{ return new Response\("Alchemy worker is being deployed\.\.\."\) \} \};\n(?:export class [A-Za-z_$][\w$]* extends DurableObject \{\}(?:\n|$))*$/.test(
@@ -32,14 +33,11 @@ export const TestStageDomainCleanup = () =>
             if (!stage.startsWith("test-")) return yield* native.delete(input);
             const account = yield* Config.NonEmptyString("CLOUDFLARE_ACCOUNT_ID");
             const token = yield* Config.Redacted("CLOUDFLARE_API_TOKEN");
-            const api = yield* Config.String("TEST_STAGE_CLOUDFLARE_API").pipe(
-              Config.withDefault("https://api.cloudflare.com"),
-            );
             const http = yield* HttpClient.HttpClient;
             const content = http
               .execute(
                 HttpClientRequest.get(
-                  `${api}/client/v4/accounts/${encodeURIComponent(account)}/workers/scripts/${encodeURIComponent(input.olds.workerName)}/content/v2`,
+                  `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(account)}/workers/scripts/${encodeURIComponent(input.olds.workerName)}/content/v2`,
                 ).pipe(HttpClientRequest.bearerToken(token)),
               )
               .pipe(Effect.mapError(() => new PlaceholderCheckFailed()));
@@ -97,6 +95,9 @@ export const TestStageBuildCleanup = () =>
 const testStageBuckets = [
   "executor-next-hosted-appbuilds-test-",
   "executor-next-hosted-siteassets-test-",
+  deployRecordsBucket("test-"),
+  "executor-next-hosted-appsplatform-test-",
+  "executor-next-hosted-appsfiles-test-",
 ];
 
 export const TestStageBucketCleanup = () =>

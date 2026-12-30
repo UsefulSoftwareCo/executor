@@ -1,0 +1,13 @@
+diff --git a/apps/local/server/src/implementation/service-settings.ts b/apps/local/server/src/implementation/service-settings.ts
+index 29917c1183..85eec4c85a 100644
+--- a/apps/local/server/src/implementation/service-settings.ts
++++ b/apps/local/server/src/implementation/service-settings.ts
+@@ -94,7 +94,7 @@ const changed = (
+         : Effect.fail(invalid(`disabled must be true or false, not ${value}.`));
+     case "env":
+       if (Option.isNone(envValue))
+-        return Effect.fail(invalid("Usage: executor service set env <name> <value>."));
++        return Effect.succeed({ ...settings, env: { ...settings.env, [value]: "" } });
+       return value === "" || value.includes("=")
+         ? Effect.fail(invalid(`${value} is not an environment variable name.`))
+         : Effect.succeed({ ...settings, env: { ...settings.env, [value]: envValue.value } });

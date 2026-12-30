@@ -1,0 +1,12 @@
+diff --git a/tsconfig.json b/tsconfig.json
+--- a/tsconfig.json
++++ b/tsconfig.json
+@@ -67,6 +67,7 @@
+     "lab",
+     "policy",
+     "vitest.config.ts",
+-    "scripts"
++    "scripts/oxlint-plugin.ts",
++    "scripts/oxlint-test-policy.ts"
+   ]
+ }

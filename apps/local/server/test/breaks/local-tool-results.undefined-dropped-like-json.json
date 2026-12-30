@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without normalization, an optional undefined field fails JSON validation even after a mutation has written its row."
+}

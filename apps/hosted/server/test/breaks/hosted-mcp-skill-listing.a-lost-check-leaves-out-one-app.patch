@@ -1,0 +1,11 @@
+--- a/packages/sdk/src/implementation/gathered.ts
++++ b/packages/sdk/src/implementation/gathered.ts
+@@ -22,7 +22,7 @@
+         const answered = Effect.gen(function* () {
+           if (open === round) open = undefined;
+           if (round.answers === undefined && together) {
+-            round.answers = yield* within(answer(round.items), triesMillis);
++            round.answers = yield* answer(round.items);
+             together = round.answers !== undefined;
+           }
+           return round.answers;

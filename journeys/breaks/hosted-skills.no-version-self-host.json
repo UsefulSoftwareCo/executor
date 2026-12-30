@@ -1,0 +1,4 @@
+{
+  "fails": "member",
+  "why": "A member opening an undeployed app is told it has no skills instead of that its skills come once the owner deploys it."
+}

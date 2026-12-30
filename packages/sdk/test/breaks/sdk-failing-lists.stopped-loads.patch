@@ -1,0 +1,12 @@
+--- a/packages/sdk/src/implementation/listings.ts
++++ b/packages/sdk/src/implementation/listings.ts
+@@ -503,8 +503,7 @@
+               const asked = load.large === undefined || load.large.began !== undefined;
+               if (
+                 asked &&
+-                ((owner === "host" && Cause.hasInterruptsOnly(exit.cause)) ||
+-                  at - began(load) >= policy.loadMillis)
++                (at - began(load) >= policy.loadMillis)
+               )
+                 yield* keep(new Failed(timedOut(at - began(load), false), at), load);
+               cache.end(id, load);

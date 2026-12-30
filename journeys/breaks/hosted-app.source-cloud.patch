@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/app-workspace.tsx b/packages/ui/src/implementation/dashboard/app-workspace.tsx
+index 98d7ae66e0..bfbe79586c 100644
+--- a/packages/ui/src/implementation/dashboard/app-workspace.tsx
++++ b/packages/ui/src/implementation/dashboard/app-workspace.tsx
+@@ -85,7 +85,7 @@ function WorkspaceSource<E>({
+           <HugeiconsIcon icon={GitBranchIcon} size={15} aria-hidden />
+           <span className="font-mono text-foreground">main</span>
+           <code title={source.revision.commit}>{source.revision.commit.slice(0, 7)}</code>
+-          <AppSectionTitle className="truncate text-foreground">Working source</AppSectionTitle>
++          <AppSectionTitle className="truncate text-foreground">Files</AppSectionTitle>
+         </AppSectionHeader>
+         <AppSectionHeader className="min-h-0 flex-wrap border-b-0 text-muted-foreground">
+           <SourceHistoryLink app={app} atoms={atoms} Failure={Failure} />

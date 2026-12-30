@@ -1,0 +1,44 @@
+- main:
+  - status
+- dialog "Connect Full access":
+  - heading "Connect Full access" [level=2]
+  - paragraph: This URL reaches every app. Make a new connection to limit what an agent sees.
+  - tablist "Setup method":
+    - tab "Assistant" [selected]
+    - tab "Prompt"
+    - tab "MCP URL"
+    - tab "Command"
+  - tabpanel "Assistant":
+    - region "Connect an assistant":
+      - heading "Connect an assistant" [level=2]
+      - group "Choose your assistant":
+        - button "Claude"
+        - button "ChatGPT"
+        - button "OpenCode"
+        - button "Claude Code" [pressed]
+        - button "Codex"
+        - button "Devin"
+        - button "Grok Bot"
+        - button "Grok"
+        - button "Muse"
+        - button "Other"
+      - article "Claude Code setup":
+        - heading "Add Executor to Claude Code" [level=3]
+        - paragraph: Terminal
+        - list:
+          - listitem:
+            - text: Add Executor from your terminal.
+            - button "Copy assistant setup"
+            - code: claude mcp add --transport http executor 'http://<loopback>/mcp'
+          - listitem:
+            - text: In Claude Code, run
+            - code: /mcp
+            - text: ", choose executor and select Authenticate."
+          - listitem: Sign in to Executor, choose your team and approve access. Then ask Claude Code to list Executor’s tools.
+  - paragraph:
+    - text: Executor keeps running in the background until you stop it. After you restart your computer, run
+    - code: executor
+    - text: or
+    - code: executor service start
+    - text: again.
+  - button "Close"

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Falling back to another saved client after the chosen one is removed signs the account in with a client nobody chose."
+}

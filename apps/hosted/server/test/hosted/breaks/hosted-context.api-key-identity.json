@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An API key cannot read the identity it authenticated when this guard rejects non-OAuth credentials."
+}

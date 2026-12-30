@@ -1,0 +1,19 @@
+- main:
+  - status
+- dialog "New skill":
+  - heading "New skill" [level=2]
+  - paragraph: Give agents a reusable set of instructions.
+  - text: Name
+  - textbox "Name":
+    - /placeholder: Summarize meetings
+    - text: Greeting
+  - text: "Identifier:"
+  - code: greeting
+  - button "Edit"
+  - text: Description
+  - textbox "Description":
+    - /placeholder: When should an agent use this skill?
+    - text: How to greet someone.
+  - button "Cancel"
+  - button "Create skill"
+  - button "Close"

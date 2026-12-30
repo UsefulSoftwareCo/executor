@@ -36,6 +36,9 @@ services:
       # per member (default 256). Past either, the least recently used idle one is forgotten.
       EXECUTOR_MCP_CLIENTS:
       EXECUTOR_MCP_CLIENTS_PER_USER:
+      # App slugs, separated by commas, whose UI tools MCP Apps clients do not get in their tool list.
+      # Their tools stay available through search, describe, call and execute.
+      EXECUTOR_MCP_UI_UNLISTED_APPS:
       EXECUTOR_OAUTH_CALLBACK_URL:
       # Off by default. <BETTER_AUTH_URL>/oauth/client-metadata.json serves a client metadata
       # document there, which authorization servers must be able to fetch over public HTTPS.

@@ -2,6 +2,7 @@ import { Effect, Schema } from "effect";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { acknowledge, acknowledgedQuery } from "@executor-js/ui/contracts/mutations";
 import { revalidated } from "@executor-js/ui/contracts/refresh";
+import { settles } from "@executor-js/ui/hooks/settle";
 import { observeBrowserUsage } from "./product-analytics.ts";
 import { accountOperations, authCallOptions, sessionAtom, type AuthCallOptions } from "./auth.ts";
 import { BrowserAtoms } from "./telemetry.ts";
@@ -99,7 +100,7 @@ const sessionsQuery = BrowserAtoms.atom((get) => {
     })),
     Effect.withSpan("ui.account.sessions"),
   );
-}).pipe(revalidated);
+}).pipe(revalidated, settles);
 export const sessionsAtom = acknowledgedQuery(sessionsQuery);
 
 export const revokeSessionAtom = Atom.family((sessionId: string) =>

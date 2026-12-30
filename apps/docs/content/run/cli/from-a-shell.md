@@ -63,6 +63,24 @@ Pick one target (`https://api.executor.sh` for **Cloud**, or replace `https://ex
 
   `executor logout` removes **both** saved local CLI sign-ins (tools and app commands) for that host and clears the remembered default host only if it matches that target. Server-side personal access tokens stay active until revoked or expired.
 
+### Keep work and personal profiles on one host
+
+On a CLI with `executor profiles`, give each sign-in a name. Check the email in the browser before you approve each code.
+
+```sh
+executor login --profile personal
+executor login --profile work
+executor profiles
+executor switch personal
+executor whoami --profile work
+executor apps list --profile work
+executor mcp --profile work
+```
+
+An existing unnamed sign-in is called `default`. Login activates the named profile. Reusing that name replaces its sign-in. Use `executor switch work` to change the default for subsequent commands, or pass `--profile work` for one command. `EXECUTOR_PROFILE` also selects a profile for a shell or Git process. The command flag takes precedence. Unset `EXECUTOR_ACCESS_TOKEN` and `EXECUTOR_API_KEY` when selecting a profile.
+
+An MCP process keeps the profile it started with. Resume a paused command with the same profile. `executor logout --profile work` removes only that sign-in. If you remove the active profile, choose another explicitly with `executor switch personal`.
+
 ### Where sign-ins live and how the host is chosen
 
 Tool and app-management operations select a host in this order:
@@ -74,9 +92,11 @@ Tool and app-management operations select a host in this order:
 
 `executor whoami` and `executor logout` require a target from the first three options. Both login commands use the host flag or `EXECUTOR_HOST`, then default to Cloud.
 
-The CLI tries your operating system's credential store first: tool sign-ins use service `Executor Tools`, app sign-ins use `Executor Registry`, and host mappings use `Executor Registry Git`. If writing to the OS credential store fails (even when an OS store exists), the CLI can save the session under `~/.local/state/executor/auth`. New session files request POSIX mode `0600` and the fallback directory requests `0700`. The CLI attempts to refresh saved sessions when it uses them within 60 seconds of expiry.
+The CLI tries your operating system's credential store first: tool sign-ins use service `Executor Tools`, app sign-ins use `Executor Registry`, and host mappings use `Executor Registry Git`. On Linux that store is a Secret Service such as GNOME Keyring or KWallet. If there is no OS credential store, or writing to it fails, the CLI saves the session under `~/.local/state/executor/auth` instead. When both hold a session, the CLI uses the one saved last. New session files request POSIX mode `0600` and the fallback directory requests `0700`. Earlier CLI releases could keep a Linux sign-in in the kernel keyring; this CLI does not read it, so run `executor login` once after upgrading.
 
-Tool and app commands resolve their hosted credentials separately. When supplying `EXECUTOR_ACCESS_TOKEN` for a named `executor apps` target, also pass `--organization`.
+The CLI renews a saved session when it uses it within 60 seconds of expiry. If the host refuses the renewal, the command says to run `executor login`. If the host can't be reached or fails, the command reports the host's failure and keeps the sign-in, so a later command can renew it.
+
+Tool and app commands resolve their hosted credentials separately. To run hosted app commands with a personal access token, set `EXECUTOR_ACCESS_TOKEN` and pass `--organization`. In CI, set `EXECUTOR_HOST` or pass `--host` to select the server explicitly. See [Deploy from CI](/docs/api-keys#deploy-from-ci).
 
 ## Call tools and skills from a shell
 
@@ -105,7 +125,7 @@ claude mcp add executor -- executor mcp
 
 Pass `--host <origin>` (or rely on `EXECUTOR_HOST` or your saved sign-in) to bridge a **Self-host** or **Cloud** host; with no host flag, `EXECUTOR_HOST`, or remembered host, `executor mcp` bridges Local, using the background server by default.
 
-`executor mcp` forwards MCP requests and interactive messages (including approvals and questions from the host) and adds CLI instructions informing the agent that the `executor` command is available in its shell. If a request receives a missing-session (`404`) response after initialize, `executor mcp` tries to open a new MCP session and retry that request once.
+`executor mcp` forwards MCP requests and interactive messages (including approvals and questions from the host) and adds CLI instructions informing the agent that the `executor` command is available in its shell. After initialization, if a request sent with a session ID gets HTTP `404`, `executor mcp` tries to open a fresh session and retry the request once.
 
 ## Example
 
@@ -171,4 +191,4 @@ Step 7 prints a JSON object with `"file": "SKILL.md"` and its `"content"`.
 - [Background server and key storage](/docs/run/cli/background-server)
 - [MCP endpoint and tools](/docs/mcp)
 - [Add an MCP client](/docs/mcp-clients)
-- [Author an app](/docs/author-an-app)
+- [Build an app](/docs/build)

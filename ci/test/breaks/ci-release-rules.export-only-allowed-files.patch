@@ -1,0 +1,13 @@
+diff --git a/ci/src/contracts/public-export.ts b/ci/src/contracts/public-export.ts
+index d0a740e..e86bc04 100644
+--- a/ci/src/contracts/public-export.ts
++++ b/ci/src/contracts/public-export.ts
+@@ -79,8 +79,6 @@ export const exportProblems = (entries: ReadonlyArray<ExportEntry>): ReadonlyArr
+     const excepted = publicExportAllowed.publicExceptions.some((entry) => entry.path === path);
+     const problems: Array<string> = [];
+     if (!placed) problems.push(`${path} is outside the allowed set of public paths`);
+-    if (!excepted && secretShaped.some((pattern) => pattern.test(name)))
+-      problems.push(`${path} has a secret-shaped name`);
+     if (neverInside.some((directory) => `/${path}`.includes(`/${directory}`)))
+       problems.push(`${path} is inside a directory that never leaves`);
+     if (!publicExportAllowed.modes.some((allowed) => allowed === mode))

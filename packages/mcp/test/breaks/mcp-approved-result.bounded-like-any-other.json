@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A result that arrives after an automatic approval is kept however large, so approving one big answer can end the session's isolate."
+}

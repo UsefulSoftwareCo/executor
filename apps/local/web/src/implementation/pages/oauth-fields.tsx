@@ -26,6 +26,7 @@ import {
 import { openConnectionOAuth } from "../account-connections.ts";
 import { openOAuth } from "../oauth.ts";
 import { ConnectionLinkFailure, Failure } from "../components/common.tsx";
+import { useSettled } from "@executor-js/ui/hooks/settle";
 
 type FieldsProps = AccountOAuthProps & {
   readonly provider: Provider;
@@ -43,7 +44,7 @@ export function AppOAuthFields({
   readonly atoms: ReturnType<typeof appConnectionAtoms>;
   readonly onSaved: (account: Account) => void;
 }) {
-  const start = useAtomSet(atoms.startOAuth, { mode: "promiseExit" });
+  const start = useSettled(useAtomSet(atoms.startOAuth, { mode: "promiseExit" }));
   const reconnect = props.account !== undefined;
   return (
     <Fields
@@ -65,7 +66,7 @@ export function LinkOAuthFields({
   readonly grant: ConnectionGrant;
   readonly onSaved: (account: Account) => void;
 }) {
-  const start = useAtomSet(startConnectionOAuthAtom, { mode: "promiseExit" });
+  const start = useSettled(useAtomSet(startConnectionOAuthAtom, { mode: "promiseExit" }));
   return (
     <Fields
       {...props}

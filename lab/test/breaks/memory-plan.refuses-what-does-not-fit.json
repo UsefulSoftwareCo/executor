@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A plan that leaves out the hosted products' memory lets a run with Cloud or self-host journeys start on a machine it does not fit, and the kernel kills a browser or a product part-way."
+}

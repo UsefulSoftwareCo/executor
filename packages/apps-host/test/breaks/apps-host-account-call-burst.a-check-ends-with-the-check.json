@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a token request kept what was true when it joined the line, one left over from an account check could still be handed a credential the provider has refused, after the check that was allowed to try it had ended."
+}

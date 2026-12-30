@@ -1,0 +1,11 @@
+--- a/packages/mcp/src/implementation/execute.ts
++++ b/packages/mcp/src/implementation/execute.ts
+@@ -2145,7 +2145,7 @@
+               }).pipe(
+                 withOperationSpan("mcp.catalog"),
+                 Effect.map(Option.some),
+-                Effect.raceFirst(deadline.pipe(Effect.as(Option.none()))),
++                Effect.raceFirst(Effect.raceFirst(deadline, Effect.sleep(Duration.millis(1))).pipe(Effect.as(Option.none()))),
+               );
+               return Option.isNone(loaded)
+                 ? undefined

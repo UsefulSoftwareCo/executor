@@ -24,6 +24,7 @@ export {
   type AppSkillSource as Skill,
   type SkillFile,
   type GitHubSkillsAccount,
+  type GitHubSkillOmission,
   type GitHubSkillsOptions,
   type SkillCacheOptions,
   type WellKnownSkillsOptions,

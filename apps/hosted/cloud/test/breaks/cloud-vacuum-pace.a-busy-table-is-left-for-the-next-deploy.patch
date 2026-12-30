@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/implementation/vacuum-pace.ts b/apps/hosted/cloud/src/implementation/vacuum-pace.ts
+--- a/apps/hosted/cloud/src/implementation/vacuum-pace.ts
++++ b/apps/hosted/cloud/src/implementation/vacuum-pace.ts
+@@ -20,7 +20,7 @@ export const pacedTables = Object.keys(vacuumPauses) as ReadonlyArray<PacedTable>
+ 
+ // external: Postgres cancels an autovacuum that something has waited 1 second for, and the cancelled
+ // one starts over. Giving up sooner leaves it alone.
+-const lockTimeout = "500ms";
++const lockTimeout = "5s";
+ 
+ // external: overflow (TOAST) storage is vacuumed as a table of its own, by its table's settings unless
+ // it has one, and would hold another of the three workers. This setting is the default and keeps the

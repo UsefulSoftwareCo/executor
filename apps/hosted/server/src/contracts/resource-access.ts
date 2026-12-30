@@ -18,6 +18,7 @@ import {
 } from "@executor-js/sdk/core";
 import { Effect, Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
+import { LinkedAccountSignIn } from "./app-accounts.ts";
 import { Principal } from "./auth.ts";
 import { GroupId } from "./groups.ts";
 import {
@@ -107,6 +108,7 @@ export const ResourceDirectory = Schema.Struct({
     Schema.Struct({
       account: Account,
       provider: Provider,
+      signIn: LinkedAccountSignIn,
       health: Schema.optionalKey(AccountHealth),
     }),
   ),

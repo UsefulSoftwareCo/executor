@@ -1,0 +1,13 @@
+diff --git a/apps/local/server/src/implementation/upgrade.ts b/apps/local/server/src/implementation/upgrade.ts
+index 4fd3d011bc..5a93d1a95e 100644
+--- a/apps/local/server/src/implementation/upgrade.ts
++++ b/apps/local/server/src/implementation/upgrade.ts
+@@ -86,7 +86,7 @@ const fetchRelease = (version: string) =>
+     return yield* HttpClient.get(`${registry}/executor/${version}`).pipe(
+       Effect.flatMap((response) =>
+         response.status === 404
+-          ? Effect.succeed(undefined)
++          ? Effect.fail(new Error("not found"))
+           : HttpClientResponse.filterStatusOk(response).pipe(
+               Effect.flatMap((ok) => ok.json),
+               Effect.flatMap(Schema.decodeUnknownEffect(Release)),

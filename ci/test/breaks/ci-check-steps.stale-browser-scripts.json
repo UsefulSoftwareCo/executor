@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If only a missing file counts, a generated browser script that drifted from its source passes."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the membership check, background work keeps running as the account of someone who left the organization."
+}

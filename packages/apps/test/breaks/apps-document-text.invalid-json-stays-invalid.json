@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a non-ASCII character after an escaping backslash is escaped like any other, the backslash escapes the new backslash and invalid JSON parses."
+}

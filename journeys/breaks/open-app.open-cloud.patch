@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/app-ui.ts b/apps/hosted/server/src/implementation/app-ui.ts
+index 94e03ba81e..ae52af5df9 100644
+--- a/apps/hosted/server/src/implementation/app-ui.ts
++++ b/apps/hosted/server/src/implementation/app-ui.ts
+@@ -448,7 +448,7 @@ export const hostedAppUi = <R = never>(
+         input: {
+           app: current.app.id,
+           version,
+-          accounts,
++          accounts: {},
+           name: payload.name,
+           input: payload.input,
+         },

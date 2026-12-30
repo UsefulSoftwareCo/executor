@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A build that deletes dist before writing the new one leaves a run started meanwhile reading a missing or half-written package, so it fails at its product's start for a reason that is not the code under test."
+}

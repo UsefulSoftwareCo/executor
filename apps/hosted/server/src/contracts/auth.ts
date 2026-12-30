@@ -2,9 +2,14 @@ import { UserFacingError } from "@executor-js/utils/user-facing-error";
 import type { ApiKeyId } from "./api-keys.ts";
 import type { GrantId, ResourceOrigins } from "@executor-js/mcp-auth";
 import type { AuthorizationPolicy } from "@executor-js/authorization";
-import type { OrganizationAccess, OrganizationReference } from "./organization.ts";
-import { CurrentActor } from "@executor-js/sdk/core";
+import type {
+  CurrentOrganizationAccess,
+  OrganizationMemberId,
+  OrganizationReference,
+} from "./organization.ts";
+import { CurrentActor } from "@executor-js/sdk/contracts";
 import { Context, Effect, Schema } from "effect";
+import type { HttpServerRequest } from "effect/http";
 import { HttpApiMiddleware } from "effect/http-api";
 import type { OrganizationId, OrganizationRole, OrganizationForbidden } from "./organization.ts";
 
@@ -86,8 +91,9 @@ export type AuthenticationUnavailable = typeof AuthenticationUnavailable.Type;
 
 export interface ApiAccess {
   readonly userId: string;
-  readonly access: OrganizationAccess;
+  readonly access: CurrentOrganizationAccess;
   readonly organizationSlug: string;
+  readonly user: { readonly name: string; readonly email: string };
   readonly policy: AuthorizationPolicy;
   readonly key?: {
     readonly id: typeof ApiKeyId.Type;
@@ -125,10 +131,17 @@ export class SessionAuthentication extends Context.Service<
     readonly oauthRedirectUri?: string | undefined;
     readonly current: (
       headers: Headers,
-    ) => Effect.Effect<Principal | null, AuthenticationUnavailable>;
+    ) => Effect.Effect<
+      Principal | null,
+      AuthenticationUnavailable,
+      HttpServerRequest.HttpServerRequest
+    >;
     readonly organization: (
       reference: OrganizationReference,
-    ) => Effect.Effect<OrganizationId, AuthenticationUnavailable | OrganizationForbidden>;
+    ) => Effect.Effect<
+      { readonly id: OrganizationId; readonly slug: string },
+      AuthenticationUnavailable | OrganizationForbidden
+    >;
     readonly organizationSlug: (
       headers: Headers,
       organization: OrganizationId,
@@ -139,6 +152,7 @@ export class SessionAuthentication extends Context.Service<
     ) => Effect.Effect<
       {
         readonly role: typeof OrganizationRole.Type;
+        readonly memberId: OrganizationMemberId;
       },
       AuthenticationUnavailable | OrganizationForbidden
     >;
@@ -163,7 +177,6 @@ export const AuthCredentialKind = Schema.Literals([
   "session",
   "oauth_access_token",
   "api_key",
-  "v1_forward",
   "app_session",
   "none",
 ]);
@@ -194,6 +207,10 @@ export type AuthFailureReason = typeof AuthFailureReason.Type;
 export class CurrentPrincipal extends Context.Service<CurrentPrincipal, Principal>()(
   "hosted/CurrentPrincipal",
 ) {}
+
+export const CurrentUserProfile = Context.Reference<
+  { readonly name: string; readonly email: string } | undefined
+>("hosted/CurrentUserProfile", { defaultValue: () => undefined });
 
 export class RequireBrowserSession extends HttpApiMiddleware.Service<
   RequireBrowserSession,

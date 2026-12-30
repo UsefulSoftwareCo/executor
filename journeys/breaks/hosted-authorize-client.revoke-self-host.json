@@ -1,0 +1,4 @@
+{
+  "fails": "revoked",
+  "why": "If revoking an agent leaves it listed under Connected agents, the person cannot tell it was signed out."
+}

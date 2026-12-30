@@ -47,11 +47,11 @@ import {
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import { useAtomValue } from "@effect/atom-react";
 import { AsyncResult } from "effect/reactivity";
-import type { HighlighterCore } from "shiki/core";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "../components/button.tsx";
 import { Input } from "../components/input.tsx";
 import { highlighterAtom } from "../../contracts/highlight.ts";
+import type { HighlightEngine } from "../../contracts/highlight.ts";
 import { cn } from "../lib/utils.ts";
 import { codeBlockHighlight, refreshCodeBlockHighlight } from "./code-block-highlight.ts";
 import { preserveMarkdown } from "./markdown-preserve.ts";
@@ -142,7 +142,7 @@ function Surface({
   const [active, setActive] = useState(0);
   const view = useRef<EditorView | null>(null);
   const highlighter = useAtomValue(highlighterAtom);
-  const loaded = useRef<HighlighterCore | undefined>(undefined);
+  const loaded = useRef<HighlightEngine | undefined>(undefined);
   useEffect(() => {
     if (!AsyncResult.isSuccess(highlighter)) return;
     loaded.current = highlighter.value;
@@ -278,7 +278,20 @@ function Surface({
       .use(clipboard)
       .use(listener)
       .use(imageTitle)
-      .use($prose(() => codeBlockHighlight(() => loaded.current)))
+      .use(
+        $prose(() =>
+          codeBlockHighlight(
+            () => loaded.current?.highlighter,
+            (language) => {
+              const engine = loaded.current;
+              if (engine === undefined) return;
+              void engine.load(language).then(() => {
+                if (view.current !== null) refreshCodeBlockHighlight(view.current);
+              });
+            },
+          ),
+        ),
+      )
       .use(menus);
   }, []);
 

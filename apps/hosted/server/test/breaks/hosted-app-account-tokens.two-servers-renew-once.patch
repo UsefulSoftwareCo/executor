@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/implementation/oauth.ts
+index fb5126e1c1..82127f82c5 100644
+--- a/packages/sdk/src/implementation/oauth.ts
++++ b/packages/sdk/src/implementation/oauth.ts
+@@ -2873,7 +2873,6 @@ export const makeOAuth = (
+             const current = yield* query(() =>
+               db.findFirst("oauthGrants", { where: (b) => b("id", "=", account.id) }),
+             );
+-            if (current?.status !== claim) return undefined;
+             heldClaims.add(claim);
+             recorded.claimedAt = claimedAt;
+             if (abandoned)

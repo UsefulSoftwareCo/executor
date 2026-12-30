@@ -6,16 +6,26 @@ import { createInternalAdapter } from "better-auth/db";
 import { getAdapter } from "better-auth/db/adapter";
 import { Effect, Layer } from "effect";
 import { AuthDatabase, appSessionsPerCall, boundAuthAdapter } from "./auth-database.ts";
+import { organizationTables } from "./organization-tables.ts";
 
-export const organizationTables = {
-  id: "organization",
+const grantTable = {
+  id: "mcp-grant",
   schema: {
-    organization: { fields: { slug: { type: "string" } } },
-    member: {
+    mcpGrant: {
       fields: {
-        organizationId: { type: "string" },
         userId: { type: "string" },
-        role: { type: "string" },
+        clientId: { type: "string" },
+        resource: { type: "string" },
+        policy: { type: "string" },
+        revoked: { type: "boolean" },
+        connection: { type: "string", required: false },
+      },
+    },
+    oauthClient: {
+      fields: {
+        clientId: { type: "string" },
+        clientDiscoveryId: { type: "string", required: false },
+        disabled: { type: "boolean", required: false },
       },
     },
   },
@@ -23,14 +33,23 @@ export const organizationTables = {
 
 const impersonationColumn = {
   id: "admin-impersonation",
-  schema: { session: { fields: { impersonatedBy: { type: "string", required: false } } } },
+  schema: {
+    session: { fields: { impersonatedBy: { type: "string", required: false } } },
+    user: {
+      fields: {
+        role: { type: "string", required: false },
+        banned: { type: "boolean", required: false },
+        banExpires: { type: "date", required: false },
+      },
+    },
+  },
 } satisfies BetterAuthPlugin;
 
 export const cloudAppSessions = Effect.gen(function* () {
   const database = yield* AuthDatabase;
   const options = {
     database: database.options,
-    plugins: [organizationTables, impersonationColumn],
+    plugins: [organizationTables, grantTable, impersonationColumn],
     verification: { disableCleanup: true },
     advanced: { database: { validateSchema: false } },
   } satisfies BetterAuthOptions;

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A Cloud entry of 5,900 MB holds only for a short run, so the plan lets a whole suite start on a 16 GB machine that Cloud's growth then fills until the machine stops part-way."
+}

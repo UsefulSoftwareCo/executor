@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the session keeps its own copy of each result beside the one a program holds, or stores a program's objects one hash table each, a few programs that read many middling results end the session's isolate though no result is large."
+}

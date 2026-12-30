@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/background-accounts.ts b/packages/sdk/src/implementation/background-accounts.ts
+index be3826c91a..80e91e9a88 100644
+--- a/packages/sdk/src/implementation/background-accounts.ts
++++ b/packages/sdk/src/implementation/background-accounts.ts
+@@ -37,7 +37,7 @@ export const backgroundAccounts = (
+     if (appRequirements.length > 0) {
+       const links = lifecycle === undefined ? [] : yield* lifecycle.appLinks({ app: app.id });
+       for (const [slot, requirement] of appRequirements) {
+-        const linked = fittingAccounts(requirement, linkedTo(slot, links), input.source).map(
++        const linked = fittingAccounts({ ...requirement, cardinality: "one" }, linkedTo(slot, links), input.source).map(
+           (account) => account.id,
+         );
+         if (requirement.cardinality === "many") {

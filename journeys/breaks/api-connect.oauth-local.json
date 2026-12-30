@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "Finishing a sign-in saves the account but leaves the connection pending, so a client reading the connection never learns the person finished."
+}

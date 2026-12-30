@@ -1,0 +1,65 @@
+→ GET /v1/apps
+  authorization: Bearer <the server's API key>
+← 200
+(the list is in the product's own order; shown sorted by name)
+(repository is shown as <unsettled>: the server fills it in some time after the request that made or changed the app returns)
+  [
+    {
+      "id": "<id:3>",
+      "slug": "executor",
+      "code": "<id:4>",
+      "repository": "<unsettled>",
+      "owner": "executor-local",
+      "name": "Executor",
+      "activeVersion": "<id:5>",
+      "activeDeployment": "<id:5>",
+      "copiedFrom": null,
+      "requirements": {
+        "capabilities": {
+          "skills": true,
+          "toolIndex": true,
+          "skillSources": true,
+          "scheduledTools": true,
+          "sharedDefinitions": true
+        },
+        "accounts": {
+          "executor": {
+            "scope": "user",
+            "provider": "<id:6>",
+            "definition": {
+              "name": "Executor",
+              "auth": {
+                "apiKey": "<redacted>"
+              }
+            },
+            "cardinality": "one"
+          }
+        }
+      },
+      "createdAt": "<time>"
+    },
+    {
+      "id": "<id:1>",
+      "slug": "greeter",
+      "code": "<id:2>",
+      "repository": "<unsettled>",
+      "owner": "local",
+      "name": "Greeter",
+      "activeVersion": null,
+      "activeDeployment": null,
+      "copiedFrom": null,
+      "requirements": {
+        "accounts": {}
+      },
+      "createdAt": "<time>"
+    }
+  ]
+
+→ GET /v1/apps
+  (no authorization header)
+← 401
+
+→ GET /v1/apps
+  authorization: Bearer <a key this server never issued>
+← 401
+

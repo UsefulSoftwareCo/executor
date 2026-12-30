@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The allowance as it was: held by the scope that points the forwarder at the instance, so it ends with the journey while the forwarder still accepts, and a late request through it is denied."
+}

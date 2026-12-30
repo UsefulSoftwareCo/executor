@@ -1,35 +1,10 @@
-import {
-  createContext,
-  use,
-  useEffect,
-  useEffectEvent,
-  type ComponentProps,
-  type ReactNode,
-} from "react";
+import { useEffect, useEffectEvent, type ComponentProps } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { setupSteps, type SetupSkip, type SetupStep } from "@executor-js/hosted-server/setup";
+import { setupSteps, type SetupStep } from "@executor-js/hosted-server/setup";
 import type { AssistantId } from "@executor-js/ui/contracts/dashboard";
 import type { SetupHandoff } from "../../contracts/navigation.ts";
 import { reportBrowserUsage, type BrowserUsage } from "../../contracts/product-analytics.ts";
 import { useOrganizationRoute } from "./organization.tsx";
-
-export interface SetupSequence {
-  readonly skip: { readonly variant: SetupSkip; readonly enrolled: boolean };
-}
-
-const SetupSequenceContext = createContext<SetupSequence>({
-  skip: { variant: "skippable", enrolled: false },
-});
-
-export function SetupSequenceProvider({
-  value,
-  children,
-}: {
-  readonly value: SetupSequence;
-  readonly children: ReactNode;
-}) {
-  return <SetupSequenceContext value={value}>{children}</SetupSequenceContext>;
-}
 
 export type { SetupStep };
 
@@ -52,10 +27,8 @@ const destination = (
         : { screen: "prompt", handoff };
 
 export function useSetupSequence() {
-  const sequence = use(SetupSequenceContext);
   const order: readonly SetupStep[] = setupSteps;
   return {
-    required: sequence.skip.variant === "required",
     first: destination(order[0], undefined),
     after: (step: SetupStep, handoff: SetupHandoff | undefined) =>
       destination(order[order.indexOf(step) + 1], handoff),
@@ -64,7 +37,6 @@ export function useSetupSequence() {
         area: "onboarding",
         action,
         outcome,
-        ...(sequence.skip.enrolled ? { onboarding_skip_variant: sequence.skip.variant } : {}),
         ...(assistant === undefined ? {} : { assistant }),
       }),
   };

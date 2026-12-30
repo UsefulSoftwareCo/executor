@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a wake()'s report replaced the host's next wake outright, work a call stored while that wake() ran, after it had read its next wake, would never be woken for."
+}

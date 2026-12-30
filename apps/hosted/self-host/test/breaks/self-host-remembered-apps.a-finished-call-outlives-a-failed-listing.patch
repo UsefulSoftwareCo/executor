@@ -1,0 +1,12 @@
+diff --git a/packages/mcp/src/implementation/execute.ts b/packages/mcp/src/implementation/execute.ts
+--- a/packages/mcp/src/implementation/execute.ts
++++ b/packages/mcp/src/implementation/execute.ts
+@@ -2671,7 +2671,7 @@ export function callTools(input: typeof CallInput.Type): Program {
+                           .acceptsUnlistedTools(hint.id)
+                           .pipe(Effect.orElseSucceed(() => false));
+                   if (!unlisted) {
+-                    const listed = yield* Effect.result(getFallback);
++                    const listed = Result.succeed(yield* getFallback);
+                     if (Result.isFailure(listed)) {
+                       delete progress.calls[index];
+                       return callFailure(

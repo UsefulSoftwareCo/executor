@@ -1,5 +1,5 @@
 import { AppProviderFailed } from "../contracts/tools.ts";
-import { Clock, Effect, Exit, Result, Schema } from "effect";
+import { Cause, Clock, Effect, Exit, Option, Result, Schema } from "effect";
 import type { HostCrypto } from "./host-crypto.ts";
 import { Digest } from "effect/crypto";
 import { AccountRequired, AccountSelectionInvalid } from "../contracts/apps.ts";
@@ -17,7 +17,6 @@ import {
   WebhookSource,
   WebhookSourceFields,
   WebhookSourceSummary,
-  type WebhookSubscription,
 } from "../contracts/webhooks.ts";
 import {
   RequestInvalid,
@@ -27,7 +26,7 @@ import {
   type Json,
 } from "../contracts/shared.ts";
 import { query, transaction, type Query } from "./database.ts";
-import { lockApp, storedApp } from "./apps.ts";
+import { lockApp, storedApp } from "./stored-apps.ts";
 import { storedAccount } from "./accounts.ts";
 import { backgroundAccounts } from "./background-accounts.ts";
 import { snapshot, type InvocationSnapshot } from "./tools.ts";
@@ -53,6 +52,10 @@ const StoredSource = Schema.Struct({
   retries: Schema.Int,
 }).pipe(Schema.encodeKeys({ reconciledVersion: "reconciledDeployment" }));
 type StoredSource = typeof StoredSource.Type;
+
+const providerName = Schema.decodeUnknownOption(
+  Schema.Struct({ definition: Schema.Struct({ name: Schema.String }) }),
+);
 
 const retryDelay = (retries: number) => Math.min(30_000 * 2 ** (retries - 1), 3_600_000);
 
@@ -89,6 +92,7 @@ export const makeWebhookSources = (
   lifecycle: ResourceLifecycle | undefined,
   resources: {
     readonly webhooks: ReturnType<typeof makeWebhooks>["webhooks"];
+    readonly managedUnlessStopped: ReturnType<typeof makeWebhooks>["managedUnlessStopped"];
     readonly liveDefinitions: ReturnType<typeof makeWebhooks>["liveDefinitions"];
     readonly retarget: ReturnType<typeof makeWebhooks>["retarget"];
     readonly createManaged: ReturnType<typeof makeWebhooks>["createManaged"];
@@ -132,18 +136,6 @@ export const makeWebhookSources = (
       actor: source.actor ?? undefined,
       source: source.account,
     });
-  const managed = (source: StoredSource) =>
-    resources.webhooks
-      .list({ app: source.app })
-      .pipe(
-        Effect.map((hooks) =>
-          hooks.filter(
-            (hook: WebhookSubscription) =>
-              hook.sourceAccount === source.account && hook.key.startsWith("setup-"),
-          ),
-        ),
-      );
-
   const reconcile = (
     input: { readonly app: AppId; readonly account: AccountId },
     automatic = false,
@@ -185,7 +177,10 @@ export const makeWebhookSources = (
             let status: WebhookSource["status"] = removing ? "removing" : "ready";
             let served: number | undefined;
             const attempt = yield* Effect.gen(function* () {
-              const hooks = yield* managed(current);
+              const hooks = yield* resources.managedUnlessStopped({
+                app: current.app,
+                account: current.account,
+              });
               if (removing) {
                 for (const hook of hooks)
                   if (hook.status !== "stopped") {
@@ -382,7 +377,10 @@ export const makeWebhookSources = (
                     }),
                   );
                 }),
-              ).pipe(Effect.orDie),
+              ).pipe(
+                Effect.catchTag("AppNotFound", () => Effect.void),
+                Effect.orDie,
+              ),
       );
     }).pipe(
       Effect.withSpan("sdk.webhooks.reconcileSource", {
@@ -421,11 +419,20 @@ export const makeWebhookSources = (
                 db.findMany("accounts", {
                   where: (b) => b("id", "in", ids),
                   select: ["id", "label"],
+                  join: (b) => b.providerDefinition({ select: ["definition"] }),
                 }),
               );
-        const labels = new Map(accounts.map((account) => [account.id, account.label]));
+        const named = new Map(accounts.map((account) => [account.id, account]));
         return yield* Schema.decodeUnknownEffect(Schema.Array(WebhookSourceSummary))(
-          rows.map((row) => ({ ...row, label: labels.get(row.account) })),
+          rows.map((row) => {
+            const account = named.get(row.account);
+            const provider = providerName(account?.providerDefinition);
+            return {
+              ...row,
+              label: account?.label,
+              ...(Option.isSome(provider) ? { providerName: provider.value.definition.name } : {}),
+            };
+          }),
         ).pipe(Effect.mapError(() => new StorageError()));
       }).pipe(
         Effect.withSpan("sdk.webhooks.sources", {
@@ -618,8 +625,12 @@ export const makeWebhookSources = (
           (row) =>
             reconcile({ app: row.app, account: row.account }, true).pipe(
               Effect.as(true),
-              Effect.catch(() =>
-                Effect.logError("Webhook source reconciliation failed").pipe(Effect.as(false)),
+              Effect.catchCause((cause) =>
+                Effect.logError(
+                  Cause.hasDies(cause)
+                    ? "Webhook source reconciliation encountered a defect"
+                    : "Webhook source reconciliation failed",
+                ).pipe(Effect.as(false)),
               ),
             ),
           { concurrency: 4 },

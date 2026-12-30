@@ -1,6 +1,7 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Effect, FileSystem, Path } from "effect";
 import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 export interface WorkerUpload {
   readonly worker: string;
@@ -8,6 +9,7 @@ export interface WorkerUpload {
   readonly budget: number;
   readonly staticBytes?: number;
   readonly sources: Readonly<Record<string, number>>;
+  readonly modules?: Readonly<Record<string, string>>;
 }
 
 export const workerUploadDirectory = new URL("../../.generated/worker-uploads/", import.meta.url);
@@ -69,7 +71,7 @@ export const attributeChunk = (
 export const sourcePathFrom = (chunkDirectory: string) => (source: string) => {
   if (!source.startsWith(".") && !source.startsWith("/")) return source;
   const absolute = resolve(chunkDirectory, source);
-  const root = repositoryRoot.pathname;
+  const root = fileURLToPath(repositoryRoot);
   return absolute.startsWith(root) ? absolute.slice(root.length) : absolute;
 };
 

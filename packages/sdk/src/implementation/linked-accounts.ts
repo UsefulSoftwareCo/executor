@@ -6,9 +6,8 @@ import {
   type AccountRequirement,
   type AccountScope,
   type AppAccounts,
-  type AppRequirements,
 } from "../contracts/apps.ts";
-import type { AccountId, AppId, VersionId } from "../contracts/shared.ts";
+import type { AccountId, AppId, ProviderId, VersionId } from "../contracts/shared.ts";
 import type { ToolInvocation } from "../contracts/tools.ts";
 
 export interface LinkedRequirement<A extends AccountChoice = AccountChoice> {
@@ -24,8 +23,27 @@ export interface RequirementLink<A> {
   readonly account: A;
 }
 
-export const linkedRequirements = <A extends AccountChoice>(
-  requirements: AppRequirements["accounts"],
+interface ProviderAccount {
+  readonly id: AccountId;
+  readonly provider: ProviderId;
+}
+
+export const fittingAccounts = <A extends ProviderAccount>(
+  requirement: Pick<AccountRequirement, "cardinality" | "provider">,
+  accounts: ReadonlyArray<A>,
+  source?: AccountId,
+): ReadonlyArray<A> => {
+  if (requirement.cardinality !== "many") return accounts;
+  const fits = (account: A) => account.provider === requirement.provider;
+  if (accounts.some((account) => account.id === source && !fits(account))) return accounts;
+  const fitting = accounts.filter(fits);
+  return fitting.length === 0 ? accounts : fitting;
+};
+
+export const linkedRequirements = <A extends AccountChoice & ProviderAccount>(
+  requirements: Readonly<
+    Record<string, Pick<AccountRequirement, "scope" | "provider" | "cardinality">>
+  >,
   scope: AccountScope,
   links: ReadonlyArray<RequirementLink<A>>,
 ): LinkedAccounts<A> =>
@@ -36,7 +54,10 @@ export const linkedRequirements = <A extends AccountChoice>(
         slot,
         {
           cardinality: required.cardinality,
-          accounts: links.filter((link) => link.requirement === slot).map((link) => link.account),
+          accounts: fittingAccounts(
+            required,
+            links.filter((link) => link.requirement === slot).map((link) => link.account),
+          ),
         },
       ]),
   );

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A stage named only by which files it reads, not their bytes, is reused after the collector, the host or the system packages change, so every self-host journey runs an old build of them."
+}

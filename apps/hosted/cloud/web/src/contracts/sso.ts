@@ -1,4 +1,5 @@
 import { revalidated } from "@executor-js/ui/contracts/refresh";
+import { settles } from "@executor-js/ui/hooks/settle";
 import { ssoClient } from "@better-auth/sso/client";
 import { createAuthClient } from "better-auth/client";
 import {
@@ -30,13 +31,15 @@ export type SsoConnection = typeof SsoConnection.Type;
 
 export const ssoConnectionsAtom = Atom.family((organizationId: string) =>
   acknowledgedQuery(
-    BrowserAtoms.atom(
-      authRequest((options) => client.sso.providers({}, options)).pipe(
-        Effect.flatMap(
-          Schema.decodeUnknownEffect(Schema.Struct({ providers: Schema.Array(SsoConnection) })),
-        ),
-        Effect.map(({ providers }) =>
-          providers.filter((row) => row.organizationId === organizationId),
+    settles(
+      BrowserAtoms.atom(
+        authRequest((options) => client.sso.providers({}, options)).pipe(
+          Effect.flatMap(
+            Schema.decodeUnknownEffect(Schema.Struct({ providers: Schema.Array(SsoConnection) })),
+          ),
+          Effect.map(({ providers }) =>
+            providers.filter((row) => row.organizationId === organizationId),
+          ),
         ),
       ),
     ).pipe(

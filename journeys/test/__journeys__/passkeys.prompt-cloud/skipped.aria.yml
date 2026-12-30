@@ -1,0 +1,12 @@
+- main:
+  - 'button "Account: <person>"': <person>
+  - text: executor
+  - region "Create your team":
+    - heading "Create your team" [level=1]
+    - paragraph: Your team keeps your apps, accounts and access together.
+    - text: Team name
+    - button "Upload team icon": P
+    - button "Choose image file"
+    - textbox "Team name": <person-name>
+    - status
+  - button "Continue"

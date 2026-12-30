@@ -1,0 +1,12 @@
+diff --git a/ci/src/contracts/release-rules.ts b/ci/src/contracts/release-rules.ts
+index 0c24e9c02e..4af20e5e22 100644
+--- a/ci/src/contracts/release-rules.ts
++++ b/ci/src/contracts/release-rules.ts
+@@ -209,7 +209,6 @@ export const candidateDue = (
+       stalled: true,
+       why: `${unfinished.url} failed after it started publishing, ${unfinished.attempts} times; nothing else publishes until it does. Fix the cause, then finish it with gh run rerun ${unfinished.run} --failed`,
+     };
+-  if (facts.headIsReleased) return { ...idle, why: "main has not changed since the last release" };
+   const elapsed = rule.since === "release" ? facts.hoursSinceRelease : facts.hoursSinceCandidate;
+   if (elapsed !== undefined && elapsed < rule.everyHours)
+     return {

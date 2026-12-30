@@ -31,7 +31,6 @@ export type DesktopRecovery =
     }
   | { readonly stage: "runtime" }
   | { readonly stage: "crash-loop" }
-  | { readonly stage: "migration"; readonly detail: string }
   | { readonly stage: "dashboard"; readonly detail: string }
   | { readonly stage: "stopped" };
 
@@ -80,11 +79,6 @@ export const DesktopPort = Schema.Number.check(
   Schema.isInt(),
   Schema.isBetween({ minimum: 1024, maximum: 65535 }),
 );
-
-export const LegacyDesktopSettings = Schema.Struct({
-  version: Schema.Literal(1),
-  port: DesktopPort,
-});
 
 export class SettingsFailed extends Schema.TaggedError<SettingsFailed>()("SettingsFailed", {}) {}
 

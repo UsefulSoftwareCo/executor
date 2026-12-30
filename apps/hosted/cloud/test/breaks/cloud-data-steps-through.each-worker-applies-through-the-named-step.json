@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If Api resolves the apps host contract rebuild by name alone, it finds no such step in its list, logs that CLOUD_DATA_STEPS_APPLY_THROUGH names no data step, and falls back to reporting every step, as production did when the rebuild was first named."
+}

@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/groups.ts b/apps/hosted/server/src/implementation/groups.ts
+index f9457e4339..de4cf35f4f 100644
+--- a/apps/hosted/server/src/implementation/groups.ts
++++ b/apps/hosted/server/src/implementation/groups.ts
+@@ -171,7 +171,7 @@ const run = <A, R>(
+ 
+ export const hostedGroupHandlers = HttpApiBuilder.group(HostedApi, "groups", (handlers) =>
+   handlers
+-    .handle("list", () => run(listGroups))
++    .handle("list", () => Effect.die("groups broke"))
+     .handle("get", ({ params }) => run(readGroup(params.group)))
+     .handle("create", ({ payload }) => run(saveGroup(payload), true))
+     .handle("update", ({ params, payload }) =>

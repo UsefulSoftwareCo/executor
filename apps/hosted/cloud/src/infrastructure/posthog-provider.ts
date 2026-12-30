@@ -76,9 +76,10 @@ const attributes = (organizationId: string, response: Api.ProjectBackwardCompat)
     };
   });
 
+// external: PostHog keeps the events that match test-account filters, so each one must describe real usage.
 const testFilters = [
-  { key: "executor_test", operator: "exact", type: "event", value: [true] },
-  { key: "executor_internal", operator: "exact", type: "person", value: [true] },
+  { key: "executor_test", operator: "is_not", type: "event", value: [true] },
+  { key: "executor_internal", operator: "is_not", type: "person", value: [true] },
 ];
 
 export class PostHogProvisioningFailed extends Schema.TaggedError<PostHogProvisioningFailed>()(

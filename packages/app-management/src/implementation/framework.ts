@@ -1,4 +1,4 @@
-import { Effect, Layer, Schema } from "effect";
+import { Effect, Layer, Option, Schema } from "effect";
 import type { HttpApiMiddleware } from "effect/http-api";
 import { HttpApi, HttpApiBuilder } from "effect/http-api";
 import { appsVersion } from "@executor-js/app-templates";
@@ -6,27 +6,38 @@ import {
   FrameworkDocumentation,
   FrameworkReference,
   FrameworkVersionMismatch,
+  NewFormatFrameworkDocumentation,
   type frameworkApi,
 } from "../contracts/framework.ts";
+
+const decodedOnce = (content: Effect.Effect<string>): Effect.Effect<FrameworkReference> => {
+  let kept: FrameworkReference | undefined;
+  const load = Effect.flatMap(content, (text) =>
+    Schema.decodeUnknownEffect(Schema.fromJsonString(FrameworkReference))(text).pipe(Effect.orDie),
+  );
+  return Effect.suspend(() =>
+    kept === undefined
+      ? Effect.map(load, (reference) => (kept ??= reference))
+      : Effect.succeed(kept),
+  );
+};
 
 export const frameworkDocumentation = (
   files: Effect.Effect<readonly { readonly path: string; readonly content: string }[]>,
 ) =>
-  Layer.sync(FrameworkDocumentation, () => {
-    let kept: FrameworkReference | undefined;
-    const load = Effect.gen(function* () {
-      const file = (yield* files).find((item) => item.path === "framework-reference.json");
-      if (file === undefined) return yield* Effect.die(new Error("Framework reference missing"));
-      return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(FrameworkReference))(
-        file.content,
-      ).pipe(Effect.orDie);
-    });
-    return Effect.suspend(() =>
-      kept === undefined
-        ? Effect.map(load, (reference) => (kept ??= reference))
-        : Effect.succeed(kept),
-    );
-  });
+  Layer.sync(FrameworkDocumentation, () =>
+    decodedOnce(
+      Effect.flatMap(files, (items) => {
+        const file = items.find((item) => item.path === "framework-reference.json");
+        return file === undefined
+          ? Effect.die(new Error("Framework reference missing"))
+          : Effect.succeed(file.content);
+      }),
+    ),
+  );
+
+export const newFormatFrameworkDocumentation = (content: Effect.Effect<string>) =>
+  Layer.sync(NewFormatFrameworkDocumentation, () => decodedOnce(content));
 
 const identity = (reference: FrameworkReference) => ({
   version: reference.version,
@@ -80,12 +91,19 @@ export const frameworkHandlers = <I extends HttpApiMiddleware.AnyId, S, Id exten
 ) =>
   HttpApiBuilder.group(HttpApi.make(apiId).addHttpApi(api), "framework", (handlers) =>
     Effect.gen(function* () {
-      const documentation = yield* FrameworkDocumentation;
+      const today = yield* FrameworkDocumentation;
+      const newFormat = yield* Effect.serviceOption(NewFormatFrameworkDocumentation);
+      const documentation = (query: { readonly version?: string | undefined }) =>
+        Option.isNone(newFormat) || query.version === undefined
+          ? today
+          : Effect.flatMap(newFormat.value, (reference) =>
+              reference.version === query.version ? Effect.succeed(reference) : today,
+            );
       return handlers
         .handle("release", () => Effect.succeed({ version: appsVersion }))
         .handle("search", ({ query }) =>
           Effect.gen(function* () {
-            const reference = yield* documentation;
+            const reference = yield* documentation(query);
             yield* select(reference, query);
             const offset = Math.max(0, query.offset ?? 0);
             const ranked = rank(reference, query.text ?? "");
@@ -103,7 +121,7 @@ export const frameworkHandlers = <I extends HttpApiMiddleware.AnyId, S, Id exten
         )
         .handle("describe", ({ query }) =>
           Effect.gen(function* () {
-            const reference = yield* documentation;
+            const reference = yield* documentation(query);
             yield* select(reference, query);
             const suffixed = reference.entries.filter((entry) =>
               [".", "/"].some((separator) => entry.symbol.endsWith(separator + query.symbol)),

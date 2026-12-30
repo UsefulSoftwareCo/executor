@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/pglite-upkeep.ts b/packages/sdk/src/implementation/pglite-upkeep.ts
+--- a/packages/sdk/src/implementation/pglite-upkeep.ts
++++ b/packages/sdk/src/implementation/pglite-upkeep.ts
+@@ -15,7 +15,7 @@
+   statement.pipe(
+     Effect.timed,
+     Effect.flatMap(([took, value]) =>
+-      Effect.as(Effect.sleep(Duration.max(took, shortestPause)), value),
++      Effect.as(Effect.sleep(Duration.min(took, shortestPause)), value),
+     ),
+   );
+ 

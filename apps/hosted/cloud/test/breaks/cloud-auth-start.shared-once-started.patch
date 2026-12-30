@@ -1,0 +1,11 @@
+--- a/apps/hosted/cloud/src/implementation/shared-when-ready.ts
++++ b/apps/hosted/cloud/src/implementation/shared-when-ready.ts
+@@ -6,7 +6,7 @@
+   let shared: A | undefined;
+   return async (input: B) => {
+     if (shared === undefined) {
+-      const made = make(input);
++      const made = (shared = make(input));
+       await ready(made);
+       shared ??= made;
+     }

@@ -1,20 +1,25 @@
 // MCP Apps, SEP-1865: https://github.com/modelcontextprotocol/ext-apps/blob/main/specification/2026-01-26/apps.mdx
-import { Effect, Option, Schema } from "effect";
-import { McpSchema, type McpServer } from "effect/ai";
+import { Context, Effect, Layer, Option, Schema } from "effect";
+import { McpSchema, McpServer } from "effect/ai";
 import { HttpServerRequest } from "effect/http";
-import { mcpUiExtension, mcpUiMimeType, mcpUiResourceTool } from "apps/contracts";
+import { mcpUiResourceTool } from "apps/contracts";
 import { resolveLinkedAccounts, ToolName } from "@executor-js/sdk/core";
 import type { McpBackend } from "../contracts/backend.ts";
 import { CallOutcome, type McpExecutionResult } from "../contracts/execute.ts";
-import { McpToolkit } from "../contracts/tools.ts";
+import { MCP_APPS_EXTENSION, MCP_APP_MIME_TYPE } from "../contracts/mcp-apps.ts";
 import { accountSummary, discoveryAccounts } from "./accounts.ts";
 import { callTools, listedTools, type Entry } from "./execute.ts";
 import type { makeExecutions } from "./executions.ts";
+import { nativePageUri, pageOf } from "./native-apps.ts";
 import { executeNative } from "./native-elicitation.ts";
+import { builtinToolNames } from "./tool-surface.ts";
 
-const scheme = "ui://executor/";
-const upstreamScheme = "ui://";
-export const uiListingMillis = 5_000;
+const uiListingMillis = 60_000;
+
+// external: an MCP client keeps the list it gets for its whole session, so a short list must not look complete.
+const unlisted = new McpSchema.InternalError({
+  message: "Executor could not read every app's tools in time. Try again in a moment.",
+});
 
 const JsonRecord = Schema.Record(Schema.String, Schema.Json);
 type JsonRecord = typeof JsonRecord.Type;
@@ -29,12 +34,9 @@ const uiOf = (meta: JsonRecord | undefined) => {
   const uri = typeof ui?.resourceUri === "string" ? ui.resourceUri : flat;
   return {
     ui: ui ?? {},
-    resourceUri: typeof uri === "string" && uri.startsWith(upstreamScheme) ? uri : undefined,
+    resourceUri: typeof uri === "string" && uri.startsWith("ui://") ? uri : undefined,
   };
 };
-
-const namespaced = (slug: string, uri: string) =>
-  `${scheme}${slug}/${uri.slice(upstreamScheme.length)}`;
 
 const binding = (entry: Entry) => {
   const schema = entry.tool.inputSchema;
@@ -140,7 +142,9 @@ const project = (entry: Entry) =>
       return undefined;
     }
     const resourceUri =
-      meta.resourceUri === undefined ? undefined : namespaced(entry.target.slug, meta.resourceUri);
+      meta.resourceUri === undefined
+        ? undefined
+        : nativePageUri(entry.target.slug, meta.resourceUri);
     const {
       "ui/resourceUri": flat,
       "openai/outputTemplate": template,
@@ -182,8 +186,6 @@ const project = (entry: Entry) =>
     } satisfies UiTool;
   });
 
-const reserved: ReadonlySet<string> = new Set(Object.keys(McpToolkit.tools));
-
 const uiTools = (backend: McpBackend<Error>) =>
   listedTools(backend, "all").pipe(
     Effect.map((entries) => {
@@ -205,8 +207,10 @@ const uiTools = (backend: McpBackend<Error>) =>
           const listed = all.filter((tool) => tool.listed);
           const found = listed.length > 0 ? listed : all;
           const [only] = found;
-          if (reserved.has(name)) {
+          if (builtinToolNames.includes(name)) {
             if (listed.length > 0) yield* leftOut("executor-tool-name", name);
+          } else if (name.includes(".")) {
+            if (listed.length > 0) yield* leftOut("dotted-name", name);
           } else if (found.length > 1 || only === undefined) {
             if (listed.length > 0) yield* leftOut("shared-name", name);
           } else tools.set(name, only);
@@ -214,31 +218,23 @@ const uiTools = (backend: McpBackend<Error>) =>
         return tools;
       }),
     ),
-    Effect.timeoutOption(uiListingMillis),
-    Effect.flatMap(
-      Option.match({
-        onNone: () =>
-          Effect.logWarning("Left MCP Apps tools out: the caller's catalog took too long").pipe(
-            Effect.as(new Map<string, UiTool>()),
-          ),
-        onSome: Effect.succeed,
-      }),
-    ),
-    Effect.catch((error) =>
-      Effect.logWarning("Left MCP Apps tools out: the caller's catalog failed").pipe(
-        Effect.annotateLogs({ error: error.name }),
-        Effect.as(new Map<string, UiTool>()),
-      ),
-    ),
+    Effect.timeoutOrElse({
+      duration: uiListingMillis,
+      orElse: () =>
+        Effect.logWarning("The MCP Apps tools could not be listed: the apps took too long").pipe(
+          Effect.andThen(Effect.fail(unlisted)),
+        ),
+    }),
+    Effect.catchTag("CatalogUnavailable", () => Effect.fail(unlisted)),
   );
 
 // external: Claude Code and Codex render MCP Apps without declaring the extension, so a client can opt in with this header.
-export const mcpAppsHeader = "x-executor-mcp-apps";
+const mcpAppsHeader = "x-executor-mcp-apps";
 
 const negotiated = Effect.gen(function* () {
   const { clientCapabilities } = yield* McpSchema.McpRequestContext;
-  const ui = clientCapabilities.extensions?.[mcpUiExtension];
-  if (isRecord(ui) && Array.isArray(ui.mimeTypes) && ui.mimeTypes.includes(mcpUiMimeType))
+  const ui = clientCapabilities.extensions?.[MCP_APPS_EXTENSION];
+  if (isRecord(ui) && Array.isArray(ui.mimeTypes) && ui.mimeTypes.includes(MCP_APP_MIME_TYPE))
     return true;
   const request = yield* Effect.serviceOption(HttpServerRequest.HttpServerRequest);
   return Option.exists(request, ({ headers }) =>
@@ -281,33 +277,41 @@ const callResult = (result: McpExecutionResult) =>
     ),
   );
 
-export const uiToolCatalog = (
+export const importedUi = (
   backend: McpBackend<Error>,
   executions: Effect.Success<ReturnType<typeof makeExecutions>>,
   caller: Effect.Effect<string>,
-): McpServer.ToolCatalog<McpSchema.McpRequestContext> => ({
-  list: Effect.gen(function* () {
+  unlistedApps: ReadonlyArray<string> = [],
+) => {
+  const listed: McpBackend<Error> = {
+    ...backend,
+    listApps: (options) =>
+      Effect.map(backend.listApps(options), (apps) =>
+        apps.filter((app) => !unlistedApps.includes(app.slug)),
+      ),
+  };
+  const list = Effect.gen(function* () {
     if (!(yield* negotiated)) return [];
-    return [...(yield* uiTools(backend)).values()]
+    return [...(yield* uiTools(listed)).values()]
       .filter((tool) => tool.listed)
       .map((tool) => tool.descriptor);
-  }),
-  call: (name, args) =>
+  });
+  const call = (name: string, args: unknown) =>
     Effect.gen(function* () {
       if (!(yield* negotiated)) return undefined;
-      const tool = (yield* uiTools(backend)).get(name);
+      const tools = yield* Effect.option(uiTools(listed));
+      if (Option.isNone(tools)) return failed(unlisted.message);
+      const tool = tools.value.get(name);
       if (tool === undefined) return undefined;
+      if (!isRecord(args)) return failed("Tool arguments must be a JSON object.");
       const { [accountChoice]: requested, ...upstream } = args;
-      const input = Schema.decodeUnknownOption(Schema.Json)(
-        tool.accountIds.length > 1 ? upstream : args,
-      );
-      if (Option.isNone(input)) return failed("Tool arguments must be JSON.");
+      const input = tool.accountIds.length > 1 ? upstream : args;
       const id = yield* caller;
       const accountId = chooseAccount(id, tool, requested);
       const program = callTools({
         calls: {
           path: tool.entry.path,
-          input: accountId === undefined ? input.value : { accountId, input: input.value },
+          input: accountId === undefined ? input : { accountId, input },
         },
       });
       const { clientCapabilities } = yield* McpSchema.McpRequestContext;
@@ -317,11 +321,11 @@ export const uiToolCatalog = (
           clientCapabilities.elicitation.url === undefined) &&
         Option.isSome(yield* Effect.serviceOption(McpSchema.McpServerClient));
       if (forms)
-        return yield* executeNative(executions, id, backend, program, "ask").pipe(
+        return yield* executeNative(executions, id, backend, program, "ask", "app").pipe(
           Effect.flatMap(callResult),
           Effect.catch((error) => Effect.succeed(failed(error.message))),
         );
-      return yield* executions.execute(id, backend, program, "prompt", "ask").pipe(
+      return yield* executions.execute(id, backend, program, "prompt", "ask", "call", "app").pipe(
         Effect.flatMap((result) =>
           result.status === "approval-required" || result.status === "input-required"
             ? executions.discard(id, result.requestId).pipe(Effect.as(failed(unanswerable)))
@@ -329,25 +333,19 @@ export const uiToolCatalog = (
         ),
         Effect.catch((error) => Effect.succeed(failed(error.message))),
       );
-    }),
-});
-
-export const uiResourceCatalog = (
-  backend: McpBackend<Error>,
-  caller: Effect.Effect<string>,
-): McpServer.ResourceCatalog<McpSchema.McpRequestContext> => ({
-  read: (uri) =>
+    });
+  const read = (uri: string) =>
     Effect.gen(function* () {
-      if (!uri.startsWith(scheme) || !(yield* negotiated)) return undefined;
-      const [slug = "", ...path] = uri.slice(scheme.length).split("/");
-      const upstream = `${upstreamScheme}${path.join("/")}`;
-      const entries = yield* listedTools(backend, [slug]);
+      const missing = new McpSchema.InternalError({ message: `Resource '${uri}' not found` });
+      const page = pageOf(uri);
+      if (page === undefined) return yield* missing;
+      const entries = yield* listedTools(backend, [page.slug]);
       const owners = yield* Effect.forEach(
-        entries.filter((entry) => entry.target.slug === slug),
+        entries.filter((entry) => entry.target.slug === page.slug),
         project,
       );
-      const owner = owners.find((tool) => tool?.resourceUri === upstream);
-      if (owner === undefined) return undefined;
+      const owner = owners.find((tool) => tool?.resourceUri === page.uri);
+      if (owner === undefined) return yield* missing;
       const accountId = chooseAccount(yield* caller, owner, undefined);
       const { entry } = owner;
       const accounts = yield* resolveLinkedAccounts({
@@ -357,7 +355,7 @@ export const uiResourceCatalog = (
         userLinks: entry.target.linked,
       });
       const router = entry.tool.router;
-      const input = { uri: upstream };
+      const input = { uri: page.uri };
       const result = yield* backend.callTool({
         app: entry.target.id,
         accounts,
@@ -376,7 +374,7 @@ export const uiResourceCatalog = (
       return yield* Schema.decodeUnknownEffect(McpSchema.ReadResourceResult)({
         ...read,
         contents: contents.map((content) =>
-          isRecord(content) && content.uri === upstream ? { ...content, uri } : content,
+          isRecord(content) && content.uri === page.uri ? { ...content, uri } : content,
         ),
       });
     }).pipe(
@@ -389,5 +387,31 @@ export const uiResourceCatalog = (
               }),
             ),
       ),
-    ),
-});
+    );
+  const pages = Layer.effectDiscard(
+    Effect.gen(function* () {
+      const server = yield* McpServer.McpServer;
+      const check: McpServer.visibility.Check<never, never> = (request) =>
+        request.method === "resources/read"
+          ? negotiated.pipe(
+              Effect.provideService(McpSchema.McpRequestContext, request.requestContext),
+            )
+          : Effect.succeed(false);
+      const gated = yield* Layer.build(McpServer.visibility(Effect.succeed(check)).layer);
+      yield* server.addResourceTemplate({
+        template: new McpSchema.ResourceTemplate({
+          uriTemplate: "ui://{slug}/{+uri}",
+          name: "App pages",
+        }),
+        routerPath: "ui:://*",
+        completions: {},
+        annotations: Context.empty(),
+        services: gated as Context.Context<never>,
+        handle: (uri) => read(uri),
+      });
+    }),
+  );
+  return { list, call, pages };
+};
+
+export type ImportedUi = ReturnType<typeof importedUi>;

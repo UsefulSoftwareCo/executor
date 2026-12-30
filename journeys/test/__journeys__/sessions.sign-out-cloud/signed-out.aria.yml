@@ -1,0 +1,40 @@
+- link "Skip to content":
+  - /url: "#main"
+- complementary:
+  - link "executor":
+    - /url: /
+  - navigation "Main navigation":
+    - link "Profile":
+      - /url: /account/profile?organization=<team-slug>
+    - link "Security":
+      - /url: /account/security?organization=<team-slug>
+    - link "Tokens":
+      - /url: /account/tokens?organization=<team-slug>
+  - link "Docs":
+    - /url: http://<loopback>/docs/
+  - link "Feedback":
+    - /url: https://github.com/UsefulSoftwareCo/executor/issues
+  - link "Star on GitHub":
+    - /url: https://github.com/UsefulSoftwareCo/executor
+  - button "Get support"
+  - link "Back to <team>":
+    - /url: /org/<team-slug>/apps
+  - 'button "Account: <person>"': <person>
+- main:
+  - heading "Security" [level=1]
+  - paragraph: How you sign in, and where you are signed in.
+  - heading "Passkeys" [level=2]
+  - text: Sign in with your fingerprint, face, or password manager.
+  - paragraph: No passkeys yet.
+  - paragraph: A passkey replaces email codes on devices that have one.
+  - button "Add passkey"
+  - heading "Active sessions" [level=2]
+  - text: Browsers and clients signed in as you.
+  - list "Active sessions":
+    - listitem:
+      - text: Chrome on Linux This browser <address:1> · Last active
+      - time: <time>
+      - text: · Signed in
+      - time: <time>
+  - paragraph: Signing out a session does not revoke personal access tokens.
+  - button "Sign out other sessions" [disabled]

@@ -1,0 +1,22 @@
+diff --git a/packages/apps-host/src/node/control-plane.ts b/packages/apps-host/src/node/control-plane.ts
+index 3c18ae4c54..39390a6583 100644
+--- a/packages/apps-host/src/node/control-plane.ts
++++ b/packages/apps-host/src/node/control-plane.ts
+@@ -7,7 +7,7 @@ import {
+ } from "../contracts/host-api.ts";
+ import { McpClient, McpClientError, McpProtocol, McpSchema } from "effect/ai";
+ import { hostHttpClient } from "./host-fetch.ts";
+-import { HttpClient } from "effect/http";
++import { FetchHttpClient, HttpClient } from "effect/http";
+ import { executorClientExtensions, visibleToModel } from "@executor-js/mcp";
+ import { SqlClient } from "effect/sql";
+ import {
+@@ -836,7 +836,7 @@ export const makeControlPlane = (options: {
+                 ...(client?.skills === true ? { extensions: { skills: true } } : {}),
+               }),
+             ),
+-            Effect.provideService(HttpClient.HttpClient, hostHttpClient(watching.fetch)),
++            Effect.provide(FetchHttpClient.layer),
+           ),
+         );
+       });

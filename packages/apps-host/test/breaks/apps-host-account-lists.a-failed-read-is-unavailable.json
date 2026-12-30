@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a failed accounts or member read became an empty list, an app would tell people with linked accounts that they have none."
+}

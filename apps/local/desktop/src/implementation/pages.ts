@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { Effect } from "effect";
 import {
   Add01Icon,
   Alert02Icon,
@@ -15,7 +16,6 @@ import {
   Tick02Icon,
   WifiDisconnected01Icon,
 } from "@hugeicons/core-free-icons";
-import executorMark from "../../../web/public/favicon.png";
 
 type IconNode = ReadonlyArray<readonly [string, Readonly<Record<string, string | number>>]>;
 
@@ -116,6 +116,7 @@ export interface SelfHostForm {
 export const welcomeTitle = "Welcome to Executor";
 
 export const welcomePage = (options: {
+  readonly executorMark: string;
   readonly message: string | undefined;
   readonly note: string | undefined;
   readonly local: boolean;
@@ -127,7 +128,7 @@ export const welcomePage = (options: {
     actions: [welcomeScheme],
     style: welcomeStyle,
     body: `<main>
-  <img class="logo" src="${executorMark}" alt="">
+  <img class="logo" src="${options.executorMark}" alt="">
   <h1>${escape(welcomeTitle)}</h1>
   <p class="lead">Your apps and accounts, on your desktop.</p>
   <form class="stack" action="${welcomeScheme}cloud" method="get">
@@ -174,6 +175,8 @@ export const waitingPage = (host: string) =>
 const promptStyle = `
   body { display: grid; place-items: center; background: color-mix(in srgb, var(--bg) 92%, transparent); }
   [role="dialog"] { position: relative; width: 100%; min-height: 100vh; padding: 22px; background: var(--card); }
+  .choices { display: grid; gap: 6px; margin-bottom: 12px; max-height: 172px; overflow-y: auto; }
+  .choices .button { height: auto; padding: 9px 12px; justify-content: flex-start; overflow-wrap: anywhere; text-align: left; }
   .close { position: absolute; top: 12px; right: 12px; width: 28px; height: 28px; border-radius: 6px; border: 0; background: none; color: var(--muted); display: flex; align-items: center; justify-content: center; }
   .close:hover { background: var(--accent); color: var(--fg); }
   .tile { position: relative; width: 46px; height: 46px; margin-bottom: 14px; }
@@ -202,9 +205,36 @@ export interface Prompt {
   readonly body: ReadonlyArray<PromptText>;
   readonly app: string | undefined;
   readonly team: string | undefined;
+  readonly choices?: ReadonlyArray<{ readonly id: string; readonly label: string }>;
   readonly accept: string | undefined;
   readonly dismiss: string;
 }
+
+export const chooseInstallAccount = <A extends MenuAccount & { readonly organizationId: string }>(
+  onServer: ReadonlyArray<A>,
+  organization: string,
+  name: string,
+  host: string,
+  choose: (prompt: Prompt) => Effect.Effect<string | null>,
+) =>
+  Effect.gen(function* () {
+    const matches = onServer.filter((view) => view.organizationId === organization);
+    const first = matches[0];
+    if (first === undefined || matches.length === 1) return first;
+    const chosen = yield* choose({
+      title: `Choose an account for ${name}`,
+      body: [{ text: `Which account in ${first.team} on ${host} should open this app?` }],
+      app: name,
+      team: first.team,
+      choices: matches.map((view) => ({
+        id: view.id,
+        label: `${view.email}${view.state === "sign-in-again" ? " · Sign in again" : ""}`,
+      })),
+      accept: undefined,
+      dismiss: "Cancel",
+    });
+    return matches.find((view) => view.id === chosen) ?? null;
+  });
 
 export const promptPage = (prompt: Prompt) =>
   document({
@@ -216,6 +246,16 @@ export const promptPage = (prompt: Prompt) =>
   <div class="tile" aria-hidden="true"><span class="app">${escape(initial(prompt.app ?? "?"))}</span>${prompt.team === undefined ? "" : `<span class="team" style="background:${markColor(prompt.team)}">${escape(initial(prompt.team))}</span>`}</div>
   <h1 id="title">${escape(prompt.title)}</h1>
   <p id="description">${prompt.body.map((part) => (part.strong === true ? `<strong>${escape(part.text)}</strong>` : escape(part.text))).join("")}</p>
+  ${
+    prompt.choices === undefined
+      ? ""
+      : `<div class="choices">${prompt.choices
+          .map(
+            ({ id, label }) =>
+              `<button class="button" type="submit" formaction="${promptScheme}choose" name="account" value="${escape(id)}">${escape(label)}</button>`,
+          )
+          .join("")}</div>`
+  }
   <div class="actions">
     <button class="button" type="submit"${prompt.accept === undefined ? " autofocus" : ""}>${escape(prompt.dismiss)}</button>
     ${prompt.accept === undefined ? "" : `<button class="button primary" type="submit" formaction="${promptScheme}accept" autofocus>${escape(prompt.accept)}</button>`}
@@ -321,6 +361,7 @@ const menuStyle = `
 `;
 
 export interface MenuAccount {
+  readonly email?: string | undefined;
   readonly id: string;
   readonly kind: "local" | "self-host" | "cloud";
   readonly team: string;
@@ -331,7 +372,6 @@ export interface MenuAccount {
 export interface AccountMenu {
   readonly view: "accounts" | "add";
   readonly current: MenuAccount;
-  readonly email: string | undefined;
   readonly accounts: ReadonlyArray<MenuAccount>;
   readonly local: boolean;
   readonly settings: boolean;
@@ -398,8 +438,12 @@ const accountPill = (account: MenuAccount) => {
 
 const accountRow = (account: MenuAccount, current: boolean) => {
   const pill = accountPill(account);
+  const email =
+    account.email === undefined
+      ? ""
+      : `<span class="sub" title="${escape(account.email)}">${escape(account.email)}</span>`;
   return `<div class="row" data-account="${escape(account.id)}" data-kind="${account.kind}" data-state="${account.state}" data-team="${escape(account.team)}" data-host="${escape(account.host)}">
-      <button class="item account${account.state === "unreachable" ? " away" : ""}" type="button" role="menuitem" data-action="select" data-for="${escape(account.id)}"${current ? ` aria-current="true" autofocus` : ""}>${accountMark(account)}<span class="text"><span title="${escape(account.team)}">${escape(accountName(account))}</span><span class="sub${account.state === "sign-in-again" && account.kind !== "local" ? " again" : ""}">${escape(accountDetail(account))}</span></span>${current && pill === undefined ? icon(Tick02Icon, 14) : ""}</button>${
+      <button class="item account${account.state === "unreachable" ? " away" : ""}" type="button" role="menuitem" data-action="select" data-for="${escape(account.id)}"${current ? ` aria-current="true" autofocus` : ""}>${accountMark(account)}<span class="text"><span title="${escape(account.team)}">${escape(accountName(account))}</span>${email}<span class="sub${account.state === "sign-in-again" && account.kind !== "local" ? " again" : ""}">${escape(accountDetail(account))}</span></span>${current && pill === undefined ? icon(Tick02Icon, 14) : ""}</button>${
         pill === undefined
           ? ""
           : `
@@ -455,7 +499,7 @@ const menuAccounts = (menu: AccountMenu) => {
         ]
       : []),
   ];
-  return `<div class="label"><span class="name">${escape(hosted ? current.team : "This computer")}</span><span class="sub">${escape(hosted ? (menu.email ?? current.host) : "Executor running locally")}</span></div>
+  return `<div class="label"><span class="name">${escape(hosted ? current.team : "This computer")}</span><span class="sub">${escape(hosted ? (current.email ?? current.host) : "Executor running locally")}</span></div>
   <hr>
   ${choices.join("\n  ")}${footer.length === 0 ? "" : `\n  <hr>\n  ${footer.join("\n  ")}`}`;
 };

@@ -1,0 +1,13 @@
+diff --git a/packages/mcp/src/implementation/execute.ts b/packages/mcp/src/implementation/execute.ts
+index d7a643337f..c34116ca72 100644
+--- a/packages/mcp/src/implementation/execute.ts
++++ b/packages/mcp/src/implementation/execute.ts
+@@ -1312,7 +1312,7 @@ const unavailableMessage = (unavailable: typeof UnavailableApp.Type) =>
+     : `${unavailable.name} could not be loaded in this execution (${unavailable.reason}); its tools cannot be called until it loads.`;
+ 
+ export const reportedCalls = (progress: ExecutionProgress): Array<McpToolCall> =>
+-  progress.calls.flatMap((call) => {
++  progress.calls.slice(1).flatMap((call) => {
+     if (call === undefined) return [];
+     const outcome =
+       call.outcome === "running"

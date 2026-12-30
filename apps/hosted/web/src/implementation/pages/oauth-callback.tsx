@@ -1,7 +1,8 @@
 import { AtomRegistry } from "effect/reactivity";
 import { RegistryContext } from "@effect/atom-react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Effect, Exit, Option, Redacted, Schema, Cause } from "effect";
+import { Exit, Option, Redacted, Schema, Cause } from "effect";
+import { runSettled } from "@executor-js/ui/hooks/settle";
 import {
   AccountConnectionClosed,
   AccountConnectionTargetChanged,
@@ -22,6 +23,7 @@ import {
   resolveOAuthCallbackAtom,
 } from "../../contracts/apps.ts";
 import { accountToNameAtom } from "../../contracts/accounts.ts";
+import { returnToApp, type ConnectionReturnPath } from "./connection-dialog.tsx";
 import type { HostedError } from "../../contracts/errors.ts";
 
 type Recovery = Exclude<OAuthCompletionRecovery, "cancelled"> | "setup";
@@ -36,7 +38,9 @@ type CallbackState =
       readonly fixPrompt?: string | undefined;
     };
 
-export function OAuthCallbackPage() {
+export function OAuthCallbackPage({
+  returnPath,
+}: { readonly returnPath?: ConnectionReturnPath | undefined } = {}) {
   const navigate = useNavigate();
   const registry = useContext(RegistryContext);
   const started = useRef(false);
@@ -48,7 +52,6 @@ export function OAuthCallbackPage() {
     const stored = Schema.decodeUnknownOption(Schema.fromJsonString(PendingOAuth))(
       sessionStorage.getItem("executor:hosted:oauth"),
     );
-    // oxlint-disable-next-line react/set-state-in-effect -- one-time callback handling on mount
     setPending(stored);
     const callbackSearch = window.location.search;
     window.history.replaceState(null, "", "/oauth/callback");
@@ -102,7 +105,7 @@ export function OAuthCallbackPage() {
       const received = new URL("/oauth/callback", window.location.origin);
       received.search = callbackSearch;
       registry.set(resolveOAuthCallbackAtom, Redacted.make(received.href));
-      const resolved = await Effect.runPromiseExit(
+      const resolved = await runSettled(
         AtomRegistry.getResult(registry, resolveOAuthCallbackAtom, { suspendOnWaiting: true }),
       );
       if (Exit.isFailure(resolved)) {
@@ -137,11 +140,12 @@ export function OAuthCallbackPage() {
       callback.search = callbackSearch;
       const mutation = completeOAuthAtom({ organization, connection });
       registry.set(mutation, { callbackUrl: Redacted.make(callback.href), app });
-      const result = await Effect.runPromiseExit(
+      const result = await runSettled(
         AtomRegistry.getResult(registry, mutation, { suspendOnWaiting: true }),
       );
       if (Exit.isFailure(result)) return fail(result.cause);
       sessionStorage.removeItem("executor:hosted:oauth");
+      if (returnTo === undefined && (await returnToApp(connection, returnPath))) return;
       if (!reconnect) registry.set(accountToNameAtom, { organization, account: result.value.id });
       await (returnTo !== undefined
         ? navigate({
@@ -155,7 +159,7 @@ export function OAuthCallbackPage() {
             search: { view: "accounts" },
           }));
     })();
-  }, [registry, navigate]);
+  }, [registry, navigate, returnPath]);
   return (
     <ConnectionStatusPage
       status={state.status}

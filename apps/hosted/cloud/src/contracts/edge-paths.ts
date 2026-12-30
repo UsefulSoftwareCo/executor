@@ -2,6 +2,7 @@ export const accountOAuthStatePrefix = "x2.";
 
 import { clientMetadataDocumentPath } from "@executor-js/hosted-server/oauth-client-metadata";
 import { Option } from "effect";
+import { issuerAuthorizationPath, issuerBackChannelPaths } from "./issuer-endpoints.ts";
 import {
   agentSkills,
   matchesSitePattern,
@@ -49,6 +50,8 @@ const routedEdgeForwards: ReadonlyArray<EdgeForward> = [
   // Issuer metadata: served on the issuer's own origin, never redirected. Only the RFC 8414
   // document: with the JWT plugin disabled, Better Auth publishes no OpenID configuration.
   exact("/.well-known/oauth-authorization-server/api/auth"),
+  exact(issuerAuthorizationPath),
+  ...issuerBackChannelPaths.map(exact),
   {
     rule: "/api/auth/callback/<provider>",
     matches: (url) => /^\/api\/auth\/callback\/[^/]+$/.test(url.pathname),

@@ -1,4 +1,5 @@
 import { hydrated } from "@executor-js/ui/contracts/http";
+import { settles } from "@executor-js/ui/hooks/settle";
 import { pollingQuery } from "@executor-js/ui/contracts/polling";
 import { revalidated } from "@executor-js/ui/contracts/refresh";
 import { acknowledge } from "@executor-js/ui/contracts/mutations";
@@ -17,7 +18,7 @@ import type { OrganizationReference } from "@executor-js/hosted-server/organizat
 import { HostedClient } from "./api.ts";
 import { protectedQuery } from "./protected-query.ts";
 import { refreshResourceDirectory } from "./resource-access.ts";
-import { accountAtom } from "./accounts.ts";
+import { accountAtom } from "./account-detail.ts";
 import { refreshAppDiscovery } from "./app-discovery.ts";
 
 class AppKey extends Data.Class<{
@@ -42,12 +43,14 @@ class LinkKey extends Data.Class<{
 const appLinks = Atom.family((key: AppKey) =>
   HostedClient.query("appAccounts", "appList", hydrated({ params: key })).pipe(
     revalidated,
+    settles,
     protectedQuery,
   ),
 );
 const userLinks = Atom.family((key: AppKey) =>
   HostedClient.query("appAccounts", "userList", hydrated({ params: key })).pipe(
     revalidated,
+    settles,
     protectedQuery,
   ),
 );
@@ -66,7 +69,7 @@ const appChoices = Atom.family((key: RequirementKey) =>
     hydrated({
       params: { organization: key.organization, app: key.app, requirement: key.requirement },
     }),
-  ).pipe(revalidated, protectedQuery),
+  ).pipe(revalidated, settles, protectedQuery),
 );
 const userChoices = Atom.family((key: RequirementKey) =>
   HostedClient.query(
@@ -75,7 +78,7 @@ const userChoices = Atom.family((key: RequirementKey) =>
     hydrated({
       params: { organization: key.organization, app: key.app, requirement: key.requirement },
     }),
-  ).pipe(revalidated, protectedQuery),
+  ).pipe(revalidated, settles, protectedQuery),
 );
 const choices = (key: RequirementKey) => (key.scope === "app" ? appChoices(key) : userChoices(key));
 export const requirementChoicesAtom = (key: ConstructorParameters<typeof RequirementKey>[0]) =>

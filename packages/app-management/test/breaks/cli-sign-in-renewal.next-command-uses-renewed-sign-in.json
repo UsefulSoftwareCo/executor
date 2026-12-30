@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The renewed session is never saved, so the next command presents the refresh token the renewal replaced."
+}

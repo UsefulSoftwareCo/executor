@@ -1,5 +1,7 @@
+import { isDeployed } from "@executor-js/sdk";
 import type {
   Account,
+  AccountAppHealth,
   AccountCheckStatus,
   AccountHealth,
   AccountId,
@@ -28,6 +30,7 @@ import type { Atom, AsyncResult } from "effect/reactivity";
 import { Schema, SchemaGetter, type Cause } from "effect";
 import type { ComponentType, ReactNode } from "react";
 import { parse } from "tldts";
+import { canParseUrl } from "@executor-js/utils/url";
 
 export interface ToolCatalog {
   readonly tools: readonly ToolSummary[];
@@ -50,11 +53,17 @@ export interface AccountDetail {
   readonly revocation: "automatic" | "manual";
   readonly canManage: boolean;
 }
+export interface AppSetupNeeded {
+  readonly app: AppId;
+  readonly message: string;
+  readonly settings: readonly string[];
+}
 export interface Inventory {
   readonly apps: readonly App[];
   readonly links: readonly AppAccountLink[];
   readonly appLinks: readonly SharedAppLink[];
   readonly accounts: readonly AccountSummary[];
+  readonly setup?: readonly AppSetupNeeded[];
 }
 export type Query<A, E> = Atom.Atom<AsyncResult.AsyncResult<A, E>>;
 export interface QueryProps<A, E> {
@@ -94,6 +103,8 @@ export const AppView = Schema.Literals([
   "history",
   "versions",
   "settings",
+  "runs",
+  "calls",
 ]);
 export type AppView = typeof AppView.Type;
 export const AppViewFromUrl = Schema.Union([
@@ -150,6 +161,28 @@ export const accountNeedsSignIn = (account: AccountSummary, now = Date.now()) =>
   (account.signIn?.state === "saved" &&
     account.signIn.reconnectAt !== null &&
     account.signIn.reconnectAt.getTime() <= now);
+export const accountSignInWarning = (account: AccountSummary, now = Date.now()) =>
+  account.signIn?.state === "unavailable"
+    ? ("unavailable" as const)
+    : accountNeedsSignIn(account, now)
+      ? ("reconnect" as const)
+      : undefined;
+export type AccountAppStatus =
+  | { readonly kind: "sign-in"; readonly state: "reconnect" | "unavailable" }
+  | { readonly kind: "check"; readonly health: AccountAppHealth }
+  | { readonly kind: "unchecked" };
+export const accountAppStatus = (
+  account: AccountSummary,
+  app: AppId,
+  now = Date.now(),
+): AccountAppStatus => {
+  const warning = accountSignInWarning(account, now);
+  if (warning !== undefined) return { kind: "sign-in", state: warning };
+  const health = account.health?.apps.find((entry) => entry.app === app);
+  return health === undefined || !health.checkable
+    ? { kind: "unchecked" }
+    : { kind: "check", health };
+};
 export const currentAccountCheck = (account: AccountSummary, app: AppId) => {
   const check = account.health?.apps.find((entry) => entry.app === app)?.check;
   return check?.current === true ? check : undefined;
@@ -185,7 +218,7 @@ export function appToolReadiness<A extends AccountSummary>(
   | { readonly state: "unavailable"; readonly accounts: readonly A[] }
   | { readonly state: "rejected"; readonly accounts: readonly A[] }
   | { readonly state: "ready"; readonly warnings: readonly AccountCheckWarning<A>[] } {
-  if (app.activeVersion === null) return { state: "not-deployed" };
+  if (!isDeployed(app)) return { state: "not-deployed" };
   const selected = usedAccounts(requirements);
   if (selected === undefined)
     return {
@@ -226,7 +259,7 @@ export function providerDisplayUrl(definition: ProviderDefinition | undefined): 
     }
   const hosts = [...new Set(definition?.hosts ?? [])];
   const host = hosts.length === 1 ? hosts[0] : undefined;
-  if (host === undefined || host.startsWith("*.") || !URL.canParse(`https://${host}`)) return null;
+  if (host === undefined || host.startsWith("*.") || !canParseUrl(`https://${host}`)) return null;
   const url = new URL(`https://${host}`);
   const lookup = parse(url.hostname, { allowPrivateDomains: false });
   if (!lookup.isIcann || lookup.domain === null) return null;

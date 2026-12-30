@@ -1,7 +1,6 @@
 import { Schema } from "effect";
 
 export const desktopSessionPath = "/api/auth/desktop/session";
-export const desktopAccountPath = "/api/auth/desktop/account";
 export const desktopSessionLinkSeconds = 60;
 
 export const desktopLinkHeader = "x-executor-desktop-link";

@@ -1,0 +1,12 @@
+diff --git a/ci/src/contracts/public-export.ts b/ci/src/contracts/public-export.ts
+index f4546c4..204429e 100644
+--- a/ci/src/contracts/public-export.ts
++++ b/ci/src/contracts/public-export.ts
+@@ -133,7 +133,6 @@ export const privateDetails = [
+   },
+   { what: "a pages.dev project address", pattern: /\b[a-z0-9-]+\.pages\.dev\b/iu },
+   { what: "a tailnet address", pattern: /\b[a-z0-9-]+\.[a-z0-9-]+\.ts\.net\b/iu },
+-  { what: "a home directory", pattern: /(?:\/home|\/Users)\/[a-z][a-z0-9_.-]*\//u },
+ ] as const;
+ 
+ export const privateDetailPrefilter = "workers\\.dev|pages\\.dev|ts\\.net|/home/|/Users/";

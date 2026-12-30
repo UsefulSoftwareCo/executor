@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/implementation/mcp-keep-alive.ts b/apps/hosted/cloud/src/implementation/mcp-keep-alive.ts
+index 885bfed087..4d7b748a69 100644
+--- a/apps/hosted/cloud/src/implementation/mcp-keep-alive.ts
++++ b/apps/hosted/cloud/src/implementation/mcp-keep-alive.ts
+@@ -12,7 +12,7 @@ export const keepAliveUnlessGatewayDoes = <E, R>(
+   Effect.gen(function* () {
+     const request = yield* HttpServerRequest.HttpServerRequest;
+     const response = yield* answered;
+-    return request.headers[gatewayHeader] === gatewayKeepsAlive[gatewayHeader]
++    return request.method === "POST"
+       ? response
+       : withKeepAlive(response);
+   });

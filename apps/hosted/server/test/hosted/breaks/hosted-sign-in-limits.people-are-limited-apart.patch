@@ -1,0 +1,26 @@
+diff --git a/apps/hosted/cloud/src/infrastructure/auth.ts b/apps/hosted/cloud/src/infrastructure/auth.ts
+index 4f17338a41..bbc72778e3 100644
+--- a/apps/hosted/cloud/src/infrastructure/auth.ts
++++ b/apps/hosted/cloud/src/infrastructure/auth.ts
+@@ -93,7 +93,7 @@ export const cloudAuth = (send: SendAuthEmail) =>
+     const observation = authObservability();
+     const options = cloudAuthOptions(
+       settings,
+-      ["cf-connecting-ip"],
++      [],
+       send,
+       {
+         removed: (id) =>
+diff --git a/apps/hosted/self-host/src/auth.ts b/apps/hosted/self-host/src/auth.ts
+index 5b258f4ce5..64411c177e 100644
+--- a/apps/hosted/self-host/src/auth.ts
++++ b/apps/hosted/self-host/src/auth.ts
+@@ -43,7 +43,7 @@ export const selfHostAuth = Effect.gen(function* () {
+   const database = yield* AuthDatabase;
+   const sql = yield* SqlClient.SqlClient;
+   const discovery = yield* selfHostSsoDiscovery(settings);
+-  const base = selfHostAuthOptions(settings, ["x-executor-client-ip"], discovery);
++  const base = selfHostAuthOptions(settings, [], discovery);
+   const departed = yield* SelfHostMemberDeparted;
+   const options = {
+     ...base,

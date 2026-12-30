@@ -1,7 +1,9 @@
 import { owned } from "@executor-js/telemetry";
 import { loadSwaggerClient } from "./swagger-client.ts";
+import { declaredPath, placeholderPattern } from "./openapi-path.ts";
 import { httpProviderError, accountProviderError, providerErrorDetail } from "./provider-error.ts";
-import { bodyUpstreamError, statedUpstream } from "./upstream-error.ts";
+import { bodyStatedError, bodyUpstreamError, statedUpstream } from "./upstream-error.ts";
+import { errorBody } from "./error-body.ts";
 import { NetworkRefused } from "../contracts/network.ts";
 import { failOnNetworkRefusal } from "./network.ts";
 import { ProviderError } from "../contracts/provider-error.ts";
@@ -18,7 +20,6 @@ import {
   OpenapiResponseError,
   ApiErrorRecovery,
   ApiErrorResponse,
-  defaultOpenapiErrorLimits,
 } from "../contracts/api-response-error.ts";
 
 import {
@@ -38,7 +39,7 @@ import {
 type DeclaredError = OpenapiErrorResponse & { readonly decoder: Schema.Decoder<Schema.Json> };
 
 const mediaType = Schema.decodeUnknownOption(OpenapiMediaType);
-/** A response's media type and declared length. Its text is never read into a failure. */
+/** A response's media type and declared length. */
 const responseShape = (response: HttpClientResponse.HttpClientResponse) => {
   const contentType = mediaType(
     response.headers["content-type"]?.split(";")[0]?.trim().toLowerCase(),
@@ -53,29 +54,6 @@ const responseShape = (response: HttpClientResponse.HttpClientResponse) => {
 };
 
 const bodyRecovery = Schema.decodeUnknownOption(Schema.Struct({ recovery: ApiErrorRecovery }));
-
-function errorBody(response: HttpClientResponse.HttpClientResponse) {
-  return Effect.gen(function* () {
-    if (
-      !/^application\/(?:[\w.-]+\+)?json$/i.test(
-        response.headers["content-type"]?.split(";")[0]?.trim() ?? "",
-      )
-    )
-      return;
-    const length = response.headers["content-length"];
-    if (length !== undefined && Number(length) > defaultOpenapiErrorLimits.maxBodyBytes) return;
-    return yield* response.stream.pipe(
-      Stream.mapError(() => new OpenapiError({ reason: "request", status: response.status })),
-      Stream.limitBytes(defaultOpenapiErrorLimits.maxBodyBytes, () =>
-        Stream.fail(new OpenapiError({ reason: "request", status: response.status })),
-      ),
-      Stream.decodeText,
-      Stream.mkString,
-      Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Json))),
-      Effect.timeout(defaultOpenapiErrorLimits.readTimeoutMs),
-    );
-  }).pipe(Effect.catch(() => Effect.succeed(undefined)));
-}
 
 function responseError(status: number, json: Schema.Json, errors: readonly DeclaredError[]) {
   return Effect.gen(function* () {
@@ -107,6 +85,16 @@ function scalar(value: unknown): string {
   if (typeof value === "string" || typeof value === "number" || typeof value === "boolean")
     return String(value);
   throw new Error("This parameter requires scalar values");
+}
+/**
+ * Swagger requests every success type with equal weight. GitHub can then return a diff
+ * for a commit. Prefer one JSON representation when the caller leaves Accept unset.
+ */
+function answerType(responses: OpenapiOperation["request"]["responses"]) {
+  const types = Object.entries(responses)
+    .filter(([status]) => /^2(?:[0-9]{2}|XX)$/i.test(status))
+    .flatMap(([, response]) => Object.keys(object(response.content ?? {})));
+  return types.find(isOpenapiJsonMedia) ?? types[0];
 }
 const swaggerRequest = Schema.decodeUnknownSync(
   Schema.Struct({
@@ -159,25 +147,12 @@ function reservedPathValue(value: unknown): string {
  * A prefix check alone permits an empty item ID to reach a collection endpoint.
  * Reserved resource names may span segments; ordinary values must stay in one segment.
  */
-/**
- * A declared path's route and its fixed query. A path Executor v1 imported can carry a query, such
- * as `/search?type=items`, which is sent before the operation's own parameters, and a fragment,
- * which is never sent.
- */
-function declaredPath(path: string) {
-  const [declared = path] = path.split("#");
-  const at = declared.indexOf("?");
-  return at === -1
-    ? { route: declared, query: "" }
-    : { route: declared.slice(0, at), query: declared.slice(at + 1) };
-}
-
 function operationPath(op: OpenapiOperation): RegExp {
   const template = op.baseUrl.replace(/\/$/, "") + declaredPath(op.path).route;
   let marker = "executorPathParameter";
   while (template.includes(marker)) marker += "_";
   const expansions: { token: string; pattern: string }[] = [];
-  const address = template.replace(/\{[^{}]+\}/g, (placeholder) => {
+  const address = template.replace(placeholderPattern, (placeholder) => {
     const parameter = op.request.parameters.find(
       (p) => p.in === "path" && p.name === placeholder.slice(1, -1),
     );
@@ -258,12 +233,11 @@ export function createRequest(config: {
       }
     }
     const security = op.request.security;
-    const keys =
-      security.length === 0
-        ? []
-        : security
-            .map(Object.keys)
-            .find((keys) => keys.every((key) => Object.hasOwn(authorized, key)));
+    const met = security
+      .map(Object.keys)
+      .filter((keys) => keys.every((key) => Object.hasOwn(authorized, key)));
+    const credentialed = met.find((keys) => keys.length > 0);
+    const keys = security.length === 0 ? [] : (credentialed ?? met[0]);
     return keys === undefined
       ? undefined
       : Object.fromEntries(keys.map((key) => [key, authorized[key]]));
@@ -290,9 +264,14 @@ export function createRequest(config: {
             let path = declared.route;
             let fixedQuery = declared.query;
             const querystrings: string[] = [];
+            let accept: string | undefined;
             const swaggerParameters = op.request.parameters.filter((p) => {
               const group = args[p.in === "header" ? "headers" : p.in];
               const value = group === undefined ? undefined : object(group)[p.name];
+              if (p.in === "header" && p.name.toLowerCase() === "accept") {
+                if (value !== undefined && value !== "") accept = scalar(value);
+                return false;
+              }
               if (p.in === "path" && value !== undefined && fixedQuery.includes(`{${p.name}}`))
                 fixedQuery = fixedQuery.replaceAll(
                   `{${p.name}}`,
@@ -332,6 +311,7 @@ export function createRequest(config: {
                 body = fields;
               }
             }
+            const responseContentType = accept ?? answerType(op.request.responses);
             const prepared = swaggerRequest(
               swagger.buildRequest({
                 spec: {
@@ -354,12 +334,15 @@ export function createRequest(config: {
                 parameters,
                 securities: { authorized },
                 ...(contentType === undefined ? {} : { requestContentType: contentType }),
+                ...(responseContentType === undefined ? {} : { responseContentType }),
                 ...(body === undefined ? {} : { requestBody: body }),
               }),
             );
             const pathname = prepared.url.replace(/^[^:]+:\/\/[^/]*/, "").split(/[?#]/)[0] ?? "";
             if (pathname.split("/").some((segment) => /^(?:\.|%2e){1,2}$/i.test(segment)))
               throw new Error("This path value would change the request path");
+            if (prepared.url.includes("#"))
+              throw new Error("A query value contains #, which would end the query");
             const url = new URL(prepared.url);
             if (fixedQuery !== "" || querystrings.length > 0)
               url.search = [fixedQuery, url.search.slice(1), ...querystrings]
@@ -382,14 +365,21 @@ export function createRequest(config: {
         });
         const client = yield* HttpClient.HttpClient;
         const request = yield* Effect.try({
-          try: () =>
-            HttpClientRequest.fromWeb(
-              new Request(prepared.url, {
+          try: () => {
+            const url = new URL(prepared.url);
+            const query = url.search.replace(
+              /%(?![0-9A-Fa-f]{2})|[[\]{}|^`\\]/g,
+              encodeURIComponent,
+            );
+            url.search = "";
+            return HttpClientRequest.fromWeb(
+              new Request(url, {
                 method: prepared.method,
                 headers: prepared.headers,
                 ...(prepared.body === undefined ? {} : { body: prepared.body }),
               }),
-            ),
+            ).pipe(HttpClientRequest.setUrl(url.href + query));
+          },
           catch: () => new OpenapiError({ reason: "invalid_input", operation }),
         });
         const response = yield* HttpClient.withScope(client).execute(request);
@@ -403,7 +393,9 @@ export function createRequest(config: {
             (!declares || provider.upstream !== undefined)
           )
             return yield* provider;
-          const json = provider !== undefined || declares ? yield* errorBody(response) : undefined;
+          const refused = response.status >= 400;
+          const json =
+            provider !== undefined || declares || refused ? yield* errorBody(response) : undefined;
           const declared =
             json === undefined ? undefined : yield* responseError(response.status, json, errors);
           if (provider !== undefined && provider.reason !== "rejected")
@@ -412,13 +404,23 @@ export function createRequest(config: {
               : providerErrorDetail(provider, {
                   upstream: statedUpstream(declared.code, declared.message),
                 });
-          const upstream = json === undefined ? undefined : bodyUpstreamError(json);
+          const stated = json === undefined || !refused ? undefined : bodyStatedError(json);
+          const upstream =
+            (json === undefined ? undefined : bodyUpstreamError(json)) ??
+            (stated === undefined
+              ? undefined
+              : statedUpstream(stated.code ?? response.status, stated.message));
           return yield* (
             declared ??
               (provider === undefined || upstream === undefined
                 ? provider
                 : providerErrorDetail(provider, { upstream })) ??
-              new OpenapiError({ reason: "request", operation, ...responseShape(response) })
+              new OpenapiError({
+                reason: "request",
+                operation,
+                ...responseShape(response),
+                ...(stated === undefined ? {} : { stated }),
+              })
           );
         }
         if (response.status === 204 || prepared.method === "HEAD") return null;

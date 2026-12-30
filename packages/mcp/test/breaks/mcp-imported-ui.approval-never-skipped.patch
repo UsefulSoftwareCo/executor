@@ -1,0 +1,18 @@
+diff --git a/packages/mcp/src/implementation/mcp-apps.ts b/packages/mcp/src/implementation/mcp-apps.ts
+index f38d442..851b7ae 100644
+--- a/packages/mcp/src/implementation/mcp-apps.ts
++++ b/packages/mcp/src/implementation/mcp-apps.ts
+@@ -314,11 +314,11 @@ export const importedUi = (
+           clientCapabilities.elicitation.url === undefined) &&
+         Option.isSome(yield* Effect.serviceOption(McpSchema.McpServerClient));
+       if (forms)
+-        return yield* executeNative(executions, id, backend, program, "ask", "app").pipe(
++        return yield* executeNative(executions, id, backend, program, "client", "app").pipe(
+           Effect.flatMap(callResult),
+           Effect.catch((error) => Effect.succeed(failed(error.message))),
+         );
+-      return yield* executions.execute(id, backend, program, "prompt", "ask", "call", "app").pipe(
++      return yield* executions.execute(id, backend, program, "prompt", "client", "call", "app").pipe(
+         Effect.flatMap((result) =>
+           result.status === "approval-required" || result.status === "input-required"
+             ? executions.discard(id, result.requestId).pipe(Effect.as(failed(unanswerable)))

@@ -3,7 +3,7 @@
  * and many REST APIs), an OAuth error body, or a Bearer challenge. Undocumented bodies, such as a bare `message`, are never read.
  */
 import { Option, Schema } from "effect";
-import { maxUpstreamMessageLength, UpstreamError } from "../contracts/failure.ts";
+import { maxUpstreamMessageLength, type StatedError, UpstreamError } from "../contracts/failure.ts";
 
 /** An OAuth or Bearer error code: a short token such as `invalid_token`, never prose. */
 const ErrorToken = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9._-]{1,128}$/u));
@@ -57,6 +57,47 @@ export const bodyUpstreamError = (json: unknown): UpstreamError | undefined => {
   const oauth = Schema.decodeUnknownOption(OAuthError)(json);
   if (Option.isSome(oauth)) return statedUpstream(oauth.value.error, oauth.value.error_description);
   return undefined;
+};
+
+/** A code beside a message: a token or an integer. Anything else is left out. */
+const StatedCode = Schema.Union([Schema.Int, ErrorToken]);
+const StatedMessage = Schema.String.check(Schema.isPattern(/\S/u));
+const Stated = Schema.Struct({
+  message: StatedMessage,
+  code: Schema.optionalKey(Schema.Unknown),
+  type: Schema.optionalKey(Schema.Unknown),
+});
+const StatedBody = Schema.Union([
+  /** `{ "error": { "message" } }`, as Stripe answers. */
+  Schema.Struct({ error: Stated }),
+  /** `{ "message" }` at the top level. */
+  Stated,
+  /** Problem details (RFC 9457). Its `type` is a URI, not a code. */
+  Schema.Struct({ detail: StatedMessage }),
+  /** `{ "error": "<message>" }`. */
+  Schema.Struct({ error: StatedMessage }),
+]);
+
+/**
+ * The message a refused request's JSON body states, from the few places services put one. No other
+ * part of the body is read, so a body in another shape states nothing.
+ */
+export const bodyStatedError = (json: unknown): StatedError | undefined => {
+  const oauth = Schema.decodeUnknownOption(OAuthError)(json);
+  if (Option.isSome(oauth) && oauth.value.error_description?.trim())
+    return { code: oauth.value.error, message: bounded(oauth.value.error_description) };
+  const body = Schema.decodeUnknownOption(StatedBody)(json);
+  if (Option.isNone(body)) return undefined;
+  const stated: typeof Stated.Type =
+    "detail" in body.value
+      ? { message: body.value.detail }
+      : "message" in body.value
+        ? body.value
+        : typeof body.value.error === "string"
+          ? { message: body.value.error }
+          : body.value.error;
+  const code = [stated.code, stated.type].find(Schema.is(StatedCode));
+  return { ...(code === undefined ? {} : { code }), message: bounded(stated.message) };
 };
 
 /** One auth-param: a token, `=`, then a token or a quoted string with backslash escapes. */

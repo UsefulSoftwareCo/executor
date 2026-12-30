@@ -1,0 +1,10 @@
+diff --git a/packages/apps/src/implementation/catalog-cache.ts b/packages/apps/src/implementation/catalog-cache.ts
+--- a/packages/apps/src/implementation/catalog-cache.ts
++++ b/packages/apps/src/implementation/catalog-cache.ts
+@@ -496,5 +496,5 @@
+           const latest = yield* published(cache);
+           if (latest === undefined || latest.revision === selected.revision) return undefined;
+-          selected = latest;
++          return undefined;
+         }
+       });

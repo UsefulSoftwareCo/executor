@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If nothing is asked again after a shared round is lost, every check that was in it goes without an answer."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the check for Effect.runPromise and Effect.runPromiseExit, lint passes a dashboard that runs work the page waits on without counting it as settling."
+}

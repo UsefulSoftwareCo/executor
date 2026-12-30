@@ -33,10 +33,16 @@ const phaseAttribute = {
   "alchemy.runtime.initialize": "executor.initialize_ms",
   "alchemy.runtime.wait": "executor.runtime_wait_ms",
   "alchemy.response": "executor.response_ready_ms",
-  "alchemy.cleanup": "executor.cleanup_ms",
+  "alchemy.cleanup": "executor.slow_cleanup_ms",
   "alchemy.do.initialize": "executor.do_initialize_ms",
   "alchemy.do.wait": "executor.do_wait_ms",
   "alchemy.do.response": "executor.do_response_ready_ms",
+};
+// external: Cloudflare bills each log line, so the Alchemy patch logs no wait of 0 ms and no
+// cleanup under 100 ms (patches/alchemy.md).
+const waitBeforeResponse = {
+  "executor.response_ready_ms": "executor.runtime_wait_ms",
+  "executor.do_response_ready_ms": "executor.do_wait_ms",
 };
 
 export const invocationSummary = (hosts: Option.Option<CloudHosts>, input: unknown) =>
@@ -73,6 +79,8 @@ export const invocationSummary = (hosts: Option.Option<CloudHosts>, input: unkno
               attributes["executor.do_initialization_observed"] = true;
           }
         }
+      for (const [response, wait] of Object.entries(waitBeforeResponse))
+        if (attributes[response] !== undefined) attributes[wait] ??= 0;
       if (event.eventTimestamp !== null)
         attributes["cloudflare.event.timestamp_ms"] = event.eventTimestamp;
       if (event.scriptName !== null) attributes["cloudflare.script_name"] = event.scriptName;
@@ -136,21 +144,18 @@ export const recordInvocations = (
         ),
         Effect.flatMap((event) => invocationSummary(hosts, event)),
         Effect.flatMap((attributes) =>
-          Effect.logInfo("cloudflare.invocation").pipe(
-            Effect.annotateLogs(attributes),
-            Effect.withSpan("cloudflare.invocation", {
-              root: true,
-              attributes: { ...attributes, "executor.measurement.kind": "native-invocation" },
-              links: traceLinks(
-                {
-                  traceId: attributes["executor.trace_id"],
-                  spanId: attributes["executor.span_id"],
-                  sampled: attributes["executor.trace_sampled"],
-                },
-                "native-invocation",
-              ),
-            }),
-          ),
+          Effect.withSpan(Effect.void, "cloudflare.invocation", {
+            root: true,
+            attributes: { ...attributes, "executor.measurement.kind": "native-invocation" },
+            links: traceLinks(
+              {
+                traceId: attributes["executor.trace_id"],
+                spanId: attributes["executor.span_id"],
+                sampled: attributes["executor.trace_sampled"],
+              },
+              "native-invocation",
+            ),
+          }),
         ),
         Effect.catchTag("SchemaError", () =>
           Effect.logError("Invalid Cloudflare invocation timing record"),

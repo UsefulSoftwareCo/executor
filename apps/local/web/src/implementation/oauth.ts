@@ -1,4 +1,5 @@
 import { Effect, Option, Redacted, Schema } from "effect";
+import { leaveDocument } from "@executor-js/ui/hooks/settle";
 import { OAuthCallbackPath } from "@executor-js/local-server/contracts";
 import { OAuthReturn } from "../contracts/oauth.ts";
 import type { AccountId } from "@executor-js/sdk";
@@ -22,7 +23,7 @@ export const openOAuth = (
   Effect.sync(() => {
     if (returnTo === undefined) window.sessionStorage.removeItem(returnKey);
     else window.sessionStorage.setItem(returnKey, JSON.stringify(returnTo));
-    window.location.assign(authorizationUrl);
+    leaveDocument((here) => here.assign(authorizationUrl));
   });
 export const oauthDestination = (account: AccountId) =>
   Effect.sync(() => {

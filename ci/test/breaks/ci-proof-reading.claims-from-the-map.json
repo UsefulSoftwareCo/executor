@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a behavior whose map line was both removed and added were read as added, a change to an existing behavior would be reported as a new one."
+}

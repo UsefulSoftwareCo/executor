@@ -5,7 +5,6 @@ Shared Effect implementation of Executor's `skills`, `search`, `describe`, `call
 interpreter limits. `search` and `describe` read the catalog a program reaches as `tools.search`.
 `call` runs tools by path through the same execution manager as `execute` (a `Program` in
 `implementation/execute.ts`), so approvals, input, resume and limits behave the same.
-See [MCP resume](../../notes/mcp-resume.md) for result shapes, authority, timeout and restart behavior.
 It does not own login, API keys, organizations or credential access.
 
 Read these files first:
@@ -38,12 +37,12 @@ request's membership check; do not save it in an MCP session or shared layer.
 Both hosted targets mount `/mcp` using Better Auth browser OAuth. A consent
 screen binds the connection to an explicitly chosen organization. Docker owns
 protocol handlers in Effect scopes; Cloudflare uses a native Alchemy Durable
-Object for session state. See [hosted MCP](../../notes/hosted-mcp.md).
+Object for session state.
 
 The `skills` tool reads ordinary deployed app files through `listSkills/readSkill`.
 Call `{}` to discover visible skills, then `{app, name}` to read one. Reference
 reads can pin the returned version ID. MCP owns no documents, file loaders or
-built-in skill registry. See [app skills](../../notes/app-skills.md).
+built-in skill registry.
 
 The default Executor management app is a normal saved app with a connected
 Executor OAuth account. It uses `apps/openapi` and the ordinary API handlers. It loads the
@@ -69,7 +68,7 @@ answers through the same manager as the model-mode `resume` tool. Native `call` 
 the exception for policy approvals: the client confirms the destructive tool call
 itself, so its run accepts approvals at once (`ApprovalMode` `client`). Automatic mode
 serves the model toolkit with `client` for both `execute` and `call`: the agent's own
-permission prompt is the check, and tool input still returns to the model. See [tool input](../../notes/tool-elicitation.md).
+permission prompt is the check, and tool input still returns to the model.
 
 HTTP/SSE MCP helpers forward upstream forms through that same tool-input
 capability. Delivery mode does not change the upstream call, and policy consent
@@ -103,5 +102,17 @@ app account lists the app again rather than serving a listing read with the prev
 
 Discovery lists an app's catalog and skills with the same accounts a call uses. An app whose
 plain requirement has no linked account exposes no tools (calling into it reports
-`AppAccountRequired`) and lists no skills. Calls are pinned to the version discovery listed and
-resolve their accounts again; backends recheck them.
+`AppAccountRequired`) and lists no skills. An app whose requirements all accept any
+number of accounts reports the same when none is linked and it lists no tools. A search over every app names at most three
+such apps, only those whose name best matches it; a search or `describe` within one always names it. Calls are pinned to the version discovery listed and
+resolve their accounts again; backends recheck them. `CurrentUsedAccounts` holds the accounts one
+program first called each app with. On a connection that allows an app certain accounts, at least one
+of them the caller's, the hosted backend refuses a later call to an app with a stored version that
+would use others with `AppAccountsChanged`, and runs nothing. Two cases differ:
+
+- A new-format app picks its linked account itself at each call. A call is refused when the accounts
+  the connection allows for the app, or their order, change. The next call is not refused when one of
+  them is linked, unlinked or replaced. A call that waited for an approval or an answer is: it runs
+  only with the accounts it was asked for. Until then the approval page offers it only while
+  they are the same.
+- A connection limited to the accounts linked for everyone uses the ones linked at each call.

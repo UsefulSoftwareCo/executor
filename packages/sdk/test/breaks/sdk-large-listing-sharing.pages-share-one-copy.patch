@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/declarations.ts b/packages/sdk/src/implementation/declarations.ts
+--- a/packages/sdk/src/implementation/declarations.ts
++++ b/packages/sdk/src/implementation/declarations.ts
+@@ -61,7 +61,7 @@
+           const value = found?.value.deref();
+           return found === undefined ||
+             value === undefined ||
+-            now - found.readAt >= changeCheckMillis
++            now >= found.readAt
+             ? undefined
+             : { kind: "value", app: found.app, at: found.at, bytes: found.bytes, value };
+         }

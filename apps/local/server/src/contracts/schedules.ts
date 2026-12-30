@@ -1,15 +1,18 @@
 import { Schema } from "effect";
-import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
+import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api";
 import {
   AccountScope,
   AppId,
   AppSchedule,
   ScheduleSettings,
   ScheduleApprovalMode,
-  ScheduledRun,
+  ListedScheduledRun,
   ScheduledRunId,
+  ScheduledRunsQuery,
+  scheduledRunsDescription,
   ScheduleErrors,
   ScheduleId,
+  ScheduleName,
 } from "@executor-js/sdk/core";
 import {
   BrowserApprovalView,
@@ -18,7 +21,8 @@ import {
 } from "@executor-js/mcp/browser";
 
 const app = { app: AppId };
-const copy = { ...app, name: Schema.NonEmptyString, copy: ScheduleId };
+const schedule = { ...app, name: ScheduleName };
+const copy = { ...schedule, copy: ScheduleId };
 const prefix = "/dashboard/api";
 export const DashboardSchedules = HttpApiGroup.make("schedules")
   .add(
@@ -37,7 +41,7 @@ export const DashboardSchedules = HttpApiGroup.make("schedules")
   )
   .add(
     HttpApiEndpoint.patch("configure", `${prefix}/apps/:app/schedules/:name`, {
-      params: { ...app, name: Schema.NonEmptyString },
+      params: schedule,
       payload: Schema.Struct({
         enabled: Schema.Boolean,
         approvalMode: Schema.optional(ScheduleApprovalMode),
@@ -49,7 +53,7 @@ export const DashboardSchedules = HttpApiGroup.make("schedules")
   )
   .add(
     HttpApiEndpoint.post("runNow", `${prefix}/apps/:app/schedules/:name/run`, {
-      params: { ...app, name: Schema.NonEmptyString },
+      params: schedule,
       success: ScheduleSettings,
       error: ScheduleErrors,
     }),
@@ -81,13 +85,10 @@ export const DashboardSchedules = HttpApiGroup.make("schedules")
   )
   .add(
     HttpApiEndpoint.get("runs", `${prefix}/scheduled-runs`, {
-      query: {
-        app: Schema.optional(AppId),
-        pending: Schema.optional(Schema.Boolean),
-      },
-      success: Schema.Array(ScheduledRun),
+      query: ScheduledRunsQuery.fields,
+      success: Schema.Array(ListedScheduledRun),
       error: ScheduleErrors,
-    }),
+    }).annotate(OpenApi.Description, scheduledRunsDescription),
   )
   .add(
     HttpApiEndpoint.get("approval", `${prefix}/scheduled-runs/:run/approval`, {

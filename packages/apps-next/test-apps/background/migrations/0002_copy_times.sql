@@ -1,0 +1,2 @@
+ALTER TABLE events ADD COLUMN loaded_at INTEGER;
+ALTER TABLE events ADD COLUMN built_at INTEGER;

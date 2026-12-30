@@ -1,0 +1,12 @@
+diff --git a/packages/app-management/src/implementation/node-auth.ts b/packages/app-management/src/implementation/node-auth.ts
+--- a/packages/app-management/src/implementation/node-auth.ts
++++ b/packages/app-management/src/implementation/node-auth.ts
+@@ -110,7 +110,7 @@
+       { stdin: "ignore", stderr: "ignore" },
+     ),
+   );
+-  return answer.trim() === "b true";
++  return answer.trim() === "never";
+ }).pipe(
+   Effect.timeout("3 seconds"),
+   Effect.orElseSucceed(() => false),

@@ -1,0 +1,17 @@
+diff --git a/apps/hosted/cloud/src/infrastructure/app-outbound.ts b/apps/hosted/cloud/src/infrastructure/app-outbound.ts
+index 938f00d459..4df891ae2f 100644
+--- a/apps/hosted/cloud/src/infrastructure/app-outbound.ts
++++ b/apps/hosted/cloud/src/infrastructure/app-outbound.ts
+@@ -237,11 +237,7 @@ export const appCredentialOutbound = Effect.gen(function* () {
+             ),
+           );
+         if (unsent !== undefined) yield* report(unsent);
+-        // external: workerd keeps Response.webSocket only on the native Response. fromWeb's raw option passes through just the body.
+-        return HttpServerResponse.raw(response, {
+-          status: response.status,
+-          statusText: response.statusText,
+-        });
++        return HttpServerResponse.fromWeb(response, { raw: true });
+       }),
+   };
+ });

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "When the pin moves and another place that names Bun's version does not, boat.dev machines and the self-host image run a different Bun from CI, and a result that depends on it differs with nothing to say why."
+}

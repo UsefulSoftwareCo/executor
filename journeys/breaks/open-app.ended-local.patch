@@ -1,0 +1,13 @@
+diff --git a/apps/local/server/src/implementation/app-auth.ts b/apps/local/server/src/implementation/app-auth.ts
+index b6af228d6a..6e6e845bf7 100644
+--- a/apps/local/server/src/implementation/app-auth.ts
++++ b/apps/local/server/src/implementation/app-auth.ts
+@@ -206,7 +206,7 @@ export const appAuthentication = (
+       );
+     const failure = (error: UiUnauthorized | UiForbidden | UiFailed): AppSignInFailure =>
+       Schema.is(UiUnauthorized)(error)
+-        ? "ended"
++        ? "unavailable"
+         : Schema.is(UiForbidden)(error)
+           ? "forbidden"
+           : "unavailable";

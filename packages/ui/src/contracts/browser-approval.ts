@@ -1,3 +1,4 @@
+import { settles } from "../implementation/hooks/settle.ts";
 import { dashboardHttpClient, hydratedResult, requestKey } from "./http.ts";
 import {
   BrowserApprovalAcknowledgement,
@@ -93,6 +94,7 @@ export const browserApproval = (
       success: BrowserApprovalView,
       error: BrowserApprovalFailed,
     }),
+    settles,
   ),
   answer: runtime.fn((response: ElicitationResponse, get) =>
     request(endpoint, BrowserApprovalAcknowledgement, { answer: response }).pipe(
@@ -109,6 +111,7 @@ export const toolRunApproval = (runtime: Atom.AtomRuntime<never>, endpoint: stri
         success: BrowserApprovalView,
         error: Schema.Union([BrowserApprovalFailed, ToolRunApprovalRefused]),
       }),
+      settles,
     ),
   answer: runtime.fn((response: ElicitationResponse) =>
     request(endpoint, BrowserToolRunAnswerReceived, {

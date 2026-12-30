@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A pattern for attempt 1 that is not anchored at its end also takes attempt 11's artifacts, so an early attempt's verdict reads a later attempt's reports."
+}

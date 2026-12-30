@@ -1,0 +1,13 @@
+diff --git a/apps/local/web/src/implementation/pages/connections.tsx b/apps/local/web/src/implementation/pages/connections.tsx
+index fb973b74b8..6b80b37320 100644
+--- a/apps/local/web/src/implementation/pages/connections.tsx
++++ b/apps/local/web/src/implementation/pages/connections.tsx
+@@ -60,7 +60,7 @@ const bindings = {
+ export function ConnectionsPage() {
+   return (
+     <QueryView query={mcpInstallationAtom} Failure={Failure} pending={<LoadingRows count={4} />}>
+-      {(installation) => <ScopedConnectionsPage {...bindings} endpoint={installation.endpoint} />}
++      {(installation) => <ScopedConnectionsPage {...bindings} endpoint={installation.endpoint.replace("/mcp", "/api/mcp")} />}
+     </QueryView>
+   );
+ }

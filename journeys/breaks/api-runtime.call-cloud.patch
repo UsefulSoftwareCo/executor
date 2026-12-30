@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/tool-call-log-reads.ts b/apps/hosted/server/src/implementation/tool-call-log-reads.ts
+index bd840d590a..bdc59e451d 100644
+--- a/apps/hosted/server/src/implementation/tool-call-log-reads.ts
++++ b/apps/hosted/server/src/implementation/tool-call-log-reads.ts
+@@ -333,7 +333,7 @@ const listCalls = (query: ToolCallQuery) =>
+     const told = namedFor(access.member, usable);
+     const runCalls = new Map(runs.map((run) => [run.id, run.calls]));
+     return {
+-      items: page.map((row) => ({
++      items: page.slice(1).map((row) => ({
+         ...toCall(row, told),
+         run: row.run_id === null ? null : { id: row.run_id, calls: runCalls.get(row.run_id) ?? 1 },
+       })),

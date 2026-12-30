@@ -1,8 +1,10 @@
 import { UserFacingError } from "@executor-js/utils/user-facing-error";
 import { ApiError } from "@executor-js/utils/api-error";
 import { RequiredAction } from "./authorization.ts";
+import type { CurrentOrganization } from "./current-organization.ts";
 import { CatalogEntry, CatalogQuery, CatalogUnavailable } from "@executor-js/catalog/contracts";
 import { Context, Effect, Schema } from "effect";
+import type { HttpServerRequest, HttpServerResponse } from "effect/http";
 import {
   HttpApiEndpoint,
   HttpApiGroup,
@@ -19,9 +21,10 @@ import {
   OwnerId,
   ProviderId,
   HttpUrl,
+  RequestInvalid,
   StorageError,
   publishingDomain,
-} from "@executor-js/sdk/core";
+} from "@executor-js/sdk/contracts";
 import {
   OrganizationIconUrl,
   OrganizationIconKey,
@@ -34,6 +37,8 @@ import {
   Unauthorized,
   RequireBrowserSession,
 } from "./auth.ts";
+
+export { CurrentOrganization } from "./current-organization.ts";
 
 export const OrganizationId = Schema.NonEmptyString.pipe(Schema.brand("OrganizationId"));
 export type OrganizationId = typeof OrganizationId.Type;
@@ -85,6 +90,16 @@ export const OrganizationAccess = Schema.Struct({
   owner: OwnerId,
 });
 export type OrganizationAccess = typeof OrganizationAccess.Type;
+export const OrganizationMemberId = Schema.NonEmptyString.pipe(
+  Schema.brand("OrganizationMemberId"),
+);
+export type OrganizationMemberId = typeof OrganizationMemberId.Type;
+export const CurrentOrganizationAccess = Schema.Struct({
+  ...OrganizationAccess.fields,
+  memberId: Schema.optionalKey(OrganizationMemberId),
+  slug: Schema.optionalKey(Schema.NonEmptyString),
+});
+export type CurrentOrganizationAccess = typeof CurrentOrganizationAccess.Type;
 export const OrganizationForbidden = UserFacingError.define({
   tag: "OrganizationForbidden",
   status: 403,
@@ -98,9 +113,6 @@ export const OrganizationForbidden = UserFacingError.define({
   },
 });
 export type OrganizationForbidden = typeof OrganizationForbidden.Type;
-export class CurrentOrganization extends Context.Service<CurrentOrganization, OrganizationAccess>()(
-  "hosted/CurrentOrganization",
-) {}
 export const publishingScope = (slug: string) => `${slug}.${publishingDomain}`;
 export const publishingSlug = (scope: string) =>
   scope.endsWith(`.${publishingDomain}`) ? scope.slice(0, -publishingDomain.length - 1) : undefined;
@@ -110,12 +122,39 @@ export class CurrentOrganizationNamespace extends Context.Service<
   Effect.Effect<string, AuthenticationUnavailable | OrganizationForbidden>
 >()("hosted/CurrentOrganizationNamespace") {}
 
+export const organizationRequestErrors = [
+  Unauthorized,
+  Forbidden,
+  AuthenticationUnavailable,
+  OrganizationForbidden,
+  RequestInvalid,
+] as const;
+
 export class RequireOrganization extends HttpApiMiddleware.Service<
   RequireOrganization,
   { provides: CurrentOrganization | CurrentOrganizationNamespace }
 >()("hosted/RequireOrganization", {
-  error: [Unauthorized, Forbidden, AuthenticationUnavailable, OrganizationForbidden],
+  error: organizationRequestErrors,
 }) {}
+
+export type OrganizationRouting = (
+  organization: OrganizationId,
+) => Effect.Effect<
+  HttpServerResponse.HttpServerResponse | undefined,
+  never,
+  HttpServerRequest.HttpServerRequest
+>;
+
+export const OrganizationRoute = Context.Reference<OrganizationRouting | undefined>(
+  "hosted/OrganizationRoute",
+  { defaultValue: () => undefined },
+);
+
+export const routeOrganization = (organization: OrganizationId) =>
+  Effect.gen(function* () {
+    const route = yield* OrganizationRoute;
+    return route === undefined ? undefined : yield* route(organization);
+  });
 
 export const organizationOwner = (organization: OrganizationId) =>
   OwnerId.make(`organization:${organization}`);

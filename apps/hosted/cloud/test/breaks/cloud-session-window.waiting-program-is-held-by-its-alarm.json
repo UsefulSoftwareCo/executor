@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without its alarm, the object leaves memory 70 s after the last request. A program waiting for approval goes with it, and approving it answers that the program is gone."
+}

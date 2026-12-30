@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Removing the pre-test crash check makes the gate reuse and record a crash that executed no test cases."
+}

@@ -8,13 +8,12 @@ import {
   type UsageProperties,
 } from "../contracts/product-analytics.ts";
 
-const observeTool = <A extends ToolCallResult | ToolResumeResult, E, R>(
+export const observeTool = <A extends ToolCallResult | ToolResumeResult, E, R>(
   properties: UsageProperties,
   work: Effect.Effect<A, E, R>,
 ) =>
   Effect.gen(function* () {
     const started = yield* Clock.currentTimeMillis;
-    yield* recordUsage("tool_execution_started", properties);
     return yield* work.pipe(
       Effect.onExit((exit) =>
         Effect.gen(function* () {
@@ -104,6 +103,15 @@ export const withExecutorAnalytics = (executor: Executor): Executor => ({
     ...executor.apps,
     deploy: (input) =>
       executor.apps.deploy(input).pipe(
+        Effect.tap((result) =>
+          recordUsage("app_deployed", {
+            app_id: result.app.id,
+            version_id: result.version.id,
+          }),
+        ),
+      ),
+    deployChecked: (input, beforeWrite) =>
+      executor.apps.deployChecked(input, beforeWrite).pipe(
         Effect.tap((result) =>
           recordUsage("app_deployed", {
             app_id: result.app.id,

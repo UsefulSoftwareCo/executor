@@ -1,0 +1,23 @@
+diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/implementation/oauth.ts
+index 2731a95db9..8a98398d04 100644
+--- a/packages/sdk/src/implementation/oauth.ts
++++ b/packages/sdk/src/implementation/oauth.ts
+@@ -3234,7 +3234,6 @@ export const makeOAuth = (
+       yield* linked;
+       const row = yield* query(() =>
+         db.findFirst("accounts", {
+-          join: (b) => b.providerDefinition(),
+           where: (b) => b.and(b("id", "=", input.account), b("owner", "=", verified.owner)),
+         }),
+       );
+@@ -3245,7 +3244,9 @@ export const makeOAuth = (
+         if (required === undefined || required === null || required.provider !== account.provider)
+           return yield* refused;
+       }
+-      const provider = yield* decode(Provider, row.providerDefinition);
++      const provider = yield* storedProvider(account.provider).pipe(
++        Effect.catchTag("ProviderNotFound", () => Effect.fail(new StorageError())),
++      );
+       const resolution: Resolution = { contested: false };
+       const credential = yield* resolveCredentials(
+         "resolve",

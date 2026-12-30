@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With executor/no-manual-effect-runtime-in-tests off, lint passes code it exists to refuse: a test that starts its own runtime escapes the scenario's services and clock."
+}

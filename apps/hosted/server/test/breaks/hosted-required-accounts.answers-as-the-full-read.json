@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a version that requires no accounts had no answer, every app without any would fail to be listed or searched."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "listed",
+  "why": "Local logs a call that succeeded as failed, so Activity never shows Succeeded."
+}

@@ -33,19 +33,31 @@ export const declarationFreshness = {
  * background work ends sooner stops the evaluation then, and that stop is remembered as a timeout
  * too, so such a host keeps this default and a listing gets all the time the host gives it.
  *
- * A slow failure is remembered for `freshMillis` after it failed: a listing that timed out, was
+ * A failure is remembered for `freshMillis` after it happened. In that window a read with a wait
+ * bound, which only MCP search passes, reports it at once while one background evaluation retries,
+ * and a success replaces it. A read past the window evaluates again and waits, so search never
+ * reports a failure older than `freshMillis`, whatever became of its retries. Reads without a wait
+ * bound, such as the dashboard, a description, a call or an MCP tool list, always evaluate again,
+ * so a recovered upstream shows on their next read.
+ *
+ * After a slow failure every such read starts the retry. Slow is a listing that timed out, was
  * stopped after `loadMillis` or when the host's background work ended, or failed after at least
- * `slowFailureMillis`. Reads with a
- * wait bound in that window, such as MCP discovery, report it at once while one background
- * evaluation retries; a success replaces it. Reads without a wait bound, such as the dashboard,
- * evaluate again, so a recovered upstream shows on their next read however slowly the remembered
- * failure arrived. A faster failure costs a read no more than reporting a remembered one, so reads
- * never remember it. Nor do they remember Executor refusing the app a host API document of another
- * revision, however slowly: its caller is told to retry in a few seconds, and that retry reads the
- * document again. Search does, for kept rows whose background renewal failed in the app or its
- * upstream: later searches still serve those rows, and report the failure beside them until a
- * renewal succeeds. A renewal the host stopped, or one past `loadMillis`, is not such a failure: it
- * is tried again after `renewMillis`.
+ * `slowFailureMillis`, waiting its turn included. After a faster failure the first read past
+ * `listingRetry` starts it.
+ *
+ * Some fast failures are not remembered, because they can clear at any moment while the account and
+ * its credentials stay the same: access its service denied (HTTP 403), a rate limit (HTTP 429) and
+ * a failure of the app's data. An app's own error counts as such an answer by its `status` field.
+ * A refused sign-in is remembered, because signing in again makes it a different listing. Never
+ * remembered, however slow, are errors resolving the app's accounts or reading storage, a listing
+ * its only reader cancelled, and Executor refusing the app a host API document of another revision,
+ * whose caller is told to retry in a few seconds. A failure later than the clock now shows, because
+ * the clock was set back, is expired.
+ *
+ * Search also remembers a failed background renewal of kept rows, when the app or its upstream
+ * failed: later searches still serve those rows, and report the failure beside them until a
+ * renewal succeeds. A renewal the host stopped, or one past `loadMillis`, is not such a failure.
+ * Whatever became of a renewal, the next one starts with a search at least 10 minutes later.
  */
 export interface ToolListingPolicy {
   readonly freshMillis: number;
@@ -53,7 +65,36 @@ export interface ToolListingPolicy {
   readonly maxStaleMillis: number;
   readonly loadMillis: number;
   readonly slowFailureMillis: number;
+  /** Prepares very large listings one at a time in this process or isolate. Omitted, none waits. */
+  readonly large?: LargeListingPolicy;
 }
+/**
+ * A process with this policy decodes, evaluates and writes one very large listing at a time. A read
+ * of one takes a turn first. A smaller listing never waits.
+ */
+export interface LargeListingPolicy {
+  /** The JSON text, in UTF-16 code units, from which a listing is very large. */
+  readonly chars: number;
+  /** How long a read waits for its turn before it fails with `ToolListingBusy`. */
+  readonly waitMillis: number;
+  /**
+   * The longest the turn of a read, and of an evaluation, lasts. After this long the next one
+   * takes over.
+   */
+  readonly readMillis: number;
+  readonly buildMillis: number;
+}
+export const isolateLargeListings: LargeListingPolicy = {
+  chars: 4 * 1024 * 1024,
+  waitMillis: 20_000,
+  readMillis: 20_000,
+  buildMillis: 60_000,
+};
+/**
+ * How long a tool call waits for the turn of a very large listing. The call only looks one tool up
+ * in it, so after this it asks the app about that tool instead.
+ */
+export const largeListingCallWaitMillis = 1_000;
 export const defaultToolListingPolicy: ToolListingPolicy = {
   freshMillis: 30_000,
   renewMillis: 24 * 60 * 60_000,
@@ -61,6 +102,12 @@ export const defaultToolListingPolicy: ToolListingPolicy = {
   loadMillis: 45_000,
   slowFailureMillis: 1_000,
 };
+/**
+ * How long after a listing failed within `slowFailureMillis` a search may start a background retry:
+ * `firstMillis` after the first such failure, doubled by each further one in a row, and never more
+ * than `mostMillis`.
+ */
+export const listingRetry = { firstMillis: 1_000, mostMillis: 30_000 } as const;
 
 /**
  * How an in-process caller reads a kept catalog, such as a tool listing or skill catalog. Not an
@@ -86,7 +133,8 @@ export interface CatalogReadOptions {
 /**
  * Memory bounds for one host process or isolate, in UTF-16 string bytes of each result's JSON
  * text. A host creates one store per process or isolate and shares it with every executor there.
- * A larger result is never retained. These defaults fit a 128 MB Cloud isolate; a server process
+ * A larger result is never retained, but one still in memory is shared until it is
+ * collected. These defaults fit a 128 MB Cloud isolate; a server process
  * can hold a whole large catalog's listings with `processDeclarationLimits`.
  */
 export interface DeclarationLimits {
@@ -118,7 +166,8 @@ export const processDeclarationLimits: DeclarationLimits = {
 };
 
 /**
- * One kept result. Declarations are kept as JSON text and decoded per read. A tool listing, or
+ * One kept result. Declarations are kept as JSON text and decoded per read; one
+ * too large to retain is shared decoded while a reader still holds it. A tool listing, or
  * the failure of one, is kept as the evaluated value and shared by reference: readers never
  * mutate it, and anything derived from it can live exactly as long as it does. `at` is when the
  * evaluation that produced it started. `app` lets an app cache change forget every result of that
@@ -155,6 +204,12 @@ export interface PendingLoad {
   readonly unwatched: Handoff<void>;
   /** Settles with what the evaluation left for its readers, however it ended. */
   readonly done: Handoff<unknown>;
+  readonly large?: LargeLoad;
+}
+
+export interface SharedLoad {
+  readonly started: number;
+  readonly done: Handoff<{ readonly value: unknown } | "failed" | undefined>;
 }
 
 /**
@@ -165,6 +220,22 @@ export interface PendingLoad {
 export interface DeclarationCache {
   readonly get: (key: string) => Effect.Effect<KeptEntry | undefined>;
   readonly set: (key: string, entry: KeptEntry) => Effect.Effect<void>;
+  readonly forget: (key: string) => void;
+  /**
+   * A value too large to retain that some reader still holds, evaluated at exactly `at`. `get`
+   * returns such a value only within `changeCheckMillis` of its last durable read; past that a
+   * reader reads the durable copy again and uses this only to avoid decoding the same one twice.
+   */
+  readonly shared: (key: string, at: number) => unknown;
+  /** Whether a result with this JSON text is small enough to retain. */
+  readonly retains: (json: string) => boolean;
+  /** Durable reads running now, by key, so readers of one key share its text and decoded value. */
+  readonly recalls: Map<string, Handoff<{ readonly value: KeptEntry | undefined } | undefined>>;
+  /**
+   * Evaluations running now whose result overlapping readers of the same key may take, by key.
+   * Settles with the value, `failed` when the evaluation failed, or undefined when it was stopped.
+   */
+  readonly sharedLoads: Map<string, SharedLoad>;
   /** The evaluation of a key that is running now, if any. */
   readonly pending: (key: string) => PendingLoad | undefined;
   readonly begin: (key: string, load: PendingLoad) => void;
@@ -193,6 +264,53 @@ export interface DeclarationCache {
    */
   readonly renewing: () => boolean;
   readonly renewed: () => void;
+  /**
+   * The JSON text length a listing had when this process last decoded or evaluated it, so the next
+   * read knows a very large one before it holds it.
+   */
+  readonly listingChars: (key: string) => number | undefined;
+  readonly listingSized: (key: string, chars: number) => void;
+  readonly largeListings: LargeListingTurns;
+}
+
+/** One turn of `LargeListingTurns`. */
+export interface LargeListingTurn {
+  readonly end: Effect.Effect<void>;
+  /** Resumes once a reader waits for this turn to end. */
+  readonly wanted: Effect.Effect<void>;
+}
+
+/** The turns of `LargeListingPolicy`, shared by every request of the process or isolate. */
+export interface LargeListingTurns {
+  /**
+   * Wait for a turn, at most `waitMillis`, and return whether it came. `taken` gets the turn in
+   * the step that starts it, so an interrupted wait never leaves one behind. While `yields` holds,
+   * nobody waits for this work, so it starts only once no reader waits.
+   */
+  readonly take: (input: {
+    readonly waitMillis: number;
+    readonly turnMillis: number;
+    readonly yields: () => boolean;
+    readonly taken: (turn: LargeListingTurn) => void;
+  }) => Effect.Effect<boolean>;
+}
+
+/** What an evaluation needs to take a turn; see `LargeListingPolicy`. */
+export interface LargeLoad {
+  /** When the evaluation itself began, or undefined while it waits for a turn. */
+  began: number | undefined;
+  /** Waiters other than background work. While there is none, the evaluation gives way. */
+  readers: number;
+  /** Settles when a reader learns from the saved copy that this listing is very large. */
+  readonly found: Handoff<void>;
+  readonly taken: (turn: LargeListingTurn) => void;
+  readonly turn: () => LargeListingTurn | undefined;
+  readonly end: Effect.Effect<void>;
+  /**
+   * Keep the turn for one more user of the evaluated listing, until the returned effect runs. The
+   * turn ends with its last user, so readers who joined write their answers within it.
+   */
+  readonly hold: () => Effect.Effect<void>;
 }
 
 /**
@@ -211,6 +329,12 @@ export const changeCheckMillis = 10_000;
  * one, such as a Durable Object waking up, delays a miss by at most this much.
  */
 export const durableHeadStartMillis = 100;
+
+/**
+ * How much longer such a read waits when another read already evaluates the same key. Past it the
+ * read evaluates too, so a slow durable store costs it at most this much.
+ */
+export const durablePatienceMillis = 400;
 
 /** A result kept beyond this process: its JSON text and when the read that produced it began. */
 export interface DurableEntry {

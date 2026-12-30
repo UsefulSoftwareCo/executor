@@ -1,0 +1,13 @@
+diff --git a/policy/src/implementation/check.ts b/policy/src/implementation/check.ts
+index de461ce901..7f25c39ae2 100644
+--- a/policy/src/implementation/check.ts
++++ b/policy/src/implementation/check.ts
+@@ -104,7 +104,7 @@ export const checkTests = (input: {
+   const paths = new Set(input.paths);
+   const declaredPaths = new Set(input.declared.map((declared) => declared.path));
+   for (const path of input.paths) {
+-    if (isTestPath(path) && !paths.has(declarationsPath(path)))
++    if (isTestPath(path) && paths.has(declarationsPath(path)) && !paths.has(path))
+       problem(
+         path,
+         `has no ${declarationsPath(path).split("/").at(-1)}; declare what each test verifies there`,

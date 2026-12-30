@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the answer keeps the storage error's advice, an agent runs the whole program again and repeats the write."
+}

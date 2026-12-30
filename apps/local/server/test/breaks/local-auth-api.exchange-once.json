@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If exchanging a link no longer consumes it, the same link signs in a second time."
+}

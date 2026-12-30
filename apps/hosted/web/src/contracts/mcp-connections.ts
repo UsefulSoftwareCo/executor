@@ -1,4 +1,5 @@
 import { browserOnly, hydrated, hydratedResult } from "@executor-js/ui/contracts/http";
+import { settles } from "@executor-js/ui/hooks/settle";
 import { revalidated } from "@executor-js/ui/contracts/refresh";
 import { pollingQuery, steadyPolling } from "@executor-js/ui/contracts/polling";
 import { AsyncResult, Atom } from "effect/reactivity";
@@ -8,7 +9,7 @@ import {
   type OrganizationReference,
 } from "@executor-js/hosted-server/organization";
 import type { ConnectedAgent } from "@executor-js/mcp-auth/agents";
-import type { ConnectionId } from "@executor-js/mcp-auth/connections";
+import { defaultToolMode, type ConnectionId } from "@executor-js/mcp-auth/connections";
 import { GrantId } from "@executor-js/mcp-auth/grants";
 import type {
   ConnectionSave,
@@ -21,6 +22,7 @@ import { resourceInventoryAtom } from "./resource-access.ts";
 export const mcpConnectionsAtom = Atom.family((organization: OrganizationReference) =>
   HostedClient.query("mcpConnections", "list", hydrated({ params: { organization } })).pipe(
     revalidated,
+    settles,
     acknowledgedQuery,
   ),
 );
@@ -31,7 +33,11 @@ export const saveMcpConnectionAtom = Atom.family((organization: OrganizationRefe
       const saved = existing
         ? yield* client.mcpConnections.update({
             params: { organization, connection: input.id },
-            payload: { name: input.name, apps: input.apps },
+            payload: {
+              name: input.name,
+              apps: input.apps,
+              ...(input.toolMode === undefined ? {} : { toolMode: input.toolMode }),
+            },
           })
         : yield* client.mcpConnections.create({ params: { organization }, payload: input });
       acknowledge(get, mcpConnectionsAtom(organization), (current) => upsert(current, saved));
@@ -60,6 +66,7 @@ export const revokeMcpConnectionAtom = Atom.family((organization: OrganizationRe
 export const mcpAgentsAtom = Atom.family((organization: OrganizationReference) =>
   HostedClient.query("mcpConnections", "agents", hydrated({ params: { organization } })).pipe(
     revalidated,
+    settles,
     acknowledgedQuery,
   ),
 );
@@ -74,8 +81,8 @@ export class AgentBaselineRequest extends Data.Class<{
 }> {}
 export class AgentConnectionAttempt extends Data.Class<AgentBaseline> {}
 export const agentBaselineAtom = Atom.family((request: AgentBaselineRequest) =>
-  HostedClient.runtime
-    .atom(
+  settles(
+    HostedClient.runtime.atom(
       Effect.flatMap(HostedClient, (client) =>
         Effect.forEach(
           request.organizations,
@@ -88,13 +95,13 @@ export const agentBaselineAtom = Atom.family((request: AgentBaselineRequest) =>
           existing: lists.flat().map((agent) => agent.id),
         })),
       ),
-    )
-    .pipe(
-      hydratedResult({
-        key: `hosted:agent-baseline:${request.capture}:${request.organizations.join(",")}`,
-        success: AgentBaseline,
-      }),
     ),
+  ).pipe(
+    hydratedResult({
+      key: `hosted:agent-baseline:${request.capture}:${request.organizations.join(",")}`,
+      success: AgentBaseline,
+    }),
+  ),
 );
 export const newMcpAgentAtom = Atom.family((attempt: AgentConnectionAttempt) =>
   agentIn(
@@ -167,6 +174,7 @@ export const consentConnectionsAtom = Atom.family((organization: OrganizationId)
               id: connection.id,
               name: connection.name,
               apps: connection.policy.apps.map((item) => names.get(item.app) ?? "Unavailable app"),
+              toolMode: connection.toolMode ?? defaultToolMode,
             }));
           },
         ),

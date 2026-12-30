@@ -1,0 +1,31 @@
+diff --git a/packages/apps-host/src/worker/records.ts b/packages/apps-host/src/worker/records.ts
+index 7421869379..07afe878ee 100644
+--- a/packages/apps-host/src/worker/records.ts
++++ b/packages/apps-host/src/worker/records.ts
+@@ -612,7 +612,7 @@ export class Records {
+       `UPDATE records_invocations
+          SET outcome = ?, error_tag = ?, error_message = ?,
+              duration_ms = MAX(0, ? - started_at)
+-       WHERE start IS NULL AND outcome = 'running' AND started_at < ?`,
++       WHERE trace_id IS NULL AND outcome = 'running' AND started_at < ?`,
+       outcome,
+       clip(tag, 200),
+       clip(message, WRITE_LIMITS.errorMessageChars),
+@@ -766,7 +766,7 @@ export class Records {
+       `UPDATE records_invocations
+          SET outcome = 'denied', error_tag = 'ApprovalExpired', error_message = ?,
+              duration_ms = MAX(0, ? - started_at)
+-       WHERE start IS NULL AND outcome = 'awaiting_approval'
++       WHERE trace_id IS NULL AND outcome = 'awaiting_approval'
+          AND started_at >= ? AND started_at < ?`,
+       APPROVAL_EXPIRED,
+       now,
+@@ -782,7 +782,7 @@ export class Records {
+       `UPDATE records_invocations
+          SET outcome = 'unknown', error_tag = 'OutcomeUnknown', error_message = ?,
+              duration_ms = MAX(0, ? - started_at)
+-       WHERE start IS NULL AND outcome = 'running' AND status_code IS NULL
++       WHERE trace_id IS NULL AND outcome = 'running' AND status_code IS NULL
+          AND started_at >= ? AND started_at < ?`,
+       OUTCOME_UNKNOWN,
+       now,

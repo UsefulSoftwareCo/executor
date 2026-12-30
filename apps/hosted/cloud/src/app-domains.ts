@@ -12,12 +12,7 @@ import {
 } from "./implementation/app-domain-inventory.ts";
 import { writeAppDomainRecords } from "./implementation/app-domain-records.ts";
 import { appDomainHttpClient } from "./implementation/app-domain-http.ts";
-import { appDomainJournal, appDomainState } from "./implementation/app-domain-state.ts";
-import {
-  appDomainShard,
-  reconcileAppDomainStack,
-  teamDomainShard,
-} from "./implementation/app-domain-stack.ts";
+import { appDomainPasses } from "./implementation/app-domain-stack.ts";
 import { AppDomainController } from "./infrastructure/app-domain-controller-worker.ts";
 import { AppDomainCoordinator, AppDomainDrainFailed, Team } from "./infrastructure/app-domains.ts";
 import { appDomainControllerToken, sharedAppDomainZone } from "./infrastructure/app-domain-zone.ts";
@@ -29,6 +24,9 @@ import {
   cloudTelemetry,
   telemetryBindings,
 } from "./infrastructure/telemetry.ts";
+import { identityBindings } from "./infrastructure/release.ts";
+import { workerIdentity } from "./implementation/worker-identity.ts";
+import { workerCode } from "./infrastructure/deploy-bundles.ts";
 
 const observeDomainFailure = (phase: string, cause: Cause.Cause<unknown>) =>
   Effect.logError("App domain operation failed", {
@@ -49,16 +47,19 @@ const observeDomainFailure = (phase: string, cause: Cause.Cause<unknown>) =>
     })),
   });
 
-const teamsPerPass = 500;
-
 const stepTimeout = "60 seconds";
 
 const inventoryTimeout = "5 minutes";
 
+// external: Cloudflare ends a Durable Object alarm after 30 seconds of CPU time unless the Worker sets its own limit.
+const workerLimits = { cpuMs: 120_000 };
+
 const makeAppDomainCoordinator = Effect.gen(function* () {
+  const identity = yield* workerIdentity;
   const base = yield* cloudAppUiBase.pipe(Effect.orDie);
   if (base === undefined || new URL(base).protocol !== "https:") {
     return Effect.succeed({
+      build: () => Effect.succeed(identity),
       wake: () => Effect.void,
       heartbeat: () => Effect.void,
       alarm: () => Effect.void,
@@ -113,36 +114,18 @@ const makeAppDomainCoordinator = Effect.gen(function* () {
       Effect.gen(function* () {
         const zone = yield* configuration;
         const apiToken = yield* secret;
-        const journal = yield* appDomainJournal(state.raw.storage);
-        const count = Math.max(1, Math.ceil(Math.max(teams.length, journal.size) / teamsPerPass));
-        return Array.from({ length: count }, (_, shard) => {
-          const shardTeams = teams.filter((team) => teamDomainShard(team, count) === shard);
-          return reconcileAppDomainStack({
-            stage: suffix,
-            accountId: zone.accountId,
-            zoneId: zone.id,
-            zoneName: zone.domain,
-            suffix,
-            credentials: apiTokenCredentials({ apiToken: Redacted.value(apiToken) }),
-            teams: shardTeams,
-            state: appDomainState(
-              state.raw.storage,
-              journal,
-              (fqn) => appDomainShard(fqn, count) === shard,
-              "executor-team-domains",
-              suffix,
-            ),
-          }).pipe(
-            Effect.withSpan("app_domains.dns", {
-              attributes: {
-                "app_domains.teams": shardTeams.length,
-                "app_domains.shard": shard,
-                "app_domains.shards": count,
-              },
-            }),
-            Effect.tapCause((cause) => observeDomainFailure("dns", cause)),
-          );
+        const passes = yield* appDomainPasses({
+          accountId: zone.accountId,
+          zoneId: zone.id,
+          zoneName: zone.domain,
+          suffix,
+          credentials: apiTokenCredentials({ apiToken: Redacted.value(apiToken) }),
+          teams,
+          storage: state.raw.storage,
         });
+        return passes.map((pass) =>
+          pass.pipe(Effect.tapCause((cause) => observeDomainFailure("dns", cause))),
+        );
       }).pipe(Effect.tapCause((cause) => observeDomainFailure("dns", cause)));
     const addressable = (team: typeof Team.Type) => `*.${team.slug}.${suffix}`.length <= 64;
     const provision = lock.withPermits(1)(
@@ -201,8 +184,6 @@ const makeAppDomainCoordinator = Effect.gen(function* () {
           Effect.timeout(stepTimeout),
         );
         yield* state.storage.delete("reconcileError");
-        const legacy = Array.from((yield* state.storage.list({ prefix: "team:" })).keys());
-        if (legacy.length > 0) yield* state.storage.delete(legacy);
         return records.some((record) => record.status === "pending") ? 15_000 : 300_000;
       }),
     ).pipe(
@@ -212,6 +193,7 @@ const makeAppDomainCoordinator = Effect.gen(function* () {
       ),
     );
     return {
+      build: () => Effect.succeed(identity),
       wake: () => arm(1_000),
       heartbeat: () => arm(300_000),
       drain: () =>
@@ -251,11 +233,15 @@ export default AppDomainController.make(
   Effect.gen(function* () {
     if (globalThis.__ALCHEMY_RUNTIME__) return { main: import.meta.url };
     return {
-      main: import.meta.url,
+      ...(yield* workerCode("AppDomainController", import.meta.url)),
       ...(yield* cloudObservability),
       workersDev: false,
       compatibility: { date: "2026-09-08", flags: ["nodejs_compat", "no_brotli_content_encoding"] },
-      env: yield* telemetryBindings,
+      limits: workerLimits,
+      env: {
+        ...(yield* telemetryBindings("AppDomainController")),
+        ...(yield* identityBindings("AppDomainController")),
+      },
     };
   }),
   Effect.succeed({}).pipe(

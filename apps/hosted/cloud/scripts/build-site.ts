@@ -3,6 +3,8 @@ import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import { createHash } from "node:crypto";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { productionSiteOrigin, siteOrigin } from "@executor-js/marketing/site-origin";
+import { previewSqliteScript } from "@executor-js/apps-host/preview-sqlite";
+import { PREVIEW_SQLITE_PATH } from "../../../../packages/apps-next/src/preview/entry.ts";
 import { v1SitePages } from "../src/contracts/site-paths.ts";
 import { siteRedirects } from "../src/implementation/site-redirects.ts";
 import {
@@ -116,6 +118,10 @@ const siteBuild = Effect.gen(function* () {
     yield* fs.copyFile(asset.source, destination);
   }
 
+  const previewSqlite = path.join(output, ...PREVIEW_SQLITE_PATH.split("/").filter(Boolean));
+  yield* fs.makeDirectory(path.dirname(previewSqlite), { recursive: true });
+  yield* fs.writeFileString(previewSqlite, yield* Effect.promise(previewSqliteScript));
+
   const retained = [...assets.keys()]
     .map((relative) => relative.split(path.sep).join("/"))
     .filter((relative) => retainedAssetFolders.some((folder) => relative.startsWith(`${folder}/`)))
@@ -173,7 +179,12 @@ const siteBuild = Effect.gen(function* () {
   for (const asset of marketingAssets) {
     if (!asset.relative.endsWith(".html") || asset.relative === "404.html") continue;
     const route = pageRoute(asset.relative.replaceAll(path.sep, "/"));
-    if (route === "/apps/detail" || v1SitePages.some((legacy) => legacy === route)) continue;
+    if (
+      route === "/explore/detail" ||
+      route === "/explore/profile" ||
+      v1SitePages.some((legacy) => legacy === route)
+    )
+      continue;
     const html = yield* fs.readFileString(asset.source);
     if (/<meta name="robots" content="noindex\b/iu.test(html)) continue;
     marketingPages.add(route);
@@ -193,9 +204,12 @@ const siteBuild = Effect.gen(function* () {
       : "User-agent: *\nDisallow: /\n",
   );
 
-  const headerFiles: Array<string> = retainedAssetFolders.map(
-    (folder) => `/${folder}/*\n  Cache-Control: ${retainedAssetCacheControl}`,
-  );
+  const headerFiles: Array<string> = [
+    ...retainedAssetFolders.map(
+      (folder) => `/${folder}/*\n  Cache-Control: ${retainedAssetCacheControl}`,
+    ),
+    `${PREVIEW_SQLITE_PATH}\n  Cache-Control: public, max-age=3600\n  X-Content-Type-Options: nosniff`,
+  ];
   for (const directory of [marketing, dashboard, docs]) {
     const file = path.join(directory, "_headers");
     if (yield* fs.exists(file)) headerFiles.push((yield* fs.readFileString(file)).trim());

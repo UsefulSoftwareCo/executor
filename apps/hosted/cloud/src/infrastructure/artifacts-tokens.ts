@@ -6,6 +6,7 @@ import * as Cloudflare from "alchemy/Cloudflare";
 import { Stage } from "alchemy/Stage";
 import { Config, Effect, Option, Redacted, Schema } from "effect";
 import { ArtifactsCredentials } from "./artifacts-credentials-worker.ts";
+import type { ObjectBuildReporting } from "../contracts/release.ts";
 import { cloudEncryptionKey } from "./secrets.ts";
 import { sourceNamespace } from "../contracts/artifacts-namespace.ts";
 import { providerFailureCode } from "../implementation/provider-failure.ts";
@@ -87,7 +88,7 @@ interface Coordinator {
 
 export class ArtifactsTokenCoordinator extends Cloudflare.DurableObject<
   ArtifactsTokenCoordinator,
-  Coordinator
+  Coordinator & ObjectBuildReporting
 >()("ArtifactsTokenCoordinator", { transferredFrom: "Api" }) {}
 
 export const cloudArtifactsTokens = (

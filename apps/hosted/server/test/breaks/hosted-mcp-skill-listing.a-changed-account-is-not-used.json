@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the check after a load looks at access but not at which accounts are linked now, the list serves skills loaded with an account that was replaced."
+}

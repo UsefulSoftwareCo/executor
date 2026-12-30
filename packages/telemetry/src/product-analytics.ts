@@ -1,6 +1,7 @@
 import { Cause, Config, Effect, Exit, Option, Queue, Schema, Semaphore } from "effect";
 import { ApiError } from "@executor-js/utils/api-error";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
+import { parseUrl } from "@executor-js/utils/url";
 
 export const FeedbackMessage = Schema.String.check(
   Schema.isMinLength(1),
@@ -186,7 +187,7 @@ export interface AnalyticsDestination {
 
 const IngestionHost = Schema.String.check(
   Schema.makeFilter((value) => {
-    const url = URL.parse(value);
+    const url = parseUrl(value);
     return (
       url !== null &&
       url.protocol === "https:" &&
@@ -201,15 +202,7 @@ const IngestionHost = Schema.String.check(
 export const analyticsDestination = Effect.gen(function* () {
   if (yield* analyticsOptedOut) return undefined;
   const environment = yield* Config.String("NODE_ENV").pipe(Config.withDefault("production"));
-  if (environment === "test") {
-    const port = yield* Config.Number("EXECUTOR_ANALYTICS_TEST_PORT").pipe(Config.option);
-    if (Option.isNone(port) || !Number.isInteger(port.value) || port.value < 1) return undefined;
-    return {
-      host: `http://127.0.0.1:${port.value}`,
-      key: "synthetic-ingestion-key",
-      flushInterval: "1 second",
-    } satisfies AnalyticsDestination;
-  }
+  if (environment === "test") return undefined;
   const key = (yield* Config.String("EXECUTOR_POSTHOG_PUBLIC_KEY").pipe(
     Config.withDefault(""),
   )).trim();

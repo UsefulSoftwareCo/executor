@@ -1,0 +1,12 @@
+diff --git a/apps/local/server/src/implementation/server-process.ts b/apps/local/server/src/implementation/server-process.ts
+--- a/apps/local/server/src/implementation/server-process.ts
++++ b/apps/local/server/src/implementation/server-process.ts
+@@ -330,7 +330,7 @@
+           "startup.server_load_ms": loadedMs - (options.cliMs ?? 0),
+           "startup.settings_ms": settingsMs - loadedMs,
+           "startup.services_ms": servicesMs - settingsMs,
+-          "startup.elapsed_ms": servicesMs,
++          "startup.elapsed_ms": servicesMs - (options.cliMs ?? 0),
+         }),
+       );
+       yield* ownProcessUnread.pipe(

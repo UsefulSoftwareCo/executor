@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the audience is not checked, a token minted for any other service is accepted."
+}

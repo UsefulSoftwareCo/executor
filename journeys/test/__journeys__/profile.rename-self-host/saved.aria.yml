@@ -1,0 +1,40 @@
+- link "Skip to content":
+  - /url: "#main"
+- complementary:
+  - link "executor":
+    - /url: /
+  - navigation "Main navigation":
+    - link "Profile":
+      - /url: /account/profile
+    - link "Security":
+      - /url: /account/security
+    - link "Tokens":
+      - /url: /account/tokens
+  - link "Docs":
+    - /url: https://executor.sh/docs/
+  - link "Feedback":
+    - /url: https://github.com/UsefulSoftwareCo/executor/issues
+  - link "Star on GitHub":
+    - /url: https://github.com/UsefulSoftwareCo/executor
+  - link "Organizations":
+    - /url: /
+  - 'button "Account: Ada Lovelace"': Ada Lovelace
+- main:
+  - heading "Profile" [level=1]
+  - paragraph: How you appear across every organization.
+  - heading "Name" [level=2]
+  - text: Shown to members of your organizations.
+  - textbox "Name": Ada Lovelace
+  - paragraph: Up to 120 characters
+  - status: Saved
+  - button "Save" [disabled]
+  - heading "Email" [level=2]
+  - text: Used for sign-in and invitations.
+  - textbox "Email": person@example.com
+  - heading "Organizations" [level=2]
+  - text: Where you are a member. Everything else in Executor lives inside one of these.
+  - list "Your organizations":
+    - listitem:
+      - text: Lab
+      - link "Open":
+        - /url: /org/executor/apps

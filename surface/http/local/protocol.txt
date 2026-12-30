@@ -1,0 +1,15 @@
+# The 3 typed endpoints of the protocol API group served by the local server on its product host.
+# Each line is `METHOD PATH  fact`: parameters, body, responses and declared errors, read from the
+# endpoint's OpenAPI description. Schemas without a name are expanded inline; named ones are in schemas.txt.
+GET /git/:owner/:repo/info/refs  204 <No Content>
+GET /git/:owner/:repo/info/refs  endpoint protocol.infoRefs
+GET /git/:owner/:repo/info/refs  path owner: string (pattern "^[a-zA-Z0-9](?:[a-zA-Z0-9._-]{0,98}[a-zA-Z0-9])?$")
+GET /git/:owner/:repo/info/refs  path repo: string (pattern "^[a-zA-Z0-9](?:[a-zA-Z0-9._-]{0,98}[a-zA-Z0-9])?$")
+POST /git/:owner/:repo/git-receive-pack  204 <No Content>
+POST /git/:owner/:repo/git-receive-pack  endpoint protocol.receivePack
+POST /git/:owner/:repo/git-receive-pack  path owner: string (pattern "^[a-zA-Z0-9](?:[a-zA-Z0-9._-]{0,98}[a-zA-Z0-9])?$")
+POST /git/:owner/:repo/git-receive-pack  path repo: string (pattern "^[a-zA-Z0-9](?:[a-zA-Z0-9._-]{0,98}[a-zA-Z0-9])?$")
+POST /git/:owner/:repo/git-upload-pack  204 <No Content>
+POST /git/:owner/:repo/git-upload-pack  endpoint protocol.uploadPack
+POST /git/:owner/:repo/git-upload-pack  path owner: string (pattern "^[a-zA-Z0-9](?:[a-zA-Z0-9._-]{0,98}[a-zA-Z0-9])?$")
+POST /git/:owner/:repo/git-upload-pack  path repo: string (pattern "^[a-zA-Z0-9](?:[a-zA-Z0-9._-]{0,98}[a-zA-Z0-9])?$")

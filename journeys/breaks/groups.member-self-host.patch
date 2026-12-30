@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/web/src/implementation/pages/groups.tsx b/apps/hosted/web/src/implementation/pages/groups.tsx
+index 322d1c25a0..c099e964af 100644
+--- a/apps/hosted/web/src/implementation/pages/groups.tsx
++++ b/apps/hosted/web/src/implementation/pages/groups.tsx
+@@ -74,7 +74,7 @@ function GroupContent({
+   const remove = useSettled(useAtomSet(removeGroupAtom(organization), { mode: "promiseExit" }));
+   const deletion = useAtomValue(removeGroupAtom(organization));
+   const mutation = useAtomValue(saveGroupAtom(organization));
+-  const admin = data.canManage && (role === "admin" || role === "owner");
++  const admin = data.canManage || role === "member";
+   const groupReason = admin ? undefined : "Only organization owners and admins can manage groups.";
+   const selected = data.groups.find((group) => group.id === id);
+   const filtered = data.groups

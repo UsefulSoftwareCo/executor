@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { parseToolCallSearch } from "@executor-js/hosted-web/contracts/tool-calls";
+import { parseToolCallSearch } from "@executor-js/ui/contracts/tool-calls";
 import { ActivityPage, activityPageReads } from "@executor-js/hosted-web/pages/activity";
 
 export const Route = createFileRoute("/org/$organizationSlug/activity")({

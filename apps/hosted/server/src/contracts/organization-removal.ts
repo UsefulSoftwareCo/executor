@@ -1,7 +1,12 @@
 import { Context, Effect, Schema } from "effect";
 import { ApiError } from "@executor-js/utils/api-error";
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api";
-import { StorageError, AppWorkflowsActive, AccountWorkflowsActive } from "@executor-js/sdk/core";
+import {
+  StorageError,
+  AppWorkflowsActive,
+  AccountWorkflowsActive,
+  type OwnerId,
+} from "@executor-js/sdk/core";
 import { AuthenticationUnavailable, BrowserSessionOnly, Forbidden } from "./auth.ts";
 import {
   OrganizationForbidden,
@@ -14,6 +19,12 @@ export const OrganizationRemoved = Schema.Struct({
   organization: OrganizationId,
   apps: Schema.Int,
   accounts: Schema.Int,
+  webhooks: Schema.optionalKey(
+    Schema.Int.annotate({
+      description:
+        "Webhook subscriptions that are not stopped. Executor removes the ones it can. One that has to be removed by hand may still exist at the outside service afterwards.",
+    }),
+  ),
 });
 export type OrganizationRemoved = typeof OrganizationRemoved.Type;
 
@@ -31,6 +42,7 @@ export const OrganizationRemovalStepName = Schema.Literals([
   "resweep-owner-store",
   "cancel-billing",
   "release-icon",
+  "purge-packages",
   "finish",
 ]);
 export type OrganizationRemovalStepName = typeof OrganizationRemovalStepName.Type;
@@ -95,6 +107,10 @@ export const OrganizationBilling = Context.Reference<{
   readonly cancel: (organization: OrganizationId) => Effect.Effect<void, unknown>;
 }>("hosted/OrganizationBilling", { defaultValue: () => ({ cancel: () => Effect.void }) });
 
+export const OrganizationPackages = Context.Reference<{
+  readonly remove: (owner: OwnerId) => Effect.Effect<void, unknown>;
+}>("hosted/OrganizationPackages", { defaultValue: () => ({ remove: () => Effect.void }) });
+
 export const HostedOrganizationRemoval = HttpApiGroup.make("organizationRemoval")
   .add(
     HttpApiEndpoint.get("preview", "/api/organizations/:organization/removal", {
@@ -103,7 +119,7 @@ export const HostedOrganizationRemoval = HttpApiGroup.make("organizationRemoval"
       error: [OrganizationForbidden, AuthenticationUnavailable, StorageError],
     }).annotate(
       OpenApi.Description,
-      "Count everything organization removal will delete, including private resources. Requires the owner role. Returns counts without exposing resource names or credentials.",
+      "Count everything organization removal will delete, including private resources. Requires the owner role. Returns counts without exposing resource names or credentials. Webhooks that have to be removed by hand may still exist at the outside service after the organization is deleted.",
     ),
   )
   .add(

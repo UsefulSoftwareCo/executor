@@ -1,0 +1,11 @@
+--- a/packages/sdk/src/implementation/skill-prefetch.ts
++++ b/packages/sdk/src/implementation/skill-prefetch.ts
+@@ -76,7 +76,7 @@
+                 if (!still.has(app)) return false;
+                 if (loaded === undefined) return unreplaced.has(app);
+                 const check = checks[loads.indexOf(loaded)];
+-                return check !== undefined && Result.isSuccess(check);
++                return check === undefined || Result.isSuccess(check);
+               }),
+           );
+         },

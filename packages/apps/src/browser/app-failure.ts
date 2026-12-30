@@ -1,3 +1,4 @@
+import { canParseUrl } from "@executor-js/utils/url";
 /** Runs before authored modules and must not depend on their framework. */
 const install = () => {
   let activeDialog: HTMLDialogElement | undefined;
@@ -20,17 +21,17 @@ const install = () => {
     "EvalError",
     "AggregateError",
   ]);
-  const sourceAttributes = (filename: string, line = 0, column = 0) => {
+  const sourceAttributes = (filename: string, line = 0, column = 0, declared = false) => {
     const attributes: Array<{
       key: string;
       value: { stringValue: string } | { intValue: string };
     }> = [];
-    if (!URL.canParse(filename)) return attributes;
+    if (!canParseUrl(filename)) return attributes;
     const url = new URL(filename);
     if (
       url.origin !== location.origin ||
-      !url.pathname.startsWith("/_executor/assets/") ||
-      !url.pathname.endsWith(".js")
+      (!declared && !url.pathname.startsWith("/_executor/assets/")) ||
+      !/\.[cm]?js$/iu.test(url.pathname)
     )
       return attributes;
     attributes.push({ key: "code.file.path", value: { stringValue: url.pathname } });
@@ -182,11 +183,14 @@ const install = () => {
           attributes,
         );
       } else if (event.target instanceof HTMLScriptElement) {
-        fail(
-          "script",
-          `Could not load script: ${event.target.src}`,
-          sourceAttributes(event.target.src),
+        const attributes = sourceAttributes(
+          event.target.src,
+          0,
+          0,
+          event.target.hasAttribute("data-executor-app-script"),
         );
+        if (attributes.length === 0) return;
+        fail("script", `Could not load script: ${event.target.src}`, attributes);
       }
     },
     true,
@@ -203,5 +207,3 @@ const install = () => {
 };
 
 install();
-
-export {};

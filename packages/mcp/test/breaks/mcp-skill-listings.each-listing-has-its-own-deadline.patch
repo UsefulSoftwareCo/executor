@@ -1,0 +1,13 @@
+diff --git a/packages/mcp/src/implementation/skill-catalog.ts b/packages/mcp/src/implementation/skill-catalog.ts
+index 62e73e49d6..8073c915c1 100644
+--- a/packages/mcp/src/implementation/skill-catalog.ts
++++ b/packages/mcp/src/implementation/skill-catalog.ts
+@@ -99,7 +99,7 @@
+           ),
+         )
+         .pipe(
+-          Effect.timeoutOption(skillLoadMillis),
++          Effect.timeoutOption(skillListingMillis),
+           Effect.map((listed) => (listed._tag === "Some" ? listed.value : [])),
+           Effect.catchIf(Schema.is(AccountRequired), () => Effect.succeed([])),
+           Effect.catch((error) => leftOut(error).pipe(Effect.as([]))),

@@ -80,15 +80,6 @@ export const AccountHealth = Schema.Struct({
 });
 export type AccountHealth = typeof AccountHealth.Type;
 
-/** The app's current check found the account's credentials rejected; outdated checks make no claim. */
-export const credentialsRejected = (health: AccountHealth, app: AppId) =>
-  health.apps.some(
-    (entry) =>
-      entry.app === app &&
-      entry.check?.current === true &&
-      entry.check.status === "credentials_rejected",
-  );
-
 /**
  * Problems with the accounts chosen for an app page, from stored state. `found` holds the chosen
  * accounts the caller may use; any other chosen account was removed or is no longer shared.

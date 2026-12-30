@@ -1,0 +1,10 @@
+diff --git a/packages/dashboard-start/src/implementation/split-views.ts b/packages/dashboard-start/src/implementation/split-views.ts
+index 3452fef325..69058e8ed5 100644
+--- a/packages/dashboard-start/src/implementation/split-views.ts
++++ b/packages/dashboard-start/src/implementation/split-views.ts
+@@ -138,4 +138,4 @@ export function SplitViewBoundary({
+ }
+ 
+ export const useHeldWhileSplitViewsDraw = <A>(identity: string, value: A): A =>
+-  useHeld(dehydrated.size > 0, identity, value);
++  useHeld(false, identity, value);

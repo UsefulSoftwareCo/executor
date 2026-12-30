@@ -1,4 +1,5 @@
 import {
+  accountNeeds,
   OAuthClientNotEditable,
   OAuthClientReference,
   StorageError,
@@ -15,7 +16,7 @@ import { Effect, Schema } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 import { HostedApi } from "../contracts/api.ts";
 import { SessionAuthentication } from "../contracts/auth.ts";
-import { accountOAuthRedirectUri } from "./auth.ts";
+import { accountOAuthRedirectUri } from "./account-oauth-redirect.ts";
 import { HostedExecutor } from "../contracts/executor.ts";
 import { OrganizationForbidden, organizationOwner } from "../contracts/organization.ts";
 import {
@@ -57,9 +58,9 @@ export const oauthClientDirectory = (redirectUri: typeof HttpUrl.Type) =>
     );
     const providers = new Map<ProviderId, string>();
     for (const app of yield* executor.apps.list({ owner }))
-      for (const requirement of Object.values(app.requirements.accounts))
-        if (Object.values(requirement.definition.auth).some(signsInWithClient))
-          providers.set(requirement.provider, requirement.definition.name);
+      for (const need of accountNeeds(app))
+        if (Object.values(need.definition.auth).some(signsInWithClient))
+          providers.set(need.provider, need.definition.name);
     const resolved = yield* Effect.forEach(
       [...providers],
       ([id, name]) =>

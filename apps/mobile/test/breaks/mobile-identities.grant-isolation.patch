@@ -1,0 +1,12 @@
+diff --git a/apps/mobile/src/implementation/identities.ts b/apps/mobile/src/implementation/identities.ts
+--- a/apps/mobile/src/implementation/identities.ts
++++ b/apps/mobile/src/implementation/identities.ts
+@@ -30,7 +30,7 @@
+ });
+ export type Accounts = ReturnType<typeof view>;
+ const sameIdentity = (a: Identity, b: Identity) =>
+-  a.userId === b.userId && a.organization === b.organization;
++  a.organization === b.organization;
+
+ class StorageFailure extends Schema.TaggedError<StorageFailure>()("StorageFailure", {}) {}
+ const failure = () => new StorageFailure();

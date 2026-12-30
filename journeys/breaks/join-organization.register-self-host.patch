@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/self-host/src/implementation/registration.ts b/apps/hosted/self-host/src/implementation/registration.ts
+index e0d5b2b653..72a1a95685 100644
+--- a/apps/hosted/self-host/src/implementation/registration.ts
++++ b/apps/hosted/self-host/src/implementation/registration.ts
+@@ -258,7 +258,7 @@ const register = (
+                 const hash = yield* call(() => ctx.context.password.hash(input.password));
+                 const created = yield* call(() =>
+                   ctx.context.internalAdapter.createUser(
+-                    { name: input.name, email, emailVerified: false },
++                    { name: email, email, emailVerified: false },
+                     { method: "email-password" },
+                   ),
+                 );

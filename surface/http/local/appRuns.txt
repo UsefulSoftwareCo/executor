@@ -1,0 +1,266 @@
+# The 5 typed endpoints of the appRuns API group served by the local server on its product host.
+# Each line is `METHOD PATH  fact`: parameters, body, responses and declared errors, read from the
+# endpoint's OpenAPI description. Schemas without a name are expanded inline; named ones are in schemas.txt.
+GET /api/apps/:app/runs  200 Success
+GET /api/apps/:app/runs  200 application/json.health.databaseFull description: The app's database reached this host's limit and Executor stopped the app before its storage filled, or null. While set the app does not run: delete data it no longer needs (through a new version that cleans up) or ask the host's operator to raise the limit.
+GET /api/apps/:app/runs  200 application/json.health.databaseFull: closed object | null
+GET /api/apps/:app/runs  200 application/json.health.databaseFull|1.at description: An ISO 8601 time in UTC.
+GET /api/apps/:app/runs  200 application/json.health.databaseFull|1.at: string
+GET /api/apps/:app/runs  200 application/json.health.databaseFull|1.bytes: number | "Infinity" | "-Infinity" | "NaN"
+GET /api/apps/:app/runs  200 application/json.health.databaseFull|1.limit: number | "Infinity" | "-Infinity" | "NaN"
+GET /api/apps/:app/runs  200 application/json.health.databaseFull|1: closed object
+GET /api/apps/:app/runs  200 application/json.health.failedRecordWrites: number | "Infinity" | "-Infinity" | "NaN"
+GET /api/apps/:app/runs  200 application/json.health.lastRecordWriteError: string | null
+GET /api/apps/:app/runs  200 application/json.health.lastRecordWriteErrorAt: string | null
+GET /api/apps/:app/runs  200 application/json.health.parkedRuns: number | "Infinity" | "-Infinity" | "NaN"
+GET /api/apps/:app/runs  200 application/json.health.startFailure description: Why the app's code could not start on its last attempt, or null. While set nothing runs: missing-setting and invalid-setting name the settings to fix; start-failed carries the app's own error.
+GET /api/apps/:app/runs  200 application/json.health.startFailure: closed object | null
+GET /api/apps/:app/runs  200 application/json.health.startFailure|1.at description: An ISO 8601 time in UTC.
+GET /api/apps/:app/runs  200 application/json.health.startFailure|1.at: string
+GET /api/apps/:app/runs  200 application/json.health.startFailure|1.message: string
+GET /api/apps/:app/runs  200 application/json.health.startFailure|1.reason: "missing-setting" | "invalid-setting" | "start-failed"
+GET /api/apps/:app/runs  200 application/json.health.startFailure|1.settings: Array<string>
+GET /api/apps/:app/runs  200 application/json.health.startFailure|1: closed object
+GET /api/apps/:app/runs  200 application/json.health.trimmed description: This app's records and their size cap: how many bytes they hold now and the cap (500 MB unless the host sets another); how many calls, traces and ended runs (with their steps) the cap removed, every ordinary success before any failure and oldest first by when it ended, when it last did, and the oldest call, trace and ended run still kept. Nothing still running is removed: nothingLeftToTrim is true when the records are over the cap and everything left is still running.
+GET /api/apps/:app/runs  200 application/json.health.trimmed.bytes: number | "Infinity" | "-Infinity" | "NaN"
+GET /api/apps/:app/runs  200 application/json.health.trimmed.calls: number | "Infinity" | "-Infinity" | "NaN"
+GET /api/apps/:app/runs  200 application/json.health.trimmed.capBytes: number | "Infinity" | "-Infinity" | "NaN"
+GET /api/apps/:app/runs  200 application/json.health.trimmed.lastAt: string | null
+GET /api/apps/:app/runs  200 application/json.health.trimmed.nothingLeftToTrim: boolean
+GET /api/apps/:app/runs  200 application/json.health.trimmed.oldestCall: string | null
+GET /api/apps/:app/runs  200 application/json.health.trimmed.oldestRun: string | null
+GET /api/apps/:app/runs  200 application/json.health.trimmed.oldestTrace: string | null
+GET /api/apps/:app/runs  200 application/json.health.trimmed.runs: number | "Infinity" | "-Infinity" | "NaN"
+GET /api/apps/:app/runs  200 application/json.health.trimmed.traces: number | "Infinity" | "-Infinity" | "NaN"
+GET /api/apps/:app/runs  200 application/json.health.trimmed: closed object
+GET /api/apps/:app/runs  200 application/json.health.unknownMigrations description: Migrations the app's database has run that the active version's source lacks, or null: a deploy stopped after its migrations ran and before it was made active. The active version keeps running over the newer schema. A deploy whose source has these migrations clears it.
+GET /api/apps/:app/runs  200 application/json.health.unknownMigrations: closed object | null
+GET /api/apps/:app/runs  200 application/json.health.unknownMigrations|1.at description: An ISO 8601 time in UTC.
+GET /api/apps/:app/runs  200 application/json.health.unknownMigrations|1.at: string
+GET /api/apps/:app/runs  200 application/json.health.unknownMigrations|1.message: string
+GET /api/apps/:app/runs  200 application/json.health.unknownMigrations|1.migrations: Array<string>
+GET /api/apps/:app/runs  200 application/json.health.unknownMigrations|1: closed object
+GET /api/apps/:app/runs  200 application/json.health.usage description: Today's (UTC) CPU and wall time of everything this app's code ran: calls, wakes, scheduled jobs and workflow steps, as the platform reported them. calls counts those reports. A figure only: nothing is limited or refused by it. Null with a note where this host does not measure.
+GET /api/apps/:app/runs  200 application/json.health.usage.calls: number | "Infinity" | "-Infinity" | "NaN"
+GET /api/apps/:app/runs  200 application/json.health.usage.cpuMs: number | "Infinity" | "-Infinity" | "NaN" | null
+GET /api/apps/:app/runs  200 application/json.health.usage.day: string
+GET /api/apps/:app/runs  200 application/json.health.usage.measured: boolean
+GET /api/apps/:app/runs  200 application/json.health.usage.note: string | null
+GET /api/apps/:app/runs  200 application/json.health.usage.wallMs: number | "Infinity" | "-Infinity" | "NaN" | null
+GET /api/apps/:app/runs  200 application/json.health.usage: closed object
+GET /api/apps/:app/runs  200 application/json.health: closed object
+GET /api/apps/:app/runs  200 application/json.next description: Pass as `before` for the next page; null on the last page.
+GET /api/apps/:app/runs  200 application/json.next: string | null
+GET /api/apps/:app/runs  200 application/json.runs: Array<closed object>
+GET /api/apps/:app/runs  200 application/json.runs[].caller description: The user whose call started the run, when known.
+GET /api/apps/:app/runs  200 application/json.runs[].caller: string | null
+GET /api/apps/:app/runs  200 application/json.runs[].cleanedUp description: For an ended workflow run whose state the app has cleaned up from its database: since when (it can be read here but no longer run again), and until when this record is kept. Null otherwise.
+GET /api/apps/:app/runs  200 application/json.runs[].cleanedUp: closed object | null
+GET /api/apps/:app/runs  200 application/json.runs[].cleanedUp|1.recordUntil description: An ISO 8601 time in UTC.
+GET /api/apps/:app/runs  200 application/json.runs[].cleanedUp|1.recordUntil: string
+GET /api/apps/:app/runs  200 application/json.runs[].cleanedUp|1.stateAt description: An ISO 8601 time in UTC.
+GET /api/apps/:app/runs  200 application/json.runs[].cleanedUp|1.stateAt: string
+GET /api/apps/:app/runs  200 application/json.runs[].cleanedUp|1: closed object
+GET /api/apps/:app/runs  200 application/json.runs[].endedAt: string | null
+GET /api/apps/:app/runs  200 application/json.runs[].error: closed object | null
+GET /api/apps/:app/runs  200 application/json.runs[].error|1.detail: unknown
+GET /api/apps/:app/runs  200 application/json.runs[].error|1.message: string
+GET /api/apps/:app/runs  200 application/json.runs[].error|1.tag description: The error's `_tag` or class name.
+GET /api/apps/:app/runs  200 application/json.runs[].error|1.tag: string | null
+GET /api/apps/:app/runs  200 application/json.runs[].error|1: closed object
+GET /api/apps/:app/runs  200 application/json.runs[].executions: number | "Infinity" | "-Infinity" | "NaN"
+GET /api/apps/:app/runs  200 application/json.runs[].forUser description: The member the app says this run is for (named with Session.RunsFor, or carried from the run or account hook that started it), or null. The app's word, apart from caller: a job's run has no caller but can be for a member.
+GET /api/apps/:app/runs  200 application/json.runs[].forUser: string | null
+GET /api/apps/:app/runs  200 application/json.runs[].generation: number | "Infinity" | "-Infinity" | "NaN"
+GET /api/apps/:app/runs  200 application/json.runs[].kind: "workflow" | "scheduled"
+GET /api/apps/:app/runs  200 application/json.runs[].name description: The workflow's or the scheduled job's name.
+GET /api/apps/:app/runs  200 application/json.runs[].name: string
+GET /api/apps/:app/runs  200 application/json.runs[].payload: unknown
+GET /api/apps/:app/runs  200 application/json.runs[].run description: The run's id: pass it to appRuns.get, cancel and rerun.
+GET /api/apps/:app/runs  200 application/json.runs[].run: string
+GET /api/apps/:app/runs  200 application/json.runs[].startedAt description: An ISO 8601 time in UTC.
+GET /api/apps/:app/runs  200 application/json.runs[].startedAt: string
+GET /api/apps/:app/runs  200 application/json.runs[].status description: running: executing now. sleeping: a workflow waiting on a durable clock until wakeAt. waiting: a workflow waiting on something else. suspended: a workflow that failed with SuspendOnFailure. cancelling: a cancel was sent; the run ends cancelled, or completed or failed if it ended first. parked: stored for a workflow or job this version no longer registers; its error names what it waits for, and it resumes when a version registers that again. retrying: a scheduled run that failed; Effect delivers the same slot again until it is a day old. skipped: a scheduled slot dropped for being too old. failed, completed, cancelled: ended.
+GET /api/apps/:app/runs  200 application/json.runs[].status: "running" | "sleeping" | "waiting" | "suspended" | "cancelling" | "parked" | "retrying" | "skipped" | "failed" | "completed" | "cancelled"
+GET /api/apps/:app/runs  200 application/json.runs[].trace description: The trace that started the run's latest generation (a rerun starts a new one): pass it to appRecords.trace. Each step names its own trace.
+GET /api/apps/:app/runs  200 application/json.runs[].trace: string | null
+GET /api/apps/:app/runs  200 application/json.runs[].updatedAt description: An ISO 8601 time in UTC.
+GET /api/apps/:app/runs  200 application/json.runs[].updatedAt: string
+GET /api/apps/:app/runs  200 application/json.runs[].versionLast: string | null
+GET /api/apps/:app/runs  200 application/json.runs[].versionStarted: string | null
+GET /api/apps/:app/runs  200 application/json.runs[].wakeAt: string | null
+GET /api/apps/:app/runs  200 application/json.runs[]: closed object
+GET /api/apps/:app/runs  200 application/json: closed object
+GET /api/apps/:app/runs  api middleware executor/RequestRejection
+GET /api/apps/:app/runs  description: List an app's workflow runs and scheduled runs, most recently changed first. Each says where it is (running, sleeping until a time, retrying, failed with its error and step, completed) and on which version. Use status "failed" or "retrying" to find what went wrong; then appRuns.get for its steps.
+GET /api/apps/:app/runs  endpoint appRuns.list
+GET /api/apps/:app/runs  error 400: QueryRejected | RequestInvalid
+GET /api/apps/:app/runs  error 403: RecordsAccessDenied
+GET /api/apps/:app/runs  error 404: AppNotFound | RunNotFound | TraceNotFound
+GET /api/apps/:app/runs  error 409: RecordsNotKept | RunControlFailed
+GET /api/apps/:app/runs  error 410: RunCleanedUp | TraceCleanedUp
+GET /api/apps/:app/runs  error 500: StorageError
+GET /api/apps/:app/runs  error 503: AppUnavailable
+GET /api/apps/:app/runs  error 507: DatabaseFull
+GET /api/apps/:app/runs  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /api/apps/:app/runs  path app: string (pattern "^app_[\\s\\S]+$")
+GET /api/apps/:app/runs  query before? description: For the next page: the `next` value the previous page returned.
+GET /api/apps/:app/runs  query before?: string
+GET /api/apps/:app/runs  query caller? description: Only runs started by this user's calls.
+GET /api/apps/:app/runs  query caller?: string
+GET /api/apps/:app/runs  query forUser? description: Only runs the app says are for this member.
+GET /api/apps/:app/runs  query forUser?: string
+GET /api/apps/:app/runs  query kind?: "workflow" | "scheduled"
+GET /api/apps/:app/runs  query limit?: string
+GET /api/apps/:app/runs  query name? description: A workflow's or a scheduled job's name.
+GET /api/apps/:app/runs  query name?: string
+GET /api/apps/:app/runs  query since? description: Only what happened since: an ISO time, or an age such as "30m", "24h" or "7d". Default: no limit.
+GET /api/apps/:app/runs  query since?: string
+GET /api/apps/:app/runs  query status? description: running: executing now. sleeping: a workflow waiting on a durable clock until wakeAt. waiting: a workflow waiting on something else. suspended: a workflow that failed with SuspendOnFailure. cancelling: a cancel was sent; the run ends cancelled, or completed or failed if it ended first. parked: stored for a workflow or job this version no longer registers; its error names what it waits for, and it resumes when a version registers that again. retrying: a scheduled run that failed; Effect delivers the same slot again until it is a day old. skipped: a scheduled slot dropped for being too old. failed, completed, cancelled: ended.
+GET /api/apps/:app/runs  query status?: "running" | "sleeping" | "waiting" | "suspended" | "cancelling" | "parked" | "retrying" | "skipped" | "failed" | "completed" | "cancelled"
+GET /api/apps/:app/runs/:run  200 Success
+GET /api/apps/:app/runs/:run  200 application/json.actions description: What appRuns.cancel and appRuns.rerun can do with this run now.
+GET /api/apps/:app/runs/:run  200 application/json.actions: Array<"cancel" | "rerun">
+GET /api/apps/:app/runs/:run  200 application/json.caller description: The user whose call started the run, when known.
+GET /api/apps/:app/runs/:run  200 application/json.caller: string | null
+GET /api/apps/:app/runs/:run  200 application/json.cleanedUp description: For an ended workflow run whose state the app has cleaned up from its database: since when (it can be read here but no longer run again), and until when this record is kept. Null otherwise.
+GET /api/apps/:app/runs/:run  200 application/json.cleanedUp: closed object | null
+GET /api/apps/:app/runs/:run  200 application/json.cleanedUp|1.recordUntil description: An ISO 8601 time in UTC.
+GET /api/apps/:app/runs/:run  200 application/json.cleanedUp|1.recordUntil: string
+GET /api/apps/:app/runs/:run  200 application/json.cleanedUp|1.stateAt description: An ISO 8601 time in UTC.
+GET /api/apps/:app/runs/:run  200 application/json.cleanedUp|1.stateAt: string
+GET /api/apps/:app/runs/:run  200 application/json.cleanedUp|1: closed object
+GET /api/apps/:app/runs/:run  200 application/json.endedAt: string | null
+GET /api/apps/:app/runs/:run  200 application/json.error: closed object | null
+GET /api/apps/:app/runs/:run  200 application/json.error|1.detail: unknown
+GET /api/apps/:app/runs/:run  200 application/json.error|1.message: string
+GET /api/apps/:app/runs/:run  200 application/json.error|1.tag description: The error's `_tag` or class name.
+GET /api/apps/:app/runs/:run  200 application/json.error|1.tag: string | null
+GET /api/apps/:app/runs/:run  200 application/json.error|1: closed object
+GET /api/apps/:app/runs/:run  200 application/json.executions: number | "Infinity" | "-Infinity" | "NaN"
+GET /api/apps/:app/runs/:run  200 application/json.forUser description: The member the app says this run is for (named with Session.RunsFor, or carried from the run or account hook that started it), or null. The app's word, apart from caller: a job's run has no caller but can be for a member.
+GET /api/apps/:app/runs/:run  200 application/json.forUser: string | null
+GET /api/apps/:app/runs/:run  200 application/json.generation: number | "Infinity" | "-Infinity" | "NaN"
+GET /api/apps/:app/runs/:run  200 application/json.kind: "workflow" | "scheduled"
+GET /api/apps/:app/runs/:run  200 application/json.name description: The workflow's or the scheduled job's name.
+GET /api/apps/:app/runs/:run  200 application/json.name: string
+GET /api/apps/:app/runs/:run  200 application/json.payload: unknown
+GET /api/apps/:app/runs/:run  200 application/json.run description: The run's id: pass it to appRuns.get, cancel and rerun.
+GET /api/apps/:app/runs/:run  200 application/json.run: string
+GET /api/apps/:app/runs/:run  200 application/json.startedAt description: An ISO 8601 time in UTC.
+GET /api/apps/:app/runs/:run  200 application/json.startedAt: string
+GET /api/apps/:app/runs/:run  200 application/json.status description: running: executing now. sleeping: a workflow waiting on a durable clock until wakeAt. waiting: a workflow waiting on something else. suspended: a workflow that failed with SuspendOnFailure. cancelling: a cancel was sent; the run ends cancelled, or completed or failed if it ended first. parked: stored for a workflow or job this version no longer registers; its error names what it waits for, and it resumes when a version registers that again. retrying: a scheduled run that failed; Effect delivers the same slot again until it is a day old. skipped: a scheduled slot dropped for being too old. failed, completed, cancelled: ended.
+GET /api/apps/:app/runs/:run  200 application/json.status: "running" | "sleeping" | "waiting" | "suspended" | "cancelling" | "parked" | "retrying" | "skipped" | "failed" | "completed" | "cancelled"
+GET /api/apps/:app/runs/:run  200 application/json.steps: Array<closed object>
+GET /api/apps/:app/runs/:run  200 application/json.steps[].attempts: number | "Infinity" | "-Infinity" | "NaN"
+GET /api/apps/:app/runs/:run  200 application/json.steps[].durationMs: number | "Infinity" | "-Infinity" | "NaN"
+GET /api/apps/:app/runs/:run  200 application/json.steps[].error: closed object | null
+GET /api/apps/:app/runs/:run  200 application/json.steps[].error|1.detail: unknown
+GET /api/apps/:app/runs/:run  200 application/json.steps[].error|1.message: string
+GET /api/apps/:app/runs/:run  200 application/json.steps[].error|1.tag description: The error's `_tag` or class name.
+GET /api/apps/:app/runs/:run  200 application/json.steps[].error|1.tag: string | null
+GET /api/apps/:app/runs/:run  200 application/json.steps[].error|1: closed object
+GET /api/apps/:app/runs/:run  200 application/json.steps[].firstAt description: An ISO 8601 time in UTC.
+GET /api/apps/:app/runs/:run  200 application/json.steps[].firstAt: string
+GET /api/apps/:app/runs/:run  200 application/json.steps[].generation: number | "Infinity" | "-Infinity" | "NaN"
+GET /api/apps/:app/runs/:run  200 application/json.steps[].lastAt description: An ISO 8601 time in UTC.
+GET /api/apps/:app/runs/:run  200 application/json.steps[].lastAt: string
+GET /api/apps/:app/runs/:run  200 application/json.steps[].replays: number | "Infinity" | "-Infinity" | "NaN"
+GET /api/apps/:app/runs/:run  200 application/json.steps[].status: "ok" | "error" | "suspended"
+GET /api/apps/:app/runs/:run  200 application/json.steps[].step: string
+GET /api/apps/:app/runs/:run  200 application/json.steps[].trace description: The trace of this step's latest attempt in this generation; read it with appRecords.trace.
+GET /api/apps/:app/runs/:run  200 application/json.steps[].trace: string | null
+GET /api/apps/:app/runs/:run  200 application/json.steps[].version: string | null
+GET /api/apps/:app/runs/:run  200 application/json.steps[]: closed object
+GET /api/apps/:app/runs/:run  200 application/json.trace description: The trace that started the run's latest generation (a rerun starts a new one): pass it to appRecords.trace. Each step names its own trace.
+GET /api/apps/:app/runs/:run  200 application/json.trace: string | null
+GET /api/apps/:app/runs/:run  200 application/json.updatedAt description: An ISO 8601 time in UTC.
+GET /api/apps/:app/runs/:run  200 application/json.updatedAt: string
+GET /api/apps/:app/runs/:run  200 application/json.usage description: The CPU and wall time of the calls and wakes this run ran in, summed; a step has no figure of its own, since one wake can run several steps.
+GET /api/apps/:app/runs/:run  200 application/json.usage.cpuMs: number | "Infinity" | "-Infinity" | "NaN" | null
+GET /api/apps/:app/runs/:run  200 application/json.usage.note description: Why the figures are null: not measured on this host, or not arrived yet.
+GET /api/apps/:app/runs/:run  200 application/json.usage.note: string | null
+GET /api/apps/:app/runs/:run  200 application/json.usage.wakes: number | "Infinity" | "-Infinity" | "NaN"
+GET /api/apps/:app/runs/:run  200 application/json.usage.wallMs: number | "Infinity" | "-Infinity" | "NaN" | null
+GET /api/apps/:app/runs/:run  200 application/json.usage: closed object
+GET /api/apps/:app/runs/:run  200 application/json.versionLast: string | null
+GET /api/apps/:app/runs/:run  200 application/json.versionStarted: string | null
+GET /api/apps/:app/runs/:run  200 application/json.wakeAt: string | null
+GET /api/apps/:app/runs/:run  200 application/json: closed object
+GET /api/apps/:app/runs/:run  api middleware executor/RequestRejection
+GET /api/apps/:app/runs/:run  description: Read one run and every step it took: for each step, how many times it really ran, how many times its stored result was replayed, how it ended and with what error, and on which version. Steps of a run started over are listed again under a new generation. `actions` says whether it can be cancelled or run again now.
+GET /api/apps/:app/runs/:run  endpoint appRuns.get
+GET /api/apps/:app/runs/:run  error 400: QueryRejected | RequestInvalid
+GET /api/apps/:app/runs/:run  error 403: RecordsAccessDenied
+GET /api/apps/:app/runs/:run  error 404: AppNotFound | RunNotFound | TraceNotFound
+GET /api/apps/:app/runs/:run  error 409: RecordsNotKept | RunControlFailed
+GET /api/apps/:app/runs/:run  error 410: RunCleanedUp | TraceCleanedUp
+GET /api/apps/:app/runs/:run  error 500: StorageError
+GET /api/apps/:app/runs/:run  error 503: AppUnavailable
+GET /api/apps/:app/runs/:run  error 507: DatabaseFull
+GET /api/apps/:app/runs/:run  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /api/apps/:app/runs/:run  path app: string (pattern "^app_[\\s\\S]+$")
+GET /api/apps/:app/runs/:run  path run: string
+POST /api/apps/:app/jobs/:job/run  200 Success
+POST /api/apps/:app/jobs/:job/run  200 application/json.note: string
+POST /api/apps/:app/jobs/:job/run  200 application/json.run description: The run that now stands for the request: for a scheduled job run now, the new slot.
+POST /api/apps/:app/jobs/:job/run  200 application/json.run: string
+POST /api/apps/:app/jobs/:job/run  200 application/json.status description: running: executing now. sleeping: a workflow waiting on a durable clock until wakeAt. waiting: a workflow waiting on something else. suspended: a workflow that failed with SuspendOnFailure. cancelling: a cancel was sent; the run ends cancelled, or completed or failed if it ended first. parked: stored for a workflow or job this version no longer registers; its error names what it waits for, and it resumes when a version registers that again. retrying: a scheduled run that failed; Effect delivers the same slot again until it is a day old. skipped: a scheduled slot dropped for being too old. failed, completed, cancelled: ended.
+POST /api/apps/:app/jobs/:job/run  200 application/json.status: "running" | "sleeping" | "waiting" | "suspended" | "cancelling" | "parked" | "retrying" | "skipped" | "failed" | "completed" | "cancelled"
+POST /api/apps/:app/jobs/:job/run  200 application/json: closed object
+POST /api/apps/:app/jobs/:job/run  api middleware executor/RequestRejection
+POST /api/apps/:app/jobs/:job/run  description: Run one of the app's scheduled jobs once now, by its name, whether or not it has run before. Its schedule is unchanged, and a job set never to overlap waits for a run in progress to end. Returns the new run's id at once; follow it with appRuns.get. Needs permission to manage the app.
+POST /api/apps/:app/jobs/:job/run  endpoint appRuns.runJob
+POST /api/apps/:app/jobs/:job/run  error 400: QueryRejected | RequestInvalid
+POST /api/apps/:app/jobs/:job/run  error 403: RecordsAccessDenied
+POST /api/apps/:app/jobs/:job/run  error 404: AppNotFound | RunNotFound | TraceNotFound
+POST /api/apps/:app/jobs/:job/run  error 409: RecordsNotKept | RunControlFailed
+POST /api/apps/:app/jobs/:job/run  error 410: RunCleanedUp | TraceCleanedUp
+POST /api/apps/:app/jobs/:job/run  error 500: StorageError
+POST /api/apps/:app/jobs/:job/run  error 503: AppUnavailable
+POST /api/apps/:app/jobs/:job/run  error 507: DatabaseFull
+POST /api/apps/:app/jobs/:job/run  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /api/apps/:app/jobs/:job/run  path app: string (pattern "^app_[\\s\\S]+$")
+POST /api/apps/:app/jobs/:job/run  path job: string
+POST /api/apps/:app/runs/:run/cancel  200 Success
+POST /api/apps/:app/runs/:run/cancel  200 application/json.note: string
+POST /api/apps/:app/runs/:run/cancel  200 application/json.run description: The run that now stands for the request: for a scheduled job run now, the new slot.
+POST /api/apps/:app/runs/:run/cancel  200 application/json.run: string
+POST /api/apps/:app/runs/:run/cancel  200 application/json.status description: running: executing now. sleeping: a workflow waiting on a durable clock until wakeAt. waiting: a workflow waiting on something else. suspended: a workflow that failed with SuspendOnFailure. cancelling: a cancel was sent; the run ends cancelled, or completed or failed if it ended first. parked: stored for a workflow or job this version no longer registers; its error names what it waits for, and it resumes when a version registers that again. retrying: a scheduled run that failed; Effect delivers the same slot again until it is a day old. skipped: a scheduled slot dropped for being too old. failed, completed, cancelled: ended.
+POST /api/apps/:app/runs/:run/cancel  200 application/json.status: "running" | "sleeping" | "waiting" | "suspended" | "cancelling" | "parked" | "retrying" | "skipped" | "failed" | "completed" | "cancelled"
+POST /api/apps/:app/runs/:run/cancel  200 application/json: closed object
+POST /api/apps/:app/runs/:run/cancel  api middleware executor/RequestRejection
+POST /api/apps/:app/runs/:run/cancel  description: Cancel a run. A workflow is interrupted where it is: what it already did stays done, and its compensations run. A scheduled slot that keeps retrying is forgotten, so the job's later slots run again. Needs permission to manage the app.
+POST /api/apps/:app/runs/:run/cancel  endpoint appRuns.cancel
+POST /api/apps/:app/runs/:run/cancel  error 400: QueryRejected | RequestInvalid
+POST /api/apps/:app/runs/:run/cancel  error 403: RecordsAccessDenied
+POST /api/apps/:app/runs/:run/cancel  error 404: AppNotFound | RunNotFound | TraceNotFound
+POST /api/apps/:app/runs/:run/cancel  error 409: RecordsNotKept | RunControlFailed
+POST /api/apps/:app/runs/:run/cancel  error 410: RunCleanedUp | TraceCleanedUp
+POST /api/apps/:app/runs/:run/cancel  error 500: StorageError
+POST /api/apps/:app/runs/:run/cancel  error 503: AppUnavailable
+POST /api/apps/:app/runs/:run/cancel  error 507: DatabaseFull
+POST /api/apps/:app/runs/:run/cancel  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /api/apps/:app/runs/:run/cancel  path app: string (pattern "^app_[\\s\\S]+$")
+POST /api/apps/:app/runs/:run/cancel  path run: string
+POST /api/apps/:app/runs/:run/rerun  200 Success
+POST /api/apps/:app/runs/:run/rerun  200 application/json.note: string
+POST /api/apps/:app/runs/:run/rerun  200 application/json.run description: The run that now stands for the request: for a scheduled job run now, the new slot.
+POST /api/apps/:app/runs/:run/rerun  200 application/json.run: string
+POST /api/apps/:app/runs/:run/rerun  200 application/json.status description: running: executing now. sleeping: a workflow waiting on a durable clock until wakeAt. waiting: a workflow waiting on something else. suspended: a workflow that failed with SuspendOnFailure. cancelling: a cancel was sent; the run ends cancelled, or completed or failed if it ended first. parked: stored for a workflow or job this version no longer registers; its error names what it waits for, and it resumes when a version registers that again. retrying: a scheduled run that failed; Effect delivers the same slot again until it is a day old. skipped: a scheduled slot dropped for being too old. failed, completed, cancelled: ended.
+POST /api/apps/:app/runs/:run/rerun  200 application/json.status: "running" | "sleeping" | "waiting" | "suspended" | "cancelling" | "parked" | "retrying" | "skipped" | "failed" | "completed" | "cancelled"
+POST /api/apps/:app/runs/:run/rerun  200 application/json: closed object
+POST /api/apps/:app/runs/:run/rerun  api middleware executor/RequestRejection
+POST /api/apps/:app/runs/:run/rerun  description: Run again from the start, on the app's current version. A workflow run is forgotten by the engine and started over with the payload it was first started with: every step runs again, including those that had succeeded, so steps must be safe to repeat. A scheduled run makes its job run once now; the schedule is unchanged. Use it after deploying a fix. Returns at once; follow the run with appRuns.get. Needs permission to manage the app.
+POST /api/apps/:app/runs/:run/rerun  endpoint appRuns.rerun
+POST /api/apps/:app/runs/:run/rerun  error 400: QueryRejected | RequestInvalid
+POST /api/apps/:app/runs/:run/rerun  error 403: RecordsAccessDenied
+POST /api/apps/:app/runs/:run/rerun  error 404: AppNotFound | RunNotFound | TraceNotFound
+POST /api/apps/:app/runs/:run/rerun  error 409: RecordsNotKept | RunControlFailed
+POST /api/apps/:app/runs/:run/rerun  error 410: RunCleanedUp | TraceCleanedUp
+POST /api/apps/:app/runs/:run/rerun  error 500: StorageError
+POST /api/apps/:app/runs/:run/rerun  error 503: AppUnavailable
+POST /api/apps/:app/runs/:run/rerun  error 507: DatabaseFull
+POST /api/apps/:app/runs/:run/rerun  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /api/apps/:app/runs/:run/rerun  path app: string (pattern "^app_[\\s\\S]+$")
+POST /api/apps/:app/runs/:run/rerun  path run: string

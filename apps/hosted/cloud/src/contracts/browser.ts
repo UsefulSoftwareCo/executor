@@ -1,4 +1,3 @@
-import { getSessionCookie } from "better-auth/cookies";
 import { cloudDevelopmentOrigin } from "./development.ts";
 import { LoopbackOrigin } from "@executor-js/utils/url-policy";
 import { Schema } from "effect";
@@ -16,6 +15,3 @@ export const builtApiOrigin = "https://executor.invalid";
 export const servesBuiltApiDocument = (origin: string) =>
   new URL(origin).protocol === "https:" &&
   cloudSessionCookiePrefix(origin) === cloudSessionCookiePrefix(builtApiOrigin);
-
-export const hasSessionCookie = (headers: Headers, cookiePrefix: string): boolean =>
-  Boolean(getSessionCookie(headers, { cookiePrefix }));

@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/web/src/implementation/components/organization-members.tsx b/apps/hosted/web/src/implementation/components/organization-members.tsx
+index 6caa80eca4..52b4c6fb37 100644
+--- a/apps/hosted/web/src/implementation/components/organization-members.tsx
++++ b/apps/hosted/web/src/implementation/components/organization-members.tsx
+@@ -146,7 +146,7 @@ export function OrganizationMembers({
+   const sendInvite = async (email: string, role: "admin" | "member", resent: boolean) => {
+     setError(null);
+     setSent(null);
+-    const result = await invite({ email, role });
++    const result = await invite({ email, role: "member" });
+     if (Exit.isFailure(result)) setError(organizationError(result.cause));
+     else if (result.value !== null) {
+       setSent({

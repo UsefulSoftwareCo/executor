@@ -1,0 +1,14 @@
+- main:
+  - text: executor
+  - heading "Sign in to Executor" [level=1]
+  - text: Email
+  - textbox "Email": member@example.com
+  - text: Password
+  - textbox "Password": lab-member-password
+  - button "Sign in"
+  - alert: Access was denied. Check your invitation or contact an administrator.
+  - paragraph:
+    - link "Privacy":
+      - /url: https://executor.sh/privacy
+    - link "Terms":
+      - /url: https://executor.sh/terms

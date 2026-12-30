@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A context value for another organization is held like a refresh of the same one while the server's split view waits, so the Apps page under the new organization first commits with the previous organization's details."
+}

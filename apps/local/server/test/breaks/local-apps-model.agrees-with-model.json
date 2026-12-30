@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If deleting an app answers success but leaves the app in place, the listing after the delete no longer matches what the model says exists."
+}

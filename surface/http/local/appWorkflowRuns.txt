@@ -1,0 +1,240 @@
+# The 5 typed endpoints of the appWorkflowRuns API group served by the local server on its product host.
+# Each line is `METHOD PATH  fact`: parameters, body, responses and declared errors, read from the
+# endpoint's OpenAPI description. Schemas without a name are expanded inline; named ones are in schemas.txt.
+GET /v1/apps/:app/workflow-runs  200 Success
+GET /v1/apps/:app/workflow-runs  200 application/json.items: Array<closed object | closed object | closed object | closed object>
+GET /v1/apps/:app/workflow-runs  200 application/json.items[]: closed object | closed object | closed object | closed object
+GET /v1/apps/:app/workflow-runs  200 application/json.items[]|1.app: string (minLength 1)
+GET /v1/apps/:app/workflow-runs  200 application/json.items[]|1.createdAt: string
+GET /v1/apps/:app/workflow-runs  200 application/json.items[]|1.deployment?: string (minLength 1)
+GET /v1/apps/:app/workflow-runs  200 application/json.items[]|1.id: string (minLength 1)
+GET /v1/apps/:app/workflow-runs  200 application/json.items[]|1.status: "queued" | "running" | "waiting" | "paused" | "waitingForPause"
+GET /v1/apps/:app/workflow-runs  200 application/json.items[]|1.version?: string (minLength 1)
+GET /v1/apps/:app/workflow-runs  200 application/json.items[]|1.workflow: string (minLength 1, maxLength 200)
+GET /v1/apps/:app/workflow-runs  200 application/json.items[]|1: closed object
+GET /v1/apps/:app/workflow-runs  200 application/json.items[]|2.app: string (minLength 1)
+GET /v1/apps/:app/workflow-runs  200 application/json.items[]|2.createdAt: string
+GET /v1/apps/:app/workflow-runs  200 application/json.items[]|2.deployment?: string (minLength 1)
+GET /v1/apps/:app/workflow-runs  200 application/json.items[]|2.id: string (minLength 1)
+GET /v1/apps/:app/workflow-runs  200 application/json.items[]|2.output: unknown
+GET /v1/apps/:app/workflow-runs  200 application/json.items[]|2.status: "complete"
+GET /v1/apps/:app/workflow-runs  200 application/json.items[]|2.version?: string (minLength 1)
+GET /v1/apps/:app/workflow-runs  200 application/json.items[]|2.workflow: string (minLength 1, maxLength 200)
+GET /v1/apps/:app/workflow-runs  200 application/json.items[]|2: closed object
+GET /v1/apps/:app/workflow-runs  200 application/json.items[]|3.app: string (minLength 1)
+GET /v1/apps/:app/workflow-runs  200 application/json.items[]|3.createdAt: string
+GET /v1/apps/:app/workflow-runs  200 application/json.items[]|3.deployment?: string (minLength 1)
+GET /v1/apps/:app/workflow-runs  200 application/json.items[]|3.error: "unavailable" | "not_found" | "input" | "output" | "operation" | "approval" | "credentials" | "terminated" | "execution" | "conflict" | "engine"
+GET /v1/apps/:app/workflow-runs  200 application/json.items[]|3.failure?.errorName?: string (maxLength 128)
+GET /v1/apps/:app/workflow-runs  200 application/json.items[]|3.failure?.message?: string (maxLength 2048)
+GET /v1/apps/:app/workflow-runs  200 application/json.items[]|3.failure?.step?: string (maxLength 200)
+GET /v1/apps/:app/workflow-runs  200 application/json.items[]|3.failure?: closed object
+GET /v1/apps/:app/workflow-runs  200 application/json.items[]|3.id: string (minLength 1)
+GET /v1/apps/:app/workflow-runs  200 application/json.items[]|3.status: "errored"
+GET /v1/apps/:app/workflow-runs  200 application/json.items[]|3.version?: string (minLength 1)
+GET /v1/apps/:app/workflow-runs  200 application/json.items[]|3.workflow: string (minLength 1, maxLength 200)
+GET /v1/apps/:app/workflow-runs  200 application/json.items[]|3: closed object
+GET /v1/apps/:app/workflow-runs  200 application/json.items[]|4.app: string (minLength 1)
+GET /v1/apps/:app/workflow-runs  200 application/json.items[]|4.createdAt: string
+GET /v1/apps/:app/workflow-runs  200 application/json.items[]|4.deployment?: string (minLength 1)
+GET /v1/apps/:app/workflow-runs  200 application/json.items[]|4.id: string (minLength 1)
+GET /v1/apps/:app/workflow-runs  200 application/json.items[]|4.status: "terminated"
+GET /v1/apps/:app/workflow-runs  200 application/json.items[]|4.version?: string (minLength 1)
+GET /v1/apps/:app/workflow-runs  200 application/json.items[]|4.workflow: string (minLength 1, maxLength 200)
+GET /v1/apps/:app/workflow-runs  200 application/json.items[]|4: closed object
+GET /v1/apps/:app/workflow-runs  200 application/json.next?: string (minLength 1)
+GET /v1/apps/:app/workflow-runs  200 application/json: closed object
+GET /v1/apps/:app/workflow-runs  api middleware executor/RequestRejection
+GET /v1/apps/:app/workflow-runs  endpoint appWorkflowRuns.list
+GET /v1/apps/:app/workflow-runs  error 400: AccountChoiceUnsupported | RequestInvalid
+GET /v1/apps/:app/workflow-runs  error 404: AccountNotFound | AppNotFound | VersionNotFound
+GET /v1/apps/:app/workflow-runs  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired
+GET /v1/apps/:app/workflow-runs  error 422: AccountSelectionInvalid
+GET /v1/apps/:app/workflow-runs  error 500: CredentialsError | StorageError | WorkflowFailure
+GET /v1/apps/:app/workflow-runs  error 502: OAuthRenewalFailed
+GET /v1/apps/:app/workflow-runs  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /v1/apps/:app/workflow-runs  path app: string (pattern "^app_[\\s\\S]+$")
+GET /v1/apps/:app/workflow-runs  query cursor?: string (minLength 1)
+GET /v1/apps/:app/workflow-runs  query key?: string (minLength 1, maxLength 128)
+GET /v1/apps/:app/workflow-runs  query limit?: string
+GET /v1/apps/:app/workflow-runs  query workflow?: string (minLength 1, maxLength 200)
+GET /v1/apps/:app/workflow-runs/:run  200 Success
+GET /v1/apps/:app/workflow-runs/:run  200 application/json: closed object | closed object | closed object | closed object
+GET /v1/apps/:app/workflow-runs/:run  200 application/json|1.app: string (minLength 1)
+GET /v1/apps/:app/workflow-runs/:run  200 application/json|1.createdAt: string
+GET /v1/apps/:app/workflow-runs/:run  200 application/json|1.deployment?: string (minLength 1)
+GET /v1/apps/:app/workflow-runs/:run  200 application/json|1.id: string (minLength 1)
+GET /v1/apps/:app/workflow-runs/:run  200 application/json|1.status: "queued" | "running" | "waiting" | "paused" | "waitingForPause"
+GET /v1/apps/:app/workflow-runs/:run  200 application/json|1.version?: string (minLength 1)
+GET /v1/apps/:app/workflow-runs/:run  200 application/json|1.workflow: string (minLength 1, maxLength 200)
+GET /v1/apps/:app/workflow-runs/:run  200 application/json|1: closed object
+GET /v1/apps/:app/workflow-runs/:run  200 application/json|2.app: string (minLength 1)
+GET /v1/apps/:app/workflow-runs/:run  200 application/json|2.createdAt: string
+GET /v1/apps/:app/workflow-runs/:run  200 application/json|2.deployment?: string (minLength 1)
+GET /v1/apps/:app/workflow-runs/:run  200 application/json|2.id: string (minLength 1)
+GET /v1/apps/:app/workflow-runs/:run  200 application/json|2.output: unknown
+GET /v1/apps/:app/workflow-runs/:run  200 application/json|2.status: "complete"
+GET /v1/apps/:app/workflow-runs/:run  200 application/json|2.version?: string (minLength 1)
+GET /v1/apps/:app/workflow-runs/:run  200 application/json|2.workflow: string (minLength 1, maxLength 200)
+GET /v1/apps/:app/workflow-runs/:run  200 application/json|2: closed object
+GET /v1/apps/:app/workflow-runs/:run  200 application/json|3.app: string (minLength 1)
+GET /v1/apps/:app/workflow-runs/:run  200 application/json|3.createdAt: string
+GET /v1/apps/:app/workflow-runs/:run  200 application/json|3.deployment?: string (minLength 1)
+GET /v1/apps/:app/workflow-runs/:run  200 application/json|3.error: "unavailable" | "not_found" | "input" | "output" | "operation" | "approval" | "credentials" | "terminated" | "execution" | "conflict" | "engine"
+GET /v1/apps/:app/workflow-runs/:run  200 application/json|3.failure?.errorName?: string (maxLength 128)
+GET /v1/apps/:app/workflow-runs/:run  200 application/json|3.failure?.message?: string (maxLength 2048)
+GET /v1/apps/:app/workflow-runs/:run  200 application/json|3.failure?.step?: string (maxLength 200)
+GET /v1/apps/:app/workflow-runs/:run  200 application/json|3.failure?: closed object
+GET /v1/apps/:app/workflow-runs/:run  200 application/json|3.id: string (minLength 1)
+GET /v1/apps/:app/workflow-runs/:run  200 application/json|3.status: "errored"
+GET /v1/apps/:app/workflow-runs/:run  200 application/json|3.version?: string (minLength 1)
+GET /v1/apps/:app/workflow-runs/:run  200 application/json|3.workflow: string (minLength 1, maxLength 200)
+GET /v1/apps/:app/workflow-runs/:run  200 application/json|3: closed object
+GET /v1/apps/:app/workflow-runs/:run  200 application/json|4.app: string (minLength 1)
+GET /v1/apps/:app/workflow-runs/:run  200 application/json|4.createdAt: string
+GET /v1/apps/:app/workflow-runs/:run  200 application/json|4.deployment?: string (minLength 1)
+GET /v1/apps/:app/workflow-runs/:run  200 application/json|4.id: string (minLength 1)
+GET /v1/apps/:app/workflow-runs/:run  200 application/json|4.status: "terminated"
+GET /v1/apps/:app/workflow-runs/:run  200 application/json|4.version?: string (minLength 1)
+GET /v1/apps/:app/workflow-runs/:run  200 application/json|4.workflow: string (minLength 1, maxLength 200)
+GET /v1/apps/:app/workflow-runs/:run  200 application/json|4: closed object
+GET /v1/apps/:app/workflow-runs/:run  api middleware executor/RequestRejection
+GET /v1/apps/:app/workflow-runs/:run  endpoint appWorkflowRuns.get
+GET /v1/apps/:app/workflow-runs/:run  error 400: AccountChoiceUnsupported | RequestInvalid
+GET /v1/apps/:app/workflow-runs/:run  error 404: AccountNotFound | AppNotFound | VersionNotFound
+GET /v1/apps/:app/workflow-runs/:run  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired
+GET /v1/apps/:app/workflow-runs/:run  error 422: AccountSelectionInvalid
+GET /v1/apps/:app/workflow-runs/:run  error 500: CredentialsError | StorageError | WorkflowFailure
+GET /v1/apps/:app/workflow-runs/:run  error 502: OAuthRenewalFailed
+GET /v1/apps/:app/workflow-runs/:run  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /v1/apps/:app/workflow-runs/:run  path app: string (pattern "^app_[\\s\\S]+$")
+GET /v1/apps/:app/workflow-runs/:run  path run: string (minLength 1)
+GET /v1/apps/:app/workflow-runs/:run/pinned  200 Success
+GET /v1/apps/:app/workflow-runs/:run/pinned  200 application/json.accounts.app: Record<string (minLength 1), Array<string (pattern "^acc_", minLength 3)>>
+GET /v1/apps/:app/workflow-runs/:run/pinned  200 application/json.accounts.user?: Record<string (minLength 1), Array<string (pattern "^acc_", minLength 3)>>
+GET /v1/apps/:app/workflow-runs/:run/pinned  200 application/json.accounts: closed object
+GET /v1/apps/:app/workflow-runs/:run/pinned  200 application/json.actor: string (minLength 1) | null
+GET /v1/apps/:app/workflow-runs/:run/pinned  200 application/json: closed object
+GET /v1/apps/:app/workflow-runs/:run/pinned  api middleware executor/RequestRejection
+GET /v1/apps/:app/workflow-runs/:run/pinned  endpoint appWorkflowRuns.pinned
+GET /v1/apps/:app/workflow-runs/:run/pinned  error 400: AccountChoiceUnsupported | RequestInvalid
+GET /v1/apps/:app/workflow-runs/:run/pinned  error 404: AccountNotFound | AppNotFound | VersionNotFound
+GET /v1/apps/:app/workflow-runs/:run/pinned  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired
+GET /v1/apps/:app/workflow-runs/:run/pinned  error 422: AccountSelectionInvalid
+GET /v1/apps/:app/workflow-runs/:run/pinned  error 500: CredentialsError | StorageError | WorkflowFailure
+GET /v1/apps/:app/workflow-runs/:run/pinned  error 502: OAuthRenewalFailed
+GET /v1/apps/:app/workflow-runs/:run/pinned  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /v1/apps/:app/workflow-runs/:run/pinned  path app: string (pattern "^app_[\\s\\S]+$")
+GET /v1/apps/:app/workflow-runs/:run/pinned  path run: string (minLength 1)
+GET /v1/apps/:app/workflow-runs/:run/pinned  query owner?: string (minLength 1)
+POST /v1/apps/:app/workflow-runs  200 Success
+POST /v1/apps/:app/workflow-runs  200 application/json: closed object | closed object | closed object | closed object
+POST /v1/apps/:app/workflow-runs  200 application/json|1.app: string (minLength 1)
+POST /v1/apps/:app/workflow-runs  200 application/json|1.createdAt: string
+POST /v1/apps/:app/workflow-runs  200 application/json|1.deployment?: string (minLength 1)
+POST /v1/apps/:app/workflow-runs  200 application/json|1.id: string (minLength 1)
+POST /v1/apps/:app/workflow-runs  200 application/json|1.status: "queued" | "running" | "waiting" | "paused" | "waitingForPause"
+POST /v1/apps/:app/workflow-runs  200 application/json|1.version?: string (minLength 1)
+POST /v1/apps/:app/workflow-runs  200 application/json|1.workflow: string (minLength 1, maxLength 200)
+POST /v1/apps/:app/workflow-runs  200 application/json|1: closed object
+POST /v1/apps/:app/workflow-runs  200 application/json|2.app: string (minLength 1)
+POST /v1/apps/:app/workflow-runs  200 application/json|2.createdAt: string
+POST /v1/apps/:app/workflow-runs  200 application/json|2.deployment?: string (minLength 1)
+POST /v1/apps/:app/workflow-runs  200 application/json|2.id: string (minLength 1)
+POST /v1/apps/:app/workflow-runs  200 application/json|2.output: unknown
+POST /v1/apps/:app/workflow-runs  200 application/json|2.status: "complete"
+POST /v1/apps/:app/workflow-runs  200 application/json|2.version?: string (minLength 1)
+POST /v1/apps/:app/workflow-runs  200 application/json|2.workflow: string (minLength 1, maxLength 200)
+POST /v1/apps/:app/workflow-runs  200 application/json|2: closed object
+POST /v1/apps/:app/workflow-runs  200 application/json|3.app: string (minLength 1)
+POST /v1/apps/:app/workflow-runs  200 application/json|3.createdAt: string
+POST /v1/apps/:app/workflow-runs  200 application/json|3.deployment?: string (minLength 1)
+POST /v1/apps/:app/workflow-runs  200 application/json|3.error: "unavailable" | "not_found" | "input" | "output" | "operation" | "approval" | "credentials" | "terminated" | "execution" | "conflict" | "engine"
+POST /v1/apps/:app/workflow-runs  200 application/json|3.failure?.errorName?: string (maxLength 128)
+POST /v1/apps/:app/workflow-runs  200 application/json|3.failure?.message?: string (maxLength 2048)
+POST /v1/apps/:app/workflow-runs  200 application/json|3.failure?.step?: string (maxLength 200)
+POST /v1/apps/:app/workflow-runs  200 application/json|3.failure?: closed object
+POST /v1/apps/:app/workflow-runs  200 application/json|3.id: string (minLength 1)
+POST /v1/apps/:app/workflow-runs  200 application/json|3.status: "errored"
+POST /v1/apps/:app/workflow-runs  200 application/json|3.version?: string (minLength 1)
+POST /v1/apps/:app/workflow-runs  200 application/json|3.workflow: string (minLength 1, maxLength 200)
+POST /v1/apps/:app/workflow-runs  200 application/json|3: closed object
+POST /v1/apps/:app/workflow-runs  200 application/json|4.app: string (minLength 1)
+POST /v1/apps/:app/workflow-runs  200 application/json|4.createdAt: string
+POST /v1/apps/:app/workflow-runs  200 application/json|4.deployment?: string (minLength 1)
+POST /v1/apps/:app/workflow-runs  200 application/json|4.id: string (minLength 1)
+POST /v1/apps/:app/workflow-runs  200 application/json|4.status: "terminated"
+POST /v1/apps/:app/workflow-runs  200 application/json|4.version?: string (minLength 1)
+POST /v1/apps/:app/workflow-runs  200 application/json|4.workflow: string (minLength 1, maxLength 200)
+POST /v1/apps/:app/workflow-runs  200 application/json|4: closed object
+POST /v1/apps/:app/workflow-runs  api middleware executor/RequestRejection
+POST /v1/apps/:app/workflow-runs  body application/json.accounts?: closed object | null
+POST /v1/apps/:app/workflow-runs  body application/json.accounts?|1.app: Record<string (minLength 1), Array<string (pattern "^acc_", minLength 3)>>
+POST /v1/apps/:app/workflow-runs  body application/json.accounts?|1.user?: Record<string (minLength 1), Array<string (pattern "^acc_", minLength 3)>>
+POST /v1/apps/:app/workflow-runs  body application/json.accounts?|1: closed object
+POST /v1/apps/:app/workflow-runs  body application/json.deployment?: string (pattern "^dpl_[\\s\\S]+$") | null
+POST /v1/apps/:app/workflow-runs  body application/json.input: unknown
+POST /v1/apps/:app/workflow-runs  body application/json.key?: string (minLength 1, maxLength 128) | null
+POST /v1/apps/:app/workflow-runs  body application/json.version?: string (pattern "^dpl_[\\s\\S]+$") | null
+POST /v1/apps/:app/workflow-runs  body application/json.workflow: string (minLength 1, maxLength 200)
+POST /v1/apps/:app/workflow-runs  body application/json: closed object
+POST /v1/apps/:app/workflow-runs  endpoint appWorkflowRuns.start
+POST /v1/apps/:app/workflow-runs  error 400: AccountChoiceUnsupported | RequestInvalid
+POST /v1/apps/:app/workflow-runs  error 404: AccountNotFound | AppNotFound | VersionNotFound
+POST /v1/apps/:app/workflow-runs  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired
+POST /v1/apps/:app/workflow-runs  error 422: AccountSelectionInvalid
+POST /v1/apps/:app/workflow-runs  error 500: CredentialsError | StorageError | WorkflowFailure
+POST /v1/apps/:app/workflow-runs  error 502: OAuthRenewalFailed
+POST /v1/apps/:app/workflow-runs  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /v1/apps/:app/workflow-runs  path app: string (pattern "^app_[\\s\\S]+$")
+POST /v1/apps/:app/workflow-runs/:run/terminate  200 Success
+POST /v1/apps/:app/workflow-runs/:run/terminate  200 application/json: closed object | closed object | closed object | closed object
+POST /v1/apps/:app/workflow-runs/:run/terminate  200 application/json|1.app: string (minLength 1)
+POST /v1/apps/:app/workflow-runs/:run/terminate  200 application/json|1.createdAt: string
+POST /v1/apps/:app/workflow-runs/:run/terminate  200 application/json|1.deployment?: string (minLength 1)
+POST /v1/apps/:app/workflow-runs/:run/terminate  200 application/json|1.id: string (minLength 1)
+POST /v1/apps/:app/workflow-runs/:run/terminate  200 application/json|1.status: "queued" | "running" | "waiting" | "paused" | "waitingForPause"
+POST /v1/apps/:app/workflow-runs/:run/terminate  200 application/json|1.version?: string (minLength 1)
+POST /v1/apps/:app/workflow-runs/:run/terminate  200 application/json|1.workflow: string (minLength 1, maxLength 200)
+POST /v1/apps/:app/workflow-runs/:run/terminate  200 application/json|1: closed object
+POST /v1/apps/:app/workflow-runs/:run/terminate  200 application/json|2.app: string (minLength 1)
+POST /v1/apps/:app/workflow-runs/:run/terminate  200 application/json|2.createdAt: string
+POST /v1/apps/:app/workflow-runs/:run/terminate  200 application/json|2.deployment?: string (minLength 1)
+POST /v1/apps/:app/workflow-runs/:run/terminate  200 application/json|2.id: string (minLength 1)
+POST /v1/apps/:app/workflow-runs/:run/terminate  200 application/json|2.output: unknown
+POST /v1/apps/:app/workflow-runs/:run/terminate  200 application/json|2.status: "complete"
+POST /v1/apps/:app/workflow-runs/:run/terminate  200 application/json|2.version?: string (minLength 1)
+POST /v1/apps/:app/workflow-runs/:run/terminate  200 application/json|2.workflow: string (minLength 1, maxLength 200)
+POST /v1/apps/:app/workflow-runs/:run/terminate  200 application/json|2: closed object
+POST /v1/apps/:app/workflow-runs/:run/terminate  200 application/json|3.app: string (minLength 1)
+POST /v1/apps/:app/workflow-runs/:run/terminate  200 application/json|3.createdAt: string
+POST /v1/apps/:app/workflow-runs/:run/terminate  200 application/json|3.deployment?: string (minLength 1)
+POST /v1/apps/:app/workflow-runs/:run/terminate  200 application/json|3.error: "unavailable" | "not_found" | "input" | "output" | "operation" | "approval" | "credentials" | "terminated" | "execution" | "conflict" | "engine"
+POST /v1/apps/:app/workflow-runs/:run/terminate  200 application/json|3.failure?.errorName?: string (maxLength 128)
+POST /v1/apps/:app/workflow-runs/:run/terminate  200 application/json|3.failure?.message?: string (maxLength 2048)
+POST /v1/apps/:app/workflow-runs/:run/terminate  200 application/json|3.failure?.step?: string (maxLength 200)
+POST /v1/apps/:app/workflow-runs/:run/terminate  200 application/json|3.failure?: closed object
+POST /v1/apps/:app/workflow-runs/:run/terminate  200 application/json|3.id: string (minLength 1)
+POST /v1/apps/:app/workflow-runs/:run/terminate  200 application/json|3.status: "errored"
+POST /v1/apps/:app/workflow-runs/:run/terminate  200 application/json|3.version?: string (minLength 1)
+POST /v1/apps/:app/workflow-runs/:run/terminate  200 application/json|3.workflow: string (minLength 1, maxLength 200)
+POST /v1/apps/:app/workflow-runs/:run/terminate  200 application/json|3: closed object
+POST /v1/apps/:app/workflow-runs/:run/terminate  200 application/json|4.app: string (minLength 1)
+POST /v1/apps/:app/workflow-runs/:run/terminate  200 application/json|4.createdAt: string
+POST /v1/apps/:app/workflow-runs/:run/terminate  200 application/json|4.deployment?: string (minLength 1)
+POST /v1/apps/:app/workflow-runs/:run/terminate  200 application/json|4.id: string (minLength 1)
+POST /v1/apps/:app/workflow-runs/:run/terminate  200 application/json|4.status: "terminated"
+POST /v1/apps/:app/workflow-runs/:run/terminate  200 application/json|4.version?: string (minLength 1)
+POST /v1/apps/:app/workflow-runs/:run/terminate  200 application/json|4.workflow: string (minLength 1, maxLength 200)
+POST /v1/apps/:app/workflow-runs/:run/terminate  200 application/json|4: closed object
+POST /v1/apps/:app/workflow-runs/:run/terminate  api middleware executor/RequestRejection
+POST /v1/apps/:app/workflow-runs/:run/terminate  endpoint appWorkflowRuns.terminate
+POST /v1/apps/:app/workflow-runs/:run/terminate  error 400: AccountChoiceUnsupported | RequestInvalid
+POST /v1/apps/:app/workflow-runs/:run/terminate  error 404: AccountNotFound | AppNotFound | VersionNotFound
+POST /v1/apps/:app/workflow-runs/:run/terminate  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired
+POST /v1/apps/:app/workflow-runs/:run/terminate  error 422: AccountSelectionInvalid
+POST /v1/apps/:app/workflow-runs/:run/terminate  error 500: CredentialsError | StorageError | WorkflowFailure
+POST /v1/apps/:app/workflow-runs/:run/terminate  error 502: OAuthRenewalFailed
+POST /v1/apps/:app/workflow-runs/:run/terminate  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /v1/apps/:app/workflow-runs/:run/terminate  path app: string (pattern "^app_[\\s\\S]+$")
+POST /v1/apps/:app/workflow-runs/:run/terminate  path run: string (minLength 1)

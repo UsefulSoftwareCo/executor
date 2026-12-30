@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the line is written straight to the console to keep it out of an export, a collector the user set no longer gets it."
+}

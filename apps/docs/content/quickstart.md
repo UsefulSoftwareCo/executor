@@ -22,6 +22,8 @@ Executor stores credentials for the accounts you connect. Your assistant uses th
 3. **Connect your accounts.** Return to **Connect your assistant** and select **Next: connect accounts**. On **Connect your accounts**, connect a service and continue. After initial setup, add services from **Apps** -> **Add app** -> **Browse app catalog** or **From an MCP server**. If an app needs an account, open its **Accounts** tab, select **Connect new account** under the provider, and follow the dialog. Enter required credentials in the connection dialog or sign in on the provider's page—keep credentials out of chat.
 4. **Send a first prompt.** Ask your assistant to search for a read-only tool from your connected service and run it to verify account access.
 
+If you see **Skip for now**, select it to continue setup without connecting an assistant or account yet.
+
 ## Quickstart on Local
 
 1. **Install the Executor 2 beta CLI.** Run the `@beta` tag—a bare `npm i -g executor` installs Executor 1, which does not include apps:

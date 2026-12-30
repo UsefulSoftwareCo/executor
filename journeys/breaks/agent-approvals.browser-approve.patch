@@ -1,0 +1,17 @@
+diff --git a/apps/local/server/src/implementation/mcp-approvals.ts b/apps/local/server/src/implementation/mcp-approvals.ts
+index fde9ccc177..f686a25db3 100644
+--- a/apps/local/server/src/implementation/mcp-approvals.ts
++++ b/apps/local/server/src/implementation/mcp-approvals.ts
+@@ -82,7 +82,11 @@ export const localMcpApproval = (
+     }
+     const answer = yield* HttpServerRequest.schemaBodyJson(BrowserApprovalAnswer);
+     return HttpServerResponse.jsonUnsafe(
+-      yield* approvals.answer(grant.id, address, answer.response),
++      yield* approvals.answer(
++        grant.id,
++        address,
++        answer.response.action === "accept" ? { action: "decline" } : answer.response,
++      ),
+     );
+   }).pipe(
+     Effect.catchTags({

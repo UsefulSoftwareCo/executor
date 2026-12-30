@@ -1,3 +1,4 @@
+import { activeId } from "@executor-js/sdk";
 import type { App } from "@executor-js/sdk";
 import { DashboardProvider } from "@executor-js/ui/dashboard/context";
 import type { AppLinkProps, AccountLinkProps } from "@executor-js/ui/contracts/dashboard";
@@ -9,7 +10,7 @@ import { catalogIconsAtom } from "@executor-js/ui/contracts/icons";
 const catalogIcons = catalogIconsAtom(dashboardAtoms.catalog);
 
 const appIconUrl = (app: App) =>
-  `/dashboard/api/apps/${encodeURIComponent(app.id)}/icon?version=${encodeURIComponent(app.activeVersion ?? "")}`;
+  `/dashboard/api/apps/${encodeURIComponent(app.id)}/icon?version=${encodeURIComponent(activeId(app) ?? "")}`;
 
 const AppLink = ({ app, view, tool, ...props }: AppLinkProps) => (
   <Link to="/apps/$appId" params={{ appId: app }} search={{ view, tool }} {...props} />

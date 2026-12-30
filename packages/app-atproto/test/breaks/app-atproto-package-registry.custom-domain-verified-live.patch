@@ -1,0 +1,12 @@
+diff --git a/packages/app-atproto/src/implementation/registry.ts b/packages/app-atproto/src/implementation/registry.ts
+index 48b19cde51..7f24568ec0 100644
+--- a/packages/app-atproto/src/implementation/registry.ts
++++ b/packages/app-atproto/src/implementation/registry.ts
+@@ -621,7 +621,6 @@ export const makePackageRegistry = (options: PackageRegistryOptions) => {
+       const identity = yield* repository.publisher(owner);
+       if (identity === null || identity.customHandle !== handle || !Schema.is(Handle)(handle))
+         return yield* fail("forbidden");
+-      yield* proveDomain(identity, handle);
+     });
+ 
+   const proveDomain = (identity: PublisherIdentity, handle: Handle) =>

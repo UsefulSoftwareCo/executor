@@ -1,0 +1,12 @@
+diff --git a/packages/mcp-auth/src/implementation/oauth.ts b/packages/mcp-auth/src/implementation/oauth.ts
+--- a/packages/mcp-auth/src/implementation/oauth.ts
++++ b/packages/mcp-auth/src/implementation/oauth.ts
+@@ -1464,7 +1464,7 @@
+                   update: {
+                     name: input.name,
+                     policy: JSON.stringify(input.policy),
+-                    ...(input.toolMode === undefined ? {} : { toolMode: input.toolMode }),
++                    toolMode: input.toolMode ?? null,
+                     updatedAt: new Date(),
+                   },
+                 }),

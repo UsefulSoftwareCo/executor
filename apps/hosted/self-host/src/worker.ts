@@ -5,6 +5,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { PgliteClient } from "@effect/sql-pglite";
 import { executorSkillFiles } from "@executor-js/app-templates/executor";
 import { bindingWorkerdApps } from "@executor-js/sdk/workerd";
+import { DatabaseStored } from "@executor-js/sdk/pglite-upkeep";
 import { ScheduleHostReady } from "@executor-js/sdk/scheduling";
 import { telemetryConfig, telemetryLayer } from "@executor-js/telemetry";
 import { CurrentTelemetryClient } from "@executor-js/telemetry/transport";
@@ -29,6 +30,7 @@ import {
   HttpServer,
   HttpServerRequest,
 } from "effect/http";
+import { EarlierReleaseNeeded } from "@executor-js/app-management/data-steps";
 import { FirstPartyOAuthClientsInvalid } from "@executor-js/hosted-server";
 import { selfHostDatabaseSchema } from "./implementation/database-schema.ts";
 import {
@@ -50,9 +52,18 @@ import {
 import {
   prepareProductFilesystem,
   completeProductBootstrap,
-} from "./implementation/workerd/storage-migration.ts";
+} from "./implementation/workerd/product-bootstrap.ts";
 import { endsWithRequest } from "./implementation/workerd/request-lifetime.ts";
+import { type AppsHostBindings, workerdAppsHost } from "./implementation/workerd/apps-host.ts";
+import {
+  selfHostAppAddress,
+  selfHostAppsHost,
+  selfHostMcpExtension,
+} from "./implementation/apps-host.ts";
+import { McpBackendExtension } from "@executor-js/hosted-server";
+import { SqlClient } from "effect/sql";
 import skills from "executor:skills";
+import newFormatReference from "executor:new-format-reference";
 import dashboard from "executor:dashboard";
 import pgliteWasmModule from "executor:pglite.wasm";
 import initdbWasmModule from "executor:initdb.wasm";
@@ -60,12 +71,12 @@ import pgliteData from "executor:pglite.data";
 
 interface ProductStub {
   fetch(request: Request): Promise<Response>;
+  appsHostControl(request: Request): Promise<Response>;
   workflow(request: Request): Promise<Response>;
   exportDatabase(): Promise<Response>;
 }
 interface Environment {
   readonly PRODUCT: { getByName(name: string): ProductStub };
-  readonly LEGACY_DATABASE: HttpBinding;
   readonly NATIVE: HttpBinding;
   readonly BLOBS: HttpBinding;
   readonly DASHBOARD: HttpBinding;
@@ -74,7 +85,24 @@ interface Environment {
   readonly COLLECTOR: HttpBinding;
   readonly SELF: HttpBinding;
   readonly APPS: Fetcher;
+  readonly APPS_HOST?: HttpBinding;
+  readonly APPS_HOST_DATA?: HttpBinding;
+  readonly APPS_HOST_SHIPPED?: HttpBinding;
+  readonly APPS_HOST_AUTH?: string;
 }
+
+const appsHostBindings = (env: Environment): AppsHostBindings | undefined =>
+  env.APPS_HOST === undefined ||
+  env.APPS_HOST_DATA === undefined ||
+  env.APPS_HOST_SHIPPED === undefined ||
+  env.APPS_HOST_AUTH === undefined
+    ? undefined
+    : {
+        APPS_HOST: env.APPS_HOST,
+        APPS_HOST_DATA: env.APPS_HOST_DATA,
+        APPS_HOST_SHIPPED: env.APPS_HOST_SHIPPED,
+        APPS_HOST_AUTH: env.APPS_HOST_AUTH,
+      };
 
 class HostConfigurationUnavailable extends Schema.TaggedError<HostConfigurationUnavailable>()(
   "HostConfigurationUnavailable",
@@ -102,7 +130,7 @@ const updateCheckKey = "update-check";
 
 const prepare = (state: DurableObjectState, env: Environment) =>
   Effect.gen(function* () {
-    const fs = yield* prepareProductFilesystem(state.storage, env.LEGACY_DATABASE);
+    const fs = yield* prepareProductFilesystem(state.storage);
     const pg = yield* Effect.acquireRelease(
       Effect.tryPromise(async () => {
         const pg = new PGlite({
@@ -127,11 +155,20 @@ const prepare = (state: DurableObjectState, env: Environment) =>
         fetch: async (_request: Request) => new Response(null, { status: 503 }),
         workflow: async (_request: Request) => new Response(null, { status: 503 }),
         exportDatabase,
+        appsHostControl: async (_request: Request) => new Response(null, { status: 503 }),
       };
     const telemetry = yield* telemetryConfig("executor-selfhost");
     const common = yield* Layer.build(
       Layer.mergeAll(
-        selfHostDatabaseSchema.pipe(Layer.provideMerge(PgliteClient.layer({ liveClient: pg }))),
+        selfHostDatabaseSchema.pipe(
+          Layer.provide(
+            Layer.succeed(
+              DatabaseStored,
+              Effect.promise(() => state.storage.sync()),
+            ),
+          ),
+          Layer.provideMerge(PgliteClient.layer({ liveClient: pg })),
+        ),
         telemetry.traces === undefined && telemetry.logs === undefined
           ? telemetryLayer({
               ...telemetry,
@@ -158,17 +195,40 @@ const prepare = (state: DurableObjectState, env: Environment) =>
         }),
       };
       const blobs = bindingBlobStore(env.BLOBS);
+      const bound = appsHostBindings(env);
+      const appsHost = bound === undefined ? undefined : yield* workerdAppsHost(bound);
       const directory = yield* Config.NonEmptyString("EXECUTOR_REPOSITORIES_DIR");
       const services = yield* Layer.build(
-        selfHostExecutorServices(egress, () =>
-          Effect.gen(function* () {
-            const host = yield* bindingWorkerdApps({
-              binding: env.APPS,
-              authorization: "service-binding",
-              blobs,
-            });
-            return { ...host, blobs, repositories: bindingRepositories(env.NATIVE, directory) };
-          }),
+        Layer.merge(
+          selfHostExecutorServices(
+            egress,
+            () =>
+              Effect.gen(function* () {
+                const host = yield* bindingWorkerdApps({
+                  binding: env.APPS,
+                  authorization: "service-binding",
+                  blobs,
+                });
+                return {
+                  ...host,
+                  blobs,
+                  repositories: bindingRepositories(env.NATIVE, directory, appsHost !== undefined),
+                };
+              }),
+            appsHost === undefined
+              ? undefined
+              : selfHostAppsHost(Effect.succeed(appsHost.platform)),
+          ),
+          appsHost === undefined
+            ? Layer.empty
+            : Layer.effect(
+                McpBackendExtension,
+                Effect.gen(function* () {
+                  const sql = yield* SqlClient.SqlClient;
+                  const origin = yield* Config.String("BETTER_AUTH_URL").pipe(Effect.orDie);
+                  return selfHostMcpExtension(sql, origin);
+                }),
+              ),
         ),
       );
       const routes = yield* selfHostRouteMap({
@@ -176,6 +236,8 @@ const prepare = (state: DurableObjectState, env: Environment) =>
         egress,
         executorServices: Layer.succeedContext(services),
         dashboard: bindingDashboard(env.DASHBOARD, dashboard),
+        appsHost: appsHost === undefined ? undefined : selfHostAppAddress,
+        newFormatReference: appsHost === undefined ? undefined : newFormatReference,
         updateCheckStore: {
           location: `the product's storage under the data volume's product directory, key "${updateCheckKey}"`,
           read: Effect.promise(() => state.storage.get<string>(updateCheckKey)).pipe(
@@ -216,10 +278,16 @@ const prepare = (state: DurableObjectState, env: Environment) =>
           workflow,
         ),
         exportDatabase,
+        appsHostControl:
+          appsHost === undefined
+            ? async (_request: Request) => new Response(null, { status: 404 })
+            : appsHost.control,
       };
     }).pipe(Effect.provideContext(common));
   });
 
+const needsAnotherRelease =
+  "This server needs one extra update step. The server's logs say which one.\n";
 const hostProbeHeader = "x-executor-host-probe";
 const isHostProbe = (request: HttpServerRequest.HttpServerRequest) =>
   request.url === "/health" && request.headers[hostProbeHeader] === "1";
@@ -244,6 +312,7 @@ export class ExecutorProduct extends DurableObject<Environment> implements Produ
   async #open() {
     const scope = Scope.makeUnsafe();
     let settings: string | undefined;
+    let earlierRelease: EarlierReleaseNeeded | undefined;
     let failure: unknown;
     try {
       const config = await Effect.runPromise(configuration(this.#env.NATIVE));
@@ -259,6 +328,7 @@ export class ExecutorProduct extends DurableObject<Environment> implements Produ
         return opened.value;
       }
       const squashed = Cause.squash(opened.cause);
+      if (Schema.is(EarlierReleaseNeeded)(squashed)) earlierRelease = squashed;
       if (
         Schema.is(FirstPartyOAuthClientsInvalid)(squashed) ||
         Schema.is(SelfHostSettingInvalid)(squashed)
@@ -269,6 +339,10 @@ export class ExecutorProduct extends DurableObject<Environment> implements Produ
       failure = error;
     }
     await Effect.runPromise(Scope.close(scope, Exit.void));
+    if (earlierRelease !== undefined) {
+      await Effect.runPromise(Effect.logError(earlierRelease.message));
+      throw earlierRelease;
+    }
     throw new Error(
       settings ??
         "Executor product storage could not open. The original PostgreSQL directory has been preserved.",
@@ -276,13 +350,24 @@ export class ExecutorProduct extends DurableObject<Environment> implements Produ
     );
   }
   async fetch(request: Request): Promise<Response> {
-    return (await this.#product()).fetch(request);
+    try {
+      return await (await this.#product()).fetch(request);
+    } catch (error) {
+      if (!Schema.is(EarlierReleaseNeeded)(error)) throw error;
+      return new Response(needsAnotherRelease, {
+        status: 503,
+        headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
+      });
+    }
   }
   async workflow(request: Request): Promise<Response> {
     return (await this.#product()).workflow(request);
   }
   async exportDatabase(): Promise<Response> {
     return (await this.#product()).exportDatabase();
+  }
+  async appsHostControl(request: Request): Promise<Response> {
+    return (await this.#product()).appsHostControl(request);
   }
   async alarm(): Promise<void> {
     await this.#product();
@@ -302,6 +387,12 @@ export class SelfOrigin extends WorkerEntrypoint<Environment> {
     internal.headers.set("x-executor-client-ip", "127.0.0.1");
     internal.headers.delete(hostProbeHeader);
     return this.env.PRODUCT.getByName("product").fetch(internal);
+  }
+}
+
+export class AppsHostControl extends WorkerEntrypoint<Environment> {
+  async fetch(request: Request): Promise<Response> {
+    return this.env.PRODUCT.getByName("product").appsHostControl(request);
   }
 }
 

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With executor/no-comments off, lint passes code it exists to refuse: prose comments come back as soon as nothing refuses them."
+}

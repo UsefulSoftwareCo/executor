@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/gateway.ts b/packages/apps-host/src/node/gateway.ts
+--- a/packages/apps-host/src/node/gateway.ts
++++ b/packages/apps-host/src/node/gateway.ts
+@@ -1848,7 +1848,7 @@ export const appsHostBackend = <E extends Error>(
+       for (const served of yield* servedApps) {
+         if (served.deployment.mcp_path === null) continue;
+         if (declaresNone(served.deployment, kind)) undeclared.push(served.deployment);
+-        else apps.push(served);
++        apps.push(served);
+       }
+       if (undeclared.length > 0) yield* plane.freshenEachLater(undeclared);
+       if (apps.length === 0) return [];

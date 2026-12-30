@@ -1,22 +1,13 @@
 import type { Fetcher, WorkerLoader } from "@cloudflare/workers-types";
-import {
-  Clock,
-  Context,
-  Effect,
-  Exit,
-  Option,
-  Redacted,
-  Result,
-  Schema,
-  type Scope,
-  Semaphore,
-} from "effect";
+import { Clock, Context, Effect, Exit, Option, Redacted, Result, Schema, type Scope } from "effect";
 import {
   ElicitationReply,
   type HostRequest,
   type HostAccounts,
   scopedSlots,
+  type CallerSession,
   type InvocationDeadline,
+  type ResolvedAccount,
   type ResolvedAccounts,
   type TrustedToolApproval,
   type WorkflowExecution,
@@ -33,13 +24,9 @@ import {
   type FacetInvocation,
 } from "@executor-js/app-data/cloudflare";
 import { reachableModules, workerModules } from "@executor-js/app-data/worker-bundle";
-import {
-  CacheCommand,
-  CacheError,
-  CacheReply,
-  type CacheTransport,
-} from "@executor-js/app-cache/contracts";
+import { CacheCommand, CacheError, type CacheTransport } from "@executor-js/app-cache/contracts";
 import { holdLeases } from "@executor-js/app-cache";
+import { makeCacheSlots } from "./cache-slots.ts";
 import { discardsEvaluated } from "@executor-js/app-cache/changes";
 import {
   describeBuildCause,
@@ -51,9 +38,20 @@ import type { LoadedWorkerBuild, WorkerBundle } from "../contracts/worker-build.
 import type { StartedPart } from "../contracts/runtime.ts";
 import { appCacheNamespace, type HostApiCheck } from "../contracts/host-api.ts";
 import { appProtocol, type AppProtocol } from "./app-protocols.ts";
+import {
+  makePrefetchSession,
+  type CachePrefetchEntry,
+  type CachePrefetchHint,
+} from "../contracts/cache-prefetch.ts";
 import { appFacetBridge, appNetworkModuleName, appRpcBridge } from "./worker-bridge.ts";
-import { appNetworkModule, outboundGroupHeader } from "./app-network.ts";
-import { sealAccounts, unsealedAccounts } from "./credential-handles.ts";
+import {
+  appNetworkModule,
+  outboundGroupHeader,
+  plainCredentialsHeader,
+  type RemoteSessionScope,
+  remoteSessionsHeader,
+} from "./app-network.ts";
+import { plainCredentials, sealAccounts, unsealedAccounts } from "./credential-handles.ts";
 import { AppRpcEntrypoint, AppRpcInvocation } from "./worker-elicitation.ts";
 import { invocationWorkflow } from "./worker-workflow-rpc.ts";
 import { type AppWorkerResidency, namedWorker } from "./app-worker-residency.ts";
@@ -84,6 +82,7 @@ export interface AppRunnerHost {
   readonly unloadFacet?: (app: string, identity: string) => Effect.Effect<boolean, unknown>;
   readonly within?: { readonly supervisor: { readonly serves: (app: string) => boolean } };
   readonly outboundGroup?: (group: string) => Effect.Effect<void, never, Scope.Scope>;
+  readonly cacheWrites?: number;
 }
 
 export interface AppInvocation {
@@ -96,16 +95,20 @@ export interface AppInvocation {
   readonly approval?: typeof TrustedToolApproval.Type;
   readonly replay?: typeof WorkflowReplay.Type;
   readonly deadline?: typeof InvocationDeadline.Type;
+  readonly callerSession?: typeof CallerSession.Type;
   readonly run?: string;
   readonly headers: Readonly<Record<string, string>>;
   readonly outboundGroup?: string;
 }
 
 export interface AppCapabilities {
+  readonly skillChunk?: (text: string) => Promise<void>;
   readonly load: () => Promise<LoadedWorkerBuild>;
   readonly elicit: Callback | null;
   readonly controls: Callback | null;
   readonly workflow?: WorkflowExecution;
+  readonly prefetch?: CachePrefetchEntry;
+  readonly onCacheAcquireHint?: (hint: CachePrefetchHint) => void;
 }
 
 const dataOperations: ReadonlySet<HostRequest["operation"]> = new Set([
@@ -127,10 +130,63 @@ const writeOperations: ReadonlySet<HostRequest["operation"]> = new Set([
   "webhook-handle",
   "webhook-unregister",
 ]);
+const TrustedJson = Schema.declare((value: unknown): value is Schema.Json => value !== undefined, {
+  toJsonSchema: () => ({}),
+});
+const FastCacheReply = Schema.Union([
+  Schema.Struct({ ok: Schema.Literal(true), value: TrustedJson }),
+  Schema.Struct({ ok: Schema.Literal(false), error: CacheError }),
+]);
+
+const isJsonValue = (value: unknown, seen?: Set<object>): value is Schema.Json => {
+  if (value === null) return true;
+  const kind = typeof value;
+  if (kind === "string" || kind === "boolean") return true;
+  if (kind === "number") return Number.isFinite(value);
+  if (kind !== "object") return false;
+  const target = value as object;
+  const active = seen ?? new Set<object>();
+  if (active.has(target)) return false;
+  active.add(target);
+  if (Array.isArray(target)) {
+    for (let i = 0; i < target.length; i++) {
+      if (!isJsonValue(target[i], active)) {
+        active.delete(target);
+        return false;
+      }
+    }
+    active.delete(target);
+    return true;
+  }
+  const proto = Object.getPrototypeOf(target);
+  if (proto !== Object.prototype && proto !== null) {
+    active.delete(target);
+    return false;
+  }
+  for (const key in target) {
+    if (
+      Object.prototype.hasOwnProperty.call(target, key) &&
+      !isJsonValue((target as Record<string, unknown>)[key], active)
+    ) {
+      active.delete(target);
+      return false;
+    }
+  }
+  active.delete(target);
+  return true;
+};
+
+const isJsonRecord = (value: unknown): value is Record<string, Schema.Json> => {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  if (proto !== Object.prototype && proto !== null) return false;
+  return isJsonValue(value);
+};
+
 const compatibilityDate = "2026-07-30";
 const releaseLimit = "35 seconds";
 
-const cacheLanes = 2;
+const cacheLanes = 8;
 
 const loadedModules = <Module>(main: string, modules: Readonly<Record<string, Module>>) => ({
   modules: reachableModules(main, modules),
@@ -303,13 +359,44 @@ const protocolOf = (
 
 class ColdStartFailed extends Schema.TaggedError<ColdStartFailed>()("ColdStartFailed", {}) {}
 
+const identities = new Map<string, string>();
+const identityLimit = 4096;
+
+export const hostModulesRevision = "25a751a878ca";
+
+const selectedIdentity = (build: string, accounts: HostAccounts) => {
+  const slots = Object.fromEntries(scopedSlots(accounts));
+  const key = JSON.stringify([
+    build,
+    Object.entries(slots)
+      .sort(([left], [right]) => (left < right ? -1 : 1))
+      .map(([slot, selected]) => [
+        slot,
+        "id" in selected ? selected.id : selected.map((account) => account.id),
+      ]),
+  ]);
+  const known = identities.get(key);
+  if (known !== undefined) return Effect.succeed(known);
+  return facetIdentity(`${build}\n${hostModulesRevision}`, slots).pipe(
+    Effect.tap((identity) =>
+      Effect.sync(() => {
+        identities.set(key, identity);
+        if (identities.size > identityLimit) {
+          const oldest = identities.keys().next();
+          if (oldest.done !== true) identities.delete(oldest.value);
+        }
+      }),
+    ),
+  );
+};
+
 export const appWorker = (
   invocation: Pick<
     AppInvocation,
     "app" | "build" | "database" | "command" | "accounts" | "hostApi"
   >,
 ) =>
-  facetIdentity(invocation.build, Object.fromEntries(scopedSlots(invocation.accounts))).pipe(
+  selectedIdentity(invocation.build, invocation.accounts).pipe(
     Effect.map((selection) => {
       const identity =
         invocation.hostApi === undefined
@@ -336,6 +423,27 @@ const bundleAccounts = (
     return sealAccounts(accounts, { app, key }).pipe(Effect.map(protocol.accounts));
   const unsealed = unsealedAccounts(accounts);
   return unsealed === undefined ? failed("managed") : Effect.succeed(protocol.accounts(unsealed));
+};
+
+const credentialMarks = (account: ResolvedAccount) =>
+  Array.from(JSON.stringify(account.fields).matchAll(/exsec2?_[0-9a-f]{24}/gu), ([mark]) => mark);
+
+const remoteSessionScope = (
+  accounts: ResolvedAccounts,
+  { callerSession }: Pick<AppInvocation, "callerSession">,
+  { workflow }: Pick<AppCapabilities, "workflow">,
+): RemoteSessionScope => {
+  const call = crypto.randomUUID();
+  return {
+    call,
+    caller: workflow === undefined ? (callerSession ?? call) : call,
+    accounts: scopedSlots(accounts)
+      .flatMap(([, selected]) => ("id" in selected ? [selected] : selected))
+      .map((account) => ({
+        id: JSON.stringify([account.id, account.generation]),
+        marks: credentialMarks(account),
+      })),
+  };
 };
 
 const boundWorkflow = (
@@ -424,6 +532,7 @@ export const makeAppRunner = (host: AppRunnerHost) => {
     code: () => Promise<WorkerBundle>,
     options: {
       readonly body: string;
+      readonly skillChunk?: AppCapabilities["skillChunk"];
       readonly headers: Readonly<Record<string, string>>;
       readonly globalOutbound: Fetcher | null;
       readonly elicit: Callback | null;
@@ -571,7 +680,7 @@ export const makeAppRunner = (host: AppRunnerHost) => {
             );
           },
         );
-        return yield* attempt(() => call.result(), options.explain).pipe(
+        return yield* attempt(() => call.result(options.skillChunk), options.explain).pipe(
           options.waiting,
           Effect.withSpan("runtime.app.rpc.result"),
         );
@@ -642,7 +751,9 @@ export const makeAppRunner = (host: AppRunnerHost) => {
           Effect.onInterrupt(() => target.cancel(id).pipe(Effect.catchCause(() => Effect.void))),
         );
       const value = yield* protocol.response(command, result.value).pipe(
-        Effect.flatMap(Schema.decodeUnknownEffect(Schema.Record(Schema.String, Schema.Json))),
+        Effect.flatMap((response) =>
+          isJsonRecord(response) ? Effect.succeed(response) : failed("invalid-reply"),
+        ),
         Effect.catch(() => failed("invalid-reply")),
       );
       return {
@@ -702,12 +813,26 @@ export const makeAppRunner = (host: AppRunnerHost) => {
         const accountsFor = (resolved: HostAccounts) =>
           bundleAccounts(protocol, invocation.app, host.credentialKey, resolved);
         const accounts = yield* accountsFor(invocation.accounts);
+        const plain = plainCredentials(invocation.accounts, protocol.sealedCredentials);
+        const sent = {
+          ...invocation,
+          headers: {
+            ...invocation.headers,
+            ...(plain.length > 0 && { [plainCredentialsHeader]: JSON.stringify(plain) }),
+            [remoteSessionsHeader]: JSON.stringify(
+              remoteSessionScope(accounts, invocation, capabilities),
+            ),
+          },
+        };
         const body = protocol.invocation({
           command: invocation.command,
           accounts,
           ...(invocation.approval === undefined ? {} : { approval: invocation.approval }),
           ...(invocation.replay === undefined ? {} : { replay: invocation.replay }),
           ...(invocation.deadline === undefined ? {} : { deadline: invocation.deadline }),
+          ...(invocation.callerSession === undefined
+            ? {}
+            : { callerSession: invocation.callerSession }),
           ...(capabilities.workflow === undefined
             ? {}
             : { workflowRun: capabilities.workflow.runId }),
@@ -731,7 +856,7 @@ export const makeAppRunner = (host: AppRunnerHost) => {
               }
               return yield* facet(
                 data,
-                invocation,
+                sent,
                 identity,
                 capabilities,
                 protocol,
@@ -742,22 +867,26 @@ export const makeAppRunner = (host: AppRunnerHost) => {
             }),
           );
         let cacheChanged = false;
+        const namespace = appCacheNamespace(invocation.build, invocation.hostApi);
+        const prefetchSession = makePrefetchSession(capabilities.prefetch, namespace);
         const store =
-          (lanes: Semaphore.Semaphore): CacheTransport =>
+          (slots: ReturnType<typeof makeCacheSlots>): CacheTransport =>
           (command) =>
-            lanes
-              .withPermits(1)(
-                data.cache(appCacheNamespace(invocation.build, invocation.hostApi), command),
-              )
-              .pipe(
-                Effect.flatMap(Schema.decodeUnknownEffect(CacheReply)),
-                Effect.mapError(() => new CacheError({ reason: "storage" })),
-                Effect.flatMap((reply) =>
-                  reply.ok ? Effect.succeed(reply.value) : Effect.fail(reply.error),
-                ),
-              );
+            Clock.currentTimeMillis.pipe(
+              Effect.flatMap((now) => {
+                const hit = prefetchSession.tryServe(command, now);
+                if (hit !== undefined) return Effect.succeed(hit);
+                return slots(command, data.cache(namespace, command)).pipe(
+                  Effect.flatMap(Schema.decodeUnknownEffect(FastCacheReply)),
+                  Effect.mapError(() => new CacheError({ reason: "storage" })),
+                  Effect.flatMap((reply) =>
+                    reply.ok ? Effect.succeed(reply.value) : Effect.fail(reply.error),
+                  ),
+                );
+              }),
+            );
         const cache = Effect.suspend(() =>
-          holdLeases(store(Semaphore.makeUnsafe(cacheLanes))),
+          holdLeases(store(makeCacheSlots({ all: cacheLanes, writes: host.cacheWrites }))),
         ).pipe(
           Effect.map((leases): CacheSession => ({
             callback: (command) =>
@@ -774,7 +903,7 @@ export const makeAppRunner = (host: AppRunnerHost) => {
                     onSuccess: (value) => ({ ok: true as const, value }),
                     onFailure: (error) => ({ ok: false as const, error }),
                   }),
-                  Effect.flatMap(Schema.encodeEffect(CacheReply)),
+                  Effect.flatMap(Schema.encodeEffect(FastCacheReply)),
                 ),
               ),
             close: leases.close,
@@ -785,12 +914,11 @@ export const makeAppRunner = (host: AppRunnerHost) => {
         if (group !== undefined && host.outboundGroup !== undefined)
           yield* host.outboundGroup(group);
         const grouped =
-          group === undefined
-            ? invocation.headers
-            : { ...invocation.headers, [outboundGroupHeader]: group };
+          group === undefined ? sent.headers : { ...sent.headers, [outboundGroupHeader]: group };
         const reply = yield* start(name, load, {
           body,
           headers: grouped,
+          skillChunk: capabilities.skillChunk,
           globalOutbound: host.outbound(invocation.app, invocation.hostApi),
           elicit: capabilities.elicit,
           controls: capabilities.controls,
@@ -807,6 +935,12 @@ export const makeAppRunner = (host: AppRunnerHost) => {
             started(part);
             if (part === "app") wakeSupervisor("app");
           }),
+          Effect.ensuring(
+            Effect.sync(() => {
+              const hint = prefetchSession.hintToEmit();
+              if (hint !== undefined) capabilities.onCacheAcquireHint?.(hint);
+            }),
+          ),
         );
         const result = yield* protocol.response(invocation.command, reply);
         return cacheChanged &&

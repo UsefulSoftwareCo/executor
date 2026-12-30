@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Treating an anonymous reader as the owner exposes the private package on the public registry."
+}

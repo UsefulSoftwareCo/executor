@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If each idle connection keeps writing every few seconds, a session nobody uses spends its CPU on them until Cloudflare resets it and drops every connection at once."
+}

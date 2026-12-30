@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/mcp.ts b/apps/hosted/server/src/implementation/mcp.ts
+index 32e76ec5aa..63b970d1c6 100644
+--- a/apps/hosted/server/src/implementation/mcp.ts
++++ b/apps/hosted/server/src/implementation/mcp.ts
+@@ -165,7 +165,7 @@ export const hostedMcpBackend = Effect.gen(function* () {
+       const requirements = (yield* requirementsByVersion.get(version) ?? new StorageError()).get(
+         version,
+       );
+-      return requirements ?? (yield* new StorageError());
++      return requirements ?? { accounts: {} };
+     });
+   const activeRequirements = (input: Parameters<McpBackend<Error>["listAccounts"]>[0]) =>
+     Effect.gen(function* () {

@@ -1,6 +1,7 @@
 import {
   AccountId,
   AppId,
+  AppNotFound,
   OAuthClientId,
   ProviderId,
   StorageError,
@@ -10,27 +11,30 @@ import {
 import type { OAuthClientAccess } from "../contracts/oauth-clients.ts";
 import { Effect, Schema } from "effect";
 import type { SqlClient } from "effect/sql";
-import { GroupDatabase, GroupId, GroupMemberId } from "../contracts/groups.ts";
+import { GroupDatabase, GroupId } from "../contracts/groups.ts";
 import { CurrentUserId, Principal } from "../contracts/auth.ts";
 import {
   CurrentOrganization,
   OrganizationForbidden,
   OrganizationId,
+  OrganizationMemberId,
   OrganizationRole,
   organizationOwner,
 } from "../contracts/organization.ts";
 import { AccessRevision, AppAccess, type AppAudience } from "../contracts/resource-access.ts";
+import { organizationPresent } from "./organization-removals.ts";
 
 export const policyDatabase = Effect.flatten(GroupDatabase).pipe(
   Effect.mapError(() => new StorageError()),
 );
-const Membership = Schema.Struct({ id: GroupMemberId, role: OrganizationRole });
+const Membership = Schema.Struct({ id: OrganizationMemberId, role: OrganizationRole });
 const membership = (organization: OrganizationId, user: string | undefined, lock: boolean) =>
   Effect.gen(function* () {
     if (user === undefined) return yield* new OrganizationForbidden();
     const sql = yield* policyDatabase;
     const rows = yield* sql`select id, role from member
-      where "organizationId" = ${organization} and "userId" = ${user}${lock ? sql` for share` : sql``}`;
+      where "organizationId" = ${organization} and "userId" = ${user}
+        and ${organizationPresent(sql, organization)}${lock ? sql` for share` : sql``}`;
     const members = yield* Schema.decodeUnknownEffect(Schema.Array(Membership))(rows);
     const member = members[0];
     if (members.length !== 1 || member === undefined) return yield* new OrganizationForbidden();
@@ -41,7 +45,17 @@ const membership = (organization: OrganizationId, user: string | undefined, lock
 export const resourceAuthority = (organization: OrganizationId, user: string | undefined) =>
   membership(organization, user, false);
 export const currentResourceAuthority = Effect.gen(function* () {
-  return yield* resourceAuthority((yield* CurrentOrganization).organization, yield* CurrentUserId);
+  const organization = yield* CurrentOrganization;
+  if (organization.memberId === undefined)
+    return yield* resourceAuthority(organization.organization, yield* CurrentUserId);
+  const user = yield* CurrentUserId;
+  if (user === undefined) return yield* new OrganizationForbidden();
+  return {
+    organization: organization.organization,
+    user,
+    member: organization.memberId,
+    role: organization.role,
+  };
 });
 export type ResourceAuthority = Effect.Success<ReturnType<typeof resourceAuthority>>;
 export const lockCurrentActor = Effect.gen(function* () {
@@ -125,7 +139,8 @@ export const resourceAuthorityForApps = (
       where g.app_id = p.id and gm.member_id = m.id) as granted
     from member m
     left join hosted_app_access p on ${sql.in("p.id", apps)} and p.organization_id = m."organizationId"
-    where m."organizationId" = ${organization} and m."userId" = ${user}`;
+    where m."organizationId" = ${organization} and m."userId" = ${user}
+      and ${organizationPresent(sql, organization)}`;
     const found = yield* Schema.decodeUnknownEffect(Schema.Array(MemberAppPolicy))(rows);
     const row = found[0];
     if (row === undefined || found.some((other) => other.id !== row.id))
@@ -163,17 +178,21 @@ export const resourceAuthorityForApp = (
   Effect.gen(function* () {
     const { actor, access } = yield* resourceAuthorityForApps(organization, user, [app]);
     const [policy] = access;
-    if (policy === undefined) return yield* new OrganizationForbidden();
+    if (policy === undefined) return yield* new AppNotFound({ app });
     return { actor, access: policy };
   });
 
+export type LinkScope = { readonly apps: readonly AppId[] } | { readonly account: AccountId };
+const linkScope = (sql: SqlClient.SqlClient, scope: LinkScope) =>
+  "apps" in scope ? sql.in("l.app", scope.apps) : sql`l.account = ${scope.account}`;
+
 export const usableLinks = (
   sql: SqlClient.SqlClient,
-  input: { readonly subject: string; readonly apps: readonly AppId[] },
+  input: { readonly subject: string } & LinkScope,
 ) => sql`(select l.app, l.requirement, l.account, l.subject, l.created_at, app.owner
         from hosted_app_account_links l
         join executor_apps app on app.id = l.app
-        where l.subject = ${input.subject} and ${sql.in("l.app", input.apps)}
+        where l.subject = ${input.subject} and ${linkScope(sql, input)}
         offset 0) l
       join executor_accounts a on a.id = l.account and a.owner = l.owner
       join hosted_account_access p on p.account_id = a.id
@@ -181,11 +200,14 @@ export const usableLinks = (
       join member m on m."organizationId" = p.organization_id and m."userId" = l.subject
       where p.personal_user_id = m."userId"`;
 
-export const usableAppLinks = (sql: SqlClient.SqlClient, apps: readonly AppId[]) =>
+export const usableAppLinks = (
+  sql: SqlClient.SqlClient,
+  scope: readonly AppId[] | { readonly account: AccountId },
+) =>
   sql`(select l.app, l.requirement, l.account, l.created_at, app.owner
         from hosted_app_account_links l
         join executor_apps app on app.id = l.app
-        where l.subject is null and ${sql.in("l.app", apps)}
+        where l.subject is null and ${linkScope(sql, "account" in scope ? scope : { apps: scope })}
         offset 0) l
       join executor_accounts a on a.id = l.account and a.owner = l.owner
       join hosted_account_access p on p.account_id = a.id
@@ -237,13 +259,14 @@ export const resourceAuthorityForLinks = (
       '[]'::json)::text from ${usableAppLinks(sql, [app])}) as "appLinks"
     from member m
     left join hosted_app_access p on p.id = ${app} and p.organization_id = m."organizationId"
-    where m."organizationId" = ${organization} and m."userId" = ${user}`;
+    where m."organizationId" = ${organization} and m."userId" = ${user}
+      and ${organizationPresent(sql, organization)}`;
     const found = yield* Schema.decodeUnknownEffect(Schema.Array(MemberLinksPolicy))(rows);
     const row = found[0];
     if (found.length !== 1 || row === undefined) return yield* new OrganizationForbidden();
     const actor = { organization, user, member: row.id, role: row.role };
     if (row.app === null || row.audience === null || row.revision === null || row.groups === null)
-      return yield* new OrganizationForbidden();
+      return yield* new AppNotFound({ app });
     return {
       actor,
       access: appAccessOf(
@@ -300,7 +323,8 @@ export const resourceAuthorityForAppsWithLinks = (
     (select coalesce(json_agg(${json} order by l.created_at, a.id), '[]'::json)::text
       from ${usableAppLinks(sql, apps)}) as "appLinks"
     from member m
-    where m."organizationId" = ${organization} and m."userId" = ${user}`;
+    where m."organizationId" = ${organization} and m."userId" = ${user}
+      and ${organizationPresent(sql, organization)}`;
     const found = yield* Schema.decodeUnknownEffect(Schema.Array(MemberPoliciesLinks))(rows);
     const row = found[0];
     if (found.length !== 1 || row === undefined) return yield* new OrganizationForbidden();
@@ -419,6 +443,7 @@ export const requireAppUse = (app: App, organization: OrganizationId, user: stri
     const rows = yield* sql`select m.role from member m
       join hosted_app_access p on p.organization_id = m."organizationId"
       where m."organizationId" = ${organization} and m."userId" = ${user}
+        and ${organizationPresent(sql, organization)}
         and p.id = ${app.id}
         and (p.audience = 'everyone'
           or (p.audience = 'private' and p.creator_id = ${user})
@@ -459,7 +484,7 @@ export const visibleAccountsAs = (actor: ResourceAuthority, accounts: readonly A
     );
     return accounts.filter((account) => owned.has(account.id));
   });
-export const visibleApps = (apps: readonly App[]) =>
+export const visibleApps = <A extends Pick<App, "id">>(apps: readonly A[]) =>
   Effect.gen(function* () {
     const { access } = yield* resourceAuthorityForApps(
       (yield* CurrentOrganization).organization,

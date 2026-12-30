@@ -15,6 +15,7 @@ import {
   appManagementRoutes,
   type AppCapabilities,
   frameworkDocumentation,
+  newFormatFrameworkDocumentation,
   frameworkRoutes,
   gitRoutes,
 } from "@executor-js/app-management";
@@ -41,6 +42,7 @@ export const localAppManagement = (
   managedApp: AppId,
   resources: { readonly executor: Executor },
   assets: readonly { readonly path: string; readonly content: string }[],
+  newFormatReference?: string,
 ) =>
   Effect.gen(function* () {
     const access = Layer.effect(
@@ -56,6 +58,7 @@ export const localAppManagement = (
                 scope: "local",
                 namespace: null,
                 canWrite: true,
+                canPublishVersions: true,
                 protectedApps: [managedApp],
               }),
             ),
@@ -88,6 +91,7 @@ export const localAppManagement = (
               scope: "local",
               namespace: null,
               canWrite: true,
+              canPublishVersions: true,
               protectedApps: [managedApp],
             };
           }).pipe(Effect.mapError(() => new AppAccessDenied({ reason: "forbidden" }))),
@@ -97,6 +101,11 @@ export const localAppManagement = (
       appManagementRoutes(LocalAppManagementApi),
       frameworkRoutes(LocalFrameworkApi).pipe(
         Layer.provide(frameworkDocumentation(Effect.succeed(assets))),
+        Layer.provide(
+          newFormatReference === undefined
+            ? Layer.empty
+            : newFormatFrameworkDocumentation(Effect.succeed(newFormatReference)),
+        ),
       ),
       gitRoutes,
     ).pipe(

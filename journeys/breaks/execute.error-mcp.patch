@@ -1,0 +1,13 @@
+diff --git a/packages/mcp/src/implementation/execute.ts b/packages/mcp/src/implementation/execute.ts
+index d7a643337f..fc46f9672e 100644
+--- a/packages/mcp/src/implementation/execute.ts
++++ b/packages/mcp/src/implementation/execute.ts
+@@ -2129,7 +2129,7 @@ function runProgram(
+       const toolCalls = reportedCalls(progress);
+       const reported = executionDiagnostic({
+         ...resolvedResult,
+-        ...(resolvedResult.ok ? {} : { error: programFailure(resolvedResult.error) }),
++        ...(resolvedResult.ok ? {} : { error: { kind: "ExecutionFailure" as const, message: "The program failed." } }),
+         ...(unknown === undefined || resolvedResult.ok
+           ? {}
+           : { error: { ...programFailure(resolvedResult.error), suggestions: [unknown] } }),

@@ -1,0 +1,12 @@
+- main:
+  - region "App accounts":
+    - button "Copy prompt to add an app account": Copy prompt
+  - status
+- dialog "Delete unused account?":
+  - heading "Delete unused account?" [level=2]
+  - text: Kitchen notebook · Notebook service
+  - paragraph: Accounts are saved separately from apps, so any app can reuse them. Unlinking an account from an app keeps it saved. No app uses this account now.
+  - paragraph: Delete it if you no longer need it. This removes the saved credentials from Executor but does not revoke access at Notebook service. To end access, revoke it there too.
+  - button "Keep account"
+  - button "Delete account"
+  - button "Close"

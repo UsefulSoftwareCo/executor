@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Every client counts as an MCP Apps host, so a client that did not opt in gets the UI tools and can read pages."
+}

@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/oauth-protocol.ts b/packages/sdk/src/implementation/oauth-protocol.ts
+index c728409dd5..778a34f83d 100644
+--- a/packages/sdk/src/implementation/oauth-protocol.ts
++++ b/packages/sdk/src/implementation/oauth-protocol.ts
+@@ -152,7 +152,7 @@ const maskSignedTokens = (text: string) =>
+     for (let index = 0; index < parts.length; index++) {
+       const part = parts[index] ?? "";
+       const start = part.search(/\beyJ[\w-]/);
+-      const isToken = start !== -1 && parts[index + 1] !== "" && index + 2 < parts.length;
++      const isToken = start === 0 && parts[index + 1] !== "" && index + 2 < parts.length;
+       kept.push(isToken ? `${part.slice(0, start)}[redacted]` : part);
+       if (isToken) index += 2;
+     }

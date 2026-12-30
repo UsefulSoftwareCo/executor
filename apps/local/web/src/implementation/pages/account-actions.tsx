@@ -21,6 +21,7 @@ import {
 } from "../../contracts/accounts.ts";
 import { AccountHealthPanel } from "@executor-js/ui/dashboard/account-health";
 import { Failure, LoadingRows } from "../components/common.tsx";
+import { useSettled } from "@executor-js/ui/hooks/settle";
 
 export type AccountDialogKind = "edit" | "disconnect" | "health";
 
@@ -90,7 +91,7 @@ function HealthBody({
   readonly data: DashboardAccountDetail;
   readonly onClose: () => void;
 }) {
-  const check = useAtomSet(checkAccountAtom(data.account.id), { mode: "promiseExit" });
+  const check = useSettled(useAtomSet(checkAccountAtom(data.account.id), { mode: "promiseExit" }));
   return (
     <AccountHealthPanel<DashboardError>
       data={data}
@@ -114,7 +115,9 @@ function EditBody({
   readonly onPendingChange: (pending: boolean) => void;
   readonly onClose: () => void;
 }) {
-  const update = useAtomSet(updateAccountAtom(data.account.id), { mode: "promiseExit" });
+  const update = useSettled(
+    useAtomSet(updateAccountAtom(data.account.id), { mode: "promiseExit" }),
+  );
   return (
     <EditAccountForm<DashboardError>
       account={data.account}
@@ -141,7 +144,9 @@ function DisconnectBody({
   readonly onPendingChange: (pending: boolean) => void;
   readonly onClose: () => void;
 }) {
-  const disconnect = useAtomSet(disconnectAccountAtom(data.account.id), { mode: "promiseExit" });
+  const disconnect = useSettled(
+    useAtomSet(disconnectAccountAtom(data.account.id), { mode: "promiseExit" }),
+  );
   return (
     <DisconnectAccountForm<DashboardError>
       data={data}

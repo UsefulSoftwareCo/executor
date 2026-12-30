@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "app-sign-ins refuses every OAuth grant, so the client's approval answers 403 and the web view never opens the bookmarked page."
+}

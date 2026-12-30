@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Passing through all of HighLevel's advertised permissions puts the rejected scopes back in the sign-in URL."
+}

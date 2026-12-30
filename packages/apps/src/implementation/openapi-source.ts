@@ -5,14 +5,18 @@ import { parse as parseYamlStrictly } from "yaml";
 import { CORE_SCHEMA, load as loadYaml } from "js-yaml";
 import type { AppCache, CacheLoadContext } from "../contracts/cache.ts";
 import { cacheLimits } from "@executor-js/app-cache/contracts";
+import { hostApiChangingCode } from "@executor-js/app-data/host-api";
+import { parseUrl } from "@executor-js/utils/url";
 import {
   OpenapiOperation,
   OpenapiError,
+  openapiDocumentLimits,
   isOpenapiReadMethod,
   type OpenapiTools,
   type OpenapiToolsOptions,
 } from "../contracts/openapi.ts";
 import { JsonObject, JsonValue } from "../contracts/schema.ts";
+import { NetworkRefused } from "../contracts/network.ts";
 import {
   OpenapiCompileError,
   OpenapiSkippedOperation,
@@ -22,10 +26,12 @@ import { HostToolNotFound, type HostedTool, type HostedToolSummary } from "../co
 import { OpenapiResponseError } from "../contracts/api-response-error.ts";
 import { compileOpenApiDocument } from "./openapi-compile.ts";
 import { yieldToRuntime } from "./runtime-yield.ts";
+import { documentText } from "./document-text.ts";
 import {
   openapiToolsEffect,
   references,
   bundler,
+  inputBundler,
   prepareOpenapiOperation,
   parameterDefaultsInput,
   type PreparedOpenapiOperation,
@@ -220,7 +226,7 @@ const invalid = () => new OpenapiError({ reason: "invalid_definition" });
  * Stored revision format. Bump it whenever compilation changes stored operations, such as their
  * names, or the layout of their parts, so a revision cached by an earlier framework is never served.
  */
-const format = "openapi-v4";
+const format = "openapi-v6";
 /** One write command carries as many parts as the cache accepts, with room for its envelope. */
 const writeEntries = cacheLimits.batchEntries;
 const writeBytes = cacheLimits.batchBytes - 500_000;
@@ -423,43 +429,103 @@ const parseYaml = (text: string): unknown => {
   return JSON.parse(JSON.stringify(parseYamlStrictly(text)));
 };
 
-/** Fetch a bounded document using the loader's owned lifetime, never the original request signal. */
-const download = (
+const sourceFailure = (
+  url: string,
+  status?: number,
+  sourceProblem?: OpenapiError["sourceProblem"],
+) => {
+  const source = parseUrl(url);
+  return new OpenapiError({
+    reason: "source_fetch",
+    ...(source?.protocol === "https:" || source?.protocol === "http:"
+      ? { sourceOrigin: source.origin }
+      : {}),
+    ...(status === undefined ? {} : { status }),
+    ...(sourceProblem === undefined ? {} : { sourceProblem }),
+  });
+};
+
+/** The host's deployment refusal can arrive directly or wrapped by the invocation's HTTP client. */
+const apiChanging = Schema.is(Schema.Struct({ code: Schema.Literal(hostApiChangingCode) }));
+const fetchFailure = (url: string, error: unknown) => {
+  if (Schema.is(NetworkRefused)(error)) return error;
+  if (error instanceof Error) {
+    if (apiChanging(error)) return error;
+    if (error.cause instanceof Error && apiChanging(error.cause)) return error.cause;
+  }
+  return sourceFailure(url);
+};
+
+const documentRedirects = new Set([301, 302, 303, 307, 308]);
+
+/** Only public schema downloads follow redirects. Each hop uses the loader's fetch and lifetime. */
+const fetchDocument = (
   url: string,
   context: Pick<CacheLoadContext, "fetch"> & { readonly signal?: AbortSignal },
 ) =>
   Effect.gen(function* () {
-    // oxlint-disable-next-line executor/authored-code-through-adapter -- fetch
-    const response = yield* Effect.tryPromise({
-      try: () =>
-        context.fetch(url, {
-          ...(context.signal === undefined ? {} : { signal: context.signal }),
-          redirect: "manual",
-        }),
-      catch: (error) => error,
+    let current = url;
+    for (let hops = 0; ; hops++) {
+      // oxlint-disable-next-line executor/authored-code-through-adapter -- fetch
+      const response = yield* Effect.tryPromise({
+        try: () =>
+          context.fetch(current, {
+            ...(context.signal === undefined ? {} : { signal: context.signal }),
+            redirect: "manual",
+          }),
+        catch: (error) => fetchFailure(url, error),
+      });
+      const { status, body } = response;
+      if (response.ok && body !== null) return { body, status, connectUrl: current };
+      if (body !== null) {
+        // oxlint-disable-next-line executor/authored-code-through-adapter -- Streams
+        yield* Effect.tryPromise(() => body.cancel()).pipe(Effect.ignore);
+      }
+      if (!documentRedirects.has(status)) return yield* sourceFailure(url, status);
+      if (hops >= openapiDocumentLimits.maxRedirects)
+        return yield* sourceFailure(url, status, "redirect_limit");
+      const location = response.headers.get("location");
+      const target = location ? parseUrl(location, current) : null;
+      if (
+        !target ||
+        (target.protocol !== "https:" && target.protocol !== "http:") ||
+        target.origin !== parseUrl(url)?.origin ||
+        target.username ||
+        target.password
+      )
+        return yield* sourceFailure(url, status, "redirect");
+      current = target.href;
+    }
+  });
+
+const download = (url: string, context: Parameters<typeof fetchDocument>[1]) =>
+  Effect.gen(function* () {
+    const { body, status, connectUrl } = yield* fetchDocument(url, context);
+    const reader = yield* Effect.try({
+      try: () => body.getReader(),
+      catch: () => sourceFailure(url, status),
     });
-    if (!response.ok || response.body === null) return yield* invalid();
-    const reader = response.body.getReader();
-    const text = yield* Effect.acquireUseRelease(
+    const { text, json } = yield* Effect.acquireUseRelease(
       Effect.succeed(reader),
       (reader) =>
         Effect.gen(function* () {
           const decoder = new TextDecoder();
-          const chunks: string[] = [];
+          const document = documentText();
           let bytes = 0;
           while (true) {
             // oxlint-disable-next-line executor/authored-code-through-adapter -- Streams
             const chunk = yield* Effect.tryPromise({
               try: () => reader.read(),
-              catch: (error) => error,
+              catch: () => sourceFailure(url, status),
             });
             if (chunk.done) break;
             bytes += chunk.value.byteLength;
-            if (bytes > 40_000_000) return yield* invalid();
-            chunks.push(decoder.decode(chunk.value, { stream: true }));
+            if (bytes > openapiDocumentLimits.maxBodyBytes)
+              return yield* sourceFailure(url, status, "too_large");
+            document.add(decoder.decode(chunk.value, { stream: true }));
           }
-          chunks.push(decoder.decode());
-          return chunks.join("");
+          document.add(decoder.decode());
+          return document.text() ?? (yield* invalid());
         }),
       (reader) =>
         // oxlint-disable-next-line executor/authored-code-through-adapter -- Streams
@@ -467,14 +533,17 @@ const download = (
           Effect.catch(() => Effect.void),
         ),
     );
-    return yield* Effect.try({
-      try: () =>
-        Schema.decodeUnknownSync(JsonObject)(
-          text.trimStart().startsWith("{") ? JSON.parse(text) : parseYaml(text),
-        ),
+    const document = yield* Effect.try({
+      try: () => Schema.decodeUnknownSync(JsonObject)(json ? JSON.parse(text) : parseYaml(text)),
       catch: invalid,
     });
+    return { document, connectUrl };
   });
+
+interface LoadedSource {
+  readonly document: JsonObject;
+  readonly connectUrl?: string;
+}
 
 /** The patched definition, as a tree compilation can own. */
 const sourceDocument = (
@@ -482,32 +551,31 @@ const sourceDocument = (
   context: Parameters<typeof download>[1],
 ) =>
   Effect.gen(function* () {
-    return patchOpenapi(
+    const source =
       "url" in options.source
         ? yield* download(options.source.url, context)
-        : Schema.decodeUnknownSync(JsonObject)(JSON.parse(JSON.stringify(options.source.document))),
-      options.patches,
-    );
+        : {
+            document: Schema.decodeUnknownSync(JsonObject)(
+              JSON.parse(JSON.stringify(options.source.document)),
+            ),
+          };
+    return { ...source, document: patchOpenapi(source.document, options.patches) };
   });
 
-/** Compile a definition with the source's static settings. */
-const compileSource = (options: OpenapiCompileSettings, document: JsonObject) =>
-  compileOpenApiDocument(
-    { name: "API", ...("url" in options.source ? { connectUrl: options.source.url } : {}) },
-    document,
-    {
-      allowedOrigin: options.allowedOrigin,
-      securitySchemes: options.securitySchemes,
-      ...(options.fallbackSecurity === undefined
-        ? {}
-        : { fallbackSecurity: options.fallbackSecurity }),
-      ...(options.baseUrl === undefined ? {} : { baseUrl: options.baseUrl }),
-      ...(options.pathPrefix === undefined ? {} : { pathPrefix: options.pathPrefix }),
-    },
-  );
+/** Relative servers resolve against the address that served the definition. */
+const compileSource = (options: OpenapiCompileSettings, { document, ...address }: LoadedSource) =>
+  compileOpenApiDocument({ name: "API", ...address }, document, {
+    allowedOrigin: options.allowedOrigin,
+    securitySchemes: options.securitySchemes,
+    ...(options.fallbackSecurity === undefined
+      ? {}
+      : { fallbackSecurity: options.fallbackSecurity }),
+    ...(options.baseUrl === undefined ? {} : { baseUrl: options.baseUrl }),
+    ...(options.pathPrefix === undefined ? {} : { pathPrefix: options.pathPrefix }),
+  });
 type OpenapiCompileSettings = Pick<
   OpenapiSourceOptions,
-  "source" | "allowedOrigin" | "securitySchemes" | "fallbackSecurity" | "baseUrl" | "pathPrefix"
+  "allowedOrigin" | "securitySchemes" | "fallbackSecurity" | "baseUrl" | "pathPrefix"
 >;
 
 /** A tool's kind: `kinds` keyed by operationId, or by name without one, else its method's. */
@@ -568,14 +636,19 @@ export const liveOpenapiRouter = (options: OpenapiSourceOptions): RouterDeclarat
   ];
   const compile = (context: CacheLoadContext) =>
     Effect.gen(function* () {
-      let document: JsonObject | undefined = yield* sourceDocument(options, context);
+      let source: LoadedSource | undefined = yield* sourceDocument(options, context);
       // oxlint-disable-next-line executor/authored-code-through-adapter -- scheduler yield
       yield* Effect.promise(yieldToRuntime);
-      const revision = yield* sha256Json([format, yield* sourceId, document]);
-      const meta = documentMeta(document);
+      const revision = yield* sha256Json([
+        format,
+        yield* sourceId,
+        source.connectUrl ?? null,
+        source.document,
+      ]);
+      const meta = documentMeta(source.document);
       const handOver = () => {
-        const owned = document;
-        document = undefined;
+        const owned = source;
+        source = undefined;
         if (owned === undefined) throw new Error("The document was already handed over.");
         return owned;
       };
@@ -896,9 +969,10 @@ export const liveOpenapiRouter = (options: OpenapiSourceOptions): RouterDeclarat
   const describe = (
     operation: OpenapiOperation,
     bundle: ReturnType<typeof bundler>,
+    bundleInput: ReturnType<typeof inputBundler>,
   ): HostedTool => ({
     ...summarize(operation),
-    inputSchema: bundle(parameterDefaultsInput(operation, options.parameterDefaults, true)),
+    inputSchema: bundleInput(parameterDefaultsInput(operation, options.parameterDefaults, true)),
     ...(operation.outputSchema === undefined
       ? {}
       : { outputSchema: bundle(operation.outputSchema) }),
@@ -977,11 +1051,12 @@ export const liveOpenapiRouter = (options: OpenapiSourceOptions): RouterDeclarat
           const definitions = yield* definitionsFor(manifest, all);
           if (definitions === undefined) return undefined;
           const bundle = bundler(definitions);
+          const bundleInput = inputBundler(definitions);
           const request = createRequest(options);
           return {
             value: all
               .filter((op) => request.available(op, options.account))
-              .map((operation) => describe(operation, bundle)),
+              .map((operation) => describe(operation, bundle, bundleInput)),
           };
         }),
       ),
@@ -1009,7 +1084,7 @@ export const liveOpenapiRouter = (options: OpenapiSourceOptions): RouterDeclarat
             return { value: undefined };
           const definitions = yield* definitionsFor(manifest, operation);
           if (definitions === undefined) return undefined;
-          return { value: describe(operation, bundler(definitions)) };
+          return { value: describe(operation, bundler(definitions), inputBundler(definitions)) };
         }),
       ),
   });
@@ -1032,11 +1107,11 @@ export type OpenapiToolNamesOptions = Omit<
 export const openapiToolNames = (options: OpenapiToolNamesOptions): Promise<OpenapiToolNames> =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const document = yield* sourceDocument(options, {
+      const source = yield* sourceDocument(options, {
         fetch: options.fetch ?? globalThis.fetch,
         ...(options.signal === undefined ? {} : { signal: options.signal }),
       });
-      const compiled = yield* compileSource(options, document);
+      const compiled = yield* compileSource(options, source);
       const request = createRequest(options);
       const accounts = [
         ...Object.entries(options.methods).map(([method, bindings]) => ({

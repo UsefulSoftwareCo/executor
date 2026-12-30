@@ -1,0 +1,13 @@
+diff --git a/packages/app-atproto/src/implementation/registry.ts b/packages/app-atproto/src/implementation/registry.ts
+index c342583451..8797250f63 100644
+--- a/packages/app-atproto/src/implementation/registry.ts
++++ b/packages/app-atproto/src/implementation/registry.ts
+@@ -394,8 +394,6 @@ export const makePackageRegistry = (options: PackageRegistryOptions) => {
+       const did = yield* servedDid(handle);
+       if (did === null || (isLocalDid(did) && (yield* livePublisher(did)) === null)) return null;
+       const resolved = yield* document(did);
+-      if (!documentHandles(resolved.document).includes(handle))
+-        return yield* fail("handle-mismatch");
+       return did;
+     });
+ 

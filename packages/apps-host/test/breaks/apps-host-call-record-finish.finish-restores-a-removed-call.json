@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If finishing only updated a row that is still there, a long stream whose record had been removed would leave no record."
+}

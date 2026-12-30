@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If denied access were remembered, someone who grants it at the service would still hear that the app may not be used, and that retrying is no use."
+}

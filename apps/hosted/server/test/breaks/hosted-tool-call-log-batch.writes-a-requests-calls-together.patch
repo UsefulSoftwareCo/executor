@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/tool-call-log.ts b/apps/hosted/server/src/implementation/tool-call-log.ts
+index cb7c31de12..1ce4b94734 100644
+--- a/apps/hosted/server/src/implementation/tool-call-log.ts
++++ b/apps/hosted/server/src/implementation/tool-call-log.ts
+@@ -183,7 +183,7 @@ export const drainToolCallLog = <R>(
+ ) => {
+   let writing: ReadonlyArray<QueuedToolCall> = [];
+   const next = Effect.sync(() => {
+-    writing = batch.queued.splice(0, toolCallLogInsertRows);
++    writing = batch.queued.splice(0, 1);
+     if (writing.length === 0) batch.draining = false;
+     return writing;
+   });

@@ -1,4 +1,4 @@
-import { AccountId, AppId, ToolName, type ToolSearchScope } from "@executor-js/sdk/core";
+import { AccountId, AppId, ToolName, type ToolSearchScope } from "@executor-js/sdk/contracts";
 import { Match, Schema } from "effect";
 
 export const Action = Schema.Literals(["discover", "read", "run", "manage", "data"]);
@@ -315,4 +315,14 @@ export const permittedToolAppIds = (
     ]),
     Match.exhaustive,
   );
+};
+export const hintsDirectCall = (policy: AuthorizationPolicy, app: AppId) => {
+  if (
+    !permitsApp(policy, app) ||
+    !selectsToolApp(policy.tools, app) ||
+    requiresToolMetadata(policy.tools, app)
+  )
+    return false;
+  const targets = permittedTargets(policy.tools, app);
+  return targets === undefined || targets.accounts.size === 0;
 };

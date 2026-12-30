@@ -1,0 +1,45 @@
+# The 3 typed endpoints of the ui API group served by the local server on its app UI host.
+# Each line is `METHOD PATH  fact`: parameters, body, responses and declared errors, read from the
+# endpoint's OpenAPI description. Schemas without a name are expanded inline; named ones are in schemas.txt.
+POST /_executor/api/mutate  200 Success
+POST /_executor/api/mutate  200 application/json: unknown
+POST /_executor/api/mutate  body application/json.accounts?: Record<string (minLength 1), Array<string (minLength 1)>> | null
+POST /_executor/api/mutate  body application/json.deployment?: string (minLength 1)
+POST /_executor/api/mutate  body application/json.input: unknown
+POST /_executor/api/mutate  body application/json.name: string (minLength 1)
+POST /_executor/api/mutate  body application/json.version?: string (minLength 1)
+POST /_executor/api/mutate  body application/json: closed object
+POST /_executor/api/mutate  endpoint ui.mutate
+POST /_executor/api/mutate  error 401: UiUnauthorized
+POST /_executor/api/mutate  error 403: UiForbidden
+POST /_executor/api/mutate  error 409: UiDeploymentChanged
+POST /_executor/api/mutate  error 422: UiFailed
+POST /_executor/api/query  200 Success
+POST /_executor/api/query  200 application/json: unknown
+POST /_executor/api/query  body application/json.accounts?: Record<string (minLength 1), Array<string (minLength 1)>> | null
+POST /_executor/api/query  body application/json.deployment?: string (minLength 1)
+POST /_executor/api/query  body application/json.input: unknown
+POST /_executor/api/query  body application/json.name: string (minLength 1)
+POST /_executor/api/query  body application/json.version?: string (minLength 1)
+POST /_executor/api/query  body application/json: closed object
+POST /_executor/api/query  endpoint ui.query
+POST /_executor/api/query  error 401: UiUnauthorized
+POST /_executor/api/query  error 403: UiForbidden
+POST /_executor/api/query  error 409: UiDeploymentChanged
+POST /_executor/api/query  error 422: UiFailed
+POST /_executor/api/subscribe  200 Success
+POST /_executor/api/subscribe  200 text/event-stream.data: string (contentMediaType "application/json")
+POST /_executor/api/subscribe  200 text/event-stream.event: string
+POST /_executor/api/subscribe  200 text/event-stream.id?: string | null
+POST /_executor/api/subscribe  200 text/event-stream: closed object
+POST /_executor/api/subscribe  body application/json.accounts?: Record<string (minLength 1), Array<string (minLength 1)>> | null
+POST /_executor/api/subscribe  body application/json.deployment?: string (minLength 1)
+POST /_executor/api/subscribe  body application/json.input: unknown
+POST /_executor/api/subscribe  body application/json.name: string (minLength 1)
+POST /_executor/api/subscribe  body application/json.version?: string (minLength 1)
+POST /_executor/api/subscribe  body application/json: closed object
+POST /_executor/api/subscribe  endpoint ui.subscribe
+POST /_executor/api/subscribe  error 401: UiUnauthorized
+POST /_executor/api/subscribe  error 403: UiForbidden
+POST /_executor/api/subscribe  error 409: UiDeploymentChanged
+POST /_executor/api/subscribe  error 422: UiFailed

@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/access.ts b/apps/hosted/server/src/implementation/access.ts
+index 04489c0030..990da35601 100644
+--- a/apps/hosted/server/src/implementation/access.ts
++++ b/apps/hosted/server/src/implementation/access.ts
+@@ -164,7 +164,7 @@ const usableAppWithLinks = (
+             : resourceAuthorityForLinks(organization, user, app),
+         ),
+       ],
+-      { concurrency: "unbounded" },
++      { concurrency: 1 },
+     );
+     const { access, accounts } = yield* authority;
+     if (!access.canUse) return yield* new OrganizationForbidden();

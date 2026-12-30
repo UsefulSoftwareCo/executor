@@ -1,0 +1,12 @@
+diff --git a/packages/app-cache/src/sqlite.ts b/packages/app-cache/src/sqlite.ts
+index 4575b81934..8a27a75224 100644
+--- a/packages/app-cache/src/sqlite.ts
++++ b/packages/app-cache/src/sqlite.ts
+@@ -126,7 +126,6 @@
+               extra > 0 &&
+               row !== undefined &&
+               row.value === value &&
+-              row.lease === null &&
+               covers(row.stale, askedStale) &&
+               covers(row.fresh, askedFresh)
+             )

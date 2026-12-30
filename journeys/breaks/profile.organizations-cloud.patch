@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/web/src/implementation/pages/profile.tsx b/apps/hosted/web/src/implementation/pages/profile.tsx
+index 59a8485731..4170c6f58d 100644
+--- a/apps/hosted/web/src/implementation/pages/profile.tsx
++++ b/apps/hosted/web/src/implementation/pages/profile.tsx
+@@ -193,7 +193,7 @@ function Memberships() {
+             </p>
+           ) : (
+             <ul className="divide-y rounded-[6px] border" aria-label="Your organizations">
+-              {organizations.value.map((organization) => (
++              {organizations.value.slice(1).map((organization) => (
+                 <li key={organization.id} className="flex items-center gap-3 px-3 py-2 text-[13px]">
+                   <OrganizationAvatar name={organization.name} logo={organization.logo} />
+                   <span className="min-w-0 flex-1 truncate font-medium">{organization.name}</span>

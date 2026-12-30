@@ -1,0 +1,4 @@
+{
+  "fails": "sign-in",
+  "why": "A server that already has an administrator is titled as setup."
+}

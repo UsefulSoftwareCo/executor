@@ -23,12 +23,22 @@ interface DomainControl {
 
 export class AppDomainLifecycleFailed extends Schema.TaggedError<AppDomainLifecycleFailed>()(
   "AppDomainLifecycleFailed",
-  { operation: Schema.Literals(["resume", "drain"]), status: Schema.optionalKey(Schema.Number) },
+  {
+    operation: Schema.Literals(["resume", "drain"]),
+    status: Schema.optionalKey(Schema.Number),
+    failure: Schema.optionalKey(Schema.String),
+  },
 ) {
   get message() {
-    return `Could not ${this.operation} app domains: ${this.status === undefined ? "request failed" : `HTTP ${this.status}`}`;
+    return `Could not ${this.operation} app domains: ${this.status === undefined ? "request failed" : `HTTP ${this.status}`}${this.failure === undefined ? "" : ` (${this.failure})`}`;
   }
 }
+
+const Answered = Schema.fromJsonString(
+  Schema.Struct({
+    failure: Schema.String.check(Schema.isPattern(/^[A-Za-z][A-Za-z0-9_]{0,63}$/u)),
+  }),
+);
 
 export type AppDomainLifecycle = Resource<
   "Executor.AppDomainLifecycle",
@@ -45,9 +55,15 @@ const control = (props: DomainControl, operation: "resume" | "drain") =>
         headers: { authorization: `Bearer ${Redacted.value(props.secret)}` },
       }),
     );
-    yield* response.text;
-    if (response.status !== 204)
-      return yield* new AppDomainLifecycleFailed({ operation, status: response.status });
+    const text = yield* response.text;
+    if (response.status !== 204) {
+      const answered = Schema.decodeUnknownOption(Answered)(text);
+      return yield* new AppDomainLifecycleFailed({
+        operation,
+        status: response.status,
+        ...(answered._tag === "Some" ? { failure: answered.value.failure } : {}),
+      });
+    }
   }).pipe(
     Effect.mapError((error) =>
       Schema.is(AppDomainLifecycleFailed)(error)

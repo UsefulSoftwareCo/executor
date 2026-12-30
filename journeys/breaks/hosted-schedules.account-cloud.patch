@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/schedules.tsx b/packages/ui/src/implementation/dashboard/schedules.tsx
+index a48df03538..03d21f7d66 100644
+--- a/packages/ui/src/implementation/dashboard/schedules.tsx
++++ b/packages/ui/src/implementation/dashboard/schedules.tsx
+@@ -413,7 +413,7 @@ function DiscoveryFailure<E>({
+         </div>
+         <Button variant="outline" size="sm" asChild>
+           <AppLink app={error.value.app} view="accounts">
+-            View accounts
++            Open settings
+           </AppLink>
+         </Button>
+       </Alert>

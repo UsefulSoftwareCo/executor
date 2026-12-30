@@ -8,7 +8,9 @@ import {
   type GetAccountConnection,
 } from "../contracts/account-connection.ts";
 import type { Account } from "../contracts/account.ts";
+import type { AccountCheckWarning } from "../contracts/account-connection.ts";
 import type { ResourceLifecycle } from "../contracts/executor.ts";
+import type { NewFormatAccounts } from "../contracts/new-format-accounts.ts";
 import { StorageError } from "../contracts/shared.ts";
 import { StoredConnectionState, StoredConnectionTarget } from "../contracts/storage.ts";
 import { applyConnectionTarget } from "./connection-target.ts";
@@ -74,6 +76,53 @@ export const lockConnection = (
   });
 
 export type ConnectionRow = Effect.Success<ReturnType<typeof readConnection>>;
+export const needsCheck: unique symbol = Symbol("needsCheck");
+
+export const wantsCheck = (newFormat: NewFormatAccounts | undefined, row: ConnectionRow) =>
+  newFormat?.checkCredential !== undefined && row.target.format === "new";
+
+export const savedAfterCheck = <A, E, R, E2, R2>(
+  save: (
+    check: AccountCheckWarning | undefined,
+    checked: boolean,
+  ) => Effect.Effect<A | typeof needsCheck, E, R>,
+  check: Effect.Effect<AccountCheckWarning | undefined, E2, R2>,
+): Effect.Effect<A, E | E2, R | R2> =>
+  Effect.flatMap(save(undefined, false), (first) =>
+    first !== needsCheck
+      ? Effect.succeed(first)
+      : Effect.flatMap(check, (warning) =>
+          Effect.flatMap(save(warning, true), (second) =>
+            second === needsCheck
+              ? Effect.die(new Error("A connection asked for its check twice."))
+              : Effect.succeed(second),
+          ),
+        ),
+  );
+
+export const checkBeforeLink = (
+  db: Query,
+  newFormat: NewFormatAccounts | undefined,
+  input: typeof GetAccountConnection.Type,
+  method: string,
+  fields: Readonly<Record<string, unknown>>,
+) =>
+  Effect.gen(function* () {
+    const check = newFormat?.checkCredential;
+    if (check === undefined) return undefined;
+    const row = yield* readConnection(db, input);
+    if (row.state.status !== "pending" || row.target.format !== "new") return undefined;
+    return yield* check({
+      app: { id: row.target.app, owner: row.target.owner },
+      requirement: row.target.requirement,
+      method,
+      fields: Object.fromEntries(
+        Object.entries(fields).filter(
+          (entry): entry is [string, string] => typeof entry[1] === "string",
+        ),
+      ),
+    });
+  });
 export const requireOpen = (input: typeof GetAccountConnection.Type, row: ConnectionRow) =>
   row.state.status === "pending"
     ? Effect.succeed(row)
@@ -85,6 +134,7 @@ export const finishConnection = (
   claimed: ConnectionRow,
   account: Account,
   lifecycle: ResourceLifecycle | undefined,
+  check?: AccountCheckWarning | undefined,
 ) =>
   Effect.gen(function* () {
     yield* applyConnectionTarget(
@@ -99,7 +149,11 @@ export const finishConnection = (
       db.updateMany("accountConnections", {
         where: (b) => b("id", "=", claimed.id),
         set: {
-          state: encodeState({ status: "completed", account }),
+          state: encodeState({
+            status: "completed",
+            account,
+            ...(check === undefined ? {} : { check }),
+          }),
           oauthAttempt: null,
         },
       }),

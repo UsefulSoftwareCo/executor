@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a keep-alive can land inside a message that arrives in pieces, a client reading a large answer gets a broken message and loses the answer."
+}

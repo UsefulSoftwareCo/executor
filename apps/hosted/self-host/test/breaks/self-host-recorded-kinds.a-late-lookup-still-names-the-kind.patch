@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/tool-call-log.ts b/packages/sdk/src/implementation/tool-call-log.ts
+--- a/packages/sdk/src/implementation/tool-call-log.ts
++++ b/packages/sdk/src/implementation/tool-call-log.ts
+@@ -200,7 +200,7 @@
+           const wait = !interrupted && row.ending.status !== "succeeded";
+           const looking = row.details.kind === undefined && lookup?.pollUnsafe() === undefined;
+           if (!looking) lookup?.interruptUnsafe();
+-          const stored = yield* store.insert(row, wait, looking ? lookup : undefined);
++          const stored = yield* store.insert(row, wait, undefined);
+           if (wait) reference = stored;
+         }),
+       ),

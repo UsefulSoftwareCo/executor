@@ -1,0 +1,12 @@
+diff --git a/lab/src/implementation/step-gate.ts b/lab/src/implementation/step-gate.ts
+--- a/lab/src/implementation/step-gate.ts
++++ b/lab/src/implementation/step-gate.ts
+@@ -46,7 +46,7 @@
+ };
+ 
+ const before: Record<StepKind, (gate: StepGate, step: string, because: string) => Promise<void>> = {
+-  act: (gate, step) => settledFirst(gate, step),
++  act: (gate, step, because) => hydratedFirst(gate, step, because),
+   read: (gate, step) => settledFirst(gate, step),
+   actWhileLoading: hydratedFirst,
+   readWhileLoading: hydratedFirst,

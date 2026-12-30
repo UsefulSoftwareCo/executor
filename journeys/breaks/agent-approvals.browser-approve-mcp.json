@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "A paused call in browser mode no longer carries the link the agent must show, so nobody can approve it."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Ignoring the declared draft applies keywords beside a draft 7 reference and treats a draft 4 exclusive bound as a number."
+}

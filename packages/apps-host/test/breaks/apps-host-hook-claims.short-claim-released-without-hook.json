@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the host ran a hook with too little of its claim left, the hook would be cut off at once and a failure recorded for an unlink that never had a chance to run, instead of the claim being released."
+}

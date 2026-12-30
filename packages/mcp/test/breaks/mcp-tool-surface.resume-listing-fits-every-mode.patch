@@ -1,0 +1,12 @@
+diff --git a/packages/mcp/src/contracts/execute.ts b/packages/mcp/src/contracts/execute.ts
+--- a/packages/mcp/src/contracts/execute.ts
++++ b/packages/mcp/src/contracts/execute.ts
+@@ -277,7 +277,7 @@
+   description:
+     "Continue a paused execute program using its pending requestId and the user's MCP elicitation response: {action: 'accept', content: {...}}, {action: 'decline'}, or {action: 'cancel'}. Ask the user before approving. Return the user's form fields in content on accept. Returns the next pending interaction or the completed program result. An approved call that fails reports its own error. Unavailable carries a reason (answered, expired, ended, lost, malformed or not-found), what to do and the caller's open requests in pending; do not rerun the whole program because earlier calls may have completed. Busy means another resume is advancing this program; wait for that response. Results are not replayed.",
+   dependencies: [HttpServerRequest.HttpServerRequest],
+-  parameters: ResumeToolInput,
++  parameters: ResumeInput,
+   success: McpExecutionResult,
+   failure: Schema.Union([ElicitationResponseInvalid, ExecutionRejected]),
+ })

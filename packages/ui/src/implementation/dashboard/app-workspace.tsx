@@ -1,3 +1,5 @@
+import { isDeployed } from "@executor-js/sdk";
+import { useSettled, useSettling } from "../hooks/settle.ts";
 import { LocalTime } from "../components/local-time.tsx";
 import { EmptyState } from "./empty-state.tsx";
 import { AppWorkspaceLoading, SourceHistoryLoading } from "./app-loading.tsx";
@@ -76,7 +78,7 @@ function WorkspaceSource<E>({
   readonly live?: Query<VersionDisplay, E> | undefined;
 }) {
   const deployed = useAtomValue(atoms.deploy(app.id));
-  const deploy = useAtomSet(atoms.deploy(app.id), { mode: "promise" });
+  const deploy = useSettled(useAtomSet(atoms.deploy(app.id), { mode: "promise" }));
   const pending = deployed.waiting;
   return (
     <div className="source-section flex min-h-0 flex-1 flex-col [--source-sidebar-width:16rem]">
@@ -90,7 +92,7 @@ function WorkspaceSource<E>({
         <AppSectionHeader className="min-h-0 flex-wrap border-b-0 text-muted-foreground">
           <SourceHistoryLink app={app} atoms={atoms} Failure={Failure} />
           <div className="flex flex-wrap items-center gap-2">
-            {app.activeVersion === null ? (
+            {!isDeployed(app) ? (
               <DeployStatus>Not deployed</DeployStatus>
             ) : (
               live !== undefined && (
@@ -100,7 +102,7 @@ function WorkspaceSource<E>({
             <CloneRepository source={source} />
             <DeployLatest
               source={source}
-              live={app.activeVersion === null ? undefined : live}
+              live={!isDeployed(app) ? undefined : live}
               disabled={!source.canEdit || pending}
               onDeploy={() => {
                 void deploy({
@@ -138,8 +140,10 @@ function WorkspaceSource<E>({
   );
 }
 function useLiveCommit<E>(live: Query<VersionDisplay, E>) {
+  const result = useAtomValue(live);
+  useSettling(AsyncResult.isInitial(result) || result.waiting);
   return Option.getOrUndefined(
-    Option.map(AsyncResult.value(useAtomValue(live)), (version) => version.sourceCommit),
+    Option.map(AsyncResult.value(result), (version) => version.sourceCommit),
   );
 }
 function DeployStatus({ children }: { readonly children: ReactNode }) {

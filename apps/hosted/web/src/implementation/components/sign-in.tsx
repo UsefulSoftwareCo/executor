@@ -1,4 +1,5 @@
 import { usePageUrl } from "@executor-js/dashboard-start/page";
+import { leaveDocument } from "@executor-js/ui/hooks/settle";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { AsyncResult } from "effect/reactivity";
 import { useEffect, useState, type ReactNode } from "react";
@@ -36,7 +37,7 @@ function ReplaceAfterSignIn({
 }) {
   const page = usePageUrl();
   useEffect(() => {
-    if (verified) window.location.replace(keepFragment(destination));
+    if (verified) leaveDocument((here) => here.replace(keepFragment(destination)));
   }, [destination, verified]);
   if (children !== undefined) return children;
   const pathname = new URL(destination, page.origin).pathname;

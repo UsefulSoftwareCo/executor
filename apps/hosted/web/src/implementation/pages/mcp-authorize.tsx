@@ -1,8 +1,9 @@
+import { CornerSessionMenu } from "../components/auth.tsx";
 import { usePageUrl } from "@executor-js/dashboard-start/page";
 import { EmptyState } from "@executor-js/ui/dashboard/empty-state";
 import { reportBrowserUsage } from "../../contracts/product-analytics.ts";
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Cause, Exit } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import {
@@ -24,6 +25,7 @@ import { McpConnectionFailed, mcpClientAtom, mcpConsentAtom } from "../../contra
 import { organizationsAtom, type OrganizationSummary } from "../../contracts/organization.ts";
 import { useResourceOrigins } from "../resource-origin.ts";
 import { useGrantChoices } from "../components/grant-choices.tsx";
+import { useSettled, leaveDocument } from "@executor-js/ui/hooks/settle";
 
 export function McpAuthorizePage() {
   const page = usePageUrl();
@@ -51,7 +53,7 @@ export function McpAuthorizePage() {
       </McpConsentLayout>
     );
   if (!AsyncResult.isSuccess(client) || !AsyncResult.isSuccess(organizations))
-    return <McpConsentLoading />;
+    return <McpConsentLoading rows={4} />;
   return (
     <McpConsent
       query={query}
@@ -79,10 +81,11 @@ function McpConsent({
   readonly destination: string | undefined;
   readonly organizations: readonly OrganizationSummary[];
 }) {
-  const consent = useAtomSet(mcpConsentAtom, { mode: "promiseExit" });
+  const consent = useSettled(useAtomSet(mcpConsentAtom, { mode: "promiseExit" }));
   const state = useAtomValue(mcpConsentAtom);
   const [error, setError] = useState<string | null>(null);
   const choices = useGrantChoices({ target, legacy, organizations, disabled: state.waiting });
+  useEffect(() => reportBrowserUsage({ area: "mcp", action: "consent", outcome: "viewed" }), []);
   const decide = async (accept: boolean) => {
     const action = accept ? "approve_connection" : "decline_connection";
     reportBrowserUsage({ area: "mcp", action, outcome: "started" });
@@ -102,7 +105,7 @@ function McpConsent({
       );
       return false;
     }
-    window.location.assign(result.value.url);
+    leaveDocument((here) => here.assign(result.value.url));
     return true;
   };
   return (
@@ -149,6 +152,7 @@ function McpConsent({
         connectDisabled={!choices.ready}
         waiting={state.waiting}
       />
+      <CornerSessionMenu consent disabled={state.waiting} />
     </McpConsentLayout>
   );
 }

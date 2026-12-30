@@ -1,0 +1,69 @@
+- link "Skip to content":
+  - /url: "#main"
+- complementary:
+  - link "executor":
+    - /url: /org/<team-slug>/apps
+  - navigation "Main navigation":
+    - link "Apps":
+      - /url: /org/<team-slug>/apps
+    - link "Connections":
+      - /url: /org/<team-slug>/connect
+    - link "Accounts":
+      - /url: /org/<team-slug>/accounts
+    - link "Approvals":
+      - /url: /org/<team-slug>/approvals
+    - link "Groups":
+      - /url: /org/<team-slug>/groups
+    - link "Activity":
+      - /url: /org/<team-slug>/activity
+    - link "Billing":
+      - /url: /org/<team-slug>/billing
+    - link "Settings":
+      - /url: /org/<team-slug>/organization
+  - link "Docs":
+    - /url: http://<loopback>/docs/
+  - link "Feedback":
+    - /url: https://github.com/UsefulSoftwareCo/executor/issues
+  - link "Star on GitHub":
+    - /url: https://github.com/UsefulSoftwareCo/executor
+  - button "Get support"
+  - 'button "Organization: <team>"': <team>
+  - 'button "Account: <person>"': <person>
+- main:
+  - link "Back to apps":
+    - /url: /org/<team-slug>/apps
+    - text: Apps
+  - heading "Greeter overview" [level=1]:
+    - link "Greeter overview":
+      - /url: /org/<team-slug>/apps/<id:2>
+      - text: Greeter
+  - button "Publish"
+  - navigation "App navigation":
+    - link "Overview":
+      - /url: /org/<team-slug>/apps/<id:2>?view=overview
+    - link "Accounts":
+      - /url: /org/<team-slug>/apps/<id:2>?view=accounts
+    - link "Tools":
+      - /url: /org/<team-slug>/apps/<id:2>?view=tools
+    - link "Skills":
+      - /url: /org/<team-slug>/apps/<id:2>?view=skills
+    - link "Workflows":
+      - /url: /org/<team-slug>/apps/<id:2>?view=workflows
+    - link "Schedules":
+      - /url: /org/<team-slug>/apps/<id:2>?view=schedules
+    - link "Webhooks":
+      - /url: /org/<team-slug>/apps/<id:2>?view=webhooks
+    - link "Source":
+      - /url: /org/<team-slug>/apps/<id:2>?view=source
+    - link "Versions":
+      - /url: /org/<team-slug>/apps/<id:2>?view=versions
+    - link "Settings":
+      - /url: /org/<team-slug>/apps/<id:2>?view=settings
+  - heading "No version yet" [level=2]
+  - text: Your source is saved. Open it to deploy the first version.
+  - link "Open source":
+    - /url: /org/<team-slug>/apps/<id:2>?view=source
+  - region "App source":
+    - heading "Source" [level=3]
+    - paragraph: View the files that make this app work.
+    - paragraph: Ask your agent to help make changes.

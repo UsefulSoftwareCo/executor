@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Planning a run under a new harness from costs measured under the old one, with no margin, makes the first runs after every harness change late until a person remembers to allow for it."
+}

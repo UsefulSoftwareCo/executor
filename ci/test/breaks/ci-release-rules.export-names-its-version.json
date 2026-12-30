@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the stamp takes the first workspace's version line instead of apps/cli's, the public source of a release names another package's version and keeps its own stale."
+}

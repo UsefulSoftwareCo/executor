@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/package-imports.ts b/packages/sdk/src/implementation/package-imports.ts
+--- a/packages/sdk/src/implementation/package-imports.ts
++++ b/packages/sdk/src/implementation/package-imports.ts
+@@ -96,7 +96,7 @@
+         ? [{ key, before, after }]
+         : [];
+     })
+-    .toSorted((a, b) => b.before.length - a.before.length || b.key.length - a.key.length)[0];
++    .toSorted((a, b) => a.before.length - b.before.length || b.key.length - a.key.length)[0];
+   return best === undefined
+     ? undefined
+     : {

@@ -1,0 +1,13 @@
+diff --git a/packages/app-data/src/cloudflare.ts b/packages/app-data/src/cloudflare.ts
+index 3a70bd4e3b..83acdc5635 100644
+--- a/packages/app-data/src/cloudflare.ts
++++ b/packages/app-data/src/cloudflare.ts
+@@ -233,7 +233,7 @@ export const makeFacetSupervisor = (
+         Effect.tap(({ replaced, expiredReadableUntil }) =>
+           (replaced || discardsEvaluated(command)
+             ? Clock.currentTimeMillis
+-            : Effect.succeed(expiredReadableUntil)
++            : Effect.succeed(null)
+           ).pipe(
+             Effect.flatMap((at) => (at === null ? Effect.void : evaluated.changed(at))),
+             Effect.mapError(() => new CacheError({ reason: "storage" })),

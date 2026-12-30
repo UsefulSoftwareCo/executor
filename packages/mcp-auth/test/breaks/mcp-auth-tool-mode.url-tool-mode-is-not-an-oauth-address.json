@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a repeated tool_mode is accepted, a URL that names two tool modes becomes a valid MCP address and the request's tool mode depends on which one is read."
+}

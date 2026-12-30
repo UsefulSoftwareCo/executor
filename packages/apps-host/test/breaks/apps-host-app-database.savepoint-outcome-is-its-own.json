@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a savepoint's outcome were the failure of the statement before it, the app would think its savepoint failed while the database had opened it, so their nesting would part and the app's transaction would fail."
+}

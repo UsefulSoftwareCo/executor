@@ -1,0 +1,17 @@
+→ POST /auth/pair
+  (no authorization header)
+← 401
+  {
+    "_tag": "PairingUnauthorized",
+    "message": "This request needs the local server's API key or a paired browser session."
+  }
+
+→ POST /auth/pair
+  authorization: Bearer <the server's API key>
+← 200
+(url is shown as <redacted>: it carries a one-time sign-in token)
+  {
+    "url": "<redacted>",
+    "expiresAt": "<time>"
+  }
+

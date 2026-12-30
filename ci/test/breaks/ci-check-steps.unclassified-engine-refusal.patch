@@ -1,0 +1,13 @@
+diff --git a/scripts/check-engine-refusals.ts b/scripts/check-engine-refusals.ts
+index f2cb5fdc8e..d2cae3adaf 100644
+--- a/scripts/check-engine-refusals.ts
++++ b/scripts/check-engine-refusals.ts
+@@ -29,7 +29,7 @@ for (const path of patches) {
+     found += 1;
+     const message = match[2]!;
+     const code = engineErrorCode(new Error(message));
+-    if (code !== "past")
++    if (code === undefined)
+       failures.push(
+         `${path}: the engine refuses a past time with "${message}", classed "${code}".`,
+       );

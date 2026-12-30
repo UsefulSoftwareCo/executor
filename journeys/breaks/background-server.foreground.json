@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "executor serve prints an MCP address the server does not answer on."
+}

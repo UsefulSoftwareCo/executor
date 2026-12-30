@@ -1,0 +1,61 @@
+→ initialize, approvals in native mode
+← {"name":"Executor","version":"0.1.0"}
+
+→ tools/call execute
+  {
+    "code": "return await tools.notebook.record({ message: \"Water the plants\" });"
+  }
+← elicitation/create
+  "Approve record?\n\nArguments:\n{\n  \"message\": \"Water the plants\"\n}"
+→ accept
+← ok
+  {
+    "status": "completed",
+    "execution": {
+      "ok": true,
+      "value": {
+        "saved": "Water the plants"
+      },
+      "toolCalls": [
+        {
+          "name": "notebook.record",
+          "outcome": "success",
+          "durationMs": "<duration>"
+        }
+      ]
+    },
+    "unavailableApps": []
+  }
+
+→ tools/call execute
+  {
+    "code": "return await tools.notebook.record({ message: \"Buy bread\" });"
+  }
+← elicitation/create
+  "Approve record?\n\nArguments:\n{\n  \"message\": \"Buy bread\"\n}"
+→ decline
+← ok
+  {
+    "status": "completed",
+    "execution": {
+      "ok": false,
+      "error": {
+        "kind": "ToolFailure",
+        "message": "ApprovalDenied",
+        "callLog": {
+          "reference": "<id:1>",
+          "note": "Executor's reference for this tool call. Quote it to an organization admin, who can find the call in Executor's tool call log by searching for it."
+        }
+      },
+      "toolCalls": [
+        {
+          "name": "notebook.record",
+          "outcome": "failure",
+          "durationMs": "<duration>",
+          "reference": "<id:1>"
+        }
+      ]
+    },
+    "unavailableApps": []
+  }
+

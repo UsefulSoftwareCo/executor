@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "Unpublish reports success but leaves the listing published."
+}

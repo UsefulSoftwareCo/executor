@@ -1,0 +1,11 @@
+diff --git a/apps/hosted/cloud/src/infrastructure/object-database.ts b/apps/hosted/cloud/src/infrastructure/object-database.ts
+--- a/apps/hosted/cloud/src/infrastructure/object-database.ts
++++ b/apps/hosted/cloud/src/infrastructure/object-database.ts
+@@ -166,7 +166,6 @@
+           if (window !== leased) return yield* Scope.close(leased.scope, Exit.void);
+           if (Duration.isZero(linger)) return yield* close(leased);
+           leased.idle = yield* Effect.sleep(linger).pipe(
+-            Effect.andThen(holdForPrograms),
+             Effect.andThen(lock.withPermits(1)(close(leased))),
+             Effect.forkIn(root),
+           );

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With nothing handling a failed read of package metadata, a dropped registry connection becomes an unhandled rejection, which exits the self-hosted or Local server, and the install's request is never answered."
+}

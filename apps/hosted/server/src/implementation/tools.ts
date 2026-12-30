@@ -12,7 +12,6 @@ import {
   ToolApprovalIssuer,
   ToolApprovalNotFound,
   ToolNotFound,
-  type App,
   type AppAccounts,
   type AppId,
   type ApprovalRequestId,
@@ -37,9 +36,11 @@ import {
   loggedToolResume,
   recordCallDetails,
 } from "./tool-call-log.ts";
+import { toolPageResponse } from "./tool-page-response.ts";
 import { HostedExecutor } from "../contracts/executor.ts";
 import { CurrentUserId, Forbidden } from "../contracts/auth.ts";
 import { CurrentPolicy } from "../contracts/authorization.ts";
+import type { SelectableApp } from "./app-accounts.ts";
 import {
   browserOnly,
   checkedToolCall,
@@ -60,9 +61,11 @@ export const listTools = (
     const executor = yield* Effect.flatten(HostedExecutor);
     const { version, accounts } = yield* selectedActiveVersion(executor, owner, input);
     const page = yield* executor.tools.list({ ...input, version, accounts, limit: 2000 }, options);
+    const items = page.items.filter((tool) => discoversTool(policy, { app: input.app, tool }));
     return {
       ...page,
-      items: page.items.filter((tool) => discoversTool(policy, { app: input.app, tool })),
+      items,
+      ...(items.length < page.items.length ? { withheld: true as const } : {}),
       routers: page.routers.filter((router) =>
         permitsRouter(policy, { app: input.app, path: router.path }, page.items),
       ),
@@ -71,7 +74,7 @@ export const listTools = (
 export const searchableTools = <E = never>(
   input: Parameters<Executor["tools"]["searchable"]>[0],
   options?: ToolListOptions,
-  selected?: Effect.Effect<{ readonly app: App; readonly accounts: AppAccounts }, E>,
+  selected?: Effect.Effect<{ readonly app: SelectableApp; readonly accounts: AppAccounts }, E>,
 ) =>
   Effect.gen(function* () {
     const policy = yield* authorizeApp(input.app);
@@ -97,7 +100,9 @@ export const searchTools = (input: Parameters<Executor["tools"]["search"]>[0]) =
       ...input,
       targets: input.targets.map((target) => {
         const scope = permitsApp(policy, target.app)
-          ? discoverableTools(policy, target.app)
+          ? input.presence === true
+            ? undefined
+            : discoverableTools(policy, target.app)
           : { readOnly: false, names: [] };
         return scope === undefined ? target : { ...target, scopes: [...target.scopes, scope] };
       }),
@@ -230,7 +235,11 @@ const reviewedTool = (app: AppId, requestId: ApprovalRequestId) =>
 
 export const hostedToolHandlers = HttpApiBuilder.group(HostedApi, "tools", (handlers) =>
   handlers
-    .handle("list", ({ params, query }) => listTools({ app: params.app, ...query }))
+    .handle("list", ({ params, query }) =>
+      Effect.scopedWith((turn) =>
+        listTools({ app: params.app, ...query }, { turn }).pipe(Effect.flatMap(toolPageResponse)),
+      ),
+    )
     .handle("index", ({ params, query }) => indexTools({ app: params.app, ...query }))
     .handle("get", ({ params, query }) => getTool({ app: params.app, tool: params.tool, ...query }))
     .handle("call", ({ params, payload }) =>

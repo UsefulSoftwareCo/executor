@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/skill-editor.tsx b/packages/ui/src/implementation/dashboard/skill-editor.tsx
+index e62924d033..e21af5f5b9 100644
+--- a/packages/ui/src/implementation/dashboard/skill-editor.tsx
++++ b/packages/ui/src/implementation/dashboard/skill-editor.tsx
+@@ -368,7 +368,7 @@ export function SkillDeployStatus<E>({
+     setSeen(failure);
+     if (failure !== undefined) setOpen(true);
+   }
+-  const deployed = AsyncResult.isSuccess(state) && state.value.version.sourceCommit === commit;
++  const deployed = AsyncResult.isSuccess(state) && state.value.version.sourceCommit !== commit;
+   const deploying = state.waiting || deployNow;
+   return (
+     <span role="status" className="inline-flex items-center">

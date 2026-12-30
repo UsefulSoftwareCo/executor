@@ -99,8 +99,8 @@ still fail now and then; only three failures in a row count. Give your own probe
   period.
 
   On a very slow disk the first start, which creates the database, can outlast that: with the disk
-  limited to 5 writes a second it took 204 seconds. On storage that slow, raise the startup probe's
-  `failureThreshold`, for example to 36 for about six minutes.
+  limited to 5 writes a second it took 61 seconds. On storage slower than that, raise the startup
+  probe's `failureThreshold`, for example to 36 for about six minutes.
 
 - **Railway** checks `/health` only while a deployment starts, to decide when to send it traffic,
   and does not probe a running service. Set the path to `/health` and the timeout to 120 seconds.
@@ -186,8 +186,8 @@ excludes system layers; it is not the compressed download size. Image layer meas
 
 The **Executor releases** workflow can verify a branch with its `channel`
 input set to `build`. Publishing requires an explicit release dispatch.
-Both native architectures must pass the Docker release scenarios before the
-workflow updates a channel tag. See the [release check](../../../e2e/README.md#targets-and-shared-behavior).
+Release verification (`bun run ci verify`, see `RELEASING.md`) checks that the published image
+answers `/health`.
 
 ## Railway
 
@@ -215,13 +215,20 @@ name is historical, from Motel, the collector earlier images ran. Container repl
 telemetry by default. Mount a separate volume there only if retention is wanted. The collector
 neither reads nor removes the `motel/` directory Motel left there (up to about 1 GiB); an image that
 runs Motel again finds it as it was. Without a volume there it goes with the old container; with
-one, `docker exec <container> rm -rf /app/motel-data/motel` deletes it. See [workerd storage and rollback](../../../notes/self-host-workerd.md)
-for the native PostgreSQL import and an export that preserves later product writes.
+one, `docker exec <container> rm -rf /app/motel-data/motel` deletes it.
 
 Before an upgrade, stop the server and back up the whole volume, including the
 key files. Keep any explicit secret overrides in your secret manager. An existing
 database with a missing or invalid saved key will not start; restore the original
-key instead of generating a replacement. To build and start an updated version:
+key instead of generating a replacement.
+
+Five minutes after the first start on a version that cleans up its database, a very large database
+pauses the server once, for seconds up to about a minute, and longer on a slow or busy disk. No
+request is answered during the pause, `/health` included. Before the upgrade, let a supervisor or
+probe with a short timeout wait at least two minutes for an answer. After two interrupted clean-ups
+of a table the server leaves it alone until the next version and logs a warning.
+
+To build and start an updated version:
 
 ```sh
 git pull --ff-only

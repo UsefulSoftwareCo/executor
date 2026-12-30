@@ -1,0 +1,16 @@
+- main:
+  - text: executor
+  - heading "Join Executor" [level=1]
+  - text: Your name
+  - textbox "Your name"
+  - text: Email
+  - textbox "Email"
+  - text: Password
+  - textbox "Password"
+  - button "Accept invitation"
+  - button "Back to sign in"
+  - paragraph:
+    - link "Privacy":
+      - /url: https://executor.sh/privacy
+    - link "Terms":
+      - /url: https://executor.sh/terms

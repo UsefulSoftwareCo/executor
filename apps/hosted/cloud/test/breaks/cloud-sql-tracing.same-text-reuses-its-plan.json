@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the trace comment is still added where plans should be reused, every statement's text is unique and Postgres plans each one again."
+}

@@ -1,6 +1,5 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { fixtures } from "./check-exact-versions-fixtures.ts";
 
 type PeerRanges = Readonly<Record<string, Readonly<Record<string, string>>>>;
 
@@ -95,22 +94,6 @@ const check = (
   return failures;
 };
 
-const wrong = fixtures.flatMap((fixture) => {
-  const failures = check(Object.entries(fixture.manifests), fixture.peers ?? {});
-  return fixture.accepted === (failures.length === 0)
-    ? []
-    : [
-        `${fixture.name}: expected ${fixture.accepted ? "accepted" : "rejected"}, got ${failures.length === 0 ? "accepted" : failures.join("; ")}`,
-      ];
-});
-if (wrong.length > 0) {
-  console.error(
-    "The version check is wrong about these fixtures (scripts/check-exact-versions-fixtures.ts):",
-  );
-  for (const problem of wrong) console.error(`  ${problem}`);
-  process.exit(1);
-}
-
 const files = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard"], {
   encoding: "utf8",
 })
@@ -126,7 +109,4 @@ if (failures.length) {
   for (const failure of failures) console.error(`  ${failure}`);
   process.exit(1);
 }
-const rejected = fixtures.filter((fixture) => !fixture.accepted).length;
-console.log(
-  `Exact versions in ${files.length} package.json files (the check rejects ${rejected} fixtures and accepts ${fixtures.length - rejected}).`,
-);
+console.log(`Exact versions in ${files.length} package.json files.`);

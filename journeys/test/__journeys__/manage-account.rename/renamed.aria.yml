@@ -1,0 +1,14 @@
+- main:
+  - status
+- dialog "Edit account":
+  - heading "Edit account" [level=2]
+  - paragraph: Edit account for this saved account.
+  - text: Account name
+  - textbox "Account name": Pantry notebook
+  - text: Description for agents
+  - textbox "Description for agents":
+    - /placeholder: e.g. Production workspace. Reads only; use the sandbox account for writes.
+  - text: Optional. Agents read it with the name to choose between accounts.
+  - button "Save"
+  - button "Cancel"
+  - button "Close"

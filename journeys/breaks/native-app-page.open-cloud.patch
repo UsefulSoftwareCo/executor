@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/app-ui.ts b/apps/hosted/server/src/implementation/app-ui.ts
+index 9474cfa209..dddb5ab82d 100644
+--- a/apps/hosted/server/src/implementation/app-ui.ts
++++ b/apps/hosted/server/src/implementation/app-ui.ts
+@@ -436,7 +436,7 @@ export const hostedAppUi = <R = never>(
+           const caller = yield* bearer
+             .authenticate(new Headers(request.headers), organization)
+             .pipe(Effect.mapError(() => refused("forbidden")));
+-          if (caller.grant === undefined || caller.access.organization !== organization)
++          if (caller.grant !== undefined || caller.access.organization !== organization)
+             return yield* refuse("bearer_not_allowed", refused("forbidden"));
+           const user = yield* Schema.decodeUnknownEffect(Principal.fields.userId)(
+             caller.userId,

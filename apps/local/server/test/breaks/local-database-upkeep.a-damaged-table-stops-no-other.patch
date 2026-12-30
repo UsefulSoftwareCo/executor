@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/pglite-upkeep.ts b/packages/sdk/src/implementation/pglite-upkeep.ts
+--- a/packages/sdk/src/implementation/pglite-upkeep.ts
++++ b/packages/sdk/src/implementation/pglite-upkeep.ts
+@@ -93,7 +93,7 @@
+     yield* interruptible(table, sql`vacuum ${sql(table.name)}`);
+     if (table.interruptions > 0) yield* noteInterruptions(table, 0);
+   }).pipe(
+-    Effect.catch((error: SqlError.SqlError) =>
++    Effect.tapError((error: SqlError.SqlError) =>
+       Effect.logWarning("Database vacuum failed", error).pipe(
+         Effect.annotateLogs({ table: table.name }),
+       ),

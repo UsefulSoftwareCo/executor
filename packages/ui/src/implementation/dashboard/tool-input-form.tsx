@@ -546,7 +546,6 @@ function ArrayControl({
   return (
     <div role="group" aria-label={label} className="flex flex-col gap-2">
       {list.map((entry, index) => (
-        // oxlint-disable-next-line react/no-array-index-key -- list items have no identity beyond position
         <div key={index} className="flex items-start gap-2">
           <div className="min-w-0 flex-1">
             <Control

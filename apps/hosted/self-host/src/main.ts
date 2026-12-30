@@ -1,8 +1,9 @@
 import * as BunCrypto from "@effect/platform-bun/BunCrypto";
 import * as BunHttpServer from "@effect/platform-bun/BunHttpServer";
 import * as BunRuntime from "@effect/platform-bun/BunRuntime";
-import { readExecutorSkills } from "@executor-js/app-templates/executor";
+import { readExecutorSkills, readNewFormatReference } from "@executor-js/app-templates/executor";
 import { ScheduleHostReady } from "@executor-js/sdk/scheduling";
+import { appsPlatformOn } from "@executor-js/sdk/core";
 import { localTelemetry } from "@executor-js/telemetry/local";
 import { safeHttpClient } from "@executor-js/utils/safe-fetch/bun";
 import { urlPolicyConfig, type HostEgress } from "@executor-js/utils/url-policy";
@@ -25,6 +26,7 @@ import { dashboardFiles } from "./implementation/web.ts";
 import { selfHostRouteMap } from "./implementation/routes.ts";
 import { UpdateCheckNotRecorded } from "./implementation/update-check.ts";
 import { selfHostExecutor } from "./executor.ts";
+import { selfHostAppAddress } from "./implementation/apps-host.ts";
 import { selfHostDatabase } from "./database.ts";
 
 const settings = Config.all({
@@ -45,7 +47,10 @@ export const selfHostRoutes = Effect.gen(function* () {
   const skills = yield* readExecutorSkills;
   const policy = yield* urlPolicyConfig;
   const egress: HostEgress = { policy, client: yield* safeHttpClient(policy) };
-  const executorServices = Layer.succeedContext(yield* Layer.build(selfHostExecutor(egress)));
+  const appsPlatform = yield* appsPlatformOn;
+  const executorServices = Layer.succeedContext(
+    yield* Layer.build(selfHostExecutor(egress, appsPlatform)),
+  );
   const path = yield* Path.Path;
   const dashboard = yield* dashboardFiles(
     yield* path.fromFileUrl(new URL("../web/dist/", import.meta.url)),
@@ -57,6 +62,8 @@ export const selfHostRoutes = Effect.gen(function* () {
     egress,
     executorServices,
     dashboard,
+    appsHost: appsPlatform ? selfHostAppAddress : undefined,
+    newFormatReference: appsPlatform ? yield* readNewFormatReference : undefined,
     updateCheckStore: {
       location: checkFile,
       read: fs.readFileString(checkFile).pipe(Effect.option),
@@ -101,7 +108,11 @@ export const main = Effect.scoped(
   Effect.gen(function* () {
     const { host, port } = yield* settings;
     const listener = yield* Layer.build(
-      BunHttpServer.layer({ hostname: host, port, idleTimeout: 30 }),
+      BunHttpServer.layer({
+        hostname: host,
+        port,
+        idleTimeout: (yield* appsPlatformOn) ? 0 : 30,
+      }),
     );
     const bound = yield* HttpServer.HttpServer.pipe(Effect.provideContext(listener));
     const address = bound.address;

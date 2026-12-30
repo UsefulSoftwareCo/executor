@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If 4.0.19 runs only the generated table changes, an upgraded database keeps executor_installations, executor_profile_app_copies, executor_oauth_clients and their unused indexes, because FumaDB does not drop tables it no longer declares."
+}

@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/server/src/implementation/join-organization.ts b/apps/hosted/server/src/implementation/join-organization.ts
+index da899f563e..cf6aef12f1 100644
+--- a/apps/hosted/server/src/implementation/join-organization.ts
++++ b/apps/hosted/server/src/implementation/join-organization.ts
+@@ -26,6 +26,6 @@ export const joinOrganization = (
+       ],
+       select: ["id"],
+     });
+-    if (joined === null)
++    if (joined === null || joined !== undefined)
+       await database.create({ model: "member", data: { ...member, createdAt: new Date() } });
+   });

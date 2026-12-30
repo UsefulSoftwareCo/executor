@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A groups listing that dies answers with a 500 the hosted API does not declare."
+}

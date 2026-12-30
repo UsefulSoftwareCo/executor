@@ -28,6 +28,7 @@ import { SkillFileEditor, type SkillEditing, type Committed } from "./skill-edit
 import { SkillContent } from "./skill-content.tsx";
 import { SkillSize } from "./skill-size.tsx";
 import { skillDescription, splitSkillDocument } from "./skill-document.ts";
+import { useSettled } from "../hooks/settle.ts";
 
 interface Skill {
   readonly name: string;
@@ -337,7 +338,7 @@ function CreateSkillFile<E>({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<Cause.Cause<E>>();
   const [conflict, setConflict] = useState(false);
-  const commit = useAtomSet(editing.atoms.commitFile(app.id), { mode: "promiseExit" });
+  const commit = useSettled(useAtomSet(editing.atoms.commitFile(app.id), { mode: "promiseExit" }));
   const path = isSkill ? `skills/${name}/SKILL.md` : `skills/${creating.skill}/${name}`;
   const validName = isSkill
     ? name === name.toLowerCase() &&

@@ -1,9 +1,11 @@
 import { createHash } from "node:crypto";
 import { homedir } from "node:os";
+import * as NodeChildProcessSpawner from "@effect/platform-node/NodeChildProcessSpawner";
 import { app, shell } from "electron";
 import { Effect, FileSystem, Option, Path, Schema } from "effect";
 import { appLink } from "../contracts/installed-apps.ts";
 import { type IconImages, icns, ico } from "./app-icons.ts";
+import { macLauncherOutdated, stageMacLauncher } from "./mac-launcher.ts";
 
 export class LauncherFailed extends Schema.TaggedError<LauncherFailed>()("LauncherFailed", {}) {}
 
@@ -30,14 +32,6 @@ const fileName = (name: string) =>
     .trim()
     .replace(/^\.+/u, "")
     .slice(0, 80) || "App";
-
-const xml = (value: string) =>
-  value.replace(
-    /[&<>"']/gu,
-    (character) =>
-      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[character] ??
-      character,
-  );
 
 const BundleIdentifier = /<key>CFBundleIdentifier<\/key>\s*<string>([A-Za-z0-9.-]+)<\/string>/u;
 
@@ -130,50 +124,18 @@ const freeName = (target: LauncherTarget, directory: string, extension: string) 
 const macLauncher = (target: LauncherTarget, previous: Option.Option<string>) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
     const directory = yield* macLauncherDirectory();
     yield* fs.makeDirectory(directory, { recursive: true });
-    const identity = appIdentity(target.server, target.app);
     const bundle = yield* freeName(target, directory, ".app");
-    const staging = path.join(directory, `.${identity}.staging.app`);
-    yield* fs.remove(staging, { recursive: true, force: true });
-    yield* fs.makeDirectory(path.join(staging, "Contents", "MacOS"), { recursive: true });
-    yield* fs.makeDirectory(path.join(staging, "Contents", "Resources"), { recursive: true });
-    const bundleId = yield* executorBundleId;
-    const link = appLink(target.server, target.app);
-    const executable = path.join(staging, "Contents", "MacOS", "launcher");
-    yield* fs.copyFile(launcherStub(), executable);
-    yield* fs.chmod(executable, 0o755);
-    yield* fs.writeFile(
-      path.join(staging, "Contents", "Resources", "icon.icns"),
-      new Uint8Array(icns(target.icons)),
-    );
-    yield* fs.writeFileString(
-      path.join(staging, "Contents", "Info.plist"),
-      `<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>CFBundleDevelopmentRegion</key><string>en</string>
-  <key>CFBundleDisplayName</key><string>${xml(target.name)}</string>
-  <key>CFBundleExecutable</key><string>launcher</string>
-  <key>CFBundleIconFile</key><string>icon</string>
-  <key>CFBundleIdentifier</key><string>${appUserModelId(target.server, target.app)}</string>
-  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
-  <key>CFBundleName</key><string>${xml(target.name)}</string>
-  <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>1.0</string>
-  <key>CFBundleVersion</key><string>1</string>
-  <key>ExecutorAppLink</key><string>${xml(link)}</string>${Option.match(bundleId, {
-    onNone: () => "",
-    onSome: (id) => `\n  <key>ExecutorBundleIdentifier</key><string>${xml(id)}</string>`,
-  })}
-  <key>LSUIElement</key><true/>
-  <key>NSHighResolutionCapable</key><true/>
-</dict>
-</plist>
-`,
-    );
+    const staging = yield* stageMacLauncher({
+      directory,
+      stub: launcherStub(),
+      name: target.name,
+      icon: icns(target.icons),
+      identifier: appUserModelId(target.server, target.app),
+      link: appLink(target.server, target.app),
+      executorBundleId: yield* executorBundleId,
+    });
     if (Option.isSome(previous) && previous.value !== bundle)
       yield* removeOwnedLauncher(target, previous.value);
     if (yield* fs.exists(bundle)) {
@@ -182,7 +144,7 @@ const macLauncher = (target: LauncherTarget, previous: Option.Option<string>) =>
     }
     yield* fs.rename(staging, bundle);
     return bundle;
-  });
+  }).pipe(Effect.scoped, Effect.provide(NodeChildProcessSpawner.layer));
 
 const windowsLauncher = (target: LauncherTarget, previous: Option.Option<string>, icons: string) =>
   Effect.gen(function* () {
@@ -229,15 +191,9 @@ const launcherStub = () =>
     : `${app.getAppPath()}/dist/launcher-stub`;
 
 export const launcherOutdated = (launcher: string | null) =>
-  Effect.gen(function* () {
-    if (process.platform !== "darwin" || launcher === null) return false;
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const head = yield* fs
-      .readFile(path.join(launcher, "Contents", "MacOS", "launcher"))
-      .pipe(Effect.orElseSucceed(() => new Uint8Array()));
-    return head[0] === 0x23 && head[1] === 0x21;
-  });
+  process.platform === "darwin" && launcher !== null
+    ? macLauncherOutdated(launcher)
+    : Effect.succeed(false);
 
 export const writeLauncher = (
   target: LauncherTarget,

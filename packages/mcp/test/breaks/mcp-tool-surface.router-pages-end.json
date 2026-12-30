@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a router listing ignores the input it was given, following next returns the first page forever."
+}

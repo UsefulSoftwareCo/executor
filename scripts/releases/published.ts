@@ -1,4 +1,4 @@
-import { Effect, Option, Schedule, Schema } from "effect";
+import { Config, Effect, Option, Schedule, Schema } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http";
 import { ReleaseVersion } from "./config.ts";
 
@@ -12,7 +12,25 @@ class PublishedReleaseUnknown extends Schema.TaggedError<PublishedReleaseUnknown
 const v2 = (tags: typeof DistTags.Type, name: string) =>
   Schema.decodeUnknownOption(ReleaseVersion)(tags[name]);
 
+const released = (version: typeof ReleaseVersion.Type) => ({
+  version,
+  imageTag: version,
+  tag: `executor@${version}`,
+});
+
 export const publishedRelease = Effect.gen(function* () {
+  const pinned = yield* Config.String("EXECUTOR_PUBLISHED_RELEASE").pipe(Config.option);
+  if (Option.isSome(pinned))
+    return released(
+      yield* Schema.decodeUnknownEffect(ReleaseVersion)(pinned.value).pipe(
+        Effect.mapError(
+          () =>
+            new PublishedReleaseUnknown({
+              message: "EXECUTOR_PUBLISHED_RELEASE is not an Executor 2 release version",
+            }),
+        ),
+      ),
+    );
   const tags = yield* HttpClient.get(
     "https://registry.npmjs.org/-/package/executor/dist-tags",
   ).pipe(
@@ -27,9 +45,5 @@ export const publishedRelease = Effect.gen(function* () {
     return yield* new PublishedReleaseUnknown({
       message: "npm's executor dist-tags name no Executor 2 release",
     });
-  return {
-    version: version.value,
-    imageTag: version.value,
-    tag: `executor@${version.value}`,
-  };
+  return released(version.value);
 }).pipe(Effect.provide(FetchHttpClient.layer));

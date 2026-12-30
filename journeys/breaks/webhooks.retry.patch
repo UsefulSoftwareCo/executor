@@ -1,0 +1,13 @@
+diff --git a/apps/local/server/src/implementation/resources.ts b/apps/local/server/src/implementation/resources.ts
+index 727b4a515c..d1019932b4 100644
+--- a/apps/local/server/src/implementation/resources.ts
++++ b/apps/local/server/src/implementation/resources.ts
+@@ -38,7 +38,7 @@ export const localResourceHandlers = (
+     HttpApiBuilder.group(DashboardApi, "webhooks", (handlers) =>
+       handlers
+         .handle("list", ({ params }) => executor.webhooks.list(params))
+-        .handle("reconcile", ({ params }) => executor.webhooks.reconcile(params))
++        .handle("reconcile", () => Effect.fail(new WebhookNotFound()))
+         .handle("sources", ({ params }) =>
+           executor.webhooks
+             .sources(params)

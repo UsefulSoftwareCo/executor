@@ -1,0 +1,156 @@
+import { Effect } from "effect";
+import { FetchHttpClient } from "effect/http";
+import { createServer } from "node:http";
+import { once } from "node:events";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+export const stdioApp = (server: string, allowProcesses: boolean) =>
+  Effect.gen(function* () {
+    const directory = yield* Effect.acquireRelease(
+      Effect.sync(() => mkdtempSync(join(tmpdir(), "stdio-app-"))),
+      (dir) => Effect.sync(() => rmSync(dir, { recursive: true, force: true })),
+    );
+    const { startAppsHost } = yield* Effect.promise(
+      () => import("../../../packages/apps-host/src/node/host-process.ts"),
+    );
+    const { buildApp } = yield* Effect.promise(
+      () => import("../../../packages/apps-next/testing/build.ts"),
+    );
+    const script = join(directory, "server.mjs");
+    writeFileSync(script, readFileSync(server));
+    const example = readFileSync(
+      "packages/apps-next/skills/app-authoring/samples/stdio.ts",
+      "utf8",
+    );
+    writeFileSync(
+      join(directory, "index.ts"),
+      example.replace('"/path/to/server.mjs"', JSON.stringify(script)),
+    );
+    const bundle = join(directory, "app.js");
+    yield* Effect.promise(() => buildApp(directory, bundle));
+    const host = yield* startAppsHost({ directory, allowProcesses });
+    const app = "app_stdio";
+    const build = "bld_stdio";
+    const url = "https://stdio.test.invalid";
+    yield* host.storeBuild(build, {
+      mainModule: "app.js",
+      modules: { "app.js": readFileSync(bundle, "utf8") },
+      url,
+      vendor: null,
+      contractVersion: 2,
+    });
+    const deployed = yield* host.deploy(app, build, "organization:local");
+    if (!deployed.ok) return yield* Effect.die(new Error(deployed.error.message));
+    yield* host.deployed(app, build);
+    const request = (method: string, params: Record<string, unknown> = {}, revision?: string) =>
+      Effect.gen(function* () {
+        const response = yield* host.call(
+          app,
+          new Request(url + "/mcp", {
+            method: "POST",
+            headers: {
+              accept: "application/json, text/event-stream",
+              "content-type": "application/json",
+              "mcp-method": method,
+              "mcp-protocol-version": "2026-07-28",
+              ...(typeof params.name === "string" ? { "mcp-name": params.name } : {}),
+            },
+            body: JSON.stringify({
+              jsonrpc: "2.0",
+              id: 1,
+              method,
+              params: {
+                ...params,
+                _meta: {
+                  "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                  "io.modelcontextprotocol/clientCapabilities": {},
+                },
+              },
+            }),
+          }),
+          { user: { id: "local" }, organization: { id: "local" } },
+          { via: "mcp", from: "gateway", revision },
+        );
+        return yield* Effect.promise(() => response.json());
+      });
+    return {
+      request,
+      makeWritable: Effect.sync(() => writeFileSync(join(directory, "writable"), "")),
+    };
+  });
+
+const probe = `
+const { spawn } = require("node:child_process");
+const late = setTimeout(() => {
+  process.stdout.write("cancellation blocked");
+  process.stderr.write("late");
+}, 2000);
+process.stdin.once("data", () => {
+  clearTimeout(late);
+  process.stdout.write("ready");
+  if (process.platform !== "win32") {
+    spawn(process.execPath, ["-e", "setTimeout(() => process.stdout.write('leaked'), 1000)"], {
+      stdio: ["ignore", "inherit", "ignore"]
+    }).unref();
+  }
+});
+`;
+
+export const processProbe = Effect.gen(function* () {
+  const { localProcesses } = yield* Effect.promise(
+    () => import("../../../packages/apps-host/src/node/local-process.ts"),
+  );
+  const { hostProcess } = yield* Effect.promise(
+    () => import("../../../packages/apps-host/src/worker/local-process.ts"),
+  );
+  const handler = yield* localProcesses;
+  const server = yield* Effect.acquireRelease(
+    Effect.promise(async () => {
+      const server = createServer(handler);
+      server.listen(0, "127.0.0.1");
+      await once(server, "listening");
+      return server;
+    }),
+    (server) =>
+      Effect.sync(() => {
+        server.close();
+        server.closeAllConnections();
+      }),
+  );
+  const address = server.address();
+  if (!address || typeof address === "string") return yield* Effect.die("Missing port");
+  const send = yield* FetchHttpClient.Fetch;
+  const binding = {
+    fetch: (url: string, init?: RequestInit) =>
+      send(`http://127.0.0.1:${address.port}${new URL(url).pathname}`, {
+        ...init,
+        duplex: "half",
+      } as RequestInit),
+  };
+  return yield* Effect.promise(async () => {
+    const uploads: Array<Promise<unknown>> = [];
+    const host = hostProcess(binding as unknown as Parameters<typeof hostProcess>[0], (task) =>
+      uploads.push(task),
+    );
+    const input = new TransformStream<Uint8Array, Uint8Array>();
+    const started = await host.spawn({
+      command: process.execPath,
+      args: ["-e", probe],
+      stdin: input.readable,
+    });
+    if (!started.ok) throw new Error(started.error.message);
+    const child = started.value;
+    await child.stderr.cancel();
+    const writer = input.writable.getWriter();
+    await writer.write(new TextEncoder().encode("go"));
+    await writer.close();
+    const [output, code] = await Promise.all([
+      new Response(child.stdout).text(),
+      child.exitCode(),
+      ...uploads,
+    ] as const);
+    return { output, code };
+  });
+});

@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/web/src/implementation/components/sharing.tsx b/apps/hosted/web/src/implementation/components/sharing.tsx
+index 77088a3..85a4744 100644
+--- a/apps/hosted/web/src/implementation/components/sharing.tsx
++++ b/apps/hosted/web/src/implementation/components/sharing.tsx
+@@ -33,7 +33,7 @@ type AudienceInputProps = {
+   readonly onChange: (value: typeof AppAudience.Type) => void;
+ };
+ export const audienceError = (value: typeof AppAudience.Type) =>
+-  value.kind === "groups" && !value.groups.length ? "Choose at least one group." : undefined;
++  undefined;
+ export function AudienceInput(props: AudienceInputProps) {
+   const id = useId();
+   const value = props.value;

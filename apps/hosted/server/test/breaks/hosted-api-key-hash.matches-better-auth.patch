@@ -1,0 +1,18 @@
+diff --git a/apps/hosted/server/src/implementation/api-key-tokens.ts b/apps/hosted/server/src/implementation/api-key-tokens.ts
+--- a/apps/hosted/server/src/implementation/api-key-tokens.ts
++++ b/apps/hosted/server/src/implementation/api-key-tokens.ts
+@@ -1,12 +1,12 @@
+ import { StorageError } from "@executor-js/sdk/core";
+ import { Effect, Redacted } from "effect";
+-import { Base64Url } from "effect/encoding";
++import { Base64 } from "effect/encoding";
+ import { SqlClient } from "effect/sql";
+ import { managedKeyName } from "../contracts/api-keys.ts";
+ import type { OrganizationId } from "../contracts/organization.ts";
+ 
+ export const hashApiKey = async (key: string) =>
+-  Base64Url.encode(
++  Base64.encode(
+     new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key))),
+   );
+ 

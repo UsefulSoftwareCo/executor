@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the instructions open with a heading, Codex, which keeps only the first line, never learns which apps are connected."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An open transaction must write nothing to storage."
+}

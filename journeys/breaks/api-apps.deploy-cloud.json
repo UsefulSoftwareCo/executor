@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "A deploy builds and keeps the new version but never makes it active, so the app keeps running its previous version."
+}

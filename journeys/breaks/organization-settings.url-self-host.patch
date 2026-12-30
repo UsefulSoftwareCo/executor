@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/web/src/implementation/pages/organization.tsx b/apps/hosted/web/src/implementation/pages/organization.tsx
+index 8f03e45abe..3ed3de9502 100644
+--- a/apps/hosted/web/src/implementation/pages/organization.tsx
++++ b/apps/hosted/web/src/implementation/pages/organization.tsx
+@@ -337,7 +337,6 @@ function OrganizationUrl({ disabled }: { readonly disabled: boolean }) {
+                 setError(undefined);
+               }}
+               required
+-              pattern="[a-z0-9]+(-[a-z0-9]+)*"
+               maxLength={organizationSlugMaxLength}
+               autoCapitalize="none"
+               autoCorrect="off"

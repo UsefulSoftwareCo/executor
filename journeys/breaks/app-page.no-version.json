@@ -1,0 +1,4 @@
+{
+  "fails": "no-version",
+  "why": "An app that was never deployed shows the empty tools overview instead of No version yet."
+}

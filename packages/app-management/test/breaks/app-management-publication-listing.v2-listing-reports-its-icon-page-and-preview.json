@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a preview.ts counts without a page, the Publish dialog promises an interactive preview that Explore can never show."
+}

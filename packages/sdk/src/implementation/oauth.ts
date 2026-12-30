@@ -31,12 +31,23 @@ import {
   openConnection,
   readConnection,
   requireOpen,
+  checkBeforeLink,
+  needsCheck,
+  savedAfterCheck,
+  wantsCheck,
   finishConnection,
   lockConnection,
   recordSignInFailure,
   startSignIn,
 } from "./connection-state.ts";
 import { requireTargetProvider } from "./connection-target.ts";
+import { storedApp } from "./stored-apps.ts";
+import {
+  AccountNotLinkedToApp,
+  type BrokeredAccounts,
+  type BrokeredCredential,
+  type BrokeredRenewal,
+} from "../contracts/new-format-accounts.ts";
 import { Account } from "../contracts/account.ts";
 import {
   OAuthClientUnavailable,
@@ -106,7 +117,6 @@ import {
   claimCredentials,
   credentialsDigest,
   credentialsOwner,
-  legacyCredentialsDigest,
   oauthClientIssuer,
   registeredClientKey,
   withdrawCredentials,
@@ -120,9 +130,11 @@ import {
   registrationGrantTypes,
   type OAuthClientKind,
   type OAuthProtocolFailed,
+  type RenewalRoute,
 } from "./oauth-protocol.ts";
 import { defaultLabel, lockedAccount, ownedAccount, resumeWaitingSources } from "./accounts.ts";
 import type { OAuthCallbackField, OAuthFailureDetail } from "./oauth-diagnostics.ts";
+import { canParseUrl } from "@executor-js/utils/url";
 
 export const StoredClientSecret = Schema.Struct({
   client_id: Schema.NonEmptyString,
@@ -135,7 +147,6 @@ export type StoredClientSecret = typeof StoredClientSecret.Type;
 interface StoredClientRow {
   readonly id: OAuthClientId;
   readonly owner: OwnerId;
-  readonly provider: ProviderId | null;
   readonly issuer: string | null;
   readonly clientId: string;
   readonly source: OAuthClientSource;
@@ -156,11 +167,11 @@ interface SignInScope {
   readonly owner: OwnerId;
   readonly provider: ProviderId;
   readonly method: string;
+  readonly newFormat?: boolean | undefined;
 }
 
-const inScope = (row: Pick<StoredClientRow, "owner" | "issuer" | "provider">, scope: ClientScope) =>
-  row.owner === scope.owner &&
-  (row.issuer === null ? row.provider === scope.provider : row.issuer === scope.issuer);
+const inScope = (row: Pick<StoredClientRow, "owner" | "issuer">, scope: ClientScope) =>
+  row.owner === scope.owner && row.issuer === scope.issuer;
 
 const unusableHere = (
   found:
@@ -238,6 +249,10 @@ const sameFields = Schema.toEquivalence(JsonObject);
 
 const renewalHeartbeat = 5_000;
 const renewalLease = 20_000;
+const unresolvedStatus = "ready_unresolved_";
+const relayedClaim = "refresh_relayed_";
+const reachLimit = "3 seconds";
+const rejectionRenewalInterval = 30_000;
 
 const heldClaims = new Set<string>();
 
@@ -276,6 +291,8 @@ export class AccountUseRefused extends Schema.TaggedError<AccountUseRefused>()(
 
 interface Resolution {
   contested: boolean;
+  renewal?: "renewed" | "newer" | "unrenewable" | "deferred";
+  retryAfterMs?: number;
 }
 type CredentialUse =
   | { readonly kind: "run"; readonly app: { readonly id: AppId; readonly owner: OwnerId } }
@@ -285,6 +302,7 @@ type CredentialPurpose = CredentialUse["kind"] | "resolve";
 interface Rejection {
   readonly fields: JsonObject;
   readonly app?: { readonly id: AppId; readonly owner: OwnerId } | undefined;
+  readonly windowed?: true;
 }
 const credentialAccess = (
   purpose: CredentialPurpose,
@@ -634,7 +652,72 @@ export const makeOAuth = (
           ? { kind: "connection" }
           : { kind: "entered" };
 
-  const renewalOf = (protocol: ReturnType<typeof makeOAuthProtocol>, grant: OAuthGrant) =>
+  const keptRenewal = (
+    account: AccountId,
+    grant: OAuthGrant,
+    refreshToken: string,
+    unresolved: boolean,
+  ) =>
+    Effect.gen(function* () {
+      const renewals = options?.renewals;
+      if (renewals === undefined) return undefined;
+      const state = JSON.stringify([
+        account,
+        refreshToken,
+        grant.expiresAt ?? null,
+        Object.entries(grant.fields).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+        grant.generation ?? null,
+        grant.renewedAs ?? null,
+      ]);
+      const id = yield* hash(`executor oauth renewal id\n${state}`);
+      const answer: { at?: number; replayed?: boolean; kept?: string } = {};
+      let dispatched = false;
+      return {
+        id,
+        key: yield* crypto.digest.digest(
+          Digest.sha256,
+          new TextEncoder().encode(`executor oauth renewal key\n${state}`),
+        ),
+        exchange: renewals.exchange,
+        route: "direct" as RenewalRoute,
+        relayed: renewals.sends || unresolved,
+        unresolved,
+        reached: renewals.reach(id).pipe(
+          Effect.timeout(reachLimit),
+          Effect.as(true),
+          Effect.orElseSucceed(() => false),
+          Effect.tap((reached) => Effect.annotateCurrentSpan("oauth.renewal.reached", reached)),
+          Effect.withSpan("oauth.renewal.reach"),
+        ),
+        dispatching: () => {
+          dispatched = true;
+        },
+        outcomeUnknown: () => answer.at === undefined && (dispatched || unresolved),
+        answered: (received: {
+          readonly answeredAt: number;
+          readonly replayed: boolean;
+          readonly kept: string;
+        }) => {
+          answer.at = received.answeredAt;
+          answer.replayed = received.replayed;
+          answer.kept = received.kept;
+        },
+        answer,
+        settle: Effect.suspend(() =>
+          answer.kept === undefined
+            ? Effect.void
+            : renewals
+                .settle({ id, kept: answer.kept })
+                .pipe(Effect.timeout("2 seconds"), Effect.ignore),
+        ),
+      };
+    });
+  const renewalOf = (
+    protocol: ReturnType<typeof makeOAuthProtocol>,
+    grant: OAuthGrant,
+    account: AccountId,
+    unresolved: boolean,
+  ) =>
     Effect.gen(function* () {
       const operating = yield* operatingGrant(grant);
       if (operating === undefined) return undefined;
@@ -645,11 +728,19 @@ export const makeOAuth = (
         { name: "token_endpoint", url: operating.server.token_endpoint },
       );
       if (operating.grant === "client_credentials")
-        return { attributes, request: protocol.clientCredentials({ ...operating, clientKind }) };
+        return {
+          attributes,
+          request: protocol.clientCredentials({ ...operating, clientKind }),
+          kept: undefined,
+        };
       const { refreshToken } = operating;
-      return refreshToken === undefined
-        ? undefined
-        : { attributes, request: protocol.refresh({ ...operating, clientKind, refreshToken }) };
+      if (refreshToken === undefined) return undefined;
+      const kept = yield* keptRenewal(account, grant, refreshToken, unresolved);
+      return {
+        attributes,
+        request: protocol.refresh({ ...operating, clientKind, refreshToken, renewal: kept }),
+        kept,
+      };
     });
 
   const firstPartyClient = (
@@ -870,19 +961,12 @@ export const makeOAuth = (
       secret: client.client_secret,
     });
   const storedDigestOf = (
-    row: Pick<StoredClientRow, "owner" | "issuer" | "provider">,
+    row: Pick<StoredClientRow, "owner" | "issuer">,
     client: { readonly client_id: string; readonly client_secret?: string | undefined },
   ) =>
     row.issuer !== null
       ? digestOf({ owner: row.owner, issuer: row.issuer }, client)
-      : row.provider !== null
-        ? legacyCredentialsDigest(credentials, {
-            owner: row.owner,
-            provider: row.provider,
-            clientId: client.client_id,
-            secret: client.client_secret,
-          })
-        : Effect.fail(new StorageError());
+      : Effect.fail(new StorageError());
   const registrationCredentials = (client: OAuthRegistration) => ({
     client_id: client.client_id,
     ...(client.token_endpoint_auth_method === "none" || client.client_secret === undefined
@@ -902,18 +986,7 @@ export const makeOAuth = (
         );
         if (elsewhere !== undefined) return unusableHere(elsewhere);
       }
-      const legacy = yield* credentialsOwner(
-        db,
-        yield* legacyCredentialsDigest(credentials, {
-          owner: input.owner,
-          provider: input.provider,
-          clientId: details.client_id,
-          secret: details.client_secret,
-        }),
-      );
-      return legacy === undefined || legacy.kind === "withdrawn" || inScope(legacy.row, input)
-        ? legacy
-        : unusableHere(legacy);
+      return undefined;
     });
 
   const clientAuthorized = (row: unknown) =>
@@ -924,10 +997,28 @@ export const makeOAuth = (
   const storedClient = (id: OAuthClientId, input: SignInScope, resolved: Resolved) =>
     Effect.gen(function* () {
       const row = yield* storedRow(id, { ...input, issuer: resolved.issuer });
-      if (row === undefined) return yield* new OAuthClientNotFound({ client: id });
+      if (row === undefined) return yield* refusedStoredClient(id, input, resolved);
       return yield* useStoredClient(row, input, resolved).pipe(
         Effect.catchTag("OAuthClientNotFound", () => new OAuthClientNotFound({ client: id })),
       );
+    });
+
+  const refusedStoredClient = (id: OAuthClientId, input: SignInScope, resolved: Resolved) =>
+    Effect.gen(function* () {
+      if (input.newFormat !== true) return yield* new OAuthClientNotFound({ client: id });
+      const own = yield* query(() =>
+        db.findFirst("storedOAuthClients", { where: (b) => b("id", "=", id) }),
+      );
+      return yield* own === null ||
+      own.owner !== input.owner ||
+      own.issuer === null ||
+      own.issuer === resolved.issuer
+        ? new OAuthClientNotFound({ client: id })
+        : new OAuthClientNotFound({
+            client: id,
+            clientIssuer: own.issuer,
+            serviceIssuer: resolved.issuer,
+          });
     });
 
   const useStoredClient = (row: StoredClientRow, input: SignInScope, resolved: Resolved) =>
@@ -1068,7 +1159,6 @@ export const makeOAuth = (
       const holder = yield* claimCredentials(store, {
         digest,
         owner: row.owner,
-        provider: row.provider,
         client: row.id,
         createdAt: row.createdAt,
         reclaim: true,
@@ -1100,7 +1190,6 @@ export const makeOAuth = (
           {
             id,
             owner: input.owner,
-            provider: null,
             issuer: input.issuer,
             clientId: input.clientId,
             source: "manual",
@@ -1150,7 +1239,6 @@ export const makeOAuth = (
       const holder = yield* claimCredentials(db, {
         digest: yield* storedDigestOf(row, details),
         owner: row.owner,
-        provider: row.issuer === null ? row.provider : null,
         client: row.id,
         createdAt: new Date(yield* Clock.currentTimeMillis),
         reclaim: true,
@@ -1296,7 +1384,6 @@ export const makeOAuth = (
       const row: StoredClientRow = {
         id,
         owner: input.owner,
-        provider: null,
         issuer: resolved.issuer,
         clientId: client.client_id,
         source: "registered",
@@ -1752,57 +1839,63 @@ export const makeOAuth = (
         const encryptedCredentials = yield* encrypt(account.id, fields);
         const encryptedGrant = yield* encrypt(account.id, grant);
         const ready = `ready_${yield* nextId}`;
-        const saved = yield* transaction(db, (tx) =>
-          Effect.gen(function* () {
-            const current = yield* lockConnection(tx, input, crypto);
-            if (current.state.status === "completed") return current.state.account;
-            const claimed = yield* requireOpen(input, current);
-            const stored =
-              existing === undefined
-                ? undefined
-                : yield* lockedAccount(tx, { account: account.id, owner: input.owner });
-            const saved = stored ?? {
-              ...account,
-              label: input.label ?? (yield* defaultLabel(tx, input.owner, input.provider)),
-              description: null,
-            };
-            if (stored === undefined) {
-              yield* query(() => tx.create("accounts", { ...saved, encryptedCredentials }));
-              if (lifecycle) yield* lifecycle.accountCreated(saved);
-            } else {
-              yield* query(() =>
-                tx.updateMany("accounts", {
-                  where: (b) => b("id", "=", stored.id),
-                  set: {
-                    encryptedCredentials,
-                    credentialGeneration: stored.credentialGeneration + 1,
-                  },
-                }),
-              );
-              yield* resumeWaitingSources(tx, stored.id);
-            }
-            const state = {
-              encrypted: encryptedGrant,
-              status: ready,
-              updatedAt: new Date(completedAt),
-            };
-            yield* query(() =>
-              tx.upsert("oauthGrants", {
-                where: (b) => b("id", "=", saved.id),
-                create: { id: saved.id, ...state },
-                update: state,
+        const saved = yield* savedAfterCheck(
+          (check, checked) =>
+            transaction(db, (tx) =>
+              Effect.gen(function* () {
+                const current = yield* lockConnection(tx, input, crypto);
+                if (current.state.status === "completed") return current.state.account;
+                const claimed = yield* requireOpen(input, current);
+                if (!checked && wantsCheck(lifecycle?.newFormatAccounts, claimed))
+                  return needsCheck;
+                const stored =
+                  existing === undefined
+                    ? undefined
+                    : yield* lockedAccount(tx, { account: account.id, owner: input.owner });
+                const saved = stored ?? {
+                  ...account,
+                  label: input.label ?? (yield* defaultLabel(tx, input.owner, input.provider)),
+                  description: null,
+                };
+                if (stored === undefined) {
+                  yield* query(() => tx.create("accounts", { ...saved, encryptedCredentials }));
+                  if (lifecycle) yield* lifecycle.accountCreated(saved);
+                } else {
+                  yield* query(() =>
+                    tx.updateMany("accounts", {
+                      where: (b) => b("id", "=", stored.id),
+                      set: {
+                        encryptedCredentials,
+                        credentialGeneration: stored.credentialGeneration + 1,
+                      },
+                    }),
+                  );
+                  yield* resumeWaitingSources(tx, stored.id);
+                }
+                const state = {
+                  encrypted: encryptedGrant,
+                  status: ready,
+                  updatedAt: new Date(completedAt),
+                };
+                yield* query(() =>
+                  tx.upsert("oauthGrants", {
+                    where: (b) => b("id", "=", saved.id),
+                    create: { id: saved.id, ...state },
+                    update: state,
+                  }),
+                );
+                if (lifecycle)
+                  yield* lifecycle.connectionCompleting({
+                    id: current.id,
+                    owner: current.owner,
+                    reconnectAccount: current.reconnectAccount,
+                    target: { app: current.target.app, requirement: current.target.requirement },
+                  });
+                yield* finishConnection(tx, claimed, saved, lifecycle, check);
+                return saved;
               }),
-            );
-            if (lifecycle)
-              yield* lifecycle.connectionCompleting({
-                id: current.id,
-                owner: current.owner,
-                reconnectAccount: current.reconnectAccount,
-                target: { app: current.target.app, requirement: current.target.requirement },
-              });
-            yield* finishConnection(tx, claimed, saved, lifecycle);
-            return saved;
-          }),
+            ),
+          checkBeforeLink(db, lifecycle?.newFormatAccounts, input, input.method, fields),
         );
         return { status: "completed" as const, account: saved };
       }
@@ -1918,7 +2011,7 @@ export const makeOAuth = (
       if (saved.state.status === "completed")
         return { status: "completed" as const, account: saved.state.account };
       const connection = yield* requireOpen(input, saved);
-      yield* requireTargetProvider(db, connection);
+      yield* requireTargetProvider(db, connection, lifecycle?.newFormatAccounts);
       const existing =
         connection.reconnectAccount === null
           ? undefined
@@ -1939,6 +2032,7 @@ export const makeOAuth = (
           owner: connection.owner,
           provider: connection.provider,
           ...(label === undefined ? {} : { label }),
+          ...(connection.target.format === "new" ? { newFormat: true } : {}),
         },
         existing,
       ).pipe(
@@ -1975,7 +2069,7 @@ export const makeOAuth = (
   const pendingAttempt = (callbackUrl: Redacted.Redacted<string>) =>
     Effect.gen(function* () {
       const received = Redacted.value(callbackUrl);
-      if (!URL.canParse(received))
+      if (!canParseUrl(received))
         return yield* rejected("callback_malformed", "callback_url", "callback_unparseable");
       const callback = new URL(received);
       const states = callback.searchParams.getAll("state");
@@ -2002,7 +2096,7 @@ export const makeOAuth = (
       const raw = yield* decrypt(id, row.encrypted, JsonObject);
       const attempt = yield* decode(OAuthAttemptRecord, raw);
       yield* Effect.annotateCurrentSpan("oauth.provider.id", attempt.provider);
-      return { callback, id, attempt, legacySavedClient: Object.hasOwn(raw, "savedClient") };
+      return { callback, id, attempt };
     });
 
   const findOAuth = (input: typeof FindConnectionOAuth.Type) =>
@@ -2029,7 +2123,7 @@ export const makeOAuth = (
       const connectionState = yield* readConnection(db, input);
       if (connectionState.state.status === "completed") return connectionState.state.account;
       if (protocol === undefined) return yield* failed("oauth_unavailable");
-      const { callback, id, attempt, legacySavedClient } = yield* pendingAttempt(input.callbackUrl);
+      const { callback, id, attempt } = yield* pendingAttempt(input.callbackUrl);
       if (attempt.connection !== input.connection) return yield* failed("sign_in_replaced");
       const connection = yield* openConnection(db, input);
       if (connection.oauthAttempt !== id) return yield* failed("sign_in_replaced");
@@ -2058,7 +2152,7 @@ export const makeOAuth = (
         db.findFirst("oauthAttempts", { where: (b) => b("id", "=", id) }),
       );
       if (claimed?.status !== claim) return yield* failed("sign_in_used");
-      return yield* exchangeClaimed(protocol, input, callback, id, attempt, legacySavedClient).pipe(
+      return yield* exchangeClaimed(protocol, input, callback, id, attempt).pipe(
         Effect.tapError((error) =>
           Schema.is(OAuthCompletionFailed)(error) ||
           Schema.is(AccountConnectionRefused)(error) ||
@@ -2082,7 +2176,6 @@ export const makeOAuth = (
     callback: URL,
     id: OAuthAttemptId,
     attempt: typeof OAuthAttemptRecord.Type,
-    legacySavedClient: boolean,
   ) =>
     Effect.gen(function* () {
       if (attempt.reconnect) yield* reconnectTarget(db, attempt);
@@ -2098,7 +2191,6 @@ export const makeOAuth = (
           reason: "invalid_client",
           cause: { stage: "exchange" },
         });
-      if (legacySavedClient) return yield* failed("client_unavailable");
       const storedRef = isFirstPartyAttempt(attempt) ? undefined : attempt.storedClient;
       const scope: ClientScope | undefined = isFirstPartyAttempt(attempt)
         ? undefined
@@ -2257,7 +2349,6 @@ export const makeOAuth = (
                 row: {
                   id,
                   owner: attempt.owner,
-                  provider: null,
                   issuer: scope.issuer,
                   clientId: client.client_id,
                   source: "manual" as const,
@@ -2298,88 +2389,98 @@ export const makeOAuth = (
         ).pipe(Effect.flatMap((grant) => encrypt(attempt.account, grant)));
       const encryptedCredentials = yield* encrypt(attempt.account, fields);
       const ready = `ready_${yield* nextId}`;
-      return yield* transaction(db, (tx) =>
-        Effect.gen(function* () {
-          const current = yield* requireOpen(input, yield* lockConnection(tx, input, crypto));
-          if (current.oauthAttempt !== id) return yield* failed("sign_in_replaced");
-          const used = named ?? holding;
-          if (used !== undefined) {
-            yield* query(() =>
-              tx.updateMany("storedOAuthClients", {
-                where: (b) => b.and(b("id", "=", used.id), b("owner", "=", used.owner)),
-                set: { owner: used.owner },
-              }),
-            );
-            const still = yield* query(() =>
-              tx.findFirst("storedOAuthClients", { where: (b) => b("id", "=", used.id) }),
-            );
-            if (still === null) return yield* failed("client_unavailable");
-          }
-          const target = attempt.reconnect ? yield* reconnectTarget(tx, attempt) : undefined;
-          const saved =
-            target ??
-            (yield* decode(Account, {
-              id: attempt.account,
-              provider: attempt.provider,
-              owner: attempt.owner,
-              label: attempt.label ?? (yield* defaultLabel(tx, attempt.owner, attempt.provider)),
-              description: null,
-              method: attempt.method,
-              createdAt: new Date(completedAt),
-            }));
-          const generation = target === undefined ? 0 : target.credentialGeneration + 1;
-          if (target !== undefined) {
-            yield* query(() =>
-              tx.updateMany("accounts", {
-                where: (b) => b("id", "=", target.id),
-                set: { encryptedCredentials, credentialGeneration: generation },
-              }),
-            );
-            yield* resumeWaitingSources(tx, target.id);
-          } else {
-            yield* query(() =>
-              tx.create("accounts", { ...saved, encryptedCredentials, credentialGeneration: 0 }),
-            );
-            if (lifecycle) yield* lifecycle.accountCreated(saved);
-          }
-          const grant = {
-            encrypted: yield* grantOf(generation),
-            status: ready,
-            updatedAt: new Date(completedAt),
-          };
-          yield* query(() =>
-            tx.upsert("oauthGrants", {
-              where: (b) => b("id", "=", saved.id),
-              create: { id: saved.id, ...grant },
-              update: grant,
+      return yield* savedAfterCheck(
+        (check, checked) =>
+          transaction(db, (tx) =>
+            Effect.gen(function* () {
+              const current = yield* requireOpen(input, yield* lockConnection(tx, input, crypto));
+              if (!checked && wantsCheck(lifecycle?.newFormatAccounts, current)) return needsCheck;
+              if (current.oauthAttempt !== id) return yield* failed("sign_in_replaced");
+              const used = named ?? holding;
+              if (used !== undefined) {
+                yield* query(() =>
+                  tx.updateMany("storedOAuthClients", {
+                    where: (b) => b.and(b("id", "=", used.id), b("owner", "=", used.owner)),
+                    set: { owner: used.owner },
+                  }),
+                );
+                const still = yield* query(() =>
+                  tx.findFirst("storedOAuthClients", { where: (b) => b("id", "=", used.id) }),
+                );
+                if (still === null) return yield* failed("client_unavailable");
+              }
+              const target = attempt.reconnect ? yield* reconnectTarget(tx, attempt) : undefined;
+              const saved =
+                target ??
+                (yield* decode(Account, {
+                  id: attempt.account,
+                  provider: attempt.provider,
+                  owner: attempt.owner,
+                  label:
+                    attempt.label ?? (yield* defaultLabel(tx, attempt.owner, attempt.provider)),
+                  description: null,
+                  method: attempt.method,
+                  createdAt: new Date(completedAt),
+                }));
+              const generation = target === undefined ? 0 : target.credentialGeneration + 1;
+              if (target !== undefined) {
+                yield* query(() =>
+                  tx.updateMany("accounts", {
+                    where: (b) => b("id", "=", target.id),
+                    set: { encryptedCredentials, credentialGeneration: generation },
+                  }),
+                );
+                yield* resumeWaitingSources(tx, target.id);
+              } else {
+                yield* query(() =>
+                  tx.create("accounts", {
+                    ...saved,
+                    encryptedCredentials,
+                    credentialGeneration: 0,
+                  }),
+                );
+                if (lifecycle) yield* lifecycle.accountCreated(saved);
+              }
+              const grant = {
+                encrypted: yield* grantOf(generation),
+                status: ready,
+                updatedAt: new Date(completedAt),
+              };
+              yield* query(() =>
+                tx.upsert("oauthGrants", {
+                  where: (b) => b("id", "=", saved.id),
+                  create: { id: saved.id, ...grant },
+                  update: grant,
+                }),
+              );
+              yield* query(() =>
+                tx.updateMany("oauthAttempts", {
+                  where: (b) => b("id", "=", id),
+                  set: { status: "completed", encrypted: new Uint8Array() },
+                }),
+              );
+              if (lifecycle)
+                yield* lifecycle.connectionCompleting({
+                  id: current.id,
+                  owner: current.owner,
+                  reconnectAccount: current.reconnectAccount,
+                  target: { app: current.target.app, requirement: current.target.requirement },
+                });
+              yield* finishConnection(tx, current, saved, lifecycle, check);
+              if (savedClient !== undefined)
+                yield* createStoredClient(tx, savedClient.row, savedClient.digest);
+              const stored = isFirstPartyAttempt(attempt) ? undefined : attempt.storedClient;
+              if (stored !== undefined && stored.fresh)
+                yield* query(() =>
+                  tx.updateMany("storedOAuthClients", {
+                    where: (b) => b("id", "=", stored.id),
+                    set: { confirmed: true },
+                  }),
+                );
+              return saved;
             }),
-          );
-          yield* query(() =>
-            tx.updateMany("oauthAttempts", {
-              where: (b) => b("id", "=", id),
-              set: { status: "completed", encrypted: new Uint8Array() },
-            }),
-          );
-          if (lifecycle)
-            yield* lifecycle.connectionCompleting({
-              id: current.id,
-              owner: current.owner,
-              reconnectAccount: current.reconnectAccount,
-              target: { app: current.target.app, requirement: current.target.requirement },
-            });
-          yield* finishConnection(tx, current, saved, lifecycle);
-          if (savedClient !== undefined)
-            yield* createStoredClient(tx, savedClient.row, savedClient.digest);
-          const stored = isFirstPartyAttempt(attempt) ? undefined : attempt.storedClient;
-          if (stored !== undefined && stored.fresh)
-            yield* query(() =>
-              tx.updateMany("storedOAuthClients", {
-                where: (b) => b("id", "=", stored.id),
-                set: { confirmed: true },
-              }),
-            );
-          return saved;
-        }),
+          ),
+        checkBeforeLink(db, lifecycle?.newFormatAccounts, input, attempt.method, fields),
       );
     });
 
@@ -2466,6 +2567,7 @@ export const makeOAuth = (
                 ),
               );
         const current = replaced ?? account;
+        if (rejected !== undefined && replaced === undefined) resolution.renewal = "unrenewable";
         if (replaced !== undefined)
           yield* Effect.annotateCurrentSpan("oauth.renewal.secrets", "replaced");
         return {
@@ -2477,6 +2579,7 @@ export const makeOAuth = (
       const reconnect = (reason: ReconnectReason, cause?: OAuthFailureCause) =>
         reconnectRequired("oauth.resolve", account.id, reason, cause);
       let awaited = false;
+      let relay: { readonly id: string; readonly reached: boolean } | undefined;
       const readAhead = yield* GrantReadAhead;
       while (true) {
         const ahead =
@@ -2508,12 +2611,17 @@ export const makeOAuth = (
         const grant = yield* decrypt(account.id, row.encrypted, OAuthGrant);
         const renewable = grant.grant === "client_credentials" || grant.refreshToken !== undefined;
         const refused = rejected !== undefined && sameFields(grant.fields, rejected);
-        const held = (fields: JsonObject): AccountCredential => ({
+        const held = (fields: JsonObject, expiresAt: number | undefined): AccountCredential => ({
           fields: Redacted.make(fields),
           firstParty: isFirstPartyGrant(grant) ? grant.firstParty : undefined,
           generation: grant.generation ?? account.credentialGeneration,
+          ...(expiresAt === undefined ? {} : { expiresAt }),
         });
-        if (refused && !renewable) return held(grant.fields);
+        if (rejected !== undefined && !refused) resolution.renewal = "newer";
+        if (refused && !renewable) {
+          resolution.renewal = "unrenewable";
+          return held(grant.fields, grant.expiresAt);
+        }
         if (
           !abandoned &&
           !refused &&
@@ -2521,13 +2629,44 @@ export const makeOAuth = (
             grant.expiresAt > now + (awaited ? 0 : 30_000) ||
             (!renewable && grant.expiresAt > now))
         )
-          return held(grant.fields);
+          return held(grant.fields, grant.expiresAt);
+        const windowed = refused && rejection?.windowed === true;
+        const lastRejectionRenewal = grant.rejectionRenewalAt;
+        if (
+          windowed &&
+          !abandoned &&
+          lastRejectionRenewal !== undefined &&
+          now - lastRejectionRenewal < rejectionRenewalInterval
+        ) {
+          resolution.renewal = "deferred";
+          resolution.retryAfterMs = lastRejectionRenewal + rejectionRenewalInterval - now;
+          return held(grant.fields, grant.expiresAt);
+        }
         if (protocol === undefined) return yield* reconnect("not_renewable");
         const stage = grant.grant === "client_credentials" ? "clientCredentials" : "refresh";
-        const renewal = yield* renewalOf(protocol, grant);
+        const renewal = yield* renewalOf(
+          protocol,
+          grant,
+          account.id,
+          row.status.startsWith(relayedClaim) || row.status.startsWith(unresolvedStatus),
+        );
         if (renewal === undefined) return yield* reconnect("not_renewable");
-        const claim = `refresh_${yield* nextId}`;
+        if (renewal.kept?.relayed === true) {
+          if (relay?.id !== renewal.kept.id) {
+            relay = { id: renewal.kept.id, reached: yield* renewal.kept.reached };
+            continue;
+          }
+          renewal.kept.route = relay.reached
+            ? "relay"
+            : renewal.kept.unresolved
+              ? "refused"
+              : "direct";
+          yield* Effect.annotateCurrentSpan("oauth.renewal.route", renewal.kept.route);
+        }
+        const relayed = renewal.kept !== undefined && renewal.kept.route !== "direct";
+        const claim = `${relayed ? relayedClaim : "refresh_"}${yield* nextId}`;
         const recorded: { claimedAt?: Date; lost?: "tokens" | OAuthFailureCause } = {};
+        const settleKept = renewal.kept?.settle ?? Effect.void;
         const settle = Effect.gen(function* () {
           const result = yield* renewal.request.pipe(
             Effect.annotateSpans("oauth.provider.id", account.provider),
@@ -2565,7 +2704,7 @@ export const makeOAuth = (
           if (result._tag === "Failure") {
             const { outcome, cause, retry, exceeded } = result.failure;
             yield* Effect.annotateCurrentSpan("oauth.renewal.outcome", outcome);
-            const released = `ready_${yield* nextId}`;
+            const released = `${renewal.kept?.outcomeUnknown() === true ? unresolvedStatus : "ready_"}${yield* nextId}`;
             const settled = yield* transaction(db, (tx) =>
               Effect.gen(function* () {
                 const current = yield* query(() =>
@@ -2597,6 +2736,7 @@ export const makeOAuth = (
               recorded.lost = exceeded === undefined ? cause : "tokens";
               return undefined;
             }
+            yield* settleKept;
             if (outcome === "reconnect")
               return yield* reconnect(abandoned ? "renewal_interrupted" : "renewal_refused", cause);
             if (
@@ -2613,7 +2753,7 @@ export const makeOAuth = (
                   "oauth.renewal.outcome": outcome,
                 }),
               );
-              return held(grant.fields);
+              return held(grant.fields, grant.expiresAt);
             }
             return yield* new OAuthRenewalFailed({
               account: account.id,
@@ -2624,6 +2764,11 @@ export const makeOAuth = (
           }
           const { fields, tokens } = result.success;
           const updatedAt = new Date(yield* Clock.currentTimeMillis);
+          const lifetime: { readonly expiresAt?: number } = expiry(
+            renewal.kept?.answer.at ?? updatedAt.getTime(),
+            tokens.expires_in,
+          );
+          const renewedAs = yield* nextId;
           const refreshToken =
             grant.grant === "client_credentials"
               ? undefined
@@ -2632,10 +2777,11 @@ export const makeOAuth = (
             decode(OAuthGrant, {
               ...Struct.omit(base, ["expiresAt"]),
               fields,
+              renewedAs,
               ...(base.grant === "client_credentials" || refreshToken === undefined
                 ? {}
                 : { refreshToken }),
-              ...expiry(updatedAt.getTime(), tokens.expires_in),
+              ...lifetime,
             }).pipe(Effect.flatMap((updated) => encrypt(account.id, updated)));
           const renewed = yield* renewedFrom(grant);
           const encryptedCredentials = yield* encrypt(account.id, fields);
@@ -2686,18 +2832,42 @@ export const makeOAuth = (
             recorded.lost = "tokens";
             return undefined;
           }
-          yield* Effect.annotateCurrentSpan("oauth.renewal.outcome", "renewed");
-          return held(fields);
+          yield* settleKept;
+          yield* Effect.annotateCurrentSpan({
+            "oauth.renewal.outcome": "renewed",
+            ...(renewal.kept?.answer.replayed === true ? { "oauth.renewal.recovered": true } : {}),
+          });
+          if (
+            renewal.kept?.answer.replayed === true &&
+            lifetime.expiresAt !== undefined &&
+            lifetime.expiresAt <= (yield* Clock.currentTimeMillis)
+          )
+            return undefined;
+          if (refused) resolution.renewal = "renewed";
+          return held(fields, "expiresAt" in lifetime ? lifetime.expiresAt : undefined);
         });
         resolution.contested = true;
         readAhead?.clear();
         const renewed = yield* Effect.uninterruptible(
           Effect.gen(function* () {
             const claimedAt = new Date(yield* Clock.currentTimeMillis);
+            const attempted = windowed
+              ? yield* encrypt(account.id, { ...grant, rejectionRenewalAt: claimedAt.getTime() })
+              : undefined;
             yield* query(() =>
               db.updateMany("oauthGrants", {
-                where: (b) => b.and(b("id", "=", account.id), b("status", "=", row.status)),
-                set: { status: claim, updatedAt: claimedAt },
+                where: (b) =>
+                  attempted === undefined
+                    ? b.and(b("id", "=", account.id), b("status", "=", row.status))
+                    : b.and(
+                        b("id", "=", account.id),
+                        b("status", "=", row.status),
+                        b("encrypted", "=", row.encrypted),
+                      ),
+                set:
+                  attempted === undefined
+                    ? { status: claim, updatedAt: claimedAt }
+                    : { status: claim, updatedAt: claimedAt, encrypted: attempted },
               }),
             );
             const current = yield* query(() =>
@@ -3041,6 +3211,74 @@ export const makeOAuth = (
       ),
     ).pipe(Effect.catchTag("AccountUseRefused", () => Effect.fail(new StorageError())));
   };
+  const brokered = (
+    input: Parameters<BrokeredAccounts["resolve"]>[0],
+    rejected?: Redacted.Redacted<JsonObject>,
+    forLink?: { readonly requirement: string },
+  ) =>
+    Effect.gen(function* () {
+      const refused = new AccountNotLinkedToApp({ app: input.app.id, account: input.account });
+      const newFormat = lifecycle?.newFormatAccounts;
+      if (newFormat === undefined || input.app.owner.length === 0) return yield* refused;
+      const app = yield* storedApp(db, { app: input.app.id, owner: input.app.owner }).pipe(
+        Effect.catchTag("AppNotFound", () => Effect.fail(refused)),
+      );
+      if (app.activeVersion !== null) return yield* refused;
+      const verified = { id: app.id, owner: app.owner };
+      const linked =
+        forLink === undefined
+          ? newFormat
+              .linked(verified, input.account)
+              .pipe(Effect.flatMap((allowed) => (allowed ? Effect.void : Effect.fail(refused))))
+          : Effect.void;
+      yield* linked;
+      const row = yield* query(() =>
+        db.findFirst("accounts", {
+          join: (b) => b.providerDefinition(),
+          where: (b) => b.and(b("id", "=", input.account), b("owner", "=", verified.owner)),
+        }),
+      );
+      if (row === null) return yield* refused;
+      const account = yield* decode(StoredAccount, row);
+      if (forLink !== undefined) {
+        const required = yield* newFormat.requirement(verified, forLink.requirement);
+        if (required === undefined || required === null || required.provider !== account.provider)
+          return yield* refused;
+      }
+      const provider = yield* decode(Provider, row.providerDefinition);
+      const resolution: Resolution = { contested: false };
+      const credential = yield* resolveCredentials(
+        "resolve",
+        account,
+        provider.definition,
+        resolution,
+        rejected === undefined ? undefined : { fields: Redacted.value(rejected), windowed: true },
+      );
+      if (resolution.contested) yield* linked;
+      const held = {
+        account: account.id,
+        provider: account.provider,
+        method: account.method,
+        fields: credential.fields,
+        expiresAt: credential.expiresAt,
+        generation: credential.generation,
+      } satisfies BrokeredCredential;
+      return { credential: held, resolution };
+    }).pipe(Effect.provideService(GrantReadAhead, undefined), Effect.withSpan("oauth.brokered"));
+  const brokeredAccounts: BrokeredAccounts = {
+    resolve: (input) => Effect.map(brokered(input), ({ credential }) => credential),
+    resolveForLink: ({ requirement, ...input }) =>
+      Effect.map(brokered(input, undefined, { requirement }), ({ credential }) => credential),
+    renewRejected: ({ rejected, ...input }) =>
+      Effect.map(brokered(input, rejected), ({ credential, resolution }): BrokeredRenewal =>
+        resolution.renewal === "deferred"
+          ? {
+              outcome: "deferred",
+              retryAfterMs: resolution.retryAfterMs ?? rejectionRenewalInterval,
+            }
+          : { outcome: resolution.renewal ?? "unrenewable", credential },
+      ),
+  };
   /**
    * RFC 7009 revocation with the grant's own client, at its server's revocation endpoint. The
    * refresh token is revoked when present, since that also ends its access tokens at most
@@ -3173,6 +3411,7 @@ export const makeOAuth = (
     resolve: (account: StoredAccount, provider: ProviderDefinition) => resolve(account, provider),
     resolveSelected,
     renewRejected,
+    brokeredAccounts,
     usableAll,
     usableEach,
     revokeRemoved,

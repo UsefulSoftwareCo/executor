@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/gateway.ts b/packages/apps-host/src/node/gateway.ts
+--- a/packages/apps-host/src/node/gateway.ts
++++ b/packages/apps-host/src/node/gateway.ts
+@@ -1829,7 +1829,7 @@ export const appsHostBackend = <E extends Error>(
+       own.filter((app) => app.activeVersion === null).map((app) => app.id),
+     );
+     if (active.length === 0) return new Map<string, string>();
+-    const apps = yield* restricted.listApps({ ids: active.map((row) => AppId.make(row.app)) });
++    const apps = yield* hosted.listApps({ ids: active.map((row) => AppId.make(row.app)) });
+     return new Map(apps.map((app) => [app.id as string, app.slug as string]));
+   });
+   const servedApps = Effect.gen(function* () {

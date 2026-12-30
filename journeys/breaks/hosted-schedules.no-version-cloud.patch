@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/schedules.tsx b/packages/ui/src/implementation/dashboard/schedules.tsx
+index a48df03538..3c0ff0177b 100644
+--- a/packages/ui/src/implementation/dashboard/schedules.tsx
++++ b/packages/ui/src/implementation/dashboard/schedules.tsx
+@@ -82,7 +82,7 @@ export function AppSchedules<E>({
+           }
+         >
+           {canEdit
+-            ? "Deploy this app to load its schedules."
++            ? "This app has no schedules."
+             : "The app owner needs to deploy this app before its schedules are available."}
+         </EmptyState>
+       </SchedulesLayout>

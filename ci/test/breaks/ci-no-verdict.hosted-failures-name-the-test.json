@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A hosted failure whose replay says bun run test runs the file under the unit suite's config, without Docker or the hosted products, so the replay never shows the failure the gate saw."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the default modes list response as required in resume, a client that keeps that listing refuses the browser mode call that passes only requestId, so an approved request never continues."
+}

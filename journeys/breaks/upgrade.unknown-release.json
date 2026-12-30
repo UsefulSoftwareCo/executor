@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "A release that does not exist is reported as an unreadable registry instead of being named as unknown."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If every top-level type counts as text, binary media such as application/octet-stream or image/png classifies as text and a tool takes and returns its bytes as a string."
+}

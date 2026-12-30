@@ -2,6 +2,7 @@ import { Effect, Match, Predicate, Redacted, Schema } from "effect";
 import { McpSchema, type McpServer } from "effect/ai";
 import { EventArguments } from "@executor-js/sdk/core";
 import type {
+  AppEventType,
   McpBackend,
   McpEventError,
   McpEventKey,
@@ -45,6 +46,14 @@ const appEventDefinition: McpSchema.EventDefinition = {
     additionalProperties: false,
   },
 };
+
+const appEventTypeDefinition = (type: AppEventType): McpSchema.EventDefinition => ({
+  name: `${type.slug}.${type.name}`,
+  description: type.description,
+  delivery: ["webhook"],
+  inputSchema: type.filters as McpSchema.EventDefinition["inputSchema"],
+  payloadSchema: type.payload as McpSchema.EventDefinition["payloadSchema"],
+});
 
 const mcpError = (code: number, message: string, data?: Schema.Json) =>
   new McpSchema.McpErrorBase({ code, message, ...(data === undefined ? {} : { data }) });
@@ -157,7 +166,15 @@ export const eventsHandler = (backend: McpBackend<Error>): McpServer.EventsHandl
     });
   return {
     list: () =>
-      Effect.succeed({ events: [appEventDefinition] }).pipe(withOperationSpan("mcp.events.list")),
+      (backend.eventDefinitions === undefined
+        ? Effect.succeed({ events: [appEventDefinition] })
+        : backend.eventDefinitions().pipe(
+            Effect.map((types) => ({
+              events: [appEventDefinition, ...types.map(appEventTypeDefinition)],
+            })),
+            Effect.mapError(projectError),
+          )
+      ).pipe(withOperationSpan("mcp.events.list")),
     subscribe: (params) =>
       Effect.gen(function* () {
         if (params.delivery.mode !== "webhook")

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If only a deploy stored the declaration, prompts that a settings change turns on would stay hidden while the tools it adds show."
+}

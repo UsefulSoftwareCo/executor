@@ -10,7 +10,7 @@ import { Clock, Effect, Option, Schema } from "effect";
 import type { SqlClient } from "effect/sql";
 import { GroupDatabase } from "../contracts/groups.ts";
 import { OrganizationId, organizationOwner } from "../contracts/organization.ts";
-import { patGrantOf } from "./mcp-oauth.ts";
+import { patGrantOf } from "./pat-grants.ts";
 import { ownedAccountIds, resourceAuthorityForApp } from "./resource-policy.ts";
 
 const GrantRow = Schema.Struct({
@@ -96,7 +96,11 @@ export const hostedEventAuthority =
         standing.value.organization,
         standing.value.userId,
         source,
-      ).pipe(Effect.catchTag("OrganizationForbidden", () => Effect.fail(new EventAccessRevoked())));
+      ).pipe(
+        Effect.catchTag(["OrganizationForbidden", "AppNotFound"], () =>
+          Effect.fail(new EventAccessRevoked()),
+        ),
+      );
       if (!app.canUse) return yield* refused();
       const owned = yield* ownedAccountIds([...new Set(accounts)], actor);
       for (const account of accounts) if (!owned.has(account)) return yield* new EventNotVisible();

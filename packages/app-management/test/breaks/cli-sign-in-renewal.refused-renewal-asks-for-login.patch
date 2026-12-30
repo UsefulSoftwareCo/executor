@@ -1,0 +1,13 @@
+diff --git a/packages/app-management/src/implementation/node-auth.ts b/packages/app-management/src/implementation/node-auth.ts
+index 6e327f93f0..09f5cf053d 100644
+--- a/packages/app-management/src/implementation/node-auth.ts
++++ b/packages/app-management/src/implementation/node-auth.ts
+@@ -339,8 +339,6 @@ const refreshDue = (host: string, saved: ToolsSession) =>
+         Effect.flatMap(Schema.decodeUnknownEffect(TokenError)),
+         Effect.option,
+       );
+-      if (Option.isSome(refused) && refusedRefresh.has(refused.value.error))
+-        return yield* authError();
+     }
+     if (status !== 200)
+       return yield* new HostRequestFailed({ reason: "status", ...sent(refresh), status });

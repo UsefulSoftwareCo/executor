@@ -1,0 +1,71 @@
+- link "Skip to content":
+  - /url: "#main"
+- complementary:
+  - link "executor":
+    - /url: /org/<team-slug>/apps
+  - navigation "Main navigation":
+    - link "Apps":
+      - /url: /org/<team-slug>/apps
+    - link "Connections":
+      - /url: /org/<team-slug>/connect
+    - link "Accounts":
+      - /url: /org/<team-slug>/accounts
+    - link "Approvals":
+      - /url: /org/<team-slug>/approvals
+    - link "Groups":
+      - /url: /org/<team-slug>/groups
+    - link "Activity":
+      - /url: /org/<team-slug>/activity
+    - link "Billing":
+      - /url: /org/<team-slug>/billing
+    - link "Settings":
+      - /url: /org/<team-slug>/organization
+  - link "Docs":
+    - /url: http://<loopback>/docs/
+  - link "Feedback":
+    - /url: https://github.com/UsefulSoftwareCo/executor/issues
+  - link "Star on GitHub":
+    - /url: https://github.com/UsefulSoftwareCo/executor
+  - button "Get support"
+  - 'button "Organization: <team>"': <team>
+  - 'button "Account: <person>"': <person>
+- main:
+  - heading "Billing" [level=1]
+  - button "Manage billing"
+  - article:
+    - heading "Free" [level=2]
+    - paragraph: $0 / month
+    - list:
+      - listitem:
+        - img
+        - text: Up to 3 members
+    - button "Current plan" [disabled]
+  - article:
+    - heading "Team" [level=2]
+    - paragraph: $15 / member / month
+    - list:
+      - listitem:
+        - img
+        - text: 14-day free trial, card required
+      - listitem:
+        - img
+        - text: Any number of members, billed per member
+      - listitem:
+        - img
+        - text: "Verified domains: teammates join with their work email"
+    - button "Start 14-day trial"
+  - article:
+    - heading "Enterprise" [level=2]
+    - paragraph: Custom
+    - list:
+      - listitem:
+        - img
+        - text: Unlimited members
+      - listitem:
+        - img
+        - text: "Verified domains: teammates join with their work email"
+      - listitem:
+        - img
+        - text: Custom contract and dedicated support
+    - link "Contact sales":
+      - /url: mailto:rhys@executor.sh?subject=Executor%20Enterprise%20inquiry

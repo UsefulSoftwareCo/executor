@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If nobody looks at the connection again, one that the other side closed is never replaced, and the program is lost when no alarm comes."
+}

@@ -1,0 +1,13 @@
+diff --git a/packages/app-atproto/src/implementation/explore-catalog.ts b/packages/app-atproto/src/implementation/explore-catalog.ts
+index 967023008a..fff5587835 100644
+--- a/packages/app-atproto/src/implementation/explore-catalog.ts
++++ b/packages/app-atproto/src/implementation/explore-catalog.ts
+@@ -132,7 +132,7 @@ export const withCatalogListings = (
+   return [
+     ...published,
+     ...catalog
+-      .filter((item) => !taken.has(item.listing.name) && !taken.has(item.declared))
++      .filter((item) => !taken.has(item.listing.name))
+       .map((item) => item.listing),
+   ];
+ };

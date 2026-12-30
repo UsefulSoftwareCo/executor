@@ -9,11 +9,34 @@ import {
 import { WebhookRequestData, defaultWebhookTransportLimits } from "apps/contracts";
 import type { Executor } from "../contracts/executor.ts";
 import { WebhookCallbackParams } from "../contracts/webhooks.ts";
+import { DeliveryNotReceived } from "./webhooks.ts";
 
 const refused = (refusal: "body-too-large" | "invalid-response-body") =>
   Effect.annotateCurrentSpan("executor.webhook.refusal", refusal);
 
-export const webhookCallback = (executor: Executor) =>
+const explainNotReceived = <A, E, R>(delivery: Effect.Effect<A, E, R>) =>
+  Effect.suspend(() => {
+    let received = true;
+    return delivery.pipe(
+      Effect.provideService(DeliveryNotReceived, () => {
+        received = false;
+      }),
+      Effect.catchIf(
+        () => !received,
+        () =>
+          Effect.succeed(
+            HttpServerResponse.text(
+              "This app is getting more deliveries than it can handle right now, so it did not receive this one. Send it again later.",
+              { status: 503, headers: { "cache-control": "no-store" } },
+            ),
+          ),
+      ),
+    );
+  });
+
+export const webhookCallback = (executor: {
+  readonly webhooks: Pick<Executor["webhooks"], "deliver">;
+}) =>
   Effect.gen(function* () {
     const { appId, subscriptionId } = yield* HttpRouter.schemaPathParams(WebhookCallbackParams);
     const incoming = yield* HttpServerRequest.HttpServerRequest;
@@ -53,7 +76,13 @@ export const webhookCallback = (executor: Executor) =>
       Effect.tapError(() => refused("invalid-response-body")),
     );
     const providerHeaders: Record<string, string> = {};
-    for (const name of ["webhook-allowed-origin", "webhook-allowed-rate", "retry-after", "allow"]) {
+    for (const name of [
+      "webhook-allowed-origin",
+      "webhook-allowed-rate",
+      "retry-after",
+      "allow",
+      "x-hook-secret",
+    ]) {
       const value = response.headers[name];
       if (value !== undefined) providerHeaders[name] = value;
     }
@@ -69,6 +98,7 @@ export const webhookCallback = (executor: Executor) =>
       },
     });
   }).pipe(
+    explainNotReceived,
     Effect.catchTags({
       WebhookNotFound: () => Effect.succeed(HttpServerResponse.empty({ status: 404 })),
       WebhookFailed: ({ reason }) =>

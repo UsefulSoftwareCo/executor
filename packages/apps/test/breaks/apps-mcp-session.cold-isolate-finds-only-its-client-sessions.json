@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The key of a session kept in the app's cache must name the client session."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a program that calls an app gone since it was remembered hears that the tool is missing, it is not told what the catalog says, that no such app exists."
+}

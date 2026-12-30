@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the record does not get the lookup that is still running, a call that ends before its app's tools are listed is recorded without a kind."
+}

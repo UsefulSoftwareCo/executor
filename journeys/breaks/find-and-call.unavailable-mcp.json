@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "search stops reporting apps that cannot list their tools."
+}

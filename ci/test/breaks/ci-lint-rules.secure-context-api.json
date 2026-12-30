@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With executor/no-secure-context-api off, lint passes code it exists to refuse: crypto.randomUUID is undefined on a self-host dashboard served over plain HTTP."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The setting has no effect, so the list still holds the UI tools of an app the host left out."
+}

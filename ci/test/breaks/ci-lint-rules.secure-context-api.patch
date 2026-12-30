@@ -1,0 +1,13 @@
+diff --git a/.oxlintrc.jsonc b/.oxlintrc.jsonc
+index d79a8042de..80bca12f23 100644
+--- a/.oxlintrc.jsonc
++++ b/.oxlintrc.jsonc
+@@ -96,7 +96,7 @@
+         "packages/ui/src/**",
+         "packages/telemetry/src/browser*.ts",
+       ],
+-      "rules": { "executor/no-secure-context-api": "error" },
++      "rules": { "executor/no-secure-context-api": "off" },
+     },
+     {
+       // The only browser code allowed to read crypto.randomUUID, crypto.subtle and

@@ -1,0 +1,12 @@
+{
+  "name": "preview-notes",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@effect/atom-react": "4.1.6",
+    "apps": "2.0.0-next.4",
+    "effect": "4.1.6",
+    "react": "19.2.0",
+    "react-dom": "19.2.0"
+  }
+}

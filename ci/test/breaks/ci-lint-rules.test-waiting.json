@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With executor/no-test-waiting off, lint passes code it exists to refuse: a test that sleeps passes or fails with the host's speed."
+}

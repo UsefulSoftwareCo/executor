@@ -16,7 +16,7 @@ import { cloudProduct } from "./product.ts";
 import { appDataSupervisors } from "./app-data.ts";
 import { cloudEmail } from "./email.ts";
 import { cloudWelcomeEmails } from "./welcome-email.ts";
-import { AppDomainCoordinator } from "./app-domains.ts";
+import { AppDomainCoordinator, domainCoordinatorName } from "./app-domains.ts";
 import { AppDomainController } from "./app-domain-controller-worker.ts";
 import { billingLive } from "../implementation/billing.ts";
 import { BillingMeter } from "../contracts/billing-meter.ts";
@@ -44,7 +44,7 @@ export class Provisioning extends Cloudflare.Workflow<Provisioning>()(
           Effect.mapError(() => new ProvisioningFailed()),
         ),
       billing: (id) => meter.syncSeats(id).pipe(Effect.mapError(() => new ProvisioningFailed())),
-      domain: Effect.suspend(() => domains.getByName("domains").wake()).pipe(
+      domain: Effect.suspend(() => domains.getByName(domainCoordinatorName).wake()).pipe(
         Effect.provide(RuntimeContext.phantom),
         Effect.mapError(() => new ProvisioningFailed()),
       ),

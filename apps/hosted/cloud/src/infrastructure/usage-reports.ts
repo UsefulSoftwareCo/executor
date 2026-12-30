@@ -205,6 +205,37 @@ export const usageReports: readonly UsageReport[] = [
     },
   },
   {
+    id: "WebSetupFunnel",
+    name: "Web signup to first tool success, by setup step",
+    description:
+      "Website signups only; people who sign up from an assistant's sign-in skip these screens. Consent is Executor's approval page; agent connected is grant creation; tools listed is the assistant's first authenticated MCP request.",
+    query: {
+      kind: "InsightVizNode",
+      source: {
+        kind: "FunnelsQuery",
+        version: 2,
+        filterTestAccounts: true,
+        dateRange: { date_from: "-30d" },
+        funnelsFilter: { funnelWindowInterval: 7, funnelWindowIntervalUnit: "day" },
+        series: [
+          event("cloud_signup_completed", [property("signup_origin", "web")]),
+          event("product_action", [
+            property("area", "onboarding"),
+            property("action", "setup_assistant"),
+          ]),
+          event("product_action", [
+            property("area", "onboarding"),
+            property("action", "setup_guide"),
+          ]),
+          event("product_action", [property("area", "mcp"), property("action", "consent")]),
+          event("agent_connected"),
+          event("mcp_tools_listed"),
+          event("tool_execution_completed", success),
+        ],
+      },
+    },
+  },
+  {
     id: "AppActivation",
     name: "Signup to app action",
     description: "Seven-day activation through successful app mutations.",

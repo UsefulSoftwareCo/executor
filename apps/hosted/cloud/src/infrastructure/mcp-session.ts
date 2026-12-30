@@ -2,6 +2,12 @@ import {
   CallStateCache,
   type CallState,
   ConcurrentStatements,
+  SharedCallReads,
+  SharedListReads,
+  callLine,
+  makeSharedReads,
+  SlugHintCache,
+  type SlugHint,
   StatementBatch,
   CurrentUserId,
   type McpAuthentication,
@@ -12,15 +18,26 @@ import {
   makeHostedMcp,
   type McpAccess,
   mcpSessionKey,
+  rememberedMcp,
 } from "@executor-js/hosted-server";
 import { PgPool } from "@effect/sql-pg";
-import { runningPrograms } from "@executor-js/mcp";
+import { CacheHintBook, makeCacheHintBook } from "@executor-js/sdk/core";
+import {
+  defaultMcpLimits,
+  heldByPrograms,
+  runningCalls,
+  runningPrograms,
+  unfinishedResultBytes,
+  type ResultLimits,
+} from "@executor-js/mcp";
 import type { RuntimeContext } from "alchemy";
 import * as Cloudflare from "alchemy/Cloudflare";
 import * as PgConnection from "@effect/sql-pg/PgConnection";
 import { Clock, Effect, Option, type Layer, type Scope } from "effect";
 import { HttpEffect, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { cloudSentry } from "../implementation/error-reporting.ts";
+import { mcpMethodHeader, mcpToolHeader } from "../implementation/mcp-request-method.ts";
+import { legacyToolkitHeader } from "../implementation/v1-legacy-mcp.ts";
 import {
   type McpSessionKeys,
   mcpSessionNotFound,
@@ -31,24 +48,74 @@ import {
 import { isolateTelemetryFlushes } from "@executor-js/telemetry/isolate";
 import { makeAnswer } from "../implementation/mcp-session-timing.ts";
 import { makeMcpFirstUse } from "../implementation/mcp-first-use.ts";
-import { observeMcpStream } from "../implementation/mcp-stream-observability.ts";
+import { labelRestart } from "../implementation/mcp-forward.ts";
+import { keepAliveUnlessGatewayDoes } from "../implementation/mcp-keep-alive.ts";
+import { isListing, makeListingQueue } from "../implementation/mcp-listing-queue.ts";
+import { holdPrograms } from "../implementation/mcp-program-hold.ts";
+import { mcpOpenStreams } from "../implementation/mcp-request-method.ts";
+import {
+  observeMcpStream,
+  openSessionStreams,
+} from "../implementation/mcp-stream-observability.ts";
 import { cloudAnalytics } from "../implementation/product-analytics.ts";
 import type { cloudServingProduct } from "./serving-product.ts";
 import { isolateDeclarations } from "./isolate-memory.ts";
 import { cloudDatabaseConnection } from "./database.ts";
-import { cloudObjectDatabase, ObjectDatabase } from "./object-database.ts";
+import { coloOf } from "./colo.ts";
+import { cloudObjectDatabase, ObjectDatabase, objectConnectionLimit } from "./object-database.ts";
 import { ObjectRequests, objectRequest } from "./served-request.ts";
-import { interactionFaults } from "./mcp-interaction-faults.ts";
 import { mcpInteractionStore } from "./mcp-interaction-store.ts";
 import { mcpSessionStore } from "./mcp-session-store.ts";
+import { mcpAppsHost } from "./product-services.ts";
 
-const holdMillis = 30_000;
+const sessionResults: ResultLimits = {
+  singleBytes: 32_000_000,
+  memoryBytes: 128_000_000,
+  copiesWhileAnswering: 3,
+  turns: {
+    runningBytes: 48_000_000,
+    copiesWhileArriving: 3,
+    answeringBytes: 24_000_000,
+    waitMillis: 30_000,
+    firstMillis: 10_000,
+    guessMillis: 5_000,
+    longestMillis: 60_000,
+    restMillisPerMegabyte: 150,
+  },
+};
+const accessHintLimit = 256;
+const hintText = new TextEncoder();
+
+const accessHintKey = (request: HttpServerRequest.HttpServerRequest) => {
+  const authorization = request.headers.authorization;
+  if (authorization === undefined || request.headers[legacyToolkitHeader] !== undefined)
+    return Effect.succeed(undefined);
+  const url = new URL(request.url, "https://mcp.internal");
+  const named = [
+    authorization,
+    url.pathname,
+    url.search,
+    request.headers["x-executor-organization"] ?? "",
+  ].join("\0");
+  return Effect.promise(() => crypto.subtle.digest("SHA-256", hintText.encode(named))).pipe(
+    Effect.map((digest) =>
+      Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join(""),
+    ),
+  );
+};
+
+const bindingRefused = () =>
+  HttpServerResponse.setHeader(mcpSessionNotFound(), "x-executor-mcp-binding", "refused");
 
 export interface McpSessionServices {
   readonly executor: Effect.Success<ReturnType<typeof cloudServingProduct>>;
   readonly identity: Layer.Layer<McpAuthentication>;
   readonly keys: Effect.Effect<McpSessionKeys>;
   readonly idFromName: Effect.Effect<(name: string) => { equals(other: unknown): boolean }>;
+  readonly placement: {
+    readonly twin: boolean;
+    readonly serves: (organization: string) => boolean;
+  };
 }
 
 export const makeMcpSession = Effect.fn(function* ({
@@ -56,58 +123,75 @@ export const makeMcpSession = Effect.fn(function* ({
   identity,
   keys,
   idFromName,
+  placement,
 }: McpSessionServices) {
   const reportErrors = yield* cloudSentry;
   const analytics = yield* cloudAnalytics;
   const objectDatabase = yield* cloudObjectDatabase(cloudDatabaseConnection);
+  const environment = yield* Cloudflare.WorkerEnvironment;
   return Effect.gen(function* () {
     const state = yield* Cloudflare.DurableObjectState;
-    const database = yield* objectDatabase(`mcp ${state.id.toString()}`);
+    const colo = () =>
+      coloOf((lookup) => state.raw.waitUntil(Effect.runPromise(lookup)), environment);
+    const database = yield* objectDatabase(() => handler.programs());
     const activation = yield* Effect.sync(() => crypto.randomUUID());
     const answer = makeAnswer(() => {
       const kept = isolateDeclarations.usage();
+      const held = heldByPrograms();
       return {
         "executor.mcp.isolate.programs": runningPrograms(),
+        "executor.mcp.isolate.calls": runningCalls(),
+        "executor.mcp.isolate.result_bytes": unfinishedResultBytes(),
+        "executor.mcp.isolate.held_bytes": held.alive,
+        "executor.mcp.isolate.held_text_bytes": held.text,
         "executor.mcp.isolate.kept_entries": kept.entries,
         "executor.mcp.isolate.kept_bytes": kept.bytes,
         "executor.telemetry.isolate.flushes": isolateTelemetryFlushes(),
+        ...mcpOpenStreams(openSessionStreams()),
       };
     });
+    const listing = makeListingQueue();
+    const listReads = makeSharedReads();
+    const callReads = makeSharedReads(callLine(objectConnectionLimit));
     const callState = new Map<string, CallState>();
+    const slugHints = new Map<string, SlugHint>();
+    const accessHints = new Map<string, McpAccess>();
+    const cacheHints = makeCacheHintBook();
     const clock = yield* Clock.Clock;
-    const faults = interactionFaults(state.storage.kv);
     const firstUse = makeMcpFirstUse(state.storage);
     const handler = yield* makeHostedMcp(
+      mcpAppsHost,
       undefined,
-      undefined,
+      { ...defaultMcpLimits, results: sessionResults, keepsAlive: false },
       mcpSessionStore(state.storage),
-      mcpInteractionStore(faults.kv, () => clock.currentTimeMillisUnsafe()),
+      mcpInteractionStore(state.storage.kv, () => clock.currentTimeMillisUnsafe()),
     ).pipe(Effect.provide(HttpServer.layerServices));
-    const hold = Effect.gen(function* () {
-      if (handler.programs() === 0) return;
-      const now = yield* Clock.currentTimeMillis;
-      const due = now + holdMillis;
-      const set = yield* state.storage.getAlarm();
-      if (set === null || set > due || set < now - holdMillis) yield* state.storage.setAlarm(due);
-    });
+    const hold = holdPrograms(state.storage, handler.programs);
     const objectId = state.id.toString();
     const requests = new ObjectRequests();
+    const binds = (named: Effect.Success<typeof idFromName>, access: McpAccess) =>
+      placement.serves(access.access.organization) && named(mcpSessionKey(access)).equals(state.id);
     const bound = <E, R>(
       access: McpAccess,
       work: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>,
     ) =>
       Effect.flatMap(idFromName, (named) =>
-        named(mcpSessionKey(access)).equals(state.id)
-          ? work.pipe(
-              Effect.map(
-                HttpServerResponse.setHeaders({
-                  [sessionOrganizationHeader]: access.access.organization,
-                }),
+        !placement.serves(access.access.organization)
+          ? Effect.annotateCurrentSpan(
+              "executor.mcp.session_binding",
+              placement.twin ? "not-named" : "named-elsewhere",
+            ).pipe(Effect.as(bindingRefused()))
+          : named(mcpSessionKey(access)).equals(state.id)
+            ? work.pipe(
+                Effect.map(
+                  HttpServerResponse.setHeaders({
+                    [sessionOrganizationHeader]: access.access.organization,
+                  }),
+                ),
+              )
+            : Effect.annotateCurrentSpan("executor.mcp.session_binding", "refused").pipe(
+                Effect.as(bindingRefused()),
               ),
-            )
-          : Effect.annotateCurrentSpan("executor.mcp.session_binding", "refused").pipe(
-              Effect.as(mcpSessionNotFound()),
-            ),
       );
     const browser = browserMcpRequest((access, address) =>
       bound(
@@ -121,10 +205,10 @@ export const makeMcpSession = Effect.fn(function* ({
       Effect.provide(identity),
       Effect.provide(HttpServer.layerServices),
     );
-    const http = authenticatedMcp((access, address) =>
+    const serve = (access: McpAccess, address: Parameters<typeof dispatchHostedMcp>[1]) =>
       bound(
         access,
-        firstUse(access, dispatchHostedMcp(access, address, handler.http)).pipe(
+        firstUse(access, dispatchHostedMcp(access, address, handler.http, mcpAppsHost)).pipe(
           Effect.provideService(CurrentUserId, access.userId),
           Effect.provideService(ConcurrentStatements, { group: PgPool.grouped }),
           Effect.provideService(StatementBatch, (leaves, { outside }) =>
@@ -135,10 +219,48 @@ export const makeMcpSession = Effect.fn(function* ({
               }),
             ),
           ),
+          Effect.provideService(SharedCallReads, callReads),
           Effect.provideService(CallStateCache, callState),
+          Effect.provideService(SlugHintCache, slugHints),
+          Effect.provideService(CacheHintBook, cacheHints),
         ),
-      ),
-    ).pipe(
+      );
+    const http = Effect.gen(function* () {
+      const request = yield* HttpServerRequest.HttpServerRequest;
+      const key = yield* accessHintKey(request);
+      const named = yield* idFromName;
+      const remember = (access: McpAccess) =>
+        Effect.sync(() => {
+          if (key === undefined || !binds(named, access)) return;
+          accessHints.delete(key);
+          accessHints.set(key, access);
+          if (accessHints.size > accessHintLimit)
+            accessHints.delete(accessHints.keys().next().value!);
+        });
+      const sequential = authenticatedMcp((access, address) =>
+        serve(access, address).pipe(Effect.tap(() => remember(access))),
+      );
+      if (key === undefined) return yield* sequential;
+      const hint = accessHints.get(key);
+      const tool = request.headers[mcpToolHeader];
+      if (
+        hint === undefined ||
+        request.method !== "POST" ||
+        request.headers[mcpMethodHeader] !== "tools/call" ||
+        (tool !== "call" && tool !== "execute" && tool !== "other")
+      )
+        return yield* sequential;
+      return yield* rememberedMcp(
+        {
+          access: hint,
+          binds: (fresh) => binds(named, fresh),
+          remember,
+          forget: Effect.sync(() => accessHints.delete(key)),
+        },
+        serve,
+        sequential,
+      );
+    }).pipe(
       Effect.provide(executor),
       Effect.provide(identity),
       Effect.provide(HttpServer.layerServices),
@@ -166,7 +288,12 @@ export const makeMcpSession = Effect.fn(function* ({
           return sessionId === undefined
             ? Effect.succeed(sent)
             : keys.pipe(
-                Effect.flatMap((current) => signMcpSessionId(current, { objectId, sessionId })),
+                Effect.flatMap((current) =>
+                  signMcpSessionId(
+                    current,
+                    placement.twin ? { objectId, sessionId, twin: true } : { objectId, sessionId },
+                  ),
+                ),
                 Effect.map((id) => HttpServerResponse.setHeader(sent, "mcp-session-id", id)),
               );
         });
@@ -174,21 +301,24 @@ export const makeMcpSession = Effect.fn(function* ({
       });
     return {
       fetch: Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) =>
-        faults.during(
-          request,
-          addressed(
-            new URL(request.url, "https://mcp.internal").pathname.startsWith("/api/mcp/approvals/")
-              ? browser
+        addressed(
+          new URL(request.url, "https://mcp.internal").pathname.startsWith("/api/mcp/approvals/")
+            ? browser
+            : isListing(request.method, request.headers[mcpMethodHeader])
+              ? listing(Effect.provideService(http, SharedListReads, listReads))
               : http,
-          ),
         ),
       ).pipe(
+        keepAliveUnlessGatewayDoes,
         Effect.flatMap(observeMcpStream("session")),
         Effect.tap(() => hold.pipe(Effect.ignore)),
         Effect.tap((response) =>
           Effect.annotateCurrentSpan("http.response.status_code", response.status),
         ),
         answer,
+        Effect.ensuring(
+          Effect.suspend(() => Effect.annotateCurrentSpan("executor.mcp.colo", colo())),
+        ),
         Effect.withSpan("mcp.session.request", {
           attributes: {
             "executor.mcp.object_id": state.id.toString(),
@@ -197,6 +327,7 @@ export const makeMcpSession = Effect.fn(function* ({
         }),
         analytics.wrap,
         reportErrors,
+        labelRestart,
         Effect.provideService(ObjectDatabase, database),
         objectRequest(requests),
       ),

@@ -2,7 +2,7 @@ import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import { PgClient } from "@effect/sql-pg";
 import { Config, Effect, Schedule, Schema } from "effect";
 import { LocalDatabaseUrl } from "../src/contracts/database.ts";
-import { migrateCloudDatabase } from "../src/implementation/migrations.ts";
+import { migrateCloudDatabaseFor } from "../src/implementation/migrations.ts";
 
 class DevelopmentDatabaseUnavailable extends Schema.TaggedError<DevelopmentDatabaseUnavailable>()(
   "DevelopmentDatabaseUnavailable",
@@ -24,6 +24,6 @@ NodeRuntime.runMain(
         Effect.provide(PgClient.layer({ url, maxConnections: 1, connectTimeout: "2 seconds" })),
       ),
     ).pipe(Effect.mapError(() => new DevelopmentDatabaseUnavailable()));
-    yield* migrateCloudDatabase;
+    yield* migrateCloudDatabaseFor({ development: true });
   }),
 );

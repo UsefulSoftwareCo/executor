@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the refusal asks to run the program again, an agent repeats the writes that already ran."
+}

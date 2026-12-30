@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If an All tools list took a remembered failure, a client that reads the list once would miss a repaired app for the rest of the chat."
+}

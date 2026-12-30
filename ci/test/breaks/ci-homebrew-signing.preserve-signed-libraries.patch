@@ -1,0 +1,12 @@
+diff --git a/ci/src/implementation/publication.ts b/ci/src/implementation/publication.ts
+--- a/ci/src/implementation/publication.ts
++++ b/ci/src/implementation/publication.ts
+@@ -122,7 +122,7 @@
+     "    if OS.mac?",
+     "      # Homebrew relocates Mach-O libraries and replaces their Developer ID signatures.",
+     "      # Keep native modules and their libraries packed until that pass has finished.",
+-    '      libraries = Dir["runtime/node_modules/**/*.{node,dylib}"]',
++    '      libraries = Dir["runtime/node_modules/**/*.dylib"]',
+     '      system "/usr/bin/tar", "-cf", "signed-libraries.tar", *libraries',
+     "      rm libraries",
+     "    end",

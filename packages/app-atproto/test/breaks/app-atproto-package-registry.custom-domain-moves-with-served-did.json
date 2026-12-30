@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without clearing the previous holder, the old organization's DID document keeps naming a domain that now serves another DID."
+}

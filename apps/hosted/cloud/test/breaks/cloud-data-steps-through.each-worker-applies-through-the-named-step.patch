@@ -1,0 +1,16 @@
+diff --git a/apps/hosted/cloud/src/contracts/data-steps-through.ts b/apps/hosted/cloud/src/contracts/data-steps-through.ts
+index 0000000000..0000000000 100644
+--- a/apps/hosted/cloud/src/contracts/data-steps-through.ts
++++ b/apps/hosted/cloud/src/contracts/data-steps-through.ts
+@@ -19,10 +19,7 @@
+   named: string,
+   appsHostPlane: boolean,
+ ): number | undefined => {
+-  if (
+-    removedAfterProductionApplied.has(named) ||
+-    (!appsHostPlane && named === appsHostContractRebuildStepName)
+-  )
++  if (removedAfterProductionApplied.has(named))
+     return steps.findLastIndex((step) => stepNumber(step.name) < stepNumber(named));
+   const index = steps.findIndex((step) => step.name === named);
+   return index < 0 ? undefined : index;

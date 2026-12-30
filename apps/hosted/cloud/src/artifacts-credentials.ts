@@ -18,6 +18,9 @@ import {
   telemetryBindings,
 } from "./infrastructure/telemetry.ts";
 import { providerFailureCode } from "./implementation/provider-failure.ts";
+import { identityBindings } from "./infrastructure/release.ts";
+import { workerIdentity } from "./implementation/worker-identity.ts";
+import { workerCode } from "./infrastructure/deploy-bundles.ts";
 
 const tokenLifetimeSeconds = 31_536_000;
 const refreshBeforeExpiryMs = 5 * 60_000;
@@ -54,6 +57,7 @@ const makeArtifactsTokenCoordinator = Effect.gen(function* () {
   const resource = yield* Cloudflare.Artifacts.Namespace("AppSources", { namespace });
   const binding = yield* Cloudflare.Artifacts.ReadWriteNamespace(resource);
   const encryptionKey = yield* cloudEncryptionKey;
+  const identity = yield* workerIdentity;
   return Effect.gen(function* () {
     const state = yield* Cloudflare.DurableObjectState;
     const encryption = yield* aesGcmCredentials(yield* encryptionKey, crypto);
@@ -144,6 +148,7 @@ const makeArtifactsTokenCoordinator = Effect.gen(function* () {
         )
         .pipe(Effect.mapError(unavailable), Effect.withSpan("source.repository.token.acquire"));
     return {
+      build: () => Effect.succeed(identity),
       acquire: (id: string, rejectedGeneration: string | null, trace: TraceContext | undefined) =>
         Schema.decodeUnknownEffect(AppCodeId)(id).pipe(
           Effect.flatMap((repository) =>
@@ -411,11 +416,14 @@ export default ArtifactsCredentials.make(
   Effect.gen(function* () {
     if (globalThis.__ALCHEMY_RUNTIME__) return { main: import.meta.url };
     return {
-      main: import.meta.url,
+      ...(yield* workerCode("ArtifactsCredentials", import.meta.url)),
       ...(yield* cloudObservability),
       workersDev: false,
       compatibility: { date: "2026-09-08", flags: ["nodejs_compat", "no_brotli_content_encoding"] },
-      env: yield* telemetryBindings,
+      env: {
+        ...(yield* telemetryBindings("ArtifactsCredentials")),
+        ...(yield* identityBindings("ArtifactsCredentials")),
+      },
     };
   }),
   Effect.succeed({}).pipe(

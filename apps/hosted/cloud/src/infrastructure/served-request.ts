@@ -21,10 +21,13 @@ export class ServedRequest {
   readonly #bounded = new Set<Wait>();
   readonly #telemetryBounded = new Set<TelemetryWait>();
 
-  constructor(
-    readonly scope: Scope.Scope,
-    readonly object: ObjectRequests | undefined,
-  ) {}
+  readonly scope: Scope.Scope;
+  readonly object: ObjectRequests | undefined;
+
+  constructor(scope: Scope.Scope, object: ObjectRequests | undefined) {
+    this.scope = scope;
+    this.object = object;
+  }
 
   get open() {
     return this.scope.state._tag !== "Closed";

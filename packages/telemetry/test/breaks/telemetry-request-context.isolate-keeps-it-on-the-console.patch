@@ -1,0 +1,13 @@
+diff --git a/packages/telemetry/src/isolate.ts b/packages/telemetry/src/isolate.ts
+index bcad264696..9341a788a8 100644
+--- a/packages/telemetry/src/isolate.ts
++++ b/packages/telemetry/src/isolate.ts
+@@ -263,7 +263,7 @@ export const isolateTelemetry = (
+         dirty = false;
+         yield* flusher.flush;
+         const traces = withoutIdleSpans(pending.traces.splice(0));
+-        const logs = withoutRequestContext(pending.logs.splice(0));
++        const logs = pending.logs.splice(0);
+         const metrics = pending.metrics.splice(0).filter(measured);
+         const batches = apps.splice(0);
+         const send = { at: clock.currentTimeMillisUnsafe(), size: appBytes };

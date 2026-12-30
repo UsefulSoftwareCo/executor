@@ -1,0 +1,4 @@
+{
+  "fails": "no-version",
+  "why": "An undeployed app no longer says it has no version yet."
+}

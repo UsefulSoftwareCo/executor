@@ -17,13 +17,23 @@ import styles from "@executor-js/hosted-web/styles?url";
 import { fontPreloads } from "@executor-js/ui/lib/fonts";
 import { requireSession, restoreLastOrganization } from "@executor-js/hosted-web/document";
 import { serverDocument } from "../document.ts";
+import { documentBuild } from "@executor-js/dashboard-start/document-build";
+import type { ReactNode } from "react";
+
+function CloudDocument({ children }: { readonly children: ReactNode }) {
+  return (
+    <DashboardDocument build={import.meta.env.SSR ? serverDocument().build : documentBuild()}>
+      {children}
+    </DashboardDocument>
+  );
+}
 
 export const Route = createRootRoute({
   head: () => ({
     links: [...fontPreloads, { rel: "stylesheet", href: styles }],
     meta: [{ title: "Executor" }],
   }),
-  shellComponent: DashboardDocument,
+  shellComponent: CloudDocument,
   beforeLoad: async ({ location }) => {
     if (!import.meta.env.SSR) return;
     requireSession(serverDocument(), location.pathname, [

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a test with a proven break did not count as proof, a behavior proven only by its test would stay unproven once the report lists tests."
+}

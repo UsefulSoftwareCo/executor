@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/tool-runner.tsx b/packages/ui/src/implementation/dashboard/tool-runner.tsx
+index 8edd8a04eb..28631d0f88 100644
+--- a/packages/ui/src/implementation/dashboard/tool-runner.tsx
++++ b/packages/ui/src/implementation/dashboard/tool-runner.tsx
+@@ -259,7 +259,7 @@ export function ToolRunner<E>({
+             setChecked(true);
+             if (invalid.size > 0 || missingRequiredFields(inputSchema, current.value).length > 0)
+               return;
+-            input = current.value;
++            input = {};
+           } else {
+             const parsed = decodeJson(current.text);
+             if (Exit.isFailure(parsed)) {

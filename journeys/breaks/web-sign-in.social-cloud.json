@@ -1,0 +1,4 @@
+{
+  "fails": "signed-in",
+  "why": "If signing up drops the name the provider gave, the person comes back from Google nameless, and the account menu and the first team have nothing to call them."
+}

@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/web/src/implementation/pages/app-tools.tsx b/apps/hosted/web/src/implementation/pages/app-tools.tsx
+index 5a4b3fc..d0193c7 100644
+--- a/apps/hosted/web/src/implementation/pages/app-tools.tsx
++++ b/apps/hosted/web/src/implementation/pages/app-tools.tsx
+@@ -68,7 +68,7 @@ export function AppTools({
+       Failure={ToolsFailure}
+       selected={selected}
+       empty={
+-        emptyManyRequirements(requirements).length > 0 ? (
++        emptyManyRequirements(requirements).length < 0 ? (
+           <Empty title="No accounts linked">
+             This app lists tools for each linked account. Link one in {accountsLink}.
+           </Empty>

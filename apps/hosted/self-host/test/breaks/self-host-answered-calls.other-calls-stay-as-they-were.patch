@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/gateway.ts b/packages/apps-host/src/node/gateway.ts
+--- a/packages/apps-host/src/node/gateway.ts
++++ b/packages/apps-host/src/node/gateway.ts
+@@ -586,7 +586,7 @@ export const appsHostBackend = <E extend
+   const linkedPins = (app: string) =>
+     Effect.gen(function* () {
+       const pins = options.pins === undefined ? undefined : yield* options.pins(app);
+-      if (pins === undefined) return undefined;
++      if (pins === undefined) return { by: "", accounts: ["any"], links: [] };
+       const { user } = yield* options.caller;
+       const links = (yield* plane.links(app, user.id)).filter(
+         ({ account, shared }) => shared || pins.accounts.includes(account),

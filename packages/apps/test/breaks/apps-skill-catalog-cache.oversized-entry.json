@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Storing the complete skill as one value exceeds the cache's per-entry limit."
+}

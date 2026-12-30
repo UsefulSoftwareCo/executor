@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Forgetting the cookie without revoking saved sessions leaves a previously issued cookie able to sign in again."
+}

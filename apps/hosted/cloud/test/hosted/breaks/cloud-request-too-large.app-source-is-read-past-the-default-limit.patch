@@ -1,0 +1,11 @@
+diff --git a/apps/hosted/cloud/src/contracts/endpoint-body-limits.ts b/apps/hosted/cloud/src/contracts/endpoint-body-limits.ts
+--- a/apps/hosted/cloud/src/contracts/endpoint-body-limits.ts
++++ b/apps/hosted/cloud/src/contracts/endpoint-body-limits.ts
+@@ -9,7 +9,6 @@
+   HttpApiEndpoint.Constraint,
+   ByteSize.ByteSize
+ >([
+-  [groups.apps.endpoints.deploy, requestBodyLimits.source],
+   [groups.appManagement.endpoints.create, requestBodyLimits.source],
+   [groups.appManagement.endpoints.commit, requestBodyLimits.source],
+   [groups.appManagement.endpoints.deploy, requestBodyLimits.source],

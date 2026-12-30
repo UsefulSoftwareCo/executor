@@ -1,0 +1,4 @@
+{
+  "fails": "revoked",
+  "why": "Revoke token closes the dialog without revoking the token."
+}

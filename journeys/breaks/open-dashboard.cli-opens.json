@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "executor prints the link but never opens a browser."
+}

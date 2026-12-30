@@ -1,0 +1,12 @@
+diff --git a/packages/mcp/src/implementation/server.ts b/packages/mcp/src/implementation/server.ts
+--- a/packages/mcp/src/implementation/server.ts
++++ b/packages/mcp/src/implementation/server.ts
+@@ -332,7 +332,7 @@
+           return call({
+             calls: {
+               path: operationPath(resolved.app.slug, operation),
+-              input: input["input"] ?? {},
++              input: {},
+             },
+           });
+         };

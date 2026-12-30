@@ -1,10 +1,11 @@
+import { canParseUrl } from "@executor-js/utils/url";
 const mcpQueryDefaults: ReadonlyArray<{ host: string; name: string; value: string }> = [
   { host: "mcp.posthog.com", name: "mode", value: "tools" },
   { host: "mcp.cloudflare.com", name: "codemode", value: "false" },
 ];
 
 export const applyMcpUrlDefaults = (href: string): string => {
-  if (!URL.canParse(href)) return href;
+  if (!canParseUrl(href)) return href;
   const url = new URL(href);
   let changed = false;
   for (const rule of mcpQueryDefaults) {

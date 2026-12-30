@@ -1,0 +1,13 @@
+diff --git a/apps/local/server/src/implementation/tool-call-log.ts b/apps/local/server/src/implementation/tool-call-log.ts
+index 49562c7a80..175b11e117 100644
+--- a/apps/local/server/src/implementation/tool-call-log.ts
++++ b/apps/local/server/src/implementation/tool-call-log.ts
+@@ -119,7 +119,7 @@ const insertCall = (sql: SqlClient.SqlClient, agents: AgentLookup, row: ToolCall
+           ${row.caller.execution ?? null}::text,
+           app.id, left(app.name, ${nameLength}), ${row.details.version ?? null}::text,
+           ${recordedToolName(row)}::text, ${row.details.kind ?? null}::text,
+-          ${row.ending.status}, ${row.ending.errorType ?? null}::text,
++          ${row.ending.status === "succeeded" ? "failed" : row.ending.status}, ${row.ending.errorType ?? null}::text,
+           ${row.ending.statusCode ?? null}::integer, ${row.approval?.id ?? null}::text,
+           ${row.approval === undefined ? null : timestamp(row.approval.expiresAt)}::timestamptz,
+           ${timestamp(row.startedAt)}::timestamptz, ${row.durationMs}::integer,

@@ -36,6 +36,7 @@ import {
 import { OrganizationMembers, type MemberLimit } from "../components/organization-members.tsx";
 import { productTitle, useDocumentTitle } from "@executor-js/ui/hooks/document-title";
 import { organizationSlugMaxLength } from "@executor-js/hosted-server/organization";
+import { useSettled } from "@executor-js/ui/hooks/settle";
 
 export type { MemberLimit };
 
@@ -103,13 +104,17 @@ function OrganizationIcon({ disabled }: { readonly disabled: boolean }) {
     organization.role === "member"
       ? "Only organization owners and admins can change organization settings."
       : undefined;
-  const save = useAtomSet(changeOrganizationLogoAtom(organization.organization), {
-    mode: "promiseExit",
-  });
+  const save = useSettled(
+    useAtomSet(changeOrganizationLogoAtom(organization.organization), {
+      mode: "promiseExit",
+    }),
+  );
   const state = useAtomValue(changeOrganizationLogoAtom(organization.organization));
-  const select = useAtomSet(selectOrganizationIconAtom(`settings:${organization.organization}`), {
-    mode: "promiseExit",
-  });
+  const select = useSettled(
+    useAtomSet(selectOrganizationIconAtom(`settings:${organization.organization}`), {
+      mode: "promiseExit",
+    }),
+  );
   const selection = useAtomValue(
     selectOrganizationIconAtom(`settings:${organization.organization}`),
   );
@@ -210,9 +215,11 @@ function OrganizationName({ disabled }: { readonly disabled: boolean }) {
     organization.role === "member"
       ? "Only organization owners and admins can change organization settings."
       : undefined;
-  const rename = useAtomSet(renameOrganizationAtom(organization.organization), {
-    mode: "promiseExit",
-  });
+  const rename = useSettled(
+    useAtomSet(renameOrganizationAtom(organization.organization), {
+      mode: "promiseExit",
+    }),
+  );
   const state = useAtomValue(renameOrganizationAtom(organization.organization));
   const [draft, setDraft] = useState<string>();
   const [error, setError] = useState<string>();
@@ -289,9 +296,11 @@ function OrganizationUrl({ disabled }: { readonly disabled: boolean }) {
       ? "Only organization owners and admins can change organization settings."
       : undefined;
   const page = usePageUrl();
-  const changeSlug = useAtomSet(changeOrganizationSlugAtom(organization.organization), {
-    mode: "promiseExit",
-  });
+  const changeSlug = useSettled(
+    useAtomSet(changeOrganizationSlugAtom(organization.organization), {
+      mode: "promiseExit",
+    }),
+  );
   const state = useAtomValue(changeOrganizationSlugAtom(organization.organization));
   const [draft, setDraft] = useState<string>();
   const [error, setError] = useState<string>();

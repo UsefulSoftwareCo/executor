@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/gateway.ts b/packages/apps-host/src/node/gateway.ts
+--- a/packages/apps-host/src/node/gateway.ts
++++ b/packages/apps-host/src/node/gateway.ts
+@@ -2373,7 +2373,7 @@ export const appsHostBackend = <E extend
+               : options.recordResume(request.requestId, work);
+           };
+           if (yield* savedUnderPins(request))
+-            return yield* newFormatUnderAdmit(request.invocation.app, newFormat);
++            return yield* newFormat();
+           return yield* dispatch(
+             request.invocation.app,
+             newFormat,

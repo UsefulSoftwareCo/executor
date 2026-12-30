@@ -3,6 +3,7 @@ import { McpSchema } from "effect/ai";
 import { ElicitationResponse } from "apps/contracts";
 import { NativeElicitationFailed } from "../contracts/elicitation.ts";
 import type { McpBackend } from "../contracts/backend.ts";
+import type { McpCallAudience } from "../contracts/mcp-apps.ts";
 import type { ApprovalMode, makeExecutions } from "./executions.ts";
 import type { Program } from "./execute.ts";
 
@@ -12,6 +13,7 @@ export const executeNative = (
   backend: McpBackend<Error>,
   work: Program,
   approval: ApprovalMode = "ask",
+  audience: McpCallAudience = "model",
 ) =>
   Effect.scoped(
     Effect.gen(function* () {
@@ -26,7 +28,15 @@ export const executeNative = (
         return yield* new NativeElicitationFailed({ reason: "unsupported" });
       }
       const reverse = yield* client.value.getClient;
-      let result = yield* executions.execute(caller, backend, work, "prompt", approval);
+      let result = yield* executions.execute(
+        caller,
+        backend,
+        work,
+        "prompt",
+        approval,
+        "execute",
+        audience,
+      );
       while (result.status === "approval-required" || result.status === "input-required") {
         const request = result;
         result = yield* Effect.gen(function* () {

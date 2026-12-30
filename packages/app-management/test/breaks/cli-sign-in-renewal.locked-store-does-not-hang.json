@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A locked credential store is treated as usable, so the CLI makes keyring calls that can wait for an unlock prompt nobody can see."
+}

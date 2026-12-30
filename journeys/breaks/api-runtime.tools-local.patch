@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/tools.ts b/packages/sdk/src/implementation/tools.ts
+index a7fd052708..505ffbf834 100644
+--- a/packages/sdk/src/implementation/tools.ts
++++ b/packages/sdk/src/implementation/tools.ts
+@@ -195,7 +195,7 @@ export function snapshot(
+       Effect.mapError(() => new StorageError()),
+     );
+     const versionId = input.version ?? app.activeVersion;
+-    if (versionId === null) return yield* new AppNotDeployed({ app: app.id });
++    if (versionId === null) return yield* new AppNotFound({ app: app.id });
+     const version =
+       versionId !== app.activeVersion
+         ? yield* storedVersion(db, app, versionId)

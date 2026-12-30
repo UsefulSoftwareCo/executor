@@ -1,0 +1,14 @@
+diff --git a/apps/local/server/src/implementation/auth.ts b/apps/local/server/src/implementation/auth.ts
+index 471081b3ad..8b9aa00dab 100644
+--- a/apps/local/server/src/implementation/auth.ts
++++ b/apps/local/server/src/implementation/auth.ts
+@@ -256,8 +256,7 @@ export const authHandlers = (auth: LocalAuth, config: ServerConfig) => {
+         Effect.gen(function* () {
+           const request = yield* localRequest(config.port, config.browserOrigin);
+           if (request.headers.origin === undefined) {
+-            if (!localBearer(config, request.headers.authorization))
+-              return yield* new PairingUnauthorized();
++            if (localBearer(config, undefined)) return yield* new PairingUnauthorized();
+           } else if (!(yield* auth.valid(request.cookies[name]))) {
+             return yield* new AuthForbidden();
+           }

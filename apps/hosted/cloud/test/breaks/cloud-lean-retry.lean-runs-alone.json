@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Overlapping builds share one esbuild service and the Worker's memory, so a lean build beside a normal one runs out again."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If an older large listing may replace a newer small one, a slow read brings back tools the app no longer has."
+}

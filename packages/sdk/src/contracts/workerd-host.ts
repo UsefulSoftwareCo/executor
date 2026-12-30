@@ -1,6 +1,7 @@
 /** Private host capabilities and parsed app requests for the embedded workerd runtime. */
 import { Schema } from "effect";
 import {
+  CallerSession,
   HostRequest,
   InvocationDeadline,
   HostAccounts,
@@ -36,6 +37,8 @@ export const WorkerInvocation = Schema.Struct({
   approval: Schema.optionalKey(TrustedToolApproval),
   replay: Schema.optionalKey(WorkflowReplay),
   deadline: Schema.optionalKey(InvocationDeadline),
+  /** The client session the call comes from; see `CallerSession`. */
+  callerSession: Schema.optionalKey(CallerSession),
   /** The scheduled run the invocation serves, for telemetry; see `InvocationRun`. */
   run: Schema.optionalKey(Schema.String),
   headers: Schema.Record(Schema.String, Schema.String),
@@ -46,8 +49,12 @@ export const WorkerInvocation = Schema.Struct({
   workflowControls: Schema.Boolean,
 });
 export type WorkerInvocation = typeof WorkerInvocation.Type;
+/** Bound each RPC string and the UTF-8 file contents held by one invocation. */
+export const skillReplyLimits = { chunkChars: 1_000_000, totalBytes: 32 * 1024 * 1024 } as const;
+
 /** Only these capabilities cross from a live app invocation back to the product. */
 export interface AppHostCallbacks extends RpcTarget {
+  skillChunk(text: string): Promise<void>;
   elicit(input: string): Promise<string>;
   control(input: string): Promise<string>;
   /** The invocation's encoded build, read only when the runner cold-starts its Worker. */

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A logout handler that dies answers with a 500 the API does not declare."
+}

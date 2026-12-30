@@ -46,13 +46,6 @@ const page = (recovery: DesktopRecovery): Page => {
           "Its local server is running, but this window could not load the dashboard from it. Restart to try again. Your data has not been changed.",
         actions: ["restart", "logs", "quit"],
       };
-    case "migration":
-      return {
-        title: "Executor could not move its data",
-        detail:
-          "Executor now keeps its data with the Executor CLI's, and moving it there failed. Nothing was deleted. Fix what the message below describes, then restart.",
-        actions: ["restart", "quit"],
-      };
     case "configuration":
       switch (recovery.reason) {
         case "credential-unavailable":

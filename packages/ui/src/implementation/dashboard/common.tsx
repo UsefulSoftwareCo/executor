@@ -13,12 +13,13 @@ import {
   type CatalogIcons,
 } from "../../contracts/icons.ts";
 import { providerDisplayUrl } from "../../contracts/dashboard.ts";
-import type { App, ProviderDefinition } from "@executor-js/sdk";
+import { accountNeeds, type App, type ProviderDefinition, isDeployed } from "@executor-js/sdk";
 import type { CatalogIcon } from "@executor-js/catalog/contracts";
 import { Input } from "@executor-js/ui/components/input";
 import { cn } from "@executor-js/ui/lib/utils";
 import { Skeleton } from "../components/skeleton.tsx";
 const noIcons = Atom.make(noCatalogIcons);
+const executorIcon = "/favicon.png";
 
 const useCatalogIcons = (): CatalogIcons => {
   const dashboard = useOptionalDashboard();
@@ -35,6 +36,8 @@ export function useAppIconSources(app: App | undefined): {
   if (declared !== null) return { sources: declared, pending: false };
   const origin = app.copiedFrom?.name;
   if (origin === undefined) return { sources: null, pending: false };
+  if (origin === "executor")
+    return { sources: { light: executorIcon, dark: executorIcon }, pending: false };
   return {
     sources: catalogIconSources(catalog.byPackage.get(origin)),
     pending: !catalog.settled,
@@ -60,11 +63,14 @@ export function ProviderIcon({
   const [failed, setFailed] = useState<readonly string[]>([]);
   const normalized = name.toLowerCase().trim();
   const fetchSize = 64;
-  const catalog = icons ?? catalogIcons.byName.get(normalized) ?? undefined;
+  const executor = normalized === "executor";
+  const catalog =
+    icons ?? (executor ? undefined : (catalogIcons.byName.get(normalized) ?? undefined));
   const domain = url ?? (/^[a-z\d-]+(?:\.[a-z\d-]+)+$/i.test(normalized) ? normalized : null);
-  const source = normalized === "executor" ? "/favicon.png" : faviconUrl(domain, fetchSize);
+  const source = executor ? executorIcon : faviconUrl(domain, fetchSize);
   const sources = declared ?? catalogIconSources(catalog);
-  const waiting = sources === null && (pending || (icons === undefined && !catalogIcons.settled));
+  const waiting =
+    !executor && sources === null && (pending || (icons === undefined && !catalogIcons.settled));
   const own = sources !== null && !failed.includes(sources.light) ? sources : null;
   const icon =
     own === null && !waiting && source !== null && !failed.includes(source) ? source : null;
@@ -123,11 +129,11 @@ export function AppIcon({
   readonly name?: string;
   readonly large?: boolean;
 }) {
-  const provider = app && Object.values(app.requirements.accounts)[0]?.definition;
+  const provider = app && accountNeeds(app)[0]?.definition;
   const { sources, pending } = useAppIconSources(app);
   const dashboard = useOptionalDashboard();
   const retained =
-    sources === null && !pending && app !== undefined && app.activeVersion !== null
+    sources === null && !pending && app !== undefined && isDeployed(app)
       ? dashboard?.appIconUrl?.(app)
       : undefined;
   const [loaded, setLoaded] = useState<string | null>(null);
@@ -167,9 +173,7 @@ export function AppProviderIcon({
   readonly large?: boolean;
 }) {
   const { sources, pending } = useAppIconSources(app);
-  const single =
-    new Set(Object.values(app.requirements.accounts).map((slot) => slot.definition.name)).size ===
-    1;
+  const single = new Set(accountNeeds(app).map((need) => need.definition.name)).size === 1;
   return (
     <ProviderIcon
       name={provider.name}

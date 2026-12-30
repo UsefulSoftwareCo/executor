@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the hash keeps standard base64's padding and + and / characters, no key's hash matches the one Better Auth stored, so every API key is refused as unknown."
+}

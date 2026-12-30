@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/account-events.ts b/packages/apps-host/src/node/account-events.ts
+--- a/packages/apps-host/src/node/account-events.ts
++++ b/packages/apps-host/src/node/account-events.ts
+@@ -415,7 +415,7 @@
+       storage(
+         sql`update apps_host_account_events set delivering_since = null
+           where id = ${id} and app = ${app} and state = 'pending'
+-          and delivering_since = ${claim}::timestamptz
++          and delivering_since is not null
+           returning 1`,
+       ),
+       (rows) => ({ released: rows.length > 0 }),

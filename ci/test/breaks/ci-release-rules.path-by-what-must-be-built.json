@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a release that must rebuild a version-free product counts as restamped, the record and the scoreboard file a slow inline release under the fast path."
+}

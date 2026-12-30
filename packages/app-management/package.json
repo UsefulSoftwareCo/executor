@@ -5,17 +5,16 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/http.ts",
-    "./http": "./src/http.ts",
     "./cli": "./src/cli.ts",
     "./tools-cli": "./src/tools-cli.ts",
     "./contracts": "./src/contracts/api.ts",
     "./data-steps": "./src/data-steps.ts",
     "./source-display": "./src/implementation/source-display.ts",
     "./source-format": "./src/implementation/source-format.ts",
-    "./contracts/source-display": "./src/contracts/source-display.ts",
-    "./contracts/local-owners": "./src/contracts/local-owners.ts"
+    "./contracts/source-display": "./src/contracts/source-display.ts"
   },
   "dependencies": {
+    "@executor-js/app-atproto": "workspace:*",
     "@executor-js/app-source": "workspace:*",
     "@executor-js/app-templates": "workspace:*",
     "@executor-js/mcp-auth": "workspace:*",
@@ -24,7 +23,7 @@
     "@modelcontextprotocol/client": "2.4.0",
     "@modelcontextprotocol/sdk": "1.32.1",
     "@napi-rs/keyring": "2.1.0",
-    "effect": "4.1.4",
+    "effect": "4.2.1",
     "jsonc-parser": "3.3.1",
     "prettier": "3.9.8",
     "proper-lockfile": "4.1.2"

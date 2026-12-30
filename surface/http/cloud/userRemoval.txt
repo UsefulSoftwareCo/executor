@@ -1,0 +1,35 @@
+# The 2 typed endpoints of the userRemoval API group declared by Executor Cloud.
+# Each line is `METHOD PATH  fact`: parameters, body, responses and declared errors, read from the
+# endpoint's OpenAPI description. Schemas without a name are expanded inline; named ones are in schemas.txt.
+DELETE /api/user  200 Success
+DELETE /api/user  200 application/json.organizations: Array<string (minLength 1)>
+DELETE /api/user  200 application/json.personalAccounts: integer (minimum -9007199254740991, maximum 9007199254740991)
+DELETE /api/user  200 application/json: closed object
+DELETE /api/user  api middleware executor/RequestRejection
+DELETE /api/user  api middleware hosted/RequireBrowserSession
+DELETE /api/user  description: Delete the signed-in user. Organizations where they are the only member are deleted with everything they own; in the others, their personal accounts are unlinked from apps and deleted with their saved credentials, and their membership ends. Their sessions, sign-in methods, passkeys, API keys and MCP grants are deleted. Refuses while they are the only owner of an organization with other members, or while running work or a webhook subscription still uses something it would delete. Requires a browser session.
+DELETE /api/user  endpoint userRemoval.remove
+DELETE /api/user  error 400: RequestInvalid
+DELETE /api/user  error 401: Unauthorized
+DELETE /api/user  error 403: Forbidden
+DELETE /api/user  error 409: AccountLinkedToApp | AccountWebhooksActive | AccountWorkflowsActive | AppWorkflowsActive | UserRemovalBlocked
+DELETE /api/user  error 500: StorageError
+DELETE /api/user  error 503: AuthenticationUnavailable | OrganizationRemovalUnavailable
+GET /api/user/removal  200 Success
+GET /api/user/removal  200 application/json.organizations: Array<closed object>
+GET /api/user/removal  200 application/json.organizations[].id: string (minLength 1)
+GET /api/user/removal  200 application/json.organizations[].name: string
+GET /api/user/removal  200 application/json.organizations[].outcome: "delete" | "leave" | "blocked"
+GET /api/user/removal  200 application/json.organizations[].slug: string
+GET /api/user/removal  200 application/json.organizations[]: closed object
+GET /api/user/removal  200 application/json.personalAccounts: integer (minimum -9007199254740991, maximum 9007199254740991)
+GET /api/user/removal  200 application/json: closed object
+GET /api/user/removal  api middleware executor/RequestRejection
+GET /api/user/removal  api middleware hosted/RequireBrowserSession
+GET /api/user/removal  description: List what deleting the signed-in user would do to each of their organizations, and how many personal accounts it would delete.
+GET /api/user/removal  endpoint userRemoval.preview
+GET /api/user/removal  error 400: RequestInvalid
+GET /api/user/removal  error 401: Unauthorized
+GET /api/user/removal  error 403: Forbidden
+GET /api/user/removal  error 500: StorageError
+GET /api/user/removal  error 503: AuthenticationUnavailable

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a candidate is built and released when main has not changed since the last release, the same commit is released again under a new number."
+}

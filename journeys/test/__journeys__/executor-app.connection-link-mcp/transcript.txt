@@ -1,0 +1,45 @@
+→ initialize
+← {"name":"Executor","version":"0.1.0"}
+
+→ tools/call call
+  {
+    "calls": [
+      {
+        "path": "tools.executor.appAccounts.userConnect",
+        "input": {
+          "path": {
+            "app": "<id:1>",
+            "requirement": "notebook"
+          },
+          "body": {}
+        }
+      }
+    ]
+  }
+← ok
+  {
+    "status": "completed",
+    "execution": {
+      "ok": true,
+      "value": [
+        {
+          "path": "tools.executor.appAccounts.userConnect",
+          "ok": true,
+          "value": {
+            "connection": "<id:7>",
+            "url": "http://<loopback>/account-connect/<id:7>#token=<id:8>",
+            "expiresAt": "<time>"
+          }
+        }
+      ],
+      "toolCalls": [
+        {
+          "name": "tools.executor.appAccounts.userConnect",
+          "outcome": "success",
+          "durationMs": "<duration>"
+        }
+      ]
+    },
+    "unavailableApps": []
+  }
+

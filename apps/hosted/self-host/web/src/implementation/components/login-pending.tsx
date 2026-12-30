@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { sessionAtom } from "@executor-js/hosted-web/contracts/auth";
-import { LoadingAnnouncement, UnknownPagePending } from "@executor-js/hosted-web/page-pending";
+import { UnknownPagePending } from "@executor-js/hosted-web/page-pending";
+import { LoadingAnnouncement } from "@executor-js/ui/dashboard/loading";
 import { Option } from "effect";
 import { AsyncResult } from "effect/reactivity";
 

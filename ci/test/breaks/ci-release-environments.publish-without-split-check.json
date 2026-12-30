@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If publish is not guarded, a job holding the npm token and the public release app runs on a push before the secrets are split."
+}

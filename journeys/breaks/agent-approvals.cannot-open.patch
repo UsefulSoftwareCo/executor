@@ -1,0 +1,13 @@
+diff --git a/apps/local/web/src/implementation/pages/mcp-approve.tsx b/apps/local/web/src/implementation/pages/mcp-approve.tsx
+index 6e02e66ecf..9f28961544 100644
+--- a/apps/local/web/src/implementation/pages/mcp-approve.tsx
++++ b/apps/local/web/src/implementation/pages/mcp-approve.tsx
+@@ -22,7 +22,7 @@ function Review() {
+     return (
+       <main className="p-8">
+         <h1 className="text-[22px] font-semibold tracking-[-0.035em] leading-[1.35]">
+-          This approval link is invalid.
++          This approval link is ready.
+         </h1>
+       </main>
+     );

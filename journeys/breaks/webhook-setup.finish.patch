@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/webhooks.ts b/packages/sdk/src/implementation/webhooks.ts
+index 0c114d8..f272b95 100644
+--- a/packages/sdk/src/implementation/webhooks.ts
++++ b/packages/sdk/src/implementation/webhooks.ts
+@@ -1112,7 +1112,7 @@ export const makeWebhooks = (
+                       b("revision", "=", row.revision),
+                       b("status", "=", "setup-required"),
+                     ),
+-                  set: { status: "active", encrypted, revision },
++                  set: { status: "disabled", encrypted, revision },
+                 }),
+               );
+               const current = yield* read(parsed);

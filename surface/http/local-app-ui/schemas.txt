@@ -1,0 +1,10 @@
+# Named request, response and error schemas used by the API group files in http/local-app-ui.
+UiDeploymentChangedEncoded._tag: "UiDeploymentChanged"
+UiDeploymentChangedEncoded: closed object
+UiFailedEncoded._tag: "UiFailed"
+UiFailedEncoded.reason: "unavailable" | "operation_failed" | "account_required"
+UiFailedEncoded: closed object
+UiForbiddenEncoded._tag: "UiForbidden"
+UiForbiddenEncoded: closed object
+UiUnauthorizedEncoded._tag: "UiUnauthorized"
+UiUnauthorizedEncoded: closed object

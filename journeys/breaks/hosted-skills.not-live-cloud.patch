@@ -1,0 +1,22 @@
+diff --git a/packages/ui/src/implementation/dashboard/skill-editor.tsx b/packages/ui/src/implementation/dashboard/skill-editor.tsx
+index e62924d033..5ce7e5e9c6 100644
+--- a/packages/ui/src/implementation/dashboard/skill-editor.tsx
++++ b/packages/ui/src/implementation/dashboard/skill-editor.tsx
+@@ -391,16 +391,7 @@ export function SkillDeployStatus<E>({
+           >
+             <p>Saved, but not deployed. Retry to make your changes live.</p>
+             {failure !== undefined && <Failure cause={failure} layout="compact" />}
+-            <Button
+-              size="xs"
+-              variant="outline"
+-              onClick={() => {
+-                setOpen(false);
+-                void deploy({ commit, onApp: editing.onApp }).catch(() => {});
+-              }}
+-            >
+-              Retry deploy
+-            </Button>
++
+           </PopoverContent>
+         </Popover>
+       )}

@@ -1,0 +1,13 @@
+diff --git a/.oxlintrc.jsonc b/.oxlintrc.jsonc
+index c1a0b620c1..3053d4ce0d 100644
+--- a/.oxlintrc.jsonc
++++ b/.oxlintrc.jsonc
+@@ -254,7 +254,7 @@
+     {
+       // The lab's journeys open their browser contexts and pages only through person-browser.ts, so the product sees a person's Chrome.
+       "files": ["lab/src/**", "journeys/src/**", "journeys/test/**"],
+-      "rules": { "executor/lab-browser-as-person": "error" },
++      "rules": { "executor/lab-browser-as-person": "off" },
+     },
+     {
+       // The one place that opens them.

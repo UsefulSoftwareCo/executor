@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the clock were set back an hour, every search would call the app unavailable for that hour, whatever its service answers."
+}

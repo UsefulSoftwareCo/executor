@@ -1,0 +1,23 @@
+# The 1 typed endpoints of the oauthCallback API group served by the self-hosted server on its product host.
+# Each line is `METHOD PATH  fact`: parameters, body, responses and declared errors, read from the
+# endpoint's OpenAPI description. Schemas without a name are expanded inline; named ones are in schemas.txt.
+POST /api/oauth/callback/resolve  200 Success
+POST /api/oauth/callback/resolve  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /api/oauth/callback/resolve  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
+POST /api/oauth/callback/resolve  200 application/json.connection: string (pattern "^con_[\\s\\S]+$")
+POST /api/oauth/callback/resolve  200 application/json.organizationSlug: string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
+POST /api/oauth/callback/resolve  200 application/json.reconnect: boolean
+POST /api/oauth/callback/resolve  200 application/json.redirectUri: string
+POST /api/oauth/callback/resolve  200 application/json: closed object
+POST /api/oauth/callback/resolve  api middleware executor/RequestRejection
+POST /api/oauth/callback/resolve  api middleware hosted/RequireBrowserSession
+POST /api/oauth/callback/resolve  body application/json.callbackUrl: string
+POST /api/oauth/callback/resolve  body application/json: closed object
+POST /api/oauth/callback/resolve  endpoint oauthCallback.resolve
+POST /api/oauth/callback/resolve  error 400: OAuthCompletionFailed | RequestInvalid
+POST /api/oauth/callback/resolve  error 401: Unauthorized
+POST /api/oauth/callback/resolve  error 403: Forbidden | OrganizationForbidden
+POST /api/oauth/callback/resolve  error 404: AccountConnectionNotFound | AccountNotFound | AppNotFound | ProviderNotFound
+POST /api/oauth/callback/resolve  error 409: AccountConnectionTargetChanged
+POST /api/oauth/callback/resolve  error 500: CredentialsError | StorageError
+POST /api/oauth/callback/resolve  error 503: AuthenticationUnavailable

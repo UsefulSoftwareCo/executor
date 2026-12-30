@@ -1,0 +1,13 @@
+diff --git a/packages/app-management/src/http.ts b/packages/app-management/src/http.ts
+index 197e88ebe5..518aa5488c 100644
+--- a/packages/app-management/src/http.ts
++++ b/packages/app-management/src/http.ts
+@@ -223,7 +223,7 @@ const workspaceSource = (id: AppId) =>
+ const packageRegistry = Effect.serviceOption(PackageRegistryHost).pipe(
+   Effect.flatMap((host) =>
+     Option.isNone(host)
+-      ? Effect.fail(new PackageRegistryError({ reason: "unsupported" }))
++      ? Effect.fail(new PackageRegistryError({ reason: "storage" }))
+       : host.value,
+   ),
+ );

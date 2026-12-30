@@ -1,0 +1,11 @@
+diff --git a/ci/src/contracts/proof-manifest.ts b/ci/src/contracts/proof-manifest.ts
+--- a/ci/src/contracts/proof-manifest.ts
++++ b/ci/src/contracts/proof-manifest.ts
+@@ -640,6 +640,4 @@
+ ): "same" | "behind" | "newer-or-other" =>
+   store.version === record.version && store.fingerprint === record.fingerprint
+     ? "same"
+-    : store.version === record.version && record.previous.includes(store.fingerprint)
+-      ? "behind"
+-      : "newer-or-other";
++    : "behind";

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A page the docs build writes is listed twice in a checkout that has built the docs, once from the manifest and once from the copy in content/, so the surface snapshot differs between a clean checkout and a built one."
+}

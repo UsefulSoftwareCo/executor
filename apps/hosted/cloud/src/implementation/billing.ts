@@ -30,7 +30,7 @@ import {
 } from "../contracts/billing.ts";
 import { billingCustomerId, freeMembers } from "../contracts/billing-catalog.ts";
 import { ExecutorCloudApi } from "../contracts/api.ts";
-import { billingSettings } from "../infrastructure/billing.ts";
+import { billingSettings } from "../infrastructure/billing-settings.ts";
 
 class OrganizationBillingOrphaned extends Schema.TaggedError<OrganizationBillingOrphaned>()(
   "OrganizationBillingOrphaned",

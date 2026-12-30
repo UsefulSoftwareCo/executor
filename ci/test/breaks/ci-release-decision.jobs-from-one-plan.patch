@@ -1,0 +1,14 @@
+diff --git a/ci/src/implementation/release-decision.ts b/ci/src/implementation/release-decision.ts
+--- a/ci/src/implementation/release-decision.ts
++++ b/ci/src/implementation/release-decision.ts
+@@ -30,9 +30,7 @@
+ ): DecisionScope<Job> => {
+   const ordered = closure(recipes, release).map((recipe) => recipe.id);
+   const planned = new Set(ordered);
+-  const jobOrders = mapJobs(jobs, (products) =>
+-    closure(recipes, products).map((recipe) => recipe.id),
+-  );
++  const jobOrders = mapJobs(jobs, (products) => ordered.filter((id) => products.includes(id)));
+   const problems = (Object.entries(jobOrders) as Array<[Job, ReadonlyArray<ProductId>]>).flatMap(
+     ([job, ids]) =>
+       ids

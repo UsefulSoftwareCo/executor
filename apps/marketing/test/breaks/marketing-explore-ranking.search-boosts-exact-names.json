@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the exact-match boost, the community app Linear Sync, a prefix match in a higher tier, is listed before the Linear template that the search names exactly."
+}

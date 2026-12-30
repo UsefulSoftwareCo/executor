@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/contracts/tool-call-log.ts b/packages/sdk/src/contracts/tool-call-log.ts
+index 8ed1ad173d..5a61567b11 100644
+--- a/packages/sdk/src/contracts/tool-call-log.ts
++++ b/packages/sdk/src/contracts/tool-call-log.ts
+@@ -38,7 +38,7 @@ export type ToolCallRange = typeof ToolCallRange.Type;
+ export const toolCallRetentionDays = 30;
+ export const toolCallCountLimit = 10_000;
+ export const toolCallFilterChoices = 200;
+-export const toolCallPage = { default: 50, maximum: 200 } as const;
++export const toolCallPage = { default: 60, maximum: 200 } as const;
+ 
+ const Text = Schema.NonEmptyString.check(Schema.isMaxLength(256));
+ export const ToolCallQuery = Schema.Struct({

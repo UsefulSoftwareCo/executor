@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Every profile reads the default credential, so the host receives a different profile's refresh token."
+}

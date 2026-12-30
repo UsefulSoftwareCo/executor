@@ -1,0 +1,4 @@
+{
+  "fails": "invited",
+  "why": "An invitation ignores the chosen role and invites a Member."
+}

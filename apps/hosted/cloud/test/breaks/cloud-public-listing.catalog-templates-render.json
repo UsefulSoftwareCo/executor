@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Reading a template's icon from any URL draws an icon from an origin or plain-HTTP address its catalog source does not vouch for."
+}

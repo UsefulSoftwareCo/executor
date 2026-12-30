@@ -23,7 +23,7 @@ The first successful setup creates the organization and its owner without a pre-
    - **Password**
 3. Click **Create administrator account**.
 
-The browser opens **Connect your assistant**. Complete onboarding to open the dashboard. After setup, `GET /api/auth/self-host/config` reports `setup: false`.
+The browser opens **Connect your assistant** followed by **Connect your accounts**; on Self-host, each step includes **Skip for now** if you want to open the dashboard before connecting an assistant or account. After setup, `GET /api/auth/self-host/config` reports `setup: false`.
 
 You'll know it worked when onboarding finishes in the dashboard and `curl -sf http://127.0.0.1:4400/api/auth/self-host/config` returns `{"setup":false,...}`.
 
@@ -100,6 +100,7 @@ After completing first-run setup, open `/login`, click **Continue with SSO**, an
 
 - Password sign-in remains available if discovery fails.
 - Set all four SSO variables when enabling OIDC.
+- Self-host does not offer Cloud's Google or GitHub login buttons; [operator OAuth clients](/docs/run/self-host/oauth-clients) (`EXECUTOR_OAUTH_GOOGLE_*`, `EXECUTOR_OAUTH_GITHUB_*`, `EXECUTOR_OAUTH_SLACK_*`) are only for connecting external service accounts to apps.
 
 ## Related
 

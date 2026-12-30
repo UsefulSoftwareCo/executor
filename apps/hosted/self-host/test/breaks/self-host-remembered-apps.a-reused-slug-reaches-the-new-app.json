@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a remembered app is called without checking that it still has the slug, a call to a slug another app took over runs the app that had it before."
+}

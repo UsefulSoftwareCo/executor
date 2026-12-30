@@ -1,4 +1,4 @@
-import { Context, Effect, Stream } from "effect";
+import { Context, Effect, Equal, Stream } from "effect";
 import * as Reactivity from "effect/reactivity/Reactivity";
 import type { QuerySnapshot, ReactiveStore, StoreChange } from "../contracts/store.ts";
 
@@ -86,6 +86,7 @@ export const makeReactiveStore = (options: {
         Effect.sync(() => {
           let dependencies: ReadonlySet<string> | undefined;
           let observedRevision = -1;
+          let emitted: { readonly value: A } | undefined;
           const refresh: Effect.Effect<ReadonlyArray<QuerySnapshot<A>>, E, R> = Effect.gen(
             function* () {
               if (
@@ -99,6 +100,8 @@ export const makeReactiveStore = (options: {
               const result = yield* evaluate(effect);
               dependencies = new Set(result.tables);
               observedRevision = result.revision;
+              if (emitted !== undefined && Equal.equals(emitted.value, result.value)) return [];
+              emitted = { value: result.value };
               return [{ revision: result.revision, value: result.value }];
             },
           );

@@ -48,6 +48,7 @@ import {
 import { HostedFailure } from "../components/dashboard-bindings.tsx";
 import { useOrganization } from "../components/organization.tsx";
 import { AudienceInput, audienceError } from "../components/sharing.tsx";
+import { useSettled } from "@executor-js/ui/hooks/settle";
 
 export function OAuthClientsDialog({
   open,
@@ -165,7 +166,7 @@ function OAuthClientRow({
 }) {
   const organization = useOrganization();
   const key = { organization: organization.organization, client: entry.client.id };
-  const remove = useAtomSet(removeOAuthClientAtom(key), { mode: "promiseExit" });
+  const remove = useSettled(useAtomSet(removeOAuthClientAtom(key), { mode: "promiseExit" }));
   const [removing, setRemoving] = useState(false);
   const [error, setError] = useState<string>();
   const { client, access } = entry;
@@ -261,9 +262,11 @@ function EditOAuthClient({
 }) {
   const organization = useOrganization();
   const { client, access } = entry;
-  const update = useAtomSet(
-    updateOAuthClientAtom({ organization: organization.organization, client: client.id }),
-    { mode: "promiseExit" },
+  const update = useSettled(
+    useAtomSet(
+      updateOAuthClientAtom({ organization: organization.organization, client: client.id }),
+      { mode: "promiseExit" },
+    ),
   );
   const [revision] = useState(access.revision);
   return (
@@ -318,9 +321,11 @@ function RegisterOAuthClient({
   readonly onDone: () => void;
 }) {
   const organization = useOrganization();
-  const register = useAtomSet(registerOAuthClientAtom(organization.organization), {
-    mode: "promiseExit",
-  });
+  const register = useSettled(
+    useAtomSet(registerOAuthClientAtom(organization.organization), {
+      mode: "promiseExit",
+    }),
+  );
   const [issuer, setIssuer] = useState<typeof HttpUrl.Type | undefined>(
     services.length === 1 ? services[0]?.issuer : undefined,
   );

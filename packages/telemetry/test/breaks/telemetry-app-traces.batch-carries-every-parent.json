@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If every span is packed as soon as it ends, a background span that ends before the reply while its parent is still running is carried without that parent."
+}

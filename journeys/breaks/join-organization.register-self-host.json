@@ -1,0 +1,4 @@
+{
+  "fails": "signed-in",
+  "why": "Joining from an invitation saves the email as the new person's name."
+}

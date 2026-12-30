@@ -48,16 +48,24 @@ export {
   ConcurrentStatements,
   HostedBackground,
   HostedExecutor,
+  SlugHintCache,
   StatementBatch,
   type CallState,
   type HostedBackgroundWork,
+  type SlugHint,
   type StatementGroups,
 } from "./contracts/executor.ts";
+export {
+  callerReads,
+  callLine,
+  makeSharedReads,
+  SharedCallReads,
+  SharedListReads,
+  sharingServedApps,
+  type SharedReads,
+} from "./implementation/shared-reads.ts";
 export { OrganizationDefaults } from "./contracts/organization-defaults.ts";
 export { organizationDefaults } from "./implementation/organization-defaults.ts";
-export { executorDefaultRedeployed } from "./implementation/executor-app-upgrades.ts";
-export { hostedAppCopies } from "./implementation/profile-app-copies.ts";
-export { memberSetupProgress, type SetupProgress } from "./implementation/setup-progress.ts";
 export {
   lookupMembership,
   lookupOrganizationSlug,
@@ -82,6 +90,8 @@ export * from "./contracts/user-removal.ts";
 export { previewUserRemoval, removeUser } from "./implementation/user-removal.ts";
 export { deleteUserRecords } from "./implementation/user-records.ts";
 export { inviterMayInvite, invitingRoles } from "./implementation/organization-auth.ts";
+export { requireSessionOrganization } from "./implementation/session-organization.ts";
+export { joinOrganization } from "./implementation/join-organization.ts";
 
 export { hostedOAuthCallback } from "./implementation/accounts.ts";
 export * from "./contracts/oauth-client-metadata.ts";
@@ -108,14 +118,13 @@ export * from "./contracts/mcp.ts";
 export {
   mcpBrowserGrantError,
   mcpConnectionStore,
-  patGrantId,
-  patGrantOf,
   provisionHostedConnectionResources,
   provisionHostedOAuthResources,
   type HostedOAuthOrigins,
   type GrantObservers,
   type RefreshRejection,
 } from "./implementation/mcp-oauth.ts";
+export { patGrantId, patGrantOf } from "./implementation/pat-grants.ts";
 export { authEndpointTemplates, grantExpiry, type GrantExpiry } from "@executor-js/mcp-auth/oauth";
 export type { OriginList, ResourceOrigins } from "@executor-js/mcp-auth";
 export {
@@ -133,8 +142,11 @@ export {
 export {
   makeHostedMcp,
   mcpSessionKey,
+  mcpAccessRefusal,
   dispatchHostedMcp,
   authenticatedMcp,
+  rememberedMcp,
+  type RememberedMcpAccess,
   mcpChallenge,
   mcpProtectedResource,
   mcpAuthorizationServer,
@@ -149,14 +161,18 @@ export {
 
 export { browserTelemetry } from "./implementation/telemetry.ts";
 
-export { hostedWebhookCallback } from "./implementation/webhooks.ts";
+export { hostedEventRelayCallback, hostedWebhookCallback } from "./implementation/webhooks.ts";
 export { browserMcpRequest, hostedMcpApproval } from "./implementation/mcp-approvals.ts";
 
 export { makeOrganizationIcons } from "./implementation/organization-icons.ts";
 
-export { resolveOrganizationReference } from "./implementation/organization-reference.ts";
+export {
+  lookupOrganization,
+  resolveOrganizationReference,
+} from "./implementation/organization-reference.ts";
 
 export * from "./contracts/schedules.ts";
 export { makeScheduledAuthority } from "./implementation/schedules.ts";
 export * from "./contracts/tool-call-log.ts";
 export { pruneToolCallLog, toolCallRetentionDays } from "./implementation/tool-call-log.ts";
+export { withExactCookies } from "./implementation/exact-cookie.ts";

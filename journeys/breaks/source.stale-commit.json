@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "A commit based on an older commit is saved over the newer one instead of being rejected."
+}

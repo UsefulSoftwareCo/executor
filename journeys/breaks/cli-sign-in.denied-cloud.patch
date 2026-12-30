@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/web/src/implementation/pages/device.tsx b/apps/hosted/web/src/implementation/pages/device.tsx
+index c0ab8c47af..b70a7f680b 100644
+--- a/apps/hosted/web/src/implementation/pages/device.tsx
++++ b/apps/hosted/web/src/implementation/pages/device.tsx
+@@ -138,7 +138,7 @@ function DeviceReview({ code, view }: { readonly code: string; readonly view: De
+     );
+   if (decided === "denied")
+     return (
+-      <McpConsentLayout description={<p>Request denied.</p>}>
++      <McpConsentLayout description={<p>Request sent.</p>}>
+         <p role="status" className="text-[14px] leading-[1.6]">
+           Your device was not connected. You can close this page.
+         </p>

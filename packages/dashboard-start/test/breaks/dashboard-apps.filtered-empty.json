@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Hiding the toolbar and header action whenever there are no apps also removes them when a filter hides the last app."
+}

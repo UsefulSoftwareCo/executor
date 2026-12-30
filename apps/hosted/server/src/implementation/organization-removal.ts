@@ -1,8 +1,9 @@
 import { deleteOrganizationRecords } from "./organization-records.ts";
 import { organizationIconKey } from "./organization-icons.ts";
 import { browserOnly, requireOrganizationOwner } from "./access.ts";
-import { Effect, Schedule } from "effect";
-import { defaultWebhookLifecycleLimits } from "@executor-js/sdk/core";
+import { Effect, Schedule, Schema } from "effect";
+import { policyDatabase } from "./resource-policy.ts";
+import { StorageError, defaultWebhookLifecycleLimits } from "@executor-js/sdk/core";
 import { SessionAuthentication } from "../contracts/auth.ts";
 import { HostedExecutor } from "../contracts/executor.ts";
 import {
@@ -12,6 +13,7 @@ import {
 } from "../contracts/organization.ts";
 import {
   OrganizationBilling,
+  OrganizationPackages,
   OrganizationRemovals,
   OrganizationRemovalFailed,
   type OrganizationRemovalRetries,
@@ -31,12 +33,25 @@ const storeRetries: OrganizationRemovalRetries = {
   backoff: "linear",
 };
 
+const LiveWebhooks = Schema.Tuple([Schema.Struct({ webhooks: Schema.Int })]);
+
 export const previewOrganizationRemoval = Effect.gen(function* () {
   const current = yield* requireOrganizationOwner;
   const executor = yield* Effect.flatten(HostedExecutor);
   const apps = yield* executor.apps.list({ owner: current.owner });
   const accounts = yield* executor.accounts.list({ owner: current.owner });
-  return { organization: current.organization, apps: apps.length, accounts: accounts.length };
+  const sql = yield* policyDatabase;
+  const [live] = yield* sql`select count(*)::int as webhooks from executor_webhooks
+    where owner = ${current.owner} and status <> 'stopped'`.pipe(
+    Effect.flatMap(Schema.decodeUnknownEffect(LiveWebhooks)),
+    Effect.mapError(() => new StorageError()),
+  );
+  return {
+    organization: current.organization,
+    apps: apps.length,
+    accounts: accounts.length,
+    webhooks: live.webhooks,
+  };
 });
 
 export const beginOrganizationRemoval = Effect.gen(function* () {
@@ -64,11 +79,13 @@ export const removeOrganizationDurably = <R = never>(
     const icons = yield* OrganizationIcons;
     const removals = yield* OrganizationRemovals;
     const billing = yield* OrganizationBilling;
+    const packages = yield* OrganizationPackages;
     const owner = organizationOwner(organization);
     yield* step(
       "unregister-webhooks",
       providerRetries,
       Effect.gen(function* () {
+        let left = 0;
         const apps = yield* executor.apps.list({ owner });
         for (const app of apps) {
           const subscriptions = yield* executor.webhooks.list({ app: app.id });
@@ -80,15 +97,20 @@ export const removeOrganizationDurably = <R = never>(
                   schedule: Schedule.spaced("500 millis"),
                   times: Math.ceil(defaultWebhookLifecycleLimits.leaseMs / 500),
                 }),
-                Effect.flatMap((stopped) =>
-                  stopped.status === "stopped"
-                    ? Effect.void
-                    : Effect.fail(
-                        new OrganizationRemovalFailed({
-                          organization,
-                          step: "unregister-webhooks",
-                        }),
-                      ),
+                Effect.flatMap((removed) =>
+                  Effect.gen(function* () {
+                    if (removed.status === "stopped") return;
+                    if (removed.status !== "disabled")
+                      return yield* new OrganizationRemovalFailed({
+                        organization,
+                        step: "unregister-webhooks",
+                      });
+                    left += 1;
+                    yield* executor.webhooks.confirmRemoval({
+                      app: app.id,
+                      subscription: subscription.id,
+                    });
+                  }),
                 ),
                 Effect.catchTags({
                   WebhookNotFound: () => Effect.void,
@@ -98,6 +120,11 @@ export const removeOrganizationDurably = <R = never>(
                 }),
               );
         }
+        if (left > 0)
+          yield* Effect.logInfo(
+            "The organization's removal left webhooks that only a person can remove; they may still exist at the outside service",
+            { organization, webhooks: left },
+          );
       }),
     );
     yield* step("purge-owner-store", storeRetries, executor.owners.remove({ owner }));
@@ -120,5 +147,6 @@ export const removeOrganizationDurably = <R = never>(
         if (key !== undefined) yield* icons.remove(organization, key);
       }),
     );
+    yield* step("purge-packages", storeRetries, packages.remove(owner));
     yield* step("finish", storeRetries, removals.finish(organization));
   });

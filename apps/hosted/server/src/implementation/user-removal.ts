@@ -66,7 +66,7 @@ const plan = (user: string) =>
         ? []
         : yield* sql`select account_id as account, organization_id as organization
             from hosted_account_access
-            where kind = 'personal' and personal_user_id = ${user}
+            where personal_user_id = ${user}
               and organization_id in ${sql.in(left)}
             order by organization_id, account_id`.pipe(
             Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(PersonalAccount))),

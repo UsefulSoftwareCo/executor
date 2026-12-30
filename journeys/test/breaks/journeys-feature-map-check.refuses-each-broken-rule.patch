@@ -1,0 +1,12 @@
+diff --git a/journeys/src/implementation/check.ts b/journeys/src/implementation/check.ts
+index 1d2e26aeeb..dc7c52f46c 100644
+--- a/journeys/src/implementation/check.ts
++++ b/journeys/src/implementation/check.ts
+@@ -84,7 +84,6 @@ const featureProblems = (area: Area, feature: Feature): ReadonlyArray<string> =>
+   for (const behavior of feature.behaviors) {
+     if (!behaviorIdPattern.test(behavior.id))
+       problems.push(`behavior id ${behavior.id} is not kebab-case`);
+-    if (behaviorIds.has(behavior.id)) problems.push(`behavior id ${behavior.id} repeats`);
+     behaviorIds.add(behavior.id);
+     problems.push(...textProblems(`behavior ${behavior.id} observed`, behavior.observed, true));
+     problems.push(...textProblems(`behavior ${behavior.id} proof`, behavior.proof, true));

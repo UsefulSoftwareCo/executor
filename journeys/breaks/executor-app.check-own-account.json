@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "The local API refuses checks of the built-in account, so accounts.check fails with HTTP 403 instead of returning its health."
+}

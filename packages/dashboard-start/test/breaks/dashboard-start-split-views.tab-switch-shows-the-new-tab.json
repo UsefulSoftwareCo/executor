@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The boundary is no longer keyed by the tab it shows, so selecting another tab is held as an update of the server's tab: the selection changes but the previous tab's server HTML stays on the page until that tab's code loads."
+}

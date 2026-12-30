@@ -48,10 +48,10 @@ curl -H "Authorization: Bearer $(node -p 'require("./.local/dev/keys.json").apiK
 ```
 
 Press Ctrl+C to stop `bun run server` or `bun run dev`. Package-level
-`bun run start` reads its existing process environment only. Relative data paths
+`bun run --cwd apps/local/server start` reads its existing process environment only. Relative data paths
 are resolved from the process working directory. `bun run with:local …` loads
 1Password values instead; see
-[configuration](../../../DEVELOPMENT.md#development-configuration).
+[DEVELOPMENT.md](../../../DEVELOPMENT.md).
 
 ## Configuration
 
@@ -323,7 +323,7 @@ session cookie and a valid local Origin. Executor desktop uses this for **File �
 Open in browser**. A bearer key alone still cannot mint a link from browser requests.
 Repository commands run TypeScript source through Node. Released builds use the
 same commands with data in `~/.executor/v2/cli`. Build one with
-`bun run release:cli`; see [release packaging](../../../scripts/releases/README.md).
+`bun run ci release`; see [release packaging](../../../scripts/releases/README.md).
 
 The link expires after five minutes and is consumed once. Its token is carried
 in the URL fragment, removed from browser history before exchange, and replaced
@@ -346,7 +346,7 @@ The SDK and MCP expose the underlying operations to other clients.
 The React UI lives in `apps/local/web`. Effect Atom reads the shared HTTP API
 contract, including response schemas and typed errors. Dashboard reads use live
 SSE subscriptions driven by committed storage writes, including SDK and MCP writes.
-See [reactive storage](../../../notes/reactive-storage.md) for runtime limits. Development and built
+Development and built
 previews both use the local server origin. `src/dev.ts` owns Vite's lifetime;
 the production entry points do not load Vite.
 
@@ -374,17 +374,45 @@ recovers it. Run `bun run desktop:dev` from the repository root.
 - Tools: `skills`, for app documents; `execute`, with a `code` string
 
 A client that starts a command can use `executor mcp` instead, a stdio relay to
-the same endpoint. The client commands live in `packages/app-management`:
-`src/tools-cli.ts` declares `login`, `logout`, `whoami`, the tool commands and
-`mcp`; `src/implementation/hosts.ts` resolves their host (`--host`,
-`EXECUTOR_HOST`, the host signed in to last, then this server);
-`src/implementation/node-auth.ts` keeps each host's app management and tools
-sign-ins; `src/implementation/tools-client.ts` is the MCP client and relay,
-which opens a new host session when the host forgets its own; and
-`src/implementation/paused-calls.ts` keeps the session of a call paused for
-browser approval, which `resume` continues.
-Without a host they reach this server with the registered password, or
-`EXECUTOR_API_KEY` when it is set.
+the same endpoint. Without a host, the CLI reaches this server with the
+registered password or `EXECUTOR_API_KEY` when it is set.
+
+### Keep several sign-ins on one host
+
+Use a different profile name for each sign-in. Each successful login makes
+that profile active. Existing CLI sign-ins have the name `default`.
+
+```sh
+executor login --profile work
+executor login --profile personal
+executor profiles
+executor switch work
+executor whoami
+executor apps list --profile personal
+EXECUTOR_PROFILE=personal executor search
+executor mcp --profile work
+executor logout --profile personal
+```
+
+Profiles belong to one host. Pass `--host` or set `EXECUTOR_HOST` to choose it.
+Otherwise login targets Cloud and later commands use the last host you signed
+in to or switched to. Login uses `--profile`, then `EXECUTOR_PROFILE`, then
+`default`. It replaces only that profile. Other commands use `--profile`, then
+`EXECUTOR_PROFILE`, then the host's active profile. A one-command selection
+leaves the active profile unchanged. Unset `EXECUTOR_ACCESS_TOKEN` and
+`EXECUTOR_API_KEY` when selecting a saved profile.
+
+The Git credential helper uses the same selection. Set `EXECUTOR_PROFILE` for
+a Git command or configure `!executor apps credential --profile work` as the
+helper with `credential.useHttpPath=true` and an empty helper first.
+An MCP relay keeps the profile it started with. Resume paused calls with the
+same profile. Signing out of the active profile leaves any other profiles
+saved. Choose one with `executor switch` before running more commands.
+
+The commands live in `packages/app-management/src/tools-cli.ts` and `cli.ts`.
+In `src/implementation/`, `hosts.ts` resolves the host and credentials,
+`node-auth.ts` stores each sign-in, `tools-client.ts` runs the MCP client and
+relay, and `paused-calls.ts` stores browser approvals by profile and request.
 
 Do not configure a client with the `server.json` password, which changes every
 time the server starts. The client reaches the background server only while it
@@ -468,7 +496,7 @@ are encrypted on the host. Apps receive only their declared access-token fields.
 
 Set `EXECUTOR_OAUTH_CLIENT_METADATA_URL` only when you have a public HTTPS client
 metadata document. There is no hosted Executor OAuth broker in the local app.
-See [OAuth notes](../../../notes/oauth.md) for the protocol library and limits.
+OAuth client configuration and refresh follow the host provider boundary.
 
 ### Add apps and accounts
 
@@ -478,7 +506,7 @@ See [OAuth notes](../../../notes/oauth.md) for the protocol library and limits.
 Choosing one installs the app's own source as a copy, the way a published app is
 installed, and then asks for an account through the app's own providers. Choose
 an unused app name; this flow never replaces an existing app. See
-[catalog imports](../../../notes/catalog-imports.md).
+catalog imports.
 
 **Apps → Add app → Custom app** also accepts MCP, GraphQL, and OpenAPI URLs.
 These templates generate source and deploy through the same SDK. API keys are
@@ -490,7 +518,7 @@ Automatic, OAuth, API key, or No authentication. Tools load live using the app's
 selected account. Streamable HTTP and legacy SSE servers are supported. Each
 discovery or tool call owns its connection; session state is not retained across
 separate calls. Remote prompts/resources, sampling, and elicitation are
-not included. See [catalog imports](../../../notes/catalog-imports.md).
+not included.
 
 Automatic import checks the server's Bearer OAuth metadata advertisement when
 the catalog does not already include OAuth. This supplements incomplete API-key
@@ -526,4 +554,4 @@ Existing `executor.sqlite` and `browser-auth.sqlite` files are untouched and are
 not imported automatically. The new directories start empty, so old browser
 cookies require a new pairing. To retain records, stop the host and plan a
 separate one-shot transfer that preserves IDs, selections, ciphertexts, keys,
-and session digests. See [storage](../../../notes/storage.md).
+and session digests.

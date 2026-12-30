@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "Several calls return their results in the reverse order."
+}

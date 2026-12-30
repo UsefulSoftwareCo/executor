@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A test file with no declarations would gate while naming nothing it verifies."
+}

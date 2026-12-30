@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The read that joins the app's version finds an app by its id alone unless it is given the owner, so one organization could read another's skills."
+}

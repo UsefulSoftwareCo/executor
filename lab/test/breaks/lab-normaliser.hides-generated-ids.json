@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the rule for 32-character generated ids, a grant id in an approval link reaches the recording as it is."
+}

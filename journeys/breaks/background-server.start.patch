@@ -1,0 +1,13 @@
+diff --git a/apps/local/server/src/implementation/service-settings.ts b/apps/local/server/src/implementation/service-settings.ts
+index 29917c1183..83ebd10fc6 100644
+--- a/apps/local/server/src/implementation/service-settings.ts
++++ b/apps/local/server/src/implementation/service-settings.ts
+@@ -47,7 +47,7 @@ export const serviceStatus = Effect.gen(function* () {
+     Option.match(service, {
+       onNone: () => "stopped",
+       onSome: ({ url, version, pid, status }) =>
+-        `${statusPrefix[status]}${url} (version ${version}, process ${pid})`,
++        `${statusPrefix[status]}${url} (process ${pid})`,
+     }),
+   );
+ });

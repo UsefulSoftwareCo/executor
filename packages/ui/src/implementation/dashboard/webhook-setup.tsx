@@ -1,10 +1,11 @@
 import { useState, type ComponentType } from "react";
 import { Cause, Exit, Option, Redacted, Schema } from "effect";
-import type { AsyncResult } from "effect/reactivity";
+import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react";
+import { useSettled } from "../hooks/settle.ts";
 import { QueryResult } from "./context.tsx";
 import { WebhookSetupFrame, WebhookSetupLoading } from "./loading.tsx";
 import type { WebhookSetupView, WebhookSubscription } from "@executor-js/sdk";
-import type { WebhookSetupSubmission } from "../../contracts/webhook-setup.ts";
+import type { WebhookSetupSubmission, webhookSetupAtoms } from "../../contracts/webhook-setup.ts";
 import type { FailureProps } from "../../contracts/dashboard.ts";
 import {
   accountFields,
@@ -19,21 +20,18 @@ import { Textarea } from "../components/textarea.tsx";
 import { CopyButton } from "./code.tsx";
 
 type Action<E> = () => Promise<Exit.Exit<WebhookSubscription, E>>;
-export function WebhookSetupPage<E>({
-  result,
-  complete,
-  remove,
-  confirmRemoval,
+export function WebhookSetupPage<R, RE, E>({
+  atoms,
   Failure,
-  retry,
 }: {
-  readonly result: AsyncResult.AsyncResult<WebhookSetupView, E>;
-  readonly complete: (input: WebhookSetupSubmission) => Promise<Exit.Exit<WebhookSubscription, E>>;
-  readonly remove: Action<E>;
-  readonly confirmRemoval: Action<E>;
-  readonly Failure: ComponentType<FailureProps<NoInfer<E>>>;
-  readonly retry: () => void;
+  readonly atoms: ReturnType<typeof webhookSetupAtoms<R, RE, E>>;
+  readonly Failure: ComponentType<FailureProps<NoInfer<E | RE>>>;
 }) {
+  const result = useAtomValue(atoms.details);
+  const retry = useAtomRefresh(atoms.details);
+  const complete = useSettled(useAtomSet(atoms.complete, { mode: "promiseExit" }));
+  const remove = useSettled(useAtomSet(atoms.remove, { mode: "promiseExit" }));
+  const confirmRemoval = useSettled(useAtomSet(atoms.confirmRemoval, { mode: "promiseExit" }));
   return (
     <WebhookSetupFrame>
       <QueryResult
@@ -47,8 +45,8 @@ export function WebhookSetupPage<E>({
             key={`${current.subscription.id}:${current.step}`}
             view={current}
             complete={complete}
-            remove={remove}
-            confirmRemoval={confirmRemoval}
+            remove={() => remove()}
+            confirmRemoval={() => confirmRemoval()}
             Failure={Failure}
           />
         )}

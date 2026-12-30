@@ -76,7 +76,7 @@ NodeRuntime.runMain(
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const digest = yield* Digest.Digest;
-    const root = yield* path.fromFileUrl(new URL("../", import.meta.url));
+    const root = path.join(process.cwd(), "packages/app-templates");
     const skill = yield* fs.readFileString(path.join(root, "executor/skills/executor/SKILL.md"));
     const body = /^---\n[\s\S]*?\n---\n([\s\S]+)$/.exec(skill)?.[1]?.trim();
     if (body === undefined || body === "")

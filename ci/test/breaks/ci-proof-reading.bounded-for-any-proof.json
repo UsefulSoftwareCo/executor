@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If every claim were printed, a proof of a large change would print hundreds of lines into an agent's terminal."
+}

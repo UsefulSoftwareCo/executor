@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With executor/no-shared-wait-in-worker-initialization off, lint passes code it exists to refuse: a wait created in a Worker's initialization resumes other requests in the wrong I/O context."
+}

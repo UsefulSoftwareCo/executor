@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "Approve on the approval page declines the call, so executor resume reports it denied instead of finishing it."
+}

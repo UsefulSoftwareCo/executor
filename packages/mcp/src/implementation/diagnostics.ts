@@ -6,12 +6,15 @@ import {
   CallFailure,
   callFailurePresentation,
   hostObservedEvaluation,
+  isNewFormatFailure,
   ToolCallFailed,
+  ToolListingBusy,
   ToolListingTimedOut,
   ToolSearchStale,
   ToolSearchUnavailable,
 } from "@executor-js/sdk/core";
 import { UserFacingError } from "@executor-js/utils/user-facing-error";
+import { truncateWholeCharacters as bounded } from "./truncate.ts";
 import { maxApiErrorInstructionsLength, maxApiErrorMessageLength } from "apps/contracts";
 import type { CodeMode } from "@opencode-ai/codemode";
 import {
@@ -23,9 +26,6 @@ import {
 
 const encodeResponse = Schema.encodeSync(Schema.fromJsonString(McpErrorResponse));
 
-const bounded = (text: string, maximum: number) =>
-  text.length <= maximum ? text : `${text.slice(0, maximum - 1)}…`;
-
 const presentation = (error: Error): Option.Option<McpErrorResponse> => {
   const schema = error.constructor;
   if (!Schema.isSchema(schema)) return Option.none();
@@ -33,24 +33,34 @@ const presentation = (error: Error): Option.Option<McpErrorResponse> => {
   const product = UserFacingError.is(error) ? error : undefined;
   const presented = call === undefined ? product : callFailurePresentation(call);
   if (presented === undefined) return Option.none();
-  const declared = Schema.is(ToolCallFailed)(error) ? error.response : undefined;
+  const failed = Schema.is(ToolCallFailed)(error) ? error : undefined;
+  const declared = failed?.response;
+  const newFormat = isNewFormatFailure(error);
+
   return Schema.decodeUnknownOption(McpErrorResponse)({
     code: declared?.code ?? call?._tag ?? product?.code,
     status:
-      declared === undefined
-        ? SchemaAST.resolveAt<number>("httpApiStatus")(schema.ast)
-        : declared.status,
+      declared !== undefined
+        ? declared.status
+        : failed?.stopped?.tag === "FirstResponseTimeout"
+          ? 504
+          : SchemaAST.resolveAt<number>("httpApiStatus")(schema.ast),
     message: bounded(presented.description, maxApiErrorMessageLength),
-    recovery: {
-      action: presented.recovery.action,
-      instructions: bounded(presented.recovery.instructions, maxApiErrorInstructionsLength),
-    },
-    retryable: presented.retryable ?? false,
+    ...(newFormat
+      ? { retryable: false }
+      : {
+          recovery: {
+            action: presented.recovery.action,
+            instructions: bounded(presented.recovery.instructions, maxApiErrorInstructionsLength),
+          },
+          retryable: presented.retryable ?? false,
+        }),
   });
 };
 export interface FailureSite {
   readonly operation: "discover" | "call";
   readonly reference: string | undefined;
+  readonly othersMayHaveRun?: boolean;
 }
 export const failureReference: Effect.Effect<string | undefined> = Effect.option(
   Effect.currentSpan,
@@ -65,6 +75,7 @@ const phaseOf = (error: Error, operation: FailureSite["operation"]): McpFailureP
   if (Schema.is(AppEvaluationFailed)(error) && hostObservedEvaluation(error)) return "evaluate";
   if (
     Schema.is(ToolListingTimedOut)(error) ||
+    Schema.is(ToolListingBusy)(error) ||
     Schema.is(AppDiscoveryTimedOut)(error) ||
     Schema.is(ToolSearchUnavailable)(error) ||
     Schema.is(ToolSearchStale)(error)
@@ -72,10 +83,14 @@ const phaseOf = (error: Error, operation: FailureSite["operation"]): McpFailureP
     return "discover";
   return operation;
 };
+const withoutRetry = ({ recovery: _recovery, ...response }: McpErrorResponse) => ({
+  ...response,
+  retryable: false,
+});
 const located = (error: Error, site: FailureSite): Option.Option<McpErrorResponse> =>
   presentation(error).pipe(
     Option.map((response) => ({
-      ...response,
+      ...(site.othersMayHaveRun === true ? withoutRetry(response) : response),
       phase: phaseOf(error, site.operation),
       ...(site.reference === undefined ? {} : { reference: site.reference }),
     })),
@@ -95,7 +110,7 @@ const summary = ({
   phase,
   reference,
 }: McpErrorResponse) =>
-  `${code} (HTTP ${status}): ${message}${recovery === undefined ? "" : ` Recovery: ${recovery.action}`} Retryable (unchanged call): ${retryable ? "yes" : "no"}.${phase === undefined ? "" : ` Phase: ${phase}.`}${reference === undefined ? "" : ` Reference: ${reference}.`}`;
+  `${code} (HTTP ${status}): ${message}${recovery === undefined ? "" : ` Recovery: ${recovery.action} Retryable (unchanged call): ${retryable ? "yes" : "no"}.`}${phase === undefined ? "" : ` Phase: ${phase}.`}${reference === undefined ? "" : ` Reference: ${reference}.`}`;
 
 export const diagnostic = (error: Error, site: FailureSite): string =>
   Option.match(located(error, site), {

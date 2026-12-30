@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "A commit saved in a copy is written into the original's history instead."
+}

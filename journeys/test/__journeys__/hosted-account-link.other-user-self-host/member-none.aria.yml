@@ -1,0 +1,72 @@
+- link "Skip to content":
+  - /url: "#main"
+- complementary:
+  - link "executor":
+    - /url: /org/executor/apps
+  - navigation "Main navigation":
+    - link "Apps":
+      - /url: /org/executor/apps
+    - link "Connections":
+      - /url: /org/executor/connect
+    - link "Accounts":
+      - /url: /org/executor/accounts
+    - link "Approvals":
+      - /url: /org/executor/approvals
+    - link "Groups":
+      - /url: /org/executor/groups
+    - link "Activity":
+      - /url: /org/executor/activity
+    - link "Settings":
+      - /url: /org/executor/organization
+  - link "Docs":
+    - /url: https://executor.sh/docs/
+  - link "Feedback":
+    - /url: https://github.com/UsefulSoftwareCo/executor/issues
+  - link "Star on GitHub":
+    - /url: https://github.com/UsefulSoftwareCo/executor
+  - 'button "Organization: Lab"': Lab
+  - 'button "Account: Lab Member"': Lab Member
+- main:
+  - link "Back to apps":
+    - /url: /org/executor/apps
+    - text: Apps
+  - heading "Vault overview" [level=1]:
+    - link "Vault overview":
+      - /url: /org/executor/apps/<id:1>
+      - text: Vault
+  - button "Publish" [disabled]
+  - navigation "App navigation":
+    - link "Overview":
+      - /url: /org/executor/apps/<id:1>?view=overview
+    - link "Accounts":
+      - /url: /org/executor/apps/<id:1>?view=accounts
+    - link "Tools":
+      - /url: /org/executor/apps/<id:1>?view=tools
+    - link "Skills":
+      - /url: /org/executor/apps/<id:1>?view=skills
+    - link "Workflows":
+      - /url: /org/executor/apps/<id:1>?view=workflows
+    - link "Schedules":
+      - /url: /org/executor/apps/<id:1>?view=schedules
+    - link "Webhooks":
+      - /url: /org/executor/apps/<id:1>?view=webhooks
+    - button "Source" [disabled]
+    - button "Versions" [disabled]
+    - link "Settings":
+      - /url: /org/executor/apps/<id:1>?view=settings
+  - region "App accounts":
+    - heading "App accounts" [level=2]
+    - paragraph: Linked for everyone
+    - heading "No app accounts" [level=3]
+    - paragraph:
+      - text: One account linked for everyone, such as a team API key. Callers, schedules and webhooks all use it, and the app reads it as
+      - code: ctx.app.accounts
+      - text: .
+    - paragraph: People who can edit this app can add one.
+  - region "Your accounts":
+    - heading "Your accounts" [level=2]
+    - paragraph: Linked for you
+    - region "Vault":
+      - paragraph: Vault
+      - paragraph: Link an account to use this app.
+      - button "Connect new account"

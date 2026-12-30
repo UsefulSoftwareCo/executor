@@ -1,0 +1,4 @@
+{
+  "fails": "consent",
+  "why": "If signing in at a connection grants every app instead of the connection, a client meant for one tool reaches all of them."
+}

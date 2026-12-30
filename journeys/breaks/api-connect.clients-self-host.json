@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "If removing an OAuth client through the API answers without removing it, every app that signs in at that server keeps offering a client the organization removed."
+}

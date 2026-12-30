@@ -50,6 +50,7 @@ import { organizationsAtom } from "../../contracts/organization.ts";
 import { OrganizationAvatar } from "../components/organization.tsx";
 import { useAccountOrganization } from "../components/account.tsx";
 import { useDocumentationUrl } from "../documentation.ts";
+import { useSettled } from "@executor-js/ui/hooks/settle";
 
 const fullAccount = "account";
 const errorMessage = (cause: Cause.Cause<ApiKeyFailed>) => {
@@ -79,11 +80,11 @@ export function TokensPage({
   const keys = useAtomValue(query);
   const refresh = useAtomRefresh(query);
   const createAtom = createApiKeyAtom;
-  const create = useAtomSet(createAtom, { mode: "promiseExit" });
+  const create = useSettled(useAtomSet(createAtom, { mode: "promiseExit" }));
   const reset = useAtomSet(createAtom);
   const creating = useAtomValue(createAtom).waiting;
   const revokeAtom = revokeApiKeyAtom;
-  const revoke = useAtomSet(revokeAtom, { mode: "promiseExit" });
+  const revoke = useSettled(useAtomSet(revokeAtom, { mode: "promiseExit" }));
   const revoking = useAtomValue(revokeAtom).waiting;
   const [form, setForm] = useState(false);
   const [name, setName] = useState("");

@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "Listing the organization's own publications returns nothing, so a commit just published is not among its listings."
+}

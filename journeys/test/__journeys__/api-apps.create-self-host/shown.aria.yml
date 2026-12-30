@@ -1,0 +1,66 @@
+- link "Skip to content":
+  - /url: "#main"
+- complementary:
+  - link "executor":
+    - /url: /org/executor/apps
+  - navigation "Main navigation":
+    - link "Apps":
+      - /url: /org/executor/apps
+    - link "Connections":
+      - /url: /org/executor/connect
+    - link "Accounts":
+      - /url: /org/executor/accounts
+    - link "Approvals":
+      - /url: /org/executor/approvals
+    - link "Groups":
+      - /url: /org/executor/groups
+    - link "Activity":
+      - /url: /org/executor/activity
+    - link "Settings":
+      - /url: /org/executor/organization
+  - link "Docs":
+    - /url: https://executor.sh/docs/
+  - link "Feedback":
+    - /url: https://github.com/UsefulSoftwareCo/executor/issues
+  - link "Star on GitHub":
+    - /url: https://github.com/UsefulSoftwareCo/executor
+  - 'button "Organization: Lab"': Lab
+  - 'button "Account: Lab Administrator"': Lab Administrator
+- main:
+  - link "Back to apps":
+    - /url: /org/executor/apps
+    - text: Apps
+  - heading "Greeter overview" [level=1]:
+    - link "Greeter overview":
+      - /url: /org/executor/apps/<id:2>
+      - text: Greeter
+  - button "Publish" [disabled]
+  - navigation "App navigation":
+    - link "Overview":
+      - /url: /org/executor/apps/<id:2>?view=overview
+    - link "Accounts":
+      - /url: /org/executor/apps/<id:2>?view=accounts
+    - link "Tools":
+      - /url: /org/executor/apps/<id:2>?view=tools
+    - link "Skills":
+      - /url: /org/executor/apps/<id:2>?view=skills
+    - link "Workflows":
+      - /url: /org/executor/apps/<id:2>?view=workflows
+    - link "Schedules":
+      - /url: /org/executor/apps/<id:2>?view=schedules
+    - link "Webhooks":
+      - /url: /org/executor/apps/<id:2>?view=webhooks
+    - link "Source":
+      - /url: /org/executor/apps/<id:2>?view=source
+    - link "Versions":
+      - /url: /org/executor/apps/<id:2>?view=versions
+    - link "Settings":
+      - /url: /org/executor/apps/<id:2>?view=settings
+  - heading "No version yet" [level=2]
+  - text: Your source is saved. Open it to deploy the first version.
+  - link "Open source":
+    - /url: /org/executor/apps/<id:2>?view=source
+  - region "App source":
+    - heading "Source" [level=3]
+    - paragraph: View the files that make this app work.
+    - paragraph: Ask your agent to help make changes.

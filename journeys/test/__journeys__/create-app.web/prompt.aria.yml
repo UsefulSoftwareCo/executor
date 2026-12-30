@@ -1,0 +1,15 @@
+- main:
+  - status
+- dialog "Create from scratch":
+  - heading "Create from scratch" [level=2]
+  - paragraph: Describe what it should do, or paste an OpenAPI spec’s URL. Your agent writes the app, deploys it here and helps you connect the accounts it needs.
+  - text: What should it do?
+  - textbox "What should it do?":
+    - /placeholder: "Every Monday, summarize my open Linear issues and post them to #eng in Slack."
+    - text: Every morning, post the weather in Lisbon to my notes.
+  - region "Send this to your agent":
+    - heading "Send this to your agent" [level=2]
+    - paragraph: Paste it into Claude Code, Codex, Cursor or any agent connected to Executor.
+    - paragraph: "Help me build a new Executor app. What it should do: Every morning, post the weather in Lisbon to my notes. Start with the Executor app's executor skill, then follow its app-authoring skill. Ask me anything you need, including which accounts it uses, then write and deploy the app and help me connect my accounts."
+    - button "Copy setup prompt": Copy prompt
+  - button "Close"

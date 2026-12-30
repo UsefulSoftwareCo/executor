@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The name must come from the MCP session as well as the caller."
+}

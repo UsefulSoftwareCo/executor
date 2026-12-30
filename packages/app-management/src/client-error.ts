@@ -25,11 +25,27 @@ export class HostRequestFailed extends Schema.TaggedError<HostRequestFailed>()(
   },
 ) {}
 
+export class SourceOutputNotEmpty extends Schema.TaggedError<SourceOutputNotEmpty>()(
+  "SourceOutputNotEmpty",
+  { directory: Schema.String },
+) {}
+
 export class SourceRejected extends Schema.TaggedError<SourceRejected>()("SourceRejected", {
   reason: Schema.Literals(["files", "bytes", "binary", "invalid"]),
   detail: Schema.String,
   paths: Schema.Array(Schema.String),
 }) {}
+
+export class DomainClaimRefused extends Schema.TaggedError<DomainClaimRefused>()(
+  "DomainClaimRefused",
+  {
+    domain: Schema.String,
+    reason: Schema.String,
+    message: Schema.String,
+    expectedDid: Schema.optional(Schema.String),
+    actualDid: Schema.optional(Schema.String),
+  },
+) {}
 
 export class LoginFailed extends Schema.TaggedError<LoginFailed>()("LoginFailed", {
   reason: Schema.Literals([
@@ -43,14 +59,24 @@ export class LoginFailed extends Schema.TaggedError<LoginFailed>()("LoginFailed"
   ]),
 }) {}
 
+export class SignOutUnconfirmed extends Schema.TaggedError<SignOutUnconfirmed>()(
+  "SignOutUnconfirmed",
+  { host: Schema.String, profile: Schema.String },
+) {}
+
 export class SignInStateInvalid extends Schema.TaggedError<SignInStateInvalid>()(
   "SignInStateInvalid",
   { file: Schema.String },
 ) {}
 
+export class HeaderVariableUnset extends Schema.TaggedError<HeaderVariableUnset>()(
+  "HeaderVariableUnset",
+  { host: Schema.String, header: Schema.String, variable: Schema.String },
+) {}
+
 export class ToolsSignInRequired extends Schema.TaggedError<ToolsSignInRequired>()(
   "ToolsSignInRequired",
-  { host: Schema.optional(Schema.String) },
+  { host: Schema.optional(Schema.String), profile: Schema.optional(Schema.String) },
 ) {}
 
 export class ToolCallRefused extends Schema.TaggedError<ToolCallRefused>()("ToolCallRefused", {
@@ -67,4 +93,12 @@ export class ToolInputInvalid extends Schema.TaggedError<ToolInputInvalid>()("To
 export class WhoamiUnavailable extends Schema.TaggedError<WhoamiUnavailable>()(
   "WhoamiUnavailable",
   { host: Schema.String },
+) {}
+
+export class PageNotBuiltLocally extends Schema.TaggedError<PageNotBuiltLocally>()(
+  "PageNotBuiltLocally",
+  {
+    reason: Schema.Literals(["runner", "dependencies", "build"]),
+    detail: Schema.String,
+  },
 ) {}

@@ -1,0 +1,14 @@
+diff --git a/lab/src/implementation/catalog-feed.ts b/lab/src/implementation/catalog-feed.ts
+index 6d923d5903..75345292be 100644
+--- a/lab/src/implementation/catalog-feed.ts
++++ b/lab/src/implementation/catalog-feed.ts
+@@ -46,8 +46,7 @@ export const startCatalogFeed: Effect.Effect<CatalogFeedStandIn, JourneyStepFail
+       { [catalogIndexPath]: catalogFeedOf([]) },
+       {
+         name: "catalog",
+-        methods: ["GET", "HEAD"],
+-        otherwise: fixedAnswer(404, { error: "not in this catalog" }),
++          otherwise: fixedAnswer(404, { error: "not in this catalog" }),
+       },
+     );
+     return {

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the comment is assembled without its character budget, enough long items push it past its fixed size, and toward the forge's 65,536-character limit at which the comment is refused and the status left pending."
+}

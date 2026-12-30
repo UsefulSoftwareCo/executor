@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/apps.ts b/packages/sdk/src/implementation/apps.ts
+index 779f445b63..5a0bd81335 100644
+--- a/packages/sdk/src/implementation/apps.ts
++++ b/packages/sdk/src/implementation/apps.ts
+@@ -761,7 +761,7 @@ export const makeApps = (
+           yield* tx
+             .updateMany("apps", {
+               where: (b) => b("id", "=", app.id),
+-              set: { name: renamed.name, slug: renamed.slug },
++              set: { slug: renamed.slug },
+             })
+             .pipe(Effect.mapError(appWriteFailure(renamed)));
+           return yield* project(tx, renamed);

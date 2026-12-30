@@ -2,12 +2,15 @@ import type { Node } from "@milkdown/kit/prose/model";
 import { Plugin, PluginKey } from "@milkdown/kit/prose/state";
 import { Decoration, DecorationSet, type EditorView } from "@milkdown/kit/prose/view";
 import type { HighlighterCore } from "shiki/core";
-import { fenceLanguage } from "../../contracts/code-language.ts";
+import { fenceLanguage, type CodeLanguage } from "../../contracts/code-language.ts";
 import { highlightTokens } from "../../contracts/highlight.ts";
 
 const key = new PluginKey<DecorationSet>("codeBlockHighlight");
 
-export function codeBlockHighlight(highlighter: () => HighlighterCore | undefined) {
+export function codeBlockHighlight(
+  highlighter: () => HighlighterCore | undefined,
+  loadLanguage?: (language: CodeLanguage) => void,
+) {
   const decorate = (doc: Node) => {
     const current = highlighter();
     if (current === undefined) return DecorationSet.empty;
@@ -15,6 +18,10 @@ export function codeBlockHighlight(highlighter: () => HighlighterCore | undefine
     doc.descendants((node, position) => {
       if (node.type.name !== "code_block") return true;
       const language = fenceLanguage(String(node.attrs.language));
+      if (language !== "text" && !current.getLoadedLanguages().includes(language)) {
+        loadLanguage?.(language);
+        return false;
+      }
       let from = position + 1;
       for (const line of highlightTokens(current, node.textContent, language)) {
         for (const token of line) {

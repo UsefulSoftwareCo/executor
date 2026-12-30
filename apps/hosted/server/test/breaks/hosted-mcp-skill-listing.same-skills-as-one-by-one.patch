@@ -1,0 +1,11 @@
+--- a/apps/hosted/server/src/implementation/skill-listings.ts
++++ b/apps/hosted/server/src/implementation/skill-listings.ts
+@@ -101,7 +101,7 @@
+           yield* authorizeApp(input.app);
+           tried = target.accounts;
+           const bundled = yield* skills
+-            .bundle({ ...input, owner: yield* currentOwner, accounts: tried }, options)
++            .bundle({ ...input, owner: yield* currentOwner, accounts: { ...tried, app: {} } }, options)
+             .pipe(Effect.provideService(SkillsPrefetch, reads.prefetched), Effect.exit);
+           if (Exit.isSuccess(bundled) || !reads.prefetched.refused.has(input.app))
+             return yield* bundled;

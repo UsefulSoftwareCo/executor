@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the tool is rebuilt as jsonb, Postgres sorts the properties of every schema, so agents see each tool's arguments in another order."
+}

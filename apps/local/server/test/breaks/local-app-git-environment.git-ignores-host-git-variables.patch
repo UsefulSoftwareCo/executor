@@ -1,0 +1,13 @@
+diff --git a/packages/app-source/src/node.ts b/packages/app-source/src/node.ts
+index da027522fe..5575310507 100644
+--- a/packages/app-source/src/node.ts
++++ b/packages/app-source/src/node.ts
+@@ -83,7 +83,7 @@ const safeConfig = [
+ const processEnvironment = (git: NativeGit, environment: Record<string, string> | undefined) => {
+   const inherited: Record<string, string> = {};
+   for (const [name, value] of Object.entries(globalThis.process.env))
+-    if (value !== undefined && !name.toUpperCase().startsWith("GIT_")) inherited[name] = value;
++    if (value !== undefined) inherited[name] = value;
+   return {
+     ...inherited,
+     ...git.environment,

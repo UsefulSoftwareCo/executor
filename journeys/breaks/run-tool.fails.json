@@ -1,0 +1,4 @@
+{
+  "fails": "failed",
+  "why": "A failed tool shows a generic message instead of the service's error."
+}

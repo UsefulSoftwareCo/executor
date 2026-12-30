@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Giving a background run every linked account fails the schedule because of one account linked before the provider changed."
+}

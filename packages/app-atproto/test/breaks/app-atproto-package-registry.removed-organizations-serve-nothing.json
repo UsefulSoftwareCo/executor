@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Serving a publisher without checking its organization still exists keeps a removed organization's custom domain, DID document and XRPC repository answering with its packages."
+}

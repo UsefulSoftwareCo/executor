@@ -1,0 +1,11 @@
+diff --git a/packages/app-atproto/src/implementation/registry.ts b/packages/app-atproto/src/implementation/registry.ts
+--- a/packages/app-atproto/src/implementation/registry.ts
++++ b/packages/app-atproto/src/implementation/registry.ts
+@@ -1614,7 +1614,6 @@ export const makePackageRegistry = (options: PackageRegistryOptions) => {
+       const withdrawn = showing.every((row) =>
+         effectiveLabels(decodedLabels, row.cid).some((active) => active.val === "yanked"),
+       );
+-      if (withdrawn) return yield* fail("not-found");
+       const bytes = yield* repo.blob(parsed);
+       if (bytes === null) return yield* fail("not-found");
+       const actual = yield* cidFor("raw", bytes);

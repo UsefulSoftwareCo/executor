@@ -5,3 +5,5 @@ export const HostApiCheck = Schema.Struct({
   documents: Schema.Array(Schema.NonEmptyString),
 });
 export type HostApiCheck = typeof HostApiCheck.Type;
+
+export const hostApiChangingCode = "EXECUTOR_API_CHANGING";

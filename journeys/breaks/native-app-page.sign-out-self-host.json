@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "The context revoke endpoint answers without revoking the grant, so the reopened page loads instead of asking to sign in again."
+}

@@ -22,8 +22,8 @@ export const workerModules = (modules: (typeof WorkerBundle.Type)["modules"]) =>
     ]),
   );
 
-const moduleSpecifier = /\b(?:from|import)\s*\(?\s*(["'])([^"'\n]+)\1/g;
-const computedImport = /\bimport\s*\((?!\s*(["'])[^"'\n]+\1\s*\))/;
+const moduleSpecifier = /\b(?:from|import)\s*(?:\(\s*)?(?=(["'])([^"'\n]+)\1)/g;
+const computedImport = /\bcreateRequire\b|\bimport\s*\((?!\s*(["'])[^"'\n]+\1\s*\))/;
 
 const resolveSpecifier = (importer: string, specifier: string) => {
   if (!specifier.startsWith("./") && !specifier.startsWith("../"))
@@ -64,5 +64,10 @@ export const reachableModules = <Module>(
 
 export const retireMethod = `retire() {
     if (typeof workers.abortIsolate !== "function") return false;
-    workers.abortIsolate("Unloaded by the app Worker budget");
+    const { readable, writable } = new IdentityTransformStream();
+    const writer = writable.getWriter();
+    void writer.write(Uint8Array.of(1))
+      .then(() => writer.close())
+      .then(() => workers.abortIsolate("Unloaded by the app Worker budget"));
+    return readable;
   }`;

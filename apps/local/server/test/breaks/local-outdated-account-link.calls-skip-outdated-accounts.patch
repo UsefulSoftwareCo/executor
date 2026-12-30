@@ -1,0 +1,16 @@
+diff --git a/packages/sdk/src/implementation/linked-accounts.ts b/packages/sdk/src/implementation/linked-accounts.ts
+index 8abb9ad4a..5417201b9 100644
+--- a/packages/sdk/src/implementation/linked-accounts.ts
++++ b/packages/sdk/src/implementation/linked-accounts.ts
+@@ -53,10 +53,7 @@ export const linkedRequirements = <A extends AccountChoice & ProviderAccount>(
+         slot,
+         {
+           cardinality: required.cardinality,
+-          accounts: fittingAccounts(
+-            required,
+-            links.filter((link) => link.requirement === slot).map((link) => link.account),
+-          ),
++          accounts: links.filter((link) => link.requirement === slot).map((link) => link.account),
+         },
+       ]),
+   );

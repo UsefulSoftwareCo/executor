@@ -1,0 +1,13 @@
+diff --git a/.oxlintrc.jsonc b/.oxlintrc.jsonc
+index be3382c4bf..278c451f65 100644
+--- a/.oxlintrc.jsonc
++++ b/.oxlintrc.jsonc
+@@ -228,7 +228,7 @@
+     {
+       // The in-process suite runs where there is no browser; behavior that needs one is proven by a journey.
+       "files": ["**/*.test.ts"],
+-      "rules": { "test-policy/no-browser-in-tests": "error" },
++      "rules": { "test-policy/no-browser-in-tests": "off" },
+     },
+     {
+       // The harness's own HTTP clients never reuse a connection: a reused connection the server is closing is reset.

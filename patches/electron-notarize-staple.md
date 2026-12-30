@@ -11,7 +11,7 @@ that script with the app's path and passes its output through, instead of runnin
 itself. The release signing environment (`developerIdMac` in `scripts/releases/macos-signing.ts`)
 sets it to `scripts/releases/staple.ts`, which repeats only a failure to reach Apple
 (`scripts/releases/macos-staple.ts`). Notarization itself, and every other use of the package, are
-unchanged. `e2e/tests/macos-staple.spec.ts` runs the patched copy against a stub `xcrun`.
+unchanged. No test in this repository checks this at present.
 
 Remove the patch when electron-builder can skip its own staple, or `@electron/notarize` repeats a
 failed ticket lookup itself.

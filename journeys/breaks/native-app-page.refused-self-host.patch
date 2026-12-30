@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/app-sessions.ts b/apps/hosted/server/src/implementation/app-sessions.ts
+index 6acdd6b02f..ddd2206581 100644
+--- a/apps/hosted/server/src/implementation/app-sessions.ts
++++ b/apps/hosted/server/src/implementation/app-sessions.ts
+@@ -155,7 +155,7 @@ export const hostedAppSessions = (
+       if (grant.revoked) return yield* refuse("revoked", new UiUnauthorized());
+       if (grant.userId !== user || grant.resource !== target.organization)
+         return yield* refuse("wrong_resource", new UiUnauthorized());
+-      if (grant.connection !== null || grant.policy.kind !== "all")
++      if (grant.connection !== null)
+         return yield* refuse("resource_denied", new UiForbidden());
+       const clientRow = yield* query(() =>
+         context.adapter.findOne({

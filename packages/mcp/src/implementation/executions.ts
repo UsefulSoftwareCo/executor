@@ -2,9 +2,11 @@ import type { ExecutionRejected } from "../contracts/execute.ts";
 import type { CodeMode } from "@opencode-ai/codemode";
 import {
   ElicitationFailed,
+  RecordApprovalKind,
   toolCallSpan,
   ToolInputs,
   invocationAccounts,
+  type AppId,
   type ToolCallResult,
   type ToolPending,
 } from "@executor-js/sdk/core";
@@ -29,7 +31,17 @@ import {
   Scope,
   Scheduler,
 } from "effect";
-import { CurrentMcpExecution, ToolCallRecorded, type McpBackend } from "../contracts/backend.ts";
+import {
+  CurrentMcpCall,
+  type McpApprovalMode,
+  CurrentMcpExecution,
+  CurrentUsedAccounts,
+  ExpectedAppSlug,
+  ToolCallRecorded,
+  type McpBackend,
+  type McpCallOrigin,
+  type UsedAccounts,
+} from "../contracts/backend.ts";
 import {
   ApprovalUnavailable,
   defaultMcpRuntimeLimits,
@@ -46,13 +58,19 @@ import {
   type ExecuteResult,
   type McpExecutionResult,
   type McpLimits,
+  lostProgramMessage,
   resumeUnavailableMessage,
   type ResumeUnavailableReason,
 } from "../contracts/execute.ts";
 import type { BrowserApprovalView, BrowserApprovalAcknowledgement } from "../contracts/browser.ts";
+import type { McpCallAudience } from "../contracts/mcp-apps.ts";
 import { programScheduler } from "./program-scheduler.ts";
+import type { HeldResults } from "./held-results.ts";
+import { makeResultRoom } from "./result-room.ts";
+import { makeResultTurns } from "./result-turns.ts";
 import { failureReference, reportFailure } from "./diagnostics.ts";
 import {
+  callTools,
   executionProgress,
   reportedCalls,
   timeoutDeliveryMs,
@@ -86,7 +104,7 @@ const interactionTool = (call: {
 });
 
 export type PendingTransport = "result" | "prompt";
-export type ApprovalMode = "ask" | "client";
+export type ApprovalMode = McpApprovalMode;
 const jsonBytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).byteLength;
 const exactPromptBytes = 100_000;
 
@@ -120,21 +138,67 @@ type Run = {
   readonly id: string;
   readonly transport: PendingTransport;
   readonly approval: ApprovalMode;
+  readonly origin: McpCallOrigin;
+  readonly audience: McpCallAudience;
   readonly scheduling: ReturnType<typeof programScheduler>;
   readonly caller: string;
   readonly scope: Scope.Closeable;
   readonly events: Queue.Queue<Event>;
   readonly pending: Map<InteractionId, Pending>;
   readonly operations: Set<Operation>;
+  readonly insisted: Set<string>;
+  readonly askedAccounts: Map<string, string>;
+  readonly usedAccounts: Map<AppId, UsedAccounts>;
   readonly progress: ExecutionProgress;
   readonly expired: Deferred.Deferred<void>;
   remainingMs: number;
   busy: boolean;
   closed: boolean;
+  resultBytes: number;
 };
 
-const live = { programs: 0 };
+const recordedHeldBytes = 1_000_000;
+const estimatedFrom = 8_000_000;
+const live = { programs: 0, calls: 0, resultBytes: 0, held: new Set<HeldResults>() };
 export const runningPrograms = () => live.programs;
+export const runningCalls = () => live.calls;
+export const unfinishedResultBytes = () => live.resultBytes;
+export const heldByPrograms = () => {
+  const held = { alive: 0, text: 0 };
+  if (live.resultBytes < estimatedFrom) return { ...held, alive: live.resultBytes };
+  for (const results of live.held) {
+    const { alive, text } = results.bytes();
+    held.alive += alive;
+    held.text += text;
+  }
+  return held;
+};
+
+const recordHeld = (results: HeldResults) =>
+  Effect.suspend(() => {
+    if (live.resultBytes < recordedHeldBytes) return Effect.void;
+    const received = { "executor.mcp.isolate.result_bytes": live.resultBytes };
+    if (live.resultBytes < estimatedFrom) return Effect.annotateCurrentSpan(received);
+    const { alive, text } = heldByPrograms();
+    const older = [...live.held].indexOf(results);
+    return Effect.annotateCurrentSpan({
+      ...received,
+      "executor.mcp.isolate.held_bytes": alive,
+      "executor.mcp.isolate.held_text_bytes": text,
+      ...(older === -1 ? {} : { "executor.execution.older_programs": older }),
+    });
+  });
+const countingCall = <A, E, R>(work: Effect.Effect<A, E, R>) =>
+  Effect.acquireUseRelease(
+    Effect.sync(() => {
+      live.calls += 1;
+    }),
+    () => work,
+    () =>
+      Effect.sync(() => {
+        live.calls -= 1;
+      }),
+  );
 
 export const makeExecutions = (
   limits: McpLimits,
@@ -149,7 +213,19 @@ export const makeExecutions = (
       Context.add(Scheduler.Scheduler, scheduler),
     );
     const runs = new Set<Run>();
+    const roomFor = makeResultRoom(limits.results);
+    const inTurn = makeResultTurns(limits.results, hostScope);
     const closing = new Set<Run>();
+    const received = (run: Run, bytes: number) => {
+      if (run.closed) return;
+      run.resultBytes += bytes;
+      live.resultBytes += bytes;
+    };
+    const accept = (run: Run, result: { readonly value: unknown }) =>
+      Effect.andThen(
+        roomFor(result, (bytes) => received(run, bytes)),
+        recordHeld(run.progress.held),
+      );
     const requests = new Map<InteractionId, Pending>();
     const ended = new Map<
       InteractionId,
@@ -244,6 +320,9 @@ export const makeExecutions = (
       run.scheduling.resume();
       for (const pending of run.pending.values()) forget(pending, "ended");
       runs.delete(run);
+      live.held.delete(run.progress.held);
+      live.resultBytes -= run.resultBytes;
+      run.resultBytes = 0;
       return true;
     };
     const stop = (run: Run) =>
@@ -268,8 +347,12 @@ export const makeExecutions = (
       if (!waiting && call.outcome === "awaiting-approval") call.outcome = "running";
     };
     const expired = (run: Run) => Deferred.isDoneUnsafe(run.expired);
+    let stopping = false;
     yield* Effect.addFinalizer(() =>
-      Effect.forEach([...runs], stop, { concurrency: "unbounded", discard: true }),
+      Effect.suspend(() => {
+        stopping = true;
+        return Effect.forEach([...runs], stop, { concurrency: "unbounded", discard: true });
+      }),
     );
     yield* Effect.forkIn(
       Effect.gen(function* () {
@@ -300,7 +383,12 @@ export const makeExecutions = (
       });
 
     const elicitation =
-      (run: Run, operation: Operation, tool: InteractionTool): ElicitationHandler =>
+      (
+        run: Run,
+        operation: Operation,
+        tool: InteractionTool,
+        issued?: typeof ElicitationRequestId.Type,
+      ): ElicitationHandler =>
       (input, signal) =>
         Effect.gen(function* () {
           const form = yield* prepareElicitation(input);
@@ -309,7 +397,7 @@ export const makeExecutions = (
           const response = yield* Deferred.make<ElicitationResponse, ElicitationFailed>();
           const request: typeof ToolInputPending.Type = {
             status: "input-required",
-            requestId: ElicitationRequestId.make(`elc_${crypto.randomUUID()}`),
+            requestId: issued ?? ElicitationRequestId.make(`elc_${crypto.randomUUID()}`),
             tool,
             elicitation: form.request,
             expiresAt: (yield* Clock.currentTimeMillis) + defaultElicitationLimits.timeoutMs,
@@ -355,6 +443,7 @@ export const makeExecutions = (
         run.operations.add(operation);
         yield* Effect.scoped(work(backend, operation)).pipe(
           Effect.provideService(CurrentMcpExecution, run.id),
+          Effect.provideService(CurrentUsedAccounts, run.usedAccounts),
           Effect.ensuring(
             Effect.sync(() => run.operations.delete(operation)).pipe(Effect.andThen(wake(run))),
           ),
@@ -385,9 +474,12 @@ export const makeExecutions = (
           },
         )
         .pipe(
+          countingCall,
           Effect.flatMap((result) =>
             Match.value(result).pipe(
-              Match.when({ status: "completed" }, (result) => Effect.succeed(result)),
+              Match.when({ status: "completed" }, (result) =>
+                Effect.as(accept(run, result), result),
+              ),
               Match.when({ status: "denied" }, () => Effect.fail(new ApprovalDenied())),
               Match.when({ status: "cancelled" }, () => Effect.fail(new ApprovalCancelled())),
               Match.when(
@@ -419,7 +511,7 @@ export const makeExecutions = (
         : saved;
     };
 
-    const broker = (run: Run): McpBackend<Error> => {
+    const broker = (run: Run, unlisted: boolean): McpBackend<Error> => {
       const exchange = <A>(
         work: (backend: McpBackend<Error>, operation: Operation) => Effect.Effect<A, Error>,
         deliver: (value: A, response: Deferred.Deferred<A, Error>) => Effect.Effect<void, Error> = (
@@ -467,6 +559,30 @@ export const makeExecutions = (
         searchableTools: (input, options) =>
           exchange((backend) => backend.searchableTools(input, options)),
         searchTools: (input) => exchange((backend) => backend.searchTools(input)),
+        ...(unlisted
+          ? {
+              acceptsUnlistedTools: (
+                app: Parameters<NonNullable<McpBackend<Error>["acceptsUnlistedTools"]>>[0],
+              ) =>
+                exchange((backend) =>
+                  backend.acceptsUnlistedTools === undefined
+                    ? Effect.succeed(false)
+                    : backend.acceptsUnlistedTools(app),
+                ).pipe(Effect.orElseSucceed(() => false)),
+            }
+          : {}),
+        resolvesCallAccounts: (app) =>
+          exchange((backend) =>
+            backend.resolvesCallAccounts === undefined
+              ? Effect.succeed(false)
+              : backend.resolvesCallAccounts(app),
+          ).pipe(Effect.orElseSucceed(() => false)),
+        hintAppBySlug: (slug) =>
+          exchange((backend) =>
+            backend.hintAppBySlug === undefined
+              ? Effect.succeed(undefined)
+              : backend.hintAppBySlug(slug),
+          ).pipe(Effect.orElseSucceed(() => undefined)),
         findEventSubscription: (key) => exchange((backend) => backend.findEventSubscription(key)),
         subscribeEvent: (input) => exchange((backend) => backend.subscribeEvent(input)),
         unsubscribeEvent: (input) => exchange((backend) => backend.unsubscribeEvent(input)),
@@ -474,6 +590,8 @@ export const makeExecutions = (
           Effect.gen(function* () {
             const call = run.progress.callFibers.get(yield* Effect.fiberId);
             const recorded = yield* ToolCallRecorded;
+            const expectedSlug = yield* ExpectedAppSlug;
+            const recordApprovalKind = yield* RecordApprovalKind;
             return yield* exchange(
               (backend, operation) =>
                 backend
@@ -481,7 +599,40 @@ export const makeExecutions = (
                     elicitation: elicitation(run, operation, interactionTool(input)),
                   })
                   .pipe(
+                    Effect.provideService(ExpectedAppSlug, expectedSlug),
+                    Effect.provideService(RecordApprovalKind, recordApprovalKind),
                     Effect.provideService(ToolCallRecorded, recorded),
+                    Effect.provideService(CurrentMcpCall, {
+                      caller: run.caller,
+                      approval: run.approval,
+                      origin: run.origin,
+                      audience: run.audience,
+                      stopping: () => stopping,
+                      insist: (requestId) => {
+                        run.insisted.add(requestId);
+                      },
+                      askedWith: (requestId, accounts) => {
+                        run.askedAccounts.set(requestId, accounts);
+                      },
+                      path: (call === undefined ? undefined : run.progress.calls[call]?.name) ?? "",
+                      ask: (requestId, form, signal) =>
+                        elicitation(
+                          run,
+                          operation,
+                          interactionTool(input),
+                          requestId,
+                        )(form, signal),
+                    }),
+                    (work) =>
+                      inTurn(
+                        input,
+                        { scope: run.scope, answersWhole: run.origin !== "execute" },
+                        work,
+                      ),
+                    Effect.tap((result) =>
+                      result.status === "completed" ? accept(run, result) : Effect.void,
+                    ),
+                    countingCall,
                     toolCallSpan("mcp.tool.call", {
                       attributes: {
                         "executor.app.id": input.app,
@@ -491,7 +642,7 @@ export const makeExecutions = (
                     Effect.flatMap((result): Effect.Effect<ToolCallResult, Error> =>
                       result.status === "completed"
                         ? Effect.succeed(result)
-                        : run.approval === "client"
+                        : run.approval === "client" && !run.insisted.has(result.requestId)
                           ? approveNow(run, backend, operation, result)
                           : Effect.succeed(offer(run, result)),
                     ),
@@ -611,7 +762,7 @@ export const makeExecutions = (
         }
         return pending;
       });
-    return {
+    const api = {
       live: () => runs.size,
       holds: (caller: (id: string) => boolean) => {
         for (const run of runs) if (caller(run.caller)) return true;
@@ -629,6 +780,8 @@ export const makeExecutions = (
             ? { status: "answered" }
             : { status: "pending", request: pending.request };
         }),
+      askedAccounts: (caller: string, id: InteractionId) =>
+        Effect.map(current(caller, id), (pending) => pending?.run.askedAccounts.get(id)),
       answerInBrowser: (
         caller: string,
         id: InteractionId,
@@ -670,6 +823,8 @@ export const makeExecutions = (
         work: Program,
         transport: PendingTransport,
         approval: ApprovalMode = "ask",
+        origin: McpCallOrigin = "execute",
+        audience: McpCallAudience = "model",
       ): Effect.Effect<McpExecutionResult, ExecutionRejected> =>
         Effect.gen(function* () {
           const admitted = () => runs.size + closing.size < defaultMcpRuntimeLimits.maxExecutions;
@@ -681,23 +836,30 @@ export const makeExecutions = (
             id: crypto.randomUUID(),
             transport,
             approval,
+            origin,
+            audience,
             caller,
+            askedAccounts: new Map(),
             scheduling: programScheduler(scheduler),
             scope: yield* Scope.make(),
             events: yield* Queue.unbounded<Event>(),
             pending: new Map(),
+            insisted: new Set(),
+            usedAccounts: new Map(),
             operations: new Set(),
             progress: executionProgress(yield* failureReference),
             expired: yield* Deferred.make<void>(),
             remainingMs: limits.timeoutMs,
             busy: false,
             closed: false,
+            resultBytes: 0,
           };
           if (!admitted()) {
             yield* Scope.close(run.scope, Exit.void);
             return { status: "capacity-exceeded" };
           }
           runs.add(run);
+          if (origin === "execute") live.held.add(run.progress.held);
           yield* Effect.annotateCurrentSpan("executor.execution.id", run.id);
           yield* Effect.withSpan(Effect.void, "mcp.execution.started", {
             attributes: {
@@ -713,7 +875,13 @@ export const makeExecutions = (
             Effect.sync(() => {
               live.programs += 1;
             }),
-            () => work(broker(run), limits, Deferred.await(run.expired), run.progress),
+            () =>
+              work(
+                broker(run, backend.acceptsUnlistedTools !== undefined),
+                limits,
+                Deferred.await(run.expired),
+                run.progress,
+              ),
             () =>
               Effect.sync(() => {
                 live.programs -= 1;
@@ -750,8 +918,62 @@ export const makeExecutions = (
             onExcessProperty: "error",
           }).pipe(Effect.mapError(() => new ElicitationResponseInvalid()));
           const pending = requests.get(input.requestId);
-          if (pending === undefined || pending.run.caller !== caller)
-            return unavailable(caller, input.requestId);
+          if (pending === undefined || pending.run.caller !== caller) {
+            const lost =
+              pending === undefined &&
+              !ended.has(input.requestId) &&
+              backend.resumeLostQuestion !== undefined &&
+              Schema.is(ElicitationRequestId)(input.requestId)
+                ? yield* backend
+                    .resumeLostQuestion(caller, input.requestId)
+                    .pipe(Effect.orElseSucceed(() => undefined))
+                : undefined;
+            if (lost === undefined) return unavailable(caller, input.requestId);
+            if (lost.status === "expired")
+              return {
+                ...unavailable(caller, input.requestId),
+                reason: "expired" as const,
+                message: resumeUnavailableMessage("expired"),
+              };
+            if (lost.status === "program-lost")
+              return {
+                ...unavailable(caller, input.requestId),
+                reason: "lost" as const,
+                message: lostProgramMessage(lost.origin),
+              };
+            const answer = yield* (yield* prepareElicitation(lost.form).pipe(
+              Effect.mapError(() => new ElicitationResponseInvalid()),
+            ))
+              .respond(input.response)
+              .pipe(Effect.mapError(() => new ElicitationResponseInvalid()));
+            let answered = false;
+            const resumed: McpBackend<Error> = {
+              ...backend,
+              callTool: (call, options) => {
+                if (answered) return backend.callTool(call, options);
+                answered = true;
+                return lost.answer(answer, options);
+              },
+            };
+            return yield* api
+              .execute(
+                caller,
+                resumed,
+                callTools({ calls: { path: lost.path, input: {} } }),
+                "result",
+                "ask",
+                "call",
+              )
+              .pipe(
+                Effect.catch(() =>
+                  Effect.succeed({
+                    ...unavailable(caller, input.requestId),
+                    reason: "lost" as const,
+                    message: lostProgramMessage("call"),
+                  }),
+                ),
+              );
+          }
           const response = yield* pending.respond(input.response);
           const run = pending.run;
           yield* Effect.annotateCurrentSpan("executor.execution.id", run.id);
@@ -786,6 +1008,38 @@ export const makeExecutions = (
                     ),
                   })
                   .pipe(
+                    Effect.provideService(CurrentMcpCall, {
+                      caller: run.caller,
+                      approval: run.approval,
+                      origin: run.origin,
+                      audience: run.audience,
+                      stopping: () => stopping,
+                      insist: (requestId) => {
+                        run.insisted.add(requestId);
+                      },
+                      askedWith: (requestId, accounts) => {
+                        run.askedAccounts.set(requestId, accounts);
+                      },
+                      path:
+                        (pending.call === undefined
+                          ? undefined
+                          : run.progress.calls[pending.call]?.name) ?? "",
+                      ask: (requestId, form, signal) =>
+                        elicitation(
+                          run,
+                          operation,
+                          interactionTool({
+                            app: pending.request.invocation.app,
+                            tool: pending.request.invocation.tool,
+                            accounts: invocationAccounts(pending.request.invocation),
+                          }),
+                          requestId,
+                        )(form, signal),
+                    }),
+                    Effect.tap((result) =>
+                      result.status === "completed" ? accept(run, result) : Effect.void,
+                    ),
+                    countingCall,
                     toolCallSpan("mcp.tool.resume", {
                       attributes: {
                         "executor.app.id": pending.request.invocation.app,
@@ -838,6 +1092,7 @@ export const makeExecutions = (
             ),
             Match.when({ kind: "input" }, (pending) =>
               backend.authorizeElicitation(pending.request.tool).pipe(
+                Effect.provideService(CurrentUsedAccounts, run.usedAccounts),
                 Effect.matchEffect({
                   onSuccess: () => Deferred.succeed(pending.response, response),
                   onFailure: (error) => Deferred.fail(pending.response, error),
@@ -861,4 +1116,5 @@ export const makeExecutions = (
           return yield* drive(run, backend, begin);
         }),
     };
+    return api;
   });

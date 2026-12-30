@@ -1,0 +1,11 @@
+diff --git a/apps/hosted/self-host/src/implementation/database-schema.ts b/apps/hosted/self-host/src/implementation/database-schema.ts
+--- a/apps/hosted/self-host/src/implementation/database-schema.ts
++++ b/apps/hosted/self-host/src/implementation/database-schema.ts
+@@ -15,7 +15,6 @@
+       database,
+       secret: Redacted.value(settings.secret),
+     });
+-    yield* pgliteUpkeep;
+     return database;
+   }),
+ );

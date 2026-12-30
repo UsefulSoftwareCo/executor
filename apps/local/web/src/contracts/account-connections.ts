@@ -1,4 +1,5 @@
 import { dashboardHttpClient } from "@executor-js/ui/contracts/http";
+import { settles } from "@executor-js/ui/hooks/settle";
 import { revalidated } from "@executor-js/ui/contracts/refresh";
 import {
   AccountConnectApi,
@@ -22,8 +23,8 @@ export type ConnectionEntry = typeof ConnectionEntry.Type;
 export const connectionEntryAtom = Atom.make<ConnectionEntry | undefined>(undefined).pipe(
   Atom.keepAlive,
 );
-const connectionCompletionAtom = ConnectionClient.runtime
-  .atom((get) =>
+const connectionCompletionAtom = settles(
+  ConnectionClient.runtime.atom((get) =>
     Effect.gen(function* () {
       const entry = get(connectionEntryAtom);
       if (entry === undefined || entry.callbackUrl === undefined) return undefined;
@@ -32,10 +33,10 @@ const connectionCompletionAtom = ConnectionClient.runtime
         .completeOAuth({ payload: { ...entry, callbackUrl: entry.callbackUrl } })
         .pipe(Effect.result);
     }),
-  )
-  .pipe(Atom.keepAlive);
-export const connectionDetailsAtom = ConnectionClient.runtime
-  .atom((get) =>
+  ),
+).pipe(Atom.keepAlive);
+export const connectionDetailsAtom = settles(
+  ConnectionClient.runtime.atom((get) =>
     Effect.gen(function* () {
       const entry = get(connectionEntryAtom);
       if (entry === undefined) return undefined;
@@ -44,8 +45,8 @@ export const connectionDetailsAtom = ConnectionClient.runtime
       const connection = yield* client.accountConnect.read({ payload: entry });
       return { connection, completion };
     }),
-  )
-  .pipe(Atom.keepAlive);
+  ),
+).pipe(Atom.keepAlive);
 const reloadConnection = (get: Atom.FnContext | Atom.AtomContext) =>
   Effect.sync(() => get.registry.refresh(connectionDetailsAtom));
 export const submitConnectionAtom = ConnectionClient.runtime.fn(
@@ -57,16 +58,16 @@ export const submitConnectionAtom = ConnectionClient.runtime.fn(
 export const cancelConnectionAtom = ConnectionClient.mutation("accountConnect", "cancel");
 class ConnectionSetupKey extends Data.Class<ConnectionGrant & { readonly method: string }> {}
 const connectionSetup = Atom.family((key: ConnectionSetupKey) =>
-  ConnectionClient.runtime
-    .atom((get) =>
+  settles(
+    ConnectionClient.runtime.atom((get) =>
       Effect.flatMap(ConnectionClient, (client) =>
         client.accountConnect.oauthSetup({ payload: key }),
       ).pipe(
         Effect.tapErrorTag("AccountConnectionTargetChanged", () => reloadConnection(get)),
         Effect.catchTag(["HttpClientError", "SchemaError"], Effect.die),
       ),
-    )
-    .pipe(Atom.setIdleTTL("5 minutes"), revalidated),
+    ),
+  ).pipe(Atom.setIdleTTL("5 minutes"), revalidated),
 );
 export const connectionOAuthSetupAtom = (key: ConnectionGrant & { readonly method: string }) =>
   connectionSetup(new ConnectionSetupKey(key));

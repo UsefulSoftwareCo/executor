@@ -1,0 +1,12 @@
+diff --git a/packages/apps/src/implementation/schema.ts b/packages/apps/src/implementation/schema.ts
+--- a/packages/apps/src/implementation/schema.ts
++++ b/packages/apps/src/implementation/schema.ts
+@@ -757,7 +757,7 @@
+     return dereference(document);
+   const trial = withoutIds(structuredClone(document));
+   return dereference(
+-    resolvesReferences(trial, dereference(trial)) ? withoutIds(document) : document,
++    document,
+   );
+ };
+ function interpretedDocument(value: EffectSchema.Json): EffectSchema.Json {

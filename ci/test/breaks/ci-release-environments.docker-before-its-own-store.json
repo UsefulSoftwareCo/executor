@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the store step may come after Docker is reached, a release job runs its first Docker commands on the organization's shared store."
+}

@@ -50,6 +50,21 @@ export const makeLocalAuth = (crypto: Crypto, directory: string) =>
           ? session
           : undefined;
       });
+    const identified = yield* Ref.make<{
+      readonly generation: number;
+      readonly entries: ReadonlyMap<
+        string,
+        { readonly hash: SessionHash | undefined; readonly expiresAt: number | undefined }
+      >;
+    }>({ generation: 0, entries: new Map() });
+    const forgetIdentified = Ref.update(identified, ({ generation }) => ({
+      generation: generation + 1,
+      entries: new Map(),
+    }));
+    const identifyKey = (target: SessionTarget, credential: string) =>
+      target === "dashboard"
+        ? `dashboard\u0000${credential}`
+        : `app\u0000${target.app}\u0000${target.origin}\u0000${credential}`;
     const parentSession = (key: SessionHash) =>
       current(key).pipe(
         Effect.map((session) => (session?.access === "dashboard" ? session : undefined)),
@@ -96,19 +111,36 @@ export const makeLocalAuth = (crypto: Crypto, directory: string) =>
           { hash: yield* hash(value), expiresAt: new Date(expiresAt), access: grant.access },
           new Date(now),
         );
+        yield* forgetIdentified;
         return value;
       });
     const identifyFor = (target: SessionTarget, credential: string | undefined) =>
       Effect.gen(function* () {
         if (credential === undefined || !/^[a-f0-9]{64}$/.test(credential)) return undefined;
-        const session = yield* current(yield* hash(Redacted.make(credential)));
-        if (session === undefined || !matches(session.access, target)) return undefined;
+        const key = identifyKey(target, credential);
+        const now = yield* Clock.currentTimeMillis;
+        const before = yield* Ref.get(identified);
+        const remembered = before.entries.get(key);
         if (
-          session.access !== "dashboard" &&
-          (yield* parentSession(session.access.parent)) === undefined
+          remembered !== undefined &&
+          (remembered.expiresAt === undefined || remembered.expiresAt > now)
         )
-          return undefined;
-        return session.hash;
+          return remembered.hash;
+        const session = yield* current(yield* hash(Redacted.make(credential)));
+        const value =
+          session === undefined || !matches(session.access, target)
+            ? undefined
+            : session.access !== "dashboard" &&
+                (yield* parentSession(session.access.parent)) === undefined
+              ? undefined
+              : session.hash;
+        yield* Ref.update(identified, (current) => {
+          if (current.generation !== before.generation) return current;
+          const entries = new Map(current.entries.size >= 512 ? [] : current.entries);
+          entries.set(key, { hash: value, expiresAt: session?.expiresAt.getTime() });
+          return { generation: current.generation, entries };
+        });
+        return value;
       }).pipe(Effect.withSpan("auth.local.identifyFor"));
     const identify = (credential: string | undefined) =>
       identifyFor("dashboard", credential).pipe(Effect.withSpan("auth.local.identify"));
@@ -133,8 +165,10 @@ export const makeLocalAuth = (crypto: Crypto, directory: string) =>
         identifyFor(target, credential).pipe(Effect.map((value) => value !== undefined)),
       revoke: (credential: string | undefined) =>
         Effect.gen(function* () {
-          if (credential !== undefined)
+          if (credential !== undefined) {
             yield* sessions.revoke(yield* hash(Redacted.make(credential)));
+            yield* forgetIdentified;
+          }
         }).pipe(Effect.withSpan("auth.local.revoke")),
     };
   });

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If publishing packs a new-format app's ui/icon.svg without checking it, an icon holding a script is served from the registry as the listing's image."
+}

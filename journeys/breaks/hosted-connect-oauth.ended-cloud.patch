@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/implementation/oauth.ts
+index 57b46c84f5..5f2824a3e7 100644
+--- a/packages/sdk/src/implementation/oauth.ts
++++ b/packages/sdk/src/implementation/oauth.ts
+@@ -1996,7 +1996,6 @@ export const makeOAuth = (
+       );
+       if (row === null)
+         return yield* rejected("sign_in_not_found", "state", "callback_attempt_not_found");
+-      if (row.status !== "pending") return yield* failed("sign_in_used");
+       const now = yield* Clock.currentTimeMillis;
+       if (row.expiresAt.getTime() <= now) return yield* failed("sign_in_expired");
+       const raw = yield* decrypt(id, row.encrypted, JsonObject);

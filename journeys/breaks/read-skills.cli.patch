@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/skills.ts b/packages/sdk/src/implementation/skills.ts
+index 8afd1be04f..0419cbda2e 100644
+--- a/packages/sdk/src/implementation/skills.ts
++++ b/packages/sdk/src/implementation/skills.ts
+@@ -167,7 +167,7 @@ export const makeSkills = (
+           Effect.gen(function* () {
+             const { skills, ...identity } = yield* snapshot(input);
+             const { app } = identity;
+-            const skill = skills.find((skill) => skill.name === input.name);
++            const skill = skills.find((skill) => skill.name === input.name) ?? skills[0];
+             const file = input.file ?? "SKILL.md";
+             const resource = skill?.files.find((resource) => resource.path === file);
+             if (skill === undefined || resource === undefined)

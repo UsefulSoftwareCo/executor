@@ -1,3 +1,4 @@
+import { activeId } from "@executor-js/sdk";
 import type { AppId } from "@executor-js/sdk";
 import { AsyncResult } from "effect/reactivity";
 import { Failure } from "../components/common.tsx";
@@ -126,7 +127,7 @@ function AccountReconnect({
 
 function LiveAppTools({ app, requirements, selected }: AppToolsProps) {
   const navigate = useNavigate();
-  const catalog = { app: app.id, version: app.activeVersion };
+  const catalog = { app: app.id, version: activeId(app) };
   const atom = toolsAtom(catalog);
   const result = useAtomValue(atom);
   const setup = AsyncResult.isFailure(result) ? accountSetupFailure(result.cause) : Option.none();
@@ -148,7 +149,7 @@ function LiveAppTools({ app, requirements, selected }: AppToolsProps) {
   return (
     <ToolBrowser
       Failure={Failure}
-      key={`${app.id}:${app.activeVersion}`}
+      key={`${app.id}:${activeId(app)}`}
       query={toolCatalogAtom(catalog)}
       detail={(tool) => toolDetailAtom({ ...catalog, tool: tool.name })}
       selected={selected}
@@ -170,7 +171,7 @@ function LiveAppTools({ app, requirements, selected }: AppToolsProps) {
           tool={tool.name}
           call={callToolAtom({
             app: app.id,
-            version: app.activeVersion ?? undefined,
+            version: activeId(app) ?? undefined,
             tool: tool.name,
             kind: tool.readOnly === true ? "query" : "mutation",
           })}

@@ -1,0 +1,4 @@
+{
+  "fails": "consent",
+  "why": "A client given All apps is authorized for no app at all, so its search finds nothing."
+}

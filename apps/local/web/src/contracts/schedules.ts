@@ -1,3 +1,4 @@
+import { settles } from "@executor-js/ui/hooks/settle";
 import { hydrated } from "@executor-js/ui/contracts/http";
 import { revalidated } from "@executor-js/ui/contracts/refresh";
 import { browserApproval } from "@executor-js/ui/contracts/browser-approval";
@@ -19,12 +20,16 @@ class ScheduleKey extends Data.Class<{
 const settings = Atom.family((key: AppKey) =>
   DashboardClient.query("schedules", "list", hydrated({ params: key })).pipe(
     revalidated,
+    settles,
     acknowledgedQuery,
   ),
 );
 const polledSettings = Atom.family((key: AppKey) => pollingQuery(settings(key), steadyPolling));
 const definitions = Atom.family((key: AppKey) =>
-  DashboardClient.query("schedules", "definitions", hydrated({ params: key })).pipe(revalidated),
+  DashboardClient.query("schedules", "definitions", hydrated({ params: key })).pipe(
+    revalidated,
+    settles,
+  ),
 );
 class CopyKey extends Data.Class<{
   readonly app: AppId;
@@ -104,21 +109,26 @@ const runsSource = DashboardClient.query(
   "schedules",
   "runs",
   hydrated({ query: { pending: true } }),
-).pipe(revalidated, acknowledgedQuery);
+).pipe(revalidated, settles, acknowledgedQuery);
 const runsQuery = pollingQuery(runsSource, steadyPolling);
-export const pendingApprovalsAtom = DashboardClient.runtime.atom((get) =>
-  Effect.gen(function* () {
-    const [runs, inventory] = yield* Effect.all([get.result(runsQuery), get.result(overviewAtom)], {
-      concurrency: "unbounded",
-    });
-    return runs.map((run): ApprovalListItem => ({
-      run,
-      app: {
-        id: run.app,
-        name: inventory.apps.find((app) => app.id === run.app)?.name ?? "App unavailable",
-      },
-    }));
-  }),
+export const pendingApprovalsAtom = settles(
+  DashboardClient.runtime.atom((get) =>
+    Effect.gen(function* () {
+      const [runs, inventory] = yield* Effect.all(
+        [get.result(runsQuery), get.result(overviewAtom)],
+        {
+          concurrency: "unbounded",
+        },
+      );
+      return runs.map((run): ApprovalListItem => ({
+        run,
+        app: {
+          id: run.app,
+          name: inventory.apps.find((app) => app.id === run.app)?.name ?? "App unavailable",
+        },
+      }));
+    }),
+  ),
 );
 
 export const scheduledReviewAtoms = Atom.family((id: string) =>

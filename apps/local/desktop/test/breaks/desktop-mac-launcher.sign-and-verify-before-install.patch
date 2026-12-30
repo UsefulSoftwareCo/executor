@@ -1,0 +1,10 @@
+diff --git a/apps/local/desktop/src/implementation/mac-launcher.ts b/apps/local/desktop/src/implementation/mac-launcher.ts
+--- a/apps/local/desktop/src/implementation/mac-launcher.ts
++++ b/apps/local/desktop/src/implementation/mac-launcher.ts
+@@ -106,5 +106,5 @@
+       ]),
+     );
+-    if (verify !== 0) {
++    if (verify < 0) {
+       return yield* new LauncherSignatureFailed({ step: "verify", exitCode: verify });
+     }

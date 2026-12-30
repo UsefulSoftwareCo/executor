@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/infrastructure/object-database.ts b/apps/hosted/cloud/src/infrastructure/object-database.ts
+--- a/apps/hosted/cloud/src/infrastructure/object-database.ts
++++ b/apps/hosted/cloud/src/infrastructure/object-database.ts
+@@ -95,7 +95,7 @@ export const cloudObjectDatabase = Effect.fn(function* (
+             route: connection.route,
+             maxConnections: objectConnectionLimit,
+             idleTimeout: idleWindow,
+-            applicationName,
++            applicationName: `${applicationName} mcp ${crypto.randomUUID()}`,
+             statementGroups: true,
+           }),
+           scope,

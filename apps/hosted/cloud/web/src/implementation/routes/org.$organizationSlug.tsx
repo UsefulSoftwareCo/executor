@@ -1,4 +1,4 @@
-import { createFileRoute, Outlet, redirect, useLocation } from "@tanstack/react-router";
+import { createFileRoute, Outlet, useLocation } from "@tanstack/react-router";
 import { DashboardEntryPending } from "@executor-js/hosted-web/entry";
 import { CloudPagePending } from "../components/page-pending.tsx";
 import { ErrorTrackingProvider } from "@executor-js/ui/dashboard/error-tracking";
@@ -9,18 +9,8 @@ import { HostedNavigation } from "@executor-js/hosted-web/navigation";
 import { CloudSupport } from "../components/support.tsx";
 import { cloudNotes, CloudWhatsNew } from "../components/whats-new.tsx";
 import { CloudNavigation } from "../components/navigation.tsx";
-import { setupGateRedirect } from "../../contracts/onboarding.ts";
-import { serverDocument } from "../document.ts";
 
 export const Route = createFileRoute("/org/$organizationSlug")({
-  beforeLoad: async ({ params, cause, preload }) => {
-    if (preload || (!import.meta.env.SSR && cause !== "enter")) return;
-    const href = await setupGateRedirect(
-      import.meta.env.SSR ? serverDocument().apiFetch : (path) => fetch(path),
-      params.organizationSlug,
-    );
-    if (href !== undefined) throw redirect({ href, replace: true });
-  },
   pendingMs: 2000,
   component: OrganizationLayout,
   pendingComponent: OrganizationPending,

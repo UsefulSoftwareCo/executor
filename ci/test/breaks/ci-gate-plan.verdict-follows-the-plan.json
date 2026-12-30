@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a change to the code that produces proof can pass, a pull request can certify its own edit to the certifier."
+}

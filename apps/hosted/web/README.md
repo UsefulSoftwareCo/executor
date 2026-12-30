@@ -2,8 +2,7 @@
 
 Reusable React pages and components for cloud and self-host. This package has no
 browser entry or route tree and imports neither host. Each host builds its own
-TanStack Start app and renders it on the server; see
-[dashboard rendering](../../../notes/dashboard-rendering.md).
+TanStack Start app and renders it on the server.
 
 - `src/contracts/api.ts`: common Effect Atom queries derived from `HostedApi`.
 - `src/contracts/auth.ts`: typed Better Auth operations and session state through Effect Atom.
@@ -28,8 +27,7 @@ and not-found views. Self-host serves its build through its filesystem adapter.
 Run `bun run hosted:dev` from the repository root for self-host HMR; it starts the
 API and a Node web server behind this checkout's Portless origin. The Node server
 renders documents with host context and uses Vite for source assets and HMR. Run
-`bun run hosted:cloud:web:dev`
-for cloud HMR on port 4412, proxying to the local Alchemy Worker on port 4411.
+`bun run hosted:cloud:dev` for local Cloud development.
 The cloud dashboard accepts `HOSTED_API_URL` as an override. Set its server's
 `BETTER_AUTH_URL` to the frontend origin when using HMR.
 

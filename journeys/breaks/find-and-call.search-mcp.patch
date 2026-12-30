@@ -1,0 +1,13 @@
+diff --git a/packages/mcp/src/implementation/execute.ts b/packages/mcp/src/implementation/execute.ts
+index d7a643337f..ec43a80f51 100644
+--- a/packages/mcp/src/implementation/execute.ts
++++ b/packages/mcp/src/implementation/execute.ts
+@@ -531,7 +531,7 @@ const searchPage = <E extends Error>(
+       items: page.map(({ item }) => item),
+       namespaces: page.flatMap(({ added }) => added),
+       remaining,
+-      next: remaining > 0 ? { ...input, offset: offset + page.length } : null,
++      next: remaining > 0 ? { ...input, offset: offset + page.length - 1 } : null,
+     };
+   });
+ 

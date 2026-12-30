@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Treating a transport failure as a refusal stops the next renewal and lets the lease lapse during a slow load."
+}

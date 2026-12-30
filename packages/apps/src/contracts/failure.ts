@@ -65,6 +65,13 @@ export const UpstreamError = Schema.Struct({
 });
 export type UpstreamError = typeof UpstreamError.Type;
 
+/** The message a service stated in the JSON body of a refused request, with its code if any. */
+export const StatedError = Schema.Struct({
+  code: Schema.optionalKey(UpstreamError.fields.code),
+  message: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(maxUpstreamMessageLength)),
+});
+export type StatedError = typeof StatedError.Type;
+
 /** Where a service failed: setting up a session, listing tools, or running one. */
 export const FailurePhase = Schema.Literals(["connect", "discover", "call"]);
 export type FailurePhase = typeof FailurePhase.Type;

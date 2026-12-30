@@ -1,0 +1,4 @@
+{
+  "fails": "refused",
+  "why": "The URL field no longer refuses a handle with capitals and spaces."
+}

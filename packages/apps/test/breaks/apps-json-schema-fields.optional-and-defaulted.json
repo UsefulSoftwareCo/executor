@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A value-level default publishes null as an alternative to a string, even though the parser rejects it."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Metadata that keeps Better Auth's endpoints on the browser origin names an issuer on executor.sh with every endpoint on app.executor.sh, which Conductor refuses with \"This MCP server's authorization server sends sign-ins outside its own origin\", as main did before this change."
+}

@@ -2,6 +2,9 @@ import { traceHeaders } from "@executor-js/telemetry";
 import {
   BlobStoreError,
   BuildId,
+  PrefetchedCacheEntry,
+  type CachePrefetchEntry,
+  type CachePrefetcherShape,
   RuntimeBuildFailed,
   BuildMemoryExceeded,
   RuntimeProtocolUnsupported,
@@ -17,12 +20,15 @@ import {
   remoteAppRunner,
   RunnerUnanswered,
   runsInFacet,
+  type AppInvocation,
 } from "@executor-js/sdk/workerd";
 import { HostRequirementsError, DeclaredRequirements, HostResponse } from "apps/contracts";
 import { RuntimeContext } from "alchemy";
 import * as Cloudflare from "alchemy/Cloudflare";
-import { Effect, FiberSet, Schema } from "effect";
+import { Effect, FiberSet, Option, Schema } from "effect";
+import { leanAfterMemory, stoppedForMemory } from "../implementation/lean-retry.ts";
 import { dataChanges } from "../implementation/data-changes.ts";
+import { notStarted, sentOnce, webhookRetries } from "../implementation/webhook-retry.ts";
 import { runtimeActor } from "../implementation/runtime-actor.ts";
 import { cacheRuntimeBuild, cachedRuntimeBuilds } from "../implementation/runtime-build-cache.ts";
 import type { DurableObjectNamespace } from "@cloudflare/workers-types";
@@ -30,6 +36,7 @@ import { CloudCompileResult } from "../contracts/builds.ts";
 import { AppCompiler } from "./compiler.ts";
 import { AppData } from "./app-data-worker.ts";
 import { CurrentRequest } from "./served-request.ts";
+import { doLocationHintFromEnv } from "./location-hint.ts";
 import type { AppDataSupervisor } from "./app-data.ts";
 import {
   loadCloudBuildRecord,
@@ -67,6 +74,12 @@ const NativeNamespace = Schema.declare(
 
 const SupervisorRun = Schema.UndefinedOr(Schema.String);
 
+const currentTrace = Effect.currentSpan.pipe(
+  Effect.map((span) => span.traceId),
+  Effect.option,
+  Effect.map(Option.getOrUndefined),
+);
+
 const outboundGroups = new WeakMap<object, string>();
 const outboundGroup = (unserved: object) =>
   Effect.map(CurrentRequest, (request) => {
@@ -78,6 +91,50 @@ const outboundGroup = (unserved: object) =>
     return named;
   });
 
+const PrefetchedRead = Schema.Struct({
+  ok: Schema.Literal(true),
+  value: Schema.NonEmptyArray(Schema.NullOr(PrefetchedCacheEntry)),
+});
+
+export const cloudCachePrefetcher = Effect.fn(function* (
+  databases: Cloudflare.DurableObject<AppDataSupervisor>,
+) {
+  const location = doLocationHintFromEnv(yield* Cloudflare.WorkerEnvironment);
+  const prefetcher: CachePrefetcherShape = {
+    prefetch: (app, namespace, hint) =>
+      Effect.gen(function* () {
+        const trace = yield* currentTrace;
+        const reply = yield* databases
+          .getByName(app, location)
+          .cache(namespace, { operation: "read", keys: hint.keys }, trace)
+          .pipe(Effect.provide(RuntimeContext.phantom));
+        const entries = (yield* Schema.decodeUnknownEffect(PrefetchedRead)(reply)).value;
+        if (entries.length !== hint.keys.length) return undefined;
+        let hits = 0;
+        for (const entry of entries) if (entry !== null) hits += 1;
+        yield* Effect.annotateCurrentSpan({
+          "cache.prefetch.found": hits > 0,
+          "cache.prefetch.hits": hits,
+        });
+        const prefetched: CachePrefetchEntry = {
+          app,
+          namespace,
+          keys: hint.keys,
+          entries,
+        };
+        return prefetched;
+      }).pipe(
+        Effect.catch(() =>
+          Effect.annotateCurrentSpan("cache.prefetch.failed", true).pipe(Effect.as(undefined)),
+        ),
+        Effect.withSpan("runtime.cloud.cache.prefetch", {
+          attributes: { "executor.app.id": app, "cache.prefetch.keys": hint.keys.length },
+        }),
+      ),
+  };
+  return prefetcher;
+});
+
 export const cloudRuntime = Effect.fn(function* (
   origin: string,
   databases: Cloudflare.DurableObject<AppDataSupervisor>,
@@ -85,19 +142,21 @@ export const cloudRuntime = Effect.fn(function* (
   const compiler = yield* Cloudflare.Workers.bindWorker(AppCompiler);
   const appData = yield* Cloudflare.Workers.bindWorker(AppData);
   const environment = yield* Cloudflare.WorkerEnvironment;
+  const retryDelivery = webhookRetries();
   return Effect.gen(function* () {
     const runner = remoteAppRunner({
       invoke: (invocation, capabilities) => appData.invoke(invocation, capabilities),
       declare: (bundle, headers) => appData.declare(bundle, headers),
     });
-    const supervised = (app: string) =>
+    const supervised = ({ app, command }: Pick<AppInvocation, "app" | "command">) =>
       remoteAppRunner({
         invoke: (invocation, capabilities) =>
           databases
-            .getByName(app)
+            .getByName(app, doLocationHintFromEnv(environment))
             .run(invocation, capabilities)
             .pipe(
               Effect.provide(RuntimeContext.phantom),
+              (call) => (command.operation === "webhook-handle" ? notStarted(call) : call),
               Effect.flatMap(Schema.decodeUnknownEffect(SupervisorRun)),
               Effect.flatMap((reply) =>
                 reply === undefined
@@ -110,6 +169,10 @@ export const cloudRuntime = Effect.fn(function* (
             ),
         declare: (bundle, headers) => appData.declare(bundle, headers),
       });
+    const deliver = <A, E, R>({ command }: AppInvocation, call: Effect.Effect<A, E, R>) =>
+      command.operation === "webhook-handle" && sentOnce(command.request.headers)
+        ? retryDelivery(command.request.body.length, call)
+        : call;
     const unserved = {};
     const warming = yield* FiberSet.make();
     yield* Effect.addFinalizer(() =>
@@ -131,7 +194,7 @@ export const cloudRuntime = Effect.fn(function* (
       invoke: (invocation, capabilities) =>
         withActor(
           runsInFacet(invocation)
-            ? supervised(invocation.app).invoke(invocation, capabilities)
+            ? deliver(invocation, supervised(invocation).invoke(invocation, capabilities))
             : Effect.flatMap(outboundGroup(unserved), (group) =>
                 runner.invoke({ ...invocation, outboundGroup: group }, capabilities),
               ),
@@ -140,29 +203,26 @@ export const cloudRuntime = Effect.fn(function* (
         withActor(
           Effect.gen(function* () {
             const headers = Object.fromEntries(Object.entries(yield* traceHeaders));
-            const result = yield* compiler.compile(files, publicPaths, headers).pipe(
-              Effect.timeoutOrElse({
-                duration: compilerDeadline,
-                orElse: () => compilerDidNotAnswer,
-              }),
-              Effect.catchTag("RpcCallError", (error) => {
-                const cause = error.cause;
-                return Effect.fail(
-                  cause instanceof Error && /^Worker exceeded memory limit\.?$/.test(cause.message)
-                    ? new BuildMemoryExceeded()
-                    : new RuntimeBuildFailed({
-                        stage: "compile",
-                        message: describeBuildCause(cause instanceof Error ? cause : error),
-                        unanswered: true,
-                      }),
-                );
-              }),
-              Effect.tapError((error) =>
-                Schema.is(BuildMemoryExceeded)(error)
-                  ? Effect.annotateCurrentSpan("build.memory_retry", true)
-                  : Effect.void,
-              ),
-              Effect.retry({ times: 1, while: Schema.is(BuildMemoryExceeded) }),
+            const compile = (lean: boolean) =>
+              compiler.compile(files, publicPaths, headers, ...(lean ? [true] : [])).pipe(
+                Effect.timeoutOrElse({
+                  duration: compilerDeadline,
+                  orElse: () => compilerDidNotAnswer,
+                }),
+                Effect.catchTag("RpcCallError", (error) => {
+                  const cause = error.cause;
+                  return Effect.fail(
+                    cause instanceof Error && stoppedForMemory(cause.message, lean)
+                      ? new BuildMemoryExceeded()
+                      : new RuntimeBuildFailed({
+                          stage: "compile",
+                          message: describeBuildCause(cause instanceof Error ? cause : error),
+                          unanswered: true,
+                        }),
+                  );
+                }),
+              );
+            const result = yield* leanAfterMemory(compile).pipe(
               Effect.flatMap(Schema.decodeUnknownEffect(CloudCompileResult)),
               Effect.catchTag("SchemaError", (cause) => Effect.fail(failed("compile", cause))),
               Effect.withSpan("runtime.cloud.compiler.request"),

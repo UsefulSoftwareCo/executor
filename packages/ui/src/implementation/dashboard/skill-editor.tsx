@@ -4,6 +4,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import type { App } from "@executor-js/sdk";
 import { Exit, type Cause } from "effect";
 import { AsyncResult } from "effect/reactivity";
+import { useSettled, useSettling } from "../hooks/settle.ts";
 import {
   lazy,
   Suspense,
@@ -34,6 +35,11 @@ import {
 } from "./skill-document.ts";
 
 const serverRender = () => Promise.reject(new Error("The skill editor renders only in a browser"));
+function Loading({ children }: { readonly children?: ReactNode }) {
+  useSettling(true);
+  return children;
+}
+
 const VisualEditor = lazy(() =>
   (import.meta.env.SSR ? serverRender() : import("./markdown-editor.tsx")).then((module) => ({
     default: module.VisualEditor,
@@ -132,7 +138,7 @@ export function SkillFileEditor<E>({
   const [chosenMode, setMode] = useState<"visual" | "markdown">();
   const mode = chosenMode ?? (markdown && !vimMode ? "visual" : "markdown");
   const [session, setSession] = useState({ id: 0, original: parts.body });
-  const commit = useAtomSet(editing.atoms.commitFile(app.id), { mode: "promiseExit" });
+  const commit = useSettled(useAtomSet(editing.atoms.commitFile(app.id), { mode: "promiseExit" }));
   const version = useAtomValue(editing.atoms.deploy(app.id));
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
@@ -274,7 +280,7 @@ export function SkillFileEditor<E>({
       {!hydrated ? (
         reader
       ) : mode === "visual" ? (
-        <Suspense fallback={reader}>
+        <Suspense fallback={<Loading>{reader}</Loading>}>
           <VisualEditor
             key={session.id}
             label={label}
@@ -285,7 +291,7 @@ export function SkillFileEditor<E>({
           />
         </Suspense>
       ) : vimMode ? (
-        <Suspense fallback={null}>
+        <Suspense fallback={<Loading />}>
           <VimEditor
             key={session.id}
             label={label}
@@ -335,7 +341,7 @@ export function SkillDeploy<E>({
   readonly onStarted: () => void;
   readonly editing: SkillEditing<E>;
 }) {
-  const deploy = useAtomSet(editing.atoms.deploy(app.id), { mode: "promise" });
+  const deploy = useSettled(useAtomSet(editing.atoms.deploy(app.id), { mode: "promise" }));
   const started = useRef(false);
   useLayoutEffect(() => {
     if (!deployNow || started.current) return;
@@ -360,7 +366,7 @@ export function SkillDeployStatus<E>({
   readonly Failure: ComponentType<FailureProps<E>>;
 }) {
   const state = useAtomValue(editing.atoms.deploy(app.id));
-  const deploy = useAtomSet(editing.atoms.deploy(app.id), { mode: "promise" });
+  const deploy = useSettled(useAtomSet(editing.atoms.deploy(app.id), { mode: "promise" }));
   const failure = !state.waiting && AsyncResult.isFailure(state) ? state.cause : undefined;
   const [seen, setSeen] = useState(failure);
   const [open, setOpen] = useState(false);

@@ -8,3 +8,7 @@
 **/.alchemy
 **/.wrangler
 .DS_Store
+**/test
+lab/src
+lab/test
+.lab

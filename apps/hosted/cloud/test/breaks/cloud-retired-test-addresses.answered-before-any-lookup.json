@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Addresses under deleted test stages reach the handler, so each scanner request costs database lookups."
+}

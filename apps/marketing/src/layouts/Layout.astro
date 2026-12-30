@@ -48,9 +48,6 @@ const canonical = new URL(canonicalPath, Astro.site ?? Astro.url).toString()
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImage} />
     <title>{title}</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
   </head>
   <body class="antialiased">
     <slot />
@@ -82,7 +79,7 @@ const canonical = new URL(canonicalPath, Astro.site ?? Astro.url).toString()
             person_profiles: "identified_only",
             loaded: (client) => {
               client.register({ product_version: "v2", surface: "marketing",
-                environment: import.meta.env.PUBLIC_EXECUTOR_ENVIRONMENT, release: import.meta.env.PUBLIC_EXECUTOR_RELEASE,
+                environment: import.meta.env.PUBLIC_EXECUTOR_ENVIRONMENT,
                 executor_test: String(import.meta.env.PUBLIC_EXECUTOR_ENVIRONMENT).startsWith("test-") });
               const domain = import.meta.env.PUBLIC_EXECUTOR_COOKIE_DOMAIN;
               document.cookie = `${siteVisitorCookie}=${encodeURIComponent(client.get_distinct_id())}; Path=/; Max-Age=${siteVisitorDays * 86400}; SameSite=Lax${domain ? `; Domain=${domain}` : ""}${location.protocol === "https:" ? "; Secure" : ""}`;
@@ -103,7 +100,7 @@ const canonical = new URL(canonicalPath, Astro.site ?? Astro.url).toString()
     </script>
     <script>
       import { startPublicErrorReporting } from "../error-reporting";
-      startPublicErrorReporting("marketing", { dsn: import.meta.env.PUBLIC_SENTRY_DSN, tunnel: import.meta.env.PUBLIC_SENTRY_TUNNEL, environment: import.meta.env.PUBLIC_EXECUTOR_ENVIRONMENT, release: import.meta.env.PUBLIC_EXECUTOR_RELEASE });
+      startPublicErrorReporting("marketing", { dsn: import.meta.env.PUBLIC_SENTRY_DSN, tunnel: import.meta.env.PUBLIC_SENTRY_TUNNEL, environment: import.meta.env.PUBLIC_EXECUTOR_ENVIRONMENT });
     </script>
   </body>
 </html>

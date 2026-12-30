@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the registry allows only the dashboard's origin, the website's app directory, on another origin, cannot read published apps."
+}

@@ -1,0 +1,12 @@
+diff --git a/scripts/check-css-apply.ts b/scripts/check-css-apply.ts
+--- a/scripts/check-css-apply.ts
++++ b/scripts/check-css-apply.ts
+@@ -24,7 +24,7 @@
+   })
+   .filter(({ text }) => applyDirective.test(stripCssComments(text)));
+ 
+-if (found.length > 0) {
++if (found.length === -1) {
+   console.error(
+     "CSS @apply wrappers are disallowed. Use Tailwind utilities directly beside markup or in cn/cva:",
+   );

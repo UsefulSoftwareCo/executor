@@ -1,0 +1,13 @@
+diff --git a/apps/local/server/src/implementation/service-settings.ts b/apps/local/server/src/implementation/service-settings.ts
+index 29917c1183..746333133f 100644
+--- a/apps/local/server/src/implementation/service-settings.ts
++++ b/apps/local/server/src/implementation/service-settings.ts
+@@ -118,7 +118,7 @@ export const serviceSet = (
+       input.envValue,
+     );
+     yield* writeSettings(platform, directory, next);
+-    if (input.key !== "disabled" || next.disabled === true) yield* stop(directory);
++    if (input.key === "disabled" && next.disabled === true) yield* stop(directory);
+   });
+ 
+ export const serviceUnset = (

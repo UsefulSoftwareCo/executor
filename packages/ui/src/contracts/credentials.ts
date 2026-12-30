@@ -1,6 +1,29 @@
-import type { OAuthClientId, OAuthClientSelection } from "@executor-js/sdk";
+import type { OAuthClientId, OAuthClientSelection, ProviderDefinition } from "@executor-js/sdk";
 import { Option, Schema, type Redacted } from "effect";
 import type { ReactNode } from "react";
+
+export const accountMethodOptions = (definition: Pick<ProviderDefinition, "name" | "auth">) => {
+  const methods = Object.entries(definition.auth);
+  const signIn = `Sign in with ${definition.name}`;
+  const oauthOptions = methods.flatMap(([name, auth]) => {
+    if (auth.type !== "oauth2") return [];
+    const url = auth.discover ?? auth.authorizationUrl ?? auth.tokenUrl;
+    return [{ name, host: new URL(url).host }];
+  });
+  const oauthLabels = oauthOptions.map(({ name, host }) => ({
+    name,
+    label:
+      oauthOptions.length === 1
+        ? signIn
+        : oauthOptions.some((other) => other.name !== name && other.host === host)
+          ? `${signIn} (${host}, ${name})`
+          : `${signIn} (${host})`,
+  }));
+  const secretLabels = methods.flatMap(([name, auth]) =>
+    auth.type === "secrets" ? [{ name, label: auth.label }] : [],
+  );
+  return [...oauthLabels, ...secretLabels];
+};
 
 const Field = Schema.Struct({
   type: Schema.Literals(["string", "number", "integer", "boolean"]),
@@ -108,3 +131,26 @@ export interface OAuthSubmission {
   readonly update?: OAuthClientId;
   readonly chooseAgain?: true;
 }
+
+export type ClientChoice =
+  | { readonly kind: "current" }
+  | { readonly kind: "registered"; readonly id: OAuthClientId }
+  | { readonly kind: "automatic" }
+  | { readonly kind: "manual" };
+
+export const clientChoiceKey = (choice: ClientChoice) =>
+  choice.kind === "registered" ? `client:${choice.id}` : choice.kind;
+
+export const chosenClient = (
+  choices: ReadonlyArray<ClientChoice>,
+  picked: ClientChoice | undefined,
+): ClientChoice | undefined => {
+  const offered =
+    picked && choices.find((choice) => clientChoiceKey(choice) === clientChoiceKey(picked));
+  if (offered !== undefined) return offered;
+  const first = choices[0];
+  if (first?.kind === "manual") return first;
+  if (picked !== undefined) return undefined;
+  const severalSaved = choices.filter((choice) => choice.kind === "registered").length > 1;
+  return severalSaved && first?.kind === "registered" ? undefined : first;
+};

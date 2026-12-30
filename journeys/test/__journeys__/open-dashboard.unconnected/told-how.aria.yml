@@ -1,0 +1,3 @@
+- text: executor local
+- heading "Open Executor locally" [level=1]
+- paragraph: In Executor desktop, choose File → Open in browser. With the CLI, run its pair command and open the link. Then return to this tab.

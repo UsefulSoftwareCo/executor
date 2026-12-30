@@ -1,0 +1,21 @@
+diff --git a/lab/src/implementation/browser.ts b/lab/src/implementation/browser.ts
+index 57adb0eae1..5b32a6d35f 100644
+--- a/lab/src/implementation/browser.ts
++++ b/lab/src/implementation/browser.ts
+@@ -14,7 +14,6 @@ import {
+   type Stamp,
+ } from "../contracts/journey.ts";
+ import { isLoopbackHost } from "./egress.ts";
+-import { freshConnectionHeaders } from "./fresh-connections.ts";
+ import { redactCodes } from "./cli.ts";
+ import { type Normaliser, shownVolatileText } from "./normalise.ts";
+ import { scaled } from "../contracts/time-scale.ts";
+@@ -171,7 +170,7 @@ export type PageRoute = Pick<Route, "fetch" | "fulfill" | "continue" | "abort">
+ };
+ 
+ export const stylesheetFetch = (request: Pick<Request, "headers">) => ({
+-  headers: { ...request.headers(), ...freshConnectionHeaders },
++  headers: request.headers(),
+ });
+ 
+ export const pageRequests = (reachable: ReadonlyArray<string>) =>

@@ -2,20 +2,26 @@ import type { Account, AccountId, AccountFieldsInput, AppId, ProviderId } from "
 import { DashboardAccountDetail } from "@executor-js/local-server/contracts";
 import { Effect, Option } from "effect";
 import { AsyncResult, Atom } from "effect/reactivity";
-import { acknowledge, acknowledgedQuery, invalidate } from "@executor-js/ui/contracts/mutations";
+import {
+  acknowledge,
+  acknowledgedLiveQuery,
+  invalidate,
+} from "@executor-js/ui/contracts/mutations";
 import type { AccountToName } from "@executor-js/ui/dashboard/name-account";
 import type { AccountMetadataUpdate } from "@executor-js/ui/dashboard/account-description";
 import { DashboardClient, liveQueryAtom, overviewAtom, toolsAtom } from "./api.ts";
 
 export const accountAtom = Atom.family((account: AccountId) =>
-  liveQueryAtom({
-    name: "account",
-    key: { account },
-    success: DashboardAccountDetail,
-    query: Effect.flatMap(DashboardClient, (client) =>
-      client.dashboard.liveAccount({ params: { account } }),
-    ),
-  }).pipe(acknowledgedQuery),
+  acknowledgedLiveQuery(
+    liveQueryAtom({
+      name: "account",
+      key: { account },
+      success: DashboardAccountDetail,
+      query: Effect.flatMap(DashboardClient, (client) =>
+        client.dashboard.liveAccount({ params: { account } }),
+      ),
+    }),
+  ),
 );
 export const accountToNameAtom = Atom.make<AccountToName | undefined>(undefined).pipe(
   Atom.keepAlive,

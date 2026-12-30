@@ -3,7 +3,6 @@ import { isolateTelemetry } from "@executor-js/telemetry/isolate";
 import { CurrentRuntimeContext } from "alchemy/RuntimeContext";
 import { AlchemyContext } from "alchemy/AlchemyContext";
 import * as Axiom from "alchemy/Axiom";
-import * as Cloudflare from "alchemy/Cloudflare";
 import * as Output from "alchemy/Output";
 import { adopt } from "alchemy/AdoptPolicy";
 import { retain } from "alchemy/RemovalPolicy";
@@ -13,6 +12,7 @@ import { Config, Effect, Layer, Option, Redacted, Schema } from "effect";
 import { testStage } from "./stage.ts";
 import { InvocationTelemetry } from "./invocation-telemetry.ts";
 import { sqlTracing } from "../implementation/sql-tracing.ts";
+import { workerRelease } from "./release.ts";
 
 const binding = "EXECUTOR_TELEMETRY";
 
@@ -37,6 +37,9 @@ export const telemetryExport = Effect.gen(function* () {
   return telemetry === "export";
 }).pipe(Effect.orDie);
 
+const unsizedLoss = 100;
+const tolerableLoss = 500;
+
 export const telemetryResources = Effect.gen(function* () {
   const stage = yield* Stage;
   const { shared, names } = yield* telemetryDatasets;
@@ -47,8 +50,13 @@ export const telemetryResources = Effect.gen(function* () {
   ) => Axiom.Dataset(id, { name, kind }).pipe(adopt(shared), retain());
   const traces = yield* dataset("TelemetryTraces", names.traces, "otel:traces:v1");
   const logs = yield* dataset("TelemetryLogs", names.logs, "otel:logs:v1");
-  const metrics = yield* dataset("TelemetryMetrics", names.metrics, "otel:metrics:v1");
-  for (const monitor of [
+  yield* dataset("TelemetryMetrics", names.metrics, "otel:metrics:v1");
+  const monitors: ReadonlyArray<{
+    readonly id: string;
+    readonly title: string;
+    readonly query: string;
+    readonly threshold?: number;
+  }> = [
     {
       id: "AppTelemetryRejected",
       title: "app telemetry rejected",
@@ -77,15 +85,17 @@ export const telemetryResources = Effect.gen(function* () {
     {
       id: "TelemetryExportFailures",
       title: "telemetry export failures",
-      query: `['${names.logs}'] | where ['resource.deployment.environment.name'] == '${stage}' | where body == 'Telemetry export failed' | summarize count()`,
+      query: `['${names.logs}'] | where ['resource.deployment.environment.name'] == '${stage}' | where body == 'Telemetry export failed' | extend records = toint(['attributes.executor.telemetry.rejected_records']) | summarize sum(iff(records > 0, records, ${unsizedLoss}))`,
+      threshold: tolerableLoss,
     },
-  ]) {
+  ];
+  for (const monitor of monitors) {
     yield* Axiom.Monitor(monitor.id, {
       name: `Executor ${stage}: ${monitor.title}`,
       type: "Threshold",
       aplQuery: monitor.query,
       operator: "Above",
-      threshold: 0,
+      threshold: monitor.threshold ?? 0,
       intervalMinutes: 5,
       rangeMinutes: 5,
       alertOnNoData: false,
@@ -93,6 +103,9 @@ export const telemetryResources = Effect.gen(function* () {
       notifierIds: [],
     });
   }
+  // external: Alchemy replaces an Axiom token when any of its settings change, and Workers still on
+  // the previous version would then lose traces and logs. Workers send no metrics, but the metrics
+  // dataset and its capability stay for that reason.
   const ingest = yield* Axiom.ApiToken("TelemetryIngest", {
     name: `executor-next-${stage}-ingest`,
     datasetCapabilities: {
@@ -101,7 +114,7 @@ export const telemetryResources = Effect.gen(function* () {
       [names.metrics]: { ingest: ["create"] },
     },
   });
-  return { names, traces, logs, metrics, ingest };
+  return { names, traces, logs, ingest };
 });
 
 const platformLogs = {
@@ -110,84 +123,79 @@ const platformLogs = {
   logs: { enabled: true, invocationLogs: true, persist: true },
 };
 
+// external: With invocation logs off, Cloudflare still stores a Worker's exceptions and console
+// output. A tail Worker's invocation log says "ok" even when the run threw.
+export const tailObservability = Effect.gen(function* () {
+  if ((yield* AlchemyContext).dev) return {};
+  return {
+    observability: { ...platformLogs, logs: { ...platformLogs.logs, invocationLogs: false } },
+  };
+});
+
 export const platformObservability = Effect.gen(function* () {
   if ((yield* AlchemyContext).dev) return {};
   return { observability: platformLogs };
 });
 
-export const cloudObservability = Effect.gen(function* () {
-  if ((yield* AlchemyContext).dev) return {};
-  const native = {
-    ...platformLogs,
-    traces: { enabled: true, headSamplingRate: 1, persist: true },
-  };
-  if (!(yield* telemetryExport)) return { observability: native };
-  const stage = yield* Stage;
-  const { names, traces, ingest } = yield* telemetryResources;
-  const destination = yield* Cloudflare.Workers.ObservabilityDestination("PlatformTraces", {
-    name: `executor-next-${stage}-platform-traces`,
-    url: traces.otelTracesEndpoint,
-    headers: {
-      authorization: ingest.token.pipe(Output.map((token) => `Bearer ${Redacted.value(token)}`)),
-      "X-Axiom-Dataset": names.traces,
-    },
-    logpushDataset: "opentelemetry-traces",
-  });
-  return {
-    tailConsumers: [yield* InvocationTelemetry],
-    observability: {
-      ...native,
-      traces: { ...native.traces, destinations: [destination.slug] },
-    },
-  };
-}).pipe(Effect.orDie);
-
-export const telemetryBindings = Effect.gen(function* () {
-  if ((yield* AlchemyContext).dev) {
-    const config = yield* telemetryConfig("executor-cloud");
-    const encoded = yield* Schema.encodeEffect(Schema.fromJsonString(TelemetryConfig))(config);
-    return { [binding]: Output.asOutput(Redacted.make(encoded)) };
-  }
-  const version = yield* Config.NonEmptyString("EXECUTOR_BUILD_VERSION");
-  const environment = yield* Stage;
-  if (!(yield* telemetryExport)) {
-    const config = {
-      service: "executor-cloud",
-      clock: "cloudflare-io" as const,
-      version,
-      environment,
+const tracedObservability = (headSamplingRate: number) =>
+  Effect.gen(function* () {
+    if ((yield* AlchemyContext).dev) return {};
+    const observability = {
+      ...platformLogs,
+      traces: { enabled: true, headSamplingRate, persist: true, destinations: [] },
     };
-    const encoded = yield* Schema.encodeEffect(Schema.fromJsonString(TelemetryConfig))(config);
-    return { [binding]: Output.asOutput(Redacted.make(encoded)) };
-  }
-  const { names, traces, logs, metrics, ingest } = yield* telemetryResources;
-  return {
-    [binding]: Output.all(
-      traces.otelTracesEndpoint,
-      logs.otelLogsEndpoint,
-      metrics.otelMetricsEndpoint,
-      ingest.token,
-    ).pipe(
-      Output.map(([traceUrl, logUrl, metricUrl, token]) => {
-        const target = (url: string, dataset: string) => ({
-          url,
-          headers: { Authorization: `Bearer ${Redacted.value(token)}`, "X-Axiom-Dataset": dataset },
-        });
-        return Redacted.make(
-          JSON.stringify({
-            service: "executor-cloud",
-            clock: "cloudflare-io",
-            version,
-            environment,
-            traces: target(traceUrl, names.traces),
-            logs: target(logUrl, names.logs),
-            metrics: target(metricUrl, names.metrics),
-          }),
-        );
-      }),
-    ),
-  };
-}).pipe(Effect.orDie);
+    if (!(yield* telemetryExport)) return { observability };
+    return { tailConsumers: [yield* InvocationTelemetry], observability };
+  }).pipe(Effect.orDie);
+
+export const cloudObservability = tracedObservability(1);
+
+export const sampledCloudObservability = tracedObservability(0.01);
+
+export const telemetryBindings = (worker: string) =>
+  Effect.gen(function* () {
+    if ((yield* AlchemyContext).dev) {
+      const config = yield* telemetryConfig("executor-cloud");
+      const encoded = yield* Schema.encodeEffect(Schema.fromJsonString(TelemetryConfig))(config);
+      return { [binding]: Output.asOutput(Redacted.make(encoded)) };
+    }
+    const version = yield* workerRelease(worker);
+    const environment = yield* Stage;
+    if (!(yield* telemetryExport)) {
+      const config = {
+        service: "executor-cloud",
+        clock: "cloudflare-io" as const,
+        version,
+        environment,
+      };
+      const encoded = yield* Schema.encodeEffect(Schema.fromJsonString(TelemetryConfig))(config);
+      return { [binding]: Output.asOutput(Redacted.make(encoded)) };
+    }
+    const { names, traces, logs, ingest } = yield* telemetryResources;
+    return {
+      [binding]: Output.all(traces.otelTracesEndpoint, logs.otelLogsEndpoint, ingest.token).pipe(
+        Output.map(([traceUrl, logUrl, token]) => {
+          const target = (url: string, dataset: string) => ({
+            url,
+            headers: {
+              Authorization: `Bearer ${Redacted.value(token)}`,
+              "X-Axiom-Dataset": dataset,
+            },
+          });
+          return Redacted.make(
+            JSON.stringify({
+              service: "executor-cloud",
+              clock: "cloudflare-io",
+              version,
+              environment,
+              traces: target(traceUrl, names.traces),
+              logs: target(logUrl, names.logs),
+            }),
+          );
+        }),
+      ),
+    };
+  }).pipe(Effect.orDie);
 
 export const cloudTelemetry = Layer.unwrap(
   Effect.gen(function* () {

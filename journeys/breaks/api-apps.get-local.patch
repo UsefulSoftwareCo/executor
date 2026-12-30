@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/apps.ts b/packages/sdk/src/implementation/apps.ts
+index 779f445b63..a6a0a31dee 100644
+--- a/packages/sdk/src/implementation/apps.ts
++++ b/packages/sdk/src/implementation/apps.ts
+@@ -724,7 +724,7 @@ export const makeApps = (
+               ),
+           }),
+         );
+-        if (row === null) return yield* new AppNotFound({ app: input.app });
++        if (row === null) return yield* new StorageError();
+         return yield* gotApp(row);
+       }).pipe(Effect.withSpan("sdk.apps.get")),
+     list: (input: NonNullable<Parameters<Executor["apps"]["list"]>[0]> = {}) =>

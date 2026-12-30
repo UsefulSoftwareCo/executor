@@ -74,6 +74,46 @@ export const AccountConnectionRefused = UserFacingError.define({
 export type AccountConnectionRefused = typeof AccountConnectionRefused.Type;
 
 /**
+ * A new-format app's check of the account, run before the account is saved, says the credential
+ * does not work (`unauthorized`) or may not do what the app needs (`forbidden`). Nothing was saved
+ * and the connection stays open. `appMessage` is the app's own text, with the credential's values
+ * replaced and its length bounded; it is also the error's message. Show it as text.
+ */
+export const AccountCheckRefused = UserFacingError.define({
+  tag: "AccountCheckRefused",
+  status: 422,
+  fields: {
+    app: AppId,
+    requirement: Schema.String,
+    kind: Schema.Literals(["unauthorized", "forbidden"]),
+    appMessage: Schema.String,
+  },
+  recorded: ({ kind }) => `The app's check refused the account (${kind}).`,
+  presentation: ({ appMessage }) => ({
+    title: "Account check failed",
+    description: appMessage,
+    recovery: {
+      action: "Check the credential, then save it again.",
+      instructions:
+        "The app's own check of the account refused the credential before it was saved. Read the app's message, fix or replace the credential, and submit the same connection again. Do not retry the same credential unchanged.",
+    },
+  }),
+});
+/** Parsed AccountCheckRefused failure. */
+export type AccountCheckRefused = typeof AccountCheckRefused.Type;
+
+/**
+ * What a new-format app's check of the account said before it was saved, when it saved anyway: the
+ * service answered with a kind that does not refuse the account, or the check could not verify it.
+ * `message` is the app's own text, with the credential's values replaced; show it as text.
+ */
+export const AccountCheckWarning = Schema.Struct({
+  kind: Schema.Literals(["rate_limited", "unavailable", "rejected", "unverified"]),
+  message: Schema.String,
+});
+export type AccountCheckWarning = typeof AccountCheckWarning.Type;
+
+/**
  * Why the connection's latest sign-in ended without an account: the same typed error its starter
  * or callback page received, with the stage, HTTP status and the service's own error it recorded,
  * or the product's refusal, or a changed target, that rolled back the account it signed in to.
@@ -87,6 +127,7 @@ export const AccountConnectionFailure = Schema.Struct({
     OAuthCompletionFailed,
     AccountConnectionRefused,
     AccountConnectionTargetChanged,
+    AccountCheckRefused,
   ]),
 });
 export type AccountConnectionFailure = typeof AccountConnectionFailure.Type;
@@ -97,7 +138,11 @@ export const AccountConnectionState = Schema.Union([
     failure: Schema.optional(AccountConnectionFailure),
   }),
   Schema.Struct({ status: Schema.Literal("cancelled") }),
-  Schema.Struct({ status: Schema.Literal("completed"), account: Account }),
+  Schema.Struct({
+    status: Schema.Literal("completed"),
+    account: Account,
+    check: Schema.optionalKey(AccountCheckWarning),
+  }),
 ]);
 export type AccountConnectionState = typeof AccountConnectionState.Type;
 /**
@@ -112,6 +157,8 @@ export const AccountConnectionTarget = Schema.Struct({
 export const AccountConnectionDestination = Schema.Struct({
   ...AccountConnectionTarget.fields,
   name: Schema.NonEmptyString,
+  /** Present only for a connection to a new-format app's account; absent for any other. */
+  format: Schema.optionalKey(Schema.Literal("new")),
 });
 /** Provider definitions drive the form. Hosts supply URLs and enforce access. */
 export const AccountConnection = Schema.Struct({
@@ -236,6 +283,7 @@ const saveErrors = [
   AccountConnectionClosed,
   AccountConnectionTargetChanged,
   AccountConnectionRefused,
+  AccountCheckRefused,
   CredentialsError,
   AuthMethodInvalid,
   AccountFieldsInvalid,
@@ -311,6 +359,7 @@ export const AccountConnectionsGroup = HttpApiGroup.make("accountConnections")
         AccountConnectionClosed,
         AccountConnectionTargetChanged,
         AccountConnectionRefused,
+        AccountCheckRefused,
         CredentialsError,
         AuthMethodInvalid,
         OAuthClientUnavailable,
@@ -338,6 +387,7 @@ export const AccountConnectionsGroup = HttpApiGroup.make("accountConnections")
         AccountConnectionClosed,
         AccountConnectionTargetChanged,
         AccountConnectionRefused,
+        AccountCheckRefused,
         CredentialsError,
         OAuthCompletionFailed,
       ],

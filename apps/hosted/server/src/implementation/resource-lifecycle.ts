@@ -26,12 +26,10 @@ import {
   linkedAccounts,
   sourceActorLost,
 } from "./app-accounts.ts";
+import { organizationPresent } from "./organization-removals.ts";
 import { usableAppLinks } from "./resource-policy.ts";
 
-type AppCreation =
-  | { readonly kind: "member" }
-  | { readonly kind: "system" }
-  | { readonly kind: "copy"; readonly from: AppId };
+type AppCreation = { readonly kind: "member" } | { readonly kind: "system" };
 const AppCreation = Context.Reference<AppCreation>("hosted/AppCreation", {
   defaultValue: () => ({ kind: "member" }),
 });
@@ -41,10 +39,6 @@ type AccountCreation =
 const AccountCreation = Context.Reference<AccountCreation>("hosted/AccountCreation", {
   defaultValue: () => ({ kind: "member" }),
 });
-export const copiedAppCreation =
-  (from: AppId) =>
-  <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-    effect.pipe(Effect.provideService(AppCreation, { kind: "copy", from }));
 export const organizationAppCreation = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   effect.pipe(Effect.provideService(AppCreation, { kind: "system" }));
 export const personalAccountCreation =
@@ -80,6 +74,7 @@ const appsUse = (
 ) => sql`select p.id from hosted_app_access p join member m
       on m."organizationId" = p.organization_id and m."userId" = ${input.actor}
       where ${sql.in("p.id", input.ids)} and p.organization_id = ${input.organization}
+      and ${organizationPresent(sql, input.organization)}
       and ((p.audience = 'private' and p.creator_id = m."userId") or p.audience = 'everyone'
         or (p.audience = 'groups' and exists(select 1 from hosted_app_groups g
           join hosted_group_members gm on gm.group_id = g.group_id
@@ -183,7 +178,11 @@ export const hostedResourceLifecycle = Effect.gen(function* () {
       userLinks: (input) =>
         linkedAccounts(sql, { subject: input.subject, apps: [input.app] }).pipe(
           Effect.map((linked) =>
-            linked.map((link) => ({ requirement: link.requirement, account: link.id })),
+            linked.map((link) => ({
+              requirement: link.requirement,
+              account: link.id,
+              provider: link.provider,
+            })),
           ),
         ),
       sourceActorLost: (input) =>
@@ -199,7 +198,11 @@ export const hostedResourceLifecycle = Effect.gen(function* () {
       appLinks: (input) =>
         appLinkedAccounts(sql, [input.app]).pipe(
           Effect.map((linked) =>
-            linked.map((link) => ({ requirement: link.requirement, account: link.id })),
+            linked.map((link) => ({
+              requirement: link.requirement,
+              account: link.id,
+              provider: link.provider,
+            })),
           ),
         ),
       appResolving: (app, accounts, appUses) =>
@@ -211,7 +214,8 @@ export const hostedResourceLifecycle = Effect.gen(function* () {
           const access =
             user === undefined
               ? sql`select p.id from hosted_app_access p
-                  where p.id = ${app.id} and p.organization_id = ${organization}`
+                  where p.id = ${app.id} and p.organization_id = ${organization}
+                  and ${organizationPresent(sql, organization)}`
               : appUse(sql, { id: app.id, organization, actor: user });
           const users =
             user === undefined || owned.length === 0
@@ -263,7 +267,8 @@ export const hostedResourceLifecycle = Effect.gen(function* () {
           const access =
             user === undefined
               ? sql`select p.id from hosted_app_access p
-                  where ${sql.in("p.id", ids)} and p.organization_id = ${organization}`
+                  where ${sql.in("p.id", ids)} and p.organization_id = ${organization}
+                  and ${organizationPresent(sql, organization)}`
               : appsUse(sql, { ids, organization, actor: user });
           const users =
             user === undefined || owned.length === 0
@@ -374,7 +379,8 @@ export const hostedResourceLifecycle = Effect.gen(function* () {
           if (user === undefined) return yield* new StorageError();
           const owned = organizationAccounts(accounts);
           if (owned.length === 0) return new Set<AccountId>();
-          const rows = yield* accountAccess(sql, owned, user);
+          const rows = yield* sql`${accountAccess(sql, owned, user)}
+            and ${organizationPresent(sql, sql`p.organization_id`)}`;
           return allowedOf(
             owned,
             yield* Schema.decodeUnknownEffect(Schema.Array(AllowedAccount))(rows),
@@ -396,6 +402,7 @@ export const hostedResourceLifecycle = Effect.gen(function* () {
         join hosted_app_access a on a.id = (c.target ->> 'app') and a.organization_id = c.organization_id
         where c.connection_id = ${connection.id}
         and c.creator_id = ${user}
+        and ${organizationPresent(sql, sql`c.organization_id`)}
         and (c.target ->> 'app') = ${connection.target.app}
         and (c.target ->> 'requirement') = ${connection.target.requirement}
         and (${reconnect}::text is null or exists (
@@ -409,18 +416,6 @@ export const hostedResourceLifecycle = Effect.gen(function* () {
         Effect.gen(function* () {
           const organization = yield* organizationOf(app.owner);
           const intent = yield* AppCreation;
-          if (intent.kind === "copy") {
-            const copied = yield* sql`insert into hosted_app_access
-                (id, organization_id, creator_id, audience)
-              select ${app.id}, organization_id, creator_id, audience from hosted_app_access
-                where id = ${intent.from} and organization_id = ${organization}
-              returning id`;
-            if (copied.length === 0) return yield* new StorageError();
-            yield* sql`insert into hosted_app_groups (organization_id, app_id, group_id)
-              select organization_id, ${app.id}, group_id from hosted_app_groups
-                where app_id = ${intent.from}`;
-            return;
-          }
           const user = yield* CurrentUserId;
           const creator = intent.kind === "system" ? null : yield* member(organization, user);
           yield* sql`insert into hosted_app_access (id, organization_id, creator_id, audience)
@@ -444,8 +439,8 @@ export const hostedResourceLifecycle = Effect.gen(function* () {
             organization,
             creation.kind === "attributed" ? creation.user : yield* CurrentUserId,
           );
-          yield* sql`insert into hosted_account_access (account_id, organization_id, creator_id, kind, personal_user_id)
-          values (${account.id}, ${organization}, ${user}, 'personal', ${user})`;
+          yield* sql`insert into hosted_account_access (account_id, organization_id, creator_id, personal_user_id)
+          values (${account.id}, ${organization}, ${user}, ${user})`;
         }).pipe(Effect.catchTag("SqlError", () => new StorageError())),
       oauthClientCreated: (client) =>
         Effect.gen(function* () {
@@ -476,63 +471,12 @@ export const hostedResourceLifecycle = Effect.gen(function* () {
           const rows = yield* sql`select p.client_id from hosted_oauth_client_access p
           join member m on m."organizationId" = p.organization_id and m."userId" = ${user}
           where p.client_id = ${client.id} and p.organization_id = ${organization}
+          and ${organizationPresent(sql, sql`p.organization_id`)}
           and ((p.audience = 'private' and p.creator_id = ${user}) or p.audience = 'everyone'
             or (p.audience = 'groups' and exists(select 1 from hosted_oauth_client_groups g
               join hosted_group_members gm on gm.group_id = g.group_id
               where g.client_id = p.client_id and gm.member_id = m.id)))`;
           return rows.length === 1;
-        }).pipe(Effect.catchTag("SqlError", () => new StorageError())),
-      oauthClientsMerging: ({ survivor, merged, apply }) =>
-        Effect.gen(function* () {
-          const organization = yield* organizationOf(survivor.owner);
-          const ids = [survivor.id, ...merged.map((client) => client.id)];
-          const rows = yield* sql<{
-            readonly client_id: string;
-            readonly creator_id: string | null;
-            readonly audience: "private" | "groups" | "everyone";
-          }>`select client_id, creator_id, audience from hosted_oauth_client_access
-          where organization_id = ${organization} and ${sql.in("client_id", ids)}
-          order by client_id for update`;
-          const groups = (yield* sql<{ readonly group_id: string }>`select distinct group_id
-          from hosted_oauth_client_groups
-          where organization_id = ${organization} and ${sql.in("client_id", ids)}`).map(
-            (row) => row.group_id,
-          );
-          if (rows.length === 0) return true;
-          const privates = new Set(
-            rows.filter((row) => row.audience === "private").map((row) => row.creator_id),
-          );
-          const audience = rows.some((row) => row.audience === "everyone")
-            ? ("everyone" as const)
-            : privates.size === 0
-              ? ("groups" as const)
-              : groups.length === 0 && privates.size === 1
-                ? ("private" as const)
-                : undefined;
-          if (audience === undefined) return false;
-          if (!apply) return true;
-          const own = rows.find((row) => row.client_id === survivor.id);
-          const creator =
-            audience === "private"
-              ? ([...privates][0] ?? null)
-              : (own?.creator_id ??
-                rows.find((row) => row.creator_id !== null)?.creator_id ??
-                null);
-          if (own === undefined)
-            yield* sql`insert into hosted_oauth_client_access (client_id, organization_id, creator_id, audience)
-            values (${survivor.id}, ${organization}, ${creator}, ${audience})`;
-          else
-            yield* sql`update hosted_oauth_client_access
-            set audience = ${audience}, creator_id = ${creator}, revision = gen_random_uuid()::text
-            where client_id = ${survivor.id} and organization_id = ${organization}`;
-          if (audience === "groups")
-            for (const group of groups)
-              yield* sql`insert into hosted_oauth_client_groups (organization_id, client_id, group_id)
-              values (${organization}, ${survivor.id}, ${group}) on conflict do nothing`;
-          else
-            yield* sql`delete from hosted_oauth_client_groups
-            where organization_id = ${organization} and client_id = ${survivor.id}`;
-          return true;
         }).pipe(Effect.catchTag("SqlError", () => new StorageError())),
       accountRemoving: (account) =>
         Effect.gen(function* () {

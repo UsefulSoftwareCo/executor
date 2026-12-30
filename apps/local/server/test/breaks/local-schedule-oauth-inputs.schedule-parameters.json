@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Accepting a NUL in an actor lets the copy request proceed to a lookup instead of reporting the invalid query field."
+}

@@ -1,0 +1,12 @@
+diff --git a/packages/ui/src/contracts/credentials.ts b/packages/ui/src/contracts/credentials.ts
+index ac83011fa5..1fde371a10 100644
+--- a/packages/ui/src/contracts/credentials.ts
++++ b/packages/ui/src/contracts/credentials.ts
+@@ -150,7 +150,6 @@ export const chosenClient = (
+   if (offered !== undefined) return offered;
+   const first = choices[0];
+   if (first?.kind === "manual") return first;
+-  if (picked !== undefined) return undefined;
+   const severalSaved = choices.filter((choice) => choice.kind === "registered").length > 1;
+   return severalSaved && first?.kind === "registered" ? undefined : first;
+ };

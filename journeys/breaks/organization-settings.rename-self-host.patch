@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/web/src/implementation/pages/organization.tsx b/apps/hosted/web/src/implementation/pages/organization.tsx
+index 8f03e45abe..5ac156c861 100644
+--- a/apps/hosted/web/src/implementation/pages/organization.tsx
++++ b/apps/hosted/web/src/implementation/pages/organization.tsx
+@@ -226,7 +226,7 @@ function OrganizationName({ disabled }: { readonly disabled: boolean }) {
+           if (disabled || disabledReason !== undefined) return;
+           setError(undefined);
+           setSaved(false);
+-          const result = await rename(name.trim());
++          const result = await rename(name.trim().toUpperCase());
+           if (Exit.isFailure(result)) setError(organizationError(result.cause));
+           else {
+             setDraft(undefined);

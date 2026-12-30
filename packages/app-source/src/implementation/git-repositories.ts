@@ -6,8 +6,11 @@ import {
   GitObjectId,
   SourceCommit,
   SourceFilePath,
+  appsMajorOfManifest,
+  builtPageSourcePrefix,
   inlineBytes,
-  isPublicSourcePath,
+  isNewFormatMajor,
+  isServedAsIsPath,
   isUpload,
   publicFits,
   sourceFiles,
@@ -23,6 +26,7 @@ import { protectGit } from "./protected-git.ts";
 
 export interface GitHost {
   readonly directory: string;
+  readonly newFormat: boolean;
   readonly git: (
     args: readonly string[],
     input?: Uint8Array,
@@ -188,27 +192,49 @@ export const gitRepositories = (host: GitHost): RepositoryBackend => {
           if (!Number.isSafeInteger(size)) return yield* new SourceError({ reason: "limit" });
           entries.push({ path: match[4], object: match[2], size });
         }
-        const code = entries.filter((entry) => !isPublicSourcePath(entry.path));
-        const served = entries.filter((entry) => isPublicSourcePath(entry.path));
-        const codeBytes = code.reduce((sum, entry) => sum + entry.size, 0);
-        if (
-          !sourceFits(code.length, codeBytes) ||
-          !publicFits(
-            served.length,
-            served.reduce((sum, entry) => sum + entry.size, 0),
-            Math.max(0, ...served.map((entry) => entry.size)),
-          )
-        )
-          return yield* new SourceError({ reason: "limit" });
-        let remaining = sourceLimits.bytes - codeBytes;
+        const classify = (newFormat: boolean) => {
+          const servedAsIs = (path: string) => isServedAsIsPath(newFormat, path);
+          const code = entries.filter((entry) => !servedAsIs(entry.path));
+          const served = entries.filter((entry) => servedAsIs(entry.path));
+          const codeBytes = code.reduce((sum, entry) => sum + entry.size, 0);
+          return {
+            servedAsIs,
+            code,
+            served,
+            codeBytes,
+            fits:
+              sourceFits(code.length, codeBytes) &&
+              publicFits(
+                served.length,
+                served.reduce((sum, entry) => sum + entry.size, 0),
+                Math.max(0, ...served.map((entry) => entry.size)),
+              ),
+          };
+        };
+        const formatOf = (manifest: string | undefined) =>
+          isNewFormatMajor(appsMajorOfManifest(manifest));
+        const manifest = entries.find((entry) => entry.path === "package.json");
+        const built = entries.some((entry) => entry.path.startsWith(builtPageSourcePrefix));
+        const today = classify(false);
+        const planned =
+          !host.newFormat ||
+          today.fits ||
+          manifest === undefined ||
+          manifest.size > sourceLimits.bytes ||
+          !built ||
+          !formatOf(yield* text(["--git-dir", repo, "cat-file", "blob", manifest.object]))
+            ? today
+            : classify(true);
+        if (!planned.fits) return yield* new SourceError({ reason: "limit" });
+        let remaining = sourceLimits.bytes - planned.codeBytes;
         const candidates = new Set<string>();
-        for (const entry of served.toSorted((a, b) => (a.path < b.path ? -1 : 1))) {
+        for (const entry of planned.served.toSorted((a, b) => (a.path < b.path ? -1 : 1))) {
           if (entry.size > remaining) continue;
           remaining -= entry.size;
           candidates.add(entry.path);
         }
         const blobs = entries.filter(
-          (entry) => !isPublicSourcePath(entry.path) || candidates.has(entry.path),
+          (entry) => !planned.servedAsIs(entry.path) || candidates.has(entry.path),
         );
         const output =
           blobs.length === 0
@@ -217,7 +243,7 @@ export const gitRepositories = (host: GitHost): RepositoryBackend => {
                 ["--git-dir", repo, "cat-file", "--batch"],
                 bytes(blobs.map((blob) => `${blob.object}\n`).join("")),
               );
-        const contents = new Map<string, string | undefined>();
+        const raw = new Map<string, Uint8Array>();
         let offset = 0;
         for (const blob of blobs) {
           const header = `${blob.object} blob ${blob.size}\n`;
@@ -226,17 +252,28 @@ export const gitRepositories = (host: GitHost): RepositoryBackend => {
             new TextDecoder().decode(output.subarray(offset, start)) !== header ||
             output[start + blob.size] !== 10
           )
-            return yield* new SourceError({ reason: "git" });
-          const content = output.subarray(start, start + blob.size);
+            break;
+          raw.set(blob.path, output.subarray(start, start + blob.size));
+          offset = start + blob.size + 1;
+        }
+        const intact = raw.size === blobs.length && offset === output.length;
+        const manifestBytes = raw.get("package.json");
+        const final =
+          !host.newFormat || planned !== today || !built || manifestBytes === undefined
+            ? planned
+            : formatOf(yield* decode(manifestBytes).pipe(Effect.orElseSucceed(() => undefined)))
+              ? classify(true)
+              : today;
+        if (!final.fits) return yield* new SourceError({ reason: "limit" });
+        const contents = new Map<string, string | undefined>();
+        for (const [path, content] of raw)
           contents.set(
-            blob.path,
-            isPublicSourcePath(blob.path)
+            path,
+            final.servedAsIs(path)
               ? yield* decode(content).pipe(Effect.orElseSucceed(() => undefined))
               : yield* decode(content),
           );
-          offset = start + blob.size + 1;
-        }
-        if (offset !== output.length) return yield* new SourceError({ reason: "git" });
+        if (!intact) return yield* new SourceError({ reason: "git" });
         const files: SourceFile[] = entries.map((entry) => {
           const content = contents.get(entry.path);
           return content === undefined

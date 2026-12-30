@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   assetUrl,
   type DesktopDownloadOs,
@@ -11,10 +11,6 @@ import { cn } from "../lib/utils.ts";
 
 export const dashboardDownloadButton =
   "inline-flex items-center justify-center gap-[0.4rem] rounded-[8px] border border-border bg-background px-[1.25rem] py-[0.7rem] text-[14.5px] font-medium tracking-[-0.005em] text-foreground transition-[background,border-color] hover:border-muted-foreground hover:bg-accent";
-export const dashboardDownloadOther =
-  "relative self-center [&_>_summary]:cursor-pointer [&_>_summary]:list-none [&_>_summary]:select-none [&_>_summary]:text-[13px] [&_>_summary]:text-muted-foreground [&_>_summary:hover]:text-foreground [&_>_summary::-webkit-details-marker]:hidden [&[open]_>_summary]:text-foreground";
-export const dashboardDownloadOtherList =
-  "absolute top-[calc(100%+0.5rem)] left-1/2 z-20 flex min-w-[16rem] -translate-x-1/2 flex-col gap-px rounded-[12px] border bg-popover p-[0.45rem] shadow-md [&_a]:block [&_a]:rounded-[8px] [&_a]:px-[0.8rem] [&_a]:py-[0.55rem] [&_a]:text-left [&_a]:text-[13.5px] [&_a]:text-muted-foreground [&_a:hover]:bg-accent [&_a:hover]:text-foreground";
 
 export function DesktopDownload({
   targets,
@@ -22,8 +18,9 @@ export function DesktopDownload({
   source,
   className,
   buttonClassName = dashboardDownloadButton,
-  otherClassName = dashboardDownloadOther,
-  otherListClassName = dashboardDownloadOtherList,
+  otherClassName,
+  otherListClassName,
+  renderOther,
 }: {
   readonly targets: ReadonlyArray<DesktopDownloadTarget>;
   readonly fallback: string;
@@ -32,6 +29,13 @@ export function DesktopDownload({
   readonly buttonClassName?: string;
   readonly otherClassName?: string;
   readonly otherListClassName?: string;
+  readonly renderOther?: (
+    others: ReadonlyArray<{
+      readonly os: DesktopDownloadOs;
+      readonly label: string;
+      readonly href: string;
+    }>,
+  ) => ReactNode;
 }) {
   const [links, setLinks] = useState<Readonly<Record<string, string>>>({});
   const [detected, setDetected] = useState<DesktopDownloadOs | null>(null);
@@ -58,7 +62,12 @@ export function DesktopDownload({
       current = false;
     };
   }, [source, targets]);
-  const others = detected === null ? [] : targets.filter((target) => target.os !== detected);
+  const others =
+    detected === null
+      ? []
+      : targets
+          .filter((target) => target.os !== detected)
+          .map(({ os, label, asset }) => ({ os, label, href: links[asset] ?? fallback }));
   return (
     <span
       className={cn("inline-flex flex-wrap items-center gap-[0.5rem_0.75rem]", className)}
@@ -82,16 +91,20 @@ export function DesktopDownload({
           </a>
         );
       })}
-      <details className={cn(otherClassName, detected === null && "hidden")} data-download-other>
-        <summary>Other platforms ▾</summary>
-        <div className={otherListClassName} data-download-other-list>
-          {others.map((target) => (
-            <a key={target.os} href={links[target.asset] ?? fallback}>
-              {target.label}
-            </a>
-          ))}
-        </div>
-      </details>
+      {renderOther === undefined ? (
+        <details className={cn(otherClassName, detected === null && "hidden")} data-download-other>
+          <summary>Other platforms ▾</summary>
+          <div className={otherListClassName} data-download-other-list>
+            {others.map((target) => (
+              <a key={target.os} href={target.href}>
+                {target.label}
+              </a>
+            ))}
+          </div>
+        </details>
+      ) : (
+        others.length > 0 && renderOther(others)
+      )}
     </span>
   );
 }

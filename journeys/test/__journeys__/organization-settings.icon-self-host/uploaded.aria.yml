@@ -1,0 +1,67 @@
+- link "Skip to content":
+  - /url: "#main"
+- complementary:
+  - link "executor":
+    - /url: /org/executor/apps
+  - navigation "Main navigation":
+    - link "Apps":
+      - /url: /org/executor/apps
+    - link "Connections":
+      - /url: /org/executor/connect
+    - link "Accounts":
+      - /url: /org/executor/accounts
+    - link "Approvals":
+      - /url: /org/executor/approvals
+    - link "Groups":
+      - /url: /org/executor/groups
+    - link "Activity":
+      - /url: /org/executor/activity
+    - link "Settings":
+      - /url: /org/executor/organization
+  - link "Docs":
+    - /url: https://executor.sh/docs/
+  - link "Feedback":
+    - /url: https://github.com/UsefulSoftwareCo/executor/issues
+  - link "Star on GitHub":
+    - /url: https://github.com/UsefulSoftwareCo/executor
+  - 'button "Organization: Lab"': Lab
+  - 'button "Account: Lab Administrator"': Lab Administrator
+- main:
+  - heading "Lab" [level=1]
+  - heading "Organization name" [level=2]
+  - text: Shown across Executor.
+  - textbox "Organization name": Lab
+  - paragraph: Up to 120 characters
+  - button "Save" [disabled]
+  - heading "Organization icon" [level=2]
+  - text: Shown in the organization menu.
+  - button "Upload organization icon"
+  - button "Choose image file"
+  - button "Remove icon"
+  - paragraph: PNG, JPG, or WebP · up to 2 MB
+  - button "Save" [disabled]
+  - heading "Organization URL" [level=2]
+  - text: Changing this replaces your organization’s URL.
+  - textbox "Organization URL": executor
+  - paragraph: Lowercase letters, numbers, hyphens · 45 characters max
+  - button "Save" [disabled]
+  - region "Organization members":
+    - heading "Members 1" [level=2]
+    - textbox "Search by name or email…"
+    - button "Add member"
+    - table "Members":
+      - rowgroup:
+        - row "Name Email Role Actions":
+          - columnheader "Name":
+            - button "Name"
+          - columnheader "Email"
+          - columnheader "Role"
+          - columnheader "Actions"
+      - rowgroup:
+        - row "Lab Administrator You person@example.com Remove Lab Administrator":
+          - cell "Lab Administrator You"
+          - cell "person@example.com"
+          - cell:
+            - combobox "Role for person@example.com" [disabled]: Owner
+          - cell "Remove Lab Administrator":
+            - button "Remove Lab Administrator" [disabled]

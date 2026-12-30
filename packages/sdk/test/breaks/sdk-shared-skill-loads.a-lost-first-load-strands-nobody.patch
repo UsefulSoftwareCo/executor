@@ -1,0 +1,11 @@
+--- a/packages/sdk/src/implementation/declarations.ts
++++ b/packages/sdk/src/implementation/declarations.ts
+@@ -366,7 +366,7 @@
+                 if (loads.get(id) === running) loads.delete(id);
+                 return yield* joined;
+               }
+-              if (done.value === "failed") return yield* load;
++              if (done.value === "failed") return yield* Effect.die("lost");
+               const { value } = done.value;
+               if (options.cache.outdated(state.app.id, running.started)) return yield* joined;
+               if (policy.current !== undefined && !(yield* policy.current(value)))

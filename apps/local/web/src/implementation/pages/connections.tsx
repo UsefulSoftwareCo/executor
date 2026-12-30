@@ -1,3 +1,4 @@
+import { activeId } from "@executor-js/sdk";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Button } from "@executor-js/ui/components/button";
 import { McpInstallInstructions } from "@executor-js/ui/dashboard/connect";
@@ -84,7 +85,7 @@ export function ConnectionPage({ connectionId }: { readonly connectionId: string
       )}
       renderTools={({ app, names, onChange }) => (
         <ConnectionToolPicker
-          query={toolListAtom({ app: app.id, version: app.activeVersion })}
+          query={toolListAtom({ app: app.id, version: activeId(app) })}
           Failure={Failure}
           names={names}
           onChange={onChange}

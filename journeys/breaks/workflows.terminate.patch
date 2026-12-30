@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/app-workflows.tsx b/packages/ui/src/implementation/dashboard/app-workflows.tsx
+index 984a66364c..03384f18aa 100644
+--- a/packages/ui/src/implementation/dashboard/app-workflows.tsx
++++ b/packages/ui/src/implementation/dashboard/app-workflows.tsx
+@@ -17,7 +17,7 @@ const statuses: Record<WorkflowRun["status"], string> = {
+   waitingForPause: "Pausing",
+   complete: "Complete",
+   errored: "Failed",
+-  terminated: "Terminated",
++  terminated: "Terminated early",
+ };
+ type WorkflowOutput = Extract<WorkflowRun, { status: "complete" }>["output"];
+ 

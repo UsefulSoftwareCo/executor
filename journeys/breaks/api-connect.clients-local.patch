@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/handlers.ts b/packages/sdk/src/implementation/handlers.ts
+index ee2b8deaae..ea8eb79167 100644
+--- a/packages/sdk/src/implementation/handlers.ts
++++ b/packages/sdk/src/implementation/handlers.ts
+@@ -82,7 +82,7 @@ export const executorHandlers = (executor: Executor) =>
+         .handle("issuers", ({ query }) => executor.oauthClients.issuers(query))
+         .handle("get", ({ params, query }) => executor.oauthClients.get({ ...params, ...query }))
+         .handle("update", ({ params, payload }) =>
+-          executor.oauthClients.update({ ...params, ...payload }),
++          executor.oauthClients.update({ ...params, owner: payload.owner }),
+         )
+         .handle("remove", ({ params, query }) =>
+           executor.oauthClients.remove({ ...params, ...query }),

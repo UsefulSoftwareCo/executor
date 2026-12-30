@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A clock that books each sleep one millisecond early would fire a two-second budget at 1999 ms."
+}

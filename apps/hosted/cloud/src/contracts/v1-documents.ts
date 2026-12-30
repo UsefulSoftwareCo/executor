@@ -2,10 +2,6 @@ import { Option } from "effect";
 
 export const v1ClientIdMetadataPrefix = "/api/oauth/client-id-metadata";
 
-export const isV1ClientIdMetadataPath = (pathname: string) =>
-  pathname === `${v1ClientIdMetadataPrefix}.json` ||
-  pathname.startsWith(`${v1ClientIdMetadataPrefix}/`);
-
 const decodeComponent = Option.liftThrowable(decodeURIComponent);
 
 export const v1ClientIdMetadataDocument = (url: URL) => {

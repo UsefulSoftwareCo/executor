@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A stand-in record that keeps only the requests it accepted hides the refusals a reviewer needs to see."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "The organization's app list leaves out every app that was never deployed, so an app just created or added elsewhere is missing from the API's list."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a pin holds whatever the file now contains, a pinned path can later gain a real secret and still be sent."
+}

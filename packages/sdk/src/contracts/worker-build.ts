@@ -1,6 +1,6 @@
 /** Retained Worker code and optional private browser asset metadata. */
 import { UiAsset } from "./runtime.ts";
-import { Effect, Schema } from "effect";
+import { Schema } from "effect";
 
 export { WorkerBundle } from "@executor-js/app-data/worker-bundle";
 import { WorkerBundle } from "@executor-js/app-data/worker-bundle";
@@ -47,7 +47,7 @@ export type RetainedFramework = typeof RetainedFramework.Type;
 
 /**
  * The stored build: the app's own modules and the identity of the framework they link. Format 2
- * is the first format that stores the framework separately; builds without the marker inline it.
+ * is the first format that stores the framework separately.
  */
 export const RetainedWorkerBuild = Schema.Struct({
   format: Schema.Literal(2),
@@ -58,24 +58,6 @@ export const RetainedWorkerBuild = Schema.Struct({
   protocol: AppProtocolVersion,
 });
 export type RetainedWorkerBuild = typeof RetainedWorkerBuild.Type;
-
-/**
- * A build retained before frameworks were stored once, with the framework's modules inlined.
- * Read only until the one-off migration in notes/build-framework-migration.md has rewritten every
- * stored build; then delete this schema and `StoredWorkerBuild` becomes `RetainedWorkerBuild`.
- */
-export const InlinedWorkerBuild = Schema.Struct({
-  format: Schema.Literal(1).pipe(Schema.withDecodingDefaultKey(Effect.succeed(1 as const))),
-  ...WorkerBundle.fields,
-  database: Schema.Boolean,
-  ui: Schema.optional(Schema.Array(UiAsset)),
-  /** Every build retained before protocols were recorded speaks protocol 1, the only one then. */
-  protocol: AppProtocolVersion.pipe(Schema.withDecodingDefaultKey(Effect.succeed(1))),
-});
-
-/** What a build's stored record decodes to while the migration window is open. */
-export const StoredWorkerBuild = Schema.Union([RetainedWorkerBuild, InlinedWorkerBuild]);
-export type StoredWorkerBuild = typeof StoredWorkerBuild.Type;
 
 /**
  * The code a runner loads when it cold-starts a build's Worker, with the host protocol its

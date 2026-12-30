@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With executor/no-skipped-or-focused-tests off, lint passes code it exists to refuse: a skipped test stops gating without anyone deciding so."
+}

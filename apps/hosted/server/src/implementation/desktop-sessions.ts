@@ -3,6 +3,7 @@ import { APIError, createAuthEndpoint, getSessionFromCtx } from "better-auth/api
 import { setSessionCookie } from "better-auth/cookies";
 import { GrantId } from "@executor-js/mcp-auth/grants";
 import { authCall, runAuth } from "@executor-js/mcp-auth/oauth";
+import { sameOriginTarget } from "@executor-js/utils/redirect-target";
 import { Clock, Config, Effect, Result, Schema } from "effect";
 import {
   DesktopAccount,
@@ -67,15 +68,11 @@ const refused = (message: string) => new APIError("BAD_REQUEST", { message });
 const returnPath = (origin: string, value: string | undefined) =>
   Effect.gen(function* () {
     if (value === undefined) return DesktopReturnPath.make("/");
-    const url = URL.parse(value, origin);
+    const url = sameOriginTarget(value, origin);
     const normalized = url === null ? undefined : `${url.pathname}${url.search}${url.hash}`;
     if (
       url === null ||
-      url.origin !== origin ||
       normalized !== value ||
-      !value.startsWith("/") ||
-      value.startsWith("//") ||
-      value.includes("\\") ||
       /%2f|%5c/iu.test(url.pathname) ||
       url.pathname === "/api" ||
       url.pathname.startsWith("/api/")

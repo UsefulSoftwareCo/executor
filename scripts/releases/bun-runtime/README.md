@@ -40,11 +40,13 @@ use its WebKit host process from a compiled executable. The CLI does not use
 
 ## Building
 
-`.github/workflows/bun-runtime.yml` runs on `workflow_dispatch` and when this
-directory changes on `main`. It checks out `oven-sh/bun` at the pinned tag,
-verifies the commit and applies the patch. It then builds
-`--profile=release --ci=on --lto=on --canary=off` for each target, using the
-same build model as Bun's release CI:
+No workflow builds the runtime at present: the one that did was removed with the earlier CI and
+has not been replaced, so the release products use the runtime releases already pinned in
+`scripts/releases/bun-runtime/SHA256SUMS` (`bunRuntimeRelease` in `ci/src/implementation/targets.ts`).
+Changing the patch or the Bun version needs that workflow first. It checked out `oven-sh/bun` at
+the pinned tag, verified the commit, applied the patch and built
+`--profile=release --ci=on --lto=on --canary=off` for each target, using the same build model as
+Bun's release CI:
 
 - `linux-x64` and `linux-arm64` build on runners of their own architecture
   against Bun's ubuntu:20.04 glibc sysroot (`setup-linux.sh`). Like the
@@ -91,8 +93,8 @@ bash ../scripts/releases/bun-runtime/smoke.sh build/release/bun
 ## Updating Bun
 
 1. Change `BUN_VERSION`, `BUN_TAG` and `BUN_COMMIT` in the workflow, and set
-   `BUILD_BUN_VERSION` to the Bun the new tag's `scripts/build/ci-images/spec.ts`
-   pins. Check that `setup-linux.sh` installs the LLVM series it pins.
+   `BUILD_BUN_VERSION` to the Bun the new tag's CI image spec pins (in Bun's own
+   repository). Check that `setup-linux.sh` installs the LLVM series it pins.
 2. Check out the new tag and run `git apply --3way lockdown.patch`. Resolve any
    conflicts.
 3. Audit the new version again. Search for new environment variables

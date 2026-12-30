@@ -1,0 +1,13 @@
+diff --git a/packages/mcp/src/implementation/mcp-apps.ts b/packages/mcp/src/implementation/mcp-apps.ts
+index f38d442..7a9de8d 100644
+--- a/packages/mcp/src/implementation/mcp-apps.ts
++++ b/packages/mcp/src/implementation/mcp-apps.ts
+@@ -90,7 +90,7 @@ const lastAccountsLimit = 10_000;
+ 
+ const chooseAccount = (caller: string, tool: UiTool, requested: unknown) => {
+   const key = JSON.stringify([caller, tool.entry.target.id]);
+-  const remembered = lastAccounts.get(key);
++  const remembered: string | undefined = undefined;
+   const chosen =
+     typeof requested === "string" && tool.accountIds.includes(requested)
+       ? requested

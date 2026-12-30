@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/accounts.ts b/packages/sdk/src/implementation/accounts.ts
+index bec994b753..b599fd250f 100644
+--- a/packages/sdk/src/implementation/accounts.ts
++++ b/packages/sdk/src/implementation/accounts.ts
+@@ -186,7 +186,6 @@ export const makeAccounts = (
+       Effect.gen(function* () {
+         const account = yield* ownedAccount(tx, input);
+         const set = {
+-          ...(input.label === undefined ? {} : { label: input.label }),
+           ...(input.description === undefined ? {} : { description: input.description }),
+         };
+         yield* query(() =>

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A failure log that carries the whole bundle token puts a working link to the proof into the store's logs."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the tool read whatever stored report or run artifact it found without checking its commit and run, an agent could be shown another commit's failures as its own."
+}

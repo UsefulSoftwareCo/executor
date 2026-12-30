@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Disabling known-result reuse for passing tests makes an unchanged pass run again instead of preserving the gate's existing behavior."
+}

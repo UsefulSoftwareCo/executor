@@ -1,0 +1,13 @@
+diff --git a/ci/src/implementation/gate/watch.ts b/ci/src/implementation/gate/watch.ts
+index 7f15423ca6..05c913f43c 100644
+--- a/ci/src/implementation/gate/watch.ts
++++ b/ci/src/implementation/gate/watch.ts
+@@ -79,7 +79,7 @@ export const flakeEventOf = (input: {
+ }): FlakeEvent | undefined => {
+   if (input.step.outcome !== "passed" && input.step.outcome !== "failed") return undefined;
+   const tests = testDisagreements(input.recorded.tests, input.observedTests);
+-  if (input.recorded.outcome === input.step.outcome && tests.length === 0) return undefined;
++  if (input.recorded.outcome === input.step.outcome) return undefined;
+   return {
+     schema: flakeEventVersion,
+     requirement: flakyTests.id,

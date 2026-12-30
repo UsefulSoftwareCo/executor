@@ -1,0 +1,13 @@
+diff --git a/apps/local/server/src/implementation/launcher.ts b/apps/local/server/src/implementation/launcher.ts
+index 8f4e56006f..9580ed030f 100644
+--- a/apps/local/server/src/implementation/launcher.ts
++++ b/apps/local/server/src/implementation/launcher.ts
+@@ -81,7 +81,7 @@ export const launch = (options: LaunchOptions, platform: string, entry: string |
+     yield* Console.log(
+       `Executor: ${origin}\nMCP: ${origin}/mcp\nConnect (one use, expires in 5 minutes):\n${Redacted.value(link.url)}`,
+     );
+-    yield* openBrowser(link.url, platform).pipe(
++    yield* openBrowser(Redacted.make(origin), platform).pipe(
+       Effect.catch(() => Console.log("Open the connection link above in your browser.")),
+     );
+     if (exited !== undefined) return yield* exited;

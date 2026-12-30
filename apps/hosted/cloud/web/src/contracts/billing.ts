@@ -1,4 +1,5 @@
 import { browserOnly, hydrated } from "@executor-js/ui/contracts/http";
+import { settles } from "@executor-js/ui/hooks/settle";
 import { pollingQuery, whileLoaded } from "@executor-js/ui/contracts/polling";
 import { revalidated } from "@executor-js/ui/contracts/refresh";
 import { observeBrowserTransport, observeBrowserResponse } from "@executor-js/telemetry/browser";
@@ -23,6 +24,7 @@ export class CloudClient extends AtomHttpApi.Service<CloudClient>()("CloudClient
 const overviewAtom = Atom.family((organization: OrganizationReference) =>
   CloudClient.query("billing", "overview", hydrated({ params: { organization } })).pipe(
     revalidated,
+    settles,
   ),
 );
 export const planActive = (billing: typeof BillingOverview.Type, plan: string) =>
@@ -49,5 +51,6 @@ export const portalAtom = CloudClient.mutation("billing", "portal");
 export const memberLimitAtom = Atom.family((organization: OrganizationReference) =>
   browserOnly(CloudClient.query("billing", "memberLimit", { params: { organization } })).pipe(
     revalidated,
+    settles,
   ),
 );

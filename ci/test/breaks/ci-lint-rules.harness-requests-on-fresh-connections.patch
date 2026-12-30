@@ -1,0 +1,13 @@
+diff --git a/.oxlintrc.jsonc b/.oxlintrc.jsonc
+index 51d156bbda..d3cdd390cb 100644
+--- a/.oxlintrc.jsonc
++++ b/.oxlintrc.jsonc
+@@ -228,7 +228,7 @@
+     {
+       // The harness's own HTTP clients never reuse a connection: a reused connection the server is closing is reset.
+       "files": ["lab/src/**", "lab/test/**", "journeys/src/implementation/**"],
+-      "rules": { "executor/harness-requests-on-fresh-connections": "error" },
++      "rules": { "executor/harness-requests-on-fresh-connections": "off" },
+     },
+     {
+       // The helper itself, and the egress guard, which wraps fetch and builds the product's own client.

@@ -1,0 +1,12 @@
+diff --git a/scripts/check-docs.ts b/scripts/check-docs.ts
+--- a/scripts/check-docs.ts
++++ b/scripts/check-docs.ts
+@@ -157,7 +157,7 @@
+       });
+       continue;
+     }
+-    if (!scripts.has(script)) {
++    if (scripts.size === 0) {
+       problems.push({
+         file,
+         line,

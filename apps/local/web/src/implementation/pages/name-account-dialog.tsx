@@ -17,6 +17,7 @@ import {
   updateAccountAtom,
 } from "../../contracts/accounts.ts";
 import { Failure, LoadingRows } from "../components/common.tsx";
+import { useSettled } from "@executor-js/ui/hooks/settle";
 
 export function NameAccountDialog() {
   const pending = useAtomValue(accountToNameAtom);
@@ -86,8 +87,8 @@ function LocalNameAccount({
   readonly onPendingChange: (pending: boolean) => void;
   readonly onDone: () => void;
 }) {
-  const update = useAtomSet(updateAccountAtom(account.id), { mode: "promiseExit" });
-  const check = useAtomSet(checkAccountAtom(account.id), { mode: "promiseExit" });
+  const update = useSettled(useAtomSet(updateAccountAtom(account.id), { mode: "promiseExit" }));
+  const check = useSettled(useAtomSet(checkAccountAtom(account.id), { mode: "promiseExit" }));
   const health = Option.getOrUndefined(
     AsyncResult.value(useAtomValue(accountAtom(account.id))),
   )?.health;

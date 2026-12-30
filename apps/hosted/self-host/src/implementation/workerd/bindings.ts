@@ -101,7 +101,11 @@ export const bindingBlobStore = (disk: HttpBinding): BlobStorage => {
 const GitResult = Schema.Struct({ code: Schema.Int, output: Schema.Uint8ArrayFromBase64 });
 const Index = Schema.Struct({ index: Schema.NonEmptyString });
 
-export const bindingRepositories = (binding: HttpBinding, directory: string) => {
+export const bindingRepositories = (
+  binding: HttpBinding,
+  directory: string,
+  newFormat: boolean,
+) => {
   const call = (path: string, body: unknown) =>
     Effect.tryPromise({
       try: async () => {
@@ -119,6 +123,7 @@ export const bindingRepositories = (binding: HttpBinding, directory: string) => 
     });
   return gitRepositories({
     directory,
+    newFormat,
     git: (args, input, environment) =>
       Schema.encodeEffect(Schema.Uint8ArrayFromBase64)(input ?? new Uint8Array()).pipe(
         Effect.flatMap((input) => call("/git", { args, input, environment: environment ?? {} })),
@@ -204,7 +209,7 @@ export const bindingDashboard = (assets: HttpBinding, files: Readonly<Record<str
       ),
     ).pipe(
       Effect.map((response) =>
-        HttpServerResponse.fromWeb(response).pipe(
+        HttpServerResponse.fromWeb(response, { raw: true }).pipe(
           HttpServerResponse.setHeaders({
             "content-type": files[relative] ?? "application/octet-stream",
             ...fileHeaders(relative),

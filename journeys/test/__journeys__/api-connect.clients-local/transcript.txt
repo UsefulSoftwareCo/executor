@@ -1,0 +1,224 @@
+→ GET /v1/apps/<id:1>
+  authorization: Bearer <the server's API key>
+← 200
+  {
+    "id": "<id:1>",
+    "slug": "vault",
+    "code": "<id:2>",
+    "repository": "<id:2>",
+    "owner": "local",
+    "name": "Vault",
+    "activeVersion": "<id:3>",
+    "activeDeployment": "<id:3>",
+    "copiedFrom": null,
+    "requirements": {
+      "capabilities": {
+        "skills": true,
+        "toolIndex": true,
+        "skillSources": true,
+        "scheduledTools": true,
+        "sharedDefinitions": true
+      },
+      "accounts": {
+        "vault": {
+          "scope": "user",
+          "provider": "<id:4>",
+          "definition": {
+            "name": "Vault",
+            "auth": {
+              "oauth": {
+                "type": "oauth2",
+                "tokenEndpointAuthMethod": "client_secret_post",
+                "authorizationUrl": "http://<loopback>/login/oauth/authorize",
+                "tokenUrl": "http://<loopback>/login/oauth/access_token",
+                "scopes": [
+                  "read:user"
+                ],
+                "pkce": false,
+                "clientGuide": "Register an OAuth application in Vault's developer settings.",
+                "response": {
+                  "type": "object",
+                  "properties": {
+                    "access_token": "<redacted>"
+                  },
+                  "required": [
+                    "access_token"
+                  ],
+                  "additionalProperties": true,
+                  "$defs": {},
+                  "$schema": "https://json-schema.org/draft/2020-12/schema"
+                }
+              }
+            }
+          },
+          "cardinality": "one",
+          "health": true
+        }
+      }
+    },
+    "createdAt": "<time>"
+  }
+
+→ GET /v1/oauth-client-issuers?provider=<id:4>
+  authorization: Bearer <the server's API key>
+← 200
+  [
+    {
+      "method": "oauth",
+      "issuer": "http://<loopback>/login/oauth/access_token"
+    }
+  ]
+
+→ POST /v1/oauth-clients
+  authorization: Bearer <the server's API key>
+  {
+    "owner": "local",
+    "issuer": "http://<loopback>/login/oauth/access_token",
+    "clientId": "<redacted>"
+  }
+← 200
+  {
+    "id": "<id:7>",
+    "owner": "local",
+    "issuer": "http://<loopback>/login/oauth/access_token",
+    "clientId": "<redacted>",
+    "source": "manual",
+    "hasSecret": false,
+    "createdAt": "<time>"
+  }
+
+→ GET /v1/oauth-clients?owner=local
+  authorization: Bearer <the server's API key>
+← 200
+  [
+    {
+      "id": "<id:7>",
+      "owner": "local",
+      "issuer": "http://<loopback>/login/oauth/access_token",
+      "clientId": "<redacted>",
+      "source": "manual",
+      "hasSecret": false,
+      "createdAt": "<time>"
+    }
+  ]
+
+→ PATCH /v1/oauth-clients/<id:7>
+  authorization: Bearer <the server's API key>
+  {
+    "owner": "local",
+    "clientId": "<redacted>",
+    "clientSecret": "<redacted>"
+  }
+← 200
+  {
+    "id": "<id:7>",
+    "owner": "local",
+    "issuer": "http://<loopback>/login/oauth/access_token",
+    "clientId": "<redacted>",
+    "source": "manual",
+    "hasSecret": true,
+    "createdAt": "<time>"
+  }
+
+→ POST /account-connect/api/apps/<id:1>/accounts/user/vault/connections
+  authorization: Bearer <the server's API key>
+  {}
+← 200
+(url is shown as <redacted>: it carries the connection form's one-time token)
+  {
+    "connection": "<id:8>",
+    "url": "<redacted>",
+    "expiresAt": "<time>"
+  }
+
+→ POST /v1/account-connections/oauth/start
+  authorization: Bearer <the server's API key>
+  {
+    "connection": "<id:8>",
+    "method": "oauth",
+    "redirectUri": "http://<loopback>/api/oauth/callback",
+    "client": {
+      "id": "<id:7>"
+    }
+  }
+← 200
+(authorizationUrl is shown as <redacted>: it carries the sign-in's one-time state and the OAuth client's id)
+  {
+    "status": "redirect",
+    "authorizationUrl": "<redacted>",
+    "expiresAt": "<time>",
+    "redirectUri": "http://<loopback>/api/oauth/callback",
+    "oauthClient": "<id:7>"
+  }
+
+→ GET /v1/account-connections/<id:8>
+  authorization: Bearer <the server's API key>
+← 200
+  {
+    "id": "<id:8>",
+    "owner": "local",
+    "provider": {
+      "id": "<id:4>",
+      "definition": {
+        "name": "Vault",
+        "auth": {
+          "oauth": {
+            "type": "oauth2",
+            "tokenEndpointAuthMethod": "client_secret_post",
+            "authorizationUrl": "http://<loopback>/login/oauth/authorize",
+            "tokenUrl": "http://<loopback>/login/oauth/access_token",
+            "scopes": [
+              "read:user"
+            ],
+            "pkce": false,
+            "clientGuide": "Register an OAuth application in Vault's developer settings.",
+            "response": {
+              "type": "object",
+              "properties": {
+                "access_token": "<redacted>"
+              },
+              "required": [
+                "access_token"
+              ],
+              "additionalProperties": true,
+              "$defs": {},
+              "$schema": "https://json-schema.org/draft/2020-12/schema"
+            }
+          }
+        }
+      }
+    },
+    "reconnectAccount": null,
+    "target": {
+      "app": "<id:1>",
+      "requirement": "vault",
+      "name": "Vault"
+    },
+    "createdAt": "<time>",
+    "expiresAt": "<time>",
+    "state": {
+      "status": "completed",
+      "account": {
+        "id": "<id:10>",
+        "provider": "<id:4>",
+        "method": "oauth",
+        "label": "Default",
+        "description": null,
+        "owner": "local",
+        "createdAt": "<time>"
+      }
+    }
+  }
+
+→ DELETE /v1/oauth-clients/<id:7>?owner=local
+  authorization: Bearer <the server's API key>
+← 200
+  {
+    "client": "<id:7>"
+  }
+
+→ GET /v1/oauth-clients?owner=local
+  authorization: Bearer <the server's API key>
+← 200
+  []
+

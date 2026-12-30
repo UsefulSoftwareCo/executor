@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/auth.ts b/apps/hosted/server/src/implementation/auth.ts
+index 0c5cfdd11a..e3def10105 100644
+--- a/apps/hosted/server/src/implementation/auth.ts
++++ b/apps/hosted/server/src/implementation/auth.ts
+@@ -72,7 +72,7 @@ const beforeAuth = (impersonation: ImpersonationPolicy) =>
+         disableCookieCache: true,
+         disableRefresh: true,
+       });
+-      if (session?.user.id !== viewer)
++      if (session === null)
+         throw new APIError(
+           "FORBIDDEN",
+           { code: "VIEWER_CHANGED", message: "Your signed-in account changed. Reload this page." },

@@ -1,0 +1,12 @@
+diff --git a/packages/mcp/src/implementation/server.ts b/packages/mcp/src/implementation/server.ts
+index bd64f5e4f2..d546dbdc77 100644
+--- a/packages/mcp/src/implementation/server.ts
++++ b/packages/mcp/src/implementation/server.ts
+@@ -487,7 +487,6 @@ export const makeMcp = (options: McpOptions) =>
+               instructions: options.instructions,
+               requestInstructions: surfaceInstructions(options.backend),
+               path: "/mcp",
+-              subscriptionCommentEvery: "10 minutes",
+               protocols: served,
+               sessions: options.sessions?.(mode),
+               ...(options.maxSessions === undefined

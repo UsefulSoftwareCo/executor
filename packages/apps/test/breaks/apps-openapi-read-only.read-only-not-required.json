@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If shared schemas are read as declared, a create asks for ids and versions that only the service can supply."
+}

@@ -15,7 +15,6 @@ export const signIns: Readonly<Record<string, string>> = {
   "/sso/callback": "sso",
   "/sso/callback/:providerId": "sso",
   "/sso/saml2/sp/acs/:providerId": "sso",
-  "/v1-handoff/session": "v1_handoff",
 };
 export const otpChecks = new Set([
   "/email-otp/verify-email",

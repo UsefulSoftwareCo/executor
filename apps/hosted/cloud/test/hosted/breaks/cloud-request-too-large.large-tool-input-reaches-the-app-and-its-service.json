@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An MCP tool call must be read within the tool input limit, not the smaller one for workflow input and app data."
+}

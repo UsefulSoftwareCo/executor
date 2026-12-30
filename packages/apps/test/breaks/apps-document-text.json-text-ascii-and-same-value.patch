@@ -1,0 +1,13 @@
+diff --git a/packages/apps/src/implementation/document-text.ts b/packages/apps/src/implementation/document-text.ts
+index 6809c349d1..594a24abcb 100644
+--- a/packages/apps/src/implementation/document-text.ts
++++ b/packages/apps/src/implementation/document-text.ts
+@@ -79,7 +79,7 @@ export const documentText = () => {
+       json = start.startsWith("{");
+       break;
+     }
+-    if (!json || wide === 0 || wide * 4 >= length - wide) return { text: pieces.join(""), json };
++    if (!json || wide >= 0) return { text: pieces.join(""), json };
+     const ascii = asciiJson();
+     const escaped: string[] = [];
+     for (const [index, piece] of pieces.entries()) {

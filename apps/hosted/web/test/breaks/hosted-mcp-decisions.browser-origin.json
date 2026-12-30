@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Omitting the decision policy makes both POSTs inherit the page's referrer policy, which can suppress the origin in WebKit."
+}

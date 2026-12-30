@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/mcp.ts b/apps/hosted/server/src/implementation/mcp.ts
+index 5bdf97506d..0b9e43266b 100644
+--- a/apps/hosted/server/src/implementation/mcp.ts
++++ b/apps/hosted/server/src/implementation/mcp.ts
+@@ -207,7 +207,7 @@ export const hostedMcpBackend = Effect.gen(function* () {
+     Effect.map(discoveryAccess, (read) =>
+       read === undefined || !read.apps.some((listed) => listed.id === app)
+         ? undefined
+-        : { access: read.access.find((policy) => policy.app === app), links: read.links.user },
++        : { access: read.access.find((policy) => policy.app === app), links: [...read.links.user, ...read.links.app] },
+     );
+   const selectionsFor = (batch: ReadonlySet<AppId>, access = discoveryAccess) =>
+     Effect.gen(function* () {

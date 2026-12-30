@@ -50,9 +50,8 @@ out by copying, never by linking, so nothing in a checkout can write through to 
 build records its executable's SHA-256 and size in `executable.sha256`; a checkout's build or a
 stored one whose executable does not match is not used, and a damaged stored entry is removed. A
 partial copy whose writer has exited, or older than an hour, is removed, and partial copies count
-against the bound. CI never
-reads or writes the store; it builds once a run (`collector` in `checks.yml`, `collector` in the
-release workflow) and every job fetches that build.
+against the bound. CI reads and writes the store only where a job sets `EXECUTOR_COLLECTOR_STORE=1`:
+the journey machines and the gate's `inputs` job, which build for journeys and never for a release.
 
 Measured on minisforum (16 cores): a cold build 44 s; after one change in the crate 16.6 s; with
 the crate unchanged 0.15 s; a new checkout of a crate already stored 0.30 s.
@@ -115,7 +114,7 @@ made while anything but a readable config file sits at a config path. In such an
 builds with the same identity have produced the same bytes in every case tested, and `build`
 skips a build whose `identity` already matches. If any Cargo config file is in effect, `build`
 says which in one line, runs cargo without that shortcut (cargo makes its own up-to-date decision), and writes an
-identity that no key can equal; `--key` fails, and `.github/actions/collector` treats that as an
+identity that no key can equal; `--key` fails, and CI treats that as an
 error.
 
 ## Run
@@ -811,8 +810,8 @@ to return memory. Once
 250 ms have passed with no export finishing, the writer releases SQLite's page cache and calls
 `malloc_trim`.
 
-In the memory scenario's burst (`e2e/tests/docker-release-collector-memory.spec.ts`: 4 exports of
-12,000 spans), it gives back about 98% of what the burst used within half a second.
+In a burst of 4 exports of 12,000 spans it gave back about 98% of what the burst used within half
+a second, measured when this was written; no test checks it at present.
 
 ### Memory ceilings
 

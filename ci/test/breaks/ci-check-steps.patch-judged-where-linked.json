@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If every copy in the store is judged, a copy left over from an earlier install fails the check in any workspace that has installed twice, though no node_modules links to it."
+}

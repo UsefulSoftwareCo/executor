@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An operator session must stay read-only for the account's sign-in settings."
+}

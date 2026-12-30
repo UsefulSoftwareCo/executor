@@ -19,8 +19,36 @@ export const discoveryAccounts = (linked: McpAppAccounts): AppAccounts | undefin
   return { app: {}, user: accounts };
 };
 
+export const requirementsToLink = (linked: McpAppAccounts): ReadonlyArray<string> => {
+  const slots = Object.entries(linked);
+  const empty = slots.filter(([, requirement]) => used(requirement).length === 0);
+  const plain = empty.filter(([, requirement]) => requirement.cardinality === "one");
+  return (plain.length > 0 ? plain : empty.length === slots.length ? empty : []).map(
+    ([slot]) => slot,
+  );
+};
+
 const describe = (account: McpAccount) =>
   `${account.id} (${account.label}${account.description === null ? "" : `: ${account.description.replace(/\s+/g, " ").trim()}`})`;
+
+export const accountLabels = (linked: McpAppAccounts) => [
+  ...new Set(
+    Object.values(linked).flatMap((requirement) =>
+      used(requirement).map((account) => account.label.replace(/\s+/g, " ").trim()),
+    ),
+  ),
+];
+
+export const accountChoices = (linked: McpAppAccounts): ReadonlyArray<string> => {
+  const all = Object.entries(linked);
+  const many = all.filter(([, { cardinality }]) => cardinality === "many");
+  const slots = many.length > 0 ? many : all;
+  return slots.flatMap(([slot, requirement]) =>
+    used(requirement).map(
+      (account) => `${slots.length > 1 ? `${slot}: ` : ""}${describe(account)}`,
+    ),
+  );
+};
 
 export const accountSummary = (linked: McpAppAccounts) =>
   Object.entries(linked)

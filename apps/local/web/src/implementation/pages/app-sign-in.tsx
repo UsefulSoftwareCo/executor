@@ -1,4 +1,5 @@
 import type { AppSignInFailure, AppSignInId } from "@executor-js/local-server/app-ui";
+import { leaveDocument } from "@executor-js/ui/hooks/settle";
 import { Link } from "@tanstack/react-router";
 import { useEffect } from "react";
 
@@ -17,7 +18,7 @@ export function AppSignInPage({
 }) {
   const pending = failure === undefined && request !== undefined;
   useEffect(() => {
-    if (pending) window.location.replace(window.location.href);
+    if (pending) leaveDocument((here) => here.replace(window.location.href));
   }, [pending]);
   return (
     <div className="page setup-page w-full shrink-0 [padding:24px_24px_48px] my-0 mx-auto max-[1000px]:[padding:20px_20px_40px] max-w-212.5 max-[740px]:[padding:18px_max(16px,_env(safe-area-inset-right))_max(32px,_env(safe-area-inset-bottom))_max(16px,_env(safe-area-inset-left))]">

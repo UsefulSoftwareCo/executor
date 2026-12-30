@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the short limit on the first read stayed on, the reads after it, which fetch the calls' details, would be cut off after a second and a half and the whole list would fail."
+}

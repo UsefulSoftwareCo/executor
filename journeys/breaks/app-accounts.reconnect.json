@@ -1,0 +1,4 @@
+{
+  "fails": "refused",
+  "why": "An account check that the service refuses is reported as the service being unavailable, so Vault's Accounts tab never says the account's credentials stopped working."
+}

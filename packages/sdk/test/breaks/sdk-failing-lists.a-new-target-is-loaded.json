@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the credential were left out of the key, someone who signs in again to repair an app would still be told that the old sign-in was refused."
+}

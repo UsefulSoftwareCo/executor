@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the host counted an app's outbound requests over the life of its loaded Worker and refused those past ten thousand, as Cloudflare does for code in a Durable Object facet, a long-running app's fetches would start failing after about an hour of traffic."
+}

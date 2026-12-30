@@ -1,0 +1,12 @@
+diff --git a/packages/apps/src/implementation/skills.ts b/packages/apps/src/implementation/skills.ts
+--- a/packages/apps/src/implementation/skills.ts
++++ b/packages/apps/src/implementation/skills.ts
+@@ -684,7 +684,7 @@
+     );
+     for (const omission of omissions) options.onOmission?.(omission);
+     const available = skills.filter((skill) => skill !== undefined);
+-    if (available.length === 0 && omissions[0] !== undefined)
++    if (available.length === 0 && omissions[0] !== undefined && resources.length === 0)
+       return yield* new SkillLoadFailed({
+         reason: omissions[0].reason,
+         message: `None of the GitHub skill documents could be loaded. First omitted document: ${JSON.stringify(omissions[0].path).slice(0, 200)} (${omissions[0].reason === "document" ? omissions[0].detail : omissions[0].reason}).`,

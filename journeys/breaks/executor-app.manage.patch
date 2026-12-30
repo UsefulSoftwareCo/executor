@@ -1,0 +1,13 @@
+diff --git a/packages/app-management/src/implementation/framework.ts b/packages/app-management/src/implementation/framework.ts
+index e1966b3924..1c7112c3d9 100644
+--- a/packages/app-management/src/implementation/framework.ts
++++ b/packages/app-management/src/implementation/framework.ts
+@@ -100,7 +100,7 @@ export const frameworkHandlers = <I extends HttpApiMiddleware.AnyId, S, Id exten
+               reference.version === query.version ? Effect.succeed(reference) : today,
+             );
+       return handlers
+-        .handle("release", () => Effect.succeed({ version: appsVersion }))
++        .handle("release", () => Effect.succeed({ version: `${appsVersion}-other` }))
+         .handle("search", ({ query }) =>
+           Effect.gen(function* () {
+             const reference = yield* documentation(query);

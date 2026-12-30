@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Every boundary counts as waiting until its content draws, as if the server had drawn it, so while a tab opened in the browser loads, each context refresh commits first with the previous value."
+}

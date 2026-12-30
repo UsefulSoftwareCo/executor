@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/app-accounts.ts b/apps/hosted/server/src/implementation/app-accounts.ts
+index 7fd13947c3..eaef34fd10 100644
+--- a/apps/hosted/server/src/implementation/app-accounts.ts
++++ b/apps/hosted/server/src/implementation/app-accounts.ts
+@@ -117,7 +117,7 @@ export const requiredAccounts = (versions: ReadonlyArray<VersionId>) =>
+           then requirements -> 'accounts' end as accounts
+         from executor_deployments where ${sql.in("id", versions)}
+       )
+-      select d.id, case json_typeof(d.accounts) when 'object' then (
++      select d.id, case when true then (
+         select coalesce(json_object_agg(slot.key, json_build_object(
+           'scope', coalesce(slot.value -> 'scope', '"user"'),
+           'provider', slot.value -> 'provider',

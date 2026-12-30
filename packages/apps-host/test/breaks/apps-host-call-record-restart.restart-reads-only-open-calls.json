@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a sweep did not ask for calls with no start, the first one after every restart would read the whole call log."
+}

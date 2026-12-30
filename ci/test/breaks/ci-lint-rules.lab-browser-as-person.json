@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With executor/lab-browser-as-person off, lint passes lab code that opens a browser context outside person-browser.ts, which would present as HeadlessChrome."
+}

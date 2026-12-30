@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If membership were read only for the accounts people link for themselves, an account linked for everyone would not follow its owner's membership."
+}

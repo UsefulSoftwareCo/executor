@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Cloud runs a request so that it cannot be interrupted until its route starts. Reading the app list before that would keep a list running, with its database connection, after its client has left."
+}

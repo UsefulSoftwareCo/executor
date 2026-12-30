@@ -1,0 +1,93 @@
+# Every HTTP route the local server serves to requests for its app UI host: 16 routes,
+# 3 of them typed endpoints described in the API group file of the same name.
+# Recorded from the router table of a real in-process boot on a fresh data directory, by `bun run surface`.
+# Who gets in: each route got one request with no credentials, cookies or Origin header (`anonymous`),
+# and each GET, HEAD or any-method route also got one request as each of these callers: API key, dashboard session, app session.
+# `API key` sends the server's EXECUTOR_API_KEY as a bearer token.
+# `dashboard session` sends the session cookie a paired dashboard holds, issued through the server's own pairing.
+# `app session` sends the app-UI session cookie for the probed app's origin, issued under that dashboard session.
+# Path parameters are well-formed ids that name nothing (app_probe, acc_probe, …), so `admitted 404` is common.
+# `rejected` is a 401 or 403; `admitted N` is any other status. A route that serves a built file says only
+# `admitted`, because its status depends on whether the dashboard has been built. Requests that can change something
+# (POST, PUT, PATCH, DELETE) are probed only anonymously.
+GET *  API key: rejected 401
+GET *  anonymous: rejected 401
+GET *  app session: admitted 404
+GET *  dashboard session: rejected 401
+GET *  raw router handler
+GET *  router middleware layers 2
+GET /_executor/*  API key: admitted 404
+GET /_executor/*  anonymous: admitted 404
+GET /_executor/*  app session: admitted 404
+GET /_executor/*  dashboard session: admitted 404
+GET /_executor/*  raw router handler
+GET /_executor/*  router middleware layers 2
+GET /_executor/assets/:version/*  API key: rejected 401
+GET /_executor/assets/:version/*  anonymous: rejected 401
+GET /_executor/assets/:version/*  app session: admitted 404
+GET /_executor/assets/:version/*  dashboard session: rejected 401
+GET /_executor/assets/:version/*  raw router handler
+GET /_executor/assets/:version/*  router middleware layers 2
+GET /_executor/auth/callback  API key: rejected 401
+GET /_executor/auth/callback  anonymous: rejected 401
+GET /_executor/auth/callback  app session: rejected 401
+GET /_executor/auth/callback  dashboard session: rejected 401
+GET /_executor/auth/callback  raw router handler
+GET /_executor/auth/callback  router middleware layers 2
+GET /_executor/icon.svg  API key: rejected 401
+GET /_executor/icon.svg  anonymous: rejected 401
+GET /_executor/icon.svg  app session: admitted 404
+GET /_executor/icon.svg  dashboard session: rejected 401
+GET /_executor/icon.svg  raw router handler
+GET /_executor/icon.svg  router middleware layers 2
+GET /_executor/menubar  API key: rejected 401
+GET /_executor/menubar  anonymous: rejected 401
+GET /_executor/menubar  app session: admitted 404
+GET /_executor/menubar  dashboard session: rejected 401
+GET /_executor/menubar  raw router handler
+GET /_executor/menubar  router middleware layers 2
+GET /_executor/version  API key: rejected 401
+GET /_executor/version  anonymous: rejected 401
+GET /_executor/version  app session: admitted 404
+GET /_executor/version  dashboard session: rejected 401
+GET /_executor/version  raw router handler
+GET /_executor/version  router middleware layers 2
+GET /auth/*  API key: admitted 404
+GET /auth/*  anonymous: admitted 404
+GET /auth/*  app session: admitted 404
+GET /auth/*  dashboard session: admitted 404
+GET /auth/*  raw router handler
+GET /auth/*  router middleware layers 2
+GET /dashboard/*  API key: admitted 404
+GET /dashboard/*  anonymous: admitted 404
+GET /dashboard/*  app session: admitted 404
+GET /dashboard/*  dashboard session: admitted 404
+GET /dashboard/*  raw router handler
+GET /dashboard/*  router middleware layers 2
+GET /mcp/*  API key: admitted 404
+GET /mcp/*  anonymous: admitted 404
+GET /mcp/*  app session: admitted 404
+GET /mcp/*  dashboard session: admitted 404
+GET /mcp/*  raw router handler
+GET /mcp/*  router middleware layers 2
+GET /v1/*  API key: admitted 404
+GET /v1/*  anonymous: admitted 404
+GET /v1/*  app session: admitted 404
+GET /v1/*  dashboard session: admitted 404
+GET /v1/*  raw router handler
+GET /v1/*  router middleware layers 2
+POST /_executor/api/mutate  anonymous: rejected 403 UiForbidden
+POST /_executor/api/mutate  endpoint ui.mutate
+POST /_executor/api/mutate  router middleware layers 3
+POST /_executor/api/query  anonymous: rejected 403 UiForbidden
+POST /_executor/api/query  endpoint ui.query
+POST /_executor/api/query  router middleware layers 3
+POST /_executor/api/subscribe  anonymous: rejected 403 UiForbidden
+POST /_executor/api/subscribe  endpoint ui.subscribe
+POST /_executor/api/subscribe  router middleware layers 3
+POST /_executor/api/telemetry/logs  anonymous: rejected 403 UiForbidden
+POST /_executor/api/telemetry/logs  raw router handler
+POST /_executor/api/telemetry/logs  router middleware layers 2
+POST /_executor/api/telemetry/traces  anonymous: rejected 403 UiForbidden
+POST /_executor/api/telemetry/traces  raw router handler
+POST /_executor/api/telemetry/traces  router middleware layers 2

@@ -67,9 +67,13 @@ export const hostedAppAccess = Layer.effect(
       withOrganizationRequest(
         (namespace) =>
           Effect.gen(function* () {
-            const access = yield* ["publish", "published", "unpublish"].includes(
-              endpoint.identifier,
-            )
+            const access = yield* [
+              "publish",
+              "published",
+              "unpublish",
+              "claimPublisherDomain",
+              "removePublisherDomain",
+            ].includes(endpoint.identifier)
               ? requireOrganizationAdmin
               : CurrentOrganization;
             const policy = yield* CurrentPolicy;
@@ -85,6 +89,7 @@ export const hostedAppAccess = Layer.effect(
                 scope: access.organization,
                 namespace: yield* namespace,
                 canWrite: permitsAction(policy, "manage"),
+                canPublishVersions: access.role !== "member",
                 actor: yield* CurrentUserId,
                 protectedApps: [],
                 appIds: permittedAppIds(policy),
@@ -98,7 +103,8 @@ export const hostedAppAccess = Layer.effect(
               endpoint.identifier === "sourceDisplay" ||
               endpoint.identifier === "sourceDisplayFile" ||
               endpoint.identifier === "history" ||
-              endpoint.identifier === "published"
+              endpoint.identifier === "published" ||
+              endpoint.identifier === "publisher"
             ? "read"
             : "manage",
         { tools: true },
@@ -147,6 +153,7 @@ export const hostedAppGitAccess = Layer.effect(
             scope: grant.access.organization,
             namespace: publishingScope(grant.organizationSlug),
             canWrite: permitsAction(grant.policy, "manage"),
+            canPublishVersions: grant.access.role !== "member",
             appIds: permittedAppIds(grant.policy),
             protectedApps: [],
           };

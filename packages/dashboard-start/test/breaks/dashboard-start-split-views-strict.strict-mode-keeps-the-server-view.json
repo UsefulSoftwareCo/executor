@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The boundary's effect cleanup settles it for good, so after StrictMode's replay it no longer waits and an urgent update discards the server's HTML."
+}

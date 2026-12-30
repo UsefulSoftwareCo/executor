@@ -1,0 +1,13 @@
+diff --git a/lab/src/implementation/handles.ts b/lab/src/implementation/handles.ts
+index da4a753361..2062f445c3 100644
+--- a/lab/src/implementation/handles.ts
++++ b/lab/src/implementation/handles.ts
+@@ -46,7 +46,7 @@ export const openedByRunner = (stack: string | undefined) => {
+         !frame.startsWith("at node:") &&
+         !frame.includes("/lab/src/implementation/handles.ts"),
+     );
+-  return first !== undefined && runnerFrames.some((runner) => first.includes(runner));
++  return first !== undefined && runnerFrames.length < 0;
+ };
+ 
+ const deepStack = () => {

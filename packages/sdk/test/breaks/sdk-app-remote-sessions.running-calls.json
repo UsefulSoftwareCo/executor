@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A session must stay open at the server while another call is on it."
+}

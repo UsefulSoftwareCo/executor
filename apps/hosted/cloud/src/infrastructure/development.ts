@@ -62,7 +62,8 @@ export const developmentDatabase = Effect.gen(function* () {
 export const developmentWeb = (apiUrl: Output.Output<string | undefined>) =>
   Effect.gen(function* () {
     const configuration = yield* cloudDevelopment.pipe(Effect.orDie);
-    if (configuration.dashboard === "built") return configuration.origin;
+    if (configuration.dashboard === "built" || configuration.apiPort === 0)
+      return configuration.origin;
     const password = yield* Config.Redacted("CLOUD_DEV_DATABASE_PASSWORD");
     const site = yield* cloudSite;
     yield* Command.Dev("DevelopmentWeb", {

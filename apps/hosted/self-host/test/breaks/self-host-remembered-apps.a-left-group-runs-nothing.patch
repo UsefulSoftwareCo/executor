@@ -1,0 +1,24 @@
+diff --git a/apps/hosted/server/src/implementation/resource-lifecycle.ts b/apps/hosted/server/src/implementation/resource-lifecycle.ts
+--- a/apps/hosted/server/src/implementation/resource-lifecycle.ts
++++ b/apps/hosted/server/src/implementation/resource-lifecycle.ts
+@@ -76,7 +76,7 @@ const appsUse = (
+       and ((p.audience = 'private' and p.creator_id = m."userId") or p.audience = 'everyone'
+         or (p.audience = 'groups' and exists(select 1 from hosted_app_groups g
+           join hosted_group_members gm on gm.group_id = g.group_id
+-          where g.app_id = p.id and gm.member_id = m.id)))`;
++          where g.app_id = p.id)))`;
+ const appUse = (
+   sql: SqlClient.SqlClient,
+   input: { readonly id: AppId; readonly organization: OrganizationId; readonly actor: string },
+diff --git a/apps/hosted/server/src/implementation/resource-policy.ts b/apps/hosted/server/src/implementation/resource-policy.ts
+--- a/apps/hosted/server/src/implementation/resource-policy.ts
++++ b/apps/hosted/server/src/implementation/resource-policy.ts
+@@ -249,7 +249,7 @@ export const resourceAuthorityForLinks = (
+       array(select g.group_id from hosted_app_groups g where g.app_id = p.id order by g.group_id)
+     end as groups,
+     exists(select 1 from hosted_app_groups g join hosted_group_members gm on gm.group_id = g.group_id
+-      where g.app_id = p.id and gm.member_id = m.id) as granted,
++      where g.app_id = p.id) as granted,
+     (select coalesce(json_agg(${sql.literal(linkedAccountJson)} order by l.created_at, a.id),
+       '[]'::json)::text from ${usableLinks(sql, { subject: user, apps: [app] })}) as "userLinks",
+     (select coalesce(json_agg(${sql.literal(linkedAccountJson)} order by l.created_at, a.id),

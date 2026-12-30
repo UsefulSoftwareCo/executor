@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If optimized caps routers at 8 instead of exposing every connected app, apps past the eighth silently lose their router tools."
+}

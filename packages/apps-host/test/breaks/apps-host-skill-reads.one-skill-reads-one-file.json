@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a read of one skill fetched every file of every skill, as it did before, the time it takes would grow with the catalog, and every skill of a server with many would pass the limit."
+}

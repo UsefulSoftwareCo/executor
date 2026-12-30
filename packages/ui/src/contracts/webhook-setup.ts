@@ -1,3 +1,4 @@
+import { settles } from "../implementation/hooks/settle.ts";
 import { Effect } from "effect";
 import { Atom } from "effect/reactivity";
 import type { CompleteWebhookSetup, WebhookSetupView, WebhookSubscription } from "@executor-js/sdk";
@@ -14,7 +15,7 @@ export const webhookSetupAtoms = <R, RE, E>(
     readonly confirmRemoval: Effect.Effect<WebhookSubscription, E, R>;
   },
 ) => {
-  const details = acknowledgedQuery(browserOnly(runtime.atom(operations.read)));
+  const details = acknowledgedQuery(browserOnly(runtime.atom(operations.read)).pipe(settles));
   const complete = runtime.fn((input: WebhookSetupSubmission, get) =>
     operations
       .complete(input)

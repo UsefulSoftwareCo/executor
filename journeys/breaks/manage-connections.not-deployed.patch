@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/connection-app-picker.tsx b/packages/ui/src/implementation/dashboard/connection-app-picker.tsx
+index fc77ec76c2..92798f2e09 100644
+--- a/packages/ui/src/implementation/dashboard/connection-app-picker.tsx
++++ b/packages/ui/src/implementation/dashboard/connection-app-picker.tsx
+@@ -263,7 +263,7 @@ export function ConnectionAppRow({
+         <div className="mx-4 mb-3 overflow-hidden rounded-md border bg-background sm:ml-[72px]">
+           {!isDeployed(app) ? (
+             <p className="px-4 py-6 text-xs text-muted-foreground">
+-              Deploy this app to choose individual tools.
++              Choose individual tools below.
+             </p>
+           ) : (
+             renderTools({

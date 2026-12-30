@@ -1,0 +1,15 @@
+diff --git a/apps/hosted/cloud/src/infrastructure/accounts-forward.ts b/apps/hosted/cloud/src/infrastructure/accounts-forward.ts
+index 17570f38d7..d0e316a8ef 100644
+--- a/apps/hosted/cloud/src/infrastructure/accounts-forward.ts
++++ b/apps/hosted/cloud/src/infrastructure/accounts-forward.ts
+@@ -52,7 +52,9 @@ export const forwardWhenNamed =
+ 
+ const request = HttpServerRequest.HttpServerRequest;
+ 
+-const unreadBody = peekTextWithin(requestBodyLimits.auth);
++const unreadBody = Effect.flatMap(Effect.flatMap(request, HttpServerRequest.toWeb), (web) =>
++  Effect.promise(() => web.clone().text()),
++);
+ 
+ const jsonBody = <A, I>(schema: Schema.Codec<A, I>) =>
+   Effect.map(unreadBody, (text) =>

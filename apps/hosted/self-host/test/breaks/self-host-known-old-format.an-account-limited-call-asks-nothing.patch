@@ -1,0 +1,13 @@
+diff --git a/packages/apps-host/src/node/gateway.ts b/packages/apps-host/src/node/gateway.ts
+index ab77466efe..8a7b1901cb 100644
+--- a/packages/apps-host/src/node/gateway.ts
++++ b/packages/apps-host/src/node/gateway.ts
+@@ -2044,7 +2044,7 @@ export const appsHostBackend = <E extends Error>(
+     });
+   return {
+     ...backend,
+-    hostPicksAccounts: (app) => hostedUnlessVersioned(app).pipe(Effect.orElseSucceed(() => false)),
++    hostPicksAccounts: (app) => hostedOrToday(app).pipe(Effect.orElseSucceed(() => false)),
+     ...(relayed === undefined
+       ? {
+           eventDefinitions: () =>

@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/app-overview.tsx b/packages/ui/src/implementation/dashboard/app-overview.tsx
+index 2e176010aa..f52a475a18 100644
+--- a/packages/ui/src/implementation/dashboard/app-overview.tsx
++++ b/packages/ui/src/implementation/dashboard/app-overview.tsx
+@@ -37,7 +37,7 @@ export function AppOverview({
+     return (
+       <div className="p-7 max-[740px]:p-4">
+         <EmptyState
+-          title="No version yet"
++          title="Overview"
+           action={
+             source ? (
+               <Button asChild disabledReason={sourceDisabledReason}>

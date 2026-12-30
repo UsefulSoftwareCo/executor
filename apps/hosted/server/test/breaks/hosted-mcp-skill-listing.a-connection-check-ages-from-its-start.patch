@@ -1,0 +1,11 @@
+--- a/apps/hosted/server/src/implementation/mcp-http.ts
++++ b/apps/hosted/server/src/implementation/mcp-http.ts
+@@ -390,7 +390,7 @@
+         onSuccess: (fresh) => sameAccess(fresh, access),
+         onFailure: () => false,
+       });
+-      checked = { at, unchanged: Effect.succeed(unchanged) };
++      checked = { at: yield* Clock.currentTimeMillis, unchanged: Effect.succeed(unchanged) };
+       return unchanged;
+     });
+     const listed: ListedConnection = {

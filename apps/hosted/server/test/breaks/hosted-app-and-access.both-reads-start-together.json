@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the access read waited for the app read, as it did before, every list of an app's tools would wait for the database twice."
+}

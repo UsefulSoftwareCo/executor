@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the skip, rewriting an unchanged entry to extend its expiry is billed as two written rows each time."
+}

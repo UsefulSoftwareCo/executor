@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/account-actions.tsx b/packages/ui/src/implementation/dashboard/account-actions.tsx
+index 46bfe0cd5c..74078ccc93 100644
+--- a/packages/ui/src/implementation/dashboard/account-actions.tsx
++++ b/packages/ui/src/implementation/dashboard/account-actions.tsx
+@@ -126,7 +126,7 @@ export function EditAccountForm<E>({
+         if (disabledReason !== undefined || pending || !nextLabel) return;
+         const nextDescription = accountDescriptionValue(description);
+         const changes = {
+-          ...(nextLabel === account.label ? {} : { label: nextLabel }),
++          ...{},
+           ...(nextDescription === account.description ? {} : { description: nextDescription }),
+         };
+         if (Object.keys(changes).length === 0) return onDone();

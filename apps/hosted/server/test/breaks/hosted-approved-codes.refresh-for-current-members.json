@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A connection must be refreshed only for a current member."
+}

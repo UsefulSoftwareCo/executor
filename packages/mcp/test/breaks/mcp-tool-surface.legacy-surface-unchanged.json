@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If optimized stops treating the Executor CLI as legacy, the CLI is handed per-app router tools and rewritten instructions instead of the generic tools it drives."
+}

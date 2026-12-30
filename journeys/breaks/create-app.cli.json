@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "Source with no root index.ts is saved as a new app instead of being refused."
+}

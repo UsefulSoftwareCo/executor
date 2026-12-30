@@ -138,7 +138,7 @@ export const selfHostUpdateStatus = (found: Effect.Effect<Option.Option<UpdateAv
     if (principal === null || Option.isNone(reference))
       return HttpServerResponse.empty({ status: 401 });
     const organization = yield* auth.organization(reference.value);
-    const { role } = yield* auth.membership(principal, organization);
+    const { role } = yield* auth.membership(principal, organization.id);
     if (role === "member") return HttpServerResponse.empty({ status: 403 });
     return HttpServerResponse.jsonUnsafe(
       { update: Option.getOrNull(yield* found) },

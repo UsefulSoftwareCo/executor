@@ -1,0 +1,10 @@
+diff --git a/packages/apps/src/implementation/catalog-cache.ts b/packages/apps/src/implementation/catalog-cache.ts
+--- a/packages/apps/src/implementation/catalog-cache.ts
++++ b/packages/apps/src/implementation/catalog-cache.ts
+@@ -286,5 +286,5 @@
+         const current = yield* prior;
+         const unchanged = current?.digest === hash;
+-        const revision = unchanged ? current.revision : crypto.randomUUID();
++        const revision = hash;
+         if (!unchanged && current?.previous && current.previous.revision !== current.revision)
+           yield* evict(context.cache, current.previous);

@@ -1,0 +1,13 @@
+diff --git a/scripts/check-patches.ts b/scripts/check-patches.ts
+index ca9d7a33b8..fab83c1407 100644
+--- a/scripts/check-patches.ts
++++ b/scripts/check-patches.ts
+@@ -215,7 +215,7 @@ const linkedCopies = async <Copy extends { readonly directory: string }>(
+   const linked = installed.filter((copy) =>
+     folders.has(relative_(store, storeFolderOf(copy.directory, name))),
+   );
+-  return linked.length === 0 ? installed : linked;
++  return linked.length === installed.length ? linked : installed;
+ };
+ 
+ const notAppliedHint = async (

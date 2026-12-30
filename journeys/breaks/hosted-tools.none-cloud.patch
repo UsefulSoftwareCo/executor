@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/tools.tsx b/packages/ui/src/implementation/dashboard/tools.tsx
+index 87c444fd93..a2f9e4b488 100644
+--- a/packages/ui/src/implementation/dashboard/tools.tsx
++++ b/packages/ui/src/implementation/dashboard/tools.tsx
+@@ -146,7 +146,7 @@ export function ToolBrowser<E>({
+               <div className="p-6">
+                 {empty ?? (
+                   <Empty title="No tools">
+-                    This app's live definition did not expose any tools.
++                    This app's live definition exposes tools.
+                   </Empty>
+                 )}
+               </div>

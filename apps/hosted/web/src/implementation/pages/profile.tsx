@@ -27,6 +27,7 @@ import {
   profileTitle,
 } from "../components/account-pending.tsx";
 import { OrganizationAvatar } from "../components/organization.tsx";
+import { useSettled } from "@executor-js/ui/hooks/settle";
 
 const errorMessage = (cause: Cause.Cause<AccountFailed>) => {
   const error = Cause.squash(cause);
@@ -99,7 +100,7 @@ export function ProfilePage({
 }
 
 function DisplayName({ current, email }: { readonly current: string; readonly email: string }) {
-  const rename = useAtomSet(renameUserAtom, { mode: "promiseExit" });
+  const rename = useSettled(useAtomSet(renameUserAtom, { mode: "promiseExit" }));
   const state = useAtomValue(renameUserAtom);
   const [draft, setDraft] = useState(current.trim() ? undefined : suggestedName(email));
   const [error, setError] = useState<string>();

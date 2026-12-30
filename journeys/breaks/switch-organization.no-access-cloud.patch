@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/web/src/implementation/components/organization.tsx b/apps/hosted/web/src/implementation/components/organization.tsx
+index 14be47db3d..5dc0c6b4d5 100644
+--- a/apps/hosted/web/src/implementation/components/organization.tsx
++++ b/apps/hosted/web/src/implementation/components/organization.tsx
+@@ -100,7 +100,7 @@ export function OrganizationContent({
+           </div>
+         }
+       >
+-        This organization does not exist or you do not have access.
++        Loading this organization.
+       </EmptyState>
+     </section>
+   ) : route.released ? (

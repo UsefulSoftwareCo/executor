@@ -1,0 +1,11 @@
+diff --git a/apps/hosted/cloud/src/contracts/test-stage-lifetime.ts b/apps/hosted/cloud/src/contracts/test-stage-lifetime.ts
+--- a/apps/hosted/cloud/src/contracts/test-stage-lifetime.ts
++++ b/apps/hosted/cloud/src/contracts/test-stage-lifetime.ts
+@@ -85,7 +85,6 @@
+   if (
+     existing !== undefined &&
+     existing.retention === "retained" &&
+-    isEvictableTestStage(existing) &&
+     input.owner !== existing.owner
+   )
+     return {

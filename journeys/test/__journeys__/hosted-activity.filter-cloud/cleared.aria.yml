@@ -1,0 +1,48 @@
+- link "Skip to content":
+  - /url: "#main"
+- complementary:
+  - link "executor":
+    - /url: /org/<team-slug>/apps
+  - navigation "Main navigation":
+    - link "Apps":
+      - /url: /org/<team-slug>/apps
+    - link "Connections":
+      - /url: /org/<team-slug>/connect
+    - link "Accounts":
+      - /url: /org/<team-slug>/accounts
+    - link "Approvals":
+      - /url: /org/<team-slug>/approvals
+    - link "Groups":
+      - /url: /org/<team-slug>/groups
+    - link "Activity":
+      - /url: /org/<team-slug>/activity
+    - link "Billing":
+      - /url: /org/<team-slug>/billing
+    - link "Settings":
+      - /url: /org/<team-slug>/organization
+  - link "Docs":
+    - /url: http://<loopback>/docs/
+  - link "Feedback":
+    - /url: https://github.com/UsefulSoftwareCo/executor/issues
+  - link "Star on GitHub":
+    - /url: https://github.com/UsefulSoftwareCo/executor
+  - button "Get support"
+  - 'button "Organization: <team>"': <team>
+  - 'button "Account: <person>"': <person>
+- main:
+  - heading "Activity" [level=1]
+  - paragraph: Which tools were called, by whom, and how each call ended. Calls are kept for 30 days.
+  - textbox "Search or paste a reference"
+  - button "Filter"
+  - status: 2 tool calls in the last 7 days
+  - list "Tool calls":
+    - listitem:
+      - button "hello Greeter lab None Succeeded <time> <duration>":
+        - text: hello Greeter lab None Succeeded
+        - time: <time>
+        - text: <duration>
+    - listitem:
+      - button "double Notebook lab None Succeeded <time> <duration>":
+        - text: double Notebook lab None Succeeded
+        - time: <time>
+        - text: <duration>

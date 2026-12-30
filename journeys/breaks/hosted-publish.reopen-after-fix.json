@@ -1,0 +1,4 @@
+{
+  "fails": "after",
+  "why": "Publish opened again shows the source read before the agent's fix, so it still asks for a package name."
+}

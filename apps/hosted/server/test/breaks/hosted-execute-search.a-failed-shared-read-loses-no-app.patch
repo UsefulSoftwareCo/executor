@@ -1,0 +1,15 @@
+diff --git a/packages/sdk/src/implementation/tools.ts b/packages/sdk/src/implementation/tools.ts
+index c130ed610d..87d9a73a8b 100644
+--- a/packages/sdk/src/implementation/tools.ts
++++ b/packages/sdk/src/implementation/tools.ts
+@@ -1220,8 +1220,8 @@ export const makeTools = (
+   }) =>
+     Effect.gen(function* () {
+       const prefetched = yield* SearchablePrefetch;
+-      if (prefetched === undefined || !(prefetched.value instanceof SearchableReads))
+-        return undefined;
++      if (prefetched === undefined) return undefined;
++      if (!(prefetched.value instanceof SearchableReads)) return yield* new StorageError();
+       const entry = prefetched.value.take(input);
+       if (
+         entry === undefined ||

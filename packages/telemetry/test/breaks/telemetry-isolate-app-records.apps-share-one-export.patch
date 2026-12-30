@@ -1,0 +1,13 @@
+diff --git a/packages/telemetry/src/isolate.ts b/packages/telemetry/src/isolate.ts
+--- a/packages/telemetry/src/isolate.ts
++++ b/packages/telemetry/src/isolate.ts
+@@ -148,8 +148,7 @@ export const isolateTelemetry = (
+           const sending = appSends.reduce((total, send) => total + send.size, 0);
+           if (appBytes + sending + size > appBufferBytes) return false;
+           appBytes += size;
+-          apps.push(batch);
+-          onBuffered();
++          apps.splice(0, apps.length, batch);
+           return true;
+         }),
+         config.traces === undefined

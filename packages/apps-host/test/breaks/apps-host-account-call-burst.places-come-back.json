@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a holder could free its place twice, once at the hold time and again when its slow request ends, the line would let more of one app's requests run at once after every slow renewal until it held nobody back."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Every list request runs at once, so hundreds of returning clients each hold their own app list and the session runs out of memory."
+}

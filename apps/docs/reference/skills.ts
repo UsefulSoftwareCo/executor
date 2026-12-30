@@ -136,7 +136,7 @@ const migrations: Readonly<Record<string, string>> = {
     "October 13, 2026. For apps on `0.0.1-beta.89` or earlier upgrading to `0.0.1-beta.90`, which introduced scoped accounts.",
 };
 const currentUpgrade =
-  "[Check the framework version on your host](/author-an-app) before upgrading.";
+  "[Check the framework version on your host](/build/upgrades) before upgrading.";
 
 export function skillPages(
   version: string,

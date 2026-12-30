@@ -1,0 +1,12 @@
+diff --git a/packages/apps/src/implementation/mcp.ts b/packages/apps/src/implementation/mcp.ts
+index 79b9fd30bf..853e8d6229 100644
+--- a/packages/apps/src/implementation/mcp.ts
++++ b/packages/apps/src/implementation/mcp.ts
+@@ -372,6 +372,7 @@ const transportFetch =
+           catch: (error) => failure("transport", error),
+         });
+         yield* Effect.annotateCurrentSpan("http.response.status_code", response.status);
++        if (response.status >= 400) yield* Effect.annotateCurrentSpan("executor.outcome", "failed");
+         const refusal =
+           response.status === networkRefusalStatus
+             ? response.headers.get(networkRefusalHeader)

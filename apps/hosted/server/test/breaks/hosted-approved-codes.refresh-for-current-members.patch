@@ -1,0 +1,13 @@
+diff --git a/packages/mcp-auth/src/implementation/oauth.ts b/packages/mcp-auth/src/implementation/oauth.ts
+index 86b5132bfa..59f0516b2c 100644
+--- a/packages/mcp-auth/src/implementation/oauth.ts
++++ b/packages/mcp-auth/src/implementation/oauth.ts
+@@ -297,7 +297,7 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
+       runAuth(
+         parse(GrantId, referenceId).pipe(
+           Effect.flatMap((id) => get(ctx, id)),
+-          Effect.flatMap((row) => settings.checkResource(ctx, row.userId, row.resource)),
++          Effect.asVoid,
+           Effect.mapError((error) =>
+             error.statusCode === 503
+               ? error

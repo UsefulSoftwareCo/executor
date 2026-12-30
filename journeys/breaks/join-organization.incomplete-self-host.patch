@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/web/src/implementation/pages/invite.tsx b/apps/hosted/web/src/implementation/pages/invite.tsx
+index 9648280668..668a3b7a8d 100644
+--- a/apps/hosted/web/src/implementation/pages/invite.tsx
++++ b/apps/hosted/web/src/implementation/pages/invite.tsx
+@@ -9,7 +9,7 @@ import { LoginFrame } from "./login-frame.tsx";
+ import { useSettled } from "@executor-js/ui/hooks/settle";
+ 
+ export const inviteSearch = (search: Record<string, unknown>) => ({
+-  invitation: typeof search.invitation === "string" ? search.invitation : "",
++  invitation: typeof search.invitation === "string" ? search.invitation : "missing",
+ });
+ export function InvitePage({ invitation }: { readonly invitation: string }) {
+   const accept = useSettled(useAtomSet(acceptInvitationAtom, { mode: "promiseExit" }));

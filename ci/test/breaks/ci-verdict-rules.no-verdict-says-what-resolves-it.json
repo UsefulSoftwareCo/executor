@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A command that reads every no-verdict as unreadable results tells an agent to re-run the gate job, which judges the same results again while the machines that never ran stay unrun."
+}

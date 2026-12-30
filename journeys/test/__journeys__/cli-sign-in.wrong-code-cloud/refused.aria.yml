@@ -1,0 +1,10 @@
+- main:
+  - text: executor
+  - heading "Connect to Executor" [level=1]
+  - paragraph: Enter the code shown on your device to connect it.
+  - text: Code
+  - textbox "Code" [invalid]:
+    - /placeholder: <user-code>
+    - text: <user-code>
+  - alert: This code is not valid or has expired. Check the code your device shows, or start signing in again there.
+  - button "Continue"

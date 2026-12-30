@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the Antigravity pattern is missing, Antigravity clients are counted and defaulted as other."
+}

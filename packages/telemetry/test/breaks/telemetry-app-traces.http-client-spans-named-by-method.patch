@@ -1,0 +1,12 @@
+diff --git a/packages/telemetry/src/context.ts b/packages/telemetry/src/context.ts
+index 32a69b165b..880a7fd270 100644
+--- a/packages/telemetry/src/context.ts
++++ b/packages/telemetry/src/context.ts
+@@ -19,7 +19,6 @@ export const captureTelemetry: Effect.Effect<InvocationTelemetry> = Effect.gen(f
+     Context.add(Logger.CurrentLoggers, yield* Logger.CurrentLoggers),
+     Context.add(Metric.MetricRegistry, yield* Metric.MetricRegistry),
+     Context.add(Scheduler.Scheduler, yield* Scheduler.Scheduler),
+-    Context.add(HttpClient.SpanNameGenerator, yield* HttpClient.SpanNameGenerator),
+   );
+   const span = yield* Effect.currentSpan.pipe(Effect.option);
+   if (Option.isSome(span)) context = Context.add(context, Tracer.ParentSpan, span.value);

@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/app-accounts.ts b/apps/hosted/server/src/implementation/app-accounts.ts
+index 7fd13947c3..ab9455b88a 100644
+--- a/apps/hosted/server/src/implementation/app-accounts.ts
++++ b/apps/hosted/server/src/implementation/app-accounts.ts
+@@ -119,7 +119,7 @@ export const requiredAccounts = (versions: ReadonlyArray<VersionId>) =>
+       )
+       select d.id, case json_typeof(d.accounts) when 'object' then (
+         select coalesce(json_object_agg(slot.key, json_build_object(
+-          'scope', coalesce(slot.value -> 'scope', '"user"'),
++          'scope', slot.value -> 'scope',
+           'provider', slot.value -> 'provider',
+           'cardinality', slot.value -> 'cardinality')), '{}'::json)
+         from json_each(d.accounts) slot

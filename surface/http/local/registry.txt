@@ -1,0 +1,77 @@
+# The 4 typed endpoints of the registry API group served by the local server on its product host.
+# Each line is `METHOD PATH  fact`: parameters, body, responses and declared errors, read from the
+# endpoint's OpenAPI description. Schemas without a name are expanded inline; named ones are in schemas.txt.
+GET /v1/registry/apps  200 Success
+GET /v1/registry/apps  200 application/json: Array<closed object>
+GET /v1/registry/apps  200 application/json[].commit: string (pattern "^[a-f0-9]{40}$")
+GET /v1/registry/apps  200 application/json[].description: string
+GET /v1/registry/apps  200 application/json[].name: string (pattern "^@[a-z0-9][a-z0-9.-]{0,119}\\/[a-z0-9][a-z0-9-]{0,62}$")
+GET /v1/registry/apps  200 application/json[].publishedAt: string
+GET /v1/registry/apps  200 application/json[].title?: string (minLength 1, maxLength 120) | null
+GET /v1/registry/apps  200 application/json[]: closed object
+GET /v1/registry/apps  api middleware executor/RequestRejection
+GET /v1/registry/apps  endpoint registry.list
+GET /v1/registry/apps  error 400: RegistryError | RequestInvalid
+GET /v1/registry/apps  query name?: string (pattern "^@[a-z0-9][a-z0-9.-]{0,119}\\/[a-z0-9][a-z0-9-]{0,62}$")
+GET /v1/registry/file  200 Success
+GET /v1/registry/file  200 application/octet-stream: string (format "binary")
+GET /v1/registry/file  api middleware executor/RequestRejection
+GET /v1/registry/file  description: One file of a listing's selected commit, as its exact bytes. Snapshots list public files that are not inline text by their blob; installation reads each one here.
+GET /v1/registry/file  endpoint registry.file
+GET /v1/registry/file  error 400: RegistryError | RequestInvalid
+GET /v1/registry/file  query commit: string (pattern "^[a-f0-9]{40}$")
+GET /v1/registry/file  query name: string (pattern "^@[a-z0-9][a-z0-9.-]{0,119}\\/[a-z0-9][a-z0-9-]{0,62}$")
+GET /v1/registry/file  query path: string
+GET /v1/registry/icon  200 Success
+GET /v1/registry/icon  200 application/json.src: schema (pattern "^data:image\\/") (pattern "^(?:data:image\\/(?:svg\\+xml|png|webp|jpeg);base64,[A-Za-z0-9+/]*={0,2}|https:\\/\\/\\S+)$", maxLength 32768)
+GET /v1/registry/icon  200 application/json: closed object
+GET /v1/registry/icon  api middleware executor/RequestRejection
+GET /v1/registry/icon  description: The icon a listing's selected commit declares, as an inline image. Not found when the app declared none.
+GET /v1/registry/icon  endpoint registry.icon
+GET /v1/registry/icon  error 400: RegistryError | RequestInvalid
+GET /v1/registry/icon  query commit: string (pattern "^[a-f0-9]{40}$")
+GET /v1/registry/icon  query name: string (pattern "^@[a-z0-9][a-z0-9.-]{0,119}\\/[a-z0-9][a-z0-9-]{0,62}$")
+GET /v1/registry/source  200 Success
+GET /v1/registry/source  200 application/json.files: [closed object | closed object | closed object, ...closed object | closed object | closed object] (minItems 1)
+GET /v1/registry/source  200 application/json.files[0]: closed object | closed object | closed object
+GET /v1/registry/source  200 application/json.files[0]|1.content description: The file's bytes, standard base64.
+GET /v1/registry/source  200 application/json.files[0]|1.content: string (pattern "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$")
+GET /v1/registry/source  200 application/json.files[0]|1.encoding: "base64"
+GET /v1/registry/source  200 application/json.files[0]|1.path: string
+GET /v1/registry/source  200 application/json.files[0]|1: closed object
+GET /v1/registry/source  200 application/json.files[0]|2.object description: Git blob object ID: 40 lowercase hex characters.
+GET /v1/registry/source  200 application/json.files[0]|2.object: string (pattern "^[a-f0-9]{40}$")
+GET /v1/registry/source  200 application/json.files[0]|2.path: string
+GET /v1/registry/source  200 application/json.files[0]|2.size description: The file's size in bytes.
+GET /v1/registry/source  200 application/json.files[0]|2.size: integer (minimum 0, maximum 9007199254740991)
+GET /v1/registry/source  200 application/json.files[0]|2: closed object
+GET /v1/registry/source  200 application/json.files[0]|3.content: string
+GET /v1/registry/source  200 application/json.files[0]|3.path: string
+GET /v1/registry/source  200 application/json.files[0]|3: closed object
+GET /v1/registry/source  200 application/json.files[]: closed object | closed object | closed object
+GET /v1/registry/source  200 application/json.files[]|1.content description: The file's bytes, standard base64.
+GET /v1/registry/source  200 application/json.files[]|1.content: string (pattern "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$")
+GET /v1/registry/source  200 application/json.files[]|1.encoding: "base64"
+GET /v1/registry/source  200 application/json.files[]|1.path: string
+GET /v1/registry/source  200 application/json.files[]|1: closed object
+GET /v1/registry/source  200 application/json.files[]|2.object description: Git blob object ID: 40 lowercase hex characters.
+GET /v1/registry/source  200 application/json.files[]|2.object: string (pattern "^[a-f0-9]{40}$")
+GET /v1/registry/source  200 application/json.files[]|2.path: string
+GET /v1/registry/source  200 application/json.files[]|2.size description: The file's size in bytes.
+GET /v1/registry/source  200 application/json.files[]|2.size: integer (minimum 0, maximum 9007199254740991)
+GET /v1/registry/source  200 application/json.files[]|2: closed object
+GET /v1/registry/source  200 application/json.files[]|3.content: string
+GET /v1/registry/source  200 application/json.files[]|3.path: string
+GET /v1/registry/source  200 application/json.files[]|3: closed object
+GET /v1/registry/source  200 application/json.publication.commit: string (pattern "^[a-f0-9]{40}$")
+GET /v1/registry/source  200 application/json.publication.description: string
+GET /v1/registry/source  200 application/json.publication.name: string (pattern "^@[a-z0-9][a-z0-9.-]{0,119}\\/[a-z0-9][a-z0-9-]{0,62}$")
+GET /v1/registry/source  200 application/json.publication.publishedAt: string
+GET /v1/registry/source  200 application/json.publication.title?: string (minLength 1, maxLength 120) | null
+GET /v1/registry/source  200 application/json.publication: closed object
+GET /v1/registry/source  200 application/json: closed object
+GET /v1/registry/source  api middleware executor/RequestRejection
+GET /v1/registry/source  endpoint registry.snapshot
+GET /v1/registry/source  error 400: RegistryError | RequestInvalid
+GET /v1/registry/source  query commit: string (pattern "^[a-f0-9]{40}$")
+GET /v1/registry/source  query name: string (pattern "^@[a-z0-9][a-z0-9.-]{0,119}\\/[a-z0-9][a-z0-9-]{0,62}$")

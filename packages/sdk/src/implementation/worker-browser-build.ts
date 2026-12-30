@@ -52,6 +52,7 @@ export const browserBuild = (
         delete build.initialOptions.outfile;
         Object.assign(build.initialOptions, {
           outdir: root,
+          conditions: ["browser"],
           entryNames: "[name]-[hash]",
           assetNames: "[name]-[hash]",
           splitting: true,

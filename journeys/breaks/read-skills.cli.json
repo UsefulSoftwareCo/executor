@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "Reading a skill that does not exist returns the app's first skill instead of saying it is unavailable."
+}

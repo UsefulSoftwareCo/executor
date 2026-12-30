@@ -31,6 +31,20 @@ export interface RequirementChoice<A> {
   readonly linked: boolean;
 }
 
+export const requirementChoices = <A extends LinkedAccount>(
+  requirement: Pick<AccountRequirement, "provider">,
+  choices: readonly RequirementChoice<A>[],
+  linked: readonly A[],
+): readonly RequirementChoice<A>[] => [
+  ...choices,
+  ...linked.flatMap((account) =>
+    account.provider === requirement.provider ||
+    choices.some((choice) => choice.account.id === account.id)
+      ? []
+      : [{ account, linked: true }],
+  ),
+];
+
 export interface RequirementAccounts<A extends LinkedAccount> {
   readonly slot: string;
   readonly requirement: AccountRequirement;

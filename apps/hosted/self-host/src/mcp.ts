@@ -1,7 +1,10 @@
+import { appsPlatformOn } from "@executor-js/sdk/core";
 import {
   CallStateCache,
   type CallState,
   ConcurrentStatements,
+  SlugHintCache,
+  type SlugHint,
   StatementBatch,
   authenticatedMcp,
   browserMcpRequest,
@@ -35,16 +38,30 @@ const idleMillis = Duration.toMillis(Duration.minutes(30));
 class McpClientsFull extends Schema.TaggedError<McpClientsFull>()("McpClientsFull", {}) {}
 
 export const selfHostMcp = Effect.gen(function* () {
-  const limits = yield* Schema.decodeUnknownEffect(McpLimits)({
-    ...defaultMcpLimits,
-    timeoutMs: yield* Config.Number("EXECUTOR_MCP_TIMEOUT_MS").pipe(
-      Config.withDefault(defaultMcpLimits.timeoutMs),
-    ),
-  });
+  const unlistedUiApps = yield* Config.String("EXECUTOR_MCP_UI_UNLISTED_APPS").pipe(
+    Config.withDefault(""),
+  );
+  const limits = {
+    ...(yield* Schema.decodeUnknownEffect(McpLimits)({
+      ...defaultMcpLimits,
+      timeoutMs: yield* Config.Number("EXECUTOR_MCP_TIMEOUT_MS").pipe(
+        Config.withDefault(defaultMcpLimits.timeoutMs),
+      ),
+    })),
+    unlistedUiApps: unlistedUiApps
+      .split(",")
+      .map((slug) => slug.trim())
+      .filter((slug) => slug !== ""),
+  };
   const bound = yield* mcpClientLimits;
+  const appsHost = yield* appsPlatformOn;
   const build = Effect.map(
-    makeHostedMcp(undefined, limits, undefined, undefined, maxSessions),
-    (handler) => ({ ...handler, calls: new Map<string, CallState>() }),
+    makeHostedMcp(appsHost, undefined, limits, undefined, undefined, maxSessions),
+    (handler) => ({
+      ...handler,
+      calls: new Map<string, CallState>(),
+      slugs: new Map<string, SlugHint>(),
+    }),
   );
   type Handler = Effect.Success<typeof build>;
   const context = yield* Effect.context<Exclude<Effect.Services<typeof build>, Scope.Scope>>();
@@ -137,12 +154,13 @@ export const selfHostMcp = Effect.gen(function* () {
   const http = authenticatedMcp((access, address) =>
     Effect.gen(function* () {
       const handler = yield* handlerFor(mcpSessionKey(access), access.userId);
-      return yield* dispatchHostedMcp(access, address, handler.http).pipe(
+      return yield* dispatchHostedMcp(access, address, handler.http, appsHost).pipe(
         Effect.provideService(ConcurrentStatements, { group: (effect) => effect }),
         Effect.provideService(StatementBatch, (leaves, { outside }) =>
           PgliteClient.pipelined(leaves, { outside, begin: "ISOLATION LEVEL REPEATABLE READ" }),
         ),
         Effect.provideService(CallStateCache, handler.calls),
+        Effect.provideService(SlugHintCache, handler.slugs),
       );
     }).pipe(
       Effect.catchTag("McpClientsFull", () =>
