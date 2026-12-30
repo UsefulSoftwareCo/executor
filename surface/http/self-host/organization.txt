@@ -344,6 +344,7 @@ GET /api/organizations/:organization/inventory  200 application/json.apps[].requ
 GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts: Record<string (minLength 1), closed object>
 GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.capabilities?.scheduledTools?: true
 GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.capabilities?.sharedDefinitions?: true
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.capabilities?.skillSelection?: true
 GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.capabilities?.skillSources?: true
 GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.capabilities?.skills: true
 GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.capabilities?.toolIndex?: true

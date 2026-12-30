@@ -1,10 +1,13 @@
 diff --git a/packages/apps/src/implementation/catalog-cache.ts b/packages/apps/src/implementation/catalog-cache.ts
+index a3baf837d..78fd2d68a 100644
 --- a/packages/apps/src/implementation/catalog-cache.ts
 +++ b/packages/apps/src/implementation/catalog-cache.ts
-@@ -288,5 +288,5 @@
-         const revision = unchanged ? current.revision : crypto.randomUUID();
-         if (!unchanged && current?.previous && current.previous.revision !== current.revision)
+@@ -458,7 +458,7 @@ export const catalogCache = <A extends { readonly name: string }, S>(
+         const reused = unchanged && !items;
+         const revision = reused ? current.revision : crypto.randomUUID();
+         if (!reused && current?.previous && current.previous.revision !== current.revision)
 -          yield* evict(context.cache, current.previous);
 +          yield* Effect.void;
-         const previous = unchanged
+         const previous = reused
            ? current.previous
+           : current?.digest === undefined

@@ -1,6 +1,6 @@
 /** Remote skill readers return portable text bundles, never installed host files. */
 import { Data, Effect, Ref, Result, Schema, Stream } from "effect";
-import { Base64, Hex } from "effect/encoding";
+import { Base64 } from "effect/encoding";
 import { FetchHttpClient, HttpBody, HttpClient } from "effect/http";
 import { skillFromFiles } from "./skill-files.ts";
 import { accountProviderError, httpProviderError } from "./provider-error.ts";
@@ -15,6 +15,7 @@ import {
   treeFetchRequest,
 } from "./git.ts";
 import { catalogCache, catalogScope, type CatalogScopeProblem } from "./catalog-cache.ts";
+import { deferralOf, deferSkills, digest, skillFilesDigest } from "./deferred-skill-files.ts";
 import type { AppCache } from "../contracts/cache.ts";
 import type { JsonValue } from "../contracts/schema.ts";
 import { NetworkRefused, networkRefusalStatus } from "../contracts/network.ts";
@@ -425,12 +426,6 @@ interface Publication {
   readonly id: string | undefined;
   readonly load: Effect.Effect<typeof AppSkills.Type, SkillLoadFailed | NetworkRefused>;
 }
-/** Hex SHA-256 of a value's JSON. */
-const digest = (value: unknown) =>
-  // oxlint-disable-next-line executor/authored-code-through-adapter -- Web Crypto
-  Effect.promise(() =>
-    crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(value))),
-  ).pipe(Effect.map((bytes) => Hex.encode(new Uint8Array(bytes))));
 /** The one request that checks a publication, bounded so a slow source fails the read promptly. */
 const checked = <A, E>(request: Effect.Effect<A, E>) =>
   request.pipe(
@@ -454,46 +449,76 @@ const cachedCatalog = (
     transport: SkillTransport,
     cache: AppCache | undefined,
   ) => Effect.Effect<Publication, SkillLoadFailed | NetworkRefused>,
-) =>
-  options.cache === undefined
-    ? publication(options, undefined).pipe(Effect.flatMap((source) => source.load))
-    : catalogCache({
-        cache: options.cache,
-        ...(options.freshFor === undefined ? {} : { freshFor: options.freshFor }),
-        ...(options.staleFor === undefined ? {} : { staleFor: options.staleFor }),
-        stale: "revalidate",
-        prefix,
-        chunked: true,
-        schema: AppSkillSource,
-        summary: { schema: AppSkillMetadata, of: ({ files: _files, ...metadata }) => metadata },
-        load: (context, kept) =>
-          Effect.gen(function* () {
-            const [checkedSource, keptCatalog] = yield* Effect.all(
-              [
-                Effect.result(
-                  context === undefined
-                    ? publication(options, options.cache)
-                    : publication({ fetch: options.fetch, signal: context.signal }, context.cache),
+) => {
+  if (options.cache === undefined)
+    return publication(options, undefined).pipe(Effect.flatMap((source) => source.load));
+  const { cache: given } = options;
+  const at = deferralOf(given);
+  const loadedByList = at?.deferral.defers === true;
+  const catalogOn = (cache: AppCache) =>
+    catalogCache({
+      cache,
+      ...(options.freshFor === undefined ? {} : { freshFor: options.freshFor }),
+      ...(options.staleFor === undefined ? {} : { staleFor: options.staleFor }),
+      stale: "revalidate",
+      prefix,
+      chunked: true,
+      items: { digest: ({ files }) => skillFilesDigest(files) },
+      schema: AppSkillSource,
+      summary: {
+        schema: Schema.Struct({ metadata: AppSkillMetadata, files: Schema.Int }),
+        of: ({ files, ...metadata }) => ({ metadata, files: files.length }),
+      },
+      load: (context, kept) =>
+        Effect.gen(function* () {
+          const [checkedSource, keptCatalog] = yield* Effect.all(
+            [
+              Effect.result(
+                context === undefined
+                  ? publication(options, cache)
+                  : publication({ fetch: options.fetch, signal: context.signal }, context.cache),
+              ),
+              Effect.result(kept ?? Effect.succeed(undefined)),
+            ],
+            { concurrency: "unbounded" },
+          );
+          if (Result.isFailure(checkedSource)) return yield* Effect.fail(checkedSource.failure);
+          const source = checkedSource.success;
+          if (source.id === undefined) return { tools: yield* source.load };
+          if (Result.isFailure(keptCatalog)) return yield* Effect.fail(keptCatalog.failure);
+          const previous = keptCatalog.success;
+          const header = { publication: source.id };
+          if (previous?.header?.["publication"] === source.id && (yield* previous.renew))
+            return { tools: [], renewed: true, header };
+          return { tools: yield* source.load, header };
+        }),
+    });
+  const readWhole = (cache: AppCache) =>
+    catalogOn(cache).pipe(Effect.flatMap((catalog) => catalog.list()));
+  if (at === undefined) return readWhole(given).pipe(Effect.mapError(cacheFailure));
+  const key = JSON.stringify([at.scope, prefix]);
+  return Effect.suspend(() => {
+    const whole = at.deferral.whole.get(key);
+    if (whole !== undefined)
+      return Effect.succeed(whole.map((skill) => ({ ...skill, files: [...skill.files] })));
+    return catalogOn(given).pipe(
+      Effect.flatMap((catalog) =>
+        loadedByList && at.deferral.defers
+          ? catalog.entries(given).pipe(
+              Effect.map((entries) =>
+                deferSkills(
+                  at,
+                  key,
+                  readWhole,
+                  entries.map(({ summary, digest, load }) => ({ ...summary, digest, load })),
                 ),
-                Effect.result(kept ?? Effect.succeed(undefined)),
-              ],
-              { concurrency: "unbounded" },
-            );
-            if (Result.isFailure(checkedSource)) return yield* Effect.fail(checkedSource.failure);
-            const source = checkedSource.success;
-            if (source.id === undefined) return { tools: yield* source.load };
-            if (Result.isFailure(keptCatalog)) return yield* Effect.fail(keptCatalog.failure);
-            const previous = keptCatalog.success;
-            const tools =
-              previous?.header?.["publication"] === source.id
-                ? yield* previous.tools
-                : yield* source.load;
-            return { tools, header: { publication: source.id } };
-          }),
-      }).pipe(
-        Effect.flatMap((catalog) => catalog.list()),
-        Effect.mapError(cacheFailure),
-      );
+              ),
+            )
+          : catalog.list(),
+      ),
+    );
+  }).pipe(Effect.mapError(cacheFailure));
+};
 
 /** A token is a header value: visible ASCII, as GitHub tokens and Executor's handles are. */
 const GitHubToken = Schema.String.check(Schema.isPattern(/^[\x21-\x7e]+$/u));

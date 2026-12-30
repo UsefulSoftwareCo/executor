@@ -452,6 +452,8 @@ export interface Runtime<Requirements = never> {
       /** Set for an app that reads the host API; see `HostApiCheck`. */
       readonly hostApi: HostApiCheck | undefined;
       readonly sources?: boolean;
+      /** Every skill without files, plus the named one whole. Only for builds that declare skillSelection. */
+      readonly select?: { readonly name?: string };
     } & HostContext,
   ) => Effect.Effect<SkillCatalog, RuntimeLoadError | typeof HostInspectError.Type, Requirements>;
   /** Describe the current tools, or only the named ones. Unknown names are omitted. */

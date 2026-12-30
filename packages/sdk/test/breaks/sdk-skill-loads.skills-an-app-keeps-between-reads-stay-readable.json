@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Loads every file for the second run but leaves the skills the app kept without them."
+}

@@ -87,6 +87,19 @@ const decompressCatalog = (bytes: Uint8Array<ArrayBuffer>[]) =>
     catch: invalidChunk,
   });
 
+/** What a chunk of this many bytes takes up in a batch, with room for its key and envelope. */
+const storedBytes = (bytes: number) => Math.ceil(bytes / 3) * 4 + 1_000;
+/** The value packed in these chunks; undefined when one is missing or they are damaged. */
+const unpack = <B>(chunks: readonly (string | undefined)[], decoder: Schema.Decoder<B>) =>
+  Effect.gen(function* () {
+    const bytes: Uint8Array<ArrayBuffer>[] = [];
+    for (const chunk of chunks) {
+      if (chunk === undefined) return undefined;
+      bytes.push(new Uint8Array(yield* Effect.fromResult(Base64.decode(chunk))));
+    }
+    return yield* Schema.decodeUnknownEffect(decoder)(yield* decompressCatalog(bytes));
+  }).pipe(Effect.orElseSucceed(() => undefined));
+
 /**
  * The revision this isolate last saw for each catalog, by the store key of its manifest. That key
  * is a digest of the cache's scope and the catalog's key, so each account selection an app Worker
@@ -128,15 +141,31 @@ const requireParts = <B>(parts: B | undefined) =>
     ? Effect.fail(new CacheError({ reason: "unavailable" }))
     : Effect.succeed(parts);
 
-/** One load: the tools, and optionally a record describing the whole catalog. */
+/**
+ * One load: the tools, and optionally a record describing the whole catalog. `renewed` says the
+ * kept catalog is still the current one and its parts were renewed, so `tools` is not used.
+ */
 export interface CatalogLoad<A> {
   readonly tools: readonly A[];
   readonly header?: JsonObject;
+  readonly renewed?: boolean;
 }
 /** The catalog a refresh replaces, read only when its loader asks for it. */
 export interface KeptCatalog<A> {
   readonly header: JsonObject | undefined;
   readonly tools: Effect.Effect<readonly A[], unknown>;
+  /**
+   * Keep every part of an item catalog for another retention period without unpacking it. False
+   * when a part is gone, so the catalog has to be loaded again.
+   */
+  readonly renew: Effect.Effect<boolean, unknown>;
+}
+/** One item of an item catalog: its summary, and a load that reads only its own parts. */
+export interface CatalogEntry<A, S> {
+  readonly summary: S;
+  readonly digest: string;
+  /** Undefined when a part is missing or damaged. */
+  readonly load: (cache: AppCache) => Effect.Effect<A | undefined, unknown>;
 }
 export const catalogCache = <A extends { readonly name: string }, S>(
   options: Omit<CatalogCacheOptions, "cache"> & {
@@ -146,6 +175,11 @@ export const catalogCache = <A extends { readonly name: string }, S>(
     readonly schema: Schema.Decoder<A>;
     /** A complete catalog whose individual items can exceed the cache's entry limit. */
     readonly chunked?: boolean;
+    /**
+     * Compress each item of a chunked catalog on its own, beside an index of their summaries, so
+     * one item is read without the others. `digest` names an item's contents in that index.
+     */
+    readonly items?: { readonly digest: (item: A) => Effect.Effect<string, unknown> };
     /** Schema-free projection stored beside the full pages, so browsing never reads schemas. */
     readonly summary: { readonly schema: Schema.Decoder<S>; readonly of: (tool: A) => S };
     /** Past `freshFor`, serve the kept catalog while refreshing, or refresh first. */
@@ -165,7 +199,9 @@ export const catalogCache = <A extends { readonly name: string }, S>(
 ) =>
   Effect.gen(function* () {
     const cache: CacheWithReads | undefined = options.cache;
-    const key: JsonValue = [...options.prefix, options.chunked ? "chunks-current" : "current"];
+    const items = options.chunked ? options.items : undefined;
+    const layout = items ? "items-current" : options.chunked ? "chunks-current" : "current";
+    const key: JsonValue = [...options.prefix, layout];
     const part = (revision: string, kind: string, name: string | number): JsonValue => [
       ...options.prefix,
       revision,
@@ -205,32 +241,121 @@ export const catalogCache = <A extends { readonly name: string }, S>(
         }
         return values;
       });
-    const storedTools = (cache: AppCache, manifest: Manifest) =>
-      options.chunked
-        ? Effect.gen(function* () {
-            const batches = yield* Effect.forEach(
-              chunkBatches(manifest.pages),
-              (indices) =>
-                fromPromise(method(cache, "readMany"), "cache")(
-                  indices.map((index) => part(manifest.revision, "chunk", index)),
-                  schema(Schema.String),
-                ),
-              { concurrency: flushConcurrency },
-            );
-            const bytes: Uint8Array<ArrayBuffer>[] = [];
-            for (const chunk of batches.flat()) {
-              if (chunk === undefined) return undefined;
-              const decoded = Base64.decode(chunk);
-              if (Result.isFailure(decoded)) return yield* invalidChunk();
-              bytes.push(new Uint8Array(decoded.success));
-            }
-            const json = yield* decompressCatalog(bytes);
-            const { tools } = yield* Schema.decodeUnknownEffect(
-              Schema.fromJsonString(Schema.Struct({ tools: Schema.Array(options.schema) })),
-            )(json);
-            return tools;
-          })
-        : pages(cache, manifest.revision, "page", manifest.pages, options.schema);
+    const Index = Schema.fromJsonString(
+      Schema.Struct({
+        items: Schema.Array(
+          Schema.Struct({
+            summary: options.summary.schema,
+            digest: Schema.String,
+            first: PartCount,
+            count: PartCount,
+            bytes: Schema.Int,
+          }),
+        ),
+      }),
+    );
+    const readChunks = (cache: AppCache, keys: readonly JsonValue[]) =>
+      fromPromise(method(cache, "readMany"), "cache")(keys, schema(Schema.String));
+    const storedIndex = (cache: AppCache, { revision, summaries }: typeof Stored.Type) =>
+      Effect.forEach(
+        chunkBatches(summaries),
+        (indices) =>
+          readChunks(
+            cache,
+            indices.map((index) => part(revision, "summary", index)),
+          ),
+        { concurrency: flushConcurrency },
+      ).pipe(
+        Effect.flatMap((batches) => unpack(batches.flat(), Index)),
+        Effect.map((index) => index?.items),
+      );
+    type IndexItem = (typeof Index.Type)["items"][number];
+    /** Chunk numbers of whole items, packed into batches the cache accepts. */
+    const itemBatches = (index: readonly IndexItem[]) => {
+      const batches: number[][] = [];
+      let batch: number[] = [];
+      let size = 0;
+      for (const item of index)
+        for (let offset = 0; offset < item.count; offset++) {
+          const bytes = storedBytes(Math.min(chunkBytes, item.bytes - offset * chunkBytes));
+          if (
+            batch.length &&
+            (batch.length >= cacheLimits.batchEntries || size + bytes > cacheLimits.batchBytes)
+          ) {
+            batches.push(batch);
+            batch = [];
+            size = 0;
+          }
+          batch.push(item.first + offset);
+          size += bytes;
+        }
+      if (batch.length) batches.push(batch);
+      return batches;
+    };
+    const storedItems = (
+      cache: AppCache,
+      { revision }: typeof Stored.Type,
+      index: readonly IndexItem[],
+    ) =>
+      Effect.gen(function* () {
+        const chunks = new Map<number, string | undefined>();
+        yield* Effect.forEach(
+          itemBatches(index),
+          (indices) =>
+            readChunks(
+              cache,
+              indices.map((chunk) => part(revision, "chunk", chunk)),
+            ).pipe(
+              Effect.map((values) => {
+                for (const [at, chunk] of indices.entries()) chunks.set(chunk, values[at]);
+              }),
+            ),
+          { concurrency: flushConcurrency, discard: true },
+        );
+        const loaded: A[] = [];
+        for (const { first, count } of index) {
+          const own = Array.from({ length: count }, (_, offset) => chunks.get(first + offset));
+          const item = yield* unpack(own, Schema.fromJsonString(options.schema));
+          if (item === undefined) return undefined;
+          loaded.push(item);
+        }
+        return loaded;
+      });
+    const storedTools = (
+      cache: AppCache,
+      manifest: Manifest,
+    ): Effect.Effect<readonly A[] | undefined, unknown> =>
+      items
+        ? storedIndex(cache, manifest).pipe(
+            Effect.flatMap((index) =>
+              index === undefined ? Effect.succeed(undefined) : storedItems(cache, manifest, index),
+            ),
+          )
+        : options.chunked
+          ? Effect.gen(function* () {
+              const batches = yield* Effect.forEach(
+                chunkBatches(manifest.pages),
+                (indices) =>
+                  fromPromise(method(cache, "readMany"), "cache")(
+                    indices.map((index) => part(manifest.revision, "chunk", index)),
+                    schema(Schema.String),
+                  ),
+                { concurrency: flushConcurrency },
+              );
+              const bytes: Uint8Array<ArrayBuffer>[] = [];
+              for (const chunk of batches.flat()) {
+                if (chunk === undefined) return undefined;
+                const decoded = Base64.decode(chunk);
+                if (Result.isFailure(decoded)) return yield* invalidChunk();
+                bytes.push(new Uint8Array(decoded.success));
+              }
+              const json = yield* decompressCatalog(bytes);
+              const { tools } = yield* Schema.decodeUnknownEffect(
+                Schema.fromJsonString(Schema.Struct({ tools: Schema.Array(options.schema) })),
+              )(json);
+              return tools;
+            })
+          : pages(cache, manifest.revision, "page", manifest.pages, options.schema);
     const published = (cache: AppCache) =>
       fromPromise(method(cache, "read"), "cache")(key, schema(Manifest));
 
@@ -247,6 +372,8 @@ export const catalogCache = <A extends { readonly name: string }, S>(
         const keys: JsonValue[] = [];
         if (options.chunked) {
           for (let index = 0; index < pages; index++) keys.push(part(revision, "chunk", index));
+          for (let index = 0; index < summaries; index++)
+            keys.push(part(revision, "summary", index));
         } else {
           for (let index = 0; index < pages; index++) {
             const page = part(revision, "page", index);
@@ -262,6 +389,31 @@ export const catalogCache = <A extends { readonly name: string }, S>(
         }
         yield* removeParts(fromPromise(method(cache, "invalidate"), "cache"), keys);
       });
+    /** Write every part of an item catalog back as it is, one batch at a time. */
+    const renew = (cache: AppCache, manifest: Manifest) =>
+      Effect.gen(function* () {
+        const index = yield* storedIndex(cache, manifest);
+        if (index === undefined) return false;
+        const batches = [
+          ...chunkBatches(manifest.summaries).map((indices) =>
+            indices.map((at) => part(manifest.revision, "summary", at)),
+          ),
+          ...itemBatches(index).map((indices) =>
+            indices.map((at) => part(manifest.revision, "chunk", at)),
+          ),
+        ];
+        for (const keys of batches) {
+          const values = yield* readChunks(cache, keys);
+          const entries: { key: JsonValue; value: JsonValue }[] = [];
+          for (const [at, key] of keys.entries()) {
+            const value = values[at];
+            if (value === undefined) return false;
+            entries.push({ key, value });
+          }
+          yield* fromPromise(method(cache, "write"), "cache")(entries, retention);
+        }
+        return true;
+      });
     const refresh = (context: CacheLoadContext) =>
       Effect.gen(function* () {
         const prior = yield* Effect.cached(published(context.cache));
@@ -272,12 +424,26 @@ export const catalogCache = <A extends { readonly name: string }, S>(
               : {
                   header: manifest.header,
                   tools: storedTools(context.cache, manifest).pipe(Effect.flatMap(requireParts)),
+                  renew: items ? renew(context.cache, manifest) : Effect.succeed(false),
                 },
           ),
         );
-        const { tools, header } = yield* options.load(context, kept);
-        const serialized = JSON.stringify({ tools, header: header ?? null });
-        const chunks = options.chunked ? yield* compressCatalog(serialized) : undefined;
+        const { tools, header, renewed } = yield* options.load(context, kept);
+        if (renewed === true) return yield* prior.pipe(Effect.flatMap(requireParts));
+        const described = items
+          ? yield* Effect.forEach(tools, (tool) =>
+              items
+                .digest(tool)
+                .pipe(
+                  Effect.map((digest) => ({ tool, digest, summary: options.summary.of(tool) })),
+                ),
+            )
+          : [];
+        const serialized = JSON.stringify({
+          tools: items ? described.map(({ summary, digest }) => ({ summary, digest })) : tools,
+          header: header ?? null,
+        });
+        const chunks = options.chunked && !items ? yield* compressCatalog(serialized) : undefined;
         // oxlint-disable-next-line executor/authored-code-through-adapter -- Web Crypto
         const digest = yield* Effect.tryPromise({
           try: () =>
@@ -287,10 +453,12 @@ export const catalogCache = <A extends { readonly name: string }, S>(
         const hash = Hex.encode(new Uint8Array(digest));
         const current = yield* prior;
         const unchanged = current?.digest === hash;
-        const revision = unchanged ? current.revision : crypto.randomUUID();
-        if (!unchanged && current?.previous && current.previous.revision !== current.revision)
+        if (items && unchanged && (yield* renew(context.cache, current))) return current;
+        const reused = unchanged && !items;
+        const revision = reused ? current.revision : crypto.randomUUID();
+        if (!reused && current?.previous && current.previous.revision !== current.revision)
           yield* evict(context.cache, current.previous);
-        const previous = unchanged
+        const previous = reused
           ? current.previous
           : current?.digest === undefined
             ? undefined
@@ -302,7 +470,7 @@ export const catalogCache = <A extends { readonly name: string }, S>(
         };
         type Part = { key: JsonValue; value: JsonValue };
         const staged: JsonValue[] = [];
-        if (!unchanged) {
+        if (!reused) {
           const attempt = yield* CachePublication;
           const scope = attempt?.scope ?? (yield* Effect.scope);
           yield* Scope.addFinalizerExit(scope, (exit) => {
@@ -320,9 +488,59 @@ export const catalogCache = <A extends { readonly name: string }, S>(
           });
         }
         const stage = (entries: Part[]) => {
-          if (!unchanged) for (const entry of entries) staged.push(entry.key);
+          if (!reused) for (const entry of entries) staged.push(entry.key);
           return fromPromise(method(context.cache, "write"), "cache")(entries, retention);
         };
+        if (items) {
+          const index: IndexItem[] = [];
+          let pages = 0;
+          let batch: Part[] = [];
+          let batchBytes = 0;
+          const append = (entry: Part, bytes: number) =>
+            Effect.gen(function* () {
+              if (
+                batch.length &&
+                (batch.length >= cacheLimits.batchEntries ||
+                  batchBytes + bytes > cacheLimits.batchBytes)
+              ) {
+                yield* stage(batch);
+                batch = [];
+                batchBytes = 0;
+              }
+              batch.push(entry);
+              batchBytes += bytes;
+            });
+          const appendAll = (kind: "chunk" | "summary", from: number, bytes: Uint8Array) =>
+            Effect.gen(function* () {
+              const count = Math.ceil(bytes.byteLength / chunkBytes);
+              for (let at = 0; at < count; at++) {
+                const chunk = bytes.subarray(at * chunkBytes, (at + 1) * chunkBytes);
+                yield* append(
+                  { key: part(revision, kind, from + at), value: Base64.encode(chunk) },
+                  storedBytes(chunk.byteLength),
+                );
+              }
+              return count;
+            });
+          for (const { tool, digest, summary } of described) {
+            const bytes = yield* compressCatalog(JSON.stringify(tool));
+            const count = yield* appendAll("chunk", pages, bytes);
+            index.push({ summary, digest, first: pages, count, bytes: bytes.byteLength });
+            pages += count;
+          }
+          const summaries = yield* appendAll(
+            "summary",
+            0,
+            yield* compressCatalog(JSON.stringify({ items: index })),
+          );
+          yield* stage(batch);
+          return {
+            ...publication,
+            pages,
+            summaries,
+            ...(header === undefined ? {} : { header }),
+          };
+        }
         if (chunks !== undefined) {
           const pages = Math.ceil(chunks.byteLength / chunkBytes);
           yield* Effect.forEach(
@@ -515,16 +733,46 @@ export const catalogCache = <A extends { readonly name: string }, S>(
           selected = latest;
         }
       });
+    /**
+     * Read parts of the current revision. An item catalog with a missing or damaged part is
+     * dropped and loaded once more; every other catalog fails.
+     */
+    const readCurrent = <B>(
+      cache: AppCache,
+      lookup: (revision: Manifest) => Effect.Effect<B | undefined, unknown>,
+    ) =>
+      Effect.gen(function* () {
+        const found = yield* readParts(cache, yield* current(), lookup);
+        if (found !== undefined || !items) return yield* requireParts(found);
+        const broken = yield* published(cache);
+        if (broken !== undefined) {
+          yield* evict(cache, broken);
+          yield* fromPromise(method(cache, "invalidate"), "cache")(key);
+        }
+        return yield* requireParts(yield* readParts(cache, yield* current(), lookup));
+      });
     const metadata = () =>
       Effect.gen(function* () {
         if (cache === undefined) return (yield* local).tools;
-        return yield* readParts(cache, yield* current(), (manifest) =>
-          storedTools(cache, manifest),
-        ).pipe(Effect.flatMap(requireParts));
+        return yield* readCurrent(cache, (manifest) => storedTools(cache, manifest));
       });
 
     return {
       list: metadata,
+      /** Every item of an item catalog by its summary, reading only the index. */
+      entries: (cache: AppCache): Effect.Effect<readonly CatalogEntry<A, S>[], unknown> =>
+        readCurrent(cache, (manifest) =>
+          storedIndex(cache, manifest).pipe(
+            Effect.map((index) =>
+              index?.map((item) => ({
+                summary: item.summary,
+                digest: item.digest,
+                load: (from: AppCache) =>
+                  storedItems(from, manifest, [item]).pipe(Effect.map((found) => found?.[0])),
+              })),
+            ),
+          ),
+        ),
       /** The record stored with the current revision, if the source supplied one. */
       header: (): Effect.Effect<JsonObject | undefined, unknown> =>
         cache === undefined

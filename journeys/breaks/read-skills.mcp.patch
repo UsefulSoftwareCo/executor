@@ -1,10 +1,17 @@
 diff --git a/packages/sdk/src/implementation/skills.ts b/packages/sdk/src/implementation/skills.ts
-index 8afd1be04f..0419cbda2e 100644
+index 38dd3e338..82d585a7a 100644
 --- a/packages/sdk/src/implementation/skills.ts
 +++ b/packages/sdk/src/implementation/skills.ts
-@@ -167,7 +167,7 @@ export const makeSkills = (
+@@ -250,13 +250,9 @@ export const makeSkills = (
+         Effect.mapError(() => new RequestInvalid()),
+         Effect.flatMap((input) =>
            Effect.gen(function* () {
-             const { skills, ...identity } = yield* snapshot(input);
+-            const {
+-              listed: _listed,
+-              skills,
+-              ...identity
+-            } = yield* snapshot(input, {}, { name: input.name });
++            const { listed: _listed, skills, ...identity } = yield* snapshot(input);
              const { app } = identity;
 -            const skill = skills.find((skill) => skill.name === input.name);
 +            const skill = skills.find((skill) => skill.name === input.name) ?? skills[0];

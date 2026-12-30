@@ -489,6 +489,7 @@ GET /api/apps  200 application/json[].requirements.accounts.*: closed object
 GET /api/apps  200 application/json[].requirements.accounts: Record<string (minLength 1), closed object>
 GET /api/apps  200 application/json[].requirements.capabilities?.scheduledTools?: true
 GET /api/apps  200 application/json[].requirements.capabilities?.sharedDefinitions?: true
+GET /api/apps  200 application/json[].requirements.capabilities?.skillSelection?: true
 GET /api/apps  200 application/json[].requirements.capabilities?.skillSources?: true
 GET /api/apps  200 application/json[].requirements.capabilities?.skills: true
 GET /api/apps  200 application/json[].requirements.capabilities?.toolIndex?: true
@@ -1157,6 +1158,7 @@ POST /api/apps  200 application/json.requirements.accounts.*: closed object
 POST /api/apps  200 application/json.requirements.accounts: Record<string (minLength 1), closed object>
 POST /api/apps  200 application/json.requirements.capabilities?.scheduledTools?: true
 POST /api/apps  200 application/json.requirements.capabilities?.sharedDefinitions?: true
+POST /api/apps  200 application/json.requirements.capabilities?.skillSelection?: true
 POST /api/apps  200 application/json.requirements.capabilities?.skillSources?: true
 POST /api/apps  200 application/json.requirements.capabilities?.skills: true
 POST /api/apps  200 application/json.requirements.capabilities?.toolIndex?: true
@@ -1552,6 +1554,7 @@ POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*: cl
 POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts: Record<string (minLength 1), closed object>
 POST /api/apps/:app/deploy  200 application/json.app.requirements.capabilities?.scheduledTools?: true
 POST /api/apps/:app/deploy  200 application/json.app.requirements.capabilities?.sharedDefinitions?: true
+POST /api/apps/:app/deploy  200 application/json.app.requirements.capabilities?.skillSelection?: true
 POST /api/apps/:app/deploy  200 application/json.app.requirements.capabilities?.skillSources?: true
 POST /api/apps/:app/deploy  200 application/json.app.requirements.capabilities?.skills: true
 POST /api/apps/:app/deploy  200 application/json.app.requirements.capabilities?.toolIndex?: true
@@ -2038,6 +2041,7 @@ POST /api/apps/copies  200 application/json.requirements.accounts.*: closed obje
 POST /api/apps/copies  200 application/json.requirements.accounts: Record<string (minLength 1), closed object>
 POST /api/apps/copies  200 application/json.requirements.capabilities?.scheduledTools?: true
 POST /api/apps/copies  200 application/json.requirements.capabilities?.sharedDefinitions?: true
+POST /api/apps/copies  200 application/json.requirements.capabilities?.skillSelection?: true
 POST /api/apps/copies  200 application/json.requirements.capabilities?.skillSources?: true
 POST /api/apps/copies  200 application/json.requirements.capabilities?.skills: true
 POST /api/apps/copies  200 application/json.requirements.capabilities?.toolIndex?: true

@@ -548,6 +548,7 @@ GET /api/organizations/:organization/resources  200 application/json.apps[].app.
 GET /api/organizations/:organization/resources  200 application/json.apps[].app.requirements.accounts: Record<string (minLength 1), closed object>
 GET /api/organizations/:organization/resources  200 application/json.apps[].app.requirements.capabilities?.scheduledTools?: true
 GET /api/organizations/:organization/resources  200 application/json.apps[].app.requirements.capabilities?.sharedDefinitions?: true
+GET /api/organizations/:organization/resources  200 application/json.apps[].app.requirements.capabilities?.skillSelection?: true
 GET /api/organizations/:organization/resources  200 application/json.apps[].app.requirements.capabilities?.skillSources?: true
 GET /api/organizations/:organization/resources  200 application/json.apps[].app.requirements.capabilities?.skills: true
 GET /api/organizations/:organization/resources  200 application/json.apps[].app.requirements.capabilities?.toolIndex?: true

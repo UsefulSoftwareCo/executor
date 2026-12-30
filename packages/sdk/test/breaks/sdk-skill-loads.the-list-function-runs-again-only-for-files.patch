@@ -1,0 +1,12 @@
+diff --git a/packages/apps/src/implementation/deferred-skill-files.ts b/packages/apps/src/implementation/deferred-skill-files.ts
+--- a/packages/apps/src/implementation/deferred-skill-files.ts
++++ b/packages/apps/src/implementation/deferred-skill-files.ts
+@@ -174,7 +174,7 @@ export const readDeferring = <A, E, R>(
+     deferral.defers = takesLater;
+     let answer = yield* Effect.exit(read);
+     const filled = new Set<Handed>();
+-    while (deferral.looked && filled.size < deferral.handed.size) {
++    while ((deferral.looked || answer._tag === "Failure") && filled.size < deferral.handed.size) {
+       deferral.defers = false;
+       for (const handed of deferral.handed) {
+         if (filled.has(handed)) continue;

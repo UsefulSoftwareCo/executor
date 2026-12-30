@@ -351,6 +351,7 @@ GET /dashboard/api/accounts/:account  200 application/json.apps[].requirements.a
 GET /dashboard/api/accounts/:account  200 application/json.apps[].requirements.accounts: Record<string (minLength 1), closed object>
 GET /dashboard/api/accounts/:account  200 application/json.apps[].requirements.capabilities?.scheduledTools?: true
 GET /dashboard/api/accounts/:account  200 application/json.apps[].requirements.capabilities?.sharedDefinitions?: true
+GET /dashboard/api/accounts/:account  200 application/json.apps[].requirements.capabilities?.skillSelection?: true
 GET /dashboard/api/accounts/:account  200 application/json.apps[].requirements.capabilities?.skillSources?: true
 GET /dashboard/api/accounts/:account  200 application/json.apps[].requirements.capabilities?.skills: true
 GET /dashboard/api/accounts/:account  200 application/json.apps[].requirements.capabilities?.toolIndex?: true
@@ -886,6 +887,7 @@ GET /dashboard/api/apps/:app  200 application/json.app.requirements.accounts.*: 
 GET /dashboard/api/apps/:app  200 application/json.app.requirements.accounts: Record<string (minLength 1), closed object>
 GET /dashboard/api/apps/:app  200 application/json.app.requirements.capabilities?.scheduledTools?: true
 GET /dashboard/api/apps/:app  200 application/json.app.requirements.capabilities?.sharedDefinitions?: true
+GET /dashboard/api/apps/:app  200 application/json.app.requirements.capabilities?.skillSelection?: true
 GET /dashboard/api/apps/:app  200 application/json.app.requirements.capabilities?.skillSources?: true
 GET /dashboard/api/apps/:app  200 application/json.app.requirements.capabilities?.skills: true
 GET /dashboard/api/apps/:app  200 application/json.app.requirements.capabilities?.toolIndex?: true
@@ -1944,6 +1946,7 @@ GET /dashboard/api/overview  200 application/json.apps[].requirements.accounts.*
 GET /dashboard/api/overview  200 application/json.apps[].requirements.accounts: Record<string (minLength 1), closed object>
 GET /dashboard/api/overview  200 application/json.apps[].requirements.capabilities?.scheduledTools?: true
 GET /dashboard/api/overview  200 application/json.apps[].requirements.capabilities?.sharedDefinitions?: true
+GET /dashboard/api/overview  200 application/json.apps[].requirements.capabilities?.skillSelection?: true
 GET /dashboard/api/overview  200 application/json.apps[].requirements.capabilities?.skillSources?: true
 GET /dashboard/api/overview  200 application/json.apps[].requirements.capabilities?.skills: true
 GET /dashboard/api/overview  200 application/json.apps[].requirements.capabilities?.toolIndex?: true
@@ -2261,6 +2264,7 @@ PATCH /dashboard/api/apps/:app/name  200 application/json.requirements.accounts.
 PATCH /dashboard/api/apps/:app/name  200 application/json.requirements.accounts: Record<string (minLength 1), closed object>
 PATCH /dashboard/api/apps/:app/name  200 application/json.requirements.capabilities?.scheduledTools?: true
 PATCH /dashboard/api/apps/:app/name  200 application/json.requirements.capabilities?.sharedDefinitions?: true
+PATCH /dashboard/api/apps/:app/name  200 application/json.requirements.capabilities?.skillSelection?: true
 PATCH /dashboard/api/apps/:app/name  200 application/json.requirements.capabilities?.skillSources?: true
 PATCH /dashboard/api/apps/:app/name  200 application/json.requirements.capabilities?.skills: true
 PATCH /dashboard/api/apps/:app/name  200 application/json.requirements.capabilities?.toolIndex?: true
@@ -2948,6 +2952,7 @@ POST /dashboard/api/apps/import  200 application/json.requirements.accounts.*: c
 POST /dashboard/api/apps/import  200 application/json.requirements.accounts: Record<string (minLength 1), closed object>
 POST /dashboard/api/apps/import  200 application/json.requirements.capabilities?.scheduledTools?: true
 POST /dashboard/api/apps/import  200 application/json.requirements.capabilities?.sharedDefinitions?: true
+POST /dashboard/api/apps/import  200 application/json.requirements.capabilities?.skillSelection?: true
 POST /dashboard/api/apps/import  200 application/json.requirements.capabilities?.skillSources?: true
 POST /dashboard/api/apps/import  200 application/json.requirements.capabilities?.skills: true
 POST /dashboard/api/apps/import  200 application/json.requirements.capabilities?.toolIndex?: true
@@ -3240,6 +3245,7 @@ POST /dashboard/api/catalog/import  200 application/json.requirements.accounts.*
 POST /dashboard/api/catalog/import  200 application/json.requirements.accounts: Record<string (minLength 1), closed object>
 POST /dashboard/api/catalog/import  200 application/json.requirements.capabilities?.scheduledTools?: true
 POST /dashboard/api/catalog/import  200 application/json.requirements.capabilities?.sharedDefinitions?: true
+POST /dashboard/api/catalog/import  200 application/json.requirements.capabilities?.skillSelection?: true
 POST /dashboard/api/catalog/import  200 application/json.requirements.capabilities?.skillSources?: true
 POST /dashboard/api/catalog/import  200 application/json.requirements.capabilities?.skills: true
 POST /dashboard/api/catalog/import  200 application/json.requirements.capabilities?.toolIndex?: true

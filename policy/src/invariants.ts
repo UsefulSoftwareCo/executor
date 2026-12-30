@@ -5039,6 +5039,55 @@ export const invariants = {
       "A list that fails or hangs only the second time it is read cannot be arranged from a surface.",
     imports: ["../testing/large-tool-lists.ts"],
   },
+  "skill-read-loads-one-skill": {
+    file: "packages/sdk/test/skill-loads.test.ts",
+    rule: "Reading one skill of an app reads that skill's files and a small index from the app's cache, and listing an app's skills reads no files. Neither grows with the size of the other skills in a cached catalog, so a large catalog does not fill the memory of the app's Worker or the host. A part of the catalog that is missing, damaged or in an older layout is loaded again.",
+    whyNoSurface:
+      "The answer is the same either way. What differs is how much is read from the app's cache and held in memory, which no surface shows.",
+    imports: ["../testing/skill-loads.ts"],
+  },
+  "harmed-skill-catalog-is-loaded-again": {
+    file: "packages/sdk/test/skill-loads.test.ts",
+    rule: "A skill read or list that meets a missing or damaged part of an app's stored skill catalog loads the catalog from its source again and answers in full.",
+    whyNoSurface:
+      "No surface can remove or damage one stored part of a catalog. The test harms each part in turn and compares the answer with the published files.",
+    imports: ["../testing/skill-loads.ts"],
+  },
+  "changed-skill-catalog-replaces-the-stored-one": {
+    file: "packages/sdk/test/skill-loads.test.ts",
+    rule: "Skill reads during a catalog's refresh return whole files of one publication. After the refresh, skills that were removed, renamed, grown past one cache entry or all removed upstream answer as published.",
+    whyNoSurface:
+      "A surface cannot publish a changed catalog and move the stored one's age at a chosen moment. The test does both and reads while the refresh runs.",
+    imports: ["../testing/skill-loads.ts"],
+  },
+  "skill-list-function-runs-again-only-for-files": {
+    file: "packages/sdk/test/skill-loads.test.ts",
+    rule: "Reading one skill, or the list of skills, runs an app's own list function once. It runs a second time, with every file loaded, only when it looked inside, copied or changed skill files that were not loaded or a stored part was missing. An error it throws, a bad name and a repeated name fail after one run, with the same error as when every file is loaded.",
+    whyNoSurface:
+      "The answer is the same however often the function runs. The test counts the runs.",
+    imports: ["../testing/skill-loads.ts"],
+  },
+  "overlapping-skill-reads-load-no-more-than-alone": {
+    file: "packages/sdk/test/skill-loads.test.ts",
+    rule: "Reads of one skill that overlap, while the app's list function looks inside skill files, each load the stored catalog no more often than one such read alone, and the list function runs at most twice for each read.",
+    whyNoSurface:
+      "Every answer is the same however often the catalog is loaded. The test counts the loads and the runs.",
+    imports: ["../testing/skill-loads.ts"],
+  },
+  "skills-an-app-keeps-stay-readable": {
+    file: "packages/sdk/test/skill-loads.test.ts",
+    rule: "An app can load its skills once and keep them. Every later read and list by the same running app answers in full from the kept skills, also when a read before it needed the files of one skill only, and when the app's list function looks inside the files.",
+    whyNoSurface:
+      "A surface cannot make sure that two requests reach the same running app. The test sends every request to one.",
+    imports: ["../testing/skill-loads.ts"],
+  },
+  "skill-selection-only-for-apps-that-declare-it": {
+    file: "packages/sdk/test/skill-loads.test.ts",
+    rule: "The host asks for one skill or the index only from a build that declares it can select skills. Any other build gets the request it knows, and its skills still read and list.",
+    whyNoSurface:
+      "A surface shows only the answer, which is the same either way. The test records each request the app receives.",
+    imports: ["../testing/skill-loads.ts"],
+  },
   "mcp-skill-listing-holds-no-files": {
     file: "packages/mcp/test/large-skill-listing.test.ts",
     rule: "An MCP skills listing reads every file of every app's skills, for their digests and sizes. It lets go of an app's file contents once that app's skills are checked, so a caller with many or large skills does not fill the memory of the process that lists them, which on Cloud other sessions share.",

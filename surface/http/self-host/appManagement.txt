@@ -496,6 +496,7 @@ GET /api/organizations/:organization/apps  200 application/json[].requirements.a
 GET /api/organizations/:organization/apps  200 application/json[].requirements.accounts: Record<string (minLength 1), closed object>
 GET /api/organizations/:organization/apps  200 application/json[].requirements.capabilities?.scheduledTools?: true
 GET /api/organizations/:organization/apps  200 application/json[].requirements.capabilities?.sharedDefinitions?: true
+GET /api/organizations/:organization/apps  200 application/json[].requirements.capabilities?.skillSelection?: true
 GET /api/organizations/:organization/apps  200 application/json[].requirements.capabilities?.skillSources?: true
 GET /api/organizations/:organization/apps  200 application/json[].requirements.capabilities?.skills: true
 GET /api/organizations/:organization/apps  200 application/json[].requirements.capabilities?.toolIndex?: true
@@ -1174,6 +1175,7 @@ POST /api/organizations/:organization/apps  200 application/json.requirements.ac
 POST /api/organizations/:organization/apps  200 application/json.requirements.accounts: Record<string (minLength 1), closed object>
 POST /api/organizations/:organization/apps  200 application/json.requirements.capabilities?.scheduledTools?: true
 POST /api/organizations/:organization/apps  200 application/json.requirements.capabilities?.sharedDefinitions?: true
+POST /api/organizations/:organization/apps  200 application/json.requirements.capabilities?.skillSelection?: true
 POST /api/organizations/:organization/apps  200 application/json.requirements.capabilities?.skillSources?: true
 POST /api/organizations/:organization/apps  200 application/json.requirements.capabilities?.skills: true
 POST /api/organizations/:organization/apps  200 application/json.requirements.capabilities?.toolIndex?: true
@@ -1571,6 +1573,7 @@ POST /api/organizations/:organization/apps/:app/deploy  200 application/json.app
 POST /api/organizations/:organization/apps/:app/deploy  200 application/json.app.requirements.accounts: Record<string (minLength 1), closed object>
 POST /api/organizations/:organization/apps/:app/deploy  200 application/json.app.requirements.capabilities?.scheduledTools?: true
 POST /api/organizations/:organization/apps/:app/deploy  200 application/json.app.requirements.capabilities?.sharedDefinitions?: true
+POST /api/organizations/:organization/apps/:app/deploy  200 application/json.app.requirements.capabilities?.skillSelection?: true
 POST /api/organizations/:organization/apps/:app/deploy  200 application/json.app.requirements.capabilities?.skillSources?: true
 POST /api/organizations/:organization/apps/:app/deploy  200 application/json.app.requirements.capabilities?.skills: true
 POST /api/organizations/:organization/apps/:app/deploy  200 application/json.app.requirements.capabilities?.toolIndex?: true
@@ -2060,6 +2063,7 @@ POST /api/organizations/:organization/apps/copies  200 application/json.requirem
 POST /api/organizations/:organization/apps/copies  200 application/json.requirements.accounts: Record<string (minLength 1), closed object>
 POST /api/organizations/:organization/apps/copies  200 application/json.requirements.capabilities?.scheduledTools?: true
 POST /api/organizations/:organization/apps/copies  200 application/json.requirements.capabilities?.sharedDefinitions?: true
+POST /api/organizations/:organization/apps/copies  200 application/json.requirements.capabilities?.skillSelection?: true
 POST /api/organizations/:organization/apps/copies  200 application/json.requirements.capabilities?.skillSources?: true
 POST /api/organizations/:organization/apps/copies  200 application/json.requirements.capabilities?.skills: true
 POST /api/organizations/:organization/apps/copies  200 application/json.requirements.capabilities?.toolIndex?: true

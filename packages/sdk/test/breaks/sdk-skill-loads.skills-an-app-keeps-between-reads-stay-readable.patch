@@ -1,0 +1,12 @@
+diff --git a/packages/apps/src/implementation/deferred-skill-files.ts b/packages/apps/src/implementation/deferred-skill-files.ts
+--- a/packages/apps/src/implementation/deferred-skill-files.ts
++++ b/packages/apps/src/implementation/deferred-skill-files.ts
+@@ -94,7 +94,7 @@ export const deferSkills = (
+       if (cache !== undefined && !whole.has(key))
+         whole.set(key, yield* readWhole(cache).pipe(Effect.orElseSucceed(() => undefined)));
+       const skills = whole.get(key);
+-      if (skills !== undefined) for (const fill of fills) fill(skills);
++      if (skills !== undefined) for (const fill of fills.slice(skills.length)) fill(skills);
+     }),
+   };
+   deferral.handed.add(handed);

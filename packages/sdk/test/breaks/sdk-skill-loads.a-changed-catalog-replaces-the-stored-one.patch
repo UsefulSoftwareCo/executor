@@ -1,0 +1,13 @@
+diff --git a/packages/apps/src/implementation/catalog-cache.ts b/packages/apps/src/implementation/catalog-cache.ts
+index 8549e1598..e520f65b0 100644
+--- a/packages/apps/src/implementation/catalog-cache.ts
++++ b/packages/apps/src/implementation/catalog-cache.ts
+@@ -453,7 +453,7 @@ export const catalogCache = <A extends { readonly name: string }, S>(
+         });
+         const hash = Hex.encode(new Uint8Array(digest));
+         const current = yield* prior;
+-        const unchanged = current?.digest === hash;
++        const unchanged = current !== undefined;
+         if (items && unchanged && (yield* renew(context.cache, current))) return current;
+         const reused = unchanged && !items;
+         const revision = reused ? current.revision : crypto.randomUUID();

@@ -3711,6 +3711,7 @@ apps/contracts  DeclaredRequirements  value{1}.accounts{1}.user: typeof Declared
 apps/contracts  DeclaredRequirements  value{1}.capabilities: optionalKey<Struct<{1}>>
 apps/contracts  DeclaredRequirements  value{1}.capabilities{1}.scheduledTools: optionalKey<Literal<true>>
 apps/contracts  DeclaredRequirements  value{1}.capabilities{1}.sharedDefinitions: optionalKey<Literal<true>>
+apps/contracts  DeclaredRequirements  value{1}.capabilities{1}.skillSelection: optionalKey<Literal<true>>
 apps/contracts  DeclaredRequirements  value{1}.capabilities{1}.skillSources: optionalKey<Literal<true>>
 apps/contracts  DeclaredRequirements  value{1}.capabilities{1}.skills: Literal<true>
 apps/contracts  DeclaredRequirements  value{1}.capabilities{1}.toolIndex: optionalKey<Literal<true>>
@@ -3939,6 +3940,8 @@ apps/contracts  HostRequest  value{2}.operation: Literal<"inspect">
 apps/contracts  HostRequest  value{2}.scheduled: optionalKey<Literal<true>>
 apps/contracts  HostRequest  value{2}.tools: optionalKey<$Array<NonEmptyString>>
 apps/contracts  HostRequest  value{3}.operation: Literal<"skills">
+apps/contracts  HostRequest  value{3}.select: optionalKey<Struct<{1}>>
+apps/contracts  HostRequest  value{3}.select{1}.name: optionalKey<String>
 apps/contracts  HostRequest  value{3}.sources: optionalKey<Literal<true>>
 apps/contracts  HostRequest  value{4}.input: Codec<Json, Json, never, never>
 apps/contracts  HostRequest  value{4}.name: NonEmptyString
@@ -4412,9 +4415,10 @@ apps/contracts  SkillCacheOptions.staleFor?{1} | undefined
 apps/contracts  SkillCatalog  interface
 apps/contracts  SkillCatalog.cached?: undefined | boolean
 apps/contracts  SkillCatalog.dynamic?: undefined | boolean
+apps/contracts  SkillCatalog.index?: ReadonlyArray<SkillIndexEntry> | undefined
 apps/contracts  SkillCatalog.skills: ReadonlyArray<AppSkillSource>
 apps/contracts  SkillCatalogResponse  const
-apps/contracts  SkillCatalogResponse  value: Union<readonly [typeof SkillSources, typeof AppSkills]>
+apps/contracts  SkillCatalogResponse  value: Union<readonly [typeof SkillSelection, typeof SkillSources, typeof AppSkills]>
 apps/contracts  SkillDefinitionInvalid  const, type
 apps/contracts  SkillDefinitionInvalid  type: (typeof SkillDefinitionInvalid)["Type"]
 apps/contracts  SkillDefinitionInvalid  value: Class<SkillDefinitionInvalid, ErrorFields<"SkillDefinitionInvalid", {1}>, ApiError>
@@ -4423,6 +4427,16 @@ apps/contracts  SkillDefinitionInvalid  value{1}.reason: Literals<readonly ["fil
 apps/contracts  SkillFile  const, type: same as apps  SkillFile
 apps/contracts  SkillFilePath  const
 apps/contracts  SkillFilePath  value: NonEmptyString
+apps/contracts  SkillIndexEntry  const, type
+apps/contracts  SkillIndexEntry  type: (typeof SkillIndexEntry)["Type"]
+apps/contracts  SkillIndexEntry  value: Struct<{1}>
+apps/contracts  SkillIndexEntry  value{1}.allowed-tools: optionalKey<String>
+apps/contracts  SkillIndexEntry  value{1}.compatibility: optionalKey<String>
+apps/contracts  SkillIndexEntry  value{1}.description: String
+apps/contracts  SkillIndexEntry  value{1}.digest: String
+apps/contracts  SkillIndexEntry  value{1}.license: optionalKey<String>
+apps/contracts  SkillIndexEntry  value{1}.metadata: optionalKey<$Record<String, String>>
+apps/contracts  SkillIndexEntry  value{1}.name: NonEmptyString
 apps/contracts  SkillLoadFailed  class
 apps/contracts  SkillLoadFailed  extends: {1} & YieldableError
 apps/contracts  SkillLoadFailed  extends{1}._tag: "SkillLoadFailed"
@@ -4443,6 +4457,13 @@ apps/contracts  SkillLoadFailed.status?: number | undefined
 apps/contracts  SkillReaderOptions  extends: SkillTransport
 apps/contracts  SkillReaderOptions  interface
 apps/contracts  SkillReaderOptions.service: string
+apps/contracts  SkillSelection  const, type
+apps/contracts  SkillSelection  type: (typeof SkillSelection)["Type"]
+apps/contracts  SkillSelection  value: Struct<{1}>
+apps/contracts  SkillSelection  value{1}.cached: optionalKey<Boolean>
+apps/contracts  SkillSelection  value{1}.dynamic: Boolean
+apps/contracts  SkillSelection  value{1}.index: $Array<typeof SkillIndexEntry>
+apps/contracts  SkillSelection  value{1}.skills: typeof AppSkills
 apps/contracts  SkillServiceName  const
 apps/contracts  SkillServiceName  value: String
 apps/contracts  SkillSources  const, type
@@ -4807,7 +4828,11 @@ apps/contracts  selectTools  signature: (tools?: ReadonlyArray<string> | undefin
 apps/contracts  selectTools{1}.tools: ReadonlyArray<{1}>
 apps/contracts  selectTools{1}.tools{1}.name: string
 apps/contracts  skillCatalog  const
-apps/contracts  skillCatalog  signature: (response: ReadonlyArray<AppSkillSource> | SkillSources) => SkillCatalog
+apps/contracts  skillCatalog  signature: (response: ReadonlyArray<AppSkillSource> | SkillSelection | SkillSources) => SkillCatalog
+apps/contracts  skillFilesContent  const
+apps/contracts  skillFilesContent  signature: (files: ReadonlyArray<SkillFile>) => Array<{1}>
+apps/contracts  skillFilesContent{1}.content: string
+apps/contracts  skillFilesContent{1}.path: string
 apps/contracts  skillFormatLimits  const
 apps/contracts  skillFormatLimits  value.compatibilityCharacters: 500
 apps/contracts  skillFormatLimits  value.descriptionCharacters: 1024
@@ -4821,13 +4846,12 @@ apps/contracts  skillLoadLimits  value.files: 1000
 apps/contracts  skillLoadLimits  value.totalBytes: 20000000
 apps/contracts  skillLoadLimits  value: object
 apps/contracts  skillsCommand  const
-apps/contracts  skillsCommand  signature: (sources: boolean) => {1}
-apps/contracts  skillsCommand{1}|1: {1}
-apps/contracts  skillsCommand{1}|1{1}.operation: "skills"
-apps/contracts  skillsCommand{1}|1{1}.sources: true
-apps/contracts  skillsCommand{1}|2: {1}
-apps/contracts  skillsCommand{1}|2{1}.operation: "skills"
-apps/contracts  skillsCommand{1}|2{1}.sources?: undefined
+apps/contracts  skillsCommand  signature: (sources: boolean, select?: undefined | {1}) => {2}
+apps/contracts  skillsCommand{1}.name?: string | undefined
+apps/contracts  skillsCommand{2}.operation: "skills"
+apps/contracts  skillsCommand{2}.select?: undefined | {1}
+apps/contracts  skillsCommand{2}.select?{1}.name?: string | undefined
+apps/contracts  skillsCommand{2}.sources?: true | undefined
 apps/contracts  withoutHelp  const
 apps/contracts  withoutHelp  signature: (provider: DeclaredProvider) => DeclaredProvider
 apps/contracts  workflowDurationMillis  const

@@ -396,10 +396,10 @@ export const appRuntime = (host: AppRuntimeHost) =>
       build: (input) => host.build(input).pipe(traced("build")),
       asset: host.asset,
       changes: host.changes,
-      skills: ({ sources, ...input }) =>
+      skills: ({ sources, select, ...input }) =>
         dispatch(
           { ...input, database: false },
-          skillsCommand(sources === true),
+          skillsCommand(sources === true, select),
           SkillCatalogResponse,
           HostInspectError,
         ).pipe(Effect.map(skillCatalog), traced("skills", app(input))),

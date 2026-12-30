@@ -636,6 +636,7 @@
 @executor-js/sdk  AppRequirements  value{1}.capabilities: optionalKey<Struct<{1}>>
 @executor-js/sdk  AppRequirements  value{1}.capabilities{1}.scheduledTools: optionalKey<Literal<true>>
 @executor-js/sdk  AppRequirements  value{1}.capabilities{1}.sharedDefinitions: optionalKey<Literal<true>>
+@executor-js/sdk  AppRequirements  value{1}.capabilities{1}.skillSelection: optionalKey<Literal<true>>
 @executor-js/sdk  AppRequirements  value{1}.capabilities{1}.skillSources: optionalKey<Literal<true>>
 @executor-js/sdk  AppRequirements  value{1}.capabilities{1}.skills: Literal<true>
 @executor-js/sdk  AppRequirements  value{1}.capabilities{1}.toolIndex: optionalKey<Literal<true>>
@@ -1600,11 +1601,7 @@
 @executor-js/sdk  DeclaredRequirements  value{1}.accounts{1}.app: typeof DeclaredAccountSlots
 @executor-js/sdk  DeclaredRequirements  value{1}.accounts{1}.user: typeof DeclaredAccountSlots
 @executor-js/sdk  DeclaredRequirements  value{1}.capabilities: optionalKey<Struct<{1}>>
-@executor-js/sdk  DeclaredRequirements  value{1}.capabilities{1}.scheduledTools: optionalKey<Literal<true>>
-@executor-js/sdk  DeclaredRequirements  value{1}.capabilities{1}.sharedDefinitions: optionalKey<Literal<true>>
-@executor-js/sdk  DeclaredRequirements  value{1}.capabilities{1}.skillSources: optionalKey<Literal<true>>
-@executor-js/sdk  DeclaredRequirements  value{1}.capabilities{1}.skills: Literal<true>
-@executor-js/sdk  DeclaredRequirements  value{1}.capabilities{1}.toolIndex: optionalKey<Literal<true>>
+@executor-js/sdk  DeclaredRequirements  value{1}.capabilities{1}: same shape as AppRequirements  value{1}.capabilities{1}
 @executor-js/sdk  DeclaredRequirements  value{1}.database: optionalKey<typeof DatabaseSchema>
 @executor-js/sdk  DeclaredRequirements  value{1}.events: optionalKey<typeof DeclaredEvents>
 @executor-js/sdk  DeclaredRequirements  value{1}.icons: optionalKey<typeof AppIcons>
@@ -6774,6 +6771,8 @@
 @executor-js/sdk  Runtime.skills{1}.hostApi: undefined | {1}
 @executor-js/sdk  Runtime.skills{1}.hostApi{1}.documents: ReadonlyArray<string>
 @executor-js/sdk  Runtime.skills{1}.hostApi{1}.revision: string
+@executor-js/sdk  Runtime.skills{1}.select?: undefined | {1}
+@executor-js/sdk  Runtime.skills{1}.select?{1}.name?: string | undefined
 @executor-js/sdk  Runtime.skills{1}.sources?: undefined | boolean
 @executor-js/sdk  Runtime.webhook: (input: {1} & HostContext) => Effect<Json, {2}, Requirements>
 @executor-js/sdk  Runtime.webhook{1}.app: string
@@ -7297,6 +7296,15 @@
 @executor-js/sdk  SkillCatalog  declared in packages/apps/src/contracts/host.ts, not exported
 @executor-js/sdk  SkillCatalog.cached?: undefined | boolean
 @executor-js/sdk  SkillCatalog.dynamic?: undefined | boolean
+@executor-js/sdk  SkillCatalog.index?: ReadonlyArray<{1}> | undefined
+@executor-js/sdk  SkillCatalog.index?{1}.allowed-tools?: string | undefined
+@executor-js/sdk  SkillCatalog.index?{1}.compatibility?: string | undefined
+@executor-js/sdk  SkillCatalog.index?{1}.description: string
+@executor-js/sdk  SkillCatalog.index?{1}.digest: string
+@executor-js/sdk  SkillCatalog.index?{1}.license?: string | undefined
+@executor-js/sdk  SkillCatalog.index?{1}.metadata?: undefined | {1}
+@executor-js/sdk  SkillCatalog.index?{1}.metadata?{1}[string]: string
+@executor-js/sdk  SkillCatalog.index?{1}.name: string
 @executor-js/sdk  SkillCatalog.skills: ReadonlyArray<AppSkillSource>
 @executor-js/sdk  SkillDefinitionInvalid  const, type
 @executor-js/sdk  SkillDefinitionInvalid  type: (typeof SkillDefinitionInvalid)["Type"]

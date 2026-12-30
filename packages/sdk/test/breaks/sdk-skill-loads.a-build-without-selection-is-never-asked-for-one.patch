@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/skills.ts b/packages/sdk/src/implementation/skills.ts
+index 6e77176fd..e20821963 100644
+--- a/packages/sdk/src/implementation/skills.ts
++++ b/packages/sdk/src/implementation/skills.ts
+@@ -115,7 +115,7 @@ export const makeSkills = (
+           ),
+         );
+       const capabilities = retained.requirements.capabilities;
+-      const selectable = capabilities?.skillSelection === true;
++      const selectable = capabilities !== undefined;
+       const complete = (skills: ReturnType<typeof sorted>) =>
+         Effect.map(jsonDigest(crypto, skills), (revision) => ({
+           listed: skills.map(metadataOf),

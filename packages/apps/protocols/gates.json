@@ -50,6 +50,12 @@
       "path": "operation=inspect/definitions",
       "since": 14,
       "gate": "Sent only to a build whose requirements declare capabilities.sharedDefinitions, which no protocol 1 to 12 build declares, nor a protocol 13 build from a release before the capability."
+    },
+    {
+      "message": "request",
+      "path": "operation=skills/select",
+      "since": 15,
+      "gate": "Sent only to a build whose requirements declare capabilities.skillSelection, which no protocol 1 to 13 build declares, nor a protocol 14 build from a release before the capability."
     }
   ]
 }
