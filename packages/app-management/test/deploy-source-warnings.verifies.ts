@@ -6,8 +6,13 @@ export default {
   tests: {
     "a-failed-comparison-costs-no-deploy": {
       title:
-        "a deploy answers its own result, with a warning that nothing was compared, when reading the sources fails, never ends or finds them too large, and once it is done it waits at most two seconds for them",
+        "a deploy answers its own result, with a warning that nothing was compared and why, when looking up the replaced version or reading the sources fails, never ends or finds them too large, and once it is done it waits at most two seconds for them",
       invariant: "app-management-comparison-never-costs-a-deploy",
+    },
+    "a-deploy-is-judged-by-the-version-it-replaced": {
+      title:
+        "a deploy that goes live before a slow database says which version ran is still compared with the version it replaced",
+      invariant: "app-management-compares-with-the-replaced-version",
     },
     "long-lines-cost-no-more-than-code": {
       title:

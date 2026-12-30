@@ -1,12 +1,12 @@
 diff --git a/packages/app-management/src/implementation/deploy-source-warnings.ts b/packages/app-management/src/implementation/deploy-source-warnings.ts
 --- a/packages/app-management/src/implementation/deploy-source-warnings.ts
 +++ b/packages/app-management/src/implementation/deploy-source-warnings.ts
-@@ -53,7 +53,7 @@
-   readonly warnings: ReadonlyArray<Warning>;
- }
+@@ -90,7 +90,7 @@
+   };
  
--const uncompared: Compared = { replaced: undefined, warnings: [notCompared] };
-+const uncompared: Compared = { replaced: undefined, warnings: [] };
+ const unjudged = (reason: Reason): Judged => ({
+-  warnings: [notCompared(reason)],
++  warnings: [],
+   notCompared: reason,
+ });
  
- const judged =
-   (input: DeployedSource) =>

@@ -1,4 +1,4 @@
-import { Effect, Option } from "effect";
+import { Effect, Option, Result } from "effect";
 import { isolateListingRoom } from "../src/contracts/declarations.ts";
 import { AppCodeId, AppId, OwnerId } from "../src/contracts/shared.ts";
 import {
@@ -10,6 +10,7 @@ import {
 import type { BlobStorage } from "../src/contracts/blobs.ts";
 import type { Query } from "../src/implementation/database.ts";
 import { makeListingRoom, makeRoomHold } from "../src/implementation/listing-room.ts";
+import type { NotCompared } from "../src/contracts/executor.ts";
 import { largestStored, makeSourceComparison } from "../src/implementation/source-comparison.ts";
 
 const app = AppId.make("app_invoices");
@@ -26,7 +27,7 @@ const stored = (files: SourceFiles) => new TextEncoder().encode(JSON.stringify(f
 export { largestStored };
 
 export interface Compared {
-  readonly answered: boolean;
+  readonly answered: true | NotCompared;
   readonly read: ReadonlyArray<string>;
 }
 
@@ -110,16 +111,18 @@ export const comparison = (input: {
       );
     }
     const compare = makeSourceComparison({ db, blobs, sources, room, policy: isolateListingRoom });
-    const answer = yield* compare(
-      {
-        app,
-        owner,
-        characters: input.limit,
-        ...(input.deploys === "files"
-          ? { files: filesOf(input.sizes.next) }
-          : { commit: input.deploys === "saved commit" ? saved : other }),
-      },
-      () => true,
+    const answer = yield* Effect.flatten(
+      compare(
+        {
+          app,
+          owner,
+          characters: input.limit,
+          ...(input.deploys === "files"
+            ? { files: filesOf(input.sizes.next) }
+            : { commit: input.deploys === "saved commit" ? saved : other }),
+        },
+        () => true,
+      ),
     );
-    return { answered: Option.isSome(answer), read };
+    return { answered: Result.isSuccess(answer) || answer.failure, read };
   });

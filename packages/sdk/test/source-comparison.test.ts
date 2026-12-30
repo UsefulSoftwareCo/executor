@@ -19,11 +19,11 @@ tests(declarations, {
           read: ["running", "saved"],
         });
         expect(yield* comparison({ ...deploy, limit: next - 1 })).toEqual({
-          answered: false,
+          answered: "too-large",
           read: [],
         });
         expect(yield* comparison({ ...deploy, limit: next + running - 1 })).toEqual({
-          answered: false,
+          answered: "too-large",
           read: ["running"],
         });
         expect(yield* comparison({ ...deploy, limit: all, builtPage: 1_000_000 })).toEqual({
@@ -31,11 +31,11 @@ tests(declarations, {
           read: ["running", "saved"],
         });
         expect(yield* comparison({ ...deploy, limit: all, builtPage: largestStored })).toEqual({
-          answered: false,
+          answered: "too-large",
           read: [],
         });
         const short = yield* comparison({ ...deploy, limit: next + running + saved - 1 });
-        expect(short.answered).toBe(false);
+        expect(short.answered).toBe("too-large");
         expect(short.read).not.toContain("saved");
         expect(yield* comparison({ ...deploy, deploys: "other commit", limit: all })).toEqual({
           answered: true,
@@ -53,7 +53,7 @@ tests(declarations, {
       const unsaved = { deploys: "files", replaces: "unsaved version", sizes, limit } as const;
       expect((yield* comparison(unsaved)).answered).toBe(true);
       expect(yield* comparison({ ...unsaved, room: "taken" })).toEqual({
-        answered: false,
+        answered: "no-room",
         read: [],
       });
     }),

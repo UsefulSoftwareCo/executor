@@ -4294,9 +4294,16 @@ export const invariants = {
   },
   "app-management-comparison-never-costs-a-deploy": {
     file: "packages/app-management/test/deploy-source-warnings.test.ts",
-    rule: "Comparing a deployed version with the saved and running source never fails a deploy and holds a finished deploy back by at most two seconds; when it cannot be done, the answer says that nothing was compared.",
+    rule: "Comparing a deployed version with the saved and running source never fails a deploy and holds a finished deploy back by at most two seconds; when it cannot be done, the answer and the deploy's trace say that nothing was compared and why.",
     whyNoSurface:
       "A host's source store does not fail or hang on request, and sources too large to compare take minutes to deploy.",
+    imports: ["../testing/deploy-source-warnings.ts"],
+  },
+  "app-management-compares-with-the-replaced-version": {
+    file: "packages/app-management/test/deploy-source-warnings.test.ts",
+    rule: "The version a deploy replaces is looked up before the deploy starts, for at most two seconds, so the new version is never compared with itself however fast it goes live.",
+    whyNoSurface:
+      "Only a database slower than the whole deploy shows it, and a surface run cannot slow one read down.",
     imports: ["../testing/deploy-source-warnings.ts"],
   },
   "app-management-comparison-time-is-bounded": {

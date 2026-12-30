@@ -42,8 +42,12 @@ tests(declarations, {
       const workspace = yield* api.appManagement.source({ params });
       const deploy = (index: string) =>
         api.appManagement.deploy({ params, payload: { files: filesOf(index) } });
-      const codes = (deployed: { readonly warnings?: ReadonlyArray<{ readonly code: string }> }) =>
-        (deployed.warnings ?? []).map(({ code }) => code);
+      const codes = (deployed: {
+        readonly warnings?: ReadonlyArray<{ readonly code: string; readonly message: string }>;
+      }) =>
+        (deployed.warnings ?? []).map(({ code, message }) =>
+          code === "SourceNotCompared" ? message : code,
+        );
 
       expect(codes(yield* deploy(first))).toEqual([]);
       const withTaxes = yield* deploy(first + taxes);
