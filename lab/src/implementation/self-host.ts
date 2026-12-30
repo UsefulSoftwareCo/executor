@@ -295,6 +295,7 @@ export interface SelfHostInstance {
   readonly network: string;
   readonly npmRegistry: string | undefined;
   readonly readyMs: number;
+  readonly halt: Effect.Effect<void, SelfHostFailed>;
   readonly stop: Effect.Effect<void>;
 }
 
@@ -726,6 +727,15 @@ export const startSelfHost = <E = never, R = never>(options: {
       network,
       npmRegistry: registry,
       readyMs: (yield* Clock.currentTimeMillis) - begin,
+      halt: docker("run", [
+        "stop",
+        "--time",
+        String(scaled(selfHostDefaults.stopWithinSeconds)),
+        container,
+      ]).pipe(
+        Effect.asVoid,
+        Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+      ),
       stop,
     } satisfies SelfHostInstance;
   });

@@ -18,14 +18,14 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 
 ## Counts
 
-- features: 74
-- behaviors: 430
+- features: 75
+- behaviors: 432
 - features on `local-web`: 35
 - features on `cloud-web`: 55
 - features on `self-host-web`: 49
 - features on `local-api`: 27
 - features on `cloud-api`: 25
-- features on `self-host-api`: 25
+- features on `self-host-api`: 26
 - features on `desktop`: 10
 - features on `cli`: 18
 - features on `mcp`: 6
@@ -1818,6 +1818,19 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `unsupported-system-refused` proof: executor is not installed afterwards.
 - behavior `failed-download-stops` fails: When the release cannot be read or downloaded, the script stops with a message saying what failed.
 - behavior `failed-download-stops` proof: The previously installed version, if any, still runs.
+
+## install.self-host-public-url
+
+- title: Change the public URL
+- summary: A self-hosted Executor moved to a new public URL keeps its built-in Executor app working at that URL.
+- surfaces: `self-host-api`
+- reach `self-host-api` 1: Set BETTER_AUTH_URL to the new public URL › Restart the server › Read the Executor app and its linked accounts
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/accounts/user`
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/source`
+- behavior `default-app-follows` works: After a restart at a new public URL, the unedited Executor app signs in at the new URL and each person's managed Executor key keeps working in it.
+- behavior `default-app-follows` proof: The app's provider discovers sign-in at the new URL, each person's Your Executor access account is still linked and fits the app's provider, and their automatic key is the same one.
+- behavior `revoked-key-stays-revoked` works: A person who revoked their managed Executor key has no key after the restart at a new public URL. The next time they use the Executor app, the call says access was restored and calls after it work, as at an unchanged URL.
+- behavior `revoked-key-stays-revoked` proof: The person's API keys list no automatic key after the restart, and one after the app's next call.
 
 ## install.self-host-update
 

@@ -9,7 +9,7 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | Area            | Behaviors | both | journey only | test only | neither |
 | --------------- | --------- | ---- | ------------ | --------- | ------- |
 | `local`         | 18        | 1    | 12           | 1         | 4       |
-| `install`       | 15        | 0    | 2            | 0         | 13      |
+| `install`       | 17        | 0    | 2            | 2         | 13      |
 | `sign-in`       | 30        | 0    | 19           | 9         | 2       |
 | `organizations` | 30        | 0    | 21           | 0         | 9       |
 | `profile`       | 21        | 0    | 14           | 0         | 7       |
@@ -24,7 +24,7 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | `connections`   | 22        | 0    | 17           | 0         | 5       |
 | `activity`      | 9         | 0    | 7            | 0         | 2       |
 | `desktop`       | 37        | 0    | 0            | 0         | 37      |
-| all             | 430       | 15   | 249          | 39        | 127     |
+| all             | 432       | 15   | 249          | 41        | 127     |
 
 ## Entrypoints
 
@@ -1009,6 +1009,8 @@ The green result stands on 6 known defects. A test answers each one's smallest c
 - `install.install-cli/chosen-version` (works; docs): neither
 - `install.install-cli/unsupported-system-refused` (refuses; docs): neither
 - `install.install-cli/failed-download-stops` (fails; docs): neither
+- `install.self-host-public-url/default-app-follows` (works; self-host-api): test `hosted-default-app-origin.follows-a-new-public-url`
+- `install.self-host-public-url/revoked-key-stays-revoked` (works; self-host-api): test `hosted-default-app-origin.keeps-a-revoked-key-revoked`
 - `install.self-host-update/notice-when-newer` (works; self-host-web): neither
 - `install.self-host-update/update-steps` (works; self-host-web): neither
 - `install.upgrade/upgrade-to-newest` (works; cli): neither

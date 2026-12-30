@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the server treats every default app as already at its origin, a self-host that restarts at a new public URL keeps discovering sign-in at the old one."
+}
