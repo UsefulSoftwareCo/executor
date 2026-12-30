@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If one group ends the run, the organizations after it keep an older status."
+}

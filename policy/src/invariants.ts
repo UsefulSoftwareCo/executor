@@ -3404,7 +3404,7 @@ export const invariants = {
   },
   "large-tables-vacuum-at-a-set-pace": {
     file: "apps/hosted/cloud/test/vacuum-pace.test.ts",
-    rule: "Every Cloud deploy gives the tool call log and the tool search index a slower autovacuum, leaves their overflow storage at the server's pace, and changes neither a table with an autovacuum setting of its own nor any other table.",
+    rule: "Every Cloud deploy gives the large, busy tables a slower autovacuum (the tool call log and its accounts, the tool search index, scheduled runs and refresh tokens), leaves their overflow storage at the server's pace, and changes neither a table with an autovacuum setting of its own nor any other table.",
     whyNoSurface:
       "No answer changes. Only the database's disk load during a vacuum does, which a small local database does not show.",
     imports: ["../src/implementation/vacuum-pace.ts", "../testing/scratch-postgres.ts"],
@@ -3415,6 +3415,20 @@ export const invariants = {
     whyNoSurface:
       "It takes an autovacuum running at the moment of a deploy, which no surface can arrange.",
     imports: ["../src/implementation/vacuum-pace.ts", "../testing/scratch-postgres.ts"],
+  },
+  "app-address-status-is-saved-for-any-number-of-organizations": {
+    file: "apps/hosted/cloud/test/app-domain-records.test.ts",
+    rule: "Cloud saves the app address status of every organization in groups, and skips an organization that was removed in the meantime.",
+    whyNoSurface:
+      "A surface shows the status of one organization. The test saves the statuses of many in a real Postgres.",
+    imports: ["../src/implementation/app-domain-records.ts", "../testing/scratch-postgres.ts"],
+  },
+  "app-address-status-groups-are-saved-independently": {
+    file: "apps/hosted/cloud/test/app-domain-records.test.ts",
+    rule: "When one group of app address statuses is not saved, the groups before and after it are, the run reports it, and the next run saves the rest.",
+    whyNoSurface:
+      "No surface shows which statuses were saved together. The test reads them from a real Postgres.",
+    imports: ["../src/implementation/app-domain-records.ts", "../testing/scratch-postgres.ts"],
   },
   "sessions-and-events-connect-under-one-name": {
     file: "apps/hosted/cloud/test/database-connection-name.test.ts",
@@ -5130,6 +5144,20 @@ export const invariants = {
     whyNoSurface:
       "It takes access that outlasts an expired sign-in, which no surface can bring about. The test moves the stored times and asks the host's own check of the access.",
     imports: ["../../server/testing/sign-in-end.ts", "../testing/database-host.ts"],
+  },
+  "self-host-sign-in-cookies-belong-to-one-host": {
+    file: "apps/hosted/self-host/test/sign-in-cookies.test.ts",
+    rule: "On a self-host served over HTTPS, every cookie that signs a person in is host-only: its name starts with __Host-, it is Secure, its path is / and it names no domain. Over HTTP the cookies keep their plain names.",
+    whyNoSurface:
+      "A browser keeps cookie names and attributes to itself, and a page looks the same with either name.",
+    imports: ["../testing/database-host.ts"],
+  },
+  "self-host-sign-in-cookies-read-by-exact-name": {
+    file: "apps/hosted/self-host/test/sign-in-cookies.test.ts",
+    rule: "The self-host dashboard takes a sign-in only from a cookie with exactly the name it set. A cookie whose name differs in any character, including white space, counts as absent.",
+    whyNoSurface:
+      "Browsers send Executor's own cookies as Executor set them, so a signed-in page looks the same either way.",
+    imports: ["../testing/database-host.ts"],
   },
   "cloud-access-outlasts-an-expired-sign-in": {
     file: "apps/hosted/cloud/test/sign-in-end.test.ts",

@@ -612,7 +612,8 @@ export interface ToolSearchInput {
    * List every target's own first tools in name order instead of ranking all targets together;
    * `query`, `offset` and `limit` are then not read. The tools are outlines: a name and whether it
    * is read-only, with an empty description. The first `described` of each target also keep their
-   * input schema's property names and required list, with `true` for each property's schema.
+   * input schema's property names and required list, with `true` for each property's schema. A tool
+   * that takes `{ accountId, input }` keeps those of its first account's `input`, under `anyOf`.
    */
   readonly outline?: { readonly tools: number; readonly described: number } | undefined;
   /**

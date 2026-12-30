@@ -19,7 +19,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## Counts
 
 - features: 74
-- behaviors: 424
+- behaviors: 425
 - features on `local-web`: 35
 - features on `cloud-web`: 55
 - features on `self-host-web`: 49
@@ -2842,6 +2842,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `describe` works: describe returns the whole description and TypeScript signature of tools at exact paths. It shows the type encoded by JSON string inputs and the same router summaries as search.
 - behavior `describe` proof: The signature matches the Tools tab and preserves nested choices. Optional and defaulted strings can be omitted and accept a string when supplied.
 - behavior `describe` only on: `mcp`, `cli`
+- behavior `app-tool-inputs` works: When a connection gives each app its own tool, that tool names its operations' fields. For an app that takes an account on each call, it says where the account goes and lists the linked accounts.
+- behavior `app-tool-inputs` proof: A call built only from the listed tool runs without a refused attempt first.
+- behavior `app-tool-inputs` only on: `mcp`
 - behavior `describe-unknown-path` refuses: describe lists unknown paths as missing, with the closest paths.
 - behavior `describe-unknown-path` proof: No signature is returned for a missing path.
 - behavior `describe-unknown-path` only on: `mcp`, `cli`

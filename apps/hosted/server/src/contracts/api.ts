@@ -1,3 +1,4 @@
+import { sessionCookieName } from "./browser.ts";
 import { HostedAppAccounts } from "./app-accounts.ts";
 import { HostedResourceAccess } from "./resource-access.ts";
 import { HostedOAuthClients } from "./oauth-clients.ts";
@@ -130,7 +131,7 @@ export const hostedApiDocument = <Id extends string, Groups extends HttpApiGroup
         browserSession: {
           type: "apiKey",
           in: "cookie",
-          name: `${new URL(origin).protocol === "https:" ? "__Secure-" : ""}${cookiePrefix}.session_token`,
+          name: sessionCookieName(origin, cookiePrefix),
           description:
             "Browser-managed session. Sign in through this deployment; bearer credentials cannot call session-only endpoints.",
         },

@@ -39,6 +39,17 @@ export const accountLabels = (linked: McpAppAccounts) => [
   ),
 ];
 
+export const accountChoices = (linked: McpAppAccounts): ReadonlyArray<string> => {
+  const all = Object.entries(linked);
+  const many = all.filter(([, { cardinality }]) => cardinality === "many");
+  const slots = many.length > 0 ? many : all;
+  return slots.flatMap(([slot, requirement]) =>
+    used(requirement).map(
+      (account) => `${slots.length > 1 ? `${slot}: ` : ""}${describe(account)}`,
+    ),
+  );
+};
+
 export const accountSummary = (linked: McpAppAccounts) =>
   Object.entries(linked)
     .flatMap(([slot, requirement]) => {

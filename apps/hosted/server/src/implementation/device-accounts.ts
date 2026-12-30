@@ -1,4 +1,5 @@
 import { isolatedApps } from "./device-account-cookie.ts";
+import { isHostOnlyCookie } from "../contracts/browser.ts";
 import type { BetterAuthPlugin, GenericEndpointContext } from "@better-auth/core";
 import {
   APIError,
@@ -20,7 +21,7 @@ const Saved = Schema.fromJsonString(
 const Selection = Schema.Struct({ userId: Schema.NonEmptyString });
 const cookie = (ctx: GenericEndpointContext) =>
   ctx.context.createAuthCookie("device_accounts", {
-    path: "/api/auth",
+    path: isHostOnlyCookie(ctx.context.authCookies.sessionToken.name) ? "/" : "/api/auth",
     httpOnly: true,
     sameSite: "lax",
   });

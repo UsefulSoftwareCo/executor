@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A sign-in cookie on an HTTPS dashboard must carry the name that ties it to one host."
+}

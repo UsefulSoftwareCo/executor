@@ -1702,3 +1702,15 @@ index f649a9a..c0883cd 100644
              return yield* executeTool(name, tool, externalArgs);
          }),
      };
+diff --git a/package.json b/package.json
+index dda6f14..6e9ea86 100644
+--- a/package.json
++++ b/package.json
+@@ -4,6 +4,7 @@
+   "version": "0.0.0-dev-19272",
+   "description": "Effect-native confined code execution over schema-described tools",
+   "type": "module",
++  "sideEffects": false,
+   "license": "MIT",
+   "repository": {
+     "type": "git",

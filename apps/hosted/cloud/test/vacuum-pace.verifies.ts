@@ -6,7 +6,7 @@ export default {
   tests: {
     "sets-the-pace-and-keeps-one-set-by-hand": {
       title:
-        "a deploy slows the vacuum of the two large tables, and leaves a pace set by hand and every other table alone",
+        "a deploy slows the vacuum of the large tables, and leaves a pace set by hand and every other table alone",
       invariant: "large-tables-vacuum-at-a-set-pace",
     },
     "a-busy-table-is-left-for-the-next-deploy": {

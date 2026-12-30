@@ -13,17 +13,18 @@ import { OrganizationId } from "@executor-js/hosted-server/organization";
 import { selfHostAuth } from "../src/auth.ts";
 import { selfHostDatabaseSchema } from "../src/implementation/database-schema.ts";
 
-const origin = "http://localhost:4400";
-const settings = ConfigProvider.layer(
-  ConfigProvider.fromEnv({
-    env: {
-      BETTER_AUTH_URL: origin,
-      BETTER_AUTH_SECRET: "a-secret-only-this-test-uses-0123456789",
-    },
-  }),
-);
+const settingsAt = (origin: string) =>
+  ConfigProvider.layer(
+    ConfigProvider.fromEnv({
+      env: {
+        BETTER_AUTH_URL: origin,
+        BETTER_AUTH_SECRET: "a-secret-only-this-test-uses-0123456789",
+      },
+    }),
+  );
 
-export const databaseHost = Effect.gen(function* () {
+export const databaseHostAt = Effect.fnUntraced(function* (origin: string) {
+  const settings = settingsAt(origin);
   const pg = yield* Effect.acquireRelease(
     Effect.sync(() => new PGlite()),
     (live) => Effect.promise(() => live.close()),
@@ -38,6 +39,25 @@ export const databaseHost = Effect.gen(function* () {
   const query = <Row extends object>(statement: string, values: ReadonlyArray<unknown> = []) =>
     Effect.promise(() => pg.query<Row>(statement, [...values])).pipe(
       Effect.map((result) => result.rows),
+    );
+  const send = (request: Request) =>
+    auth.handler.pipe(
+      Effect.provideService(
+        HttpServerRequest.HttpServerRequest,
+        HttpServerRequest.fromWeb(request),
+      ),
+      Effect.orDie,
+      Effect.map((answered) => HttpServerResponse.toWeb(answered)),
+    );
+  const signedInAs = (headers: Headers) =>
+    Effect.flatMap(SessionAuthentication, ({ current }) => current(headers)).pipe(
+      Effect.provide(auth.identity),
+      Effect.provideService(
+        HttpServerRequest.HttpServerRequest,
+        HttpServerRequest.fromWeb(new Request(origin, { headers })),
+      ),
+      Effect.orDie,
+      Effect.map((principal) => principal?.name ?? null),
     );
   const browser = () => {
     const jar = new Map<string, string>();
@@ -55,14 +75,7 @@ export const databaseHost = Effect.gen(function* () {
             ? {}
             : { body: body instanceof URLSearchParams ? body : JSON.stringify(body) }),
         });
-        const answered = yield* auth.handler.pipe(
-          Effect.provideService(
-            HttpServerRequest.HttpServerRequest,
-            HttpServerRequest.fromWeb(request),
-          ),
-          Effect.orDie,
-        );
-        const response = HttpServerResponse.toWeb(answered);
+        const response = yield* send(request);
         for (const cookie of response.headers.getSetCookie()) {
           const [pair = ""] = cookie.split(";");
           const at = pair.indexOf("=");
@@ -144,6 +157,8 @@ export const databaseHost = Effect.gen(function* () {
   };
   return {
     origin,
+    send,
+    signedInAs,
     join,
     signInAgain,
     revokeConnections,
@@ -159,3 +174,5 @@ export const databaseHost = Effect.gen(function* () {
     reaches,
   };
 });
+
+export const databaseHost = databaseHostAt("http://localhost:4400");
