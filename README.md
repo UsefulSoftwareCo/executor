@@ -40,7 +40,7 @@ client.
    approval, or is blocked.
 4. **Point your agents at Executor** over MCP. They all share the same catalog.
 
-See [Concepts](https://executor.sh/docs/concepts/integrations) for the full model.
+See [Concepts](https://github.com/UsefulSoftwareCo/executor/blob/main/apps/docs/concepts/integrations.mdx) for the full model.
 
 ## Quick start
 
@@ -71,13 +71,13 @@ install it, connect over MCP, and get your first integration working end to end.
 
 Every form exposes the same functionality, just packaged differently.
 
-| Form                       | Best for                                                                                                                  | Docs                                                     |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| **Executor Cloud**         | The fastest start. Use it from many agents (including cloud agents like ChatGPT) with nothing running locally. Free tier. | [Cloud](https://executor.sh/docs/hosted/cloud)           |
-| **CLI**                    | A headless or server environment. Runs a local background service.                                                        | [CLI](https://executor.sh/docs/local/cli)                |
-| **Desktop app**            | A regular desktop (Mac, Windows, Linux). The same runtime, as a native app.                                               | [Desktop](https://executor.sh/docs/local/desktop)        |
-| **Self-host (Docker)**     | Your own infrastructure, full control.                                                                                    | [Docker](https://executor.sh/docs/hosted/docker)         |
-| **Self-host (Cloudflare)** | Deploy as a Cloudflare Worker.                                                                                            | [Cloudflare](https://executor.sh/docs/hosted/cloudflare) |
+| Form                       | Best for                                                                                                                  | Docs                                                                                                |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| **Executor Cloud**         | The fastest start. Use it from many agents (including cloud agents like ChatGPT) with nothing running locally. Free tier. | [Cloud](https://executor.sh/docs)                                                                   |
+| **CLI**                    | A headless or server environment. Runs a local background service.                                                        | [CLI](https://github.com/UsefulSoftwareCo/executor/blob/main/apps/docs/local/cli.mdx)               |
+| **Desktop app**            | A regular desktop (Mac, Windows, Linux). The same runtime, as a native app.                                               | [Desktop](https://github.com/UsefulSoftwareCo/executor/blob/main/apps/docs/local/desktop.mdx)       |
+| **Self-host (Docker)**     | Your own infrastructure, full control.                                                                                    | [Docker](https://github.com/UsefulSoftwareCo/executor/blob/main/apps/docs/hosted/docker.mdx)        |
+| **Self-host (Cloudflare)** | Deploy as a Cloudflare Worker.                                                                                            | [Cloudflare](https://github.com/UsefulSoftwareCo/executor/blob/main/apps/host-cloudflare/README.md) |
 
 ## Connect an agent over MCP
 
