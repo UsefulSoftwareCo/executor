@@ -19,6 +19,7 @@ import { DurableClock } from "effect/workflow";
 import { type CallerIdentity, IDENTITY_HEADER } from "../contract.ts";
 import * as Files from "../internal/files.ts";
 import { Host } from "../internal/host.ts";
+import { answeredWithResponse } from "../internal/route-answer.ts";
 import { standInCapabilities } from "../internal/stand-in-host.ts";
 import { sqlMigrationByStatement } from "../migrations.ts";
 import * as Settings from "../Settings.ts";
@@ -180,7 +181,7 @@ export const make = (
         Effect.provide(context),
       ) as Effect.Effect<void, unknown>;
     const handler = HttpEffect.toWebHandlerWith(context)(
-      Context.get(context, HttpRouter.HttpRouter).asHttpEffect() as never,
+      answeredWithResponse(Context.get(context, HttpRouter.HttpRouter).asHttpEffect()) as never,
     ) as (request: Request) => Promise<Response>;
     const session: CallerIdentity = {
       user: { id: config.session.id, name: config.session.name, email: config.session.email },

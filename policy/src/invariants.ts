@@ -4385,6 +4385,20 @@ export const invariants = {
       "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test reads through the functions every host's Executor serves, over a store of kept versions.",
     imports: ["../testing/kept-source.ts"],
   },
+  "apps-host-names-a-response-nobody-ran": {
+    file: "packages/apps-host/test/unrun-responses.test.ts",
+    rule: "A deploy of a new-format app warns when a generator in its server code returns HttpServerResponse.json, file or fileWeb without yield*, which gives back an Effect instead of a response. It names the file, the line and the line to write, and says nothing about functions inside the generator, comments, strings, tests and pages.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test reads the files with the function every host's deploy uses.",
+    imports: ["../src/node/unrun-responses.ts"],
+  },
+  "apps-host-limits-the-unrun-response-check": {
+    file: "packages/apps-host/test/unrun-responses.test.ts",
+    rule: "A deploy names the first five places that return a response nobody ran and counts the rest. It reads at most 200 returns, and nothing when the server code has more than 1,000,000 characters, so its time and memory on a server that others share stay small whatever an app contains.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test reads the messages of the function every host's deploy uses.",
+    imports: ["../src/node/unrun-responses.ts"],
+  },
   "apps-host-builds-deployed-app-pins": {
     file: "packages/apps-host/test/released-app-pins.test.ts",
     rule: "The apps release the host ships to its builder satisfies the apps pin every deployed new-format app carries (2.0.0-next.4, exact or as a caret or tilde range), and its Effect peer range admits the Effect those apps install (4.1.6), so an author who edits and redeploys such an app does not have to change its pins first.",

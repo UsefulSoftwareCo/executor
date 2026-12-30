@@ -76,6 +76,7 @@ import {
 import { unknownMigrationsMessage, type RecordsHealth } from "../contracts/host-api.ts";
 import { memberListText, storedToolOf } from "./member-list.ts";
 import { scheduledJobWarnings, type DeployWarning } from "./job-cadence.ts";
+import { unrunResponses } from "./unrun-responses.ts";
 export type { DeployWarning } from "./job-cadence.ts";
 import {
   forgetApp,
@@ -1809,6 +1810,10 @@ export const makeControlPlane = (options: {
           ...(notBuilt === undefined
             ? []
             : [{ code: "PageNotBuilt" as const, message: notBuilt.message }]),
+          ...unrunResponses(source).map((message) => ({
+            code: "ResponseNotRun" as const,
+            message,
+          })),
           ...buildWarnings.map((message) => ({ code: "PreviewNotBuilt" as const, message })),
           ...(page?._tag === "Success" &&
           page.success !== undefined &&

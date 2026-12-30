@@ -46,6 +46,7 @@ import {
 } from "effect";
 import * as Digest from "effect/crypto/Digest";
 import * as CatalogStore from "./internal/catalog-store.ts";
+import { answeredWithResponse } from "./internal/route-answer.ts";
 import * as Defects from "./internal/defects.ts";
 import * as PublicRoutes from "./internal/public-routes.ts";
 import {
@@ -528,7 +529,7 @@ const describeApp = async (appLayer: AppLayer, build: AppBuild): Promise<AppDesc
     }
     const context = exit.value as Context.Context<HttpRouter.HttpRouter>;
     const handler = HttpEffect.toWebHandlerWith(context)(
-      Context.get(context, HttpRouter.HttpRouter).asHttpEffect() as never,
+      answeredWithResponse(Context.get(context, HttpRouter.HttpRouter).asHttpEffect()) as never,
     ) as (request: Request) => Promise<Response>;
     const discovered = await discoverMcp(handler, mcpPath).then(
       (found) => ({ found }),
@@ -1118,7 +1119,7 @@ class Invocation {
     const context = exit.value as Context.Context<HttpRouter.HttpRouter>;
     const router = Context.get(context, HttpRouter.HttpRouter);
     const handler = HttpEffect.toWebHandlerWith(context)(
-      Effect.interruptible(router.asHttpEffect()) as never,
+      Effect.interruptible(answeredWithResponse(router.asHttpEffect())) as never,
     ) as (request: Request, context?: Context.Context<never>) => Promise<Response>;
     if (runner) {
       try {

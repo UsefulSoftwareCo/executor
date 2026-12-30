@@ -7,6 +7,7 @@ export interface DeployWarning {
     | "PageNotBuilt"
     | "PageBuildWarning"
     | "PreviewNotBuilt"
+    | "ResponseNotRun"
     | "PageFilesNotPublic"
     | "UnknownMigrations"
     | "PartUnavailable"

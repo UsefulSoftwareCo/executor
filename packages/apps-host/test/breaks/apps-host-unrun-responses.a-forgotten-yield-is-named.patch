@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/unrun-responses.ts b/packages/apps-host/src/node/unrun-responses.ts
+--- a/packages/apps-host/src/node/unrun-responses.ts
++++ b/packages/apps-host/src/node/unrun-responses.ts
+@@ -38,7 +38,7 @@
+     else if (code[index] === "{" && closed > 0) closed -= 1;
+     else if (code[index] === "{") {
+       const scope = scopeOf(code.slice(Math.max(0, index - headCharacters), index).trimEnd());
+-      if (scope !== "block" || (levels += 1) > levelsBack) return scope === "generator";
++      if (scope === "generator" || (levels += 1) > levelsBack) return scope === "generator";
+     }
+   }
+   return false;
