@@ -6193,6 +6193,20 @@ export const invariants = {
       "fumadb-effect/pglite",
     ],
   },
+  "search-index-renews-in-one-statement": {
+    file: "packages/sdk/test/search-index-writes.test.ts",
+    rule: "Writing a tool list to the search index sends one statement when the index already holds the same tools for it, also when that write retires an older list of the same accounts or brings back a retired one. A list with other tools, and removing lists retired past the retention, take a transaction.",
+    whyNoSurface:
+      "The answer is the same either way. A transaction of several statements shows only as a database connection that stays taken while its client is busy, so the test counts the statements.",
+    imports: ["../testing/search-index-writes.ts"],
+  },
+  "search-index-keeps-the-newest-list": {
+    file: "packages/sdk/test/search-index-writes.test.ts",
+    rule: "After any order of writes each tool list in the search index holds the tools of its newest write, older lists of the same app and accounts are marked retired, and a write removes the lists retired longer than the retention together with their tools.",
+    whyNoSurface:
+      "Hosts write the index in the background and search keeps answering from the lists they name. A list that is wrongly kept or removed shows only as storage, or as a slower search that lists the app again.",
+    imports: ["../testing/search-index-writes.ts"],
+  },
   "tool-search-reads-only-its-own-listings": {
     file: "packages/sdk/test/ranked-search.test.ts",
     rule: "A tool search reads the tools of the listings it was given and no others. It reads no entry of the word index, which holds the words of every owner's tools, however many of them hold the searched word.",
