@@ -119,7 +119,94 @@ const sent = (alternatives: ReadonlyArray<ReadonlyArray<Scheme>>, method: Method
     return { authorization: request.get("authorization"), key: request.get("x-key") };
   });
 
+const spellings = {
+  bearer: ["bearer", "Bearer", "BEARER"],
+  basic: ["basic", "Basic", "BASIC"],
+} as const;
+
+const expectedAuthorization = { bearer: "Bearer secret", basic: `Basic ${btoa("user:secret")}` };
+
+const sentForHttpScheme = (kind: keyof typeof spellings, spelling: string) =>
+  Effect.gen(function* () {
+    const compiled = yield* compileOpenApiDocument(
+      { name: "HTTP scheme" },
+      {
+        openapi: "3.0.3",
+        info: { title: "HTTP scheme", version: "1" },
+        servers: [{ url: "https://api.example.test" }],
+        components: { securitySchemes: { auth: { type: "http", scheme: spelling } } },
+        security: [{ auth: [] }],
+        paths: {
+          "/whoami": {
+            get: {
+              operationId: "whoami",
+              responses: {
+                "200": {
+                  description: "The caller",
+                  content: { "application/json": { schema: { type: "object" } } },
+                },
+              },
+            },
+          },
+        },
+      },
+    ).pipe(
+      Effect.mapError(
+        (error) =>
+          new Violation({ message: `scheme ${spelling} did not import: ${String(error)}` }),
+      ),
+    );
+    const headers: Array<Headers> = [];
+    const fetch: typeof globalThis.fetch = (input, init) => {
+      headers.push(new Request(input, init).headers);
+      return Promise.resolve(Response.json({ ok: true }));
+    };
+    const tools = yield* openapiToolsEffect({
+      operations: compiled.operations,
+      definitions: compiled.definitions,
+      methods: compiled.methods,
+      oauth: [],
+      account: {
+        method: Object.keys(compiled.methods)[0] ?? "",
+        fields: kind === "bearer" ? { token: "secret" } : { username: "user", password: "secret" },
+      },
+      fetch,
+    });
+    const tool = Object.values(tools)[0];
+    if (tool === undefined)
+      return yield* new Violation({ message: `scheme ${spelling} left the operation out` });
+    yield* tool.run(undefined, {});
+    return headers[0]?.get("authorization");
+  });
+
 tests(declarations, {
+  "http-scheme-any-case": property(
+    {
+      scheme: choose(
+        (["bearer", "basic"] as const).flatMap((kind) =>
+          spellings[kind].map((spelling) => ({ kind, spelling })),
+        ),
+      ),
+    },
+    ({ scheme: { kind, spelling } }) =>
+      Effect.gen(function* () {
+        const actual = yield* sentForHttpScheme(kind, spelling);
+        if (actual !== expectedAuthorization[kind])
+          return yield* new Violation({
+            message: `scheme ${spelling} sent ${String(actual)}, not ${expectedAuthorization[kind]}`,
+          });
+      }),
+    {
+      seed,
+      runs: 30,
+      regressions: {
+        "Bearer as the IANA registry spells it": {
+          scheme: { kind: "bearer", spelling: "Bearer" },
+        },
+        "Basic as the IANA registry spells it": { scheme: { kind: "basic", spelling: "Basic" } },
+      },
+    },
+  ),
   "account-credential-over-empty-alternative": property(
     {
       alternatives: securityWithEmptyAlternative,

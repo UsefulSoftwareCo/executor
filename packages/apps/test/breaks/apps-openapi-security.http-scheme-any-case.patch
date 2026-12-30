@@ -1,0 +1,13 @@
+diff --git a/packages/apps/src/implementation/openapi-compile.ts b/packages/apps/src/implementation/openapi-compile.ts
+index f60afcb4..0019eedd 100644
+--- a/packages/apps/src/implementation/openapi-compile.ts
++++ b/packages/apps/src/implementation/openapi-compile.ts
+@@ -532,7 +532,7 @@ export const compileOpenApiDocument = (
+       for (const [name, source] of Object.entries(schemes)) {
+         const scheme = document.resolve(source);
+         // HTTP authentication scheme names are case-insensitive (RFC 9110 11.1).
+-        const http = scheme.type === "http" ? String(scheme.scheme).toLowerCase() : undefined;
++        const http = scheme.type === "http" ? String(scheme.scheme) : undefined;
+         if (
+           http === "bearer" ||
+           (scheme.type === "apiKey" &&

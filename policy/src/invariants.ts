@@ -350,6 +350,13 @@ export const invariants = {
       "An API can ignore Accept and return the same data either way. The test observes the header sent to the API, including a request for a policy file with HuJSON comments.",
     imports: ["../src/contracts/openapi.ts", "../src/implementation/openapi-request.ts"],
   },
+  "openapi-http-scheme-any-case": {
+    file: "packages/apps/test/openapi-security.test.ts",
+    rule: "OpenAPI compilation matches the bearer and basic HTTP authentication schemes without regard to case, and a call with a linked account sends that scheme's Authorization header.",
+    whyNoSurface:
+      "The spelling comes from the provider's document. The test compiles each spelling and reads the header the tool sends.",
+    imports: ["../src/implementation/openapi-compile.ts", "../src/implementation/openapi.ts"],
+  },
   "openapi-account-credential-over-empty-alternative": {
     file: "packages/apps/test/openapi-security.test.ts",
     rule: "When an OpenAPI operation allows anonymous access, a linked account supplies credentials for the first nonempty security alternative it fully satisfies. If none matches, the call is anonymous.",
