@@ -923,7 +923,7 @@ Each step of `bun run check` and each custom lint rule, with the check test that
 - `release-images`: shown failing by `ci-release-images.digests-pass`, `ci-release-images.tag-only-base-named`
 - `remote-upload`: shown failing by `ci-remote-upload-check.pinned-path-passes`, `ci-remote-upload-check.secret-like-name-refused`, `ci-remote-upload-check.stale-pin-refused`
 - `search-targets`: not shown failing yet: it reads the product's source by fixed path, so a violating input is a product module outside the app host giving search an explicit target; it came with Apps V2 from main without a check test
-- `skill-texts`: shown failing by `ci-check-steps.skill-over-line-limit`
+- `skill-texts`: shown failing by `ci-check-steps.skill-header-unreadable`, `ci-check-steps.skill-over-line-limit`
 - `surface-snapshots`: not shown failing yet: it boots Local and self-host and migrates Cloud to render what the code serves, so one run takes about a minute; a test of it needs the renderer split from the snapshot comparison
 - `test-policy`: shown failing by `ci-check-steps.test-without-declarations`
 - `test-policy/declares-what-it-verifies`: shown failing by `ci-lint-rules.declares-what-it-verifies`

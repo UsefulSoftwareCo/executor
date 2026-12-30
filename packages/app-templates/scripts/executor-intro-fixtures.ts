@@ -5,7 +5,8 @@ export type Fixture = {
   readonly files: Readonly<Record<string, FixtureFile>>;
 } & ({ readonly published: ReadonlyArray<string> } | { readonly refused: string });
 
-const skill = (body: string) => `---\nname: guide\ndescription: A fixture skill.\n---\n\n${body}\n`;
+const skill = (body: string, name = "app-authoring") =>
+  `---\nname: ${name}\ndescription: A fixture skill.\n---\n\n${body}\n`;
 
 const linking = (name: string, body: string, outcome: { readonly refused: string } | "published") =>
   ({
@@ -14,7 +15,7 @@ const linking = (name: string, body: string, outcome: { readonly refused: string
       "skills/app-authoring/SKILL.md": skill(body),
       "skills/app-authoring/storage.md": "Storage.",
       "skills/app-authoring/upgrades/guide.md": "An upgrade guide.",
-      "skills/code-mode/SKILL.md": skill("Code mode."),
+      "skills/code-mode/SKILL.md": skill("Code mode.", "code-mode"),
     },
     ...(outcome === "published"
       ? {
@@ -109,13 +110,29 @@ export const fixtures: ReadonlyArray<Fixture> = [
   },
   {
     name: "file at the size limit",
-    files: { "skills/app-authoring/SKILL.md": { bytes: 256 * 1024 } },
-    published: ["skills/app-authoring/SKILL.md"],
+    files: {
+      "skills/app-authoring/SKILL.md": skill("Guide."),
+      "skills/app-authoring/storage.md": { bytes: 256 * 1024 },
+    },
+    published: ["skills/app-authoring/SKILL.md", "skills/app-authoring/storage.md"],
   },
   {
     name: "file over the size limit",
     files: { "skills/app-authoring/SKILL.md": { bytes: 256 * 1024 + 1 } },
     refused: "app-authoring/SKILL.md is 262145 bytes; each file may be at most 262144",
+  },
+  {
+    name: "header that is not YAML",
+    files: {
+      "skills/app-authoring/SKILL.md":
+        "---\nname: app-authoring\ndescription: Write an app: tools and a page.\n---\n\nGuide.\n",
+    },
+    refused: "skills/app-authoring/SKILL.md",
+  },
+  {
+    name: "header that names another skill",
+    files: { "skills/code-mode/SKILL.md": skill("Guide.") },
+    refused: "skills/code-mode/SKILL.md",
   },
   {
     name: "too many files",

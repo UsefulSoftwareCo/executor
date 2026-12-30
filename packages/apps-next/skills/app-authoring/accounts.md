@@ -6,24 +6,25 @@ account it uses is always said in the code.
 
 ## What only a person can do
 
-Two steps are a person's, on the app's page in Executor, and no tool or CLI
-command does them: an agent can't, by design.
+Two steps are a person's: no tool takes a setting's value or a credential, by
+design.
 
 - **Setting a setting's value:** the app's Settings shows each declared
   setting as a field. Only someone who manages the app sets them.
-- **Linking an account,** an OAuth sign-in or an API key pasted in: the app's
-  Accounts lists each declared account with a Link button. Each member links
-  their own `user` accounts; an admin links `app` accounts.
+- **Linking an account,** an OAuth sign-in or an API key pasted in. Each member
+  links their own `user` accounts; an admin links `app` accounts.
 
-So hand these over: tell the person which setting or account, and give them
-the app's address in Executor. A call that needs one answers with it. A
+So hand these over with a link. A call that needs one answers with it: a
 missing setting names the settings page, and an unlinked account fails with
-`NotLinked` naming the page ("Link it at http://…/org/<org>/apps/<app>"). The
-dashboard's routes don't take an API key, so an agent can't do these steps
-from the terminal either. Today's-format account tools don't serve these apps:
-`appAccounts.userList`, `userConnect`, `appConnect` and the rest answer
-`NewFormatAppAccounts`. The app's own Accounts page shows its accounts. There's no way yet for an
-owner to see from a tool which members have linked theirs.
+`NotLinked` naming the page ("Link it at http://…/org/<org>/apps/<app>").
+You can also ask for an account's link before anything fails:
+`tools.executor.appAccounts.userConnect({ path: { app, requirement: "gmail" },
+body: {} })`, with the name it is declared under, answers a page where the
+person links their own; it works for 30 minutes. On a hosted Executor `path` also
+takes the `organization`. `appConnect` does the same for
+an `app` account, and `userList` and `appList` give the ones already linked.
+There's no way yet for an owner to see from a tool which members have linked
+theirs.
 
 **What an agent sees before a member links.** Until a member has linked a `user`
 account, the tools of every part whose `http` reads it (Remote MCP, OpenAPI,
@@ -49,6 +50,12 @@ admin, for everyone. A provider comes from `apps/providers/*` (`google` has
 Gmail and Google Calendar, and there are `github`, `slack`, `openai` and
 `anthropic`) or is made with `Provider.oauth2` or `Provider.apiKey`. Settings are
 declared beside them, so Executor can ask a person for them on the app's page.
+
+**`hosts` lists every host the account's `http` may call.** Each is an exact
+name (`api.example.com`), a name with its port when the address has one
+(`127.0.0.1:4000`: without the port it doesn't match), or `*.example.com` for
+one level of subdomain. A request to any other host fails before it is sent;
+the call's trace names the host (deploy.md, "Finding out why something failed").
 
 <!-- sample: samples/accounts.ts#declare -->
 

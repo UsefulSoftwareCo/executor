@@ -244,7 +244,7 @@ tests(declarations, {
   "skill-over-line-limit": fails(
     "skill-texts",
     {
-      links: ["packages/app-templates/scripts"],
+      links: ["packages/app-templates/scripts", "packages/apps-next/skills"],
       copies: ["packages/app-templates/executor"],
       edits: {
         "packages/app-templates/executor/skills/executor/SKILL.md": (text) =>
@@ -253,6 +253,18 @@ tests(declarations, {
     },
     "skills/executor/SKILL.md has",
     "over its limit of 48",
+  ),
+  "skill-header-unreadable": fails(
+    "skill-texts",
+    {
+      links: ["packages/app-templates/scripts", "packages/app-templates/executor"],
+      copies: ["packages/apps-next/skills"],
+      edits: {
+        "packages/apps-next/skills/app-authoring/SKILL.md": (text) =>
+          text.replace(/^description: "(.*)"$/mu, "description: $1"),
+      },
+    },
+    "skills/app-authoring/SKILL.md",
   ),
   "test-without-declarations": fails(
     "test-policy",
