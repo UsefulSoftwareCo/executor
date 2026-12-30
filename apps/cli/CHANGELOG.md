@@ -1,5 +1,11 @@
 # executor
 
+## 1.6.13
+
+### Patch Changes
+
+- Security fixes. Please update.
+
 ## 1.6.12
 
 ### Patch Changes

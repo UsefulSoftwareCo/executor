@@ -20,6 +20,7 @@ const config: Configuration = {
     hardenedRuntime: false,
     gatekeeperAssess: false,
     notarize: false,
+    forceCodeSigning: false,
     identity: null,
     // `dir` = the unpacked .app (the real bundle electron-builder assembles,
     // with extraResources), without the slow DMG/zip wrap. _electron launches
@@ -32,10 +33,6 @@ const config: Configuration = {
   },
   linux: {
     ...base.linux,
-    // Pin a clean executable name — electron-builder otherwise derives it from
-    // the scoped package name (`@executor-jsdesktop`), which the e2e globalsetup
-    // would have to special-case.
-    executableName: "executor-desktop",
     target: ["dir"],
   },
   // The release config publishes to GitHub; an e2e build must never try to.

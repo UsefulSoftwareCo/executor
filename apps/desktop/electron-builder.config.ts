@@ -32,11 +32,13 @@ const config: Configuration = {
     // electron-builder reads CSC_LINK / CSC_KEY_PASSWORD for the signing
     // identity and APPLE_API_KEY / APPLE_API_KEY_ID / APPLE_API_ISSUER
     // (set in publish-desktop.yml from repo secrets) to upload to Apple
-    // for notarization. Locally, with none of those env vars set,
-    // electron-builder skips signing and produces an unsigned build.
+    // for notarization. Without them the build fails; for an unsigned local
+    // build use electron-builder.e2e.config.ts.
     entitlements: "build/entitlements.mac.plist",
     entitlementsInherit: "build/entitlements.mac.plist",
     notarize: true,
+    // Fail instead of shipping an unsigned app. The e2e config turns this off.
+    forceCodeSigning: true,
     extendInfo: {
       // Shown in the macOS Automation consent prompt. Required alongside the
       // apple-events entitlement in entitlements.mac.plist: without the
@@ -81,7 +83,11 @@ const config: Configuration = {
   },
   linux: {
     category: "Development",
-    target: ["AppImage", "deb", "rpm"],
+    // The default comes from the package name, `@executor-jsdesktop`, which
+    // electron-builder now refuses: v1.6.9 to v1.6.11 shipped without a Linux app.
+    executableName: "executor-desktop",
+    // deb and rpm also need a maintainer and have never shipped.
+    target: ["AppImage"],
   },
   publish: {
     provider: "github",
