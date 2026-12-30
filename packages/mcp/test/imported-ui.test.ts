@@ -78,20 +78,24 @@ const fakeBackend = (
   accounts: ReadonlyArray<string>,
   calls: Array<Call>,
   otherLoads: Effect.Effect<void>,
+  listedAccounts: () => ReadonlyArray<string>,
 ): McpBackend<Error> => {
   const unused = Effect.die("not used by these tests");
   const ui = { ui: { resourceUri: page }, "openai/outputTemplate": page };
-  const tools: Readonly<Record<string, ReadonlyArray<AppTool>>> = {
+  const tools = (
+    accounts: ReadonlyArray<string>,
+  ): Readonly<Record<string, ReadonlyArray<AppTool>>> => ({
     app_boards: [
       tool("boards", "show_board", accounts, ui),
       tool("boards", "move_card", accounts, { ui: { resourceUri: page, visibility: ["app"] } }),
       tool("boards", "plain_tool", accounts),
       tool("boards", "shared_view", accounts, ui),
+      tool("boards", "open", accounts, ui),
       tool("boards", "search", accounts, ui),
     ],
-    app_other: [tool("other", "shared_view", accounts, ui)],
-    app_plain: [tool("plain", "unrelated", accounts)],
-  };
+    app_other: [tool("other", "shared_view", accounts, ui), tool("other", "open", accounts)],
+    app_plain: [tool("plain", "unrelated", accounts), tool("plain", "show_board", accounts)],
+  });
   return {
     listSkills: () => unused,
     bundleSkills: () => unused,
@@ -109,7 +113,7 @@ const fakeBackend = (
       Effect.as(app === "app_other" ? otherLoads : Effect.void, {
         version,
         accounts: selected ?? { app: {} },
-        items: tools[app] ?? [],
+        items: tools(listedAccounts())[app] ?? [],
         routers: [],
       }),
     searchableTools: () => unused,
@@ -180,11 +184,12 @@ const server = (
   mode: ElicitationMode = "model",
   otherLoads: Effect.Effect<void> = Effect.void,
   unlistedUiApps?: ReadonlyArray<string>,
+  listedAccounts: () => ReadonlyArray<string> = () => accounts,
 ) =>
   Effect.gen(function* () {
     const calls: Array<Call> = [];
     const host = yield* makeMcp({
-      backend: fakeBackend(accounts, calls, otherLoads),
+      backend: fakeBackend(accounts, calls, otherLoads, listedAccounts),
       caller: Effect.map(Caller, (caller) => caller),
       mode: Effect.succeed(mode),
       instructions: "Test.",
@@ -340,6 +345,9 @@ tests(declarations, {
         const other = "ui://boards/ui%3A%2F%2Ffixture%2Fsecret.html";
         expect((yield* host.read(other))["error"]).toBeDefined();
         expect(calls).toHaveLength(read);
+        // Two apps with UI tools have `open`, and Executor cannot tell whose view calls it.
+        yield* host.call("open", {});
+        expect(calls).toHaveLength(read);
       }),
     { runs: 4 },
   ),
@@ -367,6 +375,33 @@ tests(declarations, {
           { app, tool: "plain_tool", input: { accountId: chosen, input: {} } },
           { app, tool: "resources/read", input: { accountId: chosen, input: { uri: page } } },
           { app, tool: "plain_tool", input: { accountId: "acc_a", input: {} } },
+        ]);
+      }),
+    { runs: 4 },
+  ),
+  "unavailable-account-is-refused": property(
+    { named: Schema.Boolean },
+    ({ named }) =>
+      Effect.gen(function* () {
+        let listed: ReadonlyArray<string> = ["acc_a", "acc_b"];
+        const { calls, connect } = yield* server(
+          ["acc_a", "acc_b"],
+          "model",
+          Effect.void,
+          [],
+          () => listed,
+        );
+        const host = yield* connect("reader", { capabilities: { extensions: extension } });
+        yield* host.call("show_board", { executorAccount: "acc_b" });
+        listed = ["acc_a"];
+        const opened = calls.length;
+        const refused = yield* host.call("plain_tool", named ? { executorAccount: "acc_b" } : {});
+        expect(refused["result"]).toMatchObject({ isError: true });
+        expect((yield* host.read(boardsPage))["error"]).toBeDefined();
+        expect(calls).toHaveLength(opened);
+        yield* host.call("plain_tool", { executorAccount: "acc_a" });
+        expect(calls.slice(opened)).toEqual([
+          { app: "app_boards", tool: "plain_tool", input: { accountId: "acc_a", input: {} } },
         ]);
       }),
     { runs: 4 },
@@ -401,7 +436,7 @@ tests(declarations, {
           const listing = yield* clock.fork(host.listing(clock));
           yield* clock.advance(30_000);
           if (answers) yield* Deferred.succeed(gate, undefined);
-          else yield* clock.advance(30_000);
+          else yield* clock.advance(20_000);
           const answer = yield* Fiber.join(listing);
           const names = list(record(answer["result"])["tools"]).map(
             (entry) => record(entry)["name"],

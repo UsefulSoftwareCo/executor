@@ -14,6 +14,11 @@ export default {
         "a call uses the account it names, and the view's later calls and page reads without one use that account, never another caller's choice",
       invariant: "mcp-imported-ui-account",
     },
+    "unavailable-account-is-refused": {
+      title:
+        "a call or page read whose account cannot use the app now is refused, and runs with another account only when the call names it",
+      invariant: "mcp-imported-ui-account-refused",
+    },
     "approval-never-skipped": {
       title:
         "a UI tool that needs approval asks a client that can show the request and is refused, not run, for one that cannot",
@@ -21,7 +26,7 @@ export default {
     },
     "slow-app-never-shortens-list": {
       title:
-        "a tool list waits up to a minute for a slow app, then answers with an error, and never leaves that app's UI tools out",
+        "a tool list waits up to 50 seconds for an app that is still listing its tools, then answers with an error instead of a list without them",
       invariant: "mcp-imported-ui-complete",
     },
     "unlisted-app-stays-callable": {

@@ -48,7 +48,8 @@ type McpToolSummary = typeof McpToolSummary.Type;
 /** The `ui://` resource a tool names in `_meta.ui`, or in the deprecated flat `ui/resourceUri`. */
 const uiResourceOf = (tool: McpToolMetadata) => {
   const ui = tool._meta?.ui;
-  const uri = Schema.is(JsonObject)(ui) ? ui.resourceUri : tool._meta?.["ui/resourceUri"];
+  const nested = Schema.is(JsonObject)(ui) ? ui.resourceUri : undefined;
+  const uri = typeof nested === "string" ? nested : tool._meta?.["ui/resourceUri"];
   return typeof uri === "string" && uri.startsWith("ui://") ? uri : undefined;
 };
 

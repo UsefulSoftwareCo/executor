@@ -259,6 +259,13 @@ export const invariants = {
       "A journey cannot see which account a page read without one reached the server with.",
     imports: ["../src/index.ts", "@executor-js/sdk/core"],
   },
+  "mcp-imported-ui-account-refused": {
+    file: "packages/mcp/test/imported-ui.test.ts",
+    rule: "A UI call or page read never runs with another account because the one it names, or the one its view was opened with, is linked but unavailable.",
+    whyNoSurface:
+      "A journey cannot make one linked account's tools fail to load between two calls of a view.",
+    imports: ["../src/index.ts", "@executor-js/sdk/core"],
+  },
   "mcp-imported-ui-approval": {
     file: "packages/mcp/test/imported-ui.test.ts",
     rule: "A UI tool that needs approval runs only after the user's answer, in every approval mode.",
@@ -268,7 +275,7 @@ export const invariants = {
   },
   "mcp-imported-ui-complete": {
     file: "packages/mcp/test/imported-ui.test.ts",
-    rule: "A tool list for an MCP Apps client holds every loadable app's UI tools or is an error, because a client keeps the list for its whole session.",
+    rule: "A tool list for an MCP Apps client waits for apps that are still listing their tools, or is an error, because a client keeps the list for its whole session.",
     whyNoSurface: "A journey cannot hold one app's tools back for longer than an app may take.",
     imports: ["../src/index.ts", "@executor-js/sdk/core"],
   },

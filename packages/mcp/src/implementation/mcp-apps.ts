@@ -14,7 +14,8 @@ import { nativePageUri, pageOf } from "./native-apps.ts";
 import { executeNative } from "./native-elicitation.ts";
 import { builtinToolNames } from "./tool-surface.ts";
 
-const uiListingMillis = 60_000;
+// external: the MCP TypeScript SDK gives up on a request after 60 s, and then never sees the error.
+const uiListingMillis = 50_000;
 
 // external: an MCP client keeps the list it gets for its whole session, so a short list must not look complete.
 const unlisted = new McpSchema.InternalError({
@@ -40,9 +41,10 @@ const uiOf = (meta: JsonRecord | undefined) => {
 
 const binding = (entry: Entry) => {
   const schema = entry.tool.inputSchema;
-  const held = new Set<string>(
-    Object.values(discoveryAccounts(entry.target.linked)?.user ?? {}).flatMap((ids) => ids),
+  const slots: ReadonlyArray<ReadonlyArray<string>> = Object.values(
+    discoveryAccounts(entry.target.linked)?.user ?? {},
   );
+  const held = new Set(slots.flat());
   const branches = Array.isArray(schema.anyOf) ? schema.anyOf.filter(isRecord) : [];
   const accounts = branches.flatMap((branch) => {
     const properties = isRecord(branch.properties) ? branch.properties : undefined;
@@ -55,7 +57,8 @@ const binding = (entry: Entry) => {
     ];
     return ids.filter((id) => held.has(id)).map((id) => ({ id, input: properties?.input }));
   });
-  if (accounts.length === 0) return { accountIds: [], inputSchema: schema };
+  if (accounts.length === 0)
+    return { accountIds: [], linkedIds: [], choosesAccount: false, inputSchema: schema };
   const [first] = accounts;
   if (branches.length > 1 || first === undefined || !isRecord(first.input)) return undefined;
   const input = Schema.decodeUnknownOption(Schema.fromJsonString(JsonRecord))(
@@ -66,13 +69,17 @@ const binding = (entry: Entry) => {
   const own = input.value.$defs;
   const accountIds = accounts.map(({ id }) => id);
   const properties = isRecord(input.value.properties) ? input.value.properties : {};
-  if (accountIds.length > 1 && Object.hasOwn(properties, accountChoice)) return undefined;
+  const linkedIds = slots.filter((ids) => ids.some((id) => accountIds.includes(id))).flat();
+  const choosesAccount = !Object.hasOwn(properties, accountChoice);
+  if (linkedIds.length > 1 && !choosesAccount) return undefined;
   return {
     accountIds,
+    linkedIds,
+    choosesAccount,
     inputSchema: {
       type: "object",
       ...input.value,
-      ...(accountIds.length > 1
+      ...(linkedIds.length > 1
         ? {
             properties: {
               ...properties,
@@ -93,30 +100,39 @@ const accountChoice = "executorAccount";
 const lastAccounts = new Map<string, string>();
 const lastAccountsLimit = 10_000;
 
+/** Never replaces an account that was named, or that a view was opened with, by another one. */
 const chooseAccount = (caller: string, tool: UiTool, requested: unknown) => {
+  const [first] = tool.accountIds;
+  if (first === undefined) return { accountId: undefined };
   const key = JSON.stringify([caller, tool.entry.target.id]);
   const remembered = lastAccounts.get(key);
-  const chosen =
-    typeof requested === "string" && tool.accountIds.includes(requested)
-      ? requested
-      : remembered !== undefined && tool.accountIds.includes(remembered)
-        ? remembered
-        : tool.accountIds[0];
-  if (chosen !== undefined && tool.accountIds.length > 1) {
+  const wanted =
+    requested ??
+    (remembered !== undefined && tool.linkedIds.includes(remembered) ? remembered : first);
+  if (typeof wanted !== "string" || !tool.accountIds.includes(wanted)) return undefined;
+  if (tool.linkedIds.length > 1) {
     lastAccounts.delete(key);
     if (lastAccounts.size >= lastAccountsLimit) {
       const [oldest] = lastAccounts.keys();
       if (oldest !== undefined) lastAccounts.delete(oldest);
     }
-    lastAccounts.set(key, chosen);
+    lastAccounts.set(key, wanted);
   }
-  return chosen;
+  return { accountId: wanted };
 };
+
+const accountUnavailable = (tool: UiTool) =>
+  `The account for this call cannot use '${tool.name}' now. To use another account, call it with ${accountChoice} set to one of: ${tool.accountIds.join(", ")}.`;
 
 interface UiTool {
   readonly entry: Entry;
   readonly name: string;
+  /** The linked accounts whose listing has this tool. */
   readonly accountIds: ReadonlyArray<string>;
+  /** Every linked account the choice is made from, including any whose listing failed. */
+  readonly linkedIds: ReadonlyArray<string>;
+  /** `executorAccount` is Executor's argument here, not one of the tool's own. */
+  readonly choosesAccount: boolean;
   readonly resourceUri?: string;
   readonly listed: boolean;
   readonly descriptor: McpSchema.Tool;
@@ -180,6 +196,8 @@ const project = (entry: Entry) =>
       entry,
       name,
       accountIds: bound.accountIds,
+      linkedIds: bound.linkedIds,
+      choosesAccount: bound.choosesAccount,
       ...(meta.resourceUri === undefined ? {} : { resourceUri: meta.resourceUri }),
       listed: meta.ui !== undefined,
       descriptor: descriptor.value,
@@ -205,13 +223,12 @@ const uiTools = (backend: McpBackend<Error>) =>
         const tools = new Map<string, UiTool>();
         for (const [name, all] of [...byName].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
           const listed = all.filter((tool) => tool.listed);
-          const found = listed.length > 0 ? listed : all;
-          const [only] = found;
+          const [only] = all;
           if (builtinToolNames.includes(name)) {
             if (listed.length > 0) yield* leftOut("executor-tool-name", name);
           } else if (name.includes(".")) {
             if (listed.length > 0) yield* leftOut("dotted-name", name);
-          } else if (found.length > 1 || only === undefined) {
+          } else if (all.length > 1 || only === undefined) {
             if (listed.length > 0) yield* leftOut("shared-name", name);
           } else tools.set(name, only);
         }
@@ -305,9 +322,11 @@ export const importedUi = (
       if (tool === undefined) return undefined;
       if (!isRecord(args)) return failed("Tool arguments must be a JSON object.");
       const { [accountChoice]: requested, ...upstream } = args;
-      const input = tool.accountIds.length > 1 ? upstream : args;
+      const input = tool.choosesAccount ? upstream : args;
       const id = yield* caller;
-      const accountId = chooseAccount(id, tool, requested);
+      const account = chooseAccount(id, tool, tool.choosesAccount ? requested : undefined);
+      if (account === undefined) return failed(accountUnavailable(tool));
+      const { accountId } = account;
       const program = callTools({
         calls: {
           path: tool.entry.path,
@@ -346,7 +365,10 @@ export const importedUi = (
       );
       const owner = owners.find((tool) => tool?.resourceUri === page.uri);
       if (owner === undefined) return yield* missing;
-      const accountId = chooseAccount(yield* caller, owner, undefined);
+      const account = chooseAccount(yield* caller, owner, undefined);
+      if (account === undefined)
+        return yield* new McpSchema.InternalError({ message: accountUnavailable(owner) });
+      const { accountId } = account;
       const { entry } = owner;
       const accounts = yield* resolveLinkedAccounts({
         app: entry.target.id,

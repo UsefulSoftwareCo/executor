@@ -79,8 +79,8 @@ tests(declarations, {
         const read = (uri: string) =>
           resource?.run({} as Parameters<typeof resource.run>[0], { uri }) ?? Effect.void;
         expect(yield* read(page)).toMatchObject({ contents });
-        const refused = yield* Effect.flip(read("ui://fixture/secret.html"));
-        expect(refused).toMatchObject({ reason: "invalid_input" });
+        const refused = yield* Effect.result(read("ui://fixture/secret.html"));
+        expect(refused).toMatchObject({ _tag: "Failure", failure: { reason: "invalid_input" } });
         expect(reads).toEqual([page]);
       }),
     { runs: 4 },

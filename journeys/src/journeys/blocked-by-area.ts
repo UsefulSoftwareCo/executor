@@ -18,6 +18,9 @@ const telemetry =
 const silentStart =
   "product defect: when the background Executor is slow to start, executor mcp prints Starting background Executor..., never answers the client's initialize and exits 0 with no message, 69-121 s in (gate admission, milder starved cell of 2 CPUs and 4 busy loops at time scale 4: cell 1 failed 8 of 10 and then 6 of 10 runs, cell 3 passed 10 of 10); the journey comes back when executor mcp answers with an error and a non-zero exit whenever the background start does not finish in time, as the feature map says it does";
 
+const noAppsHost =
+  "No journey driver is an MCP Apps host that renders a tool's page. The mcp-imported-ui invariants cover the list, calls and page reads.";
+
 const at = (
   surface: JourneySurface,
   seam: string,
@@ -33,6 +36,7 @@ const webhookStaysListed =
   "map and product disagree: after Remove webhook and Confirm removal (the page says Removal confirmed), the Webhooks tab still lists the subscription, as pushes stopped, instead of no longer listing it: the subscriptions list returns stopped rows (packages/sdk/src/implementation/webhooks.ts, list) and the tab draws every row with its status (packages/ui/src/implementation/dashboard/webhooks.tsx), seen on Local and Cloud";
 
 export const toolsAccountsBlocked: ReadonlyArray<Blocked> = [
+  ...at("mcp", noAppsHost, ["tools.find-and-call/imported-ui"]),
   ...at("cli", silentStart, ["connections.stdio/local-by-default"]),
   ...at("local-web", webhookStaysListed, ["automation.webhook-setup/remove"]),
   ...at("local-web", lateLinkStatus, [
