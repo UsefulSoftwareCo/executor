@@ -82,6 +82,16 @@ const fakeBackend = (
 ): McpBackend<Error> => {
   const unused = Effect.die("not used by these tests");
   const ui = { ui: { resourceUri: page }, "openai/outputTemplate": page };
+  const differing = {
+    ...tool("other", "archive", accounts),
+    inputSchema: {
+      anyOf: accounts.concat("acc_z").map((id) => ({
+        type: "object",
+        properties: { accountId: { const: id }, input: { type: "object" } },
+        required: ["accountId", "input"],
+      })),
+    },
+  };
   const tools = (
     accounts: ReadonlyArray<string>,
   ): Readonly<Record<string, ReadonlyArray<AppTool>>> => ({
@@ -91,9 +101,14 @@ const fakeBackend = (
       tool("boards", "plain_tool", accounts),
       tool("boards", "shared_view", accounts, ui),
       tool("boards", "open", accounts, ui),
+      tool("boards", "archive", accounts, ui),
       tool("boards", "search", accounts, ui),
     ],
-    app_other: [tool("other", "shared_view", accounts, ui), tool("other", "open", accounts)],
+    app_other: [
+      tool("other", "shared_view", accounts, ui),
+      tool("other", "open", accounts),
+      differing,
+    ],
     app_plain: [tool("plain", "unrelated", accounts), tool("plain", "show_board", accounts)],
   });
   return {
@@ -345,8 +360,10 @@ tests(declarations, {
         const other = "ui://boards/ui%3A%2F%2Ffixture%2Fsecret.html";
         expect((yield* host.read(other))["error"]).toBeDefined();
         expect(calls).toHaveLength(read);
-        // Two apps with UI tools have `open`, and Executor cannot tell whose view calls it.
+        // Two apps with UI tools have these, and Executor cannot tell whose view calls one. The other
+        // app's `archive` cannot be served itself, but its view can still call it.
         yield* host.call("open", {});
+        yield* host.call("archive", {});
         expect(calls).toHaveLength(read);
       }),
     { runs: 4 },

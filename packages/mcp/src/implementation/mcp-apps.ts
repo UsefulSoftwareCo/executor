@@ -212,25 +212,30 @@ const uiTools = (backend: McpBackend<Error>) =>
       );
       return entries.filter((entry) => withUi.has(entry.target.id));
     }),
-    Effect.flatMap((entries) => Effect.forEach(entries, project)),
-    Effect.flatMap((projected) =>
+    Effect.flatMap((entries) =>
       Effect.gen(function* () {
-        const byName = new Map<string, Array<UiTool>>();
-        for (const tool of projected) {
-          if (tool === undefined) continue;
-          byName.set(tool.name, [...(byName.get(tool.name) ?? []), tool]);
+        const uses = new Map<string, number>();
+        for (const entry of entries) {
+          const name = upstreamName(entry);
+          uses.set(name, (uses.get(name) ?? 0) + 1);
         }
         const tools = new Map<string, UiTool>();
-        for (const [name, all] of [...byName].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
-          const listed = all.filter((tool) => tool.listed);
-          const [only] = all;
-          if (builtinToolNames.includes(name)) {
-            if (listed.length > 0) yield* leftOut("executor-tool-name", name);
-          } else if (name.includes(".")) {
-            if (listed.length > 0) yield* leftOut("dotted-name", name);
-          } else if (all.length > 1 || only === undefined) {
-            if (listed.length > 0) yield* leftOut("shared-name", name);
-          } else tools.set(name, only);
+        const projected = (yield* Effect.forEach(entries, project)).filter(
+          (tool) => tool !== undefined,
+        );
+        for (const tool of projected.toSorted((a, b) =>
+          a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
+        )) {
+          const { name, listed } = tool;
+          const reason = builtinToolNames.includes(name)
+            ? "executor-tool-name"
+            : name.includes(".")
+              ? "dotted-name"
+              : uses.get(name) === 1
+                ? undefined
+                : "shared-name";
+          if (reason === undefined) tools.set(name, tool);
+          else if (listed) yield* leftOut(reason, name);
         }
         return tools;
       }),
