@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without runtime.json in the release, the local server installs the framework from the npm registry, so its first start fails on a machine that cannot reach it."
+}
