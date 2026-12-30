@@ -1736,11 +1736,14 @@
 @executor-js/sdk  DurableDeclarations  interface
 @executor-js/sdk  DurableDeclarations.changed: (app: string) => Effect<number | undefined, never, never>
 @executor-js/sdk  DurableDeclarations.get: (app: string, key: string) => Effect<DurableEntry | undefined, never, never>
-@executor-js/sdk  DurableDeclarations.set: (app: string, key: string, entry: DurableEntry & {1}) => Effect<void, never, never>
-@executor-js/sdk  DurableDeclarations.set{1}.until: number
+@executor-js/sdk  DurableDeclarations.set: (app: string, key: string, entry: DurableWrite) => Effect<void, never, never>
 @executor-js/sdk  DurableEntry  interface
 @executor-js/sdk  DurableEntry.at: number
 @executor-js/sdk  DurableEntry.json: string
+@executor-js/sdk  DurableWrite  interface
+@executor-js/sdk  DurableWrite.at: number
+@executor-js/sdk  DurableWrite.json: () => Iterable<string, any, any> | string
+@executor-js/sdk  DurableWrite.until: number
 @executor-js/sdk  ElicitationFailed  class
 @executor-js/sdk  ElicitationFailed  extends: {1} & YieldableError
 @executor-js/sdk  ElicitationFailed  extends{1}._tag: "ElicitationFailed"

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a runner packs an answer nobody asked it to pack, a caller of an older version cannot read it."
+}

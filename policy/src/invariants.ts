@@ -959,6 +959,33 @@ export const invariants = {
     whyNoSurface: "A client reads the same answer either way. The test compares texts.",
     imports: ["../testing/packed-lists.ts"],
   },
+  "json-in-parts-is-the-same-value": {
+    file: "packages/sdk/test/large-answers.test.ts",
+    rule: "JSON that arrives in parts gives the value JSON.parse gives for the whole text, wherever the parts were cut. Text that JSON.parse refuses is refused.",
+    whyNoSurface: "A client reads the same answer either way. The test compares values.",
+    imports: ["../testing/large-answers.ts"],
+  },
+  "app-answers-arrive-the-same-in-every-form": {
+    file: "packages/sdk/test/large-answers.test.ts",
+    rule: "A caller gets the same answer of an app whether its runner sent text, one packed body or packed parts. A runner sends a packed form only to a caller that asked for it, so callers and runners of different versions work together.",
+    whyNoSurface:
+      "The result is the same on every surface. The test sends one answer in each form.",
+    imports: ["../testing/large-answers.ts"],
+  },
+  "listings-saved-in-pieces-read-back-the-same": {
+    file: "packages/sdk/test/large-answers.test.ts",
+    rule: "A listing is written for its saved copy in pieces, and that copy reads back with the same tools, definitions, routers and sizes.",
+    whyNoSurface:
+      "A client reads the same listing either way. The test compares it with the original.",
+    imports: ["../testing/large-answers.ts"],
+  },
+  "sharing-definitions-lets-the-original-tools-go": {
+    file: "packages/sdk/test/large-answers.test.ts",
+    rule: "When a freshly evaluated listing has its definitions shared, its original tools are released, so that a large listing is not in memory twice.",
+    whyNoSurface:
+      "Memory is not visible on a surface. The test collects garbage and looks for the tools.",
+    imports: ["../testing/large-answers.ts"],
+  },
   "listing-room-passes-between-requests": {
     file: "packages/sdk/test/listing-room.test.ts",
     rule: "On Workers, room for tool listings passes between requests of one isolate: a request that waits goes on as soon as another gives its room back. When a request ended without doing so, the next one goes on seconds later.",

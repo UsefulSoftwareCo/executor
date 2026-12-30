@@ -1,6 +1,6 @@
 --- a/packages/sdk/src/implementation/listings.ts
 +++ b/packages/sdk/src/implementation/listings.ts
-@@ -668,7 +668,7 @@
+@@ -666,7 +666,7 @@
          }
          return yield* serve({ ...kept, value: kept.value }, "memory");
        }

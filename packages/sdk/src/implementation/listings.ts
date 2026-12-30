@@ -40,7 +40,7 @@ import { OAuthReconnectRequired } from "../contracts/oauth.ts";
 import type { OwnerId, VersionId } from "../contracts/shared.ts";
 import type { Declarations } from "./declarations.ts";
 import { makeHandoff } from "./handoff.ts";
-import { decodeListing, shareListing } from "./listing-json.ts";
+import { decodeListing, type OwnListing, shareListing, shareOwnListing } from "./listing-json.ts";
 import {
   type Admit,
   ListingAdmission,
@@ -73,7 +73,7 @@ interface Served {
 
 type Evaluate = (
   context: Effect.Success<ReturnType<typeof resolve>>,
-) => Effect.Effect<ToolListing, AppEvaluationFailed | AppProviderFailed | ResolveError>;
+) => Effect.Effect<OwnListing, AppEvaluationFailed | AppProviderFailed | ResolveError>;
 
 export interface SearchableAhead {
   readonly running: PendingLoad | undefined;
@@ -282,7 +282,7 @@ export const makeListings = (options: {
   const evaluationOf = (
     state: InvocationSnapshot,
     id: string,
-    evaluated: Effect.Effect<ToolListing, AppEvaluationFailed | AppProviderFailed | ResolveError>,
+    evaluated: Effect.Effect<OwnListing, AppEvaluationFailed | AppProviderFailed | ResolveError>,
     retain: boolean,
   ) => {
     const identity = { app: state.app.id, version: state.version.id };
@@ -346,13 +346,11 @@ export const makeListings = (options: {
             .persist(
               state.app.id,
               id,
-              outcome.json.pipe(
-                Effect.map((json) => ({
-                  at: load.started,
-                  json,
-                  until: load.started + policy.maxStaleMillis,
-                })),
-              ),
+              Effect.succeed({
+                at: load.started,
+                json: outcome.json,
+                until: load.started + policy.maxStaleMillis,
+              }),
             )
             .pipe(Effect.andThen(index(state, id, outcome.listed.listing, load.started)))
         : Effect.void;
@@ -396,7 +394,7 @@ export const makeListings = (options: {
     const run = (load: PendingLoad, owner: "host" | "reader") =>
       answered(load).pipe(
         Effect.flatMap((listing) =>
-          Effect.sync((): Outcome => new Evaluated(shareListing(listing), load.room)).pipe(
+          Effect.sync((): Outcome => new Evaluated(shareOwnListing(listing), load.room)).pipe(
             Effect.withSpan("sdk.tools.listing.share"),
           ),
         ),

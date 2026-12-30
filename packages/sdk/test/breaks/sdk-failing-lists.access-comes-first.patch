@@ -1,6 +1,6 @@
 --- a/packages/sdk/src/implementation/listings.ts
 +++ b/packages/sdk/src/implementation/listings.ts
-@@ -672,7 +672,6 @@
+@@ -670,7 +670,6 @@
          const checkedAt = yield* Clock.currentTimeMillis;
          const age = checkedAt - kept.value.at;
          if (age >= 0 && age < policy.freshMillis) {

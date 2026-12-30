@@ -18,6 +18,7 @@ import {
 } from "../src/contracts/tools.ts";
 import { makeDeclarationCache, makeDeclarations } from "../src/implementation/declarations.ts";
 import { hostCrypto } from "../src/implementation/host-crypto.ts";
+import type { OwnListing } from "../src/implementation/listing-json.ts";
 import { makeListings, type ToolListing } from "../src/implementation/listings.ts";
 import { digestWithinTheTurn, turns } from "./turns.ts";
 
@@ -65,7 +66,7 @@ const stateOf = ({ app = "mail", deploy = "one", account = "team", credential = 
   } as unknown as State;
 };
 
-const listingOf = (state: State): ToolListing => ({
+const listingOf = (state: State): OwnListing => ({
   catalog: { version: state.version.id, accounts: { app: {} } },
   routers: [],
   items: [
