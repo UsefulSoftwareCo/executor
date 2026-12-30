@@ -10,6 +10,7 @@ import {
   credentialKey,
   HostApiCheck,
   outboundGroupHeader,
+  remoteSessionKey,
 } from "@executor-js/sdk/workerd";
 import { type AppEgressFailed, answerFor, egressFailure } from "../implementation/app-egress.ts";
 import { type RelayObjects, relayed, relayScript } from "../implementation/app-outbound-relay.ts";
@@ -108,17 +109,34 @@ export const appCredentialOutbound = Effect.gen(function* () {
   });
   const environment = yield* Cloudflare.WorkerEnvironment;
   const secret = yield* (yield* Random(credentialKeyId)).text;
-  const derived: { secret?: string; key?: CryptoKey } = {};
+  let derivedKey: { readonly secret: string; readonly key: CryptoKey } | undefined;
+  let derivedSessionKey: { readonly secret: string; readonly key: string } | undefined;
   const key = Effect.suspend(() =>
     secret.pipe(
       Effect.flatMap((value) => {
         const raw = Redacted.value(value);
-        if (derived.key !== undefined && derived.secret === raw) return Effect.succeed(derived.key);
+        if (derivedKey !== undefined && derivedKey.secret === raw)
+          return Effect.succeed(derivedKey.key);
         return credentialKey(raw).pipe(
           Effect.tap((built) =>
             Effect.sync(() => {
-              derived.secret = raw;
-              derived.key = built;
+              derivedKey = { secret: raw, key: built };
+            }),
+          ),
+        );
+      }),
+    ),
+  );
+  const sessionKey = Effect.suspend(() =>
+    secret.pipe(
+      Effect.flatMap((value) => {
+        const raw = Redacted.value(value);
+        if (derivedSessionKey !== undefined && derivedSessionKey.secret === raw)
+          return Effect.succeed(derivedSessionKey.key);
+        return remoteSessionKey(raw).pipe(
+          Effect.tap((built) =>
+            Effect.sync(() => {
+              derivedSessionKey = { secret: raw, key: built };
             }),
           ),
         );
@@ -163,6 +181,7 @@ export const appCredentialOutbound = Effect.gen(function* () {
   });
   return {
     key,
+    remoteSessionKey: sessionKey,
     outboundGroup: (group: string) =>
       Effect.acquireRelease(
         Effect.sync(() => routes.hold(group)),

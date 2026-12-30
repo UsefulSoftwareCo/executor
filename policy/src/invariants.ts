@@ -3819,6 +3819,13 @@ export const invariants = {
     whyNoSurface: "Only the remote server sees which of its sessions are still open.",
     imports: ["../src/implementation/app-network.ts"],
   },
+  "remote-session-survives-worker-replacement": {
+    file: "packages/sdk/test/app-remote-sessions.test.ts",
+    rule: "When the host provides a remote session key, the opaque handle an app caches lets a replacement worker resume the same upstream MCP session on its first call for the same caller, account, and origin, while refusing other callers, accounts, origins, tampered handles, rotated keys, and handles closed or rejected with 404 in that isolate.",
+    whyNoSurface:
+      "Which remote session a call goes on is decided inside the app's runtime across isolate replacements and seen only by the remote server.",
+    imports: ["../src/implementation/app-network.ts"],
+  },
   "plain-credential-stays-with-its-origin": {
     file: "packages/sdk/test/app-fetch-redirects.test.ts",
     rule: "A credential an app holds as its plain value stays with the origin it was configured for. At another origin a redirected fetch keeps a fixed list of headers and no body; a redirect that needs the body there is returned to the app.",

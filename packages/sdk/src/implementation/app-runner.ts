@@ -76,6 +76,7 @@ export interface AppRunnerHost {
   readonly loader: Pick<WorkerLoader, "get">;
   readonly outbound: (app: string, hostApi: HostApiCheck | undefined) => Fetcher;
   readonly credentialKey: Effect.Effect<CryptoKey>;
+  readonly remoteSessionKey?: Effect.Effect<string>;
   readonly data: (app: string) => AppDataHost;
   readonly waitUntil: (task: Promise<unknown>) => void;
   readonly residency?: AppWorkerResidency;
@@ -362,7 +363,7 @@ class ColdStartFailed extends Schema.TaggedError<ColdStartFailed>()("ColdStartFa
 const identities = new Map<string, string>();
 const identityLimit = 4096;
 
-export const hostModulesRevision = "25a751a878ca";
+export const hostModulesRevision = "17b12a89b4d4";
 
 const selectedIdentity = (build: string, accounts: HostAccounts) => {
   const slots = Object.fromEntries(scopedSlots(accounts));
@@ -432,6 +433,7 @@ const remoteSessionScope = (
   accounts: ResolvedAccounts,
   { callerSession }: Pick<AppInvocation, "callerSession">,
   { workflow }: Pick<AppCapabilities, "workflow">,
+  key?: string,
 ): RemoteSessionScope => {
   const call = crypto.randomUUID();
   return {
@@ -443,6 +445,7 @@ const remoteSessionScope = (
         id: JSON.stringify([account.id, account.generation]),
         marks: credentialMarks(account),
       })),
+    ...(key === undefined ? {} : { key }),
   };
 };
 
@@ -813,6 +816,8 @@ export const makeAppRunner = (host: AppRunnerHost) => {
         const accountsFor = (resolved: HostAccounts) =>
           bundleAccounts(protocol, invocation.app, host.credentialKey, resolved);
         const accounts = yield* accountsFor(invocation.accounts);
+        const sessionKey =
+          host.remoteSessionKey === undefined ? undefined : yield* host.remoteSessionKey;
         const plain = plainCredentials(invocation.accounts, protocol.sealedCredentials);
         const sent = {
           ...invocation,
@@ -820,7 +825,7 @@ export const makeAppRunner = (host: AppRunnerHost) => {
             ...invocation.headers,
             ...(plain.length > 0 && { [plainCredentialsHeader]: JSON.stringify(plain) }),
             [remoteSessionsHeader]: JSON.stringify(
-              remoteSessionScope(accounts, invocation, capabilities),
+              remoteSessionScope(accounts, invocation, capabilities, sessionKey),
             ),
           },
         };

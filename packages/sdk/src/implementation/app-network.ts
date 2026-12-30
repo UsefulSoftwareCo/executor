@@ -51,6 +51,7 @@ export interface RemoteSessionScope {
   readonly call: string;
   readonly caller: string;
   readonly accounts: ReadonlyArray<{ readonly id: string; readonly marks: ReadonlyArray<string> }>;
+  readonly key?: string;
 }
 
 export const appNetworkModule = `
@@ -204,6 +205,74 @@ const { create } = Object;
 const { deleteProperty, ownKeys } = Reflect;
 const timeoutAfter = AbortSignal.timeout.bind(AbortSignal);
 const randomHandle = crypto.randomUUID.bind(crypto);
+const subtle = crypto.subtle;
+const importKey = subtle.importKey.bind(subtle);
+const encrypt = subtle.encrypt.bind(subtle);
+const decrypt = subtle.decrypt.bind(subtle);
+const randomBytes = crypto.getRandomValues.bind(crypto);
+const mapGet = Map.prototype.get, mapSet = Map.prototype.set;
+const startsWith = String.prototype.startsWith, endsWith = String.prototype.endsWith;
+const slice = String.prototype.slice;
+const subarray = Uint8Array.prototype.subarray, setBytes = Uint8Array.prototype.set;
+const textEncode = TextEncoder.prototype.encode, textDecode = TextDecoder.prototype.decode;
+const sessionPrefix = "exmcp_";
+const sessionAad = apply(textEncode, new Encoder(), ["executor.remote-mcp-session.v1"]);
+const hexDigits = "0123456789abcdef";
+const hexPattern = /^[0-9a-f]+$/;
+const maxSessionHandleHex = 1024;
+const parseIntHex = globalThis.parseInt;
+const sessionKeys = new Map();
+const toHex = (bytes) => {
+  let out = "";
+  for (let i = 0; i < bytes.length; i++) out += hexDigits[bytes[i] >> 4] + hexDigits[bytes[i] & 15];
+  return out;
+};
+const fromHex = (hex) => {
+  const bytes = new Bytes(hex.length / 2);
+  for (let i = 0; i < bytes.length; i++) bytes[i] = parseIntHex(apply(slice, hex, [i * 2, i * 2 + 2]), 16);
+  return bytes;
+};
+const loadSessionKey = (keyHex) => {
+  let promise = apply(mapGet, sessionKeys, [keyHex]);
+  if (promise === undefined) {
+    promise = importKey("raw", fromHex(keyHex), "AES-GCM", false, ["encrypt", "decrypt"]);
+    apply(mapSet, sessionKeys, [keyHex, promise]);
+  }
+  return promise;
+};
+const validSessionKey = (keyHex) => typeof keyHex === "string" && keyHex.length === 64 && apply(test, hexPattern, [keyHex]);
+const sealSession = async (keyHex, payload) => {
+  const key = await loadSessionKey(keyHex);
+  const iv = randomBytes(new Bytes(12));
+  const plain = apply(textEncode, new Encoder(), [stringify(payload)]);
+  const ct = new Bytes(await encrypt({ name: "AES-GCM", iv, additionalData: sessionAad }, key, plain));
+  const packed = new Bytes(iv.length + ct.length);
+  apply(setBytes, packed, [iv]);
+  apply(setBytes, packed, [ct, iv.length]);
+  return sessionPrefix + toHex(packed) + "_";
+};
+const openSession = async (keyHex, handle) => {
+  if (!apply(startsWith, handle, [sessionPrefix]) || !apply(endsWith, handle, ["_"])) return undefined;
+  const bodyHex = apply(slice, handle, [sessionPrefix.length, -1]);
+  if (bodyHex.length < 56 || bodyHex.length > maxSessionHandleHex || bodyHex.length % 2 !== 0 || !apply(test, hexPattern, [bodyHex])) return undefined;
+  try {
+    const packed = fromHex(bodyHex);
+    const key = await loadSessionKey(keyHex);
+    const plain = await decrypt({ name: "AES-GCM", iv: apply(subarray, packed, [0, 12]), additionalData: sessionAad }, key, apply(subarray, packed, [12]));
+    const parsed = parse(apply(textDecode, new Decoder(), [new Bytes(plain)]));
+    if (parsed === null || typeof parsed !== "object") return undefined;
+    if (typeof parsed.id !== "string" || typeof parsed.owner !== "string" || typeof parsed.place !== "string") return undefined;
+    return parsed;
+  } catch {
+    return undefined;
+  }
+};
+const evictIdle = () => {
+  const all = ownKeys(sessions);
+  for (let at = 0; all.length > keptSessions && at < all.length; at++) {
+    if (sessions[all[at]].calls === 0) { forgotten(all[at]); break; }
+  }
+};
 const runIn = AsyncLocalStorage.prototype.run;
 const eachHeader = Headers.prototype.forEach;
 const includes = String.prototype.includes, replaced = String.prototype.replace;
@@ -226,7 +295,7 @@ export const withRemoteSessions = async (scope, send, waitUntil) => {
       const { session, url, sentHeaders } = used[handles[at]];
       session.calls -= 1;
       if (session.closed && session.calls === 0) {
-        forgotten(handles[at]);
+        forgotten(handles[at], true);
         try { waitUntil(ended(url, sentHeaders)); } catch {}
       }
     }
@@ -242,15 +311,20 @@ const ended = async (url, sentHeaders) => {
   } catch {}
 };
 /**
- * The remote sessions this isolate's calls opened, by the random handle the app knows each by, the
+ * The remote sessions this isolate's calls opened, by the opaque handle the app knows each by, the
  * most recent of at most \`keptSessions\`, and the handle last given at each \`place\`.
  */
-const sessions = create(null), latest = create(null);
-const keptSessions = 256;
-const forgotten = (handle) => {
+const sessions = create(null), latest = create(null), revoked = create(null);
+const keptSessions = 256, maxRevoked = 512;
+const forgotten = (handle, revoke = false) => {
   const session = sessions[handle];
   deleteProperty(sessions, handle);
   if (session !== undefined && latest[session.place] === handle) deleteProperty(latest, session.place);
+  if (revoke) {
+    revoked[handle] = true;
+    const keys = ownKeys(revoked);
+    if (keys.length > maxRevoked) deleteProperty(revoked, keys[0]);
+  }
 };
 /**
  * Whose session a request may use: the caller's with the one account it sends, and the call's own
@@ -274,7 +348,8 @@ const ownerOf = (scope, url, given) => {
 };
 /**
  * \`fetch\` for an app that speaks MCP to a remote server. The app knows a session the server opens
- * by a random handle; its id stays here with whose it is. A request on a session of another owner
+ * by an opaque handle (AES-GCM sealed when the host provides a session key, random otherwise); its
+ * id stays hidden with whose it is. A request on a session of another owner
  * goes on its own owner's at that place, or is answered as a server answers a session it no longer
  * knows, so the app opens one. A server that ends a session cuts off the answers it still owes on
  * it, so a session the app closes while another call is on it stays open until that call has ended.
@@ -289,11 +364,29 @@ async function fetch(input, init) {
     request = new Outgoing(input, init);
     asked = ownerOf(scope, apply(outgoingUrl, request, []), given);
     const closing = apply(outgoingMethod, request, []) === "DELETE";
-    if (sessions[handle]?.owner !== asked.owner) {
+    let session = sessions[handle];
+    let hydrated = false;
+    if (session === undefined && revoked[handle] === undefined && validSessionKey(scope.key)) {
+      const reopened = await openSession(scope.key, handle);
+      if (reopened !== undefined && reopened.owner === asked.owner) {
+        const existing = sessions[handle];
+        if (existing !== undefined && existing.owner === asked.owner) {
+          session = existing;
+        } else if (revoked[handle] === undefined) {
+          session = { id: reopened.id, owner: reopened.owner, place: reopened.place, calls: 0, closed: false };
+          hydrated = true;
+          if (!closing) {
+            sessions[handle] = session;
+            latest[session.place] = handle;
+          }
+        }
+      }
+    }
+    if (!hydrated && session?.owner !== asked.owner) {
       if (closing) return new Answer(null, { status: 204 });
       handle = latest[asked.place];
+      session = handle === undefined ? undefined : sessions[handle];
     }
-    const session = handle === undefined ? undefined : sessions[handle];
     if (session === undefined) return new Answer(stringify({ jsonrpc: "2.0", id: null, error: { code: -32001, message: "Session not found" } }), { status: 404, headers: { "content-type": "application/json" } });
     const { used } = scope;
     if (closing && session.calls > (used?.[handle] === undefined ? 0 : 1)) {
@@ -304,28 +397,31 @@ async function fetch(input, init) {
     apply(setHeader, sentHeaders, [sessionHeader, session.id]);
     if (closing) {
       session.closed = false;
-      forgotten(handle);
+      forgotten(handle, true);
     } else {
       deleteProperty(sessions, handle);
       sessions[handle] = session;
+      latest[session.place] = handle;
       if (used !== undefined) {
         if (used[handle] === undefined) session.calls += 1;
         used[handle] = { session, url: apply(outgoingUrl, request, []), sentHeaders };
       }
+      if (hydrated) evictIdle();
     }
   }
   const response = await (request === undefined ? sent(input, init) : sent(request));
   const code = apply(status, response, []);
-  if (code === 404 && handle !== null) forgotten(handle);
+  if (code === 404 && handle !== null) forgotten(handle, true);
   const id = apply(header, apply(headers, response, []), [sessionHeader]);
   if (id === null) return response;
   if (handle === null || sessions[handle]?.id !== id) {
     asked ??= ownerOf(scope, apply(outgoingUrl, new Outgoing(input instanceof Outgoing ? apply(outgoingUrl, input, []) : input), []), given);
-    handle = randomHandle();
+    handle = validSessionKey(scope.key)
+      ? await sealSession(scope.key, { id, owner: asked.owner, place: asked.place })
+      : randomHandle();
     sessions[handle] = { id, owner: asked.owner, place: asked.place, calls: 0, closed: false };
     latest[asked.place] = handle;
-    const all = ownKeys(sessions);
-    for (let at = 0; all.length > keptSessions && at < all.length; at++) if (sessions[all[at]].calls === 0) { forgotten(all[at]); break; }
+    evictIdle();
   }
   const copied = new HeaderList(apply(headers, response, []));
   apply(setHeader, copied, [sessionHeader, handle]);

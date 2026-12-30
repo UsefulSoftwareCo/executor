@@ -38,6 +38,7 @@ import {
   appEgressSend,
   credentialFetch,
   credentialKey,
+  remoteSessionKey,
   type AppEgress,
 } from "./credential-handles.ts";
 import {
@@ -178,6 +179,7 @@ const OutboundProps = Schema.Struct({
 });
 type OutboundProps = typeof OutboundProps.Type;
 const credentials = (env: Environment) => credentialKey(env.CREDENTIAL_SECRET);
+const sessionKeys = (env: Environment) => remoteSessionKey(env.CREDENTIAL_SECRET);
 export class AppOutbound extends WorkerEntrypoint<Environment> {
   async fetch(request: Request): Promise<Response> {
     const selfService = this.env.SELF;
@@ -280,6 +282,7 @@ const runner = (env: Environment, context: Pick<ExecutionContext, "waitUntil" | 
       }),
     outbound: appOutbound(context),
     credentialKey: credentials(env),
+    remoteSessionKey: sessionKeys(env),
     data: (app) => ({
       invoke: (input, load, elicit, controls) =>
         Effect.map(

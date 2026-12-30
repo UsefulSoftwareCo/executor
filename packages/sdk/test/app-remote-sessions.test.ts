@@ -330,4 +330,116 @@ tests(declarations, {
         expect(live.has(kept.id)).toBe(false);
       }),
   ),
+  "cold-worker": property({ caller: Caller }, ({ caller }) =>
+    Effect.gen(function* () {
+      const key = "1f".repeat(32);
+      const rotatedKey = "2e".repeat(32);
+      const live = new Set<string>();
+      const received: Array<{ readonly method: string; readonly session: string | null }> = [];
+      const upstream = async (input: RequestInfo | URL, init?: RequestInit) => {
+        const request = new Request(input, init);
+        const session = request.headers.get(header);
+        received.push({ method: request.method, session });
+        if (request.method === "DELETE") {
+          live.delete(session ?? "");
+          return new Response(null, { status: 204 });
+        }
+        if (session === null) {
+          const opened = `real-${received.length}`;
+          live.add(opened);
+          return new Response("opened", { headers: { [header]: opened } });
+        }
+        if (!live.has(session)) return new Response("Session not found", { status: 404 });
+        return new Response(`on ${session}`, { headers: { [header]: session } });
+      };
+      const makeWorker = () =>
+        isolateFetch(appNetworkModule, upstream).pipe(
+          Effect.map((isolate) => {
+            const run = within(isolate.module["withRemoteSessions"]);
+            const send = (
+              asked: RemoteSessionScope,
+              session: string | null,
+              method = "POST",
+              url = "https://remote.example/mcp",
+            ) =>
+              Effect.promise(() =>
+                run(
+                  JSON.stringify(asked),
+                  () =>
+                    isolate.fetch(url, {
+                      method,
+                      headers: {
+                        accept: session === null ? "application/json" : "text/event-stream",
+                        b3: `trace-${received.length}`,
+                        authorization: `Bearer ${credentials.one}1f_`,
+                        ...(session === null
+                          ? {}
+                          : { [header]: session, "mcp-protocol-version": "2025-11-25" }),
+                      },
+                      ...(method === "POST" ? { body: "{}" } : {}),
+                    }),
+                  () => {},
+                ),
+              );
+            return { send };
+          }),
+        );
+      const scope = (
+        call: string,
+        who: string,
+        account = "one",
+        sessionKey = key,
+      ): RemoteSessionScope => ({
+        call,
+        caller: who,
+        accounts: [{ id: account, marks: [credentials.one] }],
+        key: sessionKey,
+      });
+
+      const workerA = yield* makeWorker();
+      const opened = yield* workerA.send(scope("c1", caller), null);
+      const handle = opened.headers.get(header) ?? "";
+      expect(handle).not.toBe("");
+      expect(handle).not.toContain("real-1");
+      expect(received.length).toBe(1);
+
+      const workerB = yield* makeWorker();
+      expect((yield* workerB.send(scope("c2", `${caller}-other`), handle)).status).toBe(404);
+      expect((yield* workerB.send(scope("c3", caller, "two"), handle)).status).toBe(404);
+      expect(
+        (yield* workerB.send(scope("c4", caller), handle, "POST", "https://other.example/mcp"))
+          .status,
+      ).toBe(404);
+      expect((yield* workerB.send(scope("c5", caller), `${handle}.x`)).status).toBe(404);
+      expect((yield* workerB.send(scope("c6", caller, "one", rotatedKey), handle)).status).toBe(
+        404,
+      );
+      expect(received.length).toBe(1);
+
+      const [firstB, secondB] = yield* Effect.all(
+        [workerB.send(scope("c7", caller), handle), workerB.send(scope("c8", caller), handle)],
+        { concurrency: "unbounded" },
+      );
+      expect(firstB.status).toBe(200);
+      expect(secondB.status).toBe(200);
+      expect(yield* Effect.promise(() => firstB.text())).toBe("on real-1");
+      expect(received.slice(1).map((r) => r.session)).toEqual(["real-1", "real-1"]);
+      expect(firstB.headers.get(header)).toBe(handle);
+
+      const closed = yield* workerB.send(scope("c9", caller), handle, "DELETE");
+      expect(closed.ok).toBe(true);
+      const countAfterDelete = received.length;
+      const afterDelete = yield* workerB.send(scope("c10", caller), handle);
+      expect(afterDelete.status).toBe(404);
+      expect(received.length).toBe(countAfterDelete);
+
+      const workerC = yield* makeWorker();
+      const afterDeleteCold = yield* workerC.send(scope("c11", caller), handle);
+      expect(afterDeleteCold.status).toBe(404);
+      const countAfter404 = received.length;
+      const replayAfter404 = yield* workerC.send(scope("c12", caller), handle);
+      expect(replayAfter404.status).toBe(404);
+      expect(received.length).toBe(countAfter404);
+    }),
+  ),
 });

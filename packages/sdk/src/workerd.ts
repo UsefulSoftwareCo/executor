@@ -37,6 +37,7 @@ export {
   appEgressSend,
   credentialFetch,
   credentialKey,
+  remoteSessionKey,
   type AppEgress,
   type AppEgressRoute,
   type AppNetworks,

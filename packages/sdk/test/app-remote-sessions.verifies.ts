@@ -34,5 +34,10 @@ export default {
         "a remote session an app closes is ended once no other call is on it, however the last of them went",
       invariant: "closed-remote-session-ended",
     },
+    "cold-worker": {
+      title:
+        "a sealed remote MCP session handle survives worker replacement while staying isolated and revoked on DELETE or 404",
+      invariant: "remote-session-survives-worker-replacement",
+    },
   },
 } as const satisfies TestFile;
