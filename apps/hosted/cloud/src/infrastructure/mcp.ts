@@ -15,9 +15,11 @@ import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import type { HttpServerError } from "effect/http/HttpServerError";
 import {
   type McpRequestBody,
+  type McpRequestTooLarge,
   answerRestart,
   clientLeftStatus,
   forwardMcpRequest,
+  mcpRequestTooLarge,
   readMcpRequestBody,
   refuseTooDeep,
 } from "../implementation/mcp-forward.ts";
@@ -213,7 +215,11 @@ export const cloudMcp = Effect.gen(function* () {
   const forward =
     (
       carries: "json-rpc" | "approval",
-      readBody: Effect.Effect<McpRequestBody, never, HttpServerRequest.HttpServerRequest>,
+      readBody: Effect.Effect<
+        McpRequestBody,
+        McpRequestTooLarge,
+        HttpServerRequest.HttpServerRequest
+      >,
       remember: (routed: RoutedSession) => Effect.Effect<void>,
     ) =>
     (access: Parameters<typeof mcpSessionKey>[0]) => {
@@ -373,8 +379,12 @@ export const cloudMcp = Effect.gen(function* () {
     http: Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) => {
       const session = request.headers["mcp-session-id"];
       return session === undefined ? sessionless : inSession(session);
-    }).pipe(Effect.map(HttpServerResponse.removeHeader(mcpBindingHeader))),
+    }).pipe(
+      Effect.catchTag("McpRequestTooLarge", () => mcpRequestTooLarge),
+      Effect.map(HttpServerResponse.removeHeader(mcpBindingHeader)),
+    ),
     approvals: browserMcpRequest(forward("approval", readMcpRequestBody, forgetNothing)).pipe(
+      Effect.catchTag("McpRequestTooLarge", () => mcpRequestTooLarge),
       Effect.map(HttpServerResponse.removeHeader(mcpBindingHeader)),
     ),
   };

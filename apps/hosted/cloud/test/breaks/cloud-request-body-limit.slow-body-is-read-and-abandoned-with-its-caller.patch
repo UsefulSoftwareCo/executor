@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/implementation/request-body.ts b/apps/hosted/cloud/src/implementation/request-body.ts
+index 89c2c5daf6..e72e4008e3 100644
+--- a/apps/hosted/cloud/src/implementation/request-body.ts
++++ b/apps/hosted/cloud/src/implementation/request-body.ts
+@@ -63,7 +63,7 @@ export const readTextWithin = (limit: ByteSize.ByteSize) =>
+     const held = heldToItsLength(yield* HttpServerRequest.toWeb(request), limit);
+     if (held !== undefined)
+       return yield* Effect.tryPromise({ try: () => held.text(), catch: (error): unknown => error });
+-    return yield* request.text.pipe(Effect.provideService(HttpIncomingMessage.MaxBodySize, limit));
++    return yield* request.text;
+   }).pipe(Effect.mapError(asThrown));
+ 
+ export const peekTextWithin = (limit: ByteSize.ByteSize) =>

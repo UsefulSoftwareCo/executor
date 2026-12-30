@@ -21,6 +21,8 @@ import {
   recordRequestRejections,
   requestTiming,
 } from "@executor-js/telemetry/http";
+import { requestBodyLimits } from "./contracts/request-body-limits.ts";
+import { withRequestBodyLimit } from "./implementation/request-body.ts";
 import { recordClientNetwork } from "./implementation/client-network.ts";
 import { cloudSentry } from "./implementation/error-reporting.ts";
 import { cloudAnalytics } from "./implementation/product-analytics.ts";
@@ -102,6 +104,7 @@ export const appPagesRuntime = Effect.gen(function* () {
   const namedRequests = yield* namedOrganizationRequests;
   return {
     fetch: handle.pipe(
+      withRequestBodyLimit(requestBodyLimits.appInput),
       Effect.catchIf(
         (error): error is HttpServerError.HttpServerError =>
           HttpServerError.isHttpServerError(error) && error.reason._tag === "RouteNotFound",

@@ -19,7 +19,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## Counts
 
 - features: 74
-- behaviors: 425
+- behaviors: 426
 - features on `local-web`: 35
 - features on `cloud-web`: 55
 - features on `self-host-web`: 49
@@ -2869,6 +2869,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `unavailable-app` fails: search reports apps that cannot list tools right now, such as one whose account needs reconnecting.
 - behavior `unavailable-app` proof: The app's tools are absent, and a failed OpenAPI download identifies the source origin and HTTP status when available.
 - behavior `unavailable-app` only on: `mcp`
+- behavior `request-too-large` refuses: A request larger than one MCP request may carry, such as a call with very large input, is refused with a message giving the limit, saying nothing was done and to send less in one call.
+- behavior `request-too-large` proof: The refusal comes before any tool runs, and a call within the limit still answers.
+- behavior `request-too-large` only on: `mcp`
 - behavior `outbound-websocket` works: A tool running on Cloud can exchange WebSocket messages with an upstream service.
 - behavior `outbound-websocket` proof: The tool returns the service’s replies through a WebSocket constructor, a fetch upgrade, and an upgrade authenticated with a linked account.
 - behavior `outbound-websocket` only on: `cloud-api`

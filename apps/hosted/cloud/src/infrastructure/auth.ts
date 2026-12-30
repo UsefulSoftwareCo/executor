@@ -42,12 +42,14 @@ import { BetterAuthApiError, isAPIErrorLike } from "@alchemy.run/better-auth";
 import { cloudSessionCookiePrefix } from "../contracts/browser.ts";
 import { RuntimeContext } from "alchemy";
 import * as Cloudflare from "alchemy/Cloudflare";
-import { Context, Effect, Layer, Option, Redacted, Schema, type Scope } from "effect";
+import { ByteSize, Context, Effect, Layer, Option, Redacted, Schema, type Scope } from "effect";
 import { HttpBody, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { SqlClient } from "effect/sql";
 import type { SendAuthEmail } from "../contracts/email.ts";
 import { cloudSecrets } from "./secrets.ts";
 import { recordAuthRefusal } from "../implementation/auth-refusals.ts";
+import { requestBodyLimits } from "../contracts/request-body-limits.ts";
+import { isBodyTooLarge, toWebWithin } from "../implementation/request-body.ts";
 import { cloudAuthRateLimit } from "./stage.ts";
 import { AuthDatabase, appSessionsPerCall, boundAuthAdapter } from "./auth-database.ts";
 import { invocationSql } from "./invocation-database.ts";
@@ -342,25 +344,36 @@ export const cloudAuth = (send: SendAuthEmail) =>
         ),
       ),
     );
+    const authRequestTooLarge = () =>
+      HttpServerResponse.jsonUnsafe(
+        {
+          code: "REQUEST_BODY_TOO_LARGE",
+          message: `The request body is larger than ${ByteSize.format(requestBodyLimits.auth)}, the most Executor's sign-in and account endpoints accept. Nothing was done.`,
+        },
+        { status: 413 },
+      );
     const requestHandler = Effect.gen(function* () {
-      const request = yield* HttpServerRequest.HttpServerRequest;
-      const web = yield* HttpServerRequest.toWeb(request).pipe(Effect.orDie);
+      const web = yield* toWebWithin(requestBodyLimits.auth).pipe(
+        Effect.map(Option.some),
+        Effect.catch((error) => (isBodyTooLarge(error) ? Effect.succeedNone : Effect.die(error))),
+      );
+      if (Option.isNone(web)) return authRequestTooLarge();
       const [instance, bind] = yield* bound;
       routes ??= routeTemplates(authEndpointTemplates(instance.api));
-      const pathname = new URL(web.url).pathname;
+      const pathname = new URL(web.value.url).pathname;
       yield* routes.record(pathname);
       const context = yield* Effect.context<
         RuntimeContext | HttpServerRequest.HttpServerRequest | Scope.Scope
       >();
       const response = yield* Effect.promise((signal) =>
-        callbacks.run({ context, signal }, () => bind(() => instance.handler(web))),
+        callbacks.run({ context, signal }, () => bind(() => instance.handler(web.value))),
       );
       if (response.body === null) {
-        yield* recordAuthRefusal(response.status, pathname, new Uint8Array(), web.headers);
+        yield* recordAuthRefusal(response.status, pathname, new Uint8Array(), web.value.headers);
         return HttpServerResponse.fromWeb(response);
       }
       const body = new Uint8Array(yield* Effect.promise(() => response.arrayBuffer()));
-      yield* recordAuthRefusal(response.status, pathname, body, web.headers);
+      yield* recordAuthRefusal(response.status, pathname, body, web.value.headers);
       return HttpServerResponse.setBody(
         HttpServerResponse.fromWeb(response),
         HttpBody.uint8Array(body, response.headers.get("content-type") ?? undefined),

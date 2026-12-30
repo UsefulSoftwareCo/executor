@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The gateway must stop at its limit."
+}

@@ -14,6 +14,8 @@ import { OrganizationReference } from "@executor-js/hosted-server/organization";
 import { BearerAuthentication, SessionAuthentication } from "@executor-js/hosted-server/auth";
 import { HostedAppSessions } from "@executor-js/hosted-server/app-ui";
 import { currentAppsPlatformRole, forwardToTwin } from "./organization-route.ts";
+import { requestBodyLimits } from "../contracts/request-body-limits.ts";
+import { bodyTooLargeIn, peekTextWithin, requestTooLarge } from "../implementation/request-body.ts";
 
 export const oauthCallbackResolvePath = "/api/oauth/callback/resolve";
 
@@ -33,24 +35,24 @@ export const forwardWhenNamed =
         return yield* decide(named);
       }).pipe(
         Effect.catchCause((cause) =>
-          Effect.logError(
-            "A named-organisation forward decision failed, so today's code answers the request",
-            cause,
-          ).pipe(
-            Effect.annotateLogs("executor.apps_platform.build", "decision-failed"),
-            Effect.as(false),
-          ),
+          bodyTooLargeIn(cause)
+            ? Effect.succeed<boolean | "too-large">("too-large")
+            : Effect.logError(
+                "A named-organisation forward decision failed, so today's code answers the request",
+                cause,
+              ).pipe(
+                Effect.annotateLogs("executor.apps_platform.build", "decision-failed"),
+                Effect.as(false),
+              ),
         ),
       );
+      if (forward === "too-large") return requestTooLarge(requestBodyLimits.auth);
       return forward ? yield* forwardToTwin("api") : yield* today;
     });
 
 const request = HttpServerRequest.HttpServerRequest;
 
-const unreadBody = Effect.gen(function* () {
-  const web = yield* HttpServerRequest.toWeb(yield* request);
-  return yield* Effect.promise(() => web.clone().text());
-});
+const unreadBody = peekTextWithin(requestBodyLimits.auth);
 
 const jsonBody = <A, I>(schema: Schema.Codec<A, I>) =>
   Effect.map(unreadBody, (text) =>

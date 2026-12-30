@@ -1,0 +1,24 @@
+diff --git a/apps/hosted/cloud/src/main-apps.ts b/apps/hosted/cloud/src/main-apps.ts
+index 523696ef8d..e287f7e8dd 100644
+--- a/apps/hosted/cloud/src/main-apps.ts
++++ b/apps/hosted/cloud/src/main-apps.ts
+@@ -781,7 +781,6 @@ export const apiRuntime = Effect.suspend(() =>
+       ...mcpBrowserGrantRpc(auth.mcpBrowserGrant),
+       fetch: handle.pipe(
+         roleHosts,
+-        withRequestBodyLimit(requestBodyLimits.default),
+         withNotFoundDocument,
+         Effect.tapCause(reportCloudFailure),
+         Effect.catchTag("AuthenticationUnavailable", () =>
+diff --git a/apps/hosted/cloud/src/main.ts b/apps/hosted/cloud/src/main.ts
+index d599427c0c..5399c9b226 100644
+--- a/apps/hosted/cloud/src/main.ts
++++ b/apps/hosted/cloud/src/main.ts
+@@ -760,7 +760,6 @@ export const apiRuntime = Effect.suspend(() =>
+       ...mcpBrowserGrantRpc(auth.mcpBrowserGrant),
+       fetch: handle.pipe(
+         roleHosts,
+-        withRequestBodyLimit(requestBodyLimits.default),
+         withNotFoundDocument,
+         Effect.tapCause(reportCloudFailure),
+         Effect.catchTag("AuthenticationUnavailable", () =>

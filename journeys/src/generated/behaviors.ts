@@ -416,6 +416,7 @@ export const behaviorIds = [
   "tools.find-and-call/describe-unknown-path",
   "tools.find-and-call/local-stdio",
   "tools.find-and-call/outbound-websocket",
+  "tools.find-and-call/request-too-large",
   "tools.find-and-call/search-by-words",
   "tools.find-and-call/search-pages",
   "tools.find-and-call/unavailable-app",

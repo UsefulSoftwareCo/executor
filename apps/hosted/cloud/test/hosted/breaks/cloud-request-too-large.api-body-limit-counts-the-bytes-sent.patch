@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/contracts/request-body-limits.ts b/apps/hosted/cloud/src/contracts/request-body-limits.ts
+index 7cb965f02c..7f843d276c 100644
+--- a/apps/hosted/cloud/src/contracts/request-body-limits.ts
++++ b/apps/hosted/cloud/src/contracts/request-body-limits.ts
+@@ -1,7 +1,7 @@
+ import { ByteSize } from "effect";
+ 
+ export const requestBodyLimits = {
+-  default: ByteSize.mebibytes(1),
++  default: ByteSize.kibibytes(1023),
+   auth: ByteSize.mebibytes(1),
+   appInput: ByteSize.mebibytes(8),
+   source: ByteSize.mebibytes(24),

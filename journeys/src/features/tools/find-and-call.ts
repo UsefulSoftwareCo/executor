@@ -140,6 +140,14 @@ export const feature: Feature = {
       surfaces: ["mcp"],
     },
     {
+      id: "request-too-large",
+      outcome: "refuses",
+      observed:
+        "A request larger than one MCP request may carry, such as a call with very large input, is refused with a message giving the limit, saying nothing was done and to send less in one call.",
+      proof: "The refusal comes before any tool runs, and a call within the limit still answers.",
+      surfaces: ["mcp"],
+    },
+    {
       id: "outbound-websocket",
       outcome: "works",
       observed: "A tool running on Cloud can exchange WebSocket messages with an upstream service.",

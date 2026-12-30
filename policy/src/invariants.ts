@@ -2807,6 +2807,51 @@ export const invariants = {
       "lab starts Cloud only as local development on loopback; production and deployed stages cannot be started by a test, so their limit cannot be reached through an endpoint.",
     imports: ["../src/infrastructure/stage.ts", "alchemy/Stage"],
   },
+  "cloud-mcp-request-body-read-is-bounded": {
+    file: "apps/hosted/cloud/test/request-body-limit.test.ts",
+    rule: "Cloud's MCP gateway reads a POST body up to its tool input limit and fails a larger one as too large.",
+    whyNoSurface:
+      "The refusal is proven through Cloud's /mcp by cloud-request-too-large; a response does not show where a read stopped.",
+    imports: ["../src/implementation/mcp-forward.ts", "../src/contracts/request-body-limits.ts"],
+  },
+  "cloud-large-body-read-ends-at-its-limit": {
+    file: "apps/hosted/cloud/test/request-body-limit.test.ts",
+    rule: "A Cloud reader for large bodies accepts a body one byte under or exactly at its limit and fails one byte over as too large, however the body is cut into chunks and whether or not it declares its length; a body that declares more than the limit is refused without being read.",
+    whyNoSurface:
+      "The network cuts a body into its own chunks, and a response does not show where a read stopped.",
+    imports: ["../src/implementation/request-body.ts"],
+  },
+  "cloud-slow-body-read-is-accepted-and-abandoned-with-its-caller": {
+    file: "apps/hosted/cloud/test/request-body-limit.test.ts",
+    rule: "A body that arrives slowly is read to its end like any other, and when its caller goes away the read ends and the body's source is cancelled.",
+    whyNoSurface:
+      "Whether an abandoned request's body source was cancelled is not visible to the caller that went away.",
+    imports: ["../src/implementation/request-body.ts"],
+  },
+  "cloud-membership-forward-body-read-is-bounded": {
+    file: "apps/hosted/cloud/test/request-body-limit.test.ts",
+    rule: "With a named-organisation list set, Cloud's forward decision for leaving an organisation or removing a member reads the request body up to its limit and fails a larger one as too large.",
+    whyNoSurface:
+      "lab starts Cloud with no named-organisation list, so the decision is not reached through an endpoint.",
+    imports: [
+      "../src/infrastructure/accounts-forward.ts",
+      "@executor-js/hosted-server/auth",
+      "@executor-js/mcp-auth",
+    ],
+  },
+  "cloud-membership-forward-refuses-an-oversized-body": {
+    file: "apps/hosted/cloud/test/request-body-limit.test.ts",
+    rule: "With a named-organisation list set, Cloud's forward answers 413 to a leave or remove-member body past its limit, and neither runs the handler it guards nor forwards to the twin.",
+    whyNoSurface:
+      "lab starts Cloud with no named-organisation list, so this refusal is not reached through an endpoint.",
+    imports: ["../src/infrastructure/organization-route.ts", "@executor-js/sdk/core"],
+  },
+  "app-address-events-refusal-body-read-is-bounded": {
+    file: "packages/apps-host/test/events-refusal.test.ts",
+    rule: "An app's own address refuses an MCP events request after reading its body up to a fixed limit, and answers a larger one 413 with the JSON-RPC refusal.",
+    whyNoSurface: "A response does not show where a read stopped.",
+    imports: ["../src/node/events-answer.ts"],
+  },
   "hosted-tool-call-log-writes-calls-together": {
     file: "apps/hosted/server/test/tool-call-log-batch.test.ts",
     rule: "The tool calls a request logs while one of its log writes is under way wait and go together in the next write, at most the insert's row limit per write; every call is written exactly once and in order, gets the ID the write returned for it or none, and a call logged after the writes finish starts a new one.",

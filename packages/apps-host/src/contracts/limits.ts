@@ -10,6 +10,8 @@ export const defaultFileLimits: FileLimits = {
   appBytes: 5 * 1024 * MiB,
 };
 
+export const refusedEventsBodyBytes = 64 * 1024;
+
 export interface HostLimits {
   readonly wakesPerHour: number;
   readonly wakeSpacingMs: number;

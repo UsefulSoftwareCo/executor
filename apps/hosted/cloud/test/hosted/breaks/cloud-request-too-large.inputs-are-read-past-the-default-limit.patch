@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/contracts/endpoint-body-limits.ts b/apps/hosted/cloud/src/contracts/endpoint-body-limits.ts
+index 85cbb9136a..6d4a06e32e 100644
+--- a/apps/hosted/cloud/src/contracts/endpoint-body-limits.ts
++++ b/apps/hosted/cloud/src/contracts/endpoint-body-limits.ts
+@@ -13,7 +13,6 @@ export const raisedBodyLimits: ReadonlyMap<HttpApiEndpoint.Constraint, ByteSize.
+   [groups.appManagement.endpoints.create, requestBodyLimits.source],
+   [groups.appManagement.endpoints.commit, requestBodyLimits.source],
+   [groups.appManagement.endpoints.deploy, requestBodyLimits.source],
+-  [groups.tools.endpoints.call, requestBodyLimits.toolInput],
+   [groups.tools.endpoints.run, requestBodyLimits.toolInput],
+   [groups.workflows.endpoints.start, requestBodyLimits.appInput],
+   [groups.appData.endpoints.query, requestBodyLimits.appInput],

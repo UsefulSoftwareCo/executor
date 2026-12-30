@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/implementation/mcp-forward.ts b/apps/hosted/cloud/src/implementation/mcp-forward.ts
+index 99e2a50a51..29b7c64b6e 100644
+--- a/apps/hosted/cloud/src/implementation/mcp-forward.ts
++++ b/apps/hosted/cloud/src/implementation/mcp-forward.ts
+@@ -231,7 +231,7 @@ const describeBody = (
+ export const readMcpRequestBody = Effect.gen(function* () {
+   const request = yield* HttpServerRequest.HttpServerRequest;
+   if (request.method !== "POST") return describeBody(undefined);
+-  const read = yield* Effect.result(readTextWithin(requestBodyLimits.toolInput));
++  const read = yield* Effect.result(readTextWithin(requestBodyLimits.default));
+   if (Result.isSuccess(read)) return describeBody(read.success);
+   if (isBodyTooLarge(read.failure)) return yield* new McpRequestTooLarge();
+   return describeBody(undefined, { error: read.failure });
