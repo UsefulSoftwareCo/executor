@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/organization-history.ts b/apps/hosted/server/src/implementation/organization-history.ts
+index 16a0e8b99e..56eccc531c 100644
+--- a/apps/hosted/server/src/implementation/organization-history.ts
++++ b/apps/hosted/server/src/implementation/organization-history.ts
+@@ -88,7 +88,7 @@ const withoutSorting = <A, E, R>(sql: SqlClient.SqlClient, read: Effect.Effect<A
+ // count the ones that are gone and make it read the whole table instead of using the index.
+ export const deleteOrganizationRecord = (sql: SqlClient.SqlClient, organization: OrganizationId) =>
+   sql.withTransaction(
+-    sql`select set_config('enable_seqscan', 'off', true),
++    sql`select set_config('enable_seqscan', 'on', true),
+       set_config('enable_bitmapscan', 'off', true), set_config('jit', 'off', true),
+       set_config('plan_cache_mode', 'force_custom_plan', true)`.pipe(
+       Effect.andThen(sql`delete from organization where id = ${organization}`),

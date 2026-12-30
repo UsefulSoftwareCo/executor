@@ -4,7 +4,7 @@ import { browserOnly, requireOrganizationOwner } from "./access.ts";
 import { Effect, Schedule, Schema } from "effect";
 import { policyDatabase } from "./resource-policy.ts";
 import { OwnerServices, StorageError, defaultWebhookLifecycleLimits } from "@executor-js/sdk/core";
-import { SessionAuthentication } from "../contracts/auth.ts";
+import { AuthenticationUnavailable, SessionAuthentication } from "../contracts/auth.ts";
 import { HostedExecutor } from "../contracts/executor.ts";
 import {
   OrganizationIcons,
@@ -16,6 +16,7 @@ import {
   OrganizationPackages,
   OrganizationRemovals,
   OrganizationRemovalFailed,
+  type OrganizationHistoryPosition,
   type OrganizationRemovalRetries,
   type OrganizationRemovalStepRunner,
 } from "../contracts/organization-removal.ts";
@@ -81,6 +82,7 @@ export const removeOrganizationDurably = <R = never>(
     const billing = yield* OrganizationBilling;
     const packages = yield* OrganizationPackages;
     const owner = organizationOwner(organization);
+    yield* step("cancel-billing", providerRetries, billing.cancel(organization));
     yield* step(
       "unregister-webhooks",
       providerRetries,
@@ -131,17 +133,28 @@ export const removeOrganizationDurably = <R = never>(
           );
       }),
     );
+    const clearHistory = (position?: OrganizationHistoryPosition) =>
+      step("clear-history", storeRetries, removals.clearHistory(organization, position));
+    let stoppedAt = yield* clearHistory();
+    while (stoppedAt !== null) stoppedAt = yield* clearHistory(stoppedAt);
     yield* step("purge-owner-store", storeRetries, executor.owners.remove({ owner }));
     yield* step(
       "delete-auth-records",
       storeRetries,
-      authentication.removeOrganization(organization).pipe(
-        Effect.flatMap((deleted) => removals.recordLogo(organization, deleted.logo)),
-        Effect.catchTag("OrganizationForbidden", () => Effect.void),
-      ),
+      authentication
+        .removeOrganization(
+          organization,
+          Effect.mapError(
+            removals.deleteRecord(organization),
+            () => new AuthenticationUnavailable(),
+          ),
+        )
+        .pipe(
+          Effect.flatMap((deleted) => removals.recordLogo(organization, deleted.logo)),
+          Effect.catchTag("OrganizationForbidden", () => Effect.void),
+        ),
     );
     yield* step("resweep-owner-store", storeRetries, executor.owners.remove({ owner }));
-    yield* step("cancel-billing", providerRetries, billing.cancel(organization));
     yield* step(
       "release-icon",
       storeRetries,

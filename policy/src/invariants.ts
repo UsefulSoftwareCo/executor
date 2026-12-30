@@ -1332,6 +1332,48 @@ export const invariants = {
       "No surface starts such a run: only an operator can, at the workflow engine. The test runs its steps on the real storage.",
     imports: ["../testing/organization-removal-services.ts"],
   },
+  "organization-removal-clears-history-in-groups": {
+    file: "apps/hosted/server/test/organization-removal.test.ts",
+    rule: "Before an organization's other records go, its removal deletes its finished scheduled runs, finished workflow runs, logged tool calls and the versions no app or workflow uses, in small groups with a pause between them. Unfinished runs and their versions stay for the later steps. A turn that has taken long enough ends, and the next one goes on from there. Another organization's history stays.",
+    whyNoSurface:
+      "The removal finishes in the background after the organization can no longer be read. The test runs its steps on the real storage.",
+    imports: ["../testing/organization-history.ts"],
+  },
+  "organization-removal-never-starts-over": {
+    file: "apps/hosted/server/test/organization-removal.test.ts",
+    rule: "A turn of clearing an organization's history starts at the time where the last one stopped, so its work doesn't grow with what is already gone. A run from before that time that finishes only now is left to the later steps.",
+    whyNoSurface:
+      "The removal finishes in the background after the organization can no longer be read. The test finishes an early run between two turns and looks at the real storage.",
+    imports: ["../testing/organization-history.ts"],
+  },
+  "organization-removal-reads-only-its-own-history": {
+    file: "apps/hosted/server/test/organization-removal.test.ts",
+    rule: "Clearing an organization's scheduled runs and logged tool calls reads them in order of time through the index that starts with their owner, whatever share of the table is theirs, so its work doesn't grow with other organizations' history.",
+    whyNoSurface:
+      "The removal finishes in the background after the organization can no longer be read. The test asks the database how it answers each read.",
+    imports: ["../testing/organization-history.ts"],
+  },
+  "organization-removal-deletes-its-record-by-index": {
+    file: "apps/hosted/server/test/organization-removal.test.ts",
+    rule: "Deleting an organization's own record looks for its remaining tool calls through an index and never reads the whole log, also while the database's statistics still count the calls that were cleared.",
+    whyNoSurface:
+      "The removal finishes in the background after the organization can no longer be read. The test counts the database's full reads of the log.",
+    imports: ["../testing/organization-history.ts"],
+  },
+  "organization-removal-cancels-billing-first": {
+    file: "apps/hosted/server/test/organization-removal.test.ts",
+    rule: "Removing an organization cancels its billing before any other step, so it isn't charged while the rest of the removal takes its time.",
+    whyNoSurface:
+      "The removal runs in the background after the organization can no longer be read. The test cancels through a stand-in and looks at the real storage at that moment.",
+    imports: ["../testing/organization-history.ts"],
+  },
+  "organization-removal-waits-for-large-vacuums": {
+    file: "apps/hosted/server/test/organization-removal.test.ts",
+    rule: "While the database vacuums a table of half a gibibyte or more, removing an organization deletes none of its history, and it goes on once the vacuum has ended. A vacuum of a smaller table doesn't hold it up.",
+    whyNoSurface:
+      "Neither the vacuum nor the wait shows in the product. The test puts the vacuum's process and lock where the database lists them.",
+    imports: ["../testing/organization-history.ts"],
+  },
   "hosted-background-links-carry-the-stored-provider": {
     file: "apps/hosted/server/test/background-account-links.test.ts",
     rule: "The app links and user links a hosted product gives background work name the provider each account was connected to, including one the app no longer requires, so a schedule or webhook runs on the accounts of the provider it requires now.",

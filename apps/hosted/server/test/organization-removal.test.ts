@@ -1,6 +1,7 @@
 import { expect } from "@effect/vitest";
 import { property, tests } from "@executor-js/lab";
 import { Effect } from "effect";
+import { removalOfLongHistory } from "../testing/organization-history.ts";
 import { organizationWithWebhooks } from "../testing/organization-removal.ts";
 import { refusedRemovalInput, removalFrom } from "../testing/organization-removal-services.ts";
 import declarations from "./organization-removal.verifies.ts";
@@ -44,6 +45,101 @@ tests(declarations, {
         ).toEqual({ finished: "Success", sent: [], left: 0, elsewhere: "renewed" });
         for (const unknown of [{ services: "none" }, { service: "send-nothing" }])
           expect(yield* refusedRemovalInput({ organization, ...unknown })).toBe(true);
+      }),
+    { runs: 1 },
+  ),
+  "a-long-history-goes-in-groups": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const removal = yield* removalOfLongHistory(5_400);
+        expect(removal).toMatchObject({
+          finished: "Success",
+          largestDeletes: {
+            executor_scheduled_runs: 200,
+            executor_workflow_runs: 200,
+            hosted_tool_calls: 200,
+            executor_deployments: 10,
+          },
+          atPurge: [2, 1, 0, 1],
+          left: [0, 0, 0, 0],
+          elsewhere: [10, 10, 10, 45],
+        });
+        expect(removal.turns).toBeGreaterThan(1);
+      }),
+    { runs: 1 },
+  ),
+  "a-turn-goes-on-where-the-last-one-stopped": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const removal = yield* removalOfLongHistory(1_400);
+        expect(removal.turns).toBeGreaterThan(2);
+        expect(removal).toMatchObject({
+          finished: "Success",
+          atPurge: [2, 1, 0, 1],
+          left: [0, 0, 0, 0],
+          elsewhere: [10, 10, 10, 45],
+        });
+      }),
+    { runs: 1 },
+  ),
+  "only-the-organizations-own-history-is-read": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const removal = yield* removalOfLongHistory(400);
+        expect(removal).toMatchObject({
+          finished: "Success",
+          reads: {
+            executor_scheduled_runs: ["Limit", "executor_scheduled_runs_owner"],
+            hosted_tool_calls: ["Limit", "hosted_tool_calls_organization_started"],
+          },
+        });
+      }),
+    { runs: 1 },
+  ),
+  "the-record-goes-without-reading-every-call": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const removal = yield* removalOfLongHistory(400);
+        expect(removal).toMatchObject({
+          finished: "Success",
+          fullReadsForRecord: 0,
+          left: [0, 0, 0, 0],
+          elsewhere: [10, 10, 10, 45],
+        });
+      }),
+    { runs: 1 },
+  ),
+  "billing-ends-before-anything-is-cleared": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const removal = yield* removalOfLongHistory(400);
+        expect(removal).toMatchObject({ finished: "Success", atCancellation: [402, 401, 400, 45] });
+      }),
+    { runs: 1 },
+  ),
+  "a-large-vacuum-goes-first": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const table = "hosted_tool_call_accounts";
+        const large = yield* removalOfLongHistory(400, { table, pages: 200_000, minutes: 30 });
+        expect(large).toMatchObject({
+          finished: "Success",
+          duringVacuum: [402, 401, 400, 45],
+          left: [0, 0, 0, 0],
+          elsewhere: [10, 10, 10, 45],
+        });
+        const small = yield* removalOfLongHistory(400, { table, pages: 1_000, minutes: 30 });
+        expect(small).toMatchObject({
+          finished: "Success",
+          duringVacuum: [0, 0, 0, 0],
+          atPurge: [2, 1, 0, 1],
+        });
       }),
     { runs: 1 },
   ),

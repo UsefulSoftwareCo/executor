@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect";
+import { type Duration, Effect, Schema } from "effect";
 import type { SqlClient, Statement } from "effect/sql";
 import type { OrganizationId } from "../contracts/organization.ts";
 import {
@@ -6,6 +6,11 @@ import {
   OrganizationRemovalUnavailable,
   OrganizationRemovals,
 } from "../contracts/organization-removal.ts";
+import {
+  clearOrganizationHistory,
+  deleteOrganizationRecord,
+  longestHistoryTurn,
+} from "./organization-history.ts";
 
 const unavailable = () => new OrganizationRemovalUnavailable();
 
@@ -38,6 +43,7 @@ const decode = (rows: unknown) =>
 
 export const makeOrganizationRemovals = (
   database: Effect.Effect<SqlClient.SqlClient, OrganizationRemovalUnavailable>,
+  historyTurn: Duration.Input = longestHistoryTurn,
 ) => {
   const read = (organization: OrganizationId) =>
     database.pipe(
@@ -82,6 +88,18 @@ export const makeOrganizationRemovals = (
           Effect.flatMap((record) =>
             record === null ? Effect.fail(unavailable()) : Effect.succeed(record),
           ),
+        ),
+      clearHistory: (organization, position) =>
+        database.pipe(
+          Effect.flatMap((sql) =>
+            clearOrganizationHistory(sql, organization, historyTurn, position),
+          ),
+          Effect.mapError(unavailable),
+        ),
+      deleteRecord: (organization) =>
+        database.pipe(
+          Effect.flatMap((sql) => deleteOrganizationRecord(sql, organization)),
+          Effect.mapError(unavailable),
         ),
       recordLogo: (organization, logo) =>
         database.pipe(

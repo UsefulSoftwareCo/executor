@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The reads must not go through the history of other organizations."
+}

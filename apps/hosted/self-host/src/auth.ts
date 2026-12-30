@@ -99,8 +99,8 @@ export const selfHostAuth = Effect.gen(function* () {
       lookupMembership(context.adapter, principal, organizationId).pipe(
         Effect.withSpan("auth.membership"),
       ),
-    removeOrganization: (organizationId) =>
-      deleteOrganizationRecords(context.adapter, organizationId).pipe(
+    removeOrganization: (organizationId, deleteRecord) =>
+      deleteOrganizationRecords(context.adapter, organizationId, deleteRecord).pipe(
         Effect.withSpan("auth.removeOrganization"),
       ),
     removeUser: (user) =>

@@ -203,6 +203,8 @@ const savedRemoval = (
           } as unknown as SessionAuthentication["Service"]),
           Layer.succeed(OrganizationIcons, {} as OrganizationIcons["Service"]),
           Layer.succeed(OrganizationRemovals, {
+            clearHistory: () => Effect.succeed(null),
+            deleteRecord: () => Effect.void,
             recordLogo: () => Effect.void,
             read: () => Effect.succeed(null),
             finish: () => Effect.void,
