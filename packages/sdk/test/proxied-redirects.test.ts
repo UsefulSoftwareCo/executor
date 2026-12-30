@@ -47,7 +47,7 @@ const redirectTo = (held: string, location: (written: string) => string) =>
         {
           app: "app_1",
           key,
-          egress: { refusePrivateAddresses: false, selfOrigin: undefined },
+          egress: { refusePrivateAddresses: false, selfOrigin: undefined, privateOrigins: [] },
           send: async (request) => {
             sent.push(new URL(request.url).searchParams.get("api_key") ?? "");
             return new Response(null, {

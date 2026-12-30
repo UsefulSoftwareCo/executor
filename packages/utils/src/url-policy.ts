@@ -89,8 +89,14 @@ const unwrap = (address: ipaddr.IPv4 | ipaddr.IPv6) =>
     ? address.toIPv4Address()
     : address;
 
-export const isPublicAddress = (value: string): boolean =>
-  ipaddr.isValid(value) && unwrap(ipaddr.parse(value)).range() === "unicast";
+const isIPv4Compatible = (address: ipaddr.IPv4 | ipaddr.IPv6) =>
+  "parts" in address && address.parts.slice(0, 6).every((part) => part === 0);
+
+export const isPublicAddress = (value: string): boolean => {
+  if (!ipaddr.isValid(value)) return false;
+  const address = unwrap(ipaddr.parse(value));
+  return address.range() === "unicast" && !isIPv4Compatible(address);
+};
 
 export const isLoopbackAddress = (value: string): boolean =>
   ipaddr.isValid(value) && unwrap(ipaddr.parse(value)).range() === "loopback";
@@ -109,6 +115,21 @@ export const isPrivateHostname = (hostname: string): boolean => {
   if (isLoopbackHostname(host)) return true;
   if (!host.includes(".")) return true;
   return internalSuffixes.some((suffix) => host.endsWith(suffix));
+};
+
+export type PrivateOriginAccess = "listed" | "refused" | "public";
+
+export const privateOriginAccess = (
+  url: URL,
+  privateOrigins: ReadonlyArray<string>,
+): PrivateOriginAccess => {
+  if (url.origin !== "null" && privateOrigins.includes(url.origin)) return "listed";
+  if (
+    isPrivateHostname(url.hostname) ||
+    privateOrigins.some((origin) => parseUrl(origin)?.hostname === url.hostname)
+  )
+    return "refused";
+  return "public";
 };
 
 export const parseDestination = (value: string, policy: UrlPolicy): URL | undefined => {

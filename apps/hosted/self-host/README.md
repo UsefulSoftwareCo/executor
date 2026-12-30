@@ -355,6 +355,21 @@ tarball URL, and a tarball or redirect the registry's metadata sends elsewhere.
 Downloads from the registry's own origin, including a private
 `EXECUTOR_NPM_REGISTRY`, work either way.
 
+To let app code reach only named private services, such as an MCP server on
+your tailnet, leave private fetch off and set
+`EXECUTOR_APPS_ALLOW_PRIVATE_ORIGINS` to a JSON array of exact origins, for
+example `'["https://my-host.tail1234.ts.net"]'`. Write each entry as a
+browser prints an origin: the scheme, the lowercase hostname, and a port only
+when it is not the scheme's default, with no path or trailing slash. A request
+matches only by its whole origin. A listed hostname under another scheme or port
+is refused as a private address, and so is every other private destination,
+including a redirect target; a name that only resolves to a private address
+fails as a network error. Listing a name trusts whatever address your DNS
+returns for it. Every app on the instance can reach a listed origin, and
+credentials are still placed only over HTTPS. The list does not apply to app
+builds, or to Executor's own MCP import and OAuth requests. If your apps use an
+address from `EXECUTOR_URL_ALLOW_HTTP_ORIGINS`, list it here too.
+
 Host-side MCP import and OAuth requests have a separate exact-origin allowlist.
 Set `EXECUTOR_URL_ALLOW_HTTP_ORIGINS` to a JSON array of HTTP or HTTPS origins,
 for example `'["https://mcp.example.com"]'`, to reach that origin when it resolves

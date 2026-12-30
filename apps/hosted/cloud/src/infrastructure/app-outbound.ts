@@ -208,7 +208,11 @@ export const appCredentialOutbound = Effect.gen(function* () {
               app: props.value.appOutbound,
               ...(props.value.hostApi === undefined ? {} : { hostApi: props.value.hostApi }),
               key: sealing,
-              egress: { refusePrivateAddresses: !privateFetch, selfOrigin: undefined },
+              egress: {
+                refusePrivateAddresses: !privateFetch,
+                selfOrigin: undefined,
+                privateOrigins: [],
+              },
               send: (request) =>
                 send(request).catch((error: unknown) => {
                   if (!source.signal.aborted) unsent = egressFailure("send", error);

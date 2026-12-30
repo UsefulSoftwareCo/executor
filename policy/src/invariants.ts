@@ -2965,6 +2965,13 @@ export const invariants = {
       "Endpoints that take a URL each check only the spellings their own flow produces, and under the test's egress guard an admitted private address fails the same way a refused one does; the rule over every spelling can only be stated over the check.",
     imports: ["../src/url-policy.ts"],
   },
+  "app-egress-reaches-only-listed-private-origins": {
+    file: "packages/utils/test/url-policy.test.ts",
+    rule: "While private addresses are closed to app code, a URL goes out on a network that reaches private addresses only when its whole origin (scheme, canonical host and port) is one of the origins a self-host operator lists; any spelling of a private, loopback, link-local or metadata address, a listed host under another scheme or port, and an origin a listed entry only starts with or extends are refused, and with no list nothing private is let out.",
+    whyNoSurface:
+      "A surface shows one destination at a time, and under the test's egress guard a private address that is let out fails the same way a refused one does; the rule over every spelling and every list can only be stated over the check.",
+    imports: ["../src/url-policy.ts"],
+  },
   "resolved-name-never-reaches-a-private-address": {
     file: "packages/utils/test/url-policy.test.ts",
     rule: "The connection guard refuses a name when any address it resolves to is not public, unless that address is loopback and loopback is allowed, and admits it otherwise.",
@@ -3543,6 +3550,20 @@ export const invariants = {
     whyNoSurface:
       "The listing is an input of the surface snapshot itself. The docs build writes those pages into content/ without tracking them, so a listing read from the disk alone would differ between a clean checkout and one that has built the docs, and no journey reads the snapshot.",
     imports: ["../src/implementation/surface/sites.ts"],
+  },
+  "app-outbound-private-network-only-for-listed-origins": {
+    file: "packages/sdk/test/app-egress.test.ts",
+    rule: "With private addresses closed, an app's request goes out on the network that reaches private addresses only when its whole origin is one a self-host operator lists, and then with redirect: manual; a private address in any spelling, the metadata address, or a listed host under another scheme or port is refused with NetworkRefused (private_address) and sent nowhere; with Cloud's empty list nothing goes out on that network; any other name goes out only on the public-only network.",
+    whyNoSurface:
+      "Which network a request leaves on is invisible to app code when the destination answers, and under the test's egress guard a private address sent on either network fails the same way; the routing over every spelling and list can only be stated over the outbound.",
+    imports: ["../src/implementation/credential-handles.ts"],
+  },
+  "app-outbound-private-network-never-follows-redirects": {
+    file: "packages/sdk/test/app-egress.test.ts",
+    rule: "A redirect a listed private origin answers is returned to the app as it came, never followed on the network that reaches private addresses, and the app's next hop to an unlisted private address (another port or scheme, a name for the same address, an IPv4-mapped spelling, the metadata address or another private address) is refused with NetworkRefused (private_address) without being sent.",
+    whyNoSurface:
+      "A redirect followed inside the outbound and one refused there both fail under the test's egress guard; whether the private network itself followed it can only be seen at the outbound.",
+    imports: ["../src/implementation/credential-handles.ts"],
   },
   "prepared-statements-send-what-hyperdrive-accepts": {
     file: "apps/hosted/cloud/test/prepared-statement-wire.test.ts",

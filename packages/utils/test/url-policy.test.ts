@@ -1,7 +1,12 @@
 import { property, tests, Violation } from "@executor-js/lab";
 import { Arbitrary, Effect, Schema } from "effect";
 import { DestinationRefused, safeLookup } from "../src/safe-fetch.ts";
-import { parseDestination, withoutUrlSecrets, type UrlPolicy } from "../src/url-policy.ts";
+import {
+  parseDestination,
+  privateOriginAccess,
+  withoutUrlSecrets,
+  type UrlPolicy,
+} from "../src/url-policy.ts";
 import declarations from "./url-policy.verifies.ts";
 
 interface Resolved {
@@ -179,6 +184,34 @@ const lookup = (policy: UrlPolicy, addresses: ReadonlyArray<Resolved>) =>
     );
   });
 
+const listing = Arbitrary.array(
+  choose(["exact", "other scheme", "other port", "prefix", "extension", "public"] as const),
+  { maxLength: 4 },
+);
+
+const listed = (
+  url: URL,
+  entry: "exact" | "other scheme" | "other port" | "prefix" | "extension" | "public",
+) => {
+  const origin = new URL(url.origin);
+  switch (entry) {
+    case "exact":
+      return url.origin;
+    case "other scheme":
+      origin.protocol = url.protocol === "https:" ? "http:" : "https:";
+      return origin.origin;
+    case "other port":
+      origin.port = url.port === "8081" ? "8082" : "8081";
+      return origin.origin;
+    case "prefix":
+      return url.origin.slice(0, -1);
+    case "extension":
+      return `${url.origin}0`;
+    case "public":
+      return "https://example.com";
+  }
+};
+
 const marker = "S3CR3TVALUE";
 
 const secretUrl = Arbitrary.all({
@@ -201,17 +234,10 @@ const secretUrl = Arbitrary.all({
   Arbitrary.filter((parts) => `${parts.userinfo}${parts.query}${parts.fragment}`.includes(marker)),
 );
 
-const ipv4Compatible = (text: string) => {
-  const host = URL.parse(`http://[${text.replace(/^\[|\]$/gu, "")}]`)?.hostname.slice(1, -1);
-  return host !== undefined && host !== "::1" && /^::(?:[0-9a-f]{1,4}:)?[0-9a-f]{1,4}$/u.test(host);
-};
-
-const ipv4CompatibleDefect = "ipv4-compatible-address-counts-as-public";
-
 tests(declarations, {
   "no-private-destination": property(
     { destination },
-    ({ destination: { target, scheme, port, path } }, context) =>
+    ({ destination: { target, scheme, port, path } }) =>
       Effect.gen(function* () {
         const url = `${scheme}://${target.host}${port}${path}`;
         for (const [name, policy] of [
@@ -220,8 +246,6 @@ tests(declarations, {
         ] as const) {
           const admitted = parseDestination(url, policy);
           if (admitted === undefined || (policy.allowLoopbackHttp && target.loopback)) continue;
-          if (ipv4Compatible(target.host) && !target.loopback)
-            return yield* context.known(ipv4CompatibleDefect);
           return yield* new Violation({
             message: `${url} (${target.range}, ${target.spelling}) is admitted as ${admitted.href} with ${name}`,
           });
@@ -230,27 +254,11 @@ tests(declarations, {
     {
       seed,
       runs: 2000,
-      known: {
-        [ipv4CompatibleDefect]: {
-          destination: {
-            target: {
-              range: "link-local 169.254/16",
-              spelling: "IPv4-compatible IPv6",
-              host: "[::169.254.169.254]",
-              canonical: "::a9fe:a9fe",
-              loopback: false,
-            },
-            scheme: "https",
-            port: "",
-            path: "",
-          },
-        },
-      },
     },
   ),
   "no-private-resolution": property(
     { resolved },
-    ({ resolved: entries }, context) =>
+    ({ resolved: entries }) =>
       Effect.gen(function* () {
         const addresses = entries.map((entry) => ({
           address: entry.address,
@@ -273,14 +281,6 @@ tests(declarations, {
             (outcome._tag === "Failure" && outcome.failure instanceof DestinationRefused)
           )
             continue;
-          const knownOnly = entries.every(
-            (entry) =>
-              entry.public ||
-              (policy.allowLoopbackHttp && entry.loopback) ||
-              ipv4Compatible(entry.address),
-          );
-          if (knownOnly && outcome._tag === "Success")
-            return yield* context.known(ipv4CompatibleDefect);
           return yield* new Violation({
             message: `${JSON.stringify(entries.map((entry) => entry.address))} admitted with ${name}`,
           });
@@ -289,11 +289,43 @@ tests(declarations, {
     {
       seed,
       runs: 1000,
-      known: {
-        [ipv4CompatibleDefect]: {
-          resolved: [{ address: "::a9fe:a9fe", loopback: false, public: false }],
-        },
-      },
+    },
+  ),
+  "only-listed-private-origins": property(
+    { destination, listing },
+    ({ destination: { target, scheme, port, path }, listing: entries }, context) =>
+      Effect.gen(function* () {
+        const url = new URL(`${scheme}://${target.host}${port}${path}`);
+        const origins = entries.map((entry) => listed(url, entry));
+        const access = privateOriginAccess(url, origins);
+        const exact = origins.includes(url.origin);
+        if (exact && access === "listed") return context.reached("listed origin let out");
+        if (access === "listed")
+          return yield* new Violation({
+            message: `${url.href} (${target.range}, ${target.spelling}) is let out to private addresses with ${JSON.stringify(origins)}, which does not list its origin ${url.origin}`,
+          });
+        if (exact)
+          return yield* new Violation({
+            message: `${url.href} is ${access} although ${JSON.stringify(origins)} lists its origin`,
+          });
+        if (access === "refused")
+          return context.reached(
+            origins.some((origin) => URL.parse(origin)?.hostname === url.hostname)
+              ? "listed host at another origin refused"
+              : "unlisted private address refused",
+          );
+        return yield* new Violation({
+          message: `${url.href} (${target.range}, ${target.spelling}) goes to the public network with ${JSON.stringify(origins)} instead of being refused`,
+        });
+      }),
+    {
+      seed,
+      runs: 2000,
+      mustReach: [
+        "listed origin let out",
+        "listed host at another origin refused",
+        "unlisted private address refused",
+      ],
     },
   ),
   "url-secrets-removed": property(

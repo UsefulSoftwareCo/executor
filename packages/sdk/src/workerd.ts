@@ -33,9 +33,13 @@ export {
   type RemoteCapabilities,
 } from "./implementation/remote-app-runner.ts";
 export {
+  appEgressRoute,
+  appEgressSend,
   credentialFetch,
   credentialKey,
   type AppEgress,
+  type AppEgressRoute,
+  type AppNetworks,
   type CredentialOutbound,
 } from "./implementation/credential-handles.ts";
 export {

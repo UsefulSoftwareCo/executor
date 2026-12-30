@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/credential-handles.ts b/packages/sdk/src/implementation/credential-handles.ts
+--- a/packages/sdk/src/implementation/credential-handles.ts
++++ b/packages/sdk/src/implementation/credential-handles.ts
+@@ -580,8 +580,7 @@
+     if (route === "unrestricted") return networks.anyAddress(request);
+     // external: the any-address network would follow a redirect to any private address itself, so a
+     // listed origin goes out with redirect: "manual" and the app's next hop is checked again here.
+-    if (route === "listed")
+-      return networks.anyAddress(new Request(request, { redirect: "manual" }));
++    if (route === "listed") return networks.anyAddress(request);
+     return networks.publicOnly(request);
+   };
+ 
