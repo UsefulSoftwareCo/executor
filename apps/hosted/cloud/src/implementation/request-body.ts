@@ -1,9 +1,10 @@
-import { ByteSize, Cause, Effect } from "effect";
+import { answeringTooLarge, isBodyTooLarge } from "@executor-js/utils/request-body";
+import { type ByteSize, Effect } from "effect";
 import {
   HttpIncomingMessage,
   HttpServerError,
   HttpServerRequest,
-  HttpServerResponse,
+  type HttpServerResponse,
 } from "effect/http";
 
 const declaredLength = (header: string | null) =>
@@ -79,60 +80,6 @@ export const peekTextWithin = (limit: ByteSize.ByteSize) =>
       ),
     ),
   );
-
-export const toWebWithin = (limit: ByteSize.ByteSize) =>
-  Effect.gen(function* () {
-    const request = yield* HttpServerRequest.HttpServerRequest;
-    const web = yield* HttpServerRequest.toWeb(request);
-    if (web.body === null) return web;
-    const body = yield* request.arrayBuffer.pipe(
-      Effect.provideService(HttpIncomingMessage.MaxBodySize, limit),
-    );
-    return new Request(web.url, {
-      method: web.method,
-      headers: web.headers,
-      body,
-      redirect: web.redirect,
-      signal: web.signal,
-    });
-  });
-
-export const isBodyTooLarge = (error: unknown) =>
-  HttpServerError.isHttpServerError(error) &&
-  error.reason._tag === "RequestParseError" &&
-  error.reason.reason === "BodyTooLarge";
-
-export const bodyTooLargeIn = (cause: Cause.Cause<unknown>) =>
-  cause.reasons.some((reason) => Cause.isFailReason(reason) && isBodyTooLarge(reason.error));
-
-export const requestTooLarge = (limit: ByteSize.ByteSize | undefined) =>
-  HttpServerResponse.jsonUnsafe(
-    {
-      _tag: "RequestTooLarge",
-      message: `The request body is larger than ${limit === undefined ? "this endpoint accepts" : `${ByteSize.format(limit)}, the most this endpoint accepts`}. Nothing was done. Send less in one request.`,
-    },
-    { status: 413, headers: { "cache-control": "no-store" } },
-  );
-
-const answeringTooLarge =
-  (limit: ByteSize.ByteSize) =>
-  <E, R>(handler: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>) =>
-    handler.pipe(
-      Effect.catchCause((cause) =>
-        cause.reasons.some((reason) => Cause.isDieReason(reason) && isBodyTooLarge(reason.defect))
-          ? Effect.succeed(requestTooLarge(limit))
-          : bodyTooLargeIn(cause)
-            ? Effect.succeed(requestTooLarge(undefined))
-            : Effect.failCause(cause),
-      ),
-    );
-
-export const withRequestBodyLimit =
-  (limit: ByteSize.ByteSize) =>
-  <E, R>(handler: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>) =>
-    answeringTooLarge(limit)(handler).pipe(
-      Effect.provideService(HttpIncomingMessage.MaxBodySize, limit),
-    );
 
 export const withRaisedBodyLimit =
   (limit: ByteSize.ByteSize) =>

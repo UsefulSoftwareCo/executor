@@ -1,8 +1,8 @@
 diff --git a/apps/hosted/cloud/src/infrastructure/accounts-forward.ts b/apps/hosted/cloud/src/infrastructure/accounts-forward.ts
-index ecd496419c..045acf8e42 100644
+index 140edd709b..0500324869 100644
 --- a/apps/hosted/cloud/src/infrastructure/accounts-forward.ts
 +++ b/apps/hosted/cloud/src/infrastructure/accounts-forward.ts
-@@ -46,7 +46,7 @@ export const forwardWhenNamed =
+@@ -50,7 +50,7 @@ export const forwardWhenNamed =
                ),
          ),
        );

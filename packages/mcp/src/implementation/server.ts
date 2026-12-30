@@ -1,3 +1,4 @@
+import { isBodyTooLarge, mcpRequestTooLarge } from "@executor-js/utils/request-body";
 import {
   Cause,
   Clock,
@@ -7,6 +8,7 @@ import {
   Layer,
   Match,
   Option,
+  Result,
   Schema,
   Semaphore,
   Tracer,
@@ -572,9 +574,11 @@ const serveMcp = (options: McpOptions) =>
               read,
             });
             if (request.method !== "POST") return yield* surfaced;
-            const prepared = yield* Effect.orElseSucceed(request.modify({}).text, () => "").pipe(
-              Effect.flatMap((body) =>
+            const prepared = yield* Effect.result(request.modify({}).text).pipe(
+              Effect.flatMap((sent) =>
                 Effect.gen(function* () {
+                  if (Result.isFailure(sent) && isBodyTooLarge(sent.failure)) return undefined;
+                  const body = Result.getOrElse(sent, () => "");
                   const parsed = parseRequestBody(body);
                   const single = parsed?.batch === false ? parsed.entries[0] : undefined;
                   if (
@@ -597,6 +601,7 @@ const serveMcp = (options: McpOptions) =>
                 }),
               ),
             );
+            if (prepared === undefined) return mcpRequestTooLarge();
             const answered = Effect.provideService(
               surfaced,
               HttpServerRequest.HttpServerRequest,

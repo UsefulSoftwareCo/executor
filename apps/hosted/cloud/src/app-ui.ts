@@ -21,8 +21,7 @@ import {
   recordRequestRejections,
   requestTiming,
 } from "@executor-js/telemetry/http";
-import { requestBodyLimits } from "./contracts/request-body-limits.ts";
-import { withRequestBodyLimit } from "./implementation/request-body.ts";
+import { requestBodyLimits, withRequestBodyLimit } from "@executor-js/utils/request-body";
 import { recordClientNetwork } from "./implementation/client-network.ts";
 import { cloudSentry } from "./implementation/error-reporting.ts";
 import { cloudAnalytics } from "./implementation/product-analytics.ts";

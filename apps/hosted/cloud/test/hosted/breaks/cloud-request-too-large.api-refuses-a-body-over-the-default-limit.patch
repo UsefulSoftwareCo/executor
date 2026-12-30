@@ -1,5 +1,5 @@
 diff --git a/apps/hosted/cloud/src/main-apps.ts b/apps/hosted/cloud/src/main-apps.ts
-index 523696ef8d..e287f7e8dd 100644
+index c47977bfd2..3ba5d8bd7c 100644
 --- a/apps/hosted/cloud/src/main-apps.ts
 +++ b/apps/hosted/cloud/src/main-apps.ts
 @@ -781,7 +781,6 @@ export const apiRuntime = Effect.suspend(() =>
@@ -11,7 +11,7 @@ index 523696ef8d..e287f7e8dd 100644
          Effect.tapCause(reportCloudFailure),
          Effect.catchTag("AuthenticationUnavailable", () =>
 diff --git a/apps/hosted/cloud/src/main.ts b/apps/hosted/cloud/src/main.ts
-index d599427c0c..5399c9b226 100644
+index 464daa25ef..e7f2788db2 100644
 --- a/apps/hosted/cloud/src/main.ts
 +++ b/apps/hosted/cloud/src/main.ts
 @@ -760,7 +760,6 @@ export const apiRuntime = Effect.suspend(() =>

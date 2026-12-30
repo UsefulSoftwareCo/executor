@@ -14,8 +14,12 @@ import { OrganizationReference } from "@executor-js/hosted-server/organization";
 import { BearerAuthentication, SessionAuthentication } from "@executor-js/hosted-server/auth";
 import { HostedAppSessions } from "@executor-js/hosted-server/app-ui";
 import { currentAppsPlatformRole, forwardToTwin } from "./organization-route.ts";
-import { requestBodyLimits } from "../contracts/request-body-limits.ts";
-import { bodyTooLargeIn, peekTextWithin, requestTooLarge } from "../implementation/request-body.ts";
+import {
+  bodyTooLargeIn,
+  requestBodyLimits,
+  requestTooLarge,
+} from "@executor-js/utils/request-body";
+import { peekTextWithin } from "../implementation/request-body.ts";
 
 export const oauthCallbackResolvePath = "/api/oauth/callback/resolve";
 

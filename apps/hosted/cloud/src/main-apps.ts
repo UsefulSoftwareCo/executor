@@ -11,9 +11,9 @@ import { issuerAuthorizationPath, issuerBackChannelPaths } from "./contracts/iss
 import { ExecutorCloudApi, executorCloudApiDocument } from "./contracts/api.ts";
 import { HostedRecordsApi } from "@executor-js/apps-host/contracts/records-api";
 import { HostedAppsHostApi } from "@executor-js/hosted-server/apps-host";
-import { requestBodyLimits } from "./contracts/request-body-limits.ts";
+import { requestBodyLimits, withRequestBodyLimit } from "@executor-js/utils/request-body";
 import { raisedBodyLimits } from "./contracts/endpoint-body-limits.ts";
-import { withRaisedBodyLimit, withRequestBodyLimit } from "./implementation/request-body.ts";
+import { withRaisedBodyLimit } from "./implementation/request-body.ts";
 import { hostedAppUi, appAddresses } from "@executor-js/hosted-server/app-ui";
 import { cloudAppUiBase } from "./contracts/app-ui.ts";
 import { cloudAppDomains } from "./infrastructure/app-domains.ts";

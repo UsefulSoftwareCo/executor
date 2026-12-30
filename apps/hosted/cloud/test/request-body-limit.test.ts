@@ -5,7 +5,7 @@ import { singleResourceOrigin } from "@executor-js/mcp-auth";
 import { NamedOrganizationsList } from "@executor-js/sdk/core";
 import { ByteSize, Cause, Deferred, Effect, Exit, Fiber, Option, Schema } from "effect";
 import { HttpServerError, HttpServerRequest, HttpServerResponse } from "effect/http";
-import { requestBodyLimits } from "../src/contracts/request-body-limits.ts";
+import { requestBodyLimits } from "@executor-js/utils/request-body";
 import { readMcpRequestBody } from "../src/implementation/mcp-forward.ts";
 import { readTextWithin } from "../src/implementation/request-body.ts";
 import { authDecision, forwardWhenNamed } from "../src/infrastructure/accounts-forward.ts";

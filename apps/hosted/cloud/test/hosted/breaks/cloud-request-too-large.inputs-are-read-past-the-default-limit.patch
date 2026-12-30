@@ -1,5 +1,5 @@
 diff --git a/apps/hosted/cloud/src/contracts/endpoint-body-limits.ts b/apps/hosted/cloud/src/contracts/endpoint-body-limits.ts
-index 85cbb9136a..6d4a06e32e 100644
+index e24961a2ac..0a995123c3 100644
 --- a/apps/hosted/cloud/src/contracts/endpoint-body-limits.ts
 +++ b/apps/hosted/cloud/src/contracts/endpoint-body-limits.ts
 @@ -13,7 +13,6 @@ export const raisedBodyLimits: ReadonlyMap<HttpApiEndpoint.Constraint, ByteSize.

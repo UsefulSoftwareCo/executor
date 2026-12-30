@@ -1,7 +1,7 @@
 import type { ByteSize } from "effect";
 import type { HttpApiEndpoint } from "effect/http-api";
 import { ExecutorCloudApi } from "./api.ts";
-import { requestBodyLimits } from "./request-body-limits.ts";
+import { requestBodyLimits } from "@executor-js/utils/request-body";
 
 const groups = ExecutorCloudApi.groups;
 

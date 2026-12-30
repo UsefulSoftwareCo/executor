@@ -2812,7 +2812,7 @@ export const invariants = {
     rule: "Cloud's MCP gateway reads a POST body up to its tool input limit and fails a larger one as too large.",
     whyNoSurface:
       "The refusal is proven through Cloud's /mcp by cloud-request-too-large; a response does not show where a read stopped.",
-    imports: ["../src/implementation/mcp-forward.ts", "../src/contracts/request-body-limits.ts"],
+    imports: ["../src/implementation/mcp-forward.ts", "@executor-js/utils/request-body"],
   },
   "cloud-large-body-read-ends-at-its-limit": {
     file: "apps/hosted/cloud/test/request-body-limit.test.ts",

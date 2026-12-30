@@ -1,3 +1,9 @@
+import {
+  authRequestTooLarge,
+  isBodyTooLarge,
+  requestBodyLimits,
+  toWebWithin,
+} from "@executor-js/utils/request-body";
 import { betterAuth } from "better-auth";
 import { APIError, isAPIError } from "better-auth/api";
 import { makeSignature } from "better-auth/crypto";
@@ -233,7 +239,7 @@ export const makeLocalMcpOAuth = (config: ServerConfig, pairing: LocalAuth, cryp
     const routes = routeTemplates(authEndpointTemplates(auth.api));
     const handler = Effect.gen(function* () {
       const request = yield* localRequest(config.port, config.browserOrigin);
-      const web = yield* HttpServerRequest.toWeb(request);
+      const web = yield* toWebWithin(requestBodyLimits.auth);
       const pathname = new URL(web.url).pathname;
       yield* routes.record(pathname);
       if (!pathname.startsWith("/api/auth/oauth2/") && !pathname.startsWith("/api/auth/mcp/grants"))
@@ -267,6 +273,7 @@ export const makeLocalMcpOAuth = (config: ServerConfig, pairing: LocalAuth, cryp
         LocalMcpAuthUnavailable: () => Effect.succeed(HttpServerResponse.empty({ status: 503 })),
         AuthStorageError: () => Effect.succeed(HttpServerResponse.empty({ status: 503 })),
       }),
+      Effect.catchIf(isBodyTooLarge, () => Effect.succeed(authRequestTooLarge())),
     );
     const metadata = Effect.tryPromise({
       try: () => auth.api.getOAuthServerConfig(),

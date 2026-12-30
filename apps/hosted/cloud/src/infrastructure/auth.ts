@@ -42,14 +42,18 @@ import { BetterAuthApiError, isAPIErrorLike } from "@alchemy.run/better-auth";
 import { cloudSessionCookiePrefix } from "../contracts/browser.ts";
 import { RuntimeContext } from "alchemy";
 import * as Cloudflare from "alchemy/Cloudflare";
-import { ByteSize, Context, Effect, Layer, Option, Redacted, Schema, type Scope } from "effect";
+import { Context, Effect, Layer, Option, Redacted, Schema, type Scope } from "effect";
 import { HttpBody, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { SqlClient } from "effect/sql";
 import type { SendAuthEmail } from "../contracts/email.ts";
 import { cloudSecrets } from "./secrets.ts";
 import { recordAuthRefusal } from "../implementation/auth-refusals.ts";
-import { requestBodyLimits } from "../contracts/request-body-limits.ts";
-import { isBodyTooLarge, toWebWithin } from "../implementation/request-body.ts";
+import {
+  authRequestTooLarge,
+  isBodyTooLarge,
+  requestBodyLimits,
+  toWebWithin,
+} from "@executor-js/utils/request-body";
 import { cloudAuthRateLimit } from "./stage.ts";
 import { AuthDatabase, appSessionsPerCall, boundAuthAdapter } from "./auth-database.ts";
 import { invocationSql } from "./invocation-database.ts";
@@ -344,14 +348,6 @@ export const cloudAuth = (send: SendAuthEmail) =>
         ),
       ),
     );
-    const authRequestTooLarge = () =>
-      HttpServerResponse.jsonUnsafe(
-        {
-          code: "REQUEST_BODY_TOO_LARGE",
-          message: `The request body is larger than ${ByteSize.format(requestBodyLimits.auth)}, the most Executor's sign-in and account endpoints accept. Nothing was done.`,
-        },
-        { status: 413 },
-      );
     const requestHandler = Effect.gen(function* () {
       const web = yield* toWebWithin(requestBodyLimits.auth).pipe(
         Effect.map(Option.some),

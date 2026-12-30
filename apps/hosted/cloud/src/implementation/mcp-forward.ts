@@ -1,11 +1,15 @@
-import { ByteSize, Cause, Effect, Option, Result, Schema, Stream } from "effect";
+import { Cause, Effect, Option, Result, Schema, Stream } from "effect";
 import { HttpBody, HttpServerRequest, HttpServerResponse } from "effect/http";
 import type { HttpServerError } from "effect/http/HttpServerError";
 import { mcpRequestAttributes, parseMcpBody } from "./mcp-request-method.ts";
 import { type RootsNotice, rootsNotice } from "./mcp-roots-changed.ts";
 import { providerFailureCode } from "./provider-failure.ts";
-import { requestBodyLimits } from "../contracts/request-body-limits.ts";
-import { isBodyTooLarge, readTextWithin } from "./request-body.ts";
+import {
+  isBodyTooLarge,
+  mcpRequestTooLarge as mcpTooLargeAnswer,
+  requestBodyLimits,
+} from "@executor-js/utils/request-body";
+import { readTextWithin } from "./request-body.ts";
 
 export const refuseTooDeep = <E, R>(
   forward: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>,
@@ -195,23 +199,10 @@ export class McpRequestTooLarge extends Schema.TaggedError<McpRequestTooLarge>()
   {},
 ) {}
 
-const mcpRequestTooLargeMessage = `Executor refused this request because its body is larger than ${ByteSize.format(requestBodyLimits.toolInput)}, the most an MCP request to Executor can carry. Nothing was done. Send less in one call, such as smaller arguments, or split the work across several calls`;
-
 export const mcpRequestTooLarge = Effect.annotateCurrentSpan(
   "executor.mcp.refused",
   "body-too-large",
-).pipe(
-  Effect.as(
-    HttpServerResponse.jsonUnsafe(
-      {
-        jsonrpc: "2.0",
-        id: null,
-        error: { code: -32600, message: mcpRequestTooLargeMessage },
-      },
-      { status: 413, headers: { "cache-control": "no-store" } },
-    ),
-  ),
-);
+).pipe(Effect.map(mcpTooLargeAnswer));
 
 const describeBody = (
   text: string | undefined,

@@ -15,7 +15,7 @@ import {
 import { CurrentUserId, CurrentOrganization } from "@executor-js/hosted-server";
 import { isRequestRejection } from "@executor-js/telemetry/http";
 import { recordedError } from "@executor-js/telemetry/recorded-failure";
-import { isBodyTooLarge } from "./request-body.ts";
+import { isBodyTooLarge } from "@executor-js/utils/request-body";
 import { expectedFailure, sampleOf } from "./expected-failure.ts";
 
 const isClientRejection = (error: unknown) => {

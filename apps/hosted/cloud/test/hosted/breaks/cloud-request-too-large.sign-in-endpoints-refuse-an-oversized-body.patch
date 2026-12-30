@@ -1,16 +1,13 @@
 diff --git a/apps/hosted/cloud/src/infrastructure/auth.ts b/apps/hosted/cloud/src/infrastructure/auth.ts
-index b0662ffaf3..fbd31983ec 100644
+index 7354478f28..1907b9135b 100644
 --- a/apps/hosted/cloud/src/infrastructure/auth.ts
 +++ b/apps/hosted/cloud/src/infrastructure/auth.ts
-@@ -303,7 +303,10 @@ export const cloudAuth = (send: SendAuthEmail) =>
-         { status: 413 },
-       );
+@@ -333,7 +333,7 @@ export const cloudAuth = (send: SendAuthEmail) =>
+       ),
+     );
      const requestHandler = Effect.gen(function* () {
 -      const web = yield* toWebWithin(requestBodyLimits.auth).pipe(
-+      const web = yield* Effect.flatMap(
-+        HttpServerRequest.HttpServerRequest,
-+        HttpServerRequest.toWeb,
-+      ).pipe(
++      const web = yield* Effect.flatMap(HttpServerRequest.HttpServerRequest, HttpServerRequest.toWeb).pipe(
          Effect.map(Option.some),
          Effect.catch((error) => (isBodyTooLarge(error) ? Effect.succeedNone : Effect.die(error))),
        );
