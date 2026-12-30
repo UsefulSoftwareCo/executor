@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Accepting an invitation creates a session from the password for someone with an authenticator app."
+}

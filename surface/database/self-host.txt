@@ -1107,6 +1107,30 @@ hosted public.organization  constraint organization_slug_not_null: NOT NULL slug
 hosted public.organization  index organization_pkey: CREATE UNIQUE INDEX organization_pkey ON public.organization USING btree (id)
 hosted public.organization  index organization_slug_key: CREATE UNIQUE INDEX organization_slug_key ON public.organization USING btree (slug)
 hosted public.organization  table
+hosted public.passkey  column aaguid: text
+hosted public.passkey  column backedUp: boolean not null
+hosted public.passkey  column counter: integer not null
+hosted public.passkey  column createdAt: timestamp with time zone
+hosted public.passkey  column credentialID: text not null
+hosted public.passkey  column deviceType: text not null
+hosted public.passkey  column id: text not null
+hosted public.passkey  column name: text
+hosted public.passkey  column publicKey: text not null
+hosted public.passkey  column transports: text
+hosted public.passkey  column userId: text not null
+hosted public.passkey  constraint passkey_backedUp_not_null: NOT NULL "backedUp"
+hosted public.passkey  constraint passkey_counter_not_null: NOT NULL counter
+hosted public.passkey  constraint passkey_credentialID_not_null: NOT NULL "credentialID"
+hosted public.passkey  constraint passkey_deviceType_not_null: NOT NULL "deviceType"
+hosted public.passkey  constraint passkey_id_not_null: NOT NULL id
+hosted public.passkey  constraint passkey_pkey: PRIMARY KEY (id)
+hosted public.passkey  constraint passkey_publicKey_not_null: NOT NULL "publicKey"
+hosted public.passkey  constraint passkey_userId_fkey: FOREIGN KEY ("userId") REFERENCES "user"(id) ON DELETE CASCADE
+hosted public.passkey  constraint passkey_userId_not_null: NOT NULL "userId"
+hosted public.passkey  index passkey_credentialID_idx: CREATE INDEX "passkey_credentialID_idx" ON public.passkey USING btree ("credentialID")
+hosted public.passkey  index passkey_pkey: CREATE UNIQUE INDEX passkey_pkey ON public.passkey USING btree (id)
+hosted public.passkey  index passkey_userId_idx: CREATE INDEX "passkey_userId_idx" ON public.passkey USING btree ("userId")
+hosted public.passkey  table
 hosted public.private_executor_settings  column key: character varying(255) not null
 hosted public.private_executor_settings  column value: text not null
 hosted public.private_executor_settings  constraint private_executor_settings_key_not_null: NOT NULL key
@@ -1192,6 +1216,23 @@ hosted public.session  index session_pkey: CREATE UNIQUE INDEX session_pkey ON p
 hosted public.session  index session_token_key: CREATE UNIQUE INDEX session_token_key ON public.session USING btree (token)
 hosted public.session  index session_userId_idx: CREATE INDEX "session_userId_idx" ON public.session USING btree ("userId")
 hosted public.session  table
+hosted public.twoFactor  column backupCodes: text not null
+hosted public.twoFactor  column failedVerificationCount: integer
+hosted public.twoFactor  column id: text not null
+hosted public.twoFactor  column lockedUntil: timestamp with time zone
+hosted public.twoFactor  column secret: text not null
+hosted public.twoFactor  column userId: text not null
+hosted public.twoFactor  column verified: boolean
+hosted public.twoFactor  constraint twoFactor_backupCodes_not_null: NOT NULL "backupCodes"
+hosted public.twoFactor  constraint twoFactor_id_not_null: NOT NULL id
+hosted public.twoFactor  constraint twoFactor_pkey: PRIMARY KEY (id)
+hosted public.twoFactor  constraint twoFactor_secret_not_null: NOT NULL secret
+hosted public.twoFactor  constraint twoFactor_userId_fkey: FOREIGN KEY ("userId") REFERENCES "user"(id) ON DELETE CASCADE
+hosted public.twoFactor  constraint twoFactor_userId_not_null: NOT NULL "userId"
+hosted public.twoFactor  index twoFactor_pkey: CREATE UNIQUE INDEX "twoFactor_pkey" ON public."twoFactor" USING btree (id)
+hosted public.twoFactor  index twoFactor_secret_idx: CREATE INDEX "twoFactor_secret_idx" ON public."twoFactor" USING btree (secret)
+hosted public.twoFactor  index twoFactor_userId_idx: CREATE INDEX "twoFactor_userId_idx" ON public."twoFactor" USING btree ("userId")
+hosted public.twoFactor  table
 hosted public.user  column banExpires: timestamp with time zone
 hosted public.user  column banReason: text
 hosted public.user  column banned: boolean
@@ -1202,6 +1243,7 @@ hosted public.user  column id: text not null
 hosted public.user  column image: text
 hosted public.user  column name: text not null
 hosted public.user  column role: text
+hosted public.user  column twoFactorEnabled: boolean
 hosted public.user  column updatedAt: timestamp with time zone not null default CURRENT_TIMESTAMP
 hosted public.user  constraint user_createdAt_not_null: NOT NULL "createdAt"
 hosted public.user  constraint user_emailVerified_not_null: NOT NULL "emailVerified"

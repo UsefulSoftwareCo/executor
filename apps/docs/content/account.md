@@ -5,7 +5,7 @@ description: "Update your Executor profile, sign out from the sidebar, use Feedb
 
 On **Cloud** or **Self-host**, open your account menu in the sidebar footer (showing your name and email) to select **Account settings → Profile** (`/account/profile`) or **Sign out**. Edit **Name** and select **Save** — the updated name appears in the sidebar and **Saved** appears next to the button. Use **Security** for sign-in methods and active sessions, and **Tokens** for personal access tokens. The sidebar footer also links to **Feedback** on all targets and opens **Get support** on **Cloud**. Local Executor has no hosted user accounts.
 
-Changing your email, managing passkeys, deleting your account, unsubscribing from optional emails, and the **Get support** dialog are **Cloud** only. Changing a password and linking an OIDC identity provider from Security are **Self-host** only.
+Changing your email, deleting your account, unsubscribing from optional emails, and the **Get support** dialog are **Cloud** only. Changing a password, turning on an authenticator app and linking an OIDC identity provider from Security are **Self-host** only.
 
 ## Switch between work and personal sign-ins
 
@@ -64,9 +64,11 @@ Sign in to Executor in a browser and open **Account settings → Security** (`/a
 - **Passkeys:** On a supported browser, device, or password manager, select **Add passkey** and follow its prompt. Registered passkeys show whether they are **Synced** or **Device-bound** and the date added; select **Remove** to delete one. To use a passkey on a compatible device, choose **Sign in with a passkey** on the sign-in screen. Registering a passkey does not disable email-code sign-in.
 - **Active sessions:** Lists your current Executor browser sign-ins, showing client information, IP address (when recorded), **Last active**, and **Signed in**. Your current browser is labeled **This browser**. Select **Sign out** on any other session, or **Sign out other sessions** to revoke all other sessions at once.
 
-### Self-host: Password, SSO, and active sessions
+### Self-host: Password, authenticator app, passkeys, SSO, and active sessions
 
 - **Password:** Requires an existing credential password (an SSO-only user may have joined without setting one). Enter **Current password** and a **New password** (8–128 characters), then select **Change password**.
+- **Authenticator app:** Optional. Enter your password and select **Set up**, scan the QR code with an authenticator app or password manager, enter the 6-digit code and select **Turn on**. Save the ten backup codes: each signs you in once if you lose your phone, and they are shown only once. From then on, signing in with your password also asks for a code. **New backup codes** replaces the old ones and **Turn off** stops asking; both need your password. The card is hidden if you have no password. It does not end sessions that are already signed in, so select **Sign out other sessions** if you want that.
+- **Passkeys:** Optional. Select **Add passkey** and follow your browser's prompt, then choose **Use a passkey** on the sign-in page. A passkey signs you in without your password or an authenticator code, because your device checks your fingerprint, face or PIN. The card appears when the server is opened over HTTPS at a domain name, or at `localhost`.
 - **Single sign-on:** Appears when your Self-host administrator configures OIDC. If you haven't linked your identity, select **Connect SSO** and use a verified email at an allowed domain. After linking, the card shows **Connected.** and you can sign in with SSO or your password.
 - **Active sessions:** Lists your current Executor browser sign-ins and lets you revoke individual sessions or select **Sign out other sessions**.
 

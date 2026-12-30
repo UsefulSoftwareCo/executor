@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The stored backup codes never change, so a used code signs in again."
+}

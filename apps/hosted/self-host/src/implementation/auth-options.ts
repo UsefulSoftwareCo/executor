@@ -4,9 +4,11 @@ import {
   singleResourceOrigin,
   type GrantObservers,
 } from "@executor-js/hosted-server";
+import { passkey } from "@better-auth/passkey";
 import { hostOnlyCookiePrefix } from "@executor-js/hosted-server/browser/contracts";
 import { genericOAuth } from "better-auth/plugins/generic-oauth";
 import { organization } from "better-auth/plugins/organization";
+import { twoFactor } from "better-auth/plugins/two-factor";
 import { Config, Effect, Option, Redacted, Schema } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http";
 
@@ -55,6 +57,13 @@ export const selfHostAuthSettings = Effect.gen(function* () {
   });
   return { ...base, sso };
 });
+
+// external: browsers offer WebAuthn only on HTTPS or localhost, and never for an IP address.
+export const passkeysWork = (origin: string) => {
+  const { protocol, hostname } = new URL(origin);
+  if (hostname === "localhost" || hostname.endsWith(".localhost")) return true;
+  return protocol === "https:" && !hostname.startsWith("[") && !/^[\d.]+$/u.test(hostname);
+};
 
 const endpoint = httpsUrl("Every endpoint must be an absolute HTTPS URL");
 const SsoDiscovery = Schema.Struct({
@@ -123,7 +132,15 @@ export const selfHostAuthOptions = (
     emailAndPassword: { enabled: true, disableSignUp: true },
     plugins: [
       organization({ disableOrganizationDeletion: true, allowUserToCreateOrganization: false }),
+      // external: Better Auth runs after-hooks in plugin order, and this one must revoke the password session first.
+      twoFactor({ accountLockout: { maxFailedAttempts: 10, durationSeconds: 15 * 60 } }),
       ...base.plugins,
+      passkey({
+        rpID: new URL(settings.url).hostname,
+        rpName: "Executor",
+        origin: settings.url,
+        authenticatorSelection: { residentKey: "required", userVerification: "required" },
+      }),
       genericOAuth({
         config:
           settings.sso === null || discovery === null

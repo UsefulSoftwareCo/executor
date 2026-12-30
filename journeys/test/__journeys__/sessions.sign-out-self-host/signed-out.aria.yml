@@ -29,6 +29,16 @@
   - textbox "New password"
   - paragraph: At least 8 characters
   - button "Change password" [disabled]
+  - heading "Authenticator app" [level=2]
+  - text: Ask for a code from your phone after your password when you sign in. Your password
+  - textbox "Your password"
+  - paragraph: Works with any authenticator app or password manager.
+  - button "Set up" [disabled]
+  - heading "Passkeys" [level=2]
+  - text: Sign in with your fingerprint, face, or password manager.
+  - paragraph: No passkeys yet.
+  - paragraph: A passkey signs you in without your password or an authenticator code.
+  - button "Add passkey"
   - heading "Active sessions" [level=2]
   - text: Browsers and clients signed in as you.
   - list "Active sessions":

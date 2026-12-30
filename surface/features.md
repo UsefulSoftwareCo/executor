@@ -18,11 +18,11 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 
 ## Counts
 
-- features: 74
-- behaviors: 426
+- features: 75
+- behaviors: 430
 - features on `local-web`: 35
 - features on `cloud-web`: 55
-- features on `self-host-web`: 49
+- features on `self-host-web`: 51
 - features on `local-api`: 27
 - features on `cloud-api`: 25
 - features on `self-host-api`: 25
@@ -2135,6 +2135,21 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `no-organization-on-instance` proof: No dashboard page loads for that account.
 - behavior `no-organization-on-instance` only on: `self-host-web`
 
+## profile.authenticator-app
+
+- title: Authenticator app
+- summary: Ask for a code from an authenticator app after your password when you sign in.
+- surfaces: `self-host-web`
+- reach `self-host-web` 1: Account menu › Account settings › Security › Authenticator app
+- reach `self-host-web` 1 web-route: `/account/security`
+- reach `self-host-web` 1 http: `* /api/auth/*`
+- behavior `turn-on` works: Entering your password, scanning the QR code and entering the app's code turns it on and shows backup codes.
+- behavior `turn-on` proof: The next sign-in asks for a code after the password.
+- behavior `turn-off` works: Entering your password and choosing Turn off stops asking for codes.
+- behavior `turn-off` proof: The next sign-in needs only the password.
+- behavior `new-backup-codes` works: Entering your password and choosing New backup codes shows ten new codes.
+- behavior `new-backup-codes` proof: A new code signs in once, and the old ones are refused.
+
 ## profile.delete-account
 
 - title: Delete account
@@ -2171,19 +2186,24 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## profile.passkeys
 
 - title: Passkeys
-- summary: Add passkeys so that you can sign in with your fingerprint, face or password manager instead of email codes.
-- surfaces: `cloud-web`
+- summary: Add passkeys so that you can sign in with your fingerprint, face or password manager instead of an email code or a password.
+- surfaces: `cloud-web`, `self-host-web`
 - reach `cloud-web` 1: Account menu › Account settings › Security › Add passkey
 - reach `cloud-web` 1 web-route: `/account/security`
 - reach `cloud-web` 1 http: `* /api/auth/*`
 - reach `cloud-web` 2: After signing in › Create a passkey
 - reach `cloud-web` 2 http: `* /api/auth/*`
+- reach `self-host-web` 1: Account menu › Account settings › Security › Add passkey
+- reach `self-host-web` 1 web-route: `/account/security`
+- reach `self-host-web` 1 http: `* /api/auth/*`
 - behavior `add-passkey` works: Add passkey saves a passkey from the device.
-- behavior `add-passkey` proof: The passkey is listed, the device saves it under the person's email, and Sign in with a passkey works on the next sign-in.
+- behavior `add-passkey` proof: The passkey is listed, the device saves it under the person's email, and signing in with it works on the next sign-in.
 - behavior `enrollment-prompt` works: After signing in, Executor offers Create a passkey, which can be skipped with Not now.
 - behavior `enrollment-prompt` proof: Not now continues to the dashboard without adding a passkey.
+- behavior `enrollment-prompt` only on: `cloud-web`
 - behavior `enrollment-fails` fails: When the device does not finish, the prompt says the passkey was not added and to try again or choose Not now.
 - behavior `enrollment-fails` proof: No passkey is listed.
+- behavior `enrollment-fails` only on: `cloud-web`
 
 ## profile.profile
 
@@ -2600,7 +2620,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - reach `cloud-web` 4 http: `* /api/auth/*`
 - reach `cloud-web` 5: Sign in
 - reach `cloud-web` 5 http: `GET /api/entry`
-- reach `self-host-web` 1: Sign in to Executor › Email and password, or Continue with SSO
+- reach `self-host-web` 1: Sign in to Executor › Email and password, Use a passkey, or Continue with SSO
 - reach `self-host-web` 1 web-route: `/login`
 - reach `self-host-web` 1 http: `* /api/auth/*`
 - reach `self-host-web` 2: Account menu › Add account › Switch account
@@ -2615,12 +2635,15 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `email-code-sign-in` works: Entering an email address sends a sign-in code, and entering the code signs in.
 - behavior `email-code-sign-in` proof: The dashboard loads after the code is accepted.
 - behavior `email-code-sign-in` only on: `cloud-web`
-- behavior `passkey-sign-in` works: Sign in with a passkey signs in with a passkey saved on the device.
-- behavior `passkey-sign-in` proof: The dashboard loads without an email code.
-- behavior `passkey-sign-in` only on: `cloud-web`
+- behavior `passkey-sign-in` works: Someone with a passkey saved on the device signs in with it.
+- behavior `passkey-sign-in` proof: The dashboard loads without an email code or a password.
+- behavior `passkey-sign-in` only on: `cloud-web`, `self-host-web`
 - behavior `password-sign-in` works: On a self-hosted server, an email and password sign in.
 - behavior `password-sign-in` proof: The dashboard loads, and a wrong password leaves the sign-in form showing an error.
 - behavior `password-sign-in` only on: `self-host-web`
+- behavior `authenticator-code` works: On a self-hosted server, someone who turned on their authenticator app is asked for its code, or a backup code, after their password.
+- behavior `authenticator-code` proof: The dashboard loads after the code, and a wrong code leaves the code form showing an error.
+- behavior `authenticator-code` only on: `self-host-web`
 - behavior `sso-sign-in` works: Continue with SSO sends a work email to the company's identity provider and back signed in.
 - behavior `sso-sign-in` proof: The dashboard of the company's organization loads.
 - behavior `sso-sign-in` only on: `cloud-web`, `self-host-web`

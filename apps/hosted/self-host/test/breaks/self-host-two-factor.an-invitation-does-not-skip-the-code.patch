@@ -1,0 +1,11 @@
+diff --git a/apps/hosted/self-host/src/implementation/registration.ts b/apps/hosted/self-host/src/implementation/registration.ts
+--- a/apps/hosted/self-host/src/implementation/registration.ts
++++ b/apps/hosted/self-host/src/implementation/registration.ts
+@@ -272,7 +272,6 @@
+               yield* call(() =>
+                 joinOrganization(ctx.context.adapter, { organizationId, userId: user.id, role }),
+               );
+-              if (Schema.is(SecondFactor)(user)) return null;
+               const session = yield* call(() => ctx.context.internalAdapter.createSession(user.id));
+               if (!session) return yield* Effect.fail(new APIError("INTERNAL_SERVER_ERROR"));
+               return { user, session };

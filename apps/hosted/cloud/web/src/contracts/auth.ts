@@ -7,10 +7,8 @@ import { emailOTPClient } from "better-auth/client/plugins";
 import { AuthFailed, authRequest, sessionAtom } from "@executor-js/hosted-web/contracts/auth";
 import { Effect, Schema } from "effect";
 import { Atom } from "effect/reactivity";
-import { acknowledge, acknowledgedQuery, invalidate } from "@executor-js/ui/contracts/mutations";
-import { revalidated } from "@executor-js/ui/contracts/refresh";
-import { settles, leaveDocument } from "@executor-js/ui/hooks/settle";
-import { AccountFailed } from "@executor-js/hosted-web/contracts/account";
+import { acknowledge } from "@executor-js/ui/contracts/mutations";
+import { leaveDocument } from "@executor-js/ui/hooks/settle";
 import { keepFragment, signInCallback } from "@executor-js/hosted-web/contracts/navigation";
 import { startSsoSignIn } from "./sso.ts";
 
@@ -57,46 +55,6 @@ export const passkeySignInAtom = BrowserAtoms.fn((redirect: string) =>
     Effect.withSpan("ui.auth.signIn"),
     Effect.tap(() => Effect.sync(() => finishCloudSignIn(redirect))),
     Effect.asVoid,
-  ),
-);
-export const PasskeySummary = Schema.Struct({
-  id: Schema.String,
-  name: Schema.optional(Schema.NullOr(Schema.String)),
-  deviceType: Schema.String,
-  backedUp: Schema.Boolean,
-  createdAt: Schema.Date,
-});
-export type PasskeySummary = typeof PasskeySummary.Type;
-const passkeysQuery = BrowserAtoms.atom(
-  authRequest((options) => cloudAuthClient.passkey.listUserPasskeys({}, options)).pipe(
-    Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(PasskeySummary))),
-    Effect.mapError(() => new AccountFailed({ message: "Unable to load your passkeys." })),
-    Effect.withSpan("ui.auth.passkeys"),
-  ),
-).pipe(revalidated, settles);
-export const passkeysAtom = acknowledgedQuery(passkeysQuery);
-// external: better-auth sends addPasskey's `name` as the WebAuthn user name, which password managers
-// save as the passkey's username and fill into Email. Without it the user name is the account email.
-export const addPasskeyAtom = BrowserAtoms.fn((_: void, get) =>
-  authRequest((options) => cloudAuthClient.passkey.addPasskey({}, options)).pipe(
-    (work) => observeBrowserUsage("auth", "add_passkey", work),
-    Effect.tap(() => Effect.sync(() => invalidate(get, passkeysAtom))),
-    Effect.withSpan("ui.auth.addPasskey"),
-    Effect.asVoid,
-  ),
-);
-export const deletePasskeyAtom = Atom.family((id: string) =>
-  BrowserAtoms.fn((_: void, get) =>
-    authRequest((options) => cloudAuthClient.passkey.deletePasskey({ id }, options)).pipe(
-      (work) => observeBrowserUsage("auth", "delete_passkey", work),
-      Effect.tap(() =>
-        Effect.sync(() =>
-          acknowledge(get, passkeysAtom, (current) => current.filter((key) => key.id !== id)),
-        ),
-      ),
-      Effect.withSpan("ui.auth.deletePasskey"),
-      Effect.asVoid,
-    ),
   ),
 );
 const emailChangeFailure = (error: AuthFailed) =>

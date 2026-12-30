@@ -6,6 +6,7 @@
   - text: Password
   - textbox "Password"
   - button "Sign in"
+  - button "Use a passkey"
   - paragraph:
     - link "Privacy":
       - /url: https://executor.sh/privacy

@@ -6,6 +6,7 @@
   - text: Password
   - textbox "Password": lab-member-password
   - button "Sign in"
+  - button "Use a passkey"
   - alert: Access was denied. Check your invitation or contact an administrator.
   - paragraph:
     - link "Privacy":

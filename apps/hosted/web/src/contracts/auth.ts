@@ -29,6 +29,14 @@ const authMessage = (code: string | undefined, status: number): string => {
   if (code === "ACCOUNT_LIMIT")
     return "Sign out of an account before adding another. You can keep five accounts signed in.";
   if (code === "VIEWER_CHANGED") return "The active account changed. Reload this page to continue.";
+  if (code === "ACCOUNT_TEMPORARILY_LOCKED")
+    return "Too many incorrect codes. Wait 15 minutes and try again.";
+  if (code === "TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE" || code === "INVALID_TWO_FACTOR_COOKIE")
+    return "This sign-in has ended. Enter your email and password again.";
+  if (code === "INVALID_CODE") return "This code is incorrect. Check your authenticator app.";
+  if (code === "INVALID_BACKUP_CODE")
+    return "This backup code is incorrect or was already used. Try another one.";
+  if (code === "INVALID_PASSWORD") return "Your password is incorrect. Try again.";
   if (status === 429 || code === "TOO_MANY_ATTEMPTS")
     return "Too many attempts. Wait a minute and try again.";
   if (code === "OTP_EXPIRED") return "This code has expired. Request a new code.";

@@ -14,6 +14,7 @@
     "./organization": "./src/implementation/components/organization.tsx",
     "./organization-form": "./src/implementation/components/organization-form.tsx",
     "./account": "./src/implementation/components/account.tsx",
+    "./passkeys": "./src/implementation/components/passkeys.tsx",
     "./contracts/*": "./src/contracts/*.ts",
     "./icon-picker": "./src/implementation/components/icon-picker.tsx",
     "./setup-page": "./src/implementation/components/setup-page.tsx",
@@ -25,6 +26,7 @@
   },
   "dependencies": {
     "@better-auth/oauth-provider": "1.7.20",
+    "@better-auth/passkey": "1.7.20",
     "@effect/atom-react": "4.2.1",
     "@executor-js/catalog": "workspace:*",
     "@executor-js/dashboard-start": "workspace:*",
