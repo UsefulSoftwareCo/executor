@@ -3510,6 +3510,13 @@ export const invariants = {
       "No surface shows which statuses were saved together. The test reads them from a real Postgres.",
     imports: ["../src/implementation/app-domain-records.ts", "../testing/scratch-postgres.ts"],
   },
+  "app-address-runs-read-dns-once": {
+    file: "apps/hosted/cloud/test/app-domain-passes.test.ts",
+    rule: "A run of the app address job reads the zone's DNS records once for all of its groups, adds and removes only the addresses of organizations that changed, and leaves every other record alone.",
+    whyNoSurface:
+      "No surface shows how often the job reads the zone. The test runs it against a DNS service in memory.",
+    imports: ["../src/implementation/app-domain-stack.ts", "../testing/dns-zone.ts"],
+  },
   "sessions-and-events-connect-under-one-name": {
     file: "apps/hosted/cloud/test/database-connection-name.test.ts",
     rule: "Every MCP session object and every Worker event opens its Cloud database connections with the same startup parameters, the application name among them.",

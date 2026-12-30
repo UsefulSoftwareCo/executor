@@ -1,0 +1,16 @@
+diff --git a/apps/hosted/cloud/src/implementation/app-domain-stack.ts b/apps/hosted/cloud/src/implementation/app-domain-stack.ts
+--- a/apps/hosted/cloud/src/implementation/app-domain-stack.ts
++++ b/apps/hosted/cloud/src/implementation/app-domain-stack.ts
+@@ -296,10 +296,11 @@
+             ownershipComment: true,
+           }),
+         );
++        const observed = yield* observeRecords(input.zoneId, input.suffix);
+         const desired = yield* plan({ ...stack, output: {} }).pipe(
+           Effect.provide(
+             Layer.effect(Providers, collection([DnsRecord])).pipe(
+-              Layer.provide(planningRecords(input.zoneId, input.suffix, input.observed)),
++              Layer.provide(planningRecords(input.zoneId, input.suffix, observed)),
+             ),
+           ),
+         );
