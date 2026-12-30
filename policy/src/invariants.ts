@@ -2661,6 +2661,13 @@ export const invariants = {
       "The user agent is the harness's own choice, not the product's. A journey cannot see which version of a page it was served, and a page served to a crawler differs from a person's only in when it arrives.",
     imports: ["../src/implementation/person-browser.ts"],
   },
+  "parked-streamed-html-is-not-settled": {
+    file: "packages/dashboard-start/test/streamed-html.test.ts",
+    rule: "While React holds streamed content in a hidden part of the document, in any of the wrappers it uses for HTML, SVG, MathML and tables and under any identifier prefix, the page does not match the lab's settled selector. It matches once React has moved that HTML into place, or has dropped it because the page drew that part itself, and then each part is in the document once.",
+    whyNoSurface:
+      "People never see the hidden HTML, and it lasts only until React's next reveal. A journey meets it only when the page draws before that, so the test runs React's own streamed document and reveal script.",
+    imports: ["./streamed-html-page.ts"],
+  },
   "browser-step-acts-on-a-settled-page": {
     file: "lab/test/step-gate.test.ts",
     rule: "A browser act or read on one of the product's pages begins waiting for the page to settle before its action and runs the action only after the page has settled, recording the wait when it found the page unsettled; on any other page it does not wait; and the only way round it is actWhileLoading or readWhileLoading, which run the action on a page that is still loading and record the step with its reason.",
@@ -2899,7 +2906,7 @@ export const invariants = {
   },
   "proof-one-verdict-everywhere": {
     file: "ci/test/proof-trust.test.ts",
-    rule: "One job decides: when the gate has decided a run, the proof manifest, the proof status's state and first word, and the comment's first line carry the gate's verdict word for word, a manifest that says the gate decided but states another verdict is refused, a manifest built before the gate's verdict was carried is judged by its evidence as before, and a change to proof code adds that it needs its owner's review without changing the verdict.",
+    rule: "One job decides: when the gate has decided a run, the proof manifest, the proof status's state and first word, and the comment's first line carry the gate's verdict word for word, a manifest that says the gate decided but states another verdict is refused, a manifest built before the gate's verdict was carried is judged by its evidence as before, and a change to proof code adds that it needs the full-send review without changing the verdict.",
     whyNoSurface:
       "The proof pipeline is not the product and has no surface a test can start; the verdict each output carries is a pure function of the gate's decision.",
     imports: [
@@ -3806,6 +3813,13 @@ export const invariants = {
       "../src/contracts/proof-manifest.ts",
       "../src/contracts/gate.ts",
     ],
+  },
+  "surface-snapshots-do-not-depend-on-speed": {
+    file: "ci/test/surface-clock.test.ts",
+    rule: "While the surface snapshots are recorded, a host starts and answers its probes on one clock on which a sleep fires only when the request being probed makes it and its duration is a declared long poll. A job the host repeats therefore runs once, whether the machine takes seconds or minutes, and a handler that kept the context it was built in still answers a long poll, without waking a background job that sleeps just as long.",
+    whyNoSurface:
+      "The clock belongs to the program that records the snapshots, not to the product. On real time a job repeated every 10 seconds ran again only on a slow machine, and what it read was recorded as settings of the product, so the same commit passed or failed the snapshot check by how busy the machine was.",
+    imports: ["../src/implementation/surface/probe-clock.ts", "../testing/surface-host.ts"],
   },
   "docs-surface-lists-generated-pages-from-their-manifest": {
     file: "ci/test/surface-sites.test.ts",

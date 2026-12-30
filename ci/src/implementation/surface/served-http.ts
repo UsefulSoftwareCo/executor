@@ -8,7 +8,7 @@ import type {
   ServedRoute,
   TypedOperation,
 } from "../../contracts/surface.ts";
-import { runOnProbeClock } from "./probe-clock.ts";
+import type { ProbeClock } from "./probe-clock.ts";
 import type { RecordedRoute, RouteRecorder, TypedEndpoint } from "./route-recorder.ts";
 
 export type Caller = {
@@ -108,6 +108,7 @@ const outcomeOf = (
 
 export const describeServedHost = <E>(options: {
   readonly recorder: RouteRecorder;
+  readonly clock: ProbeClock;
   readonly handler: Effect.Effect<
     HttpServerResponse.HttpServerResponse,
     E,
@@ -115,12 +116,10 @@ export const describeServedHost = <E>(options: {
   >;
   readonly hosts: ReadonlyArray<HostCandidate>;
   readonly setup: (request: ProbeRequest) => Effect.Effect<ProbeSetup>;
-  readonly longPolls: ReadonlyArray<number>;
 }) =>
   Effect.gen(function* () {
     yield* options.recorder.stopRecording;
     const recorded = options.recorder.routes();
-    const longPolls = new Set(options.longPolls);
     const request = (
       host: string,
       method: string,
@@ -144,7 +143,7 @@ export const describeServedHost = <E>(options: {
         ),
         Effect.map((response) => HttpServerResponse.toWeb(response)),
         Effect.scoped,
-        (work) => runOnProbeClock(work, `${method} ${path} on ${host}`, longPolls),
+        (work) => options.clock.answer(work, `${method} ${path} on ${host}`),
       );
     const labels = new Map<number, string>();
     const dispatchers = new Set<number>();

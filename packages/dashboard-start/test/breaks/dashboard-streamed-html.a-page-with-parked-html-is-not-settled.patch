@@ -1,0 +1,12 @@
+diff --git a/lab/src/contracts/journey.ts b/lab/src/contracts/journey.ts
+--- a/lab/src/contracts/journey.ts
++++ b/lab/src/contracts/journey.ts
+@@ -13,7 +13,7 @@
+ } as const;
+ 
+ const streamedHtmlNotYetPlaced = ':has(body > [id*="S:"], body > table[hidden] [id*="S:"])';
+-export const settledSelector = `html[data-hydrated][data-settling="0"]:not(${streamedHtmlNotYetPlaced})`;
++export const settledSelector = `html[data-hydrated][data-settling="0"]`;
+ export const hydratedSelector = "html[data-hydrated]";
+ export const hostNetworkChanged = "the host's network changed";
+ export const networkChangedDetail = (urls: ReadonlyArray<string>) =>

@@ -80,10 +80,12 @@ Register a new declaration file in `journeys/src/journeys/index.ts`, then run `b
 
 ## Settled, and what to do when a page gives no signal
 
-A dashboard page is **settled** when `<html>` carries `data-hydrated` and `data-settling="0"`
-(`settledSelector` in `lab/src/contracts/journey.ts`). The dashboards count work in flight with
-the marks in `packages/ui/src/implementation/hooks/settle.ts`, released only after React has
-committed what the work changed:
+A dashboard page is **settled** when `<html>` carries `data-hydrated` and `data-settling="0"`, and
+React holds no streamed HTML in a hidden part of the document (`settledSelector` in
+`lab/src/contracts/journey.ts`). React reveals that HTML up to 300 ms late, or drops it when the
+page drew that part first; until then a locator can find a second, hidden copy. The dashboards count
+work in flight with the marks in `packages/ui/src/implementation/hooks/settle.ts`, released only
+after React has committed what the work changed:
 
 - **A query**, every time it waits: before its first answer and while it refetches a value it
   already has (on mount, on focus, by a poll). Every query definition passes through `settles`,

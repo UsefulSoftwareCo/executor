@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a page counts as settled while React still holds streamed HTML, a step can find a second, hidden copy of what it looks for."
+}
