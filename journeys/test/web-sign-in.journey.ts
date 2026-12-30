@@ -179,14 +179,26 @@ for (const declaration of [switchSelfHost, switchCloud])
           page.waitForEvent("domcontentloaded"),
           page.getByRole("menuitem", { name: hosted.email, exact: true }).click(),
         ]);
+      });
+      yield* web.act("open the account menu", async (page) => {
         await page.getByRole("button", { name: /^Account: /u }).click();
         await page.getByRole("menuitem", { name: member.email, exact: true }).waitFor();
       });
       const switched = yield* web.checkpoint("switched");
       expect(switched).toContain("Sign out of all accounts");
-      yield* web.act("sign out of only this account and choose the second person", async (page) => {
-        await page.getByRole("menuitem", { name: "Sign out", exact: true }).click();
-        await page.getByRole("button", { name: member.email, exact: true }).click();
+      yield* web.act("sign out of only this account", (page) =>
+        Promise.all([
+          page.waitForEvent("domcontentloaded"),
+          page.getByRole("menuitem", { name: "Sign out", exact: true }).click(),
+        ]),
+      );
+      yield* web.act("choose the second person", (page) =>
+        Promise.all([
+          page.waitForEvent("domcontentloaded"),
+          page.getByRole("button", { name: member.email, exact: true }).click(),
+        ]),
+      );
+      yield* web.act("open the second person's account menu", async (page) => {
         await page.getByRole("button", { name: /^Account: /u }).click();
         await page.getByRole("menuitem", { name: "Sign out", exact: true }).waitFor();
       });
