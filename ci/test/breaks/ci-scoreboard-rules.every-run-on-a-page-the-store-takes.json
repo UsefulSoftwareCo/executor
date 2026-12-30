@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With every run on one page, the page outgrows what the store takes once enough runs are recorded; the store then refuses it, no render is published again, and the scoreboard stops at its last good hour."
+}

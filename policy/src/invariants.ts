@@ -3426,6 +3426,50 @@ export const invariants = {
       "The scoreboard is a page built from pipeline records, not a product surface; these figures are pure functions of the records it is given.",
     imports: ["../src/contracts/scoreboard.ts"],
   },
+  "scoreboard-every-run-on-a-page-the-store-takes": {
+    file: "ci/test/scoreboard-rules.test.ts",
+    rule: "The scoreboard lists a requirement's runs over as many pages as they need, so that no page is larger than its store takes: every recorded run is on exactly one of them, newest first, each page links to the one with older runs, the newest keeps the requirement's own address, and a link to a run from the scoreboard opens the page that run is on.",
+    whyNoSurface:
+      "The scoreboard is a page built from pipeline records, not a product surface; its pages are pure functions of the records it is given.",
+    imports: [
+      "../src/contracts/scoreboard.ts",
+      "../src/contracts/scoreboard-store.ts",
+      "../src/implementation/scoreboard/page.ts",
+    ],
+  },
+  "scoreboard-one-long-record-leaves-its-page-small-enough": {
+    file: "ci/test/scoreboard-rules.test.ts",
+    rule: "A run is listed in a bounded space whatever its record holds: a long text is cut short, two runs never share an address, steps that would take too much space are replaced by how many there are, and a run still too long is listed by its time, title and duration with the name of its record.",
+    whyNoSurface:
+      "The scoreboard is a page built from pipeline records, not a product surface; its pages are pure functions of the records it is given.",
+    imports: [
+      "../src/contracts/scoreboard.ts",
+      "../src/contracts/scoreboard-store.ts",
+      "../src/implementation/scoreboard/page.ts",
+    ],
+  },
+  "scoreboard-more-runs-than-the-store-has-pages-for": {
+    file: "ci/test/scoreboard-rules.test.ts",
+    rule: "The scoreboard never renders more pages than its store takes: when the runs need more, the oldest pages are left out, the oldest page that remains says how many runs are not listed and that their records are kept in the store, the figures still count them, and no link leads to a page that was left out.",
+    whyNoSurface:
+      "The scoreboard is a page built from pipeline records, not a product surface; its pages are pure functions of the records it is given.",
+    imports: [
+      "../src/contracts/scoreboard.ts",
+      "../src/contracts/scoreboard-store.ts",
+      "../src/implementation/scoreboard/page.ts",
+    ],
+  },
+  "scoreboard-front-page-lists-stay-small-enough": {
+    file: "ci/test/scoreboard-rules.test.ts",
+    rule: "Every list on the scoreboard's front page that grows with its records has a bound, chosen so that the page stays smaller than its store takes: within it everything is listed, and beyond it the newest entries are, with how many are not; the figures beside a list still count all of them.",
+    whyNoSurface:
+      "The scoreboard is a page built from pipeline records, not a product surface; its pages are pure functions of the records it is given.",
+    imports: [
+      "../src/contracts/scoreboard.ts",
+      "../src/contracts/scoreboard-store.ts",
+      "../src/implementation/scoreboard/page.ts",
+    ],
+  },
   "scoreboard-flaky-means-same-inputs-disagree": {
     file: "ci/test/scoreboard-rules.test.ts",
     rule: "A flaky event is listed for each pair of consecutive results of the same check on the same inputs, from different runs, whose outcomes differ, and never for results on different inputs; it is counted when either run is a real one, a pull request or main, since a rehearsal on a work branch runs the same gate on the same inputs, and is listed but not counted only when both runs are rehearsals; its reason says which of these it was.",

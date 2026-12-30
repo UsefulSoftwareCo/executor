@@ -11,7 +11,8 @@ import {
 } from "../src/contracts/scoreboard.ts";
 import { GateReportJson, type GateReport, type JourneySideRun } from "../src/contracts/gate.ts";
 import { runOutcomeCounts } from "../src/contracts/scoreboard.ts";
-import { boardOf, renderIndex } from "../src/implementation/scoreboard/page.ts";
+import { SitePath, scoreboardLimits } from "../src/contracts/scoreboard-store.ts";
+import { boardOf, renderedFiles, type Board } from "../src/implementation/scoreboard/page.ts";
 import {
   evidenceNotStoredDescription,
   evidenceNotStoredDetail,
@@ -208,7 +209,7 @@ tests(declarations, {
             (cause) => cause.cause === "Api on the head side",
           )?.runs ?? 0,
         ).toBe(onHead);
-        const page = renderIndex(board);
+        const page = renderedFiles(board)[0]![1];
         expect(page).toContain("Counted on their own");
         for (const entry of Object.values(counts))
           if (entry.runs > 0) expect(page).toContain(`${entry.runs} run`);
@@ -373,5 +374,254 @@ tests(declarations, {
           );
         }
       }),
+  ),
+  "every-run-on-a-page-the-store-takes": property(
+    {
+      runs: Schema.Int.check(Schema.isBetween({ minimum: 2600, maximum: 4000 })),
+      slowest: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 2599 })),
+    },
+    ({ runs, slowest }) =>
+      Effect.sync(() => {
+        const samples = samplesOf(
+          Array.from({ length: runs }, (_, index) => ({
+            ...candidate(`r${index}`, index === slowest ? 900 : 60 + (index % 50)),
+            startedAt: new Date(Date.UTC(2026, 10, 1) + index * 1_200_000).toISOString(),
+            steps: Array.from({ length: 14 }, (_, step) => ({
+              name: `Step ${step} of a pipeline, named as a job names it`,
+              startSeconds: step * 5,
+              seconds: 5,
+              within: null,
+            })),
+          })),
+        );
+        const files = renderedFiles({
+          ...boardOf([], "2027-01-01T00:00:00.000Z"),
+          samples,
+        });
+        const pages = new Map(files);
+        expect(pages.size).toBe(files.length);
+        expect(files.length).toBeLessThanOrEqual(scoreboardLimits.maxSiteFiles);
+        const lists = files.filter(([path]) => path.startsWith(`runs/${requirement}`));
+        const total = lists.reduce((sum, [, html]) => sum + Buffer.byteLength(html), 0);
+        expect(total).toBeGreaterThan(scoreboardLimits.maxSiteFileBytes);
+        for (const [path, html] of files) {
+          expect(Schema.is(SitePath)(path)).toBe(true);
+          expect(Buffer.byteLength(html)).toBeLessThanOrEqual(scoreboardLimits.maxSiteFileBytes);
+        }
+        const runsOn = (html: string) =>
+          [...html.matchAll(/<li id="(run-r\d+)">/gu)].map((match) => match[1]!);
+        const seen: Array<string> = [];
+        const visited = new Set<string>();
+        let next: string | undefined = `${requirement}.html`;
+        while (next !== undefined && !visited.has(next)) {
+          visited.add(next);
+          const html: string = pages.get(`runs/${next}`)!;
+          seen.push(...runsOn(html));
+          next = /<a href="([^"]+)">Older runs<\/a>/u.exec(html)?.[1];
+        }
+        expect(seen).toEqual(
+          Array.from({ length: runs }, (_, index) => `run-r${runs - 1 - index}`),
+        );
+        expect(visited.size).toBe(lists.length);
+        const linked = [...pages.get("index.html")!.matchAll(/href="(runs\/[^"#]+)#([^"]+)"/gu)];
+        expect(linked.map((link) => link[2])).toContain(`run-r${slowest}`);
+        for (const [, path, anchor] of linked) expect(runsOn(pages.get(path!)!)).toContain(anchor);
+      }),
+    { runs: 3 },
+  ),
+  "one-long-record-leaves-its-page-small-enough": property(
+    { seconds: Schema.Int.check(Schema.isBetween({ minimum: 600, maximum: 1200 })) },
+    ({ seconds }) =>
+      Effect.sync(() => {
+        const text = "&".repeat(1_100_000);
+        const ordinary = candidate("r1", seconds);
+        const long: Readonly<Record<string, Candidate>> = {
+          title: { ...ordinary, title: text },
+          place: { ...ordinary, where: text },
+          run: { ...ordinary, run: "r1".repeat(550_000) },
+          gap: { ...ordinary, clockGap: text },
+          reason: { ...ordinary, invalid: text },
+          steps: {
+            ...ordinary,
+            steps: Array.from({ length: 8_000 }, (_, step) => ({
+              name: `Step ${step}`,
+              startSeconds: step,
+              seconds: 1,
+              within: null,
+            })),
+          },
+        };
+        for (const [what, record] of Object.entries(long)) {
+          const files = renderedFiles({
+            ...boardOf([], "2027-01-01T00:00:00.000Z"),
+            samples: samplesOf([candidate("r0", 60), record]),
+          });
+          for (const [path, html] of files)
+            expect(Buffer.byteLength(html), `${path} with a long ${what}`).toBeLessThan(
+              scoreboardLimits.maxSiteFileBytes / 5,
+            );
+          const page = new Map(files).get(`runs/${requirement}.html`)!;
+          expect([...page.matchAll(/<li id="run-r/gu)]).toHaveLength(2);
+          expect(page).toContain(`<span class="s">${(seconds / 60).toFixed(1)} min</span>`);
+        }
+        for (const alike of [
+          ["a", "b"].map((end) => `r1-${"x".repeat(400)}-${end}`),
+          ["r1/a", "r1-a"],
+          ["r1 a", "r1/a"],
+        ]) {
+          const files = new Map(
+            renderedFiles({
+              ...boardOf([], "2027-01-01T00:00:00.000Z"),
+              samples: samplesOf(alike.map((run, index) => candidate(run, 60 + index * seconds))),
+            }),
+          );
+          const anchors = [
+            ...files.get(`runs/${requirement}.html`)!.matchAll(/<li id="(run-r[^"]+)"/gu),
+          ].map((match) => match[1]!);
+          expect(new Set(anchors).size).toBe(2);
+          const linked = [...files.get("index.html")!.matchAll(/href="runs\/[^"#]+#([^"]+)"/gu)];
+          expect(new Set(linked.map((link) => link[1]))).toEqual(new Set(anchors));
+        }
+      }),
+    { runs: 2 },
+  ),
+  "more-runs-than-the-store-has-pages-for": property(
+    {
+      runs: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 400 })),
+      slowest: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 399 })),
+      maxSiteFiles: Schema.Int.check(Schema.isBetween({ minimum: 6, maximum: 12 })),
+    },
+    ({ runs, slowest, maxSiteFiles }) =>
+      Effect.sync(() => {
+        const samples = samplesOf(
+          Array.from({ length: runs }, (_, index) => ({
+            ...candidate(`r${index}`, index === slowest ? 900 : 60 + (index % 50)),
+            startedAt: new Date(Date.UTC(2026, 10, 1) + index * 1_200_000).toISOString(),
+          })),
+        );
+        const files = renderedFiles(
+          { ...boardOf([], "2027-01-01T00:00:00.000Z"), samples },
+          { maxSiteFiles, runsBytesPerPage: 8 * 1024 },
+        );
+        const pages = new Map(files);
+        expect(files.length).toBeLessThanOrEqual(maxSiteFiles);
+        const runsOn = (html: string) =>
+          [...html.matchAll(/<li id="(run-r\d+)">/gu)].map((match) => match[1]!);
+        const seen: Array<string> = [];
+        let path = `runs/${requirement}.html`;
+        for (const _ of files) {
+          seen.push(...runsOn(pages.get(path)!));
+          const older = /<a href="([^"]+)">Older runs<\/a>/u.exec(pages.get(path)!)?.[1];
+          if (older === undefined) break;
+          path = `runs/${older}`;
+        }
+        expect(seen).toEqual(
+          Array.from({ length: seen.length }, (_, index) => `run-r${runs - 1 - index}`),
+        );
+        const unlisted = runs - seen.length;
+        if (unlisted > 0) expect(files.length).toBe(maxSiteFiles);
+        for (const [name, html] of files)
+          expect(html.includes("Their records are kept in the store")).toBe(
+            name === path && unlisted > 0,
+          );
+        if (unlisted > 0)
+          expect(pages.get(path)).toContain(
+            `${unlisted} older run${unlisted === 1 ? " is" : "s are"}`,
+          );
+        expect(pages.get(`runs/${requirement}.html`)).toContain(
+          `${runs} run${runs === 1 ? "" : "s"} recorded`,
+        );
+        const linked = [...pages.get("index.html")!.matchAll(/href="(runs\/[^"#]+)#([^"]+)"/gu)];
+        for (const [, target, anchor] of linked)
+          expect(runsOn(pages.get(target!)!)).toContain(anchor);
+        expect(pages.get("index.html")).not.toContain("undefined");
+      }),
+  ),
+  "front-page-lists-stay-small-enough": property(
+    {
+      few: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 40 })),
+      many: Schema.Int.check(Schema.isBetween({ minimum: 9_000, maximum: 12_000 })),
+    },
+    ({ few, many }) =>
+      Effect.sync(() => {
+        const rendered = (entries: number) => {
+          const each = <A>(entry: (index: number, at: string) => A) =>
+            Array.from({ length: entries }, (_, index) =>
+              entry(index, new Date(Date.UTC(2026, 0, 1) + index * 3_600_000).toISOString()),
+            );
+          const words = "words of a record ".repeat(10);
+          const runUrl = (index: number) =>
+            `https://forge.invalid/runs/${index}${index === entries - 1 ? "?".repeat(500_000) : ""}`;
+          const board: Board = {
+            ...boardOf([], "2027-01-01T00:00:00.000Z"),
+            samples: samplesOf([
+              ...each((index, startedAt) => ({
+                ...candidate(`r${index}`, 60),
+                startedAt,
+                where: `place-${index}. ${words}`,
+              })),
+              {
+                ...candidate("r-again", 60),
+                startedAt: "2028-01-01T00:00:00.000Z",
+                where: `place-0. ${words}`,
+              },
+            ]),
+            events: each((index, at) => ({
+              check: `event-${index}.`,
+              input: words,
+              first: { ...observation(0, index, "passed", true), at },
+              second: {
+                ...observation(1, index, "failed", true),
+                at,
+                run: { label: "run", url: runUrl(index) },
+              },
+              foundBy: "compared-runs",
+              counted: true,
+              why: words,
+            })),
+            attempts: each((index, at) => ({
+              measure: "main-first-attempt-green",
+              subject: `attempt-${index}.`,
+              at,
+              firstAttempt: true,
+              setting: "real",
+              detail: words,
+              run: { label: "run", url: runUrl(index) },
+              origin,
+            })),
+            outcomes: each((index, at) => ({
+              kind: "no verdict",
+              cause: "one cause",
+              at,
+              run: { label: `outcome-${index}.`, url: runUrl(index) },
+              setting: "real",
+              detail: "",
+              origin,
+            })),
+          };
+          return new Map(renderedFiles(board)).get("index.html")!;
+        };
+        const lists = ["place", "event", "attempt", "outcome"];
+        const listed = (html: string, list: string) =>
+          [...html.matchAll(new RegExp(`${list}-(\\d+)\\.`, "gu"))].map((match) =>
+            Number(match[1]),
+          );
+        const short = rendered(few);
+        expect(short).not.toContain("not listed, to keep this page small");
+        const latestLast = (list: string, entries: number) =>
+          Array.from({ length: entries }, (_, index) =>
+            list === "place" ? (index + 1) % entries : index,
+          );
+        for (const list of lists) expect(listed(short, list), list).toEqual(latestLast(list, few));
+        const long = rendered(many);
+        expect(Buffer.byteLength(long)).toBeLessThan(scoreboardLimits.maxSiteFileBytes);
+        for (const list of lists) {
+          const shown = listed(long, list);
+          expect(shown.length, list).toBeGreaterThan(100);
+          expect(shown, list).toEqual(latestLast(list, many).slice(-shown.length));
+          expect(long, list).toContain((many - shown.length).toLocaleString("en-US"));
+        }
+      }),
+    { runs: 2 },
   ),
 });

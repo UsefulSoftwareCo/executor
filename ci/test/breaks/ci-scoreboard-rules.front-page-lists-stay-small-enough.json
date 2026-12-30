@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With no bound on the front page's lists, each one grows with every record; the front page outgrows what the store takes, and no render is published again."
+}

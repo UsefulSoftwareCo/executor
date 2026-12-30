@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With each run written out in full, one record holding a very long text makes its page larger than the store takes, however few runs are on it, and no render is published while that record exists."
+}
