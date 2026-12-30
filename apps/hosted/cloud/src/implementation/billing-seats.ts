@@ -1,6 +1,7 @@
 import { OrganizationId } from "@executor-js/hosted-server";
 import { Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
+import { jobUnits, type JobError } from "../contracts/job-outcome.ts";
 
 const Seats = Schema.Array(
   Schema.Struct({ count: Schema.NumberFromString, synced: Schema.NullOr(Schema.Number) }),
@@ -38,6 +39,21 @@ export const recordSeatPlan = (organization: OrganizationId, seatPlan: boolean) 
       on conflict (organization_id) do update set seat_plan = excluded.seat_plan`;
   });
 
+export const recordNoPlan = (organization: OrganizationId) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const ended = yield* sql`update cloud_billing_seats
+      set synced_count = null, seat_plan = false, checked_at = now()
+      where organization_id = ${organization} and synced_count is not null
+      returning organization_id`;
+    if (ended.length > 0) return true;
+    yield* sql`insert into cloud_billing_seats (organization_id, seat_plan, checked_at)
+        select id, false, now() from organization where id = ${organization}
+      on conflict (organization_id) do update set seat_plan = false, checked_at = excluded.checked_at
+        where cloud_billing_seats.synced_count is null`;
+    return false;
+  });
+
 export const seatReconcileCandidates = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const rows = yield* sql`select o.id as organization from organization o
@@ -48,3 +64,58 @@ export const seatReconcileCandidates = Effect.gen(function* () {
     Schema.Array(Schema.Struct({ organization: OrganizationId })),
   )(rows);
 });
+
+const maximumPasses = 3;
+
+export type SeatBalance = "no plan" | { readonly usage: number; readonly seatPlan: boolean };
+
+export const syncSeats = <E, R>(
+  organization: OrganizationId,
+  mode: "changed" | "verify",
+  billing: {
+    readonly read: Effect.Effect<SeatBalance, E, R>;
+    readonly update: (count: number) => Effect.Effect<void, E, R>;
+    readonly noPlan: Effect.Effect<void, E, R>;
+    readonly failed: Effect.Effect<never, E>;
+    readonly database: <A, X>(
+      work: Effect.Effect<A, X, SqlClient.SqlClient>,
+    ) => Effect.Effect<A, E>;
+  },
+) =>
+  Effect.gen(function* () {
+    const first = yield* billing.database(seatCounts(organization));
+    if (first === undefined) return yield* billing.failed;
+    if (mode === "changed" && first.synced === first.count) return;
+    let count = first.count;
+    for (let pass = 0; pass < maximumPasses; pass++) {
+      const balance = yield* billing.read;
+      if (balance === "no plan") return yield* billing.noPlan;
+      if (balance.usage !== count) yield* billing.update(count);
+      const live = yield* billing.database(recordSeats(organization, count, balance.seatPlan));
+      if (live === undefined || live === count) return;
+      count = live;
+    }
+    return yield* billing.failed;
+  });
+
+export const reconcileSeats = <E extends JobError, R>(
+  organizations: ReadonlyArray<OrganizationId>,
+  sync: (organization: OrganizationId) => Effect.Effect<void, E, R>,
+  report: (unchecked: ReadonlyArray<OrganizationId>) => Effect.Effect<void>,
+) =>
+  Effect.gen(function* () {
+    const failures: Array<{ readonly organization: OrganizationId; readonly error: E }> = [];
+    yield* Effect.forEach(
+      organizations,
+      (organization) =>
+        sync(organization).pipe(
+          Effect.catch((error) => Effect.sync(() => void failures.push({ organization, error }))),
+        ),
+      { concurrency: 4, discard: true },
+    );
+    if (failures.length > 0) yield* report(failures.map((failure) => failure.organization));
+    return jobUnits(
+      organizations.length,
+      failures.map((failure) => failure.error),
+    );
+  });
