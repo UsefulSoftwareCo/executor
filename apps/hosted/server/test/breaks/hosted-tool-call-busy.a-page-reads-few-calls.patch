@@ -1,0 +1,11 @@
+--- a/apps/hosted/server/src/implementation/tool-call-log.ts
++++ b/apps/hosted/server/src/implementation/tool-call-log.ts
+@@ -594,7 +594,7 @@
+       where c.oid = to_regclass(${table}) and pg_relation_size(c.oid) > 0
+         and (c.reltuples < 0 or s.n_mod_since_analyze > 50 + 0.1 * c.reltuples
+           or pg_relation_size(c.oid) > 1.2 * c.relpages * current_setting('block_size')::int)`;
+-    if (outdated.length > 0) yield* sql`analyze ${sql(table)}`;
++    if (outdated.length > 0 && table !== "hosted_tool_calls") yield* sql`analyze ${sql(table)}`;
+   }).pipe(Effect.withSpan("product.tool_call_log.statistics"));
+ 
+ export const keepToolCallLog = Effect.all(

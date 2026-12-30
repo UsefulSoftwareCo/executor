@@ -3,7 +3,7 @@ import { ToolCallId } from "@executor-js/sdk/tool-call-log";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { pgliteLayer } from "../../../../packages/fumadb-effect/src/implementation/pglite.ts";
-import { toolCallWalk } from "../src/contracts/tool-call-log.ts";
+import { toolCallSteps, toolCallWalk } from "../src/contracts/tool-call-log.ts";
 import {
   type CallFilters,
   type CallMatch,
@@ -11,6 +11,7 @@ import {
 } from "../src/implementation/tool-call-log-matching.ts";
 import { migrateToolCallLog } from "../src/implementation/tool-call-log-migration.ts";
 import {
+  countInSteps,
   findCalls,
   type FoundCalls,
   type WalkLimits,
@@ -124,6 +125,14 @@ export const storedCalls = (calls: ReadonlyArray<StoredCall>) =>
             after = page.next;
           } while (after !== undefined && pages.length <= 2 * calls.length + 2);
           return { pages, ids: pages.flatMap((page) => page.ids) as ReadonlyArray<string> };
+        }),
+      counted: (question: Question, most: number) =>
+        countInSteps(sql, input(question), most, {
+          ...toolCallSteps,
+          ...limits(question.step ?? 1),
+          wholeCost: 0,
+          countMs: 60_000,
+          pauseMs: 0,
         }),
       atOnce: (question: Question) => findCalls(sql, { ...input(question), after: undefined }),
       slowly: (question: Question, firstCalls: number) =>

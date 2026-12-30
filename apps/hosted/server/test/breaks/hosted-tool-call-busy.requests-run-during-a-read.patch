@@ -1,0 +1,11 @@
+diff --git a/apps/hosted/server/src/implementation/tool-call-log-reads.ts b/apps/hosted/server/src/implementation/tool-call-log-reads.ts
+--- a/apps/hosted/server/src/implementation/tool-call-log-reads.ts
++++ b/apps/hosted/server/src/implementation/tool-call-log-reads.ts
+@@ -63,7 +63,6 @@
+ 
+ const bounded = <A, R>(read: Effect.Effect<A, SqlError.SqlError | Schema.SchemaError, R>) =>
+   Effect.gen(function* () {
+-    if ((yield* ToolCallLogSteps) !== undefined) return yield* read;
+     const sql = yield* policyDatabase;
+     return yield* sql.withTransaction(
+       sql`set transaction isolation level repeatable read`.pipe(

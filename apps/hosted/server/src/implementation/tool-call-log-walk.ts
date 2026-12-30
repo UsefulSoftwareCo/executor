@@ -1,5 +1,5 @@
 import { ToolCallId } from "@executor-js/sdk/tool-call-log";
-import { Clock, Effect, Schema } from "effect";
+import { Clock, Context, Effect, Schema } from "effect";
 import { type SqlClient, SqlError, type Statement } from "effect/sql";
 import { toolCallWalk } from "../contracts/tool-call-log.ts";
 import {
@@ -29,6 +29,20 @@ export interface FoundCalls {
 export type WalkLimits = {
   readonly [Limit in Exclude<keyof typeof toolCallWalk, "reason">]: number;
 };
+
+export interface StepLimits extends WalkLimits {
+  readonly wholeCost: number;
+  readonly countMs: number;
+  readonly pauseMs: number;
+}
+
+// external: PGlite runs on the server's only thread, holds every other statement back while a
+// transaction is open, and never stops a statement at its statement_timeout. A host on PGlite sets
+// this, so that each step is a transaction of its own and other requests run between them.
+export const ToolCallLogSteps = Context.Reference<StepLimits | undefined>(
+  "hosted/ToolCallLogSteps",
+  { defaultValue: () => undefined },
+);
 
 const Found = Schema.Array(Schema.Struct({ id: ToolCallId, at: Schema.String }));
 const Reached = Schema.Array(Schema.Struct({ at: Schema.String }));
@@ -60,9 +74,29 @@ const mostSelective = (
 const newest = (sql: SqlClient.SqlClient, input: CallSearchInput) =>
   sql`select c.id, ${exactTime(sql)} as at from hosted_tool_calls c
     where ${callMatching(sql, input)}
-    order by c.started_at desc, c.id desc limit ${input.limit + 1}`.pipe(
-    Effect.flatMap(Schema.decodeUnknownEffect(Found)),
-  );
+    order by c.started_at desc, c.id desc limit ${input.limit + 1}`;
+
+const Plan = Schema.NonEmptyArray(
+  Schema.Struct({
+    "QUERY PLAN": Schema.NonEmptyArray(
+      Schema.Struct({ Plan: Schema.Struct({ "Total Cost": Schema.Number }) }),
+    ),
+  }),
+);
+
+// external: Postgres cannot know how many calls a search text finds, so its cost says nothing.
+const expectedCheap = (
+  sql: SqlClient.SqlClient,
+  match: CallMatch,
+  read: Statement.Fragment,
+  wholeCost: number,
+) =>
+  "filters" in match && match.search !== undefined
+    ? Effect.succeed(false)
+    : sql`explain (format json) ${read}`.pipe(
+        Effect.flatMap(Schema.decodeUnknownEffect(Plan)),
+        Effect.map(([row]) => row["QUERY PLAN"][0].Plan["Total Cost"] <= wholeCost),
+      );
 
 const checkEvery = (
   sql: SqlClient.SqlClient,
@@ -135,14 +169,15 @@ const paged = (
   };
 };
 
-const step = (
+const step = <A, E, R>(
   sql: SqlClient.SqlClient,
-  input: CallSearchInput,
+  input: Omit<CallSearchInput, "limit">,
   after: CallAfter | undefined,
   calls: number,
-  wanted: number,
+  check: (startedFrom: string | undefined) => Effect.Effect<A, E, R>,
 ) =>
   Effect.gen(function* () {
+    const started = yield* Clock.currentTimeMillis;
     const filters = "filters" in input.match ? input.match.filters : undefined;
     const [reached] = yield* sql`select ${exactTime(sql)} as at from hosted_tool_calls c
       where ${sql.and([
@@ -157,13 +192,21 @@ const step = (
       order by c.started_at desc offset ${calls - 1} limit 1`.pipe(
       Effect.flatMap(Schema.decodeUnknownEffect(Reached)),
     );
-    return {
-      reached,
-      rows: yield* planned(sql, checkEvery(sql, { ...input, after }, reached?.at, wanted)),
-    };
+    const checked = yield* planned(sql, check(reached?.at));
+    return { reached, checked, ms: (yield* Clock.currentTimeMillis) - started };
   });
 
-const walk = (sql: SqlClient.SqlClient, input: CallSearchInput, limits: WalkLimits) =>
+const letOthersRun = (limits: WalkLimits | StepLimits) =>
+  "pauseMs" in limits ? Effect.sleep(limits.pauseMs) : Effect.void;
+
+const nextCalls = (limits: WalkLimits, calls: number, ms: number) =>
+  Math.min(
+    limits.mostCalls,
+    calls * 4,
+    Math.max(limits.fewestCalls, Math.floor(limits.stepMs / (Math.max(1, ms) / calls))),
+  );
+
+const walk = (sql: SqlClient.SqlClient, input: CallSearchInput, limits: WalkLimits | StepLimits) =>
   Effect.gen(function* () {
     const started = yield* Clock.currentTimeMillis;
     const found: Array<(typeof Found.Type)[number]> = [];
@@ -172,18 +215,15 @@ const walk = (sql: SqlClient.SqlClient, input: CallSearchInput, limits: WalkLimi
     for (;;) {
       const after =
         reachedTo === undefined ? input.after : { startedAt: reachedTo, id: steppedOver };
-      const stepStarted = yield* Clock.currentTimeMillis;
+      const next = step(sql, input, after, calls, (startedFrom) =>
+        checkEvery(sql, { ...input, after }, startedFrom, input.limit + 1 - found.length),
+      );
       const taken = yield* calls <= limits.fewestCalls
-        ? step(sql, input, after, calls, input.limit + 1 - found.length)
-        : unlessSlow(
-            sql,
-            limits.stepLimitMs,
-            limits,
-            step(sql, input, after, calls, input.limit + 1 - found.length),
-          );
+        ? sql.withTransaction(next)
+        : unlessSlow(sql, limits.stepLimitMs, limits, next);
       const now = yield* Clock.currentTimeMillis;
       if (taken !== undefined) {
-        found.push(...taken.rows);
+        found.push(...taken.checked);
         const page = paged(found, input.limit);
         if (page.full || taken.reached === undefined)
           return { ids: page.ids, next: page.next, searchedTo: undefined } satisfies FoundCalls;
@@ -195,30 +235,75 @@ const walk = (sql: SqlClient.SqlClient, input: CallSearchInput, limits: WalkLimi
           next: { startedAt: reachedTo, id: steppedOver },
           searchedTo: reachedTo,
         } satisfies FoundCalls;
-      const perCall = Math.max(1, now - stepStarted) / calls;
       calls =
         taken === undefined
           ? Math.max(limits.fewestCalls, Math.floor(calls / 8))
-          : Math.min(
-              limits.mostCalls,
-              calls * 4,
-              Math.max(limits.fewestCalls, Math.floor(limits.stepMs / perCall)),
-            );
+          : nextCalls(limits, calls, taken.ms);
+      yield* letOthersRun(limits);
     }
   });
 
 export const findCalls = (
   sql: SqlClient.SqlClient,
   input: CallSearchInput,
-  limits: WalkLimits = toolCallWalk,
+  limits: WalkLimits | StepLimits = toolCallWalk,
 ) =>
   Effect.gen(function* () {
-    if (limits.wholeMs > 0 && !isWalking(input.after)) {
-      const rows = yield* unlessSlow(sql, limits.wholeMs, limits, newest(sql, input));
+    const whole = newest(sql, input);
+    if (
+      limits.wholeMs > 0 &&
+      !isWalking(input.after) &&
+      (!("wholeCost" in limits) ||
+        (yield* expectedCheap(sql, input.match, whole, limits.wholeCost)))
+    ) {
+      const rows = yield* unlessSlow(
+        sql,
+        limits.wholeMs,
+        limits,
+        whole.pipe(Effect.flatMap(Schema.decodeUnknownEffect(Found))),
+      );
       if (rows !== undefined) {
         const { ids, next } = paged(rows, input.limit);
         return { ids, next, searchedTo: undefined, walked: false };
       }
     }
     return { ...(yield* walk(sql, input, limits)), walked: true };
+  });
+
+const Counted = Schema.NonEmptyArray(Schema.Struct({ count: Schema.Number }));
+
+export const countInSteps = (
+  sql: SqlClient.SqlClient,
+  input: Omit<CallSearchInput, "limit" | "after">,
+  most: number,
+  limits: StepLimits,
+) =>
+  Effect.gen(function* () {
+    const whole = sql`select count(*)::int as count from (
+      select 1 from hosted_tool_calls c where ${callMatching(sql, input)} limit ${most}) t`;
+    if (yield* expectedCheap(sql, input.match, whole, limits.wholeCost)) {
+      const [{ count }] = yield* Schema.decodeUnknownEffect(Counted)(yield* whole);
+      return count;
+    }
+    const started = yield* Clock.currentTimeMillis;
+    let after: CallAfter | undefined;
+    let counted = 0;
+    let calls = limits.firstCalls;
+    for (;;) {
+      const from = after;
+      const { reached, checked, ms } = yield* sql.withTransaction(
+        step(sql, { ...input, after: from }, from, calls, (startedFrom) =>
+          sql`select count(*)::int as count
+            from ${matchingCalls(sql, { ...input, after: from }, startedFrom)} c`.pipe(
+            Effect.flatMap(Schema.decodeUnknownEffect(Counted)),
+          ),
+        ),
+      );
+      counted += checked[0].count;
+      if (counted >= most || reached === undefined) return Math.min(counted, most);
+      if ((yield* Clock.currentTimeMillis) - started >= limits.countMs) return undefined;
+      after = { startedAt: reached.at, id: steppedOver };
+      calls = nextCalls(limits, calls, ms);
+      yield* letOthersRun(limits);
+    }
   });

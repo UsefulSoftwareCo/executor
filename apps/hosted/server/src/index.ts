@@ -179,5 +179,10 @@ export {
 export * from "./contracts/schedules.ts";
 export { makeScheduledAuthority, suspendedOwners } from "./implementation/schedules.ts";
 export * from "./contracts/tool-call-log.ts";
-export { pruneToolCallLog, toolCallRetentionDays } from "./implementation/tool-call-log.ts";
+export {
+  keepToolCallLog,
+  pruneToolCallLog,
+  toolCallRetentionDays,
+} from "./implementation/tool-call-log.ts";
+export { ToolCallLogSteps } from "./implementation/tool-call-log-walk.ts";
 export { withExactCookies } from "./implementation/exact-cookie.ts";

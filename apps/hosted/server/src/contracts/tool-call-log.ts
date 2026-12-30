@@ -132,6 +132,18 @@ export const toolCallWalk = {
     "How a list of tool calls is read when the whole range takes longer than wholeMs: newest first, a step of calls at a time, checking every one of them. The first step is firstCalls long and later ones grow, up to mostCalls, to take about stepMs each. A step that passes stepLimitMs is tried again from the same place with an eighth of the calls, down to fewestCalls. Once budgetMs has passed, the list says how far back it looked and how to go on, instead of failing at the statementMs limit or looking complete when it is not.",
 } as const;
 
+export const toolCallSteps = {
+  ...toolCallWalk,
+  stepMs: 100,
+  firstCalls: 250,
+  mostCalls: 50_000,
+  wholeCost: 1_000,
+  countMs: 1_000,
+  pauseMs: 20,
+  reason:
+    "How a list of tool calls is read where one database thread serves every request and no statement can be stopped (PGlite). Other requests wait for the statement that is running, so a step aims at stepMs and starts small enough for a disk that has nothing cached. The whole range is read at once only when Postgres expects it to cost no more than wholeCost, about a thousand pages read in order. Counting stops after countMs. A request runs several statements, so after each step the log waits pauseMs for them.",
+} as const;
+
 export const ToolCallLogBusy = UserFacingError.define({
   tag: "ToolCallLogBusy",
   status: 503,

@@ -53,8 +53,10 @@ import {
   withDeploySetupWake,
   withExecutorAnalytics,
   followResourceOrigin,
-  pruneToolCallLog,
+  keepToolCallLog,
   suppliedByExecutor,
+  ToolCallLogSteps,
+  toolCallSteps,
 } from "@executor-js/hosted-server";
 import { hostedResourceLifecycle } from "@executor-js/hosted-server/resource-lifecycle";
 import { hostedEventAuthority } from "@executor-js/hosted-server/events";
@@ -229,11 +231,7 @@ export const selfHostExecutorServices = <E, R, E1 = never, R1 = never, E2 = neve
           repeatEvery("5 seconds", "Workflow queue reconciliation failed"),
         ),
       );
-      yield* Effect.forkScoped(
-        pruneToolCallLog.pipe(
-          repeatEvery("5 minutes", "Tool call log pruning failed", { logCause: true }),
-        ),
-      );
+      yield* Effect.forkScoped(keepToolCallLog);
       const initialize = yield* organizationDefaults(executor, origin, api.document, false);
       yield* followResourceOrigin(executor, origin, api.document, yield* startupDataStepMode);
       const scheduleAuthority = yield* makeScheduledAuthority(executor);
@@ -249,6 +247,7 @@ export const selfHostExecutorServices = <E, R, E1 = never, R1 = never, E2 = neve
         Layer.succeed(SelfHostAuth, auth),
         Layer.succeed(ScheduledAuthority, scheduleAuthority),
         Layer.succeed(GroupDatabase, Effect.succeed(groupDatabase)),
+        Layer.succeed(ToolCallLogSteps, toolCallSteps),
         Layer.succeed(OrganizationIcons, makeOrganizationIcons(blobs)),
         Layer.succeed(AppGitOrigins, () => [new URL(origin).origin]),
         Layer.succeed(
