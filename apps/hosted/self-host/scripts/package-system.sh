@@ -25,7 +25,11 @@ apt-get -o Acquire::Retries=3 update
 apt-get install -y --no-install-recommends binutils
 
 # Keep attribution and exact package versions for the copied system components.
-set -- git gosu dash coreutils libc6 libpcre2-8-0 zlib1g libselinux1
+set -- git gosu dash coreutils libc6 libpcre2-8-0 zlib1g libselinux1 \
+  libcurl3-gnutls libnghttp2-14 libidn2-0 librtmp1 libssh2-1 libpsl5 libnettle8 libgnutls30 \
+  libgssapi-krb5-2 libldap-2.5-0 libzstd1 libbrotli1 libunistring2 libhogweed6 libgmp10 \
+  libssl3 libp11-kit0 libtasn1-6 libkrb5-3 libk5crypto3 libcom-err2 libkrb5support0 \
+  libsasl2-2 libffi8 libkeyutils1
 sysroot=/sysroot
 mkdir -p "$sysroot" /packages
 cd /packages
@@ -81,7 +85,7 @@ mkdir -p /runtime/usr/bin /runtime/usr/lib/git-core /runtime/usr/local/bin \
 
 # Keep GNU utility behavior for volume setup and the Docker release checks.
 copied=" "
-for executable in /bin/dash /usr/bin/cat /usr/bin/chmod /usr/bin/chown /usr/bin/id /usr/bin/mkdir /usr/bin/rm /usr/bin/stat /usr/bin/git /usr/lib/git-core/git-http-backend; do
+for executable in /bin/dash /usr/bin/cat /usr/bin/chmod /usr/bin/chown /usr/bin/id /usr/bin/mkdir /usr/bin/rm /usr/bin/stat /usr/bin/git /usr/lib/git-core/git-http-backend /usr/lib/git-core/git-remote-https; do
   copy "$(located "$executable")" "$executable"
   pending="$executable"
   while [ -n "$pending" ]; do
@@ -96,7 +100,7 @@ for executable in /bin/dash /usr/bin/cat /usr/bin/chmod /usr/bin/chown /usr/bin/
       case "$copied" in *" $path "*) continue ;; esac
       copied="$copied$path "
       copy "$(located "$(library "$needed")")" "$path"
-      pending="$pending $(library "$needed")"
+      pending="${pending:+$pending }$(library "$needed")"
     done
     if [ -n "$interpreter" ]; then
       case "$copied" in

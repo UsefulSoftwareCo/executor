@@ -4,7 +4,7 @@ import { Effect, Exit, FileSystem, Path, Scope, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import * as PlatformError from "effect/PlatformError";
 import { SourceError, type RepositoryBackend } from "@executor-js/sdk/core";
-import { gitRepositories } from "./implementation/git-repositories.ts";
+import { gitRepositories, type GitHost } from "./implementation/git-repositories.ts";
 
 export interface NativeGit {
   readonly executable: string;
@@ -120,13 +120,9 @@ const httpBackend = (
     );
   }).pipe(Effect.mapError(() => new SourceError({ reason: "git" })));
 
-export const nativeRepositories = (
-  directory: string,
-  git: NativeGit,
-  newFormat: boolean,
-): RepositoryBackend => {
+export const nativeGitHost = (directory: string, git: NativeGit, newFormat: boolean): GitHost => {
   const provide = Effect.provide(NodeServices.layer);
-  return gitRepositories({
+  return {
     directory,
     newFormat,
     git: (args, input, environment) => run(git, args, input, environment).pipe(provide),
@@ -146,5 +142,11 @@ export const nativeRepositories = (
       Effect.mapError(() => new SourceError({ reason: "git" })),
       provide,
     ),
-  });
+  };
 };
+
+export const nativeRepositories = (
+  directory: string,
+  git: NativeGit,
+  newFormat: boolean,
+): RepositoryBackend => gitRepositories(nativeGitHost(directory, git, newFormat));
