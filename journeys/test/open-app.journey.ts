@@ -3,7 +3,14 @@ import type { CliDriver, LocalInstance } from "@executor-js/lab";
 import { Effect } from "effect";
 import { journey, type HostedPerson, type JourneyWeb } from "../src/implementation/harness.ts";
 import type { Journey } from "../src/contracts/journey.ts";
-import { endedSignIn, endedSignInLocal, open, openLocal } from "../src/journeys/open-app.ts";
+import {
+  endedSignIn,
+  endedSignInLocal,
+  notAvailable,
+  notAvailableLocal,
+  open,
+  openLocal,
+} from "../src/journeys/open-app.ts";
 import { connectionLink } from "./support/accounts.ts";
 import { addAppWithPage, addLocalAppWithPage } from "./support/app-page.ts";
 import { accountLink } from "./support/hosted-account-links.ts";
@@ -145,5 +152,46 @@ for (const declaration of [endedSignIn.selfHost, endedSignIn.cloud])
     Effect.gen(function* () {
       const app = yield* addAppWithPage(hosted, "Notes");
       yield* endedThenReopened(web, hostedDashboard(web, hosted), app.id);
+    }),
+  );
+
+const missingApp = (address: string) => {
+  const url = new URL(address);
+  const [app = "", ...rest] = url.hostname.split(".");
+  url.hostname = [
+    app.startsWith("app-") ? "app-00000000-0000-4000-8000-000000000000" : "no-such-app",
+    ...rest,
+  ].join(".");
+  return url.href;
+};
+
+const saysNotAvailable = <
+  J extends Journey & { readonly checkpoints: typeof notAvailable.cloud.checkpoints },
+>(
+  web: JourneyWeb<J>,
+  dashboard: Dashboard,
+  app: string,
+) =>
+  Effect.gen(function* () {
+    yield* openApp(web, dashboard, app);
+    yield* web.act("open the address of an app that is not there", (page) =>
+      page.goto(missingApp(page.url())),
+    );
+    const refused = yield* web.checkpoint("refused");
+    expect(refused).toContain("This app isn’t available");
+  });
+
+journey(notAvailableLocal, ({ cli, local, web }) =>
+  Effect.gen(function* () {
+    const app = yield* localApp(cli);
+    yield* saysNotAvailable(web, yield* localDashboard(web, local), app.id);
+  }),
+);
+
+for (const declaration of [notAvailable.selfHost, notAvailable.cloud])
+  journey(declaration, ({ hosted, web }) =>
+    Effect.gen(function* () {
+      const app = yield* addAppWithPage(hosted, "Notes");
+      yield* saysNotAvailable(web, hostedDashboard(web, hosted), app.id);
     }),
   );

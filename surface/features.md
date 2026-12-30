@@ -19,7 +19,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## Counts
 
 - features: 75
-- behaviors: 434
+- behaviors: 435
 - features on `local-web`: 35
 - features on `cloud-web`: 55
 - features on `self-host-web`: 49
@@ -777,7 +777,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `open-page` proof: The app shows data from your linked accounts, including after switching sign-ins on Cloud or self-host.
 - behavior `open-page` only on: `local-web`, `cloud-web`, `self-host-web`
 - behavior `script-load-failure` fails: If the browser cannot load one of the app's scripts, the page says This app could not load.
-- behavior `script-load-failure` proof: The dialog offers Reload page and stays closed when only an unrelated script is blocked.
+- behavior `script-load-failure` proof: The message offers Reload page and does not appear when only an unrelated script is blocked.
 - behavior `script-load-failure` only on: `local-web`, `cloud-web`, `self-host-web`
 - behavior `page-follows-deploys` works: An open app page reloads when the app's active version changes.
 - behavior `page-follows-deploys` proof: After a deploy, the open page shows the new version without being reopened.
@@ -788,6 +788,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `ended-sign-in` refuses: An expired or unusable sign-in attempt says to open the app URL again.
 - behavior `ended-sign-in` proof: The app page is not opened until a new attempt succeeds.
 - behavior `ended-sign-in` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `app-not-available` refuses: Opening the address of an app that was removed, or that you may not use, shows a page that says the app isn't available.
+- behavior `app-not-available` proof: The page is the same whichever it was, and shows nothing of the app.
+- behavior `app-not-available` only on: `local-web`, `cloud-web`, `self-host-web`
 - behavior `no-app-domain` refuses: On a self-hosted server without an app domain, the page says app pages have no address on this server.
 - behavior `no-app-domain` proof: Open app does not open a page.
 - behavior `no-app-domain` only on: `self-host-web`

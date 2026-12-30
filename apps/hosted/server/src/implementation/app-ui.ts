@@ -1,4 +1,6 @@
 import { CurrentPolicy } from "../contracts/authorization.ts";
+import { APP_NOT_AVAILABLE, APP_NOT_OPENED } from "@executor-js/apps-host/contracts/page-notice";
+import { orNoticeForPeople } from "@executor-js/apps-host/notice-response";
 import { NewFormatReturnPath } from "@executor-js/apps-host/contracts/return-path";
 import { CurrentUsage, recordUsage } from "../contracts/product-analytics.ts";
 import { fullAuthority } from "@executor-js/authorization";
@@ -613,11 +615,13 @@ export const hostedAppUi = <R = never>(
         }),
       ),
     UiForbidden: () =>
-      Effect.succeed(
+      orNoticeForPeople(
+        APP_NOT_AVAILABLE,
         HttpServerResponse.text("App unavailable.", { status: 403, headers: appPrivateHeaders }),
       ),
     UiFailed: () =>
-      Effect.succeed(
+      orNoticeForPeople(
+        APP_NOT_OPENED,
         HttpServerResponse.text("App unavailable.", { status: 422, headers: appPrivateHeaders }),
       ),
   });

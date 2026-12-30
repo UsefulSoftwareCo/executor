@@ -4,9 +4,9 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 
 | Surface         | Behaviors | With a journey | Blocked | Without |
 | --------------- | --------- | -------------- | ------- | ------- |
-| `local-web`     | 142       | 111            | 25      | 6       |
-| `cloud-web`     | 234       | 134            | 95      | 5       |
-| `self-host-web` | 205       | 119            | 81      | 5       |
+| `local-web`     | 143       | 112            | 25      | 6       |
+| `cloud-web`     | 235       | 135            | 95      | 5       |
+| `self-host-web` | 206       | 120            | 81      | 5       |
 | `local-api`     | 38        | 19             | 7       | 12      |
 | `cloud-api`     | 49        | 22             | 8       | 19      |
 | `self-host-api` | 34        | 20             | 6       | 8       |
@@ -69,6 +69,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.app-page/no-version-yet` (works): journey `app-page.no-version`
 - `apps.app-page/overview` (works): journey `app-page.overview`
 - `apps.app-page/unknown-app` (refuses): journey `app-page.unknown`
+- `apps.app-ui/app-not-available` (refuses): journey `open-app.missing-local`
 - `apps.app-ui/ended-sign-in` (refuses): journey `open-app.ended-local`
 - `apps.app-ui/not-deployed` (refuses): blocked: map and product disagree: in a browser on Local, an app whose active version has no ui/ page shows no Open app and says nothing; the app page passes This app's active version has no page. only as the reason on the desktop app's disabled Open app button (DesktopAppActions in packages/ui/src/implementation/dashboard/desktop-app.tsx), which a browser without the desktop app never draws
 - `apps.app-ui/open-page` (works): journey `open-app.open-local`
@@ -228,6 +229,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.app-page/overview` (works): journey `hosted-app.overview-cloud`
 - `apps.app-page/source-hidden-without-access` (refuses): journey `hosted-app.hidden-cloud`
 - `apps.app-page/unknown-app` (refuses): blocked: map and product disagree: a member denied access to a private app sees Organization access denied in the hosted-app-access journey, while the map expects an app they cannot use to appear missing
+- `apps.app-ui/app-not-available` (refuses): journey `open-app.missing-cloud`
 - `apps.app-ui/domain-being-prepared` (fails): blocked: needs control of Cloud's app domain while it is still being prepared; the lab's Cloud has no stand-in for the step that prepares an app's domain
 - `apps.app-ui/ended-sign-in` (refuses): journey `open-app.ended-cloud`
 - `apps.app-ui/not-deployed` (refuses): blocked: map and product disagree: in a browser on Cloud and self-host, an app with no active version, or whose active version has no ui/ page, shows no Open app and says nothing; OpenAppAction (apps/hosted/web/src/implementation/pages/app-sign-in.tsx) passes Deploy this app before opening its page. and This app's active version has no page. only as the reason on the desktop app's disabled Open app button (DesktopAppActions in packages/ui/src/implementation/dashboard/desktop-app.tsx), which a browser without the desktop app never draws
@@ -464,6 +466,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.app-page/overview` (works): journey `hosted-app.overview-self-host`
 - `apps.app-page/source-hidden-without-access` (refuses): journey `hosted-app.hidden-self-host`
 - `apps.app-page/unknown-app` (refuses): blocked: map and product disagree: a member denied access to a private app sees Organization access denied in the hosted-app-access journey, while the map expects an app they cannot use to appear missing
+- `apps.app-ui/app-not-available` (refuses): journey `open-app.missing-self-host`
 - `apps.app-ui/ended-sign-in` (refuses): journey `open-app.ended-self-host`
 - `apps.app-ui/no-app-domain` (refuses): blocked: needs a self-host server on an origin that is not localhost and has no EXECUTOR_APP_UI_BASE_URL; the journeys serve self-host on localhost, where it always derives an app domain
 - `apps.app-ui/not-deployed` (refuses): blocked: map and product disagree: in a browser on Cloud and self-host, an app with no active version, or whose active version has no ui/ page, shows no Open app and says nothing; OpenAppAction (apps/hosted/web/src/implementation/pages/app-sign-in.tsx) passes Deploy this app before opening its page. and This app's active version has no page. only as the reason on the desktop app's disabled Open app button (DesktopAppActions in packages/ui/src/implementation/dashboard/desktop-app.tsx), which a browser without the desktop app never draws

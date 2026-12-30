@@ -84,6 +84,7 @@ export const behaviorIds = [
   "apps.app-page/source-hidden-without-access",
   "apps.app-page/unknown-app",
   "apps.app-ui/api-app-data",
+  "apps.app-ui/app-not-available",
   "apps.app-ui/domain-being-prepared",
   "apps.app-ui/ended-sign-in",
   "apps.app-ui/native-open",

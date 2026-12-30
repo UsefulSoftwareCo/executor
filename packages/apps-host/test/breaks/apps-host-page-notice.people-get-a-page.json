@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Every GET gets the page for people, so a script asking for data reads a document instead of the answer it handles."
+}

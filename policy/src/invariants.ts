@@ -4420,6 +4420,13 @@ export const invariants = {
       "A surface run deploys apps written against the release under test; only an app written before a framework release shows whether the host still builds it, and the build installs from npm, which tests do not reach.",
     imports: ["../src/worker/framework-pins.ts", "../../apps-next/package.json"],
   },
+  "apps-host-refusals-are-readable-to-people": {
+    file: "packages/apps-host/test/page-notice.test.ts",
+    rule: "When Executor cannot show an app's page, a browser opening the address gets a page that says so, and a script or an API client asking the same address gets the answer it always got. Both carry the same status.",
+    whyNoSurface:
+      "The refusals behind it need an app host that is down or a store that fails, which no request can ask for. The test hands the answers in.",
+    imports: ["../src/contracts/page-notice.ts", "../src/node/notice-response.ts"],
+  },
   "apps-host-builds-map-package-imports": {
     file: "packages/apps-host/test/package-imports.test.ts",
     rule: "The server, page and preview builds of an app each map the # imports of the app, of its npm packages and of packages only the page vendor set holds, with that build's own conditions, and a page importing a # name nothing maps fails to build.",
