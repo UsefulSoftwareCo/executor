@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Asking about the suspension only before the claim lets a run start when the suspension begins in between."
+}

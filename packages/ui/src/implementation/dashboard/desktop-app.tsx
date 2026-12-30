@@ -73,7 +73,7 @@ const failureText = (result: AsyncResult.AsyncResult<unknown, DesktopHostFailed>
 
 export type DesktopAppUi =
   | { readonly status: "ready"; readonly browserOpen: ReactNode }
-  | { readonly status: "checking" }
+  | { readonly status: "checking"; readonly likely?: boolean }
   | { readonly status: "unavailable"; readonly reason: string; readonly notice?: ReactNode };
 
 export interface DesktopHandoff {
@@ -100,6 +100,8 @@ export function DesktopAppActions({
       </>
     ) : ui.status === "unavailable" ? (
       ui.notice
+    ) : ui.likely ? (
+      <ReservedActions label="Checking the app's page" />
     ) : null;
   return <InstalledAppActions appKey={new DesktopAppKey({ server: host.server, app })} ui={ui} />;
 }
@@ -230,11 +232,11 @@ function ReadFailure({
   );
 }
 
-function ReservedActions({ label }: { readonly label: string }) {
+export function ReservedActions({ label }: { readonly label: string }) {
   return (
     <span role="status" aria-busy aria-label={label} className="contents">
-      <Skeleton className="h-9 w-28 max-[740px]:h-11" />
-      <Skeleton className="h-9 w-32 max-[740px]:h-11" />
+      <Skeleton className="h-9 w-24.5 max-[740px]:h-11" />
+      <Skeleton className="h-9 w-34.5 max-[740px]:h-11" />
     </span>
   );
 }

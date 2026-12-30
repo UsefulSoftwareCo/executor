@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Checking for the removal only before billing is read sends a seat count for an organization removed in between."
+}

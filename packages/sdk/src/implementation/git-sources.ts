@@ -24,6 +24,10 @@ export const gitSourceStorage = (repositories: RepositoryBackend): AppSourceStor
       ),
       Effect.withSpan("source.workspace.read"),
     ),
+  within: (code, ref, bytes) =>
+    repositories
+      .readWithin(code, ref, bytes)
+      .pipe(Effect.map(({ commit, files }) => ({ revision: { code, commit }, files }))),
   commit: (input) =>
     Effect.gen(function* () {
       const { commit, removed } = yield* repositories.commit({

@@ -1,4 +1,4 @@
-import { OrganizationId } from "@executor-js/hosted-server";
+import { migrateOrganizationRemovals, OrganizationId } from "@executor-js/hosted-server";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { pgliteLayer } from "fumadb-effect/pglite";
@@ -24,6 +24,7 @@ export const checkSeats = (
       Effect.orDie(Effect.provideService(work, SqlClient.SqlClient, sql));
     yield* sql`create table organization (id text primary key)`;
     yield* sql`create table member (id text primary key, "organizationId" text not null)`;
+    yield* migrateOrganizationRemovals;
     yield* migrateBillingSeats;
     for (const organization of Object.keys(organizations)) {
       yield* sql`insert into organization values (${organization})`;

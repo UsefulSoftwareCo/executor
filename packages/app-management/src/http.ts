@@ -1,4 +1,6 @@
 import { sourceDisplay, sourceDisplayFile } from "./implementation/source-display.ts";
+import { withSourceWarnings } from "./implementation/deploy-source-warnings.ts";
+export { withSourceWarnings };
 import { newFormatDeployFacts } from "@executor-js/sdk/core";
 import {
   AppAccessDenied,
@@ -354,11 +356,12 @@ export const appManagementHandlers = <I extends HttpApiMiddleware.AnyId, S, Id e
           const identity = yield* editIdentity(params.app);
           const host = yield* Effect.flatten(AppManagementHost);
           const { app } = yield* ownedSource(host, identity, params.app, true);
-          const deployed = yield* host.executor.apps.deploy({
-            owner: app.owner,
-            app: app.id,
-            ...payload,
-          });
+          const source = { owner: app.owner, app: app.id, ...payload };
+          const deployed = yield* withSourceWarnings(
+            host.executor.apps,
+            source,
+            host.executor.apps.deploy(source),
+          );
           return {
             app: yield* projectApp(host, deployed.app, identity),
             version: deployed.version,

@@ -5,13 +5,13 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 | Surface         | Behaviors | With a journey | Blocked | Without |
 | --------------- | --------- | -------------- | ------- | ------- |
 | `local-web`     | 142       | 111            | 25      | 6       |
-| `cloud-web`     | 233       | 134            | 94      | 5       |
+| `cloud-web`     | 234       | 134            | 95      | 5       |
 | `self-host-web` | 205       | 119            | 81      | 5       |
-| `local-api`     | 36        | 19             | 7       | 10      |
-| `cloud-api`     | 47        | 22             | 8       | 17      |
-| `self-host-api` | 30        | 20             | 6       | 4       |
+| `local-api`     | 38        | 19             | 7       | 12      |
+| `cloud-api`     | 49        | 22             | 8       | 19      |
+| `self-host-api` | 34        | 20             | 6       | 8       |
 | `desktop`       | 39        | 0              | 5       | 34      |
-| `cli`           | 85        | 62             | 13      | 10      |
+| `cli`           | 87        | 62             | 13      | 12      |
 | `mcp`           | 34        | 26             | 2       | 6       |
 | `docs`          | 4         | 0              | 0       | 4       |
 | `marketing`     | 11        | 0              | 1       | 10      |
@@ -188,6 +188,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `accounts.connect-oauth/choose-sign-in-site` (works): none
 - `accounts.connect-oauth/ended-sign-in` (refuses): journey `hosted-connect-oauth.ended-cloud`
 - `accounts.connect-oauth/oauth-client-details` (works): journey `hosted-connect-oauth.details-cloud`
+- `accounts.connect-oauth/old-client-may-not-allow-redirect` (works): blocked: only production Cloud has a previous account callback, and only its October 2026 storage migration left clients saved without one; a journey's Cloud starts empty and no surface can create such a client. sdk-oauth-old-client-reconnect covers which accounts are told
 - `accounts.connect-oauth/sign-in-at-service` (works): journey `hosted-oauth.sign-in-cloud`
 - `accounts.manage-account/check-health` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
 - `accounts.manage-account/disconnect` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
@@ -624,6 +625,8 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.delete-app/api-delete` (works): journey `api-apps.delete-local`
 - `apps.deploy/api-deploy` (works): journey `api-apps.deploy-local`
 - `apps.deploy/effect-schema` (works): none
+- `apps.deploy/files-not-saved-is-said` (works): none
+- `apps.deploy/left-out-changes-are-named` (works): none
 - `apps.deploy/package-conditions` (works): none
 - `apps.deploy/package-imports` (works): none
 - `apps.rename-app/api-rename` (works): journey `api-apps.rename-local`
@@ -664,6 +667,8 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.create-app/api-create` (works): journey `api-apps.create-cloud`
 - `apps.delete-app/api-delete` (works): journey `api-apps.delete-cloud`
 - `apps.deploy/api-deploy` (works): journey `api-apps.deploy-cloud`
+- `apps.deploy/files-not-saved-is-said` (works): none
+- `apps.deploy/left-out-changes-are-named` (works): none
 - `apps.rename-app/api-rename` (works): journey `api-apps.rename-cloud`
 - `apps.source/api-commit` (works): journey `api-apps.commit-cloud`
 - `automation.schedules/api-invalid-schedule` (refuses): none
@@ -714,12 +719,16 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.create-app/api-create` (works): journey `api-apps.create-self-host`
 - `apps.delete-app/api-delete` (works): journey `api-apps.delete-self-host`
 - `apps.deploy/api-deploy` (works): journey `api-apps.deploy-self-host`
+- `apps.deploy/files-not-saved-is-said` (works): none
+- `apps.deploy/left-out-changes-are-named` (works): none
 - `apps.rename-app/api-rename` (works): journey `api-apps.rename-self-host`
 - `apps.source/api-commit` (works): journey `api-apps.commit-self-host`
 - `automation.schedules/api-invalid-schedule` (refuses): none
 - `automation.schedules/api-run-now` (works): blocked: a client can only learn of the run by polling: on Cloud and self-host, run now answers with the schedule (activeRun null, nextAt moved) and no run id, and GET /scheduled-runs straight after lists nothing; the run is started later by the scheduler with no signal the API gives
 - `automation.webhooks/api-subscribe` (works): blocked: product gap: on self-host an app's own requests reach only public addresses, so the app cannot register a hook with, or call, a stand-in service; the only setting that lets them admits every private address. Needs app egress on self-host that honours the same exact allowed origins Executor's own egress does
 - `automation.workflows/api-start` (works): journey `api-runtime.workflows-self-host`
+- `install.self-host-public-url/default-app-follows` (works): none
+- `install.self-host-public-url/revoked-key-stays-revoked` (works): none
 - `publishing.publish/api-publish` (works): blocked: map and product disagree: the map says self-host's API previews and publishes a commit, but self-host has no registry of its own and reads published apps from the public one; its registry answers publishing: false (packages/sdk/src/implementation/registry.ts), and the dashboard disables Publish with Publishing is not available on this server
 - `publishing.signed-packages/no-package-registry` (refuses): none
 - `sign-in.cli-sign-in/api-context` (works): journey `api-runtime.context-self-host`
@@ -803,11 +812,13 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `install.upgrade/upgrade-to-newest` (works): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
 - `install.upgrade/upgrade-to-version` (works): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
 - `local.background-server/invalid-setting-is-refused` (refuses): journey `background-server.invalid-setting`
+- `local.background-server/locked-key-store` (refuses): none
 - `local.background-server/serve-in-foreground` (works): journey `background-server.foreground`
 - `local.background-server/setting-change-restarts` (works): journey `background-server.settings`
 - `local.background-server/start-prints-url` (works): journey `background-server.start`
 - `local.background-server/startup-timings` (works): none
 - `local.background-server/stop-and-restart` (works): journey `background-server.stop`
+- `local.background-server/waiting-for-key-store` (works): none
 - `local.open-dashboard/cli-opens-dashboard` (works): journey `open-dashboard.cli-opens`
 - `local.open-dashboard/pair-link-connects-browser` (works): journey `open-dashboard.service-pair`
 - `local.open-dashboard/pair-without-server-is-refused` (refuses): journey `open-dashboard.pair-without-server`

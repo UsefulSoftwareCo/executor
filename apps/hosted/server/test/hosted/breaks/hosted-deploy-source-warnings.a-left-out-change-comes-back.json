@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An agent that builds on the saved source drops the running change before it without anyone being told."
+}

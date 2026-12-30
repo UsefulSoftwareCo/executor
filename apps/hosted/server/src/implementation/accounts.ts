@@ -170,7 +170,19 @@ export const oauthSetup = (
           .pipe(Effect.flatMap(visibleAccounts))).length === 0)
     )
       return yield* new OrganizationForbidden();
-    const setup = yield* executor.accountConnections.oauthSetup({ ...input, owner });
+    const { account, ...method } = input;
+    const reconnecting =
+      account === undefined
+        ? []
+        : yield* executor.accounts.list({ owner, provider: input.provider }).pipe(
+            Effect.map((accounts) => accounts.filter((found) => found.id === account)),
+            Effect.flatMap(visibleAccounts),
+          );
+    const setup = yield* executor.accountConnections.oauthSetup({
+      ...method,
+      owner,
+      ...(reconnecting[0] === undefined ? {} : { account: reconnecting[0].id }),
+    });
     const clients =
       setup.grant === "client_credentials"
         ? []
@@ -371,9 +383,14 @@ export const hostedAccountHandlers = HttpApiBuilder.group(HostedApi, "accounts",
       .handle("check", () => checkAccount)
       .handle("disconnect", () => disconnectAccount)
       .handle("update", ({ payload }) => updateAccount(payload))
-      .handle("oauthSetup", ({ params }) =>
+      .handle("oauthSetup", ({ params, query }) =>
         Effect.flatMap(currentOwner, (owner) =>
-          oauthSetup(owner, { provider: params.provider, method: params.method, redirectUri }),
+          oauthSetup(owner, {
+            provider: params.provider,
+            method: params.method,
+            redirectUri,
+            ...(query.account === undefined ? {} : { account: query.account }),
+          }),
         ),
       )
       .handle("connection", ({ params }) =>

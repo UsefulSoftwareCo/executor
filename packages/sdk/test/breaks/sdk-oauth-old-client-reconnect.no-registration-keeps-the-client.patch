@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/implementation/oauth.ts
+index 149efa500f..07b8318381 100644
+--- a/packages/sdk/src/implementation/oauth.ts
++++ b/packages/sdk/src/implementation/oauth.ts
+@@ -976,7 +976,7 @@ export const makeOAuth = (
+       ].flatMap((scopes) => [scopes, [...scopes, "offline_access"]]);
+       for (const callback of callbacks)
+         for (const scopes of scopeSets)
+-          for (const tokenEndpointAuthMethod of OAuthClientAuth.literals)
++          for (const tokenEndpointAuthMethod of ["none"] as const)
+             for (const grantTypes of [
+               ["authorization_code", "refresh_token"],
+               ["authorization_code"],

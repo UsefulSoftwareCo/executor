@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/schedules.ts b/packages/sdk/src/implementation/schedules.ts
+index 62bf58d3fa..1924a828ed 100644
+--- a/packages/sdk/src/implementation/schedules.ts
++++ b/packages/sdk/src/implementation/schedules.ts
+@@ -908,7 +908,6 @@ export const makeSchedules = (
+       const claim = yield* transaction(db, () =>
+         Effect.gen(function* () {
+           yield* lockApp(db, { app: setting.app });
+-          if (yield* suspended(setting.owner)) return "suspended" as const;
+           yield* query(() =>
+             db.updateMany("schedules", {
+               where: (b) =>

@@ -54,6 +54,7 @@ export const ServiceInfo = Schema.Struct({
   version: Schema.String,
   pid: Pid,
   status: Schema.Literals(["starting", "ready", "stopping"]),
+  waiting: Schema.optional(Schema.String),
   proof: Schema.optional(Schema.String),
 });
 export type ServiceInfo = typeof ServiceInfo.Type;
@@ -70,6 +71,10 @@ export type ServiceSettingKey = typeof ServiceSettingKey.Type;
 
 export const ServiceRefusal = Schema.fromJsonString(
   Schema.Struct({ executorService: Schema.Literal("refused"), reason: LocalConfigurationReason }),
+);
+
+export const ServiceWaiting = Schema.fromJsonString(
+  Schema.Struct({ executorService: Schema.Literal("waiting"), message: Schema.String }),
 );
 
 export class ServiceFailed extends Schema.TaggedError<ServiceFailed>()("ServiceFailed", {
@@ -109,7 +114,9 @@ export class ServiceFailed extends Schema.TaggedError<ServiceFailed>()("ServiceF
       case "exited":
         return `This command's private Executor server stopped (${this.detail}). Run the command again to start a new one.`;
       case "start-timeout":
-        return "Timed out waiting for the background Executor to start. Run `executor service status` to check it, or `executor service restart` to try again.";
+        return this.detail !== ""
+          ? `Timed out waiting for the background Executor to start. ${this.detail}`
+          : "Timed out waiting for the background Executor to start. Run `executor service status` to check it, or `executor service restart` to try again.";
       case "stop-failed":
         return `The background Executor (process ${this.detail}) did not stop.`;
       case "unreachable":

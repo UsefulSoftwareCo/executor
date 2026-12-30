@@ -1,4 +1,4 @@
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   Clock,
@@ -606,4 +606,32 @@ export const lockedSignInStore = Effect.gen(function* () {
     mode: 0o755,
   });
   return { PATH: `${directory}:${process.env.PATH ?? "/usr/bin:/bin"}` };
+}).pipe(Effect.orDie, Effect.provide(NodeServices.layer));
+
+const unansweredKeyring = `export class AsyncEntry {
+  getPassword() {
+    return new Promise(() => {});
+  }
+}
+`;
+
+export const unansweredKeyStore = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const directory = yield* fs.makeTempDirectoryScoped({ prefix: "unanswered-store-" });
+  const keyring = path.join(directory, "keyring.mjs");
+  const preload = path.join(directory, "preload.mjs");
+  yield* fs.writeFileString(keyring, unansweredKeyring);
+  yield* fs.writeFileString(
+    preload,
+    `import { registerHooks } from "node:module";
+registerHooks({
+  resolve: (specifier, context, next) =>
+    specifier === "@napi-rs/keyring"
+      ? { url: ${JSON.stringify(pathToFileURL(keyring).href)}, shortCircuit: true }
+      : next(specifier, context),
+});
+`,
+  );
+  return { NODE_OPTIONS: `--import ${pathToFileURL(preload).href}` };
 }).pipe(Effect.orDie, Effect.provide(NodeServices.layer));

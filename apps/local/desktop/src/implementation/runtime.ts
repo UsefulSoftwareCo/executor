@@ -275,6 +275,7 @@ export const ensureServer = (
     readonly version: "replace" | "ignore";
     readonly program: ServiceProgram;
     readonly onStart: (start: ServiceStart) => Effect.Effect<void>;
+    readonly onWaiting: (message: string) => Effect.Effect<void>;
   },
 ) =>
   Effect.gen(function* () {
@@ -381,6 +382,8 @@ export const ensureServer = (
         const service = yield* StarterReport.match(report, {
           Starting: (start) =>
             options.onStart(start).pipe(Effect.as(Option.none<RunningService>())),
+          Waiting: ({ message }) =>
+            options.onWaiting(message).pipe(Effect.as(Option.none<RunningService>())),
           Ready: ({ url, version, pid, password, browserOrigin }) =>
             Effect.succeed(
               Option.some<RunningService>({ url, version, pid, password, browserOrigin }),

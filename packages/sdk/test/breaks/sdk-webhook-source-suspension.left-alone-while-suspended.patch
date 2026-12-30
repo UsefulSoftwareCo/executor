@@ -1,0 +1,22 @@
+diff --git a/packages/sdk/src/implementation/webhook-sources.ts b/packages/sdk/src/implementation/webhook-sources.ts
+index a41e39b007..bf0a87a1c4 100644
+--- a/packages/sdk/src/implementation/webhook-sources.ts
++++ b/packages/sdk/src/implementation/webhook-sources.ts
+@@ -590,7 +590,7 @@ export const makeWebhookSources = (
+           });
+         const wanted = yield* Effect.filter(intent, unlessSuspended);
+         const retries =
+-          wanted.length >= limit
++          intent.length >= limit
+             ? []
+             : yield* query(() =>
+                 db.findMany("webhookSources", {
+@@ -601,7 +601,7 @@ export const makeWebhookSources = (
+                       b.or(b("status", "!=", "pending"), b("lease", "is not", null)),
+                     ),
+                   orderBy: ["leaseUntil", "asc"],
+-                  limit: limit - wanted.length,
++                  limit: limit - intent.length,
+                 }),
+               ).pipe(
+                 Effect.flatMap((rows) =>

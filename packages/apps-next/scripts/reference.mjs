@@ -50,6 +50,7 @@ const files = async (directory, base = directory) =>
   (
     await Promise.all(
       (await readdir(directory, { withFileTypes: true })).map(async (entry) => {
+        if (entry.name === "node_modules") return [];
         const path = join(directory, entry.name);
         if (entry.isDirectory()) return files(path, base);
         return entry.name.endsWith(".test.ts") ? [] : [relative(base, path)];

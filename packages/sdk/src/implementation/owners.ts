@@ -1,4 +1,4 @@
-import { type Duration, Effect, Option } from "effect";
+import { Context, type Duration, Effect, Option } from "effect";
 import type { Executor } from "../contracts/executor.ts";
 import { OwnerWebhooksActive } from "../contracts/owner.ts";
 import { AppWorkflowsActive } from "../contracts/apps.ts";
@@ -7,6 +7,11 @@ import { AccountId, OwnerId, WebhookId } from "../contracts/shared.ts";
 import type { RemovedGrant } from "./accounts.ts";
 import { query, transaction, type Query } from "./database.ts";
 import { removeToolSearch } from "./tool-search-store.ts";
+
+export const OwnerServices = Context.Reference<"end-sign-ins" | "send-nothing">(
+  "executor/OwnerServices",
+  { defaultValue: () => "end-sign-ins" },
+);
 
 const assertNoWorkInFlight = (tx: Query, owner: OwnerId, accountIds: ReadonlyArray<AccountId>) =>
   Effect.gen(function* () {
@@ -58,6 +63,7 @@ export const makeOwners = (
     ).pipe(Effect.withSpan("sdk.owners.check")),
   remove: (input: Parameters<Executor["owners"]["remove"]>[0]) =>
     Effect.gen(function* () {
+      const sendNothing = (yield* OwnerServices) === "send-nothing";
       const { removed, grants } = yield* transaction(db, (tx) =>
         Effect.gen(function* () {
           const owner = input.owner;
@@ -83,7 +89,7 @@ export const makeOwners = (
             }),
           );
           const live = webhooks.filter((webhook) => webhook.status !== "stopped");
-          if (live.length > 0)
+          if (live.length > 0 && !sendNothing)
             return yield* new OwnerWebhooksActive({
               owner,
               subscriptions: live.map((webhook) => WebhookId.make(webhook.id)),
@@ -171,7 +177,7 @@ export const makeOwners = (
             const encrypted = new Map(stored.map((grant) => [grant.id, grant.encrypted]));
             for (const account of accounts) {
               const bytes = encrypted.get(account.id);
-              if (bytes !== undefined)
+              if (bytes !== undefined && !sendNothing)
                 grants.push({
                   account: account.id,
                   owner,

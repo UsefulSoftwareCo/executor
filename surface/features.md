@@ -18,14 +18,14 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 
 ## Counts
 
-- features: 74
-- behaviors: 427
+- features: 75
+- behaviors: 434
 - features on `local-web`: 35
 - features on `cloud-web`: 55
 - features on `self-host-web`: 49
 - features on `local-api`: 27
 - features on `cloud-api`: 25
-- features on `self-host-api`: 25
+- features on `self-host-api`: 26
 - features on `desktop`: 10
 - features on `cli`: 18
 - features on `mcp`: 6
@@ -325,6 +325,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `choose-saved-client` works: When more than one saved OAuth client could sign a new account in, the form asks which one to use and Connect waits until one is chosen.
 - behavior `choose-saved-client` proof: The service's sign-in is for the chosen client, and approving it connects the account.
 - behavior `choose-saved-client` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `old-client-may-not-allow-redirect` works: Reconnecting an account whose OAuth client was saved before Executor's redirect URL changed, when Executor cannot tell whether the client allows the new one, says so, shows the redirect URL to add and offers another client.
+- behavior `old-client-may-not-allow-redirect` proof: Reconnect keeps the current client until the person chooses another.
+- behavior `old-client-may-not-allow-redirect` only on: `cloud-web`
 - behavior `desktop-return` works: Started from the desktop app, the sign-in finishes in the browser and returns to the desktop app.
 - behavior `desktop-return` proof: The desktop window shows the account connected.
 - behavior `desktop-return` only on: `local-web`
@@ -1032,6 +1035,12 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `effect-schema` works: An app can import apps/effect to use an Effect Schema as a tool input.
 - behavior `effect-schema` proof: The app deploys and the tool returns a greeting using the decoded name.
 - behavior `effect-schema` only on: `local-api`
+- behavior `files-not-saved-is-said` works: Deploying files that differ from the app's saved source works, and the answer starts with a warning that they are not saved and the call that saves them.
+- behavior `files-not-saved-is-said` proof: After that call the same deploy answers without the warning.
+- behavior `files-not-saved-is-said` only on: `local-api`, `cloud-api`, `self-host-api`
+- behavior `left-out-changes-are-named` works: Deploying a version without the changes an earlier deploy ran and never saved works, and the answer starts with the files concerned and the call that reads the earlier version.
+- behavior `left-out-changes-are-named` proof: That call answers the earlier files, and a version with both changes deploys without that warning.
+- behavior `left-out-changes-are-named` only on: `local-api`, `cloud-api`, `self-host-api`
 - behavior `api-deploy` works: Deploying through the API builds the source into a new version and makes it active.
 - behavior `api-deploy` proof: The app's active version is the new one.
 - behavior `api-deploy` only on: `local-api`, `cloud-api`, `self-host-api`
@@ -1810,6 +1819,19 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `failed-download-stops` fails: When the release cannot be read or downloaded, the script stops with a message saying what failed.
 - behavior `failed-download-stops` proof: The previously installed version, if any, still runs.
 
+## install.self-host-public-url
+
+- title: Change the public URL
+- summary: A self-hosted Executor moved to a new public URL keeps its built-in Executor app working at that URL.
+- surfaces: `self-host-api`
+- reach `self-host-api` 1: Set BETTER_AUTH_URL to the new public URL › Restart the server › Read the Executor app and its linked accounts
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/accounts/user`
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/source`
+- behavior `default-app-follows` works: After a restart at a new public URL, the unedited Executor app signs in at the new URL and each person's managed Executor key keeps working in it.
+- behavior `default-app-follows` proof: The app's provider discovers sign-in at the new URL, each person's Your Executor access account is still linked and fits the app's provider, and their automatic key is the same one.
+- behavior `revoked-key-stays-revoked` works: A person who revoked their managed Executor key has no key after the restart at a new public URL. The next time they use the Executor app, the call says access was restored and calls after it work, as at an unchanged URL.
+- behavior `revoked-key-stays-revoked` proof: The person's API keys list no automatic key after the restart, and one after the app's next call.
+
 ## install.self-host-update
 
 - title: Update available
@@ -1879,6 +1901,12 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `startup-timings` works: executor serve logs how long startup takes before the local telemetry collector starts.
 - behavior `startup-timings` proof: The diagnostics show elapsed time since process start and separate times for loading the CLI and server, reading settings, starting services, checking for a previous server, listening and locking the data directory.
 - behavior `startup-timings` only on: `cli`
+- behavior `locked-key-store` refuses: On Linux, when the keyring is locked and its unlock window cannot be shown, starting Executor stops and says how to unlock the keyring or, on a new directory, how to keep the keys in a file.
+- behavior `locked-key-store` proof: executor serve exits 1 with that message, and Executor does not save keys to a file by itself.
+- behavior `locked-key-store` only on: `cli`
+- behavior `waiting-for-key-store` works: When the OS credential store does not answer within a few seconds, every command that starts Executor says that it waits for the store, how to unlock it and, on a new directory, how to keep the keys in a file.
+- behavior `waiting-for-key-store` proof: executor service start prints the message while it waits, and choosing file storage as it says stops the waiting server.
+- behavior `waiting-for-key-store` only on: `cli`
 - behavior `desktop-changes-port` works: File › Server port… in the desktop app changes the port the local server listens on.
 - behavior `desktop-changes-port` proof: After the change, File › Open in browser opens the dashboard on the new port.
 - behavior `desktop-changes-port` only on: `desktop`

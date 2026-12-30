@@ -5,6 +5,7 @@ import {
   expireIdleAgentGrants,
   runStartupDataSteps,
   startupAppsHostContractRebuild,
+  startupDataStepMode,
 } from "@executor-js/app-management/data-steps";
 import { SelfHostAuth, selfHostAuth } from "../auth.ts";
 import { SelfHostMemberDeparted, type MemberDeparted } from "./member-departure.ts";
@@ -51,6 +52,7 @@ import {
   hostedOAuthClientName,
   withDeploySetupWake,
   withExecutorAnalytics,
+  followResourceOrigin,
   pruneToolCallLog,
   suppliedByExecutor,
 } from "@executor-js/hosted-server";
@@ -233,6 +235,7 @@ export const selfHostExecutorServices = <E, R, E1 = never, R1 = never, E2 = neve
         ),
       );
       const initialize = yield* organizationDefaults(executor, origin, api.document, false);
+      yield* followResourceOrigin(executor, origin, api.document, yield* startupDataStepMode);
       const scheduleAuthority = yield* makeScheduledAuthority(executor);
       const hosted = withDeploySetupWake(withExecutorAnalytics(executor));
       const groupDatabase = yield* SqlClient.SqlClient;

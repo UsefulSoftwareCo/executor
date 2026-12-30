@@ -1,0 +1,12 @@
+diff --git a/apps/local/server/src/implementation/bootstrap.ts b/apps/local/server/src/implementation/bootstrap.ts
+--- a/apps/local/server/src/implementation/bootstrap.ts
++++ b/apps/local/server/src/implementation/bootstrap.ts
+@@ -210,7 +210,7 @@ const reportingWait =
+ 
+ const readCredential = (id: string, wait: StoreWait) =>
+   Effect.gen(function* () {
+-    if (yield* osStoreLocked)
++    if ((yield* osStoreLocked) && wait.platform === "none")
+       return yield* Effect.fail<StoreFailure>({
+         kind: "denied",
+         reason: "the default keyring is locked, and no unlock window can open here",

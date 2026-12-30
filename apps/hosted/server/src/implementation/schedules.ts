@@ -20,6 +20,7 @@ import { ApprovalResponse, approvalElicitation } from "apps/contracts";
 import { BrowserApprovalView } from "@executor-js/mcp/browser";
 import { HostedApi } from "../contracts/api.ts";
 import { HostedExecutor } from "../contracts/executor.ts";
+import type { OrganizationTombstones } from "../contracts/organization-removal.ts";
 import { ScheduleWakeup } from "../contracts/schedules.ts";
 import { CurrentUserId, Forbidden } from "../contracts/auth.ts";
 import { OrganizationForbidden, OrganizationId } from "../contracts/organization.ts";
@@ -68,6 +69,15 @@ export const makeScheduledAuthority = (executor: Executor) =>
         );
       }).pipe(Effect.provideService(GroupDatabase, Effect.succeed(sql)));
   });
+export const suspendedOwners =
+  (tombstones: OrganizationTombstones["Service"]) =>
+  (owner: OwnerId): Effect.Effect<boolean, StorageError> =>
+    owner.startsWith("organization:")
+      ? Schema.decodeUnknownEffect(OrganizationId)(owner.slice("organization:".length)).pipe(
+          Effect.flatMap(tombstones),
+          Effect.mapError(() => new StorageError()),
+        )
+      : Effect.succeed(false);
 const wake = Effect.flatten(ScheduleWakeup);
 const perApp = <A, E, R>(check: (app: AppId) => Effect.Effect<A, E, R>) => {
   const outcomes = new Map<AppId, Result.Result<A, E>>();

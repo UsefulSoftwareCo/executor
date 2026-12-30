@@ -17,6 +17,7 @@ import {
   sourceFits,
   sourceLimits,
   removedPaths,
+  type AppCodeId,
   type RepositoryBackend,
   type SourceFile,
 } from "@executor-js/sdk/core";
@@ -106,6 +107,149 @@ export const gitRepositories = (host: GitHost): RepositoryBackend => {
       initialization.withPermits(1),
       Effect.mapError(() => new SourceError({ reason: "git" })),
     );
+  const read = (id: AppCodeId, ref: string, within?: number) =>
+    Effect.gen(function* () {
+      const repo = yield* location(id);
+      const commit = Schema.is(SourceCommit)(ref)
+        ? yield* Effect.gen(function* () {
+            const found = yield* git(["--git-dir", repo, "cat-file", "-e", `${ref}^{commit}`]);
+            if (found.code !== 0) return yield* new SourceError({ reason: "not-found" });
+            return ref;
+          })
+        : yield* Effect.gen(function* () {
+            const name = yield* Schema.decodeUnknownEffect(Branch)(ref);
+            const revision = yield* git([
+              "--git-dir",
+              repo,
+              "rev-parse",
+              "--verify",
+              "--quiet",
+              `refs/heads/${name}^{commit}`,
+            ]);
+            if (revision.code === 1) return yield* new SourceError({ reason: "not-found" });
+            if (revision.code !== 0) return yield* new SourceError({ reason: "git" });
+            return yield* decode(revision.output).pipe(
+              Effect.flatMap((value) => Schema.decodeUnknownEffect(SourceCommit)(value.trimEnd())),
+            );
+          });
+      const tree = yield* text([
+        "--git-dir",
+        repo,
+        "ls-tree",
+        "-r",
+        "-l",
+        "-z",
+        `${commit}^{commit}`,
+      ]);
+      const entries: Array<{ path: string; object: string; size: number }> = [];
+      for (const entry of tree.split("\0").filter(Boolean)) {
+        const match = /^(100644|100755) blob ([a-f0-9]{40}) +(\d+)\t([\s\S]+)$/.exec(entry);
+        if (match?.[2] === undefined || match[3] === undefined || match[4] === undefined)
+          return yield* new SourceError({ reason: "invalid-source" });
+        const size = Number(match[3]);
+        if (!Number.isSafeInteger(size)) return yield* new SourceError({ reason: "limit" });
+        if (within === undefined || !isServedAsIsPath(true, match[4]))
+          entries.push({ path: match[4], object: match[2], size });
+      }
+      if (within !== undefined && entries.reduce((sum, { size }) => sum + size, 0) > within)
+        return yield* new SourceError({ reason: "limit" });
+      const classify = (newFormat: boolean) => {
+        const servedAsIs = (path: string) => isServedAsIsPath(newFormat, path);
+        const code = entries.filter((entry) => !servedAsIs(entry.path));
+        const served = entries.filter((entry) => servedAsIs(entry.path));
+        const codeBytes = code.reduce((sum, entry) => sum + entry.size, 0);
+        return {
+          servedAsIs,
+          code,
+          served,
+          codeBytes,
+          fits:
+            sourceFits(code.length, codeBytes) &&
+            publicFits(
+              served.length,
+              served.reduce((sum, entry) => sum + entry.size, 0),
+              Math.max(0, ...served.map((entry) => entry.size)),
+            ),
+        };
+      };
+      const formatOf = (manifest: string | undefined) =>
+        isNewFormatMajor(appsMajorOfManifest(manifest));
+      const manifest = entries.find((entry) => entry.path === "package.json");
+      const built = entries.some((entry) => entry.path.startsWith(builtPageSourcePrefix));
+      const today = classify(false);
+      const planned =
+        !host.newFormat ||
+        today.fits ||
+        manifest === undefined ||
+        manifest.size > sourceLimits.bytes ||
+        !built ||
+        !formatOf(yield* text(["--git-dir", repo, "cat-file", "blob", manifest.object]))
+          ? today
+          : classify(true);
+      if (!planned.fits) return yield* new SourceError({ reason: "limit" });
+      let remaining = sourceLimits.bytes - planned.codeBytes;
+      const candidates = new Set<string>();
+      for (const entry of planned.served.toSorted((a, b) => (a.path < b.path ? -1 : 1))) {
+        if (entry.size > remaining) continue;
+        remaining -= entry.size;
+        candidates.add(entry.path);
+      }
+      const blobs = entries.filter(
+        (entry) => !planned.servedAsIs(entry.path) || candidates.has(entry.path),
+      );
+      const output =
+        blobs.length === 0
+          ? new Uint8Array()
+          : yield* run(
+              ["--git-dir", repo, "cat-file", "--batch"],
+              bytes(blobs.map((blob) => `${blob.object}\n`).join("")),
+            );
+      const raw = new Map<string, Uint8Array>();
+      let offset = 0;
+      for (const blob of blobs) {
+        const header = `${blob.object} blob ${blob.size}\n`;
+        const start = offset + header.length;
+        if (
+          new TextDecoder().decode(output.subarray(offset, start)) !== header ||
+          output[start + blob.size] !== 10
+        )
+          break;
+        raw.set(blob.path, output.subarray(start, start + blob.size));
+        offset = start + blob.size + 1;
+      }
+      const intact = raw.size === blobs.length && offset === output.length;
+      const manifestBytes = raw.get("package.json");
+      const final =
+        !host.newFormat || planned !== today || !built || manifestBytes === undefined
+          ? planned
+          : formatOf(yield* decode(manifestBytes).pipe(Effect.orElseSucceed(() => undefined)))
+            ? classify(true)
+            : today;
+      if (!final.fits) return yield* new SourceError({ reason: "limit" });
+      const contents = new Map<string, string | undefined>();
+      for (const [path, content] of raw)
+        contents.set(
+          path,
+          final.servedAsIs(path)
+            ? yield* decode(content).pipe(Effect.orElseSucceed(() => undefined))
+            : yield* decode(content),
+        );
+      if (!intact) return yield* new SourceError({ reason: "git" });
+      const files: SourceFile[] = entries.map((entry) => {
+        const content = contents.get(entry.path);
+        return content === undefined
+          ? { path: entry.path, object: entry.object, size: entry.size }
+          : { path: entry.path, content };
+      });
+      return {
+        commit,
+        files: yield* sourceFiles(yield* Schema.decodeUnknownEffect(SourceFiles)(files)),
+      };
+    }).pipe(
+      Effect.mapError((error) =>
+        Schema.is(SourceError)(error) ? error : new SourceError({ reason: "invalid-source" }),
+      ),
+    );
   return protectGit({
     history: (id) =>
       Effect.gen(function* () {
@@ -147,148 +291,8 @@ export const gitRepositories = (host: GitHost): RepositoryBackend => {
           Schema.is(SourceError)(error) ? error : new SourceError({ reason: "invalid-source" }),
         ),
       ),
-    read: (id, ref) =>
-      Effect.gen(function* () {
-        const repo = yield* location(id);
-        const commit = Schema.is(SourceCommit)(ref)
-          ? yield* Effect.gen(function* () {
-              const found = yield* git(["--git-dir", repo, "cat-file", "-e", `${ref}^{commit}`]);
-              if (found.code !== 0) return yield* new SourceError({ reason: "not-found" });
-              return ref;
-            })
-          : yield* Effect.gen(function* () {
-              const name = yield* Schema.decodeUnknownEffect(Branch)(ref);
-              const revision = yield* git([
-                "--git-dir",
-                repo,
-                "rev-parse",
-                "--verify",
-                "--quiet",
-                `refs/heads/${name}^{commit}`,
-              ]);
-              if (revision.code === 1) return yield* new SourceError({ reason: "not-found" });
-              if (revision.code !== 0) return yield* new SourceError({ reason: "git" });
-              return yield* decode(revision.output).pipe(
-                Effect.flatMap((value) =>
-                  Schema.decodeUnknownEffect(SourceCommit)(value.trimEnd()),
-                ),
-              );
-            });
-        const tree = yield* text([
-          "--git-dir",
-          repo,
-          "ls-tree",
-          "-r",
-          "-l",
-          "-z",
-          `${commit}^{commit}`,
-        ]);
-        const entries: Array<{ path: string; object: string; size: number }> = [];
-        for (const entry of tree.split("\0").filter(Boolean)) {
-          const match = /^(100644|100755) blob ([a-f0-9]{40}) +(\d+)\t([\s\S]+)$/.exec(entry);
-          if (match?.[2] === undefined || match[3] === undefined || match[4] === undefined)
-            return yield* new SourceError({ reason: "invalid-source" });
-          const size = Number(match[3]);
-          if (!Number.isSafeInteger(size)) return yield* new SourceError({ reason: "limit" });
-          entries.push({ path: match[4], object: match[2], size });
-        }
-        const classify = (newFormat: boolean) => {
-          const servedAsIs = (path: string) => isServedAsIsPath(newFormat, path);
-          const code = entries.filter((entry) => !servedAsIs(entry.path));
-          const served = entries.filter((entry) => servedAsIs(entry.path));
-          const codeBytes = code.reduce((sum, entry) => sum + entry.size, 0);
-          return {
-            servedAsIs,
-            code,
-            served,
-            codeBytes,
-            fits:
-              sourceFits(code.length, codeBytes) &&
-              publicFits(
-                served.length,
-                served.reduce((sum, entry) => sum + entry.size, 0),
-                Math.max(0, ...served.map((entry) => entry.size)),
-              ),
-          };
-        };
-        const formatOf = (manifest: string | undefined) =>
-          isNewFormatMajor(appsMajorOfManifest(manifest));
-        const manifest = entries.find((entry) => entry.path === "package.json");
-        const built = entries.some((entry) => entry.path.startsWith(builtPageSourcePrefix));
-        const today = classify(false);
-        const planned =
-          !host.newFormat ||
-          today.fits ||
-          manifest === undefined ||
-          manifest.size > sourceLimits.bytes ||
-          !built ||
-          !formatOf(yield* text(["--git-dir", repo, "cat-file", "blob", manifest.object]))
-            ? today
-            : classify(true);
-        if (!planned.fits) return yield* new SourceError({ reason: "limit" });
-        let remaining = sourceLimits.bytes - planned.codeBytes;
-        const candidates = new Set<string>();
-        for (const entry of planned.served.toSorted((a, b) => (a.path < b.path ? -1 : 1))) {
-          if (entry.size > remaining) continue;
-          remaining -= entry.size;
-          candidates.add(entry.path);
-        }
-        const blobs = entries.filter(
-          (entry) => !planned.servedAsIs(entry.path) || candidates.has(entry.path),
-        );
-        const output =
-          blobs.length === 0
-            ? new Uint8Array()
-            : yield* run(
-                ["--git-dir", repo, "cat-file", "--batch"],
-                bytes(blobs.map((blob) => `${blob.object}\n`).join("")),
-              );
-        const raw = new Map<string, Uint8Array>();
-        let offset = 0;
-        for (const blob of blobs) {
-          const header = `${blob.object} blob ${blob.size}\n`;
-          const start = offset + header.length;
-          if (
-            new TextDecoder().decode(output.subarray(offset, start)) !== header ||
-            output[start + blob.size] !== 10
-          )
-            break;
-          raw.set(blob.path, output.subarray(start, start + blob.size));
-          offset = start + blob.size + 1;
-        }
-        const intact = raw.size === blobs.length && offset === output.length;
-        const manifestBytes = raw.get("package.json");
-        const final =
-          !host.newFormat || planned !== today || !built || manifestBytes === undefined
-            ? planned
-            : formatOf(yield* decode(manifestBytes).pipe(Effect.orElseSucceed(() => undefined)))
-              ? classify(true)
-              : today;
-        if (!final.fits) return yield* new SourceError({ reason: "limit" });
-        const contents = new Map<string, string | undefined>();
-        for (const [path, content] of raw)
-          contents.set(
-            path,
-            final.servedAsIs(path)
-              ? yield* decode(content).pipe(Effect.orElseSucceed(() => undefined))
-              : yield* decode(content),
-          );
-        if (!intact) return yield* new SourceError({ reason: "git" });
-        const files: SourceFile[] = entries.map((entry) => {
-          const content = contents.get(entry.path);
-          return content === undefined
-            ? { path: entry.path, object: entry.object, size: entry.size }
-            : { path: entry.path, content };
-        });
-        return {
-          commit,
-          files: yield* sourceFiles(yield* Schema.decodeUnknownEffect(SourceFiles)(files)),
-        };
-      }).pipe(
-        Effect.mapError((error) =>
-          Schema.is(SourceError)(error) ? error : new SourceError({ reason: "invalid-source" }),
-        ),
-      ),
+    read: (id, ref) => read(id, ref),
+    readWithin: (id, ref, bytes) => read(id, ref, bytes),
     commit: (input) =>
       Effect.scoped(
         Effect.gen(function* () {

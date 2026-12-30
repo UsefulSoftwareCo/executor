@@ -1119,6 +1119,7 @@ POST /v1/account-connections/oauth/find  error 409: AccountConnectionTargetChang
 POST /v1/account-connections/oauth/find  error 500: CredentialsError | StorageError
 POST /v1/account-connections/oauth/setup  200 Success
 POST /v1/account-connections/oauth/setup  200 application/json: closed object | closed object
+POST /v1/account-connections/oauth/setup  200 application/json|1.callbackUnknown?: true
 POST /v1/account-connections/oauth/setup  200 application/json|1.chooseAgain?: true
 POST /v1/account-connections/oauth/setup  200 application/json|1.firstParty?.label: string (minLength 1)
 POST /v1/account-connections/oauth/setup  200 application/json|1.firstParty?: closed object
@@ -1165,6 +1166,7 @@ POST /v1/account-connections/oauth/setup  200 application/json|2.scopes: Array<s
 POST /v1/account-connections/oauth/setup  200 application/json|2.tokenEndpointAuthMethod: "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
 POST /v1/account-connections/oauth/setup  200 application/json|2: closed object
 POST /v1/account-connections/oauth/setup  api middleware executor/RequestRejection
+POST /v1/account-connections/oauth/setup  body application/json.account?: string (pattern "^acc_", minLength 3) | null
 POST /v1/account-connections/oauth/setup  body application/json.method: string (minLength 1)
 POST /v1/account-connections/oauth/setup  body application/json.owner: string (minLength 1)
 POST /v1/account-connections/oauth/setup  body application/json.provider: string (pattern "^prv_[\\s\\S]+$")

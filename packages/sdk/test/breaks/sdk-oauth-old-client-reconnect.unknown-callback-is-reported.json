@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the setup check does not report an old client whose callback is unknown, the person meets the service's refusal with no way forward on the form."
+}

@@ -302,8 +302,9 @@
       "rules": { "executor/no-comments": ["error", { "allowJsdoc": true }] },
     },
     {
-      // The authoring skill's samples are documentation: their comments are quoted to app authors.
-      "files": ["packages/apps-next/skills/**"],
+      // The authoring skill's samples and its complete app are documentation: their comments are
+      // quoted to app authors.
+      "files": ["packages/apps-next/skills/**", "packages/apps-next/template/**"],
       "rules": { "executor/no-comments": "off" },
     },
     {

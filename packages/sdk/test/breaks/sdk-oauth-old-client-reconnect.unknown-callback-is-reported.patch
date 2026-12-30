@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/implementation/oauth.ts
+index 149efa500f..71a2fd660a 100644
+--- a/packages/sdk/src/implementation/oauth.ts
++++ b/packages/sdk/src/implementation/oauth.ts
+@@ -1711,7 +1711,7 @@ export const makeOAuth = (
+       if (holder?.kind !== "held") return false;
+       const kept = yield* keptClient(holder.row, browser, resolved);
+       return (
+-        kept.callback === undefined &&
++        kept.callback !== undefined &&
+         savedBeforeSources(holder.row) &&
+         holder.row.confirmed &&
+         !(kept.replaceable && automatic)

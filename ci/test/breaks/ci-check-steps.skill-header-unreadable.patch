@@ -1,0 +1,12 @@
+diff --git a/packages/app-templates/scripts/executor-intro.ts b/packages/app-templates/scripts/executor-intro.ts
+index f3d7422726..c2862c03ad 100644
+--- a/packages/app-templates/scripts/executor-intro.ts
++++ b/packages/app-templates/scripts/executor-intro.ts
+@@ -125,7 +125,6 @@ NodeRuntime.runMain(
+         reason: `The skill check is wrong about these fixtures (scripts/executor-intro-fixtures.ts): ${wrong.flat().join("; ")}.`,
+       });
+     const documents = yield* publishedSkills(path.join(root, "executor/skills"));
+-    yield* publishedSkills(path.join(process.cwd(), "packages/apps-next/skills"));
+     const contents = new Map(documents);
+     const long = lineLimits.flatMap(({ file, limit, readers }) => {
+       const content = contents.get(file);

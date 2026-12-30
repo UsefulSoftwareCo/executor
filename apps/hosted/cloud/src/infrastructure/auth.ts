@@ -266,9 +266,13 @@ export const cloudAuth = (send: SendAuthEmail) =>
                 Effect.flatMap((adapter) => lookupMembership(adapter, principal, organizationId)),
               )
               .pipe(Effect.withSpan("auth.membership")),
-          removeOrganization: (organizationId) =>
+          removeOrganization: (organizationId, deleteRecord) =>
             adapter
-              .pipe(Effect.flatMap((adapter) => deleteOrganizationRecords(adapter, organizationId)))
+              .pipe(
+                Effect.flatMap((adapter) =>
+                  deleteOrganizationRecords(adapter, organizationId, deleteRecord),
+                ),
+              )
               .pipe(Effect.withSpan("auth.removeOrganization")),
           removeUser: (user) =>
             adapter

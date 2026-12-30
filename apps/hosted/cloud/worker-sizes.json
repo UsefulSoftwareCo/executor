@@ -30,9 +30,9 @@
     "why": "About 49.8 KB from changes merged since the last record, then 0.6 KB for checking who may see a page of workflow runs together, which takes 6 database statements for a page of 100 instead of about 300"
   },
   "authoring": {
-    "bytes": 888562,
-    "staticBytes": 888562,
-    "why": "Serves authoring reference including the new-format framework reference (executor-authoring-apps.json), measured as production deploys it"
+    "bytes": 942281,
+    "staticBytes": 942281,
+    "why": "About 44 KB from changes merged since the last record, then 10 KB for a complete example app, page included, in the new-format framework reference, for agents that can't read files"
   },
   "compiler": {
     "bytes": 1578832,
@@ -65,8 +65,8 @@
     "why": "About 47.2 KB from changes merged since the last record, then 4.4 KB for reading an organization's apps together in skills/list, which sends about a sixth of the statements for eleven apps"
   },
   "mcp-server-apps": {
-    "bytes": 2834851,
-    "staticBytes": 2696776,
-    "why": "About 48.3 KB from changes merged since the last record, then 2.8 KB for reading ahead in an All tools list, which answers a list over 20 apps in about a quarter of the time"
+    "bytes": 2885994,
+    "staticBytes": 2749359,
+    "why": "About 49.2 KB from changes merged since the last record, then 3.4 KB for comparing a deploy with the version it replaces and the saved source, so its answer can say which changes it leaves out"
   }
 }

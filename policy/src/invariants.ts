@@ -82,6 +82,20 @@ export const invariants = {
       "Web journeys check the settled Apps page. They cannot hold the catalog response across the initial render or observe a skeleton that vanishes before the checkpoint.",
     imports: ["./apps-dom.ts", "@executor-js/sdk", "react", "react-dom/client"],
   },
+  "app-page-tabs-follow-the-app-record": {
+    file: "packages/dashboard-start/test/app-page-ui.test.ts",
+    rule: "An app's page takes the app's format from its record, or from a tab only one format has. Until either says, it shows today's tabs, complete and without placeholders.",
+    whyNoSurface:
+      "Web journeys check a settled page. They cannot hold one read back or see what the page showed before it answered.",
+    imports: ["./apps-dom.ts", "@executor-js/sdk", "react", "react-dom/client"],
+  },
+  "app-page-actions-keep-room": {
+    file: "packages/dashboard-start/test/app-page-ui.test.ts",
+    rule: "While the address of an app's page is looked up, the header keeps the room Open app and Install as app take, if the app probably has a page. Other apps get no such room.",
+    whyNoSurface:
+      "Web journeys check a settled page. They cannot hold one read back or see what the page showed before it answered.",
+    imports: ["./apps-dom.ts", "@executor-js/sdk", "react", "react-dom/client"],
+  },
   "apps-filtered-empty-keeps-controls": {
     file: "packages/dashboard-start/test/apps-ui.test.ts",
     rule: "When a hosted filter narrows a populated list to zero apps, the search field and Add app stay mounted in the Apps header and toolbar. The unfiltered empty state still supplies its own action.",
@@ -124,6 +138,13 @@ export const invariants = {
       "Only the generated release formula controls what Homebrew sees during relocation. The macOS release job also runs brew test against the installed keg.",
     imports: ["../src/implementation/publication.ts", "node:path"],
   },
+  "release-ships-apps-framework": {
+    file: "ci/test/shipped-framework.test.ts",
+    rule: "A staged release holds the apps framework it was built with: apps/runtime.json resolves from the release, and the package.json beside it names the framework's version and lists only files that are there, runtime.json among them. The local server reads it there, so its first start needs no npm registry.",
+    whyNoSurface:
+      "Development and the journeys run from the source tree, where the whole framework is present; only a packaged release can miss it.",
+    imports: ["../src/implementation/recipes/runtime.ts", "@effect/platform-node", "node:module"],
+  },
   "cloud-dashboard-render-ends-cleanly": {
     file: "apps/hosted/cloud/test/document-transfer.test.ts",
     rule: "Upgraded Dashboard and Api Workers exchange plain response metadata and stream the body through the Api's writable stream. Even with slow readers, workerd records the render as complete (cloudflare/workerd#8674). During rollout or rollback, either Worker can still exchange a complete document with its previous counterpart using the Response protocol.",
@@ -154,6 +175,20 @@ export const invariants = {
     whyNoSurface:
       "Only Sentry receives these reports. The test reads the requests that the reporter sends.",
     imports: ["../testing/failures.ts", "../testing/sent-reports.ts"],
+  },
+  "cloud-saved-copy-read-stays-within-its-limit": {
+    file: "apps/hosted/cloud/test/saved-copy.test.ts",
+    rule: "Reading an app's saved source within a limit asks for its saved copy once and learns the copy's size before any of its content is loaded. A larger copy is let go, and the repository is read with the same limit.",
+    whyNoSurface:
+      "The answer is the same either way. What differs is the memory a shared server takes, and the copy has to be replaced between two steps of one request.",
+    imports: ["../testing/saved-copy.ts"],
+  },
+  "cloud-saved-copy-read-checks-the-repository": {
+    file: "apps/hosted/cloud/test/saved-copy.test.ts",
+    rule: "Whenever the saved copy answers a read, the repository's current commit is checked in the background, and a copy that is behind it is forgotten.",
+    whyNoSurface:
+      "A saved copy is behind only after forgetting it failed, which no request can cause.",
+    imports: ["../testing/saved-copy.ts"],
   },
   "cloud-dropped-cache-reads-run-once-more": {
     file: "apps/hosted/cloud/test/cache-calls.test.ts",
@@ -519,6 +554,41 @@ export const invariants = {
     whyNoSurface:
       "A discovery that succeeds lists the same tools whether its spans failed or not; span status reaches only the operator's trace collector, which no surface returns.",
     imports: ["../src/implementation/mcp.ts", "@executor-js/telemetry"],
+  },
+  "oauth-reconnect-replaces-registered-client": {
+    file: "packages/sdk/test/oauth-old-client-reconnect.test.ts",
+    rule: "A reconnect whose old client cannot use the current callback signs in with an automatic client when the grant proves Executor registered the old one.",
+    whyNoSurface:
+      "Only Executor Cloud has a previous callback, and only a client saved before October 2026 can be recorded as entered though Executor registered it; no journey can create one. The test signs in through the SDK's real sign-in over a real database, against a stand-in service that accepts only a client's registered redirect URLs.",
+    imports: ["../testing/oauth-callbacks.ts"],
+  },
+  "oauth-reconnect-keeps-entered-client": {
+    file: "packages/sdk/test/oauth-old-client-reconnect.test.ts",
+    rule: "A reconnect never replaces a client a person entered, and sends the callback that client is known to allow, even after the service changed the scopes or metadata it advertises.",
+    whyNoSurface:
+      "Only Executor Cloud has a previous callback, and only a client saved before October 2026 can be recorded as entered though Executor registered it; no journey can create one. The test signs in through the SDK's real sign-in over a real database, against a stand-in service that accepts only a client's registered redirect URLs.",
+    imports: ["../testing/oauth-callbacks.ts"],
+  },
+  "oauth-reconnect-keeps-current-client": {
+    file: "packages/sdk/test/oauth-old-client-reconnect.test.ts",
+    rule: "A reconnect of an account connected at the current callback keeps its client and callback, whether Executor registered the client or a person entered it.",
+    whyNoSurface:
+      "Only Executor Cloud has a previous callback, and only a client saved before October 2026 can be recorded as entered though Executor registered it; no journey can create one. The test signs in through the SDK's real sign-in over a real database, against a stand-in service that accepts only a client's registered redirect URLs.",
+    imports: ["../testing/oauth-callbacks.ts"],
+  },
+  "oauth-reconnect-without-registration-keeps-client": {
+    file: "packages/sdk/test/oauth-old-client-reconnect.test.ts",
+    rule: "Where the service registers no clients, a reconnect keeps an old client Executor registered and sends the previous callback it was registered at.",
+    whyNoSurface:
+      "Only Executor Cloud has a previous callback, and only a client saved before October 2026 can be recorded as entered though Executor registered it; no journey can create one. The test signs in through the SDK's real sign-in over a real database, against a stand-in service that accepts only a client's registered redirect URLs.",
+    imports: ["../testing/oauth-callbacks.ts"],
+  },
+  "oauth-reconnect-reports-unknown-callback": {
+    file: "packages/sdk/test/oauth-old-client-reconnect.test.ts",
+    rule: "When nothing stored says which callback an old client allows, or who made it, a reconnect keeps it and the setup check for that account says so, so the form can offer the choice.",
+    whyNoSurface:
+      "Only Executor Cloud has a previous callback, and only a client saved before October 2026 can be recorded as entered though Executor registered it; no journey can create one. The test signs in through the SDK's real sign-in over a real database, against a stand-in service that accepts only a client's registered redirect URLs.",
+    imports: ["../testing/oauth-callbacks.ts"],
   },
   "oauth-renewal-survives-process-death": {
     file: "packages/sdk/test/oauth-renewal-crash.test.ts",
@@ -1156,6 +1226,44 @@ export const invariants = {
       "fumadb-effect/pglite",
     ],
   },
+  "removed-organization-changes-no-seats": {
+    file: "apps/hosted/cloud/test/removed-organization-seats.test.ts",
+    rule: "A removed organization is not among those whose seats are checked, and nothing is sent to billing or recorded for it, also when it is removed while its billing is being read. Every other organization's seats are sent and recorded as before.",
+    whyNoSurface:
+      "Billing is an outside service, and a request cannot remove an organization while its billing is being read.",
+    imports: ["../testing/removed-organization-seats.ts"],
+  },
+  "suspended-owner-sets-up-no-webhook": {
+    file: "packages/sdk/test/webhook-source-suspension.test.ts",
+    rule: "While its owner is suspended, a webhook source waiting to be set up is left as it is, and does not keep another owner's source from being set up or tried again, even when it waited longer and fills the sweep. It is set up once the suspension ends.",
+    whyNoSurface:
+      "Which waiting sources a sweep takes, and in which order, shows only inside the sweep; a request cannot fill one with a suspended owner's sources.",
+    imports: [
+      "../src/contracts/app-slug.ts",
+      "../src/contracts/shared.ts",
+      "../src/implementation/database.ts",
+      "../src/implementation/host-crypto.ts",
+      "../src/implementation/storage.ts",
+      "../src/implementation/webhook-sources.ts",
+      "fumadb-effect/pglite",
+    ],
+  },
+  "suspended-owner-starts-no-run": {
+    file: "packages/sdk/test/scheduled-run-suspension.test.ts",
+    rule: "While its owner is suspended, a due schedule runs nothing and records no run, also when the suspension begins as the run is claimed. The schedule stays enabled with its next occurrence ahead, and runs again once the suspension ends. A run whose approval was just answered is cancelled without calling its tool. When the host cannot tell, nothing runs and the work stays due.",
+    whyNoSurface:
+      "A request cannot begin a suspension at the moment a run is claimed, or make the host's answer unreadable.",
+    imports: [
+      "../src/contracts/app-slug.ts",
+      "../src/contracts/schedules.ts",
+      "../src/contracts/shared.ts",
+      "../src/implementation/database.ts",
+      "../src/implementation/host-crypto.ts",
+      "../src/implementation/schedules.ts",
+      "../src/implementation/storage.ts",
+      "fumadb-effect/pglite",
+    ],
+  },
   "scheduled-run-outlives-its-coordinator": {
     file: "packages/sdk/test/scheduled-run-leases.test.ts",
     rule: "A run executing under a lease stays running, and is never executed twice, however often a new coordinator recovers its runner. The executor renews the lease, and the next wake is no later than its end. A run whose executor stops renewing ends once the lease has passed: as RunnerStoppedBeforeStart and due again once if its tool was not called, otherwise as RunnerStopped and never repeated.",
@@ -1286,6 +1394,55 @@ export const invariants = {
     whyNoSurface:
       "The removal finishes in the background after the organization can no longer be read. The test runs its steps on the real storage.",
     imports: ["../testing/organization-removal.ts"],
+  },
+  "organization-removal-can-send-nothing": {
+    file: "apps/hosted/server/test/organization-removal.test.ts",
+    rule: "A removal whose run an operator starts with send-nothing erases the organization's apps, accounts, sign-ins and webhooks as every removal does, and sends no request to the services they were connected to. A run started again from the same input keeps that. Every other removal ends its sign-ins at their services. A run started with an unknown field erases nothing.",
+    whyNoSurface:
+      "No surface starts such a run: only an operator can, at the workflow engine. The test runs its steps on the real storage.",
+    imports: ["../testing/organization-removal-services.ts"],
+  },
+  "organization-removal-clears-history-in-groups": {
+    file: "apps/hosted/server/test/organization-removal.test.ts",
+    rule: "Before an organization's other records go, its removal deletes its finished scheduled runs, finished workflow runs, logged tool calls and the versions no app or workflow uses, in small groups with a pause between them. Unfinished runs and their versions stay for the later steps. A turn that has taken long enough ends, and the next one goes on from there. Another organization's history stays.",
+    whyNoSurface:
+      "The removal finishes in the background after the organization can no longer be read. The test runs its steps on the real storage.",
+    imports: ["../testing/organization-history.ts"],
+  },
+  "organization-removal-never-starts-over": {
+    file: "apps/hosted/server/test/organization-removal.test.ts",
+    rule: "A turn of clearing an organization's history starts at the time where the last one stopped, so its work doesn't grow with what is already gone. A run from before that time that finishes only now is left to the later steps.",
+    whyNoSurface:
+      "The removal finishes in the background after the organization can no longer be read. The test finishes an early run between two turns and looks at the real storage.",
+    imports: ["../testing/organization-history.ts"],
+  },
+  "organization-removal-reads-only-its-own-history": {
+    file: "apps/hosted/server/test/organization-removal.test.ts",
+    rule: "Clearing an organization's scheduled runs and logged tool calls reads them in order of time through the index that starts with their owner, whatever share of the table is theirs, so its work doesn't grow with other organizations' history.",
+    whyNoSurface:
+      "The removal finishes in the background after the organization can no longer be read. The test asks the database how it answers each read.",
+    imports: ["../testing/organization-history.ts"],
+  },
+  "organization-removal-deletes-its-record-by-index": {
+    file: "apps/hosted/server/test/organization-removal.test.ts",
+    rule: "Deleting an organization's own record looks for its remaining tool calls through an index and never reads the whole log, also while the database's statistics still count the calls that were cleared.",
+    whyNoSurface:
+      "The removal finishes in the background after the organization can no longer be read. The test counts the database's full reads of the log.",
+    imports: ["../testing/organization-history.ts"],
+  },
+  "organization-removal-cancels-billing-first": {
+    file: "apps/hosted/server/test/organization-removal.test.ts",
+    rule: "Removing an organization cancels its billing before any other step, so it isn't charged while the rest of the removal takes its time.",
+    whyNoSurface:
+      "The removal runs in the background after the organization can no longer be read. The test cancels through a stand-in and looks at the real storage at that moment.",
+    imports: ["../testing/organization-history.ts"],
+  },
+  "organization-removal-waits-for-large-vacuums": {
+    file: "apps/hosted/server/test/organization-removal.test.ts",
+    rule: "While the database vacuums a table of half a gibibyte or more, removing an organization deletes none of its history, and it goes on once the vacuum has ended. A vacuum of a smaller table doesn't hold it up.",
+    whyNoSurface:
+      "Neither the vacuum nor the wait shows in the product. The test puts the vacuum's process and lock where the database lists them.",
+    imports: ["../testing/organization-history.ts"],
   },
   "hosted-background-links-carry-the-stored-provider": {
     file: "apps/hosted/server/test/background-account-links.test.ts",
@@ -1441,6 +1598,13 @@ export const invariants = {
     rule: "When the version a skills request started with cannot serve its catalog and another version has replaced it, the answer has the new version's id, its packaged skills and its catalog's skills, and does not say the catalog is unavailable.",
     whyNoSurface:
       "The old version has to stop answering and be replaced within one request, which a deploy on a real host does only by chance.",
+    imports: ["../testing/deployment-skills.ts"],
+  },
+  "apps-host-leaves-out-only-unusable-skills": {
+    file: "packages/apps-host/test/unusable-skills.test.ts",
+    rule: "A stored skill whose name or description a skills answer may not carry is left out of the app's listing and bundle, which say its name and what is wrong with it. The app's other skills and its tools, and the skills of every other app in the same answer, are unaffected.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach, and a later deploy may refuse to store such a skill. The test stores one with the real gateway, control plane and storage.",
     imports: ["../testing/deployment-skills.ts"],
   },
   "apps-host-tools-read-no-skills": {
@@ -4060,6 +4224,55 @@ export const invariants = {
       "A different fetch reaches the call only in a runtime that already provides one for something else (Cloud's telemetry, billing and analytics); the hosted surface's server provides none, so its tool calls pass either way.",
     imports: ["../src/node/control-plane.ts", "../src/node/host-client.ts", "effect/ai"],
   },
+  "apps-host-says-the-stated-reason": {
+    file: "packages/apps-host/test/stated-reason.test.ts",
+    rule: "When a tool of a new-format app fails with the generic text of an internal error and its framework states a reason beside it with this call's own id, the agent is told that reason, and a tool that is not read-only still warns that it may have changed data. Any other text of the app stands as it is.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test reads the answers with the function every host's gateway uses.",
+    imports: ["../src/node/gateway.ts", "../../apps-next/src/internal/defects.ts"],
+  },
+  "app-management-comparison-never-costs-a-deploy": {
+    file: "packages/app-management/test/deploy-source-warnings.test.ts",
+    rule: "Comparing a deployed version with the saved and running source never fails a deploy and holds a finished deploy back by at most two seconds; when it cannot be done, the answer says that nothing was compared.",
+    whyNoSurface:
+      "A host's source store does not fail or hang on request, and sources too large to compare take minutes to deploy.",
+    imports: ["../testing/deploy-source-warnings.ts"],
+  },
+  "app-management-comparison-time-is-bounded": {
+    file: "packages/app-management/test/deploy-source-warnings.test.ts",
+    rule: "Lines of more than 500 characters are compared only as a whole and the words compared have a limit, so a source of built or minified code holds the server no longer than ordinary code of the same size.",
+    whyNoSurface:
+      "The answer is the same either way. What differs is how long the server computes, which on a surface is hidden by the build beside it.",
+    imports: ["../testing/deploy-source-warnings.ts"],
+  },
+  "app-management-warns-only-of-left-out-changes": {
+    file: "packages/app-management/test/deploy-source-warnings.test.ts",
+    rule: "A deploy names unsaved changes of the version it replaces only when most of them are missing from the new one: not when it keeps, extends or edits them.",
+    whyNoSurface:
+      "A surface run deploys a few versions, each a real build. The test compares many made-up histories.",
+    imports: ["../testing/deploy-source-warnings.ts"],
+  },
+  "sdk-source-comparison-reads-within-limit": {
+    file: "packages/sdk/test/source-comparison.test.ts",
+    rule: "Judging a deploy against the version it replaces reads the running, saved and deployed source one after the other, each only when it fits what the limit leaves, and a built page, which is not compared, only counts for the memory its read takes.",
+    whyNoSurface:
+      "An answer that nothing was compared looks the same whether or not the sources were read first. The test records every read.",
+    imports: ["../testing/source-comparison.ts"],
+  },
+  "sdk-source-comparison-never-waits-for-room": {
+    file: "packages/sdk/test/source-comparison.test.ts",
+    rule: "A comparison takes its memory from the room large tool lists share, reads nothing and answers at once when there is none, and reads nothing at all when a commit replaces a version that was saved.",
+    whyNoSurface:
+      "Only a Cloud API server shares that room, and filling it takes several large tool lists at one moment.",
+    imports: ["../testing/source-comparison.ts"],
+  },
+  "apps-host-running-source-is-read": {
+    file: "packages/apps-host/test/kept-source.test.ts",
+    rule: "Reading an app's source answers the files of the running version, or of the version asked for, also for an app the app host runs, and its versions are listed newest first, both only for the version owner asked for; an app that runs nothing is still not deployed.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test reads through the functions every host's Executor serves, over a store of kept versions.",
+    imports: ["../testing/kept-source.ts"],
+  },
   "apps-host-builds-deployed-app-pins": {
     file: "packages/apps-host/test/released-app-pins.test.ts",
     rule: "The apps release the host ships to its builder satisfies the apps pin every deployed new-format app carries (2.0.0-next.4, exact or as a caret or tilde range), and its Effect peer range admits the Effect those apps install (4.1.6), so an author who edits and redeploys such an app does not have to change its pins first.",
@@ -5061,6 +5274,34 @@ export const invariants = {
       "Data steps run only from Cloud's background job and host startup; no surface starts one or shows its outcomes. The test runs the step through the real data step runner and journal over a real database, against deployments recorded with the real apps-host storage; only the redeploy is a stand-in, since a real one needs the app host's worker build.",
     imports: ["../testing/apps-host-contract-rebuild.ts"],
   },
+  "catalog-follow-keeps-linked-accounts": {
+    file: "packages/app-management/test/catalog-follow.test.ts",
+    rule: "Moving a catalog app to a newer release never activates a version whose sign-in, hosts, account requirements or storage differ from the running one. The app keeps its version, its linked accounts keep fitting and its tools keep answering.",
+    whyNoSurface:
+      "No surface starts this yet: no host calls it. The test runs it over a real database, account link check and guarded deploy; only the compiler and the app's own code are stand-ins.",
+    imports: ["../testing/catalog-follow.ts"],
+  },
+  "catalog-follow-moves-untouched-copies": {
+    file: "packages/app-management/test/catalog-follow.test.ts",
+    rule: "An untouched catalog copy moves to a reviewed release with its ID, name, slug, origin and linked accounts unchanged. Its saved source moves with it, also when an earlier attempt was interrupted.",
+    whyNoSurface:
+      "No surface starts this yet: no host calls it. The test runs it over a real database, account link check and guarded deploy; only the compiler and the app's own code are stand-ins.",
+    imports: ["../testing/catalog-follow.ts"],
+  },
+  "catalog-follow-needs-the-saved-source": {
+    file: "packages/app-management/test/catalog-follow.test.ts",
+    rule: "A catalog app moves to a newer release only while its running version is exactly its saved source, compared by content. After the build the release is saved on condition that nothing newer was saved, and only then goes live, so an edit saved at any moment is kept and stops the move. A release that was saved but did not go live is taken back out of the source, also after an interruption. An app deployed directly, holding an unpublished edit, or whose source cannot be read is left as it is.",
+    whyNoSurface:
+      "No surface starts this yet: no host calls it. The test runs it over a real database, account link check and guarded deploy; only the compiler and the app's own code are stand-ins.",
+    imports: ["../testing/catalog-follow.ts"],
+  },
+  "catalog-follow-leaves-other-apps": {
+    file: "packages/app-management/test/catalog-follow.test.ts",
+    rule: "Only an untouched copy of the official catalog moves, and only from a version its release was reviewed against. An app that was edited, that someone put back on an older version, that came from elsewhere, that has schedules, webhooks or workflow runs, that stores data, or that is the built-in Executor app is left as it is. A report changes nothing.",
+    whyNoSurface:
+      "No surface starts this yet: no host calls it. The test runs it over a real database, account link check and guarded deploy; only the compiler and the app's own code are stand-ins.",
+    imports: ["../testing/catalog-follow.ts"],
+  },
   "live-answers-wait-for-the-viewer": {
     file: "packages/sdk/test/live-answers.test.ts",
     rule: "A live app page on Cloud makes another answer only as its viewer takes the ones before. When a viewer stops reading, at most one finished answer waits for it, however often the data changes, and gets the newest data once it reads again. Every page in a Worker shares its memory, so answers piling up for one slow viewer would end all of them.",
@@ -5115,6 +5356,13 @@ export const invariants = {
     whyNoSurface:
       "A list that fails or hangs only the second time it is read cannot be arranged from a surface.",
     imports: ["../testing/large-tool-lists.ts"],
+  },
+  "mcp-one-app-never-fails-the-skills-listing": {
+    file: "packages/mcp/test/unlistable-skills.test.ts",
+    rule: "Each app's skills are checked against the answer's schema on their own. An app whose skills do not fit is listed as unavailable, and every other app's skills are answered.",
+    whyNoSurface:
+      "Every host leaves out a skill that cannot be listed before it reaches this answer. The test gives the answer one that was not.",
+    imports: ["../testing/unlistable-skills.ts"],
   },
   "mcp-skill-listing-holds-no-files": {
     file: "packages/mcp/test/large-skill-listing.test.ts",
@@ -6105,6 +6353,20 @@ export const invariants = {
       "@executor-js/sdk/core",
       "fumadb-effect/pglite",
     ],
+  },
+  "search-index-renews-in-one-statement": {
+    file: "packages/sdk/test/search-index-writes.test.ts",
+    rule: "Writing a tool list to the search index sends one statement when the index already holds the same tools for it, also when that write retires an older list of the same accounts or brings back a retired one. A list with other tools, and removing lists retired past the retention, take a transaction.",
+    whyNoSurface:
+      "The answer is the same either way. A transaction of several statements shows only as a database connection that stays taken while its client is busy, so the test counts the statements.",
+    imports: ["../testing/search-index-writes.ts"],
+  },
+  "search-index-keeps-the-newest-list": {
+    file: "packages/sdk/test/search-index-writes.test.ts",
+    rule: "After any order of writes each tool list in the search index holds the tools of its newest write, older lists of the same app and accounts are marked retired, and a write removes the lists retired longer than the retention together with their tools.",
+    whyNoSurface:
+      "Hosts write the index in the background and search keeps answering from the lists they name. A list that is wrongly kept or removed shows only as storage, or as a slower search that lists the app again.",
+    imports: ["../testing/search-index-writes.ts"],
   },
   "tool-search-reads-only-its-own-listings": {
     file: "packages/sdk/test/ranked-search.test.ts",

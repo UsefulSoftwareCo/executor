@@ -29,7 +29,12 @@ export {
 } from "./implementation/fresh-connections.ts";
 export * from "./contracts/journey.ts";
 export { launchBrowser, openBrowser } from "./implementation/browser.ts";
-export { checkoutCli, lockedSignInStore, openCli } from "./implementation/cli.ts";
+export {
+  checkoutCli,
+  lockedSignInStore,
+  openCli,
+  unansweredKeyStore,
+} from "./implementation/cli.ts";
 export { freePort, serviceHandle } from "./implementation/service.ts";
 export {
   fixedAnswer,
@@ -84,6 +89,7 @@ export {
   hostedSignIns,
   hostedAppTestHost,
   hostedTestHost,
+  movingSelfHost,
   type HostedSignIns,
 } from "./implementation/hosted-test-host.ts";
 export { newClientAddress, type ClientAddress } from "./implementation/hosted.ts";

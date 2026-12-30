@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/source-comparison.ts b/packages/sdk/src/implementation/source-comparison.ts
+--- a/packages/sdk/src/implementation/source-comparison.ts
++++ b/packages/sdk/src/implementation/source-comparison.ts
+@@ -60,7 +60,7 @@ export const makeSourceComparison = (options: {
+     const hold = makeRoomHold();
+     return Effect.flatMap(
+       options.room.take({ policy, bytes, waitMillis: 0, yields: () => false, hold }),
+-      (came) => (came ? Effect.succeed(hold.release) : Effect.fail(new TooLarge())),
++      (came) => (came ? Effect.succeed(hold.release) : Effect.succeed(Effect.void)),
+     );
+   };
+   const textsWithin = ({ size, files }: Stored, characters: number) =>

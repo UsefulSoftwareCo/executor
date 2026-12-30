@@ -6,7 +6,7 @@ import {
   SourceDisplayFileQuery,
 } from "./source-display.ts";
 import { ApiError } from "@executor-js/utils/api-error";
-import { Context, Schema } from "effect";
+import { Context, Schema, Struct } from "effect";
 import {
   AppNameTaken,
   AppSlugTaken,
@@ -231,9 +231,10 @@ export const appManagementApi = <I extends HttpApiMiddleware.AnyId, S>(
             Schema.Struct({ commit: SourceCommit, files: Schema.optional(Schema.Never) }),
           ]),
           success: Schema.Struct({
+            warnings: NewFormatDeployFacts.warnings,
             app: DeployedApp,
             version: VersionMetadata,
-            ...NewFormatDeployFacts,
+            ...Struct.omit(NewFormatDeployFacts, ["warnings"]),
           }).pipe(withLegacyKeys({ version: "deployment" })),
           error: appOperationErrors,
         }).annotate(

@@ -28,6 +28,12 @@ export interface ScheduledRunOptions {
   readonly runner: string;
   readonly authorize: (target: ScheduleAuthority) => Effect.Effect<void, Error>;
   /**
+   * Whether the owner's schedules wait. Asked before anything else and again in the transaction
+   * that claims a run. While they wait, a due occurrence moves to the next one without a run, and
+   * a run whose approval was just answered is cancelled without calling its tool.
+   */
+  readonly suspended?: (owner: OwnerId) => Effect.Effect<boolean, StorageError>;
+  /**
    * Set by a host whose runs outlive the process that recovers them. The run then holds a lease,
    * renewed while it executes. `recover` with that lease and `endExpired` leave it alone until then.
    */

@@ -339,6 +339,7 @@ POST /account-connect/api/oauth/complete  error 422: AccountCheckRefused
 POST /account-connect/api/oauth/complete  error 500: CredentialsError | StorageError
 POST /account-connect/api/oauth/setup  200 Success
 POST /account-connect/api/oauth/setup  200 application/json: closed object | closed object
+POST /account-connect/api/oauth/setup  200 application/json|1.callbackUnknown?: true
 POST /account-connect/api/oauth/setup  200 application/json|1.chooseAgain?: true
 POST /account-connect/api/oauth/setup  200 application/json|1.clients: Array<closed object>
 POST /account-connect/api/oauth/setup  200 application/json|1.clients[].clientId: string (minLength 1)

@@ -6,6 +6,7 @@
  * answer is unchanged.
  */
 import { Context, ErrorReporter, type Fiber } from "effect";
+import { CALL_HEADER } from "../contract.ts";
 import { redact } from "./secrets.ts";
 
 export const DEFECT_HEADER = "x-executor-app-defect";
@@ -18,12 +19,25 @@ export interface Defect {
 
 export interface DefectSlot {
   first: Defect | undefined;
+  /** The first defect's message, when it is one of `apps`' own that a caller may read. */
+  reason?: string;
   toolError?: boolean;
 }
 
 export const CurrentDefectSlot = Context.Reference<DefectSlot | undefined>("apps/DefectSlot", {
   defaultValue: () => undefined,
 });
+
+// external: a reporter gets a printable copy of the error, so the mark travels as an attribute.
+const READABLE = "apps/callerMayRead";
+const readableMark = Symbol(READABLE);
+
+/**
+ * Mark an error of `apps`' own whose message holds nothing private, so that an app that dies of
+ * it can say why. Every other defect stays in the host's records.
+ */
+export const callerMayRead = <E extends Error>(error: E): E =>
+  Object.defineProperty(error, ErrorReporter.attributes, { value: { [READABLE]: readableMark } });
 
 const nameOf = (error: Error): string => {
   const tag = (error as { readonly _tag?: unknown })._tag;
@@ -38,7 +52,7 @@ const placeOf = (error: Error): string | null => {
   return null;
 };
 
-export const reporter = ErrorReporter.make(({ error, fiber }) => {
+export const reporter = ErrorReporter.make(({ attributes, error, fiber }) => {
   const slot = fiber.getRef(CurrentDefectSlot);
   if (slot === undefined || slot.first !== undefined) return;
   const place = placeOf(error);
@@ -47,6 +61,7 @@ export const reporter = ErrorReporter.make(({ error, fiber }) => {
     message: redact(error.message).slice(0, 1_000),
     place: place === null ? null : redact(place),
   };
+  if (attributes[READABLE] === readableMark) slot.reason = slot.first.message;
 });
 
 export const encode = (defect: Defect): string => {
@@ -106,6 +121,53 @@ const failureOf = (
 };
 
 export const FAILURE_READ_LIMIT = 1024 * 1024;
+
+/**
+ * The `_meta` key of a failed tool result that carries the reason for Executor, with the call's own
+ * `invocation`. An answer an app passes on from another server can't hold that id.
+ */
+export const REASON_META = "io.executor/reason";
+
+/**
+ * A failed tool's answer with the reason beside its text, where Executor reads it. The text stays
+ * Effect's own "internal server error", so any other client reads what it always did.
+ */
+export const withReason = async (
+  request: Request,
+  response: Response,
+  until: number | undefined,
+  slot: DefectSlot,
+): Promise<Response> => {
+  if (slot.reason === undefined || response.body === null) return response;
+  const call = objectOf(parsed(request.headers.get(CALL_HEADER) ?? ""));
+  if (typeof call?.invocation !== "string") return response;
+  if (request.headers.get("mcp-method") !== "tools/call") return response;
+  if (!(response.headers.get("content-type") ?? "").includes("application/json")) return response;
+  const text = await readUpTo(
+    response.clone().body ?? new ReadableStream(),
+    FAILURE_READ_LIMIT,
+    until,
+  );
+  const reply = objectOf(text === undefined ? undefined : parsed(text));
+  const result = objectOf(reply?.result);
+  if (result?.isError !== true) return response;
+  const headers = new Headers(response.headers);
+  headers.delete("content-length");
+  await response.body.cancel();
+  return new Response(
+    JSON.stringify({
+      ...reply,
+      result: {
+        ...result,
+        _meta: {
+          ...objectOf(result._meta),
+          [REASON_META]: { invocation: call.invocation, message: slot.reason },
+        },
+      },
+    }),
+    { status: response.status, statusText: response.statusText, headers },
+  );
+};
 
 const encodeHeader = (value: unknown) => {
   let binary = "";

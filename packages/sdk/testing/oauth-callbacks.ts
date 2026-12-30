@@ -1,0 +1,398 @@
+import { createHash } from "node:crypto";
+import { Effect, Layer, Redacted, Schema, Stream } from "effect";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+import { SqlClient } from "effect/sql";
+import { pgliteLayer } from "fumadb-effect/pglite";
+import { httpsOnlyUrlPolicy } from "@executor-js/utils/url-policy";
+import { BuildId } from "../src/contracts/shared.ts";
+import { BuiltApp } from "../src/contracts/runtime.ts";
+import { CurrentActor, createExecutor, makeExecutorStorage, runtimeAdapter } from "../src/core.ts";
+import type { Executor } from "../src/contracts/executor.ts";
+import { appRuntime } from "../src/implementation/app-runtime.ts";
+import { aesGcmCredentials } from "../src/implementation/credentials.ts";
+import { registeredClientKey } from "../src/implementation/stored-oauth-client-credentials.ts";
+import { memoryBlobStore } from "../src/implementation/memory-blobs.ts";
+import { markdownRefusals } from "../src/markdown.ts";
+import { memoryRegistry, memoryRepositories } from "../src/testing.ts";
+
+export const service = "https://mcp.service.test";
+export const resource = `${service}/mcp`;
+export const currentCallback = "https://executor.test/api/oauth/callback";
+export const previousCallback = "https://v2.executor.test/api/oauth/callback";
+export const scopesSupported = ["read", "write"] as const;
+
+const secret = "0".repeat(64);
+const method = "oauth";
+const requirement = "service";
+
+export interface Advertised {
+  readonly authMethods: ReadonlyArray<string>;
+  readonly scopes: ReadonlyArray<string>;
+  readonly registers: boolean;
+}
+
+const standInServer = () => {
+  let advertised: Advertised = {
+    authMethods: ["client_secret_post", "client_secret_basic"],
+    scopes: scopesSupported,
+    registers: true,
+  };
+  const clients = new Map<string, ReadonlyArray<string>>();
+  const codes = new Map<string, { readonly client: string; readonly redirect: string }>();
+  const tokenRequests: Array<{ readonly grant: string; readonly redirect: string | null }> = [];
+  let issued = 0;
+  const json = (body: unknown, status = 200) => Response.json(body, { status });
+  const answer = async (request: Request): Promise<Response> => {
+    const url = new URL(request.url);
+    if (url.origin !== service) return new Response(null, { status: 404 });
+    if (url.pathname === "/mcp")
+      return new Response(null, {
+        status: 401,
+        headers: {
+          "www-authenticate": `Bearer resource_metadata="${service}/.well-known/oauth-protected-resource/mcp"`,
+        },
+      });
+    if (url.pathname === "/.well-known/oauth-protected-resource/mcp")
+      return json({
+        resource,
+        authorization_servers: [service],
+        scopes_supported: advertised.scopes,
+      });
+    if (url.pathname === "/.well-known/oauth-authorization-server")
+      return json({
+        issuer: service,
+        authorization_endpoint: `${service}/authorize`,
+        token_endpoint: `${service}/token`,
+        ...(advertised.registers ? { registration_endpoint: `${service}/register` } : {}),
+        response_types_supported: ["code"],
+        grant_types_supported: ["authorization_code", "refresh_token"],
+        code_challenge_methods_supported: ["S256"],
+        token_endpoint_auth_methods_supported: advertised.authMethods,
+        scopes_supported: advertised.scopes,
+      });
+    if (url.pathname === "/register" && request.method === "POST") {
+      const sent = (await request.json()) as {
+        readonly redirect_uris?: ReadonlyArray<string>;
+        readonly token_endpoint_auth_method?: string;
+      };
+      const secretless = sent.token_endpoint_auth_method === "none";
+      issued += 1;
+      const client = `client-${issued}`;
+      clients.set(client, sent.redirect_uris ?? []);
+      return json(
+        {
+          client_id: client,
+          token_endpoint_auth_method: sent.token_endpoint_auth_method,
+          ...(secretless ? {} : { client_secret: `${client}-secret` }),
+          redirect_uris: sent.redirect_uris,
+          grant_types: ["authorization_code", "refresh_token"],
+        },
+        201,
+      );
+    }
+    if (url.pathname === "/token" && request.method === "POST") {
+      const form = new URLSearchParams(await request.text());
+      const grant = form.get("grant_type") ?? "";
+      tokenRequests.push({ grant, redirect: form.get("redirect_uri") });
+      if (grant === "refresh_token")
+        return json({ access_token: `access-${issued}`, token_type: "Bearer", expires_in: 3600 });
+      const code = codes.get(form.get("code") ?? "");
+      if (code === undefined || code.redirect !== form.get("redirect_uri"))
+        return json({ error: "invalid_grant" }, 400);
+      codes.delete(form.get("code") ?? "");
+      return json({
+        access_token: `access-${code.client}`,
+        token_type: "Bearer",
+        refresh_token: `refresh-${code.client}`,
+        expires_in: 3600,
+      });
+    }
+    return new Response(null, { status: 404 });
+  };
+  const http = HttpClient.make((request) =>
+    HttpClientRequest.toWeb(request).pipe(
+      Effect.flatMap((web) => Effect.promise(() => answer(web))),
+      Effect.map((response) => HttpClientResponse.fromWeb(request, response)),
+      Effect.orDie,
+    ),
+  );
+  const approve = (authorizationUrl: string) => {
+    const sent = new URL(authorizationUrl).searchParams;
+    const client = sent.get("client_id") ?? "";
+    const redirect = sent.get("redirect_uri") ?? "";
+    if (!(clients.get(client) ?? []).includes(redirect))
+      return { refused: "redirect_uri is not registered for this client", redirect } as const;
+    const code = `code-${codes.size + 1}-${client}`;
+    codes.set(code, { client, redirect });
+    const back = new URL(redirect);
+    back.searchParams.set("code", code);
+    back.searchParams.set("state", sent.get("state") ?? "");
+    return { callbackUrl: back.href, redirect } as const;
+  };
+  return {
+    http,
+    approve,
+    advertise: (change: Partial<Advertised>) => {
+      advertised = { ...advertised, ...change };
+    },
+    addClient: (client: string, redirects: ReadonlyArray<string>) => clients.set(client, redirects),
+    registered: (client: string) => clients.get(client),
+    registrations: () => clients.size,
+    tokenRequests: () => [...tokenRequests],
+  };
+};
+
+const runtime = {
+  name: "runtime.stand-in",
+  loadBuild: () => Effect.die(new Error("The stand-in runtime keeps no builds")),
+  build: () =>
+    Schema.decodeUnknownEffect(BuiltApp)({
+      build: BuildId.make(`bld_${crypto.randomUUID()}`),
+      requirements: {
+        accounts: {
+          app: {},
+          user: {
+            [requirement]: {
+              definition: {
+                name: "Service",
+                auth: {
+                  [method]: {
+                    type: "oauth2",
+                    discover: resource,
+                    response: {
+                      type: "object",
+                      properties: { access_token: { type: "string" } },
+                      required: ["access_token"],
+                    },
+                  },
+                },
+              },
+              cardinality: "one",
+            },
+          },
+        },
+      },
+    }).pipe(Effect.orDie),
+  asset: () => Effect.succeed(undefined),
+  changes: () => Stream.empty,
+  invoke: () => Effect.die(new Error("The stand-in runtime runs no tools")),
+};
+
+export type SignInResult =
+  | {
+      readonly kind: "completed";
+      readonly account: string;
+      readonly redirect: string;
+      readonly client: string;
+    }
+  | { readonly kind: "refused"; readonly reason: string; readonly redirect: string };
+
+export interface OAuthCallbackHost {
+  readonly executor: Executor;
+  readonly sql: SqlClient.SqlClient;
+  readonly server: ReturnType<typeof standInServer>;
+  readonly signIn: (input: {
+    readonly owner: string;
+    readonly account?: string;
+    readonly redirectUri?: string;
+    readonly client?: { readonly clientId: string; readonly clientSecret?: string };
+  }) => Effect.Effect<SignInResult, unknown>;
+  readonly grant: (account: string) => Effect.Effect<Record<string, unknown>, unknown>;
+  readonly rewriteGrant: (
+    account: string,
+    change: (grant: Record<string, unknown>) => Record<string, unknown>,
+  ) => Effect.Effect<void, unknown>;
+  readonly asMigrated: (input: {
+    readonly owner: string;
+    readonly account: string;
+    readonly key?: { readonly scopes: ReadonlyArray<string>; readonly authMethod: string };
+  }) => Effect.Effect<string, unknown>;
+  readonly setup: (input: {
+    readonly owner: string;
+    readonly account: string;
+  }) => Effect.Effect<Record<string, unknown>, unknown>;
+  readonly storedClients: (owner: string) => Effect.Effect<
+    ReadonlyArray<{
+      readonly id: string;
+      readonly source: string;
+      readonly automatic_key: string | null;
+    }>,
+    unknown
+  >;
+}
+
+const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
+
+export const withOAuthCallbackHost = <A, E>(
+  use: (host: OAuthCallbackHost) => Effect.Effect<A, E>,
+): Effect.Effect<A, unknown> =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const storage = yield* makeExecutorStorage({ provider: "postgresql" });
+    yield* storage.migrate;
+    const server = standInServer();
+    const executor = yield* createExecutor({
+      database: storage,
+      secret: Redacted.make(secret),
+      git: memoryRepositories(),
+      markdown: markdownRefusals,
+      blobs: memoryBlobStore(),
+      runtime: runtimeAdapter((yield* appRuntime(runtime as never)) as never),
+      registry: memoryRegistry(),
+      origin: "https://v2.executor.test",
+      oauth: {
+        httpClient: server.http,
+        clientName: "Executor test",
+        urlPolicy: httpsOnlyUrlPolicy,
+        previousRedirectUris: [previousCallback],
+      },
+    } as never);
+    const credentials = yield* aesGcmCredentials(Redacted.make(secret), globalThis.crypto);
+    const apps = new Map<string, string>();
+    const appOf = (owner: string) =>
+      Effect.gen(function* () {
+        const known = apps.get(owner);
+        if (known !== undefined) return known;
+        const deployed = (yield* executor.apps.deploy({
+          owner,
+          name: "Service app",
+          files: [
+            { path: "index.ts", content: "export default {}" },
+            {
+              path: "package.json",
+              content: JSON.stringify({ type: "module", dependencies: { apps: "0.0.1" } }),
+            },
+          ],
+        } as never)) as unknown as { readonly app: { readonly id: string } };
+        apps.set(owner, deployed.app.id);
+        return deployed.app.id;
+      });
+    const decryptJson = (identity: string, bytes: Uint8Array) =>
+      credentials
+        .decrypt(identity as never, Redacted.make(bytes))
+        .pipe(Effect.map((value) => Redacted.value(value) as Record<string, unknown>));
+    const encryptJson = (identity: string, value: Record<string, unknown>) =>
+      credentials.encrypt(identity as never, Redacted.make(value as never));
+    const grantRow = (account: string) =>
+      sql<{ readonly encrypted: Uint8Array }>`select encrypted from executor_oauth_grants
+        where id = ${account}`.pipe(Effect.map((rows) => rows[0]?.encrypted ?? new Uint8Array()));
+    const grant = (account: string) =>
+      grantRow(account).pipe(Effect.flatMap((bytes) => decryptJson(account, bytes)));
+    const rewriteGrant = (
+      account: string,
+      change: (grant: Record<string, unknown>) => Record<string, unknown>,
+    ) =>
+      Effect.gen(function* () {
+        const encrypted = yield* encryptJson(account, change(yield* grant(account)));
+        yield* sql`update executor_oauth_grants set encrypted = ${encrypted} where id = ${account}`;
+      });
+    const host: OAuthCallbackHost = {
+      executor,
+      sql,
+      server,
+      signIn: ({ owner, account, redirectUri, client: entered }) =>
+        Effect.gen(function* () {
+          const app = yield* appOf(owner);
+          const connection = (yield* executor.accountConnections.create({
+            owner,
+            target: { app, requirement },
+            ...(account === undefined ? {} : { account }),
+          } as never)) as unknown as { readonly id: string };
+          const started = (yield* executor.accountConnections.startOAuth({
+            connection: connection.id,
+            owner,
+            method,
+            redirectUri: redirectUri ?? currentCallback,
+            ...(entered === undefined
+              ? {}
+              : {
+                  client: {
+                    clientId: entered.clientId,
+                    ...(entered.clientSecret === undefined
+                      ? {}
+                      : { clientSecret: Redacted.make(entered.clientSecret) }),
+                    save: true,
+                  },
+                }),
+          } as never)) as unknown as {
+            readonly status: string;
+            readonly authorizationUrl: string;
+          };
+          const approved = server.approve(started.authorizationUrl);
+          if ("refused" in approved)
+            return { kind: "refused", reason: approved.refused, redirect: approved.redirect };
+          const completed = (yield* executor.accountConnections.completeOAuth({
+            connection: connection.id,
+            owner,
+            callbackUrl: Redacted.make(approved.callbackUrl),
+          } as never)) as unknown as { readonly id: string };
+          const client = new URL(started.authorizationUrl).searchParams.get("client_id") ?? "";
+          return { kind: "completed", account: completed.id, redirect: approved.redirect, client };
+        }),
+      grant,
+      rewriteGrant,
+      asMigrated: ({ owner, account, key }) =>
+        Effect.gen(function* () {
+          const signedIn = yield* grant(account);
+          const { client_id, client_secret } = signedIn.client as {
+            readonly client_id: string;
+            readonly client_secret?: string;
+          };
+          const used = signedIn.oauthClient as string;
+          const moved = `oac_${`${crypto.randomUUID()}${crypto.randomUUID()}`.replaceAll("-", "")}`;
+          const automaticKey =
+            key === undefined
+              ? null
+              : yield* registeredClientKey((value) => Effect.succeed(sha256(value)), {
+                  owner: owner as never,
+                  issuer: service,
+                  callback: previousCallback,
+                  scopes: key.scopes,
+                  tokenEndpointAuthMethod: key.authMethod,
+                  grantTypes: ["authorization_code", "refresh_token"],
+                });
+          const encrypted = yield* encryptJson(moved, {
+            client_id,
+            ...(client_secret === undefined ? {} : { client_secret }),
+          });
+          yield* sql`update executor_stored_oauth_clients
+            set id = ${moved}, source = 'manual', automatic_key = ${automaticKey},
+              confirmed = true, encrypted = ${encrypted}
+            where id = ${used}`;
+          yield* sql`update executor_stored_oauth_client_credentials set client = ${moved}
+            where client = ${used}`;
+          yield* rewriteGrant(
+            account,
+            ({ redirectUri: _sent, oauthClient: _used, ...kept }) => kept,
+          );
+          return moved;
+        }),
+      setup: ({ owner, account }) =>
+        Effect.gen(function* () {
+          const [row] = yield* sql<{ readonly provider: string }>`select provider
+            from executor_accounts where id = ${account}`;
+          return (yield* executor.accountConnections.oauthSetup({
+            owner,
+            provider: row?.provider,
+            method,
+            redirectUri: currentCallback,
+            account,
+          } as never)) as unknown as Record<string, unknown>;
+        }),
+      storedClients: (owner) =>
+        sql<{
+          readonly id: string;
+          readonly source: string;
+          readonly automatic_key: string | null;
+        }>`select id, source, automatic_key from executor_stored_oauth_clients
+          where owner = ${owner} order by created_at, id`,
+    };
+    return yield* use(host);
+  }).pipe(
+    Effect.provideService(CurrentActor, "user_oauth_callbacks" as never),
+    Effect.scoped,
+    Effect.provide(
+      Layer.mergeAll(pgliteLayer({}), NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest),
+    ),
+  );

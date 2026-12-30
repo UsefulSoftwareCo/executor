@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the people's accounts are not moved to the app's new sign-in, the account of someone who revoked their managed key no longer fits the app, and their next use cannot renew it."
+}

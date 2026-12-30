@@ -24,6 +24,7 @@ import {
   type AccountId,
   type AppId,
   type Json,
+  type OwnerId,
 } from "../contracts/shared.ts";
 import { query, transaction, type Query } from "./database.ts";
 import { lockApp, storedApp } from "./stored-apps.ts";
@@ -58,6 +59,10 @@ const providerName = Schema.decodeUnknownOption(
 );
 
 const retryDelay = (retries: number) => Math.min(30_000 * 2 ** (retries - 1), 3_600_000);
+
+type Suspended = (owner: OwnerId) => Effect.Effect<boolean, StorageError>;
+const neverSuspended: Suspended = () => Effect.succeed(false);
+const suspendedRetryMs = 3_600_000;
 
 export const setupCompleted = (
   tx: Query,
@@ -139,6 +144,7 @@ export const makeWebhookSources = (
   const reconcile = (
     input: { readonly app: AppId; readonly account: AccountId },
     automatic = false,
+    suspended: Suspended = neverSuspended,
   ) =>
     Effect.gen(function* () {
       const token = yield* crypto.random.uuidV4();
@@ -147,7 +153,8 @@ export const makeWebhookSources = (
           Effect.gen(function* () {
             const app = yield* lockApp(tx, { app: input.app });
             const current = yield* find(input);
-            if (current === undefined) return { app, current, claimed: false };
+            if (current === undefined || (yield* suspended(current.owner)))
+              return { app, current, claimed: false };
             const time = yield* now;
             if (
               (current.lease !== null && current.leaseUntil.getTime() > time) ||
@@ -553,7 +560,7 @@ export const makeWebhookSources = (
           return yield* view({ ...existing, ...fields });
         }),
       ),
-    tick: (limit: number) =>
+    tick: (limit: number, suspended: Suspended = neverSuspended) =>
       Effect.gen(function* () {
         const time = new Date(yield* now);
         const intent = yield* query(() =>
@@ -569,8 +576,21 @@ export const makeWebhookSources = (
             ),
           ),
         );
+        const unlessSuspended = (row: StoredSource) =>
+          Effect.gen(function* () {
+            if (!(yield* suspended(row.owner))) return true;
+            if (row.leaseUntil <= time)
+              yield* query(() =>
+                db.updateMany("webhookSources", {
+                  where: (b) => b.and(b("id", "=", row.id), b("leaseUntil", "=", row.leaseUntil)),
+                  set: { leaseUntil: new Date(time.getTime() + suspendedRetryMs) },
+                }),
+              );
+            return false;
+          });
+        const wanted = yield* Effect.filter(intent, unlessSuspended);
         const retries =
-          intent.length >= limit
+          wanted.length >= limit
             ? []
             : yield* query(() =>
                 db.findMany("webhookSources", {
@@ -581,7 +601,7 @@ export const makeWebhookSources = (
                       b.or(b("status", "!=", "pending"), b("lease", "is not", null)),
                     ),
                   orderBy: ["leaseUntil", "asc"],
-                  limit: limit - intent.length,
+                  limit: limit - wanted.length,
                 }),
               ).pipe(
                 Effect.flatMap((rows) =>
@@ -590,7 +610,8 @@ export const makeWebhookSources = (
                   ),
                 ),
               );
-        const ready = yield* Effect.filter(retries, (row) =>
+        const due = yield* Effect.filter(retries, unlessSuspended);
+        const ready = yield* Effect.filter(due, (row) =>
           row.failure !== "accounts" || row.lease !== null
             ? Effect.succeed(true)
             : waiting(row).pipe(
@@ -621,9 +642,9 @@ export const makeWebhookSources = (
           "executor.webhooks.sweep.retries": ready.length,
         });
         const reconciled = yield* Effect.forEach(
-          [...intent, ...ready],
+          [...wanted, ...ready],
           (row) =>
-            reconcile({ app: row.app, account: row.account }, true).pipe(
+            reconcile({ app: row.app, account: row.account }, true, suspended).pipe(
               Effect.as(true),
               Effect.catchCause((cause) =>
                 Effect.logError(
@@ -635,7 +656,7 @@ export const makeWebhookSources = (
             ),
           { concurrency: 4 },
         );
-        return intent.length >= limit && reconciled.slice(0, intent.length).some(Boolean);
+        return intent.length >= limit && reconciled.slice(0, wanted.length).some(Boolean);
       }).pipe(Effect.withSpan("sdk.webhooks.sweep")),
   };
 };

@@ -1,7 +1,7 @@
-diff --git a/packages/app-management/src/implementation/node-auth.ts b/packages/app-management/src/implementation/node-auth.ts
---- a/packages/app-management/src/implementation/node-auth.ts
-+++ b/packages/app-management/src/implementation/node-auth.ts
-@@ -110,7 +110,7 @@
+diff --git a/packages/app-management/src/implementation/os-store.ts b/packages/app-management/src/implementation/os-store.ts
+--- a/packages/app-management/src/implementation/os-store.ts
++++ b/packages/app-management/src/implementation/os-store.ts
+@@ -30,7 +30,7 @@ export const osStoreLocked = Effect.gen(function* () {
        { stdin: "ignore", stderr: "ignore" },
      ),
    );

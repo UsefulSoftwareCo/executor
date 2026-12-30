@@ -436,6 +436,12 @@ export interface AppSourceStorage {
   ) => Effect.Effect<SourceRevision, SourceError>;
   readonly read: (revision: SourceRevision) => Effect.Effect<SourceFiles, SourceError>;
   readonly workspace: (code: AppCodeId) => Effect.Effect<SourceSnapshot | null, SourceError>;
+  /** `RepositoryBackend.readWithin` of a branch or commit. */
+  readonly within: (
+    code: AppCodeId,
+    ref: string,
+    bytes: number,
+  ) => Effect.Effect<SourceSnapshot, SourceError>;
   readonly commit: (input: {
     readonly code: AppCodeId;
     readonly expected: string | null;
@@ -565,6 +571,15 @@ export interface RepositoryBackend {
   readonly read: (
     id: AppCodeId,
     ref: string,
+  ) => Effect.Effect<{ readonly commit: string; readonly files: SourceFiles }, SourceError>;
+  /**
+   * `read` without the files served as they are (`ui/public/`, `ui/dist/`), and only when the
+   * others take at most `bytes` together; it never holds more than that and answers `limit`.
+   */
+  readonly readWithin: (
+    id: AppCodeId,
+    ref: string,
+    bytes: number,
   ) => Effect.Effect<{ readonly commit: string; readonly files: SourceFiles }, SourceError>;
   /**
    * Create the repository for an initial write; existing writes must match the supplied revision.

@@ -10,6 +10,7 @@ import {
   type Result,
   type Stream,
   Schema,
+  Option,
 } from "effect";
 import type { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 import type { WebhookSetupApi } from "./webhook-setup.ts";
@@ -59,7 +60,13 @@ import type {
 } from "./shared.ts";
 import type { BlobStorage } from "./blobs.ts";
 import type { MarkdownReader, MarkdownUnavailable } from "./markdown.ts";
-import { RepositoryHost, type RepositoryBackend, type SourceFiles } from "./source.ts";
+import {
+  RepositoryHost,
+  type RepositoryBackend,
+  type SourceCommit,
+  type SourceFile,
+  type SourceFiles,
+} from "./source.ts";
 import {
   PublicListingIconsHost,
   type PublicListingIcons,
@@ -421,6 +428,36 @@ type WithListOptions<M, Options> = M extends (input: infer Input) => infer Outpu
   ? (input: Input, options?: Options) => Output
   : M;
 
+/** A deploy to an existing app, and how many characters of source may be read to judge it. */
+export type SourceComparisonInput = {
+  readonly app: AppId;
+  readonly owner: OwnerId;
+  readonly characters: number;
+} & (
+  | { readonly files: SourceFiles; readonly commit?: undefined }
+  | { readonly commit: typeof SourceCommit.Type; readonly files?: undefined }
+);
+/** The version a deploy replaces, its files, and the bytes they take in the store. */
+export interface RunningSource {
+  readonly id: VersionId;
+  readonly saved: boolean;
+  readonly size: Effect.Effect<number, unknown>;
+  readonly files: Effect.Effect<SourceFiles, unknown>;
+}
+export interface ComparedSources {
+  readonly running: Pick<RunningSource, "id" | "saved"> | undefined;
+  /** Undefined when a commit replaces a version that was saved. `running` is an unsaved version's. */
+  readonly sources:
+    | {
+        readonly running: ReadonlyArray<SourceFile> | undefined;
+        readonly saved: {
+          readonly commit: typeof SourceCommit.Type | undefined;
+          readonly files: ReadonlyArray<SourceFile>;
+        };
+        readonly next: ReadonlyArray<SourceFile>;
+      }
+    | undefined;
+}
 /**
  * Effect-native operations exposed by @executor-js/sdk/core, projected from
  * the HTTP contract rather than inferred from an implementation. Inputs use
@@ -537,16 +574,23 @@ export type Executor = Omit<
      * fails with `AppVersionChanged` and records no version. For a host that replaces a version
      * it has checked, so a concurrent deploy or activation is never overwritten or mistaken for
      * its own. A build the host's compiler or runner did not answer is `BuildUnanswered`, as for
-     * `build`.
+     * `build`. `accept` sees what the built version declares before anything is migrated, recorded
+     * or activated; its failure fails the deploy with that error and the app keeps its version.
      */
-    readonly deployReplacing: (input: {
-      readonly owner: OwnerId;
-      readonly app: AppId;
-      readonly files: SourceFiles;
-      readonly expectedVersion: VersionId;
-    }) => Effect.Effect<
+    readonly deployReplacing: <E = never>(
+      input: {
+        readonly owner: OwnerId;
+        readonly app: AppId;
+        readonly files: SourceFiles;
+        readonly expectedVersion: VersionId;
+      },
+      accept?: (requirements: AppRequirements) => Effect.Effect<void, E>,
+    ) => Effect.Effect<
       Effect.Success<ReturnType<FlatExecutor["apps"]["deploy"]>>,
-      Effect.Error<ReturnType<FlatExecutor["apps"]["deploy"]>> | AppVersionChanged | BuildUnanswered
+      | Effect.Error<ReturnType<FlatExecutor["apps"]["deploy"]>>
+      | AppVersionChanged
+      | BuildUnanswered
+      | E
     >;
     /**
      * Host-only: `deploy` to an existing app, calling `beforeWrite` with the app the deploy read
@@ -562,6 +606,19 @@ export type Executor = Omit<
       Effect.Success<ReturnType<FlatExecutor["apps"]["deploy"]>>,
       Effect.Error<ReturnType<FlatExecutor["apps"]["deploy"]>> | E
     >;
+    /**
+     * Host-only: read what a deploy of `files` or `commit` replaces and hand it to `use`: the
+     * running version when it was never saved, the saved source, and the deployed files. Each is
+     * read only when its stored size fits what `characters` leaves, one after the other, without
+     * public and built page files. Nothing is read when a commit replaces a version that was saved.
+     * Answers none, at once, when they do not fit, when this process has no room for them now, or
+     * when a read fails. `running` names a version another host keeps.
+     */
+    readonly compareSources: <A>(
+      input: SourceComparisonInput,
+      use: (sources: ComparedSources) => A,
+      running?: Effect.Effect<RunningSource | undefined, StorageError>,
+    ) => Effect.Effect<Option.Option<A>>;
     /**
      * Host-only: `remove`, calling `beforeWrite` with the app it read in its transaction before it
      * deletes anything. A failure of `beforeWrite` rolls the removal back and fails with that error.
@@ -656,6 +713,7 @@ export type PromiseExecutor = Promisify<
       | "build"
       | "deployReplacing"
       | "deployChecked"
+      | "compareSources"
       | "removeChecked"
       | "copyChecked"
       | "pinnedWorkflowRuns"

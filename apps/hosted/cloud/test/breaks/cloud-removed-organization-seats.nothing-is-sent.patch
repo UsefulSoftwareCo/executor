@@ -1,0 +1,11 @@
+diff --git a/apps/hosted/cloud/src/implementation/billing-seats.ts b/apps/hosted/cloud/src/implementation/billing-seats.ts
+--- a/apps/hosted/cloud/src/implementation/billing-seats.ts
++++ b/apps/hosted/cloud/src/implementation/billing-seats.ts
+@@ -98,7 +98,6 @@ export const syncSeats = <E, R>(
+     for (let pass = 0; pass < maximumPasses; pass++) {
+       const balance = yield* billing.read;
+       if (balance === "no plan" || balance.usage !== count) {
+-        if ((yield* seats)?.present !== true) return;
+         if (balance === "no plan") return yield* billing.noPlan;
+         yield* billing.update(count);
+       }
