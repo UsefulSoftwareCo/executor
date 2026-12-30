@@ -123,6 +123,7 @@ export const behaviorIds = [
   "apps.deploy/not-deployed-marker",
   "apps.deploy/package-conditions",
   "apps.deploy/package-imports",
+  "apps.deploy/wrong-format-version",
   "apps.rename-app/api-rename",
   "apps.rename-app/name-taken",
   "apps.rename-app/rename",

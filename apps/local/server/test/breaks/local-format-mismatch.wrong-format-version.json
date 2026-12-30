@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Reporting only the compiler's missing export hides that package.json names the other format's release, so an agent keeps changing code that is right."
+}

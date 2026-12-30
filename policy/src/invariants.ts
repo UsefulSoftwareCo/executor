@@ -7155,6 +7155,20 @@ export const invariants = {
     whyNoSurface: "The daily check runs on a timer and its outcome is only recorded in telemetry.",
     imports: ["../testing/organization-seats.ts"],
   },
+  "format-mismatch-reads-long-sources": {
+    file: "packages/apps-host/test/format-mismatch.test.ts",
+    rule: "The comparison of a failed build's declared apps version with its code reads each source file once, line by line. It finds the code after hundreds of thousands of characters of blank or unfinished lines or export names. It leaves the build's own error as it is for a source over its size limit and whenever the comparison itself fails.",
+    whyNoSurface:
+      "A deploy shows the comparison only for ordinary sources. The test hands it long ones directly, without building them.",
+    imports: ["../testing/format-mismatch.ts"],
+  },
+  "format-mismatch-reads-ordinary-imports": {
+    file: "packages/apps-host/test/format-mismatch.test.ts",
+    rule: "An app's format is read from its imports and exports however they are written: on one line or several, with type imports, renamed names, either quote, or Windows line ends. An import counts only at the top of a file, before other code; one further down, as in a string or a comment, leaves the build's own error as it is.",
+    whyNoSurface:
+      "Every spelling would need a failed deploy of its own. The test compares them directly.",
+    imports: ["../testing/format-mismatch.ts"],
+  },
 } as const satisfies Readonly<Record<string, Invariant>>;
 
 export type InvariantId = keyof typeof invariants;

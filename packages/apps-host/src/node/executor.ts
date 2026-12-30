@@ -1,3 +1,4 @@
+import { withFormatMismatch } from "./format-mismatch.ts";
 import {
   Clock,
   Data,
@@ -888,12 +889,26 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
         );
       });
     const deploy: Executor["apps"]["deploy"] = (input) =>
-      input.app === undefined
+      (input.app === undefined
         ? unversionedDeploy(input)
         : Effect.flatMap(executor.apps.get({ app: input.app, owner: input.owner }), (current) =>
             current.activeVersion === null
               ? unversionedDeploy(input)
               : deployVersioned({ ...input, app: current.id }),
+          )
+      ).pipe(
+        Effect.catchTag("VersionBuildFailed", (error) =>
+          Effect.flatMap(deployedFiles(input), (files) =>
+            Effect.fail(files === undefined ? error : withFormatMismatch(files, error)),
+          ),
+        ),
+      );
+    const deployedFiles = (input: Parameters<Executor["apps"]["deploy"]>[0]) =>
+      input.commit === undefined || input.app === undefined
+        ? Effect.succeed(input.files)
+        : executor.apps.revision({ app: input.app, owner: input.owner, commit: input.commit }).pipe(
+            Effect.orElseSucceed(() => undefined),
+            Effect.catchDefect(() => Effect.succeed(undefined)),
           );
     const deployVersioned = (input: Parameters<Executor["apps"]["deployChecked"]>[0]) =>
       executor.apps

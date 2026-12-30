@@ -5,9 +5,9 @@
     "why": "Smaller than before: the parser for programs agents run is left out, because this Worker never runs one and nothing in it used the parser"
   },
   "api-apps": {
-    "bytes": 5751592,
-    "staticBytes": 4260417,
-    "why": "Smaller than before: the parser for programs agents run is left out, because this Worker never runs one and nothing in it used the parser"
+    "bytes": 5808422,
+    "staticBytes": 4316293,
+    "why": "About 49.8 KB from changes merged since the last record, 2.2 KB for naming each skill a deploy leaves out, then 4.8 KB so that a failed build names the apps version its code needs"
   },
   "app-cards": {
     "bytes": 713080,
