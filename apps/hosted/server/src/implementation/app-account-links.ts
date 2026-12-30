@@ -30,6 +30,7 @@ import { ScheduleWakeup } from "../contracts/schedules.ts";
 import { appManagerOwner, currentOwner, usableApp } from "./access.ts";
 import { connectAccount, connectionUrl } from "./accounts.ts";
 import { accountOAuthRedirectUri } from "./account-oauth-redirect.ts";
+import { changedExecutorApp } from "./executor-app-links.ts";
 import { addLink, callerLinkedAccounts, lockedChange, removeLink } from "./app-accounts.ts";
 import {
   policyDatabase,
@@ -522,7 +523,18 @@ export const hostedAppAccountHandlers = HttpApiBuilder.group(HostedApi, "appAcco
               ),
             );
           const linked = yield* userLinkRecords(params.app, params.requirement);
-          return yield* requirementView(executor, owner, app, "user", params.requirement, linked);
+          const view = yield* requirementView(
+            executor,
+            owner,
+            app,
+            "user",
+            params.requirement,
+            linked,
+          );
+          return linked.length === 0 &&
+            (yield* changedExecutorApp(yield* policyDatabase, params.app))
+            ? { ...view, changedApp: true as const }
+            : view;
         }),
       )
       .handle("userLink", ({ params }) =>

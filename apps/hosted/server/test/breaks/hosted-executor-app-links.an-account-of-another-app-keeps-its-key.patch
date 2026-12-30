@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/executor-app-links.ts b/apps/hosted/server/src/implementation/executor-app-links.ts
+index acca466c5c..7c21a93546 100644
+--- a/apps/hosted/server/src/implementation/executor-app-links.ts
++++ b/apps/hosted/server/src/implementation/executor-app-links.ts
+@@ -82,7 +82,7 @@ export const endManagedLinks = (
+               subject: user,
+               account,
+             });
+-          if (yield* linkedElsewhere(sql, account)) return;
++          if (false as boolean) return;
+         }
+         yield* sql`delete from apikey where "referenceId" = ${user} and name = ${managedKeyName}
+           and metadata::jsonb ->> 'organization' = ${input.organization}

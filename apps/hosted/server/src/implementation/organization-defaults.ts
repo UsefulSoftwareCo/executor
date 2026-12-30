@@ -12,7 +12,8 @@ import {
 } from "../contracts/organization-defaults.ts";
 import { organizationOwner } from "../contracts/organization.ts";
 import { ScheduleWakeup } from "../contracts/schedules.ts";
-import { addLink } from "./app-accounts.ts";
+import { addLink, lockAppLinks } from "./app-accounts.ts";
+import { runsInstalledVersion } from "./executor-app-links.ts";
 import { executorCopyOrigin } from "./executor-catalog-entry.ts";
 
 const executorApp = Effect.promise(() => import("./executor-app.ts"));
@@ -104,6 +105,7 @@ export const organizationDefaults = (
         yield* executor[StorageHost]
           .transaction(
             Effect.gen(function* () {
+              yield* lockAppLinks(sql, app.id);
               const rows =
                 yield* sql`select coalesce(metadata::jsonb -> 'executorKeyAccounts', '{}'::jsonb) as accounts
             from "organization" where id = ${organization} for no key update`.pipe(
@@ -114,6 +116,7 @@ export const organizationDefaults = (
                 Effect.mapError(() => new StorageError()),
               );
               if (Object.hasOwn(state.accounts, user.userId)) return;
+              if (!(yield* runsInstalledVersion(sql, organization, app.id))) return;
               yield* sql`select pg_advisory_xact_lock(hashtextextended(${`executor-defaults:${app.id}`}, 0))`.pipe(
                 Effect.mapError(() => new StorageError()),
               );

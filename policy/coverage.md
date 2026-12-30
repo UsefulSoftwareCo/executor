@@ -16,7 +16,7 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | `billing`       | 5         | 0    | 2            | 0         | 3       |
 | `apps`          | 64        | 6    | 48           | 3         | 7       |
 | `publishing`    | 41        | 3    | 10           | 11        | 17      |
-| `accounts`      | 43        | 0    | 30           | 1         | 12      |
+| `accounts`      | 44        | 0    | 30           | 1         | 13      |
 | `tools`         | 37        | 3    | 25           | 8         | 1       |
 | `skills`        | 12        | 2    | 9            | 0         | 1       |
 | `automation`    | 28        | 0    | 22           | 3         | 3       |
@@ -24,7 +24,7 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | `connections`   | 22        | 0    | 17           | 0         | 5       |
 | `activity`      | 9         | 0    | 7            | 0         | 2       |
 | `desktop`       | 37        | 0    | 0            | 0         | 37      |
-| all             | 426       | 15   | 249          | 37        | 125     |
+| all             | 427       | 15   | 249          | 37        | 126     |
 
 ## Entrypoints
 
@@ -208,6 +208,10 @@ The only tests that reach code without a public surface. Each states a rule over
 - `organization-removal-finishes-with-webhooks-removed-by-hand` in `apps/hosted/server/test/organization-removal.test.ts`: Removing an organization counts a webhook that a person has to remove at the outside service as finished, and the count shown before the removal includes every webhook that is not stopped. No surface shows it: The removal finishes in the background after the organization can no longer be read. The test runs its steps on the real storage.
 - `hosted-background-links-carry-the-stored-provider` in `apps/hosted/server/test/background-account-links.test.ts`: The app links and user links a hosted product gives background work name the provider each account was connected to, including one the app no longer requires, so a schedule or webhook runs on the accounts of the provider it requires now. No surface shows it: The links are given to the SDK inside the server. A run that skips an outdated account does not show where its provider came from.
 - `hosted-background-links-leave-out-unusable-accounts` in `apps/hosted/server/test/background-account-links.test.ts`: The app links a hosted product gives background work leave out an account that was removed, one another organization owns and one whose holder is no longer a member. The user links also leave out an account another member holds. No surface shows it: Linking refuses these accounts, and removing a member or an account removes its links. The test writes the links a race could leave behind.
+- `hosted-changed-executor-app-uses-chosen-accounts` in `apps/hosted/server/test/executor-app-links.test.ts`: The Executor app an organization starts with is linked automatically to an account of each owner and admin while it runs the version Executor supplied. When someone activates another version, that person's link and the links people chose stay, the other automatic links end with the keys Executor made for them, and no link is made automatically until the supplied version runs again. A person whose link ended decides whether to link an account. No surface shows it: The Executor app and its links are set up in the background from published packages, which the hosted test hosts do not have. The test runs the hosted rules on the real storage.
+- `hosted-executor-app-updates-keep-links` in `apps/hosted/server/test/executor-app-links.test.ts`: A version of the Executor app that Executor itself supplies keeps every link and key, and counts as the supplied version from then on, so a new owner or admin gets an account linked automatically. No surface shows it: The Executor app and its links are set up in the background from published packages, which the hosted test hosts do not have. The test runs the hosted rules on the real storage.
+- `hosted-executor-app-links-leave-other-apps-alone` in `apps/hosted/server/test/executor-app-links.test.ts`: When an automatic link of the Executor app ends, an account its person also linked to another app keeps its key, so the other app keeps working. No surface shows it: The Executor app and its links are set up in the background from published packages, which the hosted test hosts do not have. The test runs the hosted rules on the real storage.
+- `hosted-executor-app-version-and-links-change-together` in `apps/hosted/server/test/executor-app-links.test.ts`: Activating another version of the Executor app and ending its automatic links are one change: when the links or keys cannot be updated, the app keeps the version, links and keys it had. No surface shows it: No surface can make this one write fail while the rest succeeds. The test has the database refuse it.
 - `required-accounts-as-the-full-read` in `apps/hosted/server/test/required-accounts.test.ts`: For any set of versions, the scope, provider and cardinality read for each account slot are what reading each version's whole requirements gives. A version that is gone, or has a slot whose scope, provider or cardinality cannot be read, has no answer. No surface shows it: The MCP server reads the three fields on their own so the shared database sends less, and its answers are the same either way. The test stores versions no build writes, such as one with a slot missing its provider.
 - `required-accounts-unscoped-is-user` in `apps/hosted/server/test/required-accounts.test.ts`: A slot stored without a scope is read as a user requirement, as it is wherever a version's whole requirements are read. No surface shows it: Only versions deployed before scopes existed store such a slot, and no surface deploys one now. The test stores one.
 - `required-accounts-malformed-fails-alone` in `apps/hosted/server/test/required-accounts.test.ts`: When what a version stores for its accounts is not a set of slots, reading the accounts of many versions gives that version no answer and every other version its own. No surface shows it: No surface stores malformed requirements. The test writes them.
@@ -1191,6 +1195,7 @@ The green result stands on 6 known defects. A test answers each one's smallest c
 
 ### `accounts`
 
+- `accounts.app-accounts/changed-executor-app` (works; cloud-web, self-host-web): neither
 - `accounts.app-accounts/link-existing` (works; local-web, cloud-web, self-host-web): neither
 - `accounts.app-accounts/refused-account` (works; local-web, cloud-web, self-host-web): journey `app-accounts.reconnect (local-web)`, `hosted-app-accounts.reconnect-cloud (cloud-web)`
 - `accounts.app-accounts/reconnect-refused-account` (works; local-web, cloud-web, self-host-web): journey `app-accounts.reconnect (local-web)`, `hosted-app-accounts.reconnect-cloud (cloud-web)`

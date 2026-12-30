@@ -11,6 +11,7 @@ import { SqlClient } from "effect/sql";
 import { CurrentUserId } from "../contracts/auth.ts";
 import { OrganizationId } from "../contracts/organization.ts";
 import { hashApiKey, managedAccountKey } from "./api-key-tokens.ts";
+import { runsInstalledVersion } from "./executor-app-links.ts";
 import { managedKeyEligible } from "./managed-key-eligibility.ts";
 
 const Recorded = Schema.Struct({
@@ -86,6 +87,7 @@ export const renewManagedExecutorKey =
               where app = ${input.app.id} and account = ${input.account.id} and subject = ${user}`;
             if (linked.length === 0) return false;
             if (!(yield* managedKeyEligible(sql, organization, user, verified))) return false;
+            if (!(yield* runsInstalledVersion(sql, organization, input.app.id))) return false;
             const known = yield* sql`select id from apikey where key = ${hash}`;
             if (known.length !== 0) return false;
             const product = state.generation ?? 0;

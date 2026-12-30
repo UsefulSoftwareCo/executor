@@ -6494,6 +6494,12 @@
 @executor-js/sdk  ResourceLifecycle.appResolving: (app: {1}, accounts: ReadonlyArray<Pick<Account, "id" | "owner">>, appUses: ReadonlyArray<AppAccountUse>) => Effect<ReadonlySet<string & Brand<"acc">>, StorageError, never>
 @executor-js/sdk  ResourceLifecycle.appResolving{1}.id: string & Brand<"app">
 @executor-js/sdk  ResourceLifecycle.appResolving{1}.owner: string & Brand<"OwnerId">
+@executor-js/sdk  ResourceLifecycle.appVersionActivating?: (input: {1}) => Effect<void, StorageError, never> | undefined
+@executor-js/sdk  ResourceLifecycle.appVersionActivating?{1}.app.id: string & Brand<"app">
+@executor-js/sdk  ResourceLifecycle.appVersionActivating?{1}.app.owner: string & Brand<"OwnerId">
+@executor-js/sdk  ResourceLifecycle.appVersionActivating?{1}.app: object
+@executor-js/sdk  ResourceLifecycle.appVersionActivating?{1}.from: null | string & Brand<"dpl">
+@executor-js/sdk  ResourceLifecycle.appVersionActivating?{1}.to: string & Brand<"dpl">
 @executor-js/sdk  ResourceLifecycle.appsResolving: (owner: string & Brand<"OwnerId">, apps: ReadonlyArray<{1}>) => Effect<ReadonlyArray<Result<ReadonlySet<string & Brand<"acc">>, StorageError>>, StorageError, never>
 @executor-js/sdk  ResourceLifecycle.appsResolving{1}.accounts: ReadonlyArray<Pick<Account, "id" | "owner">>
 @executor-js/sdk  ResourceLifecycle.appsResolving{1}.appUses: ReadonlyArray<AppAccountUse>

@@ -26,6 +26,7 @@ import {
   linkedAccounts,
   sourceActorLost,
 } from "./app-accounts.ts";
+import { executorAppVersionActivating } from "./executor-app-links.ts";
 import { organizationPresent } from "./organization-removals.ts";
 import { usableAppLinks } from "./resource-policy.ts";
 
@@ -490,6 +491,8 @@ export const hostedResourceLifecycle = Effect.gen(function* () {
           if ((yield* appLinkApps(sql, account.id)).length > 0) return yield* new StorageError();
           yield* sql`delete from hosted_app_account_links where account = ${account.id}`;
         }).pipe(Effect.catchTag("SqlError", () => new StorageError())),
+      appVersionActivating: (input) =>
+        Effect.flatMap(webhooks, (sources) => executorAppVersionActivating(sql, sources, input)),
       appRemoving: (app) =>
         sql`delete from hosted_app_account_links where app = ${app}`.pipe(
           Effect.asVoid,
