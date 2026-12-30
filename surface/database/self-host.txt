@@ -1369,6 +1369,30 @@ hosted public.selfHostInstance  constraint selfHostInstance_primaryOrganizationI
 hosted public.selfHostInstance  index selfHostInstance_key_key: CREATE UNIQUE INDEX "selfHostInstance_key_key" ON public."selfHostInstance" USING btree (key)
 hosted public.selfHostInstance  index selfHostInstance_pkey: CREATE UNIQUE INDEX "selfHostInstance_pkey" ON public."selfHostInstance" USING btree (id)
 hosted public.selfHostInstance  table
+hosted public.self_host_repositories  column code: text not null
+hosted public.self_host_repositories  column complete: boolean not null default false
+hosted public.self_host_repositories  column expected_head: text
+hosted public.self_host_repositories  column generation: integer not null
+hosted public.self_host_repositories  column identity: text not null
+hosted public.self_host_repositories  column name: text not null
+hosted public.self_host_repositories  column owner: text not null
+hosted public.self_host_repositories  column profile: text not null
+hosted public.self_host_repositories  column remote_id: text not null
+hosted public.self_host_repositories  constraint self_host_repositories_code_not_null: NOT NULL code
+hosted public.self_host_repositories  constraint self_host_repositories_complete_not_null: NOT NULL complete
+hosted public.self_host_repositories  constraint self_host_repositories_generation_not_null: NOT NULL generation
+hosted public.self_host_repositories  constraint self_host_repositories_identity_name_key: UNIQUE (identity, name)
+hosted public.self_host_repositories  constraint self_host_repositories_identity_not_null: NOT NULL identity
+hosted public.self_host_repositories  constraint self_host_repositories_identity_remote_id_key: UNIQUE (identity, remote_id)
+hosted public.self_host_repositories  constraint self_host_repositories_name_not_null: NOT NULL name
+hosted public.self_host_repositories  constraint self_host_repositories_owner_not_null: NOT NULL owner
+hosted public.self_host_repositories  constraint self_host_repositories_pkey: PRIMARY KEY (code, generation)
+hosted public.self_host_repositories  constraint self_host_repositories_profile_not_null: NOT NULL profile
+hosted public.self_host_repositories  constraint self_host_repositories_remote_id_not_null: NOT NULL remote_id
+hosted public.self_host_repositories  index self_host_repositories_identity_name_key: CREATE UNIQUE INDEX self_host_repositories_identity_name_key ON public.self_host_repositories USING btree (identity, name)
+hosted public.self_host_repositories  index self_host_repositories_identity_remote_id_key: CREATE UNIQUE INDEX self_host_repositories_identity_remote_id_key ON public.self_host_repositories USING btree (identity, remote_id)
+hosted public.self_host_repositories  index self_host_repositories_pkey: CREATE UNIQUE INDEX self_host_repositories_pkey ON public.self_host_repositories USING btree (code, generation)
+hosted public.self_host_repositories  table
 hosted public.session  column activeOrganizationId: text
 hosted public.session  column createdAt: timestamp with time zone not null default CURRENT_TIMESTAMP
 hosted public.session  column expiresAt: timestamp with time zone not null

@@ -66,12 +66,9 @@ services:
       EXECUTOR_NPM_REGISTRY:
       # Set to 1 to turn off daily checks of the configured GitHub release repository.
       EXECUTOR_NO_UPDATE_CHECK:
-      # Upstream app registry that Add app lists beside this server's own apps (read-only).
-      # The default is https://api.executor.sh.
-      EXECUTOR_REGISTRY_URL:
-      # Domain after an organization's slug in published package names. The local-only default is
-      # executor.invalid; set a domain you control before publishing names for a public catalog.
-      EXECUTOR_PUBLISHING_DOMAIN:
+      EXECUTOR_REPOSITORY_PROVIDERS:
+      EXECUTOR_REPOSITORY_SECRET_GITHUB:
+      EXECUTOR_REPOSITORY_SECRET_ARTIFACTS:
       # Optional HTTPS app origin base. Localhost derives it from BETTER_AUTH_URL.
       EXECUTOR_APP_UI_BASE_URL:
       # App page hostnames under that base: nested (<app>.<organization>, the default) or flat

@@ -9,7 +9,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 | `self-host-web` | 230       | 144            | 78      | 8       |
 | `local-api`     | 32        | 22             | 9       | 1       |
 | `cloud-api`     | 54        | 30             | 10      | 14      |
-| `self-host-api` | 42        | 30             | 9       | 3       |
+| `self-host-api` | 43        | 30             | 10      | 3       |
 | `desktop`       | 36        | 0              | 1       | 35      |
 | `cli`           | 88        | 71             | 14      | 3       |
 | `mcp`           | 27        | 25             | 2       | 0       |
@@ -772,6 +772,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.fork-files/lifetime-out-of-range` (refuses): journey `fork-files.lifetime-self-host`
 - `apps.rename-app/api-rename` (works): journey `api-apps.rename-self-host`
 - `apps.source/api-commit` (works): journey `api-apps.commit-self-host`
+- `apps.source/move-provider` (works): blocked: harness cannot reach it: the self-host fixture cannot restart a preserved volume with a GitHub App installation and an Artifacts namespace. The offline provider test exercises the routing journal and real Git transfers with simulated provider APIs.
 - `automation.schedules/api-run-now` (works): blocked: a client can only learn of the run by polling: on Cloud and self-host, run now answers with the schedule (activeRun null, nextAt moved) and no run id, and GET /scheduled-runs straight after lists nothing; the run is started later by the scheduler with no signal the API gives
 - `automation.webhooks/api-subscribe` (works): blocked: product gap: on self-host an app's own requests reach only public addresses, so the app cannot register a hook with, or call, a stand-in service; the only setting that lets them admits every private address. Needs app egress on self-host that honours the same exact allowed origins Executor's own egress does
 - `automation.workflows/api-start` (works): journey `api-runtime.workflows-self-host`

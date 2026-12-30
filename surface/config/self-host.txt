@@ -42,6 +42,7 @@ EXECUTOR_POSTHOG_HOST  read through Effect Config
 EXECUTOR_POSTHOG_PUBLIC_KEY  read through Effect Config
 EXECUTOR_PUBLISHING_DOMAIN  read through Effect Config
 EXECUTOR_REGISTRY_URL  read through Effect Config
+EXECUTOR_REPOSITORY_PROVIDERS  read through Effect Config
 EXECUTOR_SCHEDULE_CONCURRENCY  read through Effect Config
 EXECUTOR_TOOL_LISTING_FRESH_SECONDS  read through Effect Config
 EXECUTOR_TOOL_LISTING_LOAD_SECONDS  read through Effect Config

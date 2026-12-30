@@ -1,3 +1,4 @@
+import { configuredRepositories } from "./implementation/repository-routing.ts";
 import { Digest } from "effect/crypto";
 import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
 import type { DurableObjectState, Fetcher } from "@cloudflare/workers-types";
@@ -43,7 +44,7 @@ import {
   bindingBlobStore,
   bindingDashboard,
   bindingHttpClient,
-  bindingRepositories,
+  bindingGitHost,
   bindingTelemetryClient,
   collectorOrigin,
   type HttpBinding,
@@ -209,7 +210,10 @@ const prepare = (state: DurableObjectState, env: Environment) =>
                   userContent,
                   userContentRequiresSize: true,
                   hasher: digestStreamSha256,
-                  repositories: bindingRepositories(env.NATIVE, directory, appsHost !== undefined),
+                  repositories: yield* configuredRepositories(
+                    bindingGitHost(env.NATIVE, directory, appsHost !== undefined),
+                    (request) => env.PUBLIC_FETCH.fetch(request),
+                  ),
                 };
               }),
             appsHost === undefined

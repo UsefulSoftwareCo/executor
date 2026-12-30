@@ -2040,6 +2040,21 @@ export const invariants = {
       "@executor-js/sdk/core",
     ],
   },
+  "self-host-repository-provider-transfers": {
+    file: "apps/hosted/self-host/test/repository-providers.test.ts",
+    rule: "Self-host routes source edits to the selected repository only after a verified copy, preserving history, working revisions, tags and retained branches across all six directions.",
+    whyNoSurface:
+      "The test needs restart-time provider settings, a preserved database and Git remotes. The self-host lab starts one instance with fixed credentials.",
+    imports: [
+      "@effect/platform-node",
+      "node:crypto",
+      "node:child_process",
+      "../src/implementation/repository-routing.ts",
+      "@executor-js/app-source/node",
+      "@executor-js/sdk/core",
+      "fumadb-effect/pglite",
+    ],
+  },
   "self-host-app-host-format-setting": {
     file: "apps/hosted/self-host/test/app-host-format.test.ts",
     rule: "Self-host builds app page addresses in the format EXECUTOR_APP_UI_HOST_FORMAT names, uses nested when it is unset or empty, and refuses any other value with an error naming the variable and its values.",

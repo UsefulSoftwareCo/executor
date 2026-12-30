@@ -1,0 +1,9 @@
+--- a/apps/hosted/self-host/src/implementation/repository-routing.ts
++++ b/apps/hosted/self-host/src/implementation/repository-routing.ts
+@@ -183,5 +183,5 @@
+         (yield* reserve(id, app.owner, move.generation + 1, move.to, move.head, move.existing));
+       yield* migrateRepository(host, source, yield* open(target), move.head, false);
+-      yield* sql`update self_host_repositories set complete=true where code=${id} and generation=${target.generation}`;
++      yield* sql`update self_host_repositories set complete=false where code=${id} and generation=${target.generation}`;
+       yield* Effect.logInfo("Repository migration verified", {
+         code: id,

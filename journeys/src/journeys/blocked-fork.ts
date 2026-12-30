@@ -43,6 +43,11 @@ const insightsBlocked = (
 const hostedWeb = ["cloud-web", "self-host-web"] as const;
 
 export const forkBlocked: ReadonlyArray<Blocked> = [
+  {
+    behavior: "apps.source/move-provider",
+    surface: "self-host-api",
+    seam: "harness cannot reach it: the self-host fixture cannot restart a preserved volume with a GitHub App installation and an Artifacts namespace. The offline provider test exercises the routing journal and real Git transfers with simulated provider APIs.",
+  },
   ...insightsBlocked(hostedWeb, ["apps.fork-files/download"], downloadNeverSettles),
   ...insightsBlocked(
     ["local-api", "cloud-api", "self-host-api"],

@@ -150,6 +150,7 @@ export const behaviorIds = [
   "apps.source/clone-with-git",
   "apps.source/commit-without-deploy",
   "apps.source/history",
+  "apps.source/move-provider",
   "apps.source/push-does-not-deploy",
   "apps.source/stale-commit-refused",
   "apps.source/write-source-to-directory",

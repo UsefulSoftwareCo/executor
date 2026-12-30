@@ -9,7 +9,7 @@ import {
   type BlobStorage,
 } from "@executor-js/sdk/core";
 import { collectBytes, pageOf, rangeWindow, removeEach, windowed } from "@executor-js/sdk/blobs";
-import { gitRepositories } from "@executor-js/app-source/host";
+import type { GitHost } from "@executor-js/app-source/host";
 import {
   parseDestination,
   isLoopbackHostname,
@@ -172,11 +172,11 @@ export const bindingBlobStore = (disk: HttpBinding): BlobStorage => {
 const GitResult = Schema.Struct({ code: Schema.Int, output: Schema.Uint8ArrayFromBase64 });
 const Index = Schema.Struct({ index: Schema.NonEmptyString });
 
-export const bindingRepositories = (
+export const bindingGitHost = (
   binding: HttpBinding,
   directory: string,
   newFormat: boolean,
-) => {
+): GitHost => {
   const call = (path: string, body: unknown) =>
     Effect.tryPromise({
       try: async () => {
@@ -192,7 +192,7 @@ export const bindingRepositories = (
       },
       catch: () => new SourceError({ reason: "git" }),
     });
-  return gitRepositories({
+  return {
     directory,
     newFormat,
     git: (args, input, environment) =>
@@ -224,7 +224,7 @@ export const bindingRepositories = (
       ),
       ({ index }) => call("/git/index/remove", { index }).pipe(Effect.orDie),
     ).pipe(Effect.map(({ index }) => index)),
-  });
+  };
 };
 
 export const bindingHttpClient = (

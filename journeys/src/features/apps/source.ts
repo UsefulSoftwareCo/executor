@@ -83,6 +83,15 @@ export const feature: Feature = {
   ],
   behaviors: [
     {
+      id: "move-provider",
+      outcome: "works",
+      observed:
+        "After a self-host operator moves working source between local Git, GitHub and Cloudflare Artifacts, the same revision and history remain available for edits.",
+      proof:
+        "Read the working source and history before and after each move, then save an edit without changing the deployed version.",
+      surfaces: ["self-host-api"],
+    },
+    {
       id: "browse-files",
       outcome: "works",
       observed: "Source lists the working source files and shows a chosen file's contents.",

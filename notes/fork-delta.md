@@ -7,6 +7,12 @@ not send changes upstream. `bun run upstream:report` shows the current gap.
 
 Last reviewed: 2026-12-12, sync of upstream export `39fbe4c1b` (betas 84–89).
 
+## Self-host source repositories
+
+The fork routes working source through local Git, a GitHub App installation or Cloudflare
+Artifacts. Self-host migration 2 records per-code destinations. Preserve this ledger,
+the Git HTTPS helper and both host adapters on sync. See the [operator guide](../apps/hosted/self-host/repository-providers.md).
+
 ## Sync policy
 
 - Ordinary merges of `upstream/v2` on a `sync/v2-upstream-<date>` branch; never rebase

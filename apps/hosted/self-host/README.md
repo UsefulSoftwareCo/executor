@@ -186,6 +186,12 @@ No secret variables, external database, custom start command, or
 set `BETTER_AUTH_URL` to its exact HTTPS origin. App web pages still require
 wildcard DNS as described below.
 
+## Source repositories
+
+Local bare Git is the default. Operators can [configure GitHub App or Cloudflare
+Artifacts repositories and move existing source](repository-providers.md).
+External repositories require independent backups in addition to the volume.
+
 ## Data and updates
 
 The named `pglite-data` volume stores the database, app source, builds, app data,

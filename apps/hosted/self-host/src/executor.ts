@@ -1,4 +1,5 @@
-import { nativeRepositories, systemGit } from "@executor-js/app-source/node";
+import { configuredRepositories } from "./implementation/repository-routing.ts";
+import { nativeGitHost, systemGit } from "@executor-js/app-source/node";
 import { filesystemBlobStore, nodeSha256, workerdApps } from "@executor-js/sdk/node/workerd";
 import type { HostEgress } from "@executor-js/utils/url-policy";
 import { McpBackendExtension } from "@executor-js/hosted-server";
@@ -49,10 +50,9 @@ const acquire =
       return {
         ...host,
         blobs,
-        repositories: nativeRepositories(
-          path.resolve(directory, "repositories"),
-          systemGit,
-          appsPlatform,
+        repositories: yield* configuredRepositories(
+          nativeGitHost(path.resolve(directory, "repositories"), systemGit, appsPlatform),
+          (request) => fetch(request),
         ),
         userContent,
         userContentRequiresSize: false,

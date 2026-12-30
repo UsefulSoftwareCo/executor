@@ -19,7 +19,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## Counts
 
 - features: 82
-- behaviors: 442
+- behaviors: 443
 - features on `local-web`: 35
 - features on `cloud-web`: 61
 - features on `self-host-web`: 55
@@ -1290,6 +1290,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - reach `cli` 2 cli: `executor apps commit`
 - reach `cli` 3: Configure executor apps credential as Git's credential helper › git clone, pull and push
 - reach `cli` 3 cli: `executor apps credential`
+- behavior `move-provider` works: After a self-host operator moves working source between local Git, GitHub and Cloudflare Artifacts, the same revision and history remain available for edits.
+- behavior `move-provider` proof: Read the working source and history before and after each move, then save an edit without changing the deployed version.
+- behavior `move-provider` only on: `self-host-api`
 - behavior `browse-files` works: Source lists the working source files and shows a chosen file's contents.
 - behavior `browse-files` proof: The files match what executor apps source prints for the same app.
 - behavior `browse-files` only on: `local-web`, `cloud-web`, `self-host-web`, `cli`

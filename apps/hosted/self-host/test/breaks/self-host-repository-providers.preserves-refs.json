@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A verified copy that never becomes authoritative leaves edits in the previous repository and hides provider outages."
+}

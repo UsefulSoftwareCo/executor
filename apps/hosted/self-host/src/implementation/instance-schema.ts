@@ -1,3 +1,4 @@
+import { repositorySchema } from "./repository-routing.ts";
 import type { BetterAuthPlugin } from "better-auth";
 import { migrateProductSteps } from "@executor-js/hosted-server/migrations";
 import { SqlClient } from "effect/sql";
@@ -42,4 +43,5 @@ const backfillInstance = Effect.gen(function* () {
 
 export const migrateSelfHostInstance = migrateProductSteps("private_self_host_migrations", {
   "1_instance_owner": backfillInstance,
+  "2_repository_providers": repositorySchema,
 });
