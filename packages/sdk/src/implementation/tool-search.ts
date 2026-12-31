@@ -17,7 +17,12 @@ import type { ToolListing } from "./listings.ts";
 import { restoreTool, shareListing, type StoredTool } from "./listing-json.ts";
 import type { InvocationSnapshot } from "./tools.ts";
 import { scopedSelection } from "./selection.ts";
-import type { RankedTarget, SearchToolRow, ToolSearchStore } from "./tool-search-store.ts";
+import type {
+  OutlinedInput,
+  RankedTarget,
+  SearchToolRow,
+  ToolSearchStore,
+} from "./tool-search-store.ts";
 
 export const words = (text: string): Array<string> =>
   text
@@ -178,6 +183,13 @@ export const makeToolSearch = (options: {
       }
       return { tools: derived, definitions: stored.definitions };
     });
+  const outlinedInput = ({ properties, required }: OutlinedInput) => ({
+    type: "object",
+    ...(required === null ? {} : { required }),
+    ...(properties === null
+      ? {}
+      : { properties: Object.fromEntries(properties.map((key) => [key, true])) }),
+  });
   const outlined = (
     named: ToolSearchInput["targets"],
     targets: ReadonlyArray<RankedTarget>,
@@ -189,7 +201,7 @@ export const makeToolSearch = (options: {
         const app = named[listed.target]?.app;
         return app === undefined
           ? []
-          : listed.tools.map(({ name, readOnly, properties, required }): ToolSearchItem => ({
+          : listed.tools.map(({ name, readOnly, accountInput, ...input }): ToolSearchItem => ({
               target: listed.target,
               also: [],
               tool: {
@@ -198,13 +210,22 @@ export const makeToolSearch = (options: {
                 name,
                 description: "",
                 ...(readOnly ? { readOnly } : {}),
-                inputSchema: {
-                  type: "object",
-                  ...(required === null ? {} : { required }),
-                  ...(properties === null
-                    ? {}
-                    : { properties: Object.fromEntries(properties.map((key) => [key, true])) }),
-                },
+                inputSchema:
+                  accountInput === null
+                    ? outlinedInput(input)
+                    : {
+                        ...outlinedInput(input),
+                        anyOf: [
+                          {
+                            type: "object",
+                            properties: {
+                              accountId: { type: "string" },
+                              input: outlinedInput(accountInput),
+                            },
+                            required: ["accountId", "input"],
+                          },
+                        ],
+                      },
               },
             }));
       });
@@ -219,6 +240,16 @@ export const makeToolSearch = (options: {
         unlisted,
       };
     });
+  const present = (named: ToolSearchInput["targets"], targets: ReadonlyArray<RankedTarget>) =>
+    Effect.map(
+      outlined(named, targets, { tools: 1, described: 0 }),
+      ({ items, missing }): ToolSearchPage => ({
+        items: [],
+        remaining: 0,
+        missing,
+        lists: items.map(({ target }) => target),
+      }),
+    );
   return {
     listing: (state: InvocationSnapshot, listing: ToolSearchListing) =>
       Effect.flatMap(stateTarget(state), (target) => store.listing(listing, target)),
@@ -269,6 +300,7 @@ export const makeToolSearch = (options: {
               }),
             ),
         );
+        if (input.presence === true) return yield* present(input.targets, targets);
         if (input.outline !== undefined)
           return yield* outlined(input.targets, targets, input.outline);
         const ranked = yield* store.page({

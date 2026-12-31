@@ -4,6 +4,7 @@ export {
   type McpSourceAccess,
   type McpSourceOptions,
 } from "./implementation/mcp.ts";
+export { generateLocalCommandSource } from "./implementation/local-command.ts";
 export { graphqlAppSource, openapiAppSource } from "./implementation/protocol-apps.ts";
 export type {
   CredentialPlacement,

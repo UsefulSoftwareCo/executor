@@ -7,6 +7,7 @@ import type {
   AccountId,
   App,
   AppId,
+  OAuthRefusedRenewal,
   VersionId,
   Provider,
   ProviderDefinition,
@@ -43,7 +44,8 @@ export type AccountSummary = Account & {
   readonly browser?: boolean;
   readonly signIn?:
     | { readonly state: "saved"; readonly reconnectAt: Date | null }
-    | { readonly state: "reconnect" | "unavailable" };
+    | { readonly state: "reconnect"; readonly reason?: OAuthRefusedRenewal }
+    | { readonly state: "unavailable" };
   readonly health?: AccountHealth;
 };
 export interface AccountDetail {
@@ -168,6 +170,12 @@ export const accountSignInWarning = (account: AccountSummary, now = Date.now()) 
     : accountNeedsSignIn(account, now)
       ? ("reconnect" as const)
       : undefined;
+export const refusedSignInNote = (account: AccountSummary) =>
+  account.signIn?.state !== "reconnect" || account.signIn.reason === undefined
+    ? undefined
+    : account.signIn.reason === "client_rejected"
+      ? "The service no longer accepts this account’s OAuth client. Reconnect to set it up again; if someone entered their own client ID, check it at the service first."
+      : "The address this app uses to renew access no longer exists. Ask someone who can edit the app to check its sign-in settings.";
 export type AccountAppStatus =
   | { readonly kind: "sign-in"; readonly state: "reconnect" | "unavailable" }
   | { readonly kind: "check"; readonly health: AccountAppHealth }

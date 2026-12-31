@@ -32,6 +32,7 @@ import { appRuntime } from "../../../../packages/sdk/src/implementation/app-runt
 import { memoryBlobStore } from "../../../../packages/sdk/src/implementation/memory-blobs.ts";
 import { hostedAppsHostAccountRules } from "../src/apps-host-accounts.ts";
 import { migrateGroups } from "../src/implementation/group-schema.ts";
+import { migrateOrganizationRemovals } from "../src/implementation/organization-removal-schema.ts";
 import { migrateResourceAccess } from "../src/implementation/resource-schema.ts";
 
 const organization = "org_lab";
@@ -120,6 +121,7 @@ const makeOrganization = Effect.gen(function* () {
     role text not null, "createdAt" timestamptz not null default now())`;
   yield* migrateGroups;
   yield* migrateResourceAccess;
+  yield* migrateOrganizationRemovals;
   yield* sql`insert into "user" values (${ana}), (${ben})`;
   yield* sql`insert into organization values (${organization}, 'lab')`;
   const join = (person: Person) =>
@@ -230,6 +232,7 @@ const makeOrganization = Effect.gen(function* () {
       accountsUrl: (id: string) => Effect.succeed(`https://executor.test/apps/${id}`),
       members,
       mayUse: rules.mayUse,
+      mayStart: rules.mayStart,
     };
     const answer = accountCapabilitiesAnswer(options);
     const ask = <Value>(path: string, body: unknown): Effect.Effect<Answer<Value>> =>

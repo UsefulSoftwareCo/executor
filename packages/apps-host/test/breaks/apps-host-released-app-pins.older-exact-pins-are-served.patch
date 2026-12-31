@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/worker/framework-pins.ts b/packages/apps-host/src/worker/framework-pins.ts
+--- a/packages/apps-host/src/worker/framework-pins.ts
++++ b/packages/apps-host/src/worker/framework-pins.ts
+@@ -32,7 +32,7 @@
+     typeof asked !== "string" ||
+     typeof version !== "string" ||
+     satisfies(version, asked) ||
+-    olderPin(version, asked) !== undefined
++    false
+   );
+ };
+ 

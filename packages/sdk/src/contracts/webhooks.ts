@@ -271,9 +271,13 @@ export interface WebhookSourceDispatcher {
   /**
    * Reconcile up to `limit` webhook sources: saved intent first, then due retries. Succeeds with
    * `true` when the batch was full of saved intent, so more may be waiting and the host should run
-   * another pass now instead of at its next wake.
+   * another pass now instead of at its next wake. A source whose owner is `suspended` is left as it
+   * is and tried again later.
    */
-  readonly tick: (limit: number) => Effect.Effect<boolean, StorageError>;
+  readonly tick: (
+    limit: number,
+    suspended?: (owner: OwnerId) => Effect.Effect<boolean, StorageError>,
+  ) => Effect.Effect<boolean, StorageError>;
   /** The earliest browser work due, a Watcher renewal or an erasure retry; null when there is none. */
   readonly nextWake: Effect.Effect<Date | null, StorageError>;
 }

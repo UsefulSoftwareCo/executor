@@ -1,13 +1,13 @@
 {
   "api": {
-    "bytes": 5475482,
-    "staticBytes": 3985288,
-    "why": "Signed packages: redirect-checked DID fetches, organization liveness and purge, owner-serialized package writes, app-bound publishing and private bundle URLs. Since the last record: about 48.5 KB from changes already on main, and 2.7 KB for renewing sign-ins through the relay"
+    "bytes": 5451134,
+    "staticBytes": 3959964,
+    "why": "One-label app addresses add about 2 KB; the other 50 KB came with earlier merges that each stayed within the allowance"
   },
   "api-apps": {
-    "bytes": 5870098,
-    "staticBytes": 4376334,
-    "why": "Changes already on v2 since the last record, together with browser profiles, their Watchers and direct requests to a site"
+    "bytes": 5808422,
+    "staticBytes": 4316293,
+    "why": "About 49.8 KB from changes merged since the last record, 2.2 KB for naming each skill a deploy leaves out, then 4.8 KB so that a failed build names the apps version its code needs"
   },
   "app-cards": {
     "bytes": 713080,
@@ -15,24 +15,24 @@
     "why": "Draws the preview card image for a public app page"
   },
   "app-data": {
-    "bytes": 725582,
-    "staticBytes": 725582,
-    "why": "Several changes since sizes were first recorded added 49,676 bytes between them, just inside the 50,000 allowance; sending large answers at one byte per character adds the last 513, and lets them use half the memory and fit Cloudflare's message limit."
+    "bytes": 644275,
+    "staticBytes": 644275,
+    "why": "Smaller than before: error reporting reads the current organization from a module of its own, so this Worker no longer bundles the organization, catalog and sign-in contracts"
   },
   "app-pages": {
-    "bytes": 2462958,
-    "staticBytes": 2231422,
-    "why": "About 49.8 KB from changes merged since the last record, then 0.6 KB for checking who may see a page of workflow runs together, which takes 6 database statements for a page of 100 instead of about 300"
+    "bytes": 2512650,
+    "staticBytes": 2282069,
+    "why": "About 45.6 KB from changes merged since the last record, then 5.1 KB for pausing renewals a service keeps refusing and the texts that say who can fix it"
   },
   "app-pages-apps": {
-    "bytes": 2464962,
-    "staticBytes": 2233265,
-    "why": "About 49.8 KB from changes merged since the last record, then 0.6 KB for checking who may see a page of workflow runs together, which takes 6 database statements for a page of 100 instead of about 300"
+    "bytes": 2514649,
+    "staticBytes": 2283912,
+    "why": "About 45.6 KB from changes merged since the last record, then 5.1 KB for pausing renewals a service keeps refusing and the texts that say who can fix it"
   },
   "authoring": {
-    "bytes": 967261,
-    "staticBytes": 967261,
-    "why": "About 42.3 KB from changes already on v2 since the last record, then 36.4 KB for browser apps: the types authors compile against and the website-to-app guide agents read"
+    "bytes": 474098,
+    "staticBytes": 474098,
+    "why": "Its texts are carried compressed, less than half the bytes, and unpacked once when they are first read"
   },
   "compiler": {
     "bytes": 1578832,
@@ -40,9 +40,9 @@
     "why": "Size when sizes began to be recorded in the repository; no growth allowed since."
   },
   "dashboard": {
-    "bytes": 3918987,
-    "staticBytes": 420680,
-    "why": "Effect 4.1.4 to 4.2.1: the Effect modules the dashboard bundles grew with the release, as they did in every Worker; the dashboard is the one past 50 KB, and taking the upgrade is worth about 2 ms of its cold start."
+    "bytes": 3972566,
+    "staticBytes": 421362,
+    "why": "About 35.5 KB from changes merged since the last record, then 18.1 KB for the live browser page and browser accounts, which load only when someone opens them"
   },
   "edge": {
     "bytes": 257893,
@@ -60,13 +60,13 @@
     "why": "Effect 4.1.4 to 4.2.1: the Effect modules the marketing Worker bundles grew with the release, as they did in every Worker; it is 50,087 bytes past its record, and taking the upgrade is worth about 2 ms of its cold start."
   },
   "mcp-server": {
-    "bytes": 2574511,
-    "staticBytes": 2455062,
-    "why": "About 47.2 KB from changes merged since the last record, then 4.4 KB for reading an organization's apps together in skills/list, which sends about a sixth of the statements for eleven apps"
+    "bytes": 2626232,
+    "staticBytes": 2508224,
+    "why": "About 46.6 KB from changes merged since the last record, then 5.1 KB for pausing renewals a service keeps refusing and the texts that say who can fix it"
   },
   "mcp-server-apps": {
-    "bytes": 2834851,
-    "staticBytes": 2696776,
-    "why": "About 48.3 KB from changes merged since the last record, then 2.8 KB for reading ahead in an All tools list, which answers a list over 20 apps in about a quarter of the time"
+    "bytes": 2885994,
+    "staticBytes": 2749359,
+    "why": "About 49.2 KB from changes merged since the last record, then 3.4 KB for comparing a deploy with the version it replaces and the saved source, so its answer can say which changes it leaves out"
   }
 }

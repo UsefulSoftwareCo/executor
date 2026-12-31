@@ -35,6 +35,7 @@ import {
   Schema,
   type SchemaIssue,
   Scope,
+  Semaphore,
   Stream,
 } from "effect";
 import { McpClient, McpProtocol, McpSchema } from "effect/ai";
@@ -1696,6 +1697,12 @@ const remoteClient = <R>(
 };
 
 /**
+ * How many of a remote's skills are read at once when listing them. Together they still send at
+ * most `RemoteSkills.FILES_AT_ONCE` reads at a time, as one skill alone does.
+ */
+const SKILLS_AT_ONCE = 4;
+
+/**
  * A part of the app's MCP server that proxies a remote MCP server, read on each
  * request as the caller. It forwards tools, resources, prompts and completions.
  *
@@ -2786,8 +2793,12 @@ export const proxy = <R = never>(
     });
   const namespace = RemoteSkills.namespaceOf(prefix);
   const unnamed = namespace === "";
-  const served = (client: McpClient.McpClient, skill: McpSchema.Skill) =>
-    Effect.flatMap(RemoteSkills.servedSkill(client, namespace, skill), (answer) =>
+  const served = (
+    client: McpClient.McpClient,
+    skill: McpSchema.Skill,
+    reads: Semaphore.Semaphore,
+  ) =>
+    Effect.flatMap(RemoteSkills.servedSkill(client, namespace, skill, reads), (answer) =>
       "files" in answer
         ? Effect.succeed(answer)
         : Effect.as(
@@ -2813,7 +2824,13 @@ export const proxy = <R = never>(
             ),
         })
         .pipe(
-          Effect.flatMap((skills) => Effect.forEach(skills, (skill) => served(client, skill))),
+          Effect.flatMap((skills) =>
+            Effect.flatMap(Semaphore.make(RemoteSkills.FILES_AT_ONCE), (reads) =>
+              Effect.forEach(skills, (skill) => served(client, skill, reads), {
+                concurrency: SKILLS_AT_ONCE,
+              }),
+            ),
+          ),
           Effect.map((skills) => skills.filter(Predicate.isNotUndefined)),
         ),
     () => Effect.succeed([]),
@@ -2843,7 +2860,7 @@ export const proxy = <R = never>(
               !RemoteSkills.holds(got, RemoteSkills.remoteFileUri(got.uri, servedAt, uri))
             )
               continue;
-            return yield* served(client, got);
+            return yield* served(client, got, yield* Semaphore.make(RemoteSkills.FILES_AT_ONCE));
           }
           return undefined;
         }),

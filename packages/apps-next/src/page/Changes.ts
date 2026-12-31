@@ -8,13 +8,18 @@
  * the whole app.
  *
  * After a reconnect the page may have missed a change, so it refreshes then
- * too. When a new version of the app takes traffic, the page reloads.
+ * too. When a new version of the app takes traffic, or the person's sign-in
+ * ended, the page reloads as soon as nothing they typed would be lost.
  */
 import { Cause, Context, Effect, Layer, Queue, Stream } from "effect";
+import { HttpClient } from "effect/http";
 import { Atom, Reactivity } from "effect/reactivity";
 import { PageRequestFailed } from "./errors.ts";
-import { PageOrigin } from "./http.ts";
-import { CHANGE_EVENT, CHANGES_PATH, DEPLOYED_EVENT } from "./paths.ts";
+import { pageHttpClient, PageOrigin } from "./http.ts";
+import { CHANGE_EVENT, CHANGES_PATH, DEPLOYED_EVENT, SESSION_PATH } from "./paths.ts";
+import { OnDeployed } from "./reload.ts";
+
+export { OnDeployed } from "./reload.ts";
 
 /** The reactivity key every query from `client(Api)` carries. Invalidate it to refresh everything on screen. */
 export const dataKey = "apps/page/data" as const;
@@ -40,11 +45,6 @@ export const EventSourceImpl = Context.Reference<EventSourceConstructor | undefi
     defaultValue: () => (globalThis as { EventSource?: EventSourceConstructor }).EventSource,
   },
 );
-
-/** What the page does when a new version takes traffic: reload. Set it only in tests. */
-export const OnDeployed = Context.Reference<Effect.Effect<void>>("apps/page/OnDeployed", {
-  defaultValue: () => Effect.sync(() => globalThis.location?.reload()),
-});
 
 const CLOSED = 2;
 
@@ -92,25 +92,35 @@ export const events: Stream.Stream<ChangeEvent, PageRequestFailed> = Stream.call
   }),
 );
 
+/** {@link pageHttpClient} starts the page again when this is refused because the sign-in ended. */
+const askSession = HttpClient.HttpClient.pipe(
+  Effect.flatMap((client) => client.get(SESSION_PATH)),
+  Effect.ignore,
+);
+
 /**
  * Follows {@link events} for as long as it is in use: invalidates
  * {@link dataKey} on a change or a reconnect, and runs {@link OnDeployed} on a
- * deploy. A page that cannot follow changes still works; it just does not
- * refresh by itself, so a failure is logged, not raised.
+ * deploy. When Executor closed the stream because the sign-in ended, the page
+ * starts again too. A page that cannot follow changes still works; it just does
+ * not refresh by itself, so any other failure is logged, not raised.
  */
-export const follow: Effect.Effect<void, never, Reactivity.Reactivity> = events.pipe(
-  Stream.runForEach((event) =>
-    event._tag === "Deployed"
-      ? Effect.gen(function* () {
-          const onDeployed = yield* OnDeployed;
-          yield* onDeployed;
-        })
-      : Reactivity.invalidate([dataKey]),
-  ),
-  Effect.catch((error) =>
-    Effect.logWarning("apps/page: not following data changes", error.message),
-  ),
-);
+export const follow: Effect.Effect<void, never, Reactivity.Reactivity> = Effect.gen(function* () {
+  const onDeployed = yield* OnDeployed;
+  yield* events.pipe(
+    Stream.runForEach((event): Effect.Effect<void, never, Reactivity.Reactivity> =>
+      event._tag === "Deployed"
+        ? Effect.asVoid(Effect.forkDetach(onDeployed))
+        : Reactivity.invalidate([dataKey]),
+    ),
+    Effect.catch((error) =>
+      Effect.andThen(
+        askSession,
+        Effect.logWarning("apps/page: not following data changes", error.message),
+      ),
+    ),
+  );
+}).pipe(Effect.scoped, Effect.provide(pageHttpClient));
 
 /** {@link follow} in the background, for as long as the layer is in use. */
 export const layer: Layer.Layer<never, never, Reactivity.Reactivity> = Layer.effectDiscard(

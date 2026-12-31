@@ -8,6 +8,7 @@ BETTER_AUTH_URL  read through Effect Config
 DO_NOT_TRACK  read through Effect Config
 EXECUTOR_ANALYTICS_SECRET  read through Effect Config
 EXECUTOR_APPS_ALLOW_PRIVATE_FETCH  read through Effect Config
+EXECUTOR_APPS_ALLOW_PRIVATE_ORIGINS  read through Effect Config
 EXECUTOR_APPS_PLATFORM  read through Effect Config
 EXECUTOR_APP_UI_BASE_URL  read through Effect Config
 EXECUTOR_APP_WORKERS  read through Effect Config

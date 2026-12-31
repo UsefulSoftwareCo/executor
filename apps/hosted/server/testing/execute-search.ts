@@ -14,6 +14,7 @@ import {
   type Executor,
 } from "@executor-js/sdk/core";
 import { ProviderError } from "apps/contracts";
+import { HostToolNotFound } from "../../../../packages/apps/src/contracts/protocols/current.ts";
 import { Context, Deferred, Effect, Fiber, Layer, Redacted, Schema, Scope, Tracer } from "effect";
 import { Digest, SecureRandom } from "effect/crypto";
 import { HttpEffect, HttpServer, type HttpServerRequest } from "effect/http";
@@ -41,6 +42,7 @@ import { migrateGroups } from "../src/implementation/group-schema.ts";
 import { dispatchHostedMcp, makeHostedMcp } from "../src/implementation/mcp-http.ts";
 import { migratePersonalAccounts } from "../src/implementation/personal-account-schema.ts";
 import { hostedResourceLifecycle } from "../src/implementation/resource-lifecycle.ts";
+import { migrateOrganizationRemovals } from "../src/implementation/organization-removal-schema.ts";
 import { migrateResourceAccess } from "../src/implementation/resource-schema.ts";
 import { migrateToolCallLog } from "../src/implementation/tool-call-log-migration.ts";
 
@@ -58,18 +60,45 @@ const findTool = {
 
 const needsLinkedAccount = (index: number) => index % 2 === 1;
 
-const access = Schema.decodeUnknownSync(McpAccess)({
-  userId: "ada",
-  clientId: "client",
-  access: { organization: "org_here", owner, role: "member" },
-  grant: {
-    id: "grant",
-    target: { kind: "mcp", mode: "model", toolMode: "legacy" },
-    policy: { kind: "all" },
-  },
-});
+export interface Connection {
+  readonly apps: ReadonlyArray<number>;
+  readonly accounts: "all" | "none";
+  readonly tools?: ReadonlyArray<string>;
+}
 
-export const executeSearchHost = (apps: number) =>
+const access = (allowed: Connection | undefined) =>
+  Schema.decodeUnknownSync(McpAccess)({
+    userId: "ada",
+    clientId: "client",
+    access: { organization: "org_here", owner, role: "member" },
+    grant: {
+      id: "grant",
+      target: { kind: "mcp", mode: "model", toolMode: "legacy" },
+      policy:
+        allowed === undefined
+          ? { kind: "all" }
+          : {
+              kind: "tools",
+              approval: "client",
+              apps: allowed.apps.map((index) => ({
+                app: appId(index),
+                tools:
+                  allowed.tools === undefined
+                    ? { kind: "all" }
+                    : { kind: "selected", names: allowed.tools },
+                ...(allowed.accounts === "all" ? {} : { targets: [{ kind: "app" }] }),
+              })),
+            },
+    },
+  });
+
+export interface UnlinkedApp {
+  readonly name: string;
+  readonly requirement: string;
+  readonly listsTools: boolean;
+}
+
+export const executeSearchHost = (apps: number, unlinked: ReadonlyArray<UnlinkedApp> = []) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const storage = yield* makeExecutorStorage({ provider: "postgresql" });
@@ -85,6 +114,7 @@ export const executeSearchHost = (apps: number) =>
     yield* sql`create table apikey (id text primary key, name text)`;
     yield* migrateGroups;
     yield* migrateResourceAccess;
+    yield* migrateOrganizationRemovals;
     yield* migrateAppAccountLinks;
     yield* migrateToolCallLog;
     yield* migratePersonalAccounts;
@@ -100,23 +130,36 @@ export const executeSearchHost = (apps: number) =>
     yield* sql`insert into hosted_account_access
       (account_id, organization_id, kind, personal_user_id)
       values (${account}, 'org_here', 'personal', 'ada')`;
-    for (const index of Array.from({ length: apps }).keys()) {
+    const unlinkedAt = (index: number) => unlinked[index - apps];
+    for (const index of Array.from({ length: apps + unlinked.length }).keys()) {
+      const optional = unlinkedAt(index);
+      const name = optional?.name ?? `notes ${index}`;
       const version = VersionId.make(`dpl_${index}`);
       const requirements = {
-        accounts: needsLinkedAccount(index)
-          ? { mine: { scope: "user", provider: "prv_any", definition, cardinality: "one" } }
-          : {},
+        accounts:
+          optional !== undefined
+            ? {
+                [optional.requirement]: {
+                  scope: "user",
+                  provider: "prv_any",
+                  definition,
+                  cardinality: "many",
+                },
+              }
+            : needsLinkedAccount(index)
+              ? { mine: { scope: "user", provider: "prv_any", definition, cardinality: "one" } }
+              : {},
       };
       yield* sql`insert into executor_deployments
         (id, code, owner, build, requirements, created_at, file_count)
         values (${version}, ${`code_${index}`}, ${owner}, 'bld_any',
           ${JSON.stringify(requirements)}::json, now(), 1)`;
       yield* sql`insert into executor_apps (id, code, owner, name, slug, active_deployment, created_at)
-        values (${appId(index)}, ${`code_${index}`}, ${owner}, ${`notes ${index}`},
-          ${`notes-${index}`}, ${version}, now())`;
+        values (${appId(index)}, ${`code_${index}`}, ${owner}, ${name},
+          ${name.replaceAll(" ", "-")}, ${version}, now())`;
       yield* sql`insert into hosted_app_access (id, organization_id, creator_id, audience)
         values (${appId(index)}, 'org_here', 'ben', 'everyone')`;
-      if (needsLinkedAccount(index))
+      if (optional === undefined && needsLinkedAccount(index))
         yield* sql`insert into hosted_app_account_links (app, requirement, subject, account, linked_by)
           values (${appId(index)}, 'mine', 'ada', ${account}, 'ada')`;
     }
@@ -133,6 +176,9 @@ export const executeSearchHost = (apps: number) =>
     };
     const sharedRead = { fails: false, afterwards: Effect.void as Effect.Effect<unknown, unknown> };
     const called: Array<string> = [];
+    const withoutTools = new Set<string>(
+      unlinked.flatMap(({ listsTools }, index) => (listsTools ? [] : [appId(apps + index)])),
+    );
     const watched = (hooks: ResourceLifecycle): ResourceLifecycle => ({
       ...hooks,
       appsResolving: (owner, apps) =>
@@ -142,6 +188,12 @@ export const executeSearchHost = (apps: number) =>
             : Effect.tap(hooks.appsResolving(owner, apps), Effect.orDie(sharedRead.afterwards)),
         ),
     });
+    const askService = (app: string) =>
+      Effect.gen(function* () {
+        if (service.watched !== app) return;
+        service.asked += 1;
+        if (service.answers !== undefined) yield* Deferred.await(service.answers);
+      });
     const buildSdk = Effect.gen(function* () {
       const lifecycle = yield* hostedResourceLifecycle;
       const executor: Executor = yield* createExecutor({
@@ -157,10 +209,7 @@ export const executeSearchHost = (apps: number) =>
         runtime: runtimeAdapter({
           inspect: ({ app }: { readonly app: string }) =>
             Effect.gen(function* () {
-              if (service.watched === app) {
-                service.asked += 1;
-                if (service.answers !== undefined) yield* Deferred.await(service.answers);
-              }
+              yield* askService(app);
               if (service.refusesSignIn.has(app))
                 return yield* new ProviderError({ reason: "unauthorized", status: 401 });
               return service.down.has(app)
@@ -170,13 +219,18 @@ export const executeSearchHost = (apps: number) =>
                     phase: "discover",
                     upstream: { code: 503, message: "Down for maintenance" },
                   })
-                : { tools: [findTool], routers: [] };
+                : {
+                    tools: withoutTools.has(app) ? [] : [findTool],
+                    routers: [],
+                  };
             }),
           call: ({ app }: { readonly app: string }) =>
-            Effect.sync(() => {
-              called.push(app);
-              return "found";
-            }),
+            withoutTools.has(app)
+              ? Effect.fail(new HostToolNotFound())
+              : Effect.map(askService(app), () => {
+                  called.push(app);
+                  return "found";
+                }),
         } as never),
         hooks: watched(lifecycle.hooks),
         cache: { memory },
@@ -243,8 +297,13 @@ export const executeSearchHost = (apps: number) =>
       Context.add(McpBackendExtension, extension),
     );
 
-    const call = (name: "search" | "execute" | "describe" | "call", input: object) =>
+    const call = (
+      name: "search" | "execute" | "describe" | "call",
+      input: object,
+      allowed?: Connection,
+    ) =>
       Effect.gen(function* () {
+        const caller = access(allowed);
         const handler = yield* makeHostedMcp(true).pipe(Effect.provide(HttpServer.layerServices));
         const spans: Array<Tracer.Span> = [];
         let session: string | undefined;
@@ -254,12 +313,12 @@ export const executeSearchHost = (apps: number) =>
               never,
               HttpServerRequest.HttpServerRequest | Scope.Scope
             >(yield* Effect.context<never>())(
-              dispatchHostedMcp(access, { mode: "model" }, handler.http, true).pipe(
+              dispatchHostedMcp(caller, { mode: "model" }, handler.http, true).pipe(
                 Effect.provideContext(hosted),
                 Effect.provideService(CurrentUserId, "ada"),
                 Effect.provideService(McpAuthentication, {
                   origin,
-                  authenticate: () => Effect.succeed(access),
+                  authenticate: () => Effect.succeed(caller),
                 } as never),
               ),
             );

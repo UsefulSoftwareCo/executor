@@ -4,7 +4,7 @@ import { AppProviderFailed, mayHaveWritten } from "../contracts/tools.ts";
 import { CurrentActor, type ResourceLifecycle } from "../contracts/executor.ts";
 import type { WorkflowHostControls } from "apps/contracts";
 import { CompleteWebhookSetup, WebhookSetupView } from "../contracts/webhook-setup.ts";
-import { Clock, Effect, Exit, Predicate, Redacted, Result, Schema } from "effect";
+import { Context, Clock, Effect, Exit, Predicate, Redacted, Result, Schema } from "effect";
 import type { HostCrypto } from "./host-crypto.ts";
 import {
   ManualWebhookDescriptor,
@@ -27,6 +27,7 @@ import {
 } from "../contracts/webhooks.ts";
 import {
   AppId,
+  OwnerId,
   WebhookId,
   StorageError,
   RequestInvalid,
@@ -42,7 +43,12 @@ import { snapshot, resolve, resolveRemoval, type InvocationSnapshot } from "./to
 import { storedAccount } from "./accounts.ts";
 import { lockApp, storedApp, storedVersion } from "./stored-apps.ts";
 import { backgroundAccounts } from "./background-accounts.ts";
-import { setupCompleted } from "./webhook-sources.ts";
+import {
+  neverSuspended,
+  setupCompleted,
+  suspendedRetryMs,
+  type Suspended,
+} from "./webhook-sources.ts";
 import { accountAuthority } from "./selection.ts";
 import type { Declarations } from "./declarations.ts";
 import { ownsDatabase } from "../contracts/apps.ts";
@@ -63,6 +69,10 @@ const deliveryRefusals = {
   OAuthRenewalFailed: "oauth-renewal-failed",
   AppProviderFailed: undefined,
 } as const;
+export const DeliveryNotReceived = Context.Reference<() => void>(
+  "@executor-js/sdk/DeliveryNotReceived",
+  { defaultValue: () => () => undefined },
+);
 const handlerErrors = {
   OpenapiResponseError: true,
   WorkflowFailure: true,
@@ -417,6 +427,11 @@ export const makeWebhooks = (
         command,
       })
       .pipe(
+        Effect.tapError((error) =>
+          Schema.is(RuntimeProtocolFailed)(error) && error.notSent === true
+            ? Effect.map(DeliveryNotReceived, (notReceived) => notReceived())
+            : Effect.void,
+        ),
         Effect.tapError((error) =>
           command.operation === "webhook-handle"
             ? refused(Schema.is(ProviderError)(error) ? "provider" : "handler", {
@@ -1004,33 +1019,43 @@ export const makeWebhooks = (
         limit: 1,
       }),
     ).pipe(Effect.map((rows) => rows[0]?.leaseUntil ?? null)),
-    renewWatchers: Effect.gen(function* () {
-      const time = new Date(yield* Clock.currentTimeMillis);
-      const due = yield* query(() =>
-        db.findMany("webhooks", {
-          select: ["id", "app"],
-          where: (b) =>
-            b.and(
-              b("status", "=", "active"),
-              b("leaseUntil", ">", new Date(0)),
-              b("leaseUntil", "<=", time),
-            ),
-          orderBy: ["leaseUntil", "asc"],
-          limit: 64,
-        }),
-      );
-      yield* Effect.forEach(
-        due,
-        (row) =>
-          reconcile(
-            { app: AppId.make(row.app), subscription: WebhookId.make(row.id) },
-            false,
-            undefined,
-            true,
-          ).pipe(Effect.catch(() => Effect.logWarning("Browser watcher renewal failed"))),
-        { concurrency: 8, discard: true },
-      );
-    }),
+    renewWatchers: (suspended: Suspended = neverSuspended) =>
+      Effect.gen(function* () {
+        const time = new Date(yield* Clock.currentTimeMillis);
+        const due = yield* query(() =>
+          db.findMany("webhooks", {
+            select: ["id", "app", "owner", "leaseUntil"],
+            where: (b) =>
+              b.and(
+                b("status", "=", "active"),
+                b("leaseUntil", ">", new Date(0)),
+                b("leaseUntil", "<=", time),
+              ),
+            orderBy: ["leaseUntil", "asc"],
+            limit: 64,
+          }),
+        );
+        yield* Effect.forEach(
+          due,
+          (row) =>
+            Effect.gen(function* () {
+              if (yield* suspended(OwnerId.make(row.owner)))
+                return yield* query(() =>
+                  db.updateMany("webhooks", {
+                    where: (b) => b.and(b("id", "=", row.id), b("leaseUntil", "=", row.leaseUntil)),
+                    set: { leaseUntil: new Date(time.getTime() + suspendedRetryMs) },
+                  }),
+                );
+              yield* reconcile(
+                { app: AppId.make(row.app), subscription: WebhookId.make(row.id) },
+                false,
+                undefined,
+                true,
+              );
+            }).pipe(Effect.catch(() => Effect.logWarning("Browser watcher renewal failed"))),
+          { concurrency: 8, discard: true },
+        );
+      }),
     managedUnlessStopped: (source: { readonly app: AppId; readonly account: AccountId }) =>
       query(() =>
         db.findMany("webhooks", {

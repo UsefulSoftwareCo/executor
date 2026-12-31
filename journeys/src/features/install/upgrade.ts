@@ -51,5 +51,32 @@ export const feature: Feature = {
       observed: "When a command fails and a newer CLI release exists, the error says so.",
       proof: "The failure output includes the newer version to upgrade to.",
     },
+    {
+      id: "executor-1-setup-stays",
+      outcome: "works",
+      observed:
+        "With a stable executor from npm, a computer set up only with Executor 1 keeps running Executor 1 and says how to move. One that has neither runs Executor 2. One that has used both and has no saved choice runs Executor 2 and says at every start how to use either, until executor --v1 or --v2 is run.",
+      proof: "executor --version prints the Executor 1 version, and the message is on stderr only.",
+    },
+    {
+      id: "executor-major-chosen",
+      outcome: "works",
+      observed:
+        "executor --v2 or --v1 switches the computer for good, and EXECUTOR_MAJOR switches one run.",
+      proof: "The next plain executor command runs the version the flag chose.",
+    },
+    {
+      id: "beta-stays-on-executor-2",
+      outcome: "works",
+      observed: "A beta executor from npm runs Executor 2 even beside an Executor 1 setup.",
+      proof: "executor --version prints the beta version, and nothing is recorded.",
+    },
+    {
+      id: "executor-1-unavailable",
+      outcome: "fails",
+      observed:
+        "When Executor 1 cannot be downloaded or its archive is not the released one, the command stops and says that the setup is unchanged.",
+      proof: "The Executor 1 files are as before, and the next try can succeed.",
+    },
   ],
 };

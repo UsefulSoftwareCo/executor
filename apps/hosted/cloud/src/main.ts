@@ -10,6 +10,9 @@ import { previewActivity } from "./infrastructure/preview-activity.ts";
 import { previewLifetime } from "./infrastructure/test-stage-expiry.ts";
 import { issuerAuthorizationPath, issuerBackChannelPaths } from "./contracts/issuer-endpoints.ts";
 import { ExecutorCloudApi, executorCloudApiDocument } from "./contracts/api.ts";
+import { requestBodyLimits, withRequestBodyLimit } from "@executor-js/utils/request-body";
+import { raisedBodyLimits } from "./contracts/endpoint-body-limits.ts";
+import { withRaisedBodyLimit } from "./implementation/request-body.ts";
 import { hostedAppUi, appAddresses } from "@executor-js/hosted-server/app-ui";
 import { cloudAppUiBase } from "./contracts/app-ui.ts";
 import { cloudAppDomains } from "./infrastructure/app-domains.ts";
@@ -32,6 +35,7 @@ import {
 import {
   HostedExecutor,
   lazyHostedApiDocument,
+  eraseRemovedApps,
   pruneToolCallLog,
 } from "@executor-js/hosted-server";
 import { BillingMeter } from "./contracts/billing-meter.ts";
@@ -88,6 +92,7 @@ import {
   selfBinding,
   type BackgroundJob,
 } from "./infrastructure/background-jobs.ts";
+import { cloudLateDeliveries } from "./infrastructure/late-deliveries.ts";
 import { handledJob, jobCompleted, jobFailed } from "./contracts/job-outcome.ts";
 import { cloudEgress } from "./infrastructure/executor.ts";
 import { servedRequest } from "./infrastructure/served-request.ts";
@@ -319,7 +324,7 @@ export const apiRuntime = Effect.suspend(() =>
       documentation: new URL("/docs/", auth.hosts.site).href,
     });
     const appUi = hostedAppUi(
-      appAddresses(auth.origin, yield* cloudAppUiBase.pipe(Effect.orDie)),
+      appAddresses(auth.origin, yield* cloudAppUiBase.pipe(Effect.orDie), { flat: true }),
       appDomains.status,
       undefined,
       yield* browserSettings,
@@ -339,7 +344,6 @@ export const apiRuntime = Effect.suspend(() =>
       reportErrors,
       Effect.scoped,
       Effect.withSpan("job.billing.reconcile"),
-      Effect.as(jobCompleted),
       handledJob(Effect.logError("Billing seat reconciliation failed")),
     );
     const agentGrantExpiry = expireIdleAgentGrants(auth.agentGrants).pipe(
@@ -358,6 +362,16 @@ export const apiRuntime = Effect.suspend(() =>
       Effect.as(jobCompleted),
       handledJob(Effect.logWarning("Tool call log pruning failed")),
     );
+    const removedApps = Effect.gen(function* () {
+      const sql = yield* Effect.flatten(GroupDatabase);
+      yield* eraseRemovedApps().pipe(Effect.provideService(SqlClient.SqlClient, sql));
+    }).pipe(
+      Effect.provide(executor),
+      reportErrors,
+      Effect.scoped,
+      Effect.as(jobCompleted),
+      handledJob(Effect.logWarning("Erasing the rows of removed apps failed")),
+    );
     const jobs = yield* cloudBackgroundJobs;
     yield* jobs.scheduleCrons;
     const backgroundJobs = {
@@ -373,6 +387,7 @@ export const apiRuntime = Effect.suspend(() =>
       "billing-reconcile": billingReconcile,
       "agent-grant-expiry": agentGrantExpiry,
       "tool-call-log": toolCallLog,
+      "removed-apps": removedApps,
     } satisfies Record<BackgroundJob, unknown>;
 
     const egress = yield* cloudEgress;
@@ -461,12 +476,14 @@ export const apiRuntime = Effect.suspend(() =>
       ),
       ...Object.values(ExecutorCloudApi.groups).flatMap((group) =>
         Object.values(group.endpoints).map((endpoint) => {
+          const raised = raisedBodyLimits.get(endpoint);
+          const api = raised === undefined ? apiRequest : withRaisedBodyLimit(raised)(apiRequest);
           const handler =
             endpoint.path === oauthCallbackResolvePath
               ? forwardWhenNamed((named) =>
                   callbackResolveDecision(named).pipe(Effect.provide(executor)),
-                )(apiRequest)
-              : apiRequest;
+                )(api)
+              : api;
           return HttpRouter.route(
             endpoint.method,
             endpoint.path,
@@ -523,8 +540,13 @@ export const apiRuntime = Effect.suspend(() =>
         desktopProtectedResource,
       ),
     ).pipe(HttpRouter.provideRequest(auth.apiIdentity));
+    const withLateDeliveries = yield* cloudLateDeliveries;
     const appWebhookRoutes = Layer.mergeAll(
-      HttpRouter.add("*", "/api/webhooks/:appId/:subscriptionId", hostedWebhookCallback),
+      HttpRouter.add(
+        "*",
+        "/api/webhooks/:appId/:subscriptionId",
+        withLateDeliveries(hostedWebhookCallback),
+      ),
       HttpRouter.add(
         "POST",
         `${EVENT_RELAY_PATH}/:subscriptionId`,
@@ -758,6 +780,7 @@ export const apiRuntime = Effect.suspend(() =>
       ...mcpBrowserGrantRpc(auth.mcpBrowserGrant),
       fetch: handle.pipe(
         roleHosts,
+        withRequestBodyLimit(requestBodyLimits.default),
         withNotFoundDocument,
         Effect.tapCause(reportCloudFailure),
         Effect.catchTag("AuthenticationUnavailable", () =>

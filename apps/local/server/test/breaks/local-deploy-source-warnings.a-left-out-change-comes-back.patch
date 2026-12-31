@@ -1,0 +1,12 @@
+diff --git a/apps/local/server/src/implementation/server.ts b/apps/local/server/src/implementation/server.ts
+--- a/apps/local/server/src/implementation/server.ts
++++ b/apps/local/server/src/implementation/server.ts
+@@ -461,7 +461,7 @@
+                 deploy: (input) =>
+                   input.app === undefined
+                     ? api.apps.deploy({ ...input, owner: localOwner })
+-                    : withSourceWarnings(api.apps, input, api.apps.deploy(input)),
++                    : api.apps.deploy(input),
+               },
+               oauthClients: {
+                 ...api.oauthClients,

@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/infrastructure/mcp.ts b/apps/hosted/cloud/src/infrastructure/mcp.ts
+index ce9cab331b..06d9f3457b 100644
+--- a/apps/hosted/cloud/src/infrastructure/mcp.ts
++++ b/apps/hosted/cloud/src/infrastructure/mcp.ts
+@@ -367,7 +367,6 @@ export const cloudMcp = Effect.gen(function* () {
+       const session = request.headers["mcp-session-id"];
+       return session === undefined ? sessionless : inSession(session);
+     }).pipe(
+-      Effect.catchTag("McpRequestTooLarge", () => mcpRequestTooLarge),
+       Effect.map(HttpServerResponse.removeHeader(mcpBindingHeader)),
+     ),
+     approvals: browserMcpRequest(forward("approval", readMcpRequestBody, forgetNothing)).pipe(

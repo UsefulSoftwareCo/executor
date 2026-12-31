@@ -38,5 +38,20 @@ export default {
         "an idle session object leaves memory 70 s after its last request, and the next request continues the same session",
       invariant: "cloud-sessions-continue-after-eviction",
     },
+    "session-in-use-outlives-opened-sessions": {
+      title:
+        "a session that was used again continues after a restart although its client opened thousands of sessions since, and the number of stored sessions stays bounded",
+      invariant: "cloud-sessions-in-use-stay-stored",
+    },
+    "session-in-use-outlives-a-log-level-change": {
+      title:
+        "a session that was used again and then changed its log level continues after a restart, although its client opened thousands of sessions right after the change",
+      invariant: "cloud-sessions-in-use-keep-their-place",
+    },
+    "session-with-a-running-call-outlives-a-restart": {
+      title:
+        "a session whose first call was still running when its object restarted continues, although thousands of sessions were opened during the call and more after the restart",
+      invariant: "cloud-sessions-with-a-request-stay-stored",
+    },
   },
 } as const satisfies TestFile;

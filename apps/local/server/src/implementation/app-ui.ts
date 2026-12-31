@@ -1,3 +1,5 @@
+import { APP_NOT_AVAILABLE, APP_NOT_OPENED } from "@executor-js/apps-host/contracts/page-notice";
+import { orNoticeForPeople } from "@executor-js/apps-host/notice-response";
 import {
   Version,
   VersionId,
@@ -216,11 +218,13 @@ export const appUi = (
         }),
       ),
     UiForbidden: () =>
-      Effect.succeed(
+      orNoticeForPeople(
+        APP_NOT_AVAILABLE,
         HttpServerResponse.text("App unavailable.", { status: 403, headers: privateHeaders }),
       ),
     UiFailed: () =>
-      Effect.succeed(
+      orNoticeForPeople(
+        APP_NOT_OPENED,
         HttpServerResponse.text("App unavailable.", { status: 404, headers: privateHeaders }),
       ),
   });

@@ -5,6 +5,7 @@ import { Effect, FileSystem, Path, Schema } from "effect";
 import { Digest } from "effect/crypto";
 import { Hex } from "effect/encoding";
 import apps from "apps/package.json" with { type: "json" };
+import { folderSkillsEffect } from "apps/skills/effect";
 import { fromMarkdown } from "mdast-util-from-markdown";
 import { gfmFromMarkdown } from "mdast-util-gfm";
 import { gfm } from "micromark-extension-gfm";
@@ -55,6 +56,9 @@ const publishedSkills = Effect.fnUntraced(function* (skillsRoot: string) {
     return yield* new ExecutorIntroInvalid({
       reason: `Skill links must name a file in the same skill: ${broken.join("; ")}.`,
     });
+  yield* folderSkillsEffect({
+    files: documents.map(([path, content]) => ({ path, content })),
+  }).pipe(Effect.mapError(({ message }) => new ExecutorIntroInvalid({ reason: message })));
   return documents;
 });
 
@@ -121,6 +125,7 @@ NodeRuntime.runMain(
         reason: `The skill check is wrong about these fixtures (scripts/executor-intro-fixtures.ts): ${wrong.flat().join("; ")}.`,
       });
     const documents = yield* publishedSkills(path.join(root, "executor/skills"));
+    yield* publishedSkills(path.join(process.cwd(), "packages/apps-next/skills"));
     const contents = new Map(documents);
     const long = lineLimits.flatMap(({ file, limit, readers }) => {
       const content = contents.get(file);

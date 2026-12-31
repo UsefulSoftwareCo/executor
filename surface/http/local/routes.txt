@@ -1,5 +1,5 @@
-# Every HTTP route the local server serves to requests for its product host: 272 routes,
-# 219 of them typed endpoints described in the API group file of the same name.
+# Every HTTP route the local server serves to requests for its product host: 275 routes,
+# 222 of them typed endpoints described in the API group file of the same name.
 # Recorded from the router table of a real in-process boot on a fresh data directory, by `bun run surface`.
 # Who gets in: each route got one request with no credentials, cookies or Origin header (`anonymous`),
 # and each GET, HEAD or any-method route also got one request as each of these callers: API key, dashboard session.
@@ -239,6 +239,11 @@ GET /api/framework/search  anonymous: rejected 401 DashboardUnauthorized
 GET /api/framework/search  dashboard session: admitted 200
 GET /api/framework/search  endpoint framework.search
 GET /api/framework/search  router middleware layers 4
+GET /api/local-commands/questions  API key: rejected 403 PersonRequired
+GET /api/local-commands/questions  anonymous: rejected 403 PersonRequired
+GET /api/local-commands/questions  dashboard session: rejected 403 PersonRequired
+GET /api/local-commands/questions  endpoint commandQuestions.list
+GET /api/local-commands/questions  router middleware layers 0
 GET /api/oauth/callback  API key: admitted 200
 GET /api/oauth/callback  anonymous: admitted 200
 GET /api/oauth/callback  dashboard session: admitted 200
@@ -887,6 +892,9 @@ POST /api/desktop/oauth-returns  router middleware layers 0
 POST /api/events/relay/:subscriptionId  anonymous: rejected 401
 POST /api/events/relay/:subscriptionId  raw router handler
 POST /api/events/relay/:subscriptionId  router middleware layers 0
+POST /api/local-commands/questions/:question  anonymous: admitted 400
+POST /api/local-commands/questions/:question  endpoint commandQuestions.answer
+POST /api/local-commands/questions/:question  router middleware layers 0
 POST /api/managed-browser/:app/:action  anonymous: rejected 403
 POST /api/managed-browser/:app/:action  raw router handler
 POST /api/managed-browser/:app/:action  router middleware layers 0
@@ -1070,6 +1078,9 @@ POST /v1/apps/deploy  router middleware layers 1
 POST /v1/feedback  anonymous: rejected 401
 POST /v1/feedback  endpoint feedback.submit
 POST /v1/feedback  router middleware layers 1
+POST /v1/local-commands  anonymous: rejected 401
+POST /v1/local-commands  endpoint localCommands.add
+POST /v1/local-commands  router middleware layers 1
 POST /v1/oauth-clients  anonymous: rejected 401
 POST /v1/oauth-clients  endpoint oauthClients.register
 POST /v1/oauth-clients  router middleware layers 1

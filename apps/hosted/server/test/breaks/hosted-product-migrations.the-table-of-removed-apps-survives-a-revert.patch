@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/removed-apps-schema.ts b/apps/hosted/server/src/implementation/removed-apps-schema.ts
+index 2e40baacd9..391c914d72 100644
+--- a/apps/hosted/server/src/implementation/removed-apps-schema.ts
++++ b/apps/hosted/server/src/implementation/removed-apps-schema.ts
+@@ -3,7 +3,7 @@ import { SqlClient } from "effect/sql";
+ 
+ export const migrateRemovedApps = Effect.gen(function* () {
+   const sql = yield* SqlClient.SqlClient;
+-  yield* sql`create table if not exists hosted_removed_apps (
++  yield* sql`create table hosted_removed_apps (
+     app text primary key,
+     owner text not null,
+     removed_at timestamptz not null default now()

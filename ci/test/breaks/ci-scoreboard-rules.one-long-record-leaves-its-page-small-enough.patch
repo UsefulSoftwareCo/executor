@@ -1,0 +1,12 @@
+diff --git a/ci/src/implementation/scoreboard/page.ts b/ci/src/implementation/scoreboard/page.ts
+--- a/ci/src/implementation/scoreboard/page.ts
++++ b/ci/src/implementation/scoreboard/page.ts
+@@ -696,7 +696,7 @@
+ 
+ const runItem = (requirement: ScoredRequirement, sample: Sample) => {
+   const full = runInFull(requirement, sample);
+-  return Buffer.byteLength(full) <= longestRunBytes
++  return full !== ""
+     ? full
+     : `${runHead(requirement, sample)}
+ <p>${sample.excluded === null ? "Counted." : "Not counted."} This run is too long to show here. Its record: ${escape(clipped(sample.origin.file))}</p>

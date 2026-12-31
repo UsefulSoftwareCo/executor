@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/provider-hosts.ts b/packages/apps-host/src/node/provider-hosts.ts
+--- a/packages/apps-host/src/node/provider-hosts.ts
++++ b/packages/apps-host/src/node/provider-hosts.ts
+@@ -29,7 +29,7 @@ const splitPort = (pattern: string) => {
+ 
+ const insteadOf = (address: string, port: string, reach: PrivateReach) => {
+   if (!isPrivateHostname(address) || reach === "all") return "Use the service's host name instead.";
+-  if (reach === "none")
++  if (reach !== "all")
+     return "Apps on this Executor cannot reach private addresses, so use the host name of a service on the public internet instead.";
+   const example = parseUrl(
+     port === "443" ? "https://service.internal" : `http://service.internal:${port}`,

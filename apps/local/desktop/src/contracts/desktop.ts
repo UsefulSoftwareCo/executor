@@ -34,7 +34,14 @@ export type DesktopRecovery =
   | { readonly stage: "dashboard"; readonly detail: string }
   | { readonly stage: "stopped" };
 
-export const RecoveryAction = Schema.Literals(["start", "restart", "logs", "reset", "quit"]);
+export const RecoveryAction = Schema.Literals([
+  "start",
+  "restart",
+  "guide",
+  "logs",
+  "reset",
+  "quit",
+]);
 export type RecoveryAction = typeof RecoveryAction.Type;
 
 export const BackupManifest = Schema.Struct({
@@ -115,6 +122,7 @@ export type StarterCommand = typeof StarterCommand.Type;
 
 export const StarterReport = Schema.TaggedUnion({
   Starting: { version: Schema.String, previous: Schema.optionalKey(Schema.String) },
+  Waiting: { message: Schema.String },
   Ready: {
     url: Schema.String,
     version: Schema.String,

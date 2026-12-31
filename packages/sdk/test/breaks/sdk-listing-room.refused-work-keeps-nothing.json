@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the reader takes a new share for an evaluation that already has one, the first is never given back, and the room stays taken after the read."
+}

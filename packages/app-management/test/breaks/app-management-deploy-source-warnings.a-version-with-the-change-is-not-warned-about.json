@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Taking an edited line for a missing one warns about versions that lost nothing, and a warning that is often wrong gets ignored."
+}

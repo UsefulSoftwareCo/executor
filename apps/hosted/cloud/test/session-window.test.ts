@@ -1,6 +1,7 @@
 import { expect } from "@effect/vitest";
 import { property, tests } from "@executor-js/lab";
 import { Effect } from "effect";
+import { sessionsKept } from "../src/infrastructure/mcp-session-store.ts";
 import { sessionObject } from "../testing/session-object.ts";
 import declarations from "./session-window.verifies.ts";
 
@@ -156,6 +157,50 @@ tests(declarations, {
         const answered = yield* object.read;
         expect(answered.status).toBe(200);
         expect(answered.text).toContain("read");
+        expect(yield* object.now).toMatchObject({ activations: 2 });
+      }),
+    { runs: 1 },
+  ),
+  "session-in-use-outlives-opened-sessions": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const object = yield* sessionObject;
+        yield* object.idle(20);
+        expect((yield* object.read).status).toBe(200);
+        yield* object.openSessions(5_000);
+        expect(yield* object.storedSessions).toBeLessThanOrEqual(
+          sessionsKept.opened + sessionsKept.usedAgain + sessionsKept.prunedAfter,
+        );
+        yield* object.restart;
+        expect((yield* object.read).status).toBe(200);
+        expect(yield* object.now).toMatchObject({ activations: 2 });
+      }),
+    { runs: 1 },
+  ),
+  "session-in-use-outlives-a-log-level-change": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const object = yield* sessionObject;
+        yield* object.idle(20);
+        expect((yield* object.read).status).toBe(200);
+        expect((yield* object.setLogLevel).status).toBe(200);
+        yield* object.openSessions(3_000);
+        yield* object.restart;
+        expect((yield* object.read).status).toBe(200);
+        expect(yield* object.now).toMatchObject({ activations: 2 });
+      }),
+    { runs: 1 },
+  ),
+  "session-with-a-running-call-outlives-a-restart": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const object = yield* sessionObject;
+        yield* object.restartDuringCall(object.openSessions(3_000));
+        yield* object.openSession;
+        expect((yield* object.read).status).toBe(200);
         expect(yield* object.now).toMatchObject({ activations: 2 });
       }),
     { runs: 1 },

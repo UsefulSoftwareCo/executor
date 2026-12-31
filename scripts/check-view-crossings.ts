@@ -41,13 +41,22 @@ const crossings = [
     file: "apps/local/server/src/implementation/server.ts",
     sites: [
       {
-        serves: "Local: an app's sign-in on its own address (appAuthentication)",
-        gate: "appsPlatform ?",
-      },
-      {
         serves:
           "Local: shown(), the dashboard API's, schedules and app browser handlers, with the new format on",
         gate: "newFormat === undefined :",
+      },
+      {
+        serves: "Local: an app's sign-in on its own address (appAuthentication)",
+        gate: "appsPlatform ?",
+      },
+    ],
+  },
+  {
+    file: "apps/local/server/testing/served-apps.ts",
+    sites: [
+      {
+        serves: "Local's tests: the declared reads of a running app, through withShownReads",
+        gate: "none",
       },
     ],
   },

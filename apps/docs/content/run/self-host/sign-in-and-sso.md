@@ -82,7 +82,7 @@ docker run -d --name executor-v2 --init --restart unless-stopped \
   -e SSO_CLIENT_ID=your-oidc-client-id \
   -e SSO_CLIENT_SECRET=your-oidc-client-secret \
   -e SSO_ALLOWED_DOMAINS=example.com,subsidiary.example.com \
-  ghcr.io/usefulsoftwareco/executor-selfhost:2.0.0-beta.79
+  ghcr.io/usefulsoftwareco/executor-selfhost:beta
 ```
 
 Check startup health, inspect container logs for any discovery errors, and confirm the SSO variables are loaded:

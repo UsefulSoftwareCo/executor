@@ -1,0 +1,13 @@
+diff --git a/ci/src/contracts/release-rules.ts b/ci/src/contracts/release-rules.ts
+index 2d7aeddd29..8dcbe05e74 100644
+--- a/ci/src/contracts/release-rules.ts
++++ b/ci/src/contracts/release-rules.ts
+@@ -262,7 +262,7 @@ export const failedChecks = (
+ ): string | undefined => {
+   const failed = results.filter((passed) => !passed).length;
+   if (results.length === 0) return `no check ran on ${platform}`;
+-  return failed === 0 ? undefined : `${failed} of ${results.length} checks failed on ${platform}`;
++  return failed < results.length ? undefined : `${failed} of ${results.length} checks failed on ${platform}`;
+ };
+ 
+ export const checksNotPassed = (

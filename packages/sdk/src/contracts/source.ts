@@ -309,6 +309,7 @@ const sourceFailures = {
     "The app source is not valid: files outside ui/public/ must be UTF-8 text, paths and file modes must be supported, and stored files must name blobs of the revision they were read from.",
   git: "Executor's Git storage could not complete this source operation. Try again.",
   storage: "Executor could not read or write this app's source. Try again.",
+  busy: "The server is busy preparing another large response. Wait a few seconds, then check the current app source before trying again.",
   limit:
     "The app source exceeds Executor's limits: at most 4,096 code files and 16 MiB of code and inline files, and at most 10,000 public files under ui/public/, each at most 32 MB and 1 GB in total.",
   protected:
@@ -325,6 +326,7 @@ export const SourceError = ApiError.define({
       "invalid-source",
       "git",
       "storage",
+      "busy",
       "limit",
       "protected",
     ]),
@@ -403,7 +405,9 @@ export const sourceErrors = [
     httpApiStatus: 413,
   }),
   SourceError.check(
-    Schema.makeFilter((error) => error.reason === "git" || error.reason === "storage"),
+    Schema.makeFilter(
+      (error) => error.reason === "git" || error.reason === "storage" || error.reason === "busy",
+    ),
   ).annotate({ identifier: "SourceUnavailable", httpApiStatus: 503 }),
   SourcePathNotUnicode,
   SourcePathConflict,
@@ -436,6 +440,12 @@ export interface AppSourceStorage {
   ) => Effect.Effect<SourceRevision, SourceError>;
   readonly read: (revision: SourceRevision) => Effect.Effect<SourceFiles, SourceError>;
   readonly workspace: (code: AppCodeId) => Effect.Effect<SourceSnapshot | null, SourceError>;
+  /** `RepositoryBackend.readWithin` of a branch or commit. */
+  readonly within: (
+    code: AppCodeId,
+    ref: string,
+    bytes: number,
+  ) => Effect.Effect<SourceSnapshot, SourceError>;
   readonly commit: (input: {
     readonly code: AppCodeId;
     readonly expected: string | null;
@@ -463,6 +473,8 @@ export const Branch = Schema.String.check(
  * read lists by their blob (`SourceStoredFile`) are not held and do not count here.
  */
 export const sourceLimits = { files: 4096, bytes: 16 * 1024 * 1024 } as const;
+/** Whole sources this large share the isolate's large listing room. */
+export const largeSourceBytes = 4 * 1024 * 1024;
 export { compiledFileLimit } from "./compiled-file.ts";
 /**
  * Public files under `ui/public/`, which builds never load and deploys copy one at a time:
@@ -565,6 +577,15 @@ export interface RepositoryBackend {
   readonly read: (
     id: AppCodeId,
     ref: string,
+  ) => Effect.Effect<{ readonly commit: string; readonly files: SourceFiles }, SourceError>;
+  /**
+   * `read` without the files served as they are (`ui/public/`, `ui/dist/`), and only when the
+   * others take at most `bytes` together; it never holds more than that and answers `limit`.
+   */
+  readonly readWithin: (
+    id: AppCodeId,
+    ref: string,
+    bytes: number,
   ) => Effect.Effect<{ readonly commit: string; readonly files: SourceFiles }, SourceError>;
   /**
    * Create the repository for an initial write; existing writes must match the supplied revision.

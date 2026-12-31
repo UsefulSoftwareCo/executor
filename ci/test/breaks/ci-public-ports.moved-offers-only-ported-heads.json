@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The pull request's newest head is merged although no port records it, so unported commits reach the public history."
+}

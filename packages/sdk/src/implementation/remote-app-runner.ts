@@ -13,6 +13,7 @@ import {
   RuntimeFailure,
   RuntimeProtocolFailed,
   RuntimeProtocolUnsupported,
+  runtimeFailures,
   type RuntimeBuildUnavailable,
 } from "../contracts/runtime.ts";
 import { BuildId } from "../contracts/shared.ts";
@@ -36,6 +37,9 @@ import { invocationBuildLoader } from "./app-runtime.ts";
 import { asciiJson, memoryBytes, smallestJson } from "./ascii-json.ts";
 import { engineCallFailure } from "../contracts/workflow-errors.ts";
 import { errorClassOf } from "./runtime-hop.ts";
+import { answerBytes, ListingAdmission } from "./listing-room.ts";
+import { parseJsonParts } from "./json-parts.ts";
+import { gunzipText, gzipText, textParts } from "./packed-text.ts";
 
 type Callback = (input: unknown) => Promise<unknown>;
 
@@ -55,12 +59,27 @@ export interface RemoteCapabilities {
   readonly controls: Callback | null;
   readonly workflow: RemoteWorkflow | null;
   readonly prefetch?: unknown;
+  readonly packs?: true | "parts";
 }
 
-export type RemoteAppRunner<Result> = {
-  readonly invoke: (invocation: string, capabilities: RemoteCapabilities) => Result;
-  readonly declare: (bundle: string, headers: Readonly<Record<string, string>>) => Result;
+export const PackedAnswer = Schema.Struct({
+  chars: Schema.Int,
+  bytes: Schema.Int,
+  body: Schema.Uint8Array,
+});
+export const AnswerInParts = Schema.Struct({
+  chars: Schema.Int,
+  bytes: Schema.Int,
+  parts: Schema.Array(Schema.Uint8Array),
+});
+export const RemoteAnswer = Schema.Union([Schema.String, PackedAnswer, AnswerInParts]);
+export type RemoteAnswer = typeof RemoteAnswer.Type;
+
+export type RemoteAppRunner<Answer, Declared = Answer> = {
+  readonly invoke: (invocation: string, capabilities: RemoteCapabilities) => Answer;
+  readonly declare: (bundle: string, headers: Readonly<Record<string, string>>) => Declared;
 };
+export type ServedAppRunner = RemoteAppRunner<Effect.Effect<RemoteAnswer>, Effect.Effect<string>>;
 
 const isJsonValue = (value: unknown, seen?: Set<object>): value is Schema.Json => {
   if (value === null) return true;
@@ -119,17 +138,16 @@ const RemoteResult = Schema.fromJsonString(
     RemoteRefusal,
   ]),
 );
-const ParsedRemoteResult = Schema.fromJsonString(
-  Schema.Union([
-    Schema.Struct({
-      ok: Schema.Literal(true),
-      value: Schema.Unknown,
-      hostApi: Schema.optionalKey(Schema.NonEmptyString),
-      cacheHint: Schema.optionalKey(CachePrefetchHint),
-    }),
-    RemoteRefusal,
-  ]),
-);
+const ReadRemoteResult = Schema.Union([
+  Schema.Struct({
+    ok: Schema.Literal(true),
+    value: Schema.Unknown,
+    hostApi: Schema.optionalKey(Schema.NonEmptyString),
+    cacheHint: Schema.optionalKey(CachePrefetchHint),
+  }),
+  RemoteRefusal,
+]);
+const ParsedRemoteResult = Schema.fromJsonString(ReadRemoteResult);
 const encodedInvocation = Schema.fromJsonString(
   WorkerInvocation satisfies { readonly fields: Readonly<Record<keyof AppInvocation, unknown>> },
 );
@@ -363,10 +381,56 @@ const recordLargeAnswer = (
         ),
       );
 
+type Unpacked = { readonly text: string } | { readonly value: unknown };
+
+const pack = (answer: string): Effect.Effect<RemoteAnswer> =>
+  gzipText(answer).pipe(
+    Effect.map((body) => ({ chars: answer.length, bytes: memoryBytes(answer), body })),
+    Effect.orElseSucceed(() => answer),
+  );
+
+const packInParts = (answer: string): Effect.Effect<RemoteAnswer> =>
+  Effect.forEach(textParts(answer), gzipText).pipe(
+    Effect.map((parts) => ({ chars: answer.length, bytes: memoryBytes(answer), parts })),
+    Effect.orElseSucceed(() => answer),
+  );
+
+const inPartsChars = 8_000_000;
+const invalidReply = () => new RuntimeProtocolFailed({ reason: "invalid-reply" });
+const readInParts = (parts: ReadonlyArray<Uint8Array>) =>
+  Effect.tryPromise({
+    try: () => {
+      const left = parts.values();
+      return parseJsonParts(async () => {
+        const { done, value } = left.next();
+        return done === true ? undefined : await Effect.runPromise(gunzipText(value));
+      });
+    },
+    catch: invalidReply,
+  });
+
+const unpacked = (answer: RemoteAnswer): Effect.Effect<Unpacked, RuntimeProtocolFailed> =>
+  Effect.gen(function* () {
+    const admit = yield* ListingAdmission;
+    if (typeof answer !== "string") {
+      if (admit !== undefined) yield* admit({ bytes: answerBytes(answer) });
+      if (!("parts" in answer))
+        return { text: yield* gunzipText(answer.body).pipe(Effect.mapError(invalidReply)) };
+      if (answer.chars >= inPartsChars) return { value: yield* readInParts(answer.parts) };
+      const texts = yield* Effect.forEach(answer.parts, gunzipText).pipe(
+        Effect.mapError(invalidReply),
+      );
+      return { text: texts.join("") };
+    }
+    if (admit !== undefined && answer.length >= largeAnswerChars)
+      yield* admit({ bytes: answerBytes({ chars: answer.length, bytes: memoryBytes(answer) }) });
+    return { text: answer };
+  });
+
 export const serveAppRunner = (
   runner: AppRunner,
   read: (build: BuildId) => Effect.Effect<LoadedWorkerBuild, RuntimeBuildUnavailable>,
-): RemoteAppRunner<Effect.Effect<string>> => ({
+): ServedAppRunner => ({
   invoke: (invocation, capabilities) =>
     Effect.suspend(() => {
       let served: Pick<AppInvocation, "app" | "headers"> | undefined;
@@ -410,6 +474,13 @@ export const serveAppRunner = (
         Effect.tap((answer) =>
           served === undefined ? Effect.void : recordLargeAnswer(served, answer),
         ),
+        Effect.flatMap((answer) =>
+          capabilities.packs === undefined || answer.length < largeAnswerChars
+            ? Effect.succeed(answer)
+            : capabilities.packs === "parts"
+              ? packInParts(answer)
+              : pack(answer),
+        ),
       );
     }),
   declare: (bundle, headers) =>
@@ -423,9 +494,12 @@ export const serveAppRunner = (
 
 const replyResult =
   (hostApi?: string, onCacheHint?: (hint: CachePrefetchHint) => void) =>
-  (reply: string): Effect.Effect<unknown, RuntimeProtocolFailed | RuntimeProtocolUnsupported> =>
-    Schema.decodeUnknownEffect(ParsedRemoteResult)(reply).pipe(
-      Effect.catch(() => Effect.fail(new RuntimeProtocolFailed({ reason: "invalid-reply" }))),
+  (reply: Unpacked): Effect.Effect<unknown, RuntimeProtocolFailed | RuntimeProtocolUnsupported> =>
+    ("text" in reply
+      ? Schema.decodeUnknownEffect(ParsedRemoteResult)(reply.text)
+      : Schema.decodeUnknownEffect(ReadRemoteResult)(reply.value)
+    ).pipe(
+      Effect.mapError(invalidReply),
       Effect.flatMap(
         (reply): Effect.Effect<unknown, RuntimeProtocolFailed | RuntimeProtocolUnsupported> => {
           if (!reply.ok)
@@ -445,13 +519,24 @@ const replyResult =
       ),
     );
 
+const annotateFailure = ({ reason = "unrecognized" }: RuntimeProtocolFailed) =>
+  Effect.annotateCurrentSpan({
+    "executor.runtime.failure": reason,
+    "executor.runtime.cause": runtimeFailures[reason],
+  });
+
 export const runnerResult = <E>(
-  effect: Effect.Effect<string, E>,
+  effect: Effect.Effect<RemoteAnswer, E>,
   hostApi?: string,
   onCacheHint?: (hint: CachePrefetchHint) => void,
 ) =>
   effect.pipe(
-    Effect.catch(failedFrom(false, "runner")),
+    Effect.catch((cause) =>
+      Schema.is(RuntimeProtocolFailed)(cause) && cause.notSent === true
+        ? annotateFailure(cause).pipe(Effect.andThen(Effect.fail(cause)))
+        : failedFrom(false, "runner")(cause),
+    ),
+    Effect.flatMap(unpacked),
     Effect.flatMap(replyResult(hostApi, onCacheHint)),
   );
 
@@ -459,7 +544,9 @@ export class RunnerUnanswered extends Data.TaggedError("RunnerUnanswered")<{
   readonly failure: RuntimeProtocolFailed;
 }> {}
 
-export const remoteAppRunner = <E>(remote: RemoteAppRunner<Effect.Effect<string, E>>) => ({
+export const remoteAppRunner = <E>(
+  remote: RemoteAppRunner<Effect.Effect<RemoteAnswer, E>, Effect.Effect<string, E>>,
+) => ({
   invoke: (invocation: AppInvocation, capabilities: AppCapabilities) =>
     Effect.scoped(
       Effect.gen(function* () {
@@ -473,8 +560,10 @@ export const remoteAppRunner = <E>(remote: RemoteAppRunner<Effect.Effect<string,
           workflowControls: capabilities.controls !== null,
         }).pipe(Effect.mapError(() => new RuntimeProtocolFailed()));
         const callbacks = yield* remoteCapabilities(capabilities, lifetime.signal);
+        const packs =
+          invocation.command.operation === "inspect" && (yield* ListingAdmission) !== undefined;
         return yield* runnerResult(
-          remote.invoke(encoded, callbacks),
+          remote.invoke(encoded, packs ? { ...callbacks, packs: "parts" as const } : callbacks),
           invocation.hostApi?.revision,
           capabilities.onCacheAcquireHint,
         );
@@ -497,6 +586,7 @@ export const remoteAppRunner = <E>(remote: RemoteAppRunner<Effect.Effect<string,
               "runner",
             )(cause).pipe(Effect.mapError((failure) => new RunnerUnanswered({ failure }))),
           ),
+          Effect.map((text) => ({ text })),
           Effect.flatMap(replyResult()),
         ),
       ),

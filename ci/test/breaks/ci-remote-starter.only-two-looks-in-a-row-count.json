@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Two failed looks count as a starting command that is gone, so a busy machine alone sets a run on its way to its end."
+}

@@ -82,6 +82,33 @@ export const feature: Feature = {
       surfaces: ["cli"],
     },
     {
+      id: "locked-key-store",
+      outcome: "refuses",
+      observed:
+        "On Linux, when the keyring is locked and its unlock window cannot be shown, starting Executor stops and says how to unlock the keyring or, on a new directory, how to keep the keys in a file.",
+      proof:
+        "executor serve exits 1 with that message, and Executor does not save keys to a file by itself.",
+      surfaces: ["cli"],
+    },
+    {
+      id: "waiting-for-key-store",
+      outcome: "works",
+      observed:
+        "When the OS credential store does not answer within a few seconds, every command that starts Executor says that it waits for the store, how to unlock it and, on a new directory, how to keep the keys in a file.",
+      proof:
+        "executor service start prints the message while it waits, and choosing file storage as it says stops the waiting server.",
+      surfaces: ["cli"],
+    },
+    {
+      id: "helper-stopped",
+      outcome: "refuses",
+      observed:
+        "When workerd, the helper program that runs apps, ends before it is ready, the command that started Executor names it with its exit code, the last lines it printed, where the log is and what to do next.",
+      proof:
+        "executor serve and executor service start exit 1 with that message and no internal code, with a helper that prints nothing and one that prints an error.",
+      surfaces: ["cli"],
+    },
+    {
       id: "desktop-changes-port",
       outcome: "works",
       observed:

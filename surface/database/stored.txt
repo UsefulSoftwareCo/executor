@@ -457,6 +457,7 @@ record  OAuthGrant  value{1}.grant: optionalKey<Literal<"authorization_code">>
 record  OAuthGrant  value{1}.oauthClient: optionalKey<brand<NonEmptyString, "OAuthClientId">>
 record  OAuthGrant  value{1}.redirectUri: optional<String>
 record  OAuthGrant  value{1}.refreshToken: optional<NonEmptyString>
+record  OAuthGrant  value{1}.refusals: optional<typeof OAuthRenewalRefusals>
 record  OAuthGrant  value{1}.rejectionRenewalAt: optional<Number>
 record  OAuthGrant  value{1}.renewedAs: optional<String>
 record  OAuthGrant  value{1}.resource: optional<String>
@@ -470,6 +471,7 @@ record  OAuthGrant  value{2}.expiresAt: optional<Number>
 record  OAuthGrant  value{2}.fields: $Record<String, Codec<Json, Json, never, never>>
 record  OAuthGrant  value{2}.generation: optional<Int>
 record  OAuthGrant  value{2}.grant: Literal<"client_credentials">
+record  OAuthGrant  value{2}.refusals: optional<typeof OAuthRenewalRefusals>
 record  OAuthGrant  value{2}.rejectionRenewalAt: optional<Number>
 record  OAuthGrant  value{2}.renewedAs: optional<String>
 record  OAuthGrant  value{2}.resource: optional<String>
@@ -495,6 +497,14 @@ record  OAuthRegistration  value: Union<readonly [Struct<{1}>, typeof OAuthConfi
 record  OAuthRegistration  value{1}.client_id: NonEmptyString
 record  OAuthRegistration  value{1}.client_secret_expires_at: optional<Number>
 record  OAuthRegistration  value{1}.token_endpoint_auth_method: Literal<"none">
+record  OAuthRenewalRefusals  declared in packages/sdk/src/contracts/oauth.ts
+record  OAuthRenewalRefusals  type: (typeof OAuthRenewalRefusals)["Type"]
+record  OAuthRenewalRefusals  value: Struct<{1}>
+record  OAuthRenewalRefusals  value{1}.attempts: Int
+record  OAuthRenewalRefusals  value{1}.counted: Number
+record  OAuthRenewalRefusals  value{1}.reason: Literals<readonly ["client_rejected", "address_gone"]>
+record  OAuthRenewalRefusals  value{1}.since: Number
+record  OAuthRenewalRefusals  value{1}.triedAt: Number
 record  OAuthServer  declared in packages/sdk/src/contracts/oauth.ts
 record  OAuthServer  type: (typeof OAuthServer)["Type"]
 record  OAuthServer  value: Struct<{1}>

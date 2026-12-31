@@ -15,10 +15,11 @@ import { SqlClient } from "effect/sql";
 import { AutumnClient, type AutumnRequestFailed } from "../contracts/autumn.ts";
 import { autumnLive, autumnReads } from "./autumn-client.ts";
 import {
+  reconcileSeats,
+  recordNoPlan,
   recordSeatPlan,
-  recordSeats,
-  seatCounts,
   seatReconcileCandidates,
+  syncSeats as syncOrganizationSeats,
 } from "./billing-seats.ts";
 import { reportCloudFailure } from "./error-reporting.ts";
 import { HttpApiBuilder } from "effect/http-api";
@@ -41,6 +42,15 @@ class OrganizationBillingOrphaned extends Schema.TaggedError<OrganizationBilling
   }
 }
 
+class OrganizationSeatsUnchecked extends Schema.TaggedError<OrganizationSeatsUnchecked>()(
+  "OrganizationSeatsUnchecked",
+  { organizations: Schema.Array(Schema.String), attempted: Schema.Int },
+) {
+  override get message() {
+    return `The seats of ${this.organizations.length} of ${this.attempted} organizations could not be checked with billing: ${this.organizations.join(", ")}`;
+  }
+}
+
 const HoldStates = Schema.Array(Schema.Struct({ state: Schema.String }));
 
 const v1BillingHold = (organization: string) =>
@@ -60,6 +70,11 @@ const active = (customer: Subscriptions, plans: ReadonlyArray<string>) =>
   customer.subscriptions.some(
     (subscription) =>
       plans.includes(subscription.planId) && ["active", "trialing"].includes(subscription.status),
+  );
+
+const onPlan = (customer: Subscriptions) =>
+  customer.subscriptions.some((subscription) =>
+    ["active", "trialing"].includes(subscription.status),
   );
 
 export const billingLive = Effect.gen(function* () {
@@ -92,9 +107,11 @@ export const billingLive = Effect.gen(function* () {
         autumn.getOrCreateCustomer({ customerId, autoEnablePlanId: catalog.free }),
       );
       const listing = yield* Effect.forkChild(use(autumn.listPlans({ customerId })));
-      yield* members.use(
-        recordSeatPlan(organization, active(customer, [catalog.team, catalog.enterprise])),
-      );
+      yield* onPlan(customer)
+        ? members.use(
+            recordSeatPlan(organization, active(customer, [catalog.team, catalog.enterprise])),
+          )
+        : noPlan(organization);
       const plans = yield* Fiber.join(listing);
       const offered = [catalog.free, catalog.team, catalog.enterprise];
       return yield* Schema.decodeUnknownEffect(BillingOverview)({
@@ -152,30 +169,59 @@ export const billingLive = Effect.gen(function* () {
       );
       return { autumn, catalog, customerId, value };
     });
+  const noPlan = (organization: OrganizationId) =>
+    members
+      .use(recordNoPlan(organization))
+      .pipe(
+        Effect.flatMap((ended) =>
+          ended
+            ? Effect.logWarning("An organization's billing plan ended").pipe(
+                Effect.annotateLogs({ organization }),
+              )
+            : Effect.void,
+        ),
+      );
   const syncSeats = (organization: OrganizationId, mode: "changed" | "verify") =>
     Effect.gen(function* () {
       if ((yield* hold(organization)) !== null) return;
-      let current: { readonly count: number; readonly synced: number | null } | undefined =
-        yield* members.use(seatCounts(organization));
-      if (current === undefined) return yield* new BillingUnavailable();
-      if (mode === "changed" && current.synced === current.count) return;
-      for (let pass = 0; pass < 3; pass++) {
-        const count: number = current.count;
-        const { autumn, catalog, customerId, value } = yield* customer(organization);
-        const balance = value.balances[catalog.members];
-        if (balance === undefined) return yield* new BillingUnavailable();
-        if (balance.usage !== count)
-          yield* use(
-            autumn.updateBalance({ customerId, featureId: catalog.members, usage: count }),
-          );
-        const live: number | undefined = yield* members.use(
-          recordSeats(organization, count, active(value, [catalog.team, catalog.enterprise])),
-        );
-        if (live === undefined || live === count) return;
-        current = { count: live, synced: count };
-      }
-      return yield* new BillingUnavailable();
-    }).pipe(Effect.withSpan("billing.syncSeats", { attributes: { mode } }));
+      yield* syncOrganizationSeats(organization, mode, {
+        read: Effect.gen(function* () {
+          const { catalog, value } = yield* customer(organization);
+          if (!onPlan(value)) {
+            yield* Effect.annotateCurrentSpan("executor.billing.plan", "none");
+            return "no plan";
+          }
+          const balance = value.balances[catalog.members];
+          if (balance === undefined) {
+            yield* Effect.logError("A billing plan carries no member balance").pipe(
+              Effect.annotateLogs({ organization }),
+            );
+            return yield* new BillingUnavailable();
+          }
+          return {
+            usage: balance.usage,
+            seatPlan: active(value, [catalog.team, catalog.enterprise]),
+          };
+        }),
+        update: (usage) =>
+          Effect.flatMap(client, ({ autumn, catalog }) =>
+            use(
+              autumn.updateBalance({
+                customerId: billingCustomerId(catalog, organization),
+                featureId: catalog.members,
+                usage,
+              }),
+            ),
+          ),
+        noPlan: noPlan(organization),
+        failed: Effect.fail(new BillingUnavailable()),
+        database: members.use,
+      });
+    }).pipe(
+      Effect.withSpan("billing.syncSeats", {
+        attributes: { mode, "executor.organization.id": organization },
+      }),
+    );
   const cancel: typeof Billing.Service.cancel = (organization) =>
     Effect.gen(function* () {
       const { autumn, catalog } = yield* client;
@@ -228,16 +274,21 @@ export const billingLive = Effect.gen(function* () {
     syncSeats: (organization) => syncSeats(organization, "changed"),
     reconcileSeats: Effect.gen(function* () {
       const rows = yield* members.use(seatReconcileCandidates);
-      const failed = yield* Effect.forEach(
-        rows,
-        (row) =>
-          syncSeats(row.organization, "verify").pipe(
-            Effect.as(false),
-            Effect.catch(() => Effect.succeed(true)),
+      return yield* reconcileSeats(
+        rows.map((row) => row.organization),
+        (organization) => syncSeats(organization, "verify"),
+        (organizations) =>
+          Effect.logError("Organizations' seats could not be checked with billing").pipe(
+            Effect.annotateLogs({ organizations }),
+            Effect.andThen(
+              reportCloudFailure(
+                Cause.fail(
+                  new OrganizationSeatsUnchecked({ organizations, attempted: rows.length }),
+                ),
+              ),
+            ),
           ),
-        { concurrency: 4 },
       );
-      if (failed.includes(true)) return yield* new BillingUnavailable();
     }).pipe(Effect.withSpan("billing.reconcileSeats")),
   });
   return Layer.mergeAll(

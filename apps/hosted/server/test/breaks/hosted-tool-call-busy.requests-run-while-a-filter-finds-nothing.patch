@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/server/src/implementation/tool-call-log-walk.ts b/apps/hosted/server/src/implementation/tool-call-log-walk.ts
+--- a/apps/hosted/server/src/implementation/tool-call-log-walk.ts
++++ b/apps/hosted/server/src/implementation/tool-call-log-walk.ts
+@@ -275,7 +275,7 @@
+   limits: WalkLimits | StepLimits = toolCallWalk,
+ ) =>
+   Effect.gen(function* () {
+-    const whole = "wholeCost" in limits ? newestOfAll(sql, input) : newest(sql, input);
++    const whole = newest(sql, input);
+     if (
+       limits.wholeMs > 0 &&
+       !isWalking(input.after) &&

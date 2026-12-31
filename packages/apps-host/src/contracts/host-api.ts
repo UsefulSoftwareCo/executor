@@ -47,6 +47,8 @@ export interface BuiltApp {
     | undefined;
   /** What the build skipped without failing, such as a preview it could not build. */
   readonly warnings?: ReadonlyArray<string> | undefined;
+  /** Says which `apps` release built the app when package.json names an older one. */
+  readonly appsVersion?: string | undefined;
 }
 
 export interface BuildFailure {

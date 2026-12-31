@@ -33,7 +33,7 @@ POST /account-connect/api/apps/:app/accounts/app/:requirement/connections  200 a
 POST /account-connect/api/apps/:app/accounts/app/:requirement/connections  api middleware executor/RequestRejection
 POST /account-connect/api/apps/:app/accounts/app/:requirement/connections  body application/json.account?: string (pattern "^acc_", minLength 3) | null
 POST /account-connect/api/apps/:app/accounts/app/:requirement/connections  body application/json: closed object
-POST /account-connect/api/apps/:app/accounts/app/:requirement/connections  description: Connect a new account for one of this app's own requirements, which every call and the app's background work use. Returns the url of the browser form where the user enters credentials or signs in with OAuth; give the user that url. Completing it saves the account under the app's owner and links it to this requirement. Pass account to replace an existing account's credentials instead; it keeps its ID and links. Never ask for secrets in chat or search files for credentials. Check accountConnections.get after the user finishes.
+POST /account-connect/api/apps/:app/accounts/app/:requirement/connections  description: Connect a new account for one of this app's own requirements, which every call and the app's background work use. Returns the url of the browser form where the user enters credentials or signs in with OAuth; give the user the whole url, which opens only with its #token. Completing it saves the account under the app's owner and links it to this requirement. Pass account to replace an existing account's credentials instead; it keeps its ID and links. Never ask for secrets in chat or search files for credentials. Check accountConnections.get after the user finishes.
 POST /account-connect/api/apps/:app/accounts/app/:requirement/connections  endpoint accountConnect.appConnect
 POST /account-connect/api/apps/:app/accounts/app/:requirement/connections  error 400: RequestInvalid
 POST /account-connect/api/apps/:app/accounts/app/:requirement/connections  error 401: ConnectionLinkRejected | PairingUnauthorized
@@ -53,7 +53,7 @@ POST /account-connect/api/apps/:app/accounts/user/:requirement/connections  200 
 POST /account-connect/api/apps/:app/accounts/user/:requirement/connections  api middleware executor/RequestRejection
 POST /account-connect/api/apps/:app/accounts/user/:requirement/connections  body application/json.account?: string (pattern "^acc_", minLength 3) | null
 POST /account-connect/api/apps/:app/accounts/user/:requirement/connections  body application/json: closed object
-POST /account-connect/api/apps/:app/accounts/user/:requirement/connections  description: Connect a new account of your own for one of this app's user requirements. Returns the url of the browser form where the user enters credentials or signs in with OAuth; give the user that url. Completing it saves the account under the app's owner and links it to this requirement. Pass account to replace an existing account's credentials instead; it keeps its ID and links. Never ask for secrets in chat or search files for credentials. Check accountConnections.get after the user finishes.
+POST /account-connect/api/apps/:app/accounts/user/:requirement/connections  description: Connect a new account of your own for one of this app's user requirements. Returns the url of the browser form where the user enters credentials or signs in with OAuth; give the user the whole url, which opens only with its #token. Completing it saves the account under the app's owner and links it to this requirement. Pass account to replace an existing account's credentials instead; it keeps its ID and links. Never ask for secrets in chat or search files for credentials. Check accountConnections.get after the user finishes.
 POST /account-connect/api/apps/:app/accounts/user/:requirement/connections  endpoint accountConnect.userConnect
 POST /account-connect/api/apps/:app/accounts/user/:requirement/connections  error 400: RequestInvalid
 POST /account-connect/api/apps/:app/accounts/user/:requirement/connections  error 401: ConnectionLinkRejected | PairingUnauthorized
@@ -367,6 +367,7 @@ POST /account-connect/api/oauth/complete  error 422: AccountCheckRefused
 POST /account-connect/api/oauth/complete  error 500: CredentialsError | StorageError
 POST /account-connect/api/oauth/setup  200 Success
 POST /account-connect/api/oauth/setup  200 application/json: closed object | closed object
+POST /account-connect/api/oauth/setup  200 application/json|1.callbackUnknown?: true
 POST /account-connect/api/oauth/setup  200 application/json|1.chooseAgain?: true
 POST /account-connect/api/oauth/setup  200 application/json|1.clients: Array<closed object>
 POST /account-connect/api/oauth/setup  200 application/json|1.clients[].clientId: string (minLength 1)
@@ -775,7 +776,7 @@ POST /account-connect/api/requests  body application/json.target.app: string (pa
 POST /account-connect/api/requests  body application/json.target.requirement: string (minLength 1)
 POST /account-connect/api/requests  body application/json.target: closed object
 POST /account-connect/api/requests  body application/json: closed object
-POST /account-connect/api/requests  description: Create a browser connection link for an app requirement: target { app, requirement }. Completing it saves the account under the app's owner and links it to the requirement, in the requirement's scope: for you for a user requirement, for every call for one of the app's own requirements. Optional account reconnects that existing account through the app without changing its ID. Give the URL to the user to enter credentials or sign in with OAuth in Executor. Never ask for secrets in chat or search files for credentials. Check accountConnections.get after the user finishes.
+POST /account-connect/api/requests  description: Create a browser connection link for an app requirement: target { app, requirement }. Completing it saves the account under the app's owner and links it to the requirement, in the requirement's scope: for you for a user requirement, for every call for one of the app's own requirements. Optional account reconnects that existing account through the app without changing its ID. Give the user the whole url, which opens only with its #token, to enter credentials or sign in with OAuth in Executor. Never ask for secrets in chat or search files for credentials. Check accountConnections.get after the user finishes.
 POST /account-connect/api/requests  endpoint accountConnect.issue
 POST /account-connect/api/requests  error 400: RequestInvalid
 POST /account-connect/api/requests  error 401: ConnectionLinkRejected | PairingUnauthorized

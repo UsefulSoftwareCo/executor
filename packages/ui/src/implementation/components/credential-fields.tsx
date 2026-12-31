@@ -136,7 +136,9 @@ export function CredentialFields({
   onChange,
   pending,
   hosts,
+  showAccess = true,
 }: {
+  readonly showAccess?: boolean;
   readonly fields: AccountFormFields;
   readonly hosts?: readonly string[] | undefined;
   readonly values: Readonly<Record<string, string>>;
@@ -153,7 +155,7 @@ export function CredentialFields({
             <label className="field-label flex flex-col gap-2.25 text-[13px] font-medium [&_[data-slot='select-trigger']]:w-full">
               <span className="flex w-full items-center gap-1.5">
                 <span className="min-w-0 wrap-anywhere">{fieldLabel(name, field)}</span>
-                {field.type === "string" && !fields.plain?.includes(name) && (
+                {showAccess && field.type === "string" && !fields.plain?.includes(name) && (
                   <FieldAccess
                     hidden={hosts !== undefined && !fields.raw?.includes(name)}
                     hosts={hosts}

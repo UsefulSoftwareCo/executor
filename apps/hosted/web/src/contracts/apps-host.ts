@@ -1,7 +1,7 @@
 import { settles } from "@executor-js/ui/hooks/settle";
-import { Data, Effect, Schema } from "effect";
-import { Atom, AtomHttpApi } from "effect/reactivity";
-import { hydrated, hydratedResult } from "@executor-js/ui/contracts/http";
+import { Data, Option } from "effect";
+import { AsyncResult, Atom, AtomHttpApi } from "effect/reactivity";
+import { hydrated } from "@executor-js/ui/contracts/http";
 import type { AppId } from "@executor-js/sdk";
 import type { OrganizationReference } from "@executor-js/hosted-server/organization";
 import {
@@ -54,20 +54,26 @@ const facts = Atom.family((key: AppKey) =>
     hydrated({ params: { organization: key.organization, app: key.app } }),
   ).pipe(settles),
 );
-export const appHostFactsAtom = (key: ConstructorParameters<typeof AppKey>[0]) =>
-  facts(new AppKey(key));
 
-export const appsPlatformAtom = Atom.family((organization: OrganizationReference) =>
-  settles(
-    AppsHostClient.runtime.atom(
-      Effect.flatMap(AppsHostClient, (client) =>
-        client.appHost.platform({ params: { organization } }),
-      ).pipe(
-        Effect.as(true),
-        Effect.catch(() => Effect.succeed(false)),
-      ),
-    ),
-  ).pipe(hydratedResult({ key: `hosted:apps-platform:${organization}`, success: Schema.Boolean })),
+type AppSetup = AsyncResult.AsyncResult.Success<Atom.Type<ReturnType<typeof facts>>>["needsSetup"];
+
+const setup = Atom.family((key: AppKey) =>
+  Atom.map(facts(key), (result): AsyncResult.AsyncResult<AppSetup> =>
+    AsyncResult.isInitial(result)
+      ? AsyncResult.initial(result.waiting)
+      : AsyncResult.success(
+          Option.match(AsyncResult.value(result), {
+            onNone: () => null,
+            onSome: ({ needsSetup }) => needsSetup,
+          }),
+          { waiting: result.waiting },
+        ),
+  ),
+);
+export const appSetupAtom = (key: ConstructorParameters<typeof AppKey>[0]) =>
+  setup(new AppKey(key));
+export const noAppSetupAtom = Atom.make<AsyncResult.AsyncResult<AppSetup>>(
+  AsyncResult.success(null),
 );
 
 export const appsWaitingForSetupAtom = Atom.family((organization: OrganizationReference) =>

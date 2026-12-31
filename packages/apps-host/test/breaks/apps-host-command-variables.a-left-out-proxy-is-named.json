@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the hint did not look for proxy addresses that were not passed, a failed call would not say that one is missing."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the files were kept only later, or not at all, an app whose deploy was cut off would run while its Source, Versions and Skills pages call its version unavailable."
+}

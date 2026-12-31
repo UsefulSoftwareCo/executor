@@ -6,7 +6,7 @@ description: "Browse installed apps on the Apps page, navigate an app's ten tabs
 Every service or custom toolset in Executor lives inside an **app** with its own source code, versions, stored data, and account requirements. Open the **Apps** page in the dashboard (`/apps` on **Local**; `/org/<slug>/apps` on **Self-host** and **Cloud**) to search, filter, and open an app card to inspect its available tabs.
 
 - **Available on:** Local, Self-host, and Cloud.
-- **Required permissions and prerequisites:** On Self-host and Cloud, any member with app access can use its tools, skills, workflows, and own schedules subject to the applicable account requirements, while only the **app creator** and **organization admins** (`owner` or `admin`) can read **Source** and **Versions**, rename, copy, change **App access**, or delete an app. On Cloud, organization **owners** and **admins** with app edit access can publish apps (Local has no **Publish** action; Self-host shows it disabled). On Local, every non-managed app can be renamed and deleted. For Local CLI commands below, make sure no hosted target is configured or remembered; on Cloud or Self-host, sign in first with `executor apps login --host "$EXECUTOR_ORIGIN"` (use `https://api.executor.sh` for Cloud).
+- **Required permissions and prerequisites:** On Self-host and Cloud, any member with app access can use its tools, skills, workflows, and own schedules subject to the applicable account requirements, while only the **app creator** and **organization admins** (`owner` or `admin`) can read **Source** and **Versions**, rename, copy, change **App access**, or delete an app. On Cloud, organization **owners** and **admins** with app edit access can publish apps (Local has no **Publish** action; Self-host shows it disabled). On Local, every non-managed app can be renamed and deleted. For Local CLI commands below, make sure no hosted target is configured or remembered; on Cloud or Self-host, sign in first with `executor login --host "$EXECUTOR_ORIGIN"` (use `https://api.executor.sh` for Cloud).
 - **Main CLI command (Local):**
 
 ```bash
@@ -81,7 +81,7 @@ You'll know it worked when Executor redirects you to `/apps` and the app is no l
 
 ## Example
 
-List apps from the CLI (`2.0.0-beta.79`) against Local (with no configured or remembered hosted target):
+List apps from the CLI against Local (with no configured or remembered hosted target):
 
 ```bash
 executor apps list
@@ -91,7 +91,7 @@ List apps on Cloud (`https://api.executor.sh`) or Self-host (replace `EXECUTOR_O
 
 ```bash
 EXECUTOR_ORIGIN="https://api.executor.sh"
-executor apps login --host "$EXECUTOR_ORIGIN"
+executor login --host "$EXECUTOR_ORIGIN"
 executor apps list --host "$EXECUTOR_ORIGIN"
 ```
 

@@ -37,15 +37,18 @@
     "@executor-js/sdk": "workspace:*",
     "@executor-js/telemetry": "workspace:*",
     "@executor-js/utils": "workspace:*",
+    "@modelcontextprotocol/sdk": "1.32.1",
     "@napi-rs/keyring": "2.1.0",
     "apps": "workspace:*",
     "better-auth": "1.7.20",
+    "cross-spawn": "7.0.6",
     "effect": "4.2.1",
     "fumadb-effect": "workspace:*",
     "proper-lockfile": "4.1.2"
   },
   "devDependencies": {
     "@executor-js/lab": "workspace:*",
+    "@types/cross-spawn": "6.0.6",
     "@types/proper-lockfile": "4.1.4",
     "vite": "npm:@voidzero-dev/vite-plus-core@1.5.0"
   }

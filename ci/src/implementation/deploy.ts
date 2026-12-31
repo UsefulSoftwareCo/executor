@@ -1,3 +1,6 @@
+import { productionStage } from "@executor-js/hosted-cloud/stage";
+import { receiptSetting } from "@executor-js/hosted-cloud/production-deploy";
+import { prepareDeploy } from "./production-deploy.ts";
 import { Clock, Console, Effect, Fiber, Option, Path } from "effect";
 import {
   deployBundlesSetting,
@@ -62,6 +65,55 @@ const deployOnce = (request: DeployRequest) =>
     const commit = yield* output("git", ["rev-parse", "HEAD"]);
     const tree = yield* output("git", ["rev-parse", "HEAD^{tree}"]);
 
+    const root = yield* path.fromFileUrl(repositoryRoot);
+    const deployAnalytics = analyticsDeploy(request.stage).pipe(
+      Effect.mapError(
+        (error) =>
+          new DeployFailed({
+            phase: "deploy",
+            message: `the PostHog stack's deploy failed before the Workers deployed (${error.message})`,
+          }),
+      ),
+    );
+    const buildForDeploy = (directory: string) =>
+      Effect.gen(function* () {
+        yield* run("bundles", "bun", ["install", "--frozen-lockfile"], {
+          cwd: root,
+          env: { ELECTRON_SKIP_BINARY_DOWNLOAD: "1" },
+        });
+        const config: Record<string, string> = {};
+        if (
+          request.stage === productionStage &&
+          (request.githubOutage || process.env.EXECUTOR_CLOUD_RELEASE_NOTES_FILE === undefined)
+        ) {
+          const notesFile = request.githubOutage
+            ? path.join(directory, "..", "cloud-release-notes.json")
+            : path.join(root, ".local/cloud-release-notes.json");
+          yield* run(
+            "bundles",
+            "node",
+            ["scripts/releases/release-notes.ts", "--cloud", notesFile, "--to", commit],
+            { cwd: root },
+          );
+          config.EXECUTOR_CLOUD_RELEASE_NOTES_FILE = notesFile;
+        }
+        yield* ensureCleanTree;
+        if (!request.githubOutage) yield* deployAnalytics;
+        yield* buildBundles(
+          { stage: request.stage, out: directory },
+          { config, site: {} },
+          { liveState: true },
+        );
+      });
+
+    const local = yield* prepareDeploy(
+      request,
+      root,
+      process.env,
+      process.platform,
+      buildForDeploy,
+    );
+
     const { previous, superseded, tip } = yield* phases.timed("confirm")(
       Effect.gen(function* () {
         const previous = yield* latestServing(request.stage);
@@ -69,7 +121,7 @@ const deployOnce = (request: DeployRequest) =>
           return yield* new DeployRefused({
             message: `${request.stage} serves ${previous.value.commit}, which ${commit} does not contain. A deploy never moves a stage backwards; roll back with \`ci rollback\` instead.`,
           });
-        const tip = yield* branchTip(request.branch);
+        const tip = local === null ? yield* branchTip(request.branch) : "";
         const superseded = tip !== commit && tip !== "" && (yield* descends(commit, tip));
         return { previous, superseded, tip };
       }),
@@ -144,25 +196,17 @@ const deployOnce = (request: DeployRequest) =>
       return { takeover: tip } as const;
     }
 
-    const root = yield* path.fromFileUrl(repositoryRoot);
     const recordFailure = (error: DeployFailed) =>
       Effect.gen(function* () {
         const failed = yield* record({ outcome: "failed", failure: error.message });
         yield* reportOutcome(failed, null, request.recordFile);
         return yield* error;
       });
-    const deployAnalytics = analyticsDeploy(request.stage).pipe(
-      Effect.mapError(
-        (error) =>
-          new DeployFailed({
-            phase: "deploy",
-            message: `the PostHog stack's deploy failed before the Workers deployed (${error.message})`,
-          }),
-      ),
-    );
     const { directory, source } = yield* phases
       .timed("bundles")(
         Effect.gen(function* () {
+          if (local !== null)
+            return { directory: local.directory, source: "built-at-deploy" as BundleSource };
           if (request.bundles !== null)
             return { directory: path.resolve(request.bundles), source: "prebuilt" as BundleSource };
           const directory = path.join(root, ".local/deploy-bundles");
@@ -184,31 +228,7 @@ const deployOnce = (request: DeployRequest) =>
           yield* Console.log(
             `No bundle artifact for tree ${tree} was found${request.artifactRun ? ": none was built for it, or it has expired, or GitHub removed it when every job of its run was re-run" : ""}; installing every workspace package and building them now.`,
           );
-          yield* run("bundles", "bun", ["install", "--frozen-lockfile"], {
-            cwd: root,
-            env: { ELECTRON_SKIP_BINARY_DOWNLOAD: "1" },
-          });
-          const config: Record<string, string> = {};
-          if (
-            request.stage === "v2" &&
-            process.env.EXECUTOR_CLOUD_RELEASE_NOTES_FILE === undefined
-          ) {
-            const notesFile = path.join(root, ".local/cloud-release-notes.json");
-            yield* run(
-              "bundles",
-              "node",
-              ["scripts/releases/release-notes.ts", "--cloud", notesFile, "--to", commit],
-              { cwd: root },
-            );
-            config.EXECUTOR_CLOUD_RELEASE_NOTES_FILE = notesFile;
-          }
-          yield* ensureCleanTree;
-          yield* deployAnalytics;
-          yield* buildBundles(
-            { stage: request.stage, out: directory },
-            { config, site: {} },
-            { liveState: true },
-          );
+          yield* buildForDeploy(directory);
           return { directory, source: "built-at-deploy" as BundleSource };
         }),
       )
@@ -228,7 +248,7 @@ const deployOnce = (request: DeployRequest) =>
         message: `The site in ${directory} hashes to ${siteHash}, not the ${manifest.site.hash} its manifest records; the bundles lost or changed files on the way here.`,
       });
     yield* restoreGenerated(directory);
-    if (source === "prebuilt")
+    if (source === "prebuilt" || local !== null)
       yield* deployAnalytics.pipe(Effect.catchTag("DeployFailed", recordFailure));
 
     const workers: Record<string, DeployedWorker> = {};
@@ -285,6 +305,7 @@ const deployOnce = (request: DeployRequest) =>
       .timed("deploy")(
         alchemyDeploy(request.stage, {
           [deployBundlesSetting]: directory,
+          ...(local === null ? {} : { [receiptSetting]: local.receipt }),
           [keptReleasesSetting]: JSON.stringify(kept),
           EXECUTOR_BUILD_VERSION: commit,
         }),
@@ -357,10 +378,13 @@ const deployOnce = (request: DeployRequest) =>
         hosts: objectHosts,
         since,
         deadline: served.servingAt + objectsSeconds * 1000,
-        superseded: branchTip(request.branch).pipe(
-          Effect.map((tip) => tip !== "" && tip !== commit),
-          Effect.orElseSucceed(() => false),
-        ),
+        superseded:
+          local !== null
+            ? Effect.succeed(false)
+            : branchTip(request.branch).pipe(
+                Effect.map((tip) => tip !== "" && tip !== commit),
+                Effect.orElseSucceed(() => false),
+              ),
       }),
     );
     yield* Fiber.interrupt(busy.value);
@@ -378,7 +402,7 @@ export const deploy = (request: DeployRequest) =>
       if (!("takeover" in result)) return result;
       current = { ...current, landedAt: yield* pushedAt(current.branch, result.takeover) };
     }
-  });
+  }).pipe(Effect.scoped);
 
 export const describeRecord = (record: DeployRecord) => ({
   stage: record.stage,

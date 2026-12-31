@@ -58,6 +58,15 @@ export const feature: Feature = {
       surfaces: ["mcp"],
     },
     {
+      id: "local-command-variables",
+      outcome: "works",
+      observed:
+        "A command a new-format app starts on Local gets a short list of environment variables, what the app sets itself, and the names the person allows in EXECUTOR_COMMAND_VARIABLES. When such a call or tool list fails and the command or its error output names another variable of the server, the error names it and says how to allow it. A proxy address with a login that was not passed is named the same way after any such failure.",
+      proof:
+        "The command reports the names it received. A failed call's error names the variable without its value, and the command receives it once the server allows it. EXECUTOR_ variables are never passed on.",
+      surfaces: ["mcp"],
+    },
+    {
       id: "search-by-words",
       outcome: "works",
       observed:
@@ -81,6 +90,14 @@ export const feature: Feature = {
       proof:
         "The signature matches the Tools tab and preserves nested choices. Optional and defaulted strings can be omitted and accept a string when supplied.",
       surfaces: ["mcp", "cli"],
+    },
+    {
+      id: "app-tool-inputs",
+      outcome: "works",
+      observed:
+        "When a connection gives each app its own tool, that tool names its operations' fields. For an app that takes an account on each call, it says where the account goes and lists the linked accounts.",
+      proof: "A call built only from the listed tool runs without a refused attempt first.",
+      surfaces: ["mcp"],
     },
     {
       id: "describe-unknown-path",
@@ -146,6 +163,14 @@ export const feature: Feature = {
         "search reports apps that cannot list tools right now, such as one whose account needs reconnecting.",
       proof:
         "The app's tools are absent, and a failed OpenAPI download identifies the source origin and HTTP status when available.",
+      surfaces: ["mcp"],
+    },
+    {
+      id: "request-too-large",
+      outcome: "refuses",
+      observed:
+        "A request larger than one MCP request may carry, such as a call with very large input, is refused with a message giving the limit, saying nothing was done and to send less in one call.",
+      proof: "The refusal comes before any tool runs, and a call within the limit still answers.",
       surfaces: ["mcp"],
     },
     {

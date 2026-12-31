@@ -14,5 +14,15 @@ export default {
         "clearing old tool calls lets other requests run after each small batch and reads no more calls than it needs",
       invariant: "tool-call-pruning-lets-requests-run",
     },
+    "clears-while-statistics-fail": {
+      title:
+        "old tool calls are deleted and overdue approvals expire while refreshing the statistics fails",
+      invariant: "tool-call-pruning-needs-no-statistics",
+    },
+    "counts-while-clearing-fails": {
+      title:
+        "the statistics are refreshed while clearing old tool calls fails, and both stop with the server",
+      invariant: "tool-call-statistics-need-no-pruning",
+    },
   },
 } as const satisfies TestFile;

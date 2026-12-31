@@ -10,6 +10,7 @@ import {
   CallStateCache,
   type CallState,
   ConcurrentStatements,
+  HostedBackground,
   HostedExecutor,
   McpAccess,
   McpAuthentication,
@@ -48,7 +49,10 @@ import { memoryRepositories } from "@executor-js/sdk/testing";
 import {
   ConfigProvider,
   DateTime,
+  Deferred,
   Effect,
+  Exit,
+  Fiber,
   Layer,
   Redacted,
   Schema,
@@ -289,6 +293,7 @@ const world = Effect.gen(function* () {
   const used: Array<UsedAccounts> = [];
   const asking = new Map<string, Question>();
   const bodies = new Map<string, Effect.Effect<void>>();
+  const listing = { before: Effect.void as Effect.Effect<void> };
   const runtime = yield* appRuntime({
     name: "runtime.stand-in",
     loadBuild: () => Effect.die("The stand-in runtime keeps no builds"),
@@ -297,7 +302,8 @@ const world = Effect.gen(function* () {
     changes: () => Stream.empty,
     invoke: ({ app, command, accounts, approval }, { elicit }) =>
       Effect.gen(function* () {
-        if (command.operation === "inspect")
+        if (command.operation === "inspect") {
+          yield* listing.before;
           return {
             ok: true,
             value: {
@@ -309,6 +315,7 @@ const world = Effect.gen(function* () {
               routers: [],
             },
           };
+        }
         if (command.operation !== "call")
           return { ok: false, error: { _tag: "HostRequestInvalid" } };
         const exists = tools.some((tool) => tool.name === command.tool);
@@ -388,6 +395,7 @@ const world = Effect.gen(function* () {
     accountsUrl: rules.appPage(origin),
     members: rules.members,
     mayUse: rules.mayUse,
+    mayStart: rules.mayStart,
   });
   const accountFor = async (
     app: string,
@@ -494,6 +502,13 @@ const world = Effect.gen(function* () {
     Effect.withTracer(tracer),
   );
   const lifetime = yield* Effect.scope;
+  const background = {
+    runs: false,
+    work: new Array<Fiber.Fiber<void>>(),
+    expected: undefined as
+      | { readonly count: number; readonly started: Deferred.Deferred<void> }
+      | undefined,
+  };
   let mcp = yield* selfHostSession;
   const cloudSessionWith = Effect.fn(
     function* (reads: SharedReads | undefined) {
@@ -600,6 +615,17 @@ const world = Effect.gen(function* () {
         browserGrant: () => signedIn(client),
         describe: () => Effect.die("unexpected describe"),
       }),
+      Effect.provideService(HostedBackground, (work) =>
+        background.runs
+          ? Effect.map(Effect.forkIn(work, lifetime), (fiber) => {
+              background.work.push(fiber);
+              const { expected } = background;
+              if (expected !== undefined && background.work.length >= expected.count)
+                Deferred.doneUnsafe(expected.started, Exit.void);
+              return true;
+            })
+          : Effect.succeed(false),
+      ),
       Effect.provideService(HostedExecutor, Effect.succeed(executor)),
       Effect.provideService(GroupDatabase, Effect.succeed(sql)),
       Effect.provideService(McpBackendExtension, selfHostMcpExtension(sql, origin)),
@@ -845,8 +871,14 @@ const world = Effect.gen(function* () {
               },
       }).key,
     recorded: (client: string) =>
-      sql<{ readonly id: string; readonly status: string }>`
-        select id, status from hosted_tool_calls where source_id = ${client}`.pipe(Effect.orDie),
+      sql<{
+        readonly id: string;
+        readonly status: string;
+        readonly tool: string | null;
+        readonly kind: string | null;
+      }>`
+        select id, status, tool, kind from hosted_tool_calls where source_id = ${client}
+        order by started_at, id`.pipe(Effect.orDie),
     keyUsed: (client: string) =>
       sql`select 1 from apikey where id = ${client} and "lastRequest" is not null`.pipe(
         Effect.map((rows) => rows.length === 1),
@@ -1059,6 +1091,28 @@ const world = Effect.gen(function* () {
         () => work,
         () => Effect.sync(() => bodies.clear()),
       ),
+    whileListing: <A, E, R>(before: Effect.Effect<void>, work: Effect.Effect<A, E, R>) =>
+      Effect.acquireUseRelease(
+        Effect.sync(() => {
+          listing.before = before;
+          background.runs = true;
+        }),
+        () => work,
+        () =>
+          Effect.sync(() => {
+            listing.before = Effect.void;
+            background.runs = false;
+          }),
+      ),
+    backgroundStarts: (count: number) =>
+      Effect.sync(() => {
+        const started = Deferred.makeUnsafe<void>();
+        background.expected = { count, started };
+        return Deferred.await(started);
+      }),
+    backgroundWork: Effect.suspend(() => Fiber.awaitAll(background.work.splice(0))).pipe(
+      Effect.asVoid,
+    ),
     whileAsking: <A, E, R>(tool: string, asks: Question, work: Effect.Effect<A, E, R>) =>
       Effect.acquireUseRelease(
         Effect.sync(() => asking.set(tool, asks)),

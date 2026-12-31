@@ -40,6 +40,16 @@ export const localAppsBlocked: ReadonlyArray<Blocked> = [
   ...on("local-web", followsDeploys, ["apps.app-ui/page-follows-deploys"]),
   ...on(
     "local-web",
+    "needs a new-format app with a page in the lab: its build reads the packages Executor ships with a release, which a checkout under test does not hold. packages/apps-next/test-apps/page-in-browser/page-reload.test.ts opens such a page in a browser and ends the sign-in.",
+    ["apps.app-ui/ended-while-open"],
+  ),
+  ...on(
+    "local-web",
+    "needs a new-format app with a page in the lab: its build reads the packages Executor ships with a release, which a checkout under test does not hold. packages/apps-next/test-apps/page-in-browser/page-reload.test.ts opens such a page in a browser and deploys while text is typed.",
+    ["apps.app-ui/keeps-typed-text"],
+  ),
+  ...on(
+    "local-web",
     "The app page journey needs a browser that can block an unrelated script and fail the app bundle independently. The app-failure test exercises both events.",
     ["apps.app-ui/script-load-failure"],
   ),
@@ -82,5 +92,9 @@ export const localAppsBlocked: ReadonlyArray<Blocked> = [
     "install.upgrade/upgrade-to-version",
     "install.upgrade/rollback-standalone",
     "install.upgrade/downgrade-needs-confirmation",
+    "install.upgrade/executor-1-setup-stays",
+    "install.upgrade/executor-major-chosen",
+    "install.upgrade/beta-stays-on-executor-2",
+    "install.upgrade/executor-1-unavailable",
   ]),
 ];

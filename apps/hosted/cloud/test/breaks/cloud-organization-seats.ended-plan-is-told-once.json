@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Keeping the last count after a plan ended makes the organization look up to date, so its next plan starts with no seats sent."
+}

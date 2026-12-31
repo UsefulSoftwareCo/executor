@@ -105,6 +105,7 @@ export const DeployRequest = Schema.Struct({
   branch: Schema.NonEmptyString,
   bundles: Schema.NullOr(Schema.String),
   artifactRun: Schema.Boolean,
+  githubOutage: Schema.Boolean,
   landedAt: Schema.NullOr(Schema.String),
   recordFile: Schema.NullOr(Schema.String),
 });

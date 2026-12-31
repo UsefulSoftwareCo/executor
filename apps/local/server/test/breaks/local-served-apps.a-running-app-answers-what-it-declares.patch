@@ -1,0 +1,10 @@
+--- a/apps/local/server/src/implementation/shown-reads.ts
++++ b/apps/local/server/src/implementation/shown-reads.ts
+@@ -4,7 +4,6 @@
+   ...seen,
+   tools: {
+     ...seen.tools,
+-    list: shown.tools.list,
+     index: shown.tools.index,
+     get: shown.tools.get,
+   },

@@ -3,11 +3,11 @@ title: How Executor protects credentials
 description: "Learn where Executor stores credentials, how to enter them through browser connection links, and when app code receives an opaque credential handle."
 ---
 
-Executor encrypts saved account fields at rest with **AES-256-GCM**, uses browser **connection links** so users can enter secrets or finish OAuth outside chat, and — on compatible app builds when a resolved provider has a host allowlist — issues short-lived opaque **credential handles** (`exsec_..._` or `exsec2_..._`) for eligible secret string fields.
+Executor encrypts saved account fields at rest with **AES-256-GCM**, uses browser **connection links** so users can enter secrets or finish OAuth outside chat, and — in apps built with `apps` versions before 2, when a resolved provider has a host allowlist — issues short-lived opaque **credential handles** (`exsec_..._` or `exsec2_..._`) for eligible secret string fields.
 
 Applies to **Local** (including Desktop running Local), **Self-host**, and **Cloud**, with per-target storage and key rules below. Desktop signed into a hosted server follows that server's rules, with its own sign-in storage.
 
-**Prerequisites:** On current app builds, declare `hosts` on `defineProvider` and use `request` placement for credentials sent through `fetch`. Redeploy older app builds with a current framework before relying on credential handles.
+**Prerequisites:** In an app built with an `apps` version before 2, declare `hosts` on `defineProvider` and use `request` placement for credentials sent through `fetch`. Redeploy older builds of such an app before relying on credential handles.
 
 **You'll know it worked when:** In the Local example below, the eligible token field becomes an opaque `exsec2_..._` handle. The loopback service receives the expected authorization header. Sending the handle to the undeclared host returns `NetworkRefused` (`refusal.reason: "credential_host"`).
 
@@ -27,7 +27,7 @@ Copying an app between Local, Self-host, and Cloud copies its source, not its co
 
 ## How secrets reach services
 
-On compatible app builds, when the resolved provider has a host allowlist, Executor provides opaque `exsec_..._` or `exsec2_..._` handles for eligible secret string fields:
+In apps built with `apps` versions before 2, when the resolved provider has a host allowlist, Executor provides opaque `exsec_..._` or `exsec2_..._` handles for eligible secret string fields:
 
 - **What is sealed and what stays readable:** For ordinary accounts, fields wrapped in `plain(...)`, `raw(...)`, and non-string primitive values remain readable to app code. Older app protocols can receive ordinary account fields directly. Managed OAuth uses separate sealing with its configured header and host limits.
 - **Effective host allowlist:** When you connect an account for an app requirement, Executor saves the provider’s declared `hosts` if present. At call time, ordinary accounts use the overlap of the saved and currently declared hosts. If one list is missing, Executor uses the other. Managed OAuth uses the current declaration, treats an omitted declaration as an empty list, and also applies the saved grant and the OAuth client’s placement hosts. A redeploy alone cannot widen a saved grant. Reconnect the account to grant new hosts.

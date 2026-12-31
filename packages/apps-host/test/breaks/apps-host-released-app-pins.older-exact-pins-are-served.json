@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Accepting only its own exact version makes every later release refuse the apps that pin an earlier one, until each of them is edited."
+}

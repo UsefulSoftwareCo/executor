@@ -2,23 +2,30 @@ import { Context, Effect, Option, Schema } from "effect";
 import { BlobKey, type BlobStorage } from "../contracts/blobs.ts";
 import { type AppCodeId, StorageError } from "../contracts/shared.ts";
 import { SourceError, SourceFiles, type AppSourceStorage } from "../contracts/source.ts";
+import { admitStoredSource } from "./source-room.ts";
 import { AppFields } from "../contracts/apps.ts";
 import type { StoredApp } from "../contracts/storage.ts";
 import { database, query, type Query } from "./database.ts";
 import type { ExecutorDatabase } from "./storage.ts";
 import { storeBytes, uploadsFrom } from "./public-files.ts";
 
-const initialKey = (code: AppCodeId) => BlobKey.make(`app-source/${code}/initial.json`);
+export const initialSourceKey = (code: AppCodeId) =>
+  BlobKey.make(`app-source/${code}/initial.json`);
 
 export const writeInitialSource = (blobs: BlobStorage, code: AppCodeId, files: SourceFiles) =>
   blobs
-    .put(initialKey(code), new TextEncoder().encode(JSON.stringify(files)))
+    .put(initialSourceKey(code), new TextEncoder().encode(JSON.stringify(files)))
     .pipe(Effect.mapError(() => new SourceError({ reason: "storage" })));
 
 export const readInitialSource = (blobs: BlobStorage, code: AppCodeId) =>
   Effect.gen(function* () {
+    yield* admitStoredSource(blobs, initialSourceKey(code)).pipe(
+      Effect.mapError(
+        (error) => new SourceError({ reason: error.sourceBusy ? "busy" : "storage" }),
+      ),
+    );
     const value = yield* blobs
-      .get(initialKey(code))
+      .get(initialSourceKey(code))
       .pipe(Effect.mapError(() => new SourceError({ reason: "storage" })));
     if (Option.isNone(value)) return yield* new SourceError({ reason: "not-found" });
     return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(SourceFiles))(

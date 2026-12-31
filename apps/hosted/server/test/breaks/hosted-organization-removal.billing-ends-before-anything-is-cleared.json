@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Billing must not outlast the clearing of the history."
+}

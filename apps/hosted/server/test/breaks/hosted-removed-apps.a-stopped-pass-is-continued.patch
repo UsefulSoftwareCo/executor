@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/removed-apps.ts b/apps/hosted/server/src/implementation/removed-apps.ts
+index 8eaa90dc3f..dfa1d065d0 100644
+--- a/apps/hosted/server/src/implementation/removed-apps.ts
++++ b/apps/hosted/server/src/implementation/removed-apps.ts
+@@ -92,7 +92,7 @@ const eraseLeftBehind = (sql: SqlClient.SqlClient, app: string, until: number, r
+         until,
+         firstOf(history),
+         (rows, statement) =>
+-          erased + rows > room
++          rows > Infinity
+             ? Effect.succeed(false)
+             : Effect.tap(whileRemoved(sql, app, statement), (deleted) =>
+                 Effect.sync(() => {

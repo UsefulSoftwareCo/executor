@@ -1,0 +1,11 @@
+--- a/packages/sdk/src/implementation/live-work.ts
++++ b/packages/sdk/src/implementation/live-work.ts
+@@ -13,7 +13,7 @@
+   Effect.gen(function* () {
+     const now = yield* Clock.currentTimeMillis;
+     const started = running.get(key);
+-    if (started !== undefined && now - started.seen <= goneMillis) {
++    if (started !== undefined && now >= started.seen) {
+       const succeeded = yield* Effect.timeoutOption(started.done.await, seenMillis);
+       if (Option.isSome(succeeded) && succeeded.value) return;
+       return yield* joinLiveWork(running, key, work);

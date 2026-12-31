@@ -1,11 +1,12 @@
 import { WebhookSourceHost } from "../contracts/webhooks.ts";
-import { makeWebhookSources } from "./webhook-sources.ts";
+import { makeWebhookSources, type Suspended } from "./webhook-sources.ts";
 import { WorkflowHost } from "../contracts/workflow-runtime.ts";
 import { RepositoryHost } from "../contracts/source.ts";
 import { StorageHost } from "../contracts/storage.ts";
 import { PrefetchHost } from "../contracts/tools.ts";
 import { AppListHost } from "../contracts/apps.ts";
 import { gitSourceStorage } from "./git-sources.ts";
+import { makeSourceComparison } from "./source-comparison.ts";
 import { makeRegistry } from "./registry.ts";
 import { remoteRegistry } from "./remote-registry.ts";
 import { aesGcmCredentials } from "./credentials.ts";
@@ -59,9 +60,14 @@ export const createExecutor = (
       options.database.reactivity.inTransaction.pipe(
         Effect.flatMap((inside) => (inside ? Effect.void : beside(erasures.attempt(id)))),
       );
-    const onePass = (work: Effect.Effect<void>) => {
+    const onePass = <Args extends readonly unknown[]>(
+      work: (...args: Args) => Effect.Effect<void>,
+    ) => {
       const running = Semaphore.makeUnsafe(1);
-      return running.withPermitsIfAvailable(1)(work).pipe(Effect.asVoid);
+      return (...args: Args) =>
+        running
+          .withPermitsIfAvailable(1)(work(...args))
+          .pipe(Effect.asVoid);
     };
     const blobs = withTracedPuts(options.blobs);
     const sources = gitSourceStorage(options.git);
@@ -152,6 +158,13 @@ export const createExecutor = (
         options.refusedBrowserHost ?? (() => Effect.succeed(undefined)),
         options.hooks,
       ),
+      compareSources: makeSourceComparison({
+        db,
+        blobs,
+        sources,
+        room: cache.room,
+        policy: toolListings.room,
+      }),
       workflows: { list: workflows.definitions },
       workflowRuns: workflows.runs,
       pinnedWorkflowRuns: workflows.pinnedRuns,
@@ -220,21 +233,21 @@ export const createExecutor = (
           ),
         );
     const owners = makeOwners(db, oauth.revokeGrant, options.ownerRevocationBudget);
-    const renewWatchers = onePass(
-      webhooks.renewWatchers.pipe(
-        Effect.catch(() => Effect.logWarning("Browser watcher renewal failed")),
-      ),
+    const renewWatchers = onePass((suspended?: Suspended) =>
+      webhooks
+        .renewWatchers(suspended)
+        .pipe(Effect.catch(() => Effect.logWarning("Browser watcher renewal failed"))),
     );
-    const retryErasures = onePass(erasures.retry);
+    const retryErasures = onePass(() => erasures.retry);
     return {
       [WebhookSourceHost]: {
-        tick: (limit) =>
+        tick: (limit, suspended) =>
           webhookSources
-            .tick(limit)
+            .tick(limit, suspended)
             .pipe(
               Effect.tap(() =>
                 options.managedBrowser
-                  ? beside(renewWatchers).pipe(Effect.andThen(beside(retryErasures)))
+                  ? beside(renewWatchers(suspended)).pipe(Effect.andThen(beside(retryErasures())))
                   : Effect.void,
               ),
             ),
@@ -322,9 +335,9 @@ export const createExecutor = (
                 app.activeVersion === version.id ? activated(app.id) : Effect.void,
               ),
             ),
-        deployReplacing: (input) =>
+        deployReplacing: (input, accept) =>
           apps
-            .deployReplacing(input)
+            .deployReplacing(input, accept)
             .pipe(
               Effect.tap(({ app, version }) =>
                 app.activeVersion === version.id ? activated(app.id) : Effect.void,

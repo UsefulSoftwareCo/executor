@@ -452,6 +452,8 @@ CatalogUnavailableEncoded description: This Executor server could not read its a
 CatalogUnavailableEncoded._tag: "CatalogUnavailable"
 CatalogUnavailableEncoded.message: string
 CatalogUnavailableEncoded: closed object
+CommandQuestionGoneEncoded._tag: "CommandQuestionGone"
+CommandQuestionGoneEncoded: closed object
 ConnectionAccessInvalidEncoded._tag: "ConnectionAccessInvalid"
 ConnectionAccessInvalidEncoded.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 ConnectionAccessInvalidEncoded.app: string (pattern "^app_[\\s\\S]+$")
@@ -769,6 +771,9 @@ InputInvalidEncoded.problems: Array<string>
 InputInvalidEncoded.tool: string (minLength 1)
 InputInvalidEncoded.version: string (pattern "^dpl_[\\s\\S]+$")
 InputInvalidEncoded: closed object
+LocalCommandInvalidEncoded._tag: "LocalCommandInvalid"
+LocalCommandInvalidEncoded.message: string
+LocalCommandInvalidEncoded: closed object
 MarkdownUnavailableEncoded description: Executor could not check the setup help for the raw HTML, images and links it refuses. It never saves help unchecked, so nothing changed. Try again in a moment.
 MarkdownUnavailableEncoded._tag: "MarkdownUnavailable"
 MarkdownUnavailableEncoded.message: string
@@ -881,6 +886,7 @@ OAuthReconnectRequiredEncoded.reason?: "renewal_interrupted" | "scope_exceeded" 
 OAuthReconnectRequiredEncoded.recovery.action: string
 OAuthReconnectRequiredEncoded.recovery.instructions: string
 OAuthReconnectRequiredEncoded.recovery: closed object
+OAuthReconnectRequiredEncoded.refused?: "client_rejected" | "address_gone"
 OAuthReconnectRequiredEncoded: closed object
 OAuthRenewalFailedEncoded._tag: "OAuthRenewalFailed"
 OAuthRenewalFailedEncoded.account: string (pattern "^acc_", minLength 3)
@@ -944,6 +950,8 @@ PairingUnauthorizedEncoded description: This request needs the local server's AP
 PairingUnauthorizedEncoded._tag: "PairingUnauthorized"
 PairingUnauthorizedEncoded.message: string
 PairingUnauthorizedEncoded: closed object
+PersonRequiredEncoded._tag: "PersonRequired"
+PersonRequiredEncoded: closed object
 ProviderErrorEncoded._tag: "ProviderError"
 ProviderErrorEncoded.accountId?: string (pattern "^acc_", minLength 3) | null
 ProviderErrorEncoded.phase?: "connect" | "discover" | "call" | null
@@ -1062,19 +1070,19 @@ SkillRevisionChangedEncoded.message: string
 SkillRevisionChangedEncoded: closed object
 SourceConflictEncoded._tag: "SourceError"
 SourceConflictEncoded.message: string
-SourceConflictEncoded.reason: "not-found" | "conflict" | "invalid-source" | "git" | "storage" | "limit" | "protected"
+SourceConflictEncoded.reason: "not-found" | "conflict" | "invalid-source" | "git" | "storage" | "busy" | "limit" | "protected"
 SourceConflictEncoded: closed object
 SourceInvalidEncoded._tag: "SourceError"
 SourceInvalidEncoded.message: string
-SourceInvalidEncoded.reason: "not-found" | "conflict" | "invalid-source" | "git" | "storage" | "limit" | "protected"
+SourceInvalidEncoded.reason: "not-found" | "conflict" | "invalid-source" | "git" | "storage" | "busy" | "limit" | "protected"
 SourceInvalidEncoded: closed object
 SourceLimitEncoded._tag: "SourceError"
 SourceLimitEncoded.message: string
-SourceLimitEncoded.reason: "not-found" | "conflict" | "invalid-source" | "git" | "storage" | "limit" | "protected"
+SourceLimitEncoded.reason: "not-found" | "conflict" | "invalid-source" | "git" | "storage" | "busy" | "limit" | "protected"
 SourceLimitEncoded: closed object
 SourceMissingEncoded._tag: "SourceError"
 SourceMissingEncoded.message: string
-SourceMissingEncoded.reason: "not-found" | "conflict" | "invalid-source" | "git" | "storage" | "limit" | "protected"
+SourceMissingEncoded.reason: "not-found" | "conflict" | "invalid-source" | "git" | "storage" | "busy" | "limit" | "protected"
 SourceMissingEncoded: closed object
 SourcePathConflictEncoded._tag: "SourcePathConflict"
 SourcePathConflictEncoded.file: string
@@ -1087,11 +1095,11 @@ SourcePathNotUnicodeEncoded.path: string
 SourcePathNotUnicodeEncoded: closed object
 SourceProtectedEncoded._tag: "SourceError"
 SourceProtectedEncoded.message: string
-SourceProtectedEncoded.reason: "not-found" | "conflict" | "invalid-source" | "git" | "storage" | "limit" | "protected"
+SourceProtectedEncoded.reason: "not-found" | "conflict" | "invalid-source" | "git" | "storage" | "busy" | "limit" | "protected"
 SourceProtectedEncoded: closed object
 SourceUnavailableEncoded._tag: "SourceError"
 SourceUnavailableEncoded.message: string
-SourceUnavailableEncoded.reason: "not-found" | "conflict" | "invalid-source" | "git" | "storage" | "limit" | "protected"
+SourceUnavailableEncoded.reason: "not-found" | "conflict" | "invalid-source" | "git" | "storage" | "busy" | "limit" | "protected"
 SourceUnavailableEncoded: closed object
 StorageErrorEncoded._tag: "StorageError"
 StorageErrorEncoded.mayHaveWritten?: true | null
@@ -1099,6 +1107,7 @@ StorageErrorEncoded.message: string
 StorageErrorEncoded.recovery.action: string
 StorageErrorEncoded.recovery.instructions: string
 StorageErrorEncoded.recovery: closed object
+StorageErrorEncoded.sourceBusy?: true | null
 StorageErrorEncoded: closed object
 ToolApprovalNotFoundEncoded._tag: "ToolApprovalNotFound"
 ToolApprovalNotFoundEncoded.requestId: string (pattern "^apr_[\\s\\S]+$")
@@ -1193,6 +1202,16 @@ ToolKindMismatchEncoded.requested: "query" | "mutation"
 ToolKindMismatchEncoded.tool: string (minLength 1)
 ToolKindMismatchEncoded.version: string (pattern "^dpl_[\\s\\S]+$")
 ToolKindMismatchEncoded: closed object
+ToolListingBusyEncoded._tag: "ToolListingBusy"
+ToolListingBusyEncoded.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+ToolListingBusyEncoded.app: string (pattern "^app_[\\s\\S]+$")
+ToolListingBusyEncoded.message: string
+ToolListingBusyEncoded.recovery.action: string
+ToolListingBusyEncoded.recovery.instructions: string
+ToolListingBusyEncoded.recovery: closed object
+ToolListingBusyEncoded.version: string (pattern "^dpl_[\\s\\S]+$")
+ToolListingBusyEncoded.waitedMs: number | "Infinity" | "-Infinity" | "NaN"
+ToolListingBusyEncoded: closed object
 ToolListingTimedOutEncoded._tag: "ToolListingTimedOut"
 ToolListingTimedOutEncoded.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 ToolListingTimedOutEncoded.app: string (pattern "^app_[\\s\\S]+$")

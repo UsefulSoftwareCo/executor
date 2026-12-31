@@ -20,13 +20,10 @@ import { ApprovalResponse, approvalElicitation } from "apps/contracts";
 import { BrowserApprovalView } from "@executor-js/mcp/browser";
 import { HostedApi } from "../contracts/api.ts";
 import { HostedExecutor } from "../contracts/executor.ts";
+import type { OrganizationTombstones } from "../contracts/organization-removal.ts";
 import { ScheduleWakeup } from "../contracts/schedules.ts";
 import { CurrentUserId, Forbidden } from "../contracts/auth.ts";
-import {
-  OrganizationForbidden,
-  OrganizationRole,
-  OrganizationId,
-} from "../contracts/organization.ts";
+import { OrganizationForbidden, OrganizationId } from "../contracts/organization.ts";
 import {
   browserOnly,
   currentOwner,
@@ -39,7 +36,8 @@ import {
 } from "./access.ts";
 import { callerAccounts } from "./app-accounts.ts";
 import { actorUsesApp } from "./resource-lifecycle.ts";
-import { policyDatabase } from "./resource-policy.ts";
+import { policyDatabase, resourceAuthority } from "./resource-policy.ts";
+import { organizationPresent } from "./organization-removals.ts";
 
 export const makeScheduledAuthority = (executor: Executor) =>
   Effect.gen(function* () {
@@ -52,33 +50,34 @@ export const makeScheduledAuthority = (executor: Executor) =>
         ).pipe(Effect.mapError(() => new OrganizationForbidden()));
         if (target.actor === null) {
           const apps = yield* sql`select id from hosted_app_access
-            where id = ${target.app} and organization_id = ${organization}`.pipe(
+            where id = ${target.app} and organization_id = ${organization}
+              and ${organizationPresent(sql, organization)}`.pipe(
             Effect.mapError(() => new StorageError()),
           );
           if (apps.length !== 1) return yield* new OrganizationForbidden();
           return;
         }
-        const rows =
-          yield* sql`select role from member where "organizationId" = ${organization} and "userId" = ${target.actor}`.pipe(
-            Effect.mapError(() => new StorageError()),
-          );
-        const members = yield* Schema.decodeUnknownEffect(
-          Schema.Array(Schema.Struct({ role: OrganizationRole })),
-        )(rows).pipe(Effect.mapError(() => new StorageError()));
-        if (members.length !== 1 || members[0] === undefined)
-          return yield* new OrganizationForbidden();
-        const actor = target.actor;
+        const actor = yield* resourceAuthority(organization, target.actor);
         yield* usableApp(executor, target.owner, target.app).pipe(
-          Effect.provideService(GroupDatabase, Effect.succeed(sql)),
-          Effect.provideService(CurrentUserId, actor),
+          Effect.provideService(CurrentUserId, actor.user),
           Effect.provideService(CurrentOrganization, {
             organization,
             owner: target.owner,
-            role: members[0].role,
+            role: actor.role,
+            memberId: actor.member,
           }),
         );
-      });
+      }).pipe(Effect.provideService(GroupDatabase, Effect.succeed(sql)));
   });
+export const suspendedOwners =
+  (tombstones: OrganizationTombstones["Service"]) =>
+  (owner: OwnerId): Effect.Effect<boolean, StorageError> =>
+    owner.startsWith("organization:")
+      ? Schema.decodeUnknownEffect(OrganizationId)(owner.slice("organization:".length)).pipe(
+          Effect.flatMap(tombstones),
+          Effect.mapError(() => new StorageError()),
+        )
+      : Effect.succeed(false);
 const wake = Effect.flatten(ScheduleWakeup);
 const perApp = <A, E, R>(check: (app: AppId) => Effect.Effect<A, E, R>) => {
   const outcomes = new Map<AppId, Result.Result<A, E>>();

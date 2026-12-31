@@ -251,6 +251,7 @@
 @executor-js/sdk  AccountSignIn  value{1}.reconnectAt: NullOr<Date>
 @executor-js/sdk  AccountSignIn  value{1}.state: Literal<"saved">
 @executor-js/sdk  AccountSignIn  value{2}.credentialsFingerprint: String
+@executor-js/sdk  AccountSignIn  value{2}.reason: optionalKey<Literals<readonly ["client_rejected", "address_gone"]>>
 @executor-js/sdk  AccountSignIn  value{2}.state: Literal<"reconnect">
 @executor-js/sdk  AccountSignIn  value{3}.credentialsFingerprint: String
 @executor-js/sdk  AccountSignIn  value{3}.state: Literal<"unavailable">
@@ -782,6 +783,7 @@
 @executor-js/sdk  AppSourceStorage.file: (revision: SourceRevision, path: string) => Effect<Uint8Array<ArrayBufferLike>, SourceError, never>
 @executor-js/sdk  AppSourceStorage.read: (revision: SourceRevision) => Effect<SourceFiles, SourceError, never>
 @executor-js/sdk  AppSourceStorage.retain: (code: string & Brand<"code">, files: SourceFiles, basis: string) => Effect<SourceRevision, SourceError, never>
+@executor-js/sdk  AppSourceStorage.within: (code: string & Brand<"code">, ref: string, bytes: number) => Effect<SourceSnapshot, SourceError, never>
 @executor-js/sdk  AppSourceStorage.workspace: (code: string & Brand<"code">) => Effect<SourceSnapshot | null, SourceError, never>
 @executor-js/sdk  AppSqlStorage  declared in packages/apps/src/contracts/sql.ts, not exported
 @executor-js/sdk  AppSqlStorage.sql.exec: (query: string, ...bindings: Array<SqlValue>) => {1}
@@ -867,12 +869,12 @@
 @executor-js/sdk  AppsGroup  value{1}|"activate"{3}|1: decodeTo<declareConstructor<SourceError, {1}, readonly [ErrorFields@packages/utils/src/api-error.ts<"SourceError", {2}>], {3}>, ErrorFields@packages/utils/src/api-error.ts<"SourceError", {4}>, never, never>
 @executor-js/sdk  AppsGroup  value{1}|"activate"{3}|1{1}._tag: "SourceError"
 @executor-js/sdk  AppsGroup  value{1}|"activate"{3}|1{1}.message: string
-@executor-js/sdk  AppsGroup  value{1}|"activate"{3}|1{1}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  AppsGroup  value{1}|"activate"{3}|1{2}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  AppsGroup  value{1}|"activate"{3}|1{1}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  AppsGroup  value{1}|"activate"{3}|1{2}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  AppsGroup  value{1}|"activate"{3}|1{3}._tag: "SourceError"
 @executor-js/sdk  AppsGroup  value{1}|"activate"{3}|1{3}.message?: string | undefined
-@executor-js/sdk  AppsGroup  value{1}|"activate"{3}|1{3}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  AppsGroup  value{1}|"activate"{3}|1{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  AppsGroup  value{1}|"activate"{3}|1{3}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  AppsGroup  value{1}|"activate"{3}|1{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  AppsGroup  value{1}|"checkCredentials": HttpApiEndpoint<"checkCredentials", "POST", "/v1/apps/:app/credential-checks", toCodecStringTree<Struct<typeof appParams>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/apps.ts>>, toCodecJson<Struct<{1}>>, never, toCodecJson<NullOr<typeof CredentialCheck>>, toCodecJson<typeof AccountFieldsInvalid | typeof AppNotFound | typeof AuthMethodInvalid | typeof StorageError>, never, never>
 @executor-js/sdk  AppsGroup  value{1}|"checkCredentials"{1}.fields: RedactedFromValue<$Record<String, Codec<Json, Json, never, never>>>
 @executor-js/sdk  AppsGroup  value{1}|"checkCredentials"{1}.method: NonEmptyString
@@ -884,12 +886,12 @@
 @executor-js/sdk  AppsGroup  value{1}|"commit"{1}.owner: optional<brand<NonEmptyString, "OwnerId">>
 @executor-js/sdk  AppsGroup  value{1}|"commit"{2}._tag: "SourceError"
 @executor-js/sdk  AppsGroup  value{1}|"commit"{2}.message: string
-@executor-js/sdk  AppsGroup  value{1}|"commit"{2}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  AppsGroup  value{1}|"commit"{3}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  AppsGroup  value{1}|"commit"{2}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  AppsGroup  value{1}|"commit"{3}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  AppsGroup  value{1}|"commit"{4}._tag: "SourceError"
 @executor-js/sdk  AppsGroup  value{1}|"commit"{4}.message?: string | undefined
-@executor-js/sdk  AppsGroup  value{1}|"commit"{4}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  AppsGroup  value{1}|"commit"{5}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  AppsGroup  value{1}|"commit"{4}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  AppsGroup  value{1}|"commit"{5}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  AppsGroup  value{1}|"copy": HttpApiEndpoint<"copy", "POST", "/v1/apps/copies", never, never, toCodecJson<typeof AppInputs.copy>, never, toCodecJson<typeof App>, toCodecJson<{1}>, never, never>
 @executor-js/sdk  AppsGroup  value{1}|"copy"{1} | typeof AccountNotFound
 @executor-js/sdk  AppsGroup  value{1}|"copy"{1} | typeof AccountSelectionInvalid
@@ -910,21 +912,21 @@
 @executor-js/sdk  AppsGroup  value{1}|"copy"{1}|1: decodeTo<declareConstructor<SourceError, {1}, readonly [ErrorFields@packages/utils/src/api-error.ts<"SourceError", {2}>], {3}>, ErrorFields@packages/utils/src/api-error.ts<"SourceError", {4}>, never, never>
 @executor-js/sdk  AppsGroup  value{1}|"copy"{1}|1{1}._tag: "SourceError"
 @executor-js/sdk  AppsGroup  value{1}|"copy"{1}|1{1}.message: string
-@executor-js/sdk  AppsGroup  value{1}|"copy"{1}|1{1}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  AppsGroup  value{1}|"copy"{1}|1{2}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  AppsGroup  value{1}|"copy"{1}|1{1}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  AppsGroup  value{1}|"copy"{1}|1{2}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  AppsGroup  value{1}|"copy"{1}|1{3}._tag: "SourceError"
 @executor-js/sdk  AppsGroup  value{1}|"copy"{1}|1{3}.message?: string | undefined
-@executor-js/sdk  AppsGroup  value{1}|"copy"{1}|1{3}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  AppsGroup  value{1}|"copy"{1}|1{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  AppsGroup  value{1}|"copy"{1}|1{3}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  AppsGroup  value{1}|"copy"{1}|1{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  AppsGroup  value{1}|"create": HttpApiEndpoint<"create", "POST", "/v1/apps", never, never, toCodecJson<typeof AppInputs.create>, never, toCodecJson<typeof App>, toCodecJson<decodeTo<declareConstructor<SourceError, {1}, readonly [ErrorFields@packages/utils/src/api-error.ts<"SourceError", {2}>], {3}>, ErrorFields@packages/utils/src/api-error.ts<"SourceError", {4}>, never, never> | typeof AppNameTaken | typeof AppSlugTaken | typeof SourcePathConflict | typeof SourcePathNotUnicode | typeof StorageError>, never, never>
 @executor-js/sdk  AppsGroup  value{1}|"create"{1}._tag: "SourceError"
 @executor-js/sdk  AppsGroup  value{1}|"create"{1}.message: string
-@executor-js/sdk  AppsGroup  value{1}|"create"{1}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  AppsGroup  value{1}|"create"{2}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  AppsGroup  value{1}|"create"{1}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  AppsGroup  value{1}|"create"{2}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  AppsGroup  value{1}|"create"{3}._tag: "SourceError"
 @executor-js/sdk  AppsGroup  value{1}|"create"{3}.message?: string | undefined
-@executor-js/sdk  AppsGroup  value{1}|"create"{3}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  AppsGroup  value{1}|"create"{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  AppsGroup  value{1}|"create"{3}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  AppsGroup  value{1}|"create"{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  AppsGroup  value{1}|"deploy": HttpApiEndpoint<"deploy", "POST", "/v1/apps/deploy", never, never, toCodecJson<typeof DeployAppInput>, never, toCodecJson<withLegacyKeys<Struct<{1}>, {2}>>, toCodecJson<{3}>, never, never>
 @executor-js/sdk  AppsGroup  value{1}|"deploy"{1}.accountChanges: optionalKey<Struct<{1}>>
 @executor-js/sdk  AppsGroup  value{1}|"deploy"{1}.accountChanges{1}.needsReconnection: $Array<String>
@@ -958,24 +960,24 @@
 @executor-js/sdk  AppsGroup  value{1}|"deploy"{3}|1: decodeTo<declareConstructor<SourceError, {1}, readonly [ErrorFields@packages/utils/src/api-error.ts<"SourceError", {2}>], {3}>, ErrorFields@packages/utils/src/api-error.ts<"SourceError", {4}>, never, never>
 @executor-js/sdk  AppsGroup  value{1}|"deploy"{3}|1{1}._tag: "SourceError"
 @executor-js/sdk  AppsGroup  value{1}|"deploy"{3}|1{1}.message: string
-@executor-js/sdk  AppsGroup  value{1}|"deploy"{3}|1{1}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  AppsGroup  value{1}|"deploy"{3}|1{2}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  AppsGroup  value{1}|"deploy"{3}|1{1}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  AppsGroup  value{1}|"deploy"{3}|1{2}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  AppsGroup  value{1}|"deploy"{3}|1{3}._tag: "SourceError"
 @executor-js/sdk  AppsGroup  value{1}|"deploy"{3}|1{3}.message?: string | undefined
-@executor-js/sdk  AppsGroup  value{1}|"deploy"{3}|1{3}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  AppsGroup  value{1}|"deploy"{3}|1{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  AppsGroup  value{1}|"deploy"{3}|1{3}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  AppsGroup  value{1}|"deploy"{3}|1{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  AppsGroup  value{1}|"deployment": HttpApiEndpoint<"deployment", "GET", "/v1/apps/:app/deployment", toCodecStringTree<Struct<typeof appParams>>, toCodecStringTree<typeof versionQuery>, never, never, toCodecJson<typeof RetainedVersion>, toCodecJson<typeof AppNotDeployed | typeof AppNotFound | typeof StorageError | typeof VersionNotFound>, never, never>
 @executor-js/sdk  AppsGroup  value{1}|"deployments": HttpApiEndpoint<"deployments", "GET", "/v1/apps/:app/deployments", toCodecStringTree<Struct<typeof appParams>>, toCodecStringTree<typeof versionsQuery>, never, never, toCodecJson<typeof versionsOptions.success>, toCodecJson<typeof AppNotFound | typeof StorageError>, never, never>
 @executor-js/sdk  AppsGroup  value{1}|"get": HttpApiEndpoint<"get", "GET", "/v1/apps/:app", toCodecStringTree<Struct<typeof appParams>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/apps.ts>>, never, never, toCodecJson<typeof App>, toCodecJson<typeof AppNotFound | typeof StorageError>, never, never>
 @executor-js/sdk  AppsGroup  value{1}|"history": HttpApiEndpoint<"history", "GET", "/v1/apps/:app/history", toCodecStringTree<Struct<typeof appParams>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/apps.ts>>, never, never, toCodecJson<$Array<typeof GitCommit>>, toCodecJson<decodeTo<declareConstructor<SourceError, {1}, readonly [ErrorFields@packages/utils/src/api-error.ts<"SourceError", {2}>], {3}>, ErrorFields@packages/utils/src/api-error.ts<"SourceError", {4}>, never, never> | typeof AppNotFound | typeof SourcePathConflict | typeof SourcePathNotUnicode | typeof StorageError>, never, never>
 @executor-js/sdk  AppsGroup  value{1}|"history"{1}._tag: "SourceError"
 @executor-js/sdk  AppsGroup  value{1}|"history"{1}.message: string
-@executor-js/sdk  AppsGroup  value{1}|"history"{1}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  AppsGroup  value{1}|"history"{2}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  AppsGroup  value{1}|"history"{1}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  AppsGroup  value{1}|"history"{2}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  AppsGroup  value{1}|"history"{3}._tag: "SourceError"
 @executor-js/sdk  AppsGroup  value{1}|"history"{3}.message?: string | undefined
-@executor-js/sdk  AppsGroup  value{1}|"history"{3}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  AppsGroup  value{1}|"history"{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  AppsGroup  value{1}|"history"{3}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  AppsGroup  value{1}|"history"{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  AppsGroup  value{1}|"list": HttpApiEndpoint<"list", "GET", "/v1/apps", never, toCodecStringTree<Struct<{1}>>, never, never, toCodecJson<$Array<typeof App>>, toCodecJson<typeof StorageError>, never, never>
 @executor-js/sdk  AppsGroup  value{1}|"list"{1}.ids: optional<fromJsonString<$Array<brand<String, "app">>>>
 @executor-js/sdk  AppsGroup  value{1}|"list"{1}.name: optional<String>
@@ -990,12 +992,12 @@
 @executor-js/sdk  AppsGroup  value{1}|"revision"{1}.commit: String
 @executor-js/sdk  AppsGroup  value{1}|"revision"{2}._tag: "SourceError"
 @executor-js/sdk  AppsGroup  value{1}|"revision"{2}.message: string
-@executor-js/sdk  AppsGroup  value{1}|"revision"{2}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  AppsGroup  value{1}|"revision"{3}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  AppsGroup  value{1}|"revision"{2}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  AppsGroup  value{1}|"revision"{3}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  AppsGroup  value{1}|"revision"{4}._tag: "SourceError"
 @executor-js/sdk  AppsGroup  value{1}|"revision"{4}.message?: string | undefined
-@executor-js/sdk  AppsGroup  value{1}|"revision"{4}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  AppsGroup  value{1}|"revision"{5}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  AppsGroup  value{1}|"revision"{4}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  AppsGroup  value{1}|"revision"{5}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  AppsGroup  value{1}|"source": HttpApiEndpoint<"source", "GET", "/v1/apps/:app/source", toCodecStringTree<Struct<{1}>>, toCodecStringTree<typeof versionQuery>, never, never, toCodecJson<typeof Version>, toCodecJson<typeof AppNotDeployed | typeof AppNotFound | typeof StorageError | typeof VersionNotFound>, never, never>
 @executor-js/sdk  AppsGroup  value{1}|"source"{1}.app: brand<String, "app">
 @executor-js/sdk  AppsGroup  value{1}|"version": HttpApiEndpoint<"version", "GET", "/v1/apps/:app/version", toCodecStringTree<Struct<typeof appParams>>, toCodecStringTree<typeof versionQuery>, never, never, toCodecJson<typeof RetainedVersion>, toCodecJson<typeof AppNotDeployed | typeof AppNotFound | typeof StorageError | typeof VersionNotFound>, never, never>
@@ -1003,12 +1005,12 @@
 @executor-js/sdk  AppsGroup  value{1}|"workspace": HttpApiEndpoint<"workspace", "GET", "/v1/apps/:app/workspace", toCodecStringTree<Struct<typeof appParams>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/apps.ts>>, never, never, toCodecJson<typeof SourceSnapshot>, toCodecJson<decodeTo<declareConstructor<SourceError, {1}, readonly [ErrorFields@packages/utils/src/api-error.ts<"SourceError", {2}>], {3}>, ErrorFields@packages/utils/src/api-error.ts<"SourceError", {4}>, never, never> | typeof AppNotFound | typeof SourcePathConflict | typeof SourcePathNotUnicode | typeof StorageError>, never, never>
 @executor-js/sdk  AppsGroup  value{1}|"workspace"{1}._tag: "SourceError"
 @executor-js/sdk  AppsGroup  value{1}|"workspace"{1}.message: string
-@executor-js/sdk  AppsGroup  value{1}|"workspace"{1}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  AppsGroup  value{1}|"workspace"{2}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  AppsGroup  value{1}|"workspace"{1}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  AppsGroup  value{1}|"workspace"{2}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  AppsGroup  value{1}|"workspace"{3}._tag: "SourceError"
 @executor-js/sdk  AppsGroup  value{1}|"workspace"{3}.message?: string | undefined
-@executor-js/sdk  AppsGroup  value{1}|"workspace"{3}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  AppsGroup  value{1}|"workspace"{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  AppsGroup  value{1}|"workspace"{3}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  AppsGroup  value{1}|"workspace"{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  AuthMethodInvalid  const, type
 @executor-js/sdk  AuthMethodInvalid  type: (typeof AuthMethodInvalid)["Type"]
 @executor-js/sdk  AuthMethodInvalid  value: Class<AuthMethodInvalid, ErrorFields@packages/utils/src/user-facing-error.ts<"AuthMethodInvalid", {1}>, UserFacingError>
@@ -1223,6 +1225,7 @@
 @executor-js/sdk  CatalogReadOptions.refreshStale?: undefined | boolean
 @executor-js/sdk  CheckOAuthSetup  const
 @executor-js/sdk  CheckOAuthSetup  value: Struct<{1}>
+@executor-js/sdk  CheckOAuthSetup  value{1}.account: optional<brand<String, "acc">>
 @executor-js/sdk  CheckOAuthSetup  value{1}.method: NonEmptyString
 @executor-js/sdk  CheckOAuthSetup  value{1}.owner: brand<NonEmptyString, "OwnerId">
 @executor-js/sdk  CheckOAuthSetup  value{1}.provider: brand<String, "prv">
@@ -1292,6 +1295,14 @@
 @executor-js/sdk  CommittedSource  value: Struct<{1}>
 @executor-js/sdk  CommittedSource  value{1}.removed: typeof SourceRemovals
 @executor-js/sdk  CommittedSource  value{1}.revision: typeof SourceRevision
+@executor-js/sdk  ComparedSources  interface
+@executor-js/sdk  ComparedSources.running: Pick<RunningSource, "id" | "saved"> | undefined
+@executor-js/sdk  ComparedSources.sources: undefined | {1}
+@executor-js/sdk  ComparedSources.sources{1}.next: ReadonlyArray<SourceFile>
+@executor-js/sdk  ComparedSources.sources{1}.running: ReadonlyArray<SourceFile> | undefined
+@executor-js/sdk  ComparedSources.sources{1}.saved.commit: string | undefined
+@executor-js/sdk  ComparedSources.sources{1}.saved.files: ReadonlyArray<SourceFile>
+@executor-js/sdk  ComparedSources.sources{1}.saved: object
 @executor-js/sdk  CompleteConnectionOAuth  const
 @executor-js/sdk  CompleteConnectionOAuth  value: Struct<{1}>
 @executor-js/sdk  CompleteConnectionOAuth  value{1}.callbackUrl: RedactedFromValue<String>
@@ -1534,6 +1545,8 @@
 @executor-js/sdk  DeclarationCache.get{1}|2{1}.at: number
 @executor-js/sdk  DeclarationCache.get{1}|2{1}.json: string
 @executor-js/sdk  DeclarationCache.get{1}|2{1}.kind: "json"
+@executor-js/sdk  DeclarationCache.indexed: Map<string, number>
+@executor-js/sdk  DeclarationCache.indexing: Map<string, LiveWork>
 @executor-js/sdk  DeclarationCache.outdated: (app: string, at: number) => boolean
 @executor-js/sdk  DeclarationCache.pending: (key: string) => PendingLoad | undefined
 @executor-js/sdk  DeclarationCache.recalls: Map<string, Handoff<undefined | {1}>>
@@ -1553,6 +1566,7 @@
 @executor-js/sdk  DeclarationCache.renewed: () => void
 @executor-js/sdk  DeclarationCache.renewing: () => boolean
 @executor-js/sdk  DeclarationCache.retains: (json: string) => boolean
+@executor-js/sdk  DeclarationCache.room: ListingRoom
 @executor-js/sdk  DeclarationCache.set: (key: string, entry: KeptEntry) => Effect<void, never, never>
 @executor-js/sdk  DeclarationCache.shared: (key: string, at: number) => unknown
 @executor-js/sdk  DeclarationCache.sharedLoads: Map<string, SharedLoad>
@@ -1734,11 +1748,14 @@
 @executor-js/sdk  DurableDeclarations  interface
 @executor-js/sdk  DurableDeclarations.changed: (app: string) => Effect<number | undefined, never, never>
 @executor-js/sdk  DurableDeclarations.get: (app: string, key: string) => Effect<DurableEntry | undefined, never, never>
-@executor-js/sdk  DurableDeclarations.set: (app: string, key: string, entry: DurableEntry & {1}) => Effect<void, never, never>
-@executor-js/sdk  DurableDeclarations.set{1}.until: number
+@executor-js/sdk  DurableDeclarations.set: (app: string, key: string, entry: DurableWrite) => Effect<void, never, never>
 @executor-js/sdk  DurableEntry  interface
 @executor-js/sdk  DurableEntry.at: number
 @executor-js/sdk  DurableEntry.json: string
+@executor-js/sdk  DurableWrite  interface
+@executor-js/sdk  DurableWrite.at: number
+@executor-js/sdk  DurableWrite.json: () => Iterable<string, any, any> | string
+@executor-js/sdk  DurableWrite.until: number
 @executor-js/sdk  ElicitationFailed  class
 @executor-js/sdk  ElicitationFailed  extends: {1} & YieldableError
 @executor-js/sdk  ElicitationFailed  extends{1}._tag: "ElicitationFailed"
@@ -1999,6 +2016,7 @@
 @executor-js/sdk  Executor.accountConnections.get{1}.connection: string & Brand<"con">
 @executor-js/sdk  Executor.accountConnections.get{1}.owner?: string & Brand<"OwnerId"> | undefined
 @executor-js/sdk  Executor.accountConnections.oauthSetup: (...args: [{1}]) => Promise<OAuthClientSetup>
+@executor-js/sdk  Executor.accountConnections.oauthSetup{1}.account?: string & Brand<"acc"> | undefined
 @executor-js/sdk  Executor.accountConnections.oauthSetup{1}.method: string
 @executor-js/sdk  Executor.accountConnections.oauthSetup{1}.owner: string & Brand<"OwnerId">
 @executor-js/sdk  Executor.accountConnections.oauthSetup{1}.provider: string & Brand<"prv">
@@ -2512,6 +2530,29 @@
 @executor-js/sdk  Executor.tools.list{1}.version?: string & Brand<"dpl"> | undefined
 @executor-js/sdk  Executor.tools.list{2}.refreshStale?: undefined | boolean
 @executor-js/sdk  Executor.tools.list{2}.reportRunningAfterMillis?: number | undefined
+@executor-js/sdk  Executor.tools.list{2}.room?: undefined | {1}
+@executor-js/sdk  Executor.tools.list{2}.room?{1}.page: (...args: [number]) => Promise<PageRoom> | undefined
+@executor-js/sdk  Executor.tools.list{2}.room?{1}.scope.parent: undefined | {1}
+@executor-js/sdk  Executor.tools.list{2}.room?{1}.scope.parent{1}.parent: (recursive)
+@executor-js/sdk  Executor.tools.list{2}.room?{1}.scope.parent{1}.state: (recursive) | (recursive) | (recursive)
+@executor-js/sdk  Executor.tools.list{2}.room?{1}.scope.parent{1}.strategy: "parallel" | "sequential"
+@executor-js/sdk  Executor.tools.list{2}.room?{1}.scope.parent{1}.~effect/Scope: "~effect/Scope"
+@executor-js/sdk  Executor.tools.list{2}.room?{1}.scope.state: {1}
+@executor-js/sdk  Executor.tools.list{2}.room?{1}.scope.state{1}|_tag="Closed": {1}
+@executor-js/sdk  Executor.tools.list{2}.room?{1}.scope.state{1}|_tag="Closed"{1}._tag: "Closed"
+@executor-js/sdk  Executor.tools.list{2}.room?{1}.scope.state{1}|_tag="Closed"{1}.exit: (recursive) | (recursive)
+@executor-js/sdk  Executor.tools.list{2}.room?{1}.scope.state{1}|_tag="Empty": {1}
+@executor-js/sdk  Executor.tools.list{2}.room?{1}.scope.state{1}|_tag="Empty"{1}._tag: "Empty"
+@executor-js/sdk  Executor.tools.list{2}.room?{1}.scope.state{1}|_tag="Open": {1}
+@executor-js/sdk  Executor.tools.list{2}.room?{1}.scope.state{1}|_tag="Open"{1}._tag: "Open"
+@executor-js/sdk  Executor.tools.list{2}.room?{1}.scope.state{1}|_tag="Open"{1}.finalizer: (...args: [Exit<any, any>]) => Promise<void> | undefined
+@executor-js/sdk  Executor.tools.list{2}.room?{1}.scope.state{1}|_tag="Open"{1}.finalizerKey: (recursive) | undefined
+@executor-js/sdk  Executor.tools.list{2}.room?{1}.scope.state{1}|_tag="Open"{1}.finalizers: (recursive) | undefined
+@executor-js/sdk  Executor.tools.list{2}.room?{1}.scope.strategy: "parallel" | "sequential"
+@executor-js/sdk  Executor.tools.list{2}.room?{1}.scope.~effect/Scope/Closeable: "~effect/Scope/Closeable"
+@executor-js/sdk  Executor.tools.list{2}.room?{1}.scope.~effect/Scope: "~effect/Scope"
+@executor-js/sdk  Executor.tools.list{2}.room?{1}.scope: object
+@executor-js/sdk  Executor.tools.list{2}.room?{1}.written: (...args: [number]) => Promise<PageRoom>
 @executor-js/sdk  Executor.tools.list{2}.searchBatch?: ReadonlyArray<string & Brand<"app">> | undefined
 @executor-js/sdk  Executor.tools.list{2}.unboundedPages?: true | undefined
 @executor-js/sdk  Executor.tools.pruneApprovals: (...args: [undefined | {1}?]) => Promise<void>
@@ -2650,12 +2691,12 @@
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.activate{3}|1: decodeTo<declareConstructor<SourceError, {1}, readonly [ErrorFields@packages/utils/src/api-error.ts<"SourceError", {2}>], {3}>, ErrorFields@packages/utils/src/api-error.ts<"SourceError", {4}>, never, never>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.activate{3}|1{1}._tag: "SourceError"
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.activate{3}|1{1}.message: string
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.activate{3}|1{1}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.activate{3}|1{2}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.activate{3}|1{1}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.activate{3}|1{2}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.activate{3}|1{3}._tag: "SourceError"
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.activate{3}|1{3}.message?: string | undefined
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.activate{3}|1{3}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.activate{3}|1{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.activate{3}|1{3}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.activate{3}|1{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.activate{4}: same shape as Executor.apps.activate{2}
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.checkCredentials: (input: Input<HttpApiEndpoint<"checkCredentials", "POST", "/v1/apps/:app/credential-checks", toCodecStringTree<Struct<typeof appParams>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/apps.ts>>, toCodecJson<Struct<{1}>>, never, toCodecJson<NullOr<typeof CredentialCheck>>, toCodecJson<typeof AccountFieldsInvalid | typeof AppNotFound | typeof AuthMethodInvalid | typeof StorageError>, RequestRejection, never>>) => Effect<CredentialCheck | null, AccountFieldsInvalid | AppNotFound | AuthMethodInvalid | StorageError, never>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.checkCredentials{1}.fields: RedactedFromValue<$Record<String, Codec<Json, Json, never, never>>>
@@ -2668,12 +2709,12 @@
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.commit{1}.owner: optional<brand<NonEmptyString, "OwnerId">>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.commit{2}._tag: "SourceError"
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.commit{2}.message: string
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.commit{2}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.commit{3}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.commit{2}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.commit{3}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.commit{4}._tag: "SourceError"
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.commit{4}.message?: string | undefined
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.commit{4}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.commit{5}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.commit{4}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.commit{5}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.copy: (input: {1}) => Effect<App, AccountNotFound | AccountSelectionInvalid | AppHostUnavailable | AppNameTaken | AppNotDeployed | AppNotFound | AppSlugTaken | BuildMemoryExceeded | DeployLimitReached | MarkdownUnavailable | RegistryError | SourceError | SourcePathConflict | SourcePathNotUnicode | StorageError | VersionBuildFailed | VersionNotFound, never>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.copy{1}.from: AppCopySnapshot | PublicationReference | string & Brand<"app">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.copy{1}.name: string
@@ -2703,23 +2744,23 @@
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.deploy{3}|1: decodeTo<declareConstructor<SourceError, {1}, readonly [ErrorFields@packages/utils/src/api-error.ts<"SourceError", {2}>], {3}>, ErrorFields@packages/utils/src/api-error.ts<"SourceError", {4}>, never, never>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.deploy{3}|1{1}._tag: "SourceError"
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.deploy{3}|1{1}.message: string
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.deploy{3}|1{1}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.deploy{3}|1{2}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.deploy{3}|1{1}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.deploy{3}|1{2}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.deploy{3}|1{3}._tag: "SourceError"
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.deploy{3}|1{3}.message?: string | undefined
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.deploy{3}|1{3}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.deploy{3}|1{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.deploy{3}|1{3}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.deploy{3}|1{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.deploy{4}: same shape as Executor.apps.deploy{2}
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.get: (input: Input<HttpApiEndpoint<"get", "GET", "/v1/apps/:app", toCodecStringTree<Struct<typeof appParams>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/apps.ts>>, never, never, toCodecJson<typeof App>, toCodecJson<typeof AppNotFound | typeof StorageError>, RequestRejection, never>>) => Effect<App, AppNotFound | StorageError, never>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.history: (input: Input<HttpApiEndpoint<"history", "GET", "/v1/apps/:app/history", toCodecStringTree<Struct<typeof appParams>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/apps.ts>>, never, never, toCodecJson<$Array<typeof GitCommit>>, toCodecJson<decodeTo<declareConstructor<SourceError, {1}, readonly [ErrorFields@packages/utils/src/api-error.ts<"SourceError", {2}>], {3}>, ErrorFields@packages/utils/src/api-error.ts<"SourceError", {4}>, never, never> | typeof AppNotFound | typeof SourcePathConflict | typeof SourcePathNotUnicode | typeof StorageError>, RequestRejection, never>>) => Effect<ReadonlyArray<GitCommit>, AppNotFound | SourceError | SourcePathConflict | SourcePathNotUnicode | StorageError, never>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.history{1}._tag: "SourceError"
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.history{1}.message: string
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.history{1}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.history{2}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.history{1}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.history{2}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.history{3}._tag: "SourceError"
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.history{3}.message?: string | undefined
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.history{3}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.history{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.history{3}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.history{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.list: (input?: undefined | {1}) => Effect<ReadonlyArray<App>, StorageError, never>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.list{1}.ids?: ReadonlyArray<string & Brand<"app">> | undefined
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.list{1}.name?: string | undefined
@@ -2735,12 +2776,12 @@
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.revision{1}.commit: String
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.revision{2}._tag: "SourceError"
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.revision{2}.message: string
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.revision{2}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.revision{3}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.revision{2}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.revision{3}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.revision{4}._tag: "SourceError"
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.revision{4}.message?: string | undefined
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.revision{4}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.revision{5}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.revision{4}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.revision{5}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.source: (input: Input<HttpApiEndpoint<"source", "GET", "/v1/apps/:app/source", toCodecStringTree<Struct<{1}>>, toCodecStringTree<typeof versionQuery>, never, never, toCodecJson<typeof Version>, toCodecJson<typeof AppNotDeployed | typeof AppNotFound | typeof StorageError | typeof VersionNotFound>, RequestRejection, never>>) => Effect<Version, AppNotDeployed | AppNotFound | StorageError | VersionNotFound, never>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.source{1}.app: brand<String, "app">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.version: (input: Input<HttpApiEndpoint<"version", "GET", "/v1/apps/:app/version", toCodecStringTree<Struct<typeof appParams>>, toCodecStringTree<typeof versionQuery>, never, never, toCodecJson<typeof RetainedVersion>, toCodecJson<typeof AppNotDeployed | typeof AppNotFound | typeof StorageError | typeof VersionNotFound>, RequestRejection, never>>) => Effect<RetainedVersion, AppNotDeployed | AppNotFound | StorageError | VersionNotFound, never>
@@ -2748,17 +2789,18 @@
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.workspace: (input: Input<HttpApiEndpoint<"workspace", "GET", "/v1/apps/:app/workspace", toCodecStringTree<Struct<typeof appParams>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/apps.ts>>, never, never, toCodecJson<typeof SourceSnapshot>, toCodecJson<decodeTo<declareConstructor<SourceError, {1}, readonly [ErrorFields@packages/utils/src/api-error.ts<"SourceError", {2}>], {3}>, ErrorFields@packages/utils/src/api-error.ts<"SourceError", {4}>, never, never> | typeof AppNotFound | typeof SourcePathConflict | typeof SourcePathNotUnicode | typeof StorageError>, RequestRejection, never>>) => Effect<SourceSnapshot, AppNotFound | SourceError | SourcePathConflict | SourcePathNotUnicode | StorageError, never>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.workspace{1}._tag: "SourceError"
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.workspace{1}.message: string
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.workspace{1}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.workspace{2}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.workspace{1}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.workspace{2}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.workspace{3}._tag: "SourceError"
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.workspace{3}.message?: string | undefined
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.workspace{3}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.workspace{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.workspace{3}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.workspace{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.build: (input: {1}) => Effect<{2}, BuildMemoryExceeded | BuildUnanswered | MarkdownUnavailable | StorageError | VersionBuildFailed, never>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.build{1}.files: SourceFiles
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.build{1}.name: string
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.build{1}.owner: string & Brand<"OwnerId">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.build{2}.requirements: AppRequirements
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.compareSources: <A>(input: SourceComparisonInput, use: (sources: ComparedSources) => A, running?: Effect<RunningSource | undefined, StorageError, never> | undefined) => Effect<Effect<Result<A, NotCompared>, never, never>, never, never>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.copyAs: (input: {1} & {2}) => Effect<App, AccountNotFound | AccountSelectionInvalid | AppHostUnavailable | AppNameTaken | AppNotDeployed | AppNotFound | AppSlugTaken | BuildMemoryExceeded | DeployLimitReached | MarkdownUnavailable | RegistryError | SourceError | SourcePathConflict | SourcePathNotUnicode | StorageError | VersionBuildFailed | VersionNotFound, never>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.copyAs{1}.from: AppCopySnapshot | PublicationReference | string & Brand<"app">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.copyAs{1}.name: string
@@ -2792,7 +2834,7 @@
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.deployChecked{1}|3{1}.owner: string & Brand<"OwnerId">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.deployChecked{1}|3{2}.app: string & Brand<"app">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.deployChecked{2}: same shape as Executor.apps.deploy{2}
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.deployReplacing: (input: {1}) => Effect<{2}, AccountNotFound | AccountSelectionInvalid | AppHostUnavailable | AppNameTaken | AppNotFound | AppSlugTaken | AppVersionChanged | BuildMemoryExceeded | BuildUnanswered | DeployLimitReached | MarkdownUnavailable | SourceError | SourcePathConflict | SourcePathNotUnicode | StorageError | VersionBuildFailed, never>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.deployReplacing: <E = never>(input: {1}, accept?: (requirements: AppRequirements) => Effect<void, E, never> | undefined) => Effect<{2}, AccountNotFound | AccountSelectionInvalid | AppHostUnavailable | AppNameTaken | AppNotFound | AppSlugTaken | AppVersionChanged | BuildMemoryExceeded | BuildUnanswered | DeployLimitReached | E | MarkdownUnavailable | SourceError | SourcePathConflict | SourcePathNotUnicode | StorageError | VersionBuildFailed, never>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.deployReplacing{1}.app: string & Brand<"app">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.deployReplacing{1}.expectedVersion: string & Brand<"dpl">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.deployReplacing{1}.files: SourceFiles
@@ -2849,12 +2891,12 @@
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.preview{2}.owner: brand<NonEmptyString, "OwnerId">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.preview{3}._tag: "SourceError"
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.preview{3}.message: string
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.preview{3}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.preview{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.preview{3}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.preview{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.preview{5}._tag: "SourceError"
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.preview{5}.message?: string | undefined
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.preview{5}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.preview{6}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.preview{5}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.preview{6}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.publish: (input: Input<HttpApiEndpoint<"publish", "POST", "/v1/apps/:app/publications", toCodecStringTree<Struct<{1}>>, never, toCodecJson<Struct<{2}>>, never, toCodecJson<typeof Publication>, toCodecJson<decodeTo<declareConstructor<SourceError, {3}, readonly [ErrorFields@packages/utils/src/api-error.ts<"SourceError", {4}>], {5}>, ErrorFields@packages/utils/src/api-error.ts<"SourceError", {6}>, never, never> | typeof AppNotFound | typeof RegistryError | typeof SourcePathConflict | typeof SourcePathNotUnicode | typeof StorageError>, RequestRejection, never>>) => Effect<Publication, AppNotFound | RegistryError | SourceError | SourcePathConflict | SourcePathNotUnicode | StorageError, never>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.publish{1}.app: brand<String, "app">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.publish{2}.commit: String
@@ -2862,12 +2904,12 @@
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.publish{2}.owner: brand<NonEmptyString, "OwnerId">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.publish{3}._tag: "SourceError"
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.publish{3}.message: string
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.publish{3}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.publish{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.publish{3}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.publish{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.publish{5}._tag: "SourceError"
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.publish{5}.message?: string | undefined
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.publish{5}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.publish{6}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.publish{5}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.publish{6}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.status: () => Effect<{1}, RegistryError, never>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.status{1}.origin: string
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.status{1}.publishing: boolean
@@ -2882,12 +2924,12 @@
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{2}.publishChecked{2}.owner: brand<NonEmptyString, "OwnerId">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{2}.publishChecked{3}._tag: "SourceError"
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{2}.publishChecked{3}.message: string
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{2}.publishChecked{3}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{2}.publishChecked{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{2}.publishChecked{3}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{2}.publishChecked{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{2}.publishChecked{5}._tag: "SourceError"
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{2}.publishChecked{5}.message?: string | undefined
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{2}.publishChecked{5}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{2}.publishChecked{6}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{2}.publishChecked{5}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{2}.publishChecked{6}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{2}.publishChecked{7}.resolvePreview?: (input: {1}) => Effect<ReadonlyArray<ListingPreviewFile> | undefined, RegistryError, never> | undefined
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{2}.publishChecked{7}.resolvePreview?{1}.app: string & Brand<"app">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{2}.publishChecked{7}.resolvePreview?{1}.commit: string
@@ -2902,16 +2944,16 @@
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.call{1}.kind?: "mutation" | "query" | undefined
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.call{1}.tool: string & Brand<"ToolName">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.call{1}.version?: string & Brand<"dpl"> | undefined
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.get: (input: {1}) => Effect<Tool, AccountChoiceUnsupported | AccountNotFound | AccountRequired | AccountSelectionInvalid | AppEvaluationFailed | AppNotDeployed | AppNotFound | AppProviderFailed | CredentialsError | OAuthReconnectRequired | OAuthRenewalFailed | StorageError | ToolListingTimedOut | ToolNotFound | VersionNotFound, never>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.get: (input: {1}) => Effect<Tool, AccountChoiceUnsupported | AccountNotFound | AccountRequired | AccountSelectionInvalid | AppEvaluationFailed | AppNotDeployed | AppNotFound | AppProviderFailed | CredentialsError | OAuthReconnectRequired | OAuthRenewalFailed | StorageError | ToolListingBusy | ToolListingTimedOut | ToolNotFound | VersionNotFound, never>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.get{1}.accounts?: AppAccounts | undefined
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.get{1}.app: string & Brand<"app">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.get{1}.tool: string & Brand<"ToolName">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.get{1}.version?: string & Brand<"dpl"> | undefined
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.index: (input: {1}) => Effect<ToolIndex, AccountChoiceUnsupported | AccountNotFound | AccountRequired | AccountSelectionInvalid | AppEvaluationFailed | AppNotDeployed | AppNotFound | AppProviderFailed | CredentialsError | OAuthReconnectRequired | OAuthRenewalFailed | StorageError | ToolListingTimedOut | VersionNotFound, never>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.index: (input: {1}) => Effect<ToolIndex, AccountChoiceUnsupported | AccountNotFound | AccountRequired | AccountSelectionInvalid | AppEvaluationFailed | AppNotDeployed | AppNotFound | AppProviderFailed | CredentialsError | OAuthReconnectRequired | OAuthRenewalFailed | StorageError | ToolListingBusy | ToolListingTimedOut | VersionNotFound, never>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.index{1}.accounts?: AppAccounts | undefined
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.index{1}.app: string & Brand<"app">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.index{1}.version?: string & Brand<"dpl"> | undefined
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.list: (input: {1}, options?: ToolListOptions | undefined) => Effect<ToolPage, AccountChoiceUnsupported | AccountNotFound | AccountRequired | AccountSelectionInvalid | AppEvaluationFailed | AppNotDeployed | AppNotFound | AppProviderFailed | CredentialsError | OAuthReconnectRequired | OAuthRenewalFailed | StorageError | ToolListingTimedOut | VersionNotFound, never>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.list: (input: {1}, options?: ToolListOptions | undefined) => Effect<ToolPage, AccountChoiceUnsupported | AccountNotFound | AccountRequired | AccountSelectionInvalid | AppEvaluationFailed | AppNotDeployed | AppNotFound | AppProviderFailed | CredentialsError | OAuthReconnectRequired | OAuthRenewalFailed | StorageError | ToolListingBusy | ToolListingTimedOut | VersionNotFound, never>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.list{1}.accounts?: AppAccounts | undefined
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.list{1}.app: string & Brand<"app">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.list{1}.cursor?: string & Brand<"Cursor"> | undefined
@@ -2927,7 +2969,7 @@
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{2}.approval{1}.owner?: string & Brand<"OwnerId"> | undefined
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{2}.approval{1}.requestId: string & Brand<"apr">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{2}.search: (input: ToolSearchInput & {1}) => Effect<ToolSearchPage, StorageError, never>
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{2}.searchable: (input: Omit<{1}, "cursor" | "limit">, options?: ToolListOptions | undefined) => Effect<SearchableTools, AccountChoiceUnsupported | AccountNotFound | AccountRequired | AccountSelectionInvalid | AppEvaluationFailed | AppNotDeployed | AppNotFound | AppProviderFailed | CredentialsError | OAuthReconnectRequired | OAuthRenewalFailed | StorageError | ToolListingTimedOut | ToolSearchUnavailable | VersionNotFound, never>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{2}.searchable: (input: Omit<{1}, "cursor" | "limit">, options?: ToolListOptions | undefined) => Effect<SearchableTools, AccountChoiceUnsupported | AccountNotFound | AccountRequired | AccountSelectionInvalid | AppEvaluationFailed | AppNotDeployed | AppNotFound | AppProviderFailed | CredentialsError | OAuthReconnectRequired | OAuthRenewalFailed | StorageError | ToolListingBusy | ToolListingTimedOut | ToolSearchUnavailable | VersionNotFound, never>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{2}.searchable{1}.accounts?: AppAccounts | undefined
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{2}.searchable{1}.app: string & Brand<"app">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{2}.searchable{1}.cursor?: string & Brand<"Cursor"> | undefined
@@ -3026,12 +3068,12 @@
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"activate"{3}|1: decodeTo<declareConstructor<SourceError, {1}, readonly [ErrorFields@packages/utils/src/api-error.ts<"SourceError", {2}>], {3}>, ErrorFields@packages/utils/src/api-error.ts<"SourceError", {4}>, never, never>
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"activate"{3}|1{1}._tag: "SourceError"
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"activate"{3}|1{1}.message: string
-@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"activate"{3}|1{1}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"activate"{3}|1{2}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"activate"{3}|1{1}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"activate"{3}|1{2}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"activate"{3}|1{3}._tag: "SourceError"
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"activate"{3}|1{3}.message?: string | undefined
-@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"activate"{3}|1{3}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"activate"{3}|1{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"activate"{3}|1{3}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"activate"{3}|1{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"checkCredentials": HttpApiEndpoint<"checkCredentials", "POST", "/v1/apps/:app/credential-checks", toCodecStringTree<Struct<typeof appParams>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/apps.ts>>, toCodecJson<Struct<{1}>>, never, toCodecJson<NullOr<typeof CredentialCheck>>, toCodecJson<typeof AccountFieldsInvalid | typeof AppNotFound | typeof AuthMethodInvalid | typeof StorageError>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"checkCredentials"{1}.fields: RedactedFromValue<$Record<String, Codec<Json, Json, never, never>>>
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"checkCredentials"{1}.method: NonEmptyString
@@ -3043,12 +3085,12 @@
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"commit"{1}.owner: optional<brand<NonEmptyString, "OwnerId">>
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"commit"{2}._tag: "SourceError"
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"commit"{2}.message: string
-@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"commit"{2}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"commit"{3}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"commit"{2}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"commit"{3}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"commit"{4}._tag: "SourceError"
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"commit"{4}.message?: string | undefined
-@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"commit"{4}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"commit"{5}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"commit"{4}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"commit"{5}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"copy": HttpApiEndpoint<"copy", "POST", "/v1/apps/copies", never, never, toCodecJson<typeof AppInputs.copy>, never, toCodecJson<typeof App>, toCodecJson<{1}>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"copy"{1} | typeof AccountNotFound
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"copy"{1} | typeof AccountSelectionInvalid
@@ -3069,21 +3111,21 @@
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"copy"{1}|1: decodeTo<declareConstructor<SourceError, {1}, readonly [ErrorFields@packages/utils/src/api-error.ts<"SourceError", {2}>], {3}>, ErrorFields@packages/utils/src/api-error.ts<"SourceError", {4}>, never, never>
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"copy"{1}|1{1}._tag: "SourceError"
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"copy"{1}|1{1}.message: string
-@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"copy"{1}|1{1}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"copy"{1}|1{2}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"copy"{1}|1{1}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"copy"{1}|1{2}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"copy"{1}|1{3}._tag: "SourceError"
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"copy"{1}|1{3}.message?: string | undefined
-@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"copy"{1}|1{3}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"copy"{1}|1{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"copy"{1}|1{3}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"copy"{1}|1{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"create": HttpApiEndpoint<"create", "POST", "/v1/apps", never, never, toCodecJson<typeof AppInputs.create>, never, toCodecJson<typeof App>, toCodecJson<decodeTo<declareConstructor<SourceError, {1}, readonly [ErrorFields@packages/utils/src/api-error.ts<"SourceError", {2}>], {3}>, ErrorFields@packages/utils/src/api-error.ts<"SourceError", {4}>, never, never> | typeof AppNameTaken | typeof AppSlugTaken | typeof SourcePathConflict | typeof SourcePathNotUnicode | typeof StorageError>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"create"{1}._tag: "SourceError"
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"create"{1}.message: string
-@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"create"{1}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"create"{2}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"create"{1}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"create"{2}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"create"{3}._tag: "SourceError"
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"create"{3}.message?: string | undefined
-@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"create"{3}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"create"{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"create"{3}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"create"{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"deploy": HttpApiEndpoint<"deploy", "POST", "/v1/apps/deploy", never, never, toCodecJson<typeof DeployAppInput>, never, toCodecJson<withLegacyKeys<Struct<{1}>, {2}>>, toCodecJson<{3}>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"deploy"{1}: same shape as AppsGroup  value{1}|"deploy"{1}
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"deploy"{2}.version: "deployment"
@@ -3103,24 +3145,24 @@
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"deploy"{3}|1: decodeTo<declareConstructor<SourceError, {1}, readonly [ErrorFields@packages/utils/src/api-error.ts<"SourceError", {2}>], {3}>, ErrorFields@packages/utils/src/api-error.ts<"SourceError", {4}>, never, never>
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"deploy"{3}|1{1}._tag: "SourceError"
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"deploy"{3}|1{1}.message: string
-@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"deploy"{3}|1{1}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"deploy"{3}|1{2}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"deploy"{3}|1{1}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"deploy"{3}|1{2}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"deploy"{3}|1{3}._tag: "SourceError"
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"deploy"{3}|1{3}.message?: string | undefined
-@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"deploy"{3}|1{3}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"deploy"{3}|1{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"deploy"{3}|1{3}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"deploy"{3}|1{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"deployment": HttpApiEndpoint<"deployment", "GET", "/v1/apps/:app/deployment", toCodecStringTree<Struct<typeof appParams>>, toCodecStringTree<typeof versionQuery>, never, never, toCodecJson<typeof RetainedVersion>, toCodecJson<typeof AppNotDeployed | typeof AppNotFound | typeof StorageError | typeof VersionNotFound>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"deployments": HttpApiEndpoint<"deployments", "GET", "/v1/apps/:app/deployments", toCodecStringTree<Struct<typeof appParams>>, toCodecStringTree<typeof versionsQuery>, never, never, toCodecJson<typeof versionsOptions.success>, toCodecJson<typeof AppNotFound | typeof StorageError>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"get": HttpApiEndpoint<"get", "GET", "/v1/apps/:app", toCodecStringTree<Struct<typeof appParams>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/apps.ts>>, never, never, toCodecJson<typeof App>, toCodecJson<typeof AppNotFound | typeof StorageError>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"history": HttpApiEndpoint<"history", "GET", "/v1/apps/:app/history", toCodecStringTree<Struct<typeof appParams>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/apps.ts>>, never, never, toCodecJson<$Array<typeof GitCommit>>, toCodecJson<decodeTo<declareConstructor<SourceError, {1}, readonly [ErrorFields@packages/utils/src/api-error.ts<"SourceError", {2}>], {3}>, ErrorFields@packages/utils/src/api-error.ts<"SourceError", {4}>, never, never> | typeof AppNotFound | typeof SourcePathConflict | typeof SourcePathNotUnicode | typeof StorageError>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"history"{1}._tag: "SourceError"
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"history"{1}.message: string
-@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"history"{1}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"history"{2}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"history"{1}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"history"{2}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"history"{3}._tag: "SourceError"
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"history"{3}.message?: string | undefined
-@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"history"{3}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"history"{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"history"{3}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"history"{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"list": HttpApiEndpoint<"list", "GET", "/v1/apps", never, toCodecStringTree<Struct<{1}>>, never, never, toCodecJson<$Array<typeof App>>, toCodecJson<typeof StorageError>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"list"{1}.ids: optional<fromJsonString<$Array<brand<String, "app">>>>
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"list"{1}.name: optional<String>
@@ -3135,12 +3177,12 @@
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"revision"{1}.commit: String
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"revision"{2}._tag: "SourceError"
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"revision"{2}.message: string
-@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"revision"{2}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"revision"{3}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"revision"{2}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"revision"{3}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"revision"{4}._tag: "SourceError"
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"revision"{4}.message?: string | undefined
-@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"revision"{4}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"revision"{5}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"revision"{4}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"revision"{5}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"source": HttpApiEndpoint<"source", "GET", "/v1/apps/:app/source", toCodecStringTree<Struct<{1}>>, toCodecStringTree<typeof versionQuery>, never, never, toCodecJson<typeof Version>, toCodecJson<typeof AppNotDeployed | typeof AppNotFound | typeof StorageError | typeof VersionNotFound>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"source"{1}.app: brand<String, "app">
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"version": HttpApiEndpoint<"version", "GET", "/v1/apps/:app/version", toCodecStringTree<Struct<typeof appParams>>, toCodecStringTree<typeof versionQuery>, never, never, toCodecJson<typeof RetainedVersion>, toCodecJson<typeof AppNotDeployed | typeof AppNotFound | typeof StorageError | typeof VersionNotFound>, RequestRejection, never>
@@ -3148,12 +3190,12 @@
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"workspace": HttpApiEndpoint<"workspace", "GET", "/v1/apps/:app/workspace", toCodecStringTree<Struct<typeof appParams>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/apps.ts>>, never, never, toCodecJson<typeof SourceSnapshot>, toCodecJson<decodeTo<declareConstructor<SourceError, {1}, readonly [ErrorFields@packages/utils/src/api-error.ts<"SourceError", {2}>], {3}>, ErrorFields@packages/utils/src/api-error.ts<"SourceError", {4}>, never, never> | typeof AppNotFound | typeof SourcePathConflict | typeof SourcePathNotUnicode | typeof StorageError>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"workspace"{1}._tag: "SourceError"
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"workspace"{1}.message: string
-@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"workspace"{1}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"workspace"{2}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"workspace"{1}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"workspace"{2}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"workspace"{3}._tag: "SourceError"
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"workspace"{3}.message?: string | undefined
-@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"workspace"{3}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"workspace"{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"workspace"{3}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"workspace"{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  ExecutorApi  type{1}|"oauthClients": HttpApiGroup<"oauthClients", {1}, false>
 @executor-js/sdk  ExecutorApi  type{1}|"oauthClients"{1}|"get": HttpApiEndpoint<"get", "GET", "/v1/oauth-clients/:client", toCodecStringTree<Struct<typeof clientParams>>, toCodecStringTree<Struct<{1}>>, never, never, toCodecJson<typeof OAuthClient>, toCodecJson<typeof OAuthClientNotFound | typeof StorageError>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  type{1}|"oauthClients"{1}|"get"{1}.owner: brand<NonEmptyString, "OwnerId">
@@ -3183,12 +3225,12 @@
 @executor-js/sdk  ExecutorApi  type{1}|"publications"{1}|"preview"{2}.owner: brand<NonEmptyString, "OwnerId">
 @executor-js/sdk  ExecutorApi  type{1}|"publications"{1}|"preview"{3}._tag: "SourceError"
 @executor-js/sdk  ExecutorApi  type{1}|"publications"{1}|"preview"{3}.message: string
-@executor-js/sdk  ExecutorApi  type{1}|"publications"{1}|"preview"{3}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  ExecutorApi  type{1}|"publications"{1}|"preview"{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  ExecutorApi  type{1}|"publications"{1}|"preview"{3}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  ExecutorApi  type{1}|"publications"{1}|"preview"{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  ExecutorApi  type{1}|"publications"{1}|"preview"{5}._tag: "SourceError"
 @executor-js/sdk  ExecutorApi  type{1}|"publications"{1}|"preview"{5}.message?: string | undefined
-@executor-js/sdk  ExecutorApi  type{1}|"publications"{1}|"preview"{5}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  ExecutorApi  type{1}|"publications"{1}|"preview"{6}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  ExecutorApi  type{1}|"publications"{1}|"preview"{5}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  ExecutorApi  type{1}|"publications"{1}|"preview"{6}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  ExecutorApi  type{1}|"publications"{1}|"publish": HttpApiEndpoint<"publish", "POST", "/v1/apps/:app/publications", toCodecStringTree<Struct<{1}>>, never, toCodecJson<Struct<{2}>>, never, toCodecJson<typeof Publication>, toCodecJson<decodeTo<declareConstructor<SourceError, {3}, readonly [ErrorFields@packages/utils/src/api-error.ts<"SourceError", {4}>], {5}>, ErrorFields@packages/utils/src/api-error.ts<"SourceError", {6}>, never, never> | typeof AppNotFound | typeof RegistryError | typeof SourcePathConflict | typeof SourcePathNotUnicode | typeof StorageError>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  type{1}|"publications"{1}|"publish"{1}.app: brand<String, "app">
 @executor-js/sdk  ExecutorApi  type{1}|"publications"{1}|"publish"{2}.commit: String
@@ -3196,12 +3238,12 @@
 @executor-js/sdk  ExecutorApi  type{1}|"publications"{1}|"publish"{2}.owner: brand<NonEmptyString, "OwnerId">
 @executor-js/sdk  ExecutorApi  type{1}|"publications"{1}|"publish"{3}._tag: "SourceError"
 @executor-js/sdk  ExecutorApi  type{1}|"publications"{1}|"publish"{3}.message: string
-@executor-js/sdk  ExecutorApi  type{1}|"publications"{1}|"publish"{3}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  ExecutorApi  type{1}|"publications"{1}|"publish"{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  ExecutorApi  type{1}|"publications"{1}|"publish"{3}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  ExecutorApi  type{1}|"publications"{1}|"publish"{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  ExecutorApi  type{1}|"publications"{1}|"publish"{5}._tag: "SourceError"
 @executor-js/sdk  ExecutorApi  type{1}|"publications"{1}|"publish"{5}.message?: string | undefined
-@executor-js/sdk  ExecutorApi  type{1}|"publications"{1}|"publish"{5}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  ExecutorApi  type{1}|"publications"{1}|"publish"{6}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  ExecutorApi  type{1}|"publications"{1}|"publish"{5}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  ExecutorApi  type{1}|"publications"{1}|"publish"{6}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  ExecutorApi  type{1}|"publications"{1}|"status": HttpApiEndpoint<"status", "GET", "/v1/publications/status", never, never, never, never, toCodecJson<Struct<{1}>>, toCodecJson<typeof RegistryError>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  type{1}|"publications"{1}|"status"{1}.origin: String
 @executor-js/sdk  ExecutorApi  type{1}|"publications"{1}|"status"{1}.publishing: Boolean
@@ -3293,18 +3335,18 @@
 @executor-js/sdk  ExecutorApi  type{1}|"tools"{1}|"call"{2} | typeof ToolNotFound
 @executor-js/sdk  ExecutorApi  type{1}|"tools"{1}|"call"{2} | typeof ToolPolicyFailed
 @executor-js/sdk  ExecutorApi  type{1}|"tools"{1}|"call"{2} | typeof VersionNotFound
-@executor-js/sdk  ExecutorApi  type{1}|"tools"{1}|"get": HttpApiEndpoint<"get", "GET", "/v1/tools/get", never, toCodecStringTree<withLegacyKeys<Struct<{1}>, {2}>>, never, never, toCodecJson<typeof Tool>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof StorageError | typeof ToolListingTimedOut | typeof ToolNotFound | typeof VersionNotFound>, RequestRejection, never>
+@executor-js/sdk  ExecutorApi  type{1}|"tools"{1}|"get": HttpApiEndpoint<"get", "GET", "/v1/tools/get", never, toCodecStringTree<withLegacyKeys<Struct<{1}>, {2}>>, never, never, toCodecJson<typeof Tool>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof StorageError | typeof ToolListingBusy | typeof ToolListingTimedOut | typeof ToolNotFound | typeof VersionNotFound>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  type{1}|"tools"{1}|"get"{1}.accounts: typeof AppAccountsQuery
 @executor-js/sdk  ExecutorApi  type{1}|"tools"{1}|"get"{1}.app: brand<String, "app">
 @executor-js/sdk  ExecutorApi  type{1}|"tools"{1}|"get"{1}.tool: brand<NonEmptyString, "ToolName">
 @executor-js/sdk  ExecutorApi  type{1}|"tools"{1}|"get"{1}.version: optional<brand<String, "dpl">>
 @executor-js/sdk  ExecutorApi  type{1}|"tools"{1}|"get"{2}.version: "deployment"
-@executor-js/sdk  ExecutorApi  type{1}|"tools"{1}|"index": HttpApiEndpoint<"index", "GET", "/v1/tools/index", never, toCodecStringTree<withLegacyKeys<Struct<{1}>, {2}>>, never, never, toCodecJson<typeof ToolIndex>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof StorageError | typeof ToolListingTimedOut | typeof VersionNotFound>, RequestRejection, never>
+@executor-js/sdk  ExecutorApi  type{1}|"tools"{1}|"index": HttpApiEndpoint<"index", "GET", "/v1/tools/index", never, toCodecStringTree<withLegacyKeys<Struct<{1}>, {2}>>, never, never, toCodecJson<typeof ToolIndex>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof StorageError | typeof ToolListingBusy | typeof ToolListingTimedOut | typeof VersionNotFound>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  type{1}|"tools"{1}|"index"{1}.accounts: typeof AppAccountsQuery
 @executor-js/sdk  ExecutorApi  type{1}|"tools"{1}|"index"{1}.app: brand<String, "app">
 @executor-js/sdk  ExecutorApi  type{1}|"tools"{1}|"index"{1}.version: optional<brand<String, "dpl">>
 @executor-js/sdk  ExecutorApi  type{1}|"tools"{1}|"index"{2}.version: "deployment"
-@executor-js/sdk  ExecutorApi  type{1}|"tools"{1}|"list": HttpApiEndpoint<"list", "GET", "/v1/tools", never, toCodecStringTree<withLegacyKeys<Struct<{1}>, {2}>>, never, never, toCodecJson<typeof ToolPage>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof StorageError | typeof ToolListingTimedOut | typeof VersionNotFound>, RequestRejection, never>
+@executor-js/sdk  ExecutorApi  type{1}|"tools"{1}|"list": HttpApiEndpoint<"list", "GET", "/v1/tools", never, toCodecStringTree<withLegacyKeys<Struct<{1}>, {2}>>, never, never, toCodecJson<typeof ToolPage>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof StorageError | typeof ToolListingBusy | typeof ToolListingTimedOut | typeof VersionNotFound>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  type{1}|"tools"{1}|"list"{1}.accounts: typeof AppAccountsQuery
 @executor-js/sdk  ExecutorApi  type{1}|"tools"{1}|"list"{1}.app: brand<String, "app">
 @executor-js/sdk  ExecutorApi  type{1}|"tools"{1}|"list"{1}.cursor: optional<brand<NonEmptyString, "Cursor">>
@@ -3434,12 +3476,12 @@
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"activate"{3}|1: decodeTo<declareConstructor<SourceError, {1}, readonly [ErrorFields@packages/utils/src/api-error.ts<"SourceError", {2}>], {3}>, ErrorFields@packages/utils/src/api-error.ts<"SourceError", {4}>, never, never>
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"activate"{3}|1{1}._tag: "SourceError"
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"activate"{3}|1{1}.message: string
-@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"activate"{3}|1{1}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"activate"{3}|1{2}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"activate"{3}|1{1}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"activate"{3}|1{2}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"activate"{3}|1{3}._tag: "SourceError"
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"activate"{3}|1{3}.message?: string | undefined
-@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"activate"{3}|1{3}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"activate"{3}|1{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"activate"{3}|1{3}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"activate"{3}|1{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"checkCredentials": HttpApiEndpoint<"checkCredentials", "POST", "/v1/apps/:app/credential-checks", toCodecStringTree<Struct<typeof appParams>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/apps.ts>>, toCodecJson<Struct<{1}>>, never, toCodecJson<NullOr<typeof CredentialCheck>>, toCodecJson<typeof AccountFieldsInvalid | typeof AppNotFound | typeof AuthMethodInvalid | typeof StorageError>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"checkCredentials"{1}.fields: RedactedFromValue<$Record<String, Codec<Json, Json, never, never>>>
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"checkCredentials"{1}.method: NonEmptyString
@@ -3451,12 +3493,12 @@
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"commit"{1}.owner: optional<brand<NonEmptyString, "OwnerId">>
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"commit"{2}._tag: "SourceError"
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"commit"{2}.message: string
-@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"commit"{2}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"commit"{3}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"commit"{2}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"commit"{3}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"commit"{4}._tag: "SourceError"
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"commit"{4}.message?: string | undefined
-@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"commit"{4}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"commit"{5}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"commit"{4}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"commit"{5}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"copy": HttpApiEndpoint<"copy", "POST", "/v1/apps/copies", never, never, toCodecJson<typeof AppInputs.copy>, never, toCodecJson<typeof App>, toCodecJson<{1}>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"copy"{1} | typeof AccountNotFound
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"copy"{1} | typeof AccountSelectionInvalid
@@ -3477,21 +3519,21 @@
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"copy"{1}|1: decodeTo<declareConstructor<SourceError, {1}, readonly [ErrorFields@packages/utils/src/api-error.ts<"SourceError", {2}>], {3}>, ErrorFields@packages/utils/src/api-error.ts<"SourceError", {4}>, never, never>
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"copy"{1}|1{1}._tag: "SourceError"
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"copy"{1}|1{1}.message: string
-@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"copy"{1}|1{1}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"copy"{1}|1{2}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"copy"{1}|1{1}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"copy"{1}|1{2}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"copy"{1}|1{3}._tag: "SourceError"
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"copy"{1}|1{3}.message?: string | undefined
-@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"copy"{1}|1{3}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"copy"{1}|1{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"copy"{1}|1{3}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"copy"{1}|1{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"create": HttpApiEndpoint<"create", "POST", "/v1/apps", never, never, toCodecJson<typeof AppInputs.create>, never, toCodecJson<typeof App>, toCodecJson<decodeTo<declareConstructor<SourceError, {1}, readonly [ErrorFields@packages/utils/src/api-error.ts<"SourceError", {2}>], {3}>, ErrorFields@packages/utils/src/api-error.ts<"SourceError", {4}>, never, never> | typeof AppNameTaken | typeof AppSlugTaken | typeof SourcePathConflict | typeof SourcePathNotUnicode | typeof StorageError>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"create"{1}._tag: "SourceError"
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"create"{1}.message: string
-@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"create"{1}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"create"{2}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"create"{1}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"create"{2}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"create"{3}._tag: "SourceError"
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"create"{3}.message?: string | undefined
-@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"create"{3}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"create"{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"create"{3}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"create"{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"deploy": HttpApiEndpoint<"deploy", "POST", "/v1/apps/deploy", never, never, toCodecJson<typeof DeployAppInput>, never, toCodecJson<withLegacyKeys<Struct<{1}>, {2}>>, toCodecJson<{3}>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"deploy"{1}: same shape as AppsGroup  value{1}|"deploy"{1}
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"deploy"{2}.version: "deployment"
@@ -3511,24 +3553,24 @@
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"deploy"{3}|1: decodeTo<declareConstructor<SourceError, {1}, readonly [ErrorFields@packages/utils/src/api-error.ts<"SourceError", {2}>], {3}>, ErrorFields@packages/utils/src/api-error.ts<"SourceError", {4}>, never, never>
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"deploy"{3}|1{1}._tag: "SourceError"
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"deploy"{3}|1{1}.message: string
-@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"deploy"{3}|1{1}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"deploy"{3}|1{2}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"deploy"{3}|1{1}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"deploy"{3}|1{2}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"deploy"{3}|1{3}._tag: "SourceError"
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"deploy"{3}|1{3}.message?: string | undefined
-@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"deploy"{3}|1{3}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"deploy"{3}|1{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"deploy"{3}|1{3}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"deploy"{3}|1{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"deployment": HttpApiEndpoint<"deployment", "GET", "/v1/apps/:app/deployment", toCodecStringTree<Struct<typeof appParams>>, toCodecStringTree<typeof versionQuery>, never, never, toCodecJson<typeof RetainedVersion>, toCodecJson<typeof AppNotDeployed | typeof AppNotFound | typeof StorageError | typeof VersionNotFound>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"deployments": HttpApiEndpoint<"deployments", "GET", "/v1/apps/:app/deployments", toCodecStringTree<Struct<typeof appParams>>, toCodecStringTree<typeof versionsQuery>, never, never, toCodecJson<typeof versionsOptions.success>, toCodecJson<typeof AppNotFound | typeof StorageError>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"get": HttpApiEndpoint<"get", "GET", "/v1/apps/:app", toCodecStringTree<Struct<typeof appParams>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/apps.ts>>, never, never, toCodecJson<typeof App>, toCodecJson<typeof AppNotFound | typeof StorageError>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"history": HttpApiEndpoint<"history", "GET", "/v1/apps/:app/history", toCodecStringTree<Struct<typeof appParams>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/apps.ts>>, never, never, toCodecJson<$Array<typeof GitCommit>>, toCodecJson<decodeTo<declareConstructor<SourceError, {1}, readonly [ErrorFields@packages/utils/src/api-error.ts<"SourceError", {2}>], {3}>, ErrorFields@packages/utils/src/api-error.ts<"SourceError", {4}>, never, never> | typeof AppNotFound | typeof SourcePathConflict | typeof SourcePathNotUnicode | typeof StorageError>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"history"{1}._tag: "SourceError"
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"history"{1}.message: string
-@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"history"{1}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"history"{2}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"history"{1}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"history"{2}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"history"{3}._tag: "SourceError"
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"history"{3}.message?: string | undefined
-@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"history"{3}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"history"{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"history"{3}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"history"{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"list": HttpApiEndpoint<"list", "GET", "/v1/apps", never, toCodecStringTree<Struct<{1}>>, never, never, toCodecJson<$Array<typeof App>>, toCodecJson<typeof StorageError>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"list"{1}.ids: optional<fromJsonString<$Array<brand<String, "app">>>>
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"list"{1}.name: optional<String>
@@ -3543,12 +3585,12 @@
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"revision"{1}.commit: String
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"revision"{2}._tag: "SourceError"
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"revision"{2}.message: string
-@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"revision"{2}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"revision"{3}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"revision"{2}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"revision"{3}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"revision"{4}._tag: "SourceError"
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"revision"{4}.message?: string | undefined
-@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"revision"{4}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"revision"{5}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"revision"{4}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"revision"{5}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"source": HttpApiEndpoint<"source", "GET", "/v1/apps/:app/source", toCodecStringTree<Struct<{1}>>, toCodecStringTree<typeof versionQuery>, never, never, toCodecJson<typeof Version>, toCodecJson<typeof AppNotDeployed | typeof AppNotFound | typeof StorageError | typeof VersionNotFound>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"source"{1}.app: brand<String, "app">
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"version": HttpApiEndpoint<"version", "GET", "/v1/apps/:app/version", toCodecStringTree<Struct<typeof appParams>>, toCodecStringTree<typeof versionQuery>, never, never, toCodecJson<typeof RetainedVersion>, toCodecJson<typeof AppNotDeployed | typeof AppNotFound | typeof StorageError | typeof VersionNotFound>, RequestRejection, never>
@@ -3556,12 +3598,12 @@
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"workspace": HttpApiEndpoint<"workspace", "GET", "/v1/apps/:app/workspace", toCodecStringTree<Struct<typeof appParams>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/apps.ts>>, never, never, toCodecJson<typeof SourceSnapshot>, toCodecJson<decodeTo<declareConstructor<SourceError, {1}, readonly [ErrorFields@packages/utils/src/api-error.ts<"SourceError", {2}>], {3}>, ErrorFields@packages/utils/src/api-error.ts<"SourceError", {4}>, never, never> | typeof AppNotFound | typeof SourcePathConflict | typeof SourcePathNotUnicode | typeof StorageError>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"workspace"{1}._tag: "SourceError"
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"workspace"{1}.message: string
-@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"workspace"{1}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"workspace"{2}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"workspace"{1}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"workspace"{2}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"workspace"{3}._tag: "SourceError"
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"workspace"{3}.message?: string | undefined
-@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"workspace"{3}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"workspace"{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"workspace"{3}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"workspace"{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  ExecutorApi  value{1}|"oauthClients": HttpApiGroup<"oauthClients", {1}, false>
 @executor-js/sdk  ExecutorApi  value{1}|"oauthClients"{1}|"get": HttpApiEndpoint<"get", "GET", "/v1/oauth-clients/:client", toCodecStringTree<Struct<typeof clientParams>>, toCodecStringTree<Struct<{1}>>, never, never, toCodecJson<typeof OAuthClient>, toCodecJson<typeof OAuthClientNotFound | typeof StorageError>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  value{1}|"oauthClients"{1}|"get"{1}.owner: brand<NonEmptyString, "OwnerId">
@@ -3591,12 +3633,12 @@
 @executor-js/sdk  ExecutorApi  value{1}|"publications"{1}|"preview"{2}.owner: brand<NonEmptyString, "OwnerId">
 @executor-js/sdk  ExecutorApi  value{1}|"publications"{1}|"preview"{3}._tag: "SourceError"
 @executor-js/sdk  ExecutorApi  value{1}|"publications"{1}|"preview"{3}.message: string
-@executor-js/sdk  ExecutorApi  value{1}|"publications"{1}|"preview"{3}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  ExecutorApi  value{1}|"publications"{1}|"preview"{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  ExecutorApi  value{1}|"publications"{1}|"preview"{3}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  ExecutorApi  value{1}|"publications"{1}|"preview"{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  ExecutorApi  value{1}|"publications"{1}|"preview"{5}._tag: "SourceError"
 @executor-js/sdk  ExecutorApi  value{1}|"publications"{1}|"preview"{5}.message?: string | undefined
-@executor-js/sdk  ExecutorApi  value{1}|"publications"{1}|"preview"{5}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  ExecutorApi  value{1}|"publications"{1}|"preview"{6}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  ExecutorApi  value{1}|"publications"{1}|"preview"{5}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  ExecutorApi  value{1}|"publications"{1}|"preview"{6}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  ExecutorApi  value{1}|"publications"{1}|"publish": HttpApiEndpoint<"publish", "POST", "/v1/apps/:app/publications", toCodecStringTree<Struct<{1}>>, never, toCodecJson<Struct<{2}>>, never, toCodecJson<typeof Publication>, toCodecJson<decodeTo<declareConstructor<SourceError, {3}, readonly [ErrorFields@packages/utils/src/api-error.ts<"SourceError", {4}>], {5}>, ErrorFields@packages/utils/src/api-error.ts<"SourceError", {6}>, never, never> | typeof AppNotFound | typeof RegistryError | typeof SourcePathConflict | typeof SourcePathNotUnicode | typeof StorageError>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  value{1}|"publications"{1}|"publish"{1}.app: brand<String, "app">
 @executor-js/sdk  ExecutorApi  value{1}|"publications"{1}|"publish"{2}.commit: String
@@ -3604,12 +3646,12 @@
 @executor-js/sdk  ExecutorApi  value{1}|"publications"{1}|"publish"{2}.owner: brand<NonEmptyString, "OwnerId">
 @executor-js/sdk  ExecutorApi  value{1}|"publications"{1}|"publish"{3}._tag: "SourceError"
 @executor-js/sdk  ExecutorApi  value{1}|"publications"{1}|"publish"{3}.message: string
-@executor-js/sdk  ExecutorApi  value{1}|"publications"{1}|"publish"{3}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  ExecutorApi  value{1}|"publications"{1}|"publish"{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  ExecutorApi  value{1}|"publications"{1}|"publish"{3}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  ExecutorApi  value{1}|"publications"{1}|"publish"{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  ExecutorApi  value{1}|"publications"{1}|"publish"{5}._tag: "SourceError"
 @executor-js/sdk  ExecutorApi  value{1}|"publications"{1}|"publish"{5}.message?: string | undefined
-@executor-js/sdk  ExecutorApi  value{1}|"publications"{1}|"publish"{5}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  ExecutorApi  value{1}|"publications"{1}|"publish"{6}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  ExecutorApi  value{1}|"publications"{1}|"publish"{5}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  ExecutorApi  value{1}|"publications"{1}|"publish"{6}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  ExecutorApi  value{1}|"publications"{1}|"status": HttpApiEndpoint<"status", "GET", "/v1/publications/status", never, never, never, never, toCodecJson<Struct<{1}>>, toCodecJson<typeof RegistryError>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  value{1}|"publications"{1}|"status"{1}.origin: String
 @executor-js/sdk  ExecutorApi  value{1}|"publications"{1}|"status"{1}.publishing: Boolean
@@ -3696,18 +3738,18 @@
 @executor-js/sdk  ExecutorApi  value{1}|"tools"{1}|"call"{2} | typeof ToolNotFound
 @executor-js/sdk  ExecutorApi  value{1}|"tools"{1}|"call"{2} | typeof ToolPolicyFailed
 @executor-js/sdk  ExecutorApi  value{1}|"tools"{1}|"call"{2} | typeof VersionNotFound
-@executor-js/sdk  ExecutorApi  value{1}|"tools"{1}|"get": HttpApiEndpoint<"get", "GET", "/v1/tools/get", never, toCodecStringTree<withLegacyKeys<Struct<{1}>, {2}>>, never, never, toCodecJson<typeof Tool>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof StorageError | typeof ToolListingTimedOut | typeof ToolNotFound | typeof VersionNotFound>, RequestRejection, never>
+@executor-js/sdk  ExecutorApi  value{1}|"tools"{1}|"get": HttpApiEndpoint<"get", "GET", "/v1/tools/get", never, toCodecStringTree<withLegacyKeys<Struct<{1}>, {2}>>, never, never, toCodecJson<typeof Tool>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof StorageError | typeof ToolListingBusy | typeof ToolListingTimedOut | typeof ToolNotFound | typeof VersionNotFound>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  value{1}|"tools"{1}|"get"{1}.accounts: typeof AppAccountsQuery
 @executor-js/sdk  ExecutorApi  value{1}|"tools"{1}|"get"{1}.app: brand<String, "app">
 @executor-js/sdk  ExecutorApi  value{1}|"tools"{1}|"get"{1}.tool: brand<NonEmptyString, "ToolName">
 @executor-js/sdk  ExecutorApi  value{1}|"tools"{1}|"get"{1}.version: optional<brand<String, "dpl">>
 @executor-js/sdk  ExecutorApi  value{1}|"tools"{1}|"get"{2}.version: "deployment"
-@executor-js/sdk  ExecutorApi  value{1}|"tools"{1}|"index": HttpApiEndpoint<"index", "GET", "/v1/tools/index", never, toCodecStringTree<withLegacyKeys<Struct<{1}>, {2}>>, never, never, toCodecJson<typeof ToolIndex>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof StorageError | typeof ToolListingTimedOut | typeof VersionNotFound>, RequestRejection, never>
+@executor-js/sdk  ExecutorApi  value{1}|"tools"{1}|"index": HttpApiEndpoint<"index", "GET", "/v1/tools/index", never, toCodecStringTree<withLegacyKeys<Struct<{1}>, {2}>>, never, never, toCodecJson<typeof ToolIndex>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof StorageError | typeof ToolListingBusy | typeof ToolListingTimedOut | typeof VersionNotFound>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  value{1}|"tools"{1}|"index"{1}.accounts: typeof AppAccountsQuery
 @executor-js/sdk  ExecutorApi  value{1}|"tools"{1}|"index"{1}.app: brand<String, "app">
 @executor-js/sdk  ExecutorApi  value{1}|"tools"{1}|"index"{1}.version: optional<brand<String, "dpl">>
 @executor-js/sdk  ExecutorApi  value{1}|"tools"{1}|"index"{2}.version: "deployment"
-@executor-js/sdk  ExecutorApi  value{1}|"tools"{1}|"list": HttpApiEndpoint<"list", "GET", "/v1/tools", never, toCodecStringTree<withLegacyKeys<Struct<{1}>, {2}>>, never, never, toCodecJson<typeof ToolPage>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof StorageError | typeof ToolListingTimedOut | typeof VersionNotFound>, RequestRejection, never>
+@executor-js/sdk  ExecutorApi  value{1}|"tools"{1}|"list": HttpApiEndpoint<"list", "GET", "/v1/tools", never, toCodecStringTree<withLegacyKeys<Struct<{1}>, {2}>>, never, never, toCodecJson<typeof ToolPage>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof StorageError | typeof ToolListingBusy | typeof ToolListingTimedOut | typeof VersionNotFound>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  value{1}|"tools"{1}|"list"{1}.accounts: typeof AppAccountsQuery
 @executor-js/sdk  ExecutorApi  value{1}|"tools"{1}|"list"{1}.app: brand<String, "app">
 @executor-js/sdk  ExecutorApi  value{1}|"tools"{1}|"list"{1}.cursor: optional<brand<NonEmptyString, "Cursor">>
@@ -3754,6 +3796,14 @@
 @executor-js/sdk  ExecutorDatabase.checkMigration: Effect<undefined, StorageMigrationFailed, never>
 @executor-js/sdk  ExecutorDatabase.migrate: Effect<void, StorageMigrationFailed, never>
 @executor-js/sdk  ExecutorDatabase.migrateTables: Effect<void, StorageMigrationFailed, never>
+@executor-js/sdk  ExecutorDatabase.openedByEarlierRelease: Effect<boolean, {1} & UserFacingError, never>
+@executor-js/sdk  ExecutorDatabase.openedByEarlierRelease{1}._tag: "StorageError"
+@executor-js/sdk  ExecutorDatabase.openedByEarlierRelease{1}.mayHaveWritten?: true | undefined
+@executor-js/sdk  ExecutorDatabase.openedByEarlierRelease{1}.message?: string | undefined
+@executor-js/sdk  ExecutorDatabase.openedByEarlierRelease{1}.recovery?: undefined | {1}
+@executor-js/sdk  ExecutorDatabase.openedByEarlierRelease{1}.recovery?{1}.action: string
+@executor-js/sdk  ExecutorDatabase.openedByEarlierRelease{1}.recovery?{1}.instructions: string
+@executor-js/sdk  ExecutorDatabase.openedByEarlierRelease{1}.sourceBusy?: true | undefined
 @executor-js/sdk  ExecutorDatabase.orm: (_version: "4.0.22") => Orm<Schema<"4.0.22", CreateSchemaTables<typeof version4022Tables, {1}>>, never>
 @executor-js/sdk  ExecutorDatabase.orm{1}.accounts: (__0: RelationBuilder<typeof version4022Tables, "accounts">) => {1}
 @executor-js/sdk  ExecutorDatabase.orm{1}.accounts{1}.providerDefinition: ExplicitRelationInit<"one", typeof version4022Tables, "providers">
@@ -3761,12 +3811,7 @@
 @executor-js/sdk  ExecutorDatabase.orm{1}.apps{1}.deployment: ExplicitRelationInit<"one", typeof version4022Tables, "deployments">
 @executor-js/sdk  ExecutorDatabase.reactivity: ReactiveStore
 @executor-js/sdk  ExecutorDatabase.toolSearch.dropListings: (listings: ReadonlyArray<string & Brand<"ToolSearchListing">>) => Effect<void, {1} & UserFacingError, never>
-@executor-js/sdk  ExecutorDatabase.toolSearch.dropListings{1}._tag: "StorageError"
-@executor-js/sdk  ExecutorDatabase.toolSearch.dropListings{1}.mayHaveWritten?: true | undefined
-@executor-js/sdk  ExecutorDatabase.toolSearch.dropListings{1}.message?: string | undefined
-@executor-js/sdk  ExecutorDatabase.toolSearch.dropListings{1}.recovery?: undefined | {1}
-@executor-js/sdk  ExecutorDatabase.toolSearch.dropListings{1}.recovery?{1}.action: string
-@executor-js/sdk  ExecutorDatabase.toolSearch.dropListings{1}.recovery?{1}.instructions: string
+@executor-js/sdk  ExecutorDatabase.toolSearch.dropListings{1}: same shape as ExecutorDatabase.openedByEarlierRelease{1}
 @executor-js/sdk  ExecutorDatabase.toolSearch.listing: (listing: string & Brand<"ToolSearchListing">, target: string) => Effect<undefined | {1}, {2} & UserFacingError, never>
 @executor-js/sdk  ExecutorDatabase.toolSearch.listings: (wanted: ReadonlyArray<{1}>) => Effect<Array<undefined | {2}>, {3} & UserFacingError, never>
 @executor-js/sdk  ExecutorDatabase.toolSearch.listings{1}.listing: string & Brand<"ToolSearchListing">
@@ -3775,25 +3820,28 @@
 @executor-js/sdk  ExecutorDatabase.toolSearch.listings{2}.digest: string
 @executor-js/sdk  ExecutorDatabase.toolSearch.listings{2}.routers: ReadonlyArray<ToolRouter>
 @executor-js/sdk  ExecutorDatabase.toolSearch.listings{2}.superseded: null | number
-@executor-js/sdk  ExecutorDatabase.toolSearch.listings{3}: same shape as ExecutorDatabase.toolSearch.dropListings{1}
+@executor-js/sdk  ExecutorDatabase.toolSearch.listings{3}: same shape as ExecutorDatabase.openedByEarlierRelease{1}
 @executor-js/sdk  ExecutorDatabase.toolSearch.listing{1}.at: number
 @executor-js/sdk  ExecutorDatabase.toolSearch.listing{1}.digest: string
 @executor-js/sdk  ExecutorDatabase.toolSearch.listing{1}.routers: ReadonlyArray<ToolRouter>
 @executor-js/sdk  ExecutorDatabase.toolSearch.listing{1}.superseded: null | number
-@executor-js/sdk  ExecutorDatabase.toolSearch.listing{2}: same shape as ExecutorDatabase.toolSearch.dropListings{1}
+@executor-js/sdk  ExecutorDatabase.toolSearch.listing{2}: same shape as ExecutorDatabase.openedByEarlierRelease{1}
 @executor-js/sdk  ExecutorDatabase.toolSearch.outline: (input: {1}) => Effect<ReadonlyArray<{2}>, {3} & UserFacingError, never>
 @executor-js/sdk  ExecutorDatabase.toolSearch.outline{1}.described: number
 @executor-js/sdk  ExecutorDatabase.toolSearch.outline{1}.targets: ReadonlyArray<RankedTarget>
 @executor-js/sdk  ExecutorDatabase.toolSearch.outline{1}.tools: number
 @executor-js/sdk  ExecutorDatabase.toolSearch.outline{2}.target: number
 @executor-js/sdk  ExecutorDatabase.toolSearch.outline{2}.tools: ReadonlyArray<{1}>
+@executor-js/sdk  ExecutorDatabase.toolSearch.outline{2}.tools{1}.accountInput: null | {1}
+@executor-js/sdk  ExecutorDatabase.toolSearch.outline{2}.tools{1}.accountInput{1}.properties: ReadonlyArray<string> | null
+@executor-js/sdk  ExecutorDatabase.toolSearch.outline{2}.tools{1}.accountInput{1}.required: Json
 @executor-js/sdk  ExecutorDatabase.toolSearch.outline{2}.tools{1}.name: string & Brand<"ToolName">
 @executor-js/sdk  ExecutorDatabase.toolSearch.outline{2}.tools{1}.properties: ReadonlyArray<string> | null
 @executor-js/sdk  ExecutorDatabase.toolSearch.outline{2}.tools{1}.readOnly: boolean
 @executor-js/sdk  ExecutorDatabase.toolSearch.outline{2}.tools{1}.required: Json
 @executor-js/sdk  ExecutorDatabase.toolSearch.outline{2}.total: number
 @executor-js/sdk  ExecutorDatabase.toolSearch.outline{2}.version: string & Brand<"dpl">
-@executor-js/sdk  ExecutorDatabase.toolSearch.outline{3}: same shape as ExecutorDatabase.toolSearch.dropListings{1}
+@executor-js/sdk  ExecutorDatabase.toolSearch.outline{3}: same shape as ExecutorDatabase.openedByEarlierRelease{1}
 @executor-js/sdk  ExecutorDatabase.toolSearch.page: (input: {1}) => Effect<{2}, {3} & UserFacingError, never>
 @executor-js/sdk  ExecutorDatabase.toolSearch.page{1}.limit: number
 @executor-js/sdk  ExecutorDatabase.toolSearch.page{1}.offset: number
@@ -3833,16 +3881,16 @@
 @executor-js/sdk  ExecutorDatabase.toolSearch.page{2}.items{1}.tool: object
 @executor-js/sdk  ExecutorDatabase.toolSearch.page{2}.missing: ReadonlyArray<number>
 @executor-js/sdk  ExecutorDatabase.toolSearch.page{2}.total: number
-@executor-js/sdk  ExecutorDatabase.toolSearch.page{3}: same shape as ExecutorDatabase.toolSearch.dropListings{1}
+@executor-js/sdk  ExecutorDatabase.toolSearch.page{3}: same shape as ExecutorDatabase.openedByEarlierRelease{1}
 @executor-js/sdk  ExecutorDatabase.toolSearch.revive: (listing: string & Brand<"ToolSearchListing">) => Effect<boolean, {1} & UserFacingError, never>
-@executor-js/sdk  ExecutorDatabase.toolSearch.revive{1}: same shape as ExecutorDatabase.toolSearch.dropListings{1}
+@executor-js/sdk  ExecutorDatabase.toolSearch.revive{1}: same shape as ExecutorDatabase.openedByEarlierRelease{1}
 @executor-js/sdk  ExecutorDatabase.toolSearch.write: (row: SearchListingRow, content: {1}) => Effect<void, {2} & UserFacingError, never>
 @executor-js/sdk  ExecutorDatabase.toolSearch.write{1}.definitions: ReadonlyArray<Json>
 @executor-js/sdk  ExecutorDatabase.toolSearch.write{1}.tools: ReadonlyArray<SearchToolRow>
-@executor-js/sdk  ExecutorDatabase.toolSearch.write{2}: same shape as ExecutorDatabase.toolSearch.dropListings{1}
+@executor-js/sdk  ExecutorDatabase.toolSearch.write{2}: same shape as ExecutorDatabase.openedByEarlierRelease{1}
 @executor-js/sdk  ExecutorDatabase.toolSearch: object
 @executor-js/sdk  ExecutorDatabase.version: Effect<string | undefined, {1} & UserFacingError, never>
-@executor-js/sdk  ExecutorDatabase.version{1}: same shape as ExecutorDatabase.toolSearch.dropListings{1}
+@executor-js/sdk  ExecutorDatabase.version{1}: same shape as ExecutorDatabase.openedByEarlierRelease{1}
 @executor-js/sdk  ExecutorEvents  interface
 @executor-js/sdk  ExecutorEvents.definitions: (input: {1}) => Effect<ReadonlyArray<AppEventDefinition>, StorageError, never>
 @executor-js/sdk  ExecutorEvents.definitions{1}.app: string & Brand<"app">
@@ -4009,6 +4057,7 @@
 @executor-js/sdk  FlatExecutor.accountConnections.get{1}.connection: brand<String, "con">
 @executor-js/sdk  FlatExecutor.accountConnections.get{2}.owner: optional<brand<NonEmptyString, "OwnerId">>
 @executor-js/sdk  FlatExecutor.accountConnections.oauthSetup: (input: {1}) => Effect<OAuthClientSetup, AuthMethodInvalid | CredentialsError | OAuthSetupFailed | ProviderNotFound | StorageError, never>
+@executor-js/sdk  FlatExecutor.accountConnections.oauthSetup{1}.account?: string & Brand<"acc"> | undefined
 @executor-js/sdk  FlatExecutor.accountConnections.oauthSetup{1}.method: string
 @executor-js/sdk  FlatExecutor.accountConnections.oauthSetup{1}.owner: string & Brand<"OwnerId">
 @executor-js/sdk  FlatExecutor.accountConnections.oauthSetup{1}.provider: string & Brand<"prv">
@@ -4355,6 +4404,9 @@
 @executor-js/sdk  Header@packages/utils/src/user-facing-error.ts type parameters: <Tag extends string>
 @executor-js/sdk  Header@packages/utils/src/user-facing-error.ts.status: number
 @executor-js/sdk  Header@packages/utils/src/user-facing-error.ts.tag: Tag
+@executor-js/sdk  HeldRoom  interface
+@executor-js/sdk  HeldRoom.bytes: number
+@executor-js/sdk  HeldRoom.seen: number
 @executor-js/sdk  HostAccountsInvalid  declared in packages/apps/src/contracts/protocols/current.ts, not exported
 @executor-js/sdk  HostAccountsInvalid  extends: {1} & YieldableError
 @executor-js/sdk  HostAccountsInvalid  extends{1}._tag: "HostAccountsInvalid"
@@ -4695,6 +4747,24 @@
 @executor-js/sdk  ListingPreviewFile  interface
 @executor-js/sdk  ListingPreviewFile.bytes: Uint8Array<ArrayBufferLike>
 @executor-js/sdk  ListingPreviewFile.path: string
+@executor-js/sdk  ListingRoom  interface
+@executor-js/sdk  ListingRoom.page: (policy: ListingRoomPolicy, bytes: number) => Effect<PageRoom, never, never>
+@executor-js/sdk  ListingRoom.refreshing: (policy: ListingRoomPolicy, now: number) => Effect<void, never, never> | undefined
+@executor-js/sdk  ListingRoom.take: (input: {1}) => Effect<boolean, never, never>
+@executor-js/sdk  ListingRoom.take{1}.bytes: number
+@executor-js/sdk  ListingRoom.take{1}.hold: RoomHold
+@executor-js/sdk  ListingRoom.take{1}.policy: ListingRoomPolicy
+@executor-js/sdk  ListingRoom.take{1}.waitMillis: number
+@executor-js/sdk  ListingRoom.take{1}.yields: () => boolean
+@executor-js/sdk  ListingRoomPolicy  interface
+@executor-js/sdk  ListingRoomPolicy.freeBytes: number
+@executor-js/sdk  ListingRoomPolicy.goneMillis: number
+@executor-js/sdk  ListingRoomPolicy.largeBytes: number
+@executor-js/sdk  ListingRoomPolicy.ordinary.bytes: number
+@executor-js/sdk  ListingRoomPolicy.ordinary.eachBytes: number
+@executor-js/sdk  ListingRoomPolicy.ordinary: object
+@executor-js/sdk  ListingRoomPolicy.refreshes: number
+@executor-js/sdk  ListingRoomPolicy.waitMillis: number
 @executor-js/sdk  ListingSkillLimit  const, type
 @executor-js/sdk  ListingSkillLimit  type: (typeof ListingSkillLimit)["Type"]
 @executor-js/sdk  ListingSkillLimit  value: Union<readonly [Struct<{1}>, Struct<{2}>]>
@@ -4705,6 +4775,34 @@
 @executor-js/sdk  ListingSkillSummary.description: string
 @executor-js/sdk  ListingSkillSummary.files: ReadonlyArray<string>
 @executor-js/sdk  ListingSkillSummary.name: string
+@executor-js/sdk  ListingUse  interface
+@executor-js/sdk  ListingUse.page: (bytes: number) => Effect<PageRoom, never, never> | undefined
+@executor-js/sdk  ListingUse.scope: Closeable
+@executor-js/sdk  ListingUse.written: (bytes: number) => Effect<PageRoom, never, never>
+@executor-js/sdk  LiveWork  interface
+@executor-js/sdk  LiveWork.done: Handoff<boolean>
+@executor-js/sdk  LiveWork.seen: number
+@executor-js/sdk  LoadRoom  interface
+@executor-js/sdk  LoadRoom.hold: RoomHold
+@executor-js/sdk  LoadRoom.readers: number
+@executor-js/sdk  LoadRoom.share: () => Effect<void, never, never> | undefined
+@executor-js/sdk  LoadRoom.waited: number
+@executor-js/sdk  LoadRoom.waiting: boolean
+@executor-js/sdk  LocalCommand  const, type
+@executor-js/sdk  LocalCommand  type: (typeof LocalCommand)["Type"]
+@executor-js/sdk  LocalCommand  value: Struct<{1}>
+@executor-js/sdk  LocalCommand  value{1}.args: $Array<typeof LocalCommandArgument>
+@executor-js/sdk  LocalCommand  value{1}.command: NonEmptyString
+@executor-js/sdk  LocalCommand  value{1}.cwd: optionalKey<NonEmptyString>
+@executor-js/sdk  LocalCommand  value{1}.env: $Record<String, typeof LocalCommandVariable>
+@executor-js/sdk  LocalCommandArgument  const, type
+@executor-js/sdk  LocalCommandArgument  type: (typeof LocalCommandArgument)["Type"]
+@executor-js/sdk  LocalCommandArgument  value: Union<readonly [String, NonEmptyArray<Union<readonly [String, typeof SecretReference]>>]>
+@executor-js/sdk  LocalCommandJson  const
+@executor-js/sdk  LocalCommandJson  value: fromJsonString<typeof LocalCommand>
+@executor-js/sdk  LocalCommandVariable  const
+@executor-js/sdk  LocalCommandVariable  value: Union<readonly [String, Struct<{1}>]>
+@executor-js/sdk  LocalCommandVariable  value{1}.secret: Literal<true>
 @executor-js/sdk  MainSelectResult  declared in packages/fumadb-effect/src/contracts/query.ts, not exported
 @executor-js/sdk  MainSelectResult  type: MainSelectResult<S, T>
 @executor-js/sdk  MainSelectResult type parameters: <S extends SelectClause<T>, T extends AnyTable>
@@ -4967,6 +5065,8 @@
 @executor-js/sdk  NewFormatRequirement.definition: ProviderDefinition
 @executor-js/sdk  NewFormatRequirement.provider: string & Brand<"prv">
 @executor-js/sdk  NewFormatRequirement.scope: "app" | "user"
+@executor-js/sdk  NotCompared  type
+@executor-js/sdk  NotCompared  type: "no-room" | "too-large" | "unreadable"
 @executor-js/sdk  NotImplemented  class
 @executor-js/sdk  NotImplemented  extends: {1} & YieldableError
 @executor-js/sdk  NotImplemented  extends{1}._tag: "NotImplemented"
@@ -5114,6 +5214,7 @@
 @executor-js/sdk  OAuthClientSetup  const, type
 @executor-js/sdk  OAuthClientSetup  type: (typeof OAuthClientSetup)["Type"]
 @executor-js/sdk  OAuthClientSetup  value: Union<readonly [Struct<{1}>, Struct<{2}>]>
+@executor-js/sdk  OAuthClientSetup  value{1}.callbackUnknown: optionalKey<Literal<true>>
 @executor-js/sdk  OAuthClientSetup  value{1}.chooseAgain: optionalKey<Literal<true>>
 @executor-js/sdk  OAuthClientSetup  value{1}.firstParty: typeof clientSetup.firstParty
 @executor-js/sdk  OAuthClientSetup  value{1}.grant: Literal<"authorization_code">
@@ -5187,6 +5288,7 @@
 @executor-js/sdk  OAuthConnectOptions  const, type
 @executor-js/sdk  OAuthConnectOptions  type: (typeof OAuthConnectOptions)["Type"]
 @executor-js/sdk  OAuthConnectOptions  value: Union<readonly [Struct<{1}>, Struct<{2}>]>
+@executor-js/sdk  OAuthConnectOptions  value{1}.callbackUnknown: optionalKey<Literal<true>>
 @executor-js/sdk  OAuthConnectOptions  value{1}.chooseAgain: optionalKey<Literal<true>>
 @executor-js/sdk  OAuthConnectOptions  value{1}.clients: typeof clients.clients
 @executor-js/sdk  OAuthConnectOptions  value{1}.firstParty: typeof clientSetup.firstParty
@@ -5258,6 +5360,7 @@
 @executor-js/sdk  OAuthGrant  value{1}.oauthClient: optionalKey<brand<NonEmptyString, "OAuthClientId">>
 @executor-js/sdk  OAuthGrant  value{1}.redirectUri: optional<String>
 @executor-js/sdk  OAuthGrant  value{1}.refreshToken: optional<NonEmptyString>
+@executor-js/sdk  OAuthGrant  value{1}.refusals: optional<typeof OAuthRenewalRefusals>
 @executor-js/sdk  OAuthGrant  value{1}.rejectionRenewalAt: optional<Number>
 @executor-js/sdk  OAuthGrant  value{1}.renewedAs: optional<String>
 @executor-js/sdk  OAuthGrant  value{1}.resource: optional<String>
@@ -5271,6 +5374,7 @@
 @executor-js/sdk  OAuthGrant  value{2}.fields: $Record<String, Codec<Json, Json, never, never>>
 @executor-js/sdk  OAuthGrant  value{2}.generation: optional<Int>
 @executor-js/sdk  OAuthGrant  value{2}.grant: Literal<"client_credentials">
+@executor-js/sdk  OAuthGrant  value{2}.refusals: optional<typeof OAuthRenewalRefusals>
 @executor-js/sdk  OAuthGrant  value{2}.rejectionRenewalAt: optional<Number>
 @executor-js/sdk  OAuthGrant  value{2}.renewedAs: optional<String>
 @executor-js/sdk  OAuthGrant  value{2}.resource: optional<String>
@@ -5317,6 +5421,10 @@
 @executor-js/sdk  OAuthReconnectRequired  value{1}.appRequirement: optional<String>
 @executor-js/sdk  OAuthReconnectRequired  value{1}.cause: optional<typeof OAuthFailureCause>
 @executor-js/sdk  OAuthReconnectRequired  value{1}.reason: optional<Literals<readonly ["renewal_interrupted", "scope_exceeded"]>>
+@executor-js/sdk  OAuthReconnectRequired  value{1}.refused: decodeTo<optionalKey<Literals<readonly ["client_rejected", "address_gone"]>>, optionalKey<Literals<readonly ["client_rejected", "address_gone"]>>, never, never>
+@executor-js/sdk  OAuthRefusedRenewal  const, type
+@executor-js/sdk  OAuthRefusedRenewal  type: (typeof OAuthRefusedRenewal)["Type"]
+@executor-js/sdk  OAuthRefusedRenewal  value: Literals<readonly ["client_rejected", "address_gone"]>
 @executor-js/sdk  OAuthRegistration  const, type
 @executor-js/sdk  OAuthRegistration  type: (typeof OAuthRegistration)["Type"]
 @executor-js/sdk  OAuthRegistration  value: Union<readonly [Struct<{1}>, typeof OAuthConfidentialRegistration]>
@@ -5337,6 +5445,14 @@
 @executor-js/sdk  OAuthRenewalFailed  value{1}.cause: optional<typeof OAuthFailureCause>
 @executor-js/sdk  OAuthRenewalFailed  value{1}.reason: Literals<readonly ["service_unavailable", "rate_limited", "incompatible_response", "client_rejected", "renewal_rejected"]>
 @executor-js/sdk  OAuthRenewalFailed  value{1}.retryAfter: optional<Date>
+@executor-js/sdk  OAuthRenewalRefusals  const, type
+@executor-js/sdk  OAuthRenewalRefusals  type: (typeof OAuthRenewalRefusals)["Type"]
+@executor-js/sdk  OAuthRenewalRefusals  value: Struct<{1}>
+@executor-js/sdk  OAuthRenewalRefusals  value{1}.attempts: Int
+@executor-js/sdk  OAuthRenewalRefusals  value{1}.counted: Number
+@executor-js/sdk  OAuthRenewalRefusals  value{1}.reason: Literals<readonly ["client_rejected", "address_gone"]>
+@executor-js/sdk  OAuthRenewalRefusals  value{1}.since: Number
+@executor-js/sdk  OAuthRenewalRefusals  value{1}.triedAt: Number
 @executor-js/sdk  OAuthRenewalRequest  interface
 @executor-js/sdk  OAuthRenewalRequest.body: string
 @executor-js/sdk  OAuthRenewalRequest.headers: ReadonlyArray<readonly [string, string]>
@@ -5552,12 +5668,17 @@
 @executor-js/sdk  PageLimit  const, type
 @executor-js/sdk  PageLimit  type: (typeof PageLimit)["Type"]
 @executor-js/sdk  PageLimit  value: NumberFromString
+@executor-js/sdk  PageRoom  interface
+@executor-js/sdk  PageRoom.sent: Effect<void, never, never>
+@executor-js/sdk  PageRoom.shrunk: (bytes: number) => Effect<void, never, never>
+@executor-js/sdk  PageRoom.taken: Effect<void, never, never>
 @executor-js/sdk  Part  declared in packages/sdk/src/contracts/executor.ts, not exported
 @executor-js/sdk  Part  type: Part<T>
 @executor-js/sdk  Part type parameters: <T>
 @executor-js/sdk  PendingLoad  interface
 @executor-js/sdk  PendingLoad.done: Handoff<unknown>
 @executor-js/sdk  PendingLoad.overdue: boolean
+@executor-js/sdk  PendingLoad.room?: LoadRoom | undefined
 @executor-js/sdk  PendingLoad.started: number
 @executor-js/sdk  PendingLoad.unwatched: Handoff<void>
 @executor-js/sdk  PendingLoad.waiters: number
@@ -5954,12 +6075,12 @@
 @executor-js/sdk  PublicationsGroup  value{1}|"preview"{2}.owner: brand<NonEmptyString, "OwnerId">
 @executor-js/sdk  PublicationsGroup  value{1}|"preview"{3}._tag: "SourceError"
 @executor-js/sdk  PublicationsGroup  value{1}|"preview"{3}.message: string
-@executor-js/sdk  PublicationsGroup  value{1}|"preview"{3}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  PublicationsGroup  value{1}|"preview"{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  PublicationsGroup  value{1}|"preview"{3}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  PublicationsGroup  value{1}|"preview"{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  PublicationsGroup  value{1}|"preview"{5}._tag: "SourceError"
 @executor-js/sdk  PublicationsGroup  value{1}|"preview"{5}.message?: string | undefined
-@executor-js/sdk  PublicationsGroup  value{1}|"preview"{5}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  PublicationsGroup  value{1}|"preview"{6}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  PublicationsGroup  value{1}|"preview"{5}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  PublicationsGroup  value{1}|"preview"{6}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  PublicationsGroup  value{1}|"publish": HttpApiEndpoint<"publish", "POST", "/v1/apps/:app/publications", toCodecStringTree<Struct<{1}>>, never, toCodecJson<Struct<{2}>>, never, toCodecJson<typeof Publication>, toCodecJson<decodeTo<declareConstructor<SourceError, {3}, readonly [ErrorFields@packages/utils/src/api-error.ts<"SourceError", {4}>], {5}>, ErrorFields@packages/utils/src/api-error.ts<"SourceError", {6}>, never, never> | typeof AppNotFound | typeof RegistryError | typeof SourcePathConflict | typeof SourcePathNotUnicode | typeof StorageError>, never, never>
 @executor-js/sdk  PublicationsGroup  value{1}|"publish"{1}.app: brand<String, "app">
 @executor-js/sdk  PublicationsGroup  value{1}|"publish"{2}.commit: String
@@ -5967,12 +6088,12 @@
 @executor-js/sdk  PublicationsGroup  value{1}|"publish"{2}.owner: brand<NonEmptyString, "OwnerId">
 @executor-js/sdk  PublicationsGroup  value{1}|"publish"{3}._tag: "SourceError"
 @executor-js/sdk  PublicationsGroup  value{1}|"publish"{3}.message: string
-@executor-js/sdk  PublicationsGroup  value{1}|"publish"{3}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  PublicationsGroup  value{1}|"publish"{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  PublicationsGroup  value{1}|"publish"{3}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  PublicationsGroup  value{1}|"publish"{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  PublicationsGroup  value{1}|"publish"{5}._tag: "SourceError"
 @executor-js/sdk  PublicationsGroup  value{1}|"publish"{5}.message?: string | undefined
-@executor-js/sdk  PublicationsGroup  value{1}|"publish"{5}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  PublicationsGroup  value{1}|"publish"{6}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  PublicationsGroup  value{1}|"publish"{5}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  PublicationsGroup  value{1}|"publish"{6}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  PublicationsGroup  value{1}|"status": HttpApiEndpoint<"status", "GET", "/v1/publications/status", never, never, never, never, toCodecJson<Struct<{1}>>, toCodecJson<typeof RegistryError>, never, never>
 @executor-js/sdk  PublicationsGroup  value{1}|"status"{1}.origin: String
 @executor-js/sdk  PublicationsGroup  value{1}|"status"{1}.publishing: Boolean
@@ -6130,6 +6251,9 @@
 @executor-js/sdk  RepositoryBackend.head: (id: string & Brand<"code">, branch: string) => Effect<null | string, SourceError, never>
 @executor-js/sdk  RepositoryBackend.history: (id: string & Brand<"code">) => Effect<ReadonlyArray<GitCommit>, SourceError, never>
 @executor-js/sdk  RepositoryBackend.read: (id: string & Brand<"code">, ref: string) => Effect<{1}, SourceError, never>
+@executor-js/sdk  RepositoryBackend.readWithin: (id: string & Brand<"code">, ref: string, bytes: number) => Effect<{1}, SourceError, never>
+@executor-js/sdk  RepositoryBackend.readWithin{1}.commit: string
+@executor-js/sdk  RepositoryBackend.readWithin{1}.files: SourceFiles
 @executor-js/sdk  RepositoryBackend.read{1}.commit: string
 @executor-js/sdk  RepositoryBackend.read{1}.files: SourceFiles
 @executor-js/sdk  RepositoryBackend.request: (id: string & Brand<"code">, request: Request) => Effect<Response, SourceError, never>
@@ -6443,12 +6567,21 @@
 @executor-js/sdk  ResourceLifecycle.appAccountConnected{1}.requirement: string
 @executor-js/sdk  ResourceLifecycle.appAccountConnected{1}.scope: "app" | "user"
 @executor-js/sdk  ResourceLifecycle.appCreated: (app: App) => Effect<void, StorageError, never>
+@executor-js/sdk  ResourceLifecycle.appLeavingRows?: (app: {1}) => Effect<void, StorageError, never> | undefined
+@executor-js/sdk  ResourceLifecycle.appLeavingRows?{1}.id: string & Brand<"app">
+@executor-js/sdk  ResourceLifecycle.appLeavingRows?{1}.owner: string & Brand<"OwnerId">
 @executor-js/sdk  ResourceLifecycle.appLinks: (input: {1}) => Effect<ReadonlyArray<AccountLinkRecord>, StorageError, never>
 @executor-js/sdk  ResourceLifecycle.appLinks{1}.app: string & Brand<"app">
 @executor-js/sdk  ResourceLifecycle.appRemoving: (app: string & Brand<"app">) => Effect<void, StorageError, never>
 @executor-js/sdk  ResourceLifecycle.appResolving: (app: {1}, accounts: ReadonlyArray<Pick<Account, "id" | "owner">>, appUses: ReadonlyArray<AppAccountUse>) => Effect<ReadonlySet<string & Brand<"acc">>, StorageError, never>
 @executor-js/sdk  ResourceLifecycle.appResolving{1}.id: string & Brand<"app">
 @executor-js/sdk  ResourceLifecycle.appResolving{1}.owner: string & Brand<"OwnerId">
+@executor-js/sdk  ResourceLifecycle.appVersionActivating?: (input: {1}) => Effect<void, StorageError, never> | undefined
+@executor-js/sdk  ResourceLifecycle.appVersionActivating?{1}.app.id: string & Brand<"app">
+@executor-js/sdk  ResourceLifecycle.appVersionActivating?{1}.app.owner: string & Brand<"OwnerId">
+@executor-js/sdk  ResourceLifecycle.appVersionActivating?{1}.app: object
+@executor-js/sdk  ResourceLifecycle.appVersionActivating?{1}.from: null | string & Brand<"dpl">
+@executor-js/sdk  ResourceLifecycle.appVersionActivating?{1}.to: string & Brand<"dpl">
 @executor-js/sdk  ResourceLifecycle.appsResolving: (owner: string & Brand<"OwnerId">, apps: ReadonlyArray<{1}>) => Effect<ReadonlyArray<Result<ReadonlySet<string & Brand<"acc">>, StorageError>>, StorageError, never>
 @executor-js/sdk  ResourceLifecycle.appsResolving{1}.accounts: ReadonlyArray<Pick<Account, "id" | "owner">>
 @executor-js/sdk  ResourceLifecycle.appsResolving{1}.appUses: ReadonlyArray<AppAccountUse>
@@ -6508,6 +6641,9 @@
 @executor-js/sdk  RetainedVersion  value{1}.owner: brand<NonEmptyString, "OwnerId">
 @executor-js/sdk  RetainedVersion  value{1}.requirements: typeof AppRequirements
 @executor-js/sdk  RetainedVersion  value{1}.sourceCommit: NullOr<String>
+@executor-js/sdk  RoomHold  interface
+@executor-js/sdk  RoomHold.keep: (end: Effect<void, never, never>) => boolean
+@executor-js/sdk  RoomHold.release: Effect<void, never, never>
 @executor-js/sdk  RouterIcon  declared in packages/apps/src/contracts/router.ts, not exported
 @executor-js/sdk  RouterIcon  type: (typeof RouterIcon)["Type"]
 @executor-js/sdk  RouterIcon  value: Struct<{1}>
@@ -6521,6 +6657,11 @@
 @executor-js/sdk  RunLease  interface
 @executor-js/sdk  RunLease.milliseconds: number
 @executor-js/sdk  RunLease.renewMilliseconds: number
+@executor-js/sdk  RunningSource  interface
+@executor-js/sdk  RunningSource.files: Effect<SourceFiles, unknown, never>
+@executor-js/sdk  RunningSource.id: string & Brand<"dpl">
+@executor-js/sdk  RunningSource.saved: boolean
+@executor-js/sdk  RunningSource.size: Effect<number, unknown, never>
 @executor-js/sdk  Runtime  interface
 @executor-js/sdk  Runtime type parameters: <Requirements = never>
 @executor-js/sdk  Runtime.asset?: (input: {1}) => Effect<RuntimePublicFile | undefined | {2}, RuntimeBuildUnavailable, Requirements> | undefined
@@ -7082,6 +7223,7 @@
 @executor-js/sdk  ScheduledRunOptions.authorize: (target: ScheduleAuthority) => Effect<void, Error, never>
 @executor-js/sdk  ScheduledRunOptions.lease?: RunLease | undefined
 @executor-js/sdk  ScheduledRunOptions.runner: string
+@executor-js/sdk  ScheduledRunOptions.suspended?: (owner: string & Brand<"OwnerId">) => Effect<boolean, StorageError, never> | undefined
 @executor-js/sdk  ScheduledRunStatus  const
 @executor-js/sdk  ScheduledRunStatus  value: Literals<readonly ["running", "awaiting-approval", "ready", "succeeded", "failed", "denied", "cancelled", "expired", "interrupted"]>
 @executor-js/sdk  ScheduledRunsQuery  const
@@ -7201,6 +7343,10 @@
 @executor-js/sdk  SearchableTools.unlinkedAccounts?{1}.names: ReadonlyArray<string>
 @executor-js/sdk  SearchableTools.unlinkedAccounts?{1}.url: string
 @executor-js/sdk  SearchableTools.version: string & Brand<"dpl">
+@executor-js/sdk  SecretReference  const, type
+@executor-js/sdk  SecretReference  type: (typeof SecretReference)["Type"]
+@executor-js/sdk  SecretReference  value: Struct<{1}>
+@executor-js/sdk  SecretReference  value{1}.secret: String
 @executor-js/sdk  SelectClause  declared in packages/fumadb-effect/src/contracts/query.ts, not exported
 @executor-js/sdk  SelectClause  type: ReadonlyArray<keyof T["columns"]> | true
 @executor-js/sdk  SelectClause type parameters: <T extends AnyTable>
@@ -7276,10 +7422,24 @@
 @executor-js/sdk  SourceBinaryFile  value{1}.path: String
 @executor-js/sdk  SourceCommit  const
 @executor-js/sdk  SourceCommit  value: String
+@executor-js/sdk  SourceComparisonInput  type
+@executor-js/sdk  SourceComparisonInput  type: {1}
+@executor-js/sdk  SourceComparisonInput  type{1}|1: {1} & {2}
+@executor-js/sdk  SourceComparisonInput  type{1}|1{1}.app: string & Brand<"app">
+@executor-js/sdk  SourceComparisonInput  type{1}|1{1}.characters: number
+@executor-js/sdk  SourceComparisonInput  type{1}|1{1}.owner: string & Brand<"OwnerId">
+@executor-js/sdk  SourceComparisonInput  type{1}|1{2}.commit: string
+@executor-js/sdk  SourceComparisonInput  type{1}|1{2}.files?: undefined
+@executor-js/sdk  SourceComparisonInput  type{1}|2: {1} & {2}
+@executor-js/sdk  SourceComparisonInput  type{1}|2{1}.app: string & Brand<"app">
+@executor-js/sdk  SourceComparisonInput  type{1}|2{1}.characters: number
+@executor-js/sdk  SourceComparisonInput  type{1}|2{1}.owner: string & Brand<"OwnerId">
+@executor-js/sdk  SourceComparisonInput  type{1}|2{2}.commit?: undefined
+@executor-js/sdk  SourceComparisonInput  type{1}|2{2}.files: SourceFiles
 @executor-js/sdk  SourceError  const, type
 @executor-js/sdk  SourceError  type: (typeof SourceError)["Type"]
 @executor-js/sdk  SourceError  value: Class<SourceError, ErrorFields@packages/utils/src/api-error.ts<"SourceError", {1}>, ApiError>
-@executor-js/sdk  SourceError  value{1}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  SourceError  value{1}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  SourceFile  const, type
 @executor-js/sdk  SourceFile  type: (typeof SourceFile)["Type"]
 @executor-js/sdk  SourceFile  value: Union<readonly [typeof SourceBinaryFile, typeof SourceStoredFile, typeof SourceTextFile]>
@@ -7364,6 +7524,7 @@
 @executor-js/sdk  StorageError  type: (typeof StorageError)["Type"]
 @executor-js/sdk  StorageError  value: Class<StorageError, ErrorFields@packages/utils/src/user-facing-error.ts<"StorageError", {1}>, UserFacingError>
 @executor-js/sdk  StorageError  value{1}.mayHaveWritten: optional<Literal<true>>
+@executor-js/sdk  StorageError  value{1}.sourceBusy: optional<Literal<true>>
 @executor-js/sdk  StorageHost  const, interface
 @executor-js/sdk  StorageHost  value: typeof StorageHost
 @executor-js/sdk  StorageHost.read: <A, E, R>(tables: ReadonlyArray<string>, effect: Effect<A, E, R>) => Effect<A, E, R>
@@ -7669,7 +7830,9 @@
 @executor-js/sdk  ToolCallFailed  value{1}.tool: brand<NonEmptyString, "ToolName">
 @executor-js/sdk  ToolCallFailed  value{1}.version: brand<String, "dpl">
 @executor-js/sdk  ToolCallKindObserved  const
-@executor-js/sdk  ToolCallKindObserved  value: Reference<(kind: "mutation" | "query") => void | undefined>
+@executor-js/sdk  ToolCallKindObserved  value: Reference<undefined | {1}>
+@executor-js/sdk  ToolCallKindObserved  value{1}.known: (kind: "mutation" | "query") => void
+@executor-js/sdk  ToolCallKindObserved  value{1}.looking: (lookup: Fiber<"mutation" | "query" | undefined, never>) => void
 @executor-js/sdk  ToolCallResult  const, type
 @executor-js/sdk  ToolCallResult  type: (typeof ToolCallResult)["Type"]
 @executor-js/sdk  ToolCallResult  value: Union<readonly [typeof ToolCompleted, typeof ToolPending]>
@@ -7788,13 +7951,21 @@
 @executor-js/sdk  ToolListOptions  extends: CatalogReadOptions
 @executor-js/sdk  ToolListOptions  interface
 @executor-js/sdk  ToolListOptions.reportRunningAfterMillis?: number | undefined
+@executor-js/sdk  ToolListOptions.room?: ListingUse | undefined
 @executor-js/sdk  ToolListOptions.searchBatch?: ReadonlyArray<string & Brand<"app">> | undefined
 @executor-js/sdk  ToolListOptions.unboundedPages?: true | undefined
+@executor-js/sdk  ToolListingBusy  const, type
+@executor-js/sdk  ToolListingBusy  type: (typeof ToolListingBusy)["Type"]
+@executor-js/sdk  ToolListingBusy  value: Class<ToolListingBusy, ErrorFields@packages/utils/src/user-facing-error.ts<"ToolListingBusy", {1}>, UserFacingError>
+@executor-js/sdk  ToolListingBusy  value{1}.app: brand<String, "app">
+@executor-js/sdk  ToolListingBusy  value{1}.version: brand<String, "dpl">
+@executor-js/sdk  ToolListingBusy  value{1}.waitedMs: Number
 @executor-js/sdk  ToolListingPolicy  interface
 @executor-js/sdk  ToolListingPolicy.freshMillis: number
 @executor-js/sdk  ToolListingPolicy.loadMillis: number
 @executor-js/sdk  ToolListingPolicy.maxStaleMillis: number
 @executor-js/sdk  ToolListingPolicy.renewMillis: number
+@executor-js/sdk  ToolListingPolicy.room?: ListingRoomPolicy | undefined
 @executor-js/sdk  ToolListingPolicy.slowFailureMillis: number
 @executor-js/sdk  ToolListingTimedOut  const, type
 @executor-js/sdk  ToolListingTimedOut  type: (typeof ToolListingTimedOut)["Type"]
@@ -7909,6 +8080,7 @@
 @executor-js/sdk  ToolSearchInput.outline?: undefined | {1}
 @executor-js/sdk  ToolSearchInput.outline?{1}.described: number
 @executor-js/sdk  ToolSearchInput.outline?{1}.tools: number
+@executor-js/sdk  ToolSearchInput.presence?: true | undefined
 @executor-js/sdk  ToolSearchInput.query: string
 @executor-js/sdk  ToolSearchInput.targets: ReadonlyArray<ToolSearchTarget>
 @executor-js/sdk  ToolSearchItem  interface
@@ -7927,6 +8099,7 @@
 @executor-js/sdk  ToolSearchListing  value: brand<String, "ToolSearchListing">
 @executor-js/sdk  ToolSearchPage  interface
 @executor-js/sdk  ToolSearchPage.items: ReadonlyArray<ToolSearchItem>
+@executor-js/sdk  ToolSearchPage.lists?: ReadonlyArray<number> | undefined
 @executor-js/sdk  ToolSearchPage.missing: ReadonlyArray<number>
 @executor-js/sdk  ToolSearchPage.remaining: number
 @executor-js/sdk  ToolSearchPage.unlisted?: ReadonlyArray<number> | undefined
@@ -8002,18 +8175,18 @@
 @executor-js/sdk  ToolsGroup  value{1}|"call"{2} | typeof ToolNotFound
 @executor-js/sdk  ToolsGroup  value{1}|"call"{2} | typeof ToolPolicyFailed
 @executor-js/sdk  ToolsGroup  value{1}|"call"{2} | typeof VersionNotFound
-@executor-js/sdk  ToolsGroup  value{1}|"get": HttpApiEndpoint<"get", "GET", "/v1/tools/get", never, toCodecStringTree<withLegacyKeys<Struct<{1}>, {2}>>, never, never, toCodecJson<typeof Tool>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof StorageError | typeof ToolListingTimedOut | typeof ToolNotFound | typeof VersionNotFound>, never, never>
+@executor-js/sdk  ToolsGroup  value{1}|"get": HttpApiEndpoint<"get", "GET", "/v1/tools/get", never, toCodecStringTree<withLegacyKeys<Struct<{1}>, {2}>>, never, never, toCodecJson<typeof Tool>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof StorageError | typeof ToolListingBusy | typeof ToolListingTimedOut | typeof ToolNotFound | typeof VersionNotFound>, never, never>
 @executor-js/sdk  ToolsGroup  value{1}|"get"{1}.accounts: typeof AppAccountsQuery
 @executor-js/sdk  ToolsGroup  value{1}|"get"{1}.app: brand<String, "app">
 @executor-js/sdk  ToolsGroup  value{1}|"get"{1}.tool: brand<NonEmptyString, "ToolName">
 @executor-js/sdk  ToolsGroup  value{1}|"get"{1}.version: optional<brand<String, "dpl">>
 @executor-js/sdk  ToolsGroup  value{1}|"get"{2}.version: "deployment"
-@executor-js/sdk  ToolsGroup  value{1}|"index": HttpApiEndpoint<"index", "GET", "/v1/tools/index", never, toCodecStringTree<withLegacyKeys<Struct<{1}>, {2}>>, never, never, toCodecJson<typeof ToolIndex>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof StorageError | typeof ToolListingTimedOut | typeof VersionNotFound>, never, never>
+@executor-js/sdk  ToolsGroup  value{1}|"index": HttpApiEndpoint<"index", "GET", "/v1/tools/index", never, toCodecStringTree<withLegacyKeys<Struct<{1}>, {2}>>, never, never, toCodecJson<typeof ToolIndex>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof StorageError | typeof ToolListingBusy | typeof ToolListingTimedOut | typeof VersionNotFound>, never, never>
 @executor-js/sdk  ToolsGroup  value{1}|"index"{1}.accounts: typeof AppAccountsQuery
 @executor-js/sdk  ToolsGroup  value{1}|"index"{1}.app: brand<String, "app">
 @executor-js/sdk  ToolsGroup  value{1}|"index"{1}.version: optional<brand<String, "dpl">>
 @executor-js/sdk  ToolsGroup  value{1}|"index"{2}.version: "deployment"
-@executor-js/sdk  ToolsGroup  value{1}|"list": HttpApiEndpoint<"list", "GET", "/v1/tools", never, toCodecStringTree<withLegacyKeys<Struct<{1}>, {2}>>, never, never, toCodecJson<typeof ToolPage>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof StorageError | typeof ToolListingTimedOut | typeof VersionNotFound>, never, never>
+@executor-js/sdk  ToolsGroup  value{1}|"list": HttpApiEndpoint<"list", "GET", "/v1/tools", never, toCodecStringTree<withLegacyKeys<Struct<{1}>, {2}>>, never, never, toCodecJson<typeof ToolPage>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof StorageError | typeof ToolListingBusy | typeof ToolListingTimedOut | typeof VersionNotFound>, never, never>
 @executor-js/sdk  ToolsGroup  value{1}|"list"{1}.accounts: typeof AppAccountsQuery
 @executor-js/sdk  ToolsGroup  value{1}|"list"{1}.app: brand<String, "app">
 @executor-js/sdk  ToolsGroup  value{1}|"list"{1}.cursor: optional<brand<NonEmptyString, "Cursor">>
@@ -8089,6 +8262,8 @@
 @executor-js/sdk  UserFacingError  value.is: (value: unknown) => value is UserFacingError
 @executor-js/sdk  UserFacingError  value: object
 @executor-js/sdk  UserFacingError._tag: string
+@executor-js/sdk  VariableName  const
+@executor-js/sdk  VariableName  value: String
 @executor-js/sdk  Version  const, type
 @executor-js/sdk  Version  type: (typeof Version)["Type"]
 @executor-js/sdk  Version  value: Struct<{1}>
@@ -8223,7 +8398,7 @@
 @executor-js/sdk  WebhookSourceConfig  value: $Record<NonEmptyString, Codec<Json, Json, never, never>>
 @executor-js/sdk  WebhookSourceDispatcher  interface
 @executor-js/sdk  WebhookSourceDispatcher.nextWake: Effect<Date | null, StorageError, never>
-@executor-js/sdk  WebhookSourceDispatcher.tick: (limit: number) => Effect<boolean, StorageError, never>
+@executor-js/sdk  WebhookSourceDispatcher.tick: (limit: number, suspended?: (owner: string & Brand<"OwnerId">) => Effect<boolean, StorageError, never> | undefined) => Effect<boolean, StorageError, never>
 @executor-js/sdk  WebhookSourceFields  const
 @executor-js/sdk  WebhookSourceFields  value: Struct<{1}>
 @executor-js/sdk  WebhookSourceFields  value{1}.account: brand<String, "acc">
@@ -8561,6 +8736,8 @@
 @executor-js/sdk  actorWorkflowRuns  value{1}.profile: Column<NullOr<String>, true>
 @executor-js/sdk  actorWorkflowRuns  value{1}.profileRevision: Column<NullOr<Int>, true>
 @executor-js/sdk  actorWorkflowRuns  value{1}.status: Column<String, false>
+@executor-js/sdk  addressGone  const
+@executor-js/sdk  addressGone  signature: (cause: OAuthFailureCause | undefined) => boolean
 @executor-js/sdk  allowedScopes  function
 @executor-js/sdk  allowedScopes  signature: (client: {1}) => ReadonlyArray<string>
 @executor-js/sdk  allowedScopes{1}.allowedScopes?: ReadonlyArray<string> | undefined
@@ -8917,8 +9094,12 @@
 @executor-js/sdk  isTextFile  signature: (file: SourceFile) => file is SourceTextFile
 @executor-js/sdk  isUpload  const
 @executor-js/sdk  isUpload  signature: (file: CommitFile) => file is SourceUpload
+@executor-js/sdk  isolateListingRoom  const
+@executor-js/sdk  isolateListingRoom  value: ListingRoomPolicy
 @executor-js/sdk  isolateStarts  const
 @executor-js/sdk  isolateStarts  value: ReadonlySet<"app" | "facet" | "facet-worker" | "runner" | "supervisor" | "supervisor-isolate">
+@executor-js/sdk  largeSourceBytes  const
+@executor-js/sdk  largeSourceBytes  value: number
 @executor-js/sdk  listingIconBuilds  const
 @executor-js/sdk  listingIconBuilds  value: 10
 @executor-js/sdk  listingReadmeMaxBytes  const
@@ -8927,6 +9108,8 @@
 @executor-js/sdk  listingRetry  value.firstMillis: 1000
 @executor-js/sdk  listingRetry  value.mostMillis: 30000
 @executor-js/sdk  listingRetry  value: object
+@executor-js/sdk  listingRoomCallWaitMillis  const
+@executor-js/sdk  listingRoomCallWaitMillis  value: 1000
 @executor-js/sdk  listingScreenshotLimits  const
 @executor-js/sdk  listingScreenshotLimits  value.bytes: number
 @executor-js/sdk  listingScreenshotLimits  value.count: 5
@@ -8946,6 +9129,20 @@
 @executor-js/sdk  listingSkills{1}.bytes?: number | undefined
 @executor-js/sdk  listingSkills{1}.content?: string | undefined
 @executor-js/sdk  listingSkills{1}.path: string
+@executor-js/sdk  loadsCode  const
+@executor-js/sdk  loadsCode  signature: (variable: string) => boolean
+@executor-js/sdk  localCommandAppHeader  const
+@executor-js/sdk  localCommandAppHeader  value: "x-executor-app"
+@executor-js/sdk  localCommandRefusedHeader  const
+@executor-js/sdk  localCommandRefusedHeader  value: "x-executor-refused"
+@executor-js/sdk  localCommandSecretHeader  const
+@executor-js/sdk  localCommandSecretHeader  value: "x-executor-secret-"
+@executor-js/sdk  localCommandSecrets  const
+@executor-js/sdk  localCommandSecrets  signature: (command: LocalCommand) => Array<string>
+@executor-js/sdk  localCommandsHost  const
+@executor-js/sdk  localCommandsHost  value: "local-commands.executor.internal"
+@executor-js/sdk  localCommandsOrigin  const
+@executor-js/sdk  localCommandsOrigin  value: "https://local-commands.executor.internal"
 @executor-js/sdk  makeExecutorStorage  const
 @executor-js/sdk  makeExecutorStorage  signature: (options: {1}) => Effect<ExecutorDatabase, never, SqlClient>
 @executor-js/sdk  makeExecutorStorage{1}.provider: "cockroachdb" | "mssql" | "mysql" | "postgresql" | "sqlite"
@@ -9146,6 +9343,8 @@
 @executor-js/sdk  publicationListing  signature: (files: ReadonlyArray<SourceFile>, icon: PublicationIcon | undefined, listedSkills: ReadonlyArray<ListingSkillSummary>) => PublicationListing
 @executor-js/sdk  publishingDomain  const
 @executor-js/sdk  publishingDomain  value: "executor.community"
+@executor-js/sdk  refusalsAfter  const
+@executor-js/sdk  refusalsAfter  signature: (previous: OAuthRenewalRefusals | undefined, refusal: "address_gone" | "client_rejected" | undefined, now: number) => OAuthRenewalRefusals | undefined
 @executor-js/sdk  refusedHostApi  const
 @executor-js/sdk  refusedHostApi  signature: (failure: AppFailure | undefined) => boolean
 @executor-js/sdk  refusingNewFormat  const
@@ -9164,6 +9363,10 @@
 @executor-js/sdk  removeAllKeys  value: 1000
 @executor-js/sdk  removedPaths  const
 @executor-js/sdk  removedPaths  signature: (previous: Iterable<string, any, any>, files: ReadonlyArray<SourceFile>) => SourceRemovals
+@executor-js/sdk  renewalPaused  const
+@executor-js/sdk  renewalPaused  signature: (grant: OAuthGrant, now: number) => "address_gone" | "client_rejected" | undefined
+@executor-js/sdk  renewalRefused  const
+@executor-js/sdk  renewalRefused  signature: (grant: OAuthGrant) => "address_gone" | "client_rejected" | undefined
 @executor-js/sdk  retriedWebhookSources  declared in packages/sdk/src/implementation/storage-schema.ts, not exported
 @executor-js/sdk  retriedWebhookSources  value: Table@packages/fumadb-effect/src/contracts/schema/table.ts<{1}, {}>
 @executor-js/sdk  retriedWebhookSources  value{1}.account: Column<brand<String, "acc">, false>
@@ -9287,6 +9490,8 @@
 @executor-js/sdk  scopedWorkflowRuns  value{1}.profileRevision: Column<NullOr<Int>, true>
 @executor-js/sdk  scopedWorkflowRuns  value{1}.scope: Column<Literals<readonly ["app", "user"]>, true>
 @executor-js/sdk  scopedWorkflowRuns  value{1}.status: Column<String, false>
+@executor-js/sdk  secretsInTheYes  const
+@executor-js/sdk  secretsInTheYes  signature: (command: LocalCommand) => Array<string>
 @executor-js/sdk  selectingEventSubscriptions  declared in packages/sdk/src/implementation/storage-schema.ts, not exported
 @executor-js/sdk  selectingEventSubscriptions  value: Table@packages/fumadb-effect/src/contracts/schema/table.ts<{1}, {}>
 @executor-js/sdk  selectingEventSubscriptions  value{1}.app: Column<NullOr<brand<String, "app">>, true>
@@ -9319,54 +9524,54 @@
 @executor-js/sdk  skillFormatLimits  value: object
 @executor-js/sdk  sourceErrors  const
 @executor-js/sdk  sourceErrors  value: readonly [decodeTo<declareConstructor<SourceError, {1}, readonly [ErrorFields@packages/utils/src/api-error.ts<"SourceError", {2}>], {3}>, ErrorFields@packages/utils/src/api-error.ts<"SourceError", {4}>, never, never>, decodeTo<declareConstructor<SourceError, {5}, readonly [ErrorFields@packages/utils/src/api-error.ts<"SourceError", {6}>], {7}>, ErrorFields@packages/utils/src/api-error.ts<"SourceError", {8}>, never, never>, decodeTo<declareConstructor<SourceError, {9}, readonly [ErrorFields@packages/utils/src/api-error.ts<"SourceError", {10}>], {11}>, ErrorFields@packages/utils/src/api-error.ts<"SourceError", {12}>, never, never>, decodeTo<declareConstructor<SourceError, {13}, readonly [ErrorFields@packages/utils/src/api-error.ts<"SourceError", {14}>], {15}>, ErrorFields@packages/utils/src/api-error.ts<"SourceError", {16}>, never, never>, decodeTo<declareConstructor<SourceError, {17}, readonly [ErrorFields@packages/utils/src/api-error.ts<"SourceError", {18}>], {19}>, ErrorFields@packages/utils/src/api-error.ts<"SourceError", {20}>, never, never>, decodeTo<declareConstructor<SourceError, {21}, readonly [ErrorFields@packages/utils/src/api-error.ts<"SourceError", {22}>], {23}>, ErrorFields@packages/utils/src/api-error.ts<"SourceError", {24}>, never, never>, typeof SourcePathNotUnicode, typeof SourcePathConflict]
-@executor-js/sdk  sourceErrors  value{10}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  sourceErrors  value{10}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  sourceErrors  value{11}._tag: "SourceError"
 @executor-js/sdk  sourceErrors  value{11}.message?: string | undefined
-@executor-js/sdk  sourceErrors  value{11}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  sourceErrors  value{12}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  sourceErrors  value{11}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  sourceErrors  value{12}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  sourceErrors  value{13}._tag: "SourceError"
 @executor-js/sdk  sourceErrors  value{13}.message: string
-@executor-js/sdk  sourceErrors  value{13}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  sourceErrors  value{14}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  sourceErrors  value{13}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  sourceErrors  value{14}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  sourceErrors  value{15}._tag: "SourceError"
 @executor-js/sdk  sourceErrors  value{15}.message?: string | undefined
-@executor-js/sdk  sourceErrors  value{15}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  sourceErrors  value{16}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  sourceErrors  value{15}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  sourceErrors  value{16}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  sourceErrors  value{17}._tag: "SourceError"
 @executor-js/sdk  sourceErrors  value{17}.message: string
-@executor-js/sdk  sourceErrors  value{17}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  sourceErrors  value{18}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  sourceErrors  value{17}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  sourceErrors  value{18}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  sourceErrors  value{19}._tag: "SourceError"
 @executor-js/sdk  sourceErrors  value{19}.message?: string | undefined
-@executor-js/sdk  sourceErrors  value{19}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  sourceErrors  value{19}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
 @executor-js/sdk  sourceErrors  value{1}._tag: "SourceError"
 @executor-js/sdk  sourceErrors  value{1}.message: string
-@executor-js/sdk  sourceErrors  value{1}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  sourceErrors  value{20}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  sourceErrors  value{1}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  sourceErrors  value{20}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  sourceErrors  value{21}._tag: "SourceError"
 @executor-js/sdk  sourceErrors  value{21}.message: string
-@executor-js/sdk  sourceErrors  value{21}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  sourceErrors  value{22}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  sourceErrors  value{21}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  sourceErrors  value{22}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  sourceErrors  value{23}._tag: "SourceError"
 @executor-js/sdk  sourceErrors  value{23}.message?: string | undefined
-@executor-js/sdk  sourceErrors  value{23}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  sourceErrors  value{24}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
-@executor-js/sdk  sourceErrors  value{2}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  sourceErrors  value{23}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  sourceErrors  value{24}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
+@executor-js/sdk  sourceErrors  value{2}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  sourceErrors  value{3}._tag: "SourceError"
 @executor-js/sdk  sourceErrors  value{3}.message?: string | undefined
-@executor-js/sdk  sourceErrors  value{3}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  sourceErrors  value{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  sourceErrors  value{3}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  sourceErrors  value{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  sourceErrors  value{5}._tag: "SourceError"
 @executor-js/sdk  sourceErrors  value{5}.message: string
-@executor-js/sdk  sourceErrors  value{5}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  sourceErrors  value{6}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  sourceErrors  value{5}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  sourceErrors  value{6}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  sourceErrors  value{7}._tag: "SourceError"
 @executor-js/sdk  sourceErrors  value{7}.message?: string | undefined
-@executor-js/sdk  sourceErrors  value{7}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
-@executor-js/sdk  sourceErrors  value{8}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  sourceErrors  value{7}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  sourceErrors  value{8}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  sourceErrors  value{9}._tag: "SourceError"
 @executor-js/sdk  sourceErrors  value{9}.message: string
-@executor-js/sdk  sourceErrors  value{9}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  sourceErrors  value{9}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
 @executor-js/sdk  sourceFileBytes  const
 @executor-js/sdk  sourceFileBytes  signature: (file: SourceFile) => number
 @executor-js/sdk  sourceFiles  const
@@ -9375,7 +9580,7 @@
 @executor-js/sdk  sourceFilesEqual  signature: (left: ReadonlyArray<SourceFile>, right: ReadonlyArray<SourceFile>) => boolean
 @executor-js/sdk  sourceFiles{1}._tag: "SourceError"
 @executor-js/sdk  sourceFiles{1}.message?: string | undefined
-@executor-js/sdk  sourceFiles{1}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
+@executor-js/sdk  sourceFiles{1}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
 @executor-js/sdk  sourceFits  const
 @executor-js/sdk  sourceFits  signature: (files: number, bytes: number) => boolean
 @executor-js/sdk  sourceLimits  const

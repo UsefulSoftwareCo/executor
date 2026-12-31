@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The status of every organization is saved in groups, not all at once."
+}

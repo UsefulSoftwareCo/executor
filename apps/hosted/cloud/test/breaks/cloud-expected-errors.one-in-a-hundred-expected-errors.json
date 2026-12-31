@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Sampling a data store failure would hide a fault of Executor behind the noise of apps that fail by themselves."
+}

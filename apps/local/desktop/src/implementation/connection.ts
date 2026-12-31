@@ -20,6 +20,10 @@ import { HttpApiClient } from "effect/http-api";
 import type { ChildProcessSpawner } from "effect/process";
 import { LocalAuthApi } from "@executor-js/local-server/auth";
 import { DesktopReturnApi } from "../../../server/src/contracts/desktop-return.ts";
+import {
+  CommandQuestionsApi,
+  type CommandQuestion,
+} from "../../../server/src/contracts/local-commands.ts";
 import { ServiceFailed, ServiceSettingInvalid } from "../../../server/src/contracts/service.ts";
 import {
   discover,
@@ -45,6 +49,8 @@ const reconnectDelay = Duration.millis(500);
 const checkInterval = Duration.seconds(1);
 const missedChecks = 3;
 const returnsTimeout = Duration.seconds(30);
+const questionCheck = Duration.seconds(2);
+const askAgain = Duration.seconds(60);
 
 export interface Connected {
   readonly service: RunningService;
@@ -106,9 +112,11 @@ export const makeConnection = (options: {
   readonly directory: string;
   readonly runtime: ServiceRuntime;
   readonly onStarting: Effect.Effect<void>;
+  readonly onWaiting: (message: string) => Effect.Effect<void>;
   readonly onStopped: Effect.Effect<void>;
   readonly onReady: (connected: Connected) => Effect.Effect<void>;
   readonly onReturn: (url: Redacted.Redacted<string>) => Effect.Effect<void>;
+  readonly onCommand: (question: CommandQuestion) => Effect.Effect<boolean | undefined>;
   readonly onRecovery: (recovery: DesktopRecovery) => Effect.Effect<void>;
 }) =>
   Effect.gen(function* () {
@@ -166,6 +174,35 @@ export const makeConnection = (options: {
         );
       }).pipe(Effect.provide(NodeHttpClient.layerNodeHttp));
 
+    const questions = (service: RunningService) =>
+      Effect.gen(function* () {
+        const client = yield* HttpApiClient.make(CommandQuestionsApi, asService(service));
+        const waiting = client.commandQuestions.list({ query: { wait: "window" } }).pipe(
+          Effect.timeout(returnsTimeout),
+          Effect.map(({ questions }) => questions.filter(({ refused }) => !refused)),
+        );
+        const settled = (id: string) =>
+          Effect.sleep(questionCheck).pipe(
+            Effect.andThen(waiting),
+            Effect.repeat({ until: (open) => open.every((question) => question.id !== id) }),
+            Effect.as("settled" as const),
+          );
+        const next = Effect.gen(function* () {
+          const [question] = yield* waiting;
+          if (question === undefined) return;
+          const allow = yield* Effect.raceFirst(options.onCommand(question), settled(question.id));
+          if (allow === undefined) return yield* Effect.sleep(askAgain);
+          if (allow === "settled") return;
+          yield* client.commandQuestions
+            .answer({ params: { question: question.id }, payload: { allow } })
+            .pipe(Effect.catchTag("CommandQuestionGone", () => Effect.void));
+        });
+        return yield* next.pipe(
+          Effect.catch(() => Effect.sleep(questionCheck)),
+          Effect.forever,
+        );
+      }).pipe(Effect.provide(NodeHttpClient.layerNodeHttp));
+
     const started = Effect.gen(function* () {
       yield* options.onStarting;
       const version = (yield* Ref.getAndSet(replaced, true)) ? "ignore" : "replace";
@@ -179,6 +216,10 @@ export const makeConnection = (options: {
         onStart: (start) =>
           Effect.logInfo("Starting the background Executor").pipe(
             Effect.annotateLogs({ version: start.version, previous: start.previous }),
+          ),
+        onWaiting: (message) =>
+          Effect.logInfo("The background Executor is waiting for the credential store").pipe(
+            Effect.andThen(options.onWaiting(message)),
           ),
       });
       if (version === "replace")
@@ -212,9 +253,11 @@ export const makeConnection = (options: {
         yield* Ref.set(current, Option.some(service));
         yield* options.onReady({ service, origin, pairing });
         yield* settle({ kind: "ready" });
-        const loss = yield* Effect.raceFirst(lost(service), returns(service)).pipe(
-          Effect.ensuring(Ref.set(current, Option.none())),
-        );
+        const loss = yield* Effect.raceAllFirst([
+          lost(service),
+          returns(service),
+          questions(service),
+        ]).pipe(Effect.ensuring(Ref.set(current, Option.none())));
         yield* Effect.logWarning("Background Executor stopped answering").pipe(
           Effect.annotateLogs({ url: service.url, pid: service.pid, loss }),
         );

@@ -19,6 +19,12 @@ export const OrganizationRemoved = Schema.Struct({
   organization: OrganizationId,
   apps: Schema.Int,
   accounts: Schema.Int,
+  webhooks: Schema.optionalKey(
+    Schema.Int.annotate({
+      description:
+        "Webhook subscriptions that are not stopped. Executor removes the ones it can. One that has to be removed by hand may still exist at the outside service afterwards.",
+    }),
+  ),
 });
 export type OrganizationRemoved = typeof OrganizationRemoved.Type;
 
@@ -31,6 +37,7 @@ export type OrganizationRemovalUnavailable = typeof OrganizationRemovalUnavailab
 
 export const OrganizationRemovalStepName = Schema.Literals([
   "unregister-webhooks",
+  "clear-history",
   "purge-owner-store",
   "delete-auth-records",
   "resweep-owner-store",
@@ -72,6 +79,19 @@ export const OrganizationRemovalRecord = Schema.Struct({
 });
 export type OrganizationRemovalRecord = typeof OrganizationRemovalRecord.Type;
 
+export const OrganizationRemovalInput = Schema.Struct({
+  organization: OrganizationId,
+  services: Schema.optionalKey(Schema.Literal("send-nothing")),
+});
+export const decodeOrganizationRemovalInput = Schema.decodeUnknownEffect(OrganizationRemovalInput, {
+  onExcessProperty: "error",
+});
+
+export interface OrganizationHistoryPosition {
+  readonly table: string;
+  readonly from: string;
+}
+
 export class OrganizationTombstones extends Context.Service<
   OrganizationTombstones,
   (organization: OrganizationId) => Effect.Effect<boolean, OrganizationRemovalUnavailable>
@@ -87,6 +107,13 @@ export class OrganizationRemovals extends Context.Service<
     readonly read: (
       organization: OrganizationId,
     ) => Effect.Effect<OrganizationRemovalRecord | null, OrganizationRemovalUnavailable>;
+    readonly clearHistory: (
+      organization: OrganizationId,
+      position?: OrganizationHistoryPosition,
+    ) => Effect.Effect<OrganizationHistoryPosition | null, OrganizationRemovalUnavailable>;
+    readonly deleteRecord: (
+      organization: OrganizationId,
+    ) => Effect.Effect<void, OrganizationRemovalUnavailable>;
     readonly recordLogo: (
       organization: OrganizationId,
       logo: string | null,
@@ -113,7 +140,7 @@ export const HostedOrganizationRemoval = HttpApiGroup.make("organizationRemoval"
       error: [OrganizationForbidden, AuthenticationUnavailable, StorageError],
     }).annotate(
       OpenApi.Description,
-      "Count everything organization removal will delete, including private resources. Requires the owner role. Returns counts without exposing resource names or credentials.",
+      "Count everything organization removal will delete, including private resources. Requires the owner role. Returns counts without exposing resource names or credentials. Webhooks that have to be removed by hand may still exist at the outside service after the organization is deleted.",
     ),
   )
   .add(

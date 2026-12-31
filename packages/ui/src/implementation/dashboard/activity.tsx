@@ -316,7 +316,8 @@ const statusOrder: readonly ToolCallStatus[] = [
 ];
 
 type Person = NonNullable<ToolCall["member"]>;
-const personName = (person: Person) => person.name ?? person.email ?? "Unknown member";
+const personName = (person: Pick<Person, "name" | "email">) =>
+  person.name || person.email || "Unknown member";
 
 const appName = (call: ToolCall) => call.app.name ?? "An app you can no longer use";
 const toolName = (call: ToolCall) => call.tool ?? "A tool the app does not have";
@@ -355,6 +356,8 @@ export const failureReason = (call: ToolCall): string | undefined => {
       return "The app failed to load before the tool ran.";
     case "ToolListingTimedOut":
       return "The app took too long to list its tools.";
+    case "ToolListingBusy":
+      return "The server was busy with other large tool lists.";
     case "ToolNotFound":
       return "The app has no tool with this name.";
     case "ToolKindMismatch":
@@ -506,7 +509,7 @@ const facetsFor = (
       none: "All members",
       value: search.member,
       choices: members.map((member) => {
-        const label = member.name ?? member.email ?? "Unknown member";
+        const label = personName(member);
         return {
           value: member.id,
           label,
@@ -1649,9 +1652,11 @@ function CallDetail({
             ) : (
               <>
                 {personName(member)}
-                <span className="block text-xs text-muted-foreground">
-                  {member.member ? member.email : "No longer a member"}
-                </span>
+                {(!member.member || member.email !== personName(member)) && (
+                  <span className="block text-xs text-muted-foreground">
+                    {member.member ? member.email : "No longer a member"}
+                  </span>
+                )}
               </>
             )}
           </Field>

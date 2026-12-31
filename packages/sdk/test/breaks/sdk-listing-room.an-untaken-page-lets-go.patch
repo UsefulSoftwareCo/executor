@@ -1,0 +1,11 @@
+--- a/packages/sdk/src/implementation/listing-room.ts
++++ b/packages/sdk/src/implementation/listing-room.ts
+@@ -102,7 +102,7 @@
+   const refreshes = new Set<{ readonly until: number }>();
+   const admit = (space: Space, capacity: number, goneMillis: number) =>
+     Effect.flatMap(Clock.currentTimeMillis, (now) => {
+-      for (const held of space.held) if (now - held.seen > goneMillis) space.held.delete(held);
++      for (const held of space.held) if (now < held.seen) space.held.delete(held);
+       space.queue = space.queue.filter((waiting) => now - waiting.seen <= goneMillis);
+       const readers = space.queue.filter((waiting) => !waiting.yields());
+       const elsewhere = space === large ? ordinary : large;

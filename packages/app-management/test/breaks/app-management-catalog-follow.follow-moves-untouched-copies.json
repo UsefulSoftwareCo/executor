@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the saved source stays behind, the next deploy from it silently puts the old version back."
+}

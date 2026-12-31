@@ -17,8 +17,42 @@ MCP server, use [`mcpHealth`](#check-an-mcp-account). Look up exact helper optio
 | Website with no usable API  | `managedBrowserSession` ([browser.md](browser.md))        |
 | Anything else               | Queries and mutations with `fetch` ([tools.md](tools.md)) |
 
-Reach MCP servers over HTTP with `mcpRouter`. Apps cannot start local processes,
-so a stdio-only server needs an HTTP endpoint first.
+Reach MCP servers over HTTP with `mcpRouter`. For one that starts with a command
+(stdio), see [below](#mcp-servers-that-start-with-a-command).
+
+## MCP servers that start with a command
+
+On Local, add a server such as `npx -y some-mcp`, `uvx some-mcp` or a `command`
+entry of an `mcp.json` with one call. Do not write an app for it:
+
+```ts
+await tools.executor.localCommands.add({
+  body: {
+    name: "Some MCP",
+    command: "npx",
+    args: ["-y", "some-mcp", "--region", "eu"],
+    env: { LOG_LEVEL: "info", SOME_API_KEY: { secret: true } },
+  },
+});
+```
+
+- `command` is the program alone. Each argument is one entry of `args`.
+- Name every key, token or password as a secret and never write its value. In an
+  argument: `[{ "secret": "API_KEY" }]`, or as a part of one:
+  `["--key=", { "secret": "API_KEY" }]`. Give the user the returned `secretsUrl`,
+  where they enter the values.
+- The command has not run when the call returns. The person at the computer must
+  allow it first, in the window of the Executor desktop app or by running
+  `executor local-commands` in a terminal they opened. Tell them what the returned
+  `next` says, and do not run that command yourself: it refuses you.
+- After that the app's tools work like any other: `search`, `describe` and `call`
+  find them under its slug. The server keeps running between calls and stops
+  after five idle minutes.
+- To change the command, edit `command.ts` in the app's source and deploy it. A
+  changed command needs a new answer from the person.
+
+Cloud and self-host cannot start commands. There the server needs an HTTP
+endpoint.
 
 ## OAuth apps the user registers
 
@@ -148,7 +182,9 @@ accepted together with the account they belong to.
 OAuth uses `oauth2({ discover: "https://example.com/mcp" })`
 and `Authorization: "Bearer " + account.fields.access_token`.
 API-key methods use a `secrets` field and the header the server documents,
-for example `headers: { "X-API-Key": account.fields.token }`.
+for example `mcpRouter({ url, account, headers: { "X-API-Key": account.fields.token }, signal })`.
+Declare `hosts: [new URL(url).host]`, which keeps a port such as `127.0.0.1:8080`.
+Without the port, Executor refuses requests that carry the key.
 
 When quick add refuses a server, its reason names what the server answered
 without credentials. A 401 with a Bearer challenge and no OAuth metadata means

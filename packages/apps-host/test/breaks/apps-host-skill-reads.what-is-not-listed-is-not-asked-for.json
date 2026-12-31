@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a refused read still fetched files, a caller could make the app read skills it was about to be refused."
+}

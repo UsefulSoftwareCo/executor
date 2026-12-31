@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/create.ts b/packages/sdk/src/implementation/create.ts
+--- a/packages/sdk/src/implementation/create.ts
++++ b/packages/sdk/src/implementation/create.ts
+@@ -247,7 +247,7 @@
+             .pipe(
+               Effect.tap(() =>
+                 options.managedBrowser
+-                  ? beside(renewWatchers(suspended)).pipe(Effect.andThen(beside(retryErasures())))
++                  ? beside(renewWatchers()).pipe(Effect.andThen(beside(retryErasures())))
+                   : Effect.void,
+               ),
+             ),

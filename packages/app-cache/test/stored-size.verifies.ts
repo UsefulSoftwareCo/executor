@@ -19,9 +19,9 @@ export default {
         "usage equals the bytes and count of the stored values after any commands, including same-size changes, resizes, lease-only rows and expired rows",
       invariant: "app-cache-usage-matches-stored-values",
     },
-    "size-limits-refuse-growth": {
+    "entry-limit-refuses-growth": {
       title:
-        "a full cache takes same-size rewrites and refuses growth past the entry and total limits without changing usage",
+        "a full cache takes same-size rewrites, and an entry past its own limit is refused without changing usage",
       invariant: "app-cache-size-limits-refuse-growth",
     },
   },

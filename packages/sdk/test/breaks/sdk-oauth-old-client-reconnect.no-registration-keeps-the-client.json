@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the callback is looked up only by what the service advertises now, a service that changed its metadata is sent the current callback, which the old client does not allow."
+}

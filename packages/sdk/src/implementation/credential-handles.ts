@@ -19,7 +19,11 @@ import {
   type ResolvedAccount,
   type ResolvedAccounts,
 } from "apps/contracts";
-import { isLoopbackHostname, isPrivateHostname } from "@executor-js/utils/url-policy";
+import {
+  isLoopbackHostname,
+  privateOriginAccess,
+  type PrivateOriginAccess,
+} from "@executor-js/utils/url-policy";
 import { parseUrl } from "@executor-js/utils/url";
 import { browserSite } from "../contracts/provider.ts";
 import type { HostApiCheck } from "../contracts/host-api.ts";
@@ -601,18 +605,47 @@ const placeManaged = (
 export interface AppEgress {
   readonly refusePrivateAddresses: boolean;
   readonly selfOrigin: string | undefined;
+  readonly privateOrigins: ReadonlyArray<string>;
 }
+
+export type AppEgressRoute = "self" | "unrestricted" | PrivateOriginAccess;
+
+export const appEgressRoute = (url: URL, egress: AppEgress): AppEgressRoute =>
+  url.origin === egress.selfOrigin
+    ? "self"
+    : egress.refusePrivateAddresses
+      ? privateOriginAccess(url, egress.privateOrigins)
+      : "unrestricted";
+
+type Network = (request: Request) => Promise<Response>;
+
+export interface AppNetworks {
+  readonly self?: Network | undefined;
+  readonly anyAddress: Network;
+  readonly publicOnly: Network;
+}
+
+export const appEgressSend =
+  (egress: AppEgress, networks: AppNetworks): Network =>
+  (request) => {
+    const route = appEgressRoute(new URL(request.url), egress);
+    if (route === "self" && networks.self !== undefined) return networks.self(request);
+    if (route === "unrestricted") return networks.anyAddress(request);
+    // external: the any-address network would follow a redirect to any private address itself, so a
+    // listed origin goes out with redirect: "manual" and the app's next hop is checked again here.
+    if (route === "listed")
+      return networks.anyAddress(new Request(request, { redirect: "manual" }));
+    return networks.publicOnly(request);
+  };
 
 const secureTransport = (url: URL, egress: AppEgress) =>
   url.protocol === "https:" ||
   (url.protocol === "http:" && !egress.refusePrivateAddresses && isLoopbackHostname(url.hostname));
 
 const egressRefusal = (url: URL, egress: AppEgress) =>
-  !egress.refusePrivateAddresses ||
-  url.origin === egress.selfOrigin ||
-  !isPrivateHostname(url.hostname)
-    ? undefined
-    : new NetworkRefused({ host: url.host, refusal: { reason: "private_address" } });
+  appEgressRoute(url, egress) === "refused"
+    ? new NetworkRefused({ host: url.host, refusal: { reason: "private_address" } })
+    : undefined;
 
 export interface CredentialOutbound {
   readonly app: string;

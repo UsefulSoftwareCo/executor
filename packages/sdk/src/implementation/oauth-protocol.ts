@@ -143,8 +143,21 @@ const namedCredentials: ReadonlyArray<readonly [RegExp, string]> = [
     "$1$2[redacted]",
   ],
   [/\b(Basic|Bearer|DPoP)(\s+)[\w.~+/-]{16,}=*/g, "$1$2[redacted]"],
-  [/\beyJ[\w-]+\.[\w-]+\.[\w-]*/g, "[redacted]"],
 ];
+
+const maskSignedTokens = (text: string) =>
+  text.replace(/[\w.-]+/g, (run) => {
+    const parts = run.split(".");
+    const kept: Array<string> = [];
+    for (let index = 0; index < parts.length; index++) {
+      const part = parts[index] ?? "";
+      const start = part.search(/\beyJ[\w-]/);
+      const isToken = start !== -1 && parts[index + 1] !== "" && index + 2 < parts.length;
+      kept.push(isToken ? `${part.slice(0, start)}[redacted]` : part);
+      if (isToken) index += 2;
+    }
+    return kept.join(".");
+  });
 
 const bounded = (text: string, max: number) => {
   if (text.length <= max) return text;
@@ -158,7 +171,7 @@ const serviceText = (value: unknown, secrets: SentSecrets, max: number) => {
   for (const form of secretForms(secrets)) text = text.split(form).join("[redacted]");
   for (const [credential, replacement] of namedCredentials)
     text = text.replace(credential, replacement);
-  text = text
+  text = maskSignedTokens(text)
     .replace(/[\p{Cc}\p{Cf}]+/gu, " ")
     .replace(/\s+/g, " ")
     .trim();

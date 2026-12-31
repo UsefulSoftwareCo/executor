@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the encoded form were left out, a header in a command line would show the sign-in."
+}

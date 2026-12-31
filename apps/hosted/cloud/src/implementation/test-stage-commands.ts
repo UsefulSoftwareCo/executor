@@ -128,7 +128,7 @@ const stageAppsFramework = Effect.gen(function* () {
   const path = yield* Path.Path;
   const root = yield* path.fromFileUrl(new URL("../../../../..", import.meta.url));
   yield* runChild(
-    ChildProcess.make("bun", ["run", "apps:build"], {
+    ChildProcess.make("bun", ["run", "apps:build", "--fresh"], {
       cwd: root,
       extendEnv: true,
       stdout: "inherit",
@@ -421,7 +421,7 @@ const operation = (name: "deploy" | "plan") =>
           yield* Effect.gen(function* () {
             if (name === "deploy")
               yield* runChild(
-                ChildProcess.make("bun", ["run", "framework:build"], {
+                ChildProcess.make("bun", ["run", "framework:build", "--fresh"], {
                   env,
                   extendEnv: true,
                   stdout: "inherit",

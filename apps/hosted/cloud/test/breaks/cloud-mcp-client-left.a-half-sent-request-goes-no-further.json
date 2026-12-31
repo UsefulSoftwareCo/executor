@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A request that was never fully read is forwarded with its body already used, which fails as an error of ours although its client left."
+}

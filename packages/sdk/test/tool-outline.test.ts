@@ -22,10 +22,38 @@ const Shape = Schema.Struct({
   properties: Schema.Array(Schema.Literals(["zeta", "alpha", "10", "2", "__proto__x", "ünï"])),
   schema: Schema.Literals(["object", "no properties", "properties not an object"]),
   output: Schema.Boolean,
+  accounts: Schema.Literals([0, 1, 2]),
+  ownAccountId: Schema.Boolean,
+});
+
+const accountSchemas = (accounts: number, input: Tool["inputSchema"], ownAccountId: boolean) => ({
+  type: "object",
+  $defs: input["$defs"] ?? {},
+  anyOf: Array.from({ length: accounts }, (_, account) => ({
+    type: "object",
+    properties: {
+      accountId: ownAccountId ? { type: "string" } : { type: "string", const: `acc_${account}` },
+      input: account === 0 ? input : { type: "object", properties: { later: { type: "null" } } },
+    },
+    required: ["accountId", "input"],
+  })),
 });
 
 const toolOf = (shape: typeof Shape.Type, index: number): Tool => {
   const names = [...new Set(shape.properties)];
+  const input: Tool["inputSchema"] = {
+    type: "object",
+    ...(shape.schema === "no properties"
+      ? {}
+      : {
+          properties:
+            shape.schema === "object"
+              ? Object.fromEntries(names.map((name) => [name, { type: "string", title: name }]))
+              : "text",
+        }),
+    ...(names[0] === undefined ? {} : { required: [names[0]] }),
+    $defs: { Shared: { type: "string", enum: ["a", "b"] } },
+  };
   return {
     app,
     version,
@@ -33,19 +61,8 @@ const toolOf = (shape: typeof Shape.Type, index: number): Tool => {
     description: `Operation ${index}`,
     readOnly: shape.readOnly,
     router: shape.group,
-    inputSchema: {
-      type: "object",
-      ...(shape.schema === "no properties"
-        ? {}
-        : {
-            properties:
-              shape.schema === "object"
-                ? Object.fromEntries(names.map((name) => [name, { type: "string", title: name }]))
-                : "text",
-          }),
-      ...(names[0] === undefined ? {} : { required: [names[0]] }),
-      $defs: { Shared: { type: "string", enum: ["a", "b"] } },
-    },
+    inputSchema:
+      shape.accounts === 0 ? input : accountSchemas(shape.accounts, input, shape.ownAccountId),
     ...(shape.output
       ? { outputSchema: { type: "object", $defs: { Shared: { type: "null" } } } }
       : {}),
@@ -70,21 +87,49 @@ const limits = [
 const other = ToolSearchListing.make("listing_other");
 const otherApp = AppId.make("app_other");
 
+const outlinedInput = ({ properties, required }: Tool["inputSchema"]) => ({
+  type: "object",
+  ...(required === undefined ? {} : { required }),
+  ...(typeof properties === "object" && properties !== null
+    ? { properties: Object.fromEntries(Object.keys(properties).map((name) => [name, true])) }
+    : {}),
+});
+const Branches = Schema.Array(
+  Schema.Struct({
+    properties: Schema.Struct({
+      accountId: Schema.Struct({ const: Schema.optionalKey(Schema.String) }),
+      input: Schema.Record(Schema.String, Schema.Json),
+    }),
+  }),
+);
+
 const outlined = (tool: Tool, described: boolean): Tool => {
-  const { properties, required } = tool.inputSchema;
+  const { anyOf } = tool.inputSchema;
+  const first = anyOf === undefined ? undefined : Schema.decodeUnknownSync(Branches)(anyOf)[0];
+  const own = first?.properties.accountId.const === undefined ? undefined : first;
   return {
     app: tool.app,
     version: tool.version,
     name: tool.name,
     description: "",
     ...(tool.readOnly === true ? { readOnly: true } : {}),
-    inputSchema: {
-      type: "object",
-      ...(described && required !== undefined ? { required } : {}),
-      ...(described && typeof properties === "object" && properties !== null
-        ? { properties: Object.fromEntries(Object.keys(properties).map((name) => [name, true])) }
-        : {}),
-    },
+    inputSchema: !described
+      ? { type: "object" }
+      : own === undefined
+        ? outlinedInput(tool.inputSchema)
+        : {
+            type: "object",
+            anyOf: [
+              {
+                type: "object",
+                properties: {
+                  accountId: { type: "string" },
+                  input: outlinedInput(own.properties.input),
+                },
+                required: ["accountId", "input"],
+              },
+            ],
+          },
   };
 };
 
@@ -168,14 +213,26 @@ tests(declarations, {
               properties: ["zeta", "alpha", "2"],
               schema: "object",
               output: true,
+              accounts: 2,
+              ownAccountId: false,
             },
-            { group: "issues", readOnly: false, properties: [], schema: "object", output: false },
+            {
+              group: "issues",
+              readOnly: false,
+              properties: [],
+              schema: "object",
+              output: false,
+              accounts: 1,
+              ownAccountId: false,
+            },
             {
               group: "Issues",
               readOnly: true,
               properties: ["alpha"],
               schema: "no properties",
               output: true,
+              accounts: 1,
+              ownAccountId: false,
             },
             {
               group: "issues",
@@ -183,6 +240,17 @@ tests(declarations, {
               properties: ["zeta"],
               schema: "properties not an object",
               output: false,
+              accounts: 0,
+              ownAccountId: false,
+            },
+            {
+              group: "repo",
+              readOnly: true,
+              properties: ["alpha"],
+              schema: "object",
+              output: false,
+              accounts: 1,
+              ownAccountId: true,
             },
           ],
         },

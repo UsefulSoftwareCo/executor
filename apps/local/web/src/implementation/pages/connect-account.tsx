@@ -144,6 +144,7 @@ function ConnectionForm({
       ) : (
         <AccountForm
           provider={connection.provider}
+          newFormat={connection.target.format === "new"}
           {...(connection.reconnectAccount ? { account: connection.reconnectAccount } : {})}
           Failure={ConnectionLinkFailure}
           submitLabel="Connect account"

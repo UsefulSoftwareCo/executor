@@ -1,0 +1,13 @@
+diff --git a/ci/src/implementation/patient.ts b/ci/src/implementation/patient.ts
+index 011586e252..da4905b954 100644
+--- a/ci/src/implementation/patient.ts
++++ b/ci/src/implementation/patient.ts
+@@ -55,7 +55,7 @@ export const jobPatience = (minutes: number, directory: string | undefined) =>
+     } satisfies Patience;
+   });
+ 
+-const limited = /rate limit|HTTP 429|returned error: 429/iu;
++const limited = /HTTP 429|returned error: 429/iu;
+ const interrupted =
+   /HTTP 5\d\d|returned error: 5\d\d|could not resolve host|connection (?:reset|refused|timed out)|early EOF|hung up unexpectedly|ECONNRESET|ETIMEDOUT|timeout awaiting|TLS handshake timeout|502 Bad Gateway|503 Service|504 Gateway|i\/o timeout|unexpected EOF/iu;
+ const interruptedTries = 4;

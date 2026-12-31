@@ -4,6 +4,8 @@ import * as Cloudflare from "alchemy/Cloudflare";
 import type { Fetcher } from "@cloudflare/workers-types";
 import { Cause, Deferred, Effect, Exit, Option, Redacted, Schema } from "effect";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+import { withSourceRoom, isolateListingRoom } from "@executor-js/sdk/core";
+import { isolateDeclarations } from "./isolate-memory.ts";
 import { ScheduledWork } from "@executor-js/sdk/scheduling";
 import { timingSafeEqual } from "node:crypto";
 import { ApiWorkerId, cronsOf } from "../contracts/job-crons.ts";
@@ -25,6 +27,7 @@ export const BackgroundJob = Schema.Literals([
   "billing-reconcile",
   "agent-grant-expiry",
   "tool-call-log",
+  "removed-apps",
 ]);
 export type BackgroundJob = typeof BackgroundJob.Type;
 
@@ -92,7 +95,7 @@ const recordUnreported = (cause: Cause.Cause<unknown>) =>
     Effect.ignore,
   );
 
-const NativeFetcher = Schema.declare(
+export const NativeFetcher = Schema.declare(
   (value): value is Pick<Fetcher, "fetch"> =>
     typeof value === "object" &&
     value !== null &&
@@ -224,7 +227,9 @@ export const cloudBackgroundJobs = Effect.gen(function* () {
             (job !== "site-assets" && (yield* activity.isIdle))
           )
             return HttpServerResponse.empty({ status: 204 });
-          const ran = yield* Effect.exit(run(job));
+          const ran = yield* Effect.exit(
+            run(job).pipe(withSourceRoom(isolateDeclarations.room, isolateListingRoom)),
+          );
           return HttpServerResponse.empty({
             status: Exit.isSuccess(ran) ? 204 : 500,
             headers: outcomeHeaders(Exit.isSuccess(ran) ? ran.value : jobFailedWith(ran.cause)),

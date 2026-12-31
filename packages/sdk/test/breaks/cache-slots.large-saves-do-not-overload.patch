@@ -1,0 +1,11 @@
+--- a/packages/sdk/src/implementation/cache-slots.ts
++++ b/packages/sdk/src/implementation/cache-slots.ts
+@@ -9,7 +9,7 @@ export const makeCacheSlots = ({
+   readonly writes?: number | undefined;
+ }) => {
+   const slots = Semaphore.makeUnsafe(all);
+-  const writing = Semaphore.makeUnsafe(writes ?? all);
++  const writing = Semaphore.makeUnsafe(Math.max(writes ?? all, all));
+   return <A, E, R>(
+     { operation }: Pick<CacheCommand, "operation">,
+     call: Effect.Effect<A, E, R>,

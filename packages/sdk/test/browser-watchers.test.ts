@@ -165,7 +165,7 @@ tests(declarations, {
           });
           const pass = (failure: "register" | null, delay: number) =>
             Effect.gen(function* () {
-              yield* webhooks.renewWatchers;
+              yield* webhooks.renewWatchers();
               const at = yield* clock.now;
               const row = yield* seeded.db.findFirst("webhooks", {
                 where: (b) => b("id", "=", id),
@@ -207,9 +207,9 @@ tests(declarations, {
             invoked.push(command.subscriptionId);
             return Effect.succeed(renewed);
           });
-          yield* webhooks.renewWatchers;
+          yield* webhooks.renewWatchers();
           expect(invoked.toSorted()).toEqual(due.slice(0, 64));
-          yield* webhooks.renewWatchers;
+          yield* webhooks.renewWatchers();
           expect(invoked.toSorted()).toEqual(due);
         }),
       ).pipe(Effect.provide(layers())),
@@ -239,12 +239,82 @@ tests(declarations, {
                 : Effect.succeed(null);
             },
           );
-          yield* webhooks.renewWatchers;
+          yield* webhooks.renewWatchers();
           expect(during).toEqual(["WebhookConflict"]);
           expect(yield* webhooks.webhooks.remove({ app, subscription: id })).toMatchObject({
             status: "stopped",
           });
           expect(operations).toEqual(["webhook-register", "webhook-unregister"]);
+        }),
+      ).pipe(Effect.provide(layers())),
+    { runs: 1 },
+  ),
+  suspended: property(
+    {},
+    () =>
+      onClock((clock) =>
+        Effect.gen(function* () {
+          const seeded = yield* seed;
+          const id = yield* seeded.watcher("due", 1);
+          yield* seeded.db.create("webhookSources", {
+            id: "whs_one",
+            app,
+            owner,
+            account,
+            actor: null,
+            accounts: {},
+            config: {},
+            revision: 1,
+            status: "pending",
+            failure: null,
+            reconciledDeployment: null,
+            lease: null,
+            leaseUntil: new Date(1),
+            createdAt: new Date(0),
+            retries: 0,
+          });
+          let links = 0;
+          const executor = yield* createExecutor({
+            database: seeded.storage,
+            credentials: seeded.credentials,
+            git: memoryRepositories(),
+            markdown: markdownRefusals,
+            blobs: memoryBlobStore(),
+            runtime: runtimeAdapter({} as never),
+            managedBrowser: { url: "https://browser.example/mcp", secret: "s".repeat(32) },
+            hooks: {
+              appLinks: () =>
+                Effect.sync(() => {
+                  links += 1;
+                  return [];
+                }),
+            },
+          } as never);
+          const saved = Effect.gen(function* () {
+            const watcher = yield* seeded.db.findFirst("webhooks", {
+              where: (b) => b("id", "=", id),
+            });
+            const source = yield* seeded.db.findFirst("webhookSources", {
+              where: (b) => b("id", "=", "whs_one"),
+            });
+            return [watcher, source].map((row) => ({
+              status: row?.status,
+              failure: row?.failure,
+              leaseUntil: row?.leaseUntil,
+            }));
+          });
+          const later = new Date((yield* clock.now) + 60 * minute);
+
+          yield* executor[WebhookSourceHost].tick(8, (each) => Effect.succeed(each === owner));
+          expect(links).toBe(0);
+          expect(yield* saved).toEqual([
+            { status: "active", failure: null, leaseUntil: later },
+            { status: "pending", failure: null, leaseUntil: later },
+          ]);
+          expect(yield* executor[WebhookSourceHost].nextWake).toEqual(later);
+          yield* clock.advance(60 * minute);
+          yield* executor[WebhookSourceHost].tick(8, () => Effect.succeed(false));
+          expect(links).toBeGreaterThan(0);
         }),
       ).pipe(Effect.provide(layers())),
     { runs: 1 },

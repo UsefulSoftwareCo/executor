@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/pglite-upkeep.ts b/packages/sdk/src/implementation/pglite-upkeep.ts
+--- a/packages/sdk/src/implementation/pglite-upkeep.ts
++++ b/packages/sdk/src/implementation/pglite-upkeep.ts
+@@ -37,7 +37,7 @@
+   readonly pages: number;
+ }
+ 
+-const mostInterruptions = 2;
++const mostInterruptions = 3;
+ const currentVersion = Config.String("EXECUTOR_BUILD_VERSION").pipe(
+   Config.withDefault("development"),
+   Effect.orDie,

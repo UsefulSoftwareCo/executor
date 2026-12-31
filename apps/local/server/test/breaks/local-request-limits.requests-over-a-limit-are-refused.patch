@@ -1,0 +1,13 @@
+diff --git a/packages/utils/src/request-body.ts b/packages/utils/src/request-body.ts
+index c3ffb89654..40bdf4a6b1 100644
+--- a/packages/utils/src/request-body.ts
++++ b/packages/utils/src/request-body.ts
+@@ -11,7 +11,7 @@ export const requestBodyLimits = {
+   auth: ByteSize.mebibytes(1),
+   appInput: ByteSize.mebibytes(8),
+   source: ByteSize.mebibytes(24),
+-  toolInput: ByteSize.mebibytes(64),
++  toolInput: ByteSize.mebibytes(128),
+ } as const;
+ 
+ export const isBodyTooLarge = (error: unknown) =>

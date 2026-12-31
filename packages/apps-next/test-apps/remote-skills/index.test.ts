@@ -22,12 +22,15 @@ const Brand = McpServer.skill({
   files: { "SKILL.md": "---\nname: brand\ndescription: The brand's voice\n---\n\nBe brief.\n" },
 });
 
-/** A real Effect MCP server serving two skills over `protocol`, reached in process. */
-const upstream = (protocol: typeof McpProtocol.v2026_07_28 | typeof McpProtocol.v2025_11_25) =>
+/** A real Effect MCP server serving `skills` (by default two) over `protocol`, reached in process. */
+const upstream = (
+  protocol: typeof McpProtocol.v2026_07_28 | typeof McpProtocol.v2025_11_25,
+  skills: ReadonlyArray<typeof Brand> = [Refunds, Brand],
+) =>
   Effect.acquireRelease(
     Effect.sync(() =>
       HttpRouter.toWebHandler(
-        Layer.mergeAll(Refunds, Brand).pipe(
+        Layer.mergeAll(...(skills as [typeof Brand, ...Array<typeof Brand>])).pipe(
           Layer.provide(
             McpServer.layerHttp({
               name: "skilled-remote",
@@ -177,6 +180,32 @@ it.effect(
         "skill://brand/SKILL.md",
       ]);
       expect(reads.peak, "more than one file read runs at a time").toBeGreaterThan(1);
+      expect(reads.inFlight, "every read has finished").toBe(0);
+    }).pipe(Effect.scoped),
+);
+
+it.effect(
+  "a remote with many skills has several read together, with no more reads at once than for one skill",
+  () =>
+    Effect.gen(function* () {
+      const many = Array.from({ length: 12 }, (_, index) =>
+        McpServer.skill({
+          uri: `skill://guide-${index}/SKILL.md`,
+          files: {
+            "SKILL.md": `---\nname: guide-${index}\ndescription: Guide ${index}\n---\n\nStep ${index}.\n`,
+            "references/first.md": `First ${index}`,
+            "references/second.md": `Second ${index}`,
+          },
+        }),
+      );
+      const { http, reads } = counting(yield* upstream(McpProtocol.v2026_07_28, many));
+      const test = yield* Testing.make(unprefixed, { http, print: "none" });
+      const skills = yield* test.listSkills({ as: "u1" });
+      expect(skills).toHaveLength(12);
+      expect(reads.peak, "reads of different skills overlap").toBeGreaterThan(3);
+      expect(reads.peak, "together they read no more at once than one skill").toBeLessThanOrEqual(
+        6,
+      );
       expect(reads.inFlight, "every read has finished").toBe(0);
     }).pipe(Effect.scoped),
 );

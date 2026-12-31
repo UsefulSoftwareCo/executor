@@ -1,3 +1,4 @@
+import { cachedAppCopyControl } from "../contracts/cached-copies.ts";
 import {
   BlobKey,
   RuntimeBuildUnavailable,
@@ -98,13 +99,13 @@ export const cachedBuildAssets = (
                   ? new Response(new Uint8Array(asset.body), {
                       headers: {
                         "content-type": asset.contentType,
-                        "cache-control": "public, max-age=31536000",
+                        "cache-control": cachedAppCopyControl,
                       },
                     })
                   : new Response(null, {
                       headers: {
                         "content-type": asset.contentType,
-                        "cache-control": "public, max-age=31536000",
+                        "cache-control": cachedAppCopyControl,
                         [publicHeader]: JSON.stringify({
                           key: asset.key,
                           object: asset.object,

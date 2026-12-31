@@ -203,6 +203,8 @@ const errorMessage = Match.type<DashboardError>().pipe(
       ),
     ToolDiscoveryTimedOut: () =>
       message("The app took too long", "Its live tool catalog did not finish loading. Try again."),
+    ToolListingBusy: (error) =>
+      message(error.title, `${error.description} ${error.recovery.action}`),
     ToolListingTimedOut: () =>
       message(
         "The app took too long",

@@ -1,0 +1,12 @@
+--- a/apps/hosted/cloud/src/implementation/mcp-forward.ts
++++ b/apps/hosted/cloud/src/implementation/mcp-forward.ts
+@@ -294,8 +294,7 @@
+           const error = Cause.squash(cause);
+           return web.signal.aborted &&
+             !Cause.hasInterrupts(cause) &&
+-            namesClientLeft(error) &&
+-            !thrownBySession(error)
++            namesClientLeft(error)
+             ? answerClientLeft("waiting")
+             : Effect.failCause(cause);
+         }),

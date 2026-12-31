@@ -1,4 +1,6 @@
 import { CurrentPolicy } from "../contracts/authorization.ts";
+import { APP_NOT_AVAILABLE, APP_NOT_OPENED } from "@executor-js/apps-host/contracts/page-notice";
+import { orNoticeForPeople } from "@executor-js/apps-host/notice-response";
 import { NewFormatReturnPath } from "@executor-js/apps-host/contracts/return-path";
 import { CurrentUsage, recordUsage } from "../contracts/product-analytics.ts";
 import { fullAuthority } from "@executor-js/authorization";
@@ -88,14 +90,16 @@ import { HostedExecutor } from "../contracts/executor.ts";
 import {
   CurrentOrganization,
   OrganizationForbidden,
+  OrganizationId,
+  OrganizationSlug,
   organizationOwner,
   type OrganizationAccess,
-  type OrganizationId,
-  type OrganizationSlug,
 } from "../contracts/organization.ts";
-import { hasSwitchedAccounts } from "./device-account-cookie.ts";
+import { organizationPresent } from "./organization-removals.ts";
 import { appAccountReads, callerAccounts, stillLinked } from "./app-accounts.ts";
-import type { appAddresses } from "./app-addresses.ts";
+import { hasSwitchedAccounts } from "./device-account-cookie.ts";
+import { isIsolated, type HostAddress, type appAddresses } from "./app-addresses.ts";
+import { exactCookie } from "./exact-cookie.ts";
 
 class CurrentAppUi extends Context.Service<
   CurrentAppUi,
@@ -106,12 +110,16 @@ class CurrentAppUi extends Context.Service<
   }
 >()("hosted/CurrentAppUi") {}
 
+const AppOrganizations = Schema.Array(
+  Schema.Struct({ id: OrganizationId, slug: OrganizationSlug }),
+);
+
 const unavailable = () => new UiFailed({ reason: "unavailable" });
 const anonymousNonNavigation = (request: HttpServerRequest.HttpServerRequest, cookieName: string) =>
   (request.method === "GET" || request.method === "HEAD") &&
   request.headers["sec-fetch-mode"] !== "navigate" &&
   !request.headers.accept?.includes("text/html") &&
-  !Object.hasOwn(request.cookies, cookieName);
+  exactCookie(request.headers.cookie, cookieName) === undefined;
 const accountIds = (accounts: AppAccounts) => [
   ...new Set(invocationEntries(accounts).flatMap(([, ids]) => ids)),
 ];
@@ -155,8 +163,11 @@ export const hostedAppUi = <R = never>(
   addresses: ReturnType<typeof appAddresses>,
   domainStatus: (
     team: Pick<AppUiTarget, "slug"> & { readonly id: AppUiTarget["organization"] },
-  ) => Effect.Effect<"ready" | "pending" | "failed", UiFailed | AppUiAddressInvalid, R> = () =>
-    Effect.succeed("ready"),
+  ) => Effect.Effect<
+    "flat" | "ready" | "pending" | "failed",
+    UiFailed | AppUiAddressInvalid,
+    R
+  > = () => Effect.succeed("ready"),
   appsHost?: HostedAppsHostUi,
   viewerSettings?: () => ManagedBrowser | undefined,
 ) => {
@@ -174,16 +185,35 @@ export const hostedAppUi = <R = never>(
       return yield* refuse("origin_mismatch", new UiForbidden());
     return { request, host: host.value };
   });
-  const lookup = (host: Option.Option.Value<ReturnType<typeof addresses.fromHost>>) =>
+  const lookup = (host: HostAddress) =>
     Effect.gen(function* () {
       const shared = yield* CurrentAppAddressReadForOneRequest;
       if (shared !== undefined) return shared;
       return yield* readAddress(host);
     });
-  const readAddress = (host: Option.Option.Value<ReturnType<typeof addresses.fromHost>>) =>
+  const appOrganization = (app: AppId) =>
+    Effect.gen(function* () {
+      const sql = yield* Effect.flatten(GroupDatabase);
+      const rows = yield* sql`select o.id, o.slug from executor_apps a
+        join organization o on o.id = substr(a.owner, 14)
+        where a.id = ${app} and starts_with(a.owner, 'organization:')
+        and ${organizationPresent(sql, sql`o.id`)}`;
+      return yield* Schema.decodeUnknownEffect(AppOrganizations)(rows);
+    }).pipe(
+      Effect.mapError(unavailable),
+      Effect.flatMap(([organization]) =>
+        organization === undefined
+          ? refuse("organization_not_found", new UiForbidden())
+          : Effect.succeed(organization),
+      ),
+    );
+  const readAddress = (host: HostAddress) =>
     Effect.gen(function* () {
       const sessions = yield* HostedAppSessions;
-      const organization = yield* sessions.organization({ slug: host.slug });
+      const organization =
+        "flat" in host
+          ? yield* appOrganization(host.find.ids[0])
+          : yield* sessions.organization({ slug: host.slug });
       const executor = yield* Effect.flatten(HostedExecutor).pipe(Effect.mapError(unavailable));
       const matches = yield* executor.apps
         .list({ owner: organizationOwner(organization.id), ...host.find })
@@ -197,7 +227,12 @@ export const hostedAppUi = <R = never>(
     return {
       request,
       app,
-      target: { app: app.id, slug: host.slug, origin: host.origin, organization: organization.id },
+      target: {
+        app: app.id,
+        slug: organization.slug,
+        origin: host.origin,
+        organization: organization.id,
+      },
     };
   });
   const readVersion = (app: App, requested?: VersionId) =>
@@ -243,7 +278,7 @@ export const hostedAppUi = <R = never>(
   const authorizeTarget = (resolved: Effect.Success<typeof target>) =>
     Effect.gen(function* () {
       const token = Schema.decodeUnknownOption(AppSignInCode)(
-        resolved.request.cookies[sessionCookie(resolved.target.origin)],
+        exactCookie(resolved.request.headers.cookie, sessionCookie(resolved.target.origin)),
       );
       if (Option.isNone(token))
         return yield* Effect.andThen(
@@ -346,11 +381,18 @@ export const hostedAppUi = <R = never>(
   const launch = (open: string, id: string | null, user: Principal["userId"] | undefined) =>
     Effect.gen(function* () {
       const host = addresses.fromHost(URL.parse(open)?.host);
-      if (Option.isNone(host) || host.value.origin !== open || !("slug" in host.value.find))
-        return yield* new UiForbidden();
+      if (Option.isNone(host) || host.value.origin !== open) return yield* new UiForbidden();
       const app = yield* Schema.decodeUnknownEffect(AppId)(id).pipe(
         Effect.mapError(() => new UiForbidden()),
       );
+      if ("flat" in host.value) {
+        if (host.value.find.ids[0] !== app || isIsolated(host.value.flat))
+          return yield* new UiForbidden();
+        return user === undefined
+          ? open
+          : yield* addresses.isolatedOrigin({ id: app }, undefined, user);
+      }
+      if (!("slug" in host.value.find)) return yield* new UiForbidden();
       return yield* addresses.browserOrigin(
         { id: app, slug: host.value.find.slug },
         host.value.slug,
@@ -415,12 +457,13 @@ export const hostedAppUi = <R = never>(
           const organization = yield* sessions
             .organization({ id: access.organization })
             .pipe(Effect.mapError(() => new AppUiUnavailable()));
-          const url = yield* addresses
-            .origin(app, organization.slug)
-            .pipe(Effect.catchTag("UiFailed", () => Effect.fail(new AppUiUnavailable())));
-          const status = yield* domainStatus(organization).pipe(
+          const domain = yield* domainStatus(organization).pipe(
             Effect.catchTag("UiFailed", () => Effect.fail(new AppUiUnavailable())),
           );
+          const url = yield* (
+            domain === "flat" ? addresses.flatOrigin(app) : addresses.origin(app, organization.slug)
+          ).pipe(Effect.catchTag("UiFailed", () => Effect.fail(new AppUiUnavailable())));
+          const status = domain === "flat" ? "ready" : domain;
           return status === "ready"
             ? {
                 status,
@@ -662,11 +705,13 @@ export const hostedAppUi = <R = never>(
         }),
       ),
     UiForbidden: () =>
-      Effect.succeed(
+      orNoticeForPeople(
+        APP_NOT_AVAILABLE,
         HttpServerResponse.text("App unavailable.", { status: 403, headers: appPrivateHeaders }),
       ),
     UiFailed: () =>
-      Effect.succeed(
+      orNoticeForPeople(
+        APP_NOT_OPENED,
         HttpServerResponse.text("App unavailable.", { status: 422, headers: appPrivateHeaders }),
       ),
   });
@@ -837,7 +882,10 @@ export const hostedAppUi = <R = never>(
       code: url.searchParams.get("code"),
     }).pipe(Effect.mapError(() => new UiUnauthorized()));
     const proof = Schema.decodeUnknownOption(AppSignInCode)(
-      resolved.request.cookies[attemptCookie(resolved.target.origin, query.request)],
+      exactCookie(
+        resolved.request.headers.cookie,
+        attemptCookie(resolved.target.origin, query.request),
+      ),
     );
     if (Option.isNone(proof)) return yield* new UiUnauthorized();
     const sessions = yield* HostedAppSessions;

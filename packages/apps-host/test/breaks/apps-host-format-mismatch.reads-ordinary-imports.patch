@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/format-mismatch.ts b/packages/apps-host/src/node/format-mismatch.ts
+--- a/packages/apps-host/src/node/format-mismatch.ts
++++ b/packages/apps-host/src/node/format-mismatch.ts
+@@ -58,7 +58,7 @@
+ };
+ 
+ const importOf = (statement: string): Import | undefined => {
+-  const start = statement.search(/["']/u);
++  const start = statement.search(/"/u);
+   if (start === -1 || !statement.slice(0, start).trimEnd().endsWith("from")) return undefined;
+   const end = statement.indexOf(statement.charAt(start), start + 1);
+   return end === -1

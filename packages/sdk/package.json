@@ -21,6 +21,7 @@
     "./workerd": "./src/workerd.ts",
     "./workerd/build": "./src/workerd-build.ts",
     "./scheduling": "./src/scheduling.ts",
+    "./pglite-upkeep": "./src/pglite-upkeep.ts",
     "./testing": "./src/testing.ts",
     "./node/workerd": "./src/node-workerd.ts",
     "./tool-call-log": "./src/tool-call-log.ts"

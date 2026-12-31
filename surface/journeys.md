@@ -1,20 +1,6 @@
 # Journey coverage
 
-Generated from `journeys/src/journeys` and the feature map by `bun run features`. Do not edit it by hand.
-
-| Surface         | Behaviors | With a journey | Blocked | Without |
-| --------------- | --------- | -------------- | ------- | ------- |
-| `local-web`     | 145       | 112            | 27      | 6       |
-| `cloud-web`     | 234       | 134            | 94      | 6       |
-| `self-host-web` | 206       | 119            | 81      | 6       |
-| `local-api`     | 38        | 19             | 9       | 10      |
-| `cloud-api`     | 49        | 22             | 10      | 17      |
-| `self-host-api` | 32        | 20             | 8       | 4       |
-| `desktop`       | 39        | 0              | 5       | 34      |
-| `cli`           | 85        | 62             | 13      | 10      |
-| `mcp`           | 32        | 26             | 2       | 4       |
-| `docs`          | 4         | 0              | 0       | 4       |
-| `marketing`     | 11        | 0              | 1       | 10      |
+Generated from `journeys/src/journeys` and the feature map by `bun run features`, which prints the totals. Do not edit it by hand.
 
 ## `local-web`: Local web dashboard
 
@@ -71,7 +57,10 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.app-page/no-version-yet` (works): journey `app-page.no-version`
 - `apps.app-page/overview` (works): journey `app-page.overview`
 - `apps.app-page/unknown-app` (refuses): journey `app-page.unknown`
+- `apps.app-ui/app-not-available` (refuses): journey `open-app.missing-local`
 - `apps.app-ui/ended-sign-in` (refuses): journey `open-app.ended-local`
+- `apps.app-ui/ended-while-open` (works): blocked: needs a new-format app with a page in the lab: its build reads the packages Executor ships with a release, which a checkout under test does not hold. packages/apps-next/test-apps/page-in-browser/page-reload.test.ts opens such a page in a browser and ends the sign-in.
+- `apps.app-ui/keeps-typed-text` (works): blocked: needs a new-format app with a page in the lab: its build reads the packages Executor ships with a release, which a checkout under test does not hold. packages/apps-next/test-apps/page-in-browser/page-reload.test.ts opens such a page in a browser and deploys while text is typed.
 - `apps.app-ui/managed-viewer` (works): blocked: The web lab has no signed Executor Browse executable, so a paired dashboard cannot open a browser page.
 - `apps.app-ui/not-deployed` (refuses): blocked: map and product disagree: in a browser on Local, an app whose active version has no ui/ page shows no Open app and says nothing; the app page passes This app's active version has no page. only as the reason on the desktop app's disabled Open app button (DesktopAppActions in packages/ui/src/implementation/dashboard/desktop-app.tsx), which a browser without the desktop app never draws
 - `apps.app-ui/open-page` (works): journey `open-app.open-local`
@@ -137,6 +126,8 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `desktop.installed-apps/not-available` (refuses): none
 - `desktop.installed-apps/other-platforms-over-dialog` (works): blocked: Web journeys run Linux Chromium, which shows the Mac and Windows downloads inline. Opening Other platforms requires a Mac or Windows browser. The desktop-download-menu-outside-dialog invariant checks where the menu opens and where its links lead.
 - `desktop.updates/update-ready` (works): none
+- `install.update-keeps-data/agents-and-activity-stay` (works): journey `older-data.local-beta-100`, `older-data.local-beta-120`, `older-data.local-beta-85`
+- `install.update-keeps-data/apps-and-accounts-stay` (works): journey `older-data.local-beta-100`, `older-data.local-beta-120`, `older-data.local-beta-85`
 - `local.open-dashboard/cli-opens-dashboard` (works): journey `open-dashboard.cli-opens-browser`
 - `local.open-dashboard/desktop-opens-browser` (works): blocked: needs the desktop driver to choose File › Open in browser
 - `local.open-dashboard/pair-link-connects-browser` (works): journey `open-dashboard.connect`, `open-dashboard.service-pair-browser`
@@ -166,6 +157,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 
 ## `cloud-web`: Executor Cloud web
 
+- `accounts.app-accounts/changed-executor-app` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
 - `accounts.app-accounts/link-existing` (works): blocked: product defect, cause not established: hosted-app-accounts.link-cloud failed at relinked in another workstream's whole-suite run on boat, where the just-unlinked Pantry notebook still showed Working and a time on a settled page. Local shows the same thing for a different reason (its row reads a live overview that the server pushes only after the link has answered, journeys/src/journeys/blocked-by-area.ts), but hosted's link refreshes the organization inventory the row reads, and that refetch counts as settling while it runs (apps/hosted/web/src/contracts/app-accounts.ts, linkChanged, through refreshResourceDirectory). None of 40 runs of hosted-app-accounts.link on ci-revamp 077e1aca6e read it (20 idle, 20 CPU-starved across Cloud and self-host), so there is no failing trace to name the cause from. Both products render the tab from the same code over the same hosted server's account data, so the self-host half stays blocked with Cloud's
 - `accounts.app-accounts/only-editors-link-app-accounts` (refuses): journey `hosted-app-accounts.editors-cloud`
 - `accounts.app-accounts/reconnect-refused-account` (works): journey `hosted-app-accounts.reconnect-cloud`
@@ -191,6 +183,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `accounts.connect-oauth/choose-sign-in-site` (works): none
 - `accounts.connect-oauth/ended-sign-in` (refuses): journey `hosted-connect-oauth.ended-cloud`
 - `accounts.connect-oauth/oauth-client-details` (works): journey `hosted-connect-oauth.details-cloud`
+- `accounts.connect-oauth/old-client-may-not-allow-redirect` (works): blocked: only production Cloud has a previous account callback, and only its October 2026 storage migration left clients saved without one; a journey's Cloud starts empty and no surface can create such a client. sdk-oauth-old-client-reconnect covers which accounts are told
 - `accounts.connect-oauth/sign-in-at-service` (works): journey `hosted-oauth.sign-in-cloud`
 - `accounts.manage-account/check-health` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
 - `accounts.manage-account/disconnect` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
@@ -230,8 +223,11 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.app-page/overview` (works): journey `hosted-app.overview-cloud`
 - `apps.app-page/source-hidden-without-access` (refuses): journey `hosted-app.hidden-cloud`
 - `apps.app-page/unknown-app` (refuses): blocked: map and product disagree: a member denied access to a private app sees Organization access denied in the hosted-app-access journey, while the map expects an app they cannot use to appear missing
+- `apps.app-ui/app-not-available` (refuses): journey `open-app.missing-cloud`
 - `apps.app-ui/domain-being-prepared` (fails): blocked: needs control of Cloud's app domain while it is still being prepared; the lab's Cloud has no stand-in for the step that prepares an app's domain
 - `apps.app-ui/ended-sign-in` (refuses): journey `open-app.ended-cloud`
+- `apps.app-ui/ended-while-open` (works): blocked: needs a new-format app with a page in the lab: its build reads the packages Executor ships with a release, which a checkout under test does not hold. packages/apps-next/test-apps/page-in-browser/page-reload.test.ts opens such a page in a browser and ends the sign-in.
+- `apps.app-ui/keeps-typed-text` (works): blocked: needs a new-format app with a page in the lab: its build reads the packages Executor ships with a release, which a checkout under test does not hold. packages/apps-next/test-apps/page-in-browser/page-reload.test.ts opens such a page in a browser and deploys while text is typed.
 - `apps.app-ui/managed-viewer` (works): blocked: The cloud lab cannot provision a user-bound viewer grant with a running Browse Container and private R2 session storage.
 - `apps.app-ui/not-deployed` (refuses): blocked: map and product disagree: in a browser on Cloud and self-host, an app with no active version, or whose active version has no ui/ page, shows no Open app and says nothing; OpenAppAction (apps/hosted/web/src/implementation/pages/app-sign-in.tsx) passes Deploy this app before opening its page. and This app's active version has no page. only as the reason on the desktop app's disabled Open app button (DesktopAppActions in packages/ui/src/implementation/dashboard/desktop-app.tsx), which a browser without the desktop app never draws
 - `apps.app-ui/open-page` (works): journey `open-app.open-cloud`
@@ -399,10 +395,11 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `tools.run-tool/invalid-json-refused` (refuses): journey `hosted-tools.bad-json-cloud`
 - `tools.run-tool/json-input` (works): journey `hosted-tools.form-cloud`
 - `tools.run-tool/run-with-form` (works): journey `hosted-tools.form-cloud`
-- `tools.run-tool/tool-fails` (fails): blocked: map and product disagree: on Cloud and self-host a tool that throws shows only The tool failed. It may have already made changes. Check before trying again. (the hosted text for ToolCallFailed, apps/hosted/web/src/contracts/errors.ts), not the service's error, which Local shows for the same app
+- `tools.run-tool/tool-fails` (fails): journey `hosted-tools.fails-cloud`
 
 ## `self-host-web`: Self-hosted web
 
+- `accounts.app-accounts/changed-executor-app` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
 - `accounts.app-accounts/link-existing` (works): blocked: product defect, cause not established: hosted-app-accounts.link-cloud failed at relinked in another workstream's whole-suite run on boat, where the just-unlinked Pantry notebook still showed Working and a time on a settled page. Local shows the same thing for a different reason (its row reads a live overview that the server pushes only after the link has answered, journeys/src/journeys/blocked-by-area.ts), but hosted's link refreshes the organization inventory the row reads, and that refetch counts as settling while it runs (apps/hosted/web/src/contracts/app-accounts.ts, linkChanged, through refreshResourceDirectory). None of 40 runs of hosted-app-accounts.link on ci-revamp 077e1aca6e read it (20 idle, 20 CPU-starved across Cloud and self-host), so there is no failing trace to name the cause from. Both products render the tab from the same code over the same hosted server's account data, so the self-host half stays blocked with Cloud's
 - `accounts.app-accounts/only-editors-link-app-accounts` (refuses): journey `hosted-app-accounts.editors-self-host`
 - `accounts.app-accounts/reconnect-refused-account` (works): blocked: product gap: on self-host an app's own requests reach only public addresses, so the app cannot register a hook with, or call, a stand-in service; the only setting that lets them admits every private address. Needs app egress on self-host that honours the same exact allowed origins Executor's own egress does
@@ -455,9 +452,9 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.add-from-catalog/add-catalog-app` (works): blocked: needs hosted support for the catalog stand-in: the lab's catalog feed serves Local's catalog journeys (add-from-catalog.*), but the harness hands its address (EXECUTOR_CATALOG_URL) only to a Local instance and the journeys check accepts a catalog only on Local, so neither Cloud's runtime nor self-host's container is pointed at the feed
 - `apps.add-from-catalog/name-taken` (refuses): blocked: needs hosted support for the catalog stand-in: the lab's catalog feed serves Local's catalog journeys (add-from-catalog.*), but the harness hands its address (EXECUTOR_CATALOG_URL) only to a Local instance and the journeys check accepts a catalog only on Local, so neither Cloud's runtime nor self-host's container is pointed at the feed
 - `apps.add-from-catalog/search-catalog` (works): blocked: needs hosted support for the catalog stand-in: the lab's catalog feed serves Local's catalog journeys (add-from-catalog.*), but the harness hands its address (EXECUTOR_CATALOG_URL) only to a Local instance and the journeys check accepts a catalog only on Local, so neither Cloud's runtime nor self-host's container is pointed at the feed
-- `apps.add-from-mcp-server/create-from-url` (works): blocked: product gap: on self-host an MCP server app's tools are listed by the app's own request to the server, and an app on self-host may reach only public addresses: creating an app from the MCP server stand-in's address makes its Tools tab say Tools could not be loaded, with The app threw NetworkRefused (private_address): Executor refused a request to the stand-in: apps on this instance can reach only public addresses, and it is a private, loopback or internal address. The request was not sent. Needs app egress on self-host that honours the same exact allowed origins Executor's own egress does
+- `apps.add-from-mcp-server/create-from-url` (works): blocked: product gap: on self-host an MCP server app's tools are listed by the app's own request to the server, and an app on self-host may reach only public addresses: creating an app from the MCP server stand-in's address makes its Tools tab say Tools could not be loaded, with The app threw NetworkRefused (private_address): Executor refused a request to the stand-in: apps on this instance can reach only public addresses, and it is a private, loopback or internal address. The request was not sent. App code on self-host reaches a private origin only when an operator lists it in EXECUTOR_APPS_ALLOW_PRIVATE_ORIGINS, and the harness lists the stand-in only in EXECUTOR_URL_ALLOW_HTTP_ORIGINS, which covers Executor's own requests; needs the harness to list the stand-in's origin in EXECUTOR_APPS_ALLOW_PRIVATE_ORIGINS as well
 - `apps.add-from-mcp-server/invalid-url-refused` (refuses): journey `hosted-mcp-app.bad-url-self-host`
-- `apps.add-from-mcp-server/server-sign-in` (works): blocked: product gap: on self-host an MCP server app's tools are listed by the app's own request to the server, and an app on self-host may reach only public addresses: creating an app from the MCP server stand-in's address makes its Tools tab say Tools could not be loaded, with The app threw NetworkRefused (private_address): Executor refused a request to the stand-in: apps on this instance can reach only public addresses, and it is a private, loopback or internal address. The request was not sent. Needs app egress on self-host that honours the same exact allowed origins Executor's own egress does
+- `apps.add-from-mcp-server/server-sign-in` (works): blocked: product gap: on self-host an MCP server app's tools are listed by the app's own request to the server, and an app on self-host may reach only public addresses: creating an app from the MCP server stand-in's address makes its Tools tab say Tools could not be loaded, with The app threw NetworkRefused (private_address): Executor refused a request to the stand-in: apps on this instance can reach only public addresses, and it is a private, loopback or internal address. The request was not sent. App code on self-host reaches a private origin only when an operator lists it in EXECUTOR_APPS_ALLOW_PRIVATE_ORIGINS, and the harness lists the stand-in only in EXECUTOR_URL_ALLOW_HTTP_ORIGINS, which covers Executor's own requests; needs the harness to list the stand-in's origin in EXECUTOR_APPS_ALLOW_PRIVATE_ORIGINS as well
 - `apps.app-access/groups-required` (refuses): journey `hosted-app-access.no-groups-self-host`
 - `apps.app-access/no-groups-yet` (works): journey `hosted-app-access.no-groups-self-host`
 - `apps.app-access/private` (works): journey `hosted-app-access.everyone-self-host`
@@ -467,7 +464,10 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.app-page/overview` (works): journey `hosted-app.overview-self-host`
 - `apps.app-page/source-hidden-without-access` (refuses): journey `hosted-app.hidden-self-host`
 - `apps.app-page/unknown-app` (refuses): blocked: map and product disagree: a member denied access to a private app sees Organization access denied in the hosted-app-access journey, while the map expects an app they cannot use to appear missing
+- `apps.app-ui/app-not-available` (refuses): journey `open-app.missing-self-host`
 - `apps.app-ui/ended-sign-in` (refuses): journey `open-app.ended-self-host`
+- `apps.app-ui/ended-while-open` (works): blocked: needs a new-format app with a page in the lab: its build reads the packages Executor ships with a release, which a checkout under test does not hold. packages/apps-next/test-apps/page-in-browser/page-reload.test.ts opens such a page in a browser and ends the sign-in.
+- `apps.app-ui/keeps-typed-text` (works): blocked: needs a new-format app with a page in the lab: its build reads the packages Executor ships with a release, which a checkout under test does not hold. packages/apps-next/test-apps/page-in-browser/page-reload.test.ts opens such a page in a browser and deploys while text is typed.
 - `apps.app-ui/managed-viewer` (works): blocked: The self-host lab cannot start the optional browser container with Chromium namespace support for an interactive profile.
 - `apps.app-ui/no-app-domain` (refuses): blocked: needs a self-host server on an origin that is not localhost and has no EXECUTOR_APP_UI_BASE_URL; the journeys serve self-host on localhost, where it always derives an app domain
 - `apps.app-ui/not-deployed` (refuses): blocked: map and product disagree: in a browser on Cloud and self-host, an app with no active version, or whose active version has no ui/ page, shows no Open app and says nothing; OpenAppAction (apps/hosted/web/src/implementation/pages/app-sign-in.tsx) passes Deploy this app before opening its page. and This app's active version has no page. only as the reason on the desktop app's disabled Open app button (DesktopAppActions in packages/ui/src/implementation/dashboard/desktop-app.tsx), which a browser without the desktop app never draws
@@ -505,7 +505,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `automation.webhook-setup/no-longer-registered` (fails): journey `hosted-webhook-setup.finish-self-host`
 - `automation.webhook-setup/remove` (works): blocked: map and product disagree: after Remove webhook and Confirm removal (the page says Removal confirmed), the Webhooks tab still lists the subscription, as pushes stopped, instead of no longer listing it: the subscriptions list returns stopped rows (packages/sdk/src/implementation/webhooks.ts, list) and the tab draws every row with its status (packages/ui/src/implementation/dashboard/webhooks.tsx), seen on Local and Cloud; self-host runs the same list and tab
 - `automation.webhooks/configure` (works): blocked: product gap: on self-host an app's own requests reach only public addresses, so the app cannot register a hook with, or call, a stand-in service; the only setting that lets them admits every private address. Needs app egress on self-host that honours the same exact allowed origins Executor's own egress does
-- `automation.webhooks/deliveries-reach-app` (works): blocked: product's address rule: on self-host, app code may reach only public addresses (NetworkRefused private_address: apps on this instance can reach only public addresses), and EXECUTOR_URL_ALLOW_HTTP_ORIGINS, which admits the provider stand-in's exact origin for Executor's own requests (OAuth token exchange), does not apply to app code; the only switch, EXECUTOR_APPS_ALLOW_PRIVATE_FETCH, admits every private address (with it on, an app also reached the npm registry stand-in, which no list names). So an app cannot register a hook at, or call, the stand-in beside the instance; the journey comes back when app egress on self-host honours the exact allowed origins
+- `automation.webhooks/deliveries-reach-app` (works): blocked: product's address rule: on self-host, app code may reach only public addresses (NetworkRefused private_address: apps on this instance can reach only public addresses), and the harness lists the provider stand-in's exact origin only in EXECUTOR_URL_ALLOW_HTTP_ORIGINS, which admits it for Executor's own requests (OAuth token exchange) and does not apply to app code; app code reaches a private origin only when it is listed in EXECUTOR_APPS_ALLOW_PRIVATE_ORIGINS, or with EXECUTOR_APPS_ALLOW_PRIVATE_FETCH, which admits every private address (with it on, an app also reached the npm registry stand-in, which no list names). So an app cannot register a hook at, or call, the stand-in beside the instance; the journey comes back when the harness also lists the stand-in's origin in EXECUTOR_APPS_ALLOW_PRIVATE_ORIGINS
 - `automation.webhooks/invalid-configuration` (refuses): blocked: product gap: on self-host an app's own requests reach only public addresses, so the app cannot register a hook with, or call, a stand-in service; the only setting that lets them admits every private address. Needs app egress on self-host that honours the same exact allowed origins Executor's own egress does
 - `automation.webhooks/list-subscriptions` (works): blocked: product gap: on self-host an app's own requests reach only public addresses, so the app cannot register a hook with, or call, a stand-in service; the only setting that lets them admits every private address. Needs app egress on self-host that honours the same exact allowed origins Executor's own egress does
 - `automation.webhooks/retry` (works): blocked: product gap: on self-host an app's own requests reach only public addresses, so the app cannot register a hook with, or call, a stand-in service; the only setting that lets them admits every private address. Needs app egress on self-host that honours the same exact allowed origins Executor's own egress does
@@ -538,6 +538,8 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `desktop.installed-apps/other-platforms-over-dialog` (works): blocked: Web journeys run Linux Chromium, which shows the Mac and Windows downloads inline. Opening Other platforms requires a Mac or Windows browser. The desktop-download-menu-outside-dialog invariant checks where the menu opens and where its links lead.
 - `install.self-host-update/notice-when-newer` (works): blocked: needs the self-host container started with a release EXECUTOR_BUILD_VERSION (the lab image is built as lab, which turns the check off), the npm registry stand-in serving /-/package/executor/dist-tags with a newer release, and a signal for when the background check has answered (the dashboard reads a value that check fills in later)
 - `install.self-host-update/update-steps` (works): blocked: needs the self-host container started with a release EXECUTOR_BUILD_VERSION (the lab image is built as lab, which turns the check off), the npm registry stand-in serving /-/package/executor/dist-tags with a newer release, and a signal for when the background check has answered (the dashboard reads a value that check fills in later)
+- `install.update-keeps-data/agents-and-activity-stay` (works): journey `older-data.self-host-beta-100`, `older-data.self-host-beta-120`, `older-data.self-host-beta-85`
+- `install.update-keeps-data/apps-and-accounts-stay` (works): journey `older-data.self-host-beta-100`, `older-data.self-host-beta-120`, `older-data.self-host-beta-85`
 - `organizations.groups/add-members` (works): journey `groups.manage-self-host`
 - `organizations.groups/create-group` (works): journey `groups.manage-self-host`
 - `organizations.groups/delete-group` (works): journey `groups.manage-self-host`
@@ -608,7 +610,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `tools.run-tool/invalid-json-refused` (refuses): journey `hosted-tools.bad-json-self-host`
 - `tools.run-tool/json-input` (works): journey `hosted-tools.form-self-host`
 - `tools.run-tool/run-with-form` (works): journey `hosted-tools.form-self-host`
-- `tools.run-tool/tool-fails` (fails): blocked: map and product disagree: on Cloud and self-host a tool that throws shows only The tool failed. It may have already made changes. Check before trying again. (the hosted text for ToolCallFailed, apps/hosted/web/src/contracts/errors.ts), not the service's error, which Local shows for the same app
+- `tools.run-tool/tool-fails` (fails): journey `hosted-tools.fails-self-host`
 
 ## `local-api`: Local HTTP API, called with the server's API key
 
@@ -621,6 +623,13 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `accounts.oauth-clients/api-register` (works): journey `api-connect.clients-local`
 - `approvals.agent-approvals/api-resume` (works): journey `api-runtime.resume-local`
 - `approvals.scheduled-run-approvals/api-answer` (works): blocked: map and product disagree: Local's API answers 403 with an empty body to every request for /v1/scheduled-runs/:run/approval (the server's access middleware refuses that path to API-key callers, apps/local/server/src/implementation/server.ts), so the API can neither read nor answer a scheduled run's approval on Local
+- `apps.add-local-command/changed-command-asks-again` (refuses): none
+- `apps.add-local-command/edited-record-refused` (refuses): none
+- `apps.add-local-command/open-secret-refused` (refuses): none
+- `apps.add-local-command/refused-stays-refused` (refuses): none
+- `apps.add-local-command/runs-once-allowed` (works): none
+- `apps.add-local-command/secrets-by-name` (works): none
+- `apps.add-local-command/waits-for-the-person` (refuses): none
 - `apps.app-page/api-get` (works): journey `api-apps.get-local`
 - `apps.app-ui/api-app-data` (works): journey `api-runtime.data-local`
 - `apps.browse-apps/api-list` (works): journey `api-apps.list-local`
@@ -629,8 +638,11 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.delete-app/api-delete` (works): journey `api-apps.delete-local`
 - `apps.deploy/api-deploy` (works): journey `api-apps.deploy-local`
 - `apps.deploy/effect-schema` (works): none
+- `apps.deploy/files-not-saved-is-said` (works): none
+- `apps.deploy/left-out-changes-are-named` (works): none
 - `apps.deploy/package-conditions` (works): none
 - `apps.deploy/package-imports` (works): none
+- `apps.deploy/wrong-format-version` (refuses): none
 - `apps.rename-app/api-rename` (works): journey `api-apps.rename-local`
 - `apps.source/api-commit` (works): journey `api-apps.commit-local`
 - `automation.schedules/api-invalid-schedule` (refuses): none
@@ -671,6 +683,8 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.create-app/api-create` (works): journey `api-apps.create-cloud`
 - `apps.delete-app/api-delete` (works): journey `api-apps.delete-cloud`
 - `apps.deploy/api-deploy` (works): journey `api-apps.deploy-cloud`
+- `apps.deploy/files-not-saved-is-said` (works): none
+- `apps.deploy/left-out-changes-are-named` (works): none
 - `apps.rename-app/api-rename` (works): journey `api-apps.rename-cloud`
 - `apps.source/api-commit` (works): journey `api-apps.commit-cloud`
 - `automation.schedules/api-invalid-schedule` (refuses): none
@@ -723,12 +737,19 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.create-app/api-create` (works): journey `api-apps.create-self-host`
 - `apps.delete-app/api-delete` (works): journey `api-apps.delete-self-host`
 - `apps.deploy/api-deploy` (works): journey `api-apps.deploy-self-host`
+- `apps.deploy/files-not-saved-is-said` (works): none
+- `apps.deploy/left-out-changes-are-named` (works): none
 - `apps.rename-app/api-rename` (works): journey `api-apps.rename-self-host`
 - `apps.source/api-commit` (works): journey `api-apps.commit-self-host`
 - `automation.schedules/api-invalid-schedule` (refuses): none
 - `automation.schedules/api-run-now` (works): blocked: a client can only learn of the run by polling: on Cloud and self-host, run now answers with the schedule (activeRun null, nextAt moved) and no run id, and GET /scheduled-runs straight after lists nothing; the run is started later by the scheduler with no signal the API gives
 - `automation.webhooks/api-subscribe` (works): blocked: product gap: on self-host an app's own requests reach only public addresses, so the app cannot register a hook with, or call, a stand-in service; the only setting that lets them admits every private address. Needs app egress on self-host that honours the same exact allowed origins Executor's own egress does
 - `automation.workflows/api-start` (works): journey `api-runtime.workflows-self-host`
+- `install.self-host-executor-1-data/new-server-beside-refused` (refuses): none
+- `install.self-host-executor-1-data/own-directory-refused` (refuses): none
+- `install.self-host-executor-1-data/used-server-starts` (works): none
+- `install.self-host-public-url/default-app-follows` (works): none
+- `install.self-host-public-url/revoked-key-stays-revoked` (works): none
 - `publishing.publish/api-publish` (works): blocked: map and product disagree: the map says self-host's API previews and publishes a commit, but self-host has no registry of its own and reads published apps from the public one; its registry answers publishing: false (packages/sdk/src/implementation/registry.ts), and the dashboard disables Publish with Publishing is not available on this server
 - `publishing.signed-packages/no-package-registry` (refuses): none
 - `sign-in.cli-sign-in/api-context` (works): journey `api-runtime.context-self-host`
@@ -740,6 +761,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 
 ## `desktop`: Desktop app
 
+- `apps.add-local-command/answer-in-window` (works): none
 - `desktop.accounts/add-self-hosted` (works): none
 - `desktop.accounts/invalid-address` (refuses): none
 - `desktop.accounts/server-ended-sign-in` (fails): none
@@ -787,6 +809,8 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `approvals.agent-approvals/decline` (works): journey `agent-approvals.answer-cli`
 - `approvals.agent-approvals/remember-approval` (works): blocked: map and product disagree, the same question already recorded for the web surfaces and MCP: a call the CLI makes with approvals in the browser opens the same approval page, which offers Approve, Decline and Cancel and no Remember this approval (cli-sign-in.browser-approve-cloud reads the page's choices), because the page offers it only when the request carries _meta.persist and no Executor approval sets it (packages/ui/src/implementation/dashboard/browser-approval.tsx)
 - `approvals.agent-approvals/resume-unavailable` (refuses): journey `agent-approvals.resume-refused-cli`
+- `apps.add-local-command/answer-in-terminal` (works): none
+- `apps.add-local-command/terminal-only` (refuses): none
 - `apps.browse-apps/cli-list` (works): journey `browse-apps.cli`
 - `apps.browse-apps/list` (works): journey `browse-apps.cli`
 - `apps.copy-app/copy` (works): journey `copy-app.cli`
@@ -807,18 +831,25 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `connections.stdio/host-unreachable` (fails): journey `stdio.host-unreachable`
 - `connections.stdio/local-by-default` (works): blocked: product defect: when the background Executor is slow to start, executor mcp prints Starting background Executor..., never answers the client's initialize and exits 0 with no message, 69-121 s in (gate admission, milder starved cell of 2 CPUs and 4 busy loops at time scale 4: cell 1 failed 8 of 10 and then 6 of 10 runs, cell 3 passed 10 of 10); the journey comes back when executor mcp answers with an error and a non-zero exit whenever the background start does not finish in time, as the feature map says it does
 - `connections.stdio/serve-host` (works): journey `stdio.serve-host`
+- `install.upgrade/beta-stays-on-executor-2` (works): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
 - `install.upgrade/downgrade-needs-confirmation` (refuses): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
+- `install.upgrade/executor-1-setup-stays` (works): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
+- `install.upgrade/executor-1-unavailable` (fails): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
+- `install.upgrade/executor-major-chosen` (works): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
 - `install.upgrade/outdated-cli-notice` (works): journey `upgrade.outdated-notice`
 - `install.upgrade/rollback-standalone` (works): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
 - `install.upgrade/unknown-release-refused` (refuses): journey `upgrade.unknown-release`
 - `install.upgrade/upgrade-to-newest` (works): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
 - `install.upgrade/upgrade-to-version` (works): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
+- `local.background-server/helper-stopped` (refuses): none
 - `local.background-server/invalid-setting-is-refused` (refuses): journey `background-server.invalid-setting`
+- `local.background-server/locked-key-store` (refuses): none
 - `local.background-server/serve-in-foreground` (works): journey `background-server.foreground`
 - `local.background-server/setting-change-restarts` (works): journey `background-server.settings`
 - `local.background-server/start-prints-url` (works): journey `background-server.start`
 - `local.background-server/startup-timings` (works): none
 - `local.background-server/stop-and-restart` (works): journey `background-server.stop`
+- `local.background-server/waiting-for-key-store` (works): none
 - `local.open-dashboard/cli-opens-dashboard` (works): journey `open-dashboard.cli-opens`
 - `local.open-dashboard/pair-link-connects-browser` (works): journey `open-dashboard.service-pair`
 - `local.open-dashboard/pair-without-server-is-refused` (refuses): journey `open-dashboard.pair-without-server`
@@ -892,13 +923,16 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `tools.executor-app/manage-from-agent` (works): journey `executor-app.manage`
 - `tools.executor-app/own-account-kept` (refuses): journey `executor-app.check-own-account`
 - `tools.executor-app/send-feedback` (works): blocked: feedback is accepted only with product analytics on, which sends to the network; needs a stand-in analytics endpoint
+- `tools.find-and-call/app-tool-inputs` (works): none
 - `tools.find-and-call/call` (works): journey `find-and-call.call-mcp`
 - `tools.find-and-call/call-needs-approval` (works): journey `find-and-call.approval-mcp`
 - `tools.find-and-call/call-rejected-input` (refuses): none
 - `tools.find-and-call/call-service-refusal` (fails): none
 - `tools.find-and-call/describe` (works): journey `find-and-call.describe-mcp`
 - `tools.find-and-call/describe-unknown-path` (refuses): journey `find-and-call.describe-mcp`
+- `tools.find-and-call/local-command-variables` (works): none
 - `tools.find-and-call/local-stdio` (works): none
+- `tools.find-and-call/request-too-large` (refuses): none
 - `tools.find-and-call/search-by-words` (works): journey `find-and-call.search-mcp`
 - `tools.find-and-call/search-pages` (works): journey `find-and-call.search-mcp`
 - `tools.find-and-call/unavailable-app` (fails): journey `find-and-call.unavailable-mcp`

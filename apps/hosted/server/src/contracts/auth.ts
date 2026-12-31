@@ -158,6 +158,7 @@ export class SessionAuthentication extends Context.Service<
     >;
     readonly removeOrganization: (
       organization: OrganizationId,
+      deleteRecord: Effect.Effect<void, AuthenticationUnavailable>,
     ) => Effect.Effect<
       { readonly logo: string | null },
       AuthenticationUnavailable | OrganizationForbidden

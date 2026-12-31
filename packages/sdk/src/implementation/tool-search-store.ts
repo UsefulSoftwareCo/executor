@@ -1,5 +1,5 @@
 import { Array as Arr, Clock, Effect, Schema } from "effect";
-import type { SqlClient } from "effect/sql";
+import type { SqlClient, Statement } from "effect/sql";
 import type { SqlError } from "effect/sql/SqlError";
 import {
   Json,
@@ -54,6 +54,7 @@ const KeptOf = Schema.Struct({
   target: Schema.NullOr(Schema.String),
 });
 const Listed = Schema.Struct({ listing: Schema.String });
+const Renewal = Schema.Struct({ current: Schema.Boolean, expired: Schema.Boolean });
 const Ranked = Schema.Struct({
   total: Schema.Int,
   missing: Schema.Array(Schema.Int),
@@ -69,6 +70,11 @@ const Ranked = Schema.Struct({
   definitions: Schema.Array(Schema.Tuple([Schema.String, Schema.Int, Json])),
 });
 export type RankedPage = typeof Ranked.Type;
+const OutlinedInput = Schema.Struct({
+  properties: Schema.NullOr(Schema.Array(Schema.String)),
+  required: Schema.NullOr(Json),
+});
+export type OutlinedInput = typeof OutlinedInput.Type;
 const Outlined = Schema.Struct({
   target: Schema.Int,
   version: VersionId,
@@ -77,8 +83,8 @@ const Outlined = Schema.Struct({
     Schema.Struct({
       name: ToolName,
       readOnly: Schema.Boolean,
-      properties: Schema.NullOr(Schema.Array(Schema.String)),
-      required: Schema.NullOr(Json),
+      ...OutlinedInput.fields,
+      accountInput: Schema.NullOr(OutlinedInput),
     }),
   ),
 });
@@ -92,6 +98,10 @@ export const supersededRetentionMillis = 60 * 60_000;
 const BM25 = { k1: 1.2, b: 0.75 } as const;
 
 export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
+  const keysOf = (properties: Statement.Fragment) =>
+    sql`case when json_typeof(${properties}) = 'object' then
+      (select coalesce(json_agg(p.key order by p.at), '[]'::json)
+        from json_object_keys(${properties}) with ordinality as p(key, at)) end`;
   const failed = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     effect.pipe(Effect.mapError(() => new StorageError()));
   const inScope = (scope: ToolSearchScope) =>
@@ -145,13 +155,14 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
       yield* sql`delete from executor_tool_search where listing in ${sql.in(listings)}`;
       yield* sql`delete from executor_tool_search_definitions where listing in ${sql.in(listings)}`;
     });
-  const supersede = (row: SearchListingRow, now: number) =>
+  const sharing = (row: SearchListingRow) =>
+    sql`app = ${row.app} and (target = ${row.target} or target is null)`;
+  const turn = (row: SearchListingRow) =>
+    sql`pg_advisory_xact_lock(hashtext(${row.app}::text), hashtext(${row.target}::text))`;
+  const removeExpired = (row: SearchListingRow, now: number) =>
     Effect.gen(function* () {
-      const target = sql`app = ${row.app} and (target = ${row.target} or target is null)`;
-      yield* sql`update executor_tool_search_listings set superseded = ${now}
-        where ${target} and listing <> ${row.listing} and superseded is null and at < ${row.at}`;
       const expired = yield* sql`select listing from executor_tool_search_listings
-        where ${target} and superseded < ${now - supersededRetentionMillis}
+        where ${sharing(row)} and superseded < ${now - supersededRetentionMillis}
         for update skip locked`.pipe(
         Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(Listed))),
       );
@@ -160,6 +171,40 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
       yield* removeRows(listings);
       yield* sql`delete from executor_tool_search_listings where listing in ${sql.in(listings)}`;
     });
+  const supersede = (row: SearchListingRow, now: number) =>
+    Effect.gen(function* () {
+      yield* sql`update executor_tool_search_listings set superseded = ${now}
+        where ${sharing(row)} and listing <> ${row.listing} and superseded is null and at < ${row.at}`;
+      yield* removeExpired(row, now);
+    });
+  // external: a transaction keeps one of the few database connections while its client is busy between
+  // two statements. Most writes find the same tools again, so one statement records those. It sees the
+  // index as it was before its turn, so only a row it has updated is known to be there still.
+  const renew = (row: SearchListingRow, now: number) =>
+    sql`with turn as materialized (select ${turn(row)} as taken),
+        renewed as (
+          update executor_tool_search_listings set at = ${row.at}, superseded = null
+          from turn
+          where listing = ${row.listing} and at < ${row.at} and digest = ${row.digest}
+          returning listing),
+        revived as (
+          update executor_tool_search_listings set superseded = null
+          from turn
+          where listing = ${row.listing} and at >= ${row.at}
+          returning listing),
+        retired as (
+          update executor_tool_search_listings set superseded = ${now}
+          where ${sharing(row)} and listing <> ${row.listing} and superseded is null
+            and at < ${row.at} and exists (select 1 from renewed)
+          returning listing)
+      select exists (select 1 from renewed) or exists (select 1 from revived) as current,
+        exists (select 1 from renewed) and exists (
+          select 1 from executor_tool_search_listings
+          where ${sharing(row)} and listing <> ${row.listing}
+            and superseded < ${now - supersededRetentionMillis}) as expired`.pipe(
+      Effect.flatMap(Schema.decodeUnknownEffect(Schema.Tuple([Renewal]))),
+      Effect.map(([renewal]) => renewal),
+    );
   const claim = (
     listing: Record<string, unknown> & { readonly listing: ToolSearchListing },
   ): Effect.Effect<typeof Kept.Type | undefined, SqlError | Schema.SchemaError> =>
@@ -234,79 +279,89 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
     ) =>
       Effect.gen(function* () {
         const now = yield* Clock.currentTimeMillis;
-        const routers = JSON.stringify(row.routers);
-        const listing = {
-          listing: row.listing,
-          owner: row.owner,
-          app: row.app,
-          deployment: row.version,
-          target: row.target,
-          at: row.at,
-          digest: row.digest,
-          routers,
-          superseded: null,
-        };
-        yield* sql`select pg_advisory_xact_lock(
-          hashtext(${row.app}::text), hashtext(${row.target}::text))`;
-        const kept = yield* claim(listing);
-        if (kept !== undefined) {
-          if (kept.at >= row.at) {
-            if (kept.superseded !== null)
-              yield* sql`update executor_tool_search_listings set superseded = null
+        const renewal = yield* renew(row, now);
+        if (renewal.current) {
+          if (renewal.expired)
+            yield* sql`select ${turn(row)}`.pipe(
+              Effect.andThen(removeExpired(row, now)),
+              sql.withTransaction,
+            );
+          return;
+        }
+        yield* Effect.gen(function* () {
+          const routers = JSON.stringify(row.routers);
+          const listing = {
+            listing: row.listing,
+            owner: row.owner,
+            app: row.app,
+            deployment: row.version,
+            target: row.target,
+            at: row.at,
+            digest: row.digest,
+            routers,
+            superseded: null,
+          };
+          yield* sql`select ${turn(row)}`;
+          const kept = yield* claim(listing);
+          if (kept !== undefined) {
+            if (kept.at >= row.at) {
+              if (kept.superseded !== null)
+                yield* sql`update executor_tool_search_listings set superseded = null
                 where listing = ${row.listing}`;
-            return;
-          }
-          if (kept.digest === row.digest) {
-            yield* sql`update executor_tool_search_listings set at = ${row.at}, superseded = null
+              return;
+            }
+            if (kept.digest === row.digest) {
+              yield* sql`update executor_tool_search_listings set at = ${row.at}, superseded = null
               where listing = ${row.listing}`;
-            return yield* supersede(row, now);
-          }
-          yield* sql`update executor_tool_search_listings
+              return yield* supersede(row, now);
+            }
+            yield* sql`update executor_tool_search_listings
             set deployment = ${row.version}, at = ${row.at}, digest = ${row.digest},
               routers = ${routers}, superseded = null
             where listing = ${row.listing}`;
-          yield* removeRows([row.listing]);
-        }
-        yield* insertBatched(
-          content.definitions,
-          (definition, position) => {
-            const json = JSON.stringify(definition);
-            return {
-              row: {
-                id: `${row.listing}:${position}`,
-                listing: row.listing,
-                position,
-                definition: json,
-              },
-              chars: json.length,
-            };
-          },
-          (rows) => sql`insert into executor_tool_search_definitions ${sql.insert(rows)}`,
-        );
-        yield* insertBatched(
-          content.tools,
-          (tool, index) => {
-            const json = JSON.stringify(tool.tool);
-            const terms = tool.terms.join(" ");
-            return {
-              row: {
-                id: `${row.listing}:${index}`,
-                listing: row.listing,
-                name: tool.name,
-                read_only: tool.readOnly,
-                terms,
-                length: tool.terms.length,
-                signature: tool.signature,
-                tool: json,
-                definitions: JSON.stringify(tool.definitions),
-              },
-              chars: json.length + terms.length,
-            };
-          },
-          (rows) => sql`insert into executor_tool_search ${sql.insert(rows)}`,
-        );
-        yield* supersede(row, now);
-      }).pipe(sql.withTransaction, failed),
+            yield* removeRows([row.listing]);
+          }
+          yield* insertBatched(
+            content.definitions,
+            (definition, position) => {
+              const json = JSON.stringify(definition);
+              return {
+                row: {
+                  id: `${row.listing}:${position}`,
+                  listing: row.listing,
+                  position,
+                  definition: json,
+                },
+                chars: json.length,
+              };
+            },
+            (rows) => sql`insert into executor_tool_search_definitions ${sql.insert(rows)}`,
+          );
+          yield* insertBatched(
+            content.tools,
+            (tool, index) => {
+              const json = JSON.stringify(tool.tool);
+              const terms = tool.terms.join(" ");
+              return {
+                row: {
+                  id: `${row.listing}:${index}`,
+                  listing: row.listing,
+                  name: tool.name,
+                  read_only: tool.readOnly,
+                  terms,
+                  length: tool.terms.length,
+                  signature: tool.signature,
+                  tool: json,
+                  definitions: JSON.stringify(tool.definitions),
+                },
+                chars: json.length + terms.length,
+              };
+            },
+            (rows) => sql`insert into executor_tool_search ${sql.insert(rows)}`,
+          );
+          yield* supersede(row, now);
+        }).pipe(sql.withTransaction);
+      }).pipe(failed),
     outline: (input: {
       readonly targets: ReadonlyArray<RankedTarget>;
       readonly tools: number;
@@ -335,21 +390,30 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
                 coalesce(max(ranked.total), 0)::int as total,
                 coalesce(json_agg(json_build_object(
                   'name', ranked.name, 'readOnly', ranked.read_only,
-                  'properties', described.properties, 'required', described.required)
+                  'properties', described.properties, 'required', described.required,
+                  'accountInput', described.account_input)
                   order by ranked.rank) filter (where ranked.id is not null), '[]'::json) as tools
               from present
               left join ranked
                 on ranked.ordinal = present.ordinal and ranked.rank <= ${input.tools}
               left join lateral (
-                select i.required,
-                  case when json_typeof(i.properties) = 'object' then
-                    (select coalesce(json_agg(p.key order by p.at), '[]'::json)
-                      from json_object_keys(i.properties) with ordinality as p(key, at)) end
-                    as properties
+                select i.required, ${keysOf(sql`i.properties`)} as properties,
+                  case when json_typeof(per_account.input) = 'object'
+                      and coalesce(per_account."accountId" -> 'const', per_account."accountId" -> 'enum')
+                        is not null then
+                    json_build_object('properties', ${keysOf(sql`own.properties`)},
+                      'required', own.required) end as account_input
                 from executor_tool_search s
                 cross join lateral json_to_record(s.tool) as f("inputSchema" json)
                 cross join lateral json_to_record(f."inputSchema")
-                  as i(properties json, required json)
+                  as i(properties json, required json, "anyOf" json)
+                cross join lateral (select i."anyOf" -> 0 -> 'properties' offset 0) as branch(properties)
+                left join lateral json_to_record(
+                  case when json_typeof(branch.properties) = 'object' then branch.properties end)
+                  as per_account("accountId" json, input json) on true
+                left join lateral json_to_record(
+                  case when json_typeof(per_account.input) = 'object' then per_account.input end)
+                  as own(properties json, required json) on true
                 where s.id = case when ranked.rank <= ${input.described} then ranked.id end) described on true
               group by present.ordinal, present.deployment
               order by present.ordinal`.pipe(

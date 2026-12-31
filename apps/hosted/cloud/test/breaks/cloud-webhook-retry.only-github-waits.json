@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Other Git hosts send this header too. One that gives up sooner and sends again would have its delivery handled twice."
+}

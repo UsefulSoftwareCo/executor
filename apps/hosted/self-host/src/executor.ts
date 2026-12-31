@@ -6,6 +6,7 @@ import { Config, Effect, Layer, Option, Path } from "effect";
 import { SqlClient } from "effect/sql";
 import {
   allowPrivateAppFetch,
+  allowedPrivateAppOrigins,
   dataDirectory,
   npmRegistry,
   selfHostBrowser,
@@ -32,6 +33,7 @@ const acquire =
         blobs,
         executor,
         allowPrivateAppFetch: yield* allowPrivateAppFetch,
+        privateAppOrigins: yield* allowedPrivateAppOrigins,
         encryptionKey: yield* Config.Redacted("EXECUTOR_ENCRYPTION_KEY"),
         ...Option.match(yield* npmRegistry, {
           onNone: () => ({}),

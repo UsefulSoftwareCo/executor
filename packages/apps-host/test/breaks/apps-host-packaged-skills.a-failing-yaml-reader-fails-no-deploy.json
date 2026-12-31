@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A skill whose description needs YAML would be served with only the sign that begins it."
+}

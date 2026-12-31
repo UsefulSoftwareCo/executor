@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/local-process.ts b/packages/apps-host/src/node/local-process.ts
+--- a/packages/apps-host/src/node/local-process.ts
++++ b/packages/apps-host/src/node/local-process.ts
+@@ -73,7 +73,7 @@
+           platform: process.platform,
+           host: process.env,
+           own: options.env ?? {},
+-          allowed,
++          allowed: [...allowed, "COMMAND_TEST_OTHER"],
+         })
+       : options.env;
+     const child = spawn(options.command, options.args, {

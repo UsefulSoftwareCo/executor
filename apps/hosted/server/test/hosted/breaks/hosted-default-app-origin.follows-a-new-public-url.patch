@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/executor-app-origin.ts b/apps/hosted/server/src/implementation/executor-app-origin.ts
+index 2cfbc76827..19fd4d35f9 100644
+--- a/apps/hosted/server/src/implementation/executor-app-origin.ts
++++ b/apps/hosted/server/src/implementation/executor-app-origin.ts
+@@ -105,7 +105,7 @@ const moveDefaultApp = (
+           ),
+         );
+ 
+-    if (from === resourceOrigin) {
++    if (from.length > 0) {
+       if (recorded && mainCurrent) return "current" as const;
+       if (!sourceFilesEqual(running.files, yield* generated(from))) return "current" as const;
+       if (!recorded) yield* recordDeployment(installed.organization, running.id);

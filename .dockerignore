@@ -9,6 +9,7 @@
 **/.wrangler
 .DS_Store
 **/test
+lab/older-data
 lab/src
 lab/test
 .lab

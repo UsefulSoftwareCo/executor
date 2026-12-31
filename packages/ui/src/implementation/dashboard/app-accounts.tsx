@@ -28,6 +28,7 @@ import {
   providerDisplayUrl,
   accountAppStatus,
   accountSignInWarning,
+  refusedSignInNote,
   type AccountDetail,
   type AccountSummary,
   type FailureProps,
@@ -338,9 +339,13 @@ const scoped = (app: App, scope: AccountScope): readonly RequirementEntry[] =>
   );
 
 export interface LinkEditing<E> {
-  readonly choices: (
-    slot: string,
-  ) => Query<{ readonly accounts: readonly RequirementChoice<Account>[] }, E>;
+  readonly choices: (slot: string) => Query<
+    {
+      readonly accounts: readonly RequirementChoice<Account>[];
+      readonly changedApp?: true | undefined;
+    },
+    E
+  >;
   readonly link: (slot: string, account: AccountId) => Atom.AtomResultFn<void, unknown, E>;
   readonly unlink: (slot: string, account: AccountId) => Atom.AtomResultFn<void, unknown, E>;
   readonly connect: (slot: string, requirement: AccountRequirement) => void;
@@ -661,6 +666,9 @@ function RequirementView<E>({
 
 const rowClass =
   "group/account flex min-h-10 min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 px-3.5 py-2 transition-colors";
+const nameClass = "min-w-0 flex-[1_1_10rem]";
+const statusClass =
+  "ml-auto flex min-w-0 max-w-[calc(100%-3.5rem)] items-center justify-end gap-2.5 empty:hidden max-[740px]:basis-[calc(100%-3.5rem)]";
 const radioClass =
   "grid size-4 shrink-0 place-items-center rounded-full border border-input shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-primary";
 const radioDot = "size-2 rounded-full bg-primary";
@@ -700,10 +708,13 @@ function ReadOnlyChoices<E>({
         <Checkbox checked disabled aria-label={accountName(account)} />
       )}
       <AccountAvatar info={account.health?.info} className="size-5" />
-      <span className="min-w-0 flex-1 break-words">{accountName(account)}</span>
-      <AccountStatus app={app} account={account} requirement={requirement} />
-      <OpenBrowser url={data.browserUrl} account={account} requirement={requirement} />
+      <span className={cn(nameClass, "break-words")}>{accountName(account)}</span>
+      <div className={statusClass}>
+        <AccountStatus app={app} account={account} requirement={requirement} />
+        <OpenBrowser url={data.browserUrl} account={account} requirement={requirement} />
+      </div>
       {data.accountMenu?.(account, slot, requirement, true)}
+      <RefusedSignIn account={account} requirement={requirement} />
     </li>
   ));
   const list = (
@@ -794,6 +805,12 @@ function EditableChoices<E>({
           <Failure cause={result.cause} retry={refresh} retrying={result.waiting} />
         </div>
       )}
+      {linked.length === 0 && Option.exists(loaded, (value) => value.changedApp === true) && (
+        <p className="text-pretty px-3.5 py-2.5 text-[13px] text-muted-foreground">
+          This app was changed in your organization, so Executor doesn't link your access to it by
+          itself. Connect a new account if you want this version to use your access.
+        </p>
+      )}
       {choices.length > 0 &&
         (plain ? (
           <RadioGroup.Root
@@ -882,27 +899,43 @@ function ChoiceRow<E>({
           onCheckedChange={(checked) => void change(checked === true)}
         />
       )}
-      <label htmlFor={id} className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5">
+      <label htmlFor={id} className={cn(nameClass, "flex cursor-pointer items-center gap-2.5")}>
         <AccountAvatar info={account.health?.info} className="size-5" />
         <span className="min-w-0 flex-1 break-words">{name}</span>
       </label>
       {pending && <Spinner className="size-3.5 text-muted-foreground" />}
-      <AccountStatus
-        app={app}
-        account={account}
-        requirement={requirement}
-        reconnect={data.reconnectAction?.(account, slot, requirement)}
-      />
-      {linked && !pending && (
-        <OpenBrowser url={data.browserUrl} account={account} requirement={requirement} />
-      )}
+      <div className={statusClass}>
+        <AccountStatus
+          app={app}
+          account={account}
+          requirement={requirement}
+          reconnect={data.reconnectAction?.(account, slot, requirement)}
+        />
+        {linked && !pending && (
+          <OpenBrowser url={data.browserUrl} account={account} requirement={requirement} />
+        )}
+      </div>
       {data.accountMenu?.(account, slot, requirement, linked)}
+      <RefusedSignIn account={account} requirement={requirement} />
       {error && (
         <div className="basis-full text-xs">
           <Failure cause={error} />
         </div>
       )}
     </li>
+  );
+}
+
+function RefusedSignIn({
+  account,
+  requirement,
+}: {
+  readonly account: AccountSummary;
+  readonly requirement: AccountRequirement;
+}) {
+  const note = account.provider === requirement.provider ? refusedSignInNote(account) : undefined;
+  return note === undefined ? null : (
+    <p className="basis-full text-xs text-muted-foreground">{note}</p>
   );
 }
 

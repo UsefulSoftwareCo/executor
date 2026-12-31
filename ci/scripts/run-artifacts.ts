@@ -109,6 +109,7 @@ const one = async (artifact: RunArtifact) => {
     execFileSync("unzip", ["-q", "-o", zip, "-d", target], { stdio: "inherit" });
     writeFileSync(marker, String(artifact.id));
   } catch (error) {
+    rmSync(target, { recursive: true, force: true });
     failed.push({
       name: artifact.name,
       problem: `${artifact.name}: unzip failed: ${String(error)}`,

@@ -1,0 +1,12 @@
+diff --git a/packages/app-management/src/implementation/catalog-follow.ts b/packages/app-management/src/implementation/catalog-follow.ts
+--- a/packages/app-management/src/implementation/catalog-follow.ts
++++ b/packages/app-management/src/implementation/catalog-follow.ts
+@@ -204,7 +204,7 @@ export const followCatalogRelease = <E = never, R = never>(
+     if (app.repository === null) return "source-differs" as const;
+     const runningSource = newestSource(host, target).pipe(
+       Effect.flatMap(({ newest, digest: saved }) =>
+-        saved === digest ? Effect.succeed(newest.commit) : Effect.fail(new CatalogSourceDiffers()),
++        saved === undefined ? Effect.fail(new CatalogSourceDiffers()) : Effect.succeed(newest.commit),
+       ),
+     );
+     yield* runningSource;

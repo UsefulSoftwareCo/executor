@@ -1,4 +1,5 @@
 /** Evaluated app declarations and tool listings are metadata, served stale-while-revalidate. */
+import type { PageRoom } from "./tools.ts";
 import type { Effect } from "effect";
 import type { Handoff } from "../implementation/handoff.ts";
 
@@ -65,7 +66,51 @@ export interface ToolListingPolicy {
   readonly maxStaleMillis: number;
   readonly loadMillis: number;
   readonly slowFailureMillis: number;
+  /** Bounds the memory listings take in this process or isolate. Omitted, none waits. */
+  readonly room?: ListingRoomPolicy;
 }
+/**
+ * How much memory, in bytes, the listings being read, evaluated and written may take together. A
+ * listing's size is known before its text is unpacked, so it waits for room before it takes any.
+ * Ordinary and large listings have room of their own, so an ordinary one never waits for a large
+ * one. A listing larger than the room for it is admitted once nothing else is in it.
+ */
+export interface ListingRoomPolicy {
+  /** A listing that takes no more than this never waits and is not counted. */
+  readonly freeBytes: number;
+  readonly ordinary: {
+    /** The most one listing takes to be an ordinary one. */
+    readonly eachBytes: number;
+    readonly bytes: number;
+  };
+  readonly largeBytes: number;
+  /** How long a reader waits for room before it fails with `ToolListingBusy`. */
+  readonly waitMillis: number;
+  /**
+   * A request that holds room shows every second that it still runs. Some hosts stop a request whose
+   * client left without running its finalizers, so after this long without a sign its room is free.
+   */
+  readonly goneMillis: number;
+  /**
+   * Background refreshes that run at once, of listings larger than `freeBytes`. Past this none
+   * starts, and a later read of the same listing starts it.
+   */
+  readonly refreshes: number;
+}
+const mebibyte = 1024 * 1024;
+export const isolateListingRoom: ListingRoomPolicy = {
+  freeBytes: 3 * mebibyte,
+  ordinary: { eachBytes: 8 * mebibyte, bytes: 24 * mebibyte },
+  largeBytes: 32 * mebibyte,
+  waitMillis: 30_000,
+  goneMillis: 5_000,
+  refreshes: 4,
+};
+/**
+ * How long a tool call waits for room for a saved listing. The call only looks one tool up in it,
+ * so after this it asks the app about that tool instead.
+ */
+export const listingRoomCallWaitMillis = 1_000;
 export const defaultToolListingPolicy: ToolListingPolicy = {
   freshMillis: 30_000,
   renewMillis: 24 * 60 * 60_000,
@@ -175,11 +220,37 @@ export interface PendingLoad {
   readonly unwatched: Handoff<void>;
   /** Settles with what the evaluation left for its readers, however it ended. */
   readonly done: Handoff<unknown>;
+  readonly room?: LoadRoom;
+}
+
+/** The room of one listing in memory, evaluated or read from its saved copy. */
+export interface LoadRoom {
+  /** Waiters other than background work. While there is none, the evaluation waits behind readers. */
+  readers: number;
+  /** Whether its answer waits for room now, and how long it has waited. Neither is the app's time. */
+  waiting: boolean;
+  waited: number;
+  readonly hold: RoomHold;
+  /**
+   * Keep the hold for one more user of the listing, until the returned effect runs. It ends with
+   * its last user, so everyone who uses the same listing does so within it. Once it ended, there is
+   * nothing to share.
+   */
+  readonly share: () => Effect.Effect<void> | undefined;
 }
 
 export interface SharedLoad {
   readonly started: number;
   readonly done: Handoff<{ readonly value: unknown } | "failed" | undefined>;
+}
+
+/**
+ * Work that others wait for. Whoever does it shows every second that it still runs, because some
+ * hosts stop a request without running its finalizers. `done` settles with whether it succeeded.
+ */
+export interface LiveWork {
+  readonly done: Handoff<boolean>;
+  seen: number;
 }
 
 /**
@@ -206,6 +277,13 @@ export interface DeclarationCache {
    * Settles with the value, `failed` when the evaluation failed, or undefined when it was stopped.
    */
   readonly sharedLoads: Map<string, SharedLoad>;
+  /**
+   * Writes of a listing's search rows running now, by listing and evaluation. Whoever needs the
+   * same rows waits for that write instead of preparing them again.
+   */
+  readonly indexing: Map<string, LiveWork>;
+  /** When the rows of a listing's evaluation were last written here, by the same key. */
+  readonly indexed: Map<string, number>;
   /** The evaluation of a key that is running now, if any. */
   readonly pending: (key: string) => PendingLoad | undefined;
   readonly begin: (key: string, load: PendingLoad) => void;
@@ -234,6 +312,39 @@ export interface DeclarationCache {
    */
   readonly renewing: () => boolean;
   readonly renewed: () => void;
+  readonly room: ListingRoom;
+}
+
+/** The room of `ListingRoomPolicy`, shared by every request of the process or isolate. */
+export interface ListingRoom {
+  /**
+   * Wait for room, first come first served and at most `waitMillis`, and return whether it came. `hold` gets it in the step that
+   * grants it, so an interrupted wait never leaves any behind. While `yields` holds, nobody waits
+   * for this work, so readers go first.
+   */
+  readonly take: (input: {
+    readonly policy: ListingRoomPolicy;
+    readonly bytes: number;
+    readonly waitMillis: number;
+    readonly yields: () => boolean;
+    readonly hold: RoomHold;
+  }) => Effect.Effect<boolean>;
+  /** Take room at once for a page that is being sent. The listing it came from had more. */
+  readonly page: (policy: ListingRoomPolicy, bytes: number) => Effect.Effect<PageRoom>;
+  /**
+   * Count one more background refresh of a listing larger than `freeBytes`, until the returned
+   * effect runs, or return undefined when `refreshes` run already.
+   */
+  readonly refreshing: (policy: ListingRoomPolicy, now: number) => Effect.Effect<void> | undefined;
+}
+export interface HeldRoom {
+  bytes: number;
+  seen: number;
+}
+export interface RoomHold {
+  /** Run `end` when this hold ends, or return false because it already has. */
+  readonly keep: (end: Effect.Effect<void>) => boolean;
+  readonly release: Effect.Effect<void>;
 }
 
 /**
@@ -265,6 +376,13 @@ export interface DurableEntry {
   readonly json: string;
 }
 
+/** A result to keep. Its JSON text can come in pieces, so that a large one never exists whole. */
+export interface DurableWrite {
+  readonly at: number;
+  readonly json: string | (() => Iterable<string>);
+  readonly until: number;
+}
+
 /**
  * Evaluated results kept where every process or isolate of a host reads them, under the same keys
  * as `DeclarationCache`. Values can include text derived from credentials, so a host keeps them
@@ -281,11 +399,7 @@ export interface DurableDeclarations {
    * then are outdated. Undefined when it never changed or the store could not say.
    */
   readonly changed: (app: string) => Effect.Effect<number | undefined>;
-  readonly set: (
-    app: string,
-    key: string,
-    entry: DurableEntry & { readonly until: number },
-  ) => Effect.Effect<void>;
+  readonly set: (app: string, key: string, entry: DurableWrite) => Effect.Effect<void>;
 }
 
 /**

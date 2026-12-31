@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An app's own work starts only after a yes."
+}

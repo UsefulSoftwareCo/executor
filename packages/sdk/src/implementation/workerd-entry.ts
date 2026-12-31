@@ -34,7 +34,12 @@ import {
 import { EvaluatedCommandJson, EvaluatedReplyJson } from "@executor-js/app-data/evaluated";
 import { makeAppRunner } from "./app-runner.ts";
 import { runnerReply } from "./remote-app-runner.ts";
-import { credentialFetch, credentialKey } from "./credential-handles.ts";
+import {
+  appEgressSend,
+  credentialFetch,
+  credentialKey,
+  type AppEgress,
+} from "./credential-handles.ts";
 import {
   managedBrowserSecretHeader,
   managedBrowserSettings,
@@ -61,6 +66,11 @@ import {
 } from "../contracts/workerd-host.ts";
 import { LoadedWorkerBuild } from "../contracts/worker-build.ts";
 import { HostApiCheck } from "../contracts/host-api.ts";
+import {
+  localCommandAppHeader,
+  localCommandRefusedHeader,
+  localCommandsOrigin,
+} from "../contracts/local-commands.ts";
 import {
   describeBuildCause,
   RuntimeAppsDependencyMissing,
@@ -117,12 +127,14 @@ interface Environment {
   readonly AUTH: string;
   readonly CREDENTIAL_SECRET: string;
   readonly APPS_PRIVATE_FETCH: boolean;
+  readonly APPS_PRIVATE_ORIGINS: ReadonlyArray<string>;
   readonly PUBLIC_FETCH: HttpService;
   readonly SELF_ORIGIN: string;
   readonly SELF?: HttpService;
   readonly MANAGED_BROWSER?: ManagedBrowser | null;
   readonly MANAGED_BROWSER_URL?: string;
   readonly MANAGED_BROWSER_SECRET?: string;
+  readonly LOCAL_COMMANDS?: HttpService;
   readonly NPM_REGISTRY: string;
   readonly APPS_FRAMEWORK: string;
   readonly LOADER: WorkerLoader;
@@ -182,7 +194,8 @@ type OutboundProps = typeof OutboundProps.Type;
 const credentials = (env: Environment) => credentialKey(env.CREDENTIAL_SECRET);
 export class AppOutbound extends WorkerEntrypoint<Environment> {
   async fetch(request: Request): Promise<Response> {
-    const self = this.env.SELF === undefined ? undefined : parseUrl(this.env.SELF_ORIGIN)?.origin;
+    const selfService = this.env.SELF;
+    const self = selfService === undefined ? undefined : parseUrl(this.env.SELF_ORIGIN)?.origin;
     const props = Schema.decodeUnknownSync(OutboundProps)(this.ctx.props);
     const browser =
       this.env.MANAGED_BROWSER ??
@@ -193,22 +206,38 @@ export class AppOutbound extends WorkerEntrypoint<Environment> {
           { allowLoopbackHttp: true },
         ),
       );
+    const egress: AppEgress = {
+      refusePrivateAddresses: !this.env.APPS_PRIVATE_FETCH,
+      selfOrigin: self,
+      privateOrigins: this.env.APPS_PRIVATE_ORIGINS,
+    };
+    const commands = this.env.LOCAL_COMMANDS;
+    const send = appEgressSend(egress, {
+      self: selfService === undefined ? undefined : (request) => selfService.fetch(request),
+      anyAddress: (request) => fetch(request),
+      publicOnly: (request) => this.env.PUBLIC_FETCH.fetch(request),
+    });
     return credentialFetch(request, {
       app: props.app,
       ...(props.hostApi === undefined ? {} : { hostApi: props.hostApi }),
       key: await Effect.runPromise(credentials(this.env)),
-      egress: { refusePrivateAddresses: !this.env.APPS_PRIVATE_FETCH, selfOrigin: self },
+      egress,
       ...(browser ? { browser } : {}),
-      send: (request) => {
+      send: (sent) => {
         if (
           browser &&
-          request.url === browser.url &&
-          request.headers.get(managedBrowserSecretHeader) === browser.secret
+          sent.url === browser.url &&
+          sent.headers.get(managedBrowserSecretHeader) === browser.secret
         )
-          return fetch(request);
-        if (this.env.SELF !== undefined && new URL(request.url).origin === self)
-          return this.env.SELF.fetch(request);
-        return this.env.APPS_PRIVATE_FETCH ? fetch(request) : this.env.PUBLIC_FETCH.fetch(request);
+          return fetch(sent);
+        if (commands === undefined || new URL(sent.url).origin !== localCommandsOrigin)
+          return send(sent);
+        const asked = new Request(new Request(request.url, sent), { redirect: "manual" });
+        asked.headers.delete(localCommandRefusedHeader);
+        if (new URL(sent.url).href !== new URL(request.url).href)
+          asked.headers.set(localCommandRefusedHeader, "secret-in-address");
+        asked.headers.set(localCommandAppHeader, props.app);
+        return commands.fetch(asked);
       },
     });
   }

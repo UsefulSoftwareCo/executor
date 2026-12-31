@@ -53,14 +53,22 @@ How the check works:
 - Beta images compare against newer betas and newer stable releases; stable images compare against stable releases only.
 - Disable the check completely with `EXECUTOR_NO_UPDATE_CHECK=1`.
 
+### The first start of a large database
+
+Self-host cleans up its database five minutes after it starts, and then daily, so that the space of deleted activity is used again. The first clean-up after you upgrade from a version without it has more to do. On a very large database it pauses the server several times over a few minutes. Each pause usually lasts seconds, and longer on a slow or busy disk. No request is answered during a pause, `/health` included. The database file keeps its size, and the freed space is used again.
+
+Before you upgrade a large database, let your health check or supervisor wait at least two minutes for an answer before it restarts the server. The image's own health check already allows for the pauses. In Kubernetes, give the liveness probe `periodSeconds: 30`, `timeoutSeconds: 30` and `failureThreshold: 5`. Five failures in a row then take at least two minutes, even when each probe fails at once, and one answer between two pauses starts the count again.
+
+If the server is restarted during the clean-up, no data is lost. It tries again a day later. After two interrupted attempts it leaves that table alone until the next version and logs a warning that names the table. Everything keeps working, but the database keeps growing.
+
 ### Upgrade the Docker container
 
-In the block below, replace `2.0.0-beta.79` on the `TARGET_VERSION=` line with the tag shown in **How to update**. The example uses the loopback quick start's container and volume names. Adapt it to use your existing data volume and preserve your original environment and mounts, including any separate telemetry volume.
+In the block below, replace `beta` on the `TARGET_VERSION=` line with the tag shown in **How to update**. If you leave it, you get the newest beta. The example uses the loopback quick start's container and volume names. Adapt it to use your existing data volume and preserve your original environment and mounts, including any separate telemetry volume.
 
 ```bash
 (
   set -euo pipefail
-  TARGET_VERSION="2.0.0-beta.79"
+  TARGET_VERSION="beta"
   TARGET_IMAGE="ghcr.io/usefulsoftwareco/executor-selfhost:${TARGET_VERSION}"
 
   docker volume inspect executor-v2-data > /dev/null
@@ -89,6 +97,8 @@ If the backup or pull fails, fix the failure before recreating the container. Th
 
 You'll know it worked when `docker logs -f executor-v2` prints `Executor is ready at ...` and `curl -sf http://127.0.0.1:4400/health` returns `{"status":"ok"}`.
 
+An older version can refuse data that a newer one has opened: the server then doesn't become ready, and its log says `Executor product storage could not open`. To go back, restore the backup from before the update and start the older version on that.
+
 To test or restore a backup, enter the archive path printed above. Docker assigns a new volume name on each run:
 
 ```bash
@@ -105,18 +115,55 @@ To test or restore a backup, enter the archive path printed above. Docker assign
 
 Mount the printed volume at `/app/data` on a container with your original environment overrides. Keep access private while you verify the restore. Check that `/health` returns `{"status":"ok"}` and an existing account can sign in.
 
+## Update from an older beta
+
+A server last run on `2.0.0-beta.17` or earlier can't update straight to the current version: its linked accounts, profiles and saved sign-in clients would be lost. The current version then doesn't start and changes nothing in your data. Its log says `Executor did not start, and it changed nothing in your data`, and the browser shows `This server needs one extra update step`. Run `2.0.0-beta.85` on the same volume once:
+
+1. **Back up, then start `2.0.0-beta.85`.** Follow [Upgrade the Docker container](#upgrade-the-docker-container) with `2.0.0-beta.85` as the target version. It makes a backup first. The full image address, for x64 and ARM64, is `ghcr.io/usefulsoftwareco/executor-selfhost:2.0.0-beta.85`. If you build from source, back up the volume yourself and check out the tag `executor@2.0.0-beta.85`. If you set `EXECUTOR_DATA_STEPS`, leave it out for this start.
+2. **Wait until it is done.** This command waits and prints a line when it is, usually within a minute of the start. A server with many apps takes longer:
+
+   ```bash
+   until docker logs executor-v2 2>&1 | grep '12_store_agent_grant_modes' | grep complete; do sleep 5; done
+   ```
+
+   The line is logged only once. If you had already run `2.0.0-beta.85` to the end in an earlier container, press `Ctrl+C` and go on: the current version checks by itself that everything is done.
+
+3. **Update again right away**, to the version you wanted. `2.0.0-beta.85` is an old version without later fixes. If you update too early, the server stops with the same message and still changes nothing: go back to step 1.
+
+Your apps, accounts and API keys keep working, and accounts that sign in with OAuth don't need to be connected again. An app you used with more than one profile becomes one app for each profile, such as **Notes** and **Notes (Work)**.
+
+If the server last ran `2.0.0-beta.8` or earlier, repair two things by hand afterwards:
+
+- **The built-in Executor app** can be too old to run. Delete it, add **Executor** again from **Add app**, share it as before, and have each person connect their account to it.
+- **An app split by profile** can ask to be deployed. Open its source and deploy it. If the build names something to change, ask your agent to update the source first.
+
+If you already updated past `2.0.0-beta.86` and the links are gone, this route can't bring them back. Restore a backup from before that update and start from step 1, or link the accounts again.
+
+## Data from Executor 1
+
+This version can't open the data of an Executor 1 server. If you change the image of such a server, or point `EXECUTOR_DATA_DIR` at its volume, the new version doesn't start and changes nothing in the volume. Its log says `Executor did not start, and it changed nothing in your data`, the browser shows `This server found data from Executor 1`, and the health check fails.
+
+- **To go on with Executor 1,** start `ghcr.io/usefulsoftwareco/executor-selfhost:1.6.14` with the volume at `/data`, port `4788` and the settings you had before. Everything is still there.
+- **To try this version beside it,** follow [Self-host with Docker](/docs/run/self-host): use a second container with a new, empty volume at `/app/data`, port `4400`, and no `EXECUTOR_DATA_DIR`. Don't mount the Executor 1 volume there. The new server starts empty; see [Self-host: move from Executor 1](/docs/run/self-host/from-executor-1) for what to set up again.
+
+A server that already has its own data starts even while the Executor 1 volume is still mounted at `/data`. Its log names the volume, and nothing in it is used or changed.
+
+If Executor 1 stops with `EACCES: permission denied` because you started an earlier Executor 2 beta on its volume, give the folder back to Executor 1's user. Replace `executor-data` with your volume's name:
+
+```bash
+docker run --rm -v executor-data:/data alpine sh -c 'chown 65532:65532 /data && chmod 755 /data'
+```
+
 ## Move from a local Executor
 
-A self-hosted server starts empty. Data is not copied automatically from a **Local** Executor or from Executor 1, and both instances keep running independently.
+A self-hosted server starts empty. Data is not copied automatically from a **Local** Executor or from Executor 1, and both instances keep running independently. If you come from an Executor 1 server, follow [Self-host: move from Executor 1](/docs/run/self-host/from-executor-1) instead.
 
-1. **Add your apps again.** Install catalog apps from **Add app** in the self-host dashboard. To deploy custom apps with CLI `2.0.0-beta.79`, sign in for app commands against your self-host origin (and sign in separately with `executor login` if you also use shell tool commands or `executor mcp`):
+1. **Add your apps again.** Install catalog apps from **Add app** in the self-host dashboard. To deploy custom apps with the `executor` command, sign in to your self-host origin:
 
    ```bash
    HOST="https://executor.example.com" # replace with your self-host origin
-   executor apps login --host "$HOST"
-   executor apps list --host "$HOST"
-   # Optional, for shell tool commands and executor mcp:
    executor login --host "$HOST"
+   executor apps list --host "$HOST"
    ```
 
 2. **Connect your accounts again.** Connect each account from its app's page on the new instance.

@@ -23,12 +23,18 @@ Object.assign(globalThis, {
 });
 Object.defineProperty(globalThis, "navigator", { value: window.navigator, configurable: true });
 
-export const [{ AppsPage }, { DashboardProvider }, { DesktopAppActions }, { DesktopDownload }] =
-  await withTsx(() =>
-    Promise.all([
-      import("@executor-js/ui/dashboard/apps"),
-      import("@executor-js/ui/dashboard/context"),
-      import("@executor-js/ui/dashboard/desktop-app"),
-      import("@executor-js/ui/dashboard/desktop-download"),
-    ]),
-  );
+export const [
+  { AppsPage },
+  { DashboardProvider },
+  { DesktopAppActions },
+  { DesktopDownload },
+  { AppDetailLayout },
+] = await withTsx(() =>
+  Promise.all([
+    import("@executor-js/ui/dashboard/apps"),
+    import("@executor-js/ui/dashboard/context"),
+    import("@executor-js/ui/dashboard/desktop-app"),
+    import("@executor-js/ui/dashboard/desktop-download"),
+    import("@executor-js/ui/dashboard/app-detail"),
+  ]),
+);

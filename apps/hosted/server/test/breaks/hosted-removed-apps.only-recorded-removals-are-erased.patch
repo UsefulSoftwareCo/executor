@@ -1,0 +1,22 @@
+diff --git a/apps/hosted/server/src/implementation/removed-apps.ts b/apps/hosted/server/src/implementation/removed-apps.ts
+index 8eaa90dc3f..2b8d1ec5e2 100644
+--- a/apps/hosted/server/src/implementation/removed-apps.ts
++++ b/apps/hosted/server/src/implementation/removed-apps.ts
+@@ -58,7 +58,7 @@ const whileRemoved = (
+ ) =>
+   sql.withTransaction(
+     Effect.gen(function* () {
+-      if (!(yield* lockRemovedApp(sql, app))) return false;
++      yield* lockRemovedApp(sql, app);
+       const present = yield* sql`select 1 from executor_apps where id = ${app}`;
+       if (present.length > 0) return false;
+       yield* work;
+@@ -130,7 +130,7 @@ export const eraseRemovedApps = (
+       yield* Effect.logWarning("Rows of removed apps have waited more than a day to be erased", {
+         apps: overdue,
+       });
+-    const apps = yield* sql`select r.app from hosted_removed_apps r
++    const apps = yield* sql`select r.app from (select distinct app, now() as removed_at from executor_scheduled_runs) r
+       where not exists (select 1 from executor_apps a where a.id = r.app)
+       order by r.removed_at, r.app limit ${appsPerPass}`.pipe(
+       Effect.flatMap(Schema.decodeUnknownEffect(Removed)),

@@ -1,3 +1,4 @@
+import { CRON_PREFIX } from "./job-entities.ts";
 import { redact, redactDeep } from "./secrets.ts";
 import {
   Cause,
@@ -39,7 +40,6 @@ import type {
 export const RUNS_TABLE = "apps_runs";
 /** Stored for a run whose payload the recorder never saw: it cannot be started over. */
 export const UNKNOWN_PAYLOAD = "null";
-export const CRON_PREFIX = "ClusterCron/";
 export const WORKFLOW_PREFIX = "Workflow/";
 export const CLOCK_ENTITY = "Workflow/-/DurableClock";
 export const REPLAYED_ATTRIBUTE = "workflow.replayed";

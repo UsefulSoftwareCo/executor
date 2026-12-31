@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/implementation/workspace-objects.ts b/apps/hosted/cloud/src/implementation/workspace-objects.ts
+--- a/apps/hosted/cloud/src/implementation/workspace-objects.ts
++++ b/apps/hosted/cloud/src/implementation/workspace-objects.ts
+@@ -28,7 +28,7 @@
+           yield* Effect.ignore(Effect.tryPromise(async () => object.readable?.cancel()));
+           return Option.none();
+         }
+-        if (largest === Number.POSITIVE_INFINITY)
++        if (largest === Number.NEGATIVE_INFINITY)
+           yield* admitSource(object.size).pipe(
+             Effect.onError(() =>
+               Effect.ignore(Effect.tryPromise(async () => object.readable?.cancel())),

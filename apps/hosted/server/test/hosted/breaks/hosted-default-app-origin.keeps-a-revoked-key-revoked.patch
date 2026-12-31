@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/executor-app-origin.ts b/apps/hosted/server/src/implementation/executor-app-origin.ts
+index 8642ed96a1..025aba688f 100644
+--- a/apps/hosted/server/src/implementation/executor-app-origin.ts
++++ b/apps/hosted/server/src/implementation/executor-app-origin.ts
+@@ -184,7 +184,7 @@ const refitManagedAccounts = (mode: "report" | "apply") =>
+       join executor_providers held on held.id = a.provider
+       join executor_providers wanted
+         on wanted.id = d.requirements::jsonb -> 'accounts' -> 'service' ->> 'provider'
+-      where a.provider <> wanted.id`;
++      where a.provider = wanted.id`;
+     const rows = yield* mode === "report"
+       ? sql`select id as account, false as moved from (${outgrown}) outgrown`
+       : sql`with outgrown as (${outgrown}), moved as (

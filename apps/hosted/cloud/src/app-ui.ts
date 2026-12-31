@@ -21,6 +21,7 @@ import {
   recordRequestRejections,
   requestTiming,
 } from "@executor-js/telemetry/http";
+import { requestBodyLimits, withRequestBodyLimit } from "@executor-js/utils/request-body";
 import { recordClientNetwork } from "./implementation/client-network.ts";
 import { cloudSentry } from "./implementation/error-reporting.ts";
 import { cloudAnalytics } from "./implementation/product-analytics.ts";
@@ -56,7 +57,9 @@ export const appPagesRuntime = Effect.gen(function* () {
   const appSessions = yield* cloudAppSessions;
   const executor = yield* cloudServingProduct(yield* appDataSupervisors);
   const base = yield* cloudAppUiBase.pipe(Effect.orDie);
-  const appUi = hostedAppUi(appAddresses((yield* cloudHosts.pipe(Effect.orDie)).browser, base));
+  const appUi = hostedAppUi(
+    appAddresses((yield* cloudHosts.pipe(Effect.orDie)).browser, base, { flat: true }),
+  );
   const services = requestServices(Layer.mergeAll(appSessions, executor));
   const byOrganization = HttpRouter.middleware()((handler) =>
     Effect.gen(function* () {
@@ -102,6 +105,7 @@ export const appPagesRuntime = Effect.gen(function* () {
   const namedRequests = yield* namedOrganizationRequests;
   return {
     fetch: handle.pipe(
+      withRequestBodyLimit(requestBodyLimits.appInput),
       Effect.catchIf(
         (error): error is HttpServerError.HttpServerError =>
           HttpServerError.isHttpServerError(error) && error.reason._tag === "RouteNotFound",

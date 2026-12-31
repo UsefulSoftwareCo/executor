@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "GitHub answers most rate limits with 403, so waiting only for 429 stops a release halfway through publishing."
+}

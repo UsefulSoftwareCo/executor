@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/unrun-responses.ts b/packages/apps-host/src/node/unrun-responses.ts
+--- a/packages/apps-host/src/node/unrun-responses.ts
++++ b/packages/apps-host/src/node/unrun-responses.ts
+@@ -69,7 +69,7 @@
+       if (!endsGenerator(readable, match.index)) continue;
+       made ??= match[1];
+       found += 1;
+-      if (found <= placesNamed)
++      if (found <= Infinity)
+         named.push(`${path.slice(-longestPath)} line ${lineOf(text, match.index)}`);
+     }
+   }

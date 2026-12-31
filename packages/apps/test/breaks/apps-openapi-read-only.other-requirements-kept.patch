@@ -1,0 +1,11 @@
+diff --git a/packages/apps/src/implementation/openapi.ts b/packages/apps/src/implementation/openapi.ts
+--- a/packages/apps/src/implementation/openapi.ts
++++ b/packages/apps/src/implementation/openapi.ts
+@@ -113,7 +113,6 @@
+     if (isObject(node.properties))
+       for (const [name, property] of Object.entries(node.properties))
+         if (isReadOnly(property)) names.add(name);
+-        else names.delete(name);
+     return names;
+   };
+   const referencedNames = memoizedByName<ReadonlySet<string>>(new Set(), readOnlyNames);

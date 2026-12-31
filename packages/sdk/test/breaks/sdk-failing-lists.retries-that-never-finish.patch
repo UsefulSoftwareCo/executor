@@ -1,9 +1,9 @@
 --- a/packages/sdk/src/implementation/listings.ts
 +++ b/packages/sdk/src/implementation/listings.ts
-@@ -330,7 +330,6 @@ export const makeListings = (options: {
-           const load = pendingLoad(yield* Clock.currentTimeMillis);
-           cache.begin(id, load);
-           if (yield* background(run(load, "host"))) return;
+@@ -445,7 +445,6 @@
+           if (yield* withParentSpanByIds(background(work))) return;
+           yield* refreshed;
+           yield* leaveRoom;
 -          cache.end(id, load);
            yield* load.done.settle(new Stopped(0));
          }),

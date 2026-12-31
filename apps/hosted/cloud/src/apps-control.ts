@@ -20,7 +20,7 @@ import {
   HttpServerResponse,
 } from "effect/http";
 import { toRequestHttpEffect } from "@executor-js/telemetry/http";
-import { cloudAppUiBase } from "./contracts/app-ui.ts";
+import { cloudAppUiBase, cloudFlatAddresses } from "./contracts/app-ui.ts";
 import { appDataSupervisors } from "./infrastructure/app-data.ts";
 import { cloudAppSessions } from "./infrastructure/app-sessions.ts";
 import { appsControlBindings, appsFormatPath } from "./infrastructure/apps-platform.ts";
@@ -140,7 +140,11 @@ export default AppsControl.make(
   Effect.gen(function* () {
     const appSessions = yield* cloudAppSessions;
     const base = yield* cloudAppUiBase.pipe(Effect.orDie);
-    const addresses = appAddresses((yield* cloudHosts.pipe(Effect.orDie)).browser, base);
+    // external: a Worker gets a setting only if its setup reads it, so a request must not be the first to.
+    const flat = yield* cloudFlatAddresses.pipe(Effect.orDie);
+    const addresses = appAddresses((yield* cloudHosts.pipe(Effect.orDie)).browser, base, {
+      flat: true,
+    });
     const environment = yield* Cloudflare.WorkerEnvironment;
     const accounts = globalThis.__ALCHEMY_RUNTIME__
       ? cloudAccountsPerExecution({
@@ -163,7 +167,11 @@ export default AppsControl.make(
       const context = yield* Effect.context<never>();
       const executor = yield* Effect.flatten(HostedExecutor);
       const sql = yield* Effect.flatten(GroupDatabase);
-      const addressStatusOf = yield* cloudAddressStatus(environment.AppDomainCoordinator, base);
+      const addressStatusOf = yield* cloudAddressStatus(
+        environment.AppDomainCoordinator,
+        base,
+        flat,
+      );
       if (accounts === undefined)
         return yield* Effect.die(
           new Error("AppsControl serves requests only under the Worker runtime, with accounts"),
@@ -240,7 +248,8 @@ export default AppsControl.make(
           exists (select 1 from apps_host_active h where h.app = a.id) as hosted
         from executor_apps a
         join organization o on a.owner = o.id or a.owner = 'organization:' || o.id
-        where ${"slug" in find ? sql`a.slug = ${find.slug}` : sql`a.id = ${find.ids[0]}`} and o.slug = ${target.value.slug}`;
+        where ${"slug" in find ? sql`a.slug = ${find.slug}` : sql`a.id = ${find.ids[0]}`}
+        ${"slug" in target.value ? sql`and o.slug = ${target.value.slug}` : sql``}`;
       const row = rows[0];
       return HttpServerResponse.jsonUnsafe({
         format: row?.hosted === true ? "apps-host" : row?.today === true ? "today" : null,

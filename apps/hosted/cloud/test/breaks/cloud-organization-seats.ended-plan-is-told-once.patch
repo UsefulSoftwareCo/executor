@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/implementation/billing-seats.ts b/apps/hosted/cloud/src/implementation/billing-seats.ts
+--- a/apps/hosted/cloud/src/implementation/billing-seats.ts
++++ b/apps/hosted/cloud/src/implementation/billing-seats.ts
+@@ -48,7 +48,7 @@ export const recordNoPlan = (organization: OrganizationId) =>
+   Effect.gen(function* () {
+     const sql = yield* SqlClient.SqlClient;
+     const ended = yield* sql`update cloud_billing_seats
+-      set synced_count = null, seat_plan = false, checked_at = now()
++      set seat_plan = false, checked_at = now()
+       where organization_id = ${organization} and synced_count is not null
+         and ${organizationPresent(sql, organization)}
+       returning organization_id`;

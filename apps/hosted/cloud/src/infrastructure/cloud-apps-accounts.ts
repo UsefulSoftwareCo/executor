@@ -52,7 +52,7 @@ export const cloudAppsAccounts = (input: CloudAppsAccountsInput) =>
       accountsUrl: rules.appPage(input.dashboardOrigin),
       accountsPages: rules.appPages(input.dashboardOrigin),
       doorbell,
-      hostPolicy: { allowLoopbackHttp: false },
+      hostPolicy: { allowLoopbackHttp: false, privateReach: "none" },
       startConnection: (start) =>
         rules
           .startConnection(
@@ -73,6 +73,7 @@ export const cloudAppsAccounts = (input: CloudAppsAccountsInput) =>
       mayManage: rules.mayManage,
       members: rules.members,
       mayUse: rules.mayUse,
+      mayStart: rules.mayStart,
       departedLinks: rules.departedLinks,
       owners: input.owners,
       connectionToken: (connection, token) =>

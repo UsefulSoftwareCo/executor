@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Counting a suspended owner's sources toward the sweep's limit leaves no room for another owner's retry."
+}

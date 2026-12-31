@@ -16,10 +16,10 @@ Skills are Markdown instructions and reference files that apps ship to teach age
 ### 1. Connect on Local, Cloud, or Self-host
 
 - **Local:** install the Executor 2 CLI and run `executor skills`. With no host configured or remembered, it starts or uses your local Executor.
-- **Cloud:** run `executor login` and approve access to the app you want to read, then run the same `executor skills` commands. (If you deploy an app with `executor apps` in CLI beta.79, also run `executor apps login`.)
-- **Self-host:** run `executor login --host https://executor.example.com` and approve access, then run the same `executor skills` commands. (Use `executor apps login --host https://executor.example.com` for `executor apps` deploys in CLI beta.79.)
+- **Cloud:** run `executor login` and choose **All apps**, or a connection that includes the app you want to read, then run the same `executor skills` commands.
+- **Self-host:** run `executor login --host https://executor.example.com` and choose access the same way, then run the same `executor skills` commands.
 
-Connect your MCP client to the same target with access to that app (see [CLI setup](/docs/run/cli#use-your-tools-from-a-shell) and [Add an MCP client](/docs/mcp-clients); using Executor CLI 2.0.0-beta.79? Use the separate `executor login` and `executor apps login` commands above). Apps that require a linked account may need that account connected before their skills can be read.
+Connect your MCP client to the same target with access to that app (see [CLI setup](/docs/run/cli#use-your-tools-from-a-shell) and [Add an MCP client](/docs/mcp-clients)). Apps that require a linked account may need that account connected before their skills can be read.
 
 ### 2. Create and edit skills in the dashboard
 
@@ -85,7 +85,7 @@ Read [notes](references/deep/notes.md) for escalation rules.
 Escalation notes for shared-guide.
 ```
 
-Create, deploy, and read both `SKILL.md` and the reference file. Run this on Local with no remembered host. On Cloud, run `executor apps login` before creating or deploying the app and `executor login` before reading skills. On Self-host, add `--host https://executor.example.com` to both login commands. The shell commands use `jq`; install it first, or copy the named fields from the JSON output:
+Create, deploy, and read both `SKILL.md` and the reference file. Run this on Local with no remembered host. On Cloud, run `executor login` first. On Self-host, run `executor login --host https://executor.example.com`. On the approval page, choose **All apps** under **Access**: creating, changing and deploying apps needs it. The shell commands use `jq`; install it first, or copy the named fields from the JSON output:
 
 ```bash
 CREATED="$(executor apps create --name "Shared skills" --files ./shared-skills)"
@@ -114,4 +114,4 @@ executor skills --app "$APP_SLUG" --name shared-guide --file references/deep/not
 - [The MCP endpoint](/docs/mcp)
 - [Command line](/docs/run/cli)
 
-Using Executor CLI 2.0.0-beta.79? For app management and Git, run `executor apps login`. For tool commands and MCP, run `executor login`. For Self-host, add `--host <your origin>` to the sign-in command.
+To use the CLI with Cloud, sign in with `executor login`. For Self-host, add `--host <your origin>`. Local needs no sign-in.

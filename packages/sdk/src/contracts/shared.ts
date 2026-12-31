@@ -113,19 +113,41 @@ export class NotImplemented extends Schema.TaggedError<NotImplemented>()(
 export const StorageError = UserFacingError.define({
   tag: "StorageError",
   status: 500,
-  fields: { mayHaveWritten: MayHaveWritten },
-  recorded: () => "Executor could not read or write its saved data.",
-  presentation: callPresentation(() => ({
-    title: "Executor storage unavailable",
-    description: "Executor could not read or write its saved data.",
-    recovery: {
-      action:
-        "Try again. If this continues, copy the fix prompt into your agent to check Executor’s storage.",
-      instructions:
-        "Check Executor’s storage availability and safe diagnostics for the failed operation. Restore the failing storage dependency or identify the required instance action. Do not change the integration’s authentication to work around an Executor storage failure. Do not delete stored data.",
-    },
-    retryable: true,
-  })),
+  fields: { mayHaveWritten: MayHaveWritten, sourceBusy: Schema.optional(Schema.Literal(true)) },
+  recorded: ({ sourceBusy }) =>
+    sourceBusy
+      ? "The server is busy preparing another large response."
+      : "Executor could not read or write its saved data.",
+  presentation: callPresentation(
+    ({
+      sourceBusy,
+    }: {
+      readonly sourceBusy?: true | undefined;
+      readonly mayHaveWritten?: true | undefined;
+    }) =>
+      sourceBusy
+        ? {
+            title: "App source is busy",
+            description: "The server is busy preparing another large response.",
+            recovery: {
+              action: "Wait a few seconds, then check the current app source before trying again.",
+              instructions:
+                "Wait for the other response to finish. No storage settings need to change.",
+            },
+            retryable: true,
+          }
+        : {
+            title: "Executor storage unavailable",
+            description: "Executor could not read or write its saved data.",
+            recovery: {
+              action:
+                "Try again. If this continues, copy the fix prompt into your agent to check Executor’s storage.",
+              instructions:
+                "Check Executor’s storage availability and safe diagnostics for the failed operation. Restore the failing storage dependency or identify the required instance action. Do not change the integration’s authentication to work around an Executor storage failure. Do not delete stored data.",
+            },
+            retryable: true,
+          },
+  ),
 });
 /** Parsed StorageError failure. */
 export type StorageError = typeof StorageError.Type;

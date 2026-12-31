@@ -7,6 +7,7 @@ import type { AppLinkProps, Inventory } from "@executor-js/ui/contracts/dashboar
 import {
   desktopDownloadTargets,
   desktopReleaseSource,
+  fetchDesktopRelease,
 } from "@executor-js/ui/contracts/desktop-download";
 import { Effect, Schema } from "effect";
 import { Atom, AsyncResult } from "effect/reactivity";
@@ -139,18 +140,22 @@ tests(declarations, {
       Effect.gen(function* () {
         const { render, container } = yield* page;
         const source = desktopReleaseSource("2");
-        sessionStorage.setItem(
-          `executor-desktop-release:${source.releasesApi}:${source.tagPrefix}:${source.stableOnly}`,
-          JSON.stringify({
-            tag: "executor@2.0.0",
-            prerelease: false,
-            publishedAt: "2026-01-01",
-            assets: desktopDownloadTargets.map(({ asset, os }) => ({
-              name: "Executor" + asset,
-              url: `https://example.org/${os}`,
-            })),
-          }),
+        const tag = "executor@2.0.0";
+        const assets = desktopDownloadTargets.map(({ asset, os }) => ({
+          name: "Executor" + asset,
+          browser_download_url: `https://example.org/${os}`,
+        }));
+        const { fetch } = globalThis;
+        globalThis.fetch = async (url) =>
+          Response.json(
+            String(url).includes("/git/matching-refs/")
+              ? [{ ref: `refs/tags/${tag}` }]
+              : { tag_name: tag, draft: false, assets },
+          );
+        const saved = yield* Effect.promise(() => fetchDesktopRelease(source)).pipe(
+          Effect.ensuring(Effect.sync(() => Object.assign(globalThis, { fetch }))),
         );
+        expect(saved?.tag).toBe(tag);
         for (const platform of ["Macintosh", "Windows"]) {
           Object.defineProperty(navigator, "userAgent", {
             value: `Mozilla/5.0 (${platform})`,

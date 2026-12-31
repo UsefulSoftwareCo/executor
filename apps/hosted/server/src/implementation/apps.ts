@@ -1,5 +1,6 @@
 import { sourceDisplay, sourceDisplayFile } from "@executor-js/app-management/source-display";
-import { newFormatDeployFacts, shownApp } from "@executor-js/sdk/core";
+import { SourceDisplayFile } from "@executor-js/app-management/contracts/source-display";
+import { newFormatDeployFacts, shownApp, Version, sourceResponse } from "@executor-js/sdk/core";
 import { requireAppAccess } from "./resource-policy.ts";
 import { CatalogImportFailed, deployedCopy, type CustomAppInput } from "@executor-js/catalog";
 import {
@@ -137,6 +138,8 @@ export const removeApp = (owner: OwnerId, input: { readonly app: AppId }) =>
     return yield* executor.apps.remove({ ...input, owner });
   });
 
+const sendVersion = sourceResponse(Version);
+const sendFile = sourceResponse(SourceDisplayFile);
 const versionDisplayFile = (
   params: { readonly app: AppId; readonly version: VersionId },
   path: SourceFilePath,
@@ -144,6 +147,7 @@ const versionDisplayFile = (
   Effect.flatMap(appManagerOwner(params.app), (owner) =>
     appSource(owner, params.app, params.version).pipe(
       Effect.flatMap((source) => sourceDisplayFile(source.files, path)),
+      Effect.flatMap(sendFile),
     ),
   );
 export const hostedAppHandlers = HttpApiBuilder.group(HostedApi, "apps", (handlers) =>
@@ -166,7 +170,7 @@ export const hostedAppHandlers = HttpApiBuilder.group(HostedApi, "apps", (handle
     )
     .handle("source", ({ params, query }) =>
       Effect.flatMap(appManagerOwner(params.app), (owner) =>
-        appSource(owner, params.app, query.version),
+        appSource(owner, params.app, query.version).pipe(Effect.flatMap(sendVersion)),
       ),
     )
     .handle("sourceDisplay", ({ params, query }) =>

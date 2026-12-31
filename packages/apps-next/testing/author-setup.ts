@@ -38,13 +38,13 @@ tsconfig.include = [
   "samples/**/*.ts",
   "samples/**/*.tsx",
   "template/**/*.ts",
+  "template/**/*.tsx",
 ];
 tsconfig.compilerOptions = {
   ...tsconfig.compilerOptions,
   jsx: "react-jsx",
   lib: ["ES2023", "DOM", "DOM.Iterable"],
 };
-tsconfig.exclude = ["template/ui/**"];
 writeFileSync(path.join(project, "tsconfig.json"), JSON.stringify(tsconfig, null, 2));
 writeFileSync(
   path.join(project, "tsconfig.skill.json"),
@@ -52,7 +52,7 @@ writeFileSync(
     {
       compilerOptions: JSON.parse(readFileSync(path.join(pkg, "template", "tsconfig.json"), "utf8"))
         .compilerOptions,
-      include: ["samples/**/*.ts"],
+      include: ["samples/**/*.ts", "template/**/*.ts", "template/**/*.tsx"],
     },
     null,
     2,

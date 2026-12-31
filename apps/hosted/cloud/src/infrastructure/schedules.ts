@@ -22,7 +22,13 @@ import * as Cloudflare from "alchemy/Cloudflare";
 import { RuntimeContext } from "alchemy";
 import { makeExecutionMemo } from "alchemy/Runtime/ExecutionMemo";
 import { Clock, Duration, Effect, Exit, Layer, Semaphore } from "effect";
-import { HostedExecutor, ScheduledAuthority, ScheduleWakeup } from "@executor-js/hosted-server";
+import {
+  HostedExecutor,
+  OrganizationTombstones,
+  ScheduledAuthority,
+  ScheduleWakeup,
+  suspendedOwners,
+} from "@executor-js/hosted-server";
 import { defaultScheduleWorkerOptions } from "@executor-js/sdk/scheduling";
 import { cloudProduct } from "./product.ts";
 import { lookupColo } from "./colo.ts";
@@ -236,7 +242,10 @@ const makePlacedScheduleCoordinator = Effect.gen(function* () {
               { concurrency: "unbounded", discard: true },
             );
             yield* dispatch.run(
-              executor[WebhookSourceHost].tick(defaultScheduleWorkerOptions.concurrency),
+              executor[WebhookSourceHost].tick(
+                defaultScheduleWorkerOptions.concurrency,
+                suspendedOwners(yield* OrganizationTombstones),
+              ),
               executor.scheduler.tick({
                 runner: cloudRunner,
                 maxCandidates: cloudScheduleConcurrency,
@@ -461,6 +470,7 @@ export const cloudSchedules = Effect.gen(function* () {
           executor.scheduler.run({
             runner: cloudRunner,
             authorize,
+            suspended: suspendedOwners(yield* OrganizationTombstones),
             lease: cloudRunLease,
             maxRunning: cloudScheduleConcurrency,
             work,

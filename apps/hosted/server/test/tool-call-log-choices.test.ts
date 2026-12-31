@@ -90,7 +90,10 @@ tests(declarations, {
 
         const scope = { organization: "here", since };
         const visible = rows.filter((row) => row.organization === "here" && row.at >= start);
-        expect(named(yield* memberChoices(sql, scope))).toEqual(latest(visible, (row) => row.user));
+        for (const smallLog of [false, true])
+          expect(named(yield* memberChoices(sql, scope, smallLog))).toEqual(
+            latest(visible, (row) => row.user),
+          );
         expect(named(yield* appChoices(sql, scope))).toEqual(latest(visible, (row) => row.app));
         expect(named(yield* agentChoices(sql, scope, null))).toEqual(
           latest(visible, (row) => row.source),

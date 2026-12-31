@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Deleting the record must not read the whole log."
+}

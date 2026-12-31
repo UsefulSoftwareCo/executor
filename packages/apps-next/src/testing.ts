@@ -58,6 +58,7 @@ import {
 import * as Access from "./Access.ts";
 import { isPublic } from "./Access.ts";
 import * as Accounts from "./Accounts.ts";
+import { answeredWithResponse } from "./internal/route-answer.ts";
 import * as CatalogStore from "./internal/catalog-store.ts";
 import * as Events from "./internal/events.ts";
 import * as Settings from "./Settings.ts";
@@ -65,6 +66,7 @@ import * as Files from "./internal/files.ts";
 import { setSourceFiles } from "./internal/source-files.ts";
 import { servedSourceFile } from "./internal/source-rule.ts";
 import { Host } from "./internal/host.ts";
+import { CRON_PREFIX } from "./internal/job-entities.ts";
 import { migrationKey, sqlMigrationByStatement } from "./migrations.ts";
 import { parseEntry, standInCapabilities, type TestCredential } from "./internal/stand-in-host.ts";
 
@@ -413,8 +415,19 @@ export const make = (
       Layer.provide([sqlLayer, Digest.layerWebCrypto, testClockForEveryFiber]),
       Layer.provide(ConfigProvider.layer(ConfigProvider.fromEnvRecord({}))),
     );
+    const jobs = new Set<string>();
+    const clusterNotingJobs = Layer.effect(
+      Sharding.Sharding,
+      Effect.map(Sharding.Sharding, (upstream): Sharding.Sharding["Service"] => ({
+        ...upstream,
+        registerEntity: (entity, handlers, registerOptions) => {
+          if (entity.type.startsWith(CRON_PREFIX)) jobs.add(entity.type);
+          return upstream.registerEntity(entity, handlers, registerOptions);
+        },
+      })),
+    ).pipe(Layer.provideMerge(cluster));
     const platform = Layer.mergeAll(
-      ClusterWorkflowEngine.layer.pipe(Layer.provideMerge(cluster)),
+      ClusterWorkflowEngine.layer.pipe(Layer.provideMerge(clusterNotingJobs)),
       sqlLayer,
       HttpRouter.layer,
       options.http === undefined
@@ -439,7 +452,7 @@ export const make = (
       HttpRouter.HttpRouter | SqlClient.SqlClient | Sharding.Sharding | HttpClient.HttpClient
     >;
     const handler = HttpEffect.toWebHandlerWith(context)(
-      Context.get(context, HttpRouter.HttpRouter).asHttpEffect() as never,
+      answeredWithResponse(Context.get(context, HttpRouter.HttpRouter).asHttpEffect()) as never,
     ) as (request: Request) => Promise<Response>;
     const sql = Context.get(context, SqlClient.SqlClient);
     const sharding = Context.get(context, Sharding.Sharding);
@@ -473,6 +486,20 @@ export const make = (
     };
 
     const realPause = Effect.promise(() => new Promise<void>((resolve) => setTimeout(resolve, 5)));
+    const jobsWaiting = sql<{
+      job: string;
+    }>`SELECT DISTINCT entity_type AS job FROM cluster_messages WHERE tag = 'run' AND entity_type LIKE ${`${CRON_PREFIX}%`}`.pipe(
+      Effect.map((scheduled) => {
+        const known = new Set(scheduled.map(({ job }) => job));
+        return [...jobs].some((job) => !known.has(job));
+      }),
+    );
+    const firstRunsScheduled = Effect.gen(function* () {
+      for (let round = 0; round < 400 && (yield* jobsWaiting); round++) {
+        yield* sharding.pollStorage;
+        yield* realPause;
+      }
+    }).pipe(Effect.orDie);
     const quiet = Effect.suspend(
       () =>
         sql<{
@@ -487,6 +514,8 @@ export const make = (
         quietRounds = (yield* quiet) ? quietRounds + 1 : 0;
       }
     }).pipe(Effect.orDie);
+
+    yield* firstRunsScheduled;
 
     const refOf = parseEntry;
     const hook = (kind: "linked" | "unlinking", account: string, hookOptions?: HookOptions) =>

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A warning alone lets the update drop the links it warns about."
+}

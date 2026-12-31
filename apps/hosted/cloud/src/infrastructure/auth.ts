@@ -32,6 +32,7 @@ import {
   grantExpiry,
   authEndpointTemplates,
   McpOAuthServer,
+  makeOrganizationRemovals,
   mcpBrowserGrantError,
   mcpConnectionStore,
 } from "@executor-js/hosted-server";
@@ -43,9 +44,16 @@ import { RuntimeContext } from "alchemy";
 import * as Cloudflare from "alchemy/Cloudflare";
 import { Context, Effect, Layer, Option, Redacted, Schema, type Scope } from "effect";
 import { HttpBody, HttpServerRequest, HttpServerResponse } from "effect/http";
+import { SqlClient } from "effect/sql";
 import type { SendAuthEmail } from "../contracts/email.ts";
 import { cloudSecrets } from "./secrets.ts";
 import { recordAuthRefusal } from "../implementation/auth-refusals.ts";
+import {
+  authRequestTooLarge,
+  isBodyTooLarge,
+  requestBodyLimits,
+  toWebWithin,
+} from "@executor-js/utils/request-body";
 import { cloudAuthRateLimit } from "./stage.ts";
 import { AuthDatabase, appSessionsPerCall, boundAuthAdapter } from "./auth-database.ts";
 import { invocationSql } from "./invocation-database.ts";
@@ -55,6 +63,7 @@ import { v1CapturedApiKeys } from "../implementation/v1-captured-api-keys.ts";
 import { cloudV1WorkOSKeys } from "./v1-api-key-settings.ts";
 import { resolveLegacyResource } from "../implementation/v1-legacy-resource.ts";
 import { authAudit } from "../implementation/auth-audit.ts";
+import { sharedWhenReady } from "../implementation/shared-when-ready.ts";
 
 export const cloudAuth = (send: SendAuthEmail) =>
   Effect.gen(function* () {
@@ -93,6 +102,20 @@ export const cloudAuth = (send: SendAuthEmail) =>
       settings,
       ["cf-connecting-ip"],
       send,
+      {
+        removed: (id) =>
+          runCallback(
+            Schema.decodeUnknownEffect(OrganizationId)(id).pipe(
+              Effect.flatMap((organization) =>
+                withSql(
+                  Effect.flatMap(SqlClient.SqlClient, (sql) =>
+                    makeOrganizationRemovals(Effect.succeed(sql)).tombstones(organization),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      },
       {
         memberLimit: (id) =>
           runCallback(
@@ -173,10 +196,10 @@ export const cloudAuth = (send: SendAuthEmail) =>
           backgroundTasks: { handler: database.background },
         },
       });
-    let instance: ReturnType<typeof makeInstance> | undefined;
+    const shared = sharedWhenReady(makeInstance, (instance) => instance.$context);
     let routes: ReturnType<typeof routeTemplates> | undefined;
     const native = secrets.authSecret.pipe(
-      Effect.map((secret) => (instance ??= makeInstance(Redacted.value(secret)))),
+      Effect.flatMap((secret) => Effect.promise(() => shared(Redacted.value(secret)))),
     );
     const bound = Effect.all([native, database.bind]).pipe(Effect.provide(RuntimeContext.phantom));
     const nativeCall = <A>(call: (instance: ReturnType<typeof makeInstance>) => Promise<A>) =>
@@ -243,9 +266,13 @@ export const cloudAuth = (send: SendAuthEmail) =>
                 Effect.flatMap((adapter) => lookupMembership(adapter, principal, organizationId)),
               )
               .pipe(Effect.withSpan("auth.membership")),
-          removeOrganization: (organizationId) =>
+          removeOrganization: (organizationId, deleteRecord) =>
             adapter
-              .pipe(Effect.flatMap((adapter) => deleteOrganizationRecords(adapter, organizationId)))
+              .pipe(
+                Effect.flatMap((adapter) =>
+                  deleteOrganizationRecords(adapter, organizationId, deleteRecord),
+                ),
+              )
               .pipe(Effect.withSpan("auth.removeOrganization")),
           removeUser: (user) =>
             adapter
@@ -327,24 +354,27 @@ export const cloudAuth = (send: SendAuthEmail) =>
       ),
     );
     const requestHandler = Effect.gen(function* () {
-      const request = yield* HttpServerRequest.HttpServerRequest;
-      const web = yield* HttpServerRequest.toWeb(request).pipe(Effect.orDie);
+      const web = yield* toWebWithin(requestBodyLimits.auth).pipe(
+        Effect.map(Option.some),
+        Effect.catch((error) => (isBodyTooLarge(error) ? Effect.succeedNone : Effect.die(error))),
+      );
+      if (Option.isNone(web)) return authRequestTooLarge();
       const [instance, bind] = yield* bound;
       routes ??= routeTemplates(authEndpointTemplates(instance.api));
-      const pathname = new URL(web.url).pathname;
+      const pathname = new URL(web.value.url).pathname;
       yield* routes.record(pathname);
       const context = yield* Effect.context<
         RuntimeContext | HttpServerRequest.HttpServerRequest | Scope.Scope
       >();
       const response = yield* Effect.promise((signal) =>
-        callbacks.run({ context, signal }, () => bind(() => instance.handler(web))),
+        callbacks.run({ context, signal }, () => bind(() => instance.handler(web.value))),
       );
       if (response.body === null) {
-        yield* recordAuthRefusal(response.status, pathname, new Uint8Array(), web.headers);
+        yield* recordAuthRefusal(response.status, pathname, new Uint8Array(), web.value.headers);
         return HttpServerResponse.fromWeb(response);
       }
       const body = new Uint8Array(yield* Effect.promise(() => response.arrayBuffer()));
-      yield* recordAuthRefusal(response.status, pathname, body, web.headers);
+      yield* recordAuthRefusal(response.status, pathname, body, web.value.headers);
       return HttpServerResponse.setBody(
         HttpServerResponse.fromWeb(response),
         HttpBody.uint8Array(body, response.headers.get("content-type") ?? undefined),

@@ -34,13 +34,16 @@ import {
   desktopUpdateScript,
 } from "../../web/src/contracts/desktop-update.ts";
 import { makeOpenBrowserAction } from "./implementation/browser.ts";
-import { startupUrl } from "./implementation/startup.ts";
+import { startupUrl, waitingUrl } from "./implementation/startup.ts";
+import { askAboutCommand } from "./implementation/command-window.ts";
 import { makeConnection, type Connection } from "./implementation/connection.ts";
 import { holdsData } from "./implementation/data-directory.ts";
 import { developmentRuntime, packagedRuntime } from "./implementation/runtime.ts";
 import {
   isRecoveryLink,
+  needsOlderVersion,
   recoveryAction,
+  olderDataGuide,
   recoveryActions,
   recoveryUrl,
 } from "./implementation/recovery.ts";
@@ -148,7 +151,7 @@ interface EarlyPage {
 }
 
 type View =
-  | { readonly kind: "starting" }
+  | { readonly kind: "starting"; readonly waiting?: string }
   | {
       readonly kind: "ready";
       readonly origin: string;
@@ -343,7 +346,7 @@ const desktop = Effect.gen(function* () {
         const viewUrl = () => {
           switch (view.kind) {
             case "starting":
-              return startupUrl;
+              return view.waiting === undefined ? startupUrl : waitingUrl(view.waiting);
             case "recovery":
               return recoveryUrl(view.recovery);
             case "ready": {
@@ -355,6 +358,7 @@ const desktop = Effect.gen(function* () {
         };
         let loads = 0;
         let requested: string | undefined;
+        const resetOffered = () => view.kind !== "recovery" || !needsOlderVersion(view.recovery);
         let dashboardFailures = 0;
         const followDashboard = (
           current: BrowserWindow,
@@ -436,6 +440,7 @@ const desktop = Effect.gen(function* () {
               }),
             );
             view = { kind: "recovery", recovery };
+            rebuildMenu();
             if (window === undefined || window.isDestroyed()) {
               if (accounts.isActive("local") || early !== undefined) createWindow(undefined);
             } else showView();
@@ -454,8 +459,14 @@ const desktop = Effect.gen(function* () {
           onStarting: Effect.sync(() => {
             installedApps.serverGone();
             view = { kind: "starting" };
+            rebuildMenu();
             showView();
           }),
+          onWaiting: (waiting) =>
+            Effect.sync(() => {
+              view = { kind: "starting", waiting };
+              showView();
+            }),
           onStopped: Effect.sync(() => {
             installedApps.serverGone();
             view = { kind: "recovery", recovery: { stage: "stopped" } };
@@ -503,6 +514,7 @@ const desktop = Effect.gen(function* () {
               );
               accounts.showLocal();
             }),
+          onCommand: askAboutCommand,
           onRecovery: showRecovery,
         });
         yield* closing("its background server connection");
@@ -565,6 +577,8 @@ const desktop = Effect.gen(function* () {
             case "start":
             case "restart":
               return run(connection.start);
+            case "guide":
+              return openExternal(olderDataGuide);
             case "logs":
               return showLogs();
             case "reset":
@@ -781,7 +795,7 @@ const desktop = Effect.gen(function* () {
             help: [
               { label: "Show diagnostics folder", click: () => void shell.openPath(diagnostics) },
               { label: "Export diagnostics…", click: () => run(exportDiagnostics) },
-              ...(!localRunning
+              ...(!localRunning || !resetOffered()
                 ? []
                 : [
                     { type: "separator" as const },

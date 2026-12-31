@@ -8,6 +8,8 @@ import type {
   ToolResumeResult,
 } from "@executor-js/sdk/core";
 import {
+  awaitKind,
+  foundKind,
   loggedToolCall as sharedLoggedToolCall,
   loggedToolResume as sharedLoggedToolResume,
   pruneToolCalls,
@@ -18,7 +20,9 @@ import {
   type ToolCallEnding,
   type ToolCallLogStore,
   type ToolCallRow,
+  type ToolKindLookup,
 } from "@executor-js/sdk/tool-call-log";
+import { repeatEvery } from "@executor-js/sdk/scheduling";
 import {
   Cause,
   Clock,
@@ -28,6 +32,7 @@ import {
   type Duration,
   Effect,
   ErrorReporter,
+  Fiber,
   Metric,
   Option,
   Schema,
@@ -44,6 +49,7 @@ import { toolCallRetentionDays } from "@executor-js/sdk/tool-call-log";
 
 const awaitedWriteTimeout = "500 millis";
 const backgroundWriteTimeout = "20 seconds";
+const longestKindWaitMillis = 2_000;
 const maxPrunedRows = 100_000;
 
 export class ToolCallLogTimedOut extends Schema.TaggedError<ToolCallLogTimedOut>()(
@@ -135,11 +141,18 @@ export const reportedToolCallLog =
   (timeout: Duration.Input, what: LogOperation = "write", rows = 1) =>
   <A, E, R>(statement: Effect.Effect<A, E, R>) =>
     reportedToolCallLogWith<A>(timeout, what, rows, () => undefined)(statement);
+const InBackground = Context.Reference<boolean>("hosted/ToolCallLogInBackground", {
+  defaultValue: () => false,
+});
 const detached = <R>(write: Effect.Effect<void, never, R>) =>
   Effect.gen(function* () {
     const work = write.pipe(Effect.provideContext(yield* Effect.context<R>()));
     const background = yield* HostedBackground;
-    if (background === undefined || !(yield* background(work))) yield* work;
+    if (
+      background === undefined ||
+      !(yield* background(work.pipe(Effect.provideService(InBackground, true))))
+    )
+      yield* work;
   });
 
 const awaited =
@@ -181,6 +194,7 @@ export interface QueuedToolCall {
   readonly organization: OrganizationId;
   readonly owner: OwnerId;
   readonly user: string | undefined;
+  readonly lookup?: { readonly kind: ToolKindLookup; readonly until: number } | undefined;
   readonly stored: Deferred.Deferred<ToolCallId | undefined>;
 }
 
@@ -232,6 +246,7 @@ export const drainToolCallLog = <R>(
         const lost = [...writing, ...batch.queued.splice(0)];
         writing = [];
         batch.draining = false;
+        for (const { lookup } of lost) lookup?.kind.interruptUnsafe();
         yield* settle(lost, undefined);
         if (lost.length > 0) yield* reportToolCallLogLoss("write", "interrupted", lost.length);
       }),
@@ -401,10 +416,55 @@ const recoverPartialWrite = (error: unknown) =>
     ? { rows: error.dropped, value: error.written }
     : undefined;
 
+const withFoundKind = (call: QueuedToolCall, lookup: ToolKindLookup): QueuedToolCall => {
+  const kind = foundKind(lookup);
+  return kind === undefined
+    ? call
+    : { ...call, row: { ...call.row, details: { ...call.row.details, kind } } };
+};
+
+const recordKindLater = (id: ToolCallId, lookup: ToolKindLookup) =>
+  Effect.gen(function* () {
+    const background = yield* HostedBackground;
+    const work = Effect.gen(function* () {
+      const kind = yield* awaitKind(lookup);
+      if (kind === undefined) return;
+      const sql = yield* logDatabase;
+      yield* sql`update hosted_tool_calls set kind = ${kind} where id = ${id} and kind is null`;
+    }).pipe(
+      reportedToolCallLog(backgroundWriteTimeout, "write", 0),
+      Effect.asVoid,
+      Effect.provideContext(yield* Effect.context<GroupDatabase>()),
+    );
+    if (background === undefined || !(yield* background(work))) lookup.interruptUnsafe();
+  });
+
 const writeCalls = (calls: ReadonlyArray<QueuedToolCall>) =>
-  insertCalls(calls).pipe(
-    reportedToolCallLogWith(backgroundWriteTimeout, "write", calls.length, recoverPartialWrite),
-  );
+  Effect.gen(function* () {
+    const now = yield* Clock.currentTimeMillis;
+    const waits = yield* InBackground;
+    const named = yield* Effect.forEach(
+      calls,
+      (call) =>
+        Effect.gen(function* () {
+          if (call.lookup === undefined) return call;
+          const { kind, until } = call.lookup;
+          if (waits && until > now)
+            yield* Fiber.await(kind).pipe(Effect.timeoutOption(until - now));
+          return withFoundKind(call, kind);
+        }),
+      { concurrency: "unbounded" },
+    );
+    const written = yield* insertCalls(named).pipe(
+      reportedToolCallLogWith(backgroundWriteTimeout, "write", calls.length, recoverPartialWrite),
+    );
+    for (const { row, lookup } of named)
+      if (lookup !== undefined && row.details.kind === undefined)
+        yield* written?.has(row.id) === true
+          ? recordKindLater(row.id, lookup.kind)
+          : Effect.sync(() => lookup.kind.interruptUnsafe());
+    return written;
+  });
 
 export const dashboardRunReference = (requestId: ApprovalRequestId) =>
   Effect.gen(function* () {
@@ -444,7 +504,7 @@ const updateResumed = (requestId: ApprovalRequestId, ending: ToolCallEnding, sta
     )?.id;
   });
 
-const insertRow = (row: ToolCallRow, wait: boolean) =>
+const insertRow = (row: ToolCallRow, wait: boolean, lookup: ToolKindLookup | undefined) =>
   Effect.gen(function* () {
     const organization = yield* CurrentOrganization;
     const call: QueuedToolCall = {
@@ -452,11 +512,20 @@ const insertRow = (row: ToolCallRow, wait: boolean) =>
       organization: organization.organization,
       owner: organization.owner,
       user: yield* CurrentUserId,
+      lookup:
+        lookup === undefined
+          ? undefined
+          : { kind: lookup, until: (yield* Clock.currentTimeMillis) + longestKindWaitMillis },
       stored: yield* Deferred.make<ToolCallId | undefined>(),
     };
     if (wait) {
       const written = yield* insertCalls([call]).pipe(awaited("write", recoverPartialWrite));
-      return written?.has(row.id) === true ? row.id : undefined;
+      const stored = written?.has(row.id) === true ? row.id : undefined;
+      if (lookup !== undefined)
+        yield* stored === undefined
+          ? Effect.sync(() => lookup.interruptUnsafe())
+          : recordKindLater(stored, lookup);
+      return stored;
     }
     const batch = (yield* CurrentToolCallLogBatch) ?? makeToolCallLogBatch();
     yield* queueToolCall(batch, call, detached, writeCalls);
@@ -511,3 +580,36 @@ export const pruneToolCallLog = Effect.gen(function* () {
     maxRows: maxPrunedRows,
   });
 }).pipe(Effect.withSpan("product.tool_call_log.prune"));
+
+// external: PGlite has no autovacuum. Without planner statistics Postgres expects a few dozen calls
+// in an organization, and reads the whole log to find one page. The conditions are the ones
+// autovacuum uses, and the size on disk, because PGlite forgets the count of changes on a restart.
+// A vacuum counts the rows too (reltuples), so only pg_statistic tells whether there are any yet.
+export const refreshToolCallStatistics = (
+  table: "hosted_tool_calls" | "hosted_tool_call_accounts",
+) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const outdated = yield* sql`select 1 from pg_class c
+      left join pg_stat_user_tables s on s.relid = c.oid
+      where c.oid = to_regclass(${table}) and pg_relation_size(c.oid) > 0
+        and (not exists (select 1 from pg_statistic where starelid = c.oid)
+          or s.n_mod_since_analyze > 50 + 0.1 * c.reltuples
+          or pg_relation_size(c.oid) > 1.2 * c.relpages * current_setting('block_size')::int)`;
+    if (outdated.length > 0) yield* sql`analyze ${sql(table)}`;
+  }).pipe(Effect.withSpan("product.tool_call_log.statistics"));
+
+export const keepToolCallLog = Effect.all(
+  [
+    refreshToolCallStatistics("hosted_tool_calls").pipe(
+      repeatEvery("5 minutes", "Tool call statistics refresh failed", { logCause: true }),
+    ),
+    refreshToolCallStatistics("hosted_tool_call_accounts").pipe(
+      repeatEvery("5 minutes", "Tool call statistics refresh failed", { logCause: true }),
+    ),
+    pruneToolCallLog.pipe(
+      repeatEvery("5 minutes", "Tool call log pruning failed", { logCause: true }),
+    ),
+  ],
+  { concurrency: "unbounded", discard: true },
+);

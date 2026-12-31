@@ -1,6 +1,7 @@
 import { UserFacingError } from "@executor-js/utils/user-facing-error";
 import { ApiError } from "@executor-js/utils/api-error";
 import { RequiredAction } from "./authorization.ts";
+import type { CurrentOrganization } from "./current-organization.ts";
 import { CatalogEntry, CatalogQuery, CatalogUnavailable } from "@executor-js/catalog/contracts";
 import { Context, Effect, Schema } from "effect";
 import type { HttpServerRequest, HttpServerResponse } from "effect/http";
@@ -36,6 +37,8 @@ import {
   Unauthorized,
   RequireBrowserSession,
 } from "./auth.ts";
+
+export { CurrentOrganization } from "./current-organization.ts";
 
 export const OrganizationId = Schema.NonEmptyString.pipe(Schema.brand("OrganizationId"));
 export type OrganizationId = typeof OrganizationId.Type;
@@ -110,10 +113,6 @@ export const OrganizationForbidden = UserFacingError.define({
   },
 });
 export type OrganizationForbidden = typeof OrganizationForbidden.Type;
-export class CurrentOrganization extends Context.Service<
-  CurrentOrganization,
-  CurrentOrganizationAccess
->()("hosted/CurrentOrganization") {}
 export const publishingScope = (slug: string) => `${slug}.${publishingDomain}`;
 export const publishingSlug = (scope: string) =>
   scope.endsWith(`.${publishingDomain}`) ? scope.slice(0, -publishingDomain.length - 1) : undefined;

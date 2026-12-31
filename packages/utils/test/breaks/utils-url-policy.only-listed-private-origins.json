@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a listed origin let out every URL on its host, an app could reach the same private host on any other scheme or port the operator never listed."
+}

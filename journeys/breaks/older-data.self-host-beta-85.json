@@ -1,0 +1,4 @@
+{
+  "fails": "linked",
+  "why": "A data step in the update drops the links between apps and accounts, so the app asks for an account again."
+}

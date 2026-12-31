@@ -43,7 +43,8 @@ in `journeys/src/journeys/rename-app.ts`. Its fields:
   agent answers approvals: `"browser"` or `"native"`), `personIn` (a person in the dashboard beside
   an MCP agent), `client: "oauth"` (an MCP client that signs in with
   OAuth), `catalog`, `provider`, `providerTokens` and `npmRegistry` (stand-ins, see
-  [lab](../lab/README.md#stand-ins)), `limits` (lower execute limits on Local) and `leavesOut`
+  [lab](../lab/README.md#stand-ins)), `olderData` (a Local or self-host instance that starts on the
+  data folder of a published older version, see [older data](../lab/older-data/README.md)), `limits` (lower execute limits on Local) and `leavesOut`
   (below). `journeys/src/implementation/journey-check.ts` says which combinations are allowed.
 
 The **body** is `journey(declaration, (context) => Effect)` in `journeys/test/<file>.journey.ts`.
@@ -80,10 +81,12 @@ Register a new declaration file in `journeys/src/journeys/index.ts`, then run `b
 
 ## Settled, and what to do when a page gives no signal
 
-A dashboard page is **settled** when `<html>` carries `data-hydrated` and `data-settling="0"`
-(`settledSelector` in `lab/src/contracts/journey.ts`). The dashboards count work in flight with
-the marks in `packages/ui/src/implementation/hooks/settle.ts`, released only after React has
-committed what the work changed:
+A dashboard page is **settled** when `<html>` carries `data-hydrated` and `data-settling="0"`, and
+React holds no streamed HTML in a hidden part of the document (`settledSelector` in
+`lab/src/contracts/journey.ts`). React reveals that HTML up to 300 ms late, or drops it when the
+page drew that part first; until then a locator can find a second, hidden copy. The dashboards count
+work in flight with the marks in `packages/ui/src/implementation/hooks/settle.ts`, released only
+after React has committed what the work changed:
 
 - **A query**, every time it waits: before its first answer and while it refetches a value it
   already has (on mount, on focus, by a poll). Every query definition passes through `settles`,

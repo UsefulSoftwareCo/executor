@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Overdue work must not set the alarm while nobody can say whether it may start."
+}

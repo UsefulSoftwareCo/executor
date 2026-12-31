@@ -11,6 +11,7 @@ import {
   addedCountOf,
   needsOwnerReview,
   ownerReviewReasons,
+  ownerReviewRule,
   ownerReviewTopics,
   removedCountOf,
   verdictReason,
@@ -158,7 +159,7 @@ export const renderProofComment = ({ manifest, location, pullRequestHead }: Comm
   lines.push(
     outdated
       ? `### ⏳ Outdated proof for \`${short(commits.head)}\``
-      : `### ${verdictIcon[verdict]} ${verdictWord[verdict]}${needsOwnerReview(manifest) ? " · needs its owner's review" : ""} · ${counts.passed}/${counts.planned} passed`,
+      : `### ${verdictIcon[verdict]} ${verdictWord[verdict]}${needsOwnerReview(manifest) ? " · needs the full-send review" : ""} · ${counts.passed}/${counts.planned} passed`,
   );
   lines.push(
     "",
@@ -196,7 +197,7 @@ export const renderProofComment = ({ manifest, location, pullRequestHead }: Comm
   if (manifest.verdictFrom === "gate" && needsOwnerReview(manifest) && !outdated)
     lines.push(
       "",
-      `This is the gate's verdict. It also needs its owner's review before it is merged, because ${ownerReviewReasons(manifest).join("; and ")}; the verdict alone does not stand for it.`,
+      `This is the gate's verdict. It is not enough on its own, because ${ownerReviewReasons(manifest).join("; and ")}. ${ownerReviewRule}.`,
     );
   if (verdict === "inconclusive" && !outdated)
     lines.push(
@@ -455,7 +456,7 @@ const blockingFailures = (gate: ManifestGate) =>
 
 const gateStatus = (manifest: ProofManifest, gate: ManifestGate) => {
   const review = needsOwnerReview(manifest)
-    ? `; needs its owner's review: ${ownerReviewTopics(manifest).join(", ")}`
+    ? `; needs the full-send review: ${ownerReviewTopics(manifest).join(", ")}`
     : "";
   const failed = blockingFailures(gate);
   return {
@@ -476,7 +477,7 @@ export const proofStatus = (manifest: ProofManifest) => {
     verdict === "pass" && counts.planned === 0
       ? `Passed: no journeyed behavior affected; ${manifest.checks.length} checks passed`
       : verdict === "inconclusive" && reason !== undefined
-        ? "Inconclusive: the change touches proof code; needs its owner's review"
+        ? "Inconclusive: the change touches proof code; needs the full-send review"
         : verdict === "pass"
           ? `Passed: ${counts.passed} of ${counts.planned} proven`
           : verdict === "fail"

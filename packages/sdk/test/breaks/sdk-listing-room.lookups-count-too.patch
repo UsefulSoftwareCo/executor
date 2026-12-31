@@ -1,0 +1,11 @@
+--- a/packages/sdk/src/implementation/listings.ts
++++ b/packages/sdk/src/implementation/listings.ts
+@@ -864,7 +864,7 @@
+             }),
+           ),
+     patient: <A, E, R>(evaluation: Effect.Effect<A, E, R>) =>
+-      room === undefined
++      room !== undefined
+         ? evaluation
+         : Effect.scopedWith((scope) =>
+             Effect.flatMap(held(scope), (hold) =>

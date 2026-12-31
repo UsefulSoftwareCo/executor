@@ -1,0 +1,13 @@
+diff --git a/packages/apps-host/src/node/notice-response.ts b/packages/apps-host/src/node/notice-response.ts
+index 077abd9d20..8a608634f6 100644
+--- a/packages/apps-host/src/node/notice-response.ts
++++ b/packages/apps-host/src/node/notice-response.ts
+@@ -24,7 +24,7 @@ export const orNoticeForPeople = (
+   answer: HttpServerResponse.HttpServerResponse,
+ ) =>
+   Effect.map(HttpServerRequest.HttpServerRequest, (request) =>
+-    request.method === "GET" && isNavigation(request)
++    request.method === "GET"
+       ? noticeResponse(notice, answer.status)
+       : answer,
+   );

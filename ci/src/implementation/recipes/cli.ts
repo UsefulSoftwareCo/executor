@@ -556,6 +556,8 @@ export const cliRecipes: ReadonlyArray<Recipe> = targets.flatMap((target) => [
   archiveRecipe(target),
 ]);
 
+const executor1Files = ["executor-1.mjs", "executor-1-service.mjs", "executor-1.json"] as const;
+
 export const launcherRecipe: Recipe = {
   id: npmLauncher,
   target: "neutral",
@@ -564,7 +566,8 @@ export const launcherRecipe: Recipe = {
   buildsOn: ["linux", "darwin"],
   sources: [
     ...shared,
-    "scripts/releases/npm-launcher.mjs",
+    "apps/cli/launcher/npm-launcher.mjs",
+    ...executor1Files.map((file) => `apps/cli/launcher/${file}`),
     "scripts/releases/README.md",
     "apps/cli/LICENSE",
     "apps/cli/package.json",
@@ -622,7 +625,14 @@ export const writeLauncher = (
           version,
           private: false,
           bin: { executor: "bin.mjs" },
-          files: ["bin.mjs", "bin/executor", "bin/package.json", "README.md", "LICENSE"],
+          files: [
+            "bin.mjs",
+            ...executor1Files,
+            "bin/executor",
+            "bin/package.json",
+            "README.md",
+            "LICENSE",
+          ],
           publishConfig: { access: "public", tag: version.includes("-beta.") ? "beta" : "latest" },
           runtimes,
         },
@@ -631,10 +641,12 @@ export const writeLauncher = (
       ),
     );
     yield* fs.copyFile(
-      path.join(root, "scripts/releases/npm-launcher.mjs"),
+      path.join(root, "apps/cli/launcher/npm-launcher.mjs"),
       path.join(directory, "bin.mjs"),
     );
     yield* fs.chmod(path.join(directory, "bin.mjs"), 0o755);
+    for (const file of executor1Files)
+      yield* fs.copyFile(path.join(root, "apps/cli/launcher", file), path.join(directory, file));
     yield* fs.writeFileString(
       path.join(directory, "bin/package.json"),
       `${JSON.stringify({ type: "commonjs" })}\n`,

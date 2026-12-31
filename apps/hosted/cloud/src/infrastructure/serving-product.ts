@@ -12,6 +12,7 @@ const servingSources: AppSources = () => ({
   create: () => noSource("create"),
   head: () => noSource("head"),
   read: () => noSource("read"),
+  readWithin: () => noSource("read"),
   commit: () => noSource("commit"),
   blob: () => noSource("blob"),
   file: () => noSource("file"),

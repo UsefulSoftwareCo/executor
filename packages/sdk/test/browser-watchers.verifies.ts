@@ -17,6 +17,11 @@ export default {
       title: "removing a Watcher conflicts while it renews and succeeds afterwards",
       invariant: "watcher-removal-waits-for-its-renewal",
     },
+    suspended: {
+      title:
+        "a suspended owner's Watchers and webhook sources are left alone for an hour, then renewed after the suspension",
+      invariant: "suspended-owner-renews-no-watcher",
+    },
     tick: {
       title:
         "the host tick returns before a slow renewal ends, starts no second pass, and the next wake is the earliest browser work",

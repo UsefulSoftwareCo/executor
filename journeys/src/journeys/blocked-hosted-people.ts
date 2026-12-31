@@ -54,6 +54,7 @@ const approvedRunUnseen =
 
 export const hostedPeopleBlocked: ReadonlyArray<Blocked> = [
   ...both(unlinkStatus, ["accounts.app-accounts/unlink"]),
+  ...both(provisioning, ["accounts.app-accounts/changed-executor-app"]),
   ...both(lateLinkStatus, [
     "accounts.app-accounts/replace-link",
     "accounts.app-accounts/link-existing",

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the original tools stay until the listing is saved, a very large one takes far more memory than its readers need."
+}

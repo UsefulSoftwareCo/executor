@@ -74,6 +74,10 @@ export default {
       title: "an Executor skill longer than its line limit is named with the limit",
       check: "skill-texts",
     },
+    "skill-header-unreadable": {
+      title: "an app-authoring skill whose header is not YAML is named",
+      check: "skill-texts",
+    },
     "test-without-declarations": {
       title: "a test file with no .verifies.ts beside it is named",
       check: "test-policy",

@@ -81,6 +81,7 @@ const ShippedVendorSets = Schema.Array(
 export const startAppsHost = (options: {
   readonly directory: string;
   readonly allowProcesses?: boolean;
+  readonly commandVariables?: ReadonlyArray<string> | undefined;
   readonly npmRegistry?: string | undefined;
   readonly onOutput?: ((line: string) => void) | undefined;
   readonly onRestart?: HostStart["onRestart"];
@@ -161,7 +162,10 @@ export const startAppsHost = (options: {
       runtimeHome: path.join(options.directory, "runtime"),
       platform: process.platform,
     }).pipe(Effect.annotateLogs("source", "app host"));
-    const processes = options.allowProcesses === true ? yield* localProcesses : undefined;
+    const processes =
+      options.allowProcesses === true
+        ? yield* localProcesses(options.commandVariables ?? [])
+        : undefined;
     const origin = yield* engine
       .start({
         name: "executor-apps-host",
@@ -180,7 +184,7 @@ export const startAppsHost = (options: {
                 Loopback.local({
                   binding: "PROCESSES",
                   name: "executor-local-processes",
-                  handler: processes,
+                  handler: processes.handle,
                 }),
               ]
             : []),
@@ -202,7 +206,7 @@ export const startAppsHost = (options: {
           JsonBinding.local("DATABASE_BYTES_LIMIT", limits.databaseBytes),
           JsonBinding.local("RECORDS_BYTES_LIMIT", limits.recordsBytes),
           JsonBinding.local("APPS_PRIVATE_FETCH", options.egress?.allowPrivateAppFetch === true),
-          JsonBinding.local("APPS_ALLOWED_ORIGINS", [...(options.egress?.allowedOrigins ?? [])]),
+          JsonBinding.local("APPS_PRIVATE_ORIGINS", [...(options.egress?.privateOrigins ?? [])]),
           JsonBinding.local(
             "EXECUTOR_APPS_PLATFORM_ORGANIZATIONS",
             options.namedOrganizations ?? "",
@@ -245,6 +249,7 @@ export const startAppsHost = (options: {
     );
     return {
       ...host,
+      ...(processes === undefined ? {} : { commandHint: processes.hint }),
       restartHost: Effect.gen(function* () {
         yield* Effect.logWarning(
           "Restarting the app host's workerd: a step outlived its bound",

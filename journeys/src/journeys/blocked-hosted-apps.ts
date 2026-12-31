@@ -1,7 +1,5 @@
 import type { BehaviorId, Blocked } from "../contracts/journey.ts";
 
-const hostedToolError =
-  "map and product disagree: on Cloud and self-host a tool that throws shows only The tool failed. It may have already made changes. Check before trying again. (the hosted text for ToolCallFailed, apps/hosted/web/src/contracts/errors.ts), not the service's error, which Local shows for the same app";
 const failedBuild =
   "product defect: when Deploy latest fails to build on Cloud or self-host, the Source tab says only Unable to complete this request. The app could not be built. Check its source or try a different catalog entry., naming no stage, file or line (the build fails on index.ts:3); the previous version does stay live";
 const catalog =
@@ -9,7 +7,7 @@ const catalog =
 const exploreCatalog =
   "needs hosted support for the catalog stand-in: the harness hands the lab's catalog feed (EXECUTOR_CATALOG_URL) only to a Local instance, so the journeys' Cloud API reads no catalog and its Explore lists no templates; listing, deduplicating, looking up and reading a template's README from a stand-in feed are proven by the explore catalog invariants instead";
 const mcpServerEgress =
-  "product gap: on self-host an MCP server app's tools are listed by the app's own request to the server, and an app on self-host may reach only public addresses: creating an app from the MCP server stand-in's address makes its Tools tab say Tools could not be loaded, with The app threw NetworkRefused (private_address): Executor refused a request to the stand-in: apps on this instance can reach only public addresses, and it is a private, loopback or internal address. The request was not sent. Needs app egress on self-host that honours the same exact allowed origins Executor's own egress does";
+  "product gap: on self-host an MCP server app's tools are listed by the app's own request to the server, and an app on self-host may reach only public addresses: creating an app from the MCP server stand-in's address makes its Tools tab say Tools could not be loaded, with The app threw NetworkRefused (private_address): Executor refused a request to the stand-in: apps on this instance can reach only public addresses, and it is a private, loopback or internal address. The request was not sent. App code on self-host reaches a private origin only when an operator lists it in EXECUTOR_APPS_ALLOW_PRIVATE_ORIGINS, and the harness lists the stand-in only in EXECUTOR_URL_ALLOW_HTTP_ORIGINS, which covers Executor's own requests; needs the harness to list the stand-in's origin in EXECUTOR_APPS_ALLOW_PRIVATE_ORIGINS as well";
 const copyPrompt =
   "map and product disagree: on Cloud and self-host no skill has a Copy prompt; the only Copy prompt is on the No skills yet panel of an app with no skills, where it copies a prompt to add skills to the app (and is disabled for someone who cannot edit it), not one that points an agent at a skill (evidence: the No skills yet panel in packages/ui/src/implementation/dashboard/app-skills.tsx, the only Copy prompt in the Skills tab)";
 const notDeployed =
@@ -93,7 +91,6 @@ export const hostedAppsBlocked: ReadonlyArray<Blocked> = [
     "apps.browse-apps/empty",
   ]),
   ...both(appsPageProvisioning, ["apps.rename-app/rename", "apps.delete-app/delete"]),
-  ...both(hostedToolError, ["tools.run-tool/tool-fails"]),
   ...both(callReference, ["activity.tool-calls/find-by-reference"]),
   ...both(manyCalls, ["activity.tool-calls/keep-looking"]),
   ...both(failedBuild, ["apps.deploy/failed-build-keeps-version"]),
@@ -110,6 +107,14 @@ export const hostedAppsBlocked: ReadonlyArray<Blocked> = [
   ...both(copyPrompt, ["skills.read-skills/copy-prompt"]),
   ...both(notDeployed, ["apps.app-ui/not-deployed"]),
   ...both(followsDeploys, ["apps.app-ui/page-follows-deploys"]),
+  ...both(
+    "needs a new-format app with a page in the lab: its build reads the packages Executor ships with a release, which a checkout under test does not hold. packages/apps-next/test-apps/page-in-browser/page-reload.test.ts opens such a page in a browser and ends the sign-in.",
+    ["apps.app-ui/ended-while-open"],
+  ),
+  ...both(
+    "needs a new-format app with a page in the lab: its build reads the packages Executor ships with a release, which a checkout under test does not hold. packages/apps-next/test-apps/page-in-browser/page-reload.test.ts opens such a page in a browser and deploys while text is typed.",
+    ["apps.app-ui/keeps-typed-text"],
+  ),
   ...both(
     "The app page journey needs a browser that can block an unrelated script and fail the app bundle independently. The app-failure test exercises both events.",
     ["apps.app-ui/script-load-failure"],

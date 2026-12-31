@@ -440,6 +440,7 @@ export const unclaimedEntrypoints: ReadonlyArray<Unclaimed> = [
     "/docs/run/cli/upgrade",
     "/docs/run/self-host",
     "/docs/run/self-host/deploy",
+    "/docs/run/self-host/from-executor-1",
     "/docs/run/self-host/oauth-clients",
     "/docs/run/self-host/sign-in-and-sso",
     "/docs/run/self-host/storage-and-updates",

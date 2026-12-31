@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a page whose client left keeps its room, every such page makes the server smaller until no listing fits."
+}

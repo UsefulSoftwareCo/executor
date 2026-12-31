@@ -20,7 +20,16 @@ import { type ErrorPresentation, UserFacingError } from "@executor-js/utils/user
 import { isNewFormatFailure, newFormatFailure } from "./new-format-failure.ts";
 import { callPresentation, type CausePresentation, MayHaveWritten } from "./call-presentation.ts";
 /** Tool discovery and calls, using the accounts each operation names. */
-import { Context, type Effect, Match, Option, type Result, Schema } from "effect";
+import {
+  Context,
+  type Effect,
+  type Fiber,
+  Match,
+  Option,
+  type Result,
+  Schema,
+  type Scope,
+} from "effect";
 import {
   ApprovalElicitation,
   ApprovalResponse,
@@ -101,6 +110,21 @@ export interface ToolInvocationOptions {
    */
   readonly callerSession?: typeof CallerSession.Type;
 }
+/** The room of one read of a listing, for a caller that sends the page. */
+export interface ListingUse {
+  readonly scope: Scope.Closeable;
+  /** Set by the read. */
+  page: ((bytes: number) => Effect.Effect<PageRoom>) | undefined;
+  /** Give the listing's room back and keep `bytes` for what is left to send. */
+  readonly written: (bytes: number) => Effect.Effect<PageRoom>;
+}
+export interface PageRoom {
+  /** The client took more. A page nobody takes from does not keep its room. */
+  readonly taken: Effect.Effect<void>;
+  /** What is left to send now needs only `bytes`. */
+  readonly shrunk: (bytes: number) => Effect.Effect<void>;
+  readonly sent: Effect.Effect<void>;
+}
 /** How an in-process caller with its own wait bound reads a tool listing. Not an HTTP input. */
 export interface ToolListOptions extends CatalogReadOptions {
   /**
@@ -124,6 +148,11 @@ export interface ToolListOptions extends CatalogReadOptions {
    * it the read takes its own state alone.
    */
   readonly searchBatch?: ReadonlyArray<AppId>;
+  /**
+   * Keeps the room this read takes; see `ListingRoomPolicy`. A caller that writes the page into an
+   * answer calls `written` once it no longer needs the page, or closes `scope`.
+   */
+  readonly room?: ListingUse;
 }
 export {
   ElicitationFailed,
@@ -150,14 +179,19 @@ export const InvocationSelection = Context.Reference<
   | undefined
 >("executor/InvocationSelection", { defaultValue: () => undefined });
 /**
- * Host-only: told the kind `tools.call` dispatches the call with, once it is known: the caller's,
- * or for a call that named none, the one the app's catalog gives the tool. A call that fails
- * before then reports none. Never supplied by authored code.
+ * Host-only: told the kind of the tool a call runs: the caller's, or for a call that named none,
+ * the one the app's catalog gives the tool. `known` gets it once it is known. `looking` gets the
+ * lookup of a call that does not wait for it; the lookup can outlast the call, and whoever is told
+ * must wait for it or interrupt it. A call that fails before then reports none. Never supplied by
+ * authored code.
  */
-export const ToolCallKindObserved = Context.Reference<((kind: ToolKind) => void) | undefined>(
-  "executor/ToolCallKindObserved",
-  { defaultValue: () => undefined },
-);
+export const ToolCallKindObserved = Context.Reference<
+  | {
+      readonly known: (kind: ToolKind) => void;
+      readonly looking: (lookup: Fiber.Fiber<ToolKind | undefined>) => void;
+    }
+  | undefined
+>("executor/ToolCallKindObserved", { defaultValue: () => undefined });
 /**
  * Host-only: when true, an approval-required invocation resolves and records the tool's catalog
  * kind even if the caller omitted `kind` on a fast path that skipped listing tools.
@@ -607,9 +641,15 @@ export interface ToolSearchInput {
    * List every target's own first tools in name order instead of ranking all targets together;
    * `query`, `offset` and `limit` are then not read. The tools are outlines: a name and whether it
    * is read-only, with an empty description. The first `described` of each target also keep their
-   * input schema's property names and required list, with `true` for each property's schema.
+   * input schema's property names and required list, with `true` for each property's schema. A tool
+   * that takes `{ accountId, input }` keeps those of its first account's `input`, under `anyOf`.
    */
   readonly outline?: { readonly tools: number; readonly described: number } | undefined;
+  /**
+   * Answer only which targets list any tool, in `lists`; no tool is read or named. A caller limited
+   * to some of an app's tools is answered for all of them.
+   */
+  readonly presence?: true | undefined;
 }
 
 /**
@@ -635,6 +675,8 @@ export interface ToolSearchPage {
   readonly missing: ReadonlyArray<number>;
   /** For an outline, how many tools each target lists after the ones in `items`, by target index. */
   readonly unlisted?: ReadonlyArray<number> | undefined;
+  /** For a presence search, the indexes of targets that list any tool. */
+  readonly lists?: ReadonlyArray<number> | undefined;
 }
 
 const evaluationInstructions =
@@ -1380,6 +1422,29 @@ export const ToolListingTimedOut = UserFacingError.define({
   }),
 });
 export type ToolListingTimedOut = typeof ToolListingTimedOut.Type;
+
+/**
+ * The server bounds the memory that tool listings take together. This app's listing waited
+ * `waitedMs` for room and gave up. Nothing is wrong with the app.
+ */
+export const ToolListingBusy = UserFacingError.define({
+  tag: "ToolListingBusy",
+  status: 503,
+  fields: { app: AppId, version: VersionId, waitedMs: Schema.Number },
+  recorded: ({ waitedMs }) =>
+    `The server was preparing other large tool lists for ${waitedMs}ms, longer than this request waits`,
+  presentation: ({ waitedMs }) => ({
+    title: "Server is busy with large tool lists",
+    description: `This app has a large tool list, and the server prepares only a few of those at once. This request waited ${waitedMs}ms for its turn.`,
+    retryable: true,
+    recovery: {
+      action: "Try again in a few seconds.",
+      instructions:
+        "Repeat the same request after a few seconds. The app and its accounts work; do not change them. To read less at once, get one tool by name or search the app's tools.",
+    },
+  }),
+});
+export type ToolListingBusy = typeof ToolListingBusy.Type;
 
 const searchFailures = {
   unsaved: "Executor could not save this app's tools for search, so search cannot rank them.",
@@ -2465,6 +2530,7 @@ export const ToolsGroup = HttpApiGroup.make("tools")
         VersionNotFound,
         AppEvaluationFailed,
         ToolListingTimedOut,
+        ToolListingBusy,
         AppProviderFailed,
         AccountNotFound,
         AccountRequired,
@@ -2492,6 +2558,7 @@ export const ToolsGroup = HttpApiGroup.make("tools")
         VersionNotFound,
         AppEvaluationFailed,
         ToolListingTimedOut,
+        ToolListingBusy,
         AppProviderFailed,
         AccountNotFound,
         AccountRequired,
@@ -2519,6 +2586,7 @@ export const ToolsGroup = HttpApiGroup.make("tools")
         VersionNotFound,
         AppEvaluationFailed,
         ToolListingTimedOut,
+        ToolListingBusy,
         AppProviderFailed,
         AccountNotFound,
         AccountRequired,

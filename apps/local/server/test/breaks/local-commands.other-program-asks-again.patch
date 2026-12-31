@@ -1,0 +1,12 @@
+diff --git a/apps/local/server/src/implementation/command-approvals.ts b/apps/local/server/src/implementation/command-approvals.ts
+index 704fddbe8e..2c054caba0 100644
+--- a/apps/local/server/src/implementation/command-approvals.ts
++++ b/apps/local/server/src/implementation/command-approvals.ts
+@@ -26,7 +26,6 @@ interface Asked {
+ 
+ const canonical = (command: LocalCommand) =>
+   JSON.stringify([
+-    command.command,
+     command.args,
+     command.cwd ?? null,
+     Object.entries(command.env).toSorted(([a], [b]) => (a < b ? -1 : 1)),

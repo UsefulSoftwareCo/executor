@@ -1,0 +1,13 @@
+diff --git a/packages/utils/src/request-body.ts b/packages/utils/src/request-body.ts
+index c3ffb89654..08048581e6 100644
+--- a/packages/utils/src/request-body.ts
++++ b/packages/utils/src/request-body.ts
+@@ -7,7 +7,7 @@ import {
+ } from "effect/http";
+ 
+ export const requestBodyLimits = {
+-  default: ByteSize.mebibytes(1),
++  default: ByteSize.kibibytes(1023),
+   auth: ByteSize.mebibytes(1),
+   appInput: ByteSize.mebibytes(8),
+   source: ByteSize.mebibytes(24),

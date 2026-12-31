@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A host that starts on real time runs its repeating jobs again when the machine is slow, so the snapshots record what those jobs read and the same commit passes on a quiet machine and fails on a busy one."
+}

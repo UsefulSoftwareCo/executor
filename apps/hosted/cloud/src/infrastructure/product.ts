@@ -15,7 +15,12 @@ import {
   withExecutorAnalytics,
 } from "@executor-js/hosted-server";
 import type { HostedApiDocument } from "@executor-js/hosted-server/contracts";
-import { AppRepositoryRecovery, RepositoryHost, StorageError } from "@executor-js/sdk/core";
+import {
+  AppRepositoryRecovery,
+  isolateListingRoom,
+  RepositoryHost,
+  StorageError,
+} from "@executor-js/sdk/core";
 import { makeExecutionMemo } from "alchemy/Runtime/ExecutionMemo";
 import { RuntimeContext } from "alchemy";
 import type * as Cloudflare from "alchemy/Cloudflare";
@@ -27,6 +32,7 @@ import { UiFailed } from "apps/ui/contracts";
 import type { ArtifactsTokens } from "@executor-js/app-source/cloudflare";
 import { refusedBrowserHost } from "@executor-js/sdk/browser-hosts";
 import { BrowserHostCheck } from "./managed-browser.ts";
+import { ListingRoomSetting } from "./listing-room.ts";
 import { cloudMarkdownReader } from "./markdown-reader.ts";
 import { cloudProductServices } from "./product-services.ts";
 import { cloudAppSources } from "./source.ts";
@@ -49,7 +55,10 @@ export const cloudProduct = Effect.fn(function* (
           storage: makeAtprotoRegistryStorage(packageRegistry, git),
         })),
       ),
-  ).pipe(Effect.provideService(BrowserHostCheck, refusedBrowserHost));
+  ).pipe(
+    Effect.provideService(BrowserHostCheck, refusedBrowserHost),
+    Effect.provideService(ListingRoomSetting, isolateListingRoom),
+  );
   const hosts = yield* cloudHosts.pipe(Effect.orDie);
   const apiOrigin = hosts.resourceOrigins.api[0];
   const access = yield* makeExecutionMemo(

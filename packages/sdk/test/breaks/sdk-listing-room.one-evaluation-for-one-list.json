@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If every reader starts its own evaluation, a listing that many clients ask for at once is loaded and kept many times."
+}

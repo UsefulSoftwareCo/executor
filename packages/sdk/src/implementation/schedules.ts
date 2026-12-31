@@ -39,8 +39,12 @@ import { makeToolApprovals } from "./tool-approvals.ts";
 import type { makeTools } from "./tools.ts";
 
 type Waiting = { readonly reconnectAccount: AccountId } | { readonly accountRequired: string };
-const terminal = (status: ScheduledRun["status"]) =>
-  !["running", "ready", "awaiting-approval"].includes(status);
+export const unfinishedRunStatuses: ReadonlyArray<ScheduledRun["status"]> = [
+  "running",
+  "ready",
+  "awaiting-approval",
+];
+const terminal = (status: ScheduledRun["status"]) => !unfinishedRunStatuses.includes(status);
 const revisionBeforeToolCall = (id: ScheduledRunId) => `unstarted:${id}`;
 const stoppedBeforeStart = "RunnerStoppedBeforeStart";
 const diagnostic = (error: unknown) =>
@@ -781,7 +785,7 @@ export const makeSchedules = (
       }),
     ).pipe(Effect.as(null));
   const resumeRun = (
-    { runner, authorize, lease }: ScheduledRunOptions,
+    { runner, authorize, lease, suspended = () => Effect.succeed(false) }: ScheduledRunOptions,
     pending: StoredScheduledRun,
     time: Date,
   ) =>
@@ -797,6 +801,7 @@ export const makeSchedules = (
       const leased = lease === undefined ? {} : { expiresAt: yield* leaseEnd(lease) };
       const claim = yield* transaction(db, () =>
         Effect.gen(function* () {
+          if (yield* suspended(pending.owner)) return "suspended" as const;
           yield* query(() =>
             db.updateMany("scheduledRuns", {
               where: (b) => b.and(b("id", "=", pending.id), b("status", "=", "ready")),
@@ -809,6 +814,10 @@ export const makeSchedules = (
             : null;
         }),
       );
+      if (claim === "suspended") {
+        yield* finish(pending, "cancelled", "OwnerSuspended", "approval");
+        return;
+      }
       if (claim === null) return;
       const sources = observedSources();
       const work = Effect.gen(function* () {
@@ -843,54 +852,72 @@ export const makeSchedules = (
       );
       yield* holdingLease(claim, lease, work);
     }).pipe(Effect.catchTag("ScheduleNotFound", () => Effect.void));
+  const skipOccurrence = (
+    setting: ScheduleSettings,
+    time: Date,
+    attributes: Readonly<Record<string, string>>,
+  ) =>
+    Effect.gen(function* () {
+      const following = yield* nextOccurrence(setting.timing, time).pipe(Effect.option);
+      if (Option.isNone(following)) return false;
+      const revision = yield* uuid;
+      yield* query(() =>
+        db.updateMany("schedules", {
+          where: (b) =>
+            b.and(
+              b("id", "=", setting.id),
+              b("revision", "=", setting.revision),
+              b("activeRun", "is", null),
+              b("enabled", "=", true),
+            ),
+          set: { nextAt: following.value, revision },
+        }),
+      ).pipe(
+        Effect.withSpan("schedule.skip", {
+          attributes: {
+            "executor.schedule.id": setting.id,
+            "executor.app.id": setting.app,
+            ...attributes,
+          },
+        }),
+      );
+      return true;
+    });
   const startRun = (
-    { runner, authorize, lease }: ScheduledRunOptions,
+    { runner, authorize, lease, suspended = () => Effect.succeed(false) }: ScheduledRunOptions,
     setting: ScheduleSettings,
     time: Date,
   ) =>
     Effect.gen(function* () {
       if (setting.nextAt === null) return yield* new StorageError();
       const scheduledAt = setting.nextAt;
+      const whileSuspended = skipOccurrence(setting, time, {
+        "executor.outcome": "owner_suspended",
+      }).pipe(Effect.asVoid);
+      if (yield* beforeLease(lease, suspended(setting.owner))) return yield* whileSuspended;
       const waiting = yield* beforeLease(lease, waitingOn(setting));
-      if (waiting !== undefined) {
-        const following = yield* nextOccurrence(setting.timing, time).pipe(Effect.option);
-        if (Option.isSome(following)) {
-          const revision = yield* uuid;
-          yield* query(() =>
-            db.updateMany("schedules", {
-              where: (b) =>
-                b.and(
-                  b("id", "=", setting.id),
-                  b("revision", "=", setting.revision),
-                  b("activeRun", "is", null),
-                  b("enabled", "=", true),
-                ),
-              set: { nextAt: following.value, revision },
-            }),
-          ).pipe(
-            Effect.withSpan("schedule.skip", {
-              attributes: {
-                "executor.schedule.id": setting.id,
-                "executor.app.id": setting.app,
-                ...("reconnectAccount" in waiting
-                  ? {
-                      "executor.account.id": waiting.reconnectAccount,
-                      "executor.outcome": "waiting_for_reconnect",
-                    }
-                  : {
-                      "executor.account.requirement": waiting.accountRequired,
-                      "executor.outcome": "waiting_for_account",
-                    }),
+      if (
+        waiting !== undefined &&
+        (yield* skipOccurrence(
+          setting,
+          time,
+          "reconnectAccount" in waiting
+            ? {
+                "executor.account.id": waiting.reconnectAccount,
+                "executor.outcome": "waiting_for_reconnect",
+              }
+            : {
+                "executor.account.requirement": waiting.accountRequired,
+                "executor.outcome": "waiting_for_account",
               },
-            }),
-          );
-          return;
-        }
-      }
+        ))
+      )
+        return;
       const id = ScheduledRunId.make(`run_${yield* uuid}`);
       const claim = yield* transaction(db, () =>
         Effect.gen(function* () {
           yield* lockApp(db, { app: setting.app });
+          if (yield* suspended(setting.owner)) return "suspended" as const;
           yield* query(() =>
             db.updateMany("schedules", {
               where: (b) =>
@@ -926,6 +953,7 @@ export const makeSchedules = (
           return { ...run, expiresAt: null };
         }),
       ).pipe(Effect.catchTags({ AppNotFound: () => retireMissingTarget(setting) }));
+      if (claim === "suspended") return yield* whileSuspended;
       if (claim === null) return;
       const sources = observedSources();
       const work = Effect.gen(function* () {

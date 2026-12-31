@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the one-statement renewal the write opens a transaction and sends seven statements for the same tools."
+}

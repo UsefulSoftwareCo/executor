@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/self-host/src/implementation/auth-options.ts b/apps/hosted/self-host/src/implementation/auth-options.ts
+--- a/apps/hosted/self-host/src/implementation/auth-options.ts
++++ b/apps/hosted/self-host/src/implementation/auth-options.ts
+@@ -116,8 +116,6 @@
+     ...base,
+     advanced: {
+       ...base.advanced,
+-      cookiePrefix: hostOnlyCookiePrefix(settings.url, base.advanced.cookiePrefix),
+-      useSecureCookies: false,
+       defaultCookieAttributes: { secure: new URL(settings.url).protocol === "https:" },
+     },
+     emailAndPassword: { enabled: true, disableSignUp: true },

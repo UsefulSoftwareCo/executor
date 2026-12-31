@@ -12,6 +12,14 @@ export const cloudAppUiBase = Config.String("EXECUTOR_APP_UI_BASE_URL").pipe(
   ),
 );
 
+export const cloudFlatAddresses = Config.Literals(
+  ["off", "on"],
+  "EXECUTOR_FLAT_APP_ADDRESSES",
+).pipe(
+  Config.withDefault<"off" | "on">("off"),
+  Effect.map((setting) => setting === "on"),
+);
+
 export const cloudAppUiPort = Config.Number("CLOUD_DEV_APP_UI_PORT").pipe(
   Config.withDefault(4413),
   Effect.flatMap(

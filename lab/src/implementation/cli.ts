@@ -1,4 +1,4 @@
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   Clock,
@@ -607,3 +607,78 @@ export const lockedSignInStore = Effect.gen(function* () {
   });
   return { PATH: `${directory}:${process.env.PATH ?? "/usr/bin:/bin"}` };
 }).pipe(Effect.orDie, Effect.provide(NodeServices.layer));
+
+const unansweredKeyring = `export class AsyncEntry {
+  getPassword() {
+    return new Promise(() => {});
+  }
+}
+`;
+
+export const unansweredKeyStore = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const directory = yield* fs.makeTempDirectoryScoped({ prefix: "unanswered-store-" });
+  const keyring = path.join(directory, "keyring.mjs");
+  const preload = path.join(directory, "preload.mjs");
+  yield* fs.writeFileString(keyring, unansweredKeyring);
+  yield* fs.writeFileString(
+    preload,
+    `import { registerHooks } from "node:module";
+registerHooks({
+  resolve: (specifier, context, next) =>
+    specifier === "@napi-rs/keyring"
+      ? { url: ${JSON.stringify(pathToFileURL(keyring).href)}, shortCircuit: true }
+      : next(specifier, context),
+});
+`,
+  );
+  return { NODE_OPTIONS: `--import ${pathToFileURL(preload).href}` };
+}).pipe(Effect.orDie, Effect.provide(NodeServices.layer));
+
+export const stoppedHelper = (options: {
+  readonly exitCode: number;
+  readonly prints: ReadonlyArray<string>;
+}) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const directory = yield* fs.makeTempDirectoryScoped({ prefix: "stopped-helper-" });
+    const program = path.join(directory, "workerd");
+    const module = path.join(directory, "workerd.mjs");
+    const preload = path.join(directory, "preload.mjs");
+    yield* fs.writeFileString(
+      program,
+      `#!/bin/sh\n${options.prints.map((line) => `echo '${line}' >&2\n`).join("")}exit ${options.exitCode}\n`,
+      { mode: 0o755 },
+    );
+    yield* fs.writeFileString(
+      module,
+      `export default ${JSON.stringify(program)};
+export const compatibilityDate = "2026-07-30";
+export const version = "0.0.0";
+`,
+    );
+    yield* fs.writeFileString(
+      preload,
+      `import { registerHooks } from "node:module";
+registerHooks({
+  resolve: (specifier, context, next) =>
+    specifier === "workerd"
+      ? { url: ${JSON.stringify(pathToFileURL(module).href)}, shortCircuit: true }
+      : next(specifier, context),
+});
+`,
+    );
+    const data = path.join(directory, "data");
+    const log = path.join(data, "diagnostics", "executor-local.jsonl");
+    return {
+      environment: {
+        NODE_OPTIONS: `--import ${pathToFileURL(preload).href}`,
+        EXECUTOR_DATA_DIR: data,
+        EXECUTOR_KEY_STORAGE: "file",
+      },
+      log,
+      logged: fs.readFileString(log).pipe(Effect.orDie),
+    };
+  }).pipe(Effect.orDie, Effect.provide(NodeServices.layer));

@@ -6,3 +6,4 @@ export {
   managedBrowserSettings,
   type ManagedBrowser,
 } from "./implementation/managed-browser.ts";
+export { WorkerdStopped } from "./contracts/workerd-stopped.ts";

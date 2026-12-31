@@ -475,6 +475,15 @@ export const r2VersionStore = (bucket: R2BucketLike): Layer.Layer<VersionStore> 
               ? Option.none()
               : Option.some(yield* decode(text.value).pipe(Effect.mapError(failed)));
           }),
+        size: (app, version) =>
+          Effect.gen(function* () {
+            yield* checked(app);
+            const id = yield* checked(version);
+            const stored = yield* Effect.tryPromise(() =>
+              bucket.head(`${R2Prefixes.versions(app)}${id}.json`),
+            ).pipe(Effect.mapError(failed));
+            return Option.map(Option.fromNullOr(stored), ({ size }) => size ?? Infinity);
+          }),
         forget: (app) =>
           Effect.gen(function* () {
             yield* checked(app);

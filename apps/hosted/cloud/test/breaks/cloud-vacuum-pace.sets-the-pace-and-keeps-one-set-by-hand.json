@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a deploy overwrites a pace someone set by hand, undoing or tuning it during an incident lasts only until the next deploy."
+}

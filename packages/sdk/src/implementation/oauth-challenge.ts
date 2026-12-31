@@ -1,3 +1,14 @@
+const challengeStart = (
+  part: string,
+): { readonly scheme: string; readonly parameter?: string } | null => {
+  const scheme = /^[!#$%&'*+.^_`|~A-Za-z0-9-]+/.exec(part)?.[0];
+  if (scheme === undefined) return null;
+  const rest = part.slice(scheme.length);
+  if (rest === "") return { scheme };
+  if (!/^[ \t]/.test(rest) || /[\n\r\u2028\u2029]/.test(rest)) return null;
+  return { scheme, parameter: rest.replace(/^[ \t]+/, "") };
+};
+
 export const bearerChallenge = (
   header: string | undefined,
 ):
@@ -38,10 +49,10 @@ export const bearerChallenge = (
     if (!part) continue;
     const challenge = /^[!#$%&'*+.^_`|~A-Za-z0-9-]+[ \t]*=/.test(part)
       ? null
-      : /^([!#$%&'*+.^_`|~A-Za-z0-9-]+)(?:[ \t]+(.*))?$/.exec(part);
-    const parameter = challenge ? challenge[2] : part;
+      : challengeStart(part);
+    const parameter = challenge ? challenge.parameter : part;
     if (challenge) {
-      scheme = challenge[1]?.toLowerCase();
+      scheme = challenge.scheme.toLowerCase();
       if (scheme === "bearer" && ++bearers > 1) return undefined;
     }
     if (parameter === undefined) continue;

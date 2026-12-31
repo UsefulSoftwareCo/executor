@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Local asks a locked keyring for its keys, so where no unlock window can open the start waits for ever instead of saying how to unlock it."
+}

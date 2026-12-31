@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/app-addresses.ts b/apps/hosted/server/src/implementation/app-addresses.ts
+index b51b0176e2..d2e8154f30 100644
+--- a/apps/hosted/server/src/implementation/app-addresses.ts
++++ b/apps/hosted/server/src/implementation/app-addresses.ts
+@@ -158,7 +158,7 @@ export const appAddresses = (
+   ) =>
+     Effect.gen(function* () {
+       const host = fromHost(new URL(target.origin).host);
+-      const slug = Option.isSome(host) && "flat" in host.value ? undefined : target.slug;
++      const slug = target.slug;
+       const canonical = yield* browserOrigin(app, slug, undefined);
+       if (
+         browser === undefined &&

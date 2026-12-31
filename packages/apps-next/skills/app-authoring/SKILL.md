@@ -1,6 +1,6 @@
 ---
 name: app-authoring
-description: Write, test, deploy and debug an Executor app in the new format (apps 2): an ordinary Effect 4 program that exports its Layer as `app`. Read before writing or changing one.
+description: "Write, test, deploy and debug an Executor app in the new format (apps 2): an ordinary Effect 4 program that exports its Layer as `app`. Read before writing or changing one."
 ---
 
 # Write an Executor app
@@ -17,26 +17,29 @@ idle. Everything you write is Effect's own API under its own name; only
 [effect4.md](effect4.md) first: most first deploys fail to compile on the
 differences listed there.
 
-## On a local or self-hosted Executor, turn them on first
+## If new-format apps are switched off
 
-New-format apps are off by default on a local or self-hosted Executor. While
-they're off, a new-format deploy is refused with "New-format apps are switched off on this
-Executor. An administrator turns them on with EXECUTOR_APPS_PLATFORM=true."
-A today's-format app still deploys and runs as before. Turning them on is the
-person's (or their operator's), not the app's:
+New-format apps are on by default. On a local or self-hosted Executor, an
+operator can switch them off. A new-format deploy is then refused with
+"New-format apps are switched off on this Executor. An administrator turns them
+on with EXECUTOR_APPS_PLATFORM=true." A today's-format app still deploys and
+runs as before. Turning them on again is the person's (or their operator's),
+not the app's:
 
 - **Local:** `executor service set env EXECUTOR_APPS_PLATFORM true` (the
   desktop app uses the same setting). For a foreground `executor serve`, set
-  the variable in its environment. Local apps can run commands as the user running
-  Executor. Install only trusted apps. For stdio MCP servers see [mcp.md](mcp.md).
+  the variable in its environment.
 - **Self-host:** start the container with `-e EXECUTOR_APPS_PLATFORM=true`, or
   set it in the Bun entry's environment.
 
-Only `true` turns them on, and it takes effect at the Executor's next start.
-Apps made while they were on stay listed if they're turned off again, with no
-deployed version: they stop running and refuse a redeploy with the same
+Only `false` turns them off, and a change takes effect at the Executor's next
+start. Apps made while they were on stay listed if they're turned off again, with
+no deployed version: they stop running and refuse a redeploy with the same
 sentence. Once new-format apps are on again, those apps come back with their
 data.
+
+Local apps can run commands as the user running Executor. Install only trusted
+apps. For stdio MCP servers see [mcp.md](mcp.md).
 
 ## Layout
 
@@ -50,30 +53,33 @@ my-app/
   preview.ts          optional demo of the page for the app's listing, see page.md
 ```
 
-Start from this skill's `samples/`: `package.json` is an app's manifest, and
-`tools.ts`, `data.ts`, `migrations/` and the rest are the pieces this guide
-quotes. Write `apps` as exactly `"2.0.0-next.4"`. `executor apps framework`
-prints the version for today's format (`defineApp`), not this one, and the
-deploy accepts `2.0.0-next.4`.
+**Start from [starter.md](starter.md)**, a complete checked app: a table, three
+tools and a page, with its `package.json` and `tsconfig.json`. Change it rather
+than writing the setup yourself.
 
-`apps` 2 is on npm under the `next` tag. Install exactly this version:
-`npm install --save-exact apps@2.0.0-next.4 effect@4.1.6`. Never
-`apps@latest`, an unrelated earlier package, nor `beta`, today's format.
+Write `apps` as exactly `"2.0.0-next.4"` and `effect` as `"4.1.6"`. Executor's
+`framework.release` and `executor apps framework` name the version for today's
+format (`defineApp`), and an app of this format doesn't build with it. With a
+shell, install exactly these:
+`npm install --save-exact apps@2.0.0-next.4 effect@4.1.6`. Never `apps@latest`,
+an unrelated earlier package, nor `beta`, today's format.
+
+`framework.search` and `framework.describe` answer for today's format too,
+unless the query names this version: `{ query: { text: "McpServer", version:
+"2.0.0-next.4" } }`. They cover what comes from `apps`, not Effect's own API.
 
 The deploy installs and bundles the app and answers a build's errors, but it
 doesn't typecheck: a type error can deploy and misbehave. For example, an
-imported name clashing with a local one silently used the local one. So run
-`tsc --noEmit` before each deploy, and after a deploy read each tool's
-signature (`tools.search.describe`) to see it's the one you wrote. `apps` is
-published as its TypeScript source, so copy the template's `tsconfig.json`
-whole. It sets `"target": "ES2023"`, `"module": "ESNext"`,
-`"moduleResolution": "Bundler"`, `"lib": ["ES2023", "DOM", "DOM.Iterable"]`,
-`"strict": true`, `"exactOptionalPropertyTypes": true`,
-`"noUncheckedIndexedAccess": true`, `"verbatimModuleSyntax": true`,
-`"allowImportingTsExtensions": true`, `"skipLibCheck": true`, `"noEmit": true`,
-`"types": ["node"]` and `"jsx": "react-jsx"`. Without `strict`, `apps`'s own
-source fails to typecheck, and without `skipLibCheck` so do the declarations of
-packages behind `apps/openapi`.
+imported name clashing with a local one silently used the local one.
+
+- **With a shell,** run `tsc --noEmit` before each deploy, with the
+  `tsconfig.json` from starter.md: without its `strict` and `skipLibCheck`,
+  `apps`, published as its TypeScript source, doesn't typecheck.
+- **Without one,** the deploy and the app itself are the check: stay close to
+  the code in these files, and call every tool once after the deploy, with an
+  input that should fail as well.
+- **Either way,** read each tool's signature after a deploy
+  (`tools.search.describe`) to see it's the one you wrote.
 
 An app may depend on other npm packages: list each in `package.json`
 `dependencies` with a registry version range (`"^1.2.0"`) or a tag. The deploy
@@ -172,6 +178,7 @@ files (with the differences in [data.md](data.md)).
 
 | Task                                                      | Read                           |
 | --------------------------------------------------------- | ------------------------------ |
+| A complete app to start from                              | [starter.md](starter.md)       |
 | Effect 3 habits that break                                | [effect4.md](effect4.md)       |
 | Tools, the MCP server, asking a question, skills          | [mcp.md](mcp.md)               |
 | Who is calling, public paths                              | [identity.md](identity.md)     |

@@ -34,6 +34,7 @@ cli executor apps unpublish  publishing.publish
 cli executor call  tools.find-and-call
 cli executor describe  tools.find-and-call
 cli executor execute  tools.execute
+cli executor local-commands  apps.add-local-command
 cli executor login  sign-in.cli-sign-in
 cli executor logout  sign-in.cli-sign-in
 cli executor mcp  connections.stdio
@@ -382,6 +383,7 @@ http local GET /api/desktop/oauth-returns  accounts.connect-oauth
 http local GET /api/framework/describe  apps.create-app
 http local GET /api/framework/release  apps.create-app
 http local GET /api/framework/search  apps.create-app
+http local GET /api/local-commands/questions  apps.add-local-command
 http local GET /api/oauth/callback  accounts.connect-oauth
 http local GET /app-auth  apps.app-ui
 http local GET /approvals  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
@@ -535,6 +537,7 @@ http local POST /api/apps/:app/runs/:run/rerun  not a feature, internal: Apps V2
 http local POST /api/apps/copies  apps.copy-app
 http local POST /api/desktop/oauth-returns  accounts.connect-oauth
 http local POST /api/events/relay/:subscriptionId  automation.webhooks
+http local POST /api/local-commands/questions/:question  apps.add-local-command
 http local POST /api/managed-browser/:app/:action  apps.app-ui
 http local POST /auth/exchange  local.open-dashboard
 http local POST /auth/pair  local.open-dashboard
@@ -596,6 +599,7 @@ http local POST /v1/apps/:app/workflow-runs/:run/terminate  automation.workflows
 http local POST /v1/apps/copies  apps.copy-app
 http local POST /v1/apps/deploy  apps.deploy
 http local POST /v1/feedback  not a feature, telemetry: Feedback typed into the sidebar's Feedback dialog goes to product analytics; it changes nothing in Executor.
+http local POST /v1/local-commands  apps.add-local-command
 http local POST /v1/oauth-clients  accounts.oauth-clients
 http local POST /v1/publications/removals  publishing.publish
 http local POST /v1/scheduled-runs/:run/approval  approvals.scheduled-run-approvals
@@ -661,7 +665,7 @@ http self-host GET /api/organizations/:organization/apps/:app  apps.app-page
 http self-host GET /api/organizations/:organization/apps/:app/access  apps.app-access
 http self-host GET /api/organizations/:organization/apps/:app/accounts/app  accounts.app-accounts
 http self-host GET /api/organizations/:organization/apps/:app/accounts/app/:requirement  accounts.app-accounts
-http self-host GET /api/organizations/:organization/apps/:app/accounts/user  accounts.app-accounts
+http self-host GET /api/organizations/:organization/apps/:app/accounts/user  accounts.app-accounts, install.self-host-public-url
 http self-host GET /api/organizations/:organization/apps/:app/accounts/user/:requirement  accounts.app-accounts
 http self-host GET /api/organizations/:organization/apps/:app/authoring  apps.source
 http self-host GET /api/organizations/:organization/apps/:app/commits/:commit/display/file  apps.source
@@ -675,7 +679,7 @@ http self-host GET /api/organizations/:organization/apps/:app/schedules/definiti
 http self-host GET /api/organizations/:organization/apps/:app/skill-bundle  skills.read-skills
 http self-host GET /api/organizations/:organization/apps/:app/skills  skills.read-skills
 http self-host GET /api/organizations/:organization/apps/:app/skills/:name  skills.read-skills
-http self-host GET /api/organizations/:organization/apps/:app/source  apps.source
+http self-host GET /api/organizations/:organization/apps/:app/source  apps.source, install.self-host-public-url
 http self-host GET /api/organizations/:organization/apps/:app/source/display  apps.source
 http self-host GET /api/organizations/:organization/apps/:app/tools  tools.browse-tools
 http self-host GET /api/organizations/:organization/apps/:app/tools/:tool  tools.browse-tools
@@ -941,6 +945,7 @@ web docs /docs/run/cli/from-a-shell  not a feature, content: Documentation pages
 web docs /docs/run/cli/upgrade  not a feature, content: Documentation pages.
 web docs /docs/run/self-host  not a feature, content: Documentation pages.
 web docs /docs/run/self-host/deploy  not a feature, content: Documentation pages.
+web docs /docs/run/self-host/from-executor-1  not a feature, content: Documentation pages.
 web docs /docs/run/self-host/oauth-clients  not a feature, content: Documentation pages.
 web docs /docs/run/self-host/sign-in-and-sso  not a feature, content: Documentation pages.
 web docs /docs/run/self-host/storage-and-updates  not a feature, content: Documentation pages.
@@ -956,13 +961,13 @@ web local /  apps.browse-apps, desktop.updates, local.open-dashboard
 web local /$  not a feature, content: The page shown for an address that matches nothing.
 web local /account-connect/$connectionId  accounts.connect-from-link
 web local /accounts  accounts.browse-accounts, accounts.manage-account
-web local /activity  activity.tool-calls
+web local /activity  activity.tool-calls, install.update-keeps-data
 web local /api/oauth/callback  accounts.connect-oauth
 web local /app-auth  apps.app-ui
 web local /approvals  approvals.scheduled-run-approvals
 web local /approvals/$runId  approvals.scheduled-run-approvals
 web local /apps  apps.browse-apps
-web local /apps/$appId  accounts.app-accounts, accounts.connect-account, accounts.connect-oauth, apps.app-page, apps.app-ui, apps.copy-app, apps.deploy, apps.rename-app, apps.source, automation.schedules, automation.webhooks, automation.workflows, desktop.app-permissions, desktop.installed-apps, skills.edit-skills, skills.read-skills, tools.browse-tools, tools.run-tool
+web local /apps/$appId  accounts.app-accounts, accounts.connect-account, accounts.connect-oauth, apps.app-page, apps.app-ui, apps.copy-app, apps.deploy, apps.rename-app, apps.source, automation.schedules, automation.webhooks, automation.workflows, desktop.app-permissions, desktop.installed-apps, install.update-keeps-data, skills.edit-skills, skills.read-skills, tools.browse-tools, tools.run-tool
 web local /apps/$appId/browser  apps.app-ui
 web local /apps/$appId/delete  apps.delete-app
 web local /apps/$appId/setup  accounts.connect-account
@@ -1004,12 +1009,12 @@ web self-host /mcp/authorize  connections.authorize-client
 web self-host /oauth/callback  accounts.connect-oauth
 web self-host /org/$organizationSlug  apps.browse-apps, organizations.switch-organization
 web self-host /org/$organizationSlug/accounts  accounts.browse-accounts, accounts.manage-account, accounts.oauth-clients
-web self-host /org/$organizationSlug/activity  activity.tool-calls
+web self-host /org/$organizationSlug/activity  activity.tool-calls, install.update-keeps-data
 web self-host /org/$organizationSlug/api-keys  profile.tokens
 web self-host /org/$organizationSlug/approvals  approvals.scheduled-run-approvals
 web self-host /org/$organizationSlug/approvals/$runId  approvals.scheduled-run-approvals
 web self-host /org/$organizationSlug/apps  apps.browse-apps, install.self-host-update
-web self-host /org/$organizationSlug/apps/$appId  accounts.app-accounts, accounts.connect-account, accounts.connect-oauth, apps.app-access, apps.app-page, apps.app-ui, apps.copy-app, apps.delete-app, apps.deploy, apps.rename-app, apps.source, automation.schedules, automation.webhooks, automation.workflows, desktop.app-permissions, desktop.installed-apps, publishing.publish, skills.edit-skills, skills.read-skills, tools.browse-tools, tools.run-tool
+web self-host /org/$organizationSlug/apps/$appId  accounts.app-accounts, accounts.connect-account, accounts.connect-oauth, apps.app-access, apps.app-page, apps.app-ui, apps.copy-app, apps.delete-app, apps.deploy, apps.rename-app, apps.source, automation.schedules, automation.webhooks, automation.workflows, desktop.app-permissions, desktop.installed-apps, install.update-keeps-data, publishing.publish, skills.edit-skills, skills.read-skills, tools.browse-tools, tools.run-tool
 web self-host /org/$organizationSlug/apps/$appId/browser  apps.app-ui
 web self-host /org/$organizationSlug/apps/$appId/setup  accounts.connect-account
 web self-host /org/$organizationSlug/apps/add  apps.add-from-catalog, apps.add-from-mcp-server, apps.create-app

@@ -69,6 +69,7 @@ are resolved from the process working directory. `bun run with:local …` loads
 | `EXECUTOR_TOOL_LISTING_MAX_AGE_SECONDS` | Never serve an evaluated tool list older than this; `0` evaluates every list. Defaults to `604800`.                                                                                         |
 | `EXECUTOR_TOOL_LISTING_LOAD_SECONDS`    | Stop evaluating an app's tool list after this long when no request is waiting for it; defaults to `45`.                                                                                     |
 | `EXECUTOR_EVALUATION_MEMORY_MB`         | Memory for kept tool lists and app declarations; defaults to `256`.                                                                                                                         |
+| `EXECUTOR_COMMAND_VARIABLES`            | Names of further environment variables, separated by commas, for commands that new-format apps start. `EXECUTOR_` names are ignored.                                                        |
 | `EXECUTOR_APP_WORKERS`                  | Most app and data Workers kept loaded; defaults to `64`. Idle ones above it unload and reload on their next call. An app with a database runs its calls in a data Worker, which counts too. |
 | `EXECUTOR_APP_WORKER_IDLE_SECONDS`      | Unload an app or data Worker not called for this long, even below `EXECUTOR_APP_WORKERS`; `0` turns this off. Defaults to `300`.                                                            |
 
@@ -94,10 +95,22 @@ directory with no record, or a `pending` record and no databases. A first start
 interrupted after writing `keys.json` finishes with that file instead of
 replacing it.
 
-When a store exists but no prompt can appear, such as over SSH, the denied
-message includes the platform error text and says how to unlock the store first
-(`gnome-keyring-daemon --unlock` on Linux, `security unlock-keychain` on macOS).
-On a first start it also points to the opt-in below.
+On Linux, when the default keyring is locked and no unlock window can appear,
+such as over SSH, startup stops before it asks the store, because that call
+would wait for the window for ever. When a store exists but no prompt can
+appear, the denied message includes the reason and says how to unlock the store
+first. For GNOME Keyring that is
+`systemd-ask-password | tr -d '\n' | gnome-keyring-daemon --replace --unlock`:
+without `--replace` a running keyring stays locked, and a line break after the
+password makes it wrong. On macOS it is `security unlock-keychain`. On a first
+start the message also points to the opt-in below.
+
+When the store has not answered after three seconds, for example because its
+unlock window is open, startup keeps waiting and says so: `executor serve` on
+stderr, and the background server in its status answer, which every command
+that starts or joins it prints and the desktop shows on its start page. An
+unlock from a terminal does not release a call that already waits, so the
+message says to restart Executor afterwards. Nothing switches to a file by itself.
 
 `EXECUTOR_KEY_STORAGE=file` chooses `keys.json` on a first start even when a
 store works. It writes the file exactly as the fallback does, records `file`,
@@ -126,7 +139,7 @@ A refused key setup reports one reason: `credential-unavailable` (the
 directory needs an OS store and there is none), `credential-denied`,
 `credential-missing`, `invalid` (a damaged record or key), `misconfigured`
 (`EXECUTOR_KEY_STORAGE` or supplied keys cannot apply to this directory),
-`locked` or `io`. The desktop receives that reason too, so it can choose
+`locked`, `older-data` (an older version must convert the data first) or `io`. The desktop receives that reason too, so it can choose
 recovery actions.
 
 `executor service rotate-key` replaces the saved API key in place, in the OS credential

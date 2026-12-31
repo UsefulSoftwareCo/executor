@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a stable release always took the beta names, a fix to it would move people on a newer beta back to older code."
+}

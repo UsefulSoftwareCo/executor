@@ -1,9 +1,15 @@
-import { Cause, Effect, Option, Schema, Stream } from "effect";
+import { Cause, Effect, Option, Result, Schema, Stream } from "effect";
 import { HttpBody, HttpServerRequest, HttpServerResponse } from "effect/http";
 import type { HttpServerError } from "effect/http/HttpServerError";
 import { mcpRequestAttributes, parseMcpBody } from "./mcp-request-method.ts";
 import { type RootsNotice, rootsNotice } from "./mcp-roots-changed.ts";
 import { providerFailureCode } from "./provider-failure.ts";
+import {
+  isBodyTooLarge,
+  mcpRequestTooLarge as mcpTooLargeAnswer,
+  requestBodyLimits,
+} from "@executor-js/utils/request-body";
+import { readTextWithin } from "./request-body.ts";
 
 export const refuseTooDeep = <E, R>(
   forward: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>,
@@ -41,25 +47,40 @@ const RpcMessage = Schema.Struct({
 });
 const Requests = Schema.Union([RpcMessage, Schema.Array(RpcMessage)]);
 
-type Restart = "memory" | "update";
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : "");
+
+type Restart = "memory" | "update" | "interrupted";
 const restartedHeader = "x-executor-session-restarted";
 const lost =
   "so its response was lost. The request, or tool calls it made, may have finished, so check current state before running the same work again";
 const restartMessages: Record<Restart, string> = {
   memory: `Executor's MCP session ran out of memory and restarted while answering this request, ${lost}. Large results are the usual cause, and requests running at the same time share the memory. Return less, such as selected fields, a count or one page, and run large calls one at a time.`,
   update: `Executor was updated and this MCP session restarted while answering this request, ${lost}. Nothing in the request caused this.`,
+  interrupted: `The connection to Executor's MCP session was interrupted while it was answering this request, ${lost}.`,
 };
 const busyMessage =
   "Executor's MCP session had too many requests waiting at once, so this one was refused before it started. Nothing was done. Wait a few seconds, then try again, and send fewer requests at the same time.";
-const refusals = { memory: "memory-limit", update: "session-updated" } as const;
+const refusals = {
+  memory: "memory-limit",
+  update: "session-updated",
+  interrupted: "session-interrupted",
+} as const;
 
-const restartOf = (cause: Cause.Cause<unknown>): Restart | undefined => {
+const inactiveObject =
+  "Connection closed: this Durable Object instance is no longer active. Reconnect or retry the request.";
+
+const restartOf = (
+  cause: Cause.Cause<unknown>,
+  seen: "in the session" | "at the gateway",
+): Restart | undefined => {
   if (Cause.hasInterruptsOnly(cause)) return undefined;
   const error = Cause.squash(cause);
   if (providerFailureCode(error) === "memory_limit") return "memory";
-  return error instanceof Error && error.message.includes("reset because its code was updated")
-    ? "update"
-    : undefined;
+  const message = messageOf(error);
+  if (message.includes("reset because its code was updated")) return "update";
+  // external: the gateway's only connection here is the one to the session. Inside the session the same message can come from its database.
+  const lostSession = seen === "at the gateway" && message.startsWith("Network connection lost");
+  return lostSession || message === inactiveObject ? "interrupted" : undefined;
 };
 
 const overloaded = (cause: Cause.Cause<unknown>) => {
@@ -73,7 +94,7 @@ export const labelRestart = <E, R>(
 ) =>
   answered.pipe(
     Effect.catchCause((cause) => {
-      const restart = restartOf(cause);
+      const restart = restartOf(cause, "in the session");
       if (overloaded(cause)) return Effect.succeed(HttpServerResponse.empty({ status: 500 }));
       return restart === undefined
         ? Effect.failCause(cause)
@@ -107,7 +128,7 @@ const errorAnswer = ({ batch, ids }: RequestIds, message: string) => {
   }));
   return { errors, json: batch ? errors : errors[0] };
 };
-const isRestart = Schema.is(Schema.Literals(["memory", "update"]));
+const isRestart = Schema.is(Schema.Literals(["memory", "update", "interrupted"]));
 
 export const answerRestart =
   (requests: RequestIds) =>
@@ -123,7 +144,7 @@ export const answerRestart =
     const answer = (restart: Restart) => answerWith(refusals[restart], restartMessages[restart]);
     return forward.pipe(
       Effect.catchCause((cause) => {
-        const restart = restartOf(cause);
+        const restart = restartOf(cause, "at the gateway");
         if (requests.ids.length > 0 && overloaded(cause))
           return answerWith("session-overloaded", busyMessage);
         return restart === undefined || requests.ids.length === 0
@@ -153,7 +174,7 @@ export const answerRestart =
                   }),
                 ),
                 Stream.catchCause((cause) => {
-                  const restarted = restartOf(cause);
+                  const restarted = restartOf(cause, "at the gateway");
                   if (restarted === undefined) return Stream.failCause(cause);
                   const events = new TextEncoder().encode(
                     errorAnswer(requests, restartMessages[restarted])
@@ -181,16 +202,31 @@ const Initialize = Schema.Struct({
 
 export interface McpRequestBody {
   readonly text: string | undefined;
+  readonly unread: { readonly error: unknown } | undefined;
   readonly attributes: Record<string, string>;
   readonly requests: RequestIds;
   readonly initialize: boolean;
   readonly rootsNotice: RootsNotice | undefined;
 }
 
-const describeBody = (text: string | undefined): McpRequestBody => {
+export class McpRequestTooLarge extends Schema.TaggedError<McpRequestTooLarge>()(
+  "McpRequestTooLarge",
+  {},
+) {}
+
+export const mcpRequestTooLarge = Effect.annotateCurrentSpan(
+  "executor.mcp.refused",
+  "body-too-large",
+).pipe(Effect.map(mcpTooLargeAnswer));
+
+const describeBody = (
+  text: string | undefined,
+  unread?: { readonly error: unknown },
+): McpRequestBody => {
   const message = parseMcpBody(text);
   return {
     text,
+    unread,
     attributes: mcpRequestAttributes(message),
     requests: requestIds(message),
     initialize: Option.exists(message, Schema.is(Initialize)),
@@ -201,16 +237,30 @@ const describeBody = (text: string | undefined): McpRequestBody => {
 export const readMcpRequestBody = Effect.gen(function* () {
   const request = yield* HttpServerRequest.HttpServerRequest;
   if (request.method !== "POST") return describeBody(undefined);
-  const text = yield* HttpServerRequest.toWeb(request).pipe(
-    Effect.flatMap((web) => Effect.tryPromise(() => web.text())),
-    Effect.option,
-    Effect.map(Option.getOrUndefined),
-  );
-  return describeBody(text);
+  const read = yield* Effect.result(readTextWithin(requestBodyLimits.toolInput));
+  if (Result.isSuccess(read)) return describeBody(read.success);
+  if (isBodyTooLarge(read.failure)) return yield* new McpRequestTooLarge();
+  return describeBody(undefined, { error: read.failure });
 });
 
-const inactiveObject =
-  "Connection closed: this Durable Object instance is no longer active. Reconnect or retry the request.";
+export const clientLeftStatus = 499;
+
+const answerClientLeft = (during: "sending" | "waiting") =>
+  Effect.annotateCurrentSpan("executor.mcp.client_left", during).pipe(
+    Effect.as(HttpServerResponse.empty({ status: clientLeftStatus })),
+  );
+
+const namesClientLeft = (error: unknown) =>
+  /\bclient (?:has )?disconnected\b/.test(messageOf(error));
+
+// external: workerd fails the read with "Network connection lost." when the client leaves before its body ends, and often does not abort the request. The body has no other source, so the lost connection is the client's. The same message from the session is a failure of ours.
+const leftWhileSending = (request: Request, error: unknown) =>
+  request.signal.aborted ||
+  namesClientLeft(error) ||
+  messageOf(error).startsWith("Network connection lost");
+
+// external: Cloudflare marks an error that a Durable Object threw with `remote`, so the session's own failure is told apart from the forward that ended with the client, whatever its message says.
+const thrownBySession = Schema.is(Schema.Struct({ remote: Schema.Literal(true) }));
 
 export const forwardMcpRequest = (
   request: HttpServerRequest.HttpServerRequest,
@@ -221,8 +271,12 @@ export const forwardMcpRequest = (
 ) =>
   Effect.gen(function* () {
     const text = body.text;
-    if (request.method !== "POST" || text === undefined) return yield* forward(request);
     const web = yield* HttpServerRequest.toWeb(request);
+    if (body.unread !== undefined)
+      return leftWhileSending(web, body.unread.error)
+        ? yield* answerClientLeft("sending")
+        : yield* Effect.die(body.unread.error);
+    if (request.method !== "POST" || text === undefined) return yield* forward(request);
     const attempt = Effect.suspend(() =>
       forward(
         HttpServerRequest.fromWeb(
@@ -255,4 +309,18 @@ export const forwardMcpRequest = (
         ).pipe(Effect.andThen(attempt));
       }),
     );
-  });
+  }).pipe(
+    Effect.catchCause((cause) =>
+      HttpServerRequest.toWeb(request).pipe(
+        Effect.flatMap((web) => {
+          const error = Cause.squash(cause);
+          return web.signal.aborted &&
+            !Cause.hasInterrupts(cause) &&
+            namesClientLeft(error) &&
+            !thrownBySession(error)
+            ? answerClientLeft("waiting")
+            : Effect.failCause(cause);
+        }),
+      ),
+    ),
+  );

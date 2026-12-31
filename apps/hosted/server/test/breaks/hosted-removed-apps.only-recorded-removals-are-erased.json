@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Rows of an app that is missing for another reason must stay."
+}

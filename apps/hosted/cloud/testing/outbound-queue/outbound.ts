@@ -27,7 +27,7 @@ export default {
     return credentialFetch(program === null ? received : withoutGroup(received), {
       app: "app_queue",
       key,
-      egress: { refusePrivateAddresses: false, selfOrigin: undefined },
+      egress: { refusePrivateAddresses: false, selfOrigin: undefined, privateOrigins: [] },
       send: (request) =>
         routes.send(
           program,

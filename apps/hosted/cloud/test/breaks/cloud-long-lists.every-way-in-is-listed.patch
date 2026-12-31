@@ -1,0 +1,11 @@
+--- a/apps/hosted/server/src/implementation/session-deletion.ts
++++ b/apps/hosted/server/src/implementation/session-deletion.ts
+@@ -86,7 +86,7 @@ const removeSessions = async (adapter: Statements, where: Query["where"]) => {
+ };
+ 
+ const everyRow = 2_147_483_647;
+-const listed = new Set(["session", "member", "invitation", "passkey", "account", "oauthConsent"]);
++const listed = new Set(["session", "member", "invitation", "passkey", "account"]);
+ // external: Better Auth reads at most 100 rows when no limit is given.
+ const isWholeList = (query: Query) =>
+   query.limit === undefined && (query.where?.length ?? 0) > 0 && listed.has(query.model);

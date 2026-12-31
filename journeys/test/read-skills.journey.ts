@@ -25,10 +25,14 @@ journey(mcp, ({ mcp }) =>
     expect(first.files).toContain("feedback.md");
     expect(mcp.instructions).toBe(first.content.replace(/^---\n[\s\S]*?\n---\n/u, "").trim());
     const instructions = mcp.instructions?.replace(/\s+/gu, " ");
-    expect(instructions).toContain(
-      "In the Local dashboard, open Apps → Add app and choose Browse app catalog or From an MCP server.",
-    );
-    expect(instructions).toContain("On Cloud and Self-host only, use `organization.catalog");
+    for (const direction of [
+      "On Local the user does, in Apps → Add app → Browse app catalog.",
+      "On Cloud and Self-host only, use `organization.catalog",
+      "`apps.importCustom` for a remote MCP server without a key.",
+      "always on Local, add a remote MCP server yourself as a small app; if it needs a key, give the user its connection link.",
+      "On Local only, add an MCP server that starts with a command, such as `npx`, with `localCommands.add`.",
+    ])
+      expect(instructions).toContain(direction);
     const reference = {
       app: "executor",
       name: "executor",

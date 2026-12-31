@@ -1,7 +1,7 @@
 $ executor apps framework
 stdout:
   {
-    "version": "0.0.1-beta.165"
+    "version": "0.0.1-beta.167"
   }
 exit 0
 
@@ -77,7 +77,7 @@ stdout:
       "ok": false,
       "error": {
         "kind": "ExecutionFailure",
-        "message": "Uncaught: The tally ran out of paper."
+        "message": "Uncaught: The tally ran out of paper. Before the program stopped, tally.add had finished. Nothing was rolled back, so check what those calls did before running them again. toolCalls lists every call with its outcome."
       },
       "toolCalls": [
         {

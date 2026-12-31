@@ -107,7 +107,7 @@ export default defineApp(requirements, async () => ({
 }));
 ```
 
-Run these commands from the parent of `./schedule-demo` with `jq` installed. On Local, use a CLI profile with no configured or remembered host. On Cloud, run `executor apps login` first. On Self-host, run `executor apps login --host https://executor.example.com` first, using your server's origin.
+Run these commands from the parent of `./schedule-demo` with `jq` installed. On Local, use a CLI profile with no configured or remembered host. On Cloud, run `executor login` first. On Self-host, run `executor login --host https://executor.example.com` first, using your server's origin. On the approval page, choose **All apps** under **Access**: creating, changing and deploying apps needs it.
 
 ```bash
 APP_ID="$(executor apps create --name "Schedule Demo" --files ./schedule-demo | jq -r .id)"

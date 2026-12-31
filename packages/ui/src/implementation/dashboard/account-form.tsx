@@ -54,8 +54,10 @@ export function AccountForm<A, E>({
   onPendingChange,
   initialMethod,
   check,
+  newFormat,
   disabled = false,
 }: {
+  readonly newFormat: boolean;
   readonly check?: {
     readonly app: AppId;
     readonly run: (input: AccountSubmission) => Promise<Exit.Exit<CredentialCheck | null, E>>;
@@ -180,7 +182,7 @@ export function AccountForm<A, E>({
             disabled,
             clientGuide: auth.clientGuide,
             onPendingChange: updatePending,
-            access: (
+            access: newFormat ? null : (
               <SignInAccess provider={provider.definition.name} hosts={provider.definition.hosts} />
             ),
           })}
@@ -198,14 +200,17 @@ export function AccountForm<A, E>({
           <CredentialFields
             fields={fields}
             hosts={provider.definition.hosts}
+            showAccess={!newFormat}
             values={values}
             onChange={changeValues}
             pending={pending}
           />
-          <CredentialAccess
-            hosts={provider.definition.hosts}
-            {...secretAccess(fields, provider.definition.hosts)}
-          />
+          {!newFormat && (
+            <CredentialAccess
+              hosts={provider.definition.hosts}
+              {...secretAccess(fields, provider.definition.hosts)}
+            />
+          )}
           {check !== undefined && auth?.type === "secrets" && (
             <CredentialVerdict
               app={check.app}

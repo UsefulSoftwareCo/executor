@@ -21,7 +21,7 @@ Every member holds one role:
 | **Admin** (`admin`) | Everything a member can do, plus invite and remove members, change member roles between **Member** and **Admin**, manage groups, manage OAuth clients, view organization-wide activity, manage app access and editable apps, publish apps on Cloud (when the app has editable source), and manage Cloud billing. |
 | **Owner** (`owner`) | Everything an admin can do, plus preview and start organization deletion on Cloud. |
 
-Roles control management access, not which tools someone can call or whose accounts they can use. Owners and admins can manage app access (including private apps), while whether they can run an app's tools depends on its audience.
+Roles control management access, not which tools someone can call or whose accounts they can link and manage. Owners and admins can manage app access (including private apps), while whether they can run an app's tools depends on its audience.
 
 ### Organization ownership cannot be transferred
 

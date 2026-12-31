@@ -1,0 +1,4 @@
+{
+  "fails": "linked",
+  "why": "The storage step from 4.0.19 to 4.0.20 drops the saved sign-in clients, which only data from before that step can show."
+}

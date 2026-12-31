@@ -11,7 +11,9 @@ import {
   sentryProjectProvider,
   sentryClientKeyProvider,
 } from "./src/infrastructure/sentry-provider.ts";
+import { productionSiteTelemetry } from "./src/contracts/edge-paths.ts";
 import { SentryErrorAlert, sentryErrorAlertProvider } from "./src/infrastructure/sentry-alert.ts";
+import { productionStage } from "./src/infrastructure/stage.ts";
 import { stackState } from "./src/infrastructure/state.ts";
 
 export default Alchemy.Stack(
@@ -31,7 +33,12 @@ export default Alchemy.Stack(
     const stage = yield* Stage;
     const organization = yield* Config.NonEmptyString("SENTRY_ORG");
     const team = yield* Config.NonEmptyString("SENTRY_TEAM");
-    const tunnel = yield* Random("BrowserTunnelPath", { bytes: 8 }).pipe(retain());
+    const browserTunnel =
+      stage === productionStage
+        ? productionSiteTelemetry.errorTunnel
+        : (yield* Random("BrowserTunnelPath", { bytes: 8 }).pipe(retain())).text.pipe(
+            Output.map((value) => `/api/${Redacted.value(value)}/submit`),
+          );
     const browser = yield* SentryProject("Browser", {
       organization,
       team,
@@ -71,9 +78,7 @@ export default Alchemy.Stack(
       organization,
       browserProject: browser.slug,
       cloudProject: cloud.slug,
-      browserTunnel: tunnel.text.pipe(
-        Output.map((value) => `/api/${Redacted.value(value)}/submit`),
-      ),
+      browserTunnel,
       browserDsn: browserKey.dsn,
       cloudDsn: cloudKey.dsn,
     };

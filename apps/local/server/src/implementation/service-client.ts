@@ -39,6 +39,7 @@ import {
   ServiceInfo,
   type ServiceRegistration,
   ServiceRefusal,
+  ServiceWaiting,
   serviceInfoPath,
   servicePasswordVariable,
   serviceStopPath,
@@ -86,7 +87,8 @@ const running = (registration: ServiceRegistration): RunningService => ({
 });
 
 type Answer =
-  | { readonly state: "ready" | "starting" | "stopping" | "incompatible" }
+  | { readonly state: "ready" | "stopping" | "incompatible" }
+  | { readonly state: "starting"; readonly waiting: string | undefined }
   | { readonly state: "silent"; readonly timedOut: boolean };
 
 const silent = (timedOut: boolean): Answer => ({ state: "silent", timedOut });
@@ -108,7 +110,8 @@ const probe = (registration: ServiceRegistration) =>
     );
     if (Option.isNone(info)) return { state: "incompatible" } satisfies Answer;
     if (!(yield* answersAs(registration, info.value, challenge))) return silent(false);
-    return { state: info.value.status } satisfies Answer;
+    const { status, waiting } = info.value;
+    return status === "starting" ? { state: status, waiting } : { state: status };
   }).pipe(
     Effect.timeout(timing.request),
     Effect.catchTag("TimeoutError", () => Effect.succeed(silent(true))),
@@ -412,6 +415,7 @@ export const ensure = (
   options: {
     readonly version: "replace" | "ignore";
     readonly onStart?: (start: ServiceStart) => Effect.Effect<void>;
+    readonly onWaiting?: (message: string) => Effect.Effect<void>;
     readonly onAttempt?: (attempt: {
       readonly pid: number;
       readonly exited: Effect.Effect<void>;
@@ -427,11 +431,13 @@ export const ensure = (
     const fs = yield* FileSystem.FileSystem;
     const version = options.program?.version ?? (yield* serviceVersion);
     const onStart = options.onStart ?? announceStart;
+    const onWaiting = options.onWaiting ?? Console.error;
     const pool = contenderPool();
     let timeouts:
       | { readonly registration: ServiceRegistration; readonly count: number }
       | undefined;
     let announced = false;
+    let waiting: string | undefined;
     const announce = (previous?: string) =>
       Effect.suspend(() => {
         if (announced) return Effect.void;
@@ -488,6 +494,11 @@ export const ensure = (
           pool.evict(registration.value.pid);
           return Option.none<RunningService>();
         }
+        const reason = answer.state === "starting" ? answer.waiting : undefined;
+        if (reason !== undefined && reason !== waiting) {
+          waiting = reason;
+          yield* onWaiting(reason);
+        }
         if (answer.state === "incompatible")
           return yield* startFailed(
             `${registration.value.url} does not answer as an Executor server for ${directory}. Run \`executor service restart\` to replace it.`,
@@ -527,7 +538,9 @@ export const ensure = (
       Effect.provide(NodeHttpClient.layerNodeHttp),
     );
     if (Option.isNone(found))
-      return yield* pool.failure() ?? new ServiceFailed({ reason: "start-timeout", detail: "" });
+      return yield* (
+        pool.failure() ?? new ServiceFailed({ reason: "start-timeout", detail: waiting ?? "" })
+      );
     return found.value;
   });
 
@@ -581,11 +594,15 @@ export const standalone = Effect.gen(function* () {
     Stream.decodeText(),
     Stream.splitLines,
     Stream.runForEach((line) =>
-      Ref.modify(held, (kept) =>
-        Option.isSome(kept)
-          ? [Effect.void, Option.some(`${kept.value}${line}\n`.slice(-stderrLimit))]
-          : [Console.error(line), kept],
-      ).pipe(Effect.flatten),
+      Option.match(Schema.decodeUnknownOption(ServiceWaiting)(line), {
+        onSome: ({ message }) => Console.error(message),
+        onNone: () =>
+          Ref.modify(held, (kept) =>
+            Option.isSome(kept)
+              ? [Effect.void, Option.some(`${kept.value}${line}\n`.slice(-stderrLimit))]
+              : [Console.error(line), kept],
+          ).pipe(Effect.flatten),
+      }),
     ),
     Effect.ignore,
     Effect.forkScoped,

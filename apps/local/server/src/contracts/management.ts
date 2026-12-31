@@ -10,6 +10,7 @@ import { HttpApi, HttpApiGroup, OpenApi } from "effect/http-api";
 import { AccountConnectApi } from "./account-connections.ts";
 import { LocalWebhookSetupApi } from "./webhook-setup.ts";
 import { LocalFeedbackApi } from "./feedback.ts";
+import { LocalCommandsApi } from "./local-commands.ts";
 import { LocalRecordsApi } from "@executor-js/apps-host";
 
 export const LocalExecutorApi = HttpApi.make("executor").add(
@@ -71,6 +72,7 @@ const api = HttpApi.make("local-management")
   .add(LocalWebhookSetupApi.groups.webhookLinks)
   .addHttpApi(LocalAppManagementApi)
   .addHttpApi(LocalFrameworkApi)
+  .addHttpApi(LocalCommandsApi)
   .addHttpApi(LocalFeedbackApi);
 
 const withRecords = api.addHttpApi(LocalRecordsApi);

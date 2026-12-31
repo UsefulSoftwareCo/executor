@@ -30,6 +30,8 @@ export const nodeSqliteCache = Effect.gen(function* () {
   return {
     execute,
     get: (query: string) => db.prepare(query).get(),
+    all: (query: string) => db.prepare(query).all(),
+    run: (script: string) => db.exec(script),
     moveStoredTimesBack: (ms: number) =>
       db
         .prepare(

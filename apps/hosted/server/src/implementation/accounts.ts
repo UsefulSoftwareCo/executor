@@ -4,6 +4,8 @@ import { ScheduleWakeup } from "../contracts/schedules.ts";
 import { CurrentPolicy } from "../contracts/authorization.ts";
 import { permittedAppIds, permittedTargets } from "@executor-js/authorization";
 import { OrganizationForbidden } from "../contracts/organization.ts";
+import { OrganizationTombstones } from "../contracts/organization-removal.ts";
+import { presentMembership } from "./organization.ts";
 import {
   recordConnection,
   checkConnection,
@@ -168,7 +170,19 @@ export const oauthSetup = (
           .pipe(Effect.flatMap(visibleAccounts))).length === 0)
     )
       return yield* new OrganizationForbidden();
-    const setup = yield* executor.accountConnections.oauthSetup({ ...input, owner });
+    const { account, ...method } = input;
+    const reconnecting =
+      account === undefined
+        ? []
+        : yield* executor.accounts.list({ owner, provider: input.provider }).pipe(
+            Effect.map((accounts) => accounts.filter((found) => found.id === account)),
+            Effect.flatMap(visibleAccounts),
+          );
+    const setup = yield* executor.accountConnections.oauthSetup({
+      ...method,
+      owner,
+      ...(reconnecting[0] === undefined ? {} : { account: reconnecting[0].id }),
+    });
     const clients =
       setup.grant === "client_credentials"
         ? []
@@ -369,9 +383,14 @@ export const hostedAccountHandlers = HttpApiBuilder.group(HostedApi, "accounts",
       .handle("check", () => checkAccount)
       .handle("disconnect", () => disconnectAccount)
       .handle("update", ({ payload }) => updateAccount(payload))
-      .handle("oauthSetup", ({ params }) =>
+      .handle("oauthSetup", ({ params, query }) =>
         Effect.flatMap(currentOwner, (owner) =>
-          oauthSetup(owner, { provider: params.provider, method: params.method, redirectUri }),
+          oauthSetup(owner, {
+            provider: params.provider,
+            method: params.method,
+            redirectUri,
+            ...(query.account === undefined ? {} : { account: query.account }),
+          }),
         ),
       )
       .handle("connection", ({ params }) =>
@@ -417,6 +436,7 @@ export const hostedOAuthCallbackHandlers = HttpApiBuilder.group(
   (handlers) =>
     Effect.gen(function* () {
       const auth = yield* SessionAuthentication;
+      const tombstones = yield* OrganizationTombstones;
       return handlers.handle("resolve", ({ payload }) =>
         Effect.gen(function* () {
           const principal = yield* CurrentPrincipal;
@@ -428,7 +448,9 @@ export const hostedOAuthCallbackHandlers = HttpApiBuilder.group(
           );
           if (organizationOwner(organization) !== connection.owner)
             return yield* new OrganizationForbidden();
-          yield* auth.membership(principal, organization);
+          yield* presentMembership(auth, principal, organization).pipe(
+            Effect.provideService(OrganizationTombstones, tombstones),
+          );
           const request = yield* HttpServerRequest.HttpServerRequest;
           const organizationSlug = yield* auth
             .organizationSlug(new Headers(request.headers), organization)

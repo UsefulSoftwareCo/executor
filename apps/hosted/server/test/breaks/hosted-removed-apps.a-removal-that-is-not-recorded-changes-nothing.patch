@@ -1,0 +1,15 @@
+diff --git a/packages/sdk/src/implementation/apps.ts b/packages/sdk/src/implementation/apps.ts
+index ba3d0cbcd9..eb978f0f19 100644
+--- a/packages/sdk/src/implementation/apps.ts
++++ b/packages/sdk/src/implementation/apps.ts
+@@ -634,7 +634,9 @@ export const makeApps = (
+           if (lifecycle) yield* lifecycle.appRemoving(app.id);
+           const leavesRows = lifecycle?.appLeavingRows;
+           if (leavesRows !== undefined)
+-            yield* leavesRows({ id: AppId.make(app.id), owner: OwnerId.make(app.owner) });
++            yield* Effect.ignore(
++              leavesRows({ id: AppId.make(app.id), owner: OwnerId.make(app.owner) }),
++            );
+           else
+             yield* query(() =>
+               tx.deleteMany("workflowRuns", { where: (b) => b("app", "=", app.id) }),

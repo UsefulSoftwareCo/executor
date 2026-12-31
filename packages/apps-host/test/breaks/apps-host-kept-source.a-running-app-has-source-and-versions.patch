@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/kept-source.ts b/packages/apps-host/src/node/kept-source.ts
+--- a/packages/apps-host/src/node/kept-source.ts
++++ b/packages/apps-host/src/node/kept-source.ts
+@@ -55,7 +55,7 @@
+     kept.apps.source(input).pipe(
+       Effect.catchIf(notToday, (error) =>
+         Effect.flatMap(kept.running(input.app), (running) =>
+-          running === undefined
++          running !== undefined
+             ? Effect.fail(error)
+             : Effect.map(keptVersion(kept, input), ({ app, version }) => ({
+                 ...keptMetadata(app.code, version),

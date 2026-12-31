@@ -27,6 +27,7 @@ import {
   AccountConnectionClosed,
   Account,
   AccountHealth,
+  OAuthRefusedRenewal,
   AccountRevocation,
   CredentialCheck,
   AccountNotFound,
@@ -39,6 +40,7 @@ import {
   AppNotDeployed,
   AppEvaluationFailed,
   ToolListingTimedOut,
+  ToolListingBusy,
   AppProviderFailed,
   AppId,
   AppName,
@@ -349,7 +351,11 @@ export type McpInstallation = typeof McpInstallation.Type;
 
 export const AccountSignIn = Schema.Union([
   Schema.Struct({ state: Schema.Literal("saved"), reconnectAt: Schema.NullOr(Schema.Date) }),
-  Schema.Struct({ state: Schema.Literals(["reconnect", "unavailable"]) }),
+  Schema.Struct({
+    state: Schema.Literal("reconnect"),
+    reason: Schema.optionalKey(OAuthRefusedRenewal),
+  }),
+  Schema.Struct({ state: Schema.Literal("unavailable") }),
 ]);
 export type AccountSignIn = typeof AccountSignIn.Type;
 export const DashboardAccount = Schema.Struct({
@@ -468,6 +474,7 @@ const toolErrors = [
   VersionNotFound,
   AppEvaluationFailed,
   ToolListingTimedOut,
+  ToolListingBusy,
   AppProviderFailed,
   AccountNotFound,
   AccountRequired,

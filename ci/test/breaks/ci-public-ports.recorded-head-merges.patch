@@ -1,0 +1,12 @@
+diff --git a/ci/src/contracts/public-ports.ts b/ci/src/contracts/public-ports.ts
+--- a/ci/src/contracts/public-ports.ts
++++ b/ci/src/contracts/public-ports.ts
+@@ -15,7 +15,7 @@
+     .flatMap((pull) => {
+       const heads = recorded.filter(({ number }) => number === pull.number).map(({ head }) => head);
+       if (heads.length === 0) return [];
+-      const candidates = heads.includes(pull.head) ? [pull.head] : [...new Set(heads)];
++      const candidates = [...new Set(heads)];
+       return [{ ...pull, candidates }];
+     })
+     .toSorted((left, right) => left.number - right.number);

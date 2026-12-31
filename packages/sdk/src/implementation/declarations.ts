@@ -12,7 +12,7 @@ import {
   type DeclarationCache,
   type DeclarationLimits,
   type DurableDeclarations,
-  type DurableEntry,
+  type DurableWrite,
   type KeptEntry,
   type PendingLoad,
   type SharedLoad,
@@ -23,6 +23,7 @@ import { appCacheNamespace, type HostApiCheck } from "../contracts/host-api.ts";
 import { type AccountId, type OwnerId, StorageError } from "../contracts/shared.ts";
 import type { makeOAuth } from "./oauth.ts";
 import { makeHandoff } from "./handoff.ts";
+import { makeListingRoom } from "./listing-room.ts";
 import { joinWork } from "./shared-work.ts";
 import { resolve, type InvocationSnapshot } from "./tools.ts";
 import { accountAuthority } from "./selection.ts";
@@ -115,6 +116,8 @@ export const makeDeclarationCache = (
     retains: (json) => json.length * 2 <= limits.entryBytes,
     recalls: new Map(),
     sharedLoads: new Map(),
+    indexing: new Map(),
+    indexed: new Map(),
     pending: (key) => loads.get(key),
     begin: (key, load) => {
       loads.set(key, load);
@@ -142,6 +145,7 @@ export const makeDeclarationCache = (
     renewed: () => {
       renewals = Math.max(0, renewals - 1);
     },
+    room: makeListingRoom(),
   };
 };
 
@@ -269,7 +273,7 @@ export const makeDeclarations = (options: {
   const persist = <E>(
     app: string,
     id: string,
-    entry: Effect.Effect<DurableEntry & { readonly until: number }, E>,
+    entry: Effect.Effect<DurableWrite, E>,
   ): Effect.Effect<void> => {
     const durable = options.durable;
     if (durable === undefined) return Effect.void;
@@ -281,7 +285,7 @@ export const makeDeclarations = (options: {
   const persistAfterReply = <E>(
     app: string,
     id: string,
-    entry: Effect.Effect<DurableEntry & { readonly until: number }, E>,
+    entry: Effect.Effect<DurableWrite, E>,
   ): Effect.Effect<void> => {
     const write = persist(app, id, entry);
     return options.durable === undefined || options.background === undefined

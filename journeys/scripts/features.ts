@@ -7,9 +7,9 @@ import { blocked, journeys } from "../src/journeys/index.ts";
 import { checkBreaks } from "../src/implementation/breaks.ts";
 import { checkRecordedOrder } from "../src/implementation/listings.ts";
 import { checkFeatureMap } from "../src/implementation/check.ts";
-import { renderCoverage } from "../src/implementation/coverage.ts";
+import { renderCoverage, renderCoverageCounts } from "../src/implementation/coverage.ts";
 import { checkJourneys, renderBehaviorIds } from "../src/implementation/journey-check.ts";
-import { renderFeatureMap } from "../src/implementation/render.ts";
+import { renderFeatureCounts, renderFeatureMap } from "../src/implementation/render.ts";
 import { staleOutputs } from "../src/implementation/generated.ts";
 
 const checking = process.argv.slice(2).includes("--check");
@@ -96,5 +96,8 @@ NodeRuntime.runMain(
       yield* fs.writeFileString(target, output.content);
       yield* Console.log(`Wrote ${output.file}.`);
     }
+    yield* Console.log(
+      `\n${renderFeatureCounts(featureMap)}\n\n${renderCoverageCounts(featureMap, journeys, blocked)}`,
+    );
   }).pipe(Effect.provide(NodeServices.layer)),
 );

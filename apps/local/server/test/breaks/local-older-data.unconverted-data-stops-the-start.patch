@@ -1,0 +1,13 @@
+diff --git a/apps/local/server/src/implementation/storage.ts b/apps/local/server/src/implementation/storage.ts
+index fcd366e60d..aa3e48dfdd 100644
+--- a/apps/local/server/src/implementation/storage.ts
++++ b/apps/local/server/src/implementation/storage.ts
+@@ -99,7 +99,7 @@ export const openStorage = (directory: string, accepted?: Deferred.Deferred<void
+         Effect.provideService(SqlClient.SqlClient, sql),
+       )
+     )
+-      return yield* olderData(directory);
++      yield* Effect.logWarning("Local data is from an older version");
+     if (accepted !== undefined) yield* Deferred.succeed(accepted, undefined);
+     yield* storage.migrate;
+     yield* migrateLocalProduct.pipe(Effect.provideService(SqlClient.SqlClient, sql));

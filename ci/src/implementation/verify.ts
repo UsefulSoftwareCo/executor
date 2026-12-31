@@ -6,10 +6,14 @@ import { chromium } from "playwright-core";
 import type { EvidencePlan, PlannedItem } from "../contracts/proof-evidence.ts";
 import { EvidenceId } from "../contracts/proof-manifest.ts";
 import { rehearsalMirror, type Destination } from "../contracts/release.ts";
+import { channelOf, releaseChannels } from "../contracts/release-channels.ts";
 import { formulaPath } from "./publication.ts";
 import { archiveName } from "./recipes/cli.ts";
 import { desktopApp } from "./recipes/desktop.ts";
 import { target } from "./targets.ts";
+import { githubResetsAt } from "./forge.ts";
+import { hideSignIns } from "./hidden.ts";
+import { isLimited, patiently, rerunFailedJobs, stoppedByLimit, type Patience } from "./patient.ts";
 
 export class VerifyFailed extends Schema.TaggedError<VerifyFailed>()("VerifyFailed", {
   reason: Schema.String,
@@ -76,7 +80,7 @@ export const platformItems: Readonly<Record<VerifyPlatform, ReadonlyArray<Planne
       "linux-x64-npm",
       "cli",
       "cli",
-      "Linux x64: npm i -g executor@beta from the registry, then executor --version",
+      "Linux x64: the npm launcher from the registry, then executor --version",
     ),
     transcript(
       "linux-x64-homebrew",
@@ -191,6 +195,7 @@ interface Context {
   readonly evidence: string;
   readonly work: string;
   readonly root: string;
+  readonly patience: Patience;
 }
 
 export const verifier = (context: Context) =>
@@ -230,7 +235,7 @@ export const verifier = (context: Context) =>
             [child.all.pipe(Stream.decodeText(), Stream.mkString), child.exitCode],
             { concurrency: "unbounded" },
           );
-          return { text, code: Number(code) };
+          return { text: hideSignIns(text), code: Number(code) };
         }),
       ).pipe(
         Effect.timeoutOrElse({
@@ -251,6 +256,15 @@ export const verifier = (context: Context) =>
         ),
       );
 
+    const patientExec = (label: string, script: string) =>
+      patiently(
+        label,
+        exec(label, script).pipe(
+          Effect.map(({ text, code }) => ({ code, stdout: text, stderr: "" })),
+        ),
+        { patience: context.patience },
+      );
+
     const item = (id: string, body: Effect.Effect<string, VerifyFailed>) =>
       Effect.gen(function* () {
         lines.length = 0;
@@ -264,7 +278,7 @@ export const verifier = (context: Context) =>
         yield* fs
           .writeFileString(
             path.join(directory, "transcript.txt"),
-            `${lines.join("\n")}\nResult: ${detail}\n`,
+            hideSignIns(`${lines.join("\n")}\nResult: ${detail}\n`),
           )
           .pipe(Effect.orDie);
         yield* fs
@@ -272,12 +286,12 @@ export const verifier = (context: Context) =>
             path.join(directory, "result.json"),
             JSON.stringify({
               status: passed ? "passed" : "failed",
-              detail: detail.slice(0, 300),
+              detail: hideSignIns(detail).slice(0, 300),
               durationMs,
             }),
           )
           .pipe(Effect.orDie);
-        yield* Console.log(`${passed ? "passed" : "FAILED"}  ${id}: ${detail}`);
+        yield* Console.log(`${passed ? "passed" : "FAILED"}  ${id}: ${hideSignIns(detail)}`);
         return passed;
       });
 
@@ -315,12 +329,13 @@ export const verifier = (context: Context) =>
     const npmLauncher = (prefix: string) =>
       Effect.gen(function* () {
         const registry = context.destination.npmRegistry;
+        const launcher = `executor@${releaseChannels[channelOf(context.version)].npm}`;
         const install = yield* exec(
-          `npm install --global --prefix ${prefix} executor@beta --registry ${registry}`,
-          `npm install --global --prefix '${prefix}' executor@beta --registry '${registry}' --ignore-scripts && npm view executor dist-tags --registry '${registry}'`,
+          `npm install --global --prefix ${prefix} ${launcher} --registry ${registry}`,
+          `npm install --global --prefix '${prefix}' ${launcher} --registry '${registry}' --ignore-scripts && npm view executor dist-tags --registry '${registry}'`,
         );
         if (install.code !== 0)
-          return yield* new VerifyFailed({ reason: "npm could not install executor@beta" });
+          return yield* new VerifyFailed({ reason: `npm could not install ${launcher}` });
         const binary = windows
           ? path.join(prefix, "executor.cmd")
           : path.join(prefix, "bin", "executor");
@@ -338,12 +353,23 @@ export const verifier = (context: Context) =>
       const tap = path.join(context.work, "tap");
       const formula = formulaPath(context.version);
       const name = path.basename(formula, ".rb");
-      const cloned = yield* exec(
+      const cloned = yield* patientExec(
         `git clone --branch ${context.destination.tapBranch} the tap`,
         `rm -rf '${tap}' && git clone --quiet --depth 1 --branch '${context.destination.tapBranch}' "https://x-access-token:$GH_TOKEN@github.com/${context.destination.tapRepository}.git" '${tap}' && grep -nE 'version|url' '${tap}/${formula}'`,
       );
       if (cloned.code !== 0)
-        return yield* new VerifyFailed({ reason: `Could not read ${formula} from the tap` });
+        return yield* new VerifyFailed({
+          reason: isLimited(cloned)
+            ? stoppedByLimit(
+                "reading the Homebrew tap",
+                context.patience,
+                yield* githubResetsAt().pipe(
+                  Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, processes),
+                ),
+                rerunFailedJobs,
+              )
+            : `Could not read ${formula} from the tap`,
+        });
       const result = yield* exec(
         `brew install local/rehearsal/${name}, executor --version, brew test local/rehearsal/${name}`,
         `export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_ANALYTICS=1
@@ -441,7 +467,7 @@ exit $status`,
               const pages = browser.contexts().flatMap((entry) => entry.pages());
               for (const page of pages) {
                 const text = await page.evaluate(() => document.body?.innerText ?? "");
-                last = text.slice(0, 200).replaceAll("\n", " ");
+                last = hideSignIns(text).slice(0, 200).replaceAll("\n", " ");
                 const local = page
                   .getByRole("button", { name: "Run locally" })
                   .or(page.getByRole("link", { name: "Run locally" }));
@@ -466,7 +492,7 @@ exit $status`,
               }
               await browser.close();
             } catch (error) {
-              last = String(error).slice(0, 200);
+              last = hideSignIns(String(error)).slice(0, 200);
             }
             await new Promise((resolve) => setTimeout(resolve, 2000));
           }
@@ -532,7 +558,7 @@ exit $status`,
       Effect.gen(function* () {
         if (context.previous === undefined)
           return yield* new VerifyFailed({
-            reason: "no previous rehearsal release to update from",
+            reason: `there is no release before ${context.version} on its channel to update from`,
           });
         const directory = path.join(context.evidence, "items", options.id);
         const executable = yield* options.installPrevious;

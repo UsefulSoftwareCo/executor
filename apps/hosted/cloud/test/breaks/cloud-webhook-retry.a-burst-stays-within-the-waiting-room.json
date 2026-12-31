@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Nothing would limit how many deliveries wait at once, so a burst could use up the Worker's memory."
+}

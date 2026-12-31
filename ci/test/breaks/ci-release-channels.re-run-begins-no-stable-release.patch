@@ -1,0 +1,13 @@
+diff --git a/ci/src/contracts/release-rules.ts b/ci/src/contracts/release-rules.ts
+index 49d34df..1095ce0 100644
+--- a/ci/src/contracts/release-rules.ts
++++ b/ci/src/contracts/release-rules.ts
+@@ -255,7 +255,7 @@ export const continuesStable = (facts: {
+   readonly version: string;
+   readonly claim: PublicationClaim;
+   readonly attempt: string | undefined;
+-}) => channelOf(facts.version) !== "latest" || facts.claim !== "take" || facts.attempt === "1";
++}) => channelOf(facts.version) !== "latest" || facts.claim !== "take" || facts.attempt !== undefined;
+ 
+ export interface StableFacts {
+   readonly switchedOn: boolean;

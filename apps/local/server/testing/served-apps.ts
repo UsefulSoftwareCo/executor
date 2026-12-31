@@ -1,14 +1,20 @@
-import { withRequestLookups } from "@executor-js/apps-host/portable";
+import {
+  appsHostDashboard,
+  viewAsExecutor,
+  withRequestLookups,
+} from "@executor-js/apps-host/portable";
 import type { McpBackend } from "@executor-js/mcp";
 import { GrantId, type Grant } from "@executor-js/mcp-auth";
-import { AppId } from "@executor-js/sdk/core";
+import { AppId, AppSkillName } from "@executor-js/sdk/core";
 import { Effect } from "effect";
 import {
   formats,
   servedAppsDatabase,
   servedAppsHost,
 } from "../../../../packages/apps-host/testing/served-apps.ts";
+import { AppsHostPlane } from "../../../../packages/apps-host/src/node/executor.ts";
 import { localMcpBackend } from "../src/implementation/mcp.ts";
+import { withShownReads } from "../src/implementation/shown-reads.ts";
 
 const grantOf = (apps: ReadonlyArray<string> | "every app"): Grant => ({
   id: GrantId.make("grant_agent"),
@@ -75,3 +81,57 @@ export const localListReads = (apps: ReadonlyArray<string> | "every app") =>
       })),
     );
   }).pipe(Effect.scoped, Effect.provide(servedAppsDatabase));
+
+const keptVersions = {
+  read: (_app: string, version: string) =>
+    Effect.succeedSome({
+      id: version,
+      owner: "local",
+      build: "bld_any",
+      sourceCommit: null,
+      createdAt: 0,
+      files: [{ path: "index.ts", content: "" }],
+    }),
+};
+
+export const localShownReads = Effect.gen(function* () {
+  const host = yield* localBackend("every app");
+  const executor = {
+    ...host.executor,
+    [AppsHostPlane]: { ...host.executor[AppsHostPlane], pages: { versions: keptVersions } },
+  } as unknown as typeof host.executor;
+  const view = appsHostDashboard(executor, {
+    caller: Effect.die("Reading an app asks for no caller"),
+  }).view(executor);
+  const read = withShownReads(executor, viewAsExecutor(view));
+  const outcome = <A, E extends { readonly _tag: string }, R>(asked: Effect.Effect<A, E, R>) =>
+    Effect.match(asked, { onFailure: ({ _tag }) => _tag, onSuccess: () => "answered" });
+  const outcomes = (app: AppId) =>
+    Effect.all({
+      version: outcome(read.apps.version({ app })),
+      tools: outcome(read.tools.list({ app })),
+      index: outcome(read.tools.index({ app })),
+      skills: outcome(read.skills.list({ app })),
+      bundle: outcome(read.skills.bundle({ app })),
+      schedules: outcome(read.schedules.definitions({ app })),
+      webhooks: outcome(read.webhooks.definitions({ app })),
+      workflows: outcome(read.apps.workflows.list({ app })),
+    });
+  const app = AppId.make("app_one_new");
+  const stored = [{ name: "guide", description: "A guide.", files: { "SKILL.md": "Follow it." } }];
+  yield* host.sql`update apps_host_deployments set skills = ${JSON.stringify(stored)}::jsonb where app = ${app}`;
+  const guide = yield* Effect.gen(function* () {
+    const { content } = yield* read.skills.read({ app, name: AppSkillName.make("guide") });
+    const span = yield* Effect.currentSpan;
+    return { content, operation: span.attributes.get("executor.skill.operation") };
+  }).pipe(Effect.withSpan("reading a skill"));
+  return {
+    guide,
+    running: yield* outcomes(app),
+    undeployed: yield* outcomes(AppId.make("app_one_undeployed")),
+    unchanged:
+      read.tools.call === executor.tools.call &&
+      read.tools.resume === executor.tools.resume &&
+      read.apps.deploy === executor.apps.deploy,
+  };
+}).pipe(Effect.scoped, Effect.provide(servedAppsDatabase));

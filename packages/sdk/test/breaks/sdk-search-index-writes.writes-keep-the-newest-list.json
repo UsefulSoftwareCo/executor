@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The renewed list no longer retires the older lists of the same accounts, so they stay in the index for good."
+}

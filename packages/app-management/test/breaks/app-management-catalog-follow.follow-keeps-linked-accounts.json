@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the comparison before activation, a release with another sign-in label goes live and every linked account stops fitting."
+}

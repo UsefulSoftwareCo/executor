@@ -1,4 +1,10 @@
 import {
+  authRequestTooLarge,
+  isBodyTooLarge,
+  requestBodyLimits,
+  toWebWithin,
+} from "@executor-js/utils/request-body";
+import {
   selfHostAuthOptions,
   selfHostAuthSettings,
   selfHostSsoDiscovery,
@@ -31,6 +37,7 @@ import {
   deleteUserRecords,
   grantExpiry,
   authEndpointTemplates,
+  withExactCookies,
 } from "@executor-js/hosted-server";
 import { routeTemplates } from "@executor-js/telemetry";
 import { Context, Effect, Layer, Option, Redacted } from "effect";
@@ -76,7 +83,7 @@ export const selfHostAuth = Effect.gen(function* () {
       Effect.tryPromise({
         try: () =>
           auth.api.getSession({
-            headers,
+            headers: withExactCookies(headers),
             query: { disableRefresh: true, disableCookieCache: true },
           }),
         catch: () => new AuthenticationUnavailable(),
@@ -86,14 +93,14 @@ export const selfHostAuth = Effect.gen(function* () {
     organization: (reference) => lookupOrganization(context.adapter, reference),
     organizationSlug: (headers, organizationId) =>
       lookupOrganizationSlug(() =>
-        auth.api.getOrganization({ headers, query: { organizationId } }),
+        auth.api.getOrganization({ headers: withExactCookies(headers), query: { organizationId } }),
       ).pipe(Effect.withSpan("auth.organizationSlug")),
     membership: (principal, organizationId) =>
       lookupMembership(context.adapter, principal, organizationId).pipe(
         Effect.withSpan("auth.membership"),
       ),
-    removeOrganization: (organizationId) =>
-      deleteOrganizationRecords(context.adapter, organizationId).pipe(
+    removeOrganization: (organizationId, deleteRecord) =>
+      deleteOrganizationRecords(context.adapter, organizationId, deleteRecord).pipe(
         Effect.withSpan("auth.removeOrganization"),
       ),
     removeUser: (user) =>
@@ -111,7 +118,8 @@ export const selfHostAuth = Effect.gen(function* () {
       ),
     browserGrant: (headers, id) =>
       Effect.tryPromise({
-        try: () => auth.api.getMcpBrowserAccess({ headers, body: { id } }),
+        try: () =>
+          auth.api.getMcpBrowserAccess({ headers: withExactCookies(headers), body: { id } }),
         catch: mcpBrowserGrantError,
       }),
     describe: (access) =>
@@ -146,9 +154,9 @@ export const selfHostAuth = Effect.gen(function* () {
   const routes = routeTemplates(authEndpointTemplates(auth.api));
   const handler = Effect.gen(function* () {
     const request = yield* HttpServerRequest.HttpServerRequest;
-    const incoming = yield* HttpServerRequest.toWeb(request);
+    const incoming = yield* toWebWithin(requestBodyLimits.auth);
     yield* routes.record(new URL(incoming.url).pathname);
-    const web = new Request(incoming, { headers: new Headers(incoming.headers) });
+    const web = new Request(incoming, { headers: withExactCookies(new Headers(incoming.headers)) });
     web.headers.delete("x-executor-client-ip");
     if (Option.isSome(request.remoteAddress))
       web.headers.set("x-executor-client-ip", request.remoteAddress.value);
@@ -163,6 +171,7 @@ export const selfHostAuth = Effect.gen(function* () {
     Effect.catchTag("AuthenticationUnavailable", () =>
       Effect.succeed(HttpServerResponse.empty({ status: 503 })),
     ),
+    Effect.catchIf(isBodyTooLarge, () => Effect.succeed(authRequestTooLarge())),
   );
   const appSessions = Layer.succeed(
     HostedAppSessions,

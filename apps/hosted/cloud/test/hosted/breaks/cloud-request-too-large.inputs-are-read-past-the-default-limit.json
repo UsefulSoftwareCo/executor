@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Tool input must be read within its own limit, not the default one."
+}

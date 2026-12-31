@@ -6,6 +6,7 @@ import {
   expireIdleAgentGrants,
   runStartupDataSteps,
   startupAppsHostContractRebuild,
+  startupDataStepMode,
 } from "@executor-js/app-management/data-steps";
 import { SelfHostAuth, selfHostAuth } from "../auth.ts";
 import { SelfHostMemberDeparted, type MemberDeparted } from "./member-departure.ts";
@@ -52,7 +53,12 @@ import {
   hostedOAuthClientName,
   withDeploySetupWake,
   withExecutorAnalytics,
-  pruneToolCallLog,
+  followResourceOrigin,
+  eraseRemovedApps,
+  keepToolCallLog,
+  suppliedByExecutor,
+  ToolCallLogSteps,
+  toolCallSteps,
 } from "@executor-js/hosted-server";
 import { hostedResourceLifecycle } from "@executor-js/hosted-server/resource-lifecycle";
 import { hostedEventAuthority } from "@executor-js/hosted-server/events";
@@ -214,7 +220,7 @@ export const selfHostExecutorServices = <E, R, E1 = never, R1 = never, E2 = neve
           ...(appsHostContractRebuild === undefined ? {} : { appsHostContractRebuild }),
         },
         "private_hosted",
-      );
+      ).pipe(suppliedByExecutor);
       yield* Effect.forkScoped(
         expireIdleAgentGrants(auth.agentGrants).pipe(
           repeatEvery("1 day", "Idle agent grant expiry failed"),
@@ -230,12 +236,14 @@ export const selfHostExecutorServices = <E, R, E1 = never, R1 = never, E2 = neve
           repeatEvery("5 seconds", "Workflow queue reconciliation failed"),
         ),
       );
+      yield* Effect.forkScoped(keepToolCallLog);
       yield* Effect.forkScoped(
-        pruneToolCallLog.pipe(
-          repeatEvery("5 minutes", "Tool call log pruning failed", { logCause: true }),
+        eraseRemovedApps().pipe(
+          repeatEvery("5 minutes", "Erasing the rows of removed apps failed", { logCause: true }),
         ),
       );
       const initialize = yield* organizationDefaults(executor, origin, api.document, false);
+      yield* followResourceOrigin(executor, origin, api.document, yield* startupDataStepMode);
       const scheduleAuthority = yield* makeScheduledAuthority(executor);
       const hosted = withDeploySetupWake(withExecutorAnalytics(executor));
       const groupDatabase = yield* SqlClient.SqlClient;
@@ -249,6 +257,7 @@ export const selfHostExecutorServices = <E, R, E1 = never, R1 = never, E2 = neve
         Layer.succeed(SelfHostAuth, auth),
         Layer.succeed(ScheduledAuthority, scheduleAuthority),
         Layer.succeed(GroupDatabase, Effect.succeed(groupDatabase)),
+        Layer.succeed(ToolCallLogSteps, toolCallSteps),
         Layer.succeed(OrganizationIcons, makeOrganizationIcons(blobs)),
         Layer.succeed(AppGitOrigins, () => [new URL(origin).origin]),
         Layer.succeed(

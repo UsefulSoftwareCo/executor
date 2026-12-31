@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Cloudflare also marks a storage reset as overloaded. The app may have handled that delivery already, and would handle it twice."
+}

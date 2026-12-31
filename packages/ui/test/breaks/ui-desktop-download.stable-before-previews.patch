@@ -1,0 +1,11 @@
+diff --git a/packages/ui/src/contracts/desktop-download.ts b/packages/ui/src/contracts/desktop-download.ts
+--- a/packages/ui/src/contracts/desktop-download.ts
++++ b/packages/ui/src/contracts/desktop-download.ts
+@@ -58,7 +58,6 @@
+       return version === null ? [] : [{ tag, ...version }];
+     })
+     .sort((left, right) => {
+-      if (left.stable !== right.stable) return left.stable ? -1 : 1;
+       const index = left.parts.findIndex((part, position) => part !== right.parts[position]);
+       return index === -1 ? 0 : (right.parts[index] ?? 0) - (left.parts[index] ?? 0);
+     })
