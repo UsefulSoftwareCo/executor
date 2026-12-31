@@ -433,6 +433,7 @@ http local GET /dashboard/api/mcp-installation  connections.connect-assistant
 http local GET /dashboard/api/mcp/approvals/:requestId  approvals.agent-approvals
 http local GET /dashboard/api/mcp/connections  connections.manage-connections
 http local GET /dashboard/api/mcp/connections/:connection  connections.authorize-client
+http local GET /dashboard/api/one-password  accounts.one-password
 http local GET /dashboard/api/overview  accounts.browse-accounts, apps.browse-apps
 http local GET /dashboard/api/scheduled-runs  approvals.scheduled-run-approvals
 http local GET /dashboard/api/scheduled-runs/:run/approval  approvals.scheduled-run-approvals
@@ -519,7 +520,7 @@ http local POST /account-connect/api/oauth/setup  accounts.connect-from-link
 http local POST /account-connect/api/oauth/start  accounts.connect-from-link
 http local POST /account-connect/api/read  accounts.connect-from-link
 http local POST /account-connect/api/requests  accounts.connect-from-link
-http local POST /account-connect/api/submit  accounts.connect-from-link
+http local POST /account-connect/api/submit  accounts.connect-from-link, accounts.one-password
 http local POST /api/app-packages/labels  publishing.signed-packages
 http local POST /api/app-packages/publisher/domain  publishing.signed-packages
 http local POST /api/app-publications/unpublish  publishing.publish
@@ -548,11 +549,11 @@ http local POST /dashboard/api/apps-host/apps/:app/accounts/hooks/:event/retry  
 http local POST /dashboard/api/apps-host/apps/:app/settings/:name/check  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
 http local POST /dashboard/api/apps-host/connections/:connection/return  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
 http local POST /dashboard/api/apps-host/members/:member/end-links  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
-http local POST /dashboard/api/apps/:app/accounts/app/:requirement/connections  accounts.connect-account
+http local POST /dashboard/api/apps/:app/accounts/app/:requirement/connections  accounts.connect-account, accounts.one-password
 http local POST /dashboard/api/apps/:app/accounts/app/:requirement/connections/oauth  accounts.connect-oauth
-http local POST /dashboard/api/apps/:app/accounts/user/:requirement/connections  accounts.connect-account
+http local POST /dashboard/api/apps/:app/accounts/user/:requirement/connections  accounts.connect-account, accounts.one-password
 http local POST /dashboard/api/apps/:app/accounts/user/:requirement/connections/oauth  accounts.connect-oauth
-http local POST /dashboard/api/apps/:app/credential-checks  accounts.connect-account
+http local POST /dashboard/api/apps/:app/credential-checks  accounts.connect-account, accounts.one-password
 http local POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  automation.schedules
 http local POST /dashboard/api/apps/:app/schedules/:name/run  automation.schedules
 http local POST /dashboard/api/apps/:app/tools/approvals/:requestId  tools.run-tool
@@ -565,6 +566,11 @@ http local POST /dashboard/api/catalog/import  apps.add-from-catalog
 http local POST /dashboard/api/mcp/approvals/:requestId  approvals.agent-approvals
 http local POST /dashboard/api/mcp/connections  connections.manage-connections
 http local POST /dashboard/api/mcp/connections/:connection/revoke  connections.manage-connections
+http local POST /dashboard/api/one-password/fields  accounts.one-password
+http local POST /dashboard/api/one-password/items  accounts.one-password
+http local POST /dashboard/api/one-password/logins  accounts.one-password
+http local POST /dashboard/api/one-password/services  accounts.one-password
+http local POST /dashboard/api/one-password/services/remove  accounts.one-password
 http local POST /dashboard/api/scheduled-runs/:run/approval  approvals.scheduled-run-approvals
 http local POST /dashboard/api/telemetry/logs  not a feature, telemetry: Browser telemetry the dashboard sends.
 http local POST /dashboard/api/telemetry/traces  not a feature, telemetry: Browser telemetry the dashboard sends.
@@ -964,7 +970,7 @@ web local /app-auth  apps.app-ui
 web local /approvals  approvals.scheduled-run-approvals
 web local /approvals/$runId  approvals.scheduled-run-approvals
 web local /apps  apps.browse-apps
-web local /apps/$appId  accounts.app-accounts, accounts.connect-account, accounts.connect-oauth, apps.app-page, apps.app-ui, apps.copy-app, apps.deploy, apps.rename-app, apps.source, automation.schedules, automation.webhooks, automation.workflows, desktop.app-permissions, desktop.installed-apps, install.update-keeps-data, skills.edit-skills, skills.read-skills, tools.browse-tools, tools.run-tool
+web local /apps/$appId  accounts.app-accounts, accounts.connect-account, accounts.connect-oauth, accounts.one-password, apps.app-page, apps.app-ui, apps.copy-app, apps.deploy, apps.rename-app, apps.source, automation.schedules, automation.webhooks, automation.workflows, desktop.app-permissions, desktop.installed-apps, install.update-keeps-data, skills.edit-skills, skills.read-skills, tools.browse-tools, tools.run-tool
 web local /apps/$appId/delete  apps.delete-app
 web local /apps/$appId/setup  accounts.connect-account
 web local /apps/add  apps.add-from-catalog, apps.add-from-mcp-server, apps.create-app

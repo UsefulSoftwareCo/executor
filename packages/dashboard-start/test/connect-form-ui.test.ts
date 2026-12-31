@@ -1,4 +1,4 @@
-import { AccountForm } from "./connect-form-server.ts";
+import { AccountForm, CredentialFields } from "./connect-form-server.ts";
 import { expect } from "@effect/vitest";
 import { property, tests } from "@executor-js/lab";
 import { Provider } from "@executor-js/sdk";
@@ -50,6 +50,27 @@ const form = (newFormat: boolean, auth: object, hosts: readonly string[] | undef
 
 const hosts = ["api.notebook.example"];
 
+const storedField = (showAccess: boolean) => {
+  const html = renderToString(
+    createElement(CredentialFields, {
+      fields: { properties: { key: { type: "string", title: "API key" } } },
+      values: {},
+      onChange: () => undefined,
+      pending: false,
+      hosts,
+      showAccess,
+      store: { name: "Password manager", Picker: () => createElement("output") },
+      elsewhere: { key: null },
+      onElsewhere: () => undefined,
+    }),
+  );
+  const { document } = new JSDOM(html).window;
+  return {
+    picker: document.querySelector("output") !== null,
+    field: document.querySelector("[data-field-access]")?.getAttribute("aria-label"),
+  };
+};
+
 tests(declarations, {
   "credential-notes-follow-the-format": property(
     {},
@@ -59,6 +80,8 @@ tests(declarations, {
           expect(form(true, key, declared)).toEqual({ says: [], field: undefined });
           expect(form(true, signIn, declared).says).toEqual([]);
         }
+        expect(storedField(false)).toEqual({ picker: true, field: undefined });
+        expect(storedField(true)).toEqual({ picker: true, field: "Hidden from app" });
         expect(form(false, key, hosts)).toEqual({
           says: [
             "Hidden values are only sent to api.notebook.example. The app and your agent get a placeholder.",

@@ -173,7 +173,7 @@ export const composeLocalServer = (
     >();
     const dataAccepted = yield* Deferred.make<void>();
     yield* Deferred.await(dataAccepted).pipe(
-      Effect.andThen(makeLocalAuth(globalThis.crypto, config.directory)),
+      Effect.andThen(makeLocalAuth(globalThis.crypto, config.directory, config.encryptionKey)),
       startupPhase("authentication"),
       Deferred.into(authentication),
       Effect.forkScoped,

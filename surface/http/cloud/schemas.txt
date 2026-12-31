@@ -611,6 +611,12 @@ CredentialsErrorEncoded.message: string
 CredentialsErrorEncoded.recovery.action: string
 CredentialsErrorEncoded.recovery.instructions: string
 CredentialsErrorEncoded.recovery: closed object
+CredentialsErrorEncoded.unavailable?: closed object | null
+CredentialsErrorEncoded.unavailable?|1.action: string (minLength 1)
+CredentialsErrorEncoded.unavailable?|1.problem: string (minLength 1)
+CredentialsErrorEncoded.unavailable?|1.reason: "locked" | "declined" | "timed_out" | "not_installed" | "outdated" | "not_connected" | "not_found" | "refused" | "rate_limited" | "unsupported" | "failed"
+CredentialsErrorEncoded.unavailable?|1.source: string (minLength 1)
+CredentialsErrorEncoded.unavailable?|1: closed object
 CredentialsErrorEncoded: closed object
 CredentialsErrorWithReference._tag: "CredentialsError"
 CredentialsErrorWithReference.mayHaveWritten?: true | null
@@ -619,6 +625,12 @@ CredentialsErrorWithReference.recovery.action: string
 CredentialsErrorWithReference.recovery.instructions: string
 CredentialsErrorWithReference.recovery: closed object
 CredentialsErrorWithReference.reference?: string (pattern "^call_[0-9a-hjkmnp-tv-z]{14}$")
+CredentialsErrorWithReference.unavailable?: closed object | null
+CredentialsErrorWithReference.unavailable?|1.action: string (minLength 1)
+CredentialsErrorWithReference.unavailable?|1.problem: string (minLength 1)
+CredentialsErrorWithReference.unavailable?|1.reason: "locked" | "declined" | "timed_out" | "not_installed" | "outdated" | "not_connected" | "not_found" | "refused" | "rate_limited" | "unsupported" | "failed"
+CredentialsErrorWithReference.unavailable?|1.source: string (minLength 1)
+CredentialsErrorWithReference.unavailable?|1: closed object
 CredentialsErrorWithReference: closed object
 DeclaredAccounts.declared: Array<closed object>
 DeclaredAccounts.declared[].definition.auth.*: closed object | closed object | closed object | closed object | closed object

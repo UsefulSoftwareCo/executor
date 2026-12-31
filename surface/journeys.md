@@ -33,6 +33,9 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `accounts.manage-account/disconnect` (works): blocked: product defect: after Disconnect account, the app's Accounts tab still lists the deleted account as linked on a settled page, while the accounts API already returns none; a reload clears it (2 of 3 probe runs, 3 of 9 journey runs)
 - `accounts.manage-account/disconnect-unused` (works): journey `manage-account.disconnect-unused`
 - `accounts.manage-account/rename` (works): journey `manage-account.rename`
+- `accounts.one-password/add-a-service-account` (works): journey `one-password.service`
+- `accounts.one-password/choose-an-item` (works): journey `one-password.choose`
+- `accounts.one-password/pair-first` (refuses): journey `one-password.pair-first`
 - `activity.tool-calls/empty` (works): journey `local-activity.empty`
 - `activity.tool-calls/filter-local` (works): journey `local-activity.filter`
 - `activity.tool-calls/list` (works): journey `local-activity.empty`
@@ -618,6 +621,8 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `accounts.manage-account/api-manage` (works): journey `api-accounts.manage-local`
 - `accounts.oauth-clients/api-invalid-client-id` (refuses): none
 - `accounts.oauth-clients/api-register` (works): journey `api-connect.clients-local`
+- `accounts.one-password/address-stays-here` (works): none
+- `accounts.one-password/only-the-person-chooses` (refuses): none
 - `approvals.agent-approvals/api-resume` (works): journey `api-runtime.resume-local`
 - `approvals.scheduled-run-approvals/api-answer` (works): blocked: map and product disagree: Local's API answers 403 with an empty body to every request for /v1/scheduled-runs/:run/approval (the server's access middleware refuses that path to API-key callers, apps/local/server/src/implementation/server.ts), so the API can neither read nor answer a scheduled run's approval on Local
 - `apps.add-local-command/changed-command-asks-again` (refuses): none
@@ -900,6 +905,13 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 ## `mcp`: MCP, as an agent uses it
 
 - `accounts.connect-from-link/connect-from-link` (works): journey `connect-from-link.connect-mcp`
+- `accounts.one-password/a-written-address-is-text` (works): none
+- `accounts.one-password/address-stays-here` (works): none
+- `accounts.one-password/changed-value` (works): none
+- `accounts.one-password/one-question` (works): none
+- `accounts.one-password/read-when-needed` (works): none
+- `accounts.one-password/says-what-to-do` (fails): none
+- `accounts.one-password/schedule-tries-again` (fails): none
 - `approvals.agent-approvals/answer-through-agent` (works): journey `agent-approvals.answer-mcp`
 - `approvals.agent-approvals/approve-in-browser` (works): journey `agent-approvals.browser-approve-mcp`
 - `approvals.agent-approvals/client-approvals-keep-events` (works): none

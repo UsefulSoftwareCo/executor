@@ -148,6 +148,8 @@ export const checkJourneys = (
       problem("lower execute limits are settings of a Local instance");
     if (journey.catalog !== undefined && journey.instance !== "local")
       problem("a stand-in catalog feed is given to a Local instance");
+    if (journey.onePassword !== undefined && journey.instance !== "local")
+      problem("a stand-in 1Password command is given to a Local instance");
     if (journey.leavesOut !== undefined && !hosted)
       problem(
         "only a Cloud or self-host journey leaves out the managed items those products provision in the background",

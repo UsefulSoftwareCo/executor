@@ -114,6 +114,8 @@ import {
   type ProviderId,
 } from "../contracts/shared.ts";
 import { StoredAccount, type Credentials } from "../contracts/storage.ts";
+import type { CredentialSources } from "../contracts/credential-references.ts";
+import { openFields, readReferences, referenced } from "./credential-references.ts";
 import { type AccountCredential, invocationAccount } from "./provider.ts";
 import { inOrder, query, transaction, type Query } from "./database.ts";
 import { declaredFields } from "./declared-fields.ts";
@@ -301,7 +303,7 @@ export class AccountUseRefused extends Schema.TaggedError<AccountUseRefused>()(
 interface Resolution {
   contested: boolean;
   readonly asked?: true;
-  renewal?: "renewed" | "newer" | "unrenewable" | "deferred";
+  renewal?: "renewed" | "newer" | "unrenewable" | "unchanged" | "deferred";
   retryAfterMs?: number;
 }
 type CredentialUse =
@@ -598,6 +600,7 @@ export const makeOAuth = (
   options?: OAuthOptions,
   lifecycle?: ResourceLifecycle,
   background?: BackgroundWork,
+  sources?: CredentialSources,
 ) => {
   const hash = (value: string) =>
     crypto.digest
@@ -2749,8 +2752,23 @@ export const makeOAuth = (
         if (rejected !== undefined && replaced === undefined) resolution.renewal = "unrenewable";
         if (replaced !== undefined)
           yield* Effect.annotateCurrentSpan("oauth.renewal.secrets", "replaced");
+        const stored = yield* openFields(credentials, current.id, current.encryptedCredentials);
+        let fields = stored.values;
+        if (referenced(stored.references)) {
+          resolution.contested = true;
+          fields = {
+            ...fields,
+            ...(yield* readReferences(
+              sources,
+              stored.references,
+              replaced === undefined ? rejected : undefined,
+            )),
+          };
+          if (rejected !== undefined && replaced === undefined)
+            resolution.renewal = sameFields(fields, rejected) ? "unchanged" : "newer";
+        }
         return {
-          fields: yield* credentials.decrypt(current.id, current.encryptedCredentials),
+          fields: Redacted.make(fields),
           firstParty: undefined,
           generation: current.credentialGeneration,
         } satisfies AccountCredential;

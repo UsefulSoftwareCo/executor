@@ -48,11 +48,16 @@ const terminal = (status: ScheduledRun["status"]) => !unfinishedRunStatuses.incl
 const revisionBeforeToolCall = (id: ScheduledRunId) => `unstarted:${id}`;
 const stoppedBeforeStart = "RunnerStoppedBeforeStart";
 const diagnostic = (error: unknown) =>
-  error instanceof Error && Schema.isSchema(error.constructor)
-    ? (SchemaAST.resolveIdentifier(error.constructor.ast) ?? "ExecutionFailed")
-    : "ExecutionFailed";
+  Schema.is(CredentialsError)(error) && error.unavailable !== undefined
+    ? "CredentialSourceUnavailable"
+    : error instanceof Error && Schema.isSchema(error.constructor)
+      ? (SchemaAST.resolveIdentifier(error.constructor.ast) ?? "ExecutionFailed")
+      : "ExecutionFailed";
 const failureSource = (error: unknown): CallFailureSource =>
-  Schema.is(StorageError)(error) || Schema.is(CredentialsError)(error) ? "storage" : "other";
+  Schema.is(StorageError)(error) ||
+  (Schema.is(CredentialsError)(error) && error.unavailable === undefined)
+    ? "storage"
+    : "other";
 const observedSources = () => {
   let observed: CallFailureSource | undefined;
   return {

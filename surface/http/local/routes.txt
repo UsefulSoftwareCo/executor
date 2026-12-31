@@ -1,5 +1,5 @@
-# Every HTTP route the local server serves to requests for its product host: 273 routes,
-# 222 of them typed endpoints described in the API group file of the same name.
+# Every HTTP route the local server serves to requests for its product host: 279 routes,
+# 228 of them typed endpoints described in the API group file of the same name.
 # Recorded from the router table of a real in-process boot on a fresh data directory, by `bun run surface`.
 # Who gets in: each route got one request with no credentials, cookies or Origin header (`anonymous`),
 # and each GET, HEAD or any-method route also got one request as each of these callers: API key, dashboard session.
@@ -479,6 +479,11 @@ GET /dashboard/api/mcp/connections/:connection  anonymous: rejected 401 Dashboar
 GET /dashboard/api/mcp/connections/:connection  dashboard session: admitted 404 ConnectionNotFound
 GET /dashboard/api/mcp/connections/:connection  endpoint mcpConnections.get
 GET /dashboard/api/mcp/connections/:connection  router middleware layers 1
+GET /dashboard/api/one-password  API key: rejected 403 DashboardForbidden
+GET /dashboard/api/one-password  anonymous: rejected 401 DashboardUnauthorized
+GET /dashboard/api/one-password  dashboard session: admitted 200
+GET /dashboard/api/one-password  endpoint onePassword.status
+GET /dashboard/api/one-password  router middleware layers 1
 GET /dashboard/api/overview  API key: admitted 200
 GET /dashboard/api/overview  anonymous: rejected 401 DashboardUnauthorized
 GET /dashboard/api/overview  dashboard session: admitted 200
@@ -976,6 +981,21 @@ POST /dashboard/api/mcp/connections  router middleware layers 1
 POST /dashboard/api/mcp/connections/:connection/revoke  anonymous: rejected 401 DashboardUnauthorized
 POST /dashboard/api/mcp/connections/:connection/revoke  endpoint mcpConnections.revoke
 POST /dashboard/api/mcp/connections/:connection/revoke  router middleware layers 1
+POST /dashboard/api/one-password/fields  anonymous: rejected 401 DashboardUnauthorized
+POST /dashboard/api/one-password/fields  endpoint onePassword.fields
+POST /dashboard/api/one-password/fields  router middleware layers 1
+POST /dashboard/api/one-password/items  anonymous: rejected 401 DashboardUnauthorized
+POST /dashboard/api/one-password/items  endpoint onePassword.items
+POST /dashboard/api/one-password/items  router middleware layers 1
+POST /dashboard/api/one-password/logins  anonymous: rejected 401 DashboardUnauthorized
+POST /dashboard/api/one-password/logins  endpoint onePassword.logins
+POST /dashboard/api/one-password/logins  router middleware layers 1
+POST /dashboard/api/one-password/services  anonymous: rejected 401 DashboardUnauthorized
+POST /dashboard/api/one-password/services  endpoint onePassword.addService
+POST /dashboard/api/one-password/services  router middleware layers 1
+POST /dashboard/api/one-password/services/remove  anonymous: rejected 401 DashboardUnauthorized
+POST /dashboard/api/one-password/services/remove  endpoint onePassword.removeService
+POST /dashboard/api/one-password/services/remove  router middleware layers 1
 POST /dashboard/api/scheduled-runs/:run/approval  anonymous: rejected 401 DashboardUnauthorized
 POST /dashboard/api/scheduled-runs/:run/approval  endpoint schedules.answer
 POST /dashboard/api/scheduled-runs/:run/approval  router middleware layers 1

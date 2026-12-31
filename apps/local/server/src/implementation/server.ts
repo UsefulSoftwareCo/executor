@@ -113,6 +113,9 @@ import { LocalWebhookSetupApi } from "../contracts/webhook-setup.ts";
 import { localWebhookSetupHandlers } from "./webhook-setup.ts";
 import { DesktopReturnApi } from "../contracts/desktop-return.ts";
 import { makeDesktopReturns } from "./desktop-return.ts";
+import { onePasswordSource } from "../contracts/one-password.ts";
+import { openOnePassword } from "./one-password.ts";
+import { onePasswordHandlers } from "./one-password-handlers.ts";
 import { accountConnectHandlers, connectForApp } from "./account-connections.ts";
 import { localOwner } from "./owners.ts";
 import { appUi } from "./app-ui.ts";
@@ -200,7 +203,7 @@ export const localApi = (
       const directory = path.resolve(config.directory);
       const authWork =
         existingAuth === undefined
-          ? makeLocalAuth(crypto, config.directory)
+          ? makeLocalAuth(crypto, config.directory, config.encryptionKey)
           : Effect.isEffect(existingAuth)
             ? existingAuth
             : Effect.succeed(existingAuth);
@@ -304,8 +307,10 @@ export const localApi = (
       const { runtime, workflows, declarations } = booted.runtime;
       const oauth = booted.oauth;
       const analytics = booted.analytics;
+      const onePassword = yield* openOnePassword(directory, config.encryptionKey);
       const executor = yield* createExecutor({
         database: storage,
+        credentialSources: { [onePasswordSource]: onePassword.source },
         secret: config.encryptionKey,
         origin: config.webhookOrigin ?? config.browserOrigin ?? `http://localhost:${config.port}`,
         git: repositories,
@@ -625,6 +630,7 @@ export const localApi = (
           managedAccount: managed.account,
           wakeWebhookSources,
           toolCallLog,
+          onePassword,
           ...(newFormat === undefined
             ? {}
             : { appsHost: { facts: newFormat.facts, setup: newFormat.setup } }),
@@ -705,7 +711,16 @@ export const localApi = (
           localMcpApproval(mcp.approvals, auth, config, sql, executor, oauth),
         ),
         HttpApiBuilder.layer(AccountConnectApi).pipe(
-          Layer.provide(accountConnectHandlers(observed("dashboard"), config, crypto, managed)),
+          Layer.provide(
+            accountConnectHandlers(
+              observed("dashboard"),
+              config,
+              crypto,
+              managed,
+              auth,
+              onePassword,
+            ),
+          ),
           Layer.provide(privateResponses.layer),
         ),
         appsHostPages(executor, localPagesAccess(config, auth)),
@@ -714,6 +729,7 @@ export const localApi = (
           Layer.provide(localScheduleHandlers(shown(executor), sql, config, auth)),
           Layer.provide(localAppBrowserHandlers(shown(executor), sql)),
           Layer.provide(localMcpConnectionHandlers(executor, sql, oauth)),
+          Layer.provide(onePasswordHandlers(onePassword, config, auth)),
           Layer.provide(
             localToolCallHandlers(localToolCallReads(sql, executor, oauthAgentIcons(oauth))),
           ),

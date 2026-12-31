@@ -5,7 +5,12 @@ import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { SqlClient } from "effect/sql";
 import { pgliteLayer } from "fumadb-effect/pglite";
 import { httpsOnlyUrlPolicy } from "@executor-js/utils/url-policy";
-import { AccountId, AppId, BuildId } from "../src/contracts/shared.ts";
+import { AccountId, AppId, BuildId, CredentialsError } from "../src/contracts/shared.ts";
+import {
+  CredentialReferenceHost,
+  type CredentialSource,
+  type CredentialSources,
+} from "../src/contracts/credential-references.ts";
 import { Provider } from "../src/contracts/provider.ts";
 import { BuiltApp } from "../src/contracts/runtime.ts";
 import { CurrentActor, createExecutor, makeExecutorStorage, runtimeAdapter } from "../src/core.ts";
@@ -30,6 +35,7 @@ export const scopesSupported = ["read", "write"] as const;
 const secret = "0".repeat(64);
 const method = "oauth";
 const requirement = "service";
+const keptElsewhere = "key";
 
 export interface Advertised {
   readonly authMethods: ReadonlyArray<string>;
@@ -204,6 +210,23 @@ const runtime = {
               },
               cardinality: "one",
             },
+            [keptElsewhere]: {
+              definition: {
+                name: "Key service",
+                auth: {
+                  [keptElsewhere]: {
+                    type: "secrets",
+                    label: "Key",
+                    fields: {
+                      type: "object",
+                      properties: { key: { type: "string" } },
+                      required: ["key"],
+                    },
+                  },
+                },
+              },
+              cardinality: "one",
+            },
           },
         },
       },
@@ -248,8 +271,9 @@ export interface OAuthCallbackHost {
   }) => Effect.Effect<Record<string, unknown>, unknown>;
   readonly run: (
     account: string,
-    rejected?: boolean,
+    rejected?: boolean | Record<string, unknown>,
   ) => Effect.Effect<Record<string, unknown>, unknown>;
+  readonly connectKeptElsewhere: (owner: string) => Effect.Effect<string, unknown>;
   readonly storedClients: (owner: string) => Effect.Effect<
     ReadonlyArray<{
       readonly id: string;
@@ -260,12 +284,43 @@ export interface OAuthCallbackHost {
   >;
 }
 
+export interface LockableStore extends CredentialSource {
+  key: string | undefined;
+  reads: number;
+}
+export const lockableStore = (key: string): LockableStore => {
+  const store: LockableStore = {
+    key,
+    reads: 0,
+    accepts: () => true,
+    read: () =>
+      Effect.suspend(() => {
+        store.reads += 1;
+        return store.key === undefined
+          ? Effect.fail(
+              new CredentialsError({
+                unavailable: {
+                  source: "Elsewhere",
+                  reason: "locked",
+                  problem: "The store is locked.",
+                  action: "Unlock it.",
+                },
+              }),
+            )
+          : Effect.succeed({ key: Redacted.make(store.key) });
+      }),
+  };
+  return store;
+};
+
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
 
 export const withOAuthCallbackHost = <A, E>(
   use: (host: OAuthCallbackHost) => Effect.Effect<A, E>,
+  store?: LockableStore,
 ): Effect.Effect<A, unknown> =>
   Effect.gen(function* () {
+    const credentialSources: CredentialSources = store === undefined ? {} : { elsewhere: store };
     const sql = yield* SqlClient.SqlClient;
     const storage = yield* makeExecutorStorage({ provider: "postgresql" });
     yield* storage.migrate;
@@ -286,6 +341,7 @@ export const withOAuthCallbackHost = <A, E>(
       registry: memoryRegistry(),
       origin: "https://v2.executor.test",
       oauth,
+      credentialSources,
     } as never);
     const credentials = yield* aesGcmCredentials(Redacted.make(secret), globalThis.crypto);
     const hosted = yield* hostCrypto;
@@ -432,15 +488,23 @@ export const withOAuthCallbackHost = <A, E>(
           const { definition } = yield* Schema.decodeUnknownEffect(Provider)(
             row.providerDefinition,
           );
-          const resolver = makeOAuth(db, credentials, hosted, oauth);
+          const resolver = makeOAuth(
+            db,
+            credentials,
+            hosted,
+            oauth,
+            undefined,
+            undefined,
+            credentialSources,
+          );
           const app = { id: AppId.make("app_one"), owner: account.owner };
-          if (rejected)
+          if (rejected !== false)
             return Redacted.value(
               (yield* resolver.renewRejected(
                 { kind: "run", app },
                 account,
                 definition,
-                (yield* grant(id)).fields as never,
+                (rejected === true ? (yield* grant(id)).fields : rejected) as never,
               )).fields,
             );
           const [resolved] = yield* resolver.resolveSelected(
@@ -449,6 +513,23 @@ export const withOAuthCallbackHost = <A, E>(
             Effect.succeed(undefined),
           );
           return { ...resolved?.(definition).fields };
+        }),
+      connectKeptElsewhere: (owner) =>
+        Effect.gen(function* () {
+          const connection = (yield* executor.accountConnections.create({
+            owner,
+            target: { app: yield* appOf(owner), requirement: keptElsewhere },
+          } as never)) as unknown as { readonly id: string };
+          const { id } = yield* executor[CredentialReferenceHost].submit({
+            connection: connection.id,
+            owner,
+            method: keptElsewhere,
+            fields: Redacted.make({}),
+            references: {
+              key: { source: "elsewhere", connection: "sign-in", reference: "item/key" },
+            },
+          } as never);
+          return id;
         }),
       storedClients: (owner) =>
         sql<{

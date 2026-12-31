@@ -55,6 +55,9 @@ import {
   openCli,
   evidenceSubdirectory,
   startLocal,
+  standInOp,
+  standInOpState,
+  type StandInOp,
 } from "@executor-js/lab";
 import {
   Cause,
@@ -223,6 +226,7 @@ export interface JourneyContext<J extends Journey> {
       ? McpDriver
       : undefined;
   readonly catalog: J extends { readonly catalog: string } ? CatalogFeedStandIn : undefined;
+  readonly onePassword: J extends { readonly onePassword: string } ? StandInOp : undefined;
   readonly provider: J extends { readonly provider: string } ? StandIn : undefined;
   readonly client: J extends { readonly client: string } ? OAuthAgent : undefined;
   readonly deliveries: J extends { readonly provider: string } ? StandInDeliveries : undefined;
@@ -293,6 +297,10 @@ const run = <J extends Journey>(
       const standIns: Array<Effect.Effect<ReadonlyArray<StandInExchange>>> = [];
       const catalog = declaration.catalog === "stand-in" ? yield* startCatalogFeed : undefined;
       if (catalog !== undefined) standIns.push(catalog.exchanges);
+      const onePassword =
+        declaration.onePassword === "stand-in"
+          ? yield* standInOp(standInOpState({ key: "good-token", other: "another-password" }))
+          : undefined;
       const strict = declaration.providerTokens === "issued-only";
       const providerHere =
         declaration.provider === undefined || declaration.instance === "self-host"
@@ -332,6 +340,7 @@ const run = <J extends Journey>(
               logFile: path.join(directory, "instance", "server.log"),
               environment: {
                 ...(catalog === undefined ? {} : { EXECUTOR_CATALOG_URL: catalog.url }),
+                ...(onePassword === undefined ? {} : { EXECUTOR_OP_PATH: onePassword.path }),
                 ...(declaration.limits === undefined
                   ? {}
                   : {
@@ -931,6 +940,7 @@ const run = <J extends Journey>(
         web,
         mcp,
         catalog,
+        onePassword,
         provider,
         client,
         deliveries,

@@ -40,9 +40,9 @@
     "why": "Size when sizes began to be recorded in the repository; no growth allowed since."
   },
   "dashboard": {
-    "bytes": 3918987,
-    "staticBytes": 420680,
-    "why": "Effect 4.1.4 to 4.2.1: the Effect modules the dashboard bundles grew with the release, as they did in every Worker; the dashboard is the one past 50 KB, and taking the upgrade is worth about 2 ms of its cold start."
+    "bytes": 3969062,
+    "staticBytes": 421375,
+    "why": "About 47.7 KB from changes merged since the last record, then 2.4 KB for choosing a key from 1Password in the connect form and saying why such a key could not be read"
   },
   "edge": {
     "bytes": 257893,

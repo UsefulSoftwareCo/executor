@@ -378,6 +378,8 @@ export const failureReason = (call: ToolCall): string | undefined => {
       return "Executor could not read or write its saved data.";
     case "CredentialsError":
       return "Executor could not read the account's saved credentials.";
+    case "CredentialSourceUnavailable":
+      return "The password manager that keeps the account's credentials did not provide them.";
     case "OrganizationForbidden":
     case "Forbidden":
     case "AppAccessDenied":

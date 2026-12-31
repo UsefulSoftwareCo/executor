@@ -18,6 +18,7 @@ import type { ExecutorApi } from "./http.ts";
 import type { LegacyVersionEndpoints } from "./apps.ts";
 import { StorageHost, type Credentials } from "./storage.ts";
 import { PrefetchHost } from "./tools.ts";
+import { CredentialReferenceHost } from "./credential-references.ts";
 import { AppListHost } from "./apps.ts";
 import type { ExecutorDatabase } from "../implementation/storage.ts";
 import type { AppRuntime } from "../implementation/runtime.ts";
@@ -351,6 +352,11 @@ export interface ExecutorInputs {
   readonly blobs: BlobStorage;
   readonly runtime: AppRuntime;
   readonly oauth?: OAuthOptions;
+  /**
+   * Stores outside Executor that account fields may point to, by name. Without one, an account
+   * with a pointer to it fails with `CredentialsError`; its pointer is never used as a value.
+   */
+  readonly credentialSources?: import("./credential-references.ts").CredentialSources;
   /** Defaults to reading the hosted Executor registry. */
   readonly registry?: RegistryOptions;
   /** Optional product-owned metadata lifecycle. Failures roll back the resource write. */
@@ -702,6 +708,7 @@ export type Executor = Omit<
   readonly [RepositoryHost]: RepositoryHost;
   readonly [StorageHost]: StorageHost;
   readonly [PrefetchHost]: PrefetchHost;
+  readonly [CredentialReferenceHost]: CredentialReferenceHost;
   readonly [AppListHost]: AppListHost;
   /** Host-only: data step 14's backfill of listings published without their app's icon. */
   readonly [PublicListingIconsHost]: import("./registry.ts").PublicListingIcons;
@@ -730,6 +737,7 @@ export type PromiseExecutor = Promisify<
     | typeof RepositoryHost
     | typeof StorageHost
     | typeof PrefetchHost
+    | typeof CredentialReferenceHost
     | typeof AppListHost
     | typeof PublicListingIconsHost
     | "scheduler"

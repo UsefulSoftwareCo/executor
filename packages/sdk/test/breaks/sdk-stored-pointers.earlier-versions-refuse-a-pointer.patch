@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/credential-references.ts b/packages/sdk/src/implementation/credential-references.ts
+index 36c58586f1..38a21b816e 100644
+--- a/packages/sdk/src/implementation/credential-references.ts
++++ b/packages/sdk/src/implementation/credential-references.ts
+@@ -15,7 +15,7 @@ import {
+ import type { Credentials } from "../contracts/storage.ts";
+ 
+ const referencesVersion = 2;
+-const identity = (account: AccountId) => `${account}#references` as AccountId;
++const identity = (account: AccountId) => account;
+ 
+ const Stored = Schema.Struct({ values: JsonObject, references: CredentialReferences });
+ const decodeStored = Schema.decodeUnknownEffect(Stored);

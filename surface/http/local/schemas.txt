@@ -481,6 +481,12 @@ CredentialsErrorEncoded.message: string
 CredentialsErrorEncoded.recovery.action: string
 CredentialsErrorEncoded.recovery.instructions: string
 CredentialsErrorEncoded.recovery: closed object
+CredentialsErrorEncoded.unavailable?: closed object | null
+CredentialsErrorEncoded.unavailable?|1.action: string (minLength 1)
+CredentialsErrorEncoded.unavailable?|1.problem: string (minLength 1)
+CredentialsErrorEncoded.unavailable?|1.reason: "locked" | "declined" | "timed_out" | "not_installed" | "outdated" | "not_connected" | "not_found" | "refused" | "rate_limited" | "unsupported" | "failed"
+CredentialsErrorEncoded.unavailable?|1.source: string (minLength 1)
+CredentialsErrorEncoded.unavailable?|1: closed object
 CredentialsErrorEncoded: closed object
 DashboardForbiddenEncoded description: This browser cannot use the current dashboard address. Open Executor directly at its local dashboard address and return to account setup.
 DashboardForbiddenEncoded._tag: "DashboardForbidden"

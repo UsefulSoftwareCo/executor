@@ -28,6 +28,7 @@ export {
   freshConnectionHttpClient,
 } from "./implementation/fresh-connections.ts";
 export * from "./contracts/journey.ts";
+export { standInOp, standInOpState, type StandInOp } from "./implementation/one-password.ts";
 export { launchBrowser, openBrowser } from "./implementation/browser.ts";
 export {
   checkoutCli,
@@ -57,6 +58,8 @@ export { CloudStartFailed, cloudDefaults, cloudStandIns } from "./contracts/clou
 export type { CloudInstance, CloudOptions, CloudStandInName } from "./contracts/cloud.ts";
 export { cloudTemplateName, createCloudTemplate, startCloud } from "./implementation/cloud.ts";
 export { hostedHost, signInCloudByEmail, type HostedSession } from "./implementation/hosted.ts";
+export { textsHolding } from "./implementation/recording.ts";
+export { scheduledRunsEnded } from "./implementation/scheduled-runs.ts";
 export { callsRecorded, type RecordedApp } from "./implementation/tool-calls-recorded.ts";
 export {
   actAtStandIn,

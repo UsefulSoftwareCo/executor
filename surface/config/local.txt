@@ -24,6 +24,7 @@ EXECUTOR_MCP_MAX_TOOL_CALLS  read through Effect Config
 EXECUTOR_MCP_TIMEOUT_MS  read through Effect Config
 EXECUTOR_NPM_REGISTRY  read through Effect Config
 EXECUTOR_OAUTH_CLIENT_METADATA_URL  read through Effect Config
+EXECUTOR_OP_PATH  read through Effect Config
 EXECUTOR_PORT  read through Effect Config
 EXECUTOR_POSTHOG_HOST  read through Effect Config
 EXECUTOR_POSTHOG_PUBLIC_KEY  read through Effect Config

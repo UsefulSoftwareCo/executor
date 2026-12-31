@@ -52,6 +52,7 @@ import { feature as accountsConnectAccount } from "./accounts/connect-account.ts
 import { feature as accountsConnectFromLink } from "./accounts/connect-from-link.ts";
 import { feature as accountsConnectOauth } from "./accounts/connect-oauth.ts";
 import { feature as accountsManageAccount } from "./accounts/manage-account.ts";
+import { feature as accountsOnePassword } from "./accounts/one-password.ts";
 import { feature as accountsOauthClients } from "./accounts/oauth-clients.ts";
 import { feature as toolsBrowseTools } from "./tools/browse-tools.ts";
 import { feature as toolsExecute } from "./tools/execute.ts";
@@ -141,6 +142,7 @@ export const featureMap: FeatureMap = {
     accountsConnectFromLink,
     accountsConnectOauth,
     accountsManageAccount,
+    accountsOnePassword,
     accountsOauthClients,
   ],
   tools: [toolsBrowseTools, toolsExecute, toolsExecutorApp, toolsFindAndCall, toolsRunTool],

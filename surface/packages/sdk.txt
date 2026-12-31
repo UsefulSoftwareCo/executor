@@ -1110,7 +1110,7 @@
 @executor-js/sdk  BrokeredRenewal  type: {1}
 @executor-js/sdk  BrokeredRenewal  type{1}|1: {1}
 @executor-js/sdk  BrokeredRenewal  type{1}|1{1}.credential: BrokeredCredential
-@executor-js/sdk  BrokeredRenewal  type{1}|1{1}.outcome: "newer" | "renewed" | "unrenewable"
+@executor-js/sdk  BrokeredRenewal  type{1}|1{1}.outcome: "newer" | "renewed" | "unchanged" | "unrenewable"
 @executor-js/sdk  BrokeredRenewal  type{1}|2: {1}
 @executor-js/sdk  BrokeredRenewal  type{1}|2{1}.outcome: "deferred"
 @executor-js/sdk  BrokeredRenewal  type{1}|2{1}.retryAfterMs: number
@@ -1454,6 +1454,56 @@
 @executor-js/sdk  CredentialCheck  value{1}.info: NullOr<typeof AccountInfo>
 @executor-js/sdk  CredentialCheck  value{1}.message: optionalKey<String>
 @executor-js/sdk  CredentialCheck  value{1}.status: Literals<readonly ["healthy", "credentials_rejected", "forbidden", "upstream_unavailable", "check_failed"]>
+@executor-js/sdk  CredentialReference  const, type
+@executor-js/sdk  CredentialReference  type: (typeof CredentialReference)["Type"]
+@executor-js/sdk  CredentialReference  value: Struct<{1}>
+@executor-js/sdk  CredentialReference  value{1}.connection: NonEmptyString
+@executor-js/sdk  CredentialReference  value{1}.reference: NonEmptyString
+@executor-js/sdk  CredentialReference  value{1}.source: NonEmptyString
+@executor-js/sdk  CredentialReferenceHost  const, interface
+@executor-js/sdk  CredentialReferenceHost  value: typeof CredentialReferenceHost
+@executor-js/sdk  CredentialReferenceHost.add: (input: {1} & {2}) => Effect<Account, AccountFieldsInvalid | AuthMethodInvalid | CredentialsError | ProviderNotFound | StorageError, never>
+@executor-js/sdk  CredentialReferenceHost.add{1}.description?: null | string | undefined
+@executor-js/sdk  CredentialReferenceHost.add{1}.fields: Redacted<JsonObject>
+@executor-js/sdk  CredentialReferenceHost.add{1}.label?: string | undefined
+@executor-js/sdk  CredentialReferenceHost.add{1}.method: string
+@executor-js/sdk  CredentialReferenceHost.add{1}.owner: string & Brand<"OwnerId">
+@executor-js/sdk  CredentialReferenceHost.add{1}.provider: string & Brand<"prv">
+@executor-js/sdk  CredentialReferenceHost.add{2}.references: CredentialReferences
+@executor-js/sdk  CredentialReferenceHost.checkCredentials: (input: {1}) => Effect<CredentialCheck | null, AccountFieldsInvalid | AppNotFound | AuthMethodInvalid | CredentialsError | StorageError, never>
+@executor-js/sdk  CredentialReferenceHost.checkCredentials{1}.app: string & Brand<"app">
+@executor-js/sdk  CredentialReferenceHost.checkCredentials{1}.fields: Redacted<JsonObject>
+@executor-js/sdk  CredentialReferenceHost.checkCredentials{1}.method: string
+@executor-js/sdk  CredentialReferenceHost.checkCredentials{1}.owner?: string & Brand<"OwnerId"> | undefined
+@executor-js/sdk  CredentialReferenceHost.checkCredentials{1}.provider: string & Brand<"prv">
+@executor-js/sdk  CredentialReferenceHost.checkCredentials{1}.references: CredentialReferences
+@executor-js/sdk  CredentialReferenceHost.references: (input: {1}) => Effect<CredentialReferences, AccountFieldsInvalid | AccountNotFound | AuthMethodInvalid | CredentialsError | ProviderNotFound | StorageError, never>
+@executor-js/sdk  CredentialReferenceHost.references{1}.account: string & Brand<"acc">
+@executor-js/sdk  CredentialReferenceHost.references{1}.owner?: string & Brand<"OwnerId"> | undefined
+@executor-js/sdk  CredentialReferenceHost.submit: (input: {1} & {2}) => Effect<Account, AccountCheckRefused | AccountConnectionClosed | AccountConnectionNotFound | AccountConnectionRefused | AccountConnectionTargetChanged | AccountFieldsInvalid | AccountNotFound | AuthMethodInvalid | CredentialsError | ProviderNotFound | StorageError, never>
+@executor-js/sdk  CredentialReferenceHost.submit{1}.connection: string & Brand<"con">
+@executor-js/sdk  CredentialReferenceHost.submit{1}.fields: Redacted<JsonObject>
+@executor-js/sdk  CredentialReferenceHost.submit{1}.label?: string | undefined
+@executor-js/sdk  CredentialReferenceHost.submit{1}.method: string
+@executor-js/sdk  CredentialReferenceHost.submit{1}.owner?: string & Brand<"OwnerId"> | undefined
+@executor-js/sdk  CredentialReferenceHost.submit{2}.references: CredentialReferences
+@executor-js/sdk  CredentialReferences  const, type
+@executor-js/sdk  CredentialReferences  type: (typeof CredentialReferences)["Type"]
+@executor-js/sdk  CredentialReferences  value: $Record<String, typeof CredentialReference>
+@executor-js/sdk  CredentialSource  interface
+@executor-js/sdk  CredentialSource.accepts: (reference: CredentialReference) => boolean
+@executor-js/sdk  CredentialSource.read: (input: {1}) => Effect<Readonly<Record<string, Redacted<string>>>, CredentialsError, never>
+@executor-js/sdk  CredentialSource.read{1}.references: CredentialReferences
+@executor-js/sdk  CredentialSource.read{1}.rejected?: Readonly<Record<string, Redacted<string>>> | undefined
+@executor-js/sdk  CredentialSourceUnavailable  const, type
+@executor-js/sdk  CredentialSourceUnavailable  type: (typeof CredentialSourceUnavailable)["Type"]
+@executor-js/sdk  CredentialSourceUnavailable  value: Struct<{1}>
+@executor-js/sdk  CredentialSourceUnavailable  value{1}.action: NonEmptyString
+@executor-js/sdk  CredentialSourceUnavailable  value{1}.problem: NonEmptyString
+@executor-js/sdk  CredentialSourceUnavailable  value{1}.reason: Literals<readonly ["locked", "declined", "timed_out", "not_installed", "outdated", "not_connected", "not_found", "refused", "rate_limited", "unsupported", "failed"]>
+@executor-js/sdk  CredentialSourceUnavailable  value{1}.source: NonEmptyString
+@executor-js/sdk  CredentialSources  type
+@executor-js/sdk  CredentialSources[string]: CredentialSource
 @executor-js/sdk  Credentials  interface
 @executor-js/sdk  Credentials.decrypt: (identity: {1}, bytes: Redacted<Uint8Array<ArrayBufferLike>>) => Effect<Redacted<JsonObject>, CredentialsError, never>
 @executor-js/sdk  Credentials.decrypt{1} | string & Brand<"OAuthAttemptId">
@@ -1480,6 +1530,7 @@
 @executor-js/sdk  CredentialsError  type: (typeof CredentialsError)["Type"]
 @executor-js/sdk  CredentialsError  value: Class<CredentialsError, ErrorFields@packages/utils/src/user-facing-error.ts<"CredentialsError", {1}>, UserFacingError>
 @executor-js/sdk  CredentialsError  value{1}.mayHaveWritten: optional<Literal<true>>
+@executor-js/sdk  CredentialsError  value{1}.unavailable: optional<typeof CredentialSourceUnavailable>
 @executor-js/sdk  CurrentActor  const
 @executor-js/sdk  CurrentActor  value: Reference<string | undefined>
 @executor-js/sdk  Cursor  const, type
@@ -2657,6 +2708,7 @@
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  declared in packages/sdk/src/contracts/executor.ts, not exported
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type: Omit<FlatExecutor, "appWorkflowRuns" | "appWorkflows" | "apps" | "publications" | "skills" | "tools"> & {1}
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[AppListHost]: AppListHost
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[CredentialReferenceHost]: CredentialReferenceHost
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[PrefetchHost]: PrefetchHost
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[PublicListingIconsHost]: PublicListingIcons
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[RepositoryHost]: RepositoryHost
@@ -3952,6 +4004,7 @@
 @executor-js/sdk  ExecutorInputs.background?: BackgroundWork | undefined
 @executor-js/sdk  ExecutorInputs.blobs: BlobStorage
 @executor-js/sdk  ExecutorInputs.cache?: ExecutorCache | undefined
+@executor-js/sdk  ExecutorInputs.credentialSources?: CredentialSources | undefined
 @executor-js/sdk  ExecutorInputs.database: ExecutorDatabase
 @executor-js/sdk  ExecutorInputs.events?: EventOptions | undefined
 @executor-js/sdk  ExecutorInputs.git: RepositoryBackend
@@ -4830,12 +4883,7 @@
 @executor-js/sdk  ManagedAccountInputs.replaceCredentials  value{1}.owner: optional<brand<NonEmptyString, "OwnerId">>
 @executor-js/sdk  ManagedAccounts  interface
 @executor-js/sdk  ManagedAccounts.add: (input: {1}) => Effect<Account, AccountFieldsInvalid | AuthMethodInvalid | CredentialsError | ProviderNotFound | StorageError, never>
-@executor-js/sdk  ManagedAccounts.add{1}.description?: null | string | undefined
-@executor-js/sdk  ManagedAccounts.add{1}.fields: Redacted<JsonObject>
-@executor-js/sdk  ManagedAccounts.add{1}.label?: string | undefined
-@executor-js/sdk  ManagedAccounts.add{1}.method: string
-@executor-js/sdk  ManagedAccounts.add{1}.owner: string & Brand<"OwnerId">
-@executor-js/sdk  ManagedAccounts.add{1}.provider: string & Brand<"prv">
+@executor-js/sdk  ManagedAccounts.add{1}: same shape as CredentialReferenceHost.add{1}
 @executor-js/sdk  ManagedAccounts.replaceCredentials: (input: {1}) => Effect<Account, AccountFieldsInvalid | AccountNotFound | AuthMethodInvalid | CredentialsError | ProviderNotFound | StorageError, never>
 @executor-js/sdk  ManagedAccounts.replaceCredentials{1}.account: string & Brand<"acc">
 @executor-js/sdk  ManagedAccounts.replaceCredentials{1}.fields: Redacted<JsonObject>

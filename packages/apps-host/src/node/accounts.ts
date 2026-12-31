@@ -16,6 +16,7 @@ import {
   AccountCheckRefused,
   type AccountCheckWarning,
   AccountConnectionRefused,
+  CredentialsError,
   StorageError,
   identifyProvider,
   type AccountId,
@@ -624,7 +625,9 @@ export const makeBroker = (options: {
         : Effect.succeed(
             failure(
               "Unavailable",
-              `Executor could not read ${ref.name}'s credential (${error._tag})`,
+              Schema.is(CredentialsError)(error) && error.unavailable !== undefined
+                ? `${error.description} ${error.recovery.action}`
+                : `Executor could not read ${ref.name}'s credential (${error._tag})`,
             ),
           );
 
@@ -825,6 +828,7 @@ export const makeBroker = (options: {
           },
         } satisfies { ok: false; error: ContractError };
       if (outcome.outcome === "newer") return ok({ renewed: true });
+      if (outcome.outcome === "unchanged") return ok({ renewed: false });
       if (outcome.outcome === "unrenewable") {
         yield* markRejected(app, prepared.account, "The service refused the account's credential.");
         return ok({ renewed: false });

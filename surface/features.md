@@ -422,6 +422,59 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `api-invalid-client-id` proof: The client list and the saved client details stay unchanged.
 - behavior `api-invalid-client-id` only on: `local-api`, `cloud-api`, `self-host-api`
 
+## accounts.one-password
+
+- title: Use 1Password for an account
+- summary: Keep an account's keys in 1Password on this computer: Executor saves where a value is and reads it when a call needs it.
+- surfaces: `local-web`, `local-api`, `mcp`
+- reach `local-web` 1: An app › Accounts › Connect new account › Use 1Password
+- reach `local-web` 1 web-route: `/apps/$appId`
+- reach `local-web` 1 http: `GET /dashboard/api/one-password`
+- reach `local-web` 1 http: `POST /dashboard/api/one-password/fields`
+- reach `local-web` 1 http: `POST /dashboard/api/one-password/items`
+- reach `local-web` 1 http: `POST /dashboard/api/one-password/logins`
+- reach `local-web` 1 http: `POST /dashboard/api/one-password/services`
+- reach `local-web` 1 http: `POST /dashboard/api/one-password/services/remove`
+- reach `local-api` 1: Call the local HTTP API with the server's API key
+- reach `local-api` 1 http: `POST /account-connect/api/submit`
+- reach `local-api` 1 http: `POST /dashboard/api/apps/:app/accounts/app/:requirement/connections`
+- reach `local-api` 1 http: `POST /dashboard/api/apps/:app/accounts/user/:requirement/connections`
+- reach `local-api` 1 http: `POST /dashboard/api/apps/:app/credential-checks`
+- reach `mcp` 1: Call a tool of an app whose account is kept in 1Password
+- behavior `choose-an-item` works: Use 1Password below a secret field lists the person's items; choosing one and its field connects the account without pasting the value.
+- behavior `choose-an-item` proof: The app's tools load with the value 1Password has.
+- behavior `choose-an-item` only on: `local-web`
+- behavior `add-a-service-account` works: On a computer without the 1Password app, a service account's token can be added, and its items can be chosen.
+- behavior `add-a-service-account` proof: The account works, and the token is nowhere in readable form.
+- behavior `add-a-service-account` only on: `local-web`
+- behavior `only-the-person-chooses` refuses: The server's API key is not enough to use 1Password: not in a request, not together with a connection link, and not in a browser paired with that key.
+- behavior `only-the-person-chooses` proof: 1Password is not asked for anything, and no account is saved.
+- behavior `only-the-person-chooses` only on: `local-api`
+- behavior `pair-first` refuses: In a browser paired with the API key, Use 1Password says to open the page from the Executor app or with executor service pair.
+- behavior `pair-first` proof: No item is shown, and the field can still be pasted.
+- behavior `pair-first` only on: `local-web`
+- behavior `read-when-needed` works: A call uses the value 1Password has, together with the fields that were pasted, and no answer holds the value.
+- behavior `read-when-needed` proof: Neither the saved data nor the server's log holds the value.
+- behavior `read-when-needed` only on: `mcp`
+- behavior `changed-value` works: After a value was changed in 1Password, calls use the new one within a minute, or as soon as the service refuses the old one.
+- behavior `changed-value` proof: The call that met the refusal succeeds.
+- behavior `changed-value` only on: `mcp`
+- behavior `one-question` works: Calls made while 1Password waits for the person's approval cause one question, and everything else in Executor goes on meanwhile.
+- behavior `one-question` proof: After one approval, every waiting call finishes.
+- behavior `one-question` only on: `mcp`
+- behavior `says-what-to-do` fails: When 1Password is locked, refuses, is missing or outdated, or no longer has the item, the call says so and what the person can do.
+- behavior `says-what-to-do` proof: The same call works once that is done.
+- behavior `says-what-to-do` only on: `mcp`
+- behavior `schedule-tries-again` fails: A schedule that meets a locked 1Password fails with that reason and stays on for its next time.
+- behavior `schedule-tries-again` proof: The next run succeeds once 1Password is unlocked.
+- behavior `schedule-tries-again` only on: `mcp`
+- behavior `address-stays-here` works: Which 1Password item an account uses stays on this computer: it is in no error, answer, log, trace, app source or usage report.
+- behavior `address-stays-here` proof: Searching all of them for the item's address, its ID and the 1Password account finds nothing.
+- behavior `address-stays-here` only on: `mcp`, `local-api`
+- behavior `a-written-address-is-text` works: An op:// address typed as an ordinary value is sent as that text.
+- behavior `a-written-address-is-text` proof: 1Password is not asked for anything.
+- behavior `a-written-address-is-text` only on: `mcp`
+
 ## activity.tool-calls
 
 - title: Activity
