@@ -169,6 +169,61 @@ export const invariants = {
       "node:http",
     ],
   },
+  "cloud-session-answers-wait-only-for-records": {
+    file: "apps/hosted/cloud/test/session-answers.test.ts",
+    rule: "A chat session's answer that is not a stream goes out once the request's records, such as its call records, are written. It does not wait for other work the request left behind, such as refreshing tool lists. The platform keeps the session alive until that work has ended, the request's connections are released, its analytics are sent and its telemetry is exported, in that order. When that work breaks, the answer stands, the rest still ends, and the failure is logged. A stream ends with its request, as before.",
+    whyNoSurface:
+      "Lab's services and database answer at once, so a held answer looks the same there. The test runs Alchemy's own Durable Object bridge with work that ends only after the answer was read.",
+    imports: ["../src/infrastructure/served-request.ts", "../testing/session-answers.ts"],
+  },
+  "cloud-session-answers-streams-open-in-time": {
+    file: "apps/hosted/cloud/test/session-answers.test.ts",
+    rule: "A call in a chat session that has said nothing for five seconds gets its event stream then, also while a record of the request is still being written. A faster call waits for that record, for five seconds at most.",
+    whyNoSurface:
+      "Lab's database answers at once, so a record that is late looks the same there. The test holds the record and controls the clock.",
+    imports: ["../testing/session-answers.ts"],
+  },
+  "cloud-session-answers-wait-for-earlier-programs-records": {
+    file: "apps/hosted/cloud/test/session-answers.test.ts",
+    rule: "A program can outlive the request that started it, for example while it waits for an approval. What it records later holds back the answer of the request the session is serving then.",
+    whyNoSurface:
+      "Lab's database answers at once, so a record that is late looks the same there. The test holds the record.",
+    imports: ["../src/infrastructure/served-request.ts", "../testing/session-answers.ts"],
+  },
+  "cloud-session-answers-only-programs-leave-refreshes": {
+    file: "apps/hosted/cloud/test/session-answers.test.ts",
+    rule: "On Cloud, only a program or call that runs in a chat session leaves tool list refreshes for after its answer. The answer to a direct search or list goes out after the scope of that call has closed, so what it starts runs at once.",
+    whyNoSurface:
+      "No surface shows when a refresh starts. The test asks as each kind of caller whether its refreshes wait.",
+    imports: ["../testing/session-answers.ts"],
+  },
+  "cloud-session-answers-left-work-starts-in-time": {
+    file: "apps/hosted/cloud/test/session-answers.test.ts",
+    rule: "Work that a chat session's request leaves for after its answer starts five seconds after it was left at the latest, however long the answer takes. So a long program does not keep tool lists old.",
+    whyNoSurface: "No surface shows when a refresh starts. The test controls the clock.",
+    imports: ["../testing/session-answers.ts"],
+  },
+  "mcp-left-over-work-holds-back-no-answer": {
+    file: "packages/mcp/test/left-over-work.test.ts",
+    rule: "A call that a program or an agent makes ends for the program when its result is there. Work the call still has to finish, such as a refresh it started, holds back neither a request for approval nor the program's result.",
+    whyNoSurface:
+      "Lab's services finish their work at once, so a held answer looks the same there. The test holds that work.",
+    imports: ["../testing/left-over-work.ts"],
+  },
+  "cloud-session-answers-wait-when-unfinished-requests-pile-up": {
+    file: "apps/hosted/cloud/test/session-answers.test.ts",
+    rule: "While 16 answered requests of a server's chat sessions still have work to finish, a further answer waits for its own. So a client that calls in a loop while a service behind Cloud hangs cannot fill the server's memory with unfinished requests.",
+    whyNoSurface:
+      "It happens only while a service behind Cloud hangs, which no surface can cause. The test holds that work.",
+    imports: ["../src/infrastructure/served-request.ts", "../testing/session-answers.ts"],
+  },
+  "apps-host-refreshes-take-turns": {
+    file: "packages/apps-host/test/refresh-line.test.ts",
+    rule: "On Cloud, the tool lists that a program's search finds old are refreshed four at a time, in the order the search found them. One that takes over a quarter of a second goes on, but gives up its place, so apps that never answer cannot keep the others' lists old.",
+    whyNoSurface:
+      "A search answers from the lists it has, whenever the new ones arrive. The test controls the clock and how long each app takes.",
+    imports: ["../src/node/refresh-line.ts", "../testing/refresh-line.ts"],
+  },
   "cloud-dashboard-batch-resources": {
     file: "apps/hosted/cloud/test/batch-execution.test.ts",
     rule: "Cloud shares SQL pool and executor initialization across reads in a dashboard batch. Concurrent requests have distinct resources. Each read keeps its own scope, which closes before the request releases its executor and then its pool.",

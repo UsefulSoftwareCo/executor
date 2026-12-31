@@ -131,6 +131,7 @@ import {
   type StoredSkill,
   storeIcons,
 } from "./storage.ts";
+import { type AfterAnswer, makeRefreshLine, refreshLineLimits } from "./refresh-line.ts";
 import { makeRelistTurns, type RelistTurnLimits } from "./relist-turns.ts";
 import {
   droppedIconFields,
@@ -623,6 +624,7 @@ export const makeControlPlane = (options: {
     | undefined;
   readonly hostLimits?: HostLimits | undefined;
   readonly background?: ((work: Effect.Effect<void>) => Effect.Effect<void>) | undefined;
+  readonly afterAnswer?: AfterAnswer | undefined;
   readonly backgroundOutlivesRequests?: boolean | undefined;
   readonly relistTurns?: RelistTurnLimits | undefined;
   readonly storeGraceMs?: number | undefined;
@@ -2109,7 +2111,7 @@ export const makeControlPlane = (options: {
         ),
       );
       return line === undefined
-        ? background(work)
+        ? orAfterAnswer(work, background(work))
         : line.inTurn(
             `${deployment.id}\u0000${member}`,
             Effect.andThen(hostAnswers(deployment.app), work),
@@ -2182,8 +2184,19 @@ export const makeControlPlane = (options: {
       options.background ??
       ((work: Effect.Effect<void>) =>
         Effect.asVoid(Effect.forkIn(Effect.setContext(work, built), scope)));
-    const freshenLater: ControlPlane["freshenLater"] = (app, known) =>
-      background(Effect.asVoid(freshen(app, known)));
+    const { afterAnswer } = options;
+    const refreshAfterAnswer =
+      afterAnswer === undefined ? undefined : makeRefreshLine(refreshLineLimits, afterAnswer.run);
+    const orAfterAnswer = (refresh: Effect.Effect<void>, now: Effect.Effect<void>) =>
+      afterAnswer === undefined || refreshAfterAnswer === undefined
+        ? now
+        : Effect.flatMap(afterAnswer.applies, (applies) =>
+            applies ? refreshAfterAnswer(refresh) : now,
+          );
+    const freshenLater: ControlPlane["freshenLater"] = (app, known) => {
+      const work = Effect.asVoid(freshen(app, known));
+      return orAfterAnswer(work, background(work));
+    };
     // external: workerd restarts in a second or two after it runs out of memory, and a listing sent meanwhile fails at once, so the whole line would fail with it.
     const hostAnswers = (app: string) =>
       Effect.flatMap(host, (running) => running.running(app)).pipe(

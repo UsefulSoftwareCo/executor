@@ -191,6 +191,7 @@ export default AppsControl.make(
           ),
         made.options(executor),
         undefined,
+        undefined,
         cloudPublicRateLimit(yield* rateLimits, admitPublicWrite(yield* bindings)),
       )(executor).pipe(Effect.provide([SecureRandom.layerWebCrypto, Digest.layerWebCrypto]));
       const viewed = viewAsExecutor(appsHostDashboard(wrapped, { caller: noCaller }).view(wrapped));

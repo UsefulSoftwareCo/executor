@@ -28,6 +28,7 @@ import { makeExecutionMemo } from "alchemy/Runtime/ExecutionMemo";
 import { Effect, Layer, Schema, Scope } from "effect";
 import type { SqlClient } from "effect/sql";
 import { cloudAppUiBase, cloudFlatAddresses } from "../contracts/app-ui.ts";
+import { answersBeforeItEnds } from "./after-answer.ts";
 import { cloudAddressStatus } from "./app-domain-status-apps.ts";
 import { accountCapabilitiesAnswer } from "@executor-js/apps-host/account-capabilities";
 import { cloudAccountsPerExecution, cloudSettingsKey } from "./cloud-apps-accounts.ts";
@@ -172,6 +173,10 @@ export const cloudProductServices = Effect.fn(function* (
         (code, object) => repositories.blob(code, object),
         made.options(executor),
         (work) => Effect.asVoid(background(work)),
+        {
+          applies: answersBeforeItEnds,
+          run: (work) => Effect.asVoid(today.afterAnswer(work)),
+        },
         undefined,
         markdown,
       )(executor).pipe(

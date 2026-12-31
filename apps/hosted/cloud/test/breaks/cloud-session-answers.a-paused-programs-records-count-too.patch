@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/infrastructure/served-request.ts b/apps/hosted/cloud/src/infrastructure/served-request.ts
+index 5369b35f98..f08c71a05f 100644
+--- a/apps/hosted/cloud/src/infrastructure/served-request.ts
++++ b/apps/hosted/cloud/src/infrastructure/served-request.ts
+@@ -101,7 +101,7 @@ export class ServedRequest {
+ 
+   answerAfter(recorded: Effect.Effect<void>): Effect.Effect<void> {
+     return Effect.sync(() => {
+-      const request = this.#beingAnswered;
++      const request: ServedRequest | undefined = this;
+       if (request !== undefined) request.#answerWaits.add(recorded);
+     });
+   }

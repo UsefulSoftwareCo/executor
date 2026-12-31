@@ -104,6 +104,7 @@ import {
   type Doorbell,
 } from "./account-events.ts";
 import { pagesRoutes, type PageLinkObserver, type PagesLinks } from "./pages.ts";
+import type { AfterAnswer } from "./refresh-line.ts";
 import { relistTurnLimits } from "./relist-turns.ts";
 import { makeAgentAccounts, type AgentAccounts } from "./agent-accounts.ts";
 import { makeCheckSaved } from "./check-saved.ts";
@@ -305,6 +306,7 @@ interface AppsHostServing {
   readonly deployLimits?: DeployLimits | undefined;
   readonly storeGraceMs?: number | undefined;
   readonly background?: ((work: Effect.Effect<void>) => Effect.Effect<void>) | undefined;
+  readonly afterAnswer?: AfterAnswer | undefined;
   readonly backgroundOutlivesRequests?: boolean | undefined;
 }
 
@@ -579,6 +581,7 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
       refreshEveryMs: options.refreshEveryMs,
       hostLimits: options.hostLimits,
       background: options.background,
+      afterAnswer: options.afterAnswer,
       backgroundOutlivesRequests: options.backgroundOutlivesRequests,
       relistTurns: perProcess ? relistTurnLimits : undefined,
       storeGraceMs: options.storeGraceMs,

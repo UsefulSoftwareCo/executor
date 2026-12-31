@@ -31,12 +31,12 @@ export const cloudProductServices = Effect.fn(function* (
 ) {
   const origin = yield* cloudOrigin.pipe(Effect.orDie);
   const blobs = yield* cloudBlobs;
-  const { executor, database, background } = yield* cloudExecutor(
-    databases,
-    sources,
-    markdown,
-    registry,
-  );
+  const {
+    executor,
+    database,
+    beforeAnswer,
+    afterAnswer: runAfterAnswer,
+  } = yield* cloudExecutor(databases, sources, markdown, registry);
   const prefetcher = yield* cloudCachePrefetcher(databases);
   const assets = yield* makeExecutionMemo(
     cachedBuildAssets(
@@ -61,7 +61,7 @@ export const cloudProductServices = Effect.fn(function* (
       sdk.pipe(Effect.map((executor) => withDeploySetupWake(withExecutorAnalytics(executor)))),
     ),
     Layer.succeed(HostedBackground, (work) =>
-      background(work).pipe(Effect.provide(RuntimeContext.phantom)),
+      beforeAnswer(work).pipe(Effect.provide(RuntimeContext.phantom)),
     ),
     Layer.succeed(GroupDatabase, sql.pipe(Effect.mapError(() => new GroupsUnavailable()))),
     Layer.succeed(CachePrefetcher, prefetcher),
@@ -73,5 +73,7 @@ export const cloudProductServices = Effect.fn(function* (
         ),
     }),
   );
-  return { origin, blobs, sdk, sql, withDatabase, services };
+  const afterAnswer = (work: Effect.Effect<void>) =>
+    runAfterAnswer(work).pipe(Effect.provide(RuntimeContext.phantom));
+  return { origin, blobs, sdk, sql, withDatabase, services, afterAnswer };
 });
