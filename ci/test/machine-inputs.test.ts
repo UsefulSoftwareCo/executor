@@ -13,6 +13,7 @@ const files = {
   "packages/telemetry/collector/src/main.rs": "collector",
   "packages/telemetry/scripts/build-collector.ts": "collector",
   "apps/hosted/self-host/workerd.json": "workerd",
+  "apps/local/desktop/package.json": "electron",
   "apps/hosted/self-host/native/main.go": "images",
   "apps/hosted/self-host/scripts/package-system.sh": "images",
   "apps/hosted/self-host/src/server.ts": "none",
@@ -25,6 +26,8 @@ const contentOf = (file: File, bytes: string, changed: boolean) => {
   const suffix = changed ? "-moved" : "";
   if (file === "package.json")
     return JSON.stringify({ devDependencies: { playwright: `1.63.0${suffix}` } });
+  if (file === "apps/local/desktop/package.json")
+    return JSON.stringify({ devDependencies: { electron: `44.4.2${suffix}` } });
   if (file === "packages/telemetry/collector/rust-toolchain.toml")
     return `[toolchain]\nchannel = "1.100.0${suffix}"\n`;
   return `${bytes}${suffix}`;

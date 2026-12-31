@@ -15,6 +15,7 @@ import * as copyApp from "./copy-app.ts";
 import * as createApp from "./create-app.ts";
 import * as deleteApp from "./delete-app.ts";
 import * as deploy from "./deploy.ts";
+import { desktopJourneys } from "./desktop.ts";
 import * as editSkills from "./edit-skills.ts";
 import * as execute from "./execute.ts";
 import * as executorApp from "./executor-app.ts";
@@ -67,6 +68,7 @@ import { nativeAppPageJourneys } from "./native-app-page.ts";
 export const journeys: ReadonlyArray<Journey> = [
   ...openAppJourneys,
   ...nativeAppPageJourneys,
+  ...desktopJourneys,
   openDashboard.connect,
   openDashboard.unconnected,
   openDashboard.pairWithoutServer,

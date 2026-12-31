@@ -1,0 +1,13 @@
+diff --git a/apps/local/desktop/src/implementation/rotation.ts b/apps/local/desktop/src/implementation/rotation.ts
+index 01912e2135..a8cba969ff 100644
+--- a/apps/local/desktop/src/implementation/rotation.ts
++++ b/apps/local/desktop/src/implementation/rotation.ts
+@@ -17,7 +17,7 @@ export const rotateKey = (options: {
+     return yield* Effect.scoped(
+       Effect.gen(function* () {
+         const child = yield* spawner.spawn(
+-          ChildProcess.make(executable, [...args, "service", "rotate-key"], {
++          ChildProcess.make(executable, [...args, "service", "status"], {
+             env: { ...options.env, EXECUTOR_DATA_DIR: options.directory },
+             extendEnv: false,
+             stdin: "ignore",

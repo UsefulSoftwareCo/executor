@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a release build keeps the dialog switch, anyone who can set a shipped app's environment can point its message boxes at a socket and answer them, which only lab's driver should ever do."
+}

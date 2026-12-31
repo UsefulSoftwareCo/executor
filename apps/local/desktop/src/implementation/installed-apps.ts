@@ -98,6 +98,7 @@ import {
   writeLauncher,
 } from "./launchers.ts";
 import { makeInstalledStore } from "./installed-store.ts";
+import { showMessageBox } from "./system-dialogs.ts";
 import { setOpenAtLogin } from "./login-item.ts";
 import { appStatePage, appStateScheme, pageAction } from "./pages.ts";
 import { hostedServerId } from "../contracts/servers.ts";
@@ -294,9 +295,12 @@ const exchangeSession = (session: Session, origin: string, pairing: string) =>
 
 const showBox = (parent: BrowserWindow | null | undefined, box: MessageBoxOptions) =>
   Effect.promise(() =>
-    parent !== null && parent !== undefined && !parent.isDestroyed() && parent.isVisible()
-      ? dialog.showMessageBox(parent, box)
-      : dialog.showMessageBox(box),
+    showMessageBox(
+      box,
+      parent !== null && parent !== undefined && !parent.isDestroyed() && parent.isVisible()
+        ? parent
+        : undefined,
+    ),
   );
 
 const openOutside = (value: string) => {
@@ -1918,9 +1922,20 @@ export const makeInstalledApps = (options: {
           );
           switch (call.method) {
             case "account":
-              return accountHandler === undefined
-                ? yield* new DesktopUnavailable()
-                : yield* accountHandler.account(server);
+              return yield* (
+                accountHandler === undefined
+                  ? Effect.fail(new DesktopUnavailable())
+                  : accountHandler.account(server)
+              ).pipe(
+                Effect.tapError(() =>
+                  Effect.logInfo("Answered a window's account request: unavailable"),
+                ),
+                Effect.tap((account) =>
+                  Effect.logInfo("Answered a window's account request").pipe(
+                    Effect.annotateLogs({ kind: account.kind, state: account.state }),
+                  ),
+                ),
+              );
             case "accountMenu":
               return accountHandler === undefined
                 ? yield* new DesktopUnavailable()

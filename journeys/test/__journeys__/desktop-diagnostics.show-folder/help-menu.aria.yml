@@ -1,0 +1,5 @@
+- menu "Help" [role help]:
+  - item "Show diagnostics folder"
+  - item "Export diagnostics…"
+  - separator
+  - item "Reset Executor data…"

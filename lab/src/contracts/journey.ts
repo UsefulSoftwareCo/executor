@@ -67,7 +67,7 @@ export type JourneyResult = typeof JourneyResult.Type;
 export class JourneyStepFailed extends Schema.TaggedError<JourneyStepFailed>()(
   "JourneyStepFailed",
   {
-    surface: Schema.Literals(["browser", "cli", "mcp", "api"]),
+    surface: Schema.Literals(["browser", "cli", "mcp", "api", "desktop"]),
     step: Schema.String,
     detail: Schema.String,
   },

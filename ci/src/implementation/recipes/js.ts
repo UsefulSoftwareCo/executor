@@ -251,6 +251,8 @@ export const desktopShellRecipe: Recipe = {
         "autoUpdater.forceDevUpdateConfig",
         "autoUpdater.updateConfigPath",
         "development-updates",
+        "EXECUTOR_DESKTOP_SYSTEM_DIALOGS",
+        "EXECUTOR_DESKTOP_SPELLCHECK",
       ];
       for (const entry of desktopEntries) {
         yield* fs.copyFile(

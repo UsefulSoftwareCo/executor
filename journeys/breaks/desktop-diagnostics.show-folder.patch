@@ -1,0 +1,13 @@
+diff --git a/apps/local/desktop/src/main.ts b/apps/local/desktop/src/main.ts
+index aef936d510..4f7e3301aa 100644
+--- a/apps/local/desktop/src/main.ts
++++ b/apps/local/desktop/src/main.ts
+@@ -797,7 +797,7 @@ const desktop = Effect.gen(function* () {
+                 : []),
+             ],
+             help: [
+-              { label: "Show diagnostics folder", click: () => void shell.openPath(diagnostics) },
++              { label: "Show diagnostics folder", click: () => void shell.openPath(directory) },
+               { label: "Export diagnostics…", click: () => run(exportDiagnostics) },
+               ...(!localRunning || !resetOffered()
+                 ? []

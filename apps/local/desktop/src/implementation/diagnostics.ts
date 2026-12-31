@@ -1,8 +1,9 @@
-import { app, dialog, shell } from "electron";
+import { app, shell } from "electron";
 import { strToU8, zipSync } from "fflate";
 import { Clock, DateTime, Effect, FileSystem, Option, Path, Semaphore } from "effect";
 import { DiagnosticsFailed } from "../contracts/desktop.ts";
 import type { PortSource } from "./settings.ts";
+import { showMessageBox } from "./system-dialogs.ts";
 
 const maxFileBytes = 50 * 1024 * 1024;
 const maxAgeMs = 14 * 24 * 60 * 60 * 1000;
@@ -90,7 +91,7 @@ export const makeExportDiagnosticsAction = (options: {
           yield* Effect.logWarning("Could not export diagnostics");
           yield* Effect.tryPromise({
             try: () =>
-              dialog.showMessageBox({
+              showMessageBox({
                 type: "error",
                 message: "Executor could not export diagnostics.",
                 detail: `Check that your Downloads folder is writable. Logs remain in ${logs}.`,

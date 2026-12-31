@@ -22,16 +22,16 @@ import { redactCodes } from "./cli.ts";
 import { type Normaliser, shownVolatileText } from "./normalise.ts";
 import { scaled } from "../contracts/time-scale.ts";
 
-const userCodeText = /^\s*[BCDFGHJKLMNPQRSTVWXZ]{4}-[BCDFGHJKLMNPQRSTVWXZ]{4}\s*$/u;
+export const userCodeText = /^\s*[BCDFGHJKLMNPQRSTVWXZ]{4}-[BCDFGHJKLMNPQRSTVWXZ]{4}\s*$/u;
 
 const stillness = `*,*::before,*::after{transition:none!important;animation:none!important;caret-color:transparent!important;scroll-behavior:auto!important}`;
 
-const installStillness = `(() => {
+export const installStillness = `(() => {
 const add = () => { const style = document.createElement("style"); style.textContent = ${JSON.stringify(stillness)}; document.head.append(style); };
 if (document.head) add(); else addEventListener("DOMContentLoaded", add, { once: true });
 })();`;
 
-const renderingSettled = async () => {
+export const renderingSettled = async () => {
   const frames = () =>
     new Promise<void>((resolve) =>
       requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
@@ -83,7 +83,7 @@ const freezeShownText = (rules: ReadonlyArray<readonly [string, string]>) => {
   return frozen;
 };
 
-const withShownTextFrozen = async <A>(page: Page, work: () => Promise<A>) => {
+export const withShownTextFrozen = async <A>(page: Page, work: () => Promise<A>) => {
   const frozen = await page.evaluateHandle(freezeShownText, shownVolatileText);
   try {
     await page.evaluate(renderingSettled);
@@ -141,7 +141,7 @@ export const sortSiblings = (tree: string, items: string) => {
 const escape = (text: string) =>
   text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
-const stampDocument = (image: Buffer, stamp: Stamp, checkpoint: string, behavior: string) =>
+export const stampDocument = (image: Buffer, stamp: Stamp, checkpoint: string, behavior: string) =>
   `<!doctype html><html><head><style>
 body{margin:0;font:13px/1.4 ui-monospace,monospace;background:#111;color:#eee}
 img{display:block;width:${journeyDefaults.viewport.width}px}

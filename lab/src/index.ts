@@ -42,6 +42,8 @@ export {
   unansweredService,
   unfinishedData,
 } from "./implementation/cli.ts";
+export * from "./contracts/desktop.ts";
+export { dialogText, menuText, openDesktop } from "./implementation/desktop.ts";
 export { freePort, serviceHandle } from "./implementation/service.ts";
 export {
   fixedAnswer,

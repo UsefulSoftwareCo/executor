@@ -1,4 +1,4 @@
-import { app, dialog } from "electron";
+import { app } from "electron";
 import { autoUpdater } from "electron-updater";
 import { Duration, Effect, FileSystem, Option, Path, Ref, Schedule, Semaphore } from "effect";
 
@@ -8,6 +8,7 @@ import {
   feedReleasesSince,
 } from "../../../web/src/contracts/desktop-update.ts";
 import { UpdateFailed } from "../contracts/desktop.ts";
+import { showMessageBox } from "./system-dialogs.ts";
 const invoke = <A>(operation: () => Promise<A>) =>
   Effect.tryPromise({ try: operation, catch: () => new UpdateFailed() });
 
@@ -52,7 +53,7 @@ export const makeUpdater = (options: {
     const offerRestart = (version: string) =>
       Effect.gen(function* () {
         const confirmation = yield* invoke(() =>
-          dialog.showMessageBox({
+          showMessageBox({
             type: "question",
             message: `Executor 2 ${version} is ready to install.`,
             detail:
@@ -81,7 +82,7 @@ export const makeUpdater = (options: {
         )
           return Option.some(version);
         if (announce)
-          void dialog.showMessageBox({
+          void showMessageBox({
             type: "info",
             message: `Downloading Executor 2 ${version}.`,
             detail: "You will be asked to restart when it is ready.",
@@ -114,7 +115,7 @@ export const makeUpdater = (options: {
     const manual = Effect.gen(function* () {
       if (!configured) {
         yield* invoke(() =>
-          dialog.showMessageBox({
+          showMessageBox({
             type: "info",
             message: "Updates are installed from the download page.",
             detail:
@@ -125,9 +126,7 @@ export const makeUpdater = (options: {
       }
       const version = yield* download(true);
       if (Option.isNone(version)) {
-        yield* invoke(() =>
-          dialog.showMessageBox({ type: "info", message: "Executor 2 is up to date." }),
-        );
+        yield* invoke(() => showMessageBox({ type: "info", message: "Executor 2 is up to date." }));
         return;
       }
       yield* offerRestart(version.value);
@@ -135,7 +134,7 @@ export const makeUpdater = (options: {
       lock.withPermits(1),
       Effect.catch(() =>
         invoke(() =>
-          dialog.showMessageBox({
+          showMessageBox({
             type: "error",
             message: "The update could not be completed.",
             detail: "Your installed version and data are unchanged. Try again later.",

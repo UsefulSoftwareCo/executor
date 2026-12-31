@@ -22,16 +22,6 @@ const installation =
 
 export const localAppsBlocked: ReadonlyArray<Blocked> = [
   {
-    behavior: "local.open-dashboard/desktop-opens-browser",
-    surface: "desktop",
-    seam: "no desktop driver: Electron through Playwright's experimental _electron, with the main process on a journey-owned data directory",
-  },
-  {
-    behavior: "local.open-dashboard/desktop-opens-browser",
-    surface: "local-web",
-    seam: "needs the desktop driver to choose File › Open in browser",
-  },
-  {
     behavior: "apps.browse-apps/empty",
     surface: "local-web",
     seam: "map and product disagree: Local always installs the built-in Executor app and refuses to delete it, so a person never sees an empty Apps page on Local; a lab switch to start without it would prove a state the product cannot reach",
@@ -58,11 +48,6 @@ export const localAppsBlocked: ReadonlyArray<Blocked> = [
     "The app page journey needs a browser that can block an unrelated script and fail the app bundle independently. The app-failure test exercises both events.",
     ["apps.app-ui/script-load-failure"],
   ),
-  {
-    behavior: "desktop.installed-apps/install-from-browser",
-    surface: "local-web",
-    seam: "Open in Executor needs a desktop driver to receive the install link",
-  },
   {
     behavior: "desktop.installed-apps/other-platforms-over-dialog",
     surface: "local-web",

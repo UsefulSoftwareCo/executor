@@ -1,0 +1,15 @@
+diff --git a/apps/local/desktop/src/implementation/install-links.ts b/apps/local/desktop/src/implementation/install-links.ts
+index dc549ccdb2..cba6d6a449 100644
+--- a/apps/local/desktop/src/implementation/install-links.ts
++++ b/apps/local/desktop/src/implementation/install-links.ts
+@@ -298,8 +298,8 @@ export const makeInstallLinks = (options: {
+             (link === undefined
+               ? Effect.fail(
+                   refuse(
+-                    "Executor can't use this link",
+-                    "It is not a link to install an app from an Executor dashboard.",
++                    "Executor could not install this app",
++                    "Something went wrong. Try the link again.",
+                   ),
+                 )
+               : handle(link)

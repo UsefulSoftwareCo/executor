@@ -1911,6 +1911,13 @@ export const invariants = {
       "A caller sees the presented failure. Only the app host can check the failure fields before presentation, observe each rejected response being released and supply a stream that fails after the headers arrive.",
     imports: ["../src/openapi.ts", "../src/index.ts", "../src/host.ts", "./skill-cache.ts"],
   },
+  "desktop-release-has-no-test-switches": {
+    file: "apps/local/desktop/test/release-bundle.test.ts",
+    rule: "A release build of the desktop app contains neither test switch, EXECUTOR_DESKTOP_SYSTEM_DIALOGS nor EXECUTOR_DESKTOP_SPELLCHECK, in any file it bundles, and the switches' own code compiled as the release compiles it ignores them when they are set: message and error boxes go to Electron and none reaches the named socket, and spellcheck stays on. A development build still follows both.",
+    whyNoSurface:
+      "A person sees a shipped app's dialogs and spelling either way; only the bundled files show whether the app would read a test switch, and no journey runs a release build.",
+    imports: ["../scripts/build.ts", "@effect/platform-node", "esbuild", "node:url"],
+  },
   "desktop-mac-launcher-signature": {
     file: "apps/local/desktop/test/mac-launcher.test.ts",
     rule: "The desktop app stages the complete macOS launcher with its own identifier, link, executable and icon, then signs and strictly verifies the bundle before it can replace an installed launcher. A launcher from an earlier release without a resource seal needs a refresh.",

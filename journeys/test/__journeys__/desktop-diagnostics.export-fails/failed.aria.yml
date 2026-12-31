@@ -1,0 +1,4 @@
+- dialog "" (error):
+  - message: Executor could not export diagnostics.
+  - detail: |
+      Check that your Downloads folder is writable. Logs remain in <journey>/instance/data/diagnostics.
