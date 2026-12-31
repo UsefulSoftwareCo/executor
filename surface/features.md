@@ -1,6 +1,6 @@
 # Executor features
 
-Generated from the feature map in `journeys/src/features` by `bun run features`. Do not edit it by hand.
+Generated from the feature map in `journeys/src/features` by `bun run features`, which prints the totals. Do not edit it by hand.
 
 ## Surfaces
 
@@ -15,33 +15,6 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - `mcp`: MCP, as an agent uses it
 - `docs`: Docs site
 - `marketing`: Marketing site
-
-## Counts
-
-- features: 77
-- behaviors: 446
-- features on `local-web`: 36
-- features on `cloud-web`: 55
-- features on `self-host-web`: 50
-- features on `local-api`: 27
-- features on `cloud-api`: 25
-- features on `self-host-api`: 27
-- features on `desktop`: 10
-- features on `cli`: 18
-- features on `mcp`: 6
-- features on `docs`: 1
-- features on `marketing`: 2
-- claimed local web routes: 18
-- claimed Cloud web routes: 36
-- claimed self-host web routes: 32
-- claimed docs routes: 2
-- claimed marketing routes: 7
-- claimed local HTTP endpoints: 221
-- claimed Cloud HTTP endpoints: 202
-- claimed self-host HTTP endpoints: 154
-- claimed CLI commands: 44
-- claimed MCP tools: 6
-- claimed IPC channels: 9
 
 ## accounts.app-accounts
 

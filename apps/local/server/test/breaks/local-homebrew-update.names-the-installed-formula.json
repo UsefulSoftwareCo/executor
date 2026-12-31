@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Naming the formula of the newer release sends a beta install to a formula Homebrew refuses to load once the stable release is out."
+}

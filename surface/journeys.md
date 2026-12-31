@@ -1,20 +1,6 @@
 # Journey coverage
 
-Generated from `journeys/src/journeys` and the feature map by `bun run features`. Do not edit it by hand.
-
-| Surface         | Behaviors | With a journey | Blocked | Without |
-| --------------- | --------- | -------------- | ------- | ------- |
-| `local-web`     | 145       | 114            | 25      | 6       |
-| `cloud-web`     | 235       | 135            | 95      | 5       |
-| `self-host-web` | 208       | 122            | 81      | 5       |
-| `local-api`     | 39        | 19             | 7       | 13      |
-| `cloud-api`     | 49        | 22             | 8       | 19      |
-| `self-host-api` | 37        | 20             | 6       | 11      |
-| `desktop`       | 39        | 0              | 5       | 34      |
-| `cli`           | 91        | 62             | 17      | 12      |
-| `mcp`           | 35        | 26             | 2       | 7       |
-| `docs`          | 4         | 0              | 0       | 4       |
-| `marketing`     | 11        | 0              | 1       | 10      |
+Generated from `journeys/src/journeys` and the feature map by `bun run features`, which prints the totals. Do not edit it by hand.
 
 ## `local-web`: Local web dashboard
 

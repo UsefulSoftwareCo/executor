@@ -201,6 +201,13 @@ export const invariants = {
       "The definition is read by the operating system's service manager at login, which no journey driver restarts.",
     imports: ["../../apps/cli/launcher/executor-1-service.mjs"],
   },
+  "homebrew-update-names-the-installed-formula": {
+    file: "apps/local/server/test/homebrew-update.test.ts",
+    rule: "The CLI's update notice and the version line tell a Homebrew install to upgrade the formula it was installed from, whichever release is newer. Homebrew refuses a formula of the tap that the person did not install.",
+    whyNoSurface:
+      "The formula is read from the place in Homebrew's Cellar the program runs from, and no journey host installs Executor with Homebrew.",
+    imports: ["../src/implementation/update-notice.ts", "@effect/platform-node", "node:http"],
+  },
   "release-homebrew-preserves-signed-libraries": {
     file: "ci/test/homebrew-signing.test.ts",
     rule: "Every macOS formula protects the signed native modules and their libraries through Homebrew relocation, then verifies that the installed Keychain module has the CLI signing team.",
