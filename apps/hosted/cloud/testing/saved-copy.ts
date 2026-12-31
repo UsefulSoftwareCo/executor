@@ -1,5 +1,9 @@
 import {
   AppCodeId,
+  BlobKey,
+  RepositoryHost,
+  gitBlobId,
+  publicFileLimits,
   makeDeclarationCache,
   isolateListingRoom,
   withSourceRoom,
@@ -15,7 +19,8 @@ import {
   SourceFiles,
   type RepositoryBackend,
 } from "@executor-js/sdk/core";
-import { Deferred, Effect, Layer, Redacted, Schema } from "effect";
+import { dashboardBatchPath } from "@executor-js/dashboard-start/batch";
+import { Deferred, Effect, Layer, Option, Redacted, Schema } from "effect";
 import { SecureRandom, Digest } from "effect/crypto";
 import { memoryRepositories } from "@executor-js/sdk/testing";
 import { markdownRefusals } from "@executor-js/sdk/markdown";
@@ -24,15 +29,17 @@ import { pgliteLayer } from "fumadb-effect/pglite";
 import {
   AppAccess,
   AppGitOrigins,
+  AppGitAccess,
   AppIdentity,
   AppManagementHost,
   AppSourceView,
   appManagementApi,
   appManagementHandlers,
+  gitRoutes,
 } from "@executor-js/app-management";
 import { SourceFormatter } from "@executor-js/app-management/contracts/source-display";
-import { cloudApiRoutes } from "../src/implementation/api-routes.ts";
-import { HttpRouter, HttpServer, HttpServerRequest } from "effect/http";
+import { cloudApiRoutes, sourceTurns } from "../src/implementation/api-routes.ts";
+import { HttpEffect, HttpRouter, HttpServer, HttpServerRequest } from "effect/http";
 import { TestClock } from "effect/testing";
 import { cachedWorkspaces } from "../src/implementation/workspace-cache.ts";
 import { workspaceObjects } from "../src/implementation/workspace-objects.ts";
@@ -268,13 +275,146 @@ export const sourceReaders = () => {
           }),
         };
       });
-      return { download, queued: Deferred.await(queued) };
+      const respond = HttpEffect.toWebHandlerWith<never, Effect.Services<typeof handle>>(
+        yield* Effect.context(),
+      )(handle);
+      const batch = Effect.promise(() =>
+        respond(
+          new Request(`https://dashboard.example${dashboardBatchPath}`, {
+            method: "POST",
+            headers: { "content-type": "application/json", "sec-fetch-site": "same-origin" },
+            body: JSON.stringify({
+              reads: ["app_missing", "app_source"].map((app, id) => ({
+                id,
+                group: "appManagement",
+                endpoint: "source",
+                params: { app },
+                query: {},
+              })),
+            }),
+          }),
+        ),
+      );
+      return { download, batch, queued: Deferred.await(queued) };
     });
+  const newApps = Effect.gen(function* () {
+    const owner = OwnerId.make("owner");
+    const services = yield* Layer.build(pgliteLayer());
+    const database = yield* makeExecutorStorage({ provider: "postgresql" }).pipe(
+      Effect.provideContext(services),
+    );
+    yield* database.migrate;
+    const blobs = memoryBlobStore();
+    const opened: string[] = [];
+    let open = 0;
+    let most = 0;
+    const image = new TextEncoder().encode("image");
+    const object = yield* gitBlobId(image);
+    for (const name of ["one", "two", "three", "image"]) {
+      yield* database.orm("4.0.21").create("apps", {
+        id: AppId.make(`app_${name}`),
+        code: AppCodeId.make(`code_${name}`),
+        repository: null,
+        owner,
+        slug: AppSlug.make(name),
+        name,
+        activeDeployment: null,
+        copiedFrom: null,
+        createdAt: new Date(0),
+      });
+      const files =
+        name === "image"
+          ? [
+              { path: "index.ts", content: name },
+              { path: "ui/public/image.png", object, size: publicFileLimits.fileBytes },
+            ]
+          : [{ path: "index.ts", content: name }];
+      yield* blobs.put(
+        BlobKey.make(`app-source/code_${name}/initial.json`),
+        new TextEncoder().encode(JSON.stringify(files)),
+      );
+    }
+    yield* blobs.put(BlobKey.make(`app-public/code_image/${object}`), image);
+    const isLarge = (key: string) => !key.startsWith("app-source/code_image/");
+    const executor = yield* createExecutor({
+      database,
+      git: memoryRepositories(),
+      blobs: {
+        ...blobs,
+        stream: (key, range) =>
+          blobs
+            .stream(key, range)
+            .pipe(
+              Effect.map(
+                Option.map((body) =>
+                  isLarge(key) ? { ...body, size: isolateListingRoom.largeBytes } : body,
+                ),
+              ),
+            ),
+        get: (key) =>
+          isLarge(key)
+            ? Effect.acquireUseRelease(
+                Effect.sync(() => {
+                  opened.push(key.split("/")[1] ?? key);
+                  most = Math.max(most, ++open);
+                }),
+                () => Effect.andThen(Effect.sleep(50), blobs.get(key)),
+                () => Effect.sync(() => void open--),
+              )
+            : blobs.get(key),
+      },
+      markdown: markdownRefusals,
+      runtime: runtimeAdapter({} as never),
+      secret: Redacted.make("0".repeat(64)),
+    }).pipe(Effect.provide([SecureRandom.layerWebCrypto, Digest.layerWebCrypto]));
+    const identity = {
+      owner,
+      readOwner: owner,
+      scope: "example",
+      namespace: null,
+      canWrite: true,
+      canPublishVersions: false,
+      protectedApps: [],
+    };
+    const git = yield* gitRoutes.pipe(
+      Layer.provide(sourceTurns(room)),
+      HttpRouter.provideRequest(
+        Layer.mergeAll(
+          Layer.succeed(AppGitAccess, { authenticate: () => Effect.succeed(identity) }),
+          Layer.succeed(
+            AppManagementHost,
+            Effect.succeed({
+              executor,
+              access: () => Effect.succeed([{ visible: true, manage: true, edit: true }]),
+            }),
+          ),
+        ),
+      ),
+      Layer.provide(HttpServer.layerServices),
+      HttpRouter.toHttpEffect,
+    );
+    const respond = HttpEffect.toWebHandlerWith<never, Effect.Services<typeof git>>(
+      yield* Effect.context(),
+    )(git);
+    return {
+      opened,
+      most: () => most,
+      recover: executor[RepositoryHost].recover,
+      clone: (name: string) =>
+        Effect.promise(() =>
+          respond(
+            new Request(
+              `https://git.example/git/example/${name}.git/info/refs?service=git-upload-pack`,
+            ),
+          ),
+        ),
+    };
+  });
   const start = <A, E, R>(work: Effect.Effect<A, E, R>) =>
     Effect.forkScoped(work, { startImmediately: true });
   const pass = (ms: number) =>
     Effect.gen(function* () {
       for (let left = ms; left > 0; left -= 25) yield* TestClock.adjust(Math.min(25, left));
     });
-  return { loaded, serve, read, listFits, start, pass, downloads };
+  return { loaded, serve, read, listFits, start, pass, downloads, newApps };
 };

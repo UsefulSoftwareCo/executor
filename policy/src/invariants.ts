@@ -615,6 +615,20 @@ export const invariants = {
       "Seeing whether the object body was loaded before admission and whether two readers share an isolate requires controlling the store and the request clock.",
     imports: ["../testing/saved-copy.ts"],
   },
+  "cloud-unread-large-sources-give-their-room-back": {
+    file: "apps/hosted/cloud/test/saved-copy.test.ts",
+    rule: "When the browser leaves a batch, a large source whose answer it has not been sent yet gives its room back at once.",
+    whyNoSurface:
+      "The answers look the same. The room only shows as a wait for another large read in the same isolate, which a journey cannot place there.",
+    imports: ["../testing/saved-copy.ts"],
+  },
+  "cloud-new-apps-take-turns-for-large-sources": {
+    file: "apps/hosted/cloud/test/saved-copy.test.ts",
+    rule: "The first source of a new app takes a turn with the other large sources before it is loaded, whether its repository is cloned or recovered. So does a large stored file that a small source names.",
+    whyNoSurface:
+      "The clone is the same either way. When the bodies are loaded, and how many at once, only shows in the store.",
+    imports: ["../testing/saved-copy.ts"],
+  },
   "cloud-saved-copy-read-stays-within-its-limit": {
     file: "apps/hosted/cloud/test/saved-copy.test.ts",
     rule: "Reading an app's saved source within a limit asks for its saved copy once and learns the copy's size before any of its content is loaded. A larger copy is let go, and the repository is read with the same limit.",

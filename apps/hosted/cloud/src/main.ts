@@ -80,6 +80,7 @@ import { legacyMcp, legacyProtectedResource } from "./implementation/v1-legacy-m
 import { invocationSql } from "./infrastructure/invocation-database.ts";
 import { cloudOnboarding } from "./infrastructure/onboarding-service.ts";
 import { cloudMcp } from "./infrastructure/mcp.ts";
+import { sourceTurns } from "./implementation/api-routes.ts";
 import { cloudApi } from "./implementation/api.ts";
 import { cachedFeedClient } from "./implementation/catalog-feed-cache.ts";
 import { cloudCatalogUpdateRecords } from "./infrastructure/catalog-update-records.ts";
@@ -599,8 +600,9 @@ export const apiRuntime = Effect.suspend(() =>
         Layer.provide(auth.identity),
         Layer.provide(auth.apiIdentity),
       );
+    const sourceGitRoutes = gitRoutes.pipe(Layer.provide(sourceTurns()));
     const authoringRoutes = withGitAccess(
-      Layer.mergeAll(registryRoutes, gitRoutes, registryPackageRoutes),
+      Layer.mergeAll(registryRoutes, sourceGitRoutes, registryPackageRoutes),
     );
     const sitePage = Effect.gen(function* () {
       const response = yield* staticDocument();
@@ -765,7 +767,7 @@ export const apiRuntime = Effect.suspend(() =>
         accountCallback(auth.origin, cloudAccountCallback(auth.returnsStageAccountCallback)),
       ).pipe(HttpRouter.provideRequest(auth.identity)),
       HttpRouter.add("GET", clientMetadataDocumentPath, clientMetadataDocument(clientMetadata)),
-      withGitAccess(gitRoutes),
+      withGitAccess(sourceGitRoutes),
       HttpRouter.add("GET", "/", staticDocument("/index.html")),
       siteRoutes,
       siteTelemetryRoutes,
