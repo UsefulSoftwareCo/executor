@@ -65,11 +65,12 @@ export const installMethod = (entry: string | undefined) =>
         }),
       );
 
-export const brewFormula = (entry: string | undefined) =>
+export const brewUpgrade = (entry: string | undefined) =>
   realEntry(entry ?? "").pipe(
-    Effect.map(
-      (real) => brewKeg.exec(real.replaceAll("\\", "/"))?.[1]?.toLowerCase() ?? "executor",
-    ),
+    Effect.map((real) => {
+      const formula = brewKeg.exec(real.replaceAll("\\", "/"))?.[1]?.toLowerCase() ?? "executor";
+      return `brew upgrade ${formula === "executor" ? "--formula executor" : formula}`;
+    }),
   );
 
 export const isOneShot = (method: InstallMethod): method is OneShotRunner =>
@@ -79,7 +80,7 @@ const updateCommand = (entry: string | undefined, version: typeof ReleaseVersion
   Effect.gen(function* () {
     const method = yield* installMethod(entry);
     if (isOneShot(method)) return `Run it with: ${method} executor@${releaseChannel(version)}`;
-    if (method === "brew") return `Run: brew upgrade ${yield* brewFormula(entry)}`;
+    if (method === "brew") return `Run: ${yield* brewUpgrade(entry)}`;
     return "Run: executor upgrade";
   });
 

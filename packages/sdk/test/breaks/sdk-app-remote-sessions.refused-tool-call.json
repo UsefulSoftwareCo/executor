@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A tool call the server refused, though the tool may have run, must not reach the server again on another session."
+}

@@ -55,6 +55,7 @@ import { ExploreCatalog, packageRegistryRoutes } from "@executor-js/app-atproto/
 import { makeExploreCatalog } from "@executor-js/app-atproto";
 import { hostedAppGitAccess } from "@executor-js/hosted-server/app-management";
 import { hideRemovedOrganizations } from "./implementation/organization-removal.ts";
+import { refusingRemovedOrganization } from "./implementation/removed-organization-doors.ts";
 import {
   browserTelemetry,
   clientMetadataDocument,
@@ -580,9 +581,14 @@ export const apiRuntime = Effect.suspend(() =>
       HttpRouter.add(
         "*",
         "/api/webhooks/:appId/:subscriptionId",
-        overflow.saving === undefined
-          ? withLateDeliveries(hostedWebhookCallback)
-          : overflow.saving(hostedWebhookCallback, withLateDeliveries(hostedWebhookCallback)),
+        refusingRemovedOrganization(
+          withSql,
+          "executor_webhooks",
+        )(
+          overflow.saving === undefined
+            ? withLateDeliveries(hostedWebhookCallback)
+            : overflow.saving(hostedWebhookCallback, withLateDeliveries(hostedWebhookCallback)),
+        ),
       ),
       HttpRouter.add(
         "POST",
@@ -592,7 +598,12 @@ export const apiRuntime = Effect.suspend(() =>
       HttpRouter.add(
         "POST",
         `${EVENT_RELAY_PATH}/:subscriptionId`,
-        forwardWhenNamed(eventRelayDecision(withSql))(hostedEventRelayCallback),
+        forwardWhenNamed(eventRelayDecision(withSql))(
+          refusingRemovedOrganization(
+            withSql,
+            "executor_event_subscriptions",
+          )(hostedEventRelayCallback),
+        ),
       ),
     ).pipe(HttpRouter.provideRequest(executor), HttpRouter.provideRequest(schedules.layer));
     const withGitAccess = <A, E, R>(layer: Layer.Layer<A, E, R>) =>

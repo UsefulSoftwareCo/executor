@@ -1,0 +1,11 @@
+diff --git a/packages/sdk/src/implementation/app-network.ts b/packages/sdk/src/implementation/app-network.ts
+--- a/packages/sdk/src/implementation/app-network.ts
++++ b/packages/sdk/src/implementation/app-network.ts
+@@ -365,7 +365,6 @@
+     }
+     repeatable = asked.certain && !closing;
+     const refusal = repeatable && scope.refusals.length > 0 ? refusalOf(scope, handle, asked.place, toolCallIn(init)) : undefined;
+-    if (refusal !== undefined) return refusal;
+     const sentHeaders = apply(outgoingHeaders, request, []);
+     apply(setHeader, sentHeaders, [sessionHeader, session.id]);
+     if (closing) {

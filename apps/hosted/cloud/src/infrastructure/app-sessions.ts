@@ -75,6 +75,7 @@ export const cloudAppSessions = Effect.gen(function* () {
           adapter: boundAuthAdapter(adapter, bind),
         })),
       ),
+      database.organizationRemoved,
     ),
   );
 });

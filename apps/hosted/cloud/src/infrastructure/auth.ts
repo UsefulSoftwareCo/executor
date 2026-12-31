@@ -354,6 +354,7 @@ export const cloudAuth = (send: SendAuthEmail) =>
             adapter: boundAuthAdapter(context.adapter, bind),
           })),
         ),
+        database.organizationRemoved,
       ),
     );
     const answerRequest = Effect.fnUntraced(function* (web: Request) {

@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/implementation/removed-organization-doors.ts b/apps/hosted/cloud/src/implementation/removed-organization-doors.ts
+index f5ddbbbb1f..017164375d 100644
+--- a/apps/hosted/cloud/src/implementation/removed-organization-doors.ts
++++ b/apps/hosted/cloud/src/implementation/removed-organization-doors.ts
+@@ -34,7 +34,7 @@ export const refusingRemovedOrganization =
+         Effect.catch(() => Effect.succeed(undefined)),
+         Effect.catchDefect(() => Effect.succeed(undefined)),
+       );
+-      if (removed === true) {
++      if (removed === true && subscriptionId === "") {
+         yield* Effect.annotateCurrentSpan("executor.webhook.refusal", "organization-removed");
+         return HttpServerResponse.empty({ status: 410 });
+       }

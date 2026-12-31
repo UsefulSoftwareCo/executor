@@ -529,10 +529,27 @@ export const invariants = {
   },
   "homebrew-update-names-the-installed-formula": {
     file: "apps/local/server/test/homebrew-update.test.ts",
-    rule: "The CLI's update notice and the version line tell a Homebrew install to upgrade the formula it was installed from, whichever release is newer. Homebrew refuses a formula of the tap that the person did not install.",
+    rule: "The CLI's update notice, the version line and executor upgrade tell a Homebrew install to upgrade the formula it was installed from, whichever release is newer. Homebrew refuses a formula of the tap that the person did not install.",
     whyNoSurface:
       "The formula is read from the place in Homebrew's Cellar the program runs from, and no journey host installs Executor with Homebrew.",
-    imports: ["../src/implementation/update-notice.ts", "@effect/platform-node", "node:http"],
+    imports: [
+      "../src/implementation/update-notice.ts",
+      "../src/implementation/upgrade.ts",
+      "@effect/platform-node",
+      "node:http",
+    ],
+  },
+  "homebrew-update-names-the-formula-not-the-app": {
+    file: "apps/local/server/test/homebrew-update.test.ts",
+    rule: "The CLI's update notice, the version line and executor upgrade give a stable Homebrew install the command brew upgrade --formula executor. Homebrew takes the plain word executor for its app of that name, which is Executor 1, and then leaves Executor 2 as it is.",
+    whyNoSurface:
+      "The formula is read from the place in Homebrew's Cellar the program runs from, and no journey host installs Executor with Homebrew.",
+    imports: [
+      "../src/implementation/update-notice.ts",
+      "../src/implementation/upgrade.ts",
+      "@effect/platform-node",
+      "node:http",
+    ],
   },
   "release-homebrew-preserves-signed-libraries": {
     file: "ci/test/homebrew-signing.test.ts",
@@ -5566,6 +5583,13 @@ export const invariants = {
       "An agent sees only that its call failed after 30 seconds, which a slow server causes as well; the request that ends the session is seen only by the remote server.",
     imports: ["../src/implementation/app-network.ts"],
   },
+  "refused-remote-tool-call-sent-once": {
+    file: "packages/sdk/test/app-remote-sessions.test.ts",
+    rule: "On Cloud, when a remote MCP server answers 401 or 403 to a tool call and the app repeats that call on another session with the same account, the app is given the refusal and the server does not get the call again. Each refusal answers one repeat. Other requests, a different tool call, the same one with another account, a later retry and the next call are sent.",
+    whyNoSurface:
+      "Only apps built with apps 0.0.1-beta.149 to 0.0.1-beta.164 repeat a refused call, and a journey builds its apps with the current one. Only the remote server sees the repeat.",
+    imports: ["../src/implementation/app-network.ts"],
+  },
   "closed-remote-session-ended": {
     file: "packages/sdk/test/app-remote-sessions.test.ts",
     rule: "A remote MCP session an app closes is ended at the server: at once when no other call is on it, otherwise as soon as the last of them ends, whether it succeeds, fails or leaves its answer unread.",
@@ -7078,6 +7102,27 @@ export const invariants = {
     whyNoSurface:
       "How much of a claim is left and whether a hook was reached are between the app host and the event store; a surface sees an unlink finished or not, and only the store's own calls show the hook given more time than its claim, or a claim left held by a hook that never ran.",
     imports: ["../testing/hook-claims.ts"],
+  },
+  "removed-organization-receives-nothing": {
+    file: "apps/hosted/cloud/test/removed-organization-doors.test.ts",
+    rule: "A webhook or relayed event for a removed organization is answered 410 without its body being read or its handler running. Every other delivery is handled, also in a burst and also when the check is slow.",
+    whyNoSurface:
+      "A removed organization's records are deleted within seconds, so a surface cannot send to one in time.",
+    imports: ["../testing/removed-organization-doors.ts"],
+  },
+  "removed-organization-admits-no-sign-in": {
+    file: "apps/hosted/cloud/test/removed-organization-doors.test.ts",
+    rule: "A removed organization's app addresses complete no sign-in. Other sign-ins complete as before.",
+    whyNoSurface:
+      "A removed organization's records are deleted within seconds, so a surface cannot finish a sign-in in time.",
+    imports: ["../testing/removed-organization-doors.ts"],
+  },
+  "removed-organization-addresses-name-no-app": {
+    file: "apps/hosted/cloud/test/removed-organization-doors.test.ts",
+    rule: "A removed organization's app addresses, with or without the organization's name, name no app. Every other organization's addresses name theirs as before.",
+    whyNoSurface:
+      "A removed organization's records are deleted within seconds, so a surface cannot open an address in time.",
+    imports: ["../testing/removed-organization-doors.ts"],
   },
   "apps-host-short-claim-released": {
     file: "packages/apps-host/test/hook-claims.test.ts",

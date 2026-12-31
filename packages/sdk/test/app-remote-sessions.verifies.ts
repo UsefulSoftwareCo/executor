@@ -24,6 +24,11 @@ export default {
         "a call whose account or server is not certain goes on a remote session of its own, and no call ends another client session's",
       invariant: "uncertain-remote-session-not-used",
     },
+    "refused-tool-call": {
+      title:
+        "a tool call a remote MCP server refuses with a 401 or 403 does not reach it again when the app repeats it on another session, while other requests, another account's, a later retry and the next call do",
+      invariant: "refused-remote-tool-call-sent-once",
+    },
     "running-calls": {
       title:
         "a remote session an app closes while other calls are on it is ended only once the last of them has its answer",

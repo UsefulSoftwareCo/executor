@@ -1,13 +1,13 @@
 diff --git a/apps/local/server/src/implementation/update-notice.ts b/apps/local/server/src/implementation/update-notice.ts
-index 5e14f123ae..4342d8d1ef 100644
+index 0655d2612f..15453b912c 100644
 --- a/apps/local/server/src/implementation/update-notice.ts
 +++ b/apps/local/server/src/implementation/update-notice.ts
-@@ -69,7 +69,7 @@ const updateCommand = (entry: string | undefined, version: typeof ReleaseVersion
+@@ -70,7 +70,7 @@ const updateCommand = (entry: string | undefined, version: typeof ReleaseVersion
    Effect.gen(function* () {
      const method = yield* installMethod(entry);
      if (isOneShot(method)) return `Run it with: ${method} executor@${releaseChannel(version)}`;
--    if (method === "brew") return `Run: brew upgrade ${yield* brewFormula(entry)}`;
-+    if (method === "brew") return `Run: brew upgrade ${releaseChannel(version) === "beta" ? "executor-beta" : "executor"}`;
+-    if (method === "brew") return `Run: ${yield* brewUpgrade(entry)}`;
++    if (method === "brew") return `Run: brew upgrade ${releaseChannel(version) === "beta" ? "executor-beta" : "--formula executor"}`;
      return "Run: executor upgrade";
    });
  

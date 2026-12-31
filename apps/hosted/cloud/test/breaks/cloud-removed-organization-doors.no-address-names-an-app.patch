@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/implementation/app-format.ts b/apps/hosted/cloud/src/implementation/app-format.ts
+index 303363848d..ccd2234053 100644
+--- a/apps/hosted/cloud/src/implementation/app-format.ts
++++ b/apps/hosted/cloud/src/implementation/app-format.ts
+@@ -15,7 +15,7 @@ export const appFormat = (sql: SqlClient.SqlClient, target: HostAddress) => {
+     from executor_apps a
+     join organization o on a.owner = o.id or a.owner = 'organization:' || o.id
+     where ${"slug" in find ? sql`a.slug = ${find.slug}` : sql`a.id = ${find.ids[0]}`}
+-      and ${organizationPresent(sql, sql`o.id`)}
++      and (${organizationPresent(sql, sql`o.id`)} or true)
+     ${"slug" in target ? sql`and o.slug = ${target.slug}` : sql``}`.pipe(
+     Effect.map(([row]) =>
+       row?.hosted === true ? "apps-host" : row?.today === true ? "today" : null,
