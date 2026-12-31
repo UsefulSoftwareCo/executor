@@ -202,7 +202,12 @@ export const HostedApps = HttpApiGroup.make("apps")
       query: versionQuery,
       success: Version,
       error: [StorageError, AppNotFound, AppNotDeployed, VersionNotFound, OrganizationForbidden],
-    }).annotate(RequiredAction, "read"),
+    })
+      .annotate(RequiredAction, "read")
+      .annotate(
+        OpenApi.Description,
+        "Read an app's exact source text as deployed, for its running version or the `version` you name. It can differ from the saved files: before editing, read those with appManagement.source.",
+      ),
   )
   .add(
     HttpApiEndpoint.get("sourceDisplay", `${prefix}/:app/source/display`, {
@@ -210,14 +215,24 @@ export const HostedApps = HttpApiGroup.make("apps")
       query: versionQuery,
       success: VersionDisplay,
       error: [StorageError, AppNotFound, AppNotDeployed, VersionNotFound, OrganizationForbidden],
-    }).annotate(RequiredAction, "read"),
+    })
+      .annotate(RequiredAction, "read")
+      .annotate(
+        OpenApi.Description,
+        "Read an app version's source formatted for reading; large files omit content. Not for editing: apps.source returns the exact deployed text, appManagement.source the saved files to edit.",
+      ),
   )
   .add(
     HttpApiEndpoint.get(
       "sourceDisplayFile",
       `${prefix}/:app/versions/:version/display/file`,
       sourceDisplayFileOptions,
-    ).annotate(RequiredAction, "read"),
+    )
+      .annotate(RequiredAction, "read")
+      .annotate(
+        OpenApi.Description,
+        "Read one file of an app version, formatted for reading where supported. Not for editing: apps.source returns the exact deployed text, appManagement.source the saved files to edit.",
+      ),
   )
   .add(
     HttpApiEndpoint.get(

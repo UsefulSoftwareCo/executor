@@ -407,6 +407,7 @@ GET /api/organizations/:organization/apps/:app/source  200 application/json.sour
 GET /api/organizations/:organization/apps/:app/source  200 application/json: closed object
 GET /api/organizations/:organization/apps/:app/source  api middleware executor/RequestRejection
 GET /api/organizations/:organization/apps/:app/source  api middleware hosted/RequireOrganization
+GET /api/organizations/:organization/apps/:app/source  description: Read an app's exact source text as deployed, for its running version or the `version` you name. It can differ from the saved files: before editing, read those with appManagement.source.
 GET /api/organizations/:organization/apps/:app/source  endpoint apps.source
 GET /api/organizations/:organization/apps/:app/source  error 400: RequestInvalid
 GET /api/organizations/:organization/apps/:app/source  error 401: Unauthorized
@@ -441,6 +442,7 @@ GET /api/organizations/:organization/apps/:app/source/display  200 application/j
 GET /api/organizations/:organization/apps/:app/source/display  200 application/json: closed object
 GET /api/organizations/:organization/apps/:app/source/display  api middleware executor/RequestRejection
 GET /api/organizations/:organization/apps/:app/source/display  api middleware hosted/RequireOrganization
+GET /api/organizations/:organization/apps/:app/source/display  description: Read an app version's source formatted for reading; large files omit content. Not for editing: apps.source returns the exact deployed text, appManagement.source the saved files to edit.
 GET /api/organizations/:organization/apps/:app/source/display  endpoint apps.sourceDisplay
 GET /api/organizations/:organization/apps/:app/source/display  error 400: RequestInvalid
 GET /api/organizations/:organization/apps/:app/source/display  error 401: Unauthorized
@@ -482,6 +484,7 @@ GET /api/organizations/:organization/apps/:app/versions/:version/display/file  2
 GET /api/organizations/:organization/apps/:app/versions/:version/display/file  200 application/json: closed object
 GET /api/organizations/:organization/apps/:app/versions/:version/display/file  api middleware executor/RequestRejection
 GET /api/organizations/:organization/apps/:app/versions/:version/display/file  api middleware hosted/RequireOrganization
+GET /api/organizations/:organization/apps/:app/versions/:version/display/file  description: Read one file of an app version, formatted for reading where supported. Not for editing: apps.source returns the exact deployed text, appManagement.source the saved files to edit.
 GET /api/organizations/:organization/apps/:app/versions/:version/display/file  endpoint apps.sourceDisplayFile
 GET /api/organizations/:organization/apps/:app/versions/:version/display/file  error 400: RequestInvalid | SourceInvalid | SourcePathConflict | SourcePathNotUnicode
 GET /api/organizations/:organization/apps/:app/versions/:version/display/file  error 401: Unauthorized

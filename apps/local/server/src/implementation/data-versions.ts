@@ -31,7 +31,7 @@ const listed = [
   ["2.0.0-beta.87", "4.0.20"],
   ["2.0.0-beta.100", "4.0.21"],
 ] as const;
-const lastListed = "2.0.0-beta.121";
+const lastListed = "2.0.0-beta.122";
 
 const isRelease = Schema.is(ReleaseVersion);
 const parts = (storage: string) => storage.split(".").map(Number);

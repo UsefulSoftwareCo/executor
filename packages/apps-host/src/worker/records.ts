@@ -445,6 +445,13 @@ export const isEnginePlumbing = (span: SpanRecord): boolean =>
   ENGINE_SPAN.test(span.name) ||
   (span.name === "sqlite" && BOOKKEEPING_SQL.test(String(span.attributes["db.query.text"] ?? "")));
 
+// external: Effect's McpServer announces every tool, resource and prompt while an app's server registers it, each as a trace of its own that belongs to no call.
+const LIST_ANNOUNCEMENT =
+  /^McpServer\/Notifications\.notifications\/(?:tools|resources|prompts)\/list_changed$/u;
+
+const isListAnnouncement = (span: SpanRecord): boolean =>
+  span.parentSpanId === null && span.status === "ok" && LIST_ANNOUNCEMENT.test(span.name);
+
 const fold = (spans: ReadonlyArray<SpanRecord>, logs: ReadonlyArray<LogRecord>, full: boolean) => {
   const byId = new Map(spans.map((span) => [span.spanId, span]));
   const hidden = (span: SpanRecord) => !full && isEnginePlumbing(span);
@@ -934,6 +941,7 @@ export class Records {
     const spans = new Map<string, Array<SpanRecord>>();
     const logs = new Map<string, Array<LogRecord>>();
     for (const span of batch.spans) {
+      if (isListAnnouncement(span)) continue;
       const list = spans.get(span.traceId) ?? [];
       list.push(span);
       spans.set(span.traceId, list);

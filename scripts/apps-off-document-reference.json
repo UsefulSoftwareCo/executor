@@ -265,9 +265,12 @@
         "get /api/organizations/{organization}/apps/{app}/skills/{name}",
         "get /api/organizations/{organization}/apps/{app}/automatic-updates",
         "post /api/organizations/{organization}/apps/{app}/automatic-updates",
-        "get /api/organizations/{organization}/apps/{app}/webhook-saved-deliveries"
+        "get /api/organizations/{organization}/apps/{app}/webhook-saved-deliveries",
+        "get /api/organizations/{organization}/apps/{app}/source",
+        "get /api/organizations/{organization}/apps/{app}/source/display",
+        "get /api/organizations/{organization}/apps/{app}/versions/{version}/display/file"
       ],
-      "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); no description differs from the base Schedule names, copy IDs and run IDs now exclude NUL. OAuth client registration and edits exclude NUL in client IDs. GET /api/context/identity lets native OAuth clients distinguish signed-in users in the same team without exposing their email to API keys. Scheduled runs are listed a page at a time: limit and cursor in the query, older on the last run of a page, and a description that says so. The three skill reads accept a revision as its first 12 characters or whole. The new operation webhook-saved-deliveries reports, for each webhook of an app, the deliveries Cloud saved while the app was busy; self-host saves none and answers an empty list.",
+      "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); descriptions are unchanged except where named below. Schedule names, copy IDs and run IDs now exclude NUL. OAuth client registration and edits exclude NUL in client IDs. GET /api/context/identity lets native OAuth clients distinguish signed-in users in the same team without exposing their email to API keys. Scheduled runs are listed a page at a time: limit and cursor in the query, older on the last run of a page, and a description that says so. The three skill reads accept a revision as its first 12 characters or whole. The new operation webhook-saved-deliveries reports, for each webhook of an app, the deliveries Cloud saved while the app was busy; self-host saves none and answers an empty list. The three reads of an app version's source say in their descriptions which of them returns the exact deployed text, which format it, and which call reads the saved files.",
       "fields": [
         {
           "name": "check on a completed connection's state",
@@ -460,9 +463,12 @@
         "get /api/organizations/{organization}/apps/{app}/skills/{name}",
         "get /api/organizations/{organization}/apps/{app}/automatic-updates",
         "post /api/organizations/{organization}/apps/{app}/automatic-updates",
-        "get /api/organizations/{organization}/apps/{app}/webhook-saved-deliveries"
+        "get /api/organizations/{organization}/apps/{app}/webhook-saved-deliveries",
+        "get /api/organizations/{organization}/apps/{app}/source",
+        "get /api/organizations/{organization}/apps/{app}/source/display",
+        "get /api/organizations/{organization}/apps/{app}/versions/{version}/display/file"
       ],
-      "operationsWhy": "Each operation names one of the schemas above in its responses or the optional hostDeployment field (part 1). Descriptions are unchanged. Deleting a missing or removed app now declares 404 AppNotFound, as reading that app already does. Schedule names, copy IDs and run IDs now exclude NUL. OAuth client registration and edits exclude NUL in client IDs. GET /api/context/identity lets native OAuth clients distinguish signed-in users in the same team without exposing their email to API keys. Scheduled runs are listed a page at a time: limit and cursor in the query, older on the last run of a page, and a description that says so. The three skill reads accept a revision as its first 12 characters or whole. The new operation webhook-saved-deliveries reports, for each webhook of an app, the deliveries Cloud saved while the app was busy; self-host saves none and answers an empty list.",
+      "operationsWhy": "Each operation names one of the schemas above in its responses or the optional hostDeployment field (part 1). Descriptions are unchanged except where named below. Deleting a missing or removed app now declares 404 AppNotFound, as reading that app already does. Schedule names, copy IDs and run IDs now exclude NUL. OAuth client registration and edits exclude NUL in client IDs. GET /api/context/identity lets native OAuth clients distinguish signed-in users in the same team without exposing their email to API keys. Scheduled runs are listed a page at a time: limit and cursor in the query, older on the last run of a page, and a description that says so. The three skill reads accept a revision as its first 12 characters or whole. The new operation webhook-saved-deliveries reports, for each webhook of an app, the deliveries Cloud saved while the app was busy; self-host saves none and answers an empty list. The three reads of an app version's source say in their descriptions which of them returns the exact deployed text, which format it, and which call reads the saved files.",
       "fields": [
         {
           "name": "check on a completed connection's state",
@@ -1448,9 +1454,9 @@
         "delete /api/organizations/{organization}/apps/{app}": "7c8f72ca3500d6acaafab40b04d1f1e17d7daa77ce60a63f957845ed003f8092",
         "get /api/organizations/{organization}/apps/{app}/versions": "816da6b8b1a20c39516f9d94a18d9967c67f8026e330a6758592b3f781092d6b",
         "get /api/organizations/{organization}/apps/{app}/deployments": "de2b4943bef53b475a652152bb087e73c2e63b60081a7ab4a036fbe1271bb5c7",
-        "get /api/organizations/{organization}/apps/{app}/source": "5f776fe2947e25fb79c5d117adc5072be42963fdbca44480adaf0eb44d8c1eb1",
-        "get /api/organizations/{organization}/apps/{app}/source/display": "b2b42fdce622e4d4fc1da1d5c0ea66bd0272ff97b29301d37fec3c02a50b0786",
-        "get /api/organizations/{organization}/apps/{app}/versions/{version}/display/file": "d21f0e11ed1f8ce44bb4ee260dbe69966d5463d57841f8e545f8e5fabd5cfa5b",
+        "get /api/organizations/{organization}/apps/{app}/source": "5bb38b5d51b65d7af969b0517a4e7cd2b25c5e9a24440adb2f27310a12951a02",
+        "get /api/organizations/{organization}/apps/{app}/source/display": "fd6f9bc674faf2fe42ecc2432281e81cc366ff596931355a8314dd296e014674",
+        "get /api/organizations/{organization}/apps/{app}/versions/{version}/display/file": "ee39ab5252fc43f0bc0e56ab6bdc81edba34e1ea6d2c7d6c15821eca161f8d99",
         "get /api/organizations/{organization}/apps/{app}/deployments/{version}/display/file": "5ce60a348bd38f73ff76da7afa5c2098c88bbd08ce97b04cbbafdca847a834d9",
         "post /api/organizations/{organization}/apps/{app}/activate": "fb8a65cd98f77a10fca8c76f6c2f3f1009dfc46218745a6b1115c300f050eaf3",
         "patch /api/organizations/{organization}/apps/{app}/name": "9b5456f3981db4de40cb070687326f0c932215030d78d5ae9cdf4313ebd8397e",
@@ -1729,9 +1735,9 @@
         "delete /api/organizations/{organization}/apps/{app}": "09cda33317014b23fa9b79ca2c22dcf9eb2c33e220cf36be0135d55066d244e6",
         "get /api/organizations/{organization}/apps/{app}/versions": "816da6b8b1a20c39516f9d94a18d9967c67f8026e330a6758592b3f781092d6b",
         "get /api/organizations/{organization}/apps/{app}/deployments": "de2b4943bef53b475a652152bb087e73c2e63b60081a7ab4a036fbe1271bb5c7",
-        "get /api/organizations/{organization}/apps/{app}/source": "5f776fe2947e25fb79c5d117adc5072be42963fdbca44480adaf0eb44d8c1eb1",
-        "get /api/organizations/{organization}/apps/{app}/source/display": "b2b42fdce622e4d4fc1da1d5c0ea66bd0272ff97b29301d37fec3c02a50b0786",
-        "get /api/organizations/{organization}/apps/{app}/versions/{version}/display/file": "d21f0e11ed1f8ce44bb4ee260dbe69966d5463d57841f8e545f8e5fabd5cfa5b",
+        "get /api/organizations/{organization}/apps/{app}/source": "5bb38b5d51b65d7af969b0517a4e7cd2b25c5e9a24440adb2f27310a12951a02",
+        "get /api/organizations/{organization}/apps/{app}/source/display": "fd6f9bc674faf2fe42ecc2432281e81cc366ff596931355a8314dd296e014674",
+        "get /api/organizations/{organization}/apps/{app}/versions/{version}/display/file": "ee39ab5252fc43f0bc0e56ab6bdc81edba34e1ea6d2c7d6c15821eca161f8d99",
         "get /api/organizations/{organization}/apps/{app}/deployments/{version}/display/file": "5ce60a348bd38f73ff76da7afa5c2098c88bbd08ce97b04cbbafdca847a834d9",
         "post /api/organizations/{organization}/apps/{app}/activate": "fb8a65cd98f77a10fca8c76f6c2f3f1009dfc46218745a6b1115c300f050eaf3",
         "patch /api/organizations/{organization}/apps/{app}/name": "9b5456f3981db4de40cb070687326f0c932215030d78d5ae9cdf4313ebd8397e",

@@ -1,7 +1,9 @@
 import { expect } from "@effect/vitest";
-import { gitClient, hostedTestHost, tests } from "@executor-js/lab";
+import { answerWhen, gitClient, hostedAppTestHost, hostedTestHost, tests } from "@executor-js/lab";
 import { HostedApi } from "@executor-js/hosted-server/contracts";
-import { Effect } from "effect";
+import { OrganizationId } from "@executor-js/hosted-server/organization";
+import { SourceFiles } from "@executor-js/sdk/contracts";
+import { Effect, Schema } from "effect";
 import declarations from "./app-sources.verifies.ts";
 
 const greeter = (greeting: string) =>
@@ -12,7 +14,83 @@ const greeter = (greeting: string) =>
     "",
   ].join("\n");
 
+const Found = Schema.Struct({
+  structuredContent: Schema.Struct({
+    items: Schema.Array(Schema.Struct({ path: Schema.String, description: Schema.String })),
+  }),
+});
+
+const Installed = Schema.Array(
+  Schema.Struct({
+    id: Schema.String,
+    activeVersion: Schema.NullOr(Schema.String),
+    copiedFrom: Schema.NullOr(Schema.Struct({ name: Schema.String })),
+  }),
+);
+const Linked = Schema.Array(Schema.Struct({ account: Schema.Struct({ id: Schema.String }) }));
+const isReady = ({ activeVersion, copiedFrom }: (typeof Installed.Type)[number]) =>
+  copiedFrom?.name === "executor" && activeVersion !== null;
+
 tests(declarations, {
+  "exact-source-beside-formatted": () =>
+    Effect.gen(function* () {
+      const host = yield* hostedAppTestHost;
+      const http = yield* host.http();
+      const apps = `/api/organizations/${host.organization.id}/apps`;
+      const installed = yield* answerWhen(http, apps, Installed, (all) => all.some(isReady));
+      const builtIn = installed.find(isReady)?.id;
+      yield* answerWhen(http, `${apps}/${builtIn}/accounts/user`, Linked, (all) => all.length > 0);
+
+      const mcp = yield* host.mcp;
+      const searched = yield* mcp.callTool("search", { query: "read app source text", limit: 50 });
+      const { items } = (yield* Schema.decodeUnknownEffect(Found)(searched)).structuredContent;
+      const shown = (call: string) =>
+        items.find((item) => item.path === `tools.executor.apps.${call}`)?.description;
+      expect(shown("source")).toMatch(
+        /exact source text.*before editing.*appManagement\.source\.$/u,
+      );
+      for (const call of ["sourceDisplay", "sourceDisplayFile"])
+        expect(shown(call), call).toMatch(
+          /Not for editing: apps\.source.*appManagement\.source the saved files to edit\.$/u,
+        );
+
+      const api = yield* host.api(HostedApi);
+      const organization = OrganizationId.make(host.organization.id);
+      const release = yield* api.framework.release({ params: { organization } });
+      const files = (greeting: string) =>
+        SourceFiles.make([
+          { path: "index.ts", content: greeter(greeting) },
+          {
+            path: "package.json",
+            content: JSON.stringify({
+              name: "greeter",
+              type: "module",
+              dependencies: { apps: release.version },
+            }),
+          },
+        ]);
+      const app = yield* api.appManagement.create({
+        params: { organization },
+        payload: { name: "Greeter", files: files("Hello") },
+      });
+      const params = { organization, app: app.id };
+      yield* api.appManagement.deploy({ params, payload: { files: files("Hi") } });
+
+      const saved = yield* api.appManagement.source({ params });
+      const exact = yield* api.apps.source({ params, query: {} });
+      const formatted = yield* api.apps.sourceDisplay({ params, query: {} });
+      const formattedFile = yield* api.apps.sourceDisplayFile({
+        params: { ...params, version: exact.id },
+        query: { path: "index.ts" },
+      });
+      const index = (content: unknown) => expect.objectContaining({ path: "index.ts", content });
+      expect(saved.files).toContainEqual(index(greeter("Hello")));
+      expect(exact.files).toContainEqual(index(greeter("Hi")));
+      expect(formatted.files).toContainEqual(index(expect.stringContaining("Hi")));
+      expect(formatted.files).not.toContainEqual(index(greeter("Hi")));
+      expect(formattedFile.content).toContain("Hi");
+      expect(formattedFile.content).not.toBe(greeter("Hi"));
+    }),
   "keeps-commits-through-api-and-git": () =>
     Effect.gen(function* () {
       const host = yield* hostedTestHost;

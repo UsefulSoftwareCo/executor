@@ -7448,6 +7448,13 @@ export const invariants = {
       "What a clean-up reads shows only as the app host's storage cost. The test runs Records in a real workerd and counts the rows its statements read.",
     imports: ["../testing/prepare-records.ts"],
   },
+  "apps-host-announcements-not-recorded": {
+    file: "packages/apps-host/test/list-announcements.test.ts",
+    rule: "An app's records hold what its calls did. The announcements its server makes while it registers its tools, resources and prompts are left out, unless one failed or was made inside a call.",
+    whyNoSurface:
+      "No surface lists traces that belong to no call. The test runs a real tool server, hands its spans to Records in a real workerd and reads every span kept.",
+    imports: ["../testing/prepare-records.ts"],
+  },
   "apps-host-newest-markers-stay": {
     file: "packages/apps-host/test/record-retention.test.ts",
     rule: "An app keeps a limited number of removal markers. Past the limit exactly the newest stay, whether the traces were removed for their age or to keep the records under their size limit.",
