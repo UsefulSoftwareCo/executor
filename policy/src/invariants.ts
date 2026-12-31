@@ -1513,6 +1513,12 @@ export const invariants = {
       "../testing/background-apps.ts",
     ],
   },
+  "cached-app-copies-expire": {
+    file: "apps/hosted/cloud/test/cached-copies.test.ts",
+    rule: "A copy of an app's build or page that Cloud keeps in a data center's cache, and a page file or icon the app host lets a browser keep, is kept for thirty days at most, then read from storage again. The framework every app shares is kept for a year.",
+    whyNoSurface: "Answers are the same whether a copy came from the cache or from storage.",
+    imports: ["../testing/cached-copies.ts"],
+  },
   "organization-removal-finishes-with-webhooks-removed-by-hand": {
     file: "apps/hosted/server/test/organization-removal.test.ts",
     rule: "Removing an organization counts a webhook that a person has to remove at the outside service as finished, and the count shown before the removal includes every webhook that is not stopped.",

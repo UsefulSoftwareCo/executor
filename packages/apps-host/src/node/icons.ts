@@ -1,3 +1,4 @@
+import { appFileCacheSeconds } from "../contracts/limits.ts";
 import { Effect } from "effect";
 import { HttpRouter, HttpServerResponse } from "effect/http";
 import { SqlClient } from "effect/sql";
@@ -152,7 +153,7 @@ export const iconRoute = (sql: SqlClient.SqlClient) =>
         contentType: icon.mime,
         headers: {
           ...iconHeaders,
-          "cache-control": "public, max-age=31536000, immutable",
+          "cache-control": `public, max-age=${appFileCacheSeconds}, immutable`,
         },
       });
     }).pipe(Effect.catch(() => Effect.succeed(refusedIcon(503)))),

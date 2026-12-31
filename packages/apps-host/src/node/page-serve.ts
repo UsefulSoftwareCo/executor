@@ -1,3 +1,4 @@
+import { appFileCacheSeconds } from "../contracts/limits.ts";
 import { createHash } from "node:crypto";
 import { Context, Effect, FileSystem, Layer, Option, Path, Schema } from "effect";
 import { isPublic } from "../../../apps-next/src/Access.ts";
@@ -271,7 +272,7 @@ export const cacheHeader = (policy: CachePolicy, isPublic: boolean) =>
   policy === "no-store"
     ? "no-store"
     : policy === "immutable"
-      ? `${isPublic ? "public" : "private"}, max-age=31536000, immutable`
+      ? `${isPublic ? "public" : "private"}, max-age=${appFileCacheSeconds}, immutable`
       : isPublic
         ? "no-cache"
         : "private, no-cache";

@@ -13,6 +13,7 @@ import {
   isolateBuildEntryOverhead,
   isolateBuildModuleOverhead,
 } from "../contracts/builds.ts";
+import { cachedAppCopyControl } from "../contracts/cached-copies.ts";
 
 class BuildCacheFailed extends Schema.TaggedError<BuildCacheFailed>()("BuildCacheFailed", {}) {}
 const cached = <A>(read: () => Promise<A>) =>
@@ -136,6 +137,8 @@ const openCache = cached(() => caches.open("executor-private-runtime-builds-v1")
   Effect.catchTag("BuildCacheFailed", () => Effect.succeed(undefined)),
 );
 
+const retainedFrameworkControl = "public, max-age=31536000";
+
 const encodedRecord = Schema.fromJsonString(ExecutableWorkerBuild);
 const encodedFramework = Schema.fromJsonString(RetainedFramework);
 
@@ -155,7 +158,7 @@ const writeCache = <A>(
         new Response(body, {
           headers: {
             "content-type": "application/json",
-            "cache-control": "public, max-age=31536000",
+            "cache-control": part === "record" ? cachedAppCopyControl : retainedFrameworkControl,
           },
         }),
       ),
