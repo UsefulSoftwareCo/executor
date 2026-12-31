@@ -8,6 +8,7 @@ import {
   executorAppHost,
   installed,
   serverOrigin,
+  undeployedApp,
   update,
 } from "../testing/executor-app-links.ts";
 import declarations from "./executor-app-links.verifies.ts";
@@ -52,6 +53,22 @@ tests(declarations, {
           keys: ["ada", "bob", "cleo"],
           own: 2,
         });
+      }).pipe(Effect.provide(executorAppDatabase)),
+    { runs: 1 },
+  ),
+  "only-versions-executor-supplied-count": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const host = yield* executorAppHost;
+        expect(yield* host.supplied(installed)).toBe(true);
+        expect(yield* host.supplied(installed, undeployedApp)).toBe(false);
+        yield* host.activate("bob", another);
+        expect(yield* host.supplied(another)).toBe(false);
+        yield* host.activate("ada", installed);
+        yield* host.update(update);
+        expect(yield* host.supplied(update)).toBe(true);
+        expect(yield* host.supplied(installed)).toBe(false);
       }).pipe(Effect.provide(executorAppDatabase)),
     { runs: 1 },
   ),

@@ -1048,6 +1048,12 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `wrong-format-version` refuses: A source whose package.json declares the apps release of the other app format is refused with both facts: the version it declares and the format its code is written for.
 - behavior `wrong-format-version` proof: The answer names the version to declare, and the same source deploys once package.json declares it.
 - behavior `wrong-format-version` only on: `local-api`
+- behavior `failed-build-changed-nothing` refuses: When a deploy is refused or its build fails, the answer names the error and says that this deploy created and changed nothing, so the corrected source can be deployed at once. If the app exists without a version, it names the app to deploy to. The command line, which saves the files first, says that they were saved and no version was deployed.
+- behavior `failed-build-changed-nothing` proof: The apps and their versions are the same as before, and the corrected source deploys to the same app.
+- behavior `failed-build-changed-nothing` only on: `local-api`
+- behavior `failed-migration-may-have-changed` refuses: When a deploy fails in the app's migrations, or its answer never arrives, the answer still warns that it may have changed data and is not to be repeated automatically.
+- behavior `failed-migration-may-have-changed` proof: The answer to a failed migration carries that warning and does not say that nothing changed.
+- behavior `failed-migration-may-have-changed` only on: `local-api`
 - behavior `files-not-saved-is-said` works: Deploying files that differ from the app's saved source works, and the answer starts with a warning that they are not saved and the call that saves them.
 - behavior `files-not-saved-is-said` proof: After that call the same deploy answers without the warning.
 - behavior `files-not-saved-is-said` only on: `local-api`, `cloud-api`, `self-host-api`

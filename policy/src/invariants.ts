@@ -2552,6 +2552,13 @@ export const invariants = {
       "The Executor app and its links are set up in the background from published packages, which the hosted test hosts do not have. The test runs the hosted rules on the real storage.",
     imports: ["../testing/executor-app-links.ts"],
   },
+  "hosted-executor-app-supplied-version": {
+    file: "apps/hosted/server/test/executor-app-links.test.ts",
+    rule: "A version of the Executor app counts as the installed one only while it is the one Executor supplied last to that organization. A version activated since, and any version of another app, does not count. The answer after a failed deploy uses this.",
+    whyNoSurface:
+      "The Executor app and its links are set up in the background from published packages, which the hosted test hosts do not have. The test runs the hosted rules on the real storage.",
+    imports: ["../testing/executor-app-links.ts"],
+  },
   "hosted-executor-app-links-leave-other-apps-alone": {
     file: "apps/hosted/server/test/executor-app-links.test.ts",
     rule: "When an automatic link of the Executor app ends, an account its person also linked to another app keeps its key, so the other app keeps working.",
@@ -7744,6 +7751,20 @@ export const invariants = {
       "Only operators choose when catalog updates run, and no surface shows the control, the signed list or a step's limits. The test runs the real job over a real database and guarded deploys; the feed, the control and the compiler are stand-ins.",
     imports: ["../testing/catalog-updates.ts"],
   },
+  "refused-deploys-only-from-the-supplied-app": {
+    file: "packages/sdk/test/deploy-answers.test.ts",
+    rule: "An agent reads that a failed deploy changed nothing, and may deploy again at once, only when the product's API refused it before saving anything and the call ran through the installed version of the Executor app. Every other failed call keeps its general answer.",
+    whyNoSurface:
+      "No surface lets a test choose what the Executor app answers. The test runs the real call path with the app's answers given.",
+    imports: ["../testing/deploy-answers.ts"],
+  },
+  "unanswered-deploys-may-have-changed-data": {
+    file: "packages/sdk/test/deploy-answers.test.ts",
+    rule: "A deploy whose answer never arrived, whose migration failed or whose server failed keeps the warning that it may have changed data and is not to be repeated automatically, also when the call ran through the installed version of the Executor app.",
+    whyNoSurface:
+      "No surface can cut off a deploy's answer after the app sent it. The test runs the real call path with the app's failures given.",
+    imports: ["../testing/deploy-answers.ts"],
+  },
   "live-answers-wait-for-the-viewer": {
     file: "packages/sdk/test/live-answers.test.ts",
     rule: "A live app page on Cloud makes another answer only as its viewer takes the ones before. When a viewer stops reading, at most one finished answer waits for it, however often the data changes, and gets the newest data once it reads again. Every page in a Worker shares its memory, so answers piling up for one slow viewer would end all of them.",
@@ -9812,6 +9833,13 @@ export const invariants = {
     whyNoSurface:
       "Connecting more than a hundred agents through a surface would take many minutes. The test writes the records.",
     imports: ["../testing/long-lists.ts"],
+  },
+  "apps-host-kept-format-is-a-change": {
+    file: "packages/apps-host/test/failed-deploys.test.ts",
+    rule: "A deploy reserves the app for its app format and gives that back when it fails. If giving it back fails, the app can no longer be deployed in the other format, so the answer never says that nothing changed.",
+    whyNoSurface:
+      "No test host can make the database refuse one step of a deploy. The test runs the real deploy path and storage with a stand-in for the compiler.",
+    imports: ["../testing/failed-deploys.ts"],
   },
 } as const satisfies Readonly<Record<string, Invariant>>;
 

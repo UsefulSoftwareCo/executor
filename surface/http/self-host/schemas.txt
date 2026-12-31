@@ -1566,6 +1566,10 @@ VersionBuildFailedEncoded.message: string
 VersionBuildFailedEncoded.name: string (minLength 1)
 VersionBuildFailedEncoded.owner: string (minLength 1)
 VersionBuildFailedEncoded.reason: string
+VersionBuildFailedEncoded.recovery?: closed object | null
+VersionBuildFailedEncoded.recovery?|1.action: string
+VersionBuildFailedEncoded.recovery?|1.instructions: string
+VersionBuildFailedEncoded.recovery?|1: closed object
 VersionBuildFailedEncoded.stage?: "source" | "dependencies" | "compile" | "declaration" | "retain" | "migrate" | null
 VersionBuildFailedEncoded: closed object
 VersionNotFoundEncoded description: Executor could not find the requested version for this app. Reload the app to use its current version. If this continues, check Versions.

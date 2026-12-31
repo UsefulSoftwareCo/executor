@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Every error answer counts as a deploy that changed nothing, also a failure of the server's storage."
+}

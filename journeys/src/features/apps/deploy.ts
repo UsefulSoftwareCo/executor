@@ -174,6 +174,24 @@ export const feature: Feature = {
       surfaces: ["local-api"],
     },
     {
+      id: "failed-build-changed-nothing",
+      outcome: "refuses",
+      observed:
+        "When a deploy is refused or its build fails, the answer names the error and says that this deploy created and changed nothing, so the corrected source can be deployed at once. If the app exists without a version, it names the app to deploy to. The command line, which saves the files first, says that they were saved and no version was deployed.",
+      proof:
+        "The apps and their versions are the same as before, and the corrected source deploys to the same app.",
+      surfaces: ["local-api"],
+    },
+    {
+      id: "failed-migration-may-have-changed",
+      outcome: "refuses",
+      observed:
+        "When a deploy fails in the app's migrations, or its answer never arrives, the answer still warns that it may have changed data and is not to be repeated automatically.",
+      proof:
+        "The answer to a failed migration carries that warning and does not say that nothing changed.",
+      surfaces: ["local-api"],
+    },
+    {
       id: "files-not-saved-is-said",
       outcome: "works",
       observed:

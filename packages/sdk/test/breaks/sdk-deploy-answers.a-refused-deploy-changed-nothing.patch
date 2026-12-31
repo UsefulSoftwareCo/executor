@@ -1,0 +1,11 @@
+--- a/packages/sdk/src/implementation/tools.ts
++++ b/packages/sdk/src/implementation/tools.ts
+@@ -981,7 +981,7 @@ export const makeTools = (
+             app: { id: state.app.id, owner: state.app.owner },
+             version: state.version.id,
+           })
+-          .pipe(Effect.orElseSucceed(() => false)))
++          .pipe(Effect.orElseSucceed(() => false))) !== undefined
+       )
+         return yield* Effect.fail(unchanged);
+       return yield* Effect.fail(appCode.callFailure(read, enteredApp)(failure));

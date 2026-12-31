@@ -21,6 +21,7 @@ import {
   VersionBuildFailed,
   BuildMemoryExceeded,
   BuildUnanswered,
+  failedBeforeSaving,
   VersionSummary,
   SourceFiles,
 } from "../contracts/version.ts";
@@ -74,7 +75,12 @@ import {
 
 type DeployInput = NonNullable<Parameters<Executor["apps"]["deploy"]>[0]>;
 
-export const versionBuildFailed = (owner: OwnerId, name: string, error: RuntimeBuildFailed) => {
+export const versionBuildFailed = (
+  owner: OwnerId,
+  name: string,
+  error: RuntimeBuildFailed,
+  certain: Pick<VersionBuildFailed, "recovery"> = {},
+) => {
   const { stage, location } = error;
   const detail =
     error.declaration !== undefined
@@ -87,6 +93,7 @@ export const versionBuildFailed = (owner: OwnerId, name: string, error: RuntimeB
       ? ""
       : ` in ${location.file}${location.line === undefined ? "" : `:${location.line}${location.column === undefined ? "" : `:${location.column}`}`}`;
   return new VersionBuildFailed({
+    ...certain,
     owner,
     name,
     reason: (stage === "dependencies" ? detail : error.declaration?.message) ?? "App build failed",
@@ -218,13 +225,19 @@ export const makeApps = (
     owner: OwnerId,
     name: string,
     suppliedFiles: unknown,
-    options?: { readonly retain?: false; readonly unanswered?: () => E },
+    options?: {
+      readonly retain?: false;
+      readonly unanswered?: () => E;
+      readonly recovery?: VersionBuildFailed["recovery"];
+    },
   ) =>
     Effect.gen(function* () {
+      const recovery = options?.recovery === undefined ? {} : { recovery: options.recovery };
       const files = yield* Schema.decodeUnknownEffect(SourceFiles)(suppliedFiles).pipe(
         Effect.mapError(
           () =>
             new VersionBuildFailed({
+              ...recovery,
               owner,
               name,
               reason: "Invalid source files",
@@ -235,6 +248,7 @@ export const makeApps = (
       );
       const invalidSource = (message: string) =>
         new VersionBuildFailed({
+          ...recovery,
           owner: owner,
           name: name,
           reason: message,
@@ -266,6 +280,7 @@ export const makeApps = (
                 ? options.unanswered()
                 : Schema.is(RuntimeProtocolUnsupported)(error)
                   ? new VersionBuildFailed({
+                      ...recovery,
                       owner,
                       name,
                       reason: `${error.message} Declare a supported apps version.`,
@@ -273,6 +288,7 @@ export const makeApps = (
                     })
                   : Schema.is(RuntimeAppsDependencyMissing)(error)
                     ? new VersionBuildFailed({
+                        ...recovery,
                         owner,
                         name,
                         reason: error.message,
@@ -280,7 +296,12 @@ export const makeApps = (
                       })
                     : Schema.is(BlobStoreError)(error)
                       ? new StorageError()
-                      : versionBuildFailed(owner, name, error),
+                      : versionBuildFailed(
+                          owner,
+                          name,
+                          error,
+                          error.unanswered === true ? {} : recovery,
+                        ),
           ),
         );
       const declared = [
@@ -297,6 +318,7 @@ export const makeApps = (
       if (repeated !== undefined) {
         const reason = `The requirement "${repeated[0]}" is declared as both an app and a user account.`;
         return yield* new VersionBuildFailed({
+          ...recovery,
           owner: owner,
           name: name,
           reason,
@@ -325,6 +347,7 @@ export const makeApps = (
       );
       if (helpProblems.length > 0)
         return yield* new VersionBuildFailed({
+          ...recovery,
           owner,
           name,
           reason: "Invalid setup help",
@@ -422,14 +445,20 @@ export const makeApps = (
           ? input.files
           : yield* sources.read({ code, commit: input.commit }));
       const { files, built, entries, requirements, codeFiles, split, invalidSource, skills } =
-        yield* buildSource(
-          input.owner,
-          deployName,
-          suppliedFiles,
-          replacing === undefined
-            ? undefined
-            : { unanswered: () => replacing.unanswered(deployName) },
-        );
+        yield* buildSource(input.owner, deployName, suppliedFiles, {
+          ...(copiedFrom === null && replacing?.accept === undefined
+            ? {
+                recovery: failedBeforeSaving(
+                  before === null
+                    ? undefined
+                    : { id: before.id, hasVersion: before.activeVersion !== null },
+                ),
+              }
+            : {}),
+          ...(replacing === undefined
+            ? {}
+            : { unanswered: () => replacing.unanswered(deployName) }),
+        });
       if (replacing?.accept !== undefined) yield* replacing.accept(requirements);
       const appId = before?.id ?? reserved ?? AppId.make(`app_${yield* crypto.random.uuidV4()}`);
       const droppedMigrations = (target: Query, app: AppCodeId) =>

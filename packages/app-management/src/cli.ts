@@ -26,6 +26,7 @@ import {
   CommittedSource,
   SourceCommit,
   SourceError,
+  VersionBuildFailed,
   inlineBytes,
   PackageName,
   hostedExecutorOrigin,
@@ -371,7 +372,13 @@ const operationStatus = (
     if (Schema.is(member)(error)) return SchemaAST.resolveAt<number>("httpApiStatus")(member.ast);
   return undefined;
 };
-const WireError = Schema.Struct({ _tag: Schema.String, message: Schema.String });
+const WireError = Schema.Struct({
+  _tag: Schema.String,
+  message: Schema.String,
+  recovery: Schema.optionalKey(
+    Schema.Struct({ action: Schema.String, instructions: Schema.String }),
+  ),
+});
 const presentation = new Set(["_tag", "message", "recovery"]);
 const errorDetails = (wire: Record<string, Schema.Json>) => {
   const details = Object.entries(wire).filter(([key]) => !presentation.has(key));
@@ -640,7 +647,7 @@ const describeLoaded = (
         code: known.value._tag,
         ...(status === undefined ? {} : { status }),
         message: known.value.message,
-        ...(UserFacingError.is(error) ? { recovery: error.recovery } : {}),
+        ...(known.value.recovery === undefined ? {} : { recovery: known.value.recovery }),
         ...errorDetails(fields.value),
       };
     }
@@ -1021,7 +1028,23 @@ export const appsCommand = <E = never, R = never>(
                     payload: { commit: target },
                     responseMode: "decoded-and-response",
                   })
-                  .pipe(Effect.flatMap(printResponse)),
+                  .pipe(
+                    Effect.catchTag("VersionBuildFailed", (error) =>
+                      Effect.fail(
+                        Option.isSome(args.files) && error.recovery !== undefined
+                          ? new VersionBuildFailed({
+                              ...error,
+                              message: error.message,
+                              recovery: {
+                                ...error.recovery,
+                                action: `The files were saved as commit ${target}, but no version was deployed. Fix the error, then deploy again.`,
+                              },
+                            })
+                          : error,
+                      ),
+                    ),
+                    Effect.flatMap(printResponse),
+                  ),
               );
             }),
           ),

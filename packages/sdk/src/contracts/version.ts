@@ -100,7 +100,30 @@ export const BuildStage = Schema.Literals([
   "migrate",
 ]);
 
-/** The build did not complete; nothing was retained, created or changed. */
+/** What a deploy that failed before it saved anything says first. */
+export const nothingDeployed = "This deploy created and changed nothing.";
+
+/**
+ * The recovery of a deploy whose build failed before a version was made. `app` is the existing app
+ * the deploy was for, with whether it has a version yet where that is known; without one, the
+ * deploy was to create it.
+ */
+export const failedBeforeSaving = (app?: {
+  readonly id: AppId;
+  readonly hasVersion: boolean | undefined;
+}) => ({
+  action: `${nothingDeployed} Fix the error, then deploy again.`,
+  instructions:
+    app === undefined
+      ? "The build failed before a version was made, so this deploy made no app. Correct the source as the error says and run the deploy again."
+      : app.hasVersion === undefined
+        ? `The build failed before a version was made. Correct the source as the error says and deploy it to app ${app.id} again; do not create another app for it.`
+        : app.hasVersion
+          ? `The build failed before a version was made, so this deploy did not replace the version app ${app.id} runs. Correct the source as the error says and deploy it to ${app.id} again.`
+          : `The build failed before a version was made. App ${app.id} exists and has no version yet. Correct the source as the error says and deploy it to ${app.id}; do not create another app for it.`,
+});
+
+/** The build did not complete, or its migrations failed; no version was retained or activated. */
 export class VersionBuildFailed extends Schema.TaggedError<VersionBuildFailed>()(
   "VersionBuildFailed",
   {
@@ -113,6 +136,10 @@ export class VersionBuildFailed extends Schema.TaggedError<VersionBuildFailed>()
     location: Schema.optional(SourceLocation),
     /** The stage, location and underlying failure, such as the compiler's own errors. */
     message: Schema.String,
+    /** Set only when the deploy is certain to have created and changed nothing. */
+    recovery: Schema.optional(
+      Schema.Struct({ action: Schema.String, instructions: Schema.String }),
+    ),
   },
   {
     httpApiStatus: 422,

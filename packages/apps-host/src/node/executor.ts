@@ -37,6 +37,7 @@ import {
   admitSourceFiles,
   DescribedAppList,
   AppHostUnavailable,
+  BuildMemoryExceeded,
   setupHelp,
   setupHelpProblems,
   type MarkdownReader,
@@ -264,6 +265,24 @@ export const refusingNewFormatAccounts =
         ),
       ),
     );
+
+const withoutRecovery = (error: VersionBuildFailed) => {
+  const { recovery: _, ...failed } = error;
+  return new VersionBuildFailed({ ...failed, message: error.message });
+};
+
+const withoutAssurance = <E>(app: App, error: E) =>
+  Schema.is(VersionBuildFailed)(error)
+    ? withoutRecovery(error)
+    : Schema.is(BuildMemoryExceeded)(error)
+      ? new VersionBuildFailed({
+          owner: app.owner,
+          name: app.name,
+          stage: "compile",
+          reason: error.description,
+          message: `${error.description} ${error.recovery.action}`,
+        })
+      : error;
 
 const refusal = (app: Pick<App, "owner" | "name">, reason: string) =>
   new VersionBuildFailed({ owner: app.owner, name: app.name, reason, message: reason });
@@ -712,11 +731,18 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
           () => Effect.fail(new StorageError()),
         ),
       );
-    const release = (app: App) =>
-      releaseFormat(app.id).pipe(
-        Effect.provideService(SqlClient.SqlClient, options.sql),
-        Effect.ignore,
-      );
+    const releasing =
+      (app: App) =>
+      <A, E, R>(deploy: Effect.Effect<A, E, R>) =>
+        Effect.catch(deploy, (error) =>
+          releaseFormat(app.id).pipe(
+            Effect.provideService(SqlClient.SqlClient, options.sql),
+            Effect.isSuccess,
+            Effect.flatMap((released) =>
+              Effect.fail(released ? error : withoutAssurance(app, error)),
+            ),
+          ),
+        );
     const addressOf = (app: App) =>
       Effect.gen(function* () {
         const url = yield* options.appUrl(app);
@@ -864,7 +890,7 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
         if (!isNewFormat(files)) {
           if (target === undefined) return yield* executor.apps.deploy(input);
           yield* claim(target, "today");
-          return yield* executor.apps.deploy(input).pipe(Effect.tapError(() => release(target)));
+          return yield* executor.apps.deploy(input).pipe(releasing(target));
         }
         yield* admitSourceFiles(files);
         yield* sourceFiles(files);
@@ -877,7 +903,7 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
             yield* activated(
               plane
                 .deploy({ app: target, files, commit: input.commit ?? null })
-                .pipe(Effect.tapError(() => release(target))),
+                .pipe(releasing(target)),
             ),
           );
         }

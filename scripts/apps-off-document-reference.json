@@ -24,7 +24,8 @@
         "SourceConflictEncoded": "The shared SourceError reason includes busy for a source read that waited for another large response. Only the 503 answer uses it.",
         "StorageErrorEncoded": "The optional sourceBusy flag distinguishes a wait for version source from a storage failure.",
         "AppEvaluationFailedEncoded": "the optional skillFile field, which names the packaged skill file that keeps an app's skills from loading and the reason. It is present whether the new format is on or off, and a client that predates it ignores it",
-        "SkillRevisionChangedEncoded": "The expected revision may be the first 12 characters a caller gave."
+        "SkillRevisionChangedEncoded": "The expected revision may be the first 12 characters a caller gave.",
+        "VersionBuildFailedEncoded": "the existing 422 VersionBuildFailed answer to a deploy, now with an optional recovery when the deploy is certain to have created and changed nothing"
       },
       "operations": [
         "delete /api/app-packages/publisher/domain",
@@ -175,7 +176,8 @@
         "StorageErrorWithReference": "The optional sourceBusy flag distinguishes a wait for version source from a storage failure.",
         "AppEvaluationFailedEncoded": "the optional skillFile field, which names the packaged skill file that keeps an app's skills from loading and the reason. It is present whether the new format is on or off, and a client that predates it ignores it",
         "AppEvaluationFailedWithReference": "the optional skillFile field, which names the packaged skill file that keeps an app's skills from loading and the reason. It is present whether the new format is on or off, and a client that predates it ignores it",
-        "SkillRevisionChangedEncoded": "The expected revision may be the first 12 characters a caller gave."
+        "SkillRevisionChangedEncoded": "The expected revision may be the first 12 characters a caller gave.",
+        "VersionBuildFailedEncoded": "the existing 422 VersionBuildFailed answer to a deploy, now with an optional recovery when the deploy is certain to have created and changed nothing"
       },
       "operations": [
         "get /api/context/identity",
@@ -364,7 +366,8 @@
         "StorageErrorWithReference": "The optional sourceBusy flag distinguishes a wait for version source from a storage failure.",
         "AppEvaluationFailedEncoded": "the optional skillFile field, which names the packaged skill file that keeps an app's skills from loading and the reason. It is present whether the new format is on or off, and a client that predates it ignores it",
         "AppEvaluationFailedWithReference": "the optional skillFile field, which names the packaged skill file that keeps an app's skills from loading and the reason. It is present whether the new format is on or off, and a client that predates it ignores it",
-        "SkillRevisionChangedEncoded": "The expected revision may be the first 12 characters a caller gave."
+        "SkillRevisionChangedEncoded": "The expected revision may be the first 12 characters a caller gave.",
+        "VersionBuildFailedEncoded": "the existing 422 VersionBuildFailed answer to a deploy, now with an optional recovery when the deploy is certain to have created and changed nothing"
       },
       "operations": [
         "get /api/context/identity",
@@ -1336,7 +1339,7 @@
         "DashboardUnauthorizedEncoded": "aad9ec8b2c555c3dfb8726bb088c3b9960da4ae5cc526203d27bad31bbd65d16",
         "FrameworkVersionMismatchEncoded": "426a064afd94ccd772837f2b55cddfe445fd5aed5d834457eeb067d5df2cda4c",
         "BuildMemoryExceededEncoded": "cf4a5f44312feb7b2d11ab07c3352627974e12a655d074b4d15d9f3b285e1a9e",
-        "VersionBuildFailedEncoded": "a4998d8378a9816fe47040c993937f65dab56b62d95832ad89db22194857fbe0",
+        "VersionBuildFailedEncoded": "fd9187c5771aa3527baa0568099f0f40015721b2663023adb84eb4c3103bc866",
         "AccountSelectionInvalidEncoded": "7db834a7f2b112c85f72f99cbbd6086e98b395bb1f5ca7c4a9cbf9ada004bda2",
         "AppHostUnavailableEncoded": "6696c2ecadf5309ebb3e2a271b7c16c7ce310e04a9ca9369c397752f92c9a905",
         "MarkdownUnavailableEncoded": "b842f2b0c39ce960b3f12b81c7fe7d0465d92ff48d36da2193d322795e8b5eb5",
@@ -1562,7 +1565,7 @@
         "StorageErrorEncoded": "35e82b16213e45f965049ca5a66c50aafaa60899e1e0964f68cd2e1c623f0dc9",
         "FrameworkVersionMismatchEncoded": "426a064afd94ccd772837f2b55cddfe445fd5aed5d834457eeb067d5df2cda4c",
         "BuildMemoryExceededEncoded": "cf4a5f44312feb7b2d11ab07c3352627974e12a655d074b4d15d9f3b285e1a9e",
-        "VersionBuildFailedEncoded": "a4998d8378a9816fe47040c993937f65dab56b62d95832ad89db22194857fbe0",
+        "VersionBuildFailedEncoded": "fd9187c5771aa3527baa0568099f0f40015721b2663023adb84eb4c3103bc866",
         "AccountSelectionInvalidEncoded": "7db834a7f2b112c85f72f99cbbd6086e98b395bb1f5ca7c4a9cbf9ada004bda2",
         "AppHostUnavailableEncoded": "6696c2ecadf5309ebb3e2a271b7c16c7ce310e04a9ca9369c397752f92c9a905",
         "MarkdownUnavailableEncoded": "b842f2b0c39ce960b3f12b81c7fe7d0465d92ff48d36da2193d322795e8b5eb5",
@@ -1865,7 +1868,7 @@
         "AppNotFoundEncoded": "5c6a78083c64ac368f9470f3513e2750d222552ccb7be2fee7705f4ab87c673d",
         "FrameworkVersionMismatchEncoded": "426a064afd94ccd772837f2b55cddfe445fd5aed5d834457eeb067d5df2cda4c",
         "BuildMemoryExceededEncoded": "cf4a5f44312feb7b2d11ab07c3352627974e12a655d074b4d15d9f3b285e1a9e",
-        "VersionBuildFailedEncoded": "a4998d8378a9816fe47040c993937f65dab56b62d95832ad89db22194857fbe0",
+        "VersionBuildFailedEncoded": "fd9187c5771aa3527baa0568099f0f40015721b2663023adb84eb4c3103bc866",
         "AccountSelectionInvalidEncoded": "7db834a7f2b112c85f72f99cbbd6086e98b395bb1f5ca7c4a9cbf9ada004bda2",
         "AppHostUnavailableEncoded": "6696c2ecadf5309ebb3e2a271b7c16c7ce310e04a9ca9369c397752f92c9a905",
         "MarkdownUnavailableEncoded": "b842f2b0c39ce960b3f12b81c7fe7d0465d92ff48d36da2193d322795e8b5eb5",

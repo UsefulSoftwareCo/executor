@@ -6606,6 +6606,11 @@
 @executor-js/sdk  ResourceLifecycle.sourceActorLost{1}.account: string & Brand<"acc">
 @executor-js/sdk  ResourceLifecycle.sourceActorLost{1}.actor: string
 @executor-js/sdk  ResourceLifecycle.sourceActorLost{1}.app: string & Brand<"app">
+@executor-js/sdk  ResourceLifecycle.suppliedVersion?: (input: {1}) => Effect<boolean, StorageError, never> | undefined
+@executor-js/sdk  ResourceLifecycle.suppliedVersion?{1}.app.id: string & Brand<"app">
+@executor-js/sdk  ResourceLifecycle.suppliedVersion?{1}.app.owner: string & Brand<"OwnerId">
+@executor-js/sdk  ResourceLifecycle.suppliedVersion?{1}.app: object
+@executor-js/sdk  ResourceLifecycle.suppliedVersion?{1}.version: string & Brand<"dpl">
 @executor-js/sdk  ResourceLifecycle.userLinks: (input: {1}) => Effect<ReadonlyArray<AccountLinkRecord>, StorageError, never>
 @executor-js/sdk  ResourceLifecycle.userLinks{1}.app: string & Brand<"app">
 @executor-js/sdk  ResourceLifecycle.userLinks{1}.subject: string
@@ -8302,6 +8307,9 @@
 @executor-js/sdk  VersionBuildFailed  extends{1}.name: string
 @executor-js/sdk  VersionBuildFailed  extends{1}.owner: string & Brand<"OwnerId">
 @executor-js/sdk  VersionBuildFailed  extends{1}.reason: string
+@executor-js/sdk  VersionBuildFailed  extends{1}.recovery?: undefined | {1}
+@executor-js/sdk  VersionBuildFailed  extends{1}.recovery?{1}.action: string
+@executor-js/sdk  VersionBuildFailed  extends{1}.recovery?{1}.instructions: string
 @executor-js/sdk  VersionBuildFailed  extends{1}.stage?: "compile" | "declaration" | "dependencies" | "migrate" | "retain" | "source" | undefined
 @executor-js/sdk  VersionBuildFailed  static new: (...args: [{1}, MakeOptions | undefined?]) => VersionBuildFailed
 @executor-js/sdk  VersionBuildFailed  static{1}._tag?: "VersionBuildFailed" | undefined
@@ -8313,6 +8321,9 @@
 @executor-js/sdk  VersionBuildFailed  static{1}.name: string
 @executor-js/sdk  VersionBuildFailed  static{1}.owner: string & Brand<"OwnerId">
 @executor-js/sdk  VersionBuildFailed  static{1}.reason: string
+@executor-js/sdk  VersionBuildFailed  static{1}.recovery?: undefined | {1}
+@executor-js/sdk  VersionBuildFailed  static{1}.recovery?{1}.action: string
+@executor-js/sdk  VersionBuildFailed  static{1}.recovery?{1}.instructions: string
 @executor-js/sdk  VersionBuildFailed  static{1}.stage?: "compile" | "declaration" | "dependencies" | "migrate" | "retain" | "source" | undefined
 @executor-js/sdk  VersionBuildFailed.[RecordedMessage]: string
 @executor-js/sdk  VersionBuildFailed.location?: SourceLocation | undefined
@@ -8320,6 +8331,9 @@
 @executor-js/sdk  VersionBuildFailed.name: string
 @executor-js/sdk  VersionBuildFailed.owner: string & Brand<"OwnerId">
 @executor-js/sdk  VersionBuildFailed.reason: string
+@executor-js/sdk  VersionBuildFailed.recovery?: undefined | {1}
+@executor-js/sdk  VersionBuildFailed.recovery?{1}.action: string
+@executor-js/sdk  VersionBuildFailed.recovery?{1}.instructions: string
 @executor-js/sdk  VersionBuildFailed.stage?: "compile" | "declaration" | "dependencies" | "migrate" | "retain" | "source" | undefined
 @executor-js/sdk  VersionId  const, type
 @executor-js/sdk  VersionId  type: (typeof VersionId)["Type"]
@@ -9058,6 +9072,12 @@
 @executor-js/sdk  explainedAccountChecks  value{1}.status: Column<String, false>
 @executor-js/sdk  exposure.request  declared in packages/apps/src/contracts/protocols/current.ts, not exported
 @executor-js/sdk  exposure.request  value: optionalKey<typeof Placements>
+@executor-js/sdk  failedBeforeSaving  const
+@executor-js/sdk  failedBeforeSaving  signature: (app?: undefined | {1}) => {2}
+@executor-js/sdk  failedBeforeSaving{1}.hasVersion: undefined | boolean
+@executor-js/sdk  failedBeforeSaving{1}.id: string & Brand<"app">
+@executor-js/sdk  failedBeforeSaving{2}.action: string
+@executor-js/sdk  failedBeforeSaving{2}.instructions: string
 @executor-js/sdk  fitsTodaysLimits  const
 @executor-js/sdk  fitsTodaysLimits  signature: (files: ReadonlyArray<SourceFile>) => boolean
 @executor-js/sdk  frameworkUnread  const
@@ -9225,6 +9245,8 @@
 @executor-js/sdk  newFormatDeployFacts{2}|3{1}.warnings?: undefined
 @executor-js/sdk  newFormatFailure  const
 @executor-js/sdk  newFormatFailure  signature: <Failure>(failure: Failure) => Failure
+@executor-js/sdk  nothingDeployed  const
+@executor-js/sdk  nothingDeployed  value: "This deploy created and changed nothing."
 @executor-js/sdk  oauthClientEntryReasons  const
 @executor-js/sdk  oauthClientEntryReasons  value: ReadonlySet<{1}>
 @executor-js/sdk  oauthClientEntryReasons  value{1} | "client_metadata_rejected"

@@ -43,6 +43,7 @@ import {
   WorkflowHost,
   RepositoryHost,
   type Executor,
+  type VersionId,
   AccountNotFound,
   AppNotFound,
   createExecutor,
@@ -72,6 +73,7 @@ import {
   Layer,
   Option,
   Path,
+  Ref,
   Schema,
   Result,
   Deferred,
@@ -221,6 +223,7 @@ export const localApi = (
       const egress: HostEgress = { policy: config.urlPolicy, client: httpClient };
       const blobs = filesystemBlobStore({ directory: path.join(directory, "builds") });
       const ready = yield* Deferred.make<Executor>();
+      const installed = yield* Ref.make<VersionId | null>(null);
       const registry = remoteRegistry(
         yield* Config.String("EXECUTOR_REGISTRY_URL").pipe(
           Config.withDefault(hostedExecutorOrigin),
@@ -284,6 +287,8 @@ export const localApi = (
         markdown: markdownRefusals,
         hooks: {
           ...localResourceLifecycle(Deferred.await(ready), sql),
+          suppliedVersion: ({ version }) =>
+            Effect.map(Ref.get(installed), (supplied) => supplied === version),
           ...(localAccounts === undefined ? {} : { newFormatAccounts: localAccounts.links }),
         },
         blobs,
@@ -366,6 +371,7 @@ export const localApi = (
         ? scheduler
         : scheduler.pipe(Effect.provideService(ScheduleObservation, scheduleAnalytics(analytics)));
       const managed = yield* installExecutorApp(executor, sql, config);
+      yield* Ref.set(installed, managed.version);
       const access = HttpRouter.middleware((httpEffect) =>
         Effect.gen(function* () {
           const request = yield* HttpServerRequest.HttpServerRequest;

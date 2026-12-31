@@ -51,7 +51,7 @@ import {
   type SelectedAccounts,
 } from "../contracts/apps.ts";
 import { AccountNotFound } from "../contracts/account.ts";
-import { VersionNotFound } from "../contracts/version.ts";
+import { VersionNotFound, nothingDeployed } from "../contracts/version.ts";
 import {
   type AppAccountUse,
   CurrentActor,
@@ -860,9 +860,53 @@ export const callFailure =
           }),
         );
 
+const deployTools: ReadonlySet<string> = new Set(["apps.deploy", "appManagement.deploy"]);
+
+const DeployTarget = Schema.Struct({
+  app: Schema.String.check(Schema.isPattern(/^app_[\w-]{1,64}$/u)),
+});
+const deployTarget = Schema.decodeUnknownOption(
+  Schema.Union([Schema.Struct({ path: DeployTarget }), Schema.Struct({ body: DeployTarget })]),
+);
+
+export const deployChangedNothing = (
+  failure: CallFailure,
+  input: Json,
+): CallFailure | undefined => {
+  if (failure._tag !== "ToolCallFailed" || !deployTools.has(failure.tool)) return undefined;
+  const { response } = failure;
+  if (response?.recovery === undefined) return undefined;
+  const { action, instructions } = response.recovery;
+  if (response.code === "VersionBuildFailed")
+    return action.startsWith(nothingDeployed) ? failure : undefined;
+  const target = Option.map(deployTarget(input), (deploy) =>
+    "path" in deploy ? deploy.path.app : deploy.body.app,
+  );
+  return response.code === "RequestInvalid" || response.code === "BuildMemoryExceeded"
+    ? new ToolCallFailed({
+        app: failure.app,
+        version: failure.version,
+        tool: failure.tool,
+        reason: failure.reason,
+        response: {
+          ...response,
+          recovery: {
+            action: `${nothingDeployed} ${action}`,
+            instructions: Option.match(target, {
+              onNone: () => instructions,
+              onSome: (app) =>
+                `${instructions} Send the corrected deploy to app ${app} again; do not create another app for it.`,
+            }),
+          },
+        },
+      })
+    : undefined;
+};
+
 export const appEntries = (onEntered: () => void, earlier = 0) => {
   let entries = earlier;
   return {
+    enteredOnce: () => entries === earlier + 1,
     entered: () => {
       entries += 1;
       onEntered();
@@ -920,6 +964,29 @@ export const makeTools = (
             : "renewed",
       ),
     );
+  const failedCall = (
+    state: InvocationSnapshot,
+    appCode: ReturnType<typeof appEntries>,
+    read: boolean,
+    enteredApp: boolean,
+    input: Json,
+    failure: CallFailure,
+  ) =>
+    Effect.gen(function* () {
+      const unchanged = appCode.enteredOnce() ? deployChangedNothing(failure, input) : undefined;
+      if (
+        unchanged !== undefined &&
+        lifecycle?.suppliedVersion !== undefined &&
+        (yield* lifecycle
+          .suppliedVersion({
+            app: { id: state.app.id, owner: state.app.owner },
+            version: state.version.id,
+          })
+          .pipe(Effect.orElseSucceed(() => false)))
+      )
+        return yield* Effect.fail(unchanged);
+      return yield* Effect.fail(appCode.callFailure(read, enteredApp)(failure));
+    });
   const catalogFailure = (
     state: InvocationSnapshot,
     error: Effect.Error<ReturnType<typeof runtime.index>>,
@@ -1732,11 +1799,13 @@ export const makeTools = (
             !enteredApp
               ? Effect.fail(failure)
               : Effect.flatMap(Effect.all([read, declaredRead]), ([read, declared]) =>
-                  Effect.fail(
-                    appCode.callFailure(
-                      read || declared || listedKind === "query",
-                      enteredApp,
-                    )(failure),
+                  failedCall(
+                    state,
+                    appCode,
+                    read || declared || listedKind === "query",
+                    enteredApp,
+                    args,
+                    failure,
                   ),
                 ),
           ),
@@ -1902,7 +1971,14 @@ export const makeTools = (
                       !enteredApp
                         ? Effect.fail(failure)
                         : Effect.flatMap(Effect.all([read, declaredRead]), ([read, declared]) =>
-                            Effect.fail(appCode.callFailure(read || declared, enteredApp)(failure)),
+                            failedCall(
+                              state,
+                              appCode,
+                              read || declared,
+                              enteredApp,
+                              originalInput,
+                              failure,
+                            ),
                           ),
                     ),
                     Effect.provideService(AppCodeEntered, appCode),
