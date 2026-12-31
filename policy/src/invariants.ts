@@ -2158,6 +2158,27 @@ export const invariants = {
       "bun run remote is tooling, not the product, and the decision is a pure function of the provider's list, the id and the asking checkout; trying it against the account would delete a machine.",
     imports: ["../src/implementation/remote-machines.ts"],
   },
+  "remote-rents-only-above-the-minimum": {
+    file: "ci/test/remote-budget.test.ts",
+    rule: "bun run remote rents a machine, and keeps one during a run, only while the last reading of the account's paid machine time is above the minimum; at the minimum, below it, or with a minimum that is not a number, it stops.",
+    whyNoSurface:
+      "bun run remote is tooling, not the product, and the decision is a pure function of the readings; reaching it for real would use up the account's machine time.",
+    imports: ["../src/implementation/remote-budget.ts"],
+  },
+  "remote-stops-when-the-balance-stays-unread": {
+    file: "ci/test/remote-budget.test.ts",
+    rule: "An answer without a usable amount counts as unread, never as money: no run starts on an unread balance, and a run under way ends only when fifteen minutes have passed between the last good reading and the latest failed one.",
+    whyNoSurface:
+      "bun run remote is tooling, not the product, and the decision is a pure function of the readings; reaching it for real would use up the account's machine time.",
+    imports: ["../src/implementation/remote-budget.ts"],
+  },
+  "remote-runs-only-its-own-suites-here": {
+    file: "ci/test/remote-budget.test.ts",
+    rule: "When no machine is rented, only bun run with one of the repository's listed suites, which start from scratch, runs on the caller's own machine; a shell line, a deploy, any other command, an argument that points outside the clean copy or a setting for the rented machine does not start. A path to bring back lies inside the checkout and outside its .git.",
+    whyNoSurface:
+      "bun run remote is tooling, not the product, and the decision is a pure function of the command.",
+    imports: ["../src/implementation/remote-budget.ts"],
+  },
   "release-store-writes-only-from-the-pipeline": {
     file: "ci/test/release-rules.test.ts",
     rule: "The product store lets any run of this repository read, and lets a run write only when it is the release pipeline's workflow, at an allowed branch, and not a pull request; another repository may do neither.",
