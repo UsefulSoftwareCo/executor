@@ -151,6 +151,7 @@ const fakeBackend = (): McpBackend<Error> => {
     listSkills: () => unused,
     bundleSkills: () => unused,
     readSkill: () => unused,
+    openSkill: () => unused,
     authorizeElicitation: () => Effect.void,
     listApps: () =>
       Effect.flatMap(AppsDown, (down) =>

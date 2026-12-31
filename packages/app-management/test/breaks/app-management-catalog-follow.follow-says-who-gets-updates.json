@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the settings do not look at the versions, an app someone put back on an older version seems to be edited, or to get updates it will never get."
+}

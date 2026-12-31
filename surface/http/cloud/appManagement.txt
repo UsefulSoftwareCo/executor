@@ -262,6 +262,7 @@ GET /api/organizations/:organization/apps  200 application/json[].copiedFrom: cl
 GET /api/organizations/:organization/apps  200 application/json[].copiedFrom|1.commit: string (pattern "^[a-f0-9]{40}$") | null
 GET /api/organizations/:organization/apps  200 application/json[].copiedFrom|1.name: string (minLength 1)
 GET /api/organizations/:organization/apps  200 application/json[].copiedFrom|1.reference: string (minLength 1)
+GET /api/organizations/:organization/apps  200 application/json[].copiedFrom|1.updates?: false
 GET /api/organizations/:organization/apps  200 application/json[].copiedFrom|1: closed object
 GET /api/organizations/:organization/apps  200 application/json[].createdAt: string
 GET /api/organizations/:organization/apps  200 application/json[].hostDeployment?: string
@@ -940,6 +941,7 @@ POST /api/organizations/:organization/apps  200 application/json.copiedFrom: clo
 POST /api/organizations/:organization/apps  200 application/json.copiedFrom|1.commit: string (pattern "^[a-f0-9]{40}$") | null
 POST /api/organizations/:organization/apps  200 application/json.copiedFrom|1.name: string (minLength 1)
 POST /api/organizations/:organization/apps  200 application/json.copiedFrom|1.reference: string (minLength 1)
+POST /api/organizations/:organization/apps  200 application/json.copiedFrom|1.updates?: false
 POST /api/organizations/:organization/apps  200 application/json.copiedFrom|1: closed object
 POST /api/organizations/:organization/apps  200 application/json.createdAt: string
 POST /api/organizations/:organization/apps  200 application/json.hostDeployment?: string
@@ -1337,6 +1339,7 @@ POST /api/organizations/:organization/apps/:app/deploy  200 application/json.app
 POST /api/organizations/:organization/apps/:app/deploy  200 application/json.app.copiedFrom|1.commit: string (pattern "^[a-f0-9]{40}$") | null
 POST /api/organizations/:organization/apps/:app/deploy  200 application/json.app.copiedFrom|1.name: string (minLength 1)
 POST /api/organizations/:organization/apps/:app/deploy  200 application/json.app.copiedFrom|1.reference: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/deploy  200 application/json.app.copiedFrom|1.updates?: false
 POST /api/organizations/:organization/apps/:app/deploy  200 application/json.app.copiedFrom|1: closed object
 POST /api/organizations/:organization/apps/:app/deploy  200 application/json.app.createdAt: string
 POST /api/organizations/:organization/apps/:app/deploy  200 application/json.app.hostDeployment?: string
@@ -1826,6 +1829,7 @@ POST /api/organizations/:organization/apps/copies  200 application/json.copiedFr
 POST /api/organizations/:organization/apps/copies  200 application/json.copiedFrom|1.commit: string (pattern "^[a-f0-9]{40}$") | null
 POST /api/organizations/:organization/apps/copies  200 application/json.copiedFrom|1.name: string (minLength 1)
 POST /api/organizations/:organization/apps/copies  200 application/json.copiedFrom|1.reference: string (minLength 1)
+POST /api/organizations/:organization/apps/copies  200 application/json.copiedFrom|1.updates?: false
 POST /api/organizations/:organization/apps/copies  200 application/json.copiedFrom|1: closed object
 POST /api/organizations/:organization/apps/copies  200 application/json.createdAt: string
 POST /api/organizations/:organization/apps/copies  200 application/json.hostDeployment?: string

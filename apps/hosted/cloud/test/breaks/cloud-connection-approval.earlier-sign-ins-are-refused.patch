@@ -1,0 +1,12 @@
+diff --git a/packages/mcp-auth/src/contracts/connection.ts b/packages/mcp-auth/src/contracts/connection.ts
+--- a/packages/mcp-auth/src/contracts/connection.ts
++++ b/packages/mcp-auth/src/contracts/connection.ts
+@@ -100,7 +100,7 @@
+ export const connectionGrantPolicy = (policy: ConnectionPolicy): GrantPolicy => ({
+   kind: "tools",
+   apps: connectionPermissions(policy),
+-  approval: policy.approval ?? "client",
++  approval: "client",
+ });
+ export const connectionGrantPlaceholder = (approval?: ConnectionApproval): GrantPolicy =>
+   connectionGrantPolicy({ apps: [], ...(approval === undefined ? {} : { approval }) });

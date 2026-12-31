@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If signing in does not check the connection's requirement, pressing Connect records a grant that every later request refuses."
+}

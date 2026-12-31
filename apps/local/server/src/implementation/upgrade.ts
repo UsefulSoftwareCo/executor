@@ -1,15 +1,20 @@
+import { homedir } from "node:os";
 import {
   compareReleaseVersions,
   newerRelease,
   releaseChannel,
   ReleaseVersion,
 } from "@executor-js/utils/release-version";
+import { earlierRelease } from "@executor-js/app-management/data-steps";
+import { latestStorageVersion } from "@executor-js/sdk/core";
 import * as NodeHttpClient from "@effect/platform-node/NodeHttpClient";
 import {
+  Clock,
   Console,
   Duration,
   Effect,
   Exit,
+  FileSystem,
   Option,
   Path,
   Ref,
@@ -22,6 +27,7 @@ import { Prompt } from "effect/cli";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { UpgradeFailed } from "../contracts/startup.ts";
+import { opensData } from "./data-versions.ts";
 import { discover, ensure, registered, stop } from "./service-client.ts";
 import { serviceDirectory } from "./service-files.ts";
 import {
@@ -36,6 +42,7 @@ import {
   currentRelease,
   fetchReleases,
   type GlobalInstaller,
+  brewFormula,
   installMethod,
   isOneShot,
   npmRegistry,
@@ -67,6 +74,19 @@ const installArgs = (method: GlobalInstaller, version: string): ReadonlyArray<st
       return ["add", "-g", spec];
     case "yarn":
       return ["global", "add", spec];
+  }
+};
+// external: npm and pnpm settings can make every install a global one.
+const fetchArgs = (method: GlobalInstaller, version: string): ReadonlyArray<string> => {
+  const spec = `executor@${version}`;
+  switch (method) {
+    case "npm":
+      return ["install", "--global=false", "--location=project", "--ignore-scripts", spec];
+    case "pnpm":
+      return ["add", "--global=false", "--ignore-workspace", "--ignore-scripts", spec];
+    case "bun":
+    case "yarn":
+      return ["add", "--ignore-scripts", spec];
   }
 };
 const installCommand = (method: GlobalInstaller, version: string) =>
@@ -167,13 +187,20 @@ const runInstalled = (
   args: ReadonlyArray<string>,
   timeout: Duration.Input,
   env: Readonly<Record<string, string>> = {},
+  cwd?: string,
 ) =>
   Effect.scoped(
     Effect.gen(function* () {
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
       const { command, args: argv } = installed(args);
       const child = yield* spawner.spawn(
-        ChildProcess.make(command, argv, { extendEnv: true, env, stdout: "pipe", stderr: "pipe" }),
+        ChildProcess.make(command, argv, {
+          extendEnv: true,
+          env,
+          stdout: "pipe",
+          stderr: "pipe",
+          ...(cwd === undefined ? {} : { cwd }),
+        }),
       );
       const [code, stdout, stderr] = yield* Effect.all(
         [
@@ -308,6 +335,34 @@ const versionInstalled = (install: StandaloneInstall, version: string, platform:
     args,
   }));
 
+const refuseUnopenable = (directory: string, version: string, current: string, tryWith: string) =>
+  Effect.gen(function* () {
+    const running = yield* currentRelease;
+    const opens = yield* opensData(directory, version, {
+      release: Option.getOrElse(running, () => current),
+      storage: latestStorageVersion,
+    });
+    switch (opens.answer) {
+      case "yes":
+        return;
+      case "no":
+        return yield* failed(
+          "data-too-new",
+          `Executor v${version} can't open your data in ${directory}: a newer version has updated it, and only ${opens.from === undefined ? "newer versions" : `v${opens.from} and later`} can open it. Nothing was changed. Stay on v${current}${opens.from === undefined || opens.from === current ? "" : `, or pick a version from v${opens.from} on: executor upgrade <version>`}. To go back to v${version}, you need a backup of that folder from before the update.`,
+        );
+      case "earlier-first":
+        return yield* failed(
+          "data-needs-earlier-release",
+          `Executor v${version} would lose linked accounts in your data in ${directory}: a much older version last used it, and only v${earlierRelease} can bring it up to date. Nothing was changed. Run: executor upgrade ${earlierRelease} --yes`,
+        );
+      case "unknown":
+        return yield* failed(
+          "data-unknown",
+          `Executor can't tell whether v${version} can open your data in ${directory}.${opens.from === undefined ? ` Nothing was changed. Another Executor may be using or starting on it: stop it with \`executor service stop\`, or quit Executor desktop, then run this command again. If it says the same with no Executor running, stay on v${current}.` : ` v${opens.from} and later can. Nothing was changed. To find out yourself, run \`executor service stop\`, then \`${tryWith} serve\`: a version that can't open the data stops and leaves it as it is. If it starts, install v${version} again to keep using it.`}`,
+        );
+    }
+  });
+
 const switchPaused = (
   directory: string,
   install: StandaloneInstall,
@@ -333,6 +388,117 @@ const switchPaused = (
     return paused;
   });
 
+const unchangedInstall = (current: string) =>
+  `Nothing was changed: Executor v${current} is still installed, and a running background Executor keeps running.`;
+
+const laterThanAll = (directory: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const changed = yield* Effect.forEach(yield* fs.readDirectory(directory), (name) =>
+      fs
+        .stat(path.join(directory, name))
+        .pipe(Effect.map(({ mtime }) => Option.getOrElse(mtime, () => new Date(0)).getTime())),
+    );
+    return new Date(Math.max(yield* Clock.currentTimeMillis, ...changed) + 1000);
+  });
+
+const downloadThroughLauncher = (
+  directory: string,
+  method: GlobalInstaller,
+  target: string,
+  current: string,
+  host: UpgradeHost,
+) =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const unchanged = unchangedInstall(current);
+      const running = yield* registered(directory);
+      const versions = path.join(homedir(), ".executor", "v2", "launcher");
+      const needed = yield* Effect.filter(
+        new Set([current, ...Option.toArray(Option.map(running, (service) => service.version))]),
+        (version) =>
+          fs.exists(path.join(versions, version)).pipe(Effect.orElseSucceed(() => false)),
+      );
+      const scratch = yield* fs.makeTempDirectoryScoped({ prefix: "executor-upgrade-" });
+      yield* fs.writeFileString(
+        path.join(scratch, "package.json"),
+        `${JSON.stringify({ private: true })}\n`,
+      );
+      const outputOf = (ran: { readonly stdout: string; readonly stderr: string }) =>
+        lastLines(ran.stderr === "" ? ran.stdout : ran.stderr, 40);
+      const fetched = yield* runInstalled(
+        (args) => throughShell(host.platform, method, args),
+        fetchArgs(method, target),
+        Duration.minutes(15),
+        {},
+        scratch,
+      ).pipe(
+        Effect.mapError(() =>
+          failed(
+            "install-failed",
+            `${method} could not be started. Check that it is installed and on your PATH, or choose another with --method. ${unchanged}`,
+          ),
+        ),
+      );
+      if (fetched.code !== 0)
+        return yield* failed(
+          "download-failed",
+          `${method} could not download executor@${target} (code ${fetched.code}):\n${outputOf(fetched)}\n${unchanged}`,
+        );
+      // external: launchers from before EXECUTOR_LAUNCHER_KEEP keep one other version, the most recently changed.
+      const launcher = yield* fs
+        .readFileString(path.join(scratch, "node_modules", "executor", "bin.mjs"))
+        .pipe(Effect.orElseSucceed(() => ""));
+      if (!launcher.includes("EXECUTOR_LAUNCHER_KEEP")) {
+        if (needed.length > 1)
+          return yield* failed(
+            "service-running",
+            `Installing Executor v${target} would remove a version that the background Executor still runs. Run \`executor service restart\` to move it to v${current}, then try again. ${unchanged}`,
+          );
+        yield* Effect.forEach(needed, (version) =>
+          laterThanAll(versions).pipe(
+            Effect.flatMap((time) => fs.utimes(path.join(versions, version), time, time)),
+            Effect.mapError(() =>
+              failed(
+                "download-failed",
+                `Executor could not make sure that v${version} stays in ${versions}. ${unchanged}`,
+              ),
+            ),
+          ),
+        );
+      }
+      const started = yield* runInstalled(
+        (args) => throughShell(host.platform, "node", args),
+        [`node_modules/executor/bin.mjs`, "--version"],
+        Duration.minutes(15),
+        {
+          EXECUTOR_MAJOR: "2",
+          EXECUTOR_LAUNCHER_KEEP: [current, ...needed].join(","),
+        },
+        scratch,
+      ).pipe(
+        Effect.mapError(() =>
+          failed(
+            "download-failed",
+            `Executor v${target} could not be downloaded and started within 15 minutes. ${unchanged}`,
+          ),
+        ),
+      );
+      if (started.code !== 0 || started.stdout !== `executor v${target}`)
+        return yield* failed(
+          "download-failed",
+          `Executor v${target} could not be downloaded and started:\n${outputOf(started)}\n${unchanged}`,
+        );
+    }),
+  ).pipe(
+    Effect.onInterrupt(() =>
+      Console.error(`The download was stopped. ${unchangedInstall(current)}`),
+    ),
+  );
+
 const rollback = (options: UpgradeOptions, host: UpgradeHost) =>
   Effect.gen(function* () {
     const install = yield* standaloneInstall(host.executable, host.platform);
@@ -351,13 +517,20 @@ const rollback = (options: UpgradeOptions, host: UpgradeHost) =>
       yield* linkedVersion(install.value.root, "current"),
       () => install.value.version,
     );
+    const directory = yield* serviceDirectory;
+    const tryWith = yield* versionExecutable(install.value, previous.value, host.platform);
+    const refuse =
+      compareReleaseVersions(previous.value, current) < 0
+        ? refuseUnopenable(directory, previous.value, current, tryWith)
+        : Effect.void;
+    yield* refuse;
     yield* confirm(
       `Switch Executor from v${current} back to v${previous.value}?`,
       true,
       options.yes,
       undefined,
     );
-    const directory = yield* serviceDirectory;
+    if (!options.yes) yield* refuse;
     const paused = yield* switchPaused(directory, install.value, previous.value, host.platform);
     yield* Console.log(
       `Switched Executor from v${current} back to v${previous.value}. Run executor upgrade --rollback again to return to v${current}.`,
@@ -378,10 +551,8 @@ export const upgrade = (options: UpgradeOptions, host: UpgradeHost) =>
     const detected = yield* installMethod(host.entry);
     const method = Option.isSome(options.method) ? options.method.value : detected;
     if (method === "brew") {
-      const formula =
-        /\/Cellar\/(executor(?:-beta)?)\//iu.exec(host.entry ?? "")?.[1] ?? "executor";
       yield* Console.log(
-        `This Executor was installed with Homebrew, which keeps it up to date. Run: brew upgrade ${formula}`,
+        `This Executor was installed with Homebrew, which keeps it up to date. Run: brew upgrade ${yield* brewFormula(host.entry)}`,
       );
       return;
     }
@@ -436,6 +607,13 @@ export const upgrade = (options: UpgradeOptions, host: UpgradeHost) =>
       return;
     }
 
+    const directory = yield* serviceDirectory;
+    const refuse =
+      compareReleaseVersions(target, current.value) < 0
+        ? refuseUnopenable(directory, target, current.value, `npx executor@${target}`)
+        : Effect.void;
+    yield* refuse;
+
     const release = yield* fetchRelease(target).pipe(
       Effect.mapError(() => unavailable(`release v${target}`)),
     );
@@ -488,10 +666,10 @@ export const upgrade = (options: UpgradeOptions, host: UpgradeHost) =>
         `Downloading Executor v${target} for ${host.platform}/${host.arch} into ${install.value.root}`,
       );
       yield* installVersion(install.value, target, host.platform, host.arch);
-      const directory = yield* serviceDirectory;
+      yield* refuse;
       const paused = yield* switchPaused(directory, install.value, target, host.platform);
       yield* Console.log(
-        `Upgraded Executor from v${current.value} to v${target}. v${current.value} stays installed: run executor upgrade --rollback to switch back.`,
+        `Upgraded Executor from v${current.value} to v${target}. v${current.value} stays installed. To switch back, run executor upgrade --rollback: that works as long as v${current.value} can open your data.`,
       );
       yield* resumeService(
         directory,
@@ -534,67 +712,51 @@ export const upgrade = (options: UpgradeOptions, host: UpgradeHost) =>
         undefined,
       );
 
-    const directory = yield* serviceDirectory;
-    const paused = yield* pauseService(directory);
-    if (paused.state === "running")
-      return yield* failed(
-        "service-running",
-        `${paused.message} ${method} would replace the files it runs from, so Executor v${target} was not installed. End process ${paused.pid}, then run executor upgrade again. Nothing was changed.`,
-      );
+    yield* Console.log(`Downloading Executor v${target} for ${host.platform}/${host.arch}`);
+    yield* downloadThroughLauncher(directory, method, target, current.value, host);
+    yield* refuse;
     yield* Console.log(`Upgrading Executor v${current.value} to v${target}: ${command}`);
-    yield* whilePaused(
-      directory,
-      paused,
-      Effect.gen(function* () {
-        const installed = yield* runStreaming(
-          method,
-          installArgs(method, target),
-          host.platform,
-        ).pipe(
-          Effect.mapError(() =>
-            failed(
-              "install-failed",
-              `${method} could not be started. Check that it is installed and on your PATH, or choose another with --method. Nothing was changed.`,
-            ),
-          ),
-        );
-        if (installed.code !== 0)
-          return yield* failed(
-            "install-failed",
-            [
-              `${method} exited with code ${installed.code} and did not install Executor v${target}.`,
-              ...(installed.stderr.trim() === ""
-                ? []
-                : [`${method} reported:`, lastLines(installed.stderr, 40)]),
-              `Fix the problem it reports, then run executor upgrade again, or run: ${command}`,
-            ].join("\n"),
-          );
-
-        const verify = (detail: string) =>
-          failed(
-            "verify-failed",
-            `${method} installed Executor v${target}, but ${detail} Run \`${host.platform === "win32" ? "where.exe executor" : "type -a executor"}\` to see which executable your shell starts, or reinstall with: ${command}`,
-          );
-        yield* Console.log(
-          `Starting Executor v${target}. Its first start downloads the runtime for this platform.`,
-        );
-        const check = yield* runInstalled(
-          onPath(host.platform),
-          ["--version"],
-          Duration.minutes(15),
-        ).pipe(Effect.result);
-        if (Result.isFailure(check))
-          return yield* verify("`executor --version` could not be started.");
-        if (check.success.code !== 0)
-          return yield* verify(
-            `\`executor --version\` failed with code ${check.success.code}${check.success.stderr === "" ? "." : `:\n${lastLines(check.success.stderr, 20)}\n`}`,
-          );
-        if (check.success.stdout !== `executor v${target}`)
-          return yield* verify(
-            `\`executor --version\` printed "${check.success.stdout}". Another installation may come first on your PATH.`,
-          );
-      }),
+    const installed = yield* runStreaming(method, installArgs(method, target), host.platform).pipe(
+      Effect.mapError(() =>
+        failed(
+          "install-failed",
+          `${method} could not be started. Check that it is installed and on your PATH, or choose another with --method. Nothing was changed.`,
+        ),
+      ),
     );
+    if (installed.code !== 0)
+      return yield* failed(
+        "install-failed",
+        [
+          `${method} exited with code ${installed.code} and did not install Executor v${target}.`,
+          ...(installed.stderr.trim() === ""
+            ? []
+            : [`${method} reported:`, lastLines(installed.stderr, 40)]),
+          `Fix the problem it reports, then run executor upgrade again, or run: ${command}`,
+        ].join("\n"),
+      );
+
+    const verify = (detail: string) =>
+      failed(
+        "verify-failed",
+        `${method} installed Executor v${target}, but ${detail} Run \`${host.platform === "win32" ? "where.exe executor" : "type -a executor"}\` to see which executable your shell starts, or reinstall with: ${command}`,
+      );
+    const check = yield* runInstalled(
+      onPath(host.platform),
+      ["--version"],
+      Duration.minutes(15),
+    ).pipe(Effect.result);
+    if (Result.isFailure(check)) return yield* verify("`executor --version` could not be started.");
+    if (check.success.code !== 0)
+      return yield* verify(
+        `\`executor --version\` failed with code ${check.success.code}${check.success.stderr === "" ? "." : `:\n${lastLines(check.success.stderr, 20)}\n`}`,
+      );
+    if (check.success.stdout !== `executor v${target}`)
+      return yield* verify(
+        `\`executor --version\` printed "${check.success.stdout}". Another installation may come first on your PATH.`,
+      );
+    const paused = yield* pauseService(directory);
+    if (paused.state === "running") yield* Console.error(paused.message);
     yield* Console.log(`Upgraded Executor from v${current.value} to v${target}.`);
     yield* resumeService(directory, paused, onPath(host.platform), target);
   });

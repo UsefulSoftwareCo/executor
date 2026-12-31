@@ -58,3 +58,16 @@ it.effect(
       expect(tickBurns[0]!.detail).toMatch(/^2026-11-27T12:00:20\.000Z:1000:\d+$/u);
     }).pipe(Effect.scoped),
 );
+
+it.effect("once the app is made, its job already has its first run scheduled", () =>
+  Effect.gen(function* () {
+    const test = yield* Testing.make(app, {
+      migrations: new URL("./migrations", import.meta.url),
+      now: new Date("2026-11-27T12:00:05.000Z"),
+    });
+    const runs = yield* test.sql<{
+      at: number;
+    }>`SELECT deliver_at AS at FROM cluster_messages WHERE entity_type = 'ClusterCron/tick' AND tag = 'run'`;
+    expect(runs.map((run) => new Date(run.at).toISOString())).toEqual(["2026-11-27T12:00:20.000Z"]);
+  }).pipe(Effect.scoped),
+);

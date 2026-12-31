@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If every session prepares and writes the same rows itself, a large list is held once per session, and the database gets the same rows several times."
+}

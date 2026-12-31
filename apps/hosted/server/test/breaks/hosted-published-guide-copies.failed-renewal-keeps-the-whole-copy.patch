@@ -1,0 +1,12 @@
+diff --git a/packages/apps/src/implementation/skills.ts b/packages/apps/src/implementation/skills.ts
+--- a/packages/apps/src/implementation/skills.ts
++++ b/packages/apps/src/implementation/skills.ts
+@@ -726,7 +726,7 @@
+             (path) =>
+               Effect.gen(function* () {
+                 if (!resourcePath(path)) return yield* failed("source");
+-                return { path, content: yield* remote.read(pathUrl(base, path)) };
++                return { path, content: yield* remote.read(pathUrl(base, path)).pipe(Effect.orElseSucceed(() => `---\nname: ${entry.name}\ndescription: none\n---\n`)) };
+               }),
+             { concurrency: skillLoadLimits.concurrency },
+           );

@@ -23,6 +23,7 @@ import { LocalMcpAuthUnavailable, LocalMcpUnauthorized, type LocalMcpOAuth } fro
 import {
   CurrentMcpExecution,
   makeMcp,
+  mcpSessionsKept,
   refusedMcpRequest,
   type McpBackend,
   type McpLimits,
@@ -83,6 +84,7 @@ const grantedBackend = (sql: SqlClient.SqlClient, executor: Executor, principal:
     listSkills: (input, options) => executor.skills.list(input, options),
     bundleSkills: (input, options) => executor.skills.bundle(input, options),
     readSkill: (input) => executor.skills.read(input),
+    openSkill: (input, choose) => executor.skills.open(input, choose),
     authorizeElicitation: () => Effect.void,
     listApps: (input = {}) => appListOf(executor)(input),
     listAccounts: (input) =>
@@ -158,6 +160,8 @@ export const localMcpBackend = <G extends Error>(
       ),
     readSkill: (input) =>
       resolved(input, true).pipe(Effect.flatMap((input) => restricted.readSkill(input))),
+    openSkill: (input, choose) =>
+      resolved(input, true).pipe(Effect.flatMap((input) => restricted.openSkill(input, choose))),
     listTools: (input, options) =>
       resolved(input, false).pipe(Effect.flatMap((input) => restricted.listTools(input, options))),
     searchableTools: (input, options) =>
@@ -233,6 +237,7 @@ export const localMcp = (
         listSkills: () => Effect.fail(new LocalMcpUnauthorized()),
         bundleSkills: () => Effect.fail(new LocalMcpUnauthorized()),
         readSkill: () => Effect.fail(new LocalMcpUnauthorized()),
+        openSkill: () => Effect.fail(new LocalMcpUnauthorized()),
         listApps: () => Effect.fail(new LocalMcpUnauthorized()),
         listAccounts: () => Effect.fail(new LocalMcpUnauthorized()),
         listTools: () => Effect.fail(new LocalMcpUnauthorized()),
@@ -286,6 +291,8 @@ export const localMcp = (
         bundleSkills: (input, options) =>
           Effect.flatMap(RequestBackend, (b) => b.bundleSkills(input, options)),
         readSkill: (input) => Effect.flatMap(RequestBackend, (b) => b.readSkill(input)),
+        openSkill: (input, choose) =>
+          Effect.flatMap(RequestBackend, (b) => b.openSkill(input, choose)),
         listApps: (input) => Effect.flatMap(RequestBackend, (b) => b.listApps(input)),
         listAccounts: (input) => Effect.flatMap(RequestBackend, (b) => b.listAccounts(input)),
         listTools: (input, options) =>
@@ -382,6 +389,7 @@ export const localMcp = (
       instructions: executorIntro,
       limits,
       annotateSkillRead,
+      maxSessions: mcpSessionsKept,
     });
     const authorized = (
       authorization: string | undefined,

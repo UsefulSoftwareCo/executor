@@ -1,0 +1,12 @@
+diff --git a/packages/mcp/src/implementation/skill-pages.ts b/packages/mcp/src/implementation/skill-pages.ts
+--- a/packages/mcp/src/implementation/skill-pages.ts
++++ b/packages/mcp/src/implementation/skill-pages.ts
+@@ -128,7 +128,7 @@
+       similarPages(skills, name),
+       list,
+     );
+-  return pages.length === 1
++  return pages.length > 0
+     ? {
+         page,
+         ...(incomplete === undefined

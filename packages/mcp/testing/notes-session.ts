@@ -3,6 +3,7 @@ import { Effect } from "effect";
 import { HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { defaultMcpLimits, makeMcp, type McpBackend } from "../src/index.ts";
 import type { McpLimits } from "../src/contracts/execute.ts";
+import { defaultToolMode, type ToolMode } from "../src/contracts/tool-mode.ts";
 
 export const version = "dpl_notes" as VersionId;
 export const accounts = { app: {} };
@@ -30,8 +31,9 @@ const read = async (response: Response, answered: { characters: number; largestP
 
 export const notesSession = (
   answers: Pick<McpBackend<Error>, "callTool" | "resumeInvocation"> & Partial<McpBackend<Error>>,
-  mode: "model" | "automatic",
+  mode: "model" | "native" | "automatic",
   limits: Partial<McpLimits> = {},
+  toolMode: ToolMode = defaultToolMode,
 ) =>
   Effect.gen(function* () {
     const unused = Effect.die("not used by this test");
@@ -51,6 +53,7 @@ export const notesSession = (
       listSkills: () => unused,
       bundleSkills: () => unused,
       readSkill: () => unused,
+      openSkill: () => unused,
       authorizeElicitation: () => Effect.void,
       findEventSubscription: () => Effect.succeed(null),
       subscribeEvent: () => unused,
@@ -61,6 +64,7 @@ export const notesSession = (
       backend,
       caller: Effect.succeed("test"),
       mode: Effect.succeed(mode),
+      toolMode: Effect.succeed(toolMode),
       instructions: "# Executor",
       limits: { ...defaultMcpLimits, ...limits },
       annotateSkillRead: () => Effect.void,

@@ -78,4 +78,4 @@ To install a match from `organization.catalog`, pass its entry `id` and desired 
 - [Usage analytics](/docs/run/usage-analytics)
 - [The MCP endpoint](/docs/mcp)
 
-Using Executor CLI 2.0.0-beta.79? For app management and Git, run `executor apps login`. For tool commands and MCP, run `executor login`. For Self-host, add `--host <your origin>` to the sign-in command.
+To use the CLI with Cloud, sign in with `executor login`. For Self-host, add `--host <your origin>`. Local needs no sign-in.

@@ -96,6 +96,11 @@ export interface ListingRoomPolicy {
    * starts, and a later read of the same listing starts it.
    */
   readonly refreshes: number;
+  /**
+   * What takes room. Omitted, every use of a listing does. With `preparing`, only evaluating one and
+   * writing it down does, and a listing that is already kept is served without waiting.
+   */
+  readonly counts?: "preparing";
 }
 const mebibyte = 1024 * 1024;
 export const isolateListingRoom: ListingRoomPolicy = {
@@ -105,6 +110,18 @@ export const isolateListingRoom: ListingRoomPolicy = {
   waitMillis: 30_000,
   goneMillis: 5_000,
   refreshes: 4,
+};
+/**
+ * The room of a server that runs agents' sessions, where one search prepares the listings of every
+ * app an agent can use. Sessions share its memory, so the large ones take turns: two that each take
+ * more than half of `largeBytes` are never prepared together. Calls use kept listings all the time,
+ * so these are not counted.
+ */
+export const sessionListingRoom: ListingRoomPolicy = {
+  ...isolateListingRoom,
+  ordinary: { eachBytes: 8 * mebibyte, bytes: 16 * mebibyte },
+  largeBytes: 24 * mebibyte,
+  counts: "preparing",
 };
 /**
  * How long a tool call waits for room for a saved listing. The call only looks one tool up in it,
@@ -245,6 +262,15 @@ export interface SharedLoad {
 }
 
 /**
+ * Work that others wait for. Whoever does it shows every second that it still runs, because some
+ * hosts stop a request without running its finalizers. `done` settles with whether it succeeded.
+ */
+export interface LiveWork {
+  readonly done: Handoff<boolean>;
+  seen: number;
+}
+
+/**
  * Process or isolate memory of evaluated declarations and tool listings. Keys digest every
  * evaluation input. `pending`, `begin` and `end` track the one evaluation of each key running in
  * this process.
@@ -268,6 +294,13 @@ export interface DeclarationCache {
    * Settles with the value, `failed` when the evaluation failed, or undefined when it was stopped.
    */
   readonly sharedLoads: Map<string, SharedLoad>;
+  /**
+   * Writes of a listing's search rows running now, by listing and evaluation. Whoever needs the
+   * same rows waits for that write instead of preparing them again.
+   */
+  readonly indexing: Map<string, LiveWork>;
+  /** When the rows of a listing's evaluation were last written here, by the same key. */
+  readonly indexed: Map<string, number>;
   /** The evaluation of a key that is running now, if any. */
   readonly pending: (key: string) => PendingLoad | undefined;
   readonly begin: (key: string, load: PendingLoad) => void;

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the signature were not checked, editing the file would allow another command or another app."
+}

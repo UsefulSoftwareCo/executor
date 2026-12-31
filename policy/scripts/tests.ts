@@ -10,7 +10,7 @@ NodeRuntime.runMain(
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const root = process.cwd();
-    const { problems, outputs, tests } = yield* loadPolicy(root);
+    const { problems, outputs, counts, tests } = yield* loadPolicy(root);
     for (const output of outputs) {
       const target = path.join(root, output.file);
       const committed = (yield* fs.exists(target)) ? yield* fs.readFileString(target) : undefined;
@@ -32,6 +32,7 @@ NodeRuntime.runMain(
       process.exitCode = 1;
       return;
     }
+    if (!checking) yield* Console.log(`\n${counts}\n`);
     yield* Console.log(`${tests.length} tests declare what they verify and ship a break.`);
   }).pipe(Effect.provide(NodeServices.layer)),
 );

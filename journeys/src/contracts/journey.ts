@@ -64,6 +64,9 @@ export type ProviderStandIn = (typeof providerStandIns)[number];
 export const providerTokenRules = ["issued-only"] as const;
 export type ProviderTokenRule = (typeof providerTokenRules)[number];
 
+export const olderReleases = ["beta-85", "beta-100", "beta-120"] as const;
+export type OlderRelease = (typeof olderReleases)[number];
+
 export type ExecuteLimits = {
   readonly timeoutMs: number;
   readonly maxToolCalls: number;
@@ -82,12 +85,14 @@ export type Journey = {
   readonly agent?: AgentApprovalMode;
   readonly personIn?: PersonSurface;
   readonly catalog?: "stand-in";
+  readonly onePassword?: "stand-in";
   readonly npmRegistry?: "stand-in";
   readonly limits?: ExecuteLimits;
   readonly provider?: ProviderStandIn;
   readonly leavesOut?: ReadonlyArray<LeftOutItem>;
   readonly providerTokens?: ProviderTokenRule;
   readonly client?: "oauth";
+  readonly olderData?: OlderRelease;
 };
 
 export type Blocked = {

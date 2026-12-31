@@ -1,7 +1,7 @@
 diff --git a/packages/apps-host/src/node/gateway.ts b/packages/apps-host/src/node/gateway.ts
 --- a/packages/apps-host/src/node/gateway.ts
 +++ b/packages/apps-host/src/node/gateway.ts
-@@ -928,6 +928,13 @@ export const appsHostBackend = <E extends Error>(
+@@ -1059,6 +1059,13 @@
        const now = yield* settledAfter(first);
        return now === undefined || now.id === first.id ? catalog : yield* catalogFrom(now, wanted);
      });
@@ -15,12 +15,12 @@ diff --git a/packages/apps-host/src/node/gateway.ts b/packages/apps-host/src/nod
    const catalogFrom = (deployment: ActiveDeployment, wanted: SkillFiles) =>
      Effect.gen(function* () {
        const instructions = deployment.per_member
-@@ -944,7 +951,7 @@ export const appsHostBackend = <E extends Error>(
+@@ -1074,7 +1081,7 @@
+             ),
            )).instructions
          : deployment.instructions;
-       const [packaged, catalog] = yield* Effect.all(
--        [plane.skills(deployment), catalogSkills(deployment, wanted)],
-+        [packagedOf(deployment), catalogSkills(deployment, wanted)],
-         { concurrency: 2 },
-       );
-       const app = yield* skillApp(deployment);
+-      const readPackaged = yield* Effect.cached(plane.skills(deployment));
++      const readPackaged = yield* Effect.cached(packagedOf(deployment));
+       const served = (packaged: ReadonlyArray<StoredSkill>, own: ReadonlyArray<CatalogSkill>) => {
+         const fromFiles = usableSkills(packaged);
+         const fromServer = usableSkills(own);

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With one member compared by =, the order by user_id says nothing, and Postgres may pass over the calls of everybody else to find a member's latest."
+}

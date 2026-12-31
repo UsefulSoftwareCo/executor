@@ -1,5 +1,14 @@
 import { Context, Effect, Layer } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
+import {
+  followTyping,
+  OnDeployed,
+  signInEnded,
+  takeSignInTurn,
+  typingSent,
+  unsentText,
+  writes,
+} from "./reload.ts";
 
 /** The page's own origin: the app's address. Set it only in tests. */
 export const PageOrigin = Context.Reference<string>("apps/page/PageOrigin", {
@@ -14,13 +23,18 @@ export const PageOrigin = Context.Reference<string>("apps/page/PageOrigin", {
  * While a write the page sent (anything but a `GET` or a `HEAD`) is still in
  * flight, leaving or reloading the page asks the person first, as the browser
  * does for an unsaved form.
+ *
+ * When Executor refuses a request because the sign-in ended, the page starts
+ * again through sign-in, keeping what is on screen until then. If the person has
+ * typed something they have not sent, the app hears of the refusal instead, and
+ * the page waits with starting again. It does so at most once a minute.
  */
 export const pageHttpClient: Layer.Layer<HttpClient.HttpClient> = Layer.effect(
   HttpClient.HttpClient,
   Effect.gen(function* () {
     const origin = yield* PageOrigin;
+    yield* followTyping;
     const client = yield* HttpClient.HttpClient;
-    const writes = { pending: 0 };
     const warnOnLeave = (event: BeforeUnloadEvent) => {
       event.preventDefault();
       event.returnValue = "";
@@ -37,12 +51,21 @@ export const pageHttpClient: Layer.Layer<HttpClient.HttpClient> = Layer.effect(
               globalThis.removeEventListener?.("beforeunload", warnOnLeave);
           }),
       );
-    return HttpClient.mapRequest(client, HttpClientRequest.prependUrl(origin)).pipe(
-      HttpClient.transform((response, request) =>
-        request.method === "GET" || request.method === "HEAD"
-          ? response
-          : heldWhileWriting(response),
-      ),
-    );
+    const onDeployed = yield* OnDeployed;
+    const own = HttpClient.mapRequest(client, HttpClientRequest.prependUrl(origin));
+    const ended = signInEnded.pipe(Effect.provideService(HttpClient.HttpClient, own));
+    const startAgain = Effect.gen(function* () {
+      if (!(yield* ended) || !(yield* takeSignInTurn)) return;
+      if (yield* unsentText) return yield* Effect.asVoid(Effect.forkDetach(onDeployed));
+      yield* onDeployed;
+      return yield* Effect.never;
+    });
+    return HttpClient.transform(own, (response, request) => {
+      const reads = request.method === "GET" || request.method === "HEAD";
+      return Effect.tap(reads ? response : heldWhileWriting(response), (answer) => {
+        if (answer.status === 401) return startAgain;
+        return reads || answer.status >= 400 ? Effect.void : typingSent(request.body);
+      });
+    });
   }),
 ).pipe(Layer.provide(FetchHttpClient.layer));

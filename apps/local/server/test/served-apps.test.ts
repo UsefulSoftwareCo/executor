@@ -1,7 +1,7 @@
 import { expect } from "@effect/vitest";
 import { property, tests } from "@executor-js/lab";
 import { Effect } from "effect";
-import { localListReads, localServedApps } from "../testing/served-apps.ts";
+import { localListReads, localServedApps, localShownReads } from "../testing/served-apps.ts";
 import declarations from "./served-apps.verifies.ts";
 
 tests(declarations, {
@@ -35,6 +35,30 @@ tests(declarations, {
         ];
         for (const { apps, ...expected } of reads)
           for (const list of yield* localListReads(apps)) expect(list).toEqual(expected);
+      }),
+    { runs: 1 },
+  ),
+  "a-running-app-answers-what-it-declares": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const reads = [
+          "version",
+          "tools",
+          "index",
+          "skills",
+          "bundle",
+          "schedules",
+          "webhooks",
+          "workflows",
+        ];
+        const all = (outcome: string) => Object.fromEntries(reads.map((name) => [name, outcome]));
+        expect(yield* localShownReads).toEqual({
+          guide: { content: "Follow it.", operation: "read" },
+          running: all("answered"),
+          undeployed: all("AppNotDeployed"),
+          unchanged: true,
+        });
       }),
     { runs: 1 },
   ),

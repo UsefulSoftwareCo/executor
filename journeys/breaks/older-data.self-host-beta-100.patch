@@ -1,0 +1,22 @@
+diff --git a/packages/sdk/src/implementation/credentials.ts b/packages/sdk/src/implementation/credentials.ts
+index 0a767547f1..06e08c1817 100644
+--- a/packages/sdk/src/implementation/credentials.ts
++++ b/packages/sdk/src/implementation/credentials.ts
+@@ -64,7 +64,7 @@ export const aesGcmCredentials = (
+           const encrypted = yield* Effect.tryPromise({
+             try: () =>
+               crypto.subtle.encrypt(
+-                { name: "AES-GCM", iv: nonce, additionalData: new TextEncoder().encode(account) },
++                { name: "AES-GCM", iv: nonce, additionalData: new TextEncoder().encode(`v2:${account}`) },
+                 key,
+                 new TextEncoder().encode(json),
+               ),
+@@ -87,7 +87,7 @@ export const aesGcmCredentials = (
+                 {
+                   name: "AES-GCM",
+                   iv: envelope.slice(1, 13),
+-                  additionalData: new TextEncoder().encode(account),
++                  additionalData: new TextEncoder().encode(`v2:${account}`),
+                 },
+                 key,
+                 envelope.slice(13),

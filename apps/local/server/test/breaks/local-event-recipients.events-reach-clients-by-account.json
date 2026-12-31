@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If every entry of a client's access had to permit an event's accounts, a client with one entry for each account would receive none of the app's events."
+}

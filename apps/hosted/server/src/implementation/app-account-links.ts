@@ -59,7 +59,9 @@ export const accountSignIn = (executor: Executor, owner: OwnerId, account: Accou
       Effect.map((state): LinkedAccountSignIn =>
         state.state === "saved"
           ? { state: "saved", reconnectAt: state.reconnectAt }
-          : { state: state.state },
+          : state.state === "reconnect" && state.reason !== undefined
+            ? { state: "reconnect", reason: state.reason }
+            : { state: state.state },
       ),
     );
 

@@ -99,6 +99,8 @@ export const cloudPublicRateLimits: PublicRateLimits = {
 
 export const loadedCodeLimitBytes = 64 * MiB;
 
+export const appFileCacheSeconds = 30 * 24 * 60 * 60;
+
 export const suspendedHostRecheck = {
   ms: 15 * 60_000,
   reason:

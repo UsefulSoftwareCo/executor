@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The request would end only 100 of the other sign-ins itself, and leave most of the just expired ones."
+}

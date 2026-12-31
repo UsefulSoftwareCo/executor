@@ -1,0 +1,12 @@
+diff --git a/packages/mcp/src/implementation/skills.ts b/packages/mcp/src/implementation/skills.ts
+--- a/packages/mcp/src/implementation/skills.ts
++++ b/packages/mcp/src/implementation/skills.ts
+@@ -279,7 +279,7 @@
+       .openSkill(selection, (listing) => {
+         const refusal = changed(listing.revision, listing.incomplete?.retryable);
+         const chosen =
+-          refusal === undefined ? choosePage(listing, { ...call, app: slug }) : undefined;
++          refusal !== null ? choosePage(listing, { ...call, app: slug }) : undefined;
+         const opens = chosen !== undefined && "page" in chosen ? chosen : undefined;
+         reached.listing = listing;
+         reached.page = opens?.page;

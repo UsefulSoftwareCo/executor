@@ -9,12 +9,10 @@ import {
   Effect,
   Exit,
   Fiber,
-  JsonSchema,
   Match,
   Option,
   Redacted,
   Schema,
-  SchemaRepresentation,
   Struct,
 } from "effect";
 import type { HostCrypto } from "./host-crypto.ts";
@@ -48,7 +46,7 @@ import {
   type BrokeredCredential,
   type BrokeredRenewal,
 } from "../contracts/new-format-accounts.ts";
-import { Account } from "../contracts/account.ts";
+import { Account, type OAuthRefusedRenewal } from "../contracts/account.ts";
 import {
   OAuthClientUnavailable,
   type CheckOAuthSetup,
@@ -81,6 +79,10 @@ import {
   type OAuthClientUse,
   type OAuthOwnClientUnavailable,
   connectionClientsPerServer,
+  addressGone,
+  refusalsAfter,
+  renewalPaused,
+  renewalRefused,
   type OAuthFailureCause,
   type OAuthOptions,
   type OAuthFirstPartyGrant,
@@ -112,8 +114,11 @@ import {
   type ProviderId,
 } from "../contracts/shared.ts";
 import { StoredAccount, type Credentials } from "../contracts/storage.ts";
+import type { CredentialSources } from "../contracts/credential-references.ts";
+import { openFields, readReferences, referenced } from "./credential-references.ts";
 import { type AccountCredential, invocationAccount } from "./provider.ts";
 import { inOrder, query, transaction, type Query } from "./database.ts";
+import { declaredFields } from "./declared-fields.ts";
 import {
   claimCredentials,
   credentialsDigest,
@@ -214,10 +219,7 @@ const project = (response: JsonObject, fields: unknown) =>
       ),
     );
     const decoder = yield* Effect.try({
-      try: () =>
-        Schema.toType(
-          SchemaRepresentation.fromJsonSchemaDocument(JsonSchema.fromSchemaDraft2020_12(response)),
-        ),
+      try: () => declaredFields(response, publicFields),
       catch: () => new StorageError(),
     });
     return yield* Schema.decodeUnknownEffect(decoder)(publicFields).pipe(
@@ -281,7 +283,8 @@ type ReconnectReason =
   | "renewal_interrupted"
   | "not_renewable"
   | "renewal_refused"
-  | "scope_exceeded";
+  | "scope_exceeded"
+  | OAuthRefusedRenewal;
 
 const causeAttributes = (cause: OAuthFailureCause) => ({
   "oauth.error.stage": cause.stage,
@@ -299,7 +302,8 @@ export class AccountUseRefused extends Schema.TaggedError<AccountUseRefused>()(
 
 interface Resolution {
   contested: boolean;
-  renewal?: "renewed" | "newer" | "unrenewable" | "deferred";
+  readonly asked?: true;
+  renewal?: "renewed" | "newer" | "unrenewable" | "unchanged" | "deferred";
   retryAfterMs?: number;
 }
 type CredentialUse =
@@ -349,6 +353,7 @@ const reconnectRequired = (
       new OAuthReconnectRequired({
         account,
         ...(reason === "renewal_interrupted" || reason === "scope_exceeded" ? { reason } : {}),
+        ...(reason === "client_rejected" || reason === "address_gone" ? { refused: reason } : {}),
         ...(cause === undefined ? {} : { cause }),
       }),
     ),
@@ -418,6 +423,21 @@ const renewalOutcome = (error: OAuthProtocolFailed): "reconnect" | OAuthRenewalF
     Match.whenOr("incompatible", "unanswered", () => "incompatible_response" as const),
     Match.exhaustive,
   );
+
+const refusalOf = (
+  outcome: ReturnType<typeof renewalOutcome>,
+  cause: OAuthFailureCause,
+): OAuthRefusedRenewal | undefined =>
+  outcome === "client_rejected"
+    ? "client_rejected"
+    : (outcome === "incompatible_response" || outcome === "renewal_rejected") && addressGone(cause)
+      ? "address_gone"
+      : undefined;
+const withoutRefusals = (grant: OAuthGrant): OAuthGrant => {
+  if (isFirstPartyGrant(grant)) return grant;
+  const { refusals: _, ...kept } = grant;
+  return kept;
+};
 
 const registrationFailed = (error: OAuthProtocolFailed, callbackUrl: typeof HttpUrl.Type) => {
   const reason = Match.value(outcome(error)).pipe(
@@ -580,6 +600,7 @@ export const makeOAuth = (
   options?: OAuthOptions,
   lifecycle?: ResourceLifecycle,
   background?: BackgroundWork,
+  sources?: CredentialSources,
 ) => {
   const hash = (value: string) =>
     crypto.digest
@@ -1020,7 +1041,9 @@ export const makeOAuth = (
       const callback = yield* registeredCallback(row, resolved, grant);
       const replaceable =
         row.source !== "manual" ||
-        (callback?.href !== resolved.redirect?.href && (yield* provenRegistered(row, grant)));
+        ((callback?.href !== resolved.redirect?.href ||
+          renewalRefused(grant) === "client_rejected") &&
+          (yield* provenRegistered(row, grant)));
       return { replaceable, callback };
     });
 
@@ -1718,6 +1741,25 @@ export const makeOAuth = (
       );
     });
 
+  const stopOfferingRejectedClient = (
+    previous: OAuthGrant,
+    scope: ClientScope,
+    resolved: Resolved,
+  ) =>
+    Effect.gen(function* () {
+      const { holder } = yield* heldClient(previous, scope, resolved);
+      if (holder?.kind !== "held" || holder.row.source !== "registered") return;
+      const { row } = holder;
+      if (!(yield* clientAuthorized(row))) return;
+      yield* Effect.annotateCurrentSpan("oauth.reconnect.rejected_client", "not_offered");
+      yield* query(() =>
+        db.updateMany("storedOAuthClients", {
+          where: (b) => b.and(b("id", "=", row.id), b("encrypted", "=", row.encrypted)),
+          set: { automaticKey: null },
+        }),
+      );
+    });
+
   const chooseClient = (
     input: typeof StartConnectionOAuth.Type & {
       readonly owner: OwnerId;
@@ -1765,6 +1807,9 @@ export const makeOAuth = (
           ? previous
           : undefined;
       const ownRecord = ownGrant?.connectionClient;
+      const clientDead = previous !== undefined && renewalRefused(previous) === "client_rejected";
+      if (clientDead && resolved.registration !== "manual")
+        yield* stopOfferingRejectedClient(previous, scope, resolved);
       if (existing !== undefined && ownGrant !== undefined && ownRecord !== undefined) {
         const shared = yield* existingAutomatic(input.owner, resolved);
         if (
@@ -1775,6 +1820,7 @@ export const makeOAuth = (
           return yield* automaticChoice(input, resolved, reconnecting);
         const usable =
           ownRecord.rejected !== true &&
+          !clientDead &&
           oauthClientIssuer(ownGrant.server) === resolved.issuer &&
           unexpired(ownGrant.client, yield* Clock.currentTimeMillis) &&
           (ownGrant.redirectUri === undefined || ownGrant.redirectUri === redirect?.href);
@@ -2706,8 +2752,23 @@ export const makeOAuth = (
         if (rejected !== undefined && replaced === undefined) resolution.renewal = "unrenewable";
         if (replaced !== undefined)
           yield* Effect.annotateCurrentSpan("oauth.renewal.secrets", "replaced");
+        const stored = yield* openFields(credentials, current.id, current.encryptedCredentials);
+        let fields = stored.values;
+        if (referenced(stored.references)) {
+          resolution.contested = true;
+          fields = {
+            ...fields,
+            ...(yield* readReferences(
+              sources,
+              stored.references,
+              replaced === undefined ? rejected : undefined,
+            )),
+          };
+          if (rejected !== undefined && replaced === undefined)
+            resolution.renewal = sameFields(fields, rejected) ? "unchanged" : "newer";
+        }
         return {
-          fields: yield* credentials.decrypt(current.id, current.encryptedCredentials),
+          fields: Redacted.make(fields),
           firstParty: undefined,
           generation: current.credentialGeneration,
         } satisfies AccountCredential;
@@ -2778,6 +2839,13 @@ export const makeOAuth = (
           resolution.retryAfterMs = lastRejectionRenewal + rejectionRenewalInterval - now;
           return held(grant.fields, grant.expiresAt);
         }
+        const paused = abandoned || resolution.asked ? undefined : renewalPaused(grant, now);
+        if (paused !== undefined) {
+          yield* Effect.annotateCurrentSpan("oauth.renewal.skipped", paused);
+          if (!refused && grant.expiresAt !== undefined && grant.expiresAt > now)
+            return held(grant.fields, grant.expiresAt);
+          return yield* reconnect(paused);
+        }
         if (protocol === undefined) return yield* reconnect("not_renewable");
         const stage = grant.grant === "client_credentials" ? "clientCredentials" : "refresh";
         const renewal = yield* renewalOf(
@@ -2841,22 +2909,53 @@ export const makeOAuth = (
             const { outcome, cause, retry, exceeded } = result.failure;
             yield* Effect.annotateCurrentSpan("oauth.renewal.outcome", outcome);
             const released = `${renewal.kept?.outcomeUnknown() === true ? unresolvedStatus : "ready_"}${yield* nextId}`;
+            const refusal = refusalOf(outcome, cause);
+            const failedAt = yield* Clock.currentTimeMillis;
+            const recordRefusals =
+              outcome !== "reconnect" &&
+              !isFirstPartyGrant(grant) &&
+              (refusal !== undefined || grant.refusals !== undefined);
             const settled = yield* transaction(db, (tx) =>
               Effect.gen(function* () {
-                const current = yield* query(() =>
-                  tx.findFirst("oauthGrants", { where: (b) => b("id", "=", account.id) }),
-                );
-                if (current?.status !== claim) return false;
-                yield* query(() =>
-                  tx.updateMany("oauthGrants", {
-                    where: (b) => b.and(b("id", "=", account.id), b("status", "=", claim)),
-                    set:
-                      outcome === "reconnect"
-                        ? { status: "reconnect" }
-                        : { status: released, updatedAt: row.updatedAt },
-                  }),
-                );
-                return true;
+                while (true) {
+                  const current = yield* query(() =>
+                    tx.findFirst("oauthGrants", { where: (b) => b("id", "=", account.id) }),
+                  );
+                  if (current?.status !== claim) return false;
+                  if (!recordRefusals) {
+                    yield* query(() =>
+                      tx.updateMany("oauthGrants", {
+                        where: (b) => b.and(b("id", "=", account.id), b("status", "=", claim)),
+                        set:
+                          outcome === "reconnect"
+                            ? { status: "reconnect" }
+                            : { status: released, updatedAt: row.updatedAt },
+                      }),
+                    );
+                    return true;
+                  }
+                  const saved = yield* decrypt(account.id, current.encrypted, OAuthGrant);
+                  const refusals = refusalsAfter(grant.refusals, refusal, failedAt);
+                  const encrypted = yield* encrypt(account.id, {
+                    ...withoutRefusals(saved),
+                    ...(refusals === undefined ? {} : { refusals }),
+                  });
+                  yield* query(() =>
+                    tx.updateMany("oauthGrants", {
+                      where: (b) =>
+                        b.and(
+                          b("id", "=", account.id),
+                          b("status", "=", claim),
+                          b("encrypted", "=", current.encrypted),
+                        ),
+                      set: { status: released, updatedAt: row.updatedAt, encrypted },
+                    }),
+                  );
+                  const written = yield* query(() =>
+                    tx.findFirst("oauthGrants", { where: (b) => b("id", "=", account.id) }),
+                  );
+                  if (written?.status === released) return true;
+                }
               }),
             );
             if (exceeded !== undefined && isFirstPartyGrant(grant)) {
@@ -2891,6 +2990,11 @@ export const makeOAuth = (
               );
               return held(grant.fields, grant.expiresAt);
             }
+            if (refusal !== undefined && !isFirstPartyGrant(grant)) {
+              const refusals = refusalsAfter(grant.refusals, refusal, failedAt);
+              const refusedFor = renewalRefused({ ...grant, refusals });
+              if (refusedFor !== undefined) return yield* reconnect(refusedFor, cause);
+            }
             return yield* new OAuthRenewalFailed({
               account: account.id,
               reason: outcome,
@@ -2911,7 +3015,7 @@ export const makeOAuth = (
               : (tokens.refresh_token ?? grant.refreshToken);
           const renewedFrom = (base: OAuthGrant) =>
             decode(OAuthGrant, {
-              ...Struct.omit(base, ["expiresAt"]),
+              ...Struct.omit(withoutRefusals(base), ["expiresAt"]),
               fields,
               renewedAs,
               ...(base.grant === "client_credentials" || refreshToken === undefined
@@ -2921,6 +3025,7 @@ export const makeOAuth = (
             }).pipe(Effect.flatMap((updated) => encrypt(account.id, updated)));
           const renewed = yield* renewedFrom(grant);
           const encryptedCredentials = yield* encrypt(account.id, fields);
+          const recovered = renewalRefused(grant) !== undefined;
           const ready = `ready_${yield* nextId}`;
           const committed = yield* transaction(db, (tx) =>
             Effect.gen(function* () {
@@ -2961,6 +3066,7 @@ export const makeOAuth = (
                   set: { encryptedCredentials },
                 }),
               );
+              if (recovered) yield* resumeWaitingSources(tx, account.id);
               return true;
             }),
           );
@@ -2971,6 +3077,7 @@ export const makeOAuth = (
           yield* settleKept;
           yield* Effect.annotateCurrentSpan({
             "oauth.renewal.outcome": "renewed",
+            ...(recovered ? { "oauth.renewal.refusals": "ended" } : {}),
             ...(renewal.kept?.answer.replayed === true ? { "oauth.renewal.recovered": true } : {}),
           });
           if (
@@ -3182,6 +3289,8 @@ export const makeOAuth = (
         )
           continue;
         if (protocol === undefined || !renewable) return yield* reconnect("not_renewable");
+        const paused = grant.expiresAt > now ? undefined : renewalPaused(grant, now);
+        if (paused !== undefined) return yield* reconnect(paused);
       }
     }).pipe(
       Effect.withSpan("oauth.usable"),
@@ -3234,7 +3343,7 @@ export const makeOAuth = (
         account,
         provider,
         allowed,
-        { contested: false },
+        { contested: false, asked: true },
         rejected === undefined ? undefined : { fields: rejected },
       ),
     ).pipe(Effect.catchTag("AccountUseRefused", () => Effect.fail(new StorageError())));

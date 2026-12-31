@@ -201,6 +201,7 @@ export const appCredentialOutbound = Effect.gen(function* () {
           routes.send(group, request, transport, sent, (ended) => execution.raw.waitUntil(ended));
         const sealing = yield* key;
         let unsent: AppEgressFailed | undefined;
+        let challengeOmitted: number | undefined;
         const response = yield* answerFor(
           source.signal,
           () =>
@@ -208,6 +209,9 @@ export const appCredentialOutbound = Effect.gen(function* () {
               app: props.value.appOutbound,
               ...(props.value.hostApi === undefined ? {} : { hostApi: props.value.hostApi }),
               key: sealing,
+              challengeOmitted: (characters) => {
+                challengeOmitted = characters;
+              },
               egress: {
                 refusePrivateAddresses: !privateFetch,
                 selfOrigin: undefined,
@@ -227,6 +231,11 @@ export const appCredentialOutbound = Effect.gen(function* () {
             Object.fromEntries(
               Object.entries(last).map(([name, value]) => [`executor.outbound.${name}`, value]),
             ),
+          );
+        if (challengeOmitted !== undefined)
+          yield* Effect.annotateCurrentSpan(
+            "executor.outbound.challenge_characters_omitted",
+            challengeOmitted,
           );
         if (unsent !== undefined) yield* report(unsent);
         // external: workerd keeps Response.webSocket only on the native Response. fromWeb's raw option passes through just the body.

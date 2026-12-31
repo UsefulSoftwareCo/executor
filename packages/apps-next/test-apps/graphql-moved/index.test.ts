@@ -20,9 +20,12 @@ const shelves: Record<string, ReturnType<typeof buildSchema>> = {
 };
 
 const revoked = new Set<string>();
+const unavailable = new Set<string>();
 
 const endpoints = HttpClient.make((request) =>
   Effect.gen(function* () {
+    if (unavailable.has(new URL(request.url).host))
+      return HttpClientResponse.fromWeb(request, new Response("down", { status: 503 }));
     if (revoked.has(request.headers["authorization"] ?? ""))
       return HttpClientResponse.fromWeb(request, new Response("revoked", { status: 401 }));
     const schema =
@@ -129,4 +132,19 @@ it.effect(
       expect(listed._tag, "the next listing does not answer as if all were well").toBe("Failure");
       expect(String(listed._tag === "Failure" ? listed.cause : "")).toContain("needs reconnecting");
     }).pipe(Effect.scoped),
+);
+
+it.effect("a call the endpoint answers with an error status says that the call failed", () =>
+  Effect.gen(function* () {
+    const tested = yield* Testing.make(appAt("https://old.example/graphql"), { http: endpoints });
+    yield* tested.listTools({ as: "u1" });
+    yield* Effect.acquireRelease(
+      Effect.sync(() => unavailable.add("old.example")),
+      () => Effect.sync(() => unavailable.delete("old.example")),
+    );
+    const called = yield* Effect.exit(tested.callTool("library.query_oldBooks", {}, { as: "u1" }));
+    expect(JSON.stringify(called)).toContain(
+      'Calling library.query_oldBooks on the GraphQL endpoint under \\"library\\" failed (unavailable)',
+    );
+  }).pipe(Effect.scoped),
 );

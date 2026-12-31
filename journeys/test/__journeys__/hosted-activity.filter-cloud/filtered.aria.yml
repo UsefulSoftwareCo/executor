@@ -38,7 +38,7 @@
   - 'button "Remove filter App: Greeter"': "App: Greeter"
   - list "Tool calls":
     - listitem:
-      - button "hello Greeter lab None Succeeded <time> <duration>":
-        - text: hello Greeter lab None Succeeded
+      - button "hello Greeter <person> lab None Succeeded <time> <duration>":
+        - text: hello Greeter <person> lab None Succeeded
         - time: <time>
         - text: <duration>

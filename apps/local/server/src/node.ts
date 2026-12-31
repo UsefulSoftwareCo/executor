@@ -155,6 +155,8 @@ export type LocalListener = Effect.Success<ReturnType<typeof listenLocal>>;
 
 export { lockDataDirectory };
 export { localConfiguration } from "./implementation/bootstrap.ts";
+export { makeLocalAuth } from "./implementation/auth.ts";
+export { makeLocalMcpOAuth } from "./implementation/mcp-oauth.ts";
 
 export const composeLocalServer = (
   listener: LocalListener,
@@ -171,7 +173,7 @@ export const composeLocalServer = (
     >();
     const dataAccepted = yield* Deferred.make<void>();
     yield* Deferred.await(dataAccepted).pipe(
-      Effect.andThen(makeLocalAuth(globalThis.crypto, config.directory)),
+      Effect.andThen(makeLocalAuth(globalThis.crypto, config.directory, config.encryptionKey)),
       startupPhase("authentication"),
       Deferred.into(authentication),
       Effect.forkScoped,
@@ -210,10 +212,18 @@ export const reportStartupFailure = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
             ...(error.database === undefined ? {} : { "startup.database": error.database }),
             ...(error.step === undefined ? {} : { "startup.step": error.step }),
             ...(error.buildFailure === undefined ? {} : { "startup.detail": error.buildFailure }),
+            ...(error.helper === undefined
+              ? {}
+              : {
+                  "startup.helper_exit_code": error.helper.exitCode,
+                  "startup.helper_signal": error.helper.signal,
+                  "startup.helper_output": error.helper.output.join("\n"),
+                }),
             "error.type": "StartupFailed",
             ...(error.code === undefined ? {} : { "error.code": error.code }),
           }
-        : Schema.is(LocalConfigurationError)(error) && error.reason === "older-data"
+        : Schema.is(LocalConfigurationError)(error) &&
+            (error.reason === "older-data" || error.reason === "newer-data")
           ? {
               "startup.stage": "storage",
               "startup.reason": error.reason,

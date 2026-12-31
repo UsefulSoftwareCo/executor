@@ -141,6 +141,7 @@ const RequestBackend = Context.Reference<McpBackend<RequestError>>("hosted/McpRe
     listSkills: unavailable,
     bundleSkills: unavailable,
     readSkill: unavailable,
+    openSkill: unavailable,
     listApps: unavailable,
     listAccounts: unavailable,
     listTools: unavailable,
@@ -210,6 +211,7 @@ const requestBackend = (appsHost: boolean): McpBackend<RequestError> => ({
   listSkills: (input, options) => gated((backend) => backend.listSkills(input, options)),
   bundleSkills: (input, options) => gated((backend) => backend.bundleSkills(input, options)),
   readSkill: (input) => gated((backend) => backend.readSkill(input)),
+  openSkill: (input, choose) => gated((backend) => backend.openSkill(input, choose)),
   authorizeElicitation: (input) =>
     Effect.flatMap(RequestBackend, (backend) => backend.authorizeElicitation(input)),
   listApps: (input) => gated((backend) => backend.listApps(input)),
@@ -712,6 +714,8 @@ export const dispatchHostedMcp = <E, R>(
               ),
             ),
       readSkill: (input) => current.pipe(Effect.flatMap((fresh) => fresh.readSkill(input))),
+      openSkill: (input, choose) =>
+        current.pipe(Effect.flatMap((fresh) => fresh.openSkill(input, choose))),
 
       authorizeElicitation: (input) =>
         current.pipe(

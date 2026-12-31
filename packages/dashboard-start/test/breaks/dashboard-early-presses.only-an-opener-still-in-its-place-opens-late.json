@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Every button is held, so one that acts by itself, such as Delete, acts seconds after it was pressed on a page that was still loading."
+}

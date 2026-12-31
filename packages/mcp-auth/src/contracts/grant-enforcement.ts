@@ -155,7 +155,7 @@ const refusalPresentation = (refusal: GrantRefusal): ErrorPresentation =>
         description: `This credential’s grant needs its tool calls approved in the browser, but its approval mode is ${mode}, which cannot ask for that approval.`,
         recovery: {
           action: "Connect again and choose browser approval when signing in, then retry.",
-          instructions: `The grant was narrowed to selected tools with browser approval while its approval mode was another one, which Executor no longer allows. The approval mode is chosen when signing in and kept by the grant. Connect again, choose browser approval and the tools, and verify that tools are listed. ${notBypassed}`,
+          instructions: `The grant, or the connection it was issued through, only allows browser approval, and its approval mode is another one. The approval mode is chosen when signing in and kept by the grant. Connect again, choose browser approval, and verify that tools are listed. ${notBypassed}`,
         },
       }),
       app: ({ app }) => ({

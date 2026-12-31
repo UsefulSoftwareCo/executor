@@ -1,9 +1,11 @@
 import { expect } from "@effect/vitest";
 import { property, tests } from "@executor-js/lab";
-import { Effect } from "effect";
+import { Effect, Fiber } from "effect";
 import {
   busyObject,
   callbackAnswer,
+  cloudWebhooks,
+  deliveryUrl,
   fullQueue,
   limits,
   refusalThroughRunner,
@@ -100,5 +102,105 @@ tests(declarations, {
       expect(refused.body).toContain("did not receive this one");
       expect(yield* callbackAnswer(true)).toEqual({ status: 503, body: "" });
     }),
+  ),
+  "a-late-delivery-runs-once-more": property({}, () =>
+    Effect.gen(function* () {
+      for (const outcome of ["answered", "refused", "unclear"] as const) {
+        const cloud = yield* cloudWebhooks(({ last }) => (last ? outcome : "refused"));
+        const sending = yield* cloud.deliver({ body: '{"n":1}' });
+        yield* cloud.advance(limits.longestWaitMs);
+        const answer = yield* Fiber.join(sending);
+        expect(answer.status).toBe(504);
+        expect(answer.body).toContain("may have handled it already");
+        expect(cloud.received.map(({ last }) => last)).toEqual([false, false]);
+        yield* cloud.advance("2 minutes");
+        const [first, second, third, ...more] = cloud.received;
+        expect(more).toEqual([]);
+        expect(third).toMatchObject({ last: true, body: first?.body, headers: first?.headers });
+        const waited = (third?.at ?? 0) - (second?.at ?? 0);
+        expect(waited).toBeGreaterThanOrEqual(limits.shortestLateWaitMs);
+        expect(waited).toBeLessThanOrEqual(limits.longestLateWaitMs);
+        expect(cloud.repeated).toEqual([deliveryUrl]);
+        expect(cloud.recorded).toEqual([
+          "refused",
+          { answered: "late-answered", refused: "late-refused", unclear: "late-failed" }[outcome],
+        ]);
+        expect(cloud.lost).toEqual([]);
+      }
+
+      const lost = yield* cloudWebhooks(() => "refused", limits, "loses");
+      const sending = yield* lost.deliver();
+      yield* lost.advance("2 minutes");
+      expect((yield* Fiber.join(sending)).status).toBe(504);
+      expect(lost.lost).toEqual(["late-failed"]);
+    }).pipe(Effect.scoped),
+  ),
+  "only-a-clear-github-refusal-is-tried-late": property({}, () =>
+    Effect.gen(function* () {
+      const answerTo = (
+        cloud: Effect.Success<ReturnType<typeof cloudWebhooks>>,
+        options?: Parameters<typeof cloud.deliver>[0],
+      ) =>
+        Effect.gen(function* () {
+          const sending = yield* cloud.deliver(options);
+          yield* cloud.advance("2 minutes");
+          return (yield* Fiber.join(sending)).status;
+        });
+      const unclear = yield* cloudWebhooks(() => "unclear");
+      expect(yield* answerTo(unclear)).toBe(503);
+      expect(unclear.received).toHaveLength(1);
+
+      let tries = 0;
+      const later = yield* cloudWebhooks(() => ((tries += 1) === 1 ? "refused" : "unclear"));
+      expect(yield* answerTo(later)).toBe(503);
+      expect(later.received).toHaveLength(2);
+
+      const marked = yield* cloudWebhooks(() => "refused");
+      expect(yield* answerTo(marked, { headers: { "x-executor-late-delivery": "1" } })).toBe(503);
+      expect(marked.received).toHaveLength(1);
+      expect(marked.received[0]?.headers).not.toHaveProperty("x-executor-late-delivery");
+
+      const other = yield* cloudWebhooks(() => "refused");
+      expect(yield* answerTo(other, { sender: "Go-http-client/1.1" })).toBe(503);
+      expect(other.repeated).toEqual([]);
+    }).pipe(Effect.scoped),
+  ),
+  "late-deliveries-stay-bounded": property({}, () =>
+    Effect.gen(function* () {
+      const small = {
+        ...limits,
+        maxLate: 5,
+        maxLateChars: 10_000,
+        shortestLateWaitMs: 2 * limits.longestWaitMs,
+        longestLateWaitMs: 2 * limits.longestWaitMs + 1,
+      };
+      const cloud = yield* cloudWebhooks(({ last }) => (last ? "answered" : "refused"), small);
+      const burst = (size: number) =>
+        Effect.gen(function* () {
+          const sending = yield* Effect.forEach(Array.from({ length: 20 }), () =>
+            cloud.deliver({ body: "x".repeat(size) }),
+          );
+          yield* cloud.advance(limits.longestWaitMs);
+          const answers = yield* Effect.forEach(sending, Fiber.join);
+          return answers.filter(({ status }) => status === 504).length;
+        });
+      expect(yield* burst(1_000)).toBe(5);
+      expect(yield* burst(1_000)).toBe(0);
+      yield* cloud.advance("1 minute");
+      expect(yield* burst(4_000)).toBe(2);
+      yield* cloud.advance("1 minute");
+      expect(cloud.recorded.filter((outcome) => outcome === "late-answered")).toHaveLength(
+        cloud.repeated.length,
+      );
+
+      const full = { ...limits, maxWaiting: 1 };
+      const stuck = yield* cloudWebhooks(() => "refused", full, "refuses");
+      for (const _ of [1, 2]) {
+        const sending = yield* stuck.deliver();
+        yield* stuck.advance(limits.longestWaitMs);
+        expect((yield* Fiber.join(sending)).status).toBe(500);
+      }
+      expect(stuck.received).toHaveLength(4);
+    }).pipe(Effect.scoped),
   ),
 });

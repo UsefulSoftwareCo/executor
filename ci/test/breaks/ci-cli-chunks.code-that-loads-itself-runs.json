@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Bun turns a chunk's import() of itself into a call of a wrapper that it never writes, so the command fails with a ReferenceError."
+}

@@ -27,7 +27,11 @@ import {
   signInCloudByEmail,
   signInCloudInvitee,
   signInSelfHost,
+  signInSelfHostAgain,
   startSelfHost,
+  olderDataArchive,
+  olderDataFacts,
+  unpackOlderData,
   JourneyResult,
   JourneyStepFailed,
   hostNetworkChanged,
@@ -51,6 +55,9 @@ import {
   openCli,
   evidenceSubdirectory,
   startLocal,
+  standInOp,
+  standInOpState,
+  type StandInOp,
 } from "@executor-js/lab";
 import {
   Cause,
@@ -63,7 +70,7 @@ import {
   Path,
   Redacted,
   Schema,
-  type Scope,
+  Scope,
 } from "effect";
 import { randomBytes } from "node:crypto";
 import { HttpClient, HttpClientRequest } from "effect/http";
@@ -111,6 +118,7 @@ export interface HostedInvitation {
 }
 
 export interface HostedPerson extends HostedVisitor {
+  readonly restart: Effect.Effect<void, unknown>;
   readonly otherOrganization: Effect.Effect<OtherOrganization, unknown>;
   readonly npmRegistry: string | undefined;
   readonly inviteeEmail: string;
@@ -218,6 +226,7 @@ export interface JourneyContext<J extends Journey> {
       ? McpDriver
       : undefined;
   readonly catalog: J extends { readonly catalog: string } ? CatalogFeedStandIn : undefined;
+  readonly onePassword: J extends { readonly onePassword: string } ? StandInOp : undefined;
   readonly provider: J extends { readonly provider: string } ? StandIn : undefined;
   readonly client: J extends { readonly client: string } ? OAuthAgent : undefined;
   readonly deliveries: J extends { readonly provider: string } ? StandInDeliveries : undefined;
@@ -288,6 +297,10 @@ const run = <J extends Journey>(
       const standIns: Array<Effect.Effect<ReadonlyArray<StandInExchange>>> = [];
       const catalog = declaration.catalog === "stand-in" ? yield* startCatalogFeed : undefined;
       if (catalog !== undefined) standIns.push(catalog.exchanges);
+      const onePassword =
+        declaration.onePassword === "stand-in"
+          ? yield* standInOp(standInOpState({ key: "good-token", other: "another-password" }))
+          : undefined;
       const strict = declaration.providerTokens === "issued-only";
       const providerHere =
         declaration.provider === undefined || declaration.instance === "self-host"
@@ -309,14 +322,25 @@ const run = <J extends Journey>(
           );
         }).pipe(Effect.ignore),
       );
+      const olderData =
+        declaration.olderData !== undefined &&
+        (declaration.instance === "local" || declaration.instance === "self-host")
+          ? olderDataArchive(declaration.instance, declaration.olderData)
+          : undefined;
+      const localData = path.join(directory, "instance", "data");
+      if (declaration.instance === "local" && olderData !== undefined) {
+        yield* fs.makeDirectory(localData, { recursive: true, mode: 0o700 });
+        yield* unpackOlderData(olderData, localData);
+      }
       const local =
         declaration.instance === "local"
           ? yield* startLocal({
               checkout: config.product,
-              dataDirectory: path.join(directory, "instance", "data"),
+              dataDirectory: localData,
               logFile: path.join(directory, "instance", "server.log"),
               environment: {
                 ...(catalog === undefined ? {} : { EXECUTOR_CATALOG_URL: catalog.url }),
+                ...(onePassword === undefined ? {} : { EXECUTOR_OP_PATH: onePassword.path }),
                 ...(declaration.limits === undefined
                   ? {}
                   : {
@@ -358,11 +382,14 @@ const run = <J extends Journey>(
                       return { packed: packed.directory, evidence: registryEvidence };
                     })
                   : undefined;
-              const recorder = yield* httpRecorder({ recordBodies: recordedBodies });
+              const older = olderData === undefined ? undefined : yield* olderDataFacts(olderData);
+              const recorder = yield* httpRecorder({
+                recordBodies: recordedBodies,
+                ...(older === undefined ? {} : { port: Number(new URL(older.url).port) }),
+              });
               const providerService = declaration.provider;
-              const instance = yield* startSelfHost({
+              const settings = {
                 image,
-                logFile: path.join(directory, "instance", "server.log"),
                 environment: { BETTER_AUTH_URL: recorder.url, EXECUTOR_DISABLE_ANALYTICS: "1" },
                 ...(npmRegistry === undefined ? {} : { npmRegistry }),
                 besides:
@@ -382,7 +409,13 @@ const run = <J extends Journey>(
                             ),
                           ),
                       ],
+              } satisfies Omit<Parameters<typeof startSelfHost>[0], "logFile">;
+              const instance = yield* startSelfHost({
+                ...settings,
+                logFile: path.join(directory, "instance", "server.log"),
+                ...(olderData === undefined ? {} : { olderData }),
               });
+              const scope = yield* Effect.scope;
               const guard = currentSession()?.egress;
               for (const started of besideProvider) {
                 const origin = new URL(started.origin);
@@ -410,17 +443,24 @@ const run = <J extends Journey>(
                   `${instance.container}\n`,
                 )
                 .pipe(Effect.ignore);
-              const email = "person@example.com";
+              const email = older?.email ?? "person@example.com";
               const inviteeEmail = "member@example.com";
-              const password = Redacted.make(randomBytes(12).toString("hex"));
-              const session = signedIn
-                ? yield* signInSelfHost({
-                    baseUrl: recorder.url,
-                    email,
-                    password,
-                    organization: "Lab",
-                  })
-                : undefined;
+              const password = Redacted.make(older?.password ?? randomBytes(12).toString("hex"));
+              const session = !signedIn
+                ? undefined
+                : older === undefined
+                  ? yield* signInSelfHost({
+                      baseUrl: recorder.url,
+                      email,
+                      password,
+                      organization: "Lab",
+                    })
+                  : yield* signInSelfHostAgain({
+                      baseUrl: recorder.url,
+                      email,
+                      password,
+                      apiKey: Redacted.make(older.apiKey),
+                    });
               if (session !== undefined) {
                 masking({ [session.organization.id]: "<organization>" });
                 yield* recorder.setupDone;
@@ -460,6 +500,15 @@ const run = <J extends Journey>(
                     : hostedHost({ product: "self-host", baseUrl: recorder.url, session }),
                 nextMail: noMail,
                 exchanges,
+                restart: Effect.gen(function* () {
+                  yield* instance.halt;
+                  const again = yield* startSelfHost({
+                    ...settings,
+                    logFile: path.join(directory, "instance", "server-restarted.log"),
+                    template: instance.volume,
+                  });
+                  yield* recorder.target(again.url);
+                }).pipe(Scope.provide(scope), Effect.provide(NodeServices.layer)),
                 otherOrganization: Effect.die(
                   new Error(
                     "self-host has one organization: first-run setup creates it and the server refuses to create another (allowUserToCreateOrganization: false)",
@@ -615,6 +664,7 @@ const run = <J extends Journey>(
                       : hostedHost({ product: "cloud", baseUrl: cloud.url, session }),
                   nextMail,
                   exchanges: Effect.succeed([]),
+                  restart: Effect.die(new Error("every Cloud journey in a run shares one Cloud")),
                   otherOrganization,
                   inviteeEmail,
                   unique,
@@ -890,6 +940,7 @@ const run = <J extends Journey>(
         web,
         mcp,
         catalog,
+        onePassword,
         provider,
         client,
         deliveries,

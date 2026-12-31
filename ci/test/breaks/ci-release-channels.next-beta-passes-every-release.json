@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the 2.0.0 npm holds by mistake counted as a release, the next beta would jump to 2.1.0 today, before any stable release."
+}

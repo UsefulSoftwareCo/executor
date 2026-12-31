@@ -25,4 +25,4 @@ bun run test
 
 ## Public export
 
-Public `UsefulSoftwareCo/executor` branch `v2` is exported from `main` via `scripts/export-public.sh` (`scripts/export-public.exclude` keeps `notes/` private). Port external `v2` PRs with `Public-PR: UsefulSoftwareCo/executor#<number> <sha>`.
+Public `UsefulSoftwareCo/executor` branch `v2` is exported from `main` via `scripts/export-public.sh` (`scripts/export-public.exclude` keeps `notes/` private). Port external `v2` PRs with `Public-PR: UsefulSoftwareCo/executor#<number> <full head sha>` and `Co-authored-by: <name> <<id>+<handle>@users.noreply.github.com>`, and leave the public PR open: the export then merges it, so its author is credited. Read the head again right before the merge; if the PR moved, record the new head only once its new commits are covered.

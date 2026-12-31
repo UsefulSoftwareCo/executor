@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If an outage or rate limit between refusals keeps the run going, refusals that do not span an unbroken day pause the account."
+}

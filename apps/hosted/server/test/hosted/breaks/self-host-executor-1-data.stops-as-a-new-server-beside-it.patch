@@ -9,5 +9,5 @@ index c764a9fb23..6367f3f2bd 100644
 -	executor1Directory = "/data"
 +	executor1Directory = "/app/executor-1"
  	executor1Port      = "4788"
- 	executor1Image     = "ghcr.io/usefulsoftwareco/executor-selfhost:1.6.13"
+ 	executor1Image     = "ghcr.io/usefulsoftwareco/executor-selfhost:1.6.14"
  	executor1Guide     = "https://executor.sh/docs/run/self-host/storage-and-updates#data-from-executor-1"

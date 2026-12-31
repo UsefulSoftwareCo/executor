@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A check that takes more steps than the limit goes on and answers instead of ending with an error."
+}

@@ -6,7 +6,7 @@ index a164d7224d..7f604ef372 100644
  {
    "name": "apps",
 -  "version": "2.0.0-next.4",
-+  "version": "2.0.0-next.5",
++  "version": "3.0.0-next.0",
    "private": true,
    "type": "module",
    "exports": {

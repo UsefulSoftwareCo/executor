@@ -1,0 +1,13 @@
+diff --git a/ci/src/implementation/cli-chunks.ts b/ci/src/implementation/cli-chunks.ts
+index fc815110fe..898c4bce78 100644
+--- a/ci/src/implementation/cli-chunks.ts
++++ b/ci/src/implementation/cli-chunks.ts
+@@ -72,7 +72,7 @@ export const chunkProblems = (
+       ...imports.flatMap(({ path }) => {
+         const name = nameOf(path);
+         if (name === own) return [`${own} imports itself`];
+-        return chunks.has(name) && chunk.code.includes(`"${name}"`)
++        return chunks.has(name)
+           ? []
+           : [`${own} does not reach ${name}`];
+       }),

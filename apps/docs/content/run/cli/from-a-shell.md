@@ -5,11 +5,11 @@ description: "Sign in to Local, Self-host, or Cloud Executor, call app tools and
 
 The `executor` CLI lets you call app tools, run JavaScript programs over your apps, read app skills, and bridge any Executor MCP endpoint over stdio from a shell (**Local**, **Self-host**, and **Cloud**).
 
-In CLI `2.0.0-beta.79`, sign in to **Cloud** or **Self-host** with `executor login` for tool commands and `executor mcp`, and with `executor apps login` for `executor apps` commands. Tool and app-management commands can use the **Local** background Executor when no target host is selected.
+Sign in to **Cloud** or **Self-host** with `executor login`. Tool commands, `executor mcp` and `executor apps` all use this sign-in. Tool and app-management commands can use the **Local** background Executor when no target host is selected.
 
-**Prerequisites:** Executor `2.0.0-beta.79` installed ([Command line](/docs/run/cli)). For **Self-host** or **Cloud**, you need an account in the target organization and browser access to approve the sign-in code.
+**Prerequisites:** the Executor CLI installed ([Command line](/docs/run/cli)). For **Self-host** or **Cloud**, you need an account in the target organization and browser access to approve the sign-in code.
 
-**You'll know it worked when** `executor search --namespace executor --limit 5` prints a JSON object containing `"items"` and `"namespaces"` (for **Self-host** or **Cloud**, verify tool sign-in with `executor whoami` and app-command sign-in with `executor apps list`).
+**You'll know it worked when** `executor search --namespace executor --limit 5` prints a JSON object containing `"items"` and `"namespaces"` (for **Self-host** or **Cloud**, check your sign-in with `executor whoami`).
 
 ## Sign in and choose a host
 
@@ -27,11 +27,11 @@ You'll know it worked when the command prints JSON listing tools under `tools.ex
 
 ### Cloud and Self-host
 
-In `2.0.0-beta.79`, tool commands and app management commands use separate browser device sign-ins. Both `executor login` and `executor apps login` honor `EXECUTOR_HOST` before defaulting to Cloud (`https://api.executor.sh`), so pass `--host` explicitly when switching targets.
+`executor login` honors `EXECUTOR_HOST` before defaulting to Cloud (`https://api.executor.sh`), so pass `--host` explicitly when switching targets.
 
 Pick one target (`https://api.executor.sh` for **Cloud**, or replace `https://executor.example.com` with your **Self-host** origin):
 
-- **Tool commands (`search`, `describe`, `call`, `execute`, `resume`, `skills`) and `executor mcp`:**
+- **Sign in:**
 
   ```bash
   HOST="https://api.executor.sh" # or your Self-host origin, e.g. https://executor.example.com
@@ -39,21 +39,9 @@ Pick one target (`https://api.executor.sh` for **Cloud**, or replace `https://ex
   executor whoami --host "$HOST"
   ```
 
-  `executor login` prints a URL and a short code. Open the URL in a browser where you are signed in, verify **Code**, select **Organization** if prompted, choose **All apps** or a named connection under **Access**, choose how approvals should be handled when offered, and click **Connect**.
+  `executor login` prints a URL and a short code. Open the URL in a browser where you are signed in, verify **Code**, select **Organization** if prompted, choose **All apps** or a named connection under **Access** (creating, changing and deploying apps needs **All apps**), choose how approvals should be handled when offered, and click **Connect**.
 
-  You'll know tool sign-in worked when `executor whoami --host "$HOST"` exits `0` and prints JSON showing your host, organization, grant scope, approval mode, and whether app commands are signed in.
-
-- **App management commands (`executor apps list`, `create`, `deploy`, `publish`, `install`, etc.):**
-
-  ```bash
-  HOST="https://api.executor.sh" # or your Self-host origin, e.g. https://executor.example.com
-  executor apps login --host "$HOST"
-  executor apps list --host "$HOST"
-  ```
-
-  `executor apps login` opens the separate app-management consent screen: verify **Code**, select **Organization** if prompted, and click **Connect** (it does not show the MCP app-scope or approval choices).
-
-  You'll know app sign-in worked when `executor apps list --host "$HOST"` exits `0` and prints your app list. (`executor whoami` requires the tools sign-in from `executor login` and fails after app-only sign-in.)
+  You'll know it worked when `executor whoami --host "$HOST"` exits `0` and prints JSON showing your host, organization, what the sign-in reaches, and how approvals are answered.
 
 - **Sign out:**
 
@@ -61,7 +49,7 @@ Pick one target (`https://api.executor.sh` for **Cloud**, or replace `https://ex
   executor logout --host "$HOST"
   ```
 
-  `executor logout` removes **both** saved local CLI sign-ins (tools and app commands) for that host and clears the remembered default host only if it matches that target. Server-side personal access tokens stay active until revoked or expired.
+  `executor logout` removes the selected profile's sign-in for that host. After the last profile is gone, it also forgets that host as the default. Server-side personal access tokens stay active until revoked or expired.
 
 ### Keep work and personal profiles on one host
 
@@ -90,13 +78,13 @@ Tool and app-management operations select a host in this order:
 3. The remembered host from CLI sign-in
 4. Local, using the background server by default
 
-`executor whoami` and `executor logout` require a target from the first three options. Both login commands use the host flag or `EXECUTOR_HOST`, then default to Cloud.
+`executor whoami` and `executor logout` require a target from the first three options. `executor login` uses the host flag or `EXECUTOR_HOST`, then defaults to Cloud.
 
-The CLI tries your operating system's credential store first: tool sign-ins use service `Executor Tools`, app sign-ins use `Executor Registry`, and host mappings use `Executor Registry Git`. On Linux that store is a Secret Service such as GNOME Keyring or KWallet. If there is no OS credential store, or writing to it fails, the CLI saves the session under `~/.local/state/executor/auth` instead. When both hold a session, the CLI uses the one saved last. New session files request POSIX mode `0600` and the fallback directory requests `0700`. Earlier CLI releases could keep a Linux sign-in in the kernel keyring; this CLI does not read it, so run `executor login` once after upgrading.
+The CLI tries your operating system's credential store first: sign-ins use service `Executor Tools`, and host mappings use `Executor Registry Git`. On Linux that store is a Secret Service such as GNOME Keyring or KWallet. If there is no OS credential store, or writing to it fails, the CLI saves the session under `~/.local/state/executor/auth` instead. When both hold a session, the CLI uses the one saved last. New session files request POSIX mode `0600` and the fallback directory requests `0700`. Earlier CLI releases could keep a Linux sign-in in the kernel keyring; this CLI does not read it, so run `executor login` once after upgrading.
 
 The CLI renews a saved session when it uses it within 60 seconds of expiry. If the host refuses the renewal, the command says to run `executor login`. If the host can't be reached or fails, the command reports the host's failure and keeps the sign-in, so a later command can renew it.
 
-Tool and app commands resolve their hosted credentials separately. To run hosted app commands with a personal access token, set `EXECUTOR_ACCESS_TOKEN` and pass `--organization`. In CI, set `EXECUTOR_HOST` or pass `--host` to select the server explicitly. See [Deploy from CI](/docs/api-keys#deploy-from-ci).
+To run hosted app commands with a personal access token, set `EXECUTOR_ACCESS_TOKEN` and pass `--organization`. In CI, set `EXECUTOR_HOST` or pass `--host` to select the server explicitly. See [Deploy from CI](/docs/api-keys#deploy-from-ci).
 
 ## Call tools and skills from a shell
 
@@ -180,8 +168,7 @@ Step 7 prints a JSON object with `"file": "SKILL.md"` and its `"content"`.
 
 ## Limits
 
-- In `2.0.0-beta.79`, `executor login` does not authenticate `executor apps` commands — run `executor apps login` separately for app management commands. There is no `executor apps logout` or `executor apps whoami`; use top-level `executor logout` and `executor whoami`.
-- `executor whoami` fails with `NotSignedIn` when targeting the local background server without a named or signed-in remote host, or when only `executor apps login` has been completed.
+- `executor whoami` fails with `NotSignedIn` when targeting the local background server without a named or signed-in remote host.
 - `executor describe` accepts at most 20 tool paths per call.
 - `executor skills --name` requires `--app`, and `--file` requires `--name`.
 

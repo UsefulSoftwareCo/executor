@@ -5,12 +5,22 @@ import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { SqlClient } from "effect/sql";
 import { pgliteLayer } from "fumadb-effect/pglite";
 import { httpsOnlyUrlPolicy } from "@executor-js/utils/url-policy";
-import { BuildId } from "../src/contracts/shared.ts";
+import { AccountId, AppId, BuildId, CredentialsError } from "../src/contracts/shared.ts";
+import {
+  CredentialReferenceHost,
+  type CredentialSource,
+  type CredentialSources,
+} from "../src/contracts/credential-references.ts";
+import { Provider } from "../src/contracts/provider.ts";
 import { BuiltApp } from "../src/contracts/runtime.ts";
 import { CurrentActor, createExecutor, makeExecutorStorage, runtimeAdapter } from "../src/core.ts";
 import type { Executor } from "../src/contracts/executor.ts";
 import { appRuntime } from "../src/implementation/app-runtime.ts";
 import { aesGcmCredentials } from "../src/implementation/credentials.ts";
+import { StoredAccount } from "../src/contracts/storage.ts";
+import { database } from "../src/implementation/database.ts";
+import { hostCrypto } from "../src/implementation/host-crypto.ts";
+import { makeOAuth } from "../src/implementation/oauth.ts";
 import { registeredClientKey } from "../src/implementation/stored-oauth-client-credentials.ts";
 import { memoryBlobStore } from "../src/implementation/memory-blobs.ts";
 import { markdownRefusals } from "../src/markdown.ts";
@@ -25,6 +35,7 @@ export const scopesSupported = ["read", "write"] as const;
 const secret = "0".repeat(64);
 const method = "oauth";
 const requirement = "service";
+const keptElsewhere = "key";
 
 export interface Advertised {
   readonly authMethods: ReadonlyArray<string>;
@@ -32,7 +43,18 @@ export interface Advertised {
   readonly registers: boolean;
 }
 
+export type RenewalAnswer =
+  | "accepted"
+  | "client rejected"
+  | "address missing"
+  | "address removed"
+  | "unavailable"
+  | "rate limited"
+  | "unreadable";
+
 const standInServer = () => {
+  let renewal: RenewalAnswer = "accepted";
+  let lifetime = 3600;
   let advertised: Advertised = {
     authMethods: ["client_secret_post", "client_secret_basic"],
     scopes: scopesSupported,
@@ -95,8 +117,19 @@ const standInServer = () => {
       const form = new URLSearchParams(await request.text());
       const grant = form.get("grant_type") ?? "";
       tokenRequests.push({ grant, redirect: form.get("redirect_uri") });
-      if (grant === "refresh_token")
-        return json({ access_token: `access-${issued}`, token_type: "Bearer", expires_in: 3600 });
+      if (grant === "refresh_token") {
+        if (renewal === "client rejected") return json({ error: "invalid_client" }, 401);
+        if (renewal === "address missing") return new Response("Not found", { status: 404 });
+        if (renewal === "address removed") return new Response("Gone", { status: 410 });
+        if (renewal === "unavailable") return new Response("Unavailable", { status: 503 });
+        if (renewal === "rate limited") return new Response("Slow down", { status: 429 });
+        if (renewal === "unreadable") return new Response("Bad request", { status: 400 });
+        return json({
+          access_token: `renewed-${tokenRequests.length}`,
+          token_type: "Bearer",
+          expires_in: lifetime,
+        });
+      }
       const code = codes.get(form.get("code") ?? "");
       if (code === undefined || code.redirect !== form.get("redirect_uri"))
         return json({ error: "invalid_grant" }, 400);
@@ -105,7 +138,7 @@ const standInServer = () => {
         access_token: `access-${code.client}`,
         token_type: "Bearer",
         refresh_token: `refresh-${code.client}`,
-        expires_in: 3600,
+        expires_in: lifetime,
       });
     }
     return new Response(null, { status: 404 });
@@ -136,6 +169,13 @@ const standInServer = () => {
     advertise: (change: Partial<Advertised>) => {
       advertised = { ...advertised, ...change };
     },
+    answerRenewals: (answer: RenewalAnswer) => {
+      renewal = answer;
+    },
+    tokensLast: (seconds: number) => {
+      lifetime = seconds;
+    },
+    forgetClient: (client: string) => clients.delete(client),
     addClient: (client: string, redirects: ReadonlyArray<string>) => clients.set(client, redirects),
     registered: (client: string) => clients.get(client),
     registrations: () => clients.size,
@@ -164,6 +204,23 @@ const runtime = {
                       type: "object",
                       properties: { access_token: { type: "string" } },
                       required: ["access_token"],
+                    },
+                  },
+                },
+              },
+              cardinality: "one",
+            },
+            [keptElsewhere]: {
+              definition: {
+                name: "Key service",
+                auth: {
+                  [keptElsewhere]: {
+                    type: "secrets",
+                    label: "Key",
+                    fields: {
+                      type: "object",
+                      properties: { key: { type: "string" } },
+                      required: ["key"],
                     },
                   },
                 },
@@ -212,6 +269,11 @@ export interface OAuthCallbackHost {
     readonly owner: string;
     readonly account: string;
   }) => Effect.Effect<Record<string, unknown>, unknown>;
+  readonly run: (
+    account: string,
+    rejected?: boolean | Record<string, unknown>,
+  ) => Effect.Effect<Record<string, unknown>, unknown>;
+  readonly connectKeptElsewhere: (owner: string) => Effect.Effect<string, unknown>;
   readonly storedClients: (owner: string) => Effect.Effect<
     ReadonlyArray<{
       readonly id: string;
@@ -222,16 +284,53 @@ export interface OAuthCallbackHost {
   >;
 }
 
+export interface LockableStore extends CredentialSource {
+  key: string | undefined;
+  reads: number;
+}
+export const lockableStore = (key: string): LockableStore => {
+  const store: LockableStore = {
+    key,
+    reads: 0,
+    accepts: () => true,
+    read: () =>
+      Effect.suspend(() => {
+        store.reads += 1;
+        return store.key === undefined
+          ? Effect.fail(
+              new CredentialsError({
+                unavailable: {
+                  source: "Elsewhere",
+                  reason: "locked",
+                  problem: "The store is locked.",
+                  action: "Unlock it.",
+                },
+              }),
+            )
+          : Effect.succeed({ key: Redacted.make(store.key) });
+      }),
+  };
+  return store;
+};
+
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
 
 export const withOAuthCallbackHost = <A, E>(
   use: (host: OAuthCallbackHost) => Effect.Effect<A, E>,
+  store?: LockableStore,
 ): Effect.Effect<A, unknown> =>
   Effect.gen(function* () {
+    const credentialSources: CredentialSources = store === undefined ? {} : { elsewhere: store };
     const sql = yield* SqlClient.SqlClient;
     const storage = yield* makeExecutorStorage({ provider: "postgresql" });
     yield* storage.migrate;
     const server = standInServer();
+    const oauth = {
+      httpClient: server.http,
+      clientName: "Executor test",
+      urlPolicy: httpsOnlyUrlPolicy,
+      previousRedirectUris: [previousCallback],
+    };
     const executor = yield* createExecutor({
       database: storage,
       secret: Redacted.make(secret),
@@ -241,14 +340,11 @@ export const withOAuthCallbackHost = <A, E>(
       runtime: runtimeAdapter((yield* appRuntime(runtime as never)) as never),
       registry: memoryRegistry(),
       origin: "https://v2.executor.test",
-      oauth: {
-        httpClient: server.http,
-        clientName: "Executor test",
-        urlPolicy: httpsOnlyUrlPolicy,
-        previousRedirectUris: [previousCallback],
-      },
+      oauth,
+      credentialSources,
     } as never);
     const credentials = yield* aesGcmCredentials(Redacted.make(secret), globalThis.crypto);
+    const hosted = yield* hostCrypto;
     const apps = new Map<string, string>();
     const appOf = (owner: string) =>
       Effect.gen(function* () {
@@ -379,6 +475,61 @@ export const withOAuthCallbackHost = <A, E>(
             redirectUri: currentCallback,
             account,
           } as never)) as unknown as Record<string, unknown>;
+        }),
+      run: (id, rejected = false) =>
+        Effect.gen(function* () {
+          const db = database(storage);
+          const row = yield* db.findFirst("accounts", {
+            join: (b) => b.providerDefinition(),
+            where: (b) => b("id", "=", AccountId.make(id)),
+          });
+          if (row === null) return yield* Effect.die(new Error("The account is missing"));
+          const account = yield* Schema.decodeUnknownEffect(StoredAccount)(row);
+          const { definition } = yield* Schema.decodeUnknownEffect(Provider)(
+            row.providerDefinition,
+          );
+          const resolver = makeOAuth(
+            db,
+            credentials,
+            hosted,
+            oauth,
+            undefined,
+            undefined,
+            credentialSources,
+          );
+          const app = { id: AppId.make("app_one"), owner: account.owner };
+          if (rejected !== false)
+            return Redacted.value(
+              (yield* resolver.renewRejected(
+                { kind: "run", app },
+                account,
+                definition,
+                (rejected === true ? (yield* grant(id)).fields : rejected) as never,
+              )).fields,
+            );
+          const [resolved] = yield* resolver.resolveSelected(
+            { kind: "run", app },
+            [{ account, provider: definition, user: true, appUses: [] }],
+            Effect.succeed(undefined),
+          );
+          return { ...resolved?.(definition).fields };
+        }),
+      connectKeptElsewhere: (owner) =>
+        Effect.gen(function* () {
+          const connection = (yield* executor.accountConnections.create({
+            owner,
+            target: { app: yield* appOf(owner), requirement: keptElsewhere },
+          } as never)) as unknown as { readonly id: string };
+          const { id } = yield* executor[CredentialReferenceHost].submit({
+            connection: connection.id,
+            owner,
+            method: keptElsewhere,
+            fields: Redacted.make({}),
+            references: {
+              key: { source: "elsewhere", connection: "sign-in", reference: "item/key" },
+            },
+          } as never);
+          return id;
         }),
       storedClients: (owner) =>
         sql<{

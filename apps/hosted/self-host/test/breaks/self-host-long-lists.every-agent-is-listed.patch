@@ -1,0 +1,11 @@
+--- a/packages/mcp-auth/src/implementation/oauth.ts
++++ b/packages/mcp-auth/src/implementation/oauth.ts
+@@ -221,7 +221,7 @@ const grantBatch = 200;
+ const grantSessionPrefix = "executor-grant-session:v1:";
+ const grantSessionBatch = 100;
+ // external: Better Auth reads at most 100 rows when no limit is given.
+-const everyRow = 2_147_483_647;
++const everyRow = 100;
+ const GrantSessionRecords = Schema.Array(Schema.Struct({ identifier: Schema.String }));
+ const GrantSessionRecord = Schema.Struct({ value: GrantId });
+ const BoundGrant = Schema.Struct({ resource: Schema.NonEmptyString, revoked: Schema.Boolean });

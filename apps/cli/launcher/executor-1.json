@@ -1,13 +1,13 @@
 {
-  "version": "1.6.13",
+  "version": "1.6.14",
   "sha512": {
-    "darwin-arm64": "gU2nMt45ikwoyp+3JuDoZFFZjpc3m+khOJl4TK/tPsbWgqqA4jsOGbKE3Q8/FBT02TPVhOgu2cnna3h7aN445A==",
-    "darwin-x64": "2ZlZIhM0IXemLAqqk0ReqxB9PF3pOyd7T+3Wl9FXlq1Do+dZIWx3ZRPsZsQ7E/xu+bG4A5GlI0zg44m9aKrR0A==",
-    "linux-arm64": "qdcuznVeysZTTSseY56G4pLdiXP0bJbIkzD84cWBFxJ5GavPaF/AxdkI6Vgyud62/NwBHOIEwmBs6OkH9H4q2A==",
-    "linux-arm64-musl": "bf2J2m7F5oq9n/2yf9RnOU3t+YlyxpNTfLq/LaMQvEYsWS6ILJvDk7fj9iugz+4auY4yhO39sDuqM6k9vtixnQ==",
-    "linux-x64": "3CL35A06lJqIvAhndGOlS7xH7tX2Q/gf+7YjueqMME3jkh1YKnc9htPYsRpz6zNiiWy7C94HiN1geCgKQgWrXA==",
-    "linux-x64-musl": "uHLGml1T6PzWC7Uyp9543wrpy8lTp+bH1/FCEj+QyR1gcnMrFUl3UEs+JBKS6WbA3T/q4Y5zXspDFpnIHevkeg==",
-    "windows-arm64": "KuqNbufn5OQ0/Wl8zLnWhTxN5Naq0vuToaQazpFSgnftrmq6iplJinGHfMYA80uYkWJU8y1u4Rg2kGyxh3ejOA==",
-    "windows-x64": "TEQtgNxRFYtJyw3lP/nOceo+Stw38F+BHvHfN5wQhDDppPrKNdcFYeI644EI0sfBpb6nfXrn6uv1cRAQPMRJpA=="
+    "darwin-arm64": "6acFDGsAJ9qLIlzmfdHVDAiHpHmnvPuc7ceqw66MSvq16DcUYejFcAmvBGuaCo16VfVXjijBA8qOawerKKyPBg==",
+    "darwin-x64": "nCr0r8ae6A5Aq2lKc7oZA7oXz3zUkxs4TV2bHDIAN88dZswhxH598dyFjE8wgr/Hwt2pqjshKpzryFKm+EjB3g==",
+    "linux-arm64": "Jl5oETOLOTzm/NLUGIgCKMMtcgc5CQQBJWd1DQeayonToG22xufK8LzCVe5Xl6HOpCJ0swHRHOI0GON4epqonw==",
+    "linux-arm64-musl": "tDo3RWXnHYAQyC0+U8b1vtgBXsqleRlHI9gKNkVhCToGBUKdlUx1+sOsZhzhNIsr8UbqJ8jxUYE75BiIoywWJQ==",
+    "linux-x64": "t9dWBmLTWIyzU/eB+DDOEy5MHUavXMDlruR/uMcq66foaOPS3oAbROxG4o+gBSFmJM1QP2XAvuXQyhpshpNNNA==",
+    "linux-x64-musl": "VHx6iXePiPF5iCtxN0xdt6pXclgslrbR9FVnhjdpm0Et1gFtMrh8x2XlsE/338O+sM2XDsZHwZDKB+cjNggSWg==",
+    "windows-arm64": "EtodjCvd8tlH6rGz91ewLHLpVM9nBn/8h2+LN0fm90b7jugGOQueBWix20gQ1EoCxzLFlPiVrN0nKKUDjtl2+A==",
+    "windows-x64": "rO7g6yjyGc7cXRpfo+nYPdnIyUGMOoHnO2PJa4uKIgRuF3hc/1+hSwPd47mXS5WxRaTFWt2m+0tIzBMGXMDs8g=="
   }
 }

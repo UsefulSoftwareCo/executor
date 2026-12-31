@@ -148,10 +148,18 @@ export const checkJourneys = (
       problem("lower execute limits are settings of a Local instance");
     if (journey.catalog !== undefined && journey.instance !== "local")
       problem("a stand-in catalog feed is given to a Local instance");
+    if (journey.onePassword !== undefined && journey.instance !== "local")
+      problem("a stand-in 1Password command is given to a Local instance");
     if (journey.leavesOut !== undefined && !hosted)
       problem(
         "only a Cloud or self-host journey leaves out the managed items those products provision in the background",
       );
+    if (
+      journey.olderData !== undefined &&
+      journey.instance !== "local" &&
+      journey.instance !== "self-host"
+    )
+      problem("only a Local or self-host instance starts on the data folder of an older version");
     if (isApiSurface(journey.surface) && journey.instance !== apiInstance[journey.surface])
       problem(`a ${journey.surface} journey needs the ${apiInstance[journey.surface]} instance`);
     if (journey.providerTokens !== undefined && journey.provider === undefined)

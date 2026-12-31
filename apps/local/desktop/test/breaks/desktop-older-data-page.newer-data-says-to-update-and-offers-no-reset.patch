@@ -1,0 +1,13 @@
+diff --git a/apps/local/desktop/src/implementation/recovery.ts b/apps/local/desktop/src/implementation/recovery.ts
+index 9b73077c8c..ea73eb7d93 100644
+--- a/apps/local/desktop/src/implementation/recovery.ts
++++ b/apps/local/desktop/src/implementation/recovery.ts
+@@ -109,7 +109,7 @@ const page = (recovery: DesktopRecovery): Page => {
+             title: "Your data needs a newer Executor",
+             detail:
+               "A newer version last used this data, and this version can't open it. Your data has not been changed. Update Executor, then restart.",
+-            actions: ["restart", "logs", "quit"],
++            actions: ["restart", "logs", "reset", "quit"],
+           };
+       }
+   }

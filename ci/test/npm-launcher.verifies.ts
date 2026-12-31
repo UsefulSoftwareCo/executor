@@ -9,6 +9,11 @@ export default {
         "a stable launcher runs the version a flag, EXECUTOR_MAJOR, the saved choice or the setup on the computer names, in that order, passes every argument on and speaks only on stderr",
       invariant: "npm-launcher-follows-setup-and-choice",
     },
+    "detected-executor-2-asks-until-chosen": {
+      title:
+        "a stable launcher on a computer that has used both versions runs Executor 2, names both choices on stderr at every start and saves nothing, until --v1 or --v2 is given",
+      invariant: "npm-launcher-asks-until-chosen",
+    },
     "beta-ignores-executor-1": {
       title:
         "a beta launcher runs Executor 2 beside any Executor 1 setup and any saved choice, and records nothing",

@@ -6,7 +6,7 @@ description: "Deploy an app from the Source tab or CLI, inspect retained builds 
 Every time you deploy an app, Executor builds its source into an immutable **version**. When a deployment becomes active, new calls use that version. Saving source edits or pushing Git commits never deploys automatically—you deploy explicitly from the **Source** tab (**Deploy latest**) or with `executor apps deploy`, inspect retained builds on the **Versions** tab, and view commit history on **Source** (**History**) or via `executor apps history`.
 
 - **Available on:** Local, Self-host, and Cloud.
-- **Required permissions and prerequisites:** On Self-host and Cloud, only the **app creator** and **organization admins** (`owner` or `admin`) can read **Source** and **Versions**. Deploying or activating a version also requires an editable app and app edit access. On Local, you can view and deploy any editable app. For Local CLI commands, clear any configured or remembered hosted target first; for Cloud or Self-host, sign in first with `executor apps login --host "$EXECUTOR_ORIGIN"` (`https://api.executor.sh` for Cloud, or your Self-host origin) and pass `--host "$EXECUTOR_ORIGIN"` to each command. Set `APP_ID` to the `id` of the app you intend to deploy, and prepare a complete app directory (`index.ts` plus `package.json` pinning `executor apps framework`) before running `--files`.
+- **Required permissions and prerequisites:** On Self-host and Cloud, only the **app creator** and **organization admins** (`owner` or `admin`) can read **Source** and **Versions**. Deploying or activating a version also requires an editable app and app edit access. On Local, you can view and deploy any editable app. For Local CLI commands, clear any configured or remembered hosted target first; for Cloud or Self-host, sign in first with `executor login --host "$EXECUTOR_ORIGIN"` (`https://api.executor.sh` for Cloud, or your Self-host origin) and pass `--host "$EXECUTOR_ORIGIN"` to each command. Set `APP_ID` to the `id` of the app you intend to deploy, and prepare a complete app directory (`index.ts` plus `package.json` pinning `executor apps framework`) before running `--files`.
 - **Main CLI command (Local):**
 
 ```bash
@@ -49,7 +49,7 @@ executor apps history --app "$APP_ID" &&
 
 #### Cloud and Self-host
 
-Set `EXECUTOR_ORIGIN` to `https://api.executor.sh` for Cloud or to your Self-host origin. Run `executor apps login --host "$EXECUTOR_ORIGIN"`. Choose the intended organization and authorize **Executor API**. In `2.0.0-beta.79`, app commands use this sign-in separately from `executor login`.
+Set `EXECUTOR_ORIGIN` to `https://api.executor.sh` for Cloud or to your Self-host origin. Run `executor login --host "$EXECUTOR_ORIGIN"`. Choose the intended organization, and **All apps** under **Access**.
 
 Run `executor apps list --host "$EXECUTOR_ORIGIN"` to find an app you can use. If you manage the app without use access, open **Apps → Filters → Manage apps**, open the app, and copy its ID from the dashboard URL. Set `APP_ID` to that ID before deploying.
 

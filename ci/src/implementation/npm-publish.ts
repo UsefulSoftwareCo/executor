@@ -1,6 +1,7 @@
 import { Config, Console, Duration, Effect, Option, Schema, Stream } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import { hideSignIns } from "./hidden.ts";
 
 export class NpmPublishFailed extends Schema.TaggedError<NpmPublishFailed>()("NpmPublishFailed", {
   reason: Schema.String,
@@ -111,7 +112,9 @@ const runNpm = (publication: NpmPublication, env: Readonly<Record<string, string
         ],
         { concurrency: "unbounded" },
       );
-      const output = `${stdout}\n${stderr}`.trim();
+      const output = hideSignIns(`${stdout}\n${stderr}`.trim(), [
+        publication.env[publication.storedToken],
+      ]);
       yield* Console.log(output);
       return { published: Number(code) === 0, output };
     }),

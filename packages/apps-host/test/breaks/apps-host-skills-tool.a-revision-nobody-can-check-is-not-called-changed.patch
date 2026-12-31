@@ -1,0 +1,12 @@
+diff --git a/packages/mcp/src/implementation/skills.ts b/packages/mcp/src/implementation/skills.ts
+--- a/packages/mcp/src/implementation/skills.ts
++++ b/packages/mcp/src/implementation/skills.ts
+@@ -215,7 +215,7 @@
+     const changed = (current: string, unlisted: boolean | undefined) =>
+       revision === undefined || isSkillRevision(revision, current)
+         ? undefined
+-        : unlisted === true
++        : unlisted === undefined
+           ? new SkillAccessFailed({
+               reason: `Executor could not read all of the app's skills, so it cannot tell whether they are still those of the revision you gave. Retryable (unchanged call): yes. Next call: ${skillsCall(call)}, which reads without that check.`,
+             })

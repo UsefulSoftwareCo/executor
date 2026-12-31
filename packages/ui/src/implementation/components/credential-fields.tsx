@@ -1,4 +1,8 @@
-import type { AccountFormFields } from "../../contracts/credentials.ts";
+import type {
+  AccountFormFields,
+  CredentialStore,
+  StoredElsewhere,
+} from "../../contracts/credentials.ts";
 import { Input } from "@executor-js/ui/components/input";
 import { Button } from "./button.tsx";
 import { useId, useRef, type ClipboardEvent, type DragEvent } from "react";
@@ -136,7 +140,15 @@ export function CredentialFields({
   onChange,
   pending,
   hosts,
+  showAccess = true,
+  store,
+  elsewhere = {},
+  onElsewhere,
 }: {
+  readonly showAccess?: boolean;
+  readonly store?: CredentialStore | undefined;
+  readonly elsewhere?: StoredElsewhere | undefined;
+  readonly onElsewhere?: ((elsewhere: StoredElsewhere) => void) | undefined;
   readonly fields: AccountFormFields;
   readonly hosts?: readonly string[] | undefined;
   readonly values: Readonly<Record<string, string>>;
@@ -148,12 +160,54 @@ export function CredentialFields({
     <>
       {Object.entries(fields.properties).map(([name, field], index) => {
         const described = field.description ? `${help}-${index}` : undefined;
+        const secret =
+          field.type === "string" && field.enum === undefined && !fields.plain?.includes(name);
+        const offered = secret && store !== undefined && onElsewhere !== undefined;
+        const chosen = offered ? elsewhere[name] : undefined;
+        if (offered && chosen !== undefined)
+          return (
+            <div
+              className="flex flex-col gap-2.25 text-[13px]"
+              key={name}
+              role="group"
+              aria-label={fieldLabel(name, field)}
+            >
+              <span className="flex w-full items-center gap-1.5 font-medium">
+                <span className="min-w-0 wrap-anywhere">{fieldLabel(name, field)}</span>
+                {showAccess && (
+                  <FieldAccess
+                    hidden={hosts !== undefined && !fields.raw?.includes(name)}
+                    hosts={hosts}
+                  />
+                )}
+              </span>
+              <store.Picker
+                label={fieldLabel(name, field)}
+                chosen={chosen}
+                onChange={(pointer) => onElsewhere({ ...elsewhere, [name]: pointer })}
+                disabled={pending}
+              />
+              <Button
+                type="button"
+                variant="link"
+                size="xs"
+                className="h-auto self-start p-0 text-muted-foreground"
+                disabled={pending}
+                onClick={() => {
+                  const { [name]: _dropped, ...rest } = elsewhere;
+                  onElsewhere(rest);
+                }}
+              >
+                Paste it instead
+              </Button>
+            </div>
+          );
         return (
           <div className="flex flex-col gap-1.5" key={name}>
             <label className="field-label flex flex-col gap-2.25 text-[13px] font-medium [&_[data-slot='select-trigger']]:w-full">
               <span className="flex w-full items-center gap-1.5">
                 <span className="min-w-0 wrap-anywhere">{fieldLabel(name, field)}</span>
-                {field.type === "string" && !fields.plain?.includes(name) && (
+                {showAccess && field.type === "string" && !fields.plain?.includes(name) && (
                   <FieldAccess
                     hidden={hosts !== undefined && !fields.raw?.includes(name)}
                     hosts={hosts}
@@ -203,6 +257,21 @@ export function CredentialFields({
             </label>
             {field.description && described && (
               <SetupHelp id={described}>{field.description}</SetupHelp>
+            )}
+            {offered && (
+              <Button
+                type="button"
+                variant="link"
+                size="xs"
+                className="h-auto self-start p-0 text-muted-foreground"
+                disabled={pending}
+                onClick={() => {
+                  onChange({ ...values, [name]: "" });
+                  onElsewhere({ ...elsewhere, [name]: null });
+                }}
+              >
+                Use {store.name}
+              </Button>
             )}
           </div>
         );

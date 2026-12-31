@@ -8,13 +8,18 @@ import {
   type AccountSignIn,
   type ManagedAccountInputs,
 } from "../contracts/account.ts";
-import { OAuthGrant } from "../contracts/oauth.ts";
+import { OAuthGrant, renewalRefused } from "../contracts/oauth.ts";
 import type { Executor, ResourceLifecycle } from "../contracts/executor.ts";
 import { Provider, ProviderNotFound } from "../contracts/provider.ts";
 import { AccountId, StorageError, type OwnerId, type ProviderId } from "../contracts/shared.ts";
 import { StoredAccount, type Credentials } from "../contracts/storage.ts";
 import { query, transaction, type Query } from "./database.ts";
 import { validateFields } from "./provider.ts";
+import type {
+  CredentialReferences,
+  CredentialSources,
+} from "../contracts/credential-references.ts";
+import { checkReferences, referenced, sealFields } from "./credential-references.ts";
 
 const fingerprint = (bytes: Uint8Array) =>
   Effect.promise(async () =>
@@ -143,14 +148,40 @@ export interface RemovedGrant {
   readonly encrypted: Uint8Array;
 }
 
+interface Pointers {
+  readonly references?: CredentialReferences | undefined;
+}
+
+const checkedFields = (
+  sources: CredentialSources | undefined,
+  { id, definition }: Provider,
+  method: string,
+  { fields, references }: Pick<typeof ManagedAccountInputs.add.Type, "fields"> & Pointers,
+) =>
+  Effect.gen(function* () {
+    const own =
+      references === undefined || !referenced(references)
+        ? definition
+        : yield* checkReferences(
+            sources,
+            id,
+            definition,
+            method,
+            Redacted.value(fields),
+            references,
+          );
+    return yield* validateFields(id, own, method, fields);
+  });
+
 export const makeAccounts = (
   db: Query,
   credentials: Credentials,
   crypto: HostCrypto,
   lifecycle?: ResourceLifecycle,
   revokeRemoved?: (removed: RemovedGrant) => Effect.Effect<void>,
+  sources?: CredentialSources,
 ) => ({
-  add: (input: typeof ManagedAccountInputs.add.Type) =>
+  add: (input: typeof ManagedAccountInputs.add.Type & Pointers) =>
     Effect.gen(function* () {
       const row = yield* query(() =>
         db.findFirst("providers", { where: (b) => b("id", "=", input.provider) }),
@@ -160,12 +191,7 @@ export const makeAccounts = (
       const provider = yield* Schema.decodeUnknownEffect(Provider)(row).pipe(
         Effect.mapError(() => new StorageError()),
       );
-      const fields = yield* validateFields(
-        provider.id,
-        provider.definition,
-        input.method,
-        input.fields,
-      );
+      const fields = yield* checkedFields(sources, provider, input.method, input);
       const identity = {
         id: AccountId.make(`acc_${yield* crypto.random.uuidV4()}`),
         owner: input.owner,
@@ -173,7 +199,12 @@ export const makeAccounts = (
         method: input.method,
         createdAt: new Date(yield* Clock.currentTimeMillis),
       };
-      const encryptedCredentials = yield* credentials.encrypt(identity.id, fields);
+      const encryptedCredentials = yield* sealFields(
+        credentials,
+        identity.id,
+        fields,
+        input.references,
+      );
       return yield* transaction(db, (tx) =>
         Effect.gen(function* () {
           const account = {
@@ -216,7 +247,7 @@ export const makeAccounts = (
         );
       }),
     ).pipe(Effect.withSpan("sdk.accounts.update")),
-  replaceCredentials: (input: typeof ManagedAccountInputs.replaceCredentials.Type) =>
+  replaceCredentials: (input: typeof ManagedAccountInputs.replaceCredentials.Type & Pointers) =>
     transaction(db, (tx) =>
       Effect.gen(function* () {
         const account = yield* lockedAccount(tx, input);
@@ -227,13 +258,13 @@ export const makeAccounts = (
         const provider = yield* Schema.decodeUnknownEffect(Provider)(row).pipe(
           Effect.mapError(() => new StorageError()),
         );
-        const fields = yield* validateFields(
-          account.provider,
-          provider.definition,
-          account.method,
-          input.fields,
+        const fields = yield* checkedFields(sources, provider, account.method, input);
+        const encryptedCredentials = yield* sealFields(
+          credentials,
+          account.id,
+          fields,
+          input.references,
         );
-        const encryptedCredentials = yield* credentials.encrypt(account.id, fields);
         yield* query(() =>
           tx.updateMany("accounts", {
             where: (b) => b("id", "=", account.id),
@@ -445,6 +476,13 @@ export const makeAccounts = (
           ? new Date(saved.expiresAt)
           : null;
       const now = yield* Clock.currentTimeMillis;
+      const refused = renewalRefused(saved);
+      if (refused !== undefined && saved.expiresAt !== undefined && saved.expiresAt <= now)
+        return {
+          state: "reconnect",
+          reason: refused,
+          credentialsFingerprint,
+        } satisfies AccountSignIn;
       return reconnectAt !== null && reconnectAt.getTime() <= now
         ? ({ state: "reconnect", credentialsFingerprint } satisfies AccountSignIn)
         : ({ state: "saved", reconnectAt, credentialsFingerprint } satisfies AccountSignIn);

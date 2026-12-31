@@ -19,6 +19,7 @@ export const CatalogFollowOutcome = Schema.Literals([
   "current",
   "not-catalog",
   "undeployed",
+  "turned-off",
   "version-chosen",
   "not-followed",
   "source-differs",
@@ -57,3 +58,27 @@ export class CatalogSourceNotPutBack extends Schema.TaggedError<CatalogSourceNot
   "CatalogSourceNotPutBack",
   { cause: Schema.Defect() },
 ) {}
+
+export class CatalogUpdatesTurnedOff extends Schema.TaggedError<CatalogUpdatesTurnedOff>()(
+  "CatalogUpdatesTurnedOff",
+  {},
+) {}
+
+export const CatalogUpdateRecord = Schema.Struct({
+  version: Schema.Literal(1),
+  package: Schema.NonEmptyString,
+  digest: Schema.NonEmptyString,
+  follows: Schema.Array(Schema.NonEmptyString),
+  holds: Schema.Array(Schema.NonEmptyString),
+});
+export type CatalogUpdateRecord = typeof CatalogUpdateRecord.Type;
+
+export const AutomaticUpdatesState = Schema.Literals([
+  "on",
+  "off",
+  "edited",
+  "older-version",
+  "background-work",
+  "unknown-version",
+]);
+export type AutomaticUpdatesState = typeof AutomaticUpdatesState.Type;

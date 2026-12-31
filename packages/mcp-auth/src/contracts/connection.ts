@@ -19,10 +19,17 @@ export const ConnectionApp = Schema.Struct({
 export type ConnectionApp = typeof ConnectionApp.Type;
 const uniqueApps = (apps: readonly { readonly app: AppId }[]) =>
   new Set(apps.map((item) => item.app)).size === apps.length;
-export const ConnectionPolicy = Schema.Struct({
+export const ConnectionAccess = Schema.Struct({
   apps: Schema.Array(ConnectionApp).check(
     Schema.makeFilter(uniqueApps, { message: "Each app can appear once in a connection" }),
   ),
+});
+export type ConnectionAccess = typeof ConnectionAccess.Type;
+export const ConnectionApproval = Schema.Literal("browser");
+export type ConnectionApproval = typeof ConnectionApproval.Type;
+export const ConnectionPolicy = Schema.Struct({
+  ...ConnectionAccess.fields,
+  approval: Schema.optionalKey(ConnectionApproval),
 });
 export type ConnectionPolicy = typeof ConnectionPolicy.Type;
 export const Connection = Schema.Struct({
@@ -44,7 +51,11 @@ export const ConnectionInput = Schema.Struct({
   toolMode: Schema.optionalKey(ToolMode),
 });
 export type ConnectionInput = typeof ConnectionInput.Type;
-export const ConnectionView = Schema.Struct({ ...Connection.fields, url: Schema.String });
+export const ConnectionView = Schema.Struct({
+  ...Connection.fields,
+  policy: ConnectionAccess,
+  url: Schema.String,
+});
 export type ConnectionView = typeof ConnectionView.Type;
 
 export const ConnectionNotFound = ApiError.define({
@@ -89,10 +100,7 @@ export const connectionPermissions = (policy: ConnectionPolicy): readonly AppPer
 export const connectionGrantPolicy = (policy: ConnectionPolicy): GrantPolicy => ({
   kind: "tools",
   apps: connectionPermissions(policy),
-  approval: "client",
+  approval: policy.approval ?? "client",
 });
-export const connectionGrantPlaceholder: GrantPolicy = {
-  kind: "tools",
-  apps: [],
-  approval: "client",
-};
+export const connectionGrantPlaceholder = (approval?: ConnectionApproval): GrantPolicy =>
+  connectionGrantPolicy({ apps: [], ...(approval === undefined ? {} : { approval }) });

@@ -1,0 +1,12 @@
+diff --git a/apps/local/server/src/implementation/windows-runtime.ts b/apps/local/server/src/implementation/windows-runtime.ts
+--- a/apps/local/server/src/implementation/windows-runtime.ts
++++ b/apps/local/server/src/implementation/windows-runtime.ts
+@@ -22,7 +22,7 @@ interface Windows {
+ export const missingWindowsRuntime = (windows: Windows): boolean => {
+   const system = join(windows.systemRoot ?? "C:\\Windows", "System32");
+   if (files.every((file) => windows.exists(join(system, file)))) return false;
+-  return dllNotFound.includes(windows.exitStatus());
++  return windows.exitStatus() !== 0;
+ };
+ 
+ export const requireWindowsRuntime = Effect.gen(function* () {

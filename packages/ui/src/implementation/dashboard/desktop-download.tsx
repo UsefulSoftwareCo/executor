@@ -5,7 +5,7 @@ import {
   type DesktopDownloadTarget,
   type DesktopReleaseSource,
   detectDesktopOs,
-  fetchNewestRelease,
+  fetchDesktopRelease,
 } from "../../contracts/desktop-download.ts";
 import { cn } from "../lib/utils.ts";
 
@@ -45,7 +45,7 @@ export function DesktopDownload({
       if (current && targets.some((target) => target.os === os)) setDetected(os);
     });
     if (source !== undefined)
-      void fetchNewestRelease(source)
+      void fetchDesktopRelease(source)
         .catch(() => null)
         .then((release) => {
           if (!current || release === null) return;
@@ -72,9 +72,6 @@ export function DesktopDownload({
     <span
       className={cn("inline-flex flex-wrap items-center gap-[0.5rem_0.75rem]", className)}
       data-download
-      data-releases-api={source?.releasesApi}
-      data-tag-prefix={source?.tagPrefix}
-      data-stable-only={source === undefined ? undefined : String(source.stableOnly)}
     >
       {targets.map((target) => {
         const hidden = detected !== null && target.os !== detected;

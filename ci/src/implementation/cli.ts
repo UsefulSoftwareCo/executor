@@ -77,6 +77,12 @@ const deployCommand = Command.make(
     stage,
     bundles,
     branch: Flag.String("branch").pipe(Flag.withDefault("main")),
+    githubOutage: Flag.Boolean("github-outage-rebuild-locally").pipe(
+      Flag.withDescription(
+        "During a GitHub outage, confirm a fresh v2 build at a terminal on your Mac.",
+      ),
+      Flag.withDefault(false),
+    ),
     artifacts: Flag.Boolean("from-artifacts").pipe(Flag.withDefault(false)),
     landedAt: Flag.String("landed-at").pipe(Flag.optional),
     recordFile: Flag.String("record-file").pipe(
@@ -84,12 +90,13 @@ const deployCommand = Command.make(
       Flag.optional,
     ),
   },
-  ({ stage, bundles, branch, artifacts, landedAt, recordFile }) =>
+  ({ stage, bundles, branch, artifacts, githubOutage, landedAt, recordFile }) =>
     deploy({
       stage,
       branch,
       bundles: Option.getOrNull(bundles),
       artifactRun: artifacts,
+      githubOutage,
       landedAt: Option.getOrNull(Option.map(landedAt, landingTime)),
       recordFile: Option.getOrNull(recordFile),
     }).pipe(Effect.flatMap(describe)),

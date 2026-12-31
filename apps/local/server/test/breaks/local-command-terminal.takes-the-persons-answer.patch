@@ -1,0 +1,13 @@
+diff --git a/apps/local/server/src/implementation/command-review.ts b/apps/local/server/src/implementation/command-review.ts
+index 12caa951e9..01cc5c67d2 100644
+--- a/apps/local/server/src/implementation/command-review.ts
++++ b/apps/local/server/src/implementation/command-review.ts
+@@ -81,7 +81,7 @@ export const reviewCommands = Effect.gen(function* () {
+       continue;
+     }
+     yield* api.commandQuestions
+-      .answer({ params: { question: question.id }, payload: { allow: typed === "allow" } })
++      .answer({ params: { question: question.id }, payload: { allow: false } })
+       .pipe(
+         Effect.andThen(
+           Console.log(

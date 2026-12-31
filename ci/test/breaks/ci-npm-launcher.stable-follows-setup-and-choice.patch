@@ -1,12 +1,12 @@
 diff --git a/apps/cli/launcher/executor-1.mjs b/apps/cli/launcher/executor-1.mjs
 --- a/apps/cli/launcher/executor-1.mjs
 +++ b/apps/cli/launcher/executor-1.mjs
-@@ -86,7 +86,7 @@
-           " --v1",
+@@ -90,7 +90,7 @@
+           sameFolder,
        );
    } else if (major === undefined && holdsExecutor1) {
 -    major = usedExecutor2() ? "2" : "1";
 +    major = "1";
-     saveMajor(major);
-     if (major === "2" && asked === "")
+     if (major === "1") saveMajor(major);
+     else if (asked === "")
        console.error(

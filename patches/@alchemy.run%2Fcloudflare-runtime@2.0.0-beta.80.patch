@@ -830,10 +830,20 @@ index 5896af072ba016d5b61d2dd3ca769f44cfff0386..ecf9bb71003fb8bc8f753c14817f47fb
  declare const Workerd_base: Context.ServiceClass<Workerd, "cloudflare-runtime/workerd/Workerd", {
    readonly compatibilityDate: string;
 diff --git a/dist/core/node/workerd/Workerd.mjs b/dist/core/node/workerd/Workerd.mjs
-index 3c74fb382403ee1a908216dfd7915c97e27725c7..b20690a8637dc998a711935fba7f6e70127749e3 100644
+index 3c74fb382403ee1a908216dfd7915c97e27725c7..77a68cac7f67c88be49d8e82a99c1545b37243d2 100644
 --- a/dist/core/node/workerd/Workerd.mjs
 +++ b/dist/core/node/workerd/Workerd.mjs
-@@ -71,9 +71,13 @@ const make = (spawn) => Workerd.of({
+@@ -22,7 +22,8 @@ const makeTail = () => {
+ 		push: (chunk) => {
+ 			text = (text + chunk).slice(-4096);
+ 		},
+-		read: () => text.trim()
++		read: () => text.trim(),
++		raw: () => text
+ 	};
+ };
+ var Workerd = class extends Context.Service()("cloudflare-runtime/workerd/Workerd") {};
+@@ -71,9 +72,13 @@ const make = (spawn) => Workerd.of({
  			"-"
  		], Buffer.from(serializeConfig(config)), configuredAddresses);
  		let killed = false;
@@ -848,7 +858,7 @@ index 3c74fb382403ee1a908216dfd7915c97e27725c7..b20690a8637dc998a711935fba7f6e70
  		}));
  		if (handle.configure) yield* handle.configure();
  		const count = (config.sockets?.length ?? 0) + (typeof args?.["debug-port"] !== "undefined" ? 1 : 0) + (typeof args?.["inspector-addr"] !== "undefined" ? 1 : 0);
-@@ -83,6 +87,7 @@ const make = (spawn) => Workerd.of({
+@@ -83,6 +88,7 @@ const make = (spawn) => Workerd.of({
  		if (onExit) yield* handle.exited().pipe(Effect.map((exit) => {
  			if (!killed) onExit(exit);
  		}), Effect.forkScoped);
@@ -856,7 +866,7 @@ index 3c74fb382403ee1a908216dfd7915c97e27725c7..b20690a8637dc998a711935fba7f6e70
  		const ports = {};
  		for (const message of control) if (message.event === "listen") ports[message.socket] = message.port;
  		return ports;
-@@ -145,7 +150,8 @@ const makeBun = () => make((command, args, config, configuredAddresses) => Effec
+@@ -145,7 +151,8 @@ const makeBun = () => make((command, args, config, configuredAddresses) => Effec
  		"pipe",
  		"pipe"
  	],
@@ -866,7 +876,7 @@ index 3c74fb382403ee1a908216dfd7915c97e27725c7..b20690a8637dc998a711935fba7f6e70
  })).pipe(Effect.map((child) => {
  	const stdout = makeStreamPump(child.stdout, (chunk) => {
  		process.stdout.write(chunk);
-@@ -203,7 +209,8 @@ const makeNode = () => make((command, args, config, configuredAddresses) => {
+@@ -203,7 +210,8 @@ const makeNode = () => make((command, args, config, configuredAddresses) => {
  				"pipe",
  				"pipe"
  			],
@@ -876,28 +886,94 @@ index 3c74fb382403ee1a908216dfd7915c97e27725c7..b20690a8637dc998a711935fba7f6e70
  		}),
  		catch: (error) => new SystemError({
  			subtag: "WorkerdSpawn",
-@@ -282,13 +289,18 @@ const makeNode = () => make((command, args, config, configuredAddresses) => {
- 			const onError = () => {
- 				resume(classifyWorkerdError(stderr || "Node child process stderr is empty.", child.exitCode, child.signalCode, configuredAddresses));
+@@ -235,21 +243,37 @@ const makeNode = () => make((command, args, config, configuredAddresses) => {
+ 		});
+ 	})), Effect.map((child) => ({
+ 		configure: () => Effect.callback((resume) => {
+-			const onError = (cause, message = "Failed to write to the workerd process stdin.") => {
+-				resume(new SystemError({
++			if (!child.stdin) return resume(new SystemError({
++				subtag: "WorkerdSpawn",
++				message: "The workerd process did not have a stdin."
++			}));
++			let waiting = true;
++			let timer;
++			const settle = (result) => {
++				waiting = false;
++				clearTimeout(timer);
++				child.off("exit", onDone);
++				resume(result);
++			};
++			const onDone = () => settle(Effect.void);
++			const onBroken = (cause) => {
++				if (!waiting || timer !== void 0) return;
++				if (child.exitCode !== null || child.signalCode !== null) return onDone();
++				child.once("exit", onDone);
++				timer = setTimeout(() => settle(Effect.fail(new SystemError({
+ 					subtag: "WorkerdSpawn",
+-					message,
++					message: "The workerd process did not read its configuration.",
+ 					cause
+-				}));
++				}))), 5e3);
  			};
+-			if (!child.stdin) return onError(void 0, "The workerd process did not have a stdin.");
+-			child.stdin.on("error", onError);
+-			child.stdin.end(config, () => {
+-				resume(Effect.void);
+-				child.stdin?.off("error", onError);
+-			});
++			child.stdin.once("finish", onDone);
++			child.stdin.on("error", onBroken);
++			child.stdin.once("close", () => onBroken());
++			child.stdin.end(config);
+ 			return Effect.sync(() => {
+-				child.stdin?.off("error", onError);
++				waiting = false;
++				clearTimeout(timer);
++				child.off("exit", onDone);
+ 			});
+ 		}),
+ 		control: (count) => Effect.callback((resume) => {
+@@ -271,24 +295,31 @@ const makeNode = () => make((command, args, config, configuredAddresses) => {
+ 					return resume(Effect.succeed(messages));
+ 				}
+ 			};
++			pipe.on("error", () => {});
+ 			pipe.on("data", onData);
+ 			return Effect.sync(onEnd);
+ 		}),
+ 		error: () => Effect.callback((resume) => {
+-			let stderr = "";
++			let stderr = stderrTail.raw();
+ 			const onData = (data) => {
+ 				stderr += data.toString();
+ 			};
+ 			const onError = () => {
+-				resume(classifyWorkerdError(stderr || "Node child process stderr is empty.", child.exitCode, child.signalCode, configuredAddresses));
++				resume(classifyWorkerdError(stderr, child.exitCode, child.signalCode, configuredAddresses));
++			};
 +			const onEnd = () => {
 +				if (child.exitCode !== null || child.signalCode !== null) onError();
 +				else child.once("exit", onError);
-+			};
+ 			};
  			child.stderr.on("data", onData);
 -			child.stderr.on("end", onError);
+-			child.stderr.on("error", onError);
 +			child.stderr.on("end", onEnd);
- 			child.stderr.on("error", onError);
++			child.stderr.on("error", onEnd);
++			if (child.stderr.readableEnded || child.stderr.destroyed) onEnd();
  			return Effect.sync(() => {
  				child.stderr?.off("data", onData);
 -				child.stderr?.off("end", onError);
+-				child.stderr?.off("error", onError);
 +				child.stderr?.off("end", onEnd);
- 				child.stderr?.off("error", onError);
++				child.stderr?.off("error", onEnd);
 +				child.off("exit", onError);
  			});
  		}),
  		pipe: (sink) => {
-@@ -311,6 +323,14 @@ const makeNode = () => make((command, args, config, configuredAddresses) => {
+@@ -311,6 +342,14 @@ const makeNode = () => make((command, args, config, configuredAddresses) => {
  			}));
  		},
  		exited: () => Effect.callback((resume) => {
@@ -2018,7 +2094,7 @@ index 763f6b8b2414eb5caf19c2d64f7599a4f4b55b46..9716a72601a42568d39e4a924574092c
      // From here the socket does the talking; the client closing ends the
      // fiber (see `accept`), and the finalizers destroy both ends.
 diff --git a/src/core/workerd/Workerd.ts b/src/core/workerd/Workerd.ts
-index 065c7171802d3a22028f6d07280ea59144e11072..f6ce582375caa566920ea8fcbb3fea47da6e7323 100644
+index 065c7171802d3a22028f6d07280ea59144e11072..4f9925fb668fe2b0e67651fed603572167252c87 100644
 --- a/src/core/workerd/Workerd.ts
 +++ b/src/core/workerd/Workerd.ts
 @@ -42,6 +42,11 @@ export interface ServeOptions {
@@ -2033,7 +2109,16 @@ index 065c7171802d3a22028f6d07280ea59144e11072..f6ce582375caa566920ea8fcbb3fea47
  }
  
  /** How much trailing stderr output is kept for {@link WorkerdExit}. */
-@@ -213,6 +218,7 @@ const make = (
+@@ -54,6 +59,8 @@ const makeTail = () => {
+       text = (text + chunk).slice(-STDERR_TAIL_BYTES);
+     },
+     read: () => text.trim(),
++    /** The same text untrimmed, for a reader that appends to it. */
++    raw: () => text,
+   };
+ };
+ 
+@@ -213,6 +220,7 @@ const make = (
              Effect.forkScoped,
            );
          }
@@ -2041,7 +2126,7 @@ index 065c7171802d3a22028f6d07280ea59144e11072..f6ce582375caa566920ea8fcbb3fea47
          const ports: WorkerdPorts = {};
          for (const message of control) {
            if (message.event === "listen") {
-@@ -294,6 +300,8 @@ const makeBun = () =>
+@@ -294,6 +302,8 @@ const makeBun = () =>
          env: externalEnv(),
          stdio: [config, "pipe", "pipe", "pipe"],
          killSignal: "SIGKILL",
@@ -2050,7 +2135,7 @@ index 065c7171802d3a22028f6d07280ea59144e11072..f6ce582375caa566920ea8fcbb3fea47
        }),
      ).pipe(
        Effect.map((child) => {
-@@ -387,6 +395,9 @@ const makeNode = () =>
+@@ -387,6 +397,9 @@ const makeNode = () =>
            env: externalEnv(),
            stdio: ["pipe", "pipe", "pipe", "pipe"],
            killSignal: "SIGKILL",
@@ -2060,7 +2145,108 @@ index 065c7171802d3a22028f6d07280ea59144e11072..f6ce582375caa566920ea8fcbb3fea47
          }),
        catch: (error) =>
          new SystemError({
-@@ -504,13 +515,21 @@ const makeNode = () =>
+@@ -430,27 +443,56 @@ const makeNode = () =>
+       Effect.map((child) => ({
+         configure: () =>
+           Effect.callback((resume) => {
+-            const onError = (
+-              cause: unknown,
+-              message: string = "Failed to write to the workerd process stdin.",
+-            ) => {
+-              resume(
+-                new SystemError({ subtag: "WorkerdSpawn", message, cause }),
+-              );
+-            };
+             if (!child.stdin) {
+-              return onError(
+-                undefined,
+-                "The workerd process did not have a stdin.",
++              return resume(
++                new SystemError({
++                  subtag: "WorkerdSpawn",
++                  message: "The workerd process did not have a stdin.",
++                }),
+               );
+             }
+-            child.stdin.on("error", onError);
+-            child.stdin.end(config, () => {
+-              resume(Effect.void);
+-              child.stdin?.off("error", onError);
+-            });
++            // A process that ends at once breaks this pipe, or closes it without an error. That
++            // is a symptom, so once it has ended, `error` reports the cause: the exit code and
++            // stderr. The listener stays, because an `error` event nobody listens to ends the
++            // parent. A process that lives on without its configuration never listens, so this
++            // fails instead.
++            let waiting = true;
++            let timer: ReturnType<typeof setTimeout> | undefined;
++            const settle = (result: Effect.Effect<void, SystemError>) => {
++              waiting = false;
++              clearTimeout(timer);
++              child.off("exit", onDone);
++              resume(result);
++            };
++            const onDone = () => settle(Effect.void);
++            const onBroken = (cause?: unknown) => {
++              if (!waiting || timer !== undefined) return;
++              if (child.exitCode !== null || child.signalCode !== null)
++                return onDone();
++              child.once("exit", onDone);
++              timer = setTimeout(
++                () =>
++                  settle(
++                    Effect.fail(
++                      new SystemError({
++                        subtag: "WorkerdSpawn",
++                        message:
++                          "The workerd process did not read its configuration.",
++                        cause,
++                      }),
++                    ),
++                  ),
++                5_000,
++              );
++            };
++            child.stdin.once("finish", onDone);
++            child.stdin.on("error", onBroken);
++            child.stdin.once("close", () => onBroken());
++            child.stdin.end(config);
+             return Effect.sync(() => {
+-              child.stdin?.off("error", onError);
++              waiting = false;
++              clearTimeout(timer);
++              child.off("exit", onDone);
+             });
+           }),
+         control: (count) =>
+@@ -482,35 +524,46 @@ const makeNode = () =>
+                 return resume(Effect.succeed(messages));
+               }
+             };
+-            // We intentionally don't listen for `end` or `error` because:
++            // We intentionally ignore `end` and `error` because:
+             // - workerd doesn't close the pipe itself; we have to do it ourselves when we have all our messages
+             // - errors from here are a symptom and don't tell us what's actually wrong, so we let the error callback handle it
++            pipe.on("error", () => {});
+             pipe.on("data", onData);
+             return Effect.sync(onEnd);
+           }),
+         error: () =>
+           Effect.callback((resume) => {
+-            let stderr = "";
++            // What the process wrote, and possibly the end of stderr, came before this listens.
++            let stderr = stderrTail.raw();
+             const onData = (data: Buffer) => {
+               stderr += data.toString();
+             };
+             const onError = () => {
+               resume(
+                 classifyWorkerdError(
+-                  stderr || "Node child process stderr is empty.",
++                  stderr,
+                   child.exitCode,
+                   child.signalCode,
+                   configuredAddresses,
                  ),
                );
              };
@@ -2073,18 +2259,21 @@ index 065c7171802d3a22028f6d07280ea59144e11072..f6ce582375caa566920ea8fcbb3fea47
 +            };
              child.stderr.on("data", onData);
 -            child.stderr.on("end", onError);
+-            child.stderr.on("error", onError);
 +            child.stderr.on("end", onEnd);
-             child.stderr.on("error", onError);
++            child.stderr.on("error", onEnd);
++            if (child.stderr.readableEnded || child.stderr.destroyed) onEnd();
              return Effect.sync(() => {
                child.stderr?.off("data", onData);
 -              child.stderr?.off("end", onError);
+-              child.stderr?.off("error", onError);
 +              child.stderr?.off("end", onEnd);
-               child.stderr?.off("error", onError);
++              child.stderr?.off("error", onEnd);
 +              child.off("exit", onError);
              });
            }),
          pipe: (sink) => {
-@@ -540,6 +559,16 @@ const makeNode = () =>
+@@ -540,6 +593,16 @@ const makeNode = () =>
          },
          exited: () =>
            Effect.callback<WorkerdExit>((resume) => {

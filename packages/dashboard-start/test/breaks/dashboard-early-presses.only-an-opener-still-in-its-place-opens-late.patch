@@ -1,0 +1,12 @@
+diff --git a/packages/dashboard-start/src/implementation/early-presses.ts b/packages/dashboard-start/src/implementation/early-presses.ts
+--- a/packages/dashboard-start/src/implementation/early-presses.ts
++++ b/packages/dashboard-start/src/implementation/early-presses.ts
+@@ -1,7 +1,7 @@
+ import { openerReady } from "@executor-js/ui/contracts/opener";
+ 
+ export const holdEarlyPresses = `(() => {
+-const openers = 'button[type="button"][data-opens]:not([data-opens=""])';
++const openers = 'button[type="button"]';
+ const longest = 3000;
+ const attachedAs = (node) => node["${openerReady}"];
+ const ready = (node) => attachedAs(node) !== undefined;

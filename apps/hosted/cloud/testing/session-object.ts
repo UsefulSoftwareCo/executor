@@ -56,6 +56,7 @@ const backendOf = (slow: {
     listSkills: () => unused,
     bundleSkills: () => unused,
     readSkill: () => unused,
+    openSkill: () => unused,
     authorizeElicitation: () => Effect.void,
     findEventSubscription: () => Effect.succeed(null),
     subscribeEvent: () => unused,

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If refusals of a key that is kept elsewhere add up to a dead sign-in, the account stops until somebody reconnects it."
+}

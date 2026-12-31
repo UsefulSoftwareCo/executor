@@ -47,8 +47,10 @@ import * as members from "./members.ts";
 import * as organizationSettings from "./organization-settings.ts";
 import * as localActivity from "./local-activity.ts";
 import * as manageConnections from "./manage-connections.ts";
+import * as olderData from "./older-data.ts";
 import * as openDashboard from "./open-dashboard.ts";
 import * as readSkills from "./read-skills.ts";
+import * as onePassword from "./one-password.ts";
 import * as renameApp from "./rename-app.ts";
 import * as rotateApiKey from "./rotate-api-key.ts";
 import * as runTool from "./run-tool.ts";
@@ -89,6 +91,9 @@ export const journeys: ReadonlyArray<Journey> = [
   appPage.overview,
   appPage.noVersion,
   appPage.unknown,
+  onePassword.choose,
+  onePassword.service,
+  onePassword.pairFirst,
   renameApp.rename,
   renameApp.nameTaken,
   deleteApp.remove,
@@ -104,6 +109,7 @@ export const journeys: ReadonlyArray<Journey> = [
   source.commit,
   source.staleCommit,
   source.out,
+  source.largeBinary,
   source.webFiles,
   source.webHistory,
   readSkills.web,
@@ -113,6 +119,8 @@ export const journeys: ReadonlyArray<Journey> = [
   editSkills.deployFails,
   upgrade.outdatedNotice,
   upgrade.unknownRelease,
+  ...olderData.onLocal,
+  ...olderData.onSelfHost,
   cliSignIn.appsNoSignInHost,
   cliSignIn.whoami,
   cliSignIn.noSignInSelfHost,
@@ -128,6 +136,7 @@ export const journeys: ReadonlyArray<Journey> = [
   webSignIn.switchSelfHost,
   webSignIn.switchCloud,
   webSignIn.passwordSelfHost,
+  webSignIn.otherAddressSelfHost,
   webSignIn.emailCodeCloud,
   webSignIn.signOutSelfHost,
   firstRunSetup.create,

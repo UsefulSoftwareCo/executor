@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If an answer were shortened as it is, a retry line could end in the middle of a sign-in."
+}

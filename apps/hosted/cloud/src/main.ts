@@ -25,6 +25,7 @@ import {
   OrganizationRemoval,
   OrganizationRemovalStart,
   dispatchOrganizationRemovals,
+  restartFailedOrganizationRemovals,
   startOrganizationRemoval,
 } from "./infrastructure/organization-removal-workflow.ts";
 import {
@@ -45,7 +46,6 @@ import { frameworkDocumentation, registryRoutes, gitRoutes } from "@executor-js/
 import { ExploreCatalog, packageRegistryRoutes } from "@executor-js/app-atproto/http";
 import { makeExploreCatalog } from "@executor-js/app-atproto";
 import { hostedAppGitAccess } from "@executor-js/hosted-server/app-management";
-import { publishedSkillRoutes } from "@executor-js/app-templates/executor";
 import { hideRemovedOrganizations } from "./implementation/organization-removal.ts";
 import {
   browserTelemetry,
@@ -80,6 +80,7 @@ import { cloudOnboarding } from "./infrastructure/onboarding-service.ts";
 import { cloudMcp } from "./infrastructure/mcp.ts";
 import { cloudApi } from "./implementation/api.ts";
 import { cachedFeedClient } from "./implementation/catalog-feed-cache.ts";
+import { cloudCatalogUpdateRecords } from "./infrastructure/catalog-update-records.ts";
 import { billingLive } from "./implementation/billing.ts";
 import {
   cloudSchedules,
@@ -91,6 +92,7 @@ import {
   selfBinding,
   type BackgroundJob,
 } from "./infrastructure/background-jobs.ts";
+import { cloudLateDeliveries } from "./infrastructure/late-deliveries.ts";
 import { handledJob, jobCompleted, jobFailed } from "./contracts/job-outcome.ts";
 import { cloudEgress } from "./infrastructure/executor.ts";
 import { servedRequest } from "./infrastructure/served-request.ts";
@@ -202,7 +204,7 @@ import {
   workerIdentity,
 } from "./implementation/worker-identity.ts";
 import { cloudSourceFormatter } from "./infrastructure/source-formatter.ts";
-import { cloudAuthoringReference } from "./infrastructure/authoring-reference.ts";
+import { cloudAuthoringReference, cloudSkillRoutes } from "./infrastructure/authoring-reference.ts";
 import { identityBindings } from "./infrastructure/release.ts";
 import { workerCode } from "./infrastructure/deploy-bundles.ts";
 export { Api } from "./infrastructure/api-worker.ts";
@@ -253,6 +255,11 @@ export const apiRuntime = Effect.suspend(() =>
     const dispatch = dispatchWith(() => Effect.void);
     const organizationRemovals = dispatchOrganizationRemovals.pipe(
       Effect.provide(Layer.merge(executor, removals)),
+      Effect.scoped,
+      Effect.as(jobCompleted),
+    );
+    const organizationRemovalRestarts = restartFailedOrganizationRemovals(removal).pipe(
+      Effect.provide(executor),
       Effect.scoped,
       Effect.as(jobCompleted),
     );
@@ -372,6 +379,7 @@ export const apiRuntime = Effect.suspend(() =>
     yield* jobs.scheduleCrons;
     const backgroundJobs = {
       "organization-removal": organizationRemovals,
+      "organization-removal-restart": organizationRemovalRestarts,
       provisioning: dispatch,
       "data-steps": dataSteps,
       "repository-recovery": repositoryRecovery,
@@ -425,6 +433,7 @@ export const apiRuntime = Effect.suspend(() =>
           catalogFeedUrl,
         ),
       ),
+      HttpRouter.provideRequest(yield* cloudCatalogUpdateRecords(catalogClient, catalogFeedUrl)),
       Layer.provide(schedules.layer),
       Layer.provide(billing),
       Layer.provide(removals),
@@ -536,8 +545,13 @@ export const apiRuntime = Effect.suspend(() =>
         desktopProtectedResource,
       ),
     ).pipe(HttpRouter.provideRequest(auth.apiIdentity));
+    const withLateDeliveries = yield* cloudLateDeliveries;
     const appWebhookRoutes = Layer.mergeAll(
-      HttpRouter.add("*", "/api/webhooks/:appId/:subscriptionId", hostedWebhookCallback),
+      HttpRouter.add(
+        "*",
+        "/api/webhooks/:appId/:subscriptionId",
+        withLateDeliveries(hostedWebhookCallback),
+      ),
       HttpRouter.add(
         "POST",
         `${EVENT_RELAY_PATH}/:subscriptionId`,
@@ -612,7 +626,7 @@ export const apiRuntime = Effect.suspend(() =>
       ...retainedAssetFolders.map((folder) =>
         HttpRouter.add("GET", `/${folder}/*`, siteAssets.serve),
       ),
-      publishedSkillRoutes(authoring),
+      cloudSkillRoutes(authoring),
       siteRoutes,
       securityTxtRoute,
       siteTelemetryRoutes,
@@ -699,7 +713,7 @@ export const apiRuntime = Effect.suspend(() =>
       ),
       authorizationServerRoutes,
       appWebhookRoutes,
-      publishedSkillRoutes(authoring),
+      cloudSkillRoutes(authoring),
       withGitAccess(registryRoutes),
       withGitAccess(registryPackageRoutes),
     ).pipe(
@@ -721,7 +735,7 @@ export const apiRuntime = Effect.suspend(() =>
       HttpRouter.add("GET", "/", staticDocument("/index.html")),
       siteRoutes,
       siteTelemetryRoutes,
-      publishedSkillRoutes(authoring),
+      cloudSkillRoutes(authoring),
       HttpRouter.addAll([
         HttpRouter.route("*", issuerAuthorizationPath, redirectTo(auth.origin, 307)),
         ...issuerBackChannelPaths.map((path) =>

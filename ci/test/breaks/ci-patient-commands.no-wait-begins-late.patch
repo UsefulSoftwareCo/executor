@@ -1,0 +1,14 @@
+diff --git a/ci/src/implementation/patient.ts b/ci/src/implementation/patient.ts
+index 011586e252..c66a0a19f6 100644
+--- a/ci/src/implementation/patient.ts
++++ b/ci/src/implementation/patient.ts
+@@ -69,8 +69,8 @@ export const isLimited = (result: CommandResult) =>
+ const waitForLimit = (patience: Patience) =>
+   Effect.gen(function* () {
+     const now = yield* Clock.currentTimeMillis;
+-    if (now >= patience.noWaitAfter) return undefined;
+     if (patience.until > now) return Duration.millis(patience.until - now);
++    if (now >= patience.noWaitAfter) return undefined;
+     if (patience.spent >= patience.minutes) return undefined;
+     patience.spent += 1;
+     patience.until = now + Duration.toMillis(Duration.minutes(1));

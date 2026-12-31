@@ -6,10 +6,12 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { withoutAccountsRoute } from "../src/node/capabilities.ts";
 import { startAppsHost } from "../src/node/host-process.ts";
 import type { StoredBuild } from "../src/contracts/host-api.ts";
 import { defaultHostLimits, type HostLimits } from "../src/contracts/limits.ts";
-import type { CapabilitiesHandler } from "../src/node/host-client.ts";
+import type { AddressAnswer } from "../src/contracts/private-address.ts";
+import type { AppEgress, CapabilitiesHandler } from "../src/node/host-client.ts";
 import type { Invocation } from "../src/worker/records.ts";
 
 export type { Invocation };
@@ -267,6 +269,13 @@ export default class extends WorkerEntrypoint {
         );
         return json({ ok: answers.filter((answer) => answer.ok).length });
       }
+      case "/ask": {
+        const { to } = await request.json();
+        return fetch(to).then(
+          async (answer) => json({ status: answer.status, text: await answer.text() }),
+          (cause) => json({ refused: String(cause?.message ?? cause) }),
+        );
+      }
       case "/fetch": {
         const count = Number(url.searchParams.get("count") ?? 0);
         let ok = 0;
@@ -342,6 +351,8 @@ export default class extends App {
 
 export interface StatelessHost {
   readonly app: string;
+  readonly service: string;
+  readonly refusedAddresses: (addresses: ReadonlyArray<string>) => Promise<AddressAnswer>;
   readonly call: (method: string, route: string, body?: unknown) => Promise<Answer>;
   readonly json: <A>(method: string, route: string, body?: unknown) => Promise<A>;
   readonly records: () => Promise<ReadonlyArray<Invocation>>;
@@ -421,6 +432,7 @@ const waitFor = async <A>(read: () => Promise<A | undefined> | A | undefined, wi
 const served = (
   capabilities: CapabilitiesHandler | undefined,
   hostLimits: Partial<HostLimits> | undefined,
+  egress: ((service: string) => AppEgress) | undefined,
 ) =>
   Effect.gen(function* () {
     const directory = yield* Effect.acquireRelease(
@@ -432,8 +444,13 @@ const served = (
     const host = yield* startAppsHost({
       directory,
       hostLimits: { ...defaultHostLimits, wakeSpacingMs: 0, wakesPerHour: 100_000, ...hostLimits },
-      egress: { allowPrivateAppFetch: true },
-      capabilities,
+      egress: egress?.(observer.origin) ?? { allowPrivateAppFetch: true },
+      capabilities:
+        capabilities === undefined
+          ? withoutAccountsRoute
+          : Effect.flatMap(capabilities, (answer) =>
+              answer === undefined ? withoutAccountsRoute : Effect.succeed(answer),
+            ),
       onOutput: (line) => lines.push(line),
     }).pipe(Effect.provide(NodeServices.layer), Effect.orDie);
     const named = () => `app_stateless_${crypto.randomUUID().slice(0, 8)}`;
@@ -512,6 +529,9 @@ const served = (
     });
     return {
       app,
+      service: observer.origin,
+      refusedAddresses: (addresses) =>
+        Effect.runPromise(host.refusedAddresses(addresses).pipe(Effect.orDie)),
       call,
       json: async <A>(method: string, route: string, body?: unknown) => {
         const answer = await call(method, route, body);
@@ -561,13 +581,14 @@ const served = (
 export const statelessHostWith = (
   capabilities?: CapabilitiesHandler,
   hostLimits?: Partial<HostLimits>,
+  egress?: (service: string) => AppEgress,
 ): Effect.Effect<StatelessHost, never, Scope.Scope> =>
   Effect.map(
     Effect.acquireRelease(
       Effect.promise(async () => {
         const scope = await Effect.runPromise(Scope.make());
         const host = await Effect.runPromise(
-          served(capabilities, hostLimits).pipe(Effect.provideService(Scope.Scope, scope)),
+          served(capabilities, hostLimits, egress).pipe(Effect.provideService(Scope.Scope, scope)),
         ).catch(async (cause: unknown) => {
           await Effect.runPromise(Scope.close(scope, Exit.void));
           throw cause;

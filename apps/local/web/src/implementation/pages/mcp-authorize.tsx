@@ -13,6 +13,7 @@ import {
 import type { ConnectionId } from "@executor-js/mcp-auth/connections";
 import {
   McpConsentActions,
+  McpConsentBrowserApprovals,
   McpConsentDestination,
   McpConsentLayout,
   McpConsentLoading,
@@ -25,7 +26,7 @@ import {
   preselectedApprovalMode,
 } from "@executor-js/ui/dashboard/mcp-consent";
 import { localMcpClientAtom, localMcpConsentAtom } from "../../contracts/mcp.ts";
-import { mcpConnectionsAtom } from "../../contracts/mcp-connections.ts";
+import { mcpConnectionsAtom, requiredApprovalAtom } from "../../contracts/mcp-connections.ts";
 import { useSettled, leaveDocument } from "@executor-js/ui/hooks/settle";
 
 export function LocalMcpAuthorizePage() {
@@ -39,9 +40,14 @@ export function LocalMcpAuthorizePage() {
   const submit = useSettled(useAtomSet(localMcpConsentAtom, { mode: "promiseExit" }));
   const pending = useAtomValue(localMcpConsentAtom);
   const [error, setError] = useState<string | null>(null);
-  const [mode, setMode] = useState<ApprovalMode | undefined>(
+  const requiredAtom = requiredApprovalAtom(target?.kind === "mcp" ? target.connection : undefined);
+  const required = useAtomValue(requiredAtom);
+  const retryRequired = useAtomRefresh(requiredAtom);
+  const requiredApproval = AsyncResult.isSuccess(required) ? required.value : undefined;
+  const [chosenMode, setMode] = useState<ApprovalMode | undefined>(
     target?.kind === "mcp" ? preselectedApprovalMode(target.mode) : undefined,
   );
+  const mode = requiredApproval ?? chosenMode;
   const [toolMode, setToolMode] = useState<ToolMode>();
   const [connectionToolsReady, setConnectionToolsReady] = useState(
     !(target?.kind === "mcp" && target.connection !== undefined),
@@ -85,6 +91,20 @@ export function LocalMcpAuthorizePage() {
         <McpConsentTargetRows
           target={target}
           mode={mode}
+          approvals={
+            AsyncResult.isFailure(required) ? (
+              <McpConsentRowFailure
+                label="Approvals"
+                message="Could not load."
+                retry={retryRequired}
+                retrying={required.waiting}
+              />
+            ) : !AsyncResult.isSuccess(required) ? (
+              <McpConsentRowPending label="Approvals" />
+            ) : requiredApproval !== undefined ? (
+              <McpConsentBrowserApprovals />
+            ) : undefined
+          }
           onMode={setMode}
           disabled={pending.waiting}
         />
@@ -112,7 +132,8 @@ export function LocalMcpAuthorizePage() {
         onDecline={() => decide(false)}
         onConnect={() => decide(true)}
         connectDisabled={
-          target.connection !== undefined && toolMode === undefined && !connectionToolsReady
+          !AsyncResult.isSuccess(required) ||
+          (target.connection !== undefined && toolMode === undefined && !connectionToolsReady)
         }
         waiting={pending.waiting}
       />

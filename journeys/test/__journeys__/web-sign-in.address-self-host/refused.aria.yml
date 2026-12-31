@@ -1,0 +1,19 @@
+- main:
+  - text: executor
+  - heading "Sign in to Executor" [level=1]
+  - text: Email
+  - textbox "Email": person@example.com
+  - text: Password
+  - textbox "Password"
+  - button "Sign in"
+  - alert:
+    - paragraph:
+      - text: This Executor only accepts sign-in at another address.
+      - link "Continue at http://<loopback>":
+        - /url: http://<loopback>/login?redirect=%2Faccount%2Fsecurity
+    - paragraph: If that address doesn’t open, ask your administrator to set BETTER_AUTH_URL to the one you use.
+  - paragraph:
+    - link "Privacy":
+      - /url: https://executor.sh/privacy
+    - link "Terms":
+      - /url: https://executor.sh/terms

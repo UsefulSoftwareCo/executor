@@ -309,6 +309,7 @@ const sourceFailures = {
     "The app source is not valid: files outside ui/public/ must be UTF-8 text, paths and file modes must be supported, and stored files must name blobs of the revision they were read from.",
   git: "Executor's Git storage could not complete this source operation. Try again.",
   storage: "Executor could not read or write this app's source. Try again.",
+  busy: "The server is busy preparing another large response. Wait a few seconds, then check the current app source before trying again.",
   limit:
     "The app source exceeds Executor's limits: at most 4,096 code files and 16 MiB of code and inline files, and at most 10,000 public files under ui/public/, each at most 32 MB and 1 GB in total.",
   protected:
@@ -325,6 +326,7 @@ export const SourceError = ApiError.define({
       "invalid-source",
       "git",
       "storage",
+      "busy",
       "limit",
       "protected",
     ]),
@@ -403,7 +405,9 @@ export const sourceErrors = [
     httpApiStatus: 413,
   }),
   SourceError.check(
-    Schema.makeFilter((error) => error.reason === "git" || error.reason === "storage"),
+    Schema.makeFilter(
+      (error) => error.reason === "git" || error.reason === "storage" || error.reason === "busy",
+    ),
   ).annotate({ identifier: "SourceUnavailable", httpApiStatus: 503 }),
   SourcePathNotUnicode,
   SourcePathConflict,
@@ -469,6 +473,8 @@ export const Branch = Schema.String.check(
  * read lists by their blob (`SourceStoredFile`) are not held and do not count here.
  */
 export const sourceLimits = { files: 4096, bytes: 16 * 1024 * 1024 } as const;
+/** Whole sources this large share the isolate's large listing room. */
+export const largeSourceBytes = 4 * 1024 * 1024;
 export { compiledFileLimit } from "./compiled-file.ts";
 /**
  * Public files under `ui/public/`, which builds never load and deploys copy one at a time:

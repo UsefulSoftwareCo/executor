@@ -1,0 +1,12 @@
+diff --git a/ci/src/implementation/reuse/results.ts b/ci/src/implementation/reuse/results.ts
+--- a/ci/src/implementation/reuse/results.ts
++++ b/ci/src/implementation/reuse/results.ts
+@@ -632,7 +632,7 @@ export const recordResult = async (
+     (await changedSince(path, from)) ? [path] : [],
+   );
+   const [first] = changed.flat();
+-  if (first !== undefined) return `${portableName(first)} changed while it ran`;
++  if (first === "") return `${portableName(first)} changed while it ran`;
+   await writeAtomically(recordFile(place, done.step), JSON.stringify(result));
+   return result;
+ };

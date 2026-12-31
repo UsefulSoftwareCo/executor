@@ -9,6 +9,7 @@ import { appConnectionAtoms } from "../../contracts/app-connections.ts";
 import type { DashboardError } from "../../contracts/errors.ts";
 import { Failure, ProviderIcon } from "../components/common.tsx";
 import { AppOAuthFields } from "./oauth-fields.tsx";
+import { useOnePassword } from "./one-password.tsx";
 import { useSettled } from "@executor-js/ui/hooks/settle";
 
 export function AppAccountForm({
@@ -17,6 +18,7 @@ export function AppAccountForm({
   scope,
   requirement,
   provider,
+  newFormat,
   account,
   checkWith,
   header,
@@ -29,6 +31,7 @@ export function AppAccountForm({
   readonly scope: AccountScope;
   readonly requirement: string;
   readonly provider: Provider;
+  readonly newFormat: boolean;
   readonly account?: Account | undefined;
   readonly checkWith?: boolean;
   readonly header?: ReactNode;
@@ -45,6 +48,7 @@ export function AppAccountForm({
       ...(account === undefined ? {} : { account: account.id }),
     }),
   );
+  const store = useOnePassword();
   const submit = useSettled(useAtomSet(atoms.submit, { mode: "promiseExit" }));
   const checkCredentials = useSettled(useAtomSet(checkCredentialsAtom, { mode: "promiseExit" }));
   const requestName = useAtomSet(accountToNameAtom);
@@ -56,7 +60,9 @@ export function AppAccountForm({
   return (
     <SharedAccountForm<Account, DashboardError>
       provider={provider}
+      newFormat={newFormat}
       {...(account ? { account } : {})}
+      store={store}
       Failure={Failure}
       submitLabel={account ? "Save credentials" : "Add account"}
       onSaved={saved}

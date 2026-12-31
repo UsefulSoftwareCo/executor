@@ -6,7 +6,8 @@ import {
   type Executor,
   type OwnerId,
   type RunningSource,
-  type StorageError,
+  StorageError,
+  SourceAdmission,
 } from "@executor-js/sdk/core";
 import { Effect, Option } from "effect";
 import type { KeptVersion, VersionStore } from "./version-store.ts";
@@ -36,6 +37,20 @@ export const keptMetadata = (code: AppCodeId, version: KeptVersion) => ({
   createdAt: new Date(version.createdAt),
 });
 
+export const admitKeptVersion = (versions: VersionStore["Service"], app: AppId, wanted: string) =>
+  Effect.gen(function* () {
+    const admit = yield* SourceAdmission;
+    if (admit !== undefined) {
+      const size = yield* versions
+        .size(app, wanted)
+        .pipe(Effect.mapError(() => new StorageError()));
+      if (Option.isSome(size))
+        yield* admit(size.value).pipe(
+          Effect.mapError(() => new StorageError({ sourceBusy: true })),
+        );
+    }
+  });
+
 export const keptVersion = (
   { apps, running, versions }: Kept,
   input: {
@@ -48,6 +63,8 @@ export const keptVersion = (
   Effect.gen(function* () {
     const app = yield* apps.get({ app: input.app, owner: input.owner });
     const wanted = input.version ?? (yield* running(input.app))?.id;
+    if (versions !== undefined && wanted !== undefined)
+      yield* admitKeptVersion(versions, input.app, wanted);
     const version =
       wanted === undefined || versions === undefined
         ? Option.none<KeptVersion>()

@@ -26,6 +26,7 @@ export interface LocalInstance {
   readonly tools: ReadonlyArray<string>;
   readonly apiKey: Effect.Effect<Redacted.Redacted<string>, LocalRequestFailed>;
   readonly signInLink: Effect.Effect<Redacted.Redacted<string>, LocalRequestFailed>;
+  readonly personLink: Effect.Effect<Redacted.Redacted<string>, LocalRequestFailed>;
   readonly stop: Effect.Effect<void>;
   readonly down: Effect.Effect<void>;
   readonly up: Effect.Effect<void, LocalStartFailed>;

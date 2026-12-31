@@ -21,7 +21,11 @@ import { memoryRepositories } from "@executor-js/sdk/testing";
 import { pgliteLayer } from "../../fumadb-effect/src/implementation/pglite.ts";
 import { database } from "../../sdk/src/implementation/database.ts";
 import { memoryBlobStore } from "../../sdk/src/implementation/memory-blobs.ts";
-import { catalogSourceDigest, followCatalogRelease } from "../src/implementation/catalog-follow.ts";
+import {
+  automaticUpdatesState,
+  catalogSourceDigest,
+  followCatalogRelease,
+} from "../src/implementation/catalog-follow.ts";
 
 export const owner = OwnerId.make("organization:acme");
 export const feed = new URL("https://catalog.example/");
@@ -214,6 +218,33 @@ const makeHost = Effect.gen(function* () {
       }),
     deploy: (app: App, source: DeskSource) =>
       executor.apps.deploy({ owner, app: app.id, files: deskFiles(source) }),
+    write: (source: DeskSource, name: string) =>
+      executor.apps
+        .deploy({ owner, name, files: deskFiles(source) })
+        .pipe(Effect.flatMap(({ app }) => main(app).pipe(Effect.as(app)))),
+    allowUpdates: (app: App, allowed: boolean) =>
+      executor.apps.allowUpdates({ owner, app: app.id, allowed }),
+    updates: (
+      app: App,
+      record:
+        | {
+            readonly current: DeskSource;
+            readonly follows: ReadonlyArray<DeskSource>;
+            readonly holds: ReadonlyArray<DeskSource>;
+          }
+        | undefined,
+    ) =>
+      automaticUpdatesState({ executor, blobs, feed }, { owner, app: app.id }, () =>
+        record === undefined
+          ? Effect.succeed(undefined)
+          : Effect.all({
+              version: Effect.succeed(1 as const),
+              package: Effect.succeed(deskPackage),
+              digest: digest(deskFiles(record.current)),
+              follows: Effect.forEach(record.follows, (source) => digest(deskFiles(source))),
+              holds: Effect.forEach(record.holds, (source) => digest(deskFiles(source))),
+            }),
+      ).pipe(Effect.provideService(SqlClient.SqlClient, sql)),
     activate: (app: App) =>
       app.activeVersion === null
         ? Effect.die("The install deployed nothing")
@@ -235,6 +266,7 @@ const makeHost = Effect.gen(function* () {
         readonly name?: string;
         readonly reference?: string;
         readonly package?: string;
+        readonly opened?: boolean;
       } = {},
     ) =>
       (
@@ -251,7 +283,7 @@ const makeHost = Effect.gen(function* () {
             activation: "deploy",
           },
         } as never) as Effect.Effect<App, unknown>
-      ).pipe(Effect.tap(main)),
+      ).pipe(Effect.tap((app) => (options.opened === false ? Effect.void : main(app)))),
     connect: (app: App) =>
       Effect.gen(function* () {
         const [requirement] = Object.values(app.requirements.accounts);

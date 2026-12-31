@@ -27,11 +27,35 @@ export const feature: Feature = {
       proof: "executor --version prints the requested version.",
     },
     {
+      id: "download-before-stop",
+      outcome: "works",
+      observed:
+        "With npm, pnpm, Bun or Yarn, executor upgrade downloads and checks the new version while the background Executor keeps answering, and stops it only to switch.",
+      proof:
+        "executor service status answers on the old version during the download and on the new one afterwards. The version that ran and the one that was replaced stay on disk.",
+    },
+    {
+      id: "failed-download-changes-nothing",
+      outcome: "fails",
+      observed:
+        "When the new version can't be downloaded or its checksum is wrong, executor upgrade says so and changes nothing.",
+      proof:
+        "executor --version prints the same version as before, and the same background Executor still runs.",
+    },
+    {
       id: "rollback-standalone",
       outcome: "works",
       observed:
         "executor upgrade --rollback switches a standalone install back to the version it ran before.",
       proof: "executor --version prints the previous version.",
+    },
+    {
+      id: "older-version-cannot-open-data",
+      outcome: "refuses",
+      observed:
+        "Rolling back or downgrading to a version that can't open the data is refused, also with --yes. The message says which versions can open it.",
+      proof:
+        "executor --version prints the same version as before, and the background Executor still runs.",
     },
     {
       id: "downgrade-needs-confirmation",
@@ -55,7 +79,7 @@ export const feature: Feature = {
       id: "executor-1-setup-stays",
       outcome: "works",
       observed:
-        "With a stable executor from npm, a computer set up only with Executor 1 keeps running Executor 1 and says how to move. One that has used Executor 2, or has neither, runs Executor 2.",
+        "With a stable executor from npm, a computer set up only with Executor 1 keeps running Executor 1 and says how to move. One that has neither runs Executor 2. One that has used both and has no saved choice runs Executor 2 and says at every start how to use either, until executor --v1 or --v2 is run.",
       proof: "executor --version prints the Executor 1 version, and the message is on stderr only.",
     },
     {

@@ -1,14 +1,14 @@
 diff --git a/packages/apps-host/src/node/gateway.ts b/packages/apps-host/src/node/gateway.ts
 --- a/packages/apps-host/src/node/gateway.ts
 +++ b/packages/apps-host/src/node/gateway.ts
-@@ -1031,7 +1031,9 @@ export const appsHostBackend = <E extends Error>(
-       const leftOut = [...fromFiles.leftOut, ...fromServer.leftOut];
-       const { skills, replaced, shadowed } = servedSkills(
-         instructions === undefined || instructions === null ? [] : [toolsSkill(instructions)],
--        fromFiles.usable,
-+        wanted !== "none"
-+          ? fromFiles.usable
-+          : fromFiles.usable.map((skill) => ({ ...skill, files: {} })),
-         fromServer.usable,
-       );
-       for (const name of replaced) {
+@@ -1082,7 +1082,9 @@
+           leftOut: [...fromFiles.leftOut, ...fromServer.leftOut],
+           ...servedSkills(
+             instructions === undefined || instructions === null ? [] : [toolsSkill(instructions)],
+-            fromFiles.usable,
++            wanted !== "none"
++              ? fromFiles.usable
++              : fromFiles.usable.map((skill) => ({ ...skill, files: {} })),
+             fromServer.usable,
+           ),
+         };

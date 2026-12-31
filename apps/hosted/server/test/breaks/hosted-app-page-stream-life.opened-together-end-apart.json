@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With one fixed time, streams opened together all end in the same moment."
+}

@@ -16,14 +16,37 @@ import { openBrowserSessions } from "./session-store.ts";
 
 const sessionLifetime = 7 * 24 * 60 * 60_000;
 type SessionTarget = "dashboard" | AppSessionTarget;
-type Grant = Omit<StoredBrowserSession, "hash">;
+interface Grant extends Omit<StoredBrowserSession, "hash"> {
+  readonly person?: true | undefined;
+}
 const matches = (access: SessionAccess, target: SessionTarget) =>
   access === "dashboard" || target === "dashboard"
     ? access === target
     : access.app === target.app && access.origin === target.origin;
 
-export const makeLocalAuth = (crypto: Crypto, directory: string) =>
+const personProof = (crypto: Crypto, encryptionKey: Redacted.Redacted<string>) => {
+  const encode = (text: string) => new TextEncoder().encode(text);
+  return (session: string) =>
+    Effect.promise(async () => {
+      const key = await crypto.subtle.importKey(
+        "raw",
+        encode(`executor-local-person:${Redacted.value(encryptionKey)}`),
+        { name: "HMAC", hash: "SHA-256" },
+        false,
+        ["sign"],
+      );
+      const signed = new Uint8Array(await crypto.subtle.sign("HMAC", key, encode(session)));
+      return Array.from(signed, (byte) => byte.toString(16).padStart(2, "0")).join("");
+    });
+};
+
+export const makeLocalAuth = (
+  crypto: Crypto,
+  directory: string,
+  encryptionKey: Redacted.Redacted<string>,
+) =>
   Effect.gen(function* () {
+    const proofOf = personProof(crypto, encryptionKey);
     const grants = yield* Ref.make<ReadonlyMap<SessionHash, Grant>>(new Map());
     const sessions = yield* openBrowserSessions(directory);
     const token = Effect.sync(() =>
@@ -69,7 +92,11 @@ export const makeLocalAuth = (crypto: Crypto, directory: string) =>
       current(key).pipe(
         Effect.map((session) => (session?.access === "dashboard" ? session : undefined)),
       );
-    const issueFor = (access: SessionAccess, supplied?: Redacted.Redacted<string>) =>
+    const issueFor = (
+      access: SessionAccess,
+      supplied?: Redacted.Redacted<string>,
+      person?: true | undefined,
+    ) =>
       Effect.gen(function* () {
         const credential = supplied ?? (yield* token);
         const key = yield* hash(credential);
@@ -83,7 +110,7 @@ export const makeLocalAuth = (crypto: Crypto, directory: string) =>
           const limit = access === "dashboard" ? 32 : 100;
           for (const [oldest] of group.slice(0, Math.max(0, group.length - limit + 1)))
             next.delete(oldest);
-          return next.set(key, { access, expiresAt });
+          return next.set(key, { access, expiresAt, person });
         });
         return { token: credential, expiresAt };
       });
@@ -112,7 +139,10 @@ export const makeLocalAuth = (crypto: Crypto, directory: string) =>
           new Date(now),
         );
         yield* forgetIdentified;
-        return value;
+        return {
+          session: value,
+          proof: grant.person === true ? yield* proofOf(Redacted.value(value)) : undefined,
+        };
       });
     const identifyFor = (target: SessionTarget, credential: string | undefined) =>
       Effect.gen(function* () {
@@ -145,8 +175,16 @@ export const makeLocalAuth = (crypto: Crypto, directory: string) =>
     const identify = (credential: string | undefined) =>
       identifyFor("dashboard", credential).pipe(Effect.withSpan("auth.local.identify"));
     return {
-      issue: (supplied?: Redacted.Redacted<string>) =>
-        issueFor("dashboard", supplied).pipe(Effect.withSpan("auth.local.issue")),
+      issue: (supplied?: Redacted.Redacted<string>, to: "person" | "apiKey" = "person") =>
+        issueFor("dashboard", supplied, to === "person" ? true : undefined).pipe(
+          Effect.withSpan("auth.local.issue"),
+        ),
+      person: (credential: string | undefined, proof: string | undefined) =>
+        Effect.gen(function* () {
+          if (credential === undefined || proof === undefined) return false;
+          if ((yield* identify(credential)) === undefined) return false;
+          return sameSecret(proof, Redacted.make(yield* proofOf(credential)));
+        }).pipe(Effect.withSpan("auth.local.person")),
       exchange: (credential: Redacted.Redacted<string>) =>
         exchangeFor("dashboard", credential).pipe(Effect.withSpan("auth.local.exchange")),
       identify,
@@ -160,7 +198,7 @@ export const makeLocalAuth = (crypto: Crypto, directory: string) =>
           return yield* issueFor({ ...target, parent });
         }),
       exchangeApp: (target: AppSessionTarget, credential: Redacted.Redacted<string>) =>
-        exchangeFor(target, credential),
+        exchangeFor(target, credential).pipe(Effect.map(({ session }) => session)),
       validApp: (target: AppSessionTarget, credential: string | undefined) =>
         identifyFor(target, credential).pipe(Effect.map((value) => value !== undefined)),
       revoke: (credential: string | undefined) =>
@@ -177,6 +215,8 @@ export const sessionCookie = (config: Pick<ServerConfig, "port" | "browserOrigin
   `executor_session_${
     config.browserOrigin === undefined ? config.port : new URL(config.browserOrigin).port || "443"
   }`;
+export const personCookie = (config: Pick<ServerConfig, "port" | "browserOrigin">) =>
+  sessionCookie(config).replace("executor_session_", "executor_person_");
 export const pairingUrl = (base: string, token: Redacted.Redacted<string>) =>
   Redacted.make(`${base}/#pair=${Redacted.value(token)}`);
 
@@ -246,6 +286,7 @@ export const requestOrigin = (
 
 export const authHandlers = (auth: LocalAuth, config: ServerConfig) => {
   const name = sessionCookie(config);
+  const personName = personCookie(config);
   const options = { httpOnly: true, sameSite: "strict" as const, path: "/" };
   const response = (authenticated: boolean) =>
     HttpServerResponse.jsonUnsafe(
@@ -265,13 +306,19 @@ export const authHandlers = (auth: LocalAuth, config: ServerConfig) => {
       .handle("exchange", ({ payload }) =>
         Effect.gen(function* () {
           const request = yield* localRequest(config.port, config.browserOrigin);
-          const session = yield* auth.exchange(payload.token);
+          const { session, proof } = yield* auth.exchange(payload.token);
+          const cookie = {
+            ...options,
+            secure: requestOrigin(config, request).startsWith("https:"),
+            maxAge: sessionLifetime,
+          };
           return yield* response(true).pipe(
-            HttpServerResponse.setCookie(name, Redacted.value(session), {
-              ...options,
-              secure: requestOrigin(config, request).startsWith("https:"),
-              maxAge: sessionLifetime,
-            }),
+            HttpServerResponse.setCookie(name, Redacted.value(session), cookie),
+            Effect.flatMap((paired) =>
+              proof === undefined
+                ? HttpServerResponse.expireCookie(paired, personName, options)
+                : HttpServerResponse.setCookie(paired, personName, proof, cookie),
+            ),
             Effect.orDie,
           );
         }),
@@ -282,6 +329,7 @@ export const authHandlers = (auth: LocalAuth, config: ServerConfig) => {
           yield* auth.revoke(request.cookies[name]);
           return yield* response(false).pipe(
             HttpServerResponse.expireCookie(name, options),
+            Effect.flatMap(HttpServerResponse.expireCookie(personName, options)),
             Effect.orDie,
           );
         }),
@@ -289,13 +337,16 @@ export const authHandlers = (auth: LocalAuth, config: ServerConfig) => {
       .handle("pair", () =>
         Effect.gen(function* () {
           const request = yield* localRequest(config.port, config.browserOrigin);
+          let person: boolean;
           if (request.headers.origin === undefined) {
-            if (!localBearer(config, request.headers.authorization))
-              return yield* new PairingUnauthorized();
-          } else if (!(yield* auth.valid(request.cookies[name]))) {
-            return yield* new AuthForbidden();
+            const { authorization } = request.headers;
+            if (!localBearer(config, authorization)) return yield* new PairingUnauthorized();
+            person = bearerMatches(authorization, [config.password]);
+          } else {
+            if (!(yield* auth.valid(request.cookies[name]))) return yield* new AuthForbidden();
+            person = yield* auth.person(request.cookies[name], request.cookies[personName]);
           }
-          const issued = yield* auth.issue();
+          const issued = yield* auth.issue(undefined, person ? "person" : "apiKey");
           return {
             url: pairingUrl(
               config.browserOrigin ?? `http://127.0.0.1:${config.port}`,

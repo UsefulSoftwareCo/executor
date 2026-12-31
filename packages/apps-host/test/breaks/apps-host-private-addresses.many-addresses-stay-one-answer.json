@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A deploy's answer full of addresses hides everything else it says."
+}

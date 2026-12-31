@@ -121,7 +121,7 @@ try {
 
   Write-Host "Installed Executor $Version in $destination"
   if ($replaced -and $replaced -ne $Version) {
-    Write-Host "Executor $replaced stays installed: run executor upgrade --rollback to switch back."
+    Write-Host "Executor $replaced stays installed. To switch back, run executor upgrade --rollback: that works as long as $replaced can open your data."
   }
   $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
   $entries = if ($userPath) { $userPath.Split(";") } else { @() }

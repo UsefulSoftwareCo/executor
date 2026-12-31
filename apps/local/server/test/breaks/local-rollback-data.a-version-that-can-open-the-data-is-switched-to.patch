@@ -1,0 +1,13 @@
+diff --git a/apps/local/server/src/implementation/data-versions.ts b/apps/local/server/src/implementation/data-versions.ts
+index 7475311580..b9fa9587f4 100644
+--- a/apps/local/server/src/implementation/data-versions.ts
++++ b/apps/local/server/src/implementation/data-versions.ts
+@@ -27,7 +27,7 @@ const listed = [
+   ["2.0.0-beta.49", "4.0.17"],
+   ["2.0.0-beta.86", "4.0.18"],
+   ["2.0.0-beta.87", "4.0.20"],
+-  ["2.0.0-beta.100", "4.0.21"],
++  ["2.0.0-beta.101", "4.0.21"],
+ ] as const;
+ const lastListed = "2.0.0-beta.121";
+ 

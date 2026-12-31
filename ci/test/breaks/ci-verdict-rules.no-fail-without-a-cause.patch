@@ -1,11 +1,11 @@
 diff --git a/ci/src/contracts/verdict.ts b/ci/src/contracts/verdict.ts
-index 632d832af0..084c75f8e1 100644
+index 5d2656d7d6..e73331c5a5 100644
 --- a/ci/src/contracts/verdict.ts
 +++ b/ci/src/contracts/verdict.ts
-@@ -752,7 +752,7 @@ export const decide = (
+@@ -887,7 +887,7 @@ export const decide = (
+     });
    }
  
-   const annotated = causesOfAnnotations(facts.annotations ?? [], run?.url);
 -  if (annotated.length === 0)
 +  if (annotated.length < 0)
      return unreadable(

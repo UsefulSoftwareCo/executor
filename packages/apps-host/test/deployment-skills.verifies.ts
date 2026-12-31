@@ -24,6 +24,11 @@ export default {
         "listing, bundling and reading serve every packaged and catalog skill with one revision, which packaged skills alone had before",
       invariant: "apps-host-skills-content-and-revision",
     },
+    "one-order-whatever-the-app-registers-first": {
+      title:
+        "an app whose own server lists its skills in another order from one request to the next is listed, bundled and read in one order under one revision",
+      invariant: "apps-host-served-skills-keep-one-order",
+    },
     "a-removed-app-fails": {
       title:
         "an app removed while its skills are being read fails that request instead of answering that it has none",

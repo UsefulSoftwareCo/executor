@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a command could join a wait after the last minute for waiting, GitHub could end the job before it says what stopped it."
+}

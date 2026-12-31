@@ -1,9 +1,9 @@
 --- a/packages/sdk/src/implementation/listings.ts
 +++ b/packages/sdk/src/implementation/listings.ts
-@@ -442,7 +442,6 @@
-           if (yield* withParentSpanByIds(background(Effect.ensuring(run(load, "host"), refreshed))))
-             return;
+@@ -445,7 +445,6 @@
+           if (yield* withParentSpanByIds(background(work))) return;
            yield* refreshed;
+           yield* leaveRoom;
 -          cache.end(id, load);
            yield* load.done.settle(new Stopped(0));
          }),

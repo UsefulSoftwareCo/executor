@@ -81,7 +81,7 @@ import type { ToolCallCaller } from "../contracts/tool-call-log.ts";
 import { loggedToolCall, loggedToolResume, recordCallDetails } from "./tool-call-log.ts";
 import { patGrantOf } from "./pat-grants.ts";
 import { listTools, searchableTools, searchTools } from "./tools.ts";
-import { listAppSkills, readAppSkill } from "./skills.ts";
+import { listAppSkills, openAppSkill, readAppSkill } from "./skills.ts";
 import { skillListings } from "./skill-listings.ts";
 import { CurrentListedConnection, ReadSkillsAlone } from "../contracts/skills.ts";
 
@@ -447,6 +447,8 @@ export const hostedMcpBackend = Effect.gen(function* () {
     bundleSkills: (input, options) =>
       observe("bundleSkills", grantRefusal(listedSkills.bundle(input, options)), "read"),
     readSkill: (input) => observe("readSkill", grantRefusal(readAppSkill(input)), "read"),
+    openSkill: (input, choose) =>
+      observe("openSkill", grantRefusal(openAppSkill(input, choose)), "read"),
     authorizeElicitation: (input) =>
       Effect.gen(function* () {
         const owner = yield* currentOwner;

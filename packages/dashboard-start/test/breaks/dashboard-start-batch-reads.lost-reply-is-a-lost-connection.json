@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Counting only a request that never got a reply makes a read whose reply was cut in the middle look like Executor's own failure."
+}

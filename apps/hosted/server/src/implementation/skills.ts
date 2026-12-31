@@ -1,7 +1,7 @@
 import { authorizeApp } from "./authorization.ts";
 import { Effect } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
-import type { AppSkillInputs, CatalogReadOptions } from "@executor-js/sdk/core";
+import type { AppSkillInputs, CatalogReadOptions, ChooseSkillPage } from "@executor-js/sdk/core";
 import { annotateSkillRead } from "@executor-js/app-templates/executor";
 import { HostedApi } from "../contracts/api.ts";
 import { HostedExecutor } from "../contracts/executor.ts";
@@ -35,6 +35,14 @@ export const readAppSkill = (input: Omit<typeof AppSkillInputs.read.Type, "owner
   Effect.gen(function* () {
     const { owner, executor, accounts } = yield* skillAccounts(input);
     return yield* executor.skills.read({ ...input, owner, accounts });
+  });
+export const openAppSkill = (
+  input: Omit<typeof AppSkillInputs.list.Type, "owner">,
+  choose: ChooseSkillPage,
+) =>
+  Effect.gen(function* () {
+    const { owner, executor, accounts } = yield* skillAccounts(input);
+    return yield* executor.skills.open({ ...input, owner, accounts }, choose);
   });
 export const hostedSkillHandlers = HttpApiBuilder.group(HostedApi, "skills", (handlers) =>
   handlers

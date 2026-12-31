@@ -1,0 +1,12 @@
+diff --git a/packages/app-management/src/implementation/catalog-follow.ts b/packages/app-management/src/implementation/catalog-follow.ts
+--- a/packages/app-management/src/implementation/catalog-follow.ts
++++ b/packages/app-management/src/implementation/catalog-follow.ts
+@@ -298,7 +298,7 @@
+     let savedAs: string | undefined;
+     const saveRelease = Effect.gen(function* () {
+       const { copiedFrom } = yield* host.executor.apps.get(target);
+-      if (copiedFrom?.updates === false) return yield* new CatalogUpdatesTurnedOff();
++      if (copiedFrom === null) return yield* new CatalogUpdatesTurnedOff();
+       const expected = yield* runningSource;
+       saving = true;
+       const { revision } = yield* host.executor.apps.commit({

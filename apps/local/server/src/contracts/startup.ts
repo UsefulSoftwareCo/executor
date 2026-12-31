@@ -30,6 +30,32 @@ const creationSteps = {
   "move into place": "move the new copy into place as",
 } as const;
 
+export const StoppedHelper = Schema.Struct({
+  exitCode: Schema.NullOr(Schema.Number),
+  signal: Schema.NullOr(Schema.String),
+  output: Schema.Array(Schema.String),
+  log: Schema.String,
+});
+export type StoppedHelper = typeof StoppedHelper.Type;
+
+const stoppedHelperMessage = (helper: StoppedHelper) => {
+  const { exitCode, signal, output, log } = helper;
+  const ended =
+    exitCode !== null
+      ? `exit code ${exitCode}`
+      : signal !== null
+        ? `ended by ${signal}`
+        : "without an exit code";
+  return [
+    `Executor did not start: its helper program workerd, which runs your apps, stopped before it was ready (${ended}).`,
+    ...(output.length === 0
+      ? ["It printed no error output that Executor could read."]
+      : ["The last lines of its error output:", ...output.map((line) => `  ${line}`)]),
+    `Log: ${log}`,
+    "Next step: try again. If it stops again, report this message, without anything private in it, at https://github.com/UsefulSoftwareCo/executor/issues",
+  ].join("\n");
+};
+
 export class StartupFailed extends Schema.TaggedError<StartupFailed>()("StartupFailed", {
   stage: Schema.Literals([
     "database",
@@ -47,8 +73,10 @@ export class StartupFailed extends Schema.TaggedError<StartupFailed>()("StartupF
   database: Schema.optional(LocalDatabaseName),
   step: Schema.optional(Schema.Literals(["clear", "create", "set aside", "move into place"])),
   buildFailure: Schema.optional(Schema.String),
+  helper: Schema.optional(StoppedHelper),
 }) {
   get message() {
+    if (this.helper !== undefined) return stoppedHelperMessage(this.helper);
     const code = this.code === undefined ? "" : ` (${this.code})`;
     const detail = this.buildFailure === undefined ? "" : `: ${this.buildFailure}`;
     return this.stage === "database" && this.step !== undefined
@@ -116,6 +144,12 @@ export class PairFailed extends Schema.TaggedError<PairFailed>()("PairFailed", {
   }
 }
 
+export const localCommandsCommand = Command.make("local-commands").pipe(
+  Command.withDescription(
+    "Answer whether a command added for an app may run on this computer. For the person at this computer, in a terminal",
+  ),
+);
+
 export const upgradeCommand = Command.make("upgrade", {
   version: Argument.String("version").pipe(
     Argument.withDescription("Release to install, such as 2.0.0-beta.16. Default: the newest"),
@@ -132,7 +166,7 @@ export const upgradeCommand = Command.make("upgrade", {
   ),
   rollback: Flag.Boolean("rollback").pipe(
     Flag.withDescription(
-      "Switch a standalone install back to the version it ran before its last upgrade",
+      "Switch a standalone install back to the version it ran before its last upgrade, if that version can open your data",
     ),
     Flag.withDefault(false),
   ),
@@ -141,6 +175,11 @@ export const upgradeCommand = Command.make("upgrade", {
     "Install the newest Executor release on this installation's channel, or the given version. A standalone install keeps the previous version for --rollback",
   ),
 );
+
+export class CommandReviewRefused extends Schema.TaggedError<CommandReviewRefused>()(
+  "CommandReviewRefused",
+  { message: Schema.String },
+) {}
 
 export class UpgradeFailed extends Schema.TaggedError<UpgradeFailed>()("UpgradeFailed", {
   reason: Schema.Literals([
@@ -159,6 +198,9 @@ export class UpgradeFailed extends Schema.TaggedError<UpgradeFailed>()("UpgradeF
     "no-previous-version",
     "not-standalone",
     "service-running",
+    "data-too-new",
+    "data-needs-earlier-release",
+    "data-unknown",
   ]),
   message: Schema.String,
 }) {}

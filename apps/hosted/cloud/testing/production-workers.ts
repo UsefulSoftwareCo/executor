@@ -33,7 +33,7 @@ const hooks = registerHooks({
         }
       : next(url, context),
 });
-const { default: cloudStack } = await import("../alchemy.run.ts");
+const { cloudStack } = await import("../alchemy.run.ts");
 const { production } = await import("../scripts/worker-builds.ts");
 
 const configuration = {
@@ -81,7 +81,7 @@ const callersOf = (stack: CompiledStack, className: string) =>
     }));
 
 const evaluated = <A>(read: (stack: CompiledStack) => A) =>
-  evalStack(cloudStack, (stack) => Effect.sync(() => read(stack)), {
+  evalStack(cloudStack(localState()), (stack) => Effect.sync(() => read(stack)), {
     stage: production.stage,
   }).pipe(
     Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env: configuration }))),

@@ -1,0 +1,13 @@
+diff --git a/packages/apps-host/src/node/control-plane.ts b/packages/apps-host/src/node/control-plane.ts
+index 9169e38458..b1a49275c0 100644
+--- a/packages/apps-host/src/node/control-plane.ts
++++ b/packages/apps-host/src/node/control-plane.ts
+@@ -1688,7 +1688,7 @@ export const makeControlPlane = (options: {
+           yield* storage(markFailed(version));
+           return yield* failed("migrate", deployed.error.message);
+         }
+-        if (options.pages?.versions !== undefined)
++        if (options.pages?.versions !== undefined && previous !== null)
+           yield* options.pages.versions
+             .record(app.id, {
+               id: version,

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Skills that could not be read are not skills that changed; the caller would drop what it read for no reason."
+}

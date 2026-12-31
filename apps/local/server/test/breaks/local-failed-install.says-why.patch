@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/apps.ts b/packages/sdk/src/implementation/apps.ts
+--- a/packages/sdk/src/implementation/apps.ts
++++ b/packages/sdk/src/implementation/apps.ts
+@@ -86,7 +86,7 @@
+   return new VersionBuildFailed({
+     owner,
+     name,
+-    reason: (stage === "dependencies" ? detail : error.declaration?.message) ?? "App build failed",
++    reason: error.declaration?.message ?? "App build failed",
+     stage,
+     ...(location === undefined ? {} : { location }),
+     message: `App build failed at the ${stage} stage${where}${detail === undefined ? "." : `: ${detail}`}`,

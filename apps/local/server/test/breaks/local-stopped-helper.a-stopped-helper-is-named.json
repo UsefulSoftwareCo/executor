@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A helper that ends at once is reported only as a start that failed at the runtime stage, so nobody learns which program ended or how."
+}

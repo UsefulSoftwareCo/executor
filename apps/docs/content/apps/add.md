@@ -3,11 +3,11 @@ title: Add an app
 description: "Add an app to Executor from the app catalog, from a remote MCP server URL, from scratch with your agent, or from local source files."
 ---
 
-Executor gives you four ways to add an app: install an official app from **Browse app catalog**, wrap a remote MCP server with **From an MCP server**, build a custom app with **From scratch**, or upload source files with `executor apps create` and `executor apps deploy`. All four paths work on **Local**, **Self-host**, and **Cloud**.
+Executor gives you several ways to add an app: install an official app from **Browse app catalog**, wrap a remote MCP server with **From an MCP server**, build a custom app with **From scratch**, or upload source files with `executor apps create` and `executor apps deploy`. These work on **Local**, **Self-host**, and **Cloud**. On **Local**, your agent can also add [an MCP server that starts with a command](/docs/apps/add#5-an-mcp-server-that-starts-with-a-command-local-only).
 
 **The step that matters most:** open **Apps** in the dashboard and click **Add app**, or run `executor apps create` followed by `executor apps deploy` from a terminal.
 
-**Prerequisites:** a running Executor workspace (Local, Self-host, or Cloud) where you can create apps. For **From scratch**, connect your agent with **Full access** and choose **All apps** on the hosted MCP consent screen; on Cloud or Self-host, make sure the built-in **Executor** app has a linked account with permission to create and deploy apps (the default managed key is available to organization owners and admins; on Cloud, verify your email first). For CLI commands targeting Cloud or Self-host, sign in first with `executor apps login` (pass `--host <origin>` for Self-host); Local CLI commands use the background Executor only when no host is configured or remembered. The shell examples use `jq`—install it first, or copy the named fields from the JSON output.
+**Prerequisites:** a running Executor workspace (Local, Self-host, or Cloud) where you can create apps. For **From scratch**, connect your agent with **Full access** and choose **All apps** on the hosted MCP consent screen; on Cloud or Self-host, make sure the built-in **Executor** app has a linked account with permission to create and deploy apps (the default managed key is available to organization owners and admins; on Cloud, verify your email first). For CLI commands targeting Cloud or Self-host, sign in first with `executor login` (pass `--host <origin>` for Self-host); Local CLI commands use the background Executor only when no host is configured or remembered. The shell examples use `jq`—install it first, or copy the named fields from the JSON output.
 
 **You'll know it worked when…** the new app appears on the **Apps** page with a live version, and its tools show up under the app's **Tools** tab and in MCP `search` (or `executor search greet` for the example below).
 
@@ -26,14 +26,14 @@ By default, the catalog loads from `EXECUTOR_CATALOG_URL` (`https://catalog.exec
 
 On Cloud or Self-host, use an MCP connection with the built-in [Executor app](/docs/apps/executor-app) and its linked managed API key to run the examples below. With an OAuth account, include `path: { organization: "<organization-id>" }` in both calls. Installing requires app-management access.
 
-Search the catalog with `tools.executor.organization.catalog({ query: { search: "gmail", limit: "20" } })` (pass `search` and `limit` to keep the result small), then install a matching entry ID with `tools.executor.apps.install({ body: { entry: "<entry-id>", name: "<app-name>" } })` and connect accounts through `appAccounts.userConnect` or `appAccounts.appConnect`. To add a remote MCP server not listed in the catalog, use `tools.executor.apps.importCustom`.
+Search the catalog with `tools.executor.organization.catalog({ query: { search: "gmail", limit: "20" } })` (pass `search` and `limit` to keep the result small), then install a matching entry ID with `tools.executor.apps.install({ body: { entry: "<entry-id>", name: "<app-name>" } })` and connect accounts through `appAccounts.userConnect` or `appAccounts.appConnect`. To add an unlisted remote MCP server that needs no sign-in or supports OAuth, use `tools.executor.apps.importCustom`. For one that needs an API key, or whose address has settings after a `?`, ask your agent to add it as a small app.
 
 ### 2. From an MCP server
 
 1. Click **Add app** -> **From an MCP server** (*"Turn a remote MCP server into an app"*).
 2. Enter **App name** and **MCP server URL**, then click **Add app**.
 3. Executor checks the server (showing **Checking server…**) for anonymous access or supported OAuth.
-4. If the server uses OAuth, follow account setup on **Local** or open **Accounts** on **Self-host** and **Cloud**. For an API key or other sign-in method, use the setup prompt with your agent.
+4. If the server uses OAuth, follow account setup on **Local** or open **Accounts** on **Self-host** and **Cloud**. For an API key or another sign-in method, ask your connected agent instead, for example: *"Add the MCP server at `https://example.com/mcp` to Executor, it needs an API key in the header `X-API-Key`."* It adds the server and gives you a link where you enter the key. Never paste the key into the chat.
 
 ### 3. From scratch with your agent
 
@@ -48,8 +48,8 @@ The **Local** commands below target the background Executor when no `--host`, `E
 
 1. **Authenticate (Cloud or Self-host) and check the framework version:**
    - **Local:** run `executor apps framework`.
-   - **Cloud:** run `executor apps login`, then `executor apps framework`.
-   - **Self-host:** run `executor apps login --host https://executor.example.com`, then `executor apps framework`.
+   - **Cloud:** run `executor login` and choose **All apps** under **Access**, then `executor apps framework`.
+   - **Self-host:** run `executor login --host https://executor.example.com` and choose **All apps** under **Access**, then `executor apps framework`.
 2. **Create the app files:** save `hello/package.json` (using the `version` returned by `executor apps framework`) and `hello/index.ts` as shown in [Example](/docs/apps/add#example) below.
 3. **Create and deploy the app:**
    - **Local:**
@@ -63,6 +63,18 @@ The **Local** commands below target the background Executor when no `--host`, `E
      APP_ID="$(executor apps create --name "Hello" --files ./hello | jq -r .id)"
      executor apps deploy --app "$APP_ID" --files ./hello
      ```
+
+### 5. An MCP server that starts with a command (Local only)
+
+Ask your connected agent, for example: *"Add this MCP server to Executor: `npx -y some-mcp`. It needs `SOME_API_KEY`."*
+
+1. The agent calls `tools.executor.localCommands.add` with the program, its arguments and its variables. If the server needs a key, the agent gives you a link where you enter it. Don't paste keys into the chat.
+2. The command doesn't run yet. The Executor desktop app opens a window with the whole command; without the desktop app, run `executor local-commands` in a terminal. Read it, then choose **Allow** or **Don't allow**, or type `allow` or `no`. This protects you from agents that only reach Executor. An agent that can run programs on your computer doesn't need Executor to start a command.
+3. The server's tools then work like those of any other app. Executor starts the command when a tool is used, keeps it running between calls, and stops it after five idle minutes.
+
+The command runs as you, with access to your files and programs, so allow only servers you trust. Your answer covers exactly this command. Changing the program, an argument, the folder or a variable asks again; what the program itself downloads or updates later doesn't, and neither does a new value for a variable named like a key, token or password. If you answered no and change your mind, run `executor local-commands`.
+
+The command gets a short list of system settings, such as your `PATH`, home and temporary folders, language, display, proxies and certificates, and the variables you named. It doesn't get Executor's own variables. If a command isn't found, install the program it needs, such as Node.js for `npx` or uv for `uvx`.
 
 ## Example
 
@@ -101,7 +113,7 @@ Run `executor apps create --name "Hello" --files ./hello`, copy the returned JSO
 
 ## Limits
 
-- **MCP server URL rules:** **From an MCP server** rejects URLs with userinfo (`user:pass@`), query strings, fragments (`#`), or brace placeholders (`{`, `}`), and rejects non-HTTP(S) schemes.
+- **MCP server URL rules:** **From an MCP server** rejects URLs with userinfo (`user:pass@`), query strings, fragments (`#`), or brace placeholders (`{`, `}`), and rejects non-HTTP(S) schemes. Your agent can add a server whose address has ordinary settings after the `?`, such as a project ID. Never put a key in an address: it becomes part of the app's source.
 - **Catalog apps are independent copies:** installing from the catalog creates your own app source copy; you can edit it freely, and it does not auto-update when the catalog entry changes.
 - **Published community apps:** to install an app published by another team on `executor.sh/explore`, use `executor apps install` (see [Publish and install published apps](/docs/apps/publish)).
 - **Disabled catalog:** if `EXECUTOR_CATALOG_URL=off` is set on Local or Self-host, the catalog listing is unavailable.

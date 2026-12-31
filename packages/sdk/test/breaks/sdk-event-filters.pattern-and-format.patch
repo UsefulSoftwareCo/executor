@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/event-filters.ts b/packages/sdk/src/implementation/event-filters.ts
+--- a/packages/sdk/src/implementation/event-filters.ts
++++ b/packages/sdk/src/implementation/event-filters.ts
+@@ -140,7 +140,7 @@
+       const length = Array.from(value).length;
+       yield length >= (schema.minLength ?? 0) && length <= (schema.maxLength ?? Infinity);
+     }
+-    if (schema.pattern !== undefined || schema.format !== undefined) yield "open";
++    if (schema.pattern !== undefined || schema.format !== undefined) yield false;
+   };
+ 
+   const number = function* (schema: Filter, value: number): Generator<Verdict> {

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the check a rollback switches to a version that cannot start on the data."
+}

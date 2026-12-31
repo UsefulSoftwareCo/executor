@@ -12,6 +12,7 @@ import {
   AccountSelectionInvalid,
   AppId,
   AppNotFound,
+  OAuthRefusedRenewal,
   ProviderNotFound,
   StorageError,
 } from "@executor-js/sdk/core";
@@ -69,7 +70,11 @@ export type RequirementMismatch = typeof RequirementMismatch.Type;
 
 export const LinkedAccountSignIn = Schema.Union([
   Schema.Struct({ state: Schema.Literal("saved"), reconnectAt: Schema.NullOr(Schema.Date) }),
-  Schema.Struct({ state: Schema.Literals(["reconnect", "unavailable"]) }),
+  Schema.Struct({
+    state: Schema.Literal("reconnect"),
+    reason: Schema.optionalKey(OAuthRefusedRenewal),
+  }),
+  Schema.Struct({ state: Schema.Literal("unavailable") }),
 ]);
 export type LinkedAccountSignIn = typeof LinkedAccountSignIn.Type;
 

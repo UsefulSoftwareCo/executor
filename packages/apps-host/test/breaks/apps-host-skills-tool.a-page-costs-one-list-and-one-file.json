@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Reading every file of every skill to open one page makes it as slow as the slowest of them."
+}

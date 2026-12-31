@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Reading only Node's status leaves people on the packaged command line without the message, because Bun reports the last byte."
+}

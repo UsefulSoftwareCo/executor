@@ -34,6 +34,7 @@ import {
   VersionId,
   VersionNotFound,
   sourceFiles,
+  admitSourceFiles,
   DescribedAppList,
   AppHostUnavailable,
   setupHelp,
@@ -54,7 +55,7 @@ import {
   type ControlPlane,
 } from "./control-plane.ts";
 import type { AppsHost, HostStart } from "./host-client.ts";
-import { runningKept, withKeptSource } from "./kept-source.ts";
+import { admitKeptVersion, runningKept, withKeptSource } from "./kept-source.ts";
 import { AppsHostUnavailable } from "../contracts/errors.ts";
 import {
   defaultDeployLimits,
@@ -78,7 +79,7 @@ import { activeDescription, type Membership } from "./accounts.ts";
 import { activeForRequest } from "./request-deployments.ts";
 import { accountCapabilityParts } from "./account-capabilities.ts";
 import { Digest, SecureRandom } from "effect/crypto";
-import { capabilityRoute, withoutAccountsRoute } from "./capabilities.ts";
+import { capabilityRoute, withoutAccountsRoute, type MayStart } from "./capabilities.ts";
 import { recordAppEvents, type MayUseApp } from "./events-sink.ts";
 import { iconsPath, type AppIconEntry, type IconTheme } from "./icons.ts";
 
@@ -321,6 +322,7 @@ export interface AppsHostAccountsOptions {
   readonly overdue?: { readonly everyMs: number; readonly afterMs: number } | undefined;
   readonly members: Membership;
   readonly mayUse: MayUseApp;
+  readonly mayStart: MayStart;
   readonly departedLinks?:
     | ((
         owners: ReadonlyArray<string> | undefined,
@@ -337,7 +339,7 @@ const accountParts = (
   options: AppsHostOptions,
   executor: Executor,
 ) => {
-  const { broker, settings, events } = accountCapabilityParts({
+  const { broker, settings, events, mayStart } = accountCapabilityParts({
     sql: options.sql,
     executor,
     encryptionKey: accounts.encryptionKey,
@@ -346,6 +348,7 @@ const accountParts = (
     overdueAfterMs: accounts.overdue?.afterMs,
     members: accounts.members,
     mayUse: accounts.mayUse,
+    mayStart: accounts.mayStart,
   });
   const accountLink = makeAccountLink({
     sql: options.sql,
@@ -361,6 +364,7 @@ const accountParts = (
     broker,
     settings,
     events,
+    mayStart,
     accountLink,
   };
 };
@@ -803,6 +807,7 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
         if (deployed?.found !== true)
           return yield* new VersionNotFound({ app: input.app, version: input.version });
         const kept = options.pages?.versions;
+        if (kept !== undefined) yield* admitKeptVersion(kept, input.app, input.version);
         const version =
           kept === undefined
             ? undefined
@@ -857,6 +862,7 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
           yield* claim(target, "today");
           return yield* executor.apps.deploy(input).pipe(Effect.tapError(() => release(target)));
         }
+        yield* admitSourceFiles(files);
         yield* sourceFiles(files);
         yield* admitDeploy(input.owner);
         if (target !== undefined) {

@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/gateway.ts b/packages/apps-host/src/node/gateway.ts
+--- a/packages/apps-host/src/node/gateway.ts
++++ b/packages/apps-host/src/node/gateway.ts
+@@ -1002,7 +1002,7 @@
+       );
+     }).pipe(
+       Effect.timeout(skillCatalogLimits.ms),
+-      Effect.map((skills) => ({ skills: inNameOrder(skills) })),
++      Effect.map((skills) => ({ skills })),
+       Effect.catch((error) => {
+         const reason = reasonOf("The skills", error);
+         return Effect.as(

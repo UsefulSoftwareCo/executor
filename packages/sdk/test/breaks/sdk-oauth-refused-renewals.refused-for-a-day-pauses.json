@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a settled run of refusals never pauses renewals, every run asks a service that has refused the account for a day."
+}

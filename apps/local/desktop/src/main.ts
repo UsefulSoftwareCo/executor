@@ -23,6 +23,7 @@ import {
 } from "effect";
 import type { ChildProcessSpawner } from "effect/process";
 import { OAuthCallbackPath } from "@executor-js/local-server/contracts";
+import { windowsRuntimePage } from "@executor-js/local-server/auth";
 import { desktopReturnHeader } from "../../server/src/contracts/desktop-return.ts";
 import { ServiceFailed } from "../../server/src/contracts/service.ts";
 import { DesktopFailed, externalUrl, type DesktopRecovery } from "./contracts/desktop.ts";
@@ -35,12 +36,13 @@ import {
 } from "../../web/src/contracts/desktop-update.ts";
 import { makeOpenBrowserAction } from "./implementation/browser.ts";
 import { startupUrl, waitingUrl } from "./implementation/startup.ts";
+import { askAboutCommand } from "./implementation/command-window.ts";
 import { makeConnection, type Connection } from "./implementation/connection.ts";
 import { holdsData } from "./implementation/data-directory.ts";
 import { developmentRuntime, packagedRuntime } from "./implementation/runtime.ts";
 import {
   isRecoveryLink,
-  needsOlderVersion,
+  needsAnotherVersion,
   recoveryAction,
   olderDataGuide,
   recoveryActions,
@@ -357,7 +359,7 @@ const desktop = Effect.gen(function* () {
         };
         let loads = 0;
         let requested: string | undefined;
-        const resetOffered = () => view.kind !== "recovery" || !needsOlderVersion(view.recovery);
+        const resetOffered = () => view.kind !== "recovery" || !needsAnotherVersion(view.recovery);
         let dashboardFailures = 0;
         const followDashboard = (
           current: BrowserWindow,
@@ -513,6 +515,7 @@ const desktop = Effect.gen(function* () {
               );
               accounts.showLocal();
             }),
+          onCommand: askAboutCommand,
           onRecovery: showRecovery,
         });
         yield* closing("its background server connection");
@@ -583,6 +586,8 @@ const desktop = Effect.gen(function* () {
               return run(reset);
             case "quit":
               return stop("recovery page");
+            case "windows-runtime":
+              return openExternal(windowsRuntimePage);
           }
         };
 

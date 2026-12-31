@@ -1,4 +1,6 @@
-import { generateFrameworkReference } from "../../../../packages/apps/scripts/reference.ts";
+import { isDeepStrictEqual } from "node:util";
+import { recorder } from "../../../../ci/src/implementation/reuse/recording.ts";
+import { frameworkReference } from "../../../../ci/src/implementation/reuse/reference.ts";
 import {
   readExecutorSkillDocuments,
   readNewFormatReference,
@@ -7,6 +9,7 @@ import { hostedApiRevision } from "@executor-js/hosted-server";
 import { executorCloudApiDocument } from "../src/contracts/api.ts";
 import { executorCloudApiDocument as executorCloudAppsApiDocument } from "../src/contracts/api-apps.ts";
 import { builtApiOrigin } from "../src/contracts/browser.ts";
+import { packedTexts, packTexts } from "../src/implementation/packed-text.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
@@ -22,22 +25,30 @@ NodeRuntime.runMain(
     const replace = (name: string, content: string) =>
       Effect.gen(function* () {
         const target = path.join(generated, name);
+        recorder()?.made(`apps/hosted/cloud/.generated/${name}`, content);
         const existing = yield* fs.readFileString(target).pipe(Effect.option);
         if (Option.isSome(existing) && existing.value === content) return;
         const staged = path.join(generated, `${name}.${process.pid}.staged`);
         yield* fs.writeFileString(staged, content);
         yield* fs.rename(staged, target);
       });
+    const packed = (texts: Readonly<Record<string, string>>) =>
+      Effect.gen(function* () {
+        const content = packTexts(texts);
+        if (!isDeepStrictEqual(yield* packedTexts(content), texts))
+          return yield* Effect.die(new Error("The authoring texts did not come back unchanged."));
+        return JSON.stringify(content);
+      });
     const documents = yield* readExecutorSkillDocuments;
-    const reference = yield* Effect.promise(() => generateFrameworkReference());
+    const reference = yield* Effect.promise(() => frameworkReference(path.resolve(root)));
     const authoring = {
       ...Object.fromEntries(documents),
       "framework-reference.json": JSON.stringify(reference),
     };
-    yield* replace("executor-authoring.json", JSON.stringify(authoring));
+    yield* replace("executor-authoring.json", yield* packed(authoring));
     yield* replace(
       "executor-authoring-apps.json",
-      JSON.stringify({
+      yield* packed({
         ...authoring,
         "new-format-framework-reference.json": yield* readNewFormatReference,
       }),

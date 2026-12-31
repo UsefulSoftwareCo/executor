@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/implementation/app-domain-records.ts b/apps/hosted/cloud/src/implementation/app-domain-records.ts
+index 5e2c61bbc2..24892a27cc 100644
+--- a/apps/hosted/cloud/src/implementation/app-domain-records.ts
++++ b/apps/hosted/cloud/src/implementation/app-domain-records.ts
+@@ -65,7 +65,7 @@
+         and cloud_app_domain.slug = organization.slug`.pipe(
+       Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(AddressedTeam))),
+     );
+-    return rows.filter(({ slug, kept }) => !enabled || kept || recorded(slug));
++    return rows.filter(({ slug, kept }) => !enabled || kept);
+   });
+ 
+ interface AppDomainObservation {

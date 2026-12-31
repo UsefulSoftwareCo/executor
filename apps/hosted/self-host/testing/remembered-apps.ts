@@ -395,6 +395,7 @@ const world = Effect.gen(function* () {
     accountsUrl: rules.appPage(origin),
     members: rules.members,
     mayUse: rules.mayUse,
+    mayStart: rules.mayStart,
   });
   const accountFor = async (
     app: string,

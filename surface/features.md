@@ -1,6 +1,6 @@
 # Executor features
 
-Generated from the feature map in `journeys/src/features` by `bun run features`. Do not edit it by hand.
+Generated from the feature map in `journeys/src/features` by `bun run features`, which prints the totals. Do not edit it by hand.
 
 ## Surfaces
 
@@ -15,33 +15,6 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - `mcp`: MCP, as an agent uses it
 - `docs`: Docs site
 - `marketing`: Marketing site
-
-## Counts
-
-- features: 76
-- behaviors: 443
-- features on `local-web`: 35
-- features on `cloud-web`: 55
-- features on `self-host-web`: 49
-- features on `local-api`: 27
-- features on `cloud-api`: 25
-- features on `self-host-api`: 27
-- features on `desktop`: 10
-- features on `cli`: 18
-- features on `mcp`: 6
-- features on `docs`: 1
-- features on `marketing`: 2
-- claimed local web routes: 18
-- claimed Cloud web routes: 36
-- claimed self-host web routes: 32
-- claimed docs routes: 2
-- claimed marketing routes: 7
-- claimed local HTTP endpoints: 221
-- claimed Cloud HTTP endpoints: 202
-- claimed self-host HTTP endpoints: 154
-- claimed CLI commands: 44
-- claimed MCP tools: 6
-- claimed IPC channels: 9
 
 ## accounts.app-accounts
 
@@ -449,6 +422,59 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `api-invalid-client-id` proof: The client list and the saved client details stay unchanged.
 - behavior `api-invalid-client-id` only on: `local-api`, `cloud-api`, `self-host-api`
 
+## accounts.one-password
+
+- title: Use 1Password for an account
+- summary: Keep an account's keys in 1Password on this computer: Executor saves where a value is and reads it when a call needs it.
+- surfaces: `local-web`, `local-api`, `mcp`
+- reach `local-web` 1: An app › Accounts › Connect new account › Use 1Password
+- reach `local-web` 1 web-route: `/apps/$appId`
+- reach `local-web` 1 http: `GET /dashboard/api/one-password`
+- reach `local-web` 1 http: `POST /dashboard/api/one-password/fields`
+- reach `local-web` 1 http: `POST /dashboard/api/one-password/items`
+- reach `local-web` 1 http: `POST /dashboard/api/one-password/logins`
+- reach `local-web` 1 http: `POST /dashboard/api/one-password/services`
+- reach `local-web` 1 http: `POST /dashboard/api/one-password/services/remove`
+- reach `local-api` 1: Call the local HTTP API with the server's API key
+- reach `local-api` 1 http: `POST /account-connect/api/submit`
+- reach `local-api` 1 http: `POST /dashboard/api/apps/:app/accounts/app/:requirement/connections`
+- reach `local-api` 1 http: `POST /dashboard/api/apps/:app/accounts/user/:requirement/connections`
+- reach `local-api` 1 http: `POST /dashboard/api/apps/:app/credential-checks`
+- reach `mcp` 1: Call a tool of an app whose account is kept in 1Password
+- behavior `choose-an-item` works: Use 1Password below a secret field lists the person's items; choosing one and its field connects the account without pasting the value.
+- behavior `choose-an-item` proof: The app's tools load with the value 1Password has.
+- behavior `choose-an-item` only on: `local-web`
+- behavior `add-a-service-account` works: On a computer without the 1Password app, a service account's token can be added, and its items can be chosen.
+- behavior `add-a-service-account` proof: The account works, and the token is nowhere in readable form.
+- behavior `add-a-service-account` only on: `local-web`
+- behavior `only-the-person-chooses` refuses: The server's API key is not enough to use 1Password: not in a request, not together with a connection link, and not in a browser paired with that key.
+- behavior `only-the-person-chooses` proof: 1Password is not asked for anything, and no account is saved.
+- behavior `only-the-person-chooses` only on: `local-api`
+- behavior `pair-first` refuses: In a browser paired with the API key, Use 1Password says to open the page from the Executor app or with executor service pair.
+- behavior `pair-first` proof: No item is shown, and the field can still be pasted.
+- behavior `pair-first` only on: `local-web`
+- behavior `read-when-needed` works: A call uses the value 1Password has, together with the fields that were pasted, and no answer holds the value.
+- behavior `read-when-needed` proof: Neither the saved data nor the server's log holds the value.
+- behavior `read-when-needed` only on: `mcp`
+- behavior `changed-value` works: After a value was changed in 1Password, calls use the new one within a minute, or as soon as the service refuses the old one.
+- behavior `changed-value` proof: The call that met the refusal succeeds.
+- behavior `changed-value` only on: `mcp`
+- behavior `one-question` works: Calls made while 1Password waits for the person's approval cause one question, and everything else in Executor goes on meanwhile.
+- behavior `one-question` proof: After one approval, every waiting call finishes.
+- behavior `one-question` only on: `mcp`
+- behavior `says-what-to-do` fails: When 1Password is locked, refuses, is missing or outdated, or no longer has the item, the call says so and what the person can do.
+- behavior `says-what-to-do` proof: The same call works once that is done.
+- behavior `says-what-to-do` only on: `mcp`
+- behavior `schedule-tries-again` fails: A schedule that meets a locked 1Password fails with that reason and stays on for its next time.
+- behavior `schedule-tries-again` proof: The next run succeeds once 1Password is unlocked.
+- behavior `schedule-tries-again` only on: `mcp`
+- behavior `address-stays-here` works: Which 1Password item an account uses stays on this computer: it is in no error, answer, log, trace, app source or usage report.
+- behavior `address-stays-here` proof: Searching all of them for the item's address, its ID and the 1Password account finds nothing.
+- behavior `address-stays-here` only on: `mcp`, `local-api`
+- behavior `a-written-address-is-text` works: An op:// address typed as an ordinary value is sent as that text.
+- behavior `a-written-address-is-text` proof: 1Password is not asked for anything.
+- behavior `a-written-address-is-text` only on: `mcp`
+
 ## activity.tool-calls
 
 - title: Activity
@@ -653,6 +679,49 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `server-sign-in` works: When the server needs sign-in, the app asks for an account before it lists tools. HighLevel sign-in skips the nine permissions its consent page rejects during automatic scope discovery.
 - behavior `server-sign-in` proof: After connecting the account, the Tools tab lists the server's tools.
 
+## apps.add-local-command
+
+- title: Add an MCP server that starts with a command
+- summary: An agent adds an MCP server that runs as a command on this computer, and the person at the computer decides whether that command may run.
+- surfaces: `local-api`, `desktop`, `cli`
+- reach `local-api` 1: Call localCommands.add with the program, its arguments and its variables
+- reach `local-api` 1 http: `GET /api/local-commands/questions`
+- reach `local-api` 1 http: `POST /api/local-commands/questions/:question`
+- reach `local-api` 1 http: `POST /v1/local-commands`
+- reach `desktop` 1: Answer the window that asks about the command
+- reach `cli` 1: Run executor local-commands in a terminal › Type allow or no
+- reach `cli` 1 cli: `executor local-commands`
+- behavior `waits-for-the-person` refuses: A command added this way does not run until the person at the computer allows it. Until then the app's tools say so, and neither the API key, a paired browser nor an agent's connection can answer.
+- behavior `waits-for-the-person` proof: No process starts, and the question is still open after each attempt.
+- behavior `waits-for-the-person` only on: `local-api`
+- behavior `runs-once-allowed` works: Once allowed, the app lists and calls the server's tools, and the server keeps its state between calls.
+- behavior `runs-once-allowed` proof: Two calls to a counter return one and then two from the same process.
+- behavior `runs-once-allowed` only on: `local-api`
+- behavior `changed-command-asks-again` refuses: A deploy that changes the program, an argument, the folder or a variable stops working until the person allows the new command, and the question shows the earlier one.
+- behavior `changed-command-asks-again` proof: The changed command does not start, and the open question names both commands.
+- behavior `changed-command-asks-again` only on: `local-api`
+- behavior `refused-stays-refused` refuses: After a no, the same command is not asked about again and does not run.
+- behavior `refused-stays-refused` proof: The app's tools say that the person refused, and no new question opens.
+- behavior `refused-stays-refused` only on: `local-api`
+- behavior `edited-record-refused` refuses: A stored answer that was edited or moved to another app does not count.
+- behavior `edited-record-refused` proof: After a restart with the edited file, the command does not start and asks again.
+- behavior `edited-record-refused` only on: `local-api`
+- behavior `secrets-by-name` works: A secret in a variable or an argument is only named in the source and the question, and reaches the server when it starts.
+- behavior `secrets-by-name` proof: The server receives the value, while the app's source, the question and the tool's answer never show it.
+- behavior `secrets-by-name` only on: `local-api`
+- behavior `open-secret-refused` refuses: A command with a key or password written into it is refused before anything is saved.
+- behavior `open-secret-refused` proof: No app is created, and the answer names the argument without repeating it.
+- behavior `open-secret-refused` only on: `local-api`
+- behavior `answer-in-terminal` works: The command shows the program, every argument, the folder and the variables, and takes a typed answer.
+- behavior `answer-in-terminal` proof: After allow, the app's tools work.
+- behavior `answer-in-terminal` only on: `cli`
+- behavior `terminal-only` refuses: Without a real terminal, or in one that an agent started, the command refuses and changes nothing.
+- behavior `terminal-only` proof: It exits with an error, and the question is still open.
+- behavior `terminal-only` only on: `cli`
+- behavior `answer-in-window` works: The desktop app opens a window with the whole command. Allow works only once its end was in view.
+- behavior `answer-in-window` proof: After Allow, the app's tools work.
+- behavior `answer-in-window` only on: `desktop`
+
 ## apps.app-access
 
 - title: App access
@@ -782,6 +851,15 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `page-follows-deploys` works: An open app page reloads when the app's active version changes.
 - behavior `page-follows-deploys` proof: After a deploy, the open page shows the new version without being reopened.
 - behavior `page-follows-deploys` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `keeps-typed-text` works: When a new version arrives while you are typing on a new-format app's page, the page keeps your text and reloads once you have sent or cleared it.
+- behavior `keeps-typed-text` proof: The text is still in its field after the deploy, and the page reloads after it is sent.
+- behavior `keeps-typed-text` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `ended-while-open` works: When your sign-in to a new-format app ends while its page is open, the page goes through sign-in again and comes back.
+- behavior `ended-while-open` proof: The page starts again on the next refresh or click, and typed text keeps it waiting.
+- behavior `ended-while-open` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `starts-in-executors-look` works: The page of a new-format app that imports Executor's theme starts with Executor's background, text colour and font, in light and dark, and fits a phone's width.
+- behavior `starts-in-executors-look` proof: The page looks this way before its own styles say anything, and the app's own styles win.
+- behavior `starts-in-executors-look` only on: `local-web`, `cloud-web`, `self-host-web`
 - behavior `not-deployed` refuses: Opening the page of an app with no active version, or whose version has no page, says so.
 - behavior `not-deployed` proof: No page from another version or app is shown.
 - behavior `not-deployed` only on: `local-web`, `cloud-web`, `self-host-web`
@@ -809,6 +887,21 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `native-sign-out` works: A native client signs out by revoking its own OAuth grant.
 - behavior `native-sign-out` proof: The revoked token can no longer approve an app sign-in.
 - behavior `native-sign-out` only on: `cloud-api`, `self-host-api`
+
+## apps.automatic-updates
+
+- title: Automatic updates
+- summary: Choose whether an app added from the official catalog gets updates on Executor Cloud.
+- surfaces: `cloud-api`, `self-host-api`
+- reach `cloud-api` 1: Ask whether an app gets automatic updates, or turn them off
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/apps/:app/automatic-updates`
+- reach `cloud-api` 1 http: `POST /api/organizations/:organization/apps/:app/automatic-updates`
+- reach `self-host-api` 1: Ask whether an app gets automatic updates; none do
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/automatic-updates`
+- reach `self-host-api` 1 http: `POST /api/organizations/:organization/apps/:app/automatic-updates`
+- behavior `toggle` works: Turning automatic updates off for an app added from the catalog stays chosen, and so does turning them on again.
+- behavior `toggle` proof: Asking again answers with the last choice.
+- behavior `toggle` only on: `cloud-api`
 
 ## apps.browse-apps
 
@@ -1023,6 +1116,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `failed-build-keeps-version` fails: A build that fails reports the failing stage, file and line.
 - behavior `failed-build-keeps-version` proof: The previously active version stays active and its tools keep working.
 - behavior `failed-build-keeps-version` only on: `local-web`, `cloud-web`, `self-host-web`, `cli`
+- behavior `failed-install-says-why` fails: When a package cannot be downloaded, the deploy says which one and why. If the connection failed, it says to check that Executor can reach the npm registry.
+- behavior `failed-install-says-why` proof: A package the server answers with an error is reported with that answer instead.
+- behavior `failed-install-says-why` only on: `local-api`
 - behavior `activate-older-version` works: Activate version on an older version makes it the running code; stored app data is kept.
 - behavior `activate-older-version` proof: Versions marks that version active, and the app's data is unchanged.
 - behavior `activate-older-version` only on: `cloud-web`, `self-host-web`
@@ -1050,6 +1146,19 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `api-deploy` works: Deploying through the API builds the source into a new version and makes it active.
 - behavior `api-deploy` proof: The app's active version is the new one.
 - behavior `api-deploy` only on: `local-api`, `cloud-api`, `self-host-api`
+
+## apps.large-files
+
+- title: Large files
+- summary: Save an app whose folder holds large images, videos or other binary files.
+- surfaces: `cli`
+- reach `cli` 1: Run executor apps create, commit or deploy with --files
+- reach `cli` 1 cli: `executor apps commit`
+- reach `cli` 1 cli: `executor apps create`
+- reach `cli` 1 cli: `executor apps deploy`
+- behavior `large-binary-files` works: Saving a folder, or a JSON file of base64 contents, with a binary file of several megabytes stores the file's exact bytes.
+- behavior `large-binary-files` proof: executor apps source --out writes the same bytes back.
+- behavior `large-binary-files` only on: `cli`
 
 ## apps.rename-app
 
@@ -1470,6 +1579,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - reach `local-web` 1 http: `* /mcp`
 - reach `local-web` 1 http: `GET /.well-known/oauth-authorization-server`
 - reach `local-web` 1 http: `GET /.well-known/oauth-protected-resource/mcp`
+- reach `local-web` 1 http: `GET /dashboard/api/mcp/connections/:connection`
 - reach `cloud-web` 1: Add Executor in an MCP client that signs in only on the issuer's own origin › Connect to Executor › Organization, Access, Approvals, Tools › Connect
 - reach `cloud-web` 1 http: `* /api/auth/oauth2/authorize`
 - reach `cloud-web` 1 http: `* /api/auth/oauth2/device-authorization`
@@ -1763,6 +1873,8 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `data-in-use` proof: No data is moved or replaced.
 - behavior `keychain-denied` fails: When access to the system keychain is denied, the app says to restart and choose Allow, and that your data has not been changed.
 - behavior `keychain-denied` proof: After allowing access, the dashboard loads with the same data.
+- behavior `windows-runtime-missing` fails: On a Windows PC without Microsoft's Visual C++ runtime, the app says so and offers Microsoft's download page.
+- behavior `windows-runtime-missing` proof: After installing the runtime from that page, Restart opens the dashboard.
 
 ## desktop.updates
 
@@ -1864,6 +1976,22 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `update-steps` works: How to update lists the steps: stop the container, back up its data volume, pull the new image, and start it again.
 - behavior `update-steps` proof: After following the steps the notice is gone.
 
+## install.update-keeps-data
+
+- title: Update and keep your data
+- summary: Start a newer version of Local or a self-hosted server on the data of an older one, from beta 85 of version 2 on.
+- surfaces: `local-web`, `self-host-web`
+- reach `local-web` 1: Stop Executor › Start the newer version › Open the dashboard
+- reach `local-web` 1 web-route: `/activity`
+- reach `local-web` 1 web-route: `/apps/$appId`
+- reach `self-host-web` 1: Stop the container › Start the newer image on the same volume › Sign in
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/activity`
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
+- behavior `apps-and-accounts-stay` works: After the update people sign in as before, and their apps still have the accounts linked to them.
+- behavior `apps-and-accounts-stay` proof: The app's Accounts tab shows the account linked before the update, the app's saved data is there, and a second start changes nothing more.
+- behavior `agents-and-activity-stay` works: After the update an agent with the API key from before still calls the app's tools with the linked account, and Activity still lists the calls made before.
+- behavior `agents-and-activity-stay` proof: Activity lists the call made before the update beside the calls made after it.
+
 ## install.upgrade
 
 - title: Upgrade Executor
@@ -1875,15 +2003,21 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `upgrade-to-newest` proof: executor --version prints the new version.
 - behavior `upgrade-to-version` works: executor upgrade with a version installs exactly that release.
 - behavior `upgrade-to-version` proof: executor --version prints the requested version.
+- behavior `download-before-stop` works: With npm, pnpm, Bun or Yarn, executor upgrade downloads and checks the new version while the background Executor keeps answering, and stops it only to switch.
+- behavior `download-before-stop` proof: executor service status answers on the old version during the download and on the new one afterwards. The version that ran and the one that was replaced stay on disk.
+- behavior `failed-download-changes-nothing` fails: When the new version can't be downloaded or its checksum is wrong, executor upgrade says so and changes nothing.
+- behavior `failed-download-changes-nothing` proof: executor --version prints the same version as before, and the same background Executor still runs.
 - behavior `rollback-standalone` works: executor upgrade --rollback switches a standalone install back to the version it ran before.
 - behavior `rollback-standalone` proof: executor --version prints the previous version.
+- behavior `older-version-cannot-open-data` refuses: Rolling back or downgrading to a version that can't open the data is refused, also with --yes. The message says which versions can open it.
+- behavior `older-version-cannot-open-data` proof: executor --version prints the same version as before, and the background Executor still runs.
 - behavior `downgrade-needs-confirmation` refuses: Downgrading without a terminal and without --yes is refused.
 - behavior `downgrade-needs-confirmation` proof: executor --version still prints the version from before the command.
 - behavior `unknown-release-refused` refuses: Asking for a release that does not exist is refused with a message naming it.
 - behavior `unknown-release-refused` proof: The installed version is unchanged.
 - behavior `outdated-cli-notice` works: When a command fails and a newer CLI release exists, the error says so.
 - behavior `outdated-cli-notice` proof: The failure output includes the newer version to upgrade to.
-- behavior `executor-1-setup-stays` works: With a stable executor from npm, a computer set up only with Executor 1 keeps running Executor 1 and says how to move. One that has used Executor 2, or has neither, runs Executor 2.
+- behavior `executor-1-setup-stays` works: With a stable executor from npm, a computer set up only with Executor 1 keeps running Executor 1 and says how to move. One that has neither runs Executor 2. One that has used both and has no saved choice runs Executor 2 and says at every start how to use either, until executor --v1 or --v2 is run.
 - behavior `executor-1-setup-stays` proof: executor --version prints the Executor 1 version, and the message is on stderr only.
 - behavior `executor-major-chosen` works: executor --v2 or --v1 switches the computer for good, and EXECUTOR_MAJOR switches one run.
 - behavior `executor-major-chosen` proof: The next plain executor command runs the version the flag chose.
@@ -1934,6 +2068,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `waiting-for-key-store` works: When the OS credential store does not answer within a few seconds, every command that starts Executor says that it waits for the store, how to unlock it and, on a new directory, how to keep the keys in a file.
 - behavior `waiting-for-key-store` proof: executor service start prints the message while it waits, and choosing file storage as it says stops the waiting server.
 - behavior `waiting-for-key-store` only on: `cli`
+- behavior `helper-stopped` refuses: When workerd, the helper program that runs apps, ends before it is ready, the command that started Executor names it with its exit code, the last lines it printed, where the log is and what to do next.
+- behavior `helper-stopped` proof: executor serve and executor service start exit 1 with that message and no internal code, with a helper that prints nothing and one that prints an error.
+- behavior `helper-stopped` only on: `cli`
 - behavior `desktop-changes-port` works: File › Server port… in the desktop app changes the port the local server listens on.
 - behavior `desktop-changes-port` proof: After the change, File › Open in browser opens the dashboard on the new port.
 - behavior `desktop-changes-port` only on: `desktop`
@@ -2679,6 +2816,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `password-sign-in` works: On a self-hosted server, an email and password sign in.
 - behavior `password-sign-in` proof: The dashboard loads, and a wrong password leaves the sign-in form showing an error.
 - behavior `password-sign-in` only on: `self-host-web`
+- behavior `sign-in-at-another-address` refuses: Signing in to a self-hosted server at an address other than its configured one says which address accepts sign-in and links to the same page there.
+- behavior `sign-in-at-another-address` proof: The link opens the sign-in form at the configured address, where the same password works.
+- behavior `sign-in-at-another-address` only on: `self-host-web`
 - behavior `sso-sign-in` works: Continue with SSO sends a work email to the company's identity provider and back signed in.
 - behavior `sso-sign-in` proof: The dashboard of the company's organization loads.
 - behavior `sso-sign-in` only on: `cloud-web`, `self-host-web`
@@ -2761,8 +2901,8 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `read-skill` works: Reading a skill returns its instructions, and its version and revision for reading its other files.
 - behavior `read-skill` proof: Reading a listed file with that version and revision returns the same copy each time.
 - behavior `read-skill` only on: `mcp`, `cli`, `local-web`, `cloud-web`, `self-host-web`
-- behavior `local-catalog-instructions` works: Local MCP instructions direct agents to the dashboard to add apps.
-- behavior `local-catalog-instructions` proof: The entry skill and server instructions give the Local menu choices and identify catalog tools as exclusive to Cloud and Self-host.
+- behavior `local-catalog-instructions` works: Local MCP instructions direct agents to the dashboard for catalog apps, and to add a remote MCP server themselves, with a connection link when it needs a key.
+- behavior `local-catalog-instructions` proof: The entry skill and server instructions name the Local menu, keep the catalog and import tools to Cloud and Self-host, and tell the agent to deploy a small app for a remote MCP server.
 - behavior `local-catalog-instructions` only on: `mcp`
 - behavior `copy-prompt` works: Copy prompt on a skill copies a prompt that points an agent at it.
 - behavior `copy-prompt` proof: The copied prompt names the app and the skill.
@@ -2891,6 +3031,12 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `local-stdio` works: A local app can list and call the tools of a command it starts over MCP stdio.
 - behavior `local-stdio` proof: The app lists a prefixed tool and returns the child process's answer to a call, while a host without process access refuses to start it.
 - behavior `local-stdio` only on: `mcp`
+- behavior `local-command-variables` works: A command a new-format app starts on Local gets a short list of environment variables, what the app sets itself, and the names the person allows in EXECUTOR_COMMAND_VARIABLES. When such a call or tool list fails and the command or its error output names another variable of the server, the error names it and says how to allow it. A proxy address with a login that was not passed is named the same way after any such failure.
+- behavior `local-command-variables` proof: The command reports the names it received. A failed call's error names the variable without its value, and the command receives it once the server allows it. EXECUTOR_ variables are never passed on.
+- behavior `local-command-variables` only on: `mcp`
+- behavior `local-command-programs` works: On Linux and macOS, a command a new-format app starts on Local is found in the folders on the PATH of the person's login shell, also when Executor was started without them. A PATH the app sets itself is used as it is.
+- behavior `local-command-programs` proof: The app lists and calls the tools of a program that only the login shell's PATH holds. With a PATH of its own, the app does not find it. No command starts once its caller has gone.
+- behavior `local-command-programs` only on: `mcp`
 - behavior `search-by-words` works: search returns matching tools with exact paths, one-line descriptions and input types, listing each app and its linked accounts once. Router namespaces include the title and first line of the description when provided.
 - behavior `search-by-words` proof: A tool listed on an app's Tools tab is found by a word from its description.
 - behavior `search-by-words` only on: `mcp`, `cli`

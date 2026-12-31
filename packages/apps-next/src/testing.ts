@@ -66,6 +66,7 @@ import * as Files from "./internal/files.ts";
 import { setSourceFiles } from "./internal/source-files.ts";
 import { servedSourceFile } from "./internal/source-rule.ts";
 import { Host } from "./internal/host.ts";
+import { CRON_PREFIX } from "./internal/job-entities.ts";
 import { migrationKey, sqlMigrationByStatement } from "./migrations.ts";
 import { parseEntry, standInCapabilities, type TestCredential } from "./internal/stand-in-host.ts";
 
@@ -414,8 +415,19 @@ export const make = (
       Layer.provide([sqlLayer, Digest.layerWebCrypto, testClockForEveryFiber]),
       Layer.provide(ConfigProvider.layer(ConfigProvider.fromEnvRecord({}))),
     );
+    const jobs = new Set<string>();
+    const clusterNotingJobs = Layer.effect(
+      Sharding.Sharding,
+      Effect.map(Sharding.Sharding, (upstream): Sharding.Sharding["Service"] => ({
+        ...upstream,
+        registerEntity: (entity, handlers, registerOptions) => {
+          if (entity.type.startsWith(CRON_PREFIX)) jobs.add(entity.type);
+          return upstream.registerEntity(entity, handlers, registerOptions);
+        },
+      })),
+    ).pipe(Layer.provideMerge(cluster));
     const platform = Layer.mergeAll(
-      ClusterWorkflowEngine.layer.pipe(Layer.provideMerge(cluster)),
+      ClusterWorkflowEngine.layer.pipe(Layer.provideMerge(clusterNotingJobs)),
       sqlLayer,
       HttpRouter.layer,
       options.http === undefined
@@ -474,12 +486,31 @@ export const make = (
     };
 
     const realPause = Effect.promise(() => new Promise<void>((resolve) => setTimeout(resolve, 5)));
+    const jobsWaiting = sql<{
+      job: string;
+    }>`SELECT DISTINCT entity_type AS job FROM cluster_messages WHERE tag = 'run' AND entity_type LIKE ${`${CRON_PREFIX}%`}`.pipe(
+      Effect.map((scheduled) => {
+        const known = new Set(scheduled.map(({ job }) => job));
+        return [...jobs].some((job) => !known.has(job));
+      }),
+    );
+    const firstRunsScheduled = Effect.gen(function* () {
+      for (let round = 0; round < 400 && (yield* jobsWaiting); round++) {
+        yield* sharding.pollStorage;
+        yield* realPause;
+      }
+    }).pipe(Effect.orDie);
     const quiet = Effect.suspend(
       () =>
         sql<{
           n: number;
         }>`SELECT count(*) AS n FROM cluster_messages WHERE processed = 0 AND (deliver_at IS NULL OR deliver_at <= ${clock.currentTimeMillisUnsafe()})`,
-    ).pipe(Effect.map((rows) => rows[0]!.n === 0 && CatalogStore.backgroundRefreshes() === 0));
+    ).pipe(
+      Effect.zipWith(
+        CatalogStore.CurrentBackgroundRefreshes,
+        (rows, refreshes) => rows[0]!.n === 0 && refreshes.count === 0,
+      ),
+    );
     const settle = Effect.gen(function* () {
       let quietRounds = 0;
       for (let round = 0; round < 400 && quietRounds < 3; round++) {
@@ -488,6 +519,8 @@ export const make = (
         quietRounds = (yield* quiet) ? quietRounds + 1 : 0;
       }
     }).pipe(Effect.orDie);
+
+    yield* firstRunsScheduled;
 
     const refOf = parseEntry;
     const hook = (kind: "linked" | "unlinking", account: string, hookOptions?: HookOptions) =>

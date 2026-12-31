@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Ordering only by version number offers a preview of the next minor release although a stable release is out."
+}

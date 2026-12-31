@@ -4,6 +4,8 @@ Executor stores each linked account's grant, renews it, and hands the app a
 fresh token. The app never sees a refresh token, nor (with one exception below) a client secret. Whose
 account it uses is always said in the code.
 
+Send requests with the account's `http`, and never return, log or store a token.
+
 ## What only a person can do
 
 Two steps are a person's: no tool takes a setting's value or a credential, by
@@ -123,7 +125,7 @@ Slack (`apps/providers/slack`) and OpenAI (`apps/providers/openai`) go the
 same way. `OpenAI` there is an API-key provider (`apiKey`, or an `adminKey`,
 each a single `token`); its `signedIn(account)` gives Effect's `OpenAiClient`
 the account's `http`, so the token is sent and a refused one reported without
-the app holding it. A person then links the stand-in's account with a token, as for the
+your code reading it. A person then links the stand-in's account with a token, as for the
 real service.
 
 The built-in Google providers ask for these scopes: `Gmail` for

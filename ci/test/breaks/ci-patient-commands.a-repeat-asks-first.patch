@@ -1,0 +1,13 @@
+diff --git a/ci/src/implementation/patient.ts b/ci/src/implementation/patient.ts
+index 011586e252..bb1c30b8be 100644
+--- a/ci/src/implementation/patient.ts
++++ b/ci/src/implementation/patient.ts
+@@ -109,7 +109,7 @@ export const patiently = <E, R, E2 = never, R2 = never>(
+       onRetry?.(line);
+       yield* Console.log(`retry   ${line}`);
+       yield* Effect.sleep(wait);
+-      if (beforeRetry !== undefined) yield* beforeRetry;
++      if (beforeRetry !== undefined) yield* Effect.ignore(beforeRetry);
+     }
+   });
+ 

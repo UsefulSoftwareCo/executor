@@ -1,0 +1,13 @@
+diff --git a/ci/src/implementation/on-demand-names.ts b/ci/src/implementation/on-demand-names.ts
+index b81dba6c11..64cbcdea68 100644
+--- a/ci/src/implementation/on-demand-names.ts
++++ b/ci/src/implementation/on-demand-names.ts
+@@ -188,7 +188,7 @@ export const nameProblems = (
+       if (failed[name] !== undefined) return [`${source.module} does not load: ${failed[name]}`];
+       const wrong = Object.entries(source.names).flatMap(([wanted, kind]) => {
+         const given = names[name]?.[wanted];
+-        return given === kind ? [] : [`${wanted} (${kind}) as ${given ?? "nothing"}`];
++        return given !== undefined ? [] : [`${wanted} (${kind}) as ${given ?? "nothing"}`];
+       });
+       return wrong.length === 0
+         ? []

@@ -20,19 +20,19 @@
     "why": "Smaller than before: error reporting reads the current organization from a module of its own, so this Worker no longer bundles the organization, catalog and sign-in contracts"
   },
   "app-pages": {
-    "bytes": 2462958,
-    "staticBytes": 2231422,
-    "why": "About 49.8 KB from changes merged since the last record, then 0.6 KB for checking who may see a page of workflow runs together, which takes 6 database statements for a page of 100 instead of about 300"
+    "bytes": 2512650,
+    "staticBytes": 2282069,
+    "why": "About 45.6 KB from changes merged since the last record, then 5.1 KB for pausing renewals a service keeps refusing and the texts that say who can fix it"
   },
   "app-pages-apps": {
-    "bytes": 2464962,
-    "staticBytes": 2233265,
-    "why": "About 49.8 KB from changes merged since the last record, then 0.6 KB for checking who may see a page of workflow runs together, which takes 6 database statements for a page of 100 instead of about 300"
+    "bytes": 2514649,
+    "staticBytes": 2283912,
+    "why": "About 45.6 KB from changes merged since the last record, then 5.1 KB for pausing renewals a service keeps refusing and the texts that say who can fix it"
   },
   "authoring": {
-    "bytes": 942281,
-    "staticBytes": 942281,
-    "why": "About 44 KB from changes merged since the last record, then 10 KB for a complete example app, page included, in the new-format framework reference, for agents that can't read files"
+    "bytes": 474098,
+    "staticBytes": 474098,
+    "why": "Its texts are carried compressed, less than half the bytes, and unpacked once when they are first read"
   },
   "compiler": {
     "bytes": 1578832,
@@ -40,9 +40,9 @@
     "why": "Size when sizes began to be recorded in the repository; no growth allowed since."
   },
   "dashboard": {
-    "bytes": 3918987,
-    "staticBytes": 420680,
-    "why": "Effect 4.1.4 to 4.2.1: the Effect modules the dashboard bundles grew with the release, as they did in every Worker; the dashboard is the one past 50 KB, and taking the upgrade is worth about 2 ms of its cold start."
+    "bytes": 3969062,
+    "staticBytes": 421375,
+    "why": "About 47.7 KB from changes merged since the last record, then 2.4 KB for choosing a key from 1Password in the connect form and saying why such a key could not be read"
   },
   "edge": {
     "bytes": 257893,
@@ -60,13 +60,13 @@
     "why": "Effect 4.1.4 to 4.2.1: the Effect modules the marketing Worker bundles grew with the release, as they did in every Worker; it is 50,087 bytes past its record, and taking the upgrade is worth about 2 ms of its cold start."
   },
   "mcp-server": {
-    "bytes": 2574511,
-    "staticBytes": 2455062,
-    "why": "About 47.2 KB from changes merged since the last record, then 4.4 KB for reading an organization's apps together in skills/list, which sends about a sixth of the statements for eleven apps"
+    "bytes": 2626232,
+    "staticBytes": 2508224,
+    "why": "About 46.6 KB from changes merged since the last record, then 5.1 KB for pausing renewals a service keeps refusing and the texts that say who can fix it"
   },
   "mcp-server-apps": {
-    "bytes": 2885994,
-    "staticBytes": 2749359,
-    "why": "About 49.2 KB from changes merged since the last record, then 3.4 KB for comparing a deploy with the version it replaces and the saved source, so its answer can say which changes it leaves out"
+    "bytes": 2939177,
+    "staticBytes": 2802424,
+    "why": "About 43.5 KB from changes merged since the last record, then 9.7 KB for opening an app's skill page by its file name and naming the next call in every refusal"
   }
 }

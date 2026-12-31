@@ -1,7 +1,7 @@
 import { Config, Effect, FileSystem, Option, Path, Redacted, Schema } from "effect";
 import { type Command, Flag } from "effect/cli";
 import { ChildProcessSpawner } from "effect/process";
-import { hostedExecutorOrigin } from "@executor-js/sdk/core";
+import { hostedExecutorOrigin } from "@executor-js/sdk/contracts";
 import {
   HostRequestFailed,
   LoginFailed,

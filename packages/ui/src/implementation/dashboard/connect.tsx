@@ -708,21 +708,30 @@ export function McpInstallInstructions({
     <div className="mcp-install-content min-w-0">
       <Tabs defaultValue="assistant">
         <TabsList aria-label="Setup method" variant="line" className={tabClass}>
-          <TabsTrigger value="assistant">Assistant</TabsTrigger>
+          <TabsTrigger value="assistant" pressIdentity="setup assistant">
+            Assistant
+          </TabsTrigger>
           <TabsTrigger
             data-product-area="connect"
             data-product-action="select_prompt"
             value="prompt"
+            pressIdentity="setup prompt"
           >
             Prompt
           </TabsTrigger>
-          <TabsTrigger data-product-area="connect" data-product-action="select_url" value="url">
+          <TabsTrigger
+            data-product-area="connect"
+            data-product-action="select_url"
+            value="url"
+            pressIdentity="setup url"
+          >
             MCP URL
           </TabsTrigger>
           <TabsTrigger
             data-product-area="connect"
             data-product-action="select_command"
             value="command"
+            pressIdentity="setup command"
           >
             Command
           </TabsTrigger>
@@ -731,6 +740,7 @@ export function McpInstallInstructions({
               data-product-area="connect"
               data-product-action="select_token"
               value="token"
+              pressIdentity="setup token"
             >
               Personal access token
             </TabsTrigger>

@@ -27,6 +27,7 @@ import {
   AccountConnectionClosed,
   Account,
   AccountHealth,
+  OAuthRefusedRenewal,
   AccountRevocation,
   CredentialCheck,
   AccountNotFound,
@@ -56,6 +57,7 @@ import {
   sourceErrors,
   ToolPage,
   AccountFieldsInput,
+  CredentialReferences,
   ProviderId,
   AuthMethodName,
   AccountFieldsInvalid,
@@ -110,6 +112,15 @@ import {
 } from "@executor-js/mcp/browser";
 import { ConnectionSignIn } from "./account-connections.ts";
 import { RequirementMismatch } from "./requirement-mismatch.ts";
+import {
+  NewServiceAccount,
+  OnePasswordConnection,
+  OnePasswordField,
+  OnePasswordItem,
+  OnePasswordItemTarget,
+  OnePasswordLogin,
+  OnePasswordStatus,
+} from "./one-password.ts";
 import { AuthStorageError } from "./auth.ts";
 import { Schema } from "effect";
 import {
@@ -303,12 +314,13 @@ const scopeEndpoints = <const S extends AccountScope>(scope: S) => {
         method: AuthMethodName,
         label: Schema.optional(Schema.NonEmptyString),
         fields: AccountFieldsInput,
+        references: Schema.optional(CredentialReferences),
       }),
       success: Account,
       error: [...appConnectionErrors, AccountFieldsInvalid],
     }).annotate(
       OpenApi.Description,
-      "Save a new account for one requirement of this scope from the fields entered on the app page, and link it to the requirement.",
+      "Save a new account for one requirement of this scope from the fields entered on the app page, and link it to the requirement. The API key is not enough to send references, fields a password manager keeps.",
     ),
     HttpApiEndpoint.post(`${scope}ConnectOAuth`, `${path}/:requirement/connections/oauth`, {
       params: requirement,
@@ -350,7 +362,11 @@ export type McpInstallation = typeof McpInstallation.Type;
 
 export const AccountSignIn = Schema.Union([
   Schema.Struct({ state: Schema.Literal("saved"), reconnectAt: Schema.NullOr(Schema.Date) }),
-  Schema.Struct({ state: Schema.Literals(["reconnect", "unavailable"]) }),
+  Schema.Struct({
+    state: Schema.Literal("reconnect"),
+    reason: Schema.optionalKey(OAuthRefusedRenewal),
+  }),
+  Schema.Struct({ state: Schema.Literal("unavailable") }),
 ]);
 export type AccountSignIn = typeof AccountSignIn.Type;
 export const DashboardAccount = Schema.Struct({
@@ -478,6 +494,44 @@ const toolErrors = [
   OAuthReconnectRequired,
   OAuthRenewalFailed,
 ] as const;
+
+const onePassword = "/dashboard/api/one-password";
+const DashboardOnePassword = HttpApiGroup.make("onePassword")
+  .add(HttpApiEndpoint.get("status", onePassword, { success: OnePasswordStatus }))
+  .add(
+    HttpApiEndpoint.post("logins", `${onePassword}/logins`, {
+      success: Schema.Array(OnePasswordLogin),
+      error: CredentialsError,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("items", `${onePassword}/items`, {
+      payload: Schema.Struct({ connection: OnePasswordConnection }),
+      success: Schema.Array(OnePasswordItem),
+      error: CredentialsError,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("fields", `${onePassword}/fields`, {
+      payload: OnePasswordItemTarget,
+      success: Schema.Array(OnePasswordField),
+      error: CredentialsError,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("addService", `${onePassword}/services`, {
+      payload: NewServiceAccount,
+      success: OnePasswordLogin,
+      error: [CredentialsError, StorageError],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("removeService", `${onePassword}/services/remove`, {
+      payload: Schema.Struct({ connection: OnePasswordConnection }),
+      success: Schema.Struct({ connection: Schema.String }),
+      error: [CredentialsError, StorageError],
+    }),
+  );
 
 const dashboardApi = HttpApi.make("local-dashboard").add(
   HttpApiGroup.make("dashboard")
@@ -746,9 +800,16 @@ const dashboardApi = HttpApi.make("local-dashboard").add(
           provider: ProviderId,
           method: AuthMethodName,
           fields: AccountFieldsInput,
+          references: Schema.optional(CredentialReferences),
         }),
         success: Schema.NullOr(CredentialCheck),
-        error: [StorageError, AppNotFound, AuthMethodInvalid, AccountFieldsInvalid],
+        error: [
+          StorageError,
+          CredentialsError,
+          AppNotFound,
+          AuthMethodInvalid,
+          AccountFieldsInvalid,
+        ],
       }),
     )
     .add(
@@ -830,5 +891,6 @@ const dashboardApi = HttpApi.make("local-dashboard").add(
   DashboardWebhooks.middleware(DashboardAccess),
   DashboardMcpConnections.middleware(DashboardAccess),
   DashboardToolCalls.middleware(DashboardAccess),
+  DashboardOnePassword.middleware(DashboardAccess),
 );
 export const DashboardApi = dashboardApi.middleware(RequestRejection);

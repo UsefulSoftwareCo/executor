@@ -27,7 +27,7 @@ import { AccountId, AppId, StorageError } from "../contracts/shared.ts";
 import type { Credentials } from "../contracts/storage.ts";
 import type { BackgroundWork } from "../contracts/declarations.ts";
 import { query, transaction, type Query } from "./database.ts";
-import { Validator } from "@cfworker/json-schema";
+import { checkFilters, maxFilterSteps, type FilterVerdict } from "./event-filters.ts";
 
 const SubscriptionSecrets = Schema.Struct({
   secret: Schema.String,
@@ -112,11 +112,10 @@ const randomToken = () =>
     .replaceAll("/", "_")
     .replaceAll("=", "");
 
-const fitsFilters = (filters: Readonly<Record<string, unknown>>, args: EventArguments) => {
-  const { required: _required, ...optional } = filters;
-  return new Validator({ ...optional, additionalProperties: false }, "2020-12", false).validate(
-    args,
-  ).valid;
+const uncheckedFilters = {
+  "over-limit": `Checking these arguments against the event's filters takes more than ${maxFilterSteps} steps, which is the limit. The app's author can simplify the filters.`,
+  "invalid-filters":
+    "The event's filters are not a valid JSON Schema, so no arguments can be checked against them.",
 };
 
 const matches = (args: EventArguments, filters: Readonly<Record<string, unknown>>) =>
@@ -299,11 +298,18 @@ export const makeEvents = (input: {
                 })),
               );
       const owner = resolved.owner;
-      const fits =
-        resolved.exists &&
-        (resolved.filters === undefined
-          ? Object.keys(request.key.arguments).length === 0
-          : fitsFilters(resolved.filters, request.key.arguments));
+      const verdict: FilterVerdict =
+        resolved.filters !== undefined
+          ? checkFilters(resolved.filters, request.key.arguments)
+          : Object.keys(request.key.arguments).length === 0
+            ? "fits"
+            : "refused";
+      if (resolved.exists && (verdict === "over-limit" || verdict === "invalid-filters"))
+        return yield* new EventSubscriptionInvalid({
+          field: "arguments",
+          message: uncheckedFilters[verdict],
+        });
+      const fits = resolved.exists && verdict === "fits";
       if (existing !== null && !fits) {
         yield* stopWith(id, "changed");
         return yield* resolved.exists
@@ -405,15 +411,6 @@ export const makeEvents = (input: {
       Effect.catchTag("SubscriptionChanged", () => Effect.fail(new StorageError())),
       Effect.withSpan("sdk.events.subscribe"),
     );
-
-  const withinAccounts = (allowed: readonly AccountId[], stored: unknown) =>
-    Effect.gen(function* () {
-      const accounts = yield* Schema.decodeUnknownEffect(Schema.Array(AccountId))(stored).pipe(
-        Effect.mapError(() => new StorageError()),
-      );
-      const permitted = new Set<string>(allowed);
-      return accounts.every((account) => permitted.has(account));
-    });
 
   const stopWith = (
     id: EventSubscriptionId,
@@ -866,23 +863,20 @@ export const makeEvents = (input: {
                 failedAt,
               );
         });
+      const accounts = yield* Schema.decodeUnknownEffect(Schema.Array(AccountId))(
+        occurrence.accounts,
+      ).pipe(Effect.mapError(() => new StorageError()));
       const authorized = yield* options!
         .authorize({
           subscription: found.metadata,
           app: AppId.make(occurrence.app),
           event: occurrence.name,
           account: occurrence.account,
-          accounts: yield* Schema.decodeUnknownEffect(Schema.Array(AccountId))(
-            occurrence.accounts,
-          ).pipe(Effect.mapError(() => new StorageError())),
+          accounts,
         })
         .pipe(
-          Effect.flatMap((scope) =>
-            scope?.accounts === undefined
-              ? Effect.succeed("allowed" as const)
-              : withinAccounts(scope.accounts, occurrence.accounts).pipe(
-                  Effect.map((within) => (within ? ("allowed" as const) : ("hidden" as const))),
-                ),
+          Effect.map((scope) =>
+            scope?.permits(accounts) === false ? ("hidden" as const) : ("allowed" as const),
           ),
           Effect.catch((error) =>
             Effect.succeed(

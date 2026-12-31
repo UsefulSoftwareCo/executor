@@ -1,3 +1,4 @@
+import type { McpConnectionStore } from "@executor-js/hosted-server";
 import { Effect, Schema } from "effect";
 
 const deviceGrant = "urn:ietf:params:oauth:grant-type:device_code";
@@ -17,6 +18,12 @@ export type Send = (
   readonly answer: Readonly<Record<string, unknown>>;
 }>;
 
+export interface Audit {
+  readonly action: string;
+  readonly target: string | undefined;
+  readonly by: string | undefined;
+}
+
 export interface SignInHost {
   readonly origin: string;
   readonly team: string;
@@ -31,6 +38,8 @@ export interface SignInHost {
   readonly reaches: (token: string) => Effect.Effect<string>;
   readonly removeAccount: (user: string) => Effect.Effect<void>;
   readonly revokeConnections: (user: string) => Effect.Effect<number>;
+  readonly connections: McpConnectionStore;
+  readonly audits?: ReadonlyArray<Audit>;
 }
 
 export const approvedClient = (host: SignInHost, name: string) =>

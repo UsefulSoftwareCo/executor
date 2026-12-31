@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the API key could answer the question, an agent that holds it would allow its own command."
+}

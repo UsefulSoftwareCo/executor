@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If an edit does not carry the requirement over, renaming the connection in the dashboard removes it."
+}

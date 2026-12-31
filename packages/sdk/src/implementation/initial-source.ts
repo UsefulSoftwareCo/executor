@@ -2,6 +2,7 @@ import { Context, Effect, Option, Schema } from "effect";
 import { BlobKey, type BlobStorage } from "../contracts/blobs.ts";
 import { type AppCodeId, StorageError } from "../contracts/shared.ts";
 import { SourceError, SourceFiles, type AppSourceStorage } from "../contracts/source.ts";
+import { admitStoredSource } from "./source-room.ts";
 import { AppFields } from "../contracts/apps.ts";
 import type { StoredApp } from "../contracts/storage.ts";
 import { database, query, type Query } from "./database.ts";
@@ -18,6 +19,11 @@ export const writeInitialSource = (blobs: BlobStorage, code: AppCodeId, files: S
 
 export const readInitialSource = (blobs: BlobStorage, code: AppCodeId) =>
   Effect.gen(function* () {
+    yield* admitStoredSource(blobs, initialSourceKey(code)).pipe(
+      Effect.mapError(
+        (error) => new SourceError({ reason: error.sourceBusy ? "busy" : "storage" }),
+      ),
+    );
     const value = yield* blobs
       .get(initialSourceKey(code))
       .pipe(Effect.mapError(() => new SourceError({ reason: "storage" })));

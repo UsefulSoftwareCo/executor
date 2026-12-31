@@ -32,7 +32,7 @@ import {
   compiledFileLimit,
   publicFileLimits,
   sourceLimits,
-} from "@executor-js/sdk/core";
+} from "@executor-js/sdk/contracts";
 import { GitPushRefused } from "@executor-js/app-source/git-errors";
 import { formatBytes, formatCount, ignoredSource } from "./implementation/format.ts";
 import type { LocalFile } from "./implementation/cli-source.ts";
@@ -303,7 +303,7 @@ const saveSource = (input: {
       "the app source uploader",
       () => import("./implementation/cli-source.ts"),
     );
-    if (fitsRequest(input.files)) {
+    if (yield* fitsRequest(input.files)) {
       const files = yield* requestFiles(input.files);
       return yield* manage(input.host, input.organization, (api, tenant) =>
         api.commit({
@@ -743,7 +743,7 @@ export const appsCommand = <E = never, R = never>(
                   ]),
                 );
               const local = yield* readAppSource(args.files);
-              if (fitsRequest(local)) {
+              if (yield* fitsRequest(local)) {
                 const files = yield* requestFiles(local);
                 return yield* manage(host, args.organization, (api, tenant) =>
                   api
@@ -766,15 +766,23 @@ export const appsCommand = <E = never, R = never>(
                   ),
                 ),
               );
-              const source = yield* workingSource(host, args.organization, created.id);
-              yield* pushSource({
-                url: source.gitUrl,
-                headers: yield* gitHeaders(host, args.organization, source.gitUrl),
-                expected: source.revision.commit,
-                remote: source.files,
-                files: local,
-                message: "Add ui/public files",
-              });
+              yield* Effect.gen(function* () {
+                const source = yield* workingSource(host, args.organization, created.id);
+                yield* pushSource({
+                  url: source.gitUrl,
+                  headers: yield* gitHeaders(host, args.organization, source.gitUrl),
+                  expected: source.revision.commit,
+                  remote: source.files,
+                  files: local,
+                  message: "Add the page's files",
+                });
+              }).pipe(
+                Effect.tapError(() =>
+                  Console.error(
+                    `The app was created as ${created.id}, but without the files its page serves. To add them and deploy it, run executor apps deploy --app ${created.id} with the --files and connection options of this command.`,
+                  ),
+                ),
+              );
               yield* printResponse([created, response]);
             }),
           ),

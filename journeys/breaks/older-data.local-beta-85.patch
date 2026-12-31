@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/storage-migrations.ts b/packages/sdk/src/implementation/storage-migrations.ts
+index ce9aec397b..17207096bf 100644
+--- a/packages/sdk/src/implementation/storage-migrations.ts
++++ b/packages/sdk/src/implementation/storage-migrations.ts
+@@ -371,6 +371,7 @@ const installationColumn = (table: string) =>
+ 
+ const version4020Conversion = [
+   "LOCK TABLE executor_workflow_runs, executor_webhooks IN ACCESS EXCLUSIVE MODE",
++  "DELETE FROM executor_stored_oauth_clients",
+   `DO $$ BEGIN
+      IF ${installationColumn("executor_workflow_runs")} THEN
+        UPDATE executor_workflow_runs r SET start_key = left(r.start_key, 95) || ':' || md5(r.id)

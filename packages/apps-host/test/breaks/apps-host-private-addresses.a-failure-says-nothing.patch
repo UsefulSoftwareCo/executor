@@ -1,0 +1,9 @@
+diff --git a/packages/apps-host/src/node/private-addresses.ts b/packages/apps-host/src/node/private-addresses.ts
+--- a/packages/apps-host/src/node/private-addresses.ts
++++ b/packages/apps-host/src/node/private-addresses.ts
+@@ -121,4 +121,4 @@ export const privateAddressWarnings = (
+           ]
+         : []),
+     ];
+-  }).pipe(Effect.catchCause(() => Effect.succeed([])));
++  }).pipe(Effect.orDie);

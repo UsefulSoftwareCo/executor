@@ -50,6 +50,7 @@ import {
 } from "@executor-js/app-data/evaluated";
 
 import { RuntimeBuildFailed, RuntimeProtocolFailed } from "../contracts/runtime.ts";
+import { WorkerdStopped } from "../contracts/workerd-stopped.ts";
 import type { Executor } from "../contracts/executor.ts";
 import type { DurableDeclarations } from "../contracts/declarations.ts";
 import type { HttpOrigin } from "@executor-js/utils/url-policy";
@@ -112,6 +113,20 @@ const selfOriginBinding: BindingHook = Effect.succeed({
 const engineFailure = () => new WorkflowFailure({ reason: "engine", retryable: true });
 const protocolFailure = () => new RuntimeProtocolFailed();
 
+// external: the Cloudflare runtime reports a workerd that ended before it listened in this shape.
+const EndedAtStart = Schema.Struct({
+  detail: Schema.Struct({
+    stderr: Schema.String,
+    exitCode: Schema.NullOr(Schema.Number),
+    signal: Schema.NullOr(Schema.String),
+  }),
+});
+const stoppedAtStart = <E>(error: E) =>
+  Option.match(Schema.decodeUnknownOption(EndedAtStart)(error), {
+    onNone: () => error,
+    onSome: ({ detail }) => new WorkerdStopped(detail),
+  });
+
 const credentialHandleSecret = (encryptionKey: Redacted.Redacted<string>) =>
   Effect.promise(async () => {
     const key = await crypto.subtle.importKey(
@@ -137,6 +152,7 @@ export const workerdApps = (options: {
   readonly privateAppOrigins?: ReadonlyArray<HttpOrigin>;
   readonly selfOrigin?: { readonly origin: string; readonly address: string };
   readonly npmRegistry?: string;
+  readonly localCommands?: Parameters<typeof Loopback.local>[0]["handler"];
   readonly framework?: {
     readonly version: string;
     readonly files: Effect.Effect<string, PlatformError>;
@@ -149,7 +165,7 @@ export const workerdApps = (options: {
     readonly declarations: DurableDeclarations;
     readonly readRegistry: RegistryRead;
   },
-  RuntimeBuildFailed | WorkflowFailure,
+  RuntimeBuildFailed | WorkerdStopped | WorkflowFailure,
   Scope.Scope
 > =>
   Effect.gen(function* () {
@@ -276,12 +292,25 @@ export const workerdApps = (options: {
           JsonBinding.local("NPM_REGISTRY", options.npmRegistry ?? ""),
           JsonBinding.local("APPS_FRAMEWORK", framework?.version ?? ""),
           ...(options.selfOrigin === undefined ? [] : [selfOriginBinding]),
+          ...(options.localCommands === undefined
+            ? []
+            : [
+                Loopback.local({
+                  binding: "LOCAL_COMMANDS",
+                  name: "executor-local-commands",
+                  handler: options.localCommands,
+                }),
+              ]),
           Loopback.local({ binding: "HOST", name: "executor-workflow-host", handler }),
         ],
         logging: { onOutput: () => {} },
         onRestart: restarted,
       })
-      .pipe(withMemoryFlags, Effect.provideContext(runtimeContext));
+      .pipe(
+        withMemoryFlags,
+        Effect.mapError(stoppedAtStart),
+        Effect.provideContext(runtimeContext),
+      );
     const headers = { authorization: `Bearer ${secret}` };
     const hops = runtimeHops({
       restarts: () => ({ count: restarts, lastAt: lastRestartAt }),
@@ -468,6 +497,10 @@ export const workerdApps = (options: {
     Effect.catchCause((cause) => {
       const error = Cause.squash(cause);
       if (Cause.hasInterrupts(cause)) return Effect.interrupt;
-      return Effect.fail(Schema.is(RuntimeBuildFailed)(error) ? error : engineFailure());
+      return Effect.fail(
+        Schema.is(RuntimeBuildFailed)(error) || Schema.is(WorkerdStopped)(error)
+          ? error
+          : engineFailure(),
+      );
     }),
   );

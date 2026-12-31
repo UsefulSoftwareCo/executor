@@ -4,6 +4,7 @@ export const CapabilityPaths = {
   settings: (app: string) => `/apps/${encodeURIComponent(app)}/settings/read`,
   events: (app: string, call: "due" | "start" | "release" | "result") =>
     `/apps/${encodeURIComponent(app)}/events/${call}`,
+  mayStart: (app: string) => `/apps/${encodeURIComponent(app)}/starts/allowed`,
   appEvents: (app: string) => `/apps/${encodeURIComponent(app)}/app-events/record`,
 } as const;
 

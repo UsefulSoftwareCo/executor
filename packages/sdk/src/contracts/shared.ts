@@ -113,43 +113,113 @@ export class NotImplemented extends Schema.TaggedError<NotImplemented>()(
 export const StorageError = UserFacingError.define({
   tag: "StorageError",
   status: 500,
-  fields: { mayHaveWritten: MayHaveWritten },
-  recorded: () => "Executor could not read or write its saved data.",
-  presentation: callPresentation(() => ({
-    title: "Executor storage unavailable",
-    description: "Executor could not read or write its saved data.",
-    recovery: {
-      action:
-        "Try again. If this continues, copy the fix prompt into your agent to check Executor’s storage.",
-      instructions:
-        "Check Executor’s storage availability and safe diagnostics for the failed operation. Restore the failing storage dependency or identify the required instance action. Do not change the integration’s authentication to work around an Executor storage failure. Do not delete stored data.",
-    },
-    retryable: true,
-  })),
+  fields: { mayHaveWritten: MayHaveWritten, sourceBusy: Schema.optional(Schema.Literal(true)) },
+  recorded: ({ sourceBusy }) =>
+    sourceBusy
+      ? "The server is busy preparing another large response."
+      : "Executor could not read or write its saved data.",
+  presentation: callPresentation(
+    ({
+      sourceBusy,
+    }: {
+      readonly sourceBusy?: true | undefined;
+      readonly mayHaveWritten?: true | undefined;
+    }) =>
+      sourceBusy
+        ? {
+            title: "App source is busy",
+            description: "The server is busy preparing another large response.",
+            recovery: {
+              action: "Wait a few seconds, then check the current app source before trying again.",
+              instructions:
+                "Wait for the other response to finish. No storage settings need to change.",
+            },
+            retryable: true,
+          }
+        : {
+            title: "Executor storage unavailable",
+            description: "Executor could not read or write its saved data.",
+            recovery: {
+              action:
+                "Try again. If this continues, copy the fix prompt into your agent to check Executor’s storage.",
+              instructions:
+                "Check Executor’s storage availability and safe diagnostics for the failed operation. Restore the failing storage dependency or identify the required instance action. Do not change the integration’s authentication to work around an Executor storage failure. Do not delete stored data.",
+            },
+            retryable: true,
+          },
+  ),
 });
 /** Parsed StorageError failure. */
 export type StorageError = typeof StorageError.Type;
 
 /**
+ * Why a store outside Executor, such as a password manager, did not give a value an account's
+ * pointer names. The host writes `problem` and `action` from fixed text: neither ever holds a
+ * value, a pointer or what the store printed.
+ */
+export const CredentialSourceUnavailable = Schema.Struct({
+  /** The store's name, as people know it. */
+  source: Schema.NonEmptyString,
+  reason: Schema.Literals([
+    "locked",
+    "declined",
+    "timed_out",
+    "not_installed",
+    "outdated",
+    "not_connected",
+    "not_found",
+    "refused",
+    "rate_limited",
+    "unsupported",
+    "failed",
+  ]),
+  problem: Schema.NonEmptyString,
+  action: Schema.NonEmptyString,
+});
+export type CredentialSourceUnavailable = typeof CredentialSourceUnavailable.Type;
+
+const sourceUnavailable = ({ source, problem, action }: CredentialSourceUnavailable) => ({
+  title: `${source} did not provide the credentials`,
+  description: problem,
+  recovery: {
+    action,
+    instructions: `The account's credentials are kept in ${source}, and Executor reads them there when a call needs them. ${problem} Only the person can fix this: ${action} Executor's own storage is fine, and the app's code is not the cause. Do not read, copy or ask for the credentials yourself, and do not replace the account.`,
+  },
+  retryable: true,
+  agentFixable: false,
+});
+
+/**
  * Credential encryption or decryption failed; no secret values enter this error. With
- * `mayHaveWritten`, it failed after a tool call that may write reached the app's code.
+ * `mayHaveWritten`, it failed after a tool call that may write reached the app's code. With
+ * `unavailable`, Executor's own storage works and the store the account points to did not answer.
  */
 export const CredentialsError = UserFacingError.define({
   tag: "CredentialsError",
   status: 500,
-  fields: { mayHaveWritten: MayHaveWritten },
-  recorded: () => "Executor could not securely read or write the saved credentials.",
-  presentation: callPresentation(() => ({
-    title: "Saved credentials unavailable",
-    description: "Executor could not securely read or write the saved credentials.",
-    recovery: {
-      action:
-        "Try again. If this continues, copy the fix prompt into your agent to check Executor’s credential storage.",
-      instructions:
-        "Check Executor’s credential storage and encryption-key availability without exposing secret values. Restore access through the supported configuration. Do not overwrite credentials, rotate keys as a guess, or change integration code to mask an Executor storage failure.",
-    },
-    retryable: true,
-  })),
+  fields: {
+    mayHaveWritten: MayHaveWritten,
+    unavailable: Schema.optional(CredentialSourceUnavailable),
+  },
+  recorded: ({ unavailable }) =>
+    unavailable === undefined
+      ? "Executor could not securely read or write the saved credentials."
+      : `The credentials' own store did not provide them (${unavailable.reason}).`,
+  presentation: callPresentation(({ unavailable }) =>
+    unavailable !== undefined
+      ? sourceUnavailable(unavailable)
+      : {
+          title: "Saved credentials unavailable",
+          description: "Executor could not securely read or write the saved credentials.",
+          recovery: {
+            action:
+              "Try again. If this continues, copy the fix prompt into your agent to check Executor’s credential storage.",
+            instructions:
+              "Check Executor’s credential storage and encryption-key availability without exposing secret values. Restore access through the supported configuration. Do not overwrite credentials, rotate keys as a guess, or change integration code to mask an Executor storage failure.",
+          },
+          retryable: true,
+        },
+  ),
 });
 /** Parsed CredentialsError failure. */
 export type CredentialsError = typeof CredentialsError.Type;

@@ -22,6 +22,7 @@ import {
   type ToolCallRow,
   type ToolKindLookup,
 } from "@executor-js/sdk/tool-call-log";
+import { repeatEvery } from "@executor-js/sdk/scheduling";
 import {
   Cause,
   Clock,
@@ -579,3 +580,36 @@ export const pruneToolCallLog = Effect.gen(function* () {
     maxRows: maxPrunedRows,
   });
 }).pipe(Effect.withSpan("product.tool_call_log.prune"));
+
+// external: PGlite has no autovacuum. Without planner statistics Postgres expects a few dozen calls
+// in an organization, and reads the whole log to find one page. The conditions are the ones
+// autovacuum uses, and the size on disk, because PGlite forgets the count of changes on a restart.
+// A vacuum counts the rows too (reltuples), so only pg_statistic tells whether there are any yet.
+export const refreshToolCallStatistics = (
+  table: "hosted_tool_calls" | "hosted_tool_call_accounts",
+) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const outdated = yield* sql`select 1 from pg_class c
+      left join pg_stat_user_tables s on s.relid = c.oid
+      where c.oid = to_regclass(${table}) and pg_relation_size(c.oid) > 0
+        and (not exists (select 1 from pg_statistic where starelid = c.oid)
+          or s.n_mod_since_analyze > 50 + 0.1 * c.reltuples
+          or pg_relation_size(c.oid) > 1.2 * c.relpages * current_setting('block_size')::int)`;
+    if (outdated.length > 0) yield* sql`analyze ${sql(table)}`;
+  }).pipe(Effect.withSpan("product.tool_call_log.statistics"));
+
+export const keepToolCallLog = Effect.all(
+  [
+    refreshToolCallStatistics("hosted_tool_calls").pipe(
+      repeatEvery("5 minutes", "Tool call statistics refresh failed", { logCause: true }),
+    ),
+    refreshToolCallStatistics("hosted_tool_call_accounts").pipe(
+      repeatEvery("5 minutes", "Tool call statistics refresh failed", { logCause: true }),
+    ),
+    pruneToolCallLog.pipe(
+      repeatEvery("5 minutes", "Tool call log pruning failed", { logCause: true }),
+    ),
+  ],
+  { concurrency: "unbounded", discard: true },
+);

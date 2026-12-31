@@ -117,6 +117,7 @@ dependencies = [
  "flate2",
  "http-body",
  "http-body-util",
+ "libc",
  "rusqlite",
  "ryu-js",
  "serde",

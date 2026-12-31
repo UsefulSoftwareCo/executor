@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/tool-search.ts b/packages/sdk/src/implementation/tool-search.ts
+index e0256548f3..29982f5c3d 100644
+--- a/packages/sdk/src/implementation/tool-search.ts
++++ b/packages/sdk/src/implementation/tool-search.ts
+@@ -27,7 +27,7 @@ import type {
+ export const words = (text: string): Array<string> =>
+   text
+     .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+-    .replace(/(?<=[A-Z])(?=[A-Z][a-z])/g, " ")
++    .replace(/(?<=[a-z])(?=[A-Z][a-z])/g, " ")
+     .toLowerCase()
+     .split(/[^\p{L}\p{N}]+/u)
+     .filter((word) => word !== "")

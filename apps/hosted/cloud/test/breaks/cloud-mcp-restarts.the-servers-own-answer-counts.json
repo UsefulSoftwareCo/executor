@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the answers are looked for in another form than the MCP server writes, none is recognised, and a request whose result already arrived is answered twice."
+}

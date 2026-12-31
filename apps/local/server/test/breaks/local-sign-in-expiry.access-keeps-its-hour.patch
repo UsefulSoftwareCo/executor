@@ -1,0 +1,16 @@
+--- a/packages/mcp-auth/src/implementation/oauth.ts
++++ b/packages/mcp-auth/src/implementation/oauth.ts
+@@ -509,6 +509,13 @@
+         Effect.mapError(() => new APIError("UNAUTHORIZED")),
+       );
+       if (claims.cnf !== undefined) return yield* Effect.fail(new APIError("UNAUTHORIZED"));
++      const live = yield* authCall(() =>
++        context.context.adapter.count({
++          model: "session",
++          where: [{ field: "expiresAt", operator: "gt", value: new Date() }],
++        }),
++      );
++      if (live === 0) return yield* Effect.fail(new APIError("UNAUTHORIZED"));
+       const row = yield* get(context, claims.grant_id);
+       if (row.userId !== claims.sub || row.clientId !== claims.client_id)
+         return yield* Effect.fail(new APIError("UNAUTHORIZED"));

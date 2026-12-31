@@ -1,0 +1,13 @@
+diff --git a/apps/local/server/src/implementation/data-versions.ts b/apps/local/server/src/implementation/data-versions.ts
+index 78156b16fc..5b7c3936d6 100644
+--- a/apps/local/server/src/implementation/data-versions.ts
++++ b/apps/local/server/src/implementation/data-versions.ts
+@@ -150,7 +150,7 @@ const localData = (directory: string, location: string, recorded: ReleaseStorage
+         : recorded[version];
+     // external: up to earlierRelease a server can run on data it has not converted.
+     const needsEarlierRelease =
+-      compareReleaseVersions(version, earlierRelease) <= 0 ? undefined : false;
++      compareReleaseVersions(version, earlierRelease) < 0 ? undefined : false;
+     return storage === undefined ? undefined : { storage, needsEarlierRelease };
+   }).pipe(Effect.orElseSucceed(() => undefined));
+ 

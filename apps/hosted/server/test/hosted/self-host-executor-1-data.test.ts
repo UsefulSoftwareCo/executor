@@ -7,7 +7,7 @@ type Seen = Effect.Success<ReturnType<typeof selfHostWithExecutor1Volume>>;
 
 const expectRefused = (seen: Seen) => {
   expect(seen.log).toContain("Executor did not start, and it changed nothing in your data.");
-  expect(seen.log).toContain("ghcr.io/usefulsoftwareco/executor-selfhost:1.6.13");
+  expect(seen.log).toContain(`ghcr.io/usefulsoftwareco/executor-selfhost:${seen.executor1},`);
   expect(seen.log).toContain("a new, empty volume at /app/data");
   expect(seen.status).toBe(503);
   expect(seen.body).toContain("The server's logs say what to do.");

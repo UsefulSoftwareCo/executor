@@ -19,7 +19,7 @@ import {
 import { NewFormatReturnPath } from "@executor-js/apps-host/contracts/return-path";
 import { GrantId } from "@executor-js/mcp-auth/grants";
 import { UiFailed, UiForbidden, UiUnauthorized } from "apps/ui/contracts";
-import { Context, type Effect, Schema } from "effect";
+import { Context, Duration, type Effect, Schema } from "effect";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "effect/http-api";
 import { Principal } from "./auth.ts";
 import { DesktopReadable } from "./authorization.ts";
@@ -32,6 +32,17 @@ import {
   type OrganizationAccess,
 } from "./organization.ts";
 export { AppSignInFailure, AppSignInId } from "apps/ui/auth/contracts";
+
+/**
+ * How long an app page's live stream stays open before it ends and the page opens a new one.
+ * Each stream draws its own time, so pages opened together do not all come back together.
+ * external: Cloudflare limits the CPU time of a whole request and cuts it off there. A stream
+ * checks access every 5 seconds, so one left open for hours reaches that limit.
+ */
+export const appPageStreamLife = {
+  shortest: Duration.minutes(25),
+  longest: Duration.minutes(30),
+} as const;
 
 export const AppUiTarget = Schema.Struct({
   app: AppId,

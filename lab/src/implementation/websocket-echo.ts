@@ -10,7 +10,9 @@ const server = Bun.serve({
     const auth = request.headers.get("authorization");
     if (auth !== null && auth !== "Bearer " + process.argv[1])
       return new Response(null, { status: 401 });
-    if (server.upgrade(request, { data: { authenticated: auth !== null } })) return;
+    const challenge = 'Bearer realm="' + "echo".repeat(auth === null ? 1 : 2500) + '"';
+    const headers = { "www-authenticate": challenge, "x-upstream": "echo" };
+    if (server.upgrade(request, { headers, data: { authenticated: auth !== null } })) return;
     if (new URL(request.url).pathname === "/empty")
       return new Response(null, { status: 204, headers: { "x-upstream": "empty" } });
     return new Response("ordinary response", { status: 202, headers: { "x-upstream": "echo" } });

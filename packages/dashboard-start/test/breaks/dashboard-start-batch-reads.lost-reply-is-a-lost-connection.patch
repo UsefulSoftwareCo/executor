@@ -1,0 +1,12 @@
+diff --git a/packages/dashboard-start/src/implementation/batch-browser.ts b/packages/dashboard-start/src/implementation/batch-browser.ts
+--- a/packages/dashboard-start/src/implementation/batch-browser.ts
++++ b/packages/dashboard-start/src/implementation/batch-browser.ts
+@@ -39,7 +39,7 @@
+
+ const lostConnection = (error: unknown) =>
+   HttpClientError.isHttpClientError(error) &&
+-  (error.reason._tag === "TransportError" || error.reason._tag === "DecodeError") &&
++  error.reason._tag === "TransportError" &&
+   error.reason.cause instanceof TypeError
+     ? error.reason.cause
+     : undefined;

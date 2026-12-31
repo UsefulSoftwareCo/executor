@@ -98,6 +98,32 @@ export const feature: Feature = {
       surfaces: ["local-web", "cloud-web", "self-host-web"],
     },
     {
+      id: "keeps-typed-text",
+      outcome: "works",
+      observed:
+        "When a new version arrives while you are typing on a new-format app's page, the page keeps your text and reloads once you have sent or cleared it.",
+      proof:
+        "The text is still in its field after the deploy, and the page reloads after it is sent.",
+      surfaces: ["local-web", "cloud-web", "self-host-web"],
+    },
+    {
+      id: "ended-while-open",
+      outcome: "works",
+      observed:
+        "When your sign-in to a new-format app ends while its page is open, the page goes through sign-in again and comes back.",
+      proof: "The page starts again on the next refresh or click, and typed text keeps it waiting.",
+      surfaces: ["local-web", "cloud-web", "self-host-web"],
+    },
+    {
+      id: "starts-in-executors-look",
+      outcome: "works",
+      observed:
+        "The page of a new-format app that imports Executor's theme starts with Executor's background, text colour and font, in light and dark, and fits a phone's width.",
+      proof:
+        "The page looks this way before its own styles say anything, and the app's own styles win.",
+      surfaces: ["local-web", "cloud-web", "self-host-web"],
+    },
+    {
       id: "not-deployed",
       outcome: "refuses",
       observed:

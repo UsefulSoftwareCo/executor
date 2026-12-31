@@ -182,6 +182,8 @@ export interface RuntimeOptions {
    * What is left is due again at once, for the next `wake()`.
    */
   readonly wakeBudgetMs?: number | undefined;
+  /** How long a call waits, after its own work, for catalog refreshes it left running. */
+  readonly backgroundMs?: number | undefined;
   /** `wake()`'s runner storage. Default `"sql"`. For experiments. */
   readonly runnerStorage?: "sql" | "memory" | undefined;
   /** How long ended runs are kept; the defaults are in `internal/retention.ts`. For experiments. */
@@ -194,8 +196,6 @@ const ENTITY_TYPES = "apps_entity_types";
 const SHARDS_PER_GROUP = 1;
 /** How long `cleanup()` keeps pruning before it answers. */
 const CLEANUP_MS = 5_000;
-/** How long an invocation waits, after its own work, for catalog refreshes it left running. */
-const BACKGROUND_MS = 10_000;
 /** How long closing an invocation's services may take before it is left to the platform. */
 const CLOSE_MS = 2_000;
 /** How long `wake()` waits for running work to end once it stops taking more (Effect's entity termination is 15 s). */
@@ -701,6 +701,7 @@ interface Settings_ {
   readonly appLayer: AppLayer;
   readonly build: AppBuild;
   readonly wakeBudgetMs: number;
+  readonly backgroundMs: number;
   readonly runnerStorage: "sql" | "memory";
   readonly retention: Retention.Periods;
 }
@@ -734,6 +735,8 @@ class Invocation {
   #active = 0;
   #queued: "idle" | "sending" | "again" = "idle";
   #ended = false;
+  /** The catalog refreshes this call left running behind its answers. */
+  readonly #refreshes = CatalogStore.makeBackgroundRefreshes();
   #startSteps: { settingsMs?: number; layerMs?: number; tablesMs?: number } = {};
 
   /** Aborted when the host stops the call (`db.stopped()`): the request, the app's fibers and `wake()`'s loop give up. */
@@ -1090,6 +1093,7 @@ class Invocation {
       settingsOnFirstLookup,
       ErrorReporter.layer([Defects.reporter], { mergeWithExisting: true }),
       Layer.succeed(DurableClock.InMemoryThreshold, Duration.zero),
+      Layer.succeed(CatalogStore.CurrentBackgroundRefreshes, this.#refreshes),
     );
     return this.settings.appLayer.pipe(Layer.provideMerge(platform));
   }
@@ -1601,8 +1605,11 @@ class Invocation {
   async finish(): Promise<void> {
     if (this.#ended) return;
     // external: a catalog refreshed after its listing answered runs in a detached fiber, so the call waits for it before it closes what that fiber uses.
-    if (CatalogStore.backgroundRefreshes() > 0)
-      await within(BACKGROUND_MS, Effect.runPromise(CatalogStore.backgroundSettled));
+    if (this.#refreshes.count > 0)
+      await within(
+        this.settings.backgroundMs,
+        Effect.runPromise(CatalogStore.settledRefreshes(this.#refreshes)),
+      );
     await closeWithin(this.#app, this.mode === "runner" ? WAKE_STOP_MS : CLOSE_MS, Exit.void);
     let report: CallReport;
     try {
@@ -1653,6 +1660,7 @@ export const makeEntrypoint = (
     appLayer,
     build,
     wakeBudgetMs: options.wakeBudgetMs ?? 25_000,
+    backgroundMs: options.backgroundMs ?? 10_000,
     runnerStorage: options.runnerStorage ?? "sql",
     retention: { ...Retention.defaultPeriods, ...options.retention },
   };

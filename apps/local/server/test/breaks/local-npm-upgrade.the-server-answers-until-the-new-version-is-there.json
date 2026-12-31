@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The server stops before the download, so nothing answers while it runs."
+}

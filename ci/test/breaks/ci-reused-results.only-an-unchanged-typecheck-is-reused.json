@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without comparing the bytes of the files a type check read, an edited file that breaks another one is reported as passing."
+}

@@ -66,7 +66,7 @@ executor apps copy --app "$APP_ID" --name "GitHub work"
 
 #### Cloud and Self-host
 
-Set `EXECUTOR_ORIGIN` to `https://api.executor.sh` for Cloud or to your Self-host origin. Run `executor apps login --host "$EXECUTOR_ORIGIN"`, choose the intended organization, and authorize **Executor API** under **Access**. Use an account with manage access to the source app.
+Set `EXECUTOR_ORIGIN` to `https://api.executor.sh` for Cloud or to your Self-host origin. Run `executor login --host "$EXECUTOR_ORIGIN"`, choose the intended organization, and choose **All apps** under **Access**. Use an account with manage access to the source app.
 
 List apps on the same host with `executor apps list --host "$EXECUTOR_ORIGIN"` to find an app you can use. To copy an app you manage without use access, open it through **Apps → Filters → Manage apps**, and set `APP_ID` to the ID from its dashboard URL.
 

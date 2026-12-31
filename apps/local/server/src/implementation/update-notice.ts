@@ -27,10 +27,12 @@ export type GlobalInstaller = typeof GlobalInstaller.Type;
 export type OneShotRunner = "npx" | "bunx" | "pnpm dlx";
 export type InstallMethod = GlobalInstaller | OneShotRunner | "standalone" | "brew" | "unknown";
 
+const brewKeg = /\/cellar\/(executor(?:-beta)?)\//iu;
+
 const classify = (location: string): InstallMethod => {
   const file = location.replaceAll("\\", "/").toLowerCase();
   if (/\/runtime\/versions\/[^/]+\/executor(?:\.exe)?$/u.test(file)) return "standalone";
-  if (/\/cellar\/executor(?:-beta)?\//u.test(file)) return "brew";
+  if (brewKeg.test(file)) return "brew";
   if (file.includes("/_npx/")) return "npx";
   if (/\/bunx-[^/]*executor@/u.test(file)) return "bunx";
   if (file.includes("/dlx/") && file.includes("/.pnpm/")) return "pnpm dlx";
@@ -41,23 +43,34 @@ const classify = (location: string): InstallMethod => {
   return "unknown";
 };
 
-export const installMethod = (entry: string | undefined) =>
+const realEntry = (entry: string) =>
   Effect.gen(function* () {
-    if (entry === undefined) return "unknown" as const;
     const fs = yield* FileSystem.FileSystem;
-    const real = yield* fs.realPath(entry).pipe(Effect.orElseSucceed(() => entry));
-    return classify(real);
+    return yield* fs.realPath(entry).pipe(Effect.orElseSucceed(() => entry));
   });
+
+export const installMethod = (entry: string | undefined) =>
+  entry === undefined
+    ? Effect.succeed("unknown" as const)
+    : realEntry(entry).pipe(Effect.map(classify));
+
+export const brewFormula = (entry: string | undefined) =>
+  realEntry(entry ?? "").pipe(
+    Effect.map(
+      (real) => brewKeg.exec(real.replaceAll("\\", "/"))?.[1]?.toLowerCase() ?? "executor",
+    ),
+  );
 
 export const isOneShot = (method: InstallMethod): method is OneShotRunner =>
   method === "npx" || method === "bunx" || method === "pnpm dlx";
 
-const updateCommand = (method: InstallMethod, version: typeof ReleaseVersion.Type) =>
-  isOneShot(method)
-    ? `Run it with: ${method} executor@${releaseChannel(version)}`
-    : method === "brew"
-      ? `Run: brew upgrade ${releaseChannel(version) === "beta" ? "executor-beta" : "executor"}`
-      : "Run: executor upgrade";
+const updateCommand = (entry: string | undefined, version: typeof ReleaseVersion.Type) =>
+  Effect.gen(function* () {
+    const method = yield* installMethod(entry);
+    if (isOneShot(method)) return `Run it with: ${method} executor@${releaseChannel(version)}`;
+    if (method === "brew") return `Run: brew upgrade ${yield* brewFormula(entry)}`;
+    return "Run: executor upgrade";
+  });
 
 export const npmRegistry = Config.String("EXECUTOR_NPM_REGISTRY").pipe(
   Config.withDefault(defaultNpmRegistry),
@@ -87,7 +100,7 @@ export const outdatedCli = (entry: string | undefined) =>
     if (Option.isNone(current) || (yield* checksDisabled)) return undefined;
     const newer = newerRelease(current.value, yield* fetchReleases(Duration.seconds(2)));
     if (newer === undefined) return undefined;
-    return `This CLI (v${current.value}) is out of date; the latest is v${newer}. ${updateCommand(yield* installMethod(entry), newer)}`;
+    return `This CLI (v${current.value}) is out of date; the latest is v${newer}. ${yield* updateCommand(entry, newer)}`;
   }).pipe(Effect.orElseSucceed(() => undefined));
 
 export const updateNotice = (directory: string, entry: string | undefined) =>
@@ -112,7 +125,5 @@ export const updateNotice = (directory: string, entry: string | undefined) =>
           );
     const newer = newerRelease(current.value, known);
     if (newer === undefined) return;
-    yield* Console.error(
-      `Executor ${newer} is available. ${updateCommand(yield* installMethod(entry), newer)}`,
-    );
+    yield* Console.error(`Executor ${newer} is available. ${yield* updateCommand(entry, newer)}`);
   }).pipe(Effect.ignore);

@@ -9,7 +9,6 @@ import {
   HttpTraceContext,
   Url,
 } from "effect/http";
-import { isConnectionFailure } from "@executor-js/utils/connection-failure";
 import {
   BatchAnswer,
   batchable,
@@ -38,6 +37,13 @@ const unanswered = (request: HttpClientRequest.HttpClientRequest) =>
     }),
   });
 
+const lostConnection = (error: unknown) =>
+  HttpClientError.isHttpClientError(error) &&
+  (error.reason._tag === "TransportError" || error.reason._tag === "DecodeError") &&
+  error.reason.cause instanceof TypeError
+    ? error.reason.cause
+    : undefined;
+
 const nullBodyStatuses = new Set([204, 205, 304]);
 
 const bodyOf = (answer: BatchAnswer) =>
@@ -63,7 +69,7 @@ const send = (entries: ReadonlyArray<Request.Entry<Read>>) =>
       return;
     }
     const waiting = new Map(entries.map((entry, id) => [id, entry]));
-    let lost: unknown;
+    let lost: TypeError | undefined;
     const failed = (request: HttpClientRequest.HttpClientRequest) =>
       lost === undefined
         ? unanswered(request)
@@ -79,11 +85,6 @@ const send = (entries: ReadonlyArray<Request.Entry<Read>>) =>
         ),
       )
       .pipe(
-        Effect.tapError((error) =>
-          Effect.sync(() => {
-            if (isConnectionFailure(error)) lost = error.reason.cause;
-          }),
-        ),
         Effect.flatMap(HttpClientResponse.filterStatusOk),
         Effect.flatMap((response) =>
           response.stream.pipe(
@@ -101,6 +102,11 @@ const send = (entries: ReadonlyArray<Request.Entry<Read>>) =>
               }),
             ),
           ),
+        ),
+        Effect.tapError((error) =>
+          Effect.sync(() => {
+            lost = lostConnection(error);
+          }),
         ),
         Effect.ensuring(
           Effect.sync(() => {
@@ -127,6 +133,11 @@ export const batchReads = <Id extends string, Groups extends HttpApiGroup.Constr
   HttpApi.reflect(api, {
     onGroup: () => {},
     onEndpoint: ({ group, endpoint }) => {
+      if (
+        (group.identifier === "appManagement" || group.identifier === "apps") &&
+        ["source", "sourceDisplayFile", "legacySourceDisplayFile"].includes(endpoint.identifier)
+      )
+        return;
       if (batchable(endpoint) && routable(endpoint.path))
         endpoints.on("GET", endpoint.path, {
           group: group.identifier,

@@ -1,0 +1,12 @@
+diff --git a/ci/src/implementation/reuse/results.ts b/ci/src/implementation/reuse/results.ts
+--- a/ci/src/implementation/reuse/results.ts
++++ b/ci/src/implementation/reuse/results.ts
+@@ -350,7 +350,7 @@ export const lookIn = (place: Place, env: NodeJS.ProcessEnv = process.env): Look
+         `listing ${result.unlisted.join()}`,
+         (_, name) => digestOfListing(place.root, name, result.unlisted),
+       );
+-      if (listing !== undefined) return `the names in ${listing}`;
++      if (listing === "") return `the names in ${listing}`;
+       const tree = await unchanged(result.trees, "tree", digestOfTree);
+       return tree === undefined ? undefined : `the names below ${tree.replace(/#.*$/u, "")}`;
+     },

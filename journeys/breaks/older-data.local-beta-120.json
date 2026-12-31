@@ -1,0 +1,4 @@
+{
+  "fails": "activity",
+  "why": "Every start clears the calls logged until then, so the calls made after the update are gone after a second start."
+}

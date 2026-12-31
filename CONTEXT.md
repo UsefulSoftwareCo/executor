@@ -123,7 +123,8 @@ Who can use a hosted app: its creator only, selected groups, or everyone in the 
 
 **Personal account**:
 A saved provider account owned by one organization member. Every hosted account is personal;
-only its owner, while still a member, can use or manage it.
+only its owner, while still a member, can link or manage it.
 
 **Management access**:
-Permission to configure a resource. It does not grant permission to use its credentials.
+Permission to configure a resource. It does not grant permission to link or manage somebody else's
+account.

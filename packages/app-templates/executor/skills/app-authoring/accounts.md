@@ -598,7 +598,8 @@ return await executor.appAccounts.userConnect({
 });
 ```
 
-Give the returned URL to the user. Executor renders the provider's credential
+Give the user the whole returned URL; on Local it opens only with its `#token`.
+Executor renders the provider's credential
 form or OAuth sign-in. Never ask users to paste secrets into chat, inspect their
 files for tokens, or put credentials in app source or execute code.
 After the user finishes, check the request in a new execute call:

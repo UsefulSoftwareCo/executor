@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An agent asking for a running app's tools would be told to deploy it again."
+}

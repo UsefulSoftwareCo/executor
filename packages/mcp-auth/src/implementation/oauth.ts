@@ -46,6 +46,8 @@ import {
 import { approvalRefusal } from "../contracts/grant-enforcement.ts";
 import {
   Connection,
+  ConnectionAccess,
+  ConnectionApproval,
   ConnectionName,
   ConnectionPolicy,
   connectionGrantPlaceholder,
@@ -220,6 +222,8 @@ const GrantPage = Schema.Struct({
 const grantBatch = 200;
 const grantSessionPrefix = "executor-grant-session:v1:";
 const grantSessionBatch = 100;
+// external: Better Auth reads at most 100 rows when no limit is given.
+const everyRow = 2_147_483_647;
 const GrantSessionRecords = Schema.Array(Schema.Struct({ identifier: Schema.String }));
 const GrantSessionRecord = Schema.Struct({ value: GrantId });
 const BoundGrant = Schema.Struct({ resource: Schema.NonEmptyString, revoked: Schema.Boolean });
@@ -394,6 +398,11 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
     parse(Schema.fromJsonString(ConnectionPolicy), row.policy).pipe(
       Effect.mapError(() => new APIError("SERVICE_UNAVAILABLE")),
     );
+  const storedPolicy = ({ apps }: ConnectionAccess, approval: ConnectionApproval | undefined) =>
+    JSON.stringify({
+      apps,
+      ...(approval === undefined ? {} : { approval }),
+    } satisfies ConnectionPolicy);
   const connectionView = (row: typeof ConnectionRecord.Type) =>
     connectionPolicy(row).pipe(
       Effect.map((policy) =>
@@ -495,7 +504,10 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
       ? Effect.void
       : Effect.fail(
           new APIError("FORBIDDEN", {
-            message: "Browser approval needs a grant whose approval mode is browser.",
+            message:
+              target.kind === "mcp" && target.connection !== undefined
+                ? "This connection only allows approvals in your browser. Choose that and connect again."
+                : "Browser approval needs a grant whose approval mode is browser.",
           }),
         );
   const access = (context: GenericEndpointContext, kind: GrantTarget["kind"]) =>
@@ -641,6 +653,7 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
             { field: "connection", value: row.id },
             { field: "userId", value: row.userId },
           ],
+          limit: everyRow,
         }),
       ).pipe(Effect.flatMap((rows) => parse(Schema.Array(Record), rows)));
       yield* Effect.forEach(grants, (grant) => revoke(ctx, grant.id), { discard: true });
@@ -665,6 +678,7 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
               { field: "expiresAt", operator: "gt", value: now },
               { field: "revoked", operator: "eq", value: null },
             ],
+            limit: everyRow,
           }),
         ).pipe(Effect.flatMap((rows) => parse(Live, rows)));
       const accessTokens = yield* live("oauthAccessToken");
@@ -687,6 +701,7 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
                   { field: "id", operator: "in", value: sessionIds },
                   { field: "expiresAt", operator: "gt", value: now },
                 ],
+                limit: everyRow,
               }),
             ).pipe(
               Effect.flatMap((rows) =>
@@ -716,6 +731,7 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
               { field: "expiresAt", operator: "gt", value: now },
               { field: "revoked", operator: "eq", value: null },
             ],
+            limit: everyRow,
           }),
         ).pipe(Effect.flatMap((rows) => parse(References, rows)));
       const held = new Set(
@@ -727,6 +743,7 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
         ctx.context.adapter.findMany({
           model: "oauthConsent",
           where: [{ field: "referenceId", operator: "in", value: [...ids] }],
+          limit: everyRow,
         }),
       ).pipe(
         Effect.flatMap((rows) =>
@@ -789,6 +806,7 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
             { field: "id", operator: "in", value: [...ids] },
             { field: "revoked", value: false },
           ],
+          limit: everyRow,
         }),
       ).pipe(Effect.flatMap((rows) => parse(Schema.Array(Record), rows)));
       const now = yield* Clock.currentTimeMillis;
@@ -822,6 +840,7 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
             { field: "resource", value: created.resource },
             { field: "revoked", value: false },
           ],
+          limit: everyRow,
         }),
       ).pipe(Effect.flatMap((rows) => parse(Schema.Array(Record), rows)))).filter(
         (grant) => grant.id !== created.id,
@@ -837,6 +856,7 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
               value: [...new Set([created.clientId, ...siblings.map((grant) => grant.clientId)])],
             },
           ],
+          limit: everyRow,
         }),
       ).pipe(
         Effect.flatMap((rows) =>
@@ -869,6 +889,7 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
             { field: "userId", value: created.userId },
             { field: "referenceId", operator: "in", value: siblings.map((grant) => grant.id) },
           ],
+          limit: everyRow,
         }),
       ).pipe(
         Effect.flatMap((rows) =>
@@ -919,6 +940,7 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
             { field: "resource", value: owner.resource },
             { field: "revoked", value: false },
           ],
+          limit: everyRow,
         }),
       ).pipe(Effect.flatMap((rows) => parse(Schema.Array(Record), rows)));
       if (grants.length === 0) return [];
@@ -929,6 +951,7 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
             { field: "userId", value: owner.userId },
             { field: "referenceId", operator: "in", value: grants.map((grant) => grant.id) },
           ],
+          limit: everyRow,
         }),
       ).pipe(
         Effect.flatMap((rows) =>
@@ -955,6 +978,7 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
               value: [...new Set(grants.map((grant) => grant.clientId))],
             },
           ],
+          limit: everyRow,
         }),
       ).pipe(
         Effect.flatMap((rows) =>
@@ -982,6 +1006,7 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
               ctx.context.adapter.findMany({
                 model: "mcpConnection",
                 where: [{ field: "id", operator: "in", value: connectionIds }],
+                limit: everyRow,
               }),
             ).pipe(
               Effect.flatMap((rows) => parse(Schema.Array(ConnectionRecord), rows)),
@@ -1070,7 +1095,8 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
         .sort(
           (a, b) =>
             (b.lastActiveAt ?? "").localeCompare(a.lastActiveAt ?? "") ||
-            b.connectedAt.localeCompare(a.connectedAt),
+            b.connectedAt.localeCompare(a.connectedAt) ||
+            a.id.localeCompare(b.id),
         );
     });
   const requireNativeClient = (ctx: GenericEndpointContext, clientId: string) =>
@@ -1181,7 +1207,7 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
             : { kind: "mcp", mode: chosen.mode ?? named.mode, connection: connection.id, ...tools };
       const policy =
         connection !== undefined
-          ? connectionGrantPlaceholder
+          ? connectionGrantPlaceholder((yield* connectionPolicy(connection)).approval)
           : policyHeader === undefined
             ? GrantPolicy.make({ kind: "all" })
             : yield* parse(Schema.fromJsonString(GrantPolicy), policyHeader);
@@ -1365,10 +1391,16 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
       ),
       listMcpConnections: createAuthEndpoint(
         "/mcp/connections/list",
-        { ...serverOnly, body: Schema.toStandardSchemaV1(Schema.Struct(ConnectionOwner)) },
+        {
+          ...serverOnly,
+          body: Schema.toStandardSchemaV1(
+            Schema.Struct({ ...ConnectionOwner, id: Schema.optionalKey(ConnectionId) }),
+          ),
+        },
         (ctx) =>
           runAuth(
             Effect.gen(function* () {
+              const { id } = ctx.body;
               const rows = yield* authCall(() =>
                 ctx.context.adapter.findMany({
                   model: "mcpConnection",
@@ -1376,11 +1408,18 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
                     { field: "userId", value: ctx.body.userId },
                     { field: "resource", value: ctx.body.resource },
                     { field: "revoked", value: false },
+                    ...(id === undefined ? [] : [{ field: "id", value: id }]),
                   ],
-                  sortBy: { field: "createdAt", direction: "asc" },
+                  limit: everyRow,
                 }),
               ).pipe(Effect.flatMap((rows) => parse(Schema.Array(ConnectionRecord), rows)));
-              return yield* Effect.forEach(rows, connectionView);
+              return yield* Effect.forEach(
+                rows.toSorted(
+                  (a, b) =>
+                    a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id),
+                ),
+                connectionView,
+              );
             }),
           ),
       ),
@@ -1393,7 +1432,8 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
               ...ConnectionOwner,
               id: ConnectionId,
               name: ConnectionName,
-              policy: ConnectionPolicy,
+              policy: ConnectionAccess,
+              approval: Schema.optionalKey(ConnectionApproval),
               toolMode: Schema.optionalKey(ToolMode),
             }),
           ),
@@ -1401,12 +1441,14 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
         (ctx) =>
           runAuth(
             Effect.gen(function* () {
-              const input = ctx.body;
+              const { approval, ...input } = ctx.body;
               const existing = yield* findConnection(ctx, input.id);
               if (existing !== undefined)
                 return existing.userId === input.userId &&
                   existing.resource === input.resource &&
-                  !existing.revoked
+                  !existing.revoked &&
+                  (approval === undefined ||
+                    (yield* connectionPolicy(existing)).approval === approval)
                   ? yield* connectionView(existing)
                   : yield* Effect.fail(new APIError("CONFLICT"));
               yield* authCall(() => seedConnectionResources(ctx.context, input.id));
@@ -1420,7 +1462,7 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
                     userId: input.userId,
                     resource: input.resource,
                     name: input.name,
-                    policy: JSON.stringify(input.policy),
+                    policy: storedPolicy(input.policy, approval),
                     revoked: false,
                     ...(input.toolMode === undefined ? {} : { toolMode: input.toolMode }),
                     createdAt: now,
@@ -1441,7 +1483,7 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
               ...ConnectionOwner,
               id: ConnectionId,
               name: ConnectionName,
-              policy: ConnectionPolicy,
+              policy: ConnectionAccess,
               toolMode: Schema.optionalKey(ToolMode),
             }),
           ),
@@ -1450,7 +1492,9 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
           runAuth(
             Effect.gen(function* () {
               const input = ctx.body;
-              yield* ownedConnection(ctx, input, input.id);
+              const { approval } = yield* connectionPolicy(
+                yield* ownedConnection(ctx, input, input.id),
+              );
               const row = yield* authCall(() =>
                 ctx.context.adapter.update({
                   model: "mcpConnection",
@@ -1460,7 +1504,7 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
                   ],
                   update: {
                     name: input.name,
-                    policy: JSON.stringify(input.policy),
+                    policy: storedPolicy(input.policy, approval),
                     ...(input.toolMode === undefined ? {} : { toolMode: input.toolMode }),
                     updatedAt: new Date(),
                   },
@@ -1574,6 +1618,7 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
                 ctx.context.adapter.findMany({
                   model: "oauthConsent",
                   where: [{ field: "userId", value: userId }],
+                  limit: everyRow,
                 }),
               ).pipe(
                 Effect.flatMap((rows) =>
@@ -1603,6 +1648,7 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
                     { field: "revoked", value: false },
                     { field: "id", operator: "in", value: [...targets.keys()] },
                   ],
+                  limit: everyRow,
                 }),
               );
               const listed = yield* Effect.forEach(rows, (row) =>

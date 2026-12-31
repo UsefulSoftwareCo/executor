@@ -17,6 +17,8 @@ import {
   serviceUnsetCommand,
 } from "../contracts/service.ts";
 import {
+  CommandReviewRefused,
+  localCommandsCommand,
   PairFailed,
   executorCommand,
   serveCommand,
@@ -36,6 +38,7 @@ const serverProcess = () => import("./server-process.ts");
 const settings = () => import("./service-settings.ts");
 const bootstrap = () => import("./bootstrap.ts");
 const pairing = () => import("./pair.ts");
+const review = () => import("./command-review.ts");
 const upgrader = () => import("./upgrade.ts");
 
 export const entry = process.env.EXECUTOR_LAUNCHER ?? process.argv[1];
@@ -44,6 +47,7 @@ const launcherNode =
   (process.versions.bun === undefined ? process.versions.node : undefined);
 export const explained = Schema.is(
   Schema.Union([
+    CommandReviewRefused,
     LocalConfigurationError,
     PairFailed,
     UpgradeFailed,
@@ -136,6 +140,7 @@ export const cli = executorCommand.pipe(
         ),
       ]),
     ),
+    localCommandsCommand.pipe(Command.withHandler(() => loaded(review, (m) => m.reviewCommands))),
     upgradeCommand.pipe(
       Command.withHandler((options) =>
         loaded(upgrader, ({ upgrade }) =>

@@ -8,7 +8,13 @@ import { Digest } from "effect/crypto";
 import { Hex } from "effect/encoding";
 import type { BlobStorage } from "../contracts/blobs.ts";
 import type { CatalogReadOptions } from "../contracts/declarations.ts";
-import { AppSkillInputs, AppSkillNotFound, SkillRevisionChanged } from "../contracts/skills.ts";
+import {
+  AppSkillInputs,
+  AppSkillNotFound,
+  SkillRevisionChanged,
+  isSkillRevision,
+  type ChooseSkillPage,
+} from "../contracts/skills.ts";
 import { RequestInvalid } from "../contracts/shared.ts";
 import type { Runtime } from "../contracts/runtime.ts";
 import type { Query } from "./database.ts";
@@ -147,7 +153,7 @@ export const makeSkills = (
                     known === undefined
                       ? Effect.succeed(true)
                       : prepare(value).pipe(
-                          Effect.map(({ revision }) => revision === known),
+                          Effect.map(({ revision }) => isSkillRevision(known, revision)),
                           Effect.orElseSucceed(() => false),
                         ),
                 },
@@ -164,7 +170,7 @@ export const makeSkills = (
               Effect.tap(() => ahead?.check({ app, selections: [] }) ?? Effect.void),
             );
       const { skills, revision } = live;
-      if (input.revision !== undefined && input.revision !== revision)
+      if (input.revision !== undefined && !isSkillRevision(input.revision, revision))
         return yield* new SkillRevisionChanged({
           app: app.id,
           expected: input.revision,
@@ -177,7 +183,38 @@ export const makeSkills = (
         skills,
       };
     });
+  type Snapshot = Effect.Success<ReturnType<typeof snapshot>>;
+  const documentOf = ({ skills, ...identity }: Snapshot, name: string, file: string) => {
+    const skill = skills.find((skill) => skill.name === name);
+    const resource = skill?.files.find((resource) => resource.path === file);
+    if (skill === undefined || resource === undefined) return undefined;
+    const { files, ...metadata } = skill;
+    return {
+      ...ownCopy(metadata),
+      ...identity,
+      file: resource.path,
+      content: resource.content,
+      files: files.map((file) => file.path),
+    };
+  };
   return {
+    open: (input: typeof AppSkillInputs.list.Type, choose: ChooseSkillPage) =>
+      Schema.decodeUnknownEffect(AppSkillInputs.list)(input).pipe(
+        Effect.mapError(() => new RequestInvalid()),
+        Effect.flatMap((input) => snapshot(input)),
+        Effect.map((found) => {
+          const page = choose({
+            version: found.version,
+            revision: found.revision,
+            skills: found.skills.map(({ name, files }) => ({
+              name,
+              paths: files.map(({ path }) => path),
+            })),
+          });
+          return page === undefined ? undefined : documentOf(found, page.name, page.file);
+        }),
+        Effect.withSpan("sdk.skills.open"),
+      ),
     bundle: (input: typeof AppSkillInputs.list.Type, options?: CatalogReadOptions) =>
       Schema.decodeUnknownEffect(AppSkillInputs.list)(input).pipe(
         Effect.mapError(() => new RequestInvalid()),
@@ -200,21 +237,12 @@ export const makeSkills = (
         Effect.mapError(() => new RequestInvalid()),
         Effect.flatMap((input) =>
           Effect.gen(function* () {
-            const { skills, ...identity } = yield* snapshot(input);
-            const { app } = identity;
-            const skill = skills.find((skill) => skill.name === input.name);
+            const found = yield* snapshot(input);
             const file = input.file ?? "SKILL.md";
-            const resource = skill?.files.find((resource) => resource.path === file);
-            if (skill === undefined || resource === undefined)
-              return yield* new AppSkillNotFound({ app: app.id, name: input.name, file });
-            const { files, ...metadata } = skill;
-            return {
-              ...ownCopy(metadata),
-              ...identity,
-              file,
-              content: resource.content,
-              files: files.map((file) => file.path),
-            };
+            const document = documentOf(found, input.name, file);
+            if (document === undefined)
+              return yield* new AppSkillNotFound({ app: found.app.id, name: input.name, file });
+            return document;
           }),
         ),
         Effect.withSpan("sdk.skills.read"),

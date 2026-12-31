@@ -316,7 +316,8 @@ const statusOrder: readonly ToolCallStatus[] = [
 ];
 
 type Person = NonNullable<ToolCall["member"]>;
-const personName = (person: Person) => person.name ?? person.email ?? "Unknown member";
+const personName = (person: Pick<Person, "name" | "email">) =>
+  person.name || person.email || "Unknown member";
 
 const appName = (call: ToolCall) => call.app.name ?? "An app you can no longer use";
 const toolName = (call: ToolCall) => call.tool ?? "A tool the app does not have";
@@ -377,6 +378,8 @@ export const failureReason = (call: ToolCall): string | undefined => {
       return "Executor could not read or write its saved data.";
     case "CredentialsError":
       return "Executor could not read the account's saved credentials.";
+    case "CredentialSourceUnavailable":
+      return "The password manager that keeps the account's credentials did not provide them.";
     case "OrganizationForbidden":
     case "Forbidden":
     case "AppAccessDenied":
@@ -508,7 +511,7 @@ const facetsFor = (
       none: "All members",
       value: search.member,
       choices: members.map((member) => {
-        const label = member.name ?? member.email ?? "Unknown member";
+        const label = personName(member);
         return {
           value: member.id,
           label,
@@ -1651,9 +1654,11 @@ function CallDetail({
             ) : (
               <>
                 {personName(member)}
-                <span className="block text-xs text-muted-foreground">
-                  {member.member ? member.email : "No longer a member"}
-                </span>
+                {(!member.member || member.email !== personName(member)) && (
+                  <span className="block text-xs text-muted-foreground">
+                    {member.member ? member.email : "No longer a member"}
+                  </span>
+                )}
               </>
             )}
           </Field>

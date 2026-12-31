@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The release check passes over a chunk that is not in the executable, so a command whose code is missing reaches users and fails only when they run it."
+}

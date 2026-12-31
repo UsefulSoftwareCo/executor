@@ -21,7 +21,11 @@ import {
 } from "@executor-js/mcp-auth";
 import { makeAuthDatabase } from "@executor-js/mcp-auth/node-database";
 import { ConnectedAgent } from "@executor-js/mcp-auth/agents";
-import type { ConnectionPolicy, ToolMode } from "@executor-js/mcp-auth/connections";
+import type {
+  ConnectionAccess,
+  ConnectionApproval,
+  ToolMode,
+} from "@executor-js/mcp-auth/connections";
 import { localDatabase } from "./local-database.ts";
 import {
   Context,
@@ -44,11 +48,14 @@ import { authSchemaRecorded, recordAuthSchema } from "./mcp-auth-schema.ts";
 import { localRequest, sessionCookie, type LocalAuth } from "./auth.ts";
 
 type ConnectionWrite = {
-  id: ConnectionId;
+  id: string;
   name: string;
-  policy: ConnectionPolicy;
+  policy: typeof ConnectionAccess.Encoded;
   toolMode?: ToolMode;
 };
+interface ConnectionCreation extends ConnectionWrite {
+  approval?: ConnectionApproval;
+}
 
 export class LocalMcpUnauthorized extends Schema.TaggedError<LocalMcpUnauthorized>()(
   "LocalMcpUnauthorized",
@@ -118,6 +125,8 @@ export const makeLocalMcpOAuth = (config: ServerConfig, pairing: LocalAuth, cryp
       advanced: {
         cookiePrefix: "executor-local-oauth",
         ipAddress: { ipAddressHeaders: ["x-executor-client-ip"] },
+        // external: Better Auth reads at most 100 rows when no limit is given.
+        database: { defaultFindManyLimit: 2_147_483_647 },
       },
       rateLimit: {
         enabled: true,
@@ -334,7 +343,15 @@ export const makeLocalMcpOAuth = (config: ServerConfig, pairing: LocalAuth, cryp
       );
     const connections = {
       list: connectionCall(() => auth.api.listMcpConnections({ body: connectionOwner })),
-      create: (input: ConnectionWrite) =>
+      get: (id: ConnectionId) =>
+        connectionCall(() =>
+          auth.api.listMcpConnections({ body: { ...connectionOwner, id } }),
+        ).pipe(
+          Effect.flatMap(([connection]) =>
+            connection === undefined ? Effect.fail(404) : Effect.succeed(connection),
+          ),
+        ),
+      create: (input: ConnectionCreation) =>
         connectionCall(() =>
           auth.api.createMcpConnection({ body: { ...connectionOwner, ...input } }),
         ),

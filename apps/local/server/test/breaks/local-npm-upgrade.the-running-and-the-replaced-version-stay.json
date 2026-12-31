@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The launcher removes every version but the new one."
+}

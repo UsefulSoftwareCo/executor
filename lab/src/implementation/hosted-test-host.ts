@@ -7,6 +7,7 @@ import { HttpClient, HttpClientRequest } from "effect/http";
 import { TestClock } from "effect/testing";
 import { freshConnectionHttpClient } from "./fresh-connections.ts";
 import { inject } from "vitest";
+import executor1 from "../../../apps/cli/launcher/executor-1.json" with { type: "json" };
 import type { Host } from "../contracts/host.ts";
 import {
   type ClientAddress,
@@ -310,7 +311,7 @@ export const selfHostWithExecutor1Volume = (options: {
       log: yield* fs.readFileString(logFile),
     };
     yield* instance.halt;
-    return { ...seen, before, after: yield* old.contents };
+    return { ...seen, before, after: yield* old.contents, executor1: executor1.version };
   }).pipe(Effect.provide(NodeServices.layer));
 
 export interface HostedSignIns {

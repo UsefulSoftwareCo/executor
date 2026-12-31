@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With a later release listed as the first one for a storage version, a rollback that works is refused."
+}

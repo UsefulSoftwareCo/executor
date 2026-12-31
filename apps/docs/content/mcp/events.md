@@ -25,6 +25,8 @@ Calling `events/list` on `/mcp` returns one shared event definition named `execu
    - Delivered payloads wrap the event as `{ app, event, data }` inside the envelope's `data`.
 2. **Direct app event name:** Pass `name: "<app-slug>.<event-name>"` with optional declared filter fields in `arguments` (for example `{ repo: "acme/widgets" }`). Delivered payloads place the event's fields directly in `data`.
 
+A filter value must have the type, length, bounds and choices the event declares. A filter's `pattern` or `format` isn't checked when you subscribe: a value the app never emits is accepted, but receives nothing.
+
 If you use a [scoped connection](/docs/mcp/scoped-connections), enable either **All events** or the specific event names under that app on the **Connections** page. An exact event subscription returns `-32012` for a disallowed event, or `-32011` if the app cannot be resolved in your visible app list. Broad subscriptions are accepted and omit unauthorized occurrences at delivery.
 
 ## Subscribing and verifying a webhook
@@ -69,7 +71,7 @@ Each delivery has up to 14 attempts including the first, with a 10-second reques
 
 ## Example
 
-Run a complete Local walkthrough using `executor@2.0.0-beta.79` with no hosted target selected or remembered.
+Run a complete Local walkthrough with no hosted target selected or remembered.
 
 ### 1. Create and deploy a synthetic emitter app
 

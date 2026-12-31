@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the start were not checked, a push, the scheduled check, a bot or a re-run could release a stable version nobody asked for."
+}

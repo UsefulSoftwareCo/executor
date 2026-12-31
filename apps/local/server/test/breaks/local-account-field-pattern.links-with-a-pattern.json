@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A key field that declares a pattern refuses every key, so the account never links."
+}

@@ -1,14 +1,25 @@
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { Console, Effect, FileSystem, Option, Path, Schedule, Schema, Stream } from "effect";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import { Console, Effect, FileSystem, Option, Path, Schema } from "effect";
 import { matchesGlob } from "node:path";
+import {
+  isLimited,
+  jobPatience,
+  patiently,
+  publishWaitMinutes,
+  rerunFailedJobs,
+  stoppedByLimit,
+} from "../../ci/src/implementation/patient.ts";
+import { hideSignIns } from "../../ci/src/implementation/hidden.ts";
+import { githubResetsAt, runCommand } from "../../ci/src/implementation/forge.ts";
 import { currentDestination } from "../../ci/src/implementation/destination.ts";
 import { shipsInImage, shipsLocally } from "../../ci/src/implementation/shipped.ts";
+import { channelOf } from "../../ci/src/contracts/release-channels.ts";
 import { compareReleaseVersions, release, ReleaseVersion } from "./config.ts";
 import {
   cloudNoteDays,
   kindOfNote,
+  maxNoteLength,
   type NoteKind,
   type NoteProduct,
   noteProductNames,
@@ -55,36 +66,19 @@ const scratchAuthorization =
       };
 
 const git = (args: ReadonlyArray<string>, cwd?: string) =>
-  Effect.gen(function* () {
-    const processes = yield* ChildProcessSpawner.ChildProcessSpawner;
-    const child = yield* processes.spawn(
-      ChildProcess.make("git", ["-c", "core.quotePath=false", ...args], {
-        cwd,
-        env: cwd === undefined ? {} : scratchAuthorization,
-        extendEnv: true,
-        stdout: "pipe",
-        stderr: "pipe",
-      }),
-    );
-    const [stdout, stderr, exitCode] = yield* Effect.all(
-      [
-        child.stdout.pipe(Stream.decodeText(), Stream.mkString),
-        child.stderr.pipe(Stream.decodeText(), Stream.mkString),
-        child.exitCode,
-      ],
-      { concurrency: "unbounded" },
-    );
-    return { stdout, stderr: stderr.trim(), exitCode: Number(exitCode) };
-  }).pipe(Effect.scoped);
+  runCommand("git", ["-c", "core.quotePath=false", ...args], {
+    cwd,
+    env: cwd === undefined ? {} : scratchAuthorization,
+  }).pipe(Effect.map((result) => ({ ...result, stderr: result.stderr.trim() })));
 
 const gitOk = (args: ReadonlyArray<string>, cwd?: string) =>
   git(args, cwd).pipe(
     Effect.flatMap((result) =>
-      result.exitCode === 0
+      result.code === 0
         ? Effect.succeed(result.stdout)
         : Effect.fail(
             new ReleaseNotesFailed({
-              message: `git ${args.join(" ")} exited ${result.exitCode}: ${result.stderr}`,
+              message: `git ${hideSignIns(args.join(" "))} exited ${result.code}: ${result.stderr}`,
             }),
           ),
     ),
@@ -98,18 +92,29 @@ const earlierReleases = (
 ) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
-    const patient = <A, E, R>(read: Effect.Effect<A, E, R>) =>
-      read.pipe(Effect.retry({ schedule: Schedule.exponential(2_000), times: 4 }));
-    const tags = (yield* patient(
-      gitOk(["ls-remote", "--tags", "--refs", publicRepo, `${prefix}*`]),
-    ))
+    const patience = yield* jobPatience(publishWaitMinutes, process.env.RUNNER_TEMP);
+    const patient = (args: ReadonlyArray<string>, cwd?: string) =>
+      Effect.gen(function* () {
+        const doing = `git ${args[0]} for the release notes`;
+        const answer = yield* patiently(doing, git(args, cwd), { patience });
+        if (answer.code === 0) return answer.stdout;
+        const reason = `git ${hideSignIns(args.join(" "))} exited ${answer.code}: ${answer.stderr}`;
+        return yield* new ReleaseNotesFailed({
+          message: isLimited(answer)
+            ? `${stoppedByLimit(doing, patience, yield* githubResetsAt(cwd === undefined ? undefined : scratchToken || undefined), rerunFailedJobs)}\n${reason}`
+            : reason,
+        });
+      });
+    const tags = (yield* patient(["ls-remote", "--tags", "--refs", publicRepo, `${prefix}*`]))
       .split("\n")
       .flatMap((line) => {
         const tag = line.split("\t")[1]?.replace(/^refs\/tags\//u, "");
         const parsed = Schema.decodeUnknownOption(ReleaseVersion)(
           tag?.startsWith(prefix) === true ? tag.slice(prefix.length) : undefined,
         );
-        return Option.isSome(parsed) && compareReleaseVersions(parsed.value, version) < 0
+        return Option.isSome(parsed) &&
+          channelOf(parsed.value) === channelOf(version) &&
+          compareReleaseVersions(parsed.value, version) < 0
           ? [parsed.value]
           : [];
       })
@@ -120,17 +125,15 @@ const earlierReleases = (
     const scratch = yield* fs.makeTempDirectoryScoped({ prefix: "executor-release-notes-" });
     yield* gitOk(["init", "--quiet"], scratch);
     yield* patient(
-      gitOk(
-        [
-          "fetch",
-          "--quiet",
-          "--depth=1",
-          "--filter=tree:0",
-          publicRepo,
-          ...tags.map((tag) => `refs/tags/${prefix}${tag}:refs/tags/${prefix}${tag}`),
-        ],
-        scratch,
-      ),
+      [
+        "fetch",
+        "--quiet",
+        "--depth=1",
+        "--filter=tree:0",
+        publicRepo,
+        ...tags.map((tag) => `refs/tags/${prefix}${tag}:refs/tags/${prefix}${tag}`),
+      ],
+      scratch,
     );
     const releases: Array<
       { readonly version: typeof ReleaseVersion.Type } & (
@@ -147,13 +150,15 @@ const earlierReleases = (
       if (exported === undefined) {
         releases.push({
           version: tag,
-          missing: `${prefix}${tag} in ${publicRepo} is "${subject}", not the "Export <sha>" commit a public export makes, so its source is unknown.`,
+          missing: hideSignIns(
+            `${prefix}${tag} in ${publicRepo} is "${subject}", not the "Export <sha>" commit a public export makes, so its source is unknown.`,
+          ),
         });
         continue;
       }
       const source = yield* git(["rev-parse", "--verify", "--quiet", `${exported}^{commit}`]);
       releases.push(
-        source.exitCode === 0
+        source.code === 0
           ? { version: tag, source: source.stdout.trim() }
           : {
               version: tag,
@@ -174,16 +179,17 @@ interface Commit {
   readonly files: ReadonlyArray<string>;
 }
 
-const commitsBetween = (from: string | undefined, to: string) =>
+const commitsBetween = (from: string | undefined, to: string, forked = false) =>
   gitOk([
     "log",
+    ...(forked ? ["--cherry-pick", "--right-only"] : []),
     "--first-parent",
     "--diff-merges=first-parent",
     "--no-renames",
     "--reverse",
     "--name-only",
     "--format=%x1e%H%x1f%cI%x1f%s%x1f%B%x1f",
-    from === undefined ? to : `${from}..${to}`,
+    from === undefined ? to : `${from}${forked ? "..." : ".."}${to}`,
   ]).pipe(
     Effect.map((log) =>
       log
@@ -330,25 +336,39 @@ const checkBranch = (
     }
     const message = squashed(title, commits);
     const { notes, ignored, refused, hiddenBy } = notesOf(message);
-    const ported = port(message).number !== undefined;
+    const { number: portedNumber, unread } = port(message);
+    const ported = portedNumber !== undefined;
     const reaching = reachOf(
       (yield* gitOk(["diff", "--no-renames", "--name-only", `${base}...HEAD`]))
         .split("\n")
         .filter((file) => file !== ""),
     );
     const reached = noteProducts.filter((product) => reaching[product].length > 0);
+    const lines = message.split("\n");
+    const quoted = (line: number) => `\n    ${lines[line - 1]!.trim()}`;
+    const hidingLine =
+      hiddenBy === undefined
+        ? 0
+        : lines.findIndex((line) =>
+            (coAuthor.test(line) ? line.replace(trailerParts, " ") : line).includes(hiddenBy),
+          ) + 1;
     const problems = [
       ...(hiddenBy === undefined
         ? []
         : [
-            `the squashed message holds ${JSON.stringify(hiddenBy)}, which can hide text when GitHub renders it, so none of its Release-note: lines would be counted`,
+            `line ${hidingLine} of the squashed message holds ${JSON.stringify(hiddenBy)}, which can hide text when GitHub renders it, so none of the message's Release-note: lines would be counted:${quoted(hidingLine)}`,
           ]),
       ...ignored.map(
-        ({ line, reason }) => `line ${line} of the squashed message has Release-note: ${reason}`,
+        ({ line, reason }) =>
+          `line ${line} of the squashed message has Release-note: ${reason}:${quoted(line)}`,
       ),
       ...refused.map(
         ({ line, reason }) =>
-          `line ${line} of the squashed message has a Release-note: line that ${reason}`,
+          `line ${line} of the squashed message has a Release-note: line that ${reason}:${quoted(line)}`,
+      ),
+      ...unread.map(
+        (line) =>
+          `line ${line} of the squashed message has a Public-PR: line that is not Public-PR: ${release.repository}#<number> <40-hex sha>, so its contributor gets no credit`,
       ),
     ];
     for (const note of notes) {
@@ -413,8 +433,10 @@ const checkBranch = (
     if (problems.length > 0)
       return yield* new ReleaseNotesFailed({
         message: [
-          'These Release-note: lines would be left out of the release notes (RELEASING.md, "Release notes"):',
+          'These lines would be left out of the release notes (RELEASING.md, "Release notes"):',
           ...problems.map((problem) => `- ${problem}`),
+          "To fix it, reword that line in the commit that holds it (amend or rebase, then push again), or in the pull request's title if it is there. A later commit cannot correct it, because the squash keeps every message.",
+          `A note starts its own line and is plain prose: ASCII letters, digits, spaces and . , ; : ! ? ' " ( ) - only, at most ${maxNoteLength} characters, with a dot only at the end of a sentence or between digits. Write 2.0.0-beta.17 as "beta 17 of version 2".`,
         ].join("\n"),
       });
     if (notes.length === 0) yield* Console.log("No Release-note: line in the branch's commits.");
@@ -493,9 +515,10 @@ NodeRuntime.runMain(
       to: string,
       warn: (sha: string, message: string) => Effect.Effect<void>,
       reach: "release" | "cloud" = "release",
+      forked = false,
     ) =>
       Effect.gen(function* () {
-        const commits = yield* commitsBetween(from, to);
+        const commits = yield* commitsBetween(from, to, forked);
         const cancelled = new Set<string>();
         for (let index = commits.length - 1; index >= 0; index -= 1) {
           const commit = commits[index]!;
@@ -729,16 +752,40 @@ NodeRuntime.runMain(
     const publicRepo =
       process.env.PUBLIC_REPO || `https://github.com/${destination.releaseRepository}.git`;
     const prefix = destination.releaseTag("");
+    const stable = channelOf(version) === "latest";
     const history = Number(options.history ?? "1");
     if (!Number.isInteger(history) || history < 1 || history > maxHistory)
       return yield* new ReleaseNotesFailed({
         message: `--history takes a whole number from 1 to ${maxHistory}; got ${options.history}.`,
       });
     const earlier = yield* earlierReleases(version, publicRepo, prefix, history);
+    const readme = yield* fs.readFileString(
+      path.join(path.dirname(yield* path.fromFileUrl(new URL(import.meta.url))), "README.md"),
+    );
+    const intro = readme
+      .split(/^## /mu)[0]!
+      .replace(/^# .*\n/u, "")
+      .trim();
+    const install = stable ? intro.replaceAll("executor@beta", "executor") : intro;
+    if (earlier === undefined && stable) {
+      const first = [
+        "## Changes",
+        "",
+        "This is the first stable release of Executor 2. The beta releases before it list their changes.",
+        "",
+        "## Install",
+        "",
+        install,
+        "",
+      ].join("\n");
+      if (options.output === undefined) return yield* Console.log(first);
+      yield* fs.makeDirectory(path.dirname(options.output), { recursive: true });
+      return yield* fs.writeFileString(options.output, first);
+    }
     if (earlier === undefined) {
       if (destination.history === "continues")
         return yield* new ReleaseNotesFailed({
-          message: `${publicRepo} has no ${prefix} release tag below ${version}.`,
+          message: `${hideSignIns(publicRepo)} has no ${prefix} release tag below ${version}.`,
         });
       const first = [
         "## Changes",
@@ -752,12 +799,13 @@ NodeRuntime.runMain(
     }
     const { previous, releases } = earlier;
     const ancestor = yield* git(["merge-base", "--is-ancestor", previous.source, to]);
-    if (ancestor.exitCode !== 0)
+    const forked = stable && ancestor.code !== 0;
+    if (ancestor.code !== 0 && !forked)
       return yield* new ReleaseNotesFailed({
         message: `${prefix}${previous.version} was built from ${previous.source}, which is not in the history of ${to}.`,
       });
 
-    const { listed, other } = yield* listChanges(previous.source, to, warn);
+    const { listed, other } = yield* listChanges(previous.source, to, warn, "release", forked);
 
     const sections = areas.flatMap((area) => {
       const lines = listed.get(area)!;
@@ -778,13 +826,6 @@ NodeRuntime.runMain(
               "",
             ]
           : [`No changes since ${previous.version}.`, ""];
-    const readme = yield* fs.readFileString(
-      path.join(path.dirname(yield* path.fromFileUrl(new URL(import.meta.url))), "README.md"),
-    );
-    const install = readme
-      .split(/^## /mu)[0]!
-      .replace(/^# .*\n/u, "")
-      .trim();
     const notes = [
       `## Changes since ${previous.version}`,
       "",
@@ -807,7 +848,9 @@ NodeRuntime.runMain(
     const plain: Array<NotesHistory["releases"][number]> = [
       {
         version,
-        notes: textByArea((yield* listChanges(previous.source, to, () => Effect.void)).plain),
+        notes: textByArea(
+          (yield* listChanges(previous.source, to, () => Effect.void, "release", forked)).plain,
+        ),
       },
     ];
     let since = previous.version;
@@ -827,7 +870,8 @@ NodeRuntime.runMain(
         break;
       }
       const ordered = yield* git(["merge-base", "--is-ancestor", before.source, current.source]);
-      if (ordered.exitCode !== 0) {
+      const branched = ordered.code !== 0;
+      if (branched && !stable) {
         yield* leftOut(
           current.version,
           `executor@${before.version} was not built from its history.`,
@@ -838,6 +882,8 @@ NodeRuntime.runMain(
         before.source,
         current.source,
         () => Effect.void,
+        "release",
+        branched,
       );
       plain.push({ version: current.version, notes: textByArea(listed) });
       since = before.version;

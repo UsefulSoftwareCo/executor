@@ -2,16 +2,20 @@ import { Clock, Duration, Effect } from "effect";
 import { AsyncResult, Atom } from "effect/reactivity";
 import type { ScheduleSettings, WebhookSubscription, WorkflowRun } from "@executor-js/sdk";
 
-const reconcileInterval: Duration.Input = "30 seconds";
+// external: Chrome closes an HTTP/3 connection after about 29 seconds of quiet and does not resend a
+// request that meets the close, so an idle page reads again before then.
+const reconcileInterval: Duration.Input = "25 seconds";
 const activeInterval: Duration.Input = "5 seconds";
 
-const intervalMillis = (interval: Duration.Input) =>
-  Duration.toMillis(Duration.fromInputUnsafe(interval));
+export const millisToNextRead = (now: number, interval: Duration.Input = reconcileInterval) => {
+  const every = Duration.toMillis(Duration.fromInputUnsafe(interval));
+  return every - (now % every);
+};
 
-const sleepToIntervalBoundary = (interval: number) =>
+const sleepToNextRead = (interval: Duration.Input) =>
   Effect.gen(function* () {
     const now = yield* Clock.currentTimeMillis;
-    yield* Effect.sleep(Duration.millis(interval - (now % interval)));
+    yield* Effect.sleep(Duration.millis(millisToNextRead(now, interval)));
   });
 
 export interface PollingOptions<A> {
@@ -28,11 +32,11 @@ export const pollingQuery = <A>(
     (get) => {
       const value = get(source);
       if (typeof window === "undefined") return value;
-      const interval = intervalMillis(active?.(value) ? activeInterval : idle);
+      const interval = active?.(value) ? activeInterval : idle;
       get.addFinalizer(
         Effect.runCallback(
           Effect.forever(
-            sleepToIntervalBoundary(interval).pipe(
+            sleepToNextRead(interval).pipe(
               Effect.andThen(() =>
                 Effect.sync(() => {
                   if (document.visibilityState === "visible") get.refresh(source);

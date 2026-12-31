@@ -1,3 +1,4 @@
+import { cachedAppCopyControl } from "./contracts/cached-copies.ts";
 import * as Cloudflare from "alchemy/Cloudflare";
 import { Effect, Option, Schema } from "effect";
 import { FetchHttpClient, HttpServerRequest, HttpServerResponse } from "effect/http";
@@ -100,7 +101,7 @@ const cachedCard = <E, R>(key: string, draw: Effect.Effect<Uint8Array, E, R>) =>
           new Response(new Uint8Array(drawn), {
             headers: {
               "content-type": "image/png",
-              "cache-control": "public, max-age=31536000",
+              "cache-control": cachedAppCopyControl,
             },
           }),
         ),

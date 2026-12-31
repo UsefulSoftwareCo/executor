@@ -100,6 +100,15 @@ export const feature: Feature = {
       surfaces: ["cli"],
     },
     {
+      id: "helper-stopped",
+      outcome: "refuses",
+      observed:
+        "When workerd, the helper program that runs apps, ends before it is ready, the command that started Executor names it with its exit code, the last lines it printed, where the log is and what to do next.",
+      proof:
+        "executor serve and executor service start exit 1 with that message and no internal code, with a helper that prints nothing and one that prints an error.",
+      surfaces: ["cli"],
+    },
+    {
       id: "desktop-changes-port",
       outcome: "works",
       observed:

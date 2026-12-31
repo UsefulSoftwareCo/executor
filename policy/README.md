@@ -61,7 +61,7 @@ test's `knownDefects` with its smallest case until it is fixed; the list is prin
 | -------------------------- | --------------------------------------------------------------------------------------- |
 | `bun run test`             | every in-process test (one package or file: `bun run test <path>`)                      |
 | `bun run test:hosted`      | the hosted tests, against a real Cloud and self-host                                    |
-| `bun run tests`            | regenerates `policy/coverage.md` and the generated lists in `policy/src/generated/`     |
+| `bun run tests`            | regenerates `policy/coverage.md` and `policy/src/generated/`, and prints the totals     |
 | `bun run tests:check`      | the policy check: declarations, breaks, invariants, and the generated files are current |
 | `bun run tests:break <id>` | proves one break                                                                        |
 

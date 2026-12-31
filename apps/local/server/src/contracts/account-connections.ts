@@ -21,6 +21,7 @@ import {
   CredentialsError,
   AccountFieldsInput,
   AccountFieldsInvalid,
+  CredentialReferences,
   AuthMethodInvalid,
   OAuthClientSelection,
   OAuthClientNotFound,
@@ -34,7 +35,7 @@ import {
   AccountScope,
   AppId,
 } from "@executor-js/sdk";
-import { AuthForbidden, PairingUnauthorized } from "./auth.ts";
+import { AuthForbidden, AuthStorageError, PairingUnauthorized } from "./auth.ts";
 import { RequirementMismatch } from "./requirement-mismatch.ts";
 
 export const ConnectionGrant = Schema.Struct({
@@ -69,6 +70,7 @@ export const ConnectionSubmission = Schema.Struct({
   method: Schema.NonEmptyString,
   label: Schema.optional(Schema.NonEmptyString),
   fields: AccountFieldsInput,
+  references: Schema.optional(CredentialReferences),
 });
 export const ConnectionOAuthStart = Schema.Struct({
   ...ConnectionGrant.fields,
@@ -109,7 +111,7 @@ const scopeConnect = <const S extends AccountScope>(scope: S) =>
       scope === "app"
         ? "Connect a new account for one of this app's own requirements, which every call and the app's background work use."
         : "Connect a new account of your own for one of this app's user requirements."
-    } Returns the url of the browser form where the user enters credentials or signs in with OAuth; give the user that url. Completing it saves the account under the app's owner and links it to this requirement. Pass account to replace an existing account's credentials instead; it keeps its ID and links. Never ask for secrets in chat or search files for credentials. Check accountConnections.get after the user finishes.`,
+    } Returns the url of the browser form where the user enters credentials or signs in with OAuth; give the user the whole url, which opens only with its #token. Completing it saves the account under the app's owner and links it to this requirement. Pass account to replace an existing account's credentials instead; it keeps its ID and links. Never ask for secrets in chat or search files for credentials. Check accountConnections.get after the user finishes.`,
   );
 
 const accountConnectApi = HttpApi.make("account-connect").add(
@@ -124,7 +126,7 @@ const accountConnectApi = HttpApi.make("account-connect").add(
         error: issueErrors,
       }).annotate(
         OpenApi.Description,
-        "Create a browser connection link for an app requirement: target { app, requirement }. Completing it saves the account under the app's owner and links it to the requirement, in the requirement's scope: for you for a user requirement, for every call for one of the app's own requirements. Optional account reconnects that existing account through the app without changing its ID. Give the URL to the user to enter credentials or sign in with OAuth in Executor. Never ask for secrets in chat or search files for credentials. Check accountConnections.get after the user finishes.",
+        "Create a browser connection link for an app requirement: target { app, requirement }. Completing it saves the account under the app's owner and links it to the requirement, in the requirement's scope: for you for a user requirement, for every call for one of the app's own requirements. Optional account reconnects that existing account through the app without changing its ID. Give the user the whole url, which opens only with its #token, to enter credentials or sign in with OAuth in Executor. Never ask for secrets in chat or search files for credentials. Check accountConnections.get after the user finishes.",
       ),
     )
     .add(scopeConnect("app"))
@@ -149,6 +151,7 @@ const accountConnectApi = HttpApi.make("account-connect").add(
         success: Account,
         error: [
           ...errors,
+          AuthStorageError,
           AccountConnectionRefused,
           AccountCheckRefused,
           AccountFieldsInvalid,

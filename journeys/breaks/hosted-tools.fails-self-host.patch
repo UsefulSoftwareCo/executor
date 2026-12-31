@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/web/src/implementation/pages/app-tools.tsx b/apps/hosted/web/src/implementation/pages/app-tools.tsx
+index 698eeef571..7b6156080e 100644
+--- a/apps/hosted/web/src/implementation/pages/app-tools.tsx
++++ b/apps/hosted/web/src/implementation/pages/app-tools.tsx
+@@ -131,7 +131,7 @@ const runFailure = (readOnly: boolean) =>
+     if (Option.isSome(error) && Schema.is(ToolCallFailed)(error.value))
+       return (
+         <div role="alert" className="space-y-1 text-destructive text-[13px] wrap-anywhere">
+-          <p>{error.value.description}</p>
++          <p>The tool failed.</p>
+           <p>{toolRunAdvice(error.value, readOnly)}</p>
+         </div>
+       );

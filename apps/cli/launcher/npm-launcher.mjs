@@ -131,13 +131,14 @@ const download = async (file) => {
 
 const prune = () => {
   const day = 24 * 60 * 60 * 1000;
+  const keep = (process.env.EXECUTOR_LAUNCHER_KEEP || "").split(",").filter(Boolean);
   const entries = readdirSync(release.root)
-    .filter((name) => name !== release.version)
+    .filter((name) => name !== release.version && keep.indexOf(name) === -1)
     .map((name) => ({ name, time: statSync(join(release.root, name)).mtimeMs }));
   const versions = entries.filter((entry) => !entry.name.startsWith("."));
   versions.sort((left, right) => right.time - left.time);
   const stale = versions
-    .slice(1)
+    .slice(keep.length === 0 ? 1 : 0)
     .concat(entries.filter((entry) => entry.name.startsWith(".") && Date.now() - entry.time > day));
   for (const entry of stale) {
     try {

@@ -6,6 +6,7 @@ import { appsPlatformEnabled } from "./infrastructure/apps-platform-setting.ts";
 import { workerBuild } from "./infrastructure/worker-build.ts";
 import { identityBindings } from "./infrastructure/release.ts";
 import { workerCode } from "./infrastructure/deploy-bundles.ts";
+import { packedTexts } from "./implementation/packed-text.ts";
 import { workerIdentity } from "./implementation/worker-identity.ts";
 
 export default Authoring.make(
@@ -23,7 +24,8 @@ export default Authoring.make(
       compatibility: { date: "2026-09-08", flags: ["nodejs_compat", "no_brotli_content_encoding"] },
     };
   }),
-  Effect.map(workerIdentity, (identity) =>
-    Authoring.of({ files: () => Effect.succeed(authoring), build: () => Effect.succeed(identity) }),
-  ),
+  Effect.map(workerIdentity, (identity) => {
+    const files = packedTexts(authoring);
+    return Authoring.of({ files: () => files, build: () => Effect.succeed(identity) });
+  }),
 );

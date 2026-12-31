@@ -38,12 +38,12 @@
   - 'button "Remove filter Kind: Reads only"': "Kind: Reads only"
   - list "Tool calls":
     - listitem:
-      - button "hello Greeter lab None Succeeded <time> <duration>":
-        - text: hello Greeter lab None Succeeded
+      - button "hello Greeter <person> lab None Succeeded <time> <duration>":
+        - text: hello Greeter <person> lab None Succeeded
         - time: <time>
         - text: <duration>
     - listitem:
-      - button "double Notebook lab None Succeeded <time> <duration>":
-        - text: double Notebook lab None Succeeded
+      - button "double Notebook <person> lab None Succeeded <time> <duration>":
+        - text: double Notebook <person> lab None Succeeded
         - time: <time>
         - text: <duration>
