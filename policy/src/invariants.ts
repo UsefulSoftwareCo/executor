@@ -2132,6 +2132,13 @@ export const invariants = {
       "The answers are the same either way. The test counts the statements of each list and what it asks the app host.",
     imports: ["../testing/served-apps.ts"],
   },
+  "local-api-reads-new-format-apps": {
+    file: "apps/local/server/test/served-apps.test.ts",
+    rule: "What a running new-format app declares, its version, tools, skills, schedules, webhooks and workflows, is answered by Local's API as by the dashboard. An app that was never deployed is still refused as not deployed.",
+    whyNoSurface:
+      "Only a running app host deploys such an app, and no in-process Local starts one. The test reads stored deployments.",
+    imports: ["../testing/served-apps.ts"],
+  },
   "local-mcp-lists-read-only-granted-apps": {
     file: "apps/local/server/test/served-apps.test.ts",
     rule: "An MCP list request on Local asks the app host only about the apps its grant allows that have no version in today's format, and shows exactly those of them the app host serves.",

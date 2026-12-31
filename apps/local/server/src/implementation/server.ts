@@ -7,8 +7,8 @@ import {
   publishedSkillRoutes,
   readExecutorSkills,
   readNewFormatReference,
-  annotateSkillRead,
 } from "@executor-js/app-templates/executor";
+import { withShownReads } from "./shown-reads.ts";
 import { localAppBrowserHandlers } from "./app-browser.ts";
 import { accountChoiceRejections } from "./account-choice.ts";
 import { startupPhase } from "./startup-diagnostics.ts";
@@ -154,11 +154,6 @@ import {
   LocalRecordsApi,
   localRecordsAccess,
 } from "@executor-js/apps-host";
-
-const annotatedSkillReads = (skills: Executor["skills"]): Executor["skills"] => ({
-  ...skills,
-  read: (input) => skills.read(input).pipe(Effect.tap(annotateSkillRead)),
-});
 
 const installationIdentity = (directory: string) =>
   Effect.gen(function* () {
@@ -409,6 +404,12 @@ export const localApi = (
         appsPlatform,
         agentToolCallLog,
       );
+      const newFormat = appsPlatform
+        ? appsHostDashboard(executor, { caller: Effect.succeed(localOperator) })
+        : undefined;
+      const shown = (seen: Executor) =>
+        newFormat === undefined ? seen : viewAsExecutor(newFormat.view(seen));
+      const handlersOf = (seen: Executor) => executorHandlers(withShownReads(seen, shown(seen)));
       const api = observed("api");
       const linked = linkedOperation(sql, api);
       const programmatic = Layer.mergeAll(
@@ -419,7 +420,7 @@ export const localApi = (
         ),
         HttpApiBuilder.layer(LocalExecutorApi).pipe(
           Layer.provide(
-            executorHandlers({
+            handlersOf({
               ...api,
               tools: {
                 ...api.tools,
@@ -435,7 +436,7 @@ export const localApi = (
                     .resume(input.requestId, api.tools.resume(input, options))
                     .pipe(Effect.flatMap(({ exit }) => exit)),
               },
-              skills: annotatedSkillReads(localSkills(sql, api)),
+              skills: localSkills(sql, api),
               appData: {
                 ...api.appData,
                 query: linked(api.appData.query),
@@ -573,11 +574,6 @@ export const localApi = (
         HttpRouter.add("GET", "/mcp/*", notFound),
         HttpRouter.add("GET", "*", ui.page),
       ).pipe(Layer.provide(appOriginAccess.layer), Layer.provide(privateResponses.layer));
-      const newFormat = appsPlatform
-        ? appsHostDashboard(executor, { caller: Effect.succeed(localOperator) })
-        : undefined;
-      const shown = (seen: Executor) =>
-        newFormat === undefined ? seen : viewAsExecutor(newFormat.view(seen));
       const dashboardApi = dashboard(
         shown(observed("dashboard")),
         sql,
