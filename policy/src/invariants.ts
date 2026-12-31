@@ -890,6 +890,13 @@ export const invariants = {
       "alchemy/State",
     ],
   },
+  "cloud-deploy-start-reaches-every-bundled-worker": {
+    file: "apps/hosted/cloud/test/deploy-start.test.ts",
+    rule: "In the production stack a deploy that somebody started by hand tags every Worker of the deploy bundles with that start, also one that reports no release, so that Alchemy uploads each again even if its own notes say that nothing changed. These are the Workers a rollback puts back. The others get no tag: a rollback never moves them.",
+    whyNoSurface:
+      "A test may not deploy, and production would show it only as a Worker left on an older version after a green deploy; the production stack's own Worker definitions are evaluated here.",
+    imports: ["../src/contracts/release.ts", "../testing/production-workers.ts"],
+  },
   "cloud-invocation-logs-off-only-on-the-tail-worker": {
     file: "apps/hosted/cloud/test/invocation-logs.test.ts",
     rule: "In the production stack only the invocation telemetry tail Worker turns its invocation logs off. Its other log settings match every other Worker's, and every other Worker that stores logs keeps its invocation logs.",
@@ -3739,6 +3746,38 @@ export const invariants = {
       "../src/implementation/rollback.ts",
       "@effect/platform-node",
     ],
+  },
+  "deploy-by-hand-deploys-the-live-commit-again": {
+    file: "ci/test/deploy-by-hand.test.ts",
+    rule: "A Cloud deploy workflow that somebody started by hand deploys the branch's newest commit even if that commit is already live, so that a changed setting of the stage reaches its Workers without a new commit. It builds with the settings of its own run and never takes the build of a push. A run that a push started leaves a commit that is already live as it is.",
+    whyNoSurface:
+      "A test may not start a deploy, and production would show it only as a setting that never arrives although the deploy is green; the deploy command runs here on a real Git repository with Cloudflare answered in memory.",
+    imports: [
+      "../src/contracts/deploy.ts",
+      "../src/implementation/deploy.ts",
+      "../src/implementation/proof-git.ts",
+      "@effect/platform-node",
+    ],
+  },
+  "deploy-by-hand-reaches-every-worker": {
+    file: "ci/test/deploy-by-hand.test.ts",
+    rule: "A Cloud deploy that somebody started by hand names this start for every Worker, and each Worker that reports its release reports the start too. The release it reports stays the commit. A later deploy keeps both for a Worker it leaves alone and drops the start from one it changes.",
+    whyNoSurface:
+      "A test may not deploy, and production would show it only as a Worker left on an older version; the plan, the settings it hands to Alchemy and the bindings made of them run here.",
+    imports: [
+      "../src/contracts/deploy.ts",
+      "../src/implementation/worker-plan.ts",
+      "@executor-js/hosted-cloud/release",
+      "@executor-js/hosted-cloud/worker-release",
+      "alchemy/AlchemyContext",
+    ],
+  },
+  "deploy-by-hand-waits-for-its-own-start": {
+    file: "ci/test/deploy-by-hand.test.ts",
+    rule: "A Cloud deploy that somebody started by hand counts as live only once the Workers and Durable Objects report this start, not when the same commit answers from before.",
+    whyNoSurface:
+      "A test may not deploy, and production would show it only as a deploy called live too early; the probe runs here against answers in memory.",
+    imports: ["../src/implementation/probe.ts"],
   },
   "pinned-fetch-retries-only-transient-answers": {
     file: "ci/test/pinned-fetch.test.ts",

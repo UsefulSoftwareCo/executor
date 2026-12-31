@@ -9,6 +9,8 @@ import {
   siteDirectory,
   workersDirectory,
 } from "../contracts/deploy-bundles.ts";
+import { startTag } from "../contracts/release.ts";
+import { workerStart } from "./release.ts";
 
 export const appsVersionBinding = "EXECUTOR_APPS_VERSION";
 
@@ -41,7 +43,7 @@ export const workerCode = (
   build?: NonNullable<WorkerProps["build"]>,
 ): Effect.Effect<
   | { readonly main: string; readonly build?: NonNullable<WorkerProps["build"]> }
-  | { readonly main: string; readonly bundle: false },
+  | { readonly main: string; readonly bundle: false; readonly tags?: Array<string> },
   never,
   FileSystem.FileSystem | Path.Path
 > =>
@@ -56,9 +58,11 @@ export const workerCode = (
         }),
       );
     const path = yield* Path.Path;
+    const start = yield* workerStart(id);
     return {
       main: path.join(bundles.value.directory, workersDirectory, id, worker.main),
       bundle: false as const,
+      ...(Option.isSome(start) ? { tags: [startTag(start.value)] } : {}),
     };
   });
 

@@ -30,6 +30,7 @@ export type BundleSource = typeof BundleSource.Type;
 export const DeployedWorker = Schema.Struct({
   hash: Schema.String,
   release: GitObject,
+  start: Schema.optionalKey(Schema.String),
   script: Schema.optionalKey(Schema.String),
   version: Schema.optionalKey(Schema.String),
 });
@@ -38,6 +39,7 @@ export type DeployedWorker = typeof DeployedWorker.Type;
 export const ObservedWorker = Schema.Struct({
   release: Schema.String,
   version: Schema.String,
+  start: Schema.optionalKey(Schema.String),
 });
 
 export const ProbeResult = Schema.Struct({
@@ -59,6 +61,7 @@ export type AlchemyResult = typeof AlchemyResult.Type;
 export const ObservedObject = Schema.Struct({
   release: Schema.String,
   version: Schema.String,
+  start: Schema.optionalKey(Schema.String),
   servingAfterSeconds: Schema.Number,
 });
 

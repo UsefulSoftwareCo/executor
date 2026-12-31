@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A Worker without the start looks unchanged to Alchemy when the same commit is deployed again, so after a rollback it stays on the older version while the deploy is green."
+}

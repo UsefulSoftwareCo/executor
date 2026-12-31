@@ -3,6 +3,7 @@
 # apps/hosted/cloud/src/main.ts imports, directly or not. That can include code those modules never run;
 # `(a name its caller passes)` marks a read whose key a caller supplies. Cloudflare bindings are not listed.
 (a name its caller passes)  Config.Redacted in apps/hosted/server/src/implementation/first-party-oauth.ts
+(a name its caller passes)  Config.String in apps/hosted/cloud/src/infrastructure/release.ts
 (a name its caller passes)  Config.String in packages/telemetry/src/product-analytics.ts
 (a name its caller passes)  Config.schema in packages/sdk/src/implementation/declaration-config.ts
 ALCHEMY_STAGE  Config.String in apps/hosted/cloud/src/infrastructure/artifacts-tokens.ts
@@ -73,7 +74,6 @@ EXECUTOR_POSTHOG_PUBLIC_KEY  Config.String in packages/telemetry/src/product-ana
 EXECUTOR_ROLE_HOSTS_DOMAIN  Config.String in apps/hosted/cloud/src/infrastructure/stage.ts
 EXECUTOR_URL_ALLOW_HTTP_ORIGINS  Config.schema in packages/utils/src/url-policy.ts
 EXECUTOR_URL_ALLOW_LOOPBACK_HTTP  Config.Boolean in packages/utils/src/url-policy.ts
-EXECUTOR_WORKER_RELEASES  Config.String in apps/hosted/cloud/src/infrastructure/release.ts
 GITHUB_CLIENT_ID  Config.String in apps/hosted/cloud/src/implementation/auth-options.ts
 GITHUB_CLIENT_SECRET  Config.Redacted in apps/hosted/cloud/src/implementation/auth-options.ts
 GOOGLE_CLIENT_ID  Config.String in apps/hosted/cloud/src/implementation/auth-options.ts

@@ -7,16 +7,12 @@ import {
   sameWorkerBundleSettings,
   siteDirectory,
   workerBundleSettingsFrom,
-  workerCarryingTheAppsFramework,
-  workersCarryingTheSite,
-  type DeployBundleManifest,
 } from "@executor-js/hosted-cloud/deploy-bundles";
-import { keptReleasesSetting, objectHosts } from "@executor-js/hosted-cloud/release";
+import { objectHosts } from "@executor-js/hosted-cloud/release";
 import {
   DeployFailed,
   DeployRefused,
   type BundleSource,
-  type DeployedWorker,
   type DeployRecord,
   type DeployRequest,
 } from "../contracts/deploy.ts";
@@ -35,16 +31,11 @@ import { branchTip, descends, fetchBundles, pushedAt, pushedTo } from "./github.
 import { awaitObjects, keepObjectsBusy, objectsWatch, probe } from "./probe.ts";
 import { completeRecord, latestServing, writeRecord } from "./records.ts";
 import { rollbackTo } from "./rollback.ts";
+import { startedByHand } from "./started-by.ts";
 import { reportOutcome, writeRecordFile } from "./summary.ts";
 import { deployInNewProgram, tipTakenOver } from "./take-over.ts";
 import { isoNow, makePhases, output, run, runUrl } from "./run.ts";
-
-const identityHash = (id: string, worker: string, manifest: DeployBundleManifest) =>
-  [
-    worker,
-    ...(workersCarryingTheSite.has(id) ? [manifest.site.hash] : []),
-    ...(id === workerCarryingTheAppsFramework ? [manifest.apps.digest] : []),
-  ].join("+");
+import { deployments, identitySettings, planWorkers } from "./worker-plan.ts";
 
 const describeSettings = (settings: Readonly<Record<string, string>>) =>
   Object.keys(settings).length === 0
@@ -192,6 +183,7 @@ const deployOnce = (request: DeployRequest, takenOver: string | null) =>
       }),
     );
     const deploying = workerBundleSettingsFrom(process.env);
+    const start = yield* startedByHand;
     const record = (fields: Partial<DeployRecord>) =>
       Effect.gen(function* () {
         const value: DeployRecord = {
@@ -224,10 +216,11 @@ const deployOnce = (request: DeployRequest, takenOver: string | null) =>
     if (
       Option.isSome(previous) &&
       previous.value.commit === commit &&
-      sameWorkerBundleSettings(previous.value.settings ?? {}, deploying)
+      sameWorkerBundleSettings(previous.value.settings ?? {}, deploying) &&
+      start === null
     ) {
       yield* Console.log(
-        `${request.stage} already serves ${commit} (${describeSettings(deploying)}); nothing to deploy.`,
+        `${request.stage} already serves ${commit} (${describeSettings(deploying)}); nothing to deploy. To deploy it again, for example after a setting changed, start the workflow by hand.`,
       );
       return previous.value;
     }
@@ -271,7 +264,7 @@ const deployOnce = (request: DeployRequest, takenOver: string | null) =>
           if (request.bundles !== null)
             return { directory: path.resolve(request.bundles), source: "prebuilt" as BundleSource };
           const directory = path.join(root, ".local/deploy-bundles");
-          if (request.artifactRun) {
+          if (request.artifactRun && start === null) {
             const fetched = yield* fetchBundles(request.stage, tree, directory);
             if (Option.isSome(fetched)) {
               const { builtWith } = yield* readManifest(directory);
@@ -287,7 +280,9 @@ const deployOnce = (request: DeployRequest, takenOver: string | null) =>
             }
           }
           yield* Console.log(
-            `No bundle artifact for tree ${tree} was found${request.artifactRun ? ": none was built for it, or it has expired, or GitHub removed it when every job of its run was re-run" : ""}; installing every workspace package and building them now.`,
+            start === null
+              ? `No bundle artifact for tree ${tree} was found${request.artifactRun ? ": none was built for it, or it has expired, or GitHub removed it when every job of its run was re-run" : ""}; installing every workspace package and building them now.`
+              : `Somebody started this deploy by hand, so every setting counts as changed; installing every workspace package and building the bundles for tree ${tree} with the settings of this run.`,
           );
           yield* buildForDeploy(directory);
           return { directory, source: "built-at-deploy" as BundleSource };
@@ -312,20 +307,19 @@ const deployOnce = (request: DeployRequest, takenOver: string | null) =>
     if (source === "prebuilt" || local !== null)
       yield* deployAnalytics.pipe(Effect.catchTag("DeployFailed", recordFailure));
 
-    const workers: Record<string, DeployedWorker> = {};
-    const kept: Record<string, string> = {};
-    for (const [id, worker] of Object.entries(manifest.workers)) {
-      const hash = identityHash(id, worker.hash, manifest);
-      const before = Option.getOrUndefined(previous)?.workers[id];
-      const release = before !== undefined && before.hash === hash ? before.release : commit;
-      if (release !== commit) kept[id] = release;
-      workers[id] = { hash, release };
-    }
+    const workers = planWorkers({
+      manifest,
+      commit,
+      start,
+      previous: Option.match(previous, { onNone: () => ({}), onSome: (record) => record.workers }),
+    });
+    const expected = deployments(workers);
 
     const objectsExpected = Object.fromEntries(
-      Object.entries(objectHosts).flatMap(([object, host]) =>
-        workers[host]?.release === commit ? [[object, commit] as const] : [],
-      ),
+      Object.entries(objectHosts).flatMap(([object, host]) => {
+        const deployment = expected[host];
+        return deployment?.release === commit ? [[object, deployment] as const] : [];
+      }),
     );
     const watch = yield* objectsWatch(request.stage, objectsExpected, since);
     const busy =
@@ -333,9 +327,6 @@ const deployOnce = (request: DeployRequest, takenOver: string | null) =>
         ? Option.none()
         : Option.some(yield* Effect.forkChild(keepObjectsBusy(watch)));
 
-    const expected = Object.fromEntries(
-      Object.entries(workers).map(([id, worker]) => [id, worker.release]),
-    );
     const restore = (failure: string) =>
       Effect.gen(function* () {
         if (Option.isSome(busy)) yield* Fiber.interrupt(busy.value);
@@ -367,8 +358,7 @@ const deployOnce = (request: DeployRequest, takenOver: string | null) =>
         alchemyDeploy(request.stage, {
           [deployBundlesSetting]: directory,
           ...(local === null ? {} : { [receiptSetting]: local.receipt }),
-          [keptReleasesSetting]: JSON.stringify(kept),
-          EXECUTOR_BUILD_VERSION: commit,
+          ...identitySettings({ commit, workers }),
         }),
       )
       .pipe(

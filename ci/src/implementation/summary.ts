@@ -1,5 +1,6 @@
 import { Config, Effect, FileSystem, Option, Schema } from "effect";
 import { DeployRecord } from "../contracts/deploy.ts";
+import { nextSteps } from "./rollback.ts";
 
 const short = (commit: string) => commit.slice(0, 10);
 
@@ -63,7 +64,7 @@ export const summaryLines = (
         `Re-activated ${restored.moved.length} Workers: ${restored.moved.join(", ") || "none needed"}.`,
         "",
         ...recordLines(restored.record),
-        `Revert ${short(record.commit)} on the branch: the next deploy ships whatever the branch holds.`,
+        nextSteps(short(record.commit)),
         "",
       ]),
 ];

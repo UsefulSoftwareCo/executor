@@ -9,6 +9,7 @@
     "./deploy-bundles": "./src/contracts/deploy-bundles.ts",
     "./production-deploy": "./src/infrastructure/production-deploy.ts",
     "./release": "./src/contracts/release.ts",
+    "./worker-release": "./src/infrastructure/release.ts",
     "./stage": "./src/infrastructure/stage.ts"
   },
   "scripts": {
