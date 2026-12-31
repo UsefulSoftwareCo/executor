@@ -14,6 +14,7 @@ export {
   permitsAction,
   permitsApp,
   eventAccess,
+  eventTargets,
   permitsEvent,
   permitsTool,
   runPermission,

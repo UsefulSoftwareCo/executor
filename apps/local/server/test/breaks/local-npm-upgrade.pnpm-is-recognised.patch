@@ -1,0 +1,8 @@
+diff --git a/apps/cli/launcher/npm-launcher.mjs b/apps/cli/launcher/npm-launcher.mjs
+--- a/apps/cli/launcher/npm-launcher.mjs
++++ b/apps/cli/launcher/npm-launcher.mjs
+@@ -52,3 +52,3 @@ const executor2Release = () => {
+     environment: {
+-      EXECUTOR_LAUNCHER: process.argv[1],
++      EXECUTOR_LAUNCHER: require("fs").realpathSync(process.argv[1]),
+       EXECUTOR_LAUNCHER_NODE: process.versions.node,

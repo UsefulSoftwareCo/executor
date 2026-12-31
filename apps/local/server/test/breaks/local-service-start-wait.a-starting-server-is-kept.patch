@@ -1,0 +1,12 @@
+diff --git a/apps/local/server/src/implementation/service-client.ts b/apps/local/server/src/implementation/service-client.ts
+--- a/apps/local/server/src/implementation/service-client.ts
++++ b/apps/local/server/src/implementation/service-client.ts
+@@ -492,7 +492,7 @@
+         const starting =
+           registration.value.starting === true &&
+           (yield* registeredServerRuns(directory, registration.value));
+-        if (starting && count < hungStartAfter) {
++        if (starting && count < hungAfter) {
+           yield* joined;
+           return Option.none<RunningService>();
+         }

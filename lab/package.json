@@ -5,6 +5,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./patched-copy": "./src/implementation/patched-copy.ts",
+    "./run-copies": "./src/implementation/run-copies.ts",
     "./run": "./src/contracts/run.ts"
   },
   "dependencies": {

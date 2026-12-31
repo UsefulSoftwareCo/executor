@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The command takes a server that is still starting for a hung one, stops it after three unanswered questions and starts another."
+}

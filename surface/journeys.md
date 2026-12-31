@@ -33,9 +33,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `accounts.manage-account/disconnect` (works): blocked: product defect: after Disconnect account, the app's Accounts tab still lists the deleted account as linked on a settled page, while the accounts API already returns none; a reload clears it (2 of 3 probe runs, 3 of 9 journey runs)
 - `accounts.manage-account/disconnect-unused` (works): journey `manage-account.disconnect-unused`
 - `accounts.manage-account/rename` (works): journey `manage-account.rename`
-- `accounts.one-password/add-a-service-account` (works): journey `one-password.service`
-- `accounts.one-password/choose-an-item` (works): journey `one-password.choose`
-- `accounts.one-password/pair-first` (refuses): journey `one-password.pair-first`
+- `accounts.manage-account/used-one-password` (refuses): none
 - `activity.tool-calls/empty` (works): journey `local-activity.empty`
 - `activity.tool-calls/filter-local` (works): journey `local-activity.filter`
 - `activity.tool-calls/list` (works): journey `local-activity.empty`
@@ -619,19 +617,11 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `accounts.connect-account/api-connection-link` (works): journey `api-accounts.link-local`
 - `accounts.connect-oauth/api-oauth-start` (works): journey `api-connect.oauth-local`
 - `accounts.manage-account/api-manage` (works): journey `api-accounts.manage-local`
+- `accounts.manage-account/used-one-password` (refuses): none
 - `accounts.oauth-clients/api-invalid-client-id` (refuses): none
 - `accounts.oauth-clients/api-register` (works): journey `api-connect.clients-local`
-- `accounts.one-password/address-stays-here` (works): none
-- `accounts.one-password/only-the-person-chooses` (refuses): none
 - `approvals.agent-approvals/api-resume` (works): journey `api-runtime.resume-local`
 - `approvals.scheduled-run-approvals/api-answer` (works): blocked: map and product disagree: Local's API answers 403 with an empty body to every request for /v1/scheduled-runs/:run/approval (the server's access middleware refuses that path to API-key callers, apps/local/server/src/implementation/server.ts), so the API can neither read nor answer a scheduled run's approval on Local
-- `apps.add-local-command/changed-command-asks-again` (refuses): none
-- `apps.add-local-command/edited-record-refused` (refuses): none
-- `apps.add-local-command/open-secret-refused` (refuses): none
-- `apps.add-local-command/refused-stays-refused` (refuses): none
-- `apps.add-local-command/runs-once-allowed` (works): none
-- `apps.add-local-command/secrets-by-name` (works): none
-- `apps.add-local-command/waits-for-the-person` (refuses): none
 - `apps.app-page/api-get` (works): journey `api-apps.get-local`
 - `apps.app-ui/api-app-data` (works): journey `api-runtime.data-local`
 - `apps.browse-apps/api-list` (works): journey `api-apps.list-local`
@@ -759,7 +749,6 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 
 ## `desktop`: Desktop app
 
-- `apps.add-local-command/answer-in-window` (works): none
 - `desktop.accounts/add-self-hosted` (works): none
 - `desktop.accounts/invalid-address` (refuses): none
 - `desktop.accounts/server-ended-sign-in` (fails): none
@@ -808,8 +797,6 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `approvals.agent-approvals/decline` (works): journey `agent-approvals.answer-cli`
 - `approvals.agent-approvals/remember-approval` (works): blocked: map and product disagree, the same question already recorded for the web surfaces and MCP: a call the CLI makes with approvals in the browser opens the same approval page, which offers Approve, Decline and Cancel and no Remember this approval (cli-sign-in.browser-approve-cloud reads the page's choices), because the page offers it only when the request carries _meta.persist and no Executor approval sets it (packages/ui/src/implementation/dashboard/browser-approval.tsx)
 - `approvals.agent-approvals/resume-unavailable` (refuses): journey `agent-approvals.resume-refused-cli`
-- `apps.add-local-command/answer-in-terminal` (works): none
-- `apps.add-local-command/terminal-only` (refuses): none
 - `apps.browse-apps/cli-list` (works): journey `browse-apps.cli`
 - `apps.browse-apps/list` (works): journey `browse-apps.cli`
 - `apps.copy-app/copy` (works): journey `copy-app.cli`
@@ -838,6 +825,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `install.upgrade/executor-1-unavailable` (fails): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
 - `install.upgrade/executor-major-chosen` (works): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
 - `install.upgrade/failed-download-changes-nothing` (fails): none
+- `install.upgrade/installer-recognised` (works): none
 - `install.upgrade/older-version-cannot-open-data` (refuses): none
 - `install.upgrade/outdated-cli-notice` (works): journey `upgrade.outdated-notice`
 - `install.upgrade/rollback-standalone` (works): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
@@ -845,10 +833,13 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `install.upgrade/upgrade-to-newest` (works): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
 - `install.upgrade/upgrade-to-version` (works): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
 - `local.background-server/helper-stopped` (refuses): none
+- `local.background-server/hung-start-replaced` (works): none
 - `local.background-server/invalid-setting-is-refused` (refuses): journey `background-server.invalid-setting`
 - `local.background-server/locked-key-store` (refuses): none
 - `local.background-server/serve-in-foreground` (works): journey `background-server.foreground`
 - `local.background-server/setting-change-restarts` (works): journey `background-server.settings`
+- `local.background-server/silent-server-replaced` (works): none
+- `local.background-server/slow-start` (works): none
 - `local.background-server/start-prints-url` (works): journey `background-server.start`
 - `local.background-server/startup-timings` (works): none
 - `local.background-server/stop-and-restart` (works): journey `background-server.stop`
@@ -905,13 +896,6 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 ## `mcp`: MCP, as an agent uses it
 
 - `accounts.connect-from-link/connect-from-link` (works): journey `connect-from-link.connect-mcp`
-- `accounts.one-password/a-written-address-is-text` (works): none
-- `accounts.one-password/address-stays-here` (works): none
-- `accounts.one-password/changed-value` (works): none
-- `accounts.one-password/one-question` (works): none
-- `accounts.one-password/read-when-needed` (works): none
-- `accounts.one-password/says-what-to-do` (fails): none
-- `accounts.one-password/schedule-tries-again` (fails): none
 - `approvals.agent-approvals/answer-through-agent` (works): journey `agent-approvals.answer-mcp`
 - `approvals.agent-approvals/approve-in-browser` (works): journey `agent-approvals.browser-approve-mcp`
 - `approvals.agent-approvals/client-approvals-keep-events` (works): none
@@ -944,6 +928,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `tools.find-and-call/local-command-variables` (works): none
 - `tools.find-and-call/local-stdio` (works): none
 - `tools.find-and-call/request-too-large` (refuses): none
+- `tools.find-and-call/retired-local-command` (refuses): none
 - `tools.find-and-call/search-by-words` (works): journey `find-and-call.search-mcp`
 - `tools.find-and-call/search-pages` (works): journey `find-and-call.search-mcp`
 - `tools.find-and-call/unavailable-app` (fails): journey `find-and-call.unavailable-mcp`

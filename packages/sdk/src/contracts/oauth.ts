@@ -15,7 +15,7 @@ import {
   OAuthTokenResponse,
   PlacementHeaderName,
 } from "apps/contracts";
-import { Account, OAuthRefusedRenewal } from "./account.ts";
+import { Account, AccountReconnectReason, OAuthRefusedRenewal } from "./account.ts";
 export { OAuthClientAuth } from "apps/contracts";
 import type { Effect } from "effect";
 import type { HttpClient } from "effect/http";
@@ -1331,6 +1331,14 @@ const refusedRenewal = {
         "Do not retry: more calls cannot fix this, and Executor asks the service again only every few hours. The token address in the app’s provider definition answers HTTP 404 or 410. Someone who can edit the app must compare it with the service’s current documentation, correct it and deploy; then the account is reconnected. If the service moved or closed, tell the user so. Do not delete or replace the account.",
     },
   },
+  one_password: {
+    description: "This account used 1Password, which Executor no longer supports.",
+    recovery: {
+      action: "Reconnect it and enter the key.",
+      instructions:
+        "Do not retry: only the person can fix this. Tell them to open the app’s Accounts tab, choose Reconnect on this account and paste its key there. Never ask for the key yourself. Do not delete or replace the account.",
+    },
+  },
 } as const;
 
 /**
@@ -1339,7 +1347,7 @@ const refusedRenewal = {
  * document decode this error as a closed object. The cause reaches them through `message` and
  * `recovery`; a later release can send this field once cached documents have refreshed.
  */
-const RefusedRenewal = Schema.optionalKey(OAuthRefusedRenewal);
+const RefusedRenewal = Schema.optionalKey(AccountReconnectReason);
 const RefusedRenewalField = RefusedRenewal.pipe(
   Schema.decodeTo(RefusedRenewal, {
     decode: SchemaGetter.passthrough(),
@@ -1398,8 +1406,8 @@ export const OAuthReconnectRequired = UserFacingError.define({
             ? ""
             : " The app uses this account for everyone, so someone who can edit the app must reconnect it."),
         recovery:
-          refused === "address_gone"
-            ? refusedRenewal.address_gone.recovery
+          refused === "address_gone" || refused === "one_password"
+            ? refusedRenewal[refused].recovery
             : appRequirement !== undefined
               ? {
                   action:
@@ -1544,6 +1552,12 @@ export const OAuthTokenServer = Schema.Struct({
    * URL to key automatic clients, but it is not the service's identifier, so callbacks are not checked against it.
    */
   issuer_derived: Schema.optional(Schema.Literal(true)),
+  /**
+   * The provider names this issuer together with addresses of its own, and the issuer's published
+   * metadata does not confirm them. OAuth clients are then kept for `token_endpoint` instead of the
+   * issuer, and one registered here serves its connection alone.
+   */
+  issuer_unconfirmed: Schema.optional(Schema.Literal(true)),
   authorization_endpoint: Schema.optional(HttpUrl),
   token_endpoint: HttpUrl,
   registration_endpoint: Schema.optional(HttpUrl),

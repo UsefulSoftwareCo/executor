@@ -509,6 +509,7 @@ record  OAuthServer  value{1}.code_challenge_methods_supported: optional<$Array<
 record  OAuthServer  value{1}.grant_types_supported: optional<$Array<String>>
 record  OAuthServer  value{1}.issuer: String
 record  OAuthServer  value{1}.issuer_derived: optional<Literal<true>>
+record  OAuthServer  value{1}.issuer_unconfirmed: optional<Literal<true>>
 record  OAuthServer  value{1}.jwks_uri: optional<String>
 record  OAuthServer  value{1}.prompt_values_supported: optional<$Array<String>>
 record  OAuthServer  value{1}.registration_endpoint: optional<String>
@@ -530,6 +531,7 @@ record  OAuthTokenServer  value{1}.code_challenge_methods_supported: optional<$A
 record  OAuthTokenServer  value{1}.grant_types_supported: optional<$Array<String>>
 record  OAuthTokenServer  value{1}.issuer: String
 record  OAuthTokenServer  value{1}.issuer_derived: optional<Literal<true>>
+record  OAuthTokenServer  value{1}.issuer_unconfirmed: optional<Literal<true>>
 record  OAuthTokenServer  value{1}.jwks_uri: optional<String>
 record  OAuthTokenServer  value{1}.prompt_values_supported: optional<$Array<String>>
 record  OAuthTokenServer  value{1}.registration_endpoint: optional<String>
@@ -760,6 +762,7 @@ record  SubscriptionSecrets  value: Struct<{1}>
 record  SubscriptionSecrets  value{1}.previous: optionalKey<Struct<{1}>>
 record  SubscriptionSecrets  value{1}.previous{1}.secret: String
 record  SubscriptionSecrets  value{1}.previous{1}.until: Number
+record  SubscriptionSecrets  value{1}.relayedAccounts: optionalKey<$Array<String>>
 record  SubscriptionSecrets  value{1}.secret: String
 record  Table  declared in packages/app-data/src/contracts/database.ts
 record  Table  type: (typeof Table)["Type"]

@@ -57,7 +57,7 @@
       - navigation "Skill files":
         - group "app-authoring":
           - button "app-authoring Read-only" [expanded]
-          - text: 3,555 lines · ~43.5K tokens
+          - text: 3,524 lines · ~43.1K tokens
           - button "Instructions"
           - button "accounts.md"
           - button "deploy.md"
@@ -84,7 +84,7 @@
           - text: 77 lines · ~1K tokens
           - button "Instructions"
           - button "feedback.md"
-    - text: executor Instructions 48 lines · ~670 tokens
+    - text: executor Instructions 48 lines · ~645 tokens
     - paragraph: This skill is read-only. Ask your agent to update it.
     - heading "Executor" [level=1]
     - heading "What Executor is" [level=2]
@@ -146,11 +146,7 @@
       - code: apps.install
       - text: ", or"
       - code: apps.importCustom
-      - text: for a remote MCP server without a key. Otherwise, and always on Local, add a remote MCP server yourself as a small app; if it needs a key, give the user its connection link. On Local only, add an MCP server that starts with a command, such as
-      - code: npx
-      - text: ", with"
-      - code: localCommands.add
-      - text: . With a shell, use the
+      - text: for a remote MCP server without a key. Otherwise, and always on Local, add a remote MCP server yourself as a small app; if it needs a key, give the user its connection link. With a shell, use the
       - code: executor apps
       - text: CLI, else
       - code: execute

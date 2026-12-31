@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Recording an unknown kind as it came puts another release's value in the trace."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The command waits for every silent server as if it were still starting, until it gives up."
+}

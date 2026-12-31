@@ -1168,8 +1168,8 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
               },
             ),
           ),
-        deployReplacing: (input, accept) =>
-          executor.apps.deployReplacing(input, accept).pipe(
+        deployReplacing: (input, accept, beforeWrite) =>
+          executor.apps.deployReplacing(input, accept, beforeWrite).pipe(
             Effect.catchIf(
               (error) =>
                 tagOf(error) === "AppVersionChanged" &&

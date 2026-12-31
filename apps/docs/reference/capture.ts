@@ -47,7 +47,6 @@ const GitHubCommit = Schema.Struct({
 const ImageConfig = Schema.Struct({
   config: Schema.Struct({
     Env: Schema.Array(Schema.String),
-    Labels: Schema.Record(Schema.String, Schema.String),
   }),
 });
 const ImageIndex = Schema.Record(Schema.String, ImageConfig);
@@ -110,7 +109,7 @@ function publishedNotes(
   });
 }
 
-function publishedImageDefaults(version: string, source: string) {
+function publishedImageDefaults(version: string) {
   const configs = Schema.decodeUnknownSync(ImageIndex)(
     JSON.parse(
       run("docker", [
@@ -125,16 +124,14 @@ function publishedImageDefaults(version: string, source: string) {
   );
   const defaults = ["linux/amd64", "linux/arm64"].map((platform) => {
     const config = configs[platform]?.config;
-    if (config?.Labels["org.opencontainers.image.revision"] !== source)
-      throw new Error(
-        `The published image for ${version} on ${platform} does not name source ${source}`,
-      );
     const env = new Map(
-      config.Env.map((entry) => {
+      (config?.Env ?? []).map((entry) => {
         const separator = entry.indexOf("=");
         return [entry.slice(0, separator), entry.slice(separator + 1)] as const;
       }),
     );
+    if (env.get("EXECUTOR_BUILD_VERSION") !== version)
+      throw new Error(`The published image on ${platform} was not built as Executor ${version}`);
     return Object.fromEntries([
       ...imageSettings.flatMap((key) => {
         const value = env.get(key);
@@ -175,7 +172,7 @@ if (abbreviation === undefined)
   throw new Error(`Cannot identify the source of export ${exported.sha}`);
 const source = run("git", ["rev-parse", "--verify", `${abbreviation}^{commit}`]).trim();
 
-const image = publishedImageDefaults(version, source);
+const image = publishedImageDefaults(version);
 const scratch = mkdtempSync(join(tmpdir(), "executor-docs-release-"));
 try {
   const directory = join(scratch, "release");
@@ -183,6 +180,15 @@ try {
   const archive = join(scratch, "release.tar");
   run("git", ["archive", "--output", archive, source]);
   run("tar", ["-xf", archive, "-C", directory]);
+  writeFileSync(
+    join(directory, "apps/cli/package.json"),
+    run("gh", [
+      "api",
+      "--header",
+      "Accept: application/vnd.github.raw+json",
+      `repos/${release.repository}/contents/apps/cli/package.json?ref=${exported.sha}`,
+    ]),
+  );
   const cliPackage = Schema.decodeUnknownSync(
     Schema.Struct({
       version: ReleaseVersion,
@@ -190,7 +196,7 @@ try {
     }),
   )(JSON.parse(readFileSync(join(directory, "apps/cli/package.json"), "utf8")));
   if (cliPackage.version !== version)
-    throw new Error(`Release source ${source} does not declare Executor ${version}`);
+    throw new Error(`The public export of Executor ${version} declares ${cliPackage.version}`);
 
   run(
     "bun",

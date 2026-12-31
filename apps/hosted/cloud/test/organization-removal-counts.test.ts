@@ -1,0 +1,39 @@
+import { expect } from "@effect/vitest";
+import { property, tests } from "@executor-js/lab";
+import { Effect, Schema } from "effect";
+import { removalCounts } from "../testing/organization-removal-counts.ts";
+import declarations from "./organization-removal-counts.verifies.ts";
+
+const Saved = Schema.Struct({
+  status: Schema.Literals(["running", "done"]),
+  age: Schema.Literals(["known", "overdue", "recent"]),
+});
+
+tests(declarations, {
+  "overdue-removals-are-counted": property(
+    { others: Schema.Array(Saved).check(Schema.isMaxLength(8)) },
+    ({ others }) =>
+      Effect.gen(function* () {
+        const saved = [
+          { status: "running", age: "known" } as const,
+          { status: "running", age: "overdue" } as const,
+          { status: "running", age: "recent" } as const,
+          ...others,
+        ];
+        const running = saved.flatMap(({ status, age }, index) =>
+          status === "running" ? [{ age, id: `org_${index}` }] : [],
+        );
+        for (const countable of [true, false]) {
+          const counted = (age: string) =>
+            countable ? running.filter((removal) => removal.age === age).length : undefined;
+          expect(yield* removalCounts(saved, countable)).toEqual({
+            succeeded: true,
+            started: running.map(({ id }) => id).toSorted(),
+            added: counted("overdue"),
+            known: counted("known"),
+          });
+        }
+      }),
+    { runs: 3 },
+  ),
+});

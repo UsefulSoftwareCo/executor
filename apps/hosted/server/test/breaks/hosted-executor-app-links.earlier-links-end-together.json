@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without one transaction, a failed start would leave people with a key but no link."
+}

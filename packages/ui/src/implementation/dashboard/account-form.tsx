@@ -21,9 +21,6 @@ import {
   accountMethodOptions,
   credentialsComplete,
   credentialValues,
-  chosenReferences,
-  type StoredElsewhere,
-  type CredentialStore,
   type AccountSubmission,
   type AccountOAuthProps,
 } from "../../contracts/credentials.ts";
@@ -55,11 +52,9 @@ export function AccountForm<A, E>({
   initialMethod,
   check,
   newFormat,
-  store,
   disabled = false,
 }: {
   readonly newFormat: boolean;
-  readonly store?: CredentialStore | undefined;
   readonly check?: {
     readonly app: AppId;
     readonly run: (input: AccountSubmission) => Promise<Exit.Exit<CredentialCheck | null, E>>;
@@ -80,7 +75,6 @@ export function AccountForm<A, E>({
   const methods = accountMethodOptions(provider.definition);
   const [method, setMethod] = useState(account?.method ?? initialMethod ?? methods[0]?.name ?? "");
   const [values, setValues] = useState<Readonly<Record<string, string>>>({});
-  const [elsewhere, setElsewhere] = useState<StoredElsewhere>({});
   const [submitting, setPending] = useState(false);
   const pending = submitting || disabled;
   const [error, setError] = useState<Cause.Cause<E>>();
@@ -97,11 +91,6 @@ export function AccountForm<A, E>({
   const changeValues = (nextValues: Readonly<Record<string, string>>) => {
     setValues(nextValues);
     setVerdict({ state: "idle" });
-  };
-  const changeElsewhere = (next: StoredElsewhere) => {
-    setElsewhere(next);
-    setVerdict({ state: "idle" });
-    setError(undefined);
   };
   const submitText =
     !validates || auth?.type !== "secrets"
@@ -122,7 +111,6 @@ export function AccountForm<A, E>({
       if (Exit.isFailure(exit)) setError(exit.cause);
       else {
         changeValues({});
-        changeElsewhere({});
         onSaved(exit.value);
       }
     });
@@ -136,13 +124,12 @@ export function AccountForm<A, E>({
           !fields ||
           pending ||
           verdict.state === "checking" ||
-          !credentialsComplete(fields, values, elsewhere)
+          !credentialsComplete(fields, values)
         )
           return;
         const input = {
           method,
-          fields: Redacted.make(credentialValues(fields, values, elsewhere)),
-          ...chosenReferences(elsewhere),
+          fields: Redacted.make(credentialValues(fields, values)),
         };
         if (!validates || check === undefined || verdict.state !== "idle") return save(input);
         updatePending(true);
@@ -150,9 +137,7 @@ export function AccountForm<A, E>({
         void check.run(input).then((exit) => {
           if (Exit.isFailure(exit)) {
             updatePending(false);
-            if (input.references === undefined) return setVerdict({ state: "unverified" });
-            setVerdict({ state: "idle" });
-            return setError(exit.cause);
+            return setVerdict({ state: "unverified" });
           }
           if (exit.value === null) setVerdict({ state: "idle" });
           else setVerdict({ state: "done", result: exit.value });
@@ -171,7 +156,6 @@ export function AccountForm<A, E>({
             onValueChange={(value) => {
               setMethod(value);
               changeValues({});
-              changeElsewhere({});
               setError(undefined);
             }}
           >
@@ -217,9 +201,6 @@ export function AccountForm<A, E>({
             values={values}
             onChange={changeValues}
             pending={pending}
-            store={store}
-            elsewhere={elsewhere}
-            onElsewhere={changeElsewhere}
           />
           {!newFormat && (
             <CredentialAccess
@@ -240,7 +221,7 @@ export function AccountForm<A, E>({
             <Button
               type="submit"
               className={busy ? "relative w-full" : "w-full"}
-              disabled={busy || !credentialsComplete(fields, values, elsewhere)}
+              disabled={busy || !credentialsComplete(fields, values)}
               aria-label={submitText}
             >
               <span className={busy ? "invisible" : undefined}>{submitText}</span>

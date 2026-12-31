@@ -48,12 +48,8 @@ import { SqlClient } from "effect/sql";
 import type { SendAuthEmail } from "../contracts/email.ts";
 import { cloudSecrets } from "./secrets.ts";
 import { recordAuthRefusal } from "../implementation/auth-refusals.ts";
-import {
-  authRequestTooLarge,
-  isBodyTooLarge,
-  requestBodyLimits,
-  toWebWithin,
-} from "@executor-js/utils/request-body";
+import { withAuthRequest } from "../implementation/auth-request.ts";
+import { answeredAuthErrors, recordAuthError } from "../implementation/recorded-auth-error.ts";
 import { cloudAuthRateLimit } from "./stage.ts";
 import { AuthDatabase, appSessionsPerCall, boundAuthAdapter } from "./auth-database.ts";
 import { invocationSql } from "./invocation-database.ts";
@@ -170,6 +166,8 @@ export const cloudAuth = (send: SendAuthEmail) =>
       observation.providerPhoto,
     );
     const database = yield* AuthDatabase;
+    const recordError = (error: unknown) =>
+      runCallback(recordAuthError(error)).catch(() => undefined);
     const makeInstance = (secret: string) =>
       betterAuth({
         ...options,
@@ -186,8 +184,13 @@ export const cloudAuth = (send: SendAuthEmail) =>
             ).catch(() => undefined),
           ),
           observation.plugin,
+          answeredAuthErrors(recordError),
         ],
         database: database.options,
+        onAPIError: {
+          ...options.onAPIError,
+          onError: recordError,
+        },
         secret,
         advanced: {
           ...options.advanced,
@@ -353,35 +356,30 @@ export const cloudAuth = (send: SendAuthEmail) =>
         ),
       ),
     );
-    const requestHandler = Effect.gen(function* () {
-      const web = yield* toWebWithin(requestBodyLimits.auth).pipe(
-        Effect.map(Option.some),
-        Effect.catch((error) => (isBodyTooLarge(error) ? Effect.succeedNone : Effect.die(error))),
-      );
-      if (Option.isNone(web)) return authRequestTooLarge();
+    const answerRequest = Effect.fnUntraced(function* (web: Request) {
       const [instance, bind] = yield* bound;
       routes ??= routeTemplates(authEndpointTemplates(instance.api));
-      const pathname = new URL(web.value.url).pathname;
+      const pathname = new URL(web.url).pathname;
       yield* routes.record(pathname);
       const context = yield* Effect.context<
         RuntimeContext | HttpServerRequest.HttpServerRequest | Scope.Scope
       >();
       const response = yield* Effect.promise((signal) =>
-        callbacks.run({ context, signal }, () => bind(() => instance.handler(web.value))),
+        callbacks.run({ context, signal }, () => bind(() => instance.handler(web))),
       );
       if (response.body === null) {
-        yield* recordAuthRefusal(response.status, pathname, new Uint8Array(), web.value.headers);
+        yield* recordAuthRefusal(response.status, pathname, new Uint8Array(), web.headers);
         return HttpServerResponse.fromWeb(response);
       }
       const body = new Uint8Array(yield* Effect.promise(() => response.arrayBuffer()));
-      yield* recordAuthRefusal(response.status, pathname, body, web.value.headers);
+      yield* recordAuthRefusal(response.status, pathname, body, web.headers);
       return HttpServerResponse.setBody(
         HttpServerResponse.fromWeb(response),
         HttpBody.uint8Array(body, response.headers.get("content-type") ?? undefined),
       );
     });
     const handler = observation
-      .observe(requestHandler)
+      .observe(withAuthRequest(answerRequest))
       .pipe(
         Effect.flatMap(
           clearSiteVisitorOnSignOut(Option.getOrUndefined(settings.hosts.sharedCookieDomain)),

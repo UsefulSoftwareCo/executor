@@ -14,7 +14,7 @@ import {
   isDeployed,
 } from "@executor-js/sdk";
 import { useState, type ComponentType, type ReactNode } from "react";
-import type { FailureProps } from "../../contracts/dashboard.ts";
+import { type FailureProps, usedOnePasswordNote } from "../../contracts/dashboard.ts";
 import {
   type ScheduleBindings,
   type ScheduleControls,
@@ -306,6 +306,7 @@ function DeclarationRow<E>({
     copy?.accountRequired === undefined
       ? undefined
       : (requiredBy?.definition.name ?? copy.accountRequired);
+  const reconnecting = bindings.accounts?.find(({ id }) => id === copy?.reconnectAccount);
   const accountsLink = (
     <AppLink
       app={app.id}
@@ -345,7 +346,8 @@ function DeclarationRow<E>({
           </p>
         ) : copy?.reconnectAccount !== undefined ? (
           <p className="text-xs text-muted-foreground">
-            Runs are skipped until the account reconnects. {accountsLink}
+            Runs are skipped until the account reconnects. {usedOnePasswordNote(reconnecting)}{" "}
+            {accountsLink}
           </p>
         ) : (
           copy?.enabled === true &&

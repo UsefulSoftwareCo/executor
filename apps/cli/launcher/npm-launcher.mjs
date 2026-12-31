@@ -17,7 +17,6 @@ import { request as httpsRequest } from "https";
 import { createRequire } from "module";
 import { homedir } from "os";
 import { join } from "path";
-import { fileURLToPath } from "url";
 
 const require = createRequire(import.meta.url);
 const manifest = require("./package.json");
@@ -25,7 +24,7 @@ const version = manifest.version;
 const target = process.platform + "-" + process.arch;
 const digest = (manifest.runtimes || {})[target];
 const stable = version.indexOf("-beta.") === -1;
-const channel = stable ? "" : "@beta";
+const channel = stable ? "" : version.startsWith("2.0.0-beta.") ? "@beta" : "@next";
 const downloads = (
   process.env.EXECUTOR_DOWNLOAD_URL ||
   "https://github.com/UsefulSoftwareCo/executor/releases/download"
@@ -51,7 +50,7 @@ const executor2Release = () => {
     unavailable:
       "Check your connection and try again. EXECUTOR_DOWNLOAD_URL names a mirror of the releases.",
     environment: {
-      EXECUTOR_LAUNCHER: fileURLToPath(import.meta.url),
+      EXECUTOR_LAUNCHER: process.argv[1],
       EXECUTOR_LAUNCHER_NODE: process.versions.node,
     },
     ready: () => {},

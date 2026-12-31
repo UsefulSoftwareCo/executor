@@ -5,9 +5,11 @@ import {
   buildReportPath,
   objectsParameter,
   WorkerIdentity,
+  type WorkerReport,
 } from "@executor-js/hosted-cloud/release";
 import { productionStage, productZone, testStagePrefix } from "@executor-js/hosted-cloud/stage";
 import { ProbeTimedOut, type ObjectsResult, type ProbeResult } from "../contracts/deploy.ts";
+import type { Deployment } from "./worker-plan.ts";
 
 export const probeOrigins = (stage: string) =>
   Effect.gen(function* () {
@@ -58,9 +60,14 @@ const observe = (origins: ReadonlyArray<string>) =>
 
 const isIdentity = Schema.is(WorkerIdentity);
 
+const runs = (reported: WorkerReport | undefined, expected: Deployment | undefined) =>
+  isIdentity(reported) &&
+  reported.release === expected?.release &&
+  reported.start === expected.start;
+
 export const probe = (
   stage: string,
-  expected: Readonly<Record<string, string>>,
+  expected: Readonly<Record<string, Deployment>>,
   options: { readonly timeoutSeconds: number; readonly since: number },
 ) =>
   Effect.gen(function* () {
@@ -72,13 +79,10 @@ export const probe = (
       attempts += 1;
       const { merged, answered } = yield* observe(origins);
       const reported = Object.keys(expected).filter((worker) => merged[worker] !== undefined);
-      const waiting = reported.filter((worker) => {
-        const seen = merged[worker];
-        return !isIdentity(seen) || seen.release !== expected[worker];
-      });
+      const waiting = reported.filter((worker) => !runs(merged[worker], expected[worker]));
       if (answered === origins.length && reported.length > 0 && waiting.length === 0) {
         const servingAt = yield* Clock.currentTimeMillis;
-        const observed: Record<string, { release: string; version: string }> = {};
+        const observed: Record<string, WorkerIdentity> = {};
         for (const worker of reported) {
           const seen = merged[worker];
           if (isIdentity(seen)) observed[worker] = seen;
@@ -107,7 +111,7 @@ type Adopted = ObjectsResult["adopted"];
 
 export const objectsWatch = (
   stage: string,
-  expected: Readonly<Record<string, string>>,
+  expected: Readonly<Record<string, Deployment>>,
   since: number,
 ) =>
   Effect.gen(function* () {
@@ -122,9 +126,9 @@ export const objectsWatch = (
       const objects = Option.isSome(report) ? (report.value.objects ?? {}) : {};
       yield* Ref.update(adopted, (seen) => {
         const next = { ...seen };
-        for (const [name, release] of Object.entries(expected)) {
+        for (const [name, deployment] of Object.entries(expected)) {
           const reported = objects[name];
-          if (next[name] === undefined && isIdentity(reported) && reported.release === release)
+          if (next[name] === undefined && isIdentity(reported) && runs(reported, deployment))
             next[name] = { ...reported, servingAfterSeconds: Math.round(now - since) / 1000 };
         }
         return next;

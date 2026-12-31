@@ -2,7 +2,8 @@ import * as Cloudflare from "alchemy/Cloudflare";
 import { RuntimeContext } from "alchemy";
 import { Effect, Schema } from "effect";
 import { lateDeliveries } from "../implementation/webhook-retry.ts";
-import { NativeFetcher, selfBinding } from "./background-jobs.ts";
+import { NativeFetcher } from "../implementation/native-fetcher.ts";
+import { selfBinding } from "./background-jobs.ts";
 
 export const cloudLateDeliveries = Effect.gen(function* () {
   const environment = yield* Cloudflare.WorkerEnvironment;

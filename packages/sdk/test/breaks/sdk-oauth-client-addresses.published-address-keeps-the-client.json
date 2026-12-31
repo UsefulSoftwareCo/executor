@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An app that names the service's own addresses is treated as another service and asks for a client the owner already has."
+}

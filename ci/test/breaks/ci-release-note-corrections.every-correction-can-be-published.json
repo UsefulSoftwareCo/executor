@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A correction that breaks the note rules would stop a release or a Cloud deploy, or publish text nobody checked."
+}

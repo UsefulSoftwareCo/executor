@@ -1,5 +1,5 @@
 import { StorageError } from "@executor-js/sdk/core";
-import { Effect, Exit, Schedule, Schema } from "effect";
+import { Cause, Effect, Exit, Schedule, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 import { organizationPresent } from "./organization-removals.ts";
 import { traceFailure } from "@executor-js/telemetry/failed-span";
@@ -26,8 +26,15 @@ export const ProvisioningJob = Schema.Union([
 const Manager = Schema.Struct({ userId: Schema.String, name: Schema.String });
 export class ProvisioningFailed extends Schema.TaggedError<ProvisioningFailed>()(
   "ProvisioningFailed",
-  {},
+  { reason: Schema.String },
 ) {}
+const Tagged = Schema.Struct({
+  _tag: Schema.String.check(Schema.isPattern(/^[A-Z][A-Za-z]{0,59}$/u)),
+});
+export const provisioningFailed = (error: unknown) =>
+  Schema.is(ProvisioningFailed)(error)
+    ? error
+    : new ProvisioningFailed({ reason: Schema.is(Tagged)(error) ? error._tag : "Unknown" });
 export interface ProvisioningServices {
   readonly requireVerifiedEmail: boolean;
   readonly user: (id: string) => Effect.Effect<void, ProvisioningFailed>;
@@ -75,7 +82,9 @@ const attempt = <E, R>(
         and (${kind ?? null}::text is null or kind = ${kind ?? null}::text)
       returning *`;
     if (rows.length === 0)
-      return yield* Effect.annotateCurrentSpan("executor.provisioning.claimed", false);
+      return yield* Effect.annotateCurrentSpan("executor.provisioning.claimed", false).pipe(
+        Effect.as(undefined),
+      );
     yield* Effect.annotateCurrentSpan("executor.provisioning.claimed", true);
     const job = yield* Schema.decodeUnknownEffect(ProvisioningJob)(rows[0]);
     const { attempts } = yield* Schema.decodeUnknownEffect(Claimed)(rows[0]);
@@ -83,7 +92,8 @@ const attempt = <E, R>(
       "executor.provisioning.kind": job.kind,
       ...(job.kind === "user" ? {} : { "executor.organization.id": job.organization_id }),
     });
-    yield* run(job).pipe(
+    const waiting = yield* run(job).pipe(
+      Effect.as(undefined),
       Effect.onExit((exit) =>
         Exit.isSuccess(exit)
           ? Effect.void
@@ -92,19 +102,31 @@ const attempt = <E, R>(
               Effect.ignore,
             ),
       ),
+      Effect.catch((error) =>
+        Schema.is(OrganizationDefaultsPending)(error)
+          ? Effect.annotateCurrentSpan("executor.provisioning.waiting", true).pipe(
+              Effect.andThen(
+                Effect.logDebug("Member setup is waiting for team installation", { job: id }),
+              ),
+              Effect.as(provisioningFailed(error)),
+            )
+          : Effect.fail(error),
+      ),
     );
+    if (waiting !== undefined) return waiting;
     yield* sql`update hosted_provisioning set status = 'succeeded', updated_at = now() where id = ${id}`;
   }).pipe(
-    Effect.tapError((error) =>
-      Schema.is(OrganizationDefaultsPending)(error)
-        ? Effect.logDebug("Member setup is waiting for team installation", { job: id })
-        : Effect.logWarning("Provisioning step failed", {
-            job: id,
-            reason: Schema.is(StorageError)(error) ? "storage" : "dependency",
-          }),
-    ),
-    Effect.mapError(() => new ProvisioningFailed()),
+    Effect.mapError(provisioningFailed),
+    Effect.tapCause((cause) => {
+      if (Cause.hasInterruptsOnly(cause)) return Effect.void;
+      const { reason } = provisioningFailed(Cause.squash(cause));
+      return Effect.andThen(
+        Effect.annotateCurrentSpan("executor.provisioning.failure", reason),
+        Effect.logWarning("Provisioning step failed", { job: id, reason }),
+      );
+    }),
     Effect.withSpan("hosted.provision"),
+    Effect.flatMap((waiting) => (waiting === undefined ? Effect.void : Effect.fail(waiting))),
   );
 
 const managers = (organization: OrganizationId, requireVerifiedEmail: boolean, user?: string) =>
@@ -173,6 +195,7 @@ export const provisionTeam = (id: string, requireVerifiedEmail: boolean) =>
   );
 
 const drainBatch = 20;
+const waitingForTeam = new OrganizationDefaultsPending()._tag;
 
 export const drainProvisioning = (services: ProvisioningServices) =>
   Effect.gen(function* () {
@@ -189,17 +212,19 @@ export const drainProvisioning = (services: ProvisioningServices) =>
     for (const job of jobs)
       yield* provision(job.id, services).pipe(
         Effect.timeout("5 minutes"),
-        Effect.catch(() =>
+        Effect.catch((error) =>
           Effect.gen(function* () {
+            const { reason } = provisioningFailed(error);
             yield* sql`update hosted_provisioning set status = case when attempts >= 8 then 'failed' else 'queued' end,
         available_at = now() + least(300, power(2, attempts)) * interval '1 second', updated_at = now() where id = ${job.id}`;
-            yield* Effect.logWarning("Provisioning attempt failed", { job: job.id });
+            if (reason !== waitingForTeam)
+              yield* Effect.logWarning("Provisioning attempt failed", { job: job.id, reason });
           }),
         ),
       );
     const moreMayBeDue = jobs.length === drainBatch;
     return moreMayBeDue;
-  }).pipe(Effect.mapError(() => new ProvisioningFailed()));
+  }).pipe(Effect.mapError(provisioningFailed));
 
 export const teamAppPending = (organization: OrganizationId, appInstalled: boolean) =>
   Effect.gen(function* () {

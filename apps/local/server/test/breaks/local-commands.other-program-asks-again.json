@@ -1,4 +1,0 @@
-{
-  "fails": "assertion",
-  "why": "If the program were left out of the comparison, a deploy could start another program under the same answer."
-}

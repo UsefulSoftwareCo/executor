@@ -3,6 +3,7 @@
 # apps/hosted/cloud/src/main.ts imports, directly or not. That can include code those modules never run;
 # `(a name its caller passes)` marks a read whose key a caller supplies. Cloudflare bindings are not listed.
 (a name its caller passes)  Config.Redacted in apps/hosted/server/src/implementation/first-party-oauth.ts
+(a name its caller passes)  Config.String in apps/hosted/cloud/src/infrastructure/release.ts
 (a name its caller passes)  Config.String in packages/telemetry/src/product-analytics.ts
 (a name its caller passes)  Config.schema in packages/sdk/src/implementation/declaration-config.ts
 ALCHEMY_STAGE  Config.String in apps/hosted/cloud/src/infrastructure/artifacts-tokens.ts
@@ -55,6 +56,7 @@ EXECUTOR_BUILD_VERSION  Config.NonEmptyString in apps/hosted/cloud/src/infrastru
 EXECUTOR_BUILD_VERSION  Config.String in packages/dashboard-start/src/implementation/build-header.ts
 EXECUTOR_BUILD_VERSION  Config.String in packages/telemetry/src/config.ts
 EXECUTOR_CATALOG_URL  Config.String in apps/hosted/cloud/src/infrastructure/app-catalog.ts
+EXECUTOR_CATALOG_URL  Config.String in apps/hosted/cloud/src/infrastructure/catalog-updates.ts
 EXECUTOR_CATALOG_URL  Config.String in apps/hosted/cloud/src/main.ts
 EXECUTOR_CATALOG_URL  Config.String in packages/catalog/src/contracts/catalog.ts
 EXECUTOR_CLOUD_RELEASE_NOTES_FILE  Config.String in apps/hosted/cloud/src/infrastructure/release-notes.ts
@@ -73,7 +75,7 @@ EXECUTOR_POSTHOG_PUBLIC_KEY  Config.String in packages/telemetry/src/product-ana
 EXECUTOR_ROLE_HOSTS_DOMAIN  Config.String in apps/hosted/cloud/src/infrastructure/stage.ts
 EXECUTOR_URL_ALLOW_HTTP_ORIGINS  Config.schema in packages/utils/src/url-policy.ts
 EXECUTOR_URL_ALLOW_LOOPBACK_HTTP  Config.Boolean in packages/utils/src/url-policy.ts
-EXECUTOR_WORKER_RELEASES  Config.String in apps/hosted/cloud/src/infrastructure/release.ts
+EXECUTOR_WEBHOOK_OVERFLOW  Config.String in apps/hosted/cloud/src/infrastructure/webhook-overflow-binding.ts
 GITHUB_CLIENT_ID  Config.String in apps/hosted/cloud/src/implementation/auth-options.ts
 GITHUB_CLIENT_SECRET  Config.Redacted in apps/hosted/cloud/src/implementation/auth-options.ts
 GOOGLE_CLIENT_ID  Config.String in apps/hosted/cloud/src/implementation/auth-options.ts

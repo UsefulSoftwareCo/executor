@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/implementation/oauth.ts
+--- a/packages/sdk/src/implementation/oauth.ts
++++ b/packages/sdk/src/implementation/oauth.ts
+@@ -191,7 +191,7 @@ interface OwnClientUnavailable {
+ const savedIssuer = (saved: OAuthTokenServer, current: OAuthTokenServer) =>
+   (saved.issuer_unconfirmed === true || current.issuer_unconfirmed === true) &&
+   saved.issuer === current.issuer &&
+-  saved.token_endpoint === current.token_endpoint
++  saved.token_endpoint !== current.token_endpoint
+     ? oauthClientIssuer(saved)
+     : oauthClientIssuer(current);
+ 

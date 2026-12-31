@@ -1,0 +1,12 @@
+diff --git a/ci/src/implementation/probe.ts b/ci/src/implementation/probe.ts
+--- a/ci/src/implementation/probe.ts
++++ b/ci/src/implementation/probe.ts
+@@ -63,7 +63,7 @@ const isIdentity = Schema.is(WorkerIdentity);
+ const runs = (reported: WorkerReport | undefined, expected: Deployment | undefined) =>
+   isIdentity(reported) &&
+   reported.release === expected?.release &&
+-  reported.start === expected.start;
++  (reported.start === expected.start || true);
+ 
+ export const probe = (
+   stage: string,

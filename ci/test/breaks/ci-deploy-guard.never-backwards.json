@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Reading Git's no as a yes lets a deploy of an older or diverged commit replace a newer one that is live."
+}

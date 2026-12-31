@@ -13,10 +13,12 @@ import {
   Path,
   Redacted,
   Ref,
+  Schedule,
   Schema,
   Scope,
   Stream,
 } from "effect";
+import { TestClock } from "effect/testing";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { NetAddress } from "effect/net";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
@@ -709,17 +711,18 @@ export const npmRelease = (options: {
     const servedWhileInstalling = path.join(scratch, "served-while-installing");
     yield* fs.makeDirectory(bin);
     yield* fs.symlink(path.join(packageOf(options.installed), "bin.mjs"), command);
-    yield* fs.writeFileString(
-      path.join(bin, "npm"),
-      `#!/bin/sh
+    for (const manager of ["npm", "pnpm"])
+      yield* fs.writeFileString(
+        path.join(bin, manager),
+        `#!/bin/sh
 if [ "$2" = "-g" ] || { [ "$npm_config_global" = true ] && [ "$2" != "--global=false" ]; }; then
   [ -e "$EXECUTOR_DATA_DIR/server.json" ] && touch ${JSON.stringify(servedWhileInstalling)}
   exec ln -sf ${JSON.stringify(path.join(packageOf(options.version), "bin.mjs"))} ${JSON.stringify(command)}
 fi
 mkdir node_modules && cp -R ${JSON.stringify(packageOf(options.version))} node_modules/executor
 `,
-      { mode: 0o755 },
-    );
+        { mode: 0o755 },
+      );
     const server = yield* NodeHttpServer.make(() => createServer(), {
       host: "127.0.0.1",
       port: 0,
@@ -751,6 +754,81 @@ mkdir node_modules && cp -R ${JSON.stringify(packageOf(options.version))} node_m
         .pipe(Effect.map((target) => path.basename(path.dirname(target)))),
       servedWhileInstalling: fs.exists(servedWhileInstalling),
     };
+  }).pipe(Effect.orDie, Effect.provide(NodeServices.layer));
+
+export const pnpmInstall = (
+  cli: Pick<CliDriver, "directory">,
+  options: {
+    readonly version: string;
+    readonly started:
+      | "pnpm 10"
+      | "pnpm 11"
+      | "pnpm 11 dlx"
+      | "a project"
+      | "a pnpm project"
+      | "a pnpm project with .pnpm beside it"
+      | "a pnpm project with a shared store";
+  },
+) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const checkout = fileURLToPath(new URL("../../../", import.meta.url));
+    const root = yield* fs.makeTempDirectoryScoped({ prefix: "pnpm-install-" });
+    const shared = `store/v11/links/@/executor/${options.version}/${"e8".repeat(32)}/node_modules`;
+    const project = "project/node_modules";
+    const layout: { readonly stored: string; readonly linked?: string } = {
+      "pnpm 10": { stored: `global/5/.pnpm/executor@${options.version}/node_modules` },
+      "pnpm 11": { stored: shared, linked: `global/v11/${"00fe".repeat(16)}/node_modules` },
+      "pnpm 11 dlx": { stored: shared },
+      "a project": { stored: "global/v2/frontend/node_modules" },
+      "a pnpm project": {
+        stored: `${project}/.pnpm/executor@${options.version}/node_modules`,
+        linked: project,
+      },
+      "a pnpm project with .pnpm beside it": {
+        stored: `project/.pnpm/executor@${options.version}/node_modules`,
+        linked: project,
+      },
+      "a pnpm project with a shared store": { stored: shared, linked: project },
+    }[options.started];
+    const stored = path.join(root, layout.stored, "executor");
+    yield* fs.makeDirectory(path.dirname(stored), { recursive: true });
+    yield* fs.copy(path.join(checkout, "apps/cli/launcher"), stored);
+    yield* fs.rename(path.join(stored, "npm-launcher.mjs"), path.join(stored, "bin.mjs"));
+    yield* fs.writeFileString(
+      path.join(stored, "package.json"),
+      JSON.stringify({
+        name: "executor",
+        version: options.version,
+        runtimes: { [`${process.platform}-${process.arch}`]: "0".repeat(64) },
+      }),
+    );
+    const linked = path.join(root, layout.linked ?? layout.stored, "executor");
+    if (linked !== stored) {
+      yield* fs.makeDirectory(path.dirname(linked), { recursive: true });
+      yield* fs.symlink(stored, linked);
+    }
+    const runtime = path.join(
+      cli.directory,
+      "../home/.executor/v2/launcher",
+      options.version,
+      "executor",
+    );
+    yield* fs.makeDirectory(path.dirname(runtime), { recursive: true });
+    yield* fs.writeFileString(
+      runtime,
+      `#!/bin/sh\nexec node ${JSON.stringify(path.join(checkout, "apps/local/server/src/bin.ts"))} "$@"\n`,
+      { mode: 0o755 },
+    );
+    const started = path.join(linked, "bin.mjs");
+    const executable = path.join(root, "executor");
+    yield* fs.writeFileString(
+      executable,
+      `#!/bin/sh\nshift\nexec node ${JSON.stringify(started)} "$@"\n`,
+      { mode: 0o755 },
+    );
+    return executable;
   }).pipe(Effect.orDie, Effect.provide(NodeServices.layer));
 
 export const launcherVersions = (cli: Pick<CliDriver, "directory">) =>
@@ -788,6 +866,118 @@ registerHooks({
   );
   return { NODE_OPTIONS: `--import ${pathToFileURL(preload).href}` };
 }).pipe(Effect.orDie, Effect.provide(NodeServices.layer));
+
+export const unansweredService = (options: {
+  readonly busyUntil?: {
+    readonly asker: string;
+    readonly questions: number;
+    readonly answers?: "starting";
+  };
+}) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const directory = yield* Effect.acquireRelease(
+      fs.makeTempDirectory({ prefix: "unanswered-service-" }),
+      (created) =>
+        fs
+          .remove(created, { recursive: true })
+          .pipe(
+            Effect.retry({ schedule: Schedule.spaced("100 millis"), times: 100 }),
+            TestClock.withLive,
+            Effect.orDie,
+          ),
+    );
+    const data = path.join(directory, "data");
+    const asked = path.join(directory, "asked");
+    const silenced = path.join(directory, "silenced");
+    const servers = path.join(directory, "servers");
+    const preload = path.join(directory, "preload.mjs");
+    for (const file of [asked, silenced, servers]) yield* fs.writeFileString(file, "");
+    yield* fs.writeFileString(
+      preload,
+      `import { appendFileSync, readFileSync } from "node:fs";
+import { ClientRequest, Server } from "node:http";
+const files = ${JSON.stringify({ asked, silenced, servers, registration: path.join(data, "server.json") })};
+const busyUntil = ${JSON.stringify(options.busyUntil ?? null)};
+const lines = (file) => readFileSync(file, "utf8").split("\\n").filter(Boolean);
+const note = (file, ...words) =>
+  appendFileSync(file, [process.env.STARTED_BY, ...words].join(" ") + "\\n");
+const question = (url) => url?.startsWith("/api/service?") === true;
+const { emit } = Server.prototype;
+const { end } = ClientRequest.prototype;
+const pause = new Int32Array(new SharedArrayBuffer(4));
+const busy = () =>
+  busyUntil !== null &&
+  registered() === process.pid &&
+  lines(files.asked).filter((line) => line.split(" ")[0] === busyUntil.asker).length < busyUntil.questions;
+const registered = () => {
+  try {
+    return JSON.parse(readFileSync(files.registration, "utf8")).pid;
+  } catch {
+    return "none";
+  }
+};
+const answerStarting = (response) => {
+  const { writeHead, end } = response;
+  response.writeHead = () => response;
+  response.end = (body) => {
+    const text = JSON.stringify({ ...JSON.parse(String(body)), status: "starting" });
+    writeHead.call(response, 503, { "content-type": "application/json" });
+    return end.call(response, text);
+  };
+};
+if (process.argv.includes("--service")) note(files.servers);
+else
+  ClientRequest.prototype.end = function (...args) {
+    if (question(this.path)) note(files.asked, registered());
+    return end.apply(this, args);
+  };
+Server.prototype.emit = function (event, request, ...rest) {
+  if (event === "request" && question(request.url)) {
+    if (lines(files.silenced).includes(String(process.pid))) return true;
+    if (busyUntil?.answers === "starting") {
+      if (busy()) answerStarting(rest[0]);
+    } else for (let waits = 0; waits < 900 && busy(); waits += 1) Atomics.wait(pause, 0, 0, 100);
+  }
+  return emit.call(this, event, request, ...rest);
+};
+`,
+    );
+    const lines = (file: string) =>
+      fs.readFileString(file).pipe(
+        Effect.map((text) => text.split("\n").filter((line) => line !== "")),
+        Effect.orDie,
+      );
+    const pid = fs.readFileString(path.join(data, "server.json")).pipe(
+      Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(ServiceRegistration))),
+      Effect.map((found) => found.pid),
+    );
+    return {
+      environment: (startedBy: string) => ({
+        NODE_OPTIONS: `--import ${pathToFileURL(preload).href}`,
+        EXECUTOR_DATA_DIR: data,
+        EXECUTOR_KEY_STORAGE: "file",
+        STARTED_BY: startedBy,
+      }),
+      pid: Effect.orDie(pid),
+      registered: pid.pipe(
+        Effect.retry({ schedule: Schedule.spaced("50 millis"), times: 1_200 }),
+        TestClock.withLive,
+        Effect.orDie,
+      ),
+      questions: lines(asked).pipe(
+        Effect.map((found) =>
+          found.map((line) => {
+            const [asker, server] = line.split(" ");
+            return { asker, server: Number(server) };
+          }),
+        ),
+      ),
+      startedBy: lines(servers),
+      silence: (server: number) => fs.writeFileString(silenced, `${server}\n`).pipe(Effect.orDie),
+    };
+  }).pipe(Effect.orDie, Effect.provide(NodeServices.layer));
 
 export const stoppedHelper = (options: {
   readonly exitCode: number;

@@ -98,8 +98,12 @@ const isUniqueViolation = (error: unknown) =>
 export const oauthClientIssuer = (server: {
   readonly issuer: string;
   readonly issuer_derived?: true | undefined;
+  readonly issuer_unconfirmed?: true | undefined;
   readonly token_endpoint: string;
-}) => (server.issuer_derived === true ? server.token_endpoint : server.issuer);
+}) =>
+  server.issuer_derived === true || server.issuer_unconfirmed === true
+    ? server.token_endpoint
+    : server.issuer;
 
 export const registeredClientKey = <E>(
   hash: (value: string) => Effect.Effect<string, E>,

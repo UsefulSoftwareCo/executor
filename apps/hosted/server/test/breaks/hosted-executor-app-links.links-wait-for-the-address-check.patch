@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/changed-executor-app-links.ts b/apps/hosted/server/src/implementation/changed-executor-app-links.ts
+index a7acd03fb5..57803ec7e0 100644
+--- a/apps/hosted/server/src/implementation/changed-executor-app-links.ts
++++ b/apps/hosted/server/src/implementation/changed-executor-app-links.ts
+@@ -132,7 +132,7 @@ const endChangedAppLinks = (
+   mode: "report" | "apply",
+ ) =>
+   Effect.gen(function* () {
+-    if (mode === "apply" && !addressChecked) return "waiting" as const;
++    if (mode === "apply" && addressChecked) return "waiting" as const;
+     const sql = yield* SqlClient.SqlClient;
+     const seen = yield* changedVersion(organization, false);
+     if (typeof seen === "string") return seen;

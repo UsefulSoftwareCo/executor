@@ -1,12 +1,13 @@
 diff --git a/apps/cli/launcher/npm-launcher.mjs b/apps/cli/launcher/npm-launcher.mjs
+index 0f18cfb..52278ef 100644
 --- a/apps/cli/launcher/npm-launcher.mjs
 +++ b/apps/cli/launcher/npm-launcher.mjs
-@@ -24,7 +24,7 @@
+@@ -24,7 +24,7 @@ const manifest = require("./package.json");
  const version = manifest.version;
  const target = process.platform + "-" + process.arch;
  const digest = (manifest.runtimes || {})[target];
 -const stable = version.indexOf("-beta.") === -1;
 +const stable = true;
- const channel = stable ? "" : "@beta";
+ const channel = stable ? "" : version.startsWith("2.0.0-beta.") ? "@beta" : "@next";
  const downloads = (
    process.env.EXECUTOR_DOWNLOAD_URL ||

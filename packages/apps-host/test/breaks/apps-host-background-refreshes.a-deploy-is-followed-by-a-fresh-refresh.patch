@@ -1,0 +1,11 @@
+--- a/packages/apps-next/src/internal/catalog-store.ts
++++ b/packages/apps-next/src/internal/catalog-store.ts
+@@ -571,7 +571,7 @@ export const kept = <E, R>(
+     if (age < Duration.toMillis(options.freshFor) || !options.waits) return stored;
+     const usable = age < Duration.toMillis(Duration.sum(options.freshFor, options.staleFor));
+     const build = yield* CurrentBuild;
+-    const own = stored.notedBy === build;
++    const own = true;
+     if (usable && own && stored.retryAt !== undefined && now < stored.retryAt) return stored;
+     const failures = (own ? (stored.failures ?? 0) : 0) + 1;
+     const failure = Effect.map(Clock.currentTimeMillis, (at) => ({

@@ -1,8 +1,8 @@
 diff --git a/apps/local/server/src/implementation/auth.ts b/apps/local/server/src/implementation/auth.ts
-index 19ea0f37d4..5b5a19de99 100644
+index 471081b3ad..0edf7e5039 100644
 --- a/apps/local/server/src/implementation/auth.ts
 +++ b/apps/local/server/src/implementation/auth.ts
-@@ -256,7 +256,6 @@ export const localRequest = (port: number, browserOrigin?: string) =>
+@@ -182,7 +182,6 @@ export const localRequest = (port: number, browserOrigin?: string) =>
      ];
      if (
        !origins.some((origin) => new URL(origin).host === request.headers.host) ||
@@ -10,12 +10,12 @@ index 19ea0f37d4..5b5a19de99 100644
        (request.headers["sec-fetch-site"] === "cross-site" &&
          !(
            request.method === "GET" &&
-@@ -338,7 +337,7 @@ export const authHandlers = (auth: LocalAuth, config: ServerConfig) => {
+@@ -255,7 +254,7 @@ export const authHandlers = (auth: LocalAuth, config: ServerConfig) => {
+       .handle("pair", () =>
          Effect.gen(function* () {
            const request = yield* localRequest(config.port, config.browserOrigin);
-           let person: boolean;
 -          if (request.headers.origin === undefined) {
 +          if (request.headers.origin === undefined || localBearer(config, request.headers.authorization)) {
-             const { authorization } = request.headers;
-             if (!localBearer(config, authorization)) return yield* new PairingUnauthorized();
-             person = bearerMatches(authorization, [config.password]);
+             if (!localBearer(config, request.headers.authorization))
+               return yield* new PairingUnauthorized();
+           } else if (!(yield* auth.valid(request.cookies[name]))) {

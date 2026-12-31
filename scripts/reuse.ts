@@ -48,7 +48,10 @@ const share = async (all: ReadonlyArray<Known>) => {
   const look = lookIn(place);
   for (const known of all) {
     const result = await recordedHere(place, known, look);
-    if (result !== undefined) await shareResult(place, result);
+    if (result !== undefined && (await shareResult(place, result)) === "only-here") {
+      console.log("This checkout holds a build from a rented machine, so its results stay here.");
+      return;
+    }
   }
 };
 

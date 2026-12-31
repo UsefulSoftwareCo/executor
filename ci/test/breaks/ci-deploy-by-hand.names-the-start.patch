@@ -1,0 +1,13 @@
+diff --git a/ci/src/implementation/worker-plan.ts b/ci/src/implementation/worker-plan.ts
+--- a/ci/src/implementation/worker-plan.ts
++++ b/ci/src/implementation/worker-plan.ts
+@@ -26,7 +26,8 @@ export const planWorkers = (plan: {
+   Object.fromEntries(
+     Object.entries(plan.manifest.workers).map(([id, worker]) => {
+       const hash = identityHash(id, worker.hash, plan.manifest);
+-      if (plan.start !== null) return [id, { hash, release: plan.commit, start: plan.start }];
++      if (plan.start !== null && plan.previous[id]?.hash !== hash)
++        return [id, { hash, release: plan.commit, start: plan.start }];
+       const before = plan.previous[id];
+       if (before === undefined || before.hash !== hash) return [id, { hash, release: plan.commit }];
+       const { release, start } = before;

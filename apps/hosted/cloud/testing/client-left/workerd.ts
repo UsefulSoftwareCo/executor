@@ -122,7 +122,7 @@ const gateway :Workerd.Worker = (
       throw new Error(`The gateway never closed the reply:\n${log.join("\n")}`);
     },
     closed: async () => (await seen()).closed,
-    send: async (tool: string, leavesWhileSending: boolean) => {
+    send: async (tool: string, leavesWhileSending: boolean, route = "/mcp") => {
       const before = await seen();
       const body = JSON.stringify({
         jsonrpc: "2.0",
@@ -136,7 +136,7 @@ const gateway :Workerd.Worker = (
       socket.on("error", () => undefined);
       await once(socket, "connect");
       socket.write(
-        `POST /mcp HTTP/1.1\r\nhost: gateway\r\ncontent-type: application/json\r\ncontent-length: ${body.length}\r\n\r\n`,
+        `POST ${route} HTTP/1.1\r\nhost: gateway\r\ncontent-type: application/json\r\ncontent-length: ${body.length}\r\n\r\n`,
       );
       socket.write(leavesWhileSending ? body.slice(0, 100) : body);
       if (leavesWhileSending) {

@@ -7,6 +7,8 @@ import {
   CurrentActor,
   OwnerId,
   SourceError,
+  StorageError,
+  VersionId,
   WebhookId,
   WorkflowRunId,
   createExecutor,
@@ -25,8 +27,14 @@ import {
   automaticUpdatesState,
   catalogSourceDigest,
   followCatalogRelease,
+  recoverCatalogMove,
+  type CatalogFollowHost,
 } from "../src/implementation/catalog-follow.ts";
+import { catalogUpdatesTick } from "../src/implementation/catalog-updates.ts";
+import { createDataStepJournal } from "../src/implementation/data-steps.ts";
+import type { CatalogUpdatesSettings } from "../src/contracts/catalog-updates.ts";
 
+export const neverDeployed = VersionId.make("dpl_never_deployed");
 export const owner = OwnerId.make("organization:acme");
 export const feed = new URL("https://catalog.example/");
 export const deskPackage = "@executor.sh/desk";
@@ -76,7 +84,7 @@ const declared = (source: DeskSource) => {
 
 const advancing = Effect.map(Clock.Clock, (clock): Clock.Clock => {
   let read = 0;
-  const now = () => clock.currentTimeMillisUnsafe() + ++read;
+  const now = () => Date.UTC(2027, 0, 1) + clock.currentTimeMillisUnsafe() + ++read;
   return {
     currentTimeMillisUnsafe: now,
     currentTimeMillis: Effect.sync(now),
@@ -107,13 +115,21 @@ const makeHost = Effect.gen(function* () {
   };
   const duringBuild = once();
   const beforeUpdateIsSaved = once();
+  const duringSourceRead = once();
   const beforeGoingLive = once();
+  const beforeGoingBack = once();
+  const afterGoingLive = once();
   let sourceReadable = true;
+  let failNextSourceRead = false;
+  let answersLate = false;
+  let failNextAppRead = false;
   const repositories = memoryRepositories();
   const whileReadable = <A, E>(read: Effect.Effect<A, E>) =>
-    Effect.suspend((): Effect.Effect<A, E | SourceError> =>
-      sourceReadable ? read : Effect.fail(new SourceError({ reason: "git" })),
-    );
+    Effect.suspend((): Effect.Effect<A, E | SourceError> => {
+      const fails = !sourceReadable || failNextSourceRead;
+      failNextSourceRead = false;
+      return fails ? Effect.fail(new SourceError({ reason: "git" })) : read;
+    });
   const runtime = {
     build: ({ files }: { readonly files: SourceFiles }) =>
       Effect.gen(function* () {
@@ -161,6 +177,47 @@ const makeHost = Effect.gen(function* () {
   const db = database(storage);
   const digest = (files: SourceFiles) =>
     catalogSourceDigest(files).pipe(Effect.map((value) => value ?? "not text"));
+  const updaterHost: CatalogFollowHost = {
+    blobs,
+    feed,
+    executor: {
+      apps: {
+        ...executor.apps,
+        history: (input: Parameters<typeof executor.apps.history>[0]) =>
+          duringSourceRead.run.pipe(Effect.andThen(executor.apps.history(input))),
+        commit: (input: Parameters<typeof executor.apps.commit>[0]) =>
+          beforeUpdateIsSaved.run.pipe(Effect.andThen(executor.apps.commit(input))),
+        get: (input: Parameters<typeof executor.apps.get>[0]) =>
+          Effect.suspend(() => {
+            const fails = failNextAppRead;
+            failNextAppRead = false;
+            return fails ? Effect.fail(new StorageError()) : executor.apps.get(input);
+          }),
+        activate: (input: Parameters<typeof executor.apps.activate>[0]) =>
+          beforeGoingBack.run.pipe(
+            Effect.andThen(executor.apps.activate(input)),
+            Effect.tap(() => {
+              const late = answersLate;
+              answersLate = false;
+              return late ? Effect.fail(new SourceError({ reason: "git" })) : Effect.void;
+            }),
+          ),
+        deployReplacing: <E>(
+          input: Parameters<typeof executor.apps.deployReplacing>[0],
+          accept?: (requirements: AppRequirements) => Effect.Effect<void, E>,
+          beforeWrite?: Parameters<typeof executor.apps.deployReplacing<E>>[2],
+        ) =>
+          executor.apps
+            .deployReplacing(
+              input,
+              (requirements) =>
+                (accept?.(requirements) ?? Effect.void).pipe(Effect.andThen(beforeGoingLive.run)),
+              beforeWrite,
+            )
+            .pipe(Effect.tap(() => afterGoingLive.run)),
+      },
+    },
+  };
   const main = (app: App) =>
     executor.apps.workspace({ owner, app: app.id }).pipe(Effect.map(({ files }) => files));
   return {
@@ -171,9 +228,15 @@ const makeHost = Effect.gen(function* () {
         () => work,
         () => Effect.sync(() => void (sourceReadable = true)),
       ),
+    nextAppReadFails: Effect.sync(() => void (failNextAppRead = true)),
+    nextSourceReadFails: Effect.sync(() => void (failNextSourceRead = true)),
     duringBuild: duringBuild.set,
     beforeUpdateIsSaved: beforeUpdateIsSaved.set,
+    duringSourceRead: duringSourceRead.set,
     beforeGoingLive: beforeGoingLive.set,
+    beforeGoingBack: beforeGoingBack.set,
+    goingBackAnswersLate: Effect.sync(() => void (answersLate = true)),
+    afterGoingLive: afterGoingLive.set,
     start: (app: App, work: "schedule" | "webhook" | "workflow") =>
       Effect.gen(function* () {
         const version = app.activeVersion;
@@ -234,7 +297,7 @@ const makeHost = Effect.gen(function* () {
           }
         | undefined,
     ) =>
-      automaticUpdatesState({ executor, blobs, feed }, { owner, app: app.id }, () =>
+      automaticUpdatesState(updaterHost, { owner, app: app.id }, () =>
         record === undefined
           ? Effect.succeed(undefined)
           : Effect.all({
@@ -321,54 +384,64 @@ const makeHost = Effect.gen(function* () {
       ),
     current: (app: App) => executor.apps.get({ owner, app: app.id }),
     versions: (app: App) => executor.apps.versions({ owner, app: app.id }),
+    tick: (settings: Omit<CatalogUpdatesSettings, "deadline" | "feedUrl">) =>
+      Effect.gen(function* () {
+        const now = yield* Clock.currentTimeMillis;
+        return yield* catalogUpdatesTick(updaterHost, {
+          ...settings,
+          feedUrl: feed,
+          deadline: now + 60 * 60 * 1000,
+        });
+      }).pipe(Effect.provideService(SqlClient.SqlClient, sql)),
+    journal: createDataStepJournal("private_hosted").pipe(
+      Effect.provideService(SqlClient.SqlClient, sql),
+    ),
+    digest,
+    takeOver: sql`update private_hosted_data_steps
+      set cursor = 'another', lease_until = now() + interval '1 hour'
+      where name = 'catalog-updates' and run = 'tick'`,
+    remove: (app: App) => executor.apps.remove({ owner, app: app.id }),
+    letGo: sql`update private_hosted_data_steps set lease_until = null
+      where name = 'catalog-updates' and run = 'tick'`,
+    recover: (app: App, release: DeskSource, to = neverDeployed) =>
+      Effect.gen(function* () {
+        if (app.activeVersion === null) return yield* Effect.die("The install deployed nothing");
+        return yield* recoverCatalogMove(updaterHost, {
+          owner,
+          app: app.id,
+          begun: { from: app.activeVersion, to, digest: yield* digest(deskFiles(release)) },
+        });
+      }),
+    aDayPasses: sql`update private_hosted_data_step_items
+      set outcome = split_part(outcome, ' ', 1) || ' 0'
+      where name = 'catalog-updates' and run like 'desk:%' and outcome like '% %'`,
+    recordedIn: (step: string) =>
+      sql`select item, outcome from private_hosted_data_step_items
+        where name = 'catalog-updates' and run = ${`step:apply:${step}`}`,
     follow: (
       app: App,
       release: DeskSource,
       options: {
         readonly from: ReadonlyArray<DeskSource>;
         readonly mode?: "report" | "apply";
-        readonly interrupted?: boolean;
         readonly package?: string;
       },
     ) =>
       Effect.gen(function* () {
         const files = deskFiles(release);
-        return yield* followCatalogRelease(
-          {
-            blobs,
-            feed,
-            executor: {
-              apps: {
-                ...executor.apps,
-                commit: (input: Parameters<typeof executor.apps.commit>[0]) =>
-                  beforeUpdateIsSaved.run.pipe(Effect.andThen(executor.apps.commit(input))),
-                deployReplacing: <E>(
-                  input: Parameters<typeof executor.apps.deployReplacing>[0],
-                  accept?: (requirements: AppRequirements) => Effect.Effect<void, E>,
-                ) =>
-                  executor.apps.deployReplacing(input, (requirements) =>
-                    (accept?.(requirements) ?? Effect.void).pipe(
-                      Effect.andThen(beforeGoingLive.run),
-                    ),
-                  ),
-              },
-            },
+        return yield* followCatalogRelease(updaterHost, {
+          owner,
+          app: app.id,
+          mode: options.mode ?? "apply",
+          release: {
+            package: options.package ?? deskPackage,
+            files,
+            digest: yield* digest(files),
+            follows: new Set(
+              yield* Effect.forEach(options.from, (source) => digest(deskFiles(source))),
+            ),
           },
-          {
-            owner,
-            app: app.id,
-            mode: options.mode ?? "apply",
-            ...(options.interrupted === undefined ? {} : { interrupted: options.interrupted }),
-            release: {
-              package: options.package ?? deskPackage,
-              files,
-              digest: yield* digest(files),
-              follows: new Set(
-                yield* Effect.forEach(options.from, (source) => digest(deskFiles(source))),
-              ),
-            },
-          },
-        );
+        });
       }).pipe(Effect.provideService(SqlClient.SqlClient, sql)),
   };
 });

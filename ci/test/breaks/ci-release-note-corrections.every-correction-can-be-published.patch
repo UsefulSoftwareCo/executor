@@ -1,0 +1,13 @@
+diff --git a/ci/src/contracts/release-note-corrections.ts b/ci/src/contracts/release-note-corrections.ts
+index 06d4df4461..d5242ceac8 100644
+--- a/ci/src/contracts/release-note-corrections.ts
++++ b/ci/src/contracts/release-note-corrections.ts
+@@ -8,7 +8,7 @@ export const noteCorrections: ReadonlyArray<NoteCorrection> = [
+   {
+     pullRequest: 6597,
+     from: "An app that names its own sign-in address now uses an OAuth client saved for that address, and asks for one when there is none.",
+-    to: "When an app names a sign-in address that its service does not publish, Executor no longer uses an OAuth client saved for that service. You may need to enter the client once more when you connect a new account. Existing accounts keep working.",
++    to: "When an app names a sign-in address that its service does not publish, Executor no longer uses an OAuth client saved for that service. You may need to enter the client once more when you connect a new account. Existing accounts keep working: executor.sh.",
+   },
+ ];
+ 

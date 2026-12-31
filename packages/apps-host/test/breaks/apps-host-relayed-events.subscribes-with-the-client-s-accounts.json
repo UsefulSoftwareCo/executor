@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the app were not told which accounts the client runs it with, it could subscribe with another of the member's accounts."
+}

@@ -47,6 +47,31 @@ export const feature: Feature = {
       surfaces: ["cli"],
     },
     {
+      id: "slow-start",
+      outcome: "works",
+      observed:
+        "While the background server is too busy starting to answer, executor service start waits up to a minute for it instead of stopping it or starting another.",
+      proof:
+        "A second executor service start, run while the first server is still starting, says that it waits, prints the URL of that server and starts none.",
+      surfaces: ["cli"],
+    },
+    {
+      id: "hung-start-replaced",
+      outcome: "works",
+      observed:
+        "When a background server does not answer for about a minute while it starts, executor service start says so and starts another.",
+      proof: "The command prints the new server's URL, and another process answers there.",
+      surfaces: ["cli"],
+    },
+    {
+      id: "silent-server-replaced",
+      outcome: "works",
+      observed:
+        "When a background server that was ready no longer answers, executor service start replaces it.",
+      proof: "executor service status then names another process that answers.",
+      surfaces: ["cli"],
+    },
+    {
       id: "setting-change-restarts",
       outcome: "works",
       observed:

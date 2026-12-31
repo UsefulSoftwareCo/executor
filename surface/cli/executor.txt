@@ -1,4 +1,4 @@
-# The `executor` command tree: 46 commands, resolved with Effect's CommandSpec from the tree bin.ts runs.
+# The `executor` command tree: 45 commands, resolved with Effect's CommandSpec from the tree bin.ts runs.
 # Global flags are listed once, on the root command. Descriptions are the help text each command prints.
 executor  command
 executor  description: Start or join the background Executor and open its dashboard
@@ -281,8 +281,6 @@ executor execute  flag --host  description: Executor origin, such as https://api
 executor execute  flag --host: string, optional, Config
 executor execute  flag --profile  description: Saved sign-in on this host. Defaults to EXECUTOR_PROFILE, then the active profile
 executor execute  flag --profile: string, optional, Config
-executor local-commands  command
-executor local-commands  description: Answer whether a command added for an app may run on this computer. For the person at this computer, in a terminal
 executor login  command
 executor login  description: Sign in to a host, with a code approved in any browser. The tool commands, executor mcp and executor apps all use this sign-in. Choose which apps it reaches and how approvals are answered on the approval page; creating, changing and deploying apps needs All apps. Later commands use this host by default
 executor login  example 1: executor login — Sign in to hosted Executor

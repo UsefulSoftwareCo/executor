@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If no link ended, an app changed earlier would keep using accounts nobody chose for it."
+}

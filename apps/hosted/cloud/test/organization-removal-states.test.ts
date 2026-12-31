@@ -1,0 +1,28 @@
+import { expect } from "@effect/vitest";
+import { property, tests } from "@executor-js/lab";
+import { Effect, Schema } from "effect";
+import { removalStates } from "../testing/organization-removal-states.ts";
+import declarations from "./organization-removal-states.verifies.ts";
+
+const State = Schema.Literals(["held", "erasing", "running", "done"]);
+
+tests(declarations, {
+  "waiting-records-are-left-alone": property(
+    { others: Schema.Array(State).check(Schema.isMaxLength(5)) },
+    ({ others }) =>
+      Effect.gen(function* () {
+        const states = [...State.literals, ...others];
+        const { outcomes, earlier, migrated, saved, after } = yield* removalStates(states);
+        expect(outcomes).toEqual(
+          states.map((state) => ({
+            removed: true,
+            started: state === "running",
+            beganAgain: state === "running" || state === "done",
+          })),
+        );
+        expect(migrated).toEqual(earlier);
+        expect(after).toEqual(saved);
+      }),
+    { runs: 3 },
+  ),
+});

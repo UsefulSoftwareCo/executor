@@ -23,6 +23,7 @@ import { InvocationTelemetry } from "./invocation-telemetry.ts";
 import { Marketing } from "./marketing-worker.ts";
 import { McpServer } from "./mcp-server-worker.ts";
 import { cloudSite } from "./site.ts";
+import { WebhookOverflow } from "./webhook-overflow-worker.ts";
 
 export const deployableStack = Alchemy.Stack(
   "executor-next-hosted",
@@ -42,6 +43,7 @@ export const deployableStack = Alchemy.Stack(
     yield* AppCompiler;
     yield* AppData;
     yield* ArtifactsCredentials;
+    yield* WebhookOverflow;
     yield* AppDomainController;
     yield* InvocationTelemetry;
     yield* McpServer;

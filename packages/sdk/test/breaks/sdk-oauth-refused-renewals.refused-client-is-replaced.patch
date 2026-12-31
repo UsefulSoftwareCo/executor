@@ -7,6 +7,6 @@ diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/impleme
        const clientDead = previous !== undefined && renewalRefused(previous) === "client_rejected";
 -      if (clientDead && resolved.registration !== "manual")
 +      if (false)
-         yield* stopOfferingRejectedClient(previous, scope, resolved);
+         yield* stopOfferingRejectedClient(previous, heldScope, held);
        if (existing !== undefined && ownGrant !== undefined && ownRecord !== undefined) {
          const shared = yield* existingAutomatic(input.owner, resolved);

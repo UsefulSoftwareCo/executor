@@ -9,6 +9,7 @@ import {
   type OwnerId,
   type SourceFiles,
   type Version,
+  VersionId,
 } from "@executor-js/sdk/core";
 import { Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
@@ -19,10 +20,14 @@ import {
   CatalogReleaseStoresData,
   CatalogSourceDiffers,
   CatalogSourceNotPutBack,
+  CatalogUpdatesStopped,
   CatalogUpdatesTurnedOff,
   type AutomaticUpdatesState,
   type CatalogFollowMode,
   type CatalogFollowOutcome,
+  type CatalogMove,
+  type CatalogMoveBegun,
+  type CatalogMoveFound,
   type CatalogRelease,
   type CatalogUpdateRecord,
 } from "../contracts/catalog-follow.ts";
@@ -31,6 +36,7 @@ export interface CatalogFollowHost {
   readonly executor: {
     readonly apps: Pick<
       Executor["apps"],
+      | "activate"
       | "get"
       | "version"
       | "versions"
@@ -117,7 +123,9 @@ const backgroundWork = (app: AppId) =>
   });
 
 const updateMessage = "Update from the app catalog";
+const undoMessage = "Go back to the version before an update from the app catalog";
 const putBackMessage = "Undo an update from the app catalog that did not go live";
+const savedFor = (message: string, version: VersionId) => `${message} (${version})`;
 
 interface Target {
   readonly owner: OwnerId;
@@ -132,29 +140,59 @@ const newestSource = (host: CatalogFollowHost, target: Target) =>
     return { newest, previous, digest: yield* catalogSourceDigest(files) };
   });
 
-const putBackSource = (
+const mustContinue = <E, R>(mayContinue: Effect.Effect<boolean, E, R> | undefined) =>
+  mayContinue === undefined
+    ? Effect.void
+    : mayContinue.pipe(
+        Effect.flatMap((may) => (may ? Effect.void : Effect.fail(new CatalogUpdatesStopped()))),
+      );
+
+interface SavedUpdate {
+  readonly version: VersionId;
+  readonly before: string;
+  readonly digest: string;
+}
+
+const putBackSource = <E = never, R = never>(
   host: CatalogFollowHost,
   target: Target,
-  release: CatalogRelease,
-  savedAs?: string,
+  update: SavedUpdate,
+  mayContinue?: Effect.Effect<boolean, E, R>,
 ) =>
   Effect.gen(function* () {
     const { newest, previous, digest } = yield* newestSource(host, target);
     const savedByUpdate =
-      savedAs === undefined
-        ? digest === release.digest && newest.message === updateMessage
-        : newest.commit === savedAs;
+      digest === update.digest && newest.message === savedFor(updateMessage, update.version);
     if (!savedByUpdate || previous === undefined) return;
     const files = yield* host.executor.apps.revision({ ...target, commit: previous.commit });
-    const before = yield* catalogSourceDigest(files);
-    if (before === undefined || !release.follows.has(before)) return;
+    if ((yield* catalogSourceDigest(files)) !== update.before) return;
+    yield* mustContinue(mayContinue);
     yield* host.executor.apps.commit({
       ...target,
       expected: newest.commit,
       files,
       message: putBackMessage,
     });
-  }).pipe(Effect.mapError((cause) => new CatalogSourceNotPutBack({ cause })));
+  }).pipe(
+    Effect.mapError((cause) =>
+      cause instanceof CatalogUpdatesStopped ? cause : new CatalogSourceNotPutBack({ cause }),
+    ),
+  );
+
+const takeBack = <E = never, R = never>(
+  host: CatalogFollowHost,
+  target: Target,
+  update: SavedUpdate,
+  mayContinue?: Effect.Effect<boolean, E, R>,
+) =>
+  Effect.gen(function* () {
+    const { activeVersion } = yield* host.executor.apps.get(target);
+    const running =
+      activeVersion === null
+        ? undefined
+        : yield* catalogSourceDigest(yield* readVersionSource(host.blobs, activeVersion));
+    if (running !== update.digest) yield* putBackSource(host, target, update, mayContinue);
+  });
 
 const outcomeOf = (error: {
   readonly _tag: string;
@@ -166,6 +204,8 @@ const outcomeOf = (error: {
       return "removed";
     case "AppVersionChanged":
       return "conflict";
+    case "CatalogUpdatesStopped":
+      return "stopped";
     case "CatalogUpdatesTurnedOff":
       return "turned-off";
     case "CatalogSourceNotPutBack":
@@ -233,7 +273,7 @@ export const automaticUpdatesState = <E, R>(
     if (![record.digest, ...follows, ...holds].includes(digest)) {
       const untouched =
         versions.length === 1 ||
-        newest?.message === updateMessage ||
+        newest?.message.startsWith(`${updateMessage} (`) === true ||
         newest?.message === putBackMessage;
       if (!untouched) return state("edited");
       if (follows.length + holds.length > 0) return state("unknown-version");
@@ -249,8 +289,8 @@ export const followCatalogRelease = <E = never, R = never>(
     readonly app: AppId;
     readonly release: CatalogRelease;
     readonly mode: CatalogFollowMode;
-    readonly interrupted?: boolean;
-    readonly starting?: Effect.Effect<void, E, R>;
+    readonly starting?: (begun: CatalogMoveBegun) => Effect.Effect<void, E, R>;
+    readonly mayContinue?: Effect.Effect<boolean, E, R>;
   },
 ) =>
   Effect.gen(function* () {
@@ -266,8 +306,6 @@ export const followCatalogRelease = <E = never, R = never>(
     const files = yield* readVersionSource(host.blobs, running.id);
     const digest = yield* catalogSourceDigest(files);
     if (digest === release.digest) return "current" as const;
-    if (input.mode === "apply" && input.interrupted === true && app.repository !== null)
-      yield* putBackSource(host, target, release);
     if (app.copiedFrom?.updates === false) return "turned-off" as const;
     if (digest === undefined || !release.follows.has(digest)) return "not-followed" as const;
     if (storesData(running.requirements)) return "stores-data" as const;
@@ -298,36 +336,39 @@ export const followCatalogRelease = <E = never, R = never>(
       yield* requirementsUnchanged(built.requirements);
       return "would-follow" as const;
     }
-    if (input.starting !== undefined) yield* input.starting;
+    const version = VersionId.make(`dpl_${crypto.randomUUID()}`);
+    if (input.starting !== undefined)
+      yield* input.starting({ from: running.id, to: version, digest: release.digest });
     let saving = false;
-    let savedAs: string | undefined;
     const saveRelease = Effect.gen(function* () {
+      yield* mustContinue(input.mayContinue);
       const { copiedFrom } = yield* host.executor.apps.get(target);
       if (copiedFrom?.updates === false) return yield* new CatalogUpdatesTurnedOff();
       const expected = yield* runningSource;
       saving = true;
-      const { revision } = yield* host.executor.apps.commit({
+      yield* host.executor.apps.commit({
         ...target,
         expected,
         files: release.files,
-        message: updateMessage,
+        message: savedFor(updateMessage, version),
       });
-      savedAs = revision.commit;
     });
+    const services = yield* Effect.context<R>();
     const goLive = host.executor.apps.deployReplacing(
-      { ...target, files: release.files, expectedVersion: running.id },
-      (requirements) => requirementsUnchanged(requirements).pipe(Effect.andThen(saveRelease)),
+      { ...target, files: release.files, expectedVersion: running.id, version },
+      (requirements) =>
+        requirementsUnchanged(requirements).pipe(
+          Effect.andThen(saveRelease),
+          Effect.provideContext(services),
+        ),
+      ({ copiedFrom }) =>
+        copiedFrom?.updates === false ? Effect.fail(new CatalogUpdatesTurnedOff()) : Effect.void,
     );
     const deployed = yield* goLive.pipe(
       Effect.tapError(() =>
         Effect.gen(function* () {
           if (!saving) return;
-          const { activeVersion } = yield* host.executor.apps.get(target);
-          const live =
-            activeVersion === null
-              ? undefined
-              : yield* catalogSourceDigest(yield* readVersionSource(host.blobs, activeVersion));
-          if (live !== release.digest) yield* putBackSource(host, target, release, savedAs);
+          yield* takeBack(host, target, { version, before: digest, digest: release.digest });
         }).pipe(
           Effect.mapError((cause) =>
             cause._tag === "CatalogSourceNotPutBack"
@@ -356,4 +397,110 @@ export const followCatalogRelease = <E = never, R = never>(
     Effect.withSpan("apps.catalog_follow.app", {
       attributes: { "app.id": input.app, "apps.catalog_follow.mode": input.mode },
     }),
+  );
+
+export const recoverCatalogMove = <E = never, R = never>(
+  host: CatalogFollowHost,
+  input: {
+    readonly owner: OwnerId;
+    readonly app: AppId;
+    readonly begun: CatalogMoveBegun;
+    readonly mayContinue?: Effect.Effect<boolean, E, R>;
+  },
+): Effect.Effect<CatalogMoveFound, never, R> =>
+  Effect.gen(function* () {
+    const { from, to, digest } = input.begun;
+    const target = { owner: input.owner, app: input.app };
+    const app = yield* host.executor.apps.get(target);
+    const versions = yield* host.executor.apps.versions(target);
+    if (versions.some(({ id }) => id === to)) return "went-live" as const;
+    const before = yield* catalogSourceDigest(yield* readVersionSource(host.blobs, from));
+    if (app.repository !== null && before !== undefined)
+      yield* takeBack(host, target, { version: to, before, digest }, input.mayContinue);
+    return "not-live" as const;
+  }).pipe(
+    Effect.catch((error) => {
+      const tag = (error as { readonly _tag: string })._tag;
+      return tag === "AppNotFound"
+        ? Effect.succeed("removed" as const)
+        : tag === "CatalogUpdatesStopped"
+          ? Effect.succeed("stopped" as const)
+          : Effect.logWarning("An unfinished catalog update could not be settled", {
+              app: input.app,
+              error,
+            }).pipe(Effect.as("unfinished" as const));
+    }),
+    Effect.withSpan("apps.catalog_follow.recover", { attributes: { "app.id": input.app } }),
+  );
+
+export const undoCatalogMove = <E = never, R = never>(
+  host: CatalogFollowHost,
+  input: {
+    readonly owner: OwnerId;
+    readonly app: AppId;
+    readonly move: CatalogMove;
+    readonly mayContinue?: Effect.Effect<boolean, E, R>;
+  },
+) =>
+  Effect.gen(function* () {
+    const { move } = input;
+    const target = { owner: input.owner, app: input.app };
+    const app = yield* host.executor.apps.get(target);
+    const message = savedFor(undoMessage, move.to);
+    const [before, after] = yield* Effect.all([
+      readVersionSource(host.blobs, move.from),
+      readVersionSource(host.blobs, move.to),
+    ]);
+    const { newest, digest } = yield* newestSource(host, target);
+    if (digest === undefined) return "changed-since" as const;
+    const begun = newest.message === message && digest === (yield* catalogSourceDigest(before));
+    if (begun && app.activeVersion === move.from) return "put-back" as const;
+    const saveMovedAgain = (expected: typeof newest.commit) =>
+      host.executor.apps.commit({
+        ...target,
+        expected,
+        files: after,
+        message: savedFor(updateMessage, move.to),
+      });
+    if (app.activeVersion !== move.to) {
+      if (!begun) return "changed-since" as const;
+      yield* mustContinue(input.mayContinue);
+      yield* saveMovedAgain(newest.commit);
+      return "changed-since" as const;
+    }
+    if (!begun && digest !== (yield* catalogSourceDigest(after))) return "changed-since" as const;
+    yield* mustContinue(input.mayContinue);
+    const saved = begun
+      ? newest.commit
+      : (yield* host.executor.apps.commit({
+          ...target,
+          expected: newest.commit,
+          files: before,
+          message,
+        })).revision.commit;
+    yield* host.executor.apps
+      .activate({ ...target, version: move.from, expectedVersion: move.to })
+      .pipe(
+        Effect.catch((error) =>
+          Effect.gen(function* () {
+            const { activeVersion } = yield* host.executor.apps.get(target);
+            if (activeVersion === move.from) return;
+            yield* saveMovedAgain(saved);
+            return yield* Effect.fail(error);
+          }),
+        ),
+      );
+    return "put-back" as const;
+  }).pipe(
+    Effect.catch((error) => {
+      const tag = (error as { readonly _tag: string })._tag;
+      return tag === "AppNotFound"
+        ? Effect.succeed("removed" as const)
+        : tag === "CatalogUpdatesStopped"
+          ? Effect.succeed("stopped" as const)
+          : Effect.logWarning("Catalog app was not put back", { app: input.app, error }).pipe(
+              Effect.as("failed" as const),
+            );
+    }),
+    Effect.withSpan("apps.catalog_follow.undo", { attributes: { "app.id": input.app } }),
   );

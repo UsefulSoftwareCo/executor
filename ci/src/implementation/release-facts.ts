@@ -111,8 +111,8 @@ export const stableFacts = (request: {
             );
     const recordOf = (version: string | undefined) =>
       records.filter((record) => record.version === version).at(-1);
-    const newestBeta = newestOf("beta", released);
-    const newestStable = newestOf("latest", released);
+    const newestBeta = newestOf("preview", released);
+    const newestStable = newestOf("stable", released);
     const beta =
       fromBeta !== undefined && released.includes(fromBeta) ? recordOf(fromBeta) : undefined;
     const betaRun = beta === undefined ? undefined : runIdOf(beta.run);

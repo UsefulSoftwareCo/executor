@@ -1,0 +1,10 @@
+--- a/apps/hosted/server/src/implementation/provisioning.ts
++++ b/apps/hosted/server/src/implementation/provisioning.ts
+@@ -217,7 +217,6 @@ export const drainProvisioning = (services: ProvisioningServices) =>
+             const { reason } = provisioningFailed(error);
+             yield* sql`update hosted_provisioning set status = case when attempts >= 8 then 'failed' else 'queued' end,
+         available_at = now() + least(300, power(2, attempts)) * interval '1 second', updated_at = now() where id = ${job.id}`;
+-            if (reason !== waitingForTeam)
+               yield* Effect.logWarning("Provisioning attempt failed", { job: job.id, reason });
+           }),
+         ),

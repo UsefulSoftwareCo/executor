@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Clearing takes every run for over, so a run that still goes loses the copy it works in."
+}

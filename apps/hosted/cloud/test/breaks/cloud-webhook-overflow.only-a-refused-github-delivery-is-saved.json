@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A delivery that failed after the app may have run it would be saved and sent again, so it could be handled twice."
+}

@@ -473,7 +473,10 @@ export function AppDetailPage({
                     app={current.app}
                     canEdit
                     actor={undefined}
-                    bindings={scheduleBindings({ app: current.app.id })}
+                    bindings={{
+                      ...scheduleBindings({ app: current.app.id }),
+                      accounts: overview.accounts,
+                    }}
                     Failure={Failure}
                   />
                 );

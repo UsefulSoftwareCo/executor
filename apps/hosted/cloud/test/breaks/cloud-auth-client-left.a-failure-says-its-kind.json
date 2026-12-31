@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A failure that the library answers itself would leave no kind in the trace."
+}

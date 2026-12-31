@@ -338,6 +338,16 @@ export const OAuthRefusedRenewal = Schema.Literals(["client_rejected", "address_
 export type OAuthRefusedRenewal = typeof OAuthRefusedRenewal.Type;
 
 /**
+ * Why a person has to connect an account again. `one_password`: an earlier beta on Local saved
+ * where the key is in 1Password instead of the key, and Executor no longer reads it there.
+ */
+export const AccountReconnectReason = Schema.Literals([
+  ...OAuthRefusedRenewal.literals,
+  "one_password",
+]);
+export type AccountReconnectReason = typeof AccountReconnectReason.Type;
+
+/**
  * Saved sign-in state without refreshing tokens or contacting the provider. `reconnectAt` is the
  * moment a non-renewable grant expires. The fingerprint changes whenever stored credentials do.
  */
@@ -349,8 +359,8 @@ export const AccountSignIn = Schema.Union([
   }),
   Schema.Struct({
     state: Schema.Literal("reconnect"),
-    /** Set when the service refused every renewal for a day; absent when the sign-in has ended. */
-    reason: Schema.optionalKey(OAuthRefusedRenewal),
+    /** Absent when the sign-in has ended. */
+    reason: Schema.optionalKey(AccountReconnectReason),
     credentialsFingerprint: Schema.String,
   }),
   Schema.Struct({ state: Schema.Literal("unavailable"), credentialsFingerprint: Schema.String }),

@@ -20,7 +20,6 @@ import { Button } from "@executor-js/ui/components/button";
 import { ConnectionLinkFailure, ProviderIcon } from "../components/common.tsx";
 import { AccountForm } from "@executor-js/ui/dashboard/account-form";
 import { LinkOAuthFields } from "./oauth-fields.tsx";
-import { useOnePassword } from "./one-password.tsx";
 import { useSettled, leaveDocument } from "@executor-js/ui/hooks/settle";
 import { parseUrl } from "@executor-js/utils/url";
 
@@ -78,7 +77,6 @@ function ConnectionForm({
   readonly connection: AccountConnection;
   readonly failure?: ReactNode;
 }) {
-  const store = useOnePassword();
   const [state, setState] = useState(connection.state);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<Cause.Cause<DashboardError>>();
@@ -136,7 +134,6 @@ function ConnectionForm({
         provider={connection.provider}
         newFormat={connection.target.format === "new"}
         {...(connection.reconnectAccount ? { account: connection.reconnectAccount } : {})}
-        store={store}
         Failure={ConnectionLinkFailure}
         submitLabel="Connect account"
         disabled={pending}

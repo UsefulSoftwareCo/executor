@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Using the generic CI flag would let a local shell reach the staged package and publish it to npm."
+}

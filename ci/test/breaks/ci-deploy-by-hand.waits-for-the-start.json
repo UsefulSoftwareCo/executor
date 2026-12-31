@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Comparing only the commit takes the answer from before a start by hand for the new version, and the deploy is called live too early."
+}

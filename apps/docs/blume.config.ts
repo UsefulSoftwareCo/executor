@@ -153,6 +153,10 @@ export default defineConfig({
   deployment: { output: "static", site: siteOrigin, base: "/docs" },
   redirects: [
     {
+      from: "/changelog/through-2-0-0-beta-61",
+      to: "/changelog/through-2-0-0-beta-77",
+    },
+    {
       from: "/concepts/apps-and-deployments",
       to: "/concepts/apps-and-versions",
     },

@@ -29,9 +29,13 @@ import type { BackgroundWork } from "../contracts/declarations.ts";
 import { query, transaction, type Query } from "./database.ts";
 import { checkFilters, maxFilterSteps, type FilterVerdict } from "./event-filters.ts";
 
+const canonicalAccounts = (accounts: readonly string[] | undefined) =>
+  [...new Set(accounts ?? [])].sort();
+
 const SubscriptionSecrets = Schema.Struct({
   secret: Schema.String,
   previous: Schema.optionalKey(Schema.Struct({ secret: Schema.String, until: Schema.Number })),
+  relayedAccounts: Schema.optionalKey(Schema.Array(Schema.String)),
 });
 const EventBody = Schema.Struct({
   data: Schema.Json,
@@ -331,11 +335,16 @@ export const makeEvents = (input: {
       const active =
         existing?.metadata.status === "active" && existing.metadata.expiresAt.getTime() > time;
       const rotated = current !== undefined && current.secret !== secret;
-      const secrets: typeof SubscriptionSecrets.Type = rotated
-        ? { secret, previous: { secret: current.secret, until: time + limits.secretOverlapMs } }
-        : current !== undefined && current.previous !== undefined && current.previous.until > time
-          ? { secret, previous: current.previous }
-          : { secret };
+      const relayedAccounts = canonicalAccounts(request.relayed?.accounts);
+      const secrets: typeof SubscriptionSecrets.Type = {
+        secret,
+        ...(rotated
+          ? { previous: { secret: current.secret, until: time + limits.secretOverlapMs } }
+          : current !== undefined && current.previous !== undefined && current.previous.until > time
+            ? { previous: current.previous }
+            : {}),
+        ...(relayedAccounts.length === 0 ? {} : { relayedAccounts }),
+      };
       const windowStart = new Date(time - limits.verificationReuseMs);
       const verifiedBefore =
         active && !rotated && existing.row.verifiedAt > windowStart
@@ -471,7 +480,11 @@ export const makeEvents = (input: {
 
   const RELAY_TOLERANCE_SECONDS = 5 * 60;
 
-  const relaySecretOf = (secret: string, id: EventSubscriptionId) =>
+  const relaySecretOf = (
+    secret: string,
+    id: EventSubscriptionId,
+    accounts: ReadonlyArray<string> = [],
+  ) =>
     Effect.gen(function* () {
       const imported = yield* Effect.promise(() =>
         crypto.subtle.importKey(
@@ -483,18 +496,20 @@ export const makeEvents = (input: {
         ),
       );
       const derived = yield* Effect.promise(() =>
-        crypto.subtle.sign("HMAC", imported, encoder.encode(`executor.event-relay:${id}`)),
+        crypto.subtle.sign(
+          "HMAC",
+          imported,
+          encoder.encode(["executor.event-relay", id, ...accounts].join(":")),
+        ),
       );
       return `whsec_${Base64.encode(new Uint8Array(derived))}`;
     });
 
-  const relaySecret: ExecutorEvents["relaySecret"] = ({ id }) =>
-    Effect.gen(function* () {
-      const found = yield* readSubscription(id);
-      if (found === null) return yield* new EventNotFound({ kind: "subscription" });
-      const secrets = yield* secretsOf(id, found.row.encrypted);
-      return Redacted.make(yield* relaySecretOf(secrets.secret, id));
-    });
+  const relaySecret: ExecutorEvents["relaySecret"] = ({ id, secret, accounts }) =>
+    Effect.map(
+      relaySecretOf(Redacted.value(secret), id, canonicalAccounts(accounts)),
+      Redacted.make,
+    );
 
   const RelayedVerification = Schema.fromJsonString(
     Schema.Struct({ type: Schema.Literal("verification"), challenge: Schema.String }),
@@ -544,7 +559,7 @@ export const makeEvents = (input: {
       let verified = false;
       for (const secret of accepted) {
         const expected = yield* sign(
-          yield* relaySecretOf(secret, id.value),
+          yield* relaySecretOf(secret, id.value, secrets.relayedAccounts),
           messageId,
           stamp,
           input.body,
@@ -564,7 +579,10 @@ export const makeEvents = (input: {
         occurrence.timestamp === undefined || Number.isNaN(Date.parse(occurrence.timestamp))
           ? time
           : Date.parse(occurrence.timestamp);
-      const subscriptionScopedEventId = `relay_${yield* digest(`${found.row.id}\n${occurrence.eventId}`)}`;
+      const relayedAccounts = secrets.relayedAccounts ?? [];
+      const subscriptionScopedEventId = `relay_${yield* digest(
+        [found.row.id, occurrence.eventId, ...relayedAccounts].join("\n"),
+      )}`;
       const fresh = StoredEventId.make(`evr_${crypto.randomUUID()}`);
       const encrypted = yield* credentials.encrypt(
         fresh,
@@ -595,7 +613,7 @@ export const makeEvents = (input: {
                 name,
                 eventId: subscriptionScopedEventId,
                 account: null,
-                accounts: [],
+                accounts: [...relayedAccounts],
                 occurredAt: new Date(occurredAt),
                 encrypted,
                 createdAt: new Date(time),

@@ -43,10 +43,8 @@ import {
   type Executor,
   shownApp,
   VersionId,
-  CredentialReferenceHost,
-  type CredentialReferences,
 } from "@executor-js/sdk/core";
-import { Effect, Layer, Result, Schema, Stream } from "effect";
+import { Effect, Layer, Result, Schema, Stream, Context } from "effect";
 import type { SqlClient } from "effect/sql";
 import { ApprovalResponse, approvalElicitation } from "apps/contracts";
 import { type AppUiPages, type UiFailed } from "apps/ui/contracts";
@@ -64,9 +62,6 @@ import { localOwner as owner, localOwners } from "./owners.ts";
 import type { HostEgress } from "@executor-js/utils/url-policy";
 import type { AuthStorageError } from "../contracts/auth.ts";
 import type { ServerConfig } from "../contracts/config.ts";
-import { browserOnly, DashboardAccessState, personOnly } from "./browser-only.ts";
-import { personPicked } from "./one-password-handlers.ts";
-import type { OnePassword } from "./one-password.ts";
 import {
   DashboardAccess,
   DashboardApi,
@@ -83,8 +78,28 @@ import {
   type AppAccountTarget,
 } from "../contracts/dashboard.ts";
 
+export const browserOnly = (config: ServerConfig, auth: LocalAuth) =>
+  Effect.gen(function* () {
+    const request = yield* localRequest(config.port, config.browserOrigin).pipe(
+      Effect.mapError(() => new DashboardForbidden()),
+    );
+    if (
+      request.headers.authorization !== undefined ||
+      (request.method === "POST" && request.headers.origin !== requestOrigin(config, request))
+    )
+      return yield* new DashboardForbidden();
+    const known = yield* DashboardAccessState;
+    const valid =
+      known === undefined
+        ? yield* auth.valid(request.cookies[sessionCookie(config)])
+        : known.session;
+    if (!valid) return yield* new DashboardUnauthorized();
+  });
 const dashboardRun = ToolApprovalIssuer.make("dashboard");
 const signInConcurrency = 6;
+const DashboardAccessState = Context.Reference<
+  { readonly bearer: boolean; readonly session: boolean } | undefined
+>("local/DashboardAccess", { defaultValue: () => undefined });
 export const dashboardAccess = (config: ServerConfig, auth: LocalAuth) =>
   Layer.succeed(DashboardAccess, (response) =>
     Effect.gen(function* () {
@@ -117,9 +132,7 @@ export const dashboard = (
     uiIcon,
     appsHost,
     toolCallLog,
-    onePassword,
   }: {
-    readonly onePassword: OnePassword;
     readonly catalogFeedUrl?: string | undefined;
     readonly managedApp?: AppId;
     readonly managedAccount?: AccountId;
@@ -211,8 +224,6 @@ export const dashboard = (
             }),
           );
     });
-  const onlyAPerson = (references: CredentialReferences) =>
-    personOnly(config, auth).pipe(Effect.andThen(personPicked(onePassword, references)));
   const connectWithFields = (
     params: { readonly app: AppId; readonly requirement: string },
     scope: AccountScope,
@@ -220,22 +231,17 @@ export const dashboard = (
       readonly method: typeof AuthMethodName.Type;
       readonly label?: string | undefined;
       readonly fields: typeof AccountFieldsInput.Type;
-      readonly references?: CredentialReferences | undefined;
     },
   ) =>
     Effect.gen(function* () {
-      const { method, label, fields, references, ...target } = payload;
-      if (references !== undefined) yield* onlyAPerson(references);
+      const { method, label, fields, ...target } = payload;
       const connection = yield* appConnection(params, scope, target);
-      const submission = {
+      return yield* executor.accountConnections.submit({
         connection: connection.id,
         method,
         ...(label === undefined ? {} : { label }),
         fields,
-      };
-      return yield* references === undefined
-        ? executor.accountConnections.submit(submission)
-        : executor[CredentialReferenceHost].submit({ ...submission, references });
+      });
     }).pipe(Effect.tap(() => wakeWebhookSources));
   const connectWithOAuth = (
     params: { readonly app: AppId; readonly requirement: string },
@@ -688,18 +694,8 @@ export const dashboard = (
           ),
         ),
       )
-      .handle("checkCredentials", ({ params, payload: { references, ...payload } }) =>
-        references === undefined
-          ? executor.apps.checkCredentials({ ...params, ...payload })
-          : onlyAPerson(references).pipe(
-              Effect.andThen(
-                executor[CredentialReferenceHost].checkCredentials({
-                  ...params,
-                  ...payload,
-                  references,
-                }),
-              ),
-            ),
+      .handle("checkCredentials", ({ params, payload }) =>
+        executor.apps.checkCredentials({ ...params, ...payload }),
       )
       .handle("updateAccount", ({ params, payload }) =>
         manage(params.account, executor.accounts.update({ ...params, ...payload })),

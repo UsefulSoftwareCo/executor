@@ -118,6 +118,11 @@ const outcomeOf = (exit: Exit.Exit<unknown, unknown>): Effect.Effect<Outcome> =>
   return Effect.die(Cause.squash(exit.cause));
 };
 
+const violationOf = (outcome: Exclude<Outcome, { readonly _tag: "Passed" }>) =>
+  outcome._tag === "Falsified"
+    ? outcome.message
+    : `answered as known defect ${outcome.defect}, which the test does not list`;
+
 const fail = (report: string): Effect.Effect<never> =>
   Effect.sync(() => expect.unreachable(report));
 
@@ -211,18 +216,18 @@ export const runProperty = <V, S>(
     const baseRuns = options.runs ?? 100;
     const runs = mode.mode === "explore" ? baseRuns * mode.scale : baseRuns;
     const replay = mode.mode === "replay" ? mode.tokens[target.id] : undefined;
-    let searching = true;
+    let failure: string | undefined;
     const result = yield* Arbitrary.checkEffect(
       arbitrary,
       (values) =>
-        evaluate(values, searching ? counting : quiet).pipe(
+        evaluate(values, failure === undefined ? counting : quiet).pipe(
           Effect.map((outcome) => {
             if (outcome._tag === "Passed") return true;
             if (outcome._tag === "Known" && ledger[outcome.defect] !== undefined) {
-              if (searching) counting.count(`known: ${outcome.defect}`);
+              if (failure === undefined) counting.count(`known: ${outcome.defect}`);
               return true;
             }
-            searching = false;
+            failure = violationOf(outcome);
             return false;
           }),
         ),
@@ -246,11 +251,9 @@ export const runProperty = <V, S>(
     if (result._tag === "Falsified") {
       const { steps, outcome } = yield* traced(result.shrunkInput);
       const violation =
-        outcome._tag === "Falsified"
-          ? outcome.message
-          : outcome._tag === "Known"
-            ? `answered as known defect ${outcome.defect}, which the test does not list`
-            : "passed when run again on its own";
+        outcome._tag === "Passed"
+          ? `${failure}\nIt passed when run again on its own.`
+          : violationOf(outcome);
       const file = writeFinding({
         test: target.id,
         file: target.file,

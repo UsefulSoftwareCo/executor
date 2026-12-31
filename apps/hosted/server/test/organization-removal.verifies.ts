@@ -48,5 +48,10 @@ export default {
         "removing an organization leaves its history alone while the database vacuums a large table, and carries on afterwards",
       invariant: "organization-removal-waits-for-large-vacuums",
     },
+    "no-record-of-its-data-steps-stays": {
+      title:
+        "a removed organization is no longer among the items the data steps recorded, not even when a step ends late, and every other organization still is",
+      invariant: "organization-removal-clears-data-step-records",
+    },
   },
 } as const satisfies TestFile;

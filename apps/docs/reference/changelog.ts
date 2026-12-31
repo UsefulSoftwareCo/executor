@@ -28,9 +28,9 @@ export function changelogPages(version: string, releases: readonly ReleaseNotes[
     return {
       route: index === 0 ? "/changelog" : `/changelog/through-${newest.replaceAll(".", "-")}`,
       title: index === 0 ? "Changelog" : `Changelog through ${newest}`,
-      description: `Executor release notes from ${newest} through ${oldest}.`,
+      description: `Executor release notes ${newest === oldest ? `for ${newest}` : `from ${newest} through ${oldest}`}.`,
       body: [
-        `This changelog covers Executor's CLI, desktop app and self-host image. Early entries include change notes from the release source. This page covers ${code(oldest)} through ${code(newest)}. The latest release covered by this reference is ${code(version)}.`,
+        `This changelog covers Executor's CLI, desktop app and self-host image. Early entries include change notes from the release source. This page covers ${oldest === newest ? code(newest) : `${code(oldest)} through ${code(newest)}`}. The latest release covered by this reference is ${code(version)}.`,
         ...part.map(({ body }) => body),
       ].join("\n\n"),
     };

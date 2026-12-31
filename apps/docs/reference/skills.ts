@@ -122,6 +122,7 @@ const skillGroups = [
     title: "Workflows, webhooks and events",
     files: ["app-authoring/workflows.md", "app-authoring/webhooks.md", "app-authoring/events.md"],
   },
+  { slug: "app-publishing", title: "App publishing", files: ["app-publishing/SKILL.md"] },
   {
     slug: "app-authoring/upgrades",
     title: "Historical app framework migrations",
@@ -248,7 +249,7 @@ export function skillPages(
     {
       route: root,
       title: "Built-in skills",
-      description: `The Executor, code mode and app-authoring skills in Executor ${version}.`,
+      description: `The Executor, code mode, app-authoring and app-publishing skills in Executor ${version}.`,
       body: [
         `This reference lists the built-in skills shipped with Executor ${code(version)}. Open a skill or topic below, or fetch the same guidance from Executor using the MCP [skills tool](/reference/mcp/skills).`,
         table(

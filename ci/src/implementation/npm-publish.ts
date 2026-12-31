@@ -11,6 +11,13 @@ export class NpmPublishFailed extends Schema.TaggedError<NpmPublishFailed>()("Np
   }
 }
 
+export const appsPublicationAllowed = (registry: string, env: NodeJS.ProcessEnv) =>
+  /^http:\/\/127\.0\.0\.1(?::\d+)?\/?$/u.test(registry) ||
+  (env.GITHUB_ACTIONS === "true" &&
+    env.GITHUB_JOB === "publish" &&
+    env.GITHUB_WORKFLOW_REF ===
+      "UsefulSoftwareCo/executor-next/.github/workflows/apps-publish.yml@refs/heads/main");
+
 export interface NpmPublication {
   readonly name: string;
   readonly version: string;

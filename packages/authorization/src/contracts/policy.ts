@@ -96,7 +96,11 @@ export const permittedTargets = (
   app: AppId,
 ): { readonly app: boolean; readonly accounts: ReadonlySet<AccountId> } | undefined => {
   if (selection.kind === "all") return undefined;
-  const entries = selection.apps.filter((item) => item.app === app && scopeGrantsAny(item.tools));
+  return entryTargets(
+    selection.apps.filter((item) => item.app === app && scopeGrantsAny(item.tools)),
+  );
+};
+const entryTargets = (entries: readonly AppPermission[]) => {
   if (entries.some((item) => item.targets === undefined)) return undefined;
   const targets = entries.flatMap((item) => item.targets ?? []);
   return {
@@ -181,6 +185,23 @@ export const discoverableTools = (
 export const requiresToolMetadata = (selection: ToolSelection, app: AppId) =>
   selection.kind === "tools" &&
   selection.apps.some((item) => item.app === app && item.tools.kind === "readOnly");
+const eventEntries = (apps: readonly AppPermission[], app: AppId, event: string | null) =>
+  apps.filter(
+    (item) =>
+      item.app === app &&
+      permissionTargets(item) &&
+      (event === null
+        ? eventsGrantAny(item.events)
+        : item.events === undefined ||
+          item.events.kind === "all" ||
+          item.events.names.includes(event)),
+  );
+export const eventTargets = (
+  selection: ToolSelection,
+  app: AppId,
+  event: string | null,
+): ReturnType<typeof permittedTargets> =>
+  selection.kind === "all" ? undefined : entryTargets(eventEntries(selection.apps, app, event));
 export const eventAccess = (
   policy: AuthorizationPolicy,
   app: AppId,
@@ -188,14 +209,7 @@ export const eventAccess = (
 ): { readonly permits: (accounts: readonly AccountId[]) => boolean } | undefined => {
   if (!permitsAction(policy, "run")) return undefined;
   if (policy.tools.kind === "all") return { permits: () => true };
-  const entries = policy.tools.apps.filter(
-    (item) =>
-      item.app === app &&
-      permissionTargets(item) &&
-      (item.events === undefined ||
-        item.events.kind === "all" ||
-        item.events.names.includes(event)),
-  );
+  const entries = eventEntries(policy.tools.apps, app, event);
   return entries.length === 0
     ? undefined
     : { permits: (accounts) => entries.some((item) => entryPermitsAccounts(item, accounts)) };

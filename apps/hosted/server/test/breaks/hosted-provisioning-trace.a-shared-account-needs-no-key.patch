@@ -1,0 +1,10 @@
+--- a/apps/hosted/server/src/implementation/organization-defaults.ts
++++ b/apps/hosted/server/src/implementation/organization-defaults.ts
+@@ -116,7 +116,6 @@ export const organizationDefaults = (
+                 Effect.mapError(() => new StorageError()),
+               );
+               if (Object.hasOwn(state.accounts, user.userId)) return;
+-              if (!(yield* runsInstalledVersion(sql, organization, app.id))) return;
+               yield* sql`select pg_advisory_xact_lock(hashtextextended(${`executor-defaults:${app.id}`}, 0))`.pipe(
+                 Effect.mapError(() => new StorageError()),
+               );

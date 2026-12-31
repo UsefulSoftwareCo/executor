@@ -12,7 +12,7 @@ import { BrowserApprovalView } from "@executor-js/mcp/browser";
 import { DashboardApi } from "../contracts/dashboard.ts";
 import type { ServerConfig } from "../contracts/config.ts";
 import type { LocalAuth } from "./auth.ts";
-import { browserOnly } from "./browser-only.ts";
+import { browserOnly } from "./dashboard.ts";
 import type { SqlClient } from "effect/sql";
 import { callerAccounts, localActor } from "./app-accounts.ts";
 

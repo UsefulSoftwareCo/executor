@@ -78,8 +78,9 @@ export interface Options<R = never> extends Parts.PartOptions<R> {
   /**
    * How long after that the stored copy is still listed when fetching it again fails, with a
    * warning in the app's log; a failed fetch is tried again after 30 seconds, then twice as long
-   * each time, up to an hour. Past it, a listing fetches the document inside its request, and
-   * its failure is the listing's. Default 1 day.
+   * each time, up to an hour, or at the first listing after a deploy. A fetch in the background
+   * is stopped after 20 seconds and counts as a failed one. Past `staleFor`, a listing fetches the
+   * document inside its request, and its failure is the listing's. Default 1 day.
    */
   readonly staleFor?: Duration.Input | undefined;
 }

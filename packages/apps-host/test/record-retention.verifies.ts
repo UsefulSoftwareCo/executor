@@ -13,6 +13,26 @@ export default {
         "when more traces are removed than markers are kept, by age or by the size limit, exactly the newest markers stay",
       invariant: "apps-host-newest-markers-stay",
     },
+    "a-long-clean-up-goes-in-steps": {
+      title:
+        "when an app's records are far over their size limit, each clean-up removes a bounded part, oldest first, says that more is left, and keeps what it removed across a restart until the records fit",
+      invariant: "apps-host-long-clean-up-in-steps",
+    },
+    "a-begun-batch-is-finished-first": {
+      title:
+        "a clean-up that stopped inside a run with thousands of steps goes on with that run after a restart, leaves its marker, and doesn't touch a call that ended meanwhile",
+      invariant: "apps-host-begun-batch-finished-first",
+    },
+    "a-changed-record-leaves-the-batch": {
+      title:
+        "a run that ended again and a call that changed after a clean-up chose them are kept by the next one",
+      invariant: "apps-host-changed-record-leaves-batch",
+    },
+    "a-busy-app-is-cleaned-up": {
+      title:
+        "an app whose records are over their size limit is cleaned up while one of its calls is still open",
+      invariant: "apps-host-busy-app-cleaned-up",
+    },
     "earlier-markers-count-after-a-restart": {
       title:
         "after a restart, clean-ups keep exactly the newest markers when the version before this one wrote and trimmed the older ones, and that version finds nothing more to trim",

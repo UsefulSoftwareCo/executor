@@ -46,6 +46,7 @@ import {
   installMethod,
   isOneShot,
   npmRegistry,
+  realEntry,
 } from "./update-notice.ts";
 
 export interface UpgradeHost {
@@ -299,6 +300,7 @@ const resumeService = (directory: string, paused: Paused, installed: Installed, 
   Effect.gen(function* () {
     if (paused.state !== "stopped") return yield* restartNotice(directory, version);
     const environment = { EXECUTOR_DATA_DIR: directory };
+    yield* Console.log(`Starting the background Executor on v${version}...`);
     const started = yield* runInstalled(
       installed,
       ["service", "start"],
@@ -543,6 +545,8 @@ const rollback = (options: UpgradeOptions, host: UpgradeHost) =>
     );
   });
 
+const releaseNames = { beta: "beta", next: "preview", latest: "stable" } as const;
+
 export const upgrade = (options: UpgradeOptions, host: UpgradeHost) =>
   Effect.gen(function* () {
     if (options.rollback) return yield* rollback(options, host);
@@ -598,7 +602,7 @@ export const upgrade = (options: UpgradeOptions, host: UpgradeHost) =>
       );
     if (target === undefined) {
       yield* Console.log(
-        `Executor v${current.value} is already the newest ${releaseChannel(current.value)} release.`,
+        `Executor v${current.value} is already the newest ${releaseNames[releaseChannel(current.value)]} release.`,
       );
       return;
     }
@@ -684,7 +688,7 @@ export const upgrade = (options: UpgradeOptions, host: UpgradeHost) =>
       return yield* failed(
         "unknown-install",
         [
-          `Executor could not tell which package manager installed it${host.entry === undefined ? "" : ` (${path.dirname(host.entry)})`}, so it did not install anything.`,
+          `Executor could not tell which package manager installed it${host.entry === undefined ? "" : ` (${path.dirname(yield* realEntry(host.entry))})`}, so it did not install anything.`,
           `Install v${target} with the one you used:`,
           ...(["npm", "pnpm", "bun", "yarn"] as const).map(
             (installer) => `  ${installCommand(installer, target)}`,

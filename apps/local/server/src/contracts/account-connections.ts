@@ -21,7 +21,6 @@ import {
   CredentialsError,
   AccountFieldsInput,
   AccountFieldsInvalid,
-  CredentialReferences,
   AuthMethodInvalid,
   OAuthClientSelection,
   OAuthClientNotFound,
@@ -35,7 +34,7 @@ import {
   AccountScope,
   AppId,
 } from "@executor-js/sdk";
-import { AuthForbidden, AuthStorageError, PairingUnauthorized } from "./auth.ts";
+import { AuthForbidden, PairingUnauthorized } from "./auth.ts";
 import { RequirementMismatch } from "./requirement-mismatch.ts";
 
 export const ConnectionGrant = Schema.Struct({
@@ -70,7 +69,6 @@ export const ConnectionSubmission = Schema.Struct({
   method: Schema.NonEmptyString,
   label: Schema.optional(Schema.NonEmptyString),
   fields: AccountFieldsInput,
-  references: Schema.optional(CredentialReferences),
 });
 export const ConnectionOAuthStart = Schema.Struct({
   ...ConnectionGrant.fields,
@@ -151,7 +149,6 @@ const accountConnectApi = HttpApi.make("account-connect").add(
         success: Account,
         error: [
           ...errors,
-          AuthStorageError,
           AccountConnectionRefused,
           AccountCheckRefused,
           AccountFieldsInvalid,

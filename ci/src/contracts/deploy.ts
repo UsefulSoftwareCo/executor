@@ -30,6 +30,7 @@ export type BundleSource = typeof BundleSource.Type;
 export const DeployedWorker = Schema.Struct({
   hash: Schema.String,
   release: GitObject,
+  start: Schema.optionalKey(Schema.String),
   script: Schema.optionalKey(Schema.String),
   version: Schema.optionalKey(Schema.String),
 });
@@ -38,6 +39,7 @@ export type DeployedWorker = typeof DeployedWorker.Type;
 export const ObservedWorker = Schema.Struct({
   release: Schema.String,
   version: Schema.String,
+  start: Schema.optionalKey(Schema.String),
 });
 
 export const ProbeResult = Schema.Struct({
@@ -59,6 +61,7 @@ export type AlchemyResult = typeof AlchemyResult.Type;
 export const ObservedObject = Schema.Struct({
   release: Schema.String,
   version: Schema.String,
+  start: Schema.optionalKey(Schema.String),
   servingAfterSeconds: Schema.Number,
 });
 
@@ -134,6 +137,10 @@ export class DeployRefused extends Schema.TaggedError<DeployRefused>()("DeployRe
   message: Schema.String,
 }) {}
 
+export class AncestryUnknown extends Schema.TaggedError<AncestryUnknown>()("AncestryUnknown", {
+  message: Schema.String,
+}) {}
+
 export class DeployFailed extends Schema.TaggedError<DeployFailed>()("DeployFailed", {
   phase: DeployPhase,
   message: Schema.String,
@@ -150,7 +157,11 @@ export class VersionsRefused extends Schema.TaggedError<VersionsRefused>()("Vers
 
 export class ServiceCallFailed extends Schema.TaggedError<ServiceCallFailed>()(
   "ServiceCallFailed",
-  { service: Schema.String, message: Schema.String },
+  {
+    service: Schema.String,
+    message: Schema.String,
+    askedToStayAway: Schema.optionalKey(Schema.Boolean),
+  },
 ) {}
 
 export const bundleArtifactName = (stage: string, tree: string) => `cloud-bundles-${stage}-${tree}`;

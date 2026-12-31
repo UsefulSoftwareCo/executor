@@ -1,0 +1,12 @@
+diff --git a/ci/src/implementation/rollback.ts b/ci/src/implementation/rollback.ts
+--- a/ci/src/implementation/rollback.ts
++++ b/ci/src/implementation/rollback.ts
+@@ -70,6 +70,8 @@ export const rollback = (request: RollbackRequest) =>
+       request.to === null
+         ? yield* previousServing(request.stage)
+         : yield* servingRecordFor(request.stage, request.to);
++    if (Option.isSome(target) && target.value.startedAt < current.value.startedAt)
++      return yield* new DeployRefused({ message: "A deploy never moves a stage backwards." });
+     if (Option.isNone(target))
+       return yield* new DeployRefused({
+         message: `${request.stage} has no earlier serving record${request.to === null ? "" : ` for ${request.to}`}.`,

@@ -713,18 +713,21 @@ hosted public.hosted_oauth_client_groups  constraint hosted_oauth_client_groups_
 hosted public.hosted_oauth_client_groups  constraint hosted_oauth_client_groups_pkey: PRIMARY KEY (client_id, group_id)
 hosted public.hosted_oauth_client_groups  index hosted_oauth_client_groups_pkey: CREATE UNIQUE INDEX hosted_oauth_client_groups_pkey ON public.hosted_oauth_client_groups USING btree (client_id, group_id)
 hosted public.hosted_oauth_client_groups  table
+hosted public.hosted_organization_removal  column erase_at: timestamp with time zone
 hosted public.hosted_organization_removal  column finished_at: timestamp with time zone
 hosted public.hosted_organization_removal  column instance_id: text not null
 hosted public.hosted_organization_removal  column logo: text
 hosted public.hosted_organization_removal  column organization_id: text not null
+hosted public.hosted_organization_removal  column removed_by: text
 hosted public.hosted_organization_removal  column started_at: timestamp with time zone not null default now()
 hosted public.hosted_organization_removal  column status: text not null default 'running'::text
 hosted public.hosted_organization_removal  constraint hosted_organization_removal_check: CHECK (((status = 'done'::text) = (finished_at IS NOT NULL)))
+hosted public.hosted_organization_removal  constraint hosted_organization_removal_held_check: CHECK (((status <> 'held'::text) OR (erase_at IS NOT NULL)))
 hosted public.hosted_organization_removal  constraint hosted_organization_removal_instance_id_not_null: NOT NULL instance_id
 hosted public.hosted_organization_removal  constraint hosted_organization_removal_organization_id_not_null: NOT NULL organization_id
 hosted public.hosted_organization_removal  constraint hosted_organization_removal_pkey: PRIMARY KEY (organization_id)
 hosted public.hosted_organization_removal  constraint hosted_organization_removal_started_at_not_null: NOT NULL started_at
-hosted public.hosted_organization_removal  constraint hosted_organization_removal_status_check: CHECK ((status = ANY (ARRAY['running'::text, 'done'::text])))
+hosted public.hosted_organization_removal  constraint hosted_organization_removal_status_check: CHECK ((status = ANY (ARRAY['held'::text, 'erasing'::text, 'running'::text, 'done'::text])))
 hosted public.hosted_organization_removal  constraint hosted_organization_removal_status_not_null: NOT NULL status
 hosted public.hosted_organization_removal  index hosted_organization_removal_pkey: CREATE UNIQUE INDEX hosted_organization_removal_pkey ON public.hosted_organization_removal USING btree (organization_id)
 hosted public.hosted_organization_removal  table

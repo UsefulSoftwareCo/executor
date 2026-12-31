@@ -4,6 +4,7 @@ import { AppGitOrigins, AppManagementHost } from "@executor-js/app-management";
 import {
   expireIdleAgentGrants,
   runStartupDataSteps,
+  runStepsAtStartup,
   startupAppsHostContractRebuild,
   startupDataStepMode,
 } from "@executor-js/app-management/data-steps";
@@ -56,6 +57,7 @@ import {
   eraseRemovedApps,
   keepToolCallLog,
   suppliedByExecutor,
+  changedExecutorAppLinksStep,
   ToolCallLogSteps,
   toolCallSteps,
 } from "@executor-js/hosted-server";
@@ -239,7 +241,16 @@ export const selfHostExecutorServices = <E, R, E1 = never, R1 = never, E2 = neve
         ),
       );
       const initialize = yield* organizationDefaults(executor, origin, api.document, false);
-      yield* followResourceOrigin(executor, origin, api.document, yield* startupDataStepMode);
+      const addressChecked = yield* followResourceOrigin(
+        executor,
+        origin,
+        api.document,
+        yield* startupDataStepMode,
+      );
+      yield* runStepsAtStartup(
+        [changedExecutorAppLinksStep(executor, origin, addressChecked)],
+        "private_hosted",
+      );
       const scheduleAuthority = yield* makeScheduledAuthority(executor);
       const hosted = withDeploySetupWake(withExecutorAnalytics(executor));
       const groupDatabase = yield* SqlClient.SqlClient;

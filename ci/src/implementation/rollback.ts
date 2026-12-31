@@ -4,6 +4,10 @@ import { activateVersion, activeVersion } from "./cloudflare.ts";
 import { probe } from "./probe.ts";
 import { latestServing, previousServing, servingRecordFor, writeRecord } from "./records.ts";
 import { isoNow, makePhases, runUrl } from "./run.ts";
+import { deployments } from "./worker-plan.ts";
+
+export const nextSteps = (from: string) =>
+  `Revert ${from} on the deploy branch next: the next deploy ships whatever the branch holds. If ${from} itself is fine and only a setting was wrong, correct the setting and start the deploy workflow by hand instead: a run that a push started may leave Workers on the older version, because alchemy's state still describes ${from}.`;
 
 export const rollbackTo = (target: DeployRecord, from: string) =>
   Effect.gen(function* () {
@@ -27,13 +31,10 @@ export const rollbackTo = (target: DeployRecord, from: string) =>
       ).pipe(Effect.map((moved) => moved.flat())),
     );
     const served = yield* phases.timed("probe")(
-      probe(
-        target.stage,
-        Object.fromEntries(
-          Object.entries(target.workers).map(([id, worker]) => [id, worker.release]),
-        ),
-        { timeoutSeconds: 120, since: startedAtMillis },
-      ),
+      probe(target.stage, deployments(target.workers), {
+        timeoutSeconds: 120,
+        since: startedAtMillis,
+      }),
     );
     const record: DeployRecord = {
       ...target,
@@ -54,7 +55,7 @@ export const rollbackTo = (target: DeployRecord, from: string) =>
     yield* phases.timed("record")(writeRecord(record));
     yield* Console.log(
       `Rolled ${target.stage} back from ${from} to ${target.commit}: ${moves.length} Workers re-activated (${moves.join(", ") || "none"}), serving after ${served.result.servingAfterSeconds}s. ` +
-        `Revert ${from} on the deploy branch next: alchemy's state still describes ${from}, and the next deploy from the branch ships whatever it holds.`,
+        nextSteps(from),
     );
     return { record: { ...record, phases: yield* phases.all }, moved: moves };
   });

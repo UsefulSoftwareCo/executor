@@ -56,7 +56,7 @@ import {
   declaredEventTypes,
 } from "@executor-js/apps-host";
 import { withRequestLookups } from "@executor-js/apps-host/portable";
-import { localAppsHostCalls } from "./apps-host.ts";
+import { localAppsHostCalls, localOperator } from "./apps-host.ts";
 import { SqlClient } from "effect/sql";
 import { Context, Effect, Schema } from "effect";
 import { HttpServerResponse } from "effect/http";
@@ -76,7 +76,7 @@ const grantedBackend = (sql: SqlClient.SqlClient, executor: Executor, principal:
             ? { owner: localOwner, app: null, event: null }
             : { app: target.app, event: target.event },
         key: { ...key, principal },
-        subject: principal,
+        subject: localOperator.user.id,
       }),
     unsubscribeEvent: ({ key }) => executor.events.unsubscribe({ ...key, principal }),
     eventDefinitions: () =>

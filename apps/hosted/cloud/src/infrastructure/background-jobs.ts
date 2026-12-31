@@ -1,7 +1,6 @@
 import { recordRoute, traceHeaders } from "@executor-js/telemetry";
 import { Random, RuntimeContext } from "alchemy";
 import * as Cloudflare from "alchemy/Cloudflare";
-import type { Fetcher } from "@cloudflare/workers-types";
 import { Cause, Deferred, Effect, Exit, Option, Redacted, Schema } from "effect";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { withSourceRoom, isolateListingRoom } from "@executor-js/sdk/core";
@@ -11,6 +10,7 @@ import { timingSafeEqual } from "node:crypto";
 import { ApiWorkerId, cronsOf } from "../contracts/job-crons.ts";
 import { dispatchBackground } from "../implementation/background-dispatch.ts";
 import { JobOutcome, jobFailedWith, type JobError } from "../contracts/job-outcome.ts";
+import { NativeFetcher } from "../implementation/native-fetcher.ts";
 import { previewActivity } from "./preview-activity.ts";
 import { previewLifetime } from "./test-stage-expiry.ts";
 
@@ -19,6 +19,7 @@ export const BackgroundJob = Schema.Literals([
   "organization-removal-restart",
   "provisioning",
   "data-steps",
+  "catalog-updates",
   "repository-recovery",
   "schedule-wake",
   "site-assets",
@@ -95,14 +96,6 @@ const recordUnreported = (cause: Cause.Cause<unknown>) =>
     ),
     Effect.ignore,
   );
-
-export const NativeFetcher = Schema.declare(
-  (value): value is Pick<Fetcher, "fetch"> =>
-    typeof value === "object" &&
-    value !== null &&
-    "fetch" in value &&
-    typeof value.fetch === "function",
-);
 
 export const scheduleJobCrons = (dispatch: (job: BackgroundJob) => Effect.Effect<void>) =>
   Effect.gen(function* () {

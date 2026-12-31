@@ -1,4 +1,0 @@
-{
-  "fails": "assertion",
-  "why": "If an answer counted for the app instead of the exact command, a deploy could swap the command after the yes."
-}

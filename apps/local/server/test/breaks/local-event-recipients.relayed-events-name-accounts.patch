@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/events.ts b/packages/sdk/src/implementation/events.ts
+--- a/packages/sdk/src/implementation/events.ts
++++ b/packages/sdk/src/implementation/events.ts
+@@ -607,7 +607,7 @@ export const makeEvents = (input: {
+                 name,
+                 eventId: subscriptionScopedEventId,
+                 account: null,
+-                accounts: [...relayedAccounts],
++                accounts: [],
+                 occurredAt: new Date(occurredAt),
+                 encrypted,
+                 createdAt: new Date(time),

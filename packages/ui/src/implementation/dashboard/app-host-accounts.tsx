@@ -176,7 +176,9 @@ export interface AppHostAccountActions {
 const checkLabel = (check: NonNullable<AppHostAccountLinkView["check"]>) =>
   check.status === "ok"
     ? "Linked, checked"
-    : `${check.kind === "unverified" ? "Could not check" : "Check failed"}${check.message === null ? "" : `: ${check.message}`}`;
+    : check.kind === "one_password" && check.message !== null
+      ? check.message
+      : `${check.kind === "unverified" ? "Could not check" : "Check failed"}${check.message === null ? "" : `: ${check.message}`}`;
 
 const recheckSettlesMs = 11_000;
 

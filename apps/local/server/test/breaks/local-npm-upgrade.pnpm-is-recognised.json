@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The launcher hands on the place in pnpm's store instead of the global folder it was started from, so a global install of pnpm 11 isn't recognised."
+}

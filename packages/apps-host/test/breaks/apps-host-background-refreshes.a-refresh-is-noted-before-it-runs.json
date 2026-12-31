@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With a note that is over at once, the listing after a refresh that was stopped starts the next one."
+}

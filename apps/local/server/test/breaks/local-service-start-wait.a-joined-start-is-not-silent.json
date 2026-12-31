@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The command waits in silence for a server that keeps answering that it is still starting."
+}

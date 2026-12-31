@@ -12,7 +12,7 @@ import {
   AccountSelectionInvalid,
   AppId,
   AppNotFound,
-  OAuthRefusedRenewal,
+  AccountReconnectReason,
   ProviderNotFound,
   StorageError,
 } from "@executor-js/sdk/core";
@@ -72,7 +72,7 @@ export const LinkedAccountSignIn = Schema.Union([
   Schema.Struct({ state: Schema.Literal("saved"), reconnectAt: Schema.NullOr(Schema.Date) }),
   Schema.Struct({
     state: Schema.Literal("reconnect"),
-    reason: Schema.optionalKey(OAuthRefusedRenewal),
+    reason: Schema.optionalKey(AccountReconnectReason),
   }),
   Schema.Struct({ state: Schema.Literal("unavailable") }),
 ]);

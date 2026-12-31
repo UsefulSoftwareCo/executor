@@ -14,7 +14,7 @@ import { hideSignIns } from "../../ci/src/implementation/hidden.ts";
 import { githubResetsAt, runCommand } from "../../ci/src/implementation/forge.ts";
 import { currentDestination } from "../../ci/src/implementation/destination.ts";
 import { shipsInImage, shipsLocally } from "../../ci/src/implementation/shipped.ts";
-import { channelOf } from "../../ci/src/contracts/release-channels.ts";
+import { channelOf, isPreview, releaseChannels } from "../../ci/src/contracts/release-channels.ts";
 import { compareReleaseVersions, release, ReleaseVersion } from "./config.ts";
 import {
   cloudNoteDays,
@@ -30,6 +30,7 @@ import { notDeployInputs } from "../../apps/hosted/cloud/src/infrastructure/depl
 import { type NotesHistory, notesHistoryProblem } from "./notes-history.ts";
 import { cloudLead } from "./cloud-lead.ts";
 import { noteAudience, noteHash } from "./note-audiences.ts";
+import { correctedNote } from "../../ci/src/contracts/release-note-corrections.ts";
 import { earlierNoteKind } from "./note-kinds.ts";
 
 class ReleaseNotesFailed extends Schema.TaggedError<ReleaseNotesFailed>()("ReleaseNotesFailed", {
@@ -113,7 +114,7 @@ const earlierReleases = (
           tag?.startsWith(prefix) === true ? tag.slice(prefix.length) : undefined,
         );
         return Option.isSome(parsed) &&
-          channelOf(parsed.value) === channelOf(version) &&
+          isPreview(parsed.value) === isPreview(version) &&
           compareReleaseVersions(parsed.value, version) < 0
           ? [parsed.value]
           : [];
@@ -551,7 +552,11 @@ NodeRuntime.runMain(
         let length = 0;
         for (const commit of commits) {
           if (automatedTitle.test(commit.title)) continue;
-          const { notes, ignored, refused, hiddenBy } = notesOf(commit.message);
+          const { notes: written, ignored, refused, hiddenBy } = notesOf(commit.message);
+          const notes = written.map((note) => ({
+            ...note,
+            text: correctedNote(commit.title, note.text),
+          }));
           if (hiddenBy !== undefined)
             yield* warn(
               commit.sha,
@@ -752,7 +757,7 @@ NodeRuntime.runMain(
     const publicRepo =
       process.env.PUBLIC_REPO || `https://github.com/${destination.releaseRepository}.git`;
     const prefix = destination.releaseTag("");
-    const stable = channelOf(version) === "latest";
+    const stable = !isPreview(version);
     const history = Number(options.history ?? "1");
     if (!Number.isInteger(history) || history < 1 || history > maxHistory)
       return yield* new ReleaseNotesFailed({
@@ -766,7 +771,20 @@ NodeRuntime.runMain(
       .split(/^## /mu)[0]!
       .replace(/^# .*\n/u, "")
       .trim();
-    const install = stable ? intro.replaceAll("executor@beta", "executor") : intro;
+    const { npm } = releaseChannels[channelOf(version)];
+    const exact = channelOf(version) === "next";
+    const install = intro
+      .replaceAll("executor@beta", stable ? "executor" : `executor@${npm}`)
+      .replaceAll(
+        "install.sh | sh`",
+        exact ? `install.sh | sh -s -- ${version}\`` : "install.sh | sh`",
+      )
+      .replaceAll(
+        "`irm https://executor.sh/docs/install.ps1 | iex`",
+        exact
+          ? `\`$env:EXECUTOR_VERSION='${version}'; irm https://executor.sh/docs/install.ps1 | iex\``
+          : "`irm https://executor.sh/docs/install.ps1 | iex`",
+      );
     if (earlier === undefined && stable) {
       const first = [
         "## Changes",

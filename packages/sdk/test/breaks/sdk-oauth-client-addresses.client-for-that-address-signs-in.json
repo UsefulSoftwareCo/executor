@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A client entered for one address is saved for the whole service, so the service's own apps are offered it."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Taking every failure of Git for a no refuses good deploys whenever the checkout lacks a commit, which is the usual case when the branch has just moved on."
+}

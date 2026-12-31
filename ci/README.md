@@ -31,7 +31,8 @@ platform and the step's inputs, and reuses it when a later run has the same key
 any change runs them again; steps with narrower inputs are listed in
 `ci/src/implementation/gate/steps.ts`. The key covers a result, not the files a step left: a step that passed
 runs again when a step that needs it runs. Never re-run a failed gate to get a pass: the same inputs
-give the same result.
+give the same result. Only when every failed test ran into its time limit is nothing decided: that step
+runs again on a rerun, and the gate's log names it with both answers if it then passes.
 
 ## Adding a step to `bun run check`
 

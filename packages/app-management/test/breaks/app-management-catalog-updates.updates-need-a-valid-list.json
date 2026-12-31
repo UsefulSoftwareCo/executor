@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the comparison, whoever can write to the catalog's storage can put an older signed list back and choose which releases apps get."
+}

@@ -18,7 +18,6 @@ import type { ExecutorApi } from "./http.ts";
 import type { LegacyVersionEndpoints } from "./apps.ts";
 import { StorageHost, type Credentials } from "./storage.ts";
 import { PrefetchHost } from "./tools.ts";
-import { CredentialReferenceHost } from "./credential-references.ts";
 import { AppListHost } from "./apps.ts";
 import type { ExecutorDatabase } from "../implementation/storage.ts";
 import type { AppRuntime } from "../implementation/runtime.ts";
@@ -352,11 +351,6 @@ export interface ExecutorInputs {
   readonly blobs: BlobStorage;
   readonly runtime: AppRuntime;
   readonly oauth?: OAuthOptions;
-  /**
-   * Stores outside Executor that account fields may point to, by name. Without one, an account
-   * with a pointer to it fails with `CredentialsError`; its pointer is never used as a value.
-   */
-  readonly credentialSources?: import("./credential-references.ts").CredentialSources;
   /** Defaults to reading the hosted Executor registry. */
   readonly registry?: RegistryOptions;
   /** Optional product-owned metadata lifecycle. Failures roll back the resource write. */
@@ -607,6 +601,9 @@ export type Executor = Omit<
      * its own. A build the host's compiler or runner did not answer is `BuildUnanswered`, as for
      * `build`. `accept` sees what the built version declares before anything is migrated, recorded
      * or activated; its failure fails the deploy with that error and the app keeps its version.
+     * `beforeWrite` sees the app under that lock both times, and its failure does the same.
+     * `version` is the ID the new version gets, for a host that writes it down beforehand to tell
+     * its own version from one somebody else deployed.
      */
     readonly deployReplacing: <E = never>(
       input: {
@@ -614,8 +611,10 @@ export type Executor = Omit<
         readonly app: AppId;
         readonly files: SourceFiles;
         readonly expectedVersion: VersionId;
+        readonly version?: VersionId;
       },
       accept?: (requirements: AppRequirements) => Effect.Effect<void, E>,
+      beforeWrite?: (app: Pick<App, "id" | "copiedFrom">) => Effect.Effect<void, E>,
     ) => Effect.Effect<
       Effect.Success<ReturnType<FlatExecutor["apps"]["deploy"]>>,
       | Effect.Error<ReturnType<FlatExecutor["apps"]["deploy"]>>
@@ -708,7 +707,6 @@ export type Executor = Omit<
   readonly [RepositoryHost]: RepositoryHost;
   readonly [StorageHost]: StorageHost;
   readonly [PrefetchHost]: PrefetchHost;
-  readonly [CredentialReferenceHost]: CredentialReferenceHost;
   readonly [AppListHost]: AppListHost;
   /** Host-only: data step 14's backfill of listings published without their app's icon. */
   readonly [PublicListingIconsHost]: import("./registry.ts").PublicListingIcons;
@@ -737,7 +735,6 @@ export type PromiseExecutor = Promisify<
     | typeof RepositoryHost
     | typeof StorageHost
     | typeof PrefetchHost
-    | typeof CredentialReferenceHost
     | typeof AppListHost
     | typeof PublicListingIconsHost
     | "scheduler"

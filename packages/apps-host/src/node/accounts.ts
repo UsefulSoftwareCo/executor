@@ -16,7 +16,7 @@ import {
   AccountCheckRefused,
   type AccountCheckWarning,
   AccountConnectionRefused,
-  CredentialsError,
+  OAuthReconnectRequired,
   StorageError,
   identifyProvider,
   type AccountId,
@@ -549,11 +549,13 @@ export const makeBroker = (options: {
     Effect.map(options.accountsUrl(app), (url) =>
       failure("NotLinked", `${ref.name} is not linked for ${ownerText(ref)}. ${url}`, url),
     );
-  const reconnect = (app: string, ref: AccountRef) =>
+  const reconnect = (app: string, ref: AccountRef, cause?: unknown) =>
     Effect.map(options.accountsUrl(app), (url) =>
       failure(
         "NeedsReconnection",
-        `${ref.name} for ${ownerText(ref)} was refused by the service. ${url}`,
+        Schema.is(OAuthReconnectRequired)(cause) && cause.refused === "one_password"
+          ? `${cause.description} ${cause.recovery.action} ${url}`
+          : `${ref.name} for ${ownerText(ref)} was refused by the service. ${url}`,
         url,
       ),
     );
@@ -621,13 +623,11 @@ export const makeBroker = (options: {
     error._tag === "AccountNotLinkedToApp"
       ? notLinked(app, ref)
       : error._tag === "OAuthReconnectRequired"
-        ? reconnect(app, ref)
+        ? reconnect(app, ref, error)
         : Effect.succeed(
             failure(
               "Unavailable",
-              Schema.is(CredentialsError)(error) && error.unavailable !== undefined
-                ? `${error.description} ${error.recovery.action}`
-                : `Executor could not read ${ref.name}'s credential (${error._tag})`,
+              `Executor could not read ${ref.name}'s credential (${error._tag})`,
             ),
           );
 
@@ -828,7 +828,6 @@ export const makeBroker = (options: {
           },
         } satisfies { ok: false; error: ContractError };
       if (outcome.outcome === "newer") return ok({ renewed: true });
-      if (outcome.outcome === "unchanged") return ok({ renewed: false });
       if (outcome.outcome === "unrenewable") {
         yield* markRejected(app, prepared.account, "The service refused the account's credential.");
         return ok({ renewed: false });

@@ -19,6 +19,7 @@ import { cloudAppUiBase } from "./contracts/app-ui.ts";
 import { cloudAppDomains } from "./infrastructure/app-domains.ts";
 import { AppRepositoryRecovery, EVENT_RELAY_PATH, WorkflowHost } from "@executor-js/sdk/core";
 import { AppWorkflows } from "./infrastructure/workflows.ts";
+import { cloudCatalogUpdates } from "./infrastructure/catalog-updates.ts";
 import { cloudDataSteps } from "./infrastructure/data-steps.ts";
 import { expireIdleAgentGrants } from "@executor-js/app-management/data-steps";
 import { GroupDatabase } from "@executor-js/hosted-server/groups";
@@ -100,6 +101,11 @@ import {
   type BackgroundJob,
 } from "./infrastructure/background-jobs.ts";
 import { cloudLateDeliveries } from "./infrastructure/late-deliveries.ts";
+import {
+  cloudWebhookOverflow,
+  webhookOverflowBinding,
+} from "./infrastructure/webhook-overflow-binding.ts";
+import { savedDeliveriesPath } from "./contracts/webhook-overflow.ts";
 import { handledJob, jobCompleted, jobFailed } from "./contracts/job-outcome.ts";
 import { cloudEgress } from "./infrastructure/executor.ts";
 import { servedRequest } from "./infrastructure/served-request.ts";
@@ -301,6 +307,12 @@ export const apiRuntime = Effect.suspend(() =>
       Effect.scoped,
       handledJob(Effect.logWarning("Data steps unavailable")),
     );
+    const catalogUpdates = (yield* cloudCatalogUpdates).pipe(
+      Effect.provide(executor),
+      reportErrors,
+      Effect.scoped,
+      handledJob(Effect.logError("Catalog updates unavailable")),
+    );
     const repositoryRecovery = Effect.flatten(AppRepositoryRecovery).pipe(
       Effect.provide(executor),
       reportErrors,
@@ -392,6 +404,7 @@ export const apiRuntime = Effect.suspend(() =>
       "organization-removal-restart": organizationRemovalRestarts,
       provisioning: dispatch,
       "data-steps": dataSteps,
+      "catalog-updates": catalogUpdates,
       "repository-recovery": withOverdueAccountEvents(repositoryRecovery, executor),
       "schedule-wake": schedules.wake.pipe(Effect.as(jobCompleted)),
       "site-assets": siteAssetRetention,
@@ -562,11 +575,19 @@ export const apiRuntime = Effect.suspend(() =>
       ),
     ).pipe(HttpRouter.provideRequest(auth.apiIdentity));
     const withLateDeliveries = yield* cloudLateDeliveries;
+    const overflow = yield* cloudWebhookOverflow;
     const appWebhookRoutes = Layer.mergeAll(
       HttpRouter.add(
         "*",
         "/api/webhooks/:appId/:subscriptionId",
-        withLateDeliveries(hostedWebhookCallback),
+        overflow.saving === undefined
+          ? withLateDeliveries(hostedWebhookCallback)
+          : overflow.saving(hostedWebhookCallback, withLateDeliveries(hostedWebhookCallback)),
+      ),
+      HttpRouter.add(
+        "POST",
+        `${savedDeliveriesPath}/:appId/:subscriptionId`,
+        overflow.replayed(hostedWebhookCallback),
       ),
       HttpRouter.add(
         "POST",
@@ -884,6 +905,7 @@ export default Api.make(
         ...(yield* billingBindings),
         ...(yield* coloBindings),
         ...(yield* doLocationHintBinding),
+        ...(yield* webhookOverflowBinding),
         ...(yield* authRateLimitSwitchBindings),
         ...(origin === undefined ? {} : yield* clientMetadataBinding.pipe(Effect.orDie)),
         ...(origin === undefined ? {} : yield* appCatalogBinding),

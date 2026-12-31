@@ -43,6 +43,14 @@ export const feature: Feature = {
         "executor --version prints the same version as before, and the same background Executor still runs.",
     },
     {
+      id: "installer-recognised",
+      outcome: "works",
+      observed:
+        "Without --method, executor upgrade uses the package manager that installed it. When it can't tell, it installs nothing and prints the command for each one.",
+      proof:
+        "The output names the package manager's own command, and executor --version prints the new version.",
+    },
+    {
       id: "rollback-standalone",
       outcome: "works",
       observed:

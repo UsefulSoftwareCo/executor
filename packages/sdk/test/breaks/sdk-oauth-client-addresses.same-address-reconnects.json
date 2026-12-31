@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An account is asked for a client on its next reconnect once the service starts or stops publishing the address, although the address it uses is the same."
+}

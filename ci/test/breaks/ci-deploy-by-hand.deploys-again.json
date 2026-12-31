@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Leaving a commit that is already live as it is, also when somebody started the deploy by hand, ends green without deploying, and a changed setting never reaches the Workers."
+}

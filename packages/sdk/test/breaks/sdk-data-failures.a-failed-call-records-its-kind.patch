@@ -1,0 +1,11 @@
+--- a/packages/sdk/src/implementation/app-runner.ts
++++ b/packages/sdk/src/implementation/app-runner.ts
+@@ -283,7 +283,7 @@ const SupervisorFailure = Schema.Struct({
+   kind: Schema.optionalKey(Schema.Unknown),
+ });
+ const describeSupervisorFailure = ({ kind, ...failure }: typeof SupervisorFailure.Type) => {
+-  if (kind === undefined) return { "executor.runtime.cause": JSON.stringify(failure) };
++  if (kind !== null) return { "executor.runtime.cause": JSON.stringify(failure) };
+   const known = Schema.is(DataFailure)(kind) ? kind : "unrecognized";
+   return {
+     "executor.runtime.data_failure": known,

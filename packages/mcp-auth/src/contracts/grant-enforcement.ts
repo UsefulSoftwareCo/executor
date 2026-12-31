@@ -5,6 +5,7 @@ import {
   permitsApp,
   permittedTargets,
   eventAccess,
+  eventTargets,
 } from "@executor-js/authorization";
 import { AccountId, AppId, ToolName, type LinkedAccounts } from "@executor-js/sdk/core";
 import { UserFacingError, type ErrorPresentation } from "@executor-js/utils/user-facing-error";
@@ -54,15 +55,20 @@ export const policyPins = (
   authority: AuthorizationPolicy,
   by: string,
   app: AppId,
+  forEvent?: { readonly event: string | null },
 ): { readonly by: string; readonly accounts: ReadonlyArray<string> } | undefined => {
-  const targets = permittedTargets(authority.tools, app);
+  const targets =
+    forEvent === undefined
+      ? permittedTargets(authority.tools, app)
+      : eventTargets(authority.tools, app, forEvent.event);
   const accounts = targets === undefined ? [] : [...targets.accounts];
   return accounts.length === 0 ? undefined : { by, accounts };
 };
 export const grantPins = (
   grant: { readonly id: string; readonly policy: GrantPolicy },
   app: AppId,
-) => policyPins(grantAuthorization(grant.policy), grant.id, app);
+  forEvent?: { readonly event: string | null },
+) => policyPins(grantAuthorization(grant.policy), grant.id, app, forEvent);
 export const targetsAccount = (authority: AuthorizationPolicy, app: AppId) => {
   const targets = permittedTargets(authority.tools, app);
   return (account: AccountId) => targets === undefined || targets.accounts.has(account);

@@ -15,6 +15,15 @@ export const code = (value: string) => {
 export const block = (language: string, value: string) =>
   `\`\`\`${language}\n${value.trimEnd()}\n\`\`\``;
 
+const literals =
+  /(?<code>(`+)[^`]*\2)|(?<literal>\[?\{(?:[^{}]|\{[^{}]*\})*\}\]?|(?<![\w-])--[a-z][\w-]*)|</gu;
+
+export const prose = (value: string) =>
+  value.replace(literals, (match: string, ...rest: unknown[]) => {
+    const { code: written, literal } = rest.at(-1) as Record<string, string | undefined>;
+    return written ?? (literal === undefined ? "\\<" : code(literal));
+  });
+
 export const table = (columns: readonly string[], rows: readonly (readonly string[])[]) =>
   [columns, columns.map(() => "---"), ...rows]
     .map(

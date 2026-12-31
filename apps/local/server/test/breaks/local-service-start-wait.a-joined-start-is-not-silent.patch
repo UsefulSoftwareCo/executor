@@ -1,0 +1,16 @@
+diff --git a/apps/local/server/src/implementation/service-client.ts b/apps/local/server/src/implementation/service-client.ts
+--- a/apps/local/server/src/implementation/service-client.ts
++++ b/apps/local/server/src/implementation/service-client.ts
+@@ -519,12 +519,6 @@
+           pool.evict(registration.value.pid);
+           return Option.none<RunningService>();
+         }
+-        if (
+-          answer.state === "starting" &&
+-          answer.waiting === undefined &&
+-          now - began >= timing.silence
+-        )
+-          yield* joined;
+         const reason = answer.state === "starting" ? answer.waiting : undefined;
+         if (reason !== undefined && reason !== waiting) {
+           waiting = reason;

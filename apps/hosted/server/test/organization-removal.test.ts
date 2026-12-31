@@ -163,4 +163,14 @@ tests(declarations, {
       }),
     { runs: 1 },
   ),
+  "no-record-of-its-data-steps-stays": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const removal = yield* removalOfLongHistory(400);
+        expect(removal).toMatchObject({ finished: "Success" });
+        expect(removal.stepRecords).toEqual({ "organization:org_elsewhere": 4 });
+      }),
+    { runs: 1 },
+  ),
 });

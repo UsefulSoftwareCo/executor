@@ -9,6 +9,7 @@ import {
   type Executor,
 } from "@executor-js/sdk/core";
 import type { CallerIdentity } from "../../../apps-next/src/contract.ts";
+import type { CallPins } from "../contracts/host-api.ts";
 import type { ControlPlane } from "./control-plane.ts";
 import { declaredEventTypesByApp } from "./events-sink.ts";
 
@@ -65,12 +66,21 @@ export const relayedEvents = (input: {
   readonly plane: ControlPlane;
   readonly backend: Backend;
   readonly caller: Effect.Effect<CallerIdentity, Error>;
+  readonly accounts: (
+    app: string,
+    event: string | null,
+  ) => Effect.Effect<CallPins | undefined, Error>;
   readonly relayUrl: (subscription: string) => string;
 }): Pick<Backend, "subscribeEvent" | "unsubscribeEvent"> & {
   readonly eventDefinitions: () => Effect.Effect<ReadonlyArray<AppEventType>, Error>;
 } => {
-  const { executor, plane, backend, caller, relayUrl } = input;
-  const rpc = (app: string, method: string, params: Readonly<Record<string, unknown>>) =>
+  const { executor, plane, backend, caller, accounts, relayUrl } = input;
+  const rpc = (
+    app: string,
+    method: string,
+    params: Readonly<Record<string, unknown>>,
+    pins: CallPins | undefined,
+  ) =>
     Effect.gen(function* () {
       const deployment = yield* plane.active(app);
       if (deployment === undefined || deployment.mcp_path === null) return undefined;
@@ -100,7 +110,12 @@ export const relayedEvents = (input: {
           }),
         }),
         yield* caller,
-        { via: "internal", from: "gateway", build: deployment.build },
+        {
+          via: "internal",
+          from: "gateway",
+          build: deployment.build,
+          ...(pins === undefined ? {} : { pins }),
+        },
       );
       const text = yield* Effect.promise(() => response.text());
       const answer = Schema.decodeUnknownOption(Answer)(text);
@@ -110,9 +125,9 @@ export const relayedEvents = (input: {
         });
       return answer.value;
     });
-  const listedBy = (app: string) =>
+  const listedBy = (app: string, pins: CallPins | undefined) =>
     Effect.gen(function* () {
-      const answer = yield* rpc(app, "events/list", {});
+      const answer = yield* rpc(app, "events/list", {}, pins);
       const none = new Map<string, (typeof Listed.Type)["events"][number]>();
       if (answer === undefined || answer.error !== undefined) return none;
       const listed = Schema.decodeUnknownOption(Listed)(answer.result);
@@ -131,17 +146,17 @@ export const relayedEvents = (input: {
       executor.events.definitions({ app }),
       (definitions) => new Set<string>(definitions.map((definition) => definition.name)),
     );
-  const relayedEvent = (app: AppId, event: string) =>
+  const relayedEvent = (app: AppId, event: string, pins: CallPins | undefined) =>
     Effect.gen(function* () {
       if ((yield* declaredNames(app)).has(event)) return undefined;
-      return (yield* listedBy(app)).get(event);
+      return (yield* listedBy(app, pins)).get(event);
     });
   const relayedOf = (
     app: { readonly id: AppId; readonly slug: string },
     declared: ReadonlySet<string>,
   ) =>
     Effect.gen(function* () {
-      const listed = yield* listedBy(app.id);
+      const listed = yield* listedBy(app.id, yield* accounts(app.id, null));
       return [...listed.values()].flatMap((event): ReadonlyArray<AppEventType> =>
         declared.has(event.name)
           ? []
@@ -189,20 +204,30 @@ export const relayedEvents = (input: {
         const { target } = request;
         if (target.app === null || target.event === null)
           return yield* backend.subscribeEvent(request);
-        const relayed = yield* relayedEvent(target.app, target.event);
+        const pins = yield* accounts(target.app, target.event);
+        const relayed = yield* relayedEvent(target.app, target.event, pins);
         if (relayed === undefined) return yield* backend.subscribeEvent(request);
         const grant = yield* backend.subscribeEvent({
           ...request,
-          relayed: { filters: relayed.inputSchema },
+          relayed: { filters: relayed.inputSchema, accounts: pins?.accounts },
         });
-        const secret = yield* executor.events.relaySecret({ id: grant.id });
+        const secret = yield* executor.events.relaySecret({
+          id: grant.id,
+          secret: request.secret,
+          accounts: pins?.accounts,
+        });
         const now = yield* Clock.currentTimeMillis;
-        const answer = yield* rpc(target.app, "events/subscribe", {
-          name: target.event,
-          arguments: request.key.arguments,
-          delivery: { mode: "webhook", url: relayUrl(grant.id), secret: Redacted.value(secret) },
-          ttlMs: Math.max(1, grant.refreshBefore.getTime() - now),
-        }).pipe(Effect.tapError(() => stop(grant.id)));
+        const answer = yield* rpc(
+          target.app,
+          "events/subscribe",
+          {
+            name: target.event,
+            arguments: request.key.arguments,
+            delivery: { mode: "webhook", url: relayUrl(grant.id), secret: Redacted.value(secret) },
+            ttlMs: Math.max(1, grant.refreshBefore.getTime() - now),
+          },
+          pins,
+        ).pipe(Effect.tapError(() => stop(grant.id)));
         if (answer === undefined || answer.error !== undefined) {
           yield* stop(grant.id);
           return yield* Effect.fail(refusalOf(answer?.error));
@@ -222,11 +247,16 @@ export const relayedEvents = (input: {
         yield* backend.unsubscribeEvent(request);
         if (existing === null || existing.app === null || existing.event === null) return;
         if ((yield* declaredNames(existing.app)).has(existing.event)) return;
-        const answer = yield* rpc(existing.app, "events/unsubscribe", {
-          name: existing.event,
-          arguments: existing.arguments,
-          delivery: { mode: "webhook", url: relayUrl(existing.id) },
-        }).pipe(Effect.option);
+        const answer = yield* rpc(
+          existing.app,
+          "events/unsubscribe",
+          {
+            name: existing.event,
+            arguments: existing.arguments,
+            delivery: { mode: "webhook", url: relayUrl(existing.id) },
+          },
+          yield* accounts(existing.app, existing.event),
+        ).pipe(Effect.option);
         if (Option.isNone(answer) || answer.value?.error !== undefined)
           yield* Effect.logWarning(
             "The app did not unsubscribe a relayed event; its deliveries to Executor are refused",

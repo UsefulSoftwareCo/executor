@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Giving the start only to Workers whose code changed leaves the others on whatever version is live, and a changed setting or a rollback is never overtaken."
+}

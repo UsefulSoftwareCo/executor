@@ -1,0 +1,29 @@
+diff --git a/ci/src/implementation/deploy.ts b/ci/src/implementation/deploy.ts
+--- a/ci/src/implementation/deploy.ts
++++ b/ci/src/implementation/deploy.ts
+@@ -168,15 +168,7 @@
+     }
+     if (superseded) {
+       if (request.artifactRun)
+-        yield* fetchTip(tip).pipe(
+-          Effect.catch((error) =>
+-            Effect.fail(
+-              new DeployRefused({
+-                message: `${request.branch} moved past ${commit} to ${tip}, which could not be fetched (${error.message}). Nothing was deployed. GitHub may have cancelled the deploy of ${tip} in favour of this run, so run this one again, or start the workflow on ${request.branch}.`,
+-              }),
+-            ),
+-          ),
+-        );
++        yield* Effect.ignore(fetchTip(tip));
+       const passed = yield* record({ outcome: "superseded", supersededBy: tip });
+       if (!request.artifactRun) {
+         yield* Console.log(
+@@ -188,7 +180,7 @@
+       yield* Console.log(
+         `${request.branch} moved past ${commit}; deploying ${tip}, which contains it, in this run.`,
+       );
+-      yield* run("confirm", "git", ["checkout", "--quiet", "--detach", tip]);
++      yield* Effect.ignore(run("confirm", "git", ["checkout", "--quiet", "--detach", tip]));
+       return { takeover: tip } as const;
+     }
+ 

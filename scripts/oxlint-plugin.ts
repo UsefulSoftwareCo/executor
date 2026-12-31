@@ -183,6 +183,70 @@ const noSharedWaitInWorkerInitialization = defineRule({
   }),
 });
 
+const runnerOf = (part: ESTree.Node) => {
+  const curried = part.type === "CallExpression";
+  const runner = manualRunner(curried ? part.callee : part);
+  return runner?.endsWith("With") === curried ? runner : undefined;
+};
+
+const isFunction = (node: ESTree.Node) =>
+  node.type === "ArrowFunctionExpression" ||
+  node.type === "FunctionDeclaration" ||
+  node.type === "FunctionExpression";
+
+const isCalledAtOnce = (fn: ESTree.Node) =>
+  fn.parent?.type === "CallExpression" &&
+  fn.parent.callee === fn &&
+  !(fn.type === "FunctionExpression" && fn.generator);
+
+const isPipe = (callee: ESTree.Node) =>
+  callee.type === "MemberExpression"
+    ? !callee.computed && callee.property.type === "Identifier" && callee.property.name === "pipe"
+    : callee.type === "Identifier" && callee.name === "pipe";
+
+const madeWhileModuleLoads = (made: ESTree.Node, call: string) => {
+  let runs = call.endsWith("Unsafe");
+  let insideProgram = false;
+  let child = made;
+  for (let current = made.parent; current !== null; current = current.parent) {
+    if (current.type === "PropertyDefinition" && !current.static) return false;
+    if (isFunction(current) && !isCalledAtOnce(current)) {
+      if (current.parent === null || generatorOf(current.parent) !== current) return false;
+      runs = false;
+      insideProgram = true;
+    }
+    if (current.type === "CallExpression")
+      runs ||= [current.callee, ...current.arguments].some((part) => {
+        const runner = part === child ? undefined : runnerOf(part);
+        return runner !== undefined && (!insideProgram || runner.includes("runSync"));
+      });
+    child = current;
+  }
+  return runs;
+};
+
+const noSharedWaitInModuleState = defineRule({
+  meta: {
+    type: "problem",
+    docs: {
+      description: "Keep in-flight work that several requests can wait on out of module state.",
+    },
+    messages: {
+      sharedWait:
+        "{{call}} in module state is shared by every request the isolate serves. When the request that should finish it ends first, the platform drops its work and every later request waits for nothing. Create it per call, or keep only settled values.",
+    },
+  },
+  create: (context) => ({
+    CallExpression(node) {
+      for (const made of isPipe(node.callee) ? node.arguments : [node.callee]) {
+        const call = sharedWait(made);
+        if (call !== undefined && madeWhileModuleLoads(made, call))
+          context.report({ node: made, messageId: "sharedWait", data: { call } });
+      }
+    },
+  }),
+});
+
 const assertedTypeName = (type: ESTree.TSType) => {
   if (type.type !== "TSTypeReference") return undefined;
   const name = type.typeName;
@@ -1871,6 +1935,7 @@ export default definePlugin({
     "no-module-level-mutable-state": noModuleLevelMutableState,
     "no-manual-effect-runtime-in-tests": noManualEffectRuntimeInTests,
     "no-shared-wait-in-worker-initialization": noSharedWaitInWorkerInitialization,
+    "no-shared-wait-in-module-state": noSharedWaitInModuleState,
     "no-proof-forgery": noProofForgery,
     "account-middleware-through-helper": accountMiddlewareThroughHelper,
     "exportable-schema-pattern": exportableSchemaPattern,

@@ -85,7 +85,6 @@ export type Journey = {
   readonly agent?: AgentApprovalMode;
   readonly personIn?: PersonSurface;
   readonly catalog?: "stand-in";
-  readonly onePassword?: "stand-in";
   readonly npmRegistry?: "stand-in";
   readonly limits?: ExecuteLimits;
   readonly provider?: ProviderStandIn;

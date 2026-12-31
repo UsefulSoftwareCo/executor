@@ -255,7 +255,7 @@ export const selfHostMcpExtension =
               authorizeCall: (app, tool) => request.authorizeCall(AppId.make(app), tool),
               recordCall: request.recordCall,
               recordResume: request.recordResume,
-              pins: (app) => request.pins(AppId.make(app)),
+              pins: (app, forEvent) => request.pins(AppId.make(app), forEvent),
               listing: "backend",
               owner: request.owner,
               eventRelayUrl: (subscription) => eventRelayUrl(origin, subscription),

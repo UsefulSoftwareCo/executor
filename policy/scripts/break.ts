@@ -1,6 +1,7 @@
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { inCopy, patchedCopy, patchedFiles, runCommand } from "@executor-js/lab/patched-copy";
+import { startClearing } from "@executor-js/lab/run-copies";
 import { Clock, Console, Effect, FileSystem, Path } from "effect";
 import { breakBase, testPathOf } from "../src/implementation/check.ts";
 import { loadPolicy } from "../src/implementation/load.ts";
@@ -148,6 +149,7 @@ NodeRuntime.runMain(
     const status = yield* runCommand("git", ["status", "--porcelain"], { cwd: root });
     if (status.output.trim() !== "")
       yield* Console.log("The checkout has uncommitted changes; the copies include them.");
+    startClearing();
     let failures = 0;
     for (const test of chosen) {
       const result = yield* prove(root, test).pipe(

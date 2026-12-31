@@ -66,6 +66,7 @@ export {
 } from "./implementation/shared-reads.ts";
 export { OrganizationDefaults } from "./contracts/organization-defaults.ts";
 export { suppliedByExecutor } from "./implementation/executor-app-links.ts";
+export { changedExecutorAppLinksStep } from "./implementation/changed-executor-app-links.ts";
 export { organizationDefaults } from "./implementation/organization-defaults.ts";
 export { followResourceOrigin } from "./implementation/executor-app-origin.ts";
 export {
@@ -89,8 +90,12 @@ export {
 export {
   makeOrganizationRemovals,
   organizationPresent,
+  ownerPresent,
 } from "./implementation/organization-removals.ts";
-export { migrateOrganizationRemovals } from "./implementation/organization-removal-schema.ts";
+export {
+  migrateOrganizationRemovals,
+  migrateOrganizationRemovalStates,
+} from "./implementation/organization-removal-schema.ts";
 export * from "./contracts/user-removal.ts";
 export { previewUserRemoval, removeUser } from "./implementation/user-removal.ts";
 export { deleteUserRecords } from "./implementation/user-records.ts";

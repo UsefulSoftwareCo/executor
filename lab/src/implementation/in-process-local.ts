@@ -1,6 +1,5 @@
-import { mkdtemp, cp, readdir, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { mkdtemp, cp, rm } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -28,7 +27,6 @@ import {
 import { liveHang, trackedClient } from "./clients.ts";
 import { makeControlledClock, type ControlledClock } from "./controlled-clock.ts";
 import { denyEgressHttpClient, type EgressGuard } from "./egress.ts";
-import { analyticsConfiguration, makeRecording, type Recording } from "./recording.ts";
 import { freshConnectionFetch, freshConnectionHttpClient } from "./fresh-connections.ts";
 import { makeNormaliser } from "./normalise.ts";
 import { requireSession } from "./session.ts";
@@ -44,9 +42,6 @@ export type LocalJob = keyof typeof localJobs;
 export interface LocalHostOptions {
   readonly registryUrl?: string;
   readonly browserOrigin?: string;
-  readonly password?: Redacted.Redacted<string>;
-  readonly opPath?: string;
-  readonly record?: true;
 }
 
 const configuration = (directory: string, options: LocalHostOptions = {}) =>
@@ -58,8 +53,6 @@ const configuration = (directory: string, options: LocalHostOptions = {}) =>
       ? {}
       : { EXECUTOR_BROWSER_ORIGIN: options.browserOrigin }),
     ...(options.registryUrl === undefined ? {} : { EXECUTOR_REGISTRY_URL: options.registryUrl }),
-    ...(options.opPath === undefined ? {} : { EXECUTOR_OP_PATH: options.opPath }),
-    ...(options.record === true ? analyticsConfiguration : {}),
   });
 
 const platformServices = (egress: Pick<EgressGuard, "record">) =>
@@ -75,29 +68,10 @@ const platformServices = (egress: Pick<EgressGuard, "record">) =>
 const startServer = (directory: string, options: LocalHostOptions = {}) =>
   Effect.gen(function* () {
     const settings = yield* localConfiguration(process.platform);
-    const { password } = options;
-    const listener = yield* listenLocal({ port: 0, password });
+    const listener = yield* listenLocal({ port: 0, password: undefined });
     yield* lockDataDirectory(settings.directory, { port: listener.port });
-    const server = yield* composeLocalServer(
-      listener,
-      { ...settings, ...(password === undefined ? {} : { password }) },
-      { product: "cli" },
-    );
-    if (password !== undefined)
-      yield* Effect.promise(() =>
-        writeFile(
-          join(settings.directory, "server.json"),
-          JSON.stringify({
-            id: listener.id,
-            version: listener.version,
-            url: server.url,
-            pid: process.pid,
-            password: Redacted.value(password),
-          }),
-          { mode: 0o600 },
-        ),
-      );
-    return { settings, url: server.url, personLink: server.issuePairingLink };
+    const server = yield* composeLocalServer(listener, settings, { product: "cli" });
+    return { settings, url: server.url };
   }).pipe(Effect.provideService(ConfigProvider.ConfigProvider, configuration(directory, options)));
 
 export const createLocalTemplate = (directory: string, egress: Pick<EgressGuard, "record">) =>
@@ -170,18 +144,10 @@ const startLocalHost = (directory: string, options: LocalHostOptions) =>
         `${logLevel} ${Array.isArray(message) ? message.map(String).join(" ") : String(message)}`,
       );
     });
-    const recording = makeRecording();
-    if (options.record === true)
-      yield* Effect.acquireRelease(Effect.sync(recording.record), (stop) => Effect.sync(stop));
-    const started = startServer(directory, options);
-    const { settings, url, personLink } = yield* (
-      options.record === true ? Effect.withTracer(started, recording.tracer) : started
-    ).pipe(
+    const { settings, url } = yield* startServer(directory, options).pipe(
       Effect.provideService(Clock.Clock, clock.clock),
       Effect.provide(platformServices(session.egress)),
-      Effect.provide(
-        Logger.layer(options.record === true ? [collect, recording.logger] : [collect]),
-      ),
+      Effect.provide(Logger.layer([collect])),
       Effect.orDie,
     );
     yield* Effect.forEach(Object.values(localJobs), clock.sleeping, { discard: true }).pipe(
@@ -216,23 +182,8 @@ const startLocalHost = (directory: string, options: LocalHostOptions) =>
             : withHeaders;
         return trackedClient(clock, jarred);
       });
-    const host: Host<LocalJob> & {
-      readonly logs: () => ReadonlyArray<string>;
-      readonly dataDirectory: string;
-      readonly savedText: Effect.Effect<string>;
-      readonly personLink: Effect.Effect<string>;
-      readonly recording: Recording;
-    } = {
+    const host: Host<LocalJob> & { readonly logs: () => ReadonlyArray<string> } = {
       logs: () => [...logs],
-      dataDirectory: directory,
-      savedText: Effect.promise(async () => {
-        const entries = await readdir(directory, { recursive: true, withFileTypes: true });
-        const files = entries.filter((entry) => entry.isFile());
-        const texts = files.map((file) => readFile(join(file.parentPath, file.name), "latin1"));
-        return (await Promise.all(texts)).join("\n");
-      }),
-      personLink: Effect.map(personLink, (link) => Redacted.value(link.url)),
-      recording,
       product: "local",
       baseUrl: url,
       clock,
@@ -266,7 +217,7 @@ export const localInstallation = Effect.gen(function* () {
   const session = requireSession();
   const directory = yield* Effect.acquireRelease(
     Effect.promise(async () => {
-      const created = await mkdtemp(join(tmpdir(), "executor-lab-"));
+      const created = await mkdtemp(join(dirname(session.templateDirectory), "installation-"));
       await cp(session.templateDirectory, created, { recursive: true });
       return created;
     }),
@@ -277,11 +228,7 @@ export const localInstallation = Effect.gen(function* () {
     Effect.scoped(
       Effect.gen(function* () {
         const settings = yield* localConfiguration(process.platform);
-        const auth = yield* makeLocalAuth(
-          globalThis.crypto,
-          settings.directory,
-          settings.encryptionKey,
-        );
+        const auth = yield* makeLocalAuth(globalThis.crypto, settings.directory);
         const oauth = yield* makeLocalMcpOAuth(settings, auth, globalThis.crypto);
         yield* oauth.connections.create({ ...input, approval: "browser" });
       }),
@@ -291,7 +238,7 @@ export const localInstallation = Effect.gen(function* () {
       Effect.provide(Logger.layer([])),
       Effect.orDie,
     );
-  return Object.assign(start, { saveBrowserConnection });
+  return Object.assign(start, { directory, saveBrowserConnection });
 });
 
 export const localHostWith = (options: LocalHostOptions) =>

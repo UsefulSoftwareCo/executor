@@ -16,6 +16,10 @@ export default {
       title: "a Deferred made in a Cloud Worker's initialization is refused",
       check: "executor/no-shared-wait-in-worker-initialization",
     },
+    "shared-wait-in-module-state": {
+      title: "a Deferred made in the module state of code that runs in a Worker is refused",
+      check: "executor/no-shared-wait-in-module-state",
+    },
     "proof-forgery": {
       title: "asserting a hosted server value to be a proof is refused",
       check: "executor/no-proof-forgery",

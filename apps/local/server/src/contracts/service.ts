@@ -37,6 +37,7 @@ export const ServiceRegistration = Schema.Struct({
   password: Schema.String,
   group: Schema.optional(Schema.Boolean),
   browserOrigin: Schema.optional(Schema.String),
+  starting: Schema.optional(Schema.Boolean),
 });
 export type ServiceRegistration = typeof ServiceRegistration.Type;
 

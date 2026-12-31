@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Reusing a run that only timed out makes the gate repeat the timeout instead of running the step again."
+}

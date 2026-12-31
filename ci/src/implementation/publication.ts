@@ -84,6 +84,18 @@ export const parseSums = (text: string) => {
   return listed;
 };
 
+const formulaClasses = {
+  beta: "ExecutorBeta",
+  next: "ExecutorNext",
+  latest: "Executor",
+} as const satisfies Readonly<Record<Channel, string>>;
+
+const conflictsWith: Readonly<Record<Channel, ReadonlyArray<Channel>>> = {
+  beta: [],
+  next: ["latest", "beta"],
+  latest: ["beta"],
+};
+
 export const homebrewFormula = (
   version: string,
   sums: string,
@@ -91,7 +103,6 @@ export const homebrewFormula = (
 ): Publication<string> => {
   const listed = parseSums(sums);
   const problems: Array<string> = [];
-  const beta = channel === "beta";
   const block = (name: Target["name"]) => {
     const target = targets.find((entry) => entry.name === name);
     if (target === undefined) return "";
@@ -107,18 +118,17 @@ export const homebrewFormula = (
   };
   const formula = [
     "# Generated from the release manifest by ci/src/implementation/publication.ts in the Executor repository.",
-    `class ${beta ? "ExecutorBeta" : "Executor"} < Formula`,
+    `class ${formulaClasses[channel]} < Formula`,
     '  desc "Run Executor locally and connect your agents to your apps"',
     `  homepage "${cloudOrigin}"`,
     `  version "${version}"`,
     '  license "MIT"',
     "",
-    ...(beta
-      ? []
-      : [
-          `  conflicts_with "${releaseChannels.beta.formula}", because: "both install an executor command"`,
-          "",
-        ]),
+    ...conflictsWith[channel].map(
+      (other) =>
+        `  conflicts_with "${releaseChannels[other].formula}", because: "both install an executor command"`,
+    ),
+    ...(conflictsWith[channel].length === 0 ? [] : [""]),
     "  on_macos do",
     block("darwin-arm64"),
     block("darwin-x64"),

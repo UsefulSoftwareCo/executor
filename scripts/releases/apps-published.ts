@@ -24,7 +24,7 @@ import {
   stagedVersion,
   unpack,
 } from "./apps-package.ts";
-import { npmPublish } from "../../ci/src/implementation/npm-publish.ts";
+import { appsPublicationAllowed, npmPublish } from "../../ci/src/implementation/npm-publish.ts";
 
 const npm = "https://registry.npmjs.org";
 const allowUnpublished = process.argv.includes("--allow-unpublished");
@@ -51,6 +51,10 @@ NodeRuntime.runMain(
     const http = yield* HttpClient.HttpClient;
     const version = apps.version;
     const registry = yield* Config.String("APPS_REGISTRY").pipe(Config.withDefault(npm));
+    if (publish && !appsPublicationAllowed(registry, process.env))
+      return yield* new AppsReleaseMismatch({
+        message: "Publish apps from main with the Apps publish workflow in GitHub Actions.",
+      });
     if (registry !== npm && awaitPublication)
       return yield* new AppsReleaseMismatch({
         message: `--await checks only ${npm}, not APPS_REGISTRY ${registry}.`,

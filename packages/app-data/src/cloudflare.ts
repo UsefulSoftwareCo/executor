@@ -8,7 +8,8 @@ import type {
 } from "@cloudflare/workers-types";
 import { Clock, Deferred, Effect, Exit, Result, Schema, Semaphore } from "effect";
 import { fingerprint } from "./implementation/fingerprint.ts";
-import { AppDatabaseError } from "./contracts/database.ts";
+import { type DataFailure, SupervisorFailed } from "./contracts/data-failure.ts";
+import { platformFailure } from "./implementation/platform-failure.ts";
 import { HostApiCheck } from "./contracts/host-api.ts";
 import { CacheCommand, CacheError, CacheReply } from "@executor-js/app-cache/contracts";
 import { holdLeases } from "@executor-js/app-cache";
@@ -56,13 +57,23 @@ interface FacetStarts {
   worker: boolean;
   recycled: boolean;
 }
-const causes = new WeakMap<AppDatabaseError, unknown>();
-export const facetFailureCause = (error: AppDatabaseError): unknown => causes.get(error);
-const failed = (cause?: unknown) => {
-  const error = new AppDatabaseError({ reason: "storage" });
-  causes.set(error, cause);
-  return error;
-};
+const facetStop = {
+  replaced: "Execution context changed",
+  recycled: "Fresh subrequest allowance",
+  cancelled: "App invocation cancelled",
+  unloaded: "Unloaded by the app Worker limit",
+} as const;
+const facetStops = Object.values(facetStop);
+const failed = (kind: DataFailure) => new SupervisorFailed({ reason: "storage", kind });
+const storageFailed = () => failed("storage");
+const socketFailed = () => failed("socket");
+const facetFailed = (cause: unknown) =>
+  failed(
+    failedColdStart(cause)
+      ? "cold-start"
+      : (platformFailure(describe(cause)) ??
+          (facetStops.some((stop) => describe(cause).includes(stop)) ? "stopped" : "unrecognized")),
+  );
 
 const retired = new Map<string, string>();
 // oxlint-disable-next-line executor/no-module-level-mutable-state -- marks this isolate's cold-start failures; it carries no request data
@@ -276,7 +287,7 @@ export const makeFacetSupervisor = (
         const name = `${supervisor}:${invocation.identity}`;
         const loaded = workerName(name);
         if (active !== loaded) {
-          state.facets.abort("data", "Execution context changed");
+          state.facets.abort("data", facetStop.replaced);
           active = loaded;
         } else if (admission.running === 1 && finishing === 0) {
           // Cloudflare counts a facet's subrequests over the facet's whole life, not per call
@@ -284,7 +295,7 @@ export const makeFacetSupervisor = (
           // every later request fails until it restarts. A call that finds the facet idle, with no
           // call or release running in it, restarts it and gets the full allowance a Worker
           // invocation has. Calls that overlap it share that allowance.
-          state.facets.abort("data", "Fresh subrequest allowance");
+          state.facets.abort("data", facetStop.recycled);
           starts.recycled = true;
         }
         if (!unloadReplacedFacets) return yield* select(name, invocation, load, starts);
@@ -318,32 +329,32 @@ export const makeFacetSupervisor = (
               return { class: worker.getDurableObjectClass("ExecutorAppData") };
             }),
           ),
-        catch: failed,
+        catch: facetFailed,
       });
     const revision = Effect.tryPromise({
       try: () => state.storage.get("revision"),
-      catch: failed,
+      catch: storageFailed,
     }).pipe(
       Effect.flatMap((value) =>
         value === undefined
           ? Effect.succeed(0)
-          : Schema.decodeUnknownEffect(Schema.Int)(value).pipe(Effect.mapError(failed)),
+          : Schema.decodeUnknownEffect(Schema.Int)(value).pipe(Effect.mapError(storageFailed)),
       ),
     );
     const pending = Effect.tryPromise({
       try: () => state.storage.get("pending"),
-      catch: failed,
+      catch: storageFailed,
     }).pipe(
       Effect.flatMap((value) =>
         value === undefined
           ? Effect.succeed(false)
-          : Schema.decodeUnknownEffect(Schema.Boolean)(value).pipe(Effect.mapError(failed)),
+          : Schema.decodeUnknownEffect(Schema.Boolean)(value).pipe(Effect.mapError(storageFailed)),
       ),
     );
     const arm = Effect.flatMap(Clock.currentTimeMillis, (now) =>
       Effect.tryPromise({
         try: () => state.storage.setAlarm(now + 1_000),
-        catch: failed,
+        catch: storageFailed,
       }),
     );
     const send = (socket: WebSocket, value: number) => {
@@ -360,14 +371,14 @@ export const makeFacetSupervisor = (
             if (attachment === null || attachment.revision < value) send(socket, value);
           }
         },
-        catch: failed,
+        catch: socketFailed,
       });
     const begin = metadata.withPermits(1)(
       Effect.gen(function* () {
         yield* arm;
         yield* Effect.tryPromise({
           try: () => state.storage.put("pending", true),
-          catch: failed,
+          catch: storageFailed,
         });
         writes++;
       }),
@@ -378,13 +389,13 @@ export const makeFacetSupervisor = (
         const next = (yield* revision) + 1;
         yield* Effect.tryPromise({
           try: () => state.storage.put({ revision: next, pending: writes > 0 }),
-          catch: failed,
+          catch: storageFailed,
         });
         yield* notify(next);
         if (writes === 0)
           yield* Effect.tryPromise({
             try: () => state.storage.deleteAlarm(),
-            catch: failed,
+            catch: storageFailed,
           });
       }),
     );
@@ -395,13 +406,13 @@ export const makeFacetSupervisor = (
           const next = (yield* revision) + 1;
           yield* Effect.tryPromise({
             try: () => state.storage.put({ revision: next, pending: false }),
-            catch: failed,
+            catch: storageFailed,
           });
         }
         yield* notify(yield* revision);
         yield* Effect.tryPromise({
           try: () => state.storage.deleteAlarm(),
-          catch: failed,
+          catch: storageFailed,
         });
       }),
     );
@@ -468,13 +479,13 @@ export const makeFacetSupervisor = (
                             ),
                     ),
                   )
-                  .then(Result.succeed, Result.fail);
+                  .then(Result.succeed, (cause) => Result.fail(facetFailed(cause)));
                 return { id, result };
               }),
               ({ id, result }, exit) =>
                 Effect.promise(async () => {
                   if (Exit.isFailure(exit) && !invocation.concurrent) {
-                    state.facets.abort("data", "App invocation cancelled");
+                    state.facets.abort("data", facetStop.cancelled);
                   }
                   if (Exit.isSuccess(exit) && entrypoint.finish !== undefined) {
                     if (finishing++ === 0)
@@ -504,9 +515,9 @@ export const makeFacetSupervisor = (
               Effect.withSpan("runtime.app.data.facet"),
             );
             waited(Number((yield* Clock.currentTimeNanos) - from) / 1_000_000);
-            if (Result.isFailure(result)) return yield* failed(result.failure);
+            if (Result.isFailure(result)) return yield* result.failure;
             return yield* Schema.decodeUnknownEffect(Schema.Json)(result.success).pipe(
-              Effect.mapError(failed),
+              Effect.mapError(() => failed("invalid-result")),
             );
           });
           const value = yield* run;
@@ -569,16 +580,16 @@ export const makeFacetSupervisor = (
               Effect.gen(function* () {
                 const invocation = yield* Schema.decodeUnknownEffect(
                   Schema.toType(FacetInvocation),
-                )(input).pipe(Effect.mapError(failed));
+                )(input).pipe(Effect.mapError(() => failed("invalid-invocation")));
                 if (!serves(invocation.app)) {
                   yield* Effect.annotateCurrentSpan("executor.supervisor.refused", "other-app");
-                  return yield* failed();
+                  return yield* failed("other-app");
                 }
                 const handle = {
                   cancel: yield* Deferred.make<void>(),
                   done: yield* Deferred.make<void>(),
                 };
-                if (calls.has(invocation.id)) return yield* failed();
+                if (calls.has(invocation.id)) return yield* failed("duplicate");
                 yield* Effect.acquireRelease(
                   Effect.sync(() => {
                     calls.set(invocation.id, handle);
@@ -652,7 +663,7 @@ export const makeFacetSupervisor = (
         enter(
           metadata.withPermits(1)(
             Effect.flatMap(revision, (current) =>
-              Effect.try({ try: () => send(socket, current), catch: failed }),
+              Effect.try({ try: () => send(socket, current), catch: socketFailed }),
             ),
           ),
         ),
@@ -666,7 +677,7 @@ export const makeFacetSupervisor = (
                   state.acceptWebSocket(socket);
                   send(socket, current);
                 },
-                catch: failed,
+                catch: socketFailed,
               });
             }),
           ),
@@ -687,7 +698,7 @@ export const makeFacetSupervisor = (
             const recorded = loadedFacets.get(supervisor)?.loaded === loaded;
             if (active !== loaded && !recorded) return false;
             if (active === loaded) {
-              state.facets.abort("data", "Unloaded by the app Worker limit");
+              state.facets.abort("data", facetStop.unloaded);
               active = undefined;
             }
             if (recorded) loadedFacets.delete(supervisor);

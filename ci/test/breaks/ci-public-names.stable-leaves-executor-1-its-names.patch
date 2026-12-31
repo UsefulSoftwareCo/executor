@@ -1,0 +1,13 @@
+diff --git a/ci/src/implementation/publish.ts b/ci/src/implementation/publish.ts
+index 8ad7140ced..d92dee3fb3 100644
+--- a/ci/src/implementation/publish.ts
++++ b/ci/src/implementation/publish.ts
+@@ -798,7 +798,7 @@ export const publisher = (request: PublishRequest) =>
+             "-F",
+             `prerelease=${names.prerelease}`,
+             "-f",
+-            "make_latest=false",
++            `make_latest=${!names.prerelease}`,
+           ]);
+         const latestAfter = channel === "latest" ? yield* githubLatest : undefined;
+         if (latestAfter === tag)

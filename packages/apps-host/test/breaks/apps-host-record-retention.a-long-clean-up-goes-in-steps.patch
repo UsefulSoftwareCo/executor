@@ -1,0 +1,30 @@
+diff --git a/packages/apps-host/src/worker/records.ts b/packages/apps-host/src/worker/records.ts
+index 0b2867b133..fcf349f91c 100644
+--- a/packages/apps-host/src/worker/records.ts
++++ b/packages/apps-host/src/worker/records.ts
+@@ -1227,7 +1227,6 @@ export class Records {
+             CAP_TRIM_PARTS,
+           ).toArray().length;
+           if (removed < CAP_TRIM_PARTS) return true;
+-          if (spent()) return false;
+         }
+       };
+       const remove = (item: Trimmable) => {
+@@ -1243,7 +1242,7 @@ export class Records {
+             return true;
+         }
+       };
+-      while (trimmable && (unfinished.length > 0 || over()) && !spent()) {
++      while (trimmable && (unfinished.length > 0 || over())) {
+         if (unfinished.length === 0) {
+           const batch = this.#endedTrimmable(false, CAP_TRIM_BATCH);
+           unfinished = batch.length > 0 ? batch : this.#endedTrimmable(true, CAP_TRIM_BATCH);
+@@ -1251,7 +1250,7 @@ export class Records {
+         trimmable = unfinished.length > 0;
+         const removed: Array<Trimmable> = [];
+         for (const item of unfinished) {
+-          if ((removed.length > 0 && spent()) || !remove(item)) break;
++          if (!remove(item)) break;
+           removed.push(item);
+         }
+         unfinished = unfinished.slice(removed.length);

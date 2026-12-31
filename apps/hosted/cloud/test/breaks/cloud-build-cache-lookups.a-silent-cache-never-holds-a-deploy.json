@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without a limit, a deploy waits for a cache that never answers."
+}

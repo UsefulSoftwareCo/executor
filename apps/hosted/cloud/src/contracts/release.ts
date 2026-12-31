@@ -4,6 +4,9 @@ import { Effect, Schema } from "effect";
 export const releaseBinding = "EXECUTOR_RELEASE";
 export const versionBinding = "EXECUTOR_VERSION";
 export const keptReleasesSetting = "EXECUTOR_WORKER_RELEASES";
+export const startBinding = "EXECUTOR_DEPLOY_START";
+export const workerStartsSetting = "EXECUTOR_WORKER_STARTS";
+export const startTag = (start: string) => `executor:start:${start}`;
 export const buildReportPath = "/health/build";
 export const objectsParameter = "objects";
 export const objectProbeName = "executor-build-probe";
@@ -11,15 +14,17 @@ export const objectHosts = {
   AppDataSupervisor: "AppData",
   ArtifactsTokenCoordinator: "ArtifactsCredentials",
   AppDomainCoordinator: "AppDomainController",
+  WebhookOverflowQueue: "WebhookOverflow",
 } as const;
 
-export const WorkerReleases = Schema.fromJsonString(
+export const WorkerNames = Schema.fromJsonString(
   Schema.Record(Schema.String, Schema.NonEmptyString),
 );
 
 export const WorkerIdentity = Schema.Struct({
   release: Schema.String,
   version: Schema.String,
+  start: Schema.optionalKey(Schema.String),
 });
 export type WorkerIdentity = typeof WorkerIdentity.Type;
 
@@ -46,6 +51,7 @@ export type ObjectBuildReporting = {
 const BoundIdentity = Schema.Struct({
   [releaseBinding]: Schema.String,
   [versionBinding]: Schema.Struct({ id: Schema.String }),
+  [startBinding]: Schema.optionalKey(Schema.String),
 });
 
 export const identityFrom = (environment: unknown) =>
@@ -53,6 +59,7 @@ export const identityFrom = (environment: unknown) =>
     Effect.map((bound): WorkerReport => ({
       release: bound[releaseBinding],
       version: bound[versionBinding].id,
+      ...(bound[startBinding] === undefined ? {} : { start: bound[startBinding] }),
     })),
     Effect.orElseSucceed((): WorkerReport => ({
       unavailable: `This Worker has no ${releaseBinding} and ${versionBinding} bindings`,

@@ -32,7 +32,15 @@ export { Brief, Patient } from "../../apps-next/testing/refreshing-app.ts";`,
       config,
       `using Workerd = import "/workerd/workerd.capnp";
 const config :Workerd.Config = (
-  services = [(name = "host", worker = (
+  services = [(name = "redeployed", worker = (
+    compatibilityDate = "2026-07-30",
+    compatibilityFlags = ["nodejs_compat"],
+    modules = [(name = "host.js", esModule = embed "host.js")],
+    bindings = [
+      (name = "EXECUTOR_APP_BUILD", text = "second"),
+      (name = "GATE", durableObjectNamespace = (className = "Gate", serviceName = "host")),
+    ],
+  )), (name = "host", worker = (
     compatibilityDate = "2026-07-30",
     compatibilityFlags = ["nodejs_compat"],
     modules = [(name = "host.js", esModule = embed "host.js")],
@@ -42,6 +50,8 @@ const config :Workerd.Config = (
     ],
     durableObjectStorage = (localDisk = "disk"),
     bindings = [
+      (name = "EXECUTOR_APP_BUILD", text = "first"),
+      (name = "REDEPLOYED", service = (name = "redeployed", entrypoint = "Patient")),
       (name = "BRIEF", service = (name = "host", entrypoint = "Brief")),
       (name = "PATIENT", service = (name = "host", entrypoint = "Patient")),
       (name = "DATABASE", durableObjectNamespace = "Database"),
@@ -54,6 +64,7 @@ const config :Workerd.Config = (
       "test",
       "--experimental",
       config,
+      "host",
     ]);
     const line = `${stdout}\n${stderr}`.split("\n").find((text) => text.includes(reportMark));
     if (line === undefined) throw new Error(`workerd reported no outcomes:\n${stderr}`);

@@ -207,32 +207,41 @@ sets.
 
 ## Channels
 
-There are two channels, and a release belongs to the one its version names. Each is compared only with
-itself (`ci/src/contracts/release-channels.ts`):
+There are three channels. The version alone says which one a release belongs to, and each channel is
+compared only with itself (`ci/src/contracts/release-channels.ts`):
 
-| Name               | A beta (`2.x.y-beta.N`)         | A stable release (`2.x.y`)        |
-| ------------------ | ------------------------------- | --------------------------------- |
-| npm                | `beta`                          | `latest`                          |
-| Image tag          | `:beta`                         | `:2`                              |
-| Homebrew formula   | `executor-beta`                 | `executor`                        |
-| Desktop feed files | `executor-v2-beta*.yml`         | `executor-v2-latest*.yml`         |
-| Export branch      | `v2-releases`                   | `v2-stable-releases`              |
-| GitHub release     | prerelease, not GitHub's latest | full release, not GitHub's latest |
+| Name               | The betas of the first release (`2.0.0-beta.N`) | Previews after it (`2.1.0-beta.N` and later) | Stable releases (`2.x.y`)         |
+| ------------------ | ----------------------------------------------- | -------------------------------------------- | --------------------------------- |
+| npm                | `beta`                                          | `next`                                       | `latest`                          |
+| Image tag          | `:beta`                                         | `:next`                                      | `:2`                              |
+| Homebrew formula   | `executor-beta`                                 | `executor-next`                              | `executor`                        |
+| Desktop feed files | `executor-v2-beta*.yml`                         | `executor-v2-next*.yml`                      | `executor-v2-latest*.yml`         |
+| Export branch      | `v2-releases`                                   | `v2-releases`                                | `v2-stable-releases`              |
+| GitHub release     | prerelease, not GitHub's latest                 | prerelease, not GitHub's latest              | full release, not GitHub's latest |
 
 - **`:latest` on the image** still names Executor 1. No release of version 2 moves it.
 - **GitHub's latest release** stays the newest Executor 1 release: Executor 1's desktop updater and
   install script read it. The `release` step fails if a stable release takes it, and names the command
   that gives it back.
-- **A stable release moves the beta names too** when it is at or above every one of them, so nobody on
-  a beta channel is left behind. When one beta name is newer, all of them stay.
-- **The next beta** counts one up from the newest beta. Once a stable release has passed the betas, it
-  is the next minor's beta 1: after stable `2.0.1` comes `2.1.0-beta.1`. The `2.0.0` that npm holds
-  from a stale tag is not a release and never counts.
-- **The release notes** list the changes since the release before on the same channel.
+- **A stable release moves the `beta` names too**, so everyone who came from a beta stays on stable
+  releases. No preview ever moves them. It also moves the `next` names once there are any and it is at or
+  above every one of them.
+- **Previews are a choice:** `npm i -g executor@next`, `brew install usefulsoftwareco/tap/executor-next`, the
+  image tag `:next`, the desktop app of a preview's GitHub release, or the install script with a preview's
+  version. Such an install is offered newer previews, and a stable release once that is newer. A stable
+  install is never offered a preview.
+- **The next beta** counts one up from the newest one. Once a stable release has passed the betas, it is the
+  next minor's beta 1: after stable `2.0.1` comes `2.1.0-beta.1`, the first preview. The `2.0.0` that npm
+  holds from a stale tag is not a release and never counts.
+- **Undoing the `next` channel:** a plain revert is enough until the first preview is published as `next`.
+  From then on installs follow that name, so fix forward: publish a newer preview, and leave the `next`
+  names in place.
+- **The release notes** list the changes since the stable release or the beta or preview before.
 
 `decide` refuses a stable release before anything builds unless all of this holds:
 
-- the repository variable `STABLE_RELEASES` is `true`;
+- the repository variable `STABLE_RELEASES` is `true`. It is switched on only after the owner's explicit
+  approval of the exact version, and off again right after the release;
 - it is started by hand, as a new run of **Release** from `main`. A push, the scheduled check, a re-run and
   an account GitHub marks as a bot are refused. That does not prove a person started it: an automation that
   signs in as an ordinary account looks the same. What holds a stable release back is `STABLE_RELEASES`,
@@ -334,7 +343,8 @@ and Windows, installing the release the way users do:
 - the macOS archives and DMG under Gatekeeper with the quarantine flag set;
 - the Windows installer;
 - the self-host image answering `/health`;
-- the previous desktop version updating itself through the feed, with a screenshot before and after.
+- the previous desktop version updating itself through the feed, with a screenshot before and after. The
+  first preview has no earlier one on its channel: it is installed on its own and has to start twice.
 
 The `proof` job builds the proof bundle from that evidence. Verification runs after the clock stops; it
 proves a release but does not gate it. A platform's job runs all its checks, then fails if one of them failed.
@@ -594,7 +604,7 @@ Executor 1 version.
 | 9   | Compare with step 2: `I:latest` and GitHub's latest release still name Executor 1; everything in step 8 names `2.0.1`                                                                                    |
 | 10  | Install on clean machines, on ones with Executor 1 data and over a beta: npm, scripts, Homebrew, desktop, image                                                                                          |
 | 11  | Deploy the docs and site that name the stable release                                                                                                                                                    |
-| 12  | Delete `STABLE_RELEASES`, then `PAUSE_RELEASES`. The next beta is `2.1.0-beta.1`                                                                                                                         |
+| 12  | Delete `STABLE_RELEASES`, then `PAUSE_RELEASES`. The first preview, `2.1.0-beta.1`, goes out as `next`                                                                                                   |
 
 If the run fails before it began publishing, start a new run. If it fails after that, re-run its failed jobs
 by hand: while `PAUSE_RELEASES` is set, no scheduled check does it. Every step first reads what is already
@@ -777,6 +787,14 @@ line. `scripts/releases/note-kinds.ts` gives one note merged before kinds
 could be written its kind by hand, since a commit message on main cannot change;
 it is a stopgap, so never add to it, and delete it once that commit leaves
 Cloud's 30 days (the file says when).
+
+A note merged with a text that turned out wrong or incomplete is corrected in
+`ci/src/contracts/release-note-corrections.ts`: the pull request's number, the exact text on
+main and the text to publish instead. Every place that shows the note then shows the
+new text: the release, the desktop feed's history and Cloud's What's new. The
+correction reaches a release only when it is in the released commit, so merge it
+before that, and give the new text its own entry in `scripts/releases/note-audiences.ts` when the old
+one has one. A correction of a note no longer listed does nothing.
 
 `scripts/releases/cloud-lead.ts` can pin the note What's new leads with, by the
 hash `--check` prints, whatever its kind and however many newer notes there are;
