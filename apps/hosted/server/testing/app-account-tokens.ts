@@ -154,11 +154,13 @@ const openHost = (name: keyof typeof hosts, { sql, storage }: Effect.Success<typ
           ? {
               members: rules.members,
               mayUse: rules.mayUse,
+              mayStart: rules.mayStart,
               accountsUrl: rules.appPage(dashboard),
             }
           : {
               members: onePersonHost,
               mayUse: () => Effect.succeed(true),
+              mayStart: () => Effect.succeed(true),
               accountsUrl: (app: string) => Effect.succeed(page(app)),
             }),
       });

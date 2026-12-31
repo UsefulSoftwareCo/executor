@@ -78,7 +78,7 @@ import { activeDescription, type Membership } from "./accounts.ts";
 import { activeForRequest } from "./request-deployments.ts";
 import { accountCapabilityParts } from "./account-capabilities.ts";
 import { Digest, SecureRandom } from "effect/crypto";
-import { capabilityRoute, withoutAccountsRoute } from "./capabilities.ts";
+import { capabilityRoute, withoutAccountsRoute, type MayStart } from "./capabilities.ts";
 import { recordAppEvents, type MayUseApp } from "./events-sink.ts";
 import { iconsPath, type AppIconEntry, type IconTheme } from "./icons.ts";
 
@@ -321,6 +321,7 @@ export interface AppsHostAccountsOptions {
   readonly overdue?: { readonly everyMs: number; readonly afterMs: number } | undefined;
   readonly members: Membership;
   readonly mayUse: MayUseApp;
+  readonly mayStart: MayStart;
   readonly departedLinks?:
     | ((
         owners: ReadonlyArray<string> | undefined,
@@ -337,7 +338,7 @@ const accountParts = (
   options: AppsHostOptions,
   executor: Executor,
 ) => {
-  const { broker, settings, events } = accountCapabilityParts({
+  const { broker, settings, events, mayStart } = accountCapabilityParts({
     sql: options.sql,
     executor,
     encryptionKey: accounts.encryptionKey,
@@ -346,6 +347,7 @@ const accountParts = (
     overdueAfterMs: accounts.overdue?.afterMs,
     members: accounts.members,
     mayUse: accounts.mayUse,
+    mayStart: accounts.mayStart,
   });
   const accountLink = makeAccountLink({
     sql: options.sql,
@@ -361,6 +363,7 @@ const accountParts = (
     broker,
     settings,
     events,
+    mayStart,
     accountLink,
   };
 };

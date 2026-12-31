@@ -674,8 +674,16 @@ export class AppTail extends WorkerEntrypoint<Environment> {
   }
 }
 
+interface Unanswered {
+  readonly times: number;
+  readonly until: number;
+}
+
 const DRAIN_MS = 5_000;
 const RECHECK_MS = 1_000;
+const START_RETRY_FIRST_MS = 5_000;
+const START_RETRY_CEILING_MS = 120_000;
+const STARTS_UNANSWERED = "starts-unanswered";
 const ARM_RETRY_FIRST_MS = 1_000;
 const ARM_RETRY_CEILING_MS = 30_000;
 const WAKE_FAILURES = "wake-failures";
@@ -2154,11 +2162,14 @@ export class AppHost extends DurableObject<Environment> {
         ? null
         : (this.ctx.storage.kv.get<{ readonly until: number }>(AWAITING_RECORD)?.until ?? null);
     const full = this.#databaseFull() !== undefined;
-    const times = (
-      full
-        ? [recheck, this.#deliveryDeadline ?? null]
-        : [wake, recheck, events, outbox, heldUntil, this.#deliveryDeadline ?? null]
-    ).filter((at): at is number => at !== null);
+    const waiting = this.#startsWaitUntil();
+    const starts = waiting !== null ? [waiting] : full ? [] : [wake, events, outbox];
+    const times = [
+      ...starts,
+      recheck,
+      full ? null : heldUntil,
+      this.#deliveryDeadline ?? null,
+    ].filter((at): at is number => at !== null);
     return this.#arm(times.length === 0 ? null : Math.min(...times));
   }
 
@@ -2515,8 +2526,10 @@ export class AppHost extends DurableObject<Environment> {
       this.ctx.storage.kv.delete(DATABASE_AHEAD);
       this.#keepOnly(build);
       let failure = description.startFailure;
-      const woke = await this.#runWake(active, "deploy");
-      if ("report" in woke) {
+      const woke =
+        (await this.#mayStart(app)) === true ? await this.#runWake(active, "deploy") : undefined;
+      if (woke === undefined) this.#wakeBy(Date.now());
+      else if ("report" in woke) {
         failure = woke.report.status.failure;
         if (this.#databaseFull() !== undefined) await this.#cleanUpWhileFull(active);
       } else {
@@ -3089,6 +3102,19 @@ export class AppHost extends DurableObject<Environment> {
     this.#keep((records) => records.prune(PRUNE_BUDGET));
     this.#pruneAdmissions();
     this.#closeUnanswered();
+    if (this.#wantsToStart(active)) {
+      const allowed =
+        this.#startsWaitUntil() === null ? await this.#mayStart(active.app) : undefined;
+      if (this.#gone()) return;
+      if (allowed === undefined) {
+        await this.#rearm();
+        return;
+      }
+      if (!allowed) {
+        await this.#arm(Date.now() + suspendedHostRecheck.ms);
+        return;
+      }
+    }
     if (this.#databaseFull() !== undefined) {
       if (this.#databaseFull()?.cleanedAt === undefined && !(await this.#cleanupNotYet()))
         await this.#cleanUpWhileFull(active);
@@ -3110,6 +3136,61 @@ export class AppHost extends DurableObject<Environment> {
       await this.#runWake(active, "alarm");
     }
     await this.#rearm();
+  }
+
+  #wantsToStart(active: Active): boolean {
+    const due = (key: string) => {
+      const at = this.ctx.storage.kv.get<number | null>(key) ?? null;
+      return at !== null && at <= Date.now() + 5;
+    };
+    return (
+      this.#databaseFull() !== undefined ||
+      due(EVENTS_DUE) ||
+      due(APP_WAKE) ||
+      this.#outboxDue(active)
+    );
+  }
+
+  #startsWaitUntil(): number | null {
+    const until = this.ctx.storage.kv.get<Unanswered>(STARTS_UNANSWERED)?.until ?? 0;
+    return until > Date.now() + 5 ? until : null;
+  }
+
+  #startsUnanswered() {
+    const times = this.ctx.storage.kv.get<Unanswered>(STARTS_UNANSWERED)?.times ?? 0;
+    const longest = Math.min(START_RETRY_CEILING_MS, START_RETRY_FIRST_MS * 2 ** times);
+    const wait = longest * (0.5 + Math.random() / 2);
+    this.ctx.storage.kv.put<Unanswered>(STARTS_UNANSWERED, {
+      times: times + 1,
+      until: Date.now() + wait,
+    });
+  }
+
+  async #mayStart(app: string): Promise<boolean | undefined> {
+    const owner = this.ctx.storage.kv.get<string>(OWNER) ?? null;
+    try {
+      const response = await within(
+        CONTROL_CALL_MS,
+        "The host's control plane",
+        this.env.CONTROL.fetch(`https://control.internal${CapabilityPaths.mayStart(app)}`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ owner }),
+        }),
+      );
+      if (!response.ok) throw new Error(`The host's control plane answered ${response.status}`);
+      const answer = (await response.json()) as { readonly allowed?: unknown };
+      if (typeof answer.allowed !== "boolean")
+        throw new Error("The host's control plane gave no answer");
+      this.ctx.storage.kv.delete(STARTS_UNANSWERED);
+      return answer.allowed;
+    } catch (error) {
+      console.error(
+        `The app did not start its due work: whether it may was not answered. ${describeError(error)}`,
+      );
+      this.#startsUnanswered();
+      return undefined;
+    }
   }
 
   async accountEvents(): Promise<void> {

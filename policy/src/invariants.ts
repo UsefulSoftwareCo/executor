@@ -4800,6 +4800,20 @@ export const invariants = {
       "No product surface lets a person run SQL as the app; the read-only database query runs on the same AppDatabase, but only app code could try to write the host's tables. The test runs the real app host in workerd with a hand-written app that runs the SQL it is sent.",
     imports: ["../testing/stateless-host.ts"],
   },
+  "removed-organization-apps-start-nothing": {
+    file: "apps/hosted/server/test/removed-organization-starts.test.ts",
+    rule: "When the app host asks whether an app may start its own work, the answer is no exactly when the app's organization was removed, whether or not the app host names the owner.",
+    whyNoSurface:
+      "The question passes only between the app host and its control plane, and a removed organization's app records are deleted within seconds.",
+    imports: ["../testing/removed-organization-starts.ts"],
+  },
+  "apps-host-starts-nothing-while-suspended": {
+    file: "packages/apps-host/test/suspended-starts.test.ts",
+    rule: "Before the app host starts an app's due work by itself, also right after a deploy, it asks whether the app's owner is suspended. While the answer is yes, or does not come, the app's code is not run and its due work is kept, however long that takes. Without an answer it asks again after a while that grows and differs between apps, and calls to the app don't make it ask sooner. Once the owner is not suspended, the kept work runs once.",
+    whyNoSurface:
+      "Why due work did not run shows only between the app host and its control plane, and a request cannot make that answer unreadable. The test runs the real app host in workerd and answers for the control plane.",
+    imports: ["../testing/start-answers.ts", "../testing/stateless-host.ts"],
+  },
   "apps-host-wake-at-reported-time": {
     file: "packages/apps-host/test/stateless-wakes.test.ts",
     rule: "Work a call stores for later is run by exactly one wake() from the app host's own alarm, at or after the time the call's report gave, and once that wake() reports nothing left the app is not woken again: there is no wake loop and no idle check.",

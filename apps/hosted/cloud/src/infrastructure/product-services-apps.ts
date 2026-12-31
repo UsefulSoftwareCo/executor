@@ -190,6 +190,7 @@ export const cloudProductServices = Effect.fn(function* (
         accountsUrl: options.accountsUrl,
         members: options.members,
         mayUse: options.mayUse,
+        mayStart: options.mayStart,
       });
     }).pipe(Effect.orDie),
   );

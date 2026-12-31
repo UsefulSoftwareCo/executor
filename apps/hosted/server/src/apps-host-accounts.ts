@@ -198,6 +198,14 @@ export const hostedAppsHostAccountRules = (sql: SqlClient.SqlClient) => {
       provided,
     );
 
+  const mayStart = (app: string, owner: string | null) =>
+    sql`select 1 from hosted_organization_removal r where 'organization:' || r.organization_id = ${
+      owner ?? sql`(select a.owner from executor_apps a where a.id = ${app})`
+    }`.pipe(
+      Effect.map((removed) => removed.length === 0),
+      Effect.mapError(() => new StorageError()),
+    );
+
   const startConnection =
     (executor: Effect.Effect<Executor>, dashboardOrigin: string) =>
     (input: {
@@ -307,6 +315,7 @@ export const hostedAppsHostAccountRules = (sql: SqlClient.SqlClient) => {
     authorizeLink,
     mayManage,
     mayUse,
+    mayStart,
     startConnection,
     appPage,
     appPages,
