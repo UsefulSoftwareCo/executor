@@ -1,4 +1,4 @@
-import { Effect, JsonSchema, Redacted, Schema, SchemaRepresentation } from "effect";
+import { Effect, Redacted, Schema } from "effect";
 import type { HostCrypto } from "./host-crypto.ts";
 import { Digest } from "effect/crypto";
 import { Hex } from "effect/encoding";
@@ -11,6 +11,7 @@ import type {
 } from "../contracts/oauth.ts";
 import type { StoredAccount } from "../contracts/storage.ts";
 import { intersectCredentialHosts } from "./credential-handles.ts";
+import { declaredFields } from "./declared-fields.ts";
 import { AuthMethodInvalid, ProviderDefinition } from "../contracts/provider.ts";
 import { ProviderId, StorageError, type Json } from "../contracts/shared.ts";
 import { JsonObject } from "../contracts/shared.ts";
@@ -137,12 +138,7 @@ export const validateFields = (
       return yield* Effect.fail(new AuthMethodInvalid({ provider, method }));
     const invalid = new AccountFieldsInvalid({ provider, method });
     const decoder = yield* Effect.try({
-      try: () =>
-        Schema.toType(
-          SchemaRepresentation.fromJsonSchemaDocument(
-            JsonSchema.fromSchemaDraft2020_12(auth.fields),
-          ),
-        ),
+      try: () => declaredFields(auth.fields, Redacted.value(fields)),
       catch: () => invalid,
     });
     yield* Schema.decodeUnknownEffect(decoder)(Redacted.value(fields)).pipe(

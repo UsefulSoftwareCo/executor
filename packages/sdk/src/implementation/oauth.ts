@@ -9,12 +9,10 @@ import {
   Effect,
   Exit,
   Fiber,
-  JsonSchema,
   Match,
   Option,
   Redacted,
   Schema,
-  SchemaRepresentation,
   Struct,
 } from "effect";
 import type { HostCrypto } from "./host-crypto.ts";
@@ -118,6 +116,7 @@ import {
 import { StoredAccount, type Credentials } from "../contracts/storage.ts";
 import { type AccountCredential, invocationAccount } from "./provider.ts";
 import { inOrder, query, transaction, type Query } from "./database.ts";
+import { declaredFields } from "./declared-fields.ts";
 import {
   claimCredentials,
   credentialsDigest,
@@ -218,10 +217,7 @@ const project = (response: JsonObject, fields: unknown) =>
       ),
     );
     const decoder = yield* Effect.try({
-      try: () =>
-        Schema.toType(
-          SchemaRepresentation.fromJsonSchemaDocument(JsonSchema.fromSchemaDraft2020_12(response)),
-        ),
+      try: () => declaredFields(response, publicFields),
       catch: () => new StorageError(),
     });
     return yield* Schema.decodeUnknownEffect(decoder)(publicFields).pipe(

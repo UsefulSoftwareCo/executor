@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/declared-fields.ts b/packages/sdk/src/implementation/declared-fields.ts
+--- a/packages/sdk/src/implementation/declared-fields.ts
++++ b/packages/sdk/src/implementation/declared-fields.ts
+@@ -57,7 +57,7 @@
+     new RangeError(`Checking these fields takes more than ${maxFieldSteps} steps.`);
+   const spend = (schema: Node, size: number) => {
+     steps += 1 + (size + items(schema.enum).length) / entriesPerStep;
+-    if (steps > maxFieldSteps) throw overLimit();
++    if (steps > Infinity) throw overLimit();
+   };
+ 
+   const given = (schema: unknown, value: unknown, followed = new Set<unknown>()) => {

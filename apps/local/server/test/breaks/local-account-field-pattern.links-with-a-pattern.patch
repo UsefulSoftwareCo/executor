@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/declared-fields.ts b/packages/sdk/src/implementation/declared-fields.ts
+--- a/packages/sdk/src/implementation/declared-fields.ts
++++ b/packages/sdk/src/implementation/declared-fields.ts
+@@ -8,7 +8,7 @@
+   const limitsNames = nameRules.some((rule) => text.includes(`"${rule}"`));
+   return Schema.toType(
+     SchemaRepresentation.fromJsonSchemaDocument(JsonSchema.fromSchemaDraft2020_12(document), {
+-      patterns: limitsNames ? "error" : "ignore",
++      patterns: "error",
+     }),
+   );
+ };

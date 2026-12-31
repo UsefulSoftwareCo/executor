@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A filter with a pattern or a format refuses every text value."
+}

@@ -1874,6 +1874,61 @@ export const invariants = {
       "../src/implementation/schedule-worker.ts",
     ],
   },
+  "declared-fields-keep-their-names": {
+    file: "packages/sdk/test/declared-fields.test.ts",
+    rule: "A `pattern` on an account field or a field of a sign-in reply changes neither which fields are kept nor their types and lengths. Fields that declare a pattern for their names are not read at all.",
+    whyNoSurface:
+      "An app built with `apps` lists its fields by name, so no journey can publish one with a pattern for names.",
+    imports: ["../src/implementation/declared-fields.ts"],
+  },
+  "declared-fields-check-has-a-limit": {
+    file: "packages/sdk/test/declared-fields.test.ts",
+    rule: "Checking an account's fields or a sign-in reply against an app's declaration ends after at most 20,000 steps. A declaration may refer to named definitions, also from within themselves, and has at most 500 entries with those written out, where ten choices count as one.",
+    whyNoSurface:
+      "The answer to fields that take too many steps is the one for fields that do not fit. The test tells them apart.",
+    imports: ["../src/implementation/declared-fields.ts"],
+  },
+  "credential-template-is-filled-as-written": {
+    file: "packages/sdk/test/credential-templates.test.ts",
+    rule: "When an app sends a header or query parameter written as its provider's template says, with the account's readable fields and the stand-ins for its secret ones, the service receives the same text with the real values. Any other text around a stand-in is refused.",
+    whyNoSurface:
+      "A journey can send a few values, but not cover the fields a person can type or what a template can put beside them.",
+    imports: [
+      "../src/implementation/credential-handles.ts",
+      "../src/implementation/placement-match.ts",
+    ],
+  },
+  "credential-template-divides-a-value-one-way": {
+    file: "packages/sdk/test/credential-templates.test.ts",
+    rule: "A value that fits a credential template is divided among its parts in one way: a readable field takes as little text as it can, base64 as much as it can, and earlier parts come first. The work grows with the length of the template times that of the value and ends at a limit.",
+    whyNoSurface:
+      "The request a service receives reads the same however the value was divided. The test compares the division with every possible one.",
+    imports: [
+      "../src/implementation/credential-handles.ts",
+      "../src/implementation/placement-match.ts",
+    ],
+  },
+  "event-filter-values-fit-their-declaration": {
+    file: "packages/sdk/test/event-filters.test.ts",
+    rule: "The arguments of an event subscription fit when each names a filter the event declares and its value passes that filter's type, choices, length and bounds, also through references and combined schemas. No filter is required.",
+    whyNoSurface:
+      "A journey can subscribe with a few values, but not cover every way a filter can be declared.",
+    imports: ["../src/implementation/event-filters.ts"],
+  },
+  "event-filter-check-has-a-limit": {
+    file: "packages/sdk/test/event-filters.test.ts",
+    rule: "Checking a subscription's arguments ends after at most 2,000 steps. Filters that need more, or that are not a schema, are reported as such, not as arguments that do not fit.",
+    whyNoSurface:
+      "An app built with `apps` declares only filters of plain values, so no journey can publish one that refers to itself.",
+    imports: ["../src/implementation/event-filters.ts"],
+  },
+  "event-filter-pattern-is-not-applied-to-subscribers": {
+    file: "packages/sdk/test/event-filters.test.ts",
+    rule: "A filter's `pattern` and `format` describe the values an app emits. They never refuse a subscription, whose value is compared with the emitted one. Its type and length still count.",
+    whyNoSurface:
+      "A journey can subscribe with a few values, but not cover every way a filter can be declared.",
+    imports: ["../src/implementation/event-filters.ts"],
+  },
   "event-delivery-outlives-a-failed-pass": {
     file: "packages/sdk/test/worker-recovery.test.ts",
     rule: "Event delivery keeps draining full batches and runs again after a failed pass, even when it encounters a defect. Closing its scope stops an in-flight delivery.",

@@ -26,6 +26,13 @@ import {
 } from "@executor-js/utils/url-policy";
 import { parseUrl } from "@executor-js/utils/url";
 import type { HostApiCheck } from "../contracts/host-api.ts";
+import {
+  handleSource,
+  matchParts,
+  type MatchPart,
+  type MatchSteps,
+  maxMatchSteps,
+} from "./placement-match.ts";
 import { containsValue } from "./redirect-secrets.ts";
 import { executorUserAgent } from "./user-agent.ts";
 import {
@@ -41,7 +48,6 @@ import {
 const handleLifetime = 60 * 60 * 1000;
 export const credentialBodyLimit = 1024 * 1024;
 
-const handleSource = "exsec2?_[0-9a-f]+_";
 const handlePattern = new RegExp(handleSource, "gu");
 
 const Sealed = Schema.Struct({
@@ -391,7 +397,6 @@ interface Misplaced {
 
 const anyHandle = new RegExp(handleSource, "u");
 const base64Run = /[A-Za-z0-9+/]{16,}={0,2}/gu;
-const regExpText = /[.*+?^${}()|[\]\\]/gu;
 
 const base64Readings = (run: string) =>
   [0, 1, 2, 3].flatMap((offset) => {
@@ -415,6 +420,7 @@ const fill = (
   received: string,
   owner: Sealed,
   opened: Opened,
+  steps: MatchSteps,
 ): string | undefined => {
   const exposed = new Set(owner.exposed ?? []);
   const key = placementKey(placement);
@@ -429,25 +435,24 @@ const fill = (
       ? sealed.value
       : undefined;
   };
-  const source = (part: PlacementPart) =>
+  const matched = (part: PlacementPart): MatchPart =>
     typeof part === "string"
-      ? part.replace(regExpText, "\\$&")
+      ? { text: part }
       : isPlacementField(part)
         ? exposed.has(part.field)
-          ? "([^]*?)"
-          : `(${handleSource})`
-        : "([A-Za-z0-9+/]*={0,2})";
+          ? "field"
+          : "handle"
+        : "base64";
   const render = (parts: readonly PlacementPart[], text: string): string | undefined => {
-    const match = new RegExp(`^${parts.map(source).join("")}$`, "u").exec(text);
-    if (match === null) return undefined;
+    const taken = matchParts(parts.map(matched), text, steps)?.values();
+    if (taken === undefined) return undefined;
     let rendered = "";
-    let group = 1;
     for (const part of parts) {
       if (typeof part === "string") {
         rendered += part;
         continue;
       }
-      const captured = match[group++] ?? "";
+      const captured = taken.next().value ?? "";
       const value = isPlacementField(part)
         ? slot(part.field, captured)
         : Result.match(Base64.decodeString(captured), {
@@ -480,16 +485,17 @@ const placeCredentials = (
     const [sealed] = placed(handles);
     return sealed === undefined ? undefined : { provider: sealed.provider, location };
   };
+  const steps = { left: maxMatchSteps };
   const filled = (
     handles: readonly string[],
     location: Placement["in"],
     name: string,
     received: string,
   ) => {
-    for (const owner of placed(handles))
+    for (const owner of new Set(placed(handles)))
       for (const placement of owner.request ?? [])
         if (placement.in === location && placement.name === name) {
-          const value = fill(placement, received, owner, opened);
+          const value = fill(placement, received, owner, opened, steps);
           if (value !== undefined) return value;
         }
     return undefined;
@@ -502,7 +508,7 @@ const placeCredentials = (
   const inUrl = misplaced(handlesIn(bare.href), "URL");
   if (inUrl !== undefined) return Result.fail(inUrl);
 
-  let search = url.search;
+  let filledSearch = false;
   const pairs = url.search.slice(1).split("&");
   for (const [index, pair] of pairs.entries()) {
     const separator = pair.indexOf("=");
@@ -519,10 +525,10 @@ const placeCredentials = (
       continue;
     }
     pairs[index] = `${pair.slice(0, separator)}=${encodeURIComponent(rendered)}`;
-    search = `?${pairs.join("&")}`;
+    filledSearch = true;
   }
   const target = new URL(url.href);
-  target.search = search;
+  target.search = filledSearch ? `?${pairs.join("&")}` : url.search;
 
   const sent = new Headers();
   for (const [name, value] of headers) {
