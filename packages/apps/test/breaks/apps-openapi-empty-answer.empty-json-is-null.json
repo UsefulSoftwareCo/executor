@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a blank body is parsed as JSON, a write the API accepted with an empty 200 or 202 comes back as a failed call, and the agent is told that its outcome could not be confirmed."
+}

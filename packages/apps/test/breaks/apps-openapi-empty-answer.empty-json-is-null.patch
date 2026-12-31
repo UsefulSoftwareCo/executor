@@ -1,0 +1,12 @@
+diff --git a/packages/apps/src/implementation/openapi-request.ts b/packages/apps/src/implementation/openapi-request.ts
+index 4015ec1a4..84941b7fe 100644
+--- a/packages/apps/src/implementation/openapi-request.ts
++++ b/packages/apps/src/implementation/openapi-request.ts
+@@ -451,7 +451,6 @@ export function createRequest(config: {
+         }
+         if (isOpenapiJsonMedia(contentType)) {
+           const text = new TextDecoder().decode(data);
+-          if (text.trim() === "") return null;
+           return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Json))(text).pipe(
+             Effect.mapError(() => unreadable),
+           );
