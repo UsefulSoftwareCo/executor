@@ -104,6 +104,13 @@ const page = (recovery: DesktopRecovery): Page => {
               "Check the data directory's permissions and free disk space, then restart. Existing keys have not been replaced.",
             actions: ["restart", "logs", "quit"],
           };
+        case "newer-data":
+          return {
+            title: "Your data needs a newer Executor",
+            detail:
+              "A newer version last used this data, and this version can't open it. Your data has not been changed. Update Executor, then restart.",
+            actions: ["restart", "logs", "quit"],
+          };
       }
   }
 };
@@ -120,8 +127,9 @@ const labels: Record<RecoveryAction, string> = {
 export const olderDataGuide =
   "https://executor.sh/docs/run/cli/upgrade#update-local-from-an-older-beta";
 
-export const needsOlderVersion = (recovery: DesktopRecovery) =>
-  recovery.stage === "configuration" && recovery.reason === "older-data";
+export const needsAnotherVersion = (recovery: DesktopRecovery) =>
+  recovery.stage === "configuration" &&
+  (recovery.reason === "older-data" || recovery.reason === "newer-data");
 
 export const recoveryActions = (recovery: DesktopRecovery) => page(recovery).actions;
 export const recoveryTitle = (recovery: DesktopRecovery) => page(recovery).title;

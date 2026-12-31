@@ -5240,6 +5240,27 @@ export const invariants = {
       "The client session travels only inside the host, from the MCP server to the app invocation; a journey sees a tool's answer, and two client sessions of one member never meet in one journey run.",
     imports: ["../src/index.ts", "@executor-js/sdk/core"],
   },
+  "apps-call-waits-only-for-its-own-refreshes": {
+    file: "packages/apps-host/test/background-refreshes.test.ts",
+    rule: "A call to an app counts the catalog refreshes it started in the background and, before it ends, waits for those and for no other call's. A refresh the call waited for is stored.",
+    whyNoSurface:
+      "Every call has answered before it waits, so a surface can't see how long it waited or for what. The test runs the framework's runtime and the host's database in the real Workers runtime and holds a refresh open itself.",
+    imports: ["../testing/background-refreshes-workerd.ts"],
+  },
+  "apps-call-settles-every-refresh": {
+    file: "packages/apps-host/test/background-refreshes.test.ts",
+    rule: "A refresh started in the background is settled when it succeeds, fails or is interrupted. The call that started several ends after the last of them.",
+    whyNoSurface:
+      "Every call has answered before it waits, so a surface can't see how long it waited or for what. The test runs the framework's runtime and the host's database in the real Workers runtime and holds a refresh open itself.",
+    imports: ["../testing/background-refreshes-workerd.ts"],
+  },
+  "apps-refresh-cut-off-holds-no-later-call": {
+    file: "packages/apps-host/test/background-refreshes.test.ts",
+    rule: "When a call ends before its background refresh does, the refresh ends with it and no later call to the app waits for it.",
+    whyNoSurface:
+      "Every call has answered before it waits, so a surface can't see how long it waited or for what. The test runs the framework's runtime and the host's database in the real Workers runtime and holds a refresh open itself.",
+    imports: ["../testing/background-refreshes-workerd.ts"],
+  },
   "apps-webhook-going-back-repeats-nothing": {
     file: "packages/apps-host/test/webhook-members.test.ts",
     rule: "Each member's claim on a webhook delivery also marks the address that builds from before members had their own claims use, as handled once that member's handler succeeds. So when an app goes back to such a build, an event some member's handler ran for is acknowledged there and not handled again.",
@@ -7644,6 +7665,26 @@ export const invariants = {
       "A vacuum shows on a surface only as a short wait; the test reads from the database which tables were vacuumed.",
     imports: ["@effect/platform-node", "../src/implementation/storage.ts"],
   },
+  "local-never-wrong-about-which-release-opens-its-data": {
+    file: "apps/local/server/test/data-versions.test.ts",
+    rule: "Local says that a release can open its data, or that it can't, only when that is so, and names no release that can't. It always knows for a release that recorded its storage version and for the published ones that record none.",
+    whyNoSurface:
+      "The rule is over releases that are not published yet and that raise the storage version, which no suite can install.",
+    imports: ["../src/implementation/data-versions.ts"],
+  },
+  "local-goes-back-only-to-a-release-that-keeps-the-data": {
+    file: "apps/local/server/test/older-data.test.ts",
+    rule: "With no server running, a rollback reads the storage version from the database. It refuses a release that can't open the data or would lose links in it, allows the one that converts it, and changes no row.",
+    whyNoSurface: "The test needs data of versions no suite installs, and compares every row.",
+    imports: ["@effect/platform-node", "../testing/older-data.ts"],
+  },
+  "local-does-not-start-on-newer-data": {
+    file: "apps/local/server/test/older-data.test.ts",
+    rule: "Local does not start on data that a newer version has updated, says so, and leaves the data as it was.",
+    whyNoSurface:
+      "The test compares every row before and after a start that is refused, over data of a version that is not published yet.",
+    imports: ["@effect/platform-node", "../testing/older-data.ts"],
+  },
   "local-keeps-data-it-cannot-convert": {
     file: "apps/local/server/test/older-data.test.ts",
     rule: "Local does not start on data that only an older version can convert, says which version to run once, and leaves the data as it was.",
@@ -7668,6 +7709,13 @@ export const invariants = {
     file: "apps/local/desktop/test/older-data-page.test.ts",
     rule: "When an older version has to convert Local's data first, the desktop says the data is unchanged, links the guide and does not offer to reset the data.",
     whyNoSurface: "The desktop shows this page only for data of versions no suite installs.",
+    imports: ["../src/implementation/recovery.ts"],
+  },
+  "desktop-offers-no-reset-for-newer-data": {
+    file: "apps/local/desktop/test/older-data-page.test.ts",
+    rule: "When a newer version has updated Local's data, the desktop says the data is unchanged and to update Executor, and does not offer to reset the data.",
+    whyNoSurface:
+      "The desktop shows this page only for data of a version that is not published yet, which no suite can install.",
     imports: ["../src/implementation/recovery.ts"],
   },
   "local-database-vacuum-passes-a-damaged-table": {

@@ -161,6 +161,7 @@ export interface CliRunOptions {
   readonly unsettled?: string;
   readonly port?: "any" | "setting";
   readonly environment?: Readonly<Record<string, string>>;
+  readonly executable?: string;
   readonly masked?: ReadonlyArray<{
     readonly text: string;
     readonly as: string;

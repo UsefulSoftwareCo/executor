@@ -222,7 +222,8 @@ export const reportStartupFailure = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
             "error.type": "StartupFailed",
             ...(error.code === undefined ? {} : { "error.code": error.code }),
           }
-        : Schema.is(LocalConfigurationError)(error) && error.reason === "older-data"
+        : Schema.is(LocalConfigurationError)(error) &&
+            (error.reason === "older-data" || error.reason === "newer-data")
           ? {
               "startup.stage": "storage",
               "startup.reason": error.reason,

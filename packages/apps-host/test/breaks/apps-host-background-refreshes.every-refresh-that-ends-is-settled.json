@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Settled by the first refresh that ends, a call ends before its others are stored."
+}

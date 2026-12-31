@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Reported as a damaged setup, data that is fine is offered for a reset."
+}

@@ -1922,6 +1922,8 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `upgrade-to-version` proof: executor --version prints the requested version.
 - behavior `rollback-standalone` works: executor upgrade --rollback switches a standalone install back to the version it ran before.
 - behavior `rollback-standalone` proof: executor --version prints the previous version.
+- behavior `older-version-cannot-open-data` refuses: Rolling back or downgrading to a version that can't open the data is refused, also with --yes. The message says which versions can open it.
+- behavior `older-version-cannot-open-data` proof: executor --version prints the same version as before, and the background Executor still runs.
 - behavior `downgrade-needs-confirmation` refuses: Downgrading without a terminal and without --yes is refused.
 - behavior `downgrade-needs-confirmation` proof: executor --version still prints the version from before the command.
 - behavior `unknown-release-refused` refuses: Asking for a release that does not exist is refused with a message naming it.
