@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "The connection never asks its host to be stricter, so executor mcp stops with an access token that could have asked."
+}

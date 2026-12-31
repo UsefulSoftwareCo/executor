@@ -1,0 +1,12 @@
+diff --git a/apps/local/server/src/implementation/command-presenter.ts b/apps/local/server/src/implementation/command-presenter.ts
+index b3b8535e96..6c5f1a8534 100644
+--- a/apps/local/server/src/implementation/command-presenter.ts
++++ b/apps/local/server/src/implementation/command-presenter.ts
+@@ -2,7 +2,6 @@ import { Console, Effect } from "effect";
+ import { CliOutput } from "effect/cli";
+ 
+ const executor1Commands = new Set([
+-  "executor daemon",
+   "executor docs",
+   "executor install",
+   "executor open",

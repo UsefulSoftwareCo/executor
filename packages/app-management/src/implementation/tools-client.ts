@@ -25,6 +25,7 @@ import { Console, Effect, Exit, Option, Redacted, Schema } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import {
   AppClientError,
+  ApprovalsTooLoose,
   HostRequestFailed,
   ToolCallRefused,
   ToolsSignInRequired,
@@ -190,6 +191,7 @@ export const describeAccess = (access: McpWhoami["access"]) => {
 export const whoami = <E>(target: ToolsTarget<E>) =>
   Effect.gen(function* () {
     const url = new URL(mcpWhoamiPath, target.url);
+    url.search = new URL(target.url).search;
     const token = yield* target.token;
     const response = yield* HttpClient.execute(
       HttpClientRequest.get(url).pipe(
@@ -234,13 +236,16 @@ const DiscoverResult = Schema.Struct({ instructions: Schema.optional(Schema.Stri
 const withRelayInstructions = (
   notice: string,
   instructions: string | undefined,
-  profile: string | undefined,
+  {
+    mentionsShellCommands,
+    profile,
+  }: { readonly mentionsShellCommands: boolean; readonly profile: string | undefined },
 ) =>
   [
     notice,
     instructions,
-    relayInstructions,
-    ...(profile === undefined
+    ...(mentionsShellCommands ? [relayInstructions] : []),
+    ...(!mentionsShellCommands || profile === undefined
       ? []
       : [`Pass --profile ${profile} to these CLI commands to use this MCP server's sign-in.`]),
   ]
@@ -270,6 +275,7 @@ const hostAnswer = (error: unknown, id: string | number) => {
 };
 
 const relayRefusal = (failure: unknown) => {
+  if (Schema.is(ApprovalsTooLoose)(failure)) return failure.message;
   if (Schema.is(ToolsSignInRequired)(failure)) {
     const profile = failure.profile === undefined ? "" : ` --profile ${failure.profile}`;
     return `Executor refused this CLI's sign-in. Run \`executor login${profile}\` in a terminal, then restart this MCP server.`;
@@ -290,17 +296,29 @@ const reinitializeTimeoutMs = 60_000;
 
 class ReinitializeFailed extends Error {}
 
-export const relay = <E>(target: ToolsTarget<E>, notice: string) =>
+export const relay = <E>(
+  target: ToolsTarget<E>,
+  {
+    mentionsShellCommands,
+    notice,
+  }: { readonly mentionsShellCommands: boolean; readonly notice: string },
+) =>
   Effect.gen(function* () {
     const services = yield* Effect.context<never>();
-    const report = (message: string) => Effect.runForkWith(services)(Console.error(message));
+    let ending = false;
+    const report = (message: string) => {
+      if (!ending) Effect.runForkWith(services)(Console.error(message));
+    };
     const failures: Array<unknown> = [];
     const open = () =>
       new RelayUpstreamTransport(new URL(target.url), {
         fetch: authorizedFetch(target, failures),
       });
     let upstream = open();
-    yield* Effect.addFinalizer(() => Effect.promise(() => upstream.close()));
+    yield* Effect.addFinalizer(() => {
+      ending = true;
+      return Effect.promise(() => upstream.close());
+    });
     const downstream = yield* Effect.acquireRelease(
       Effect.sync(() => new StdioServerTransport()),
       (transport) => Effect.promise(() => transport.close()),
@@ -351,7 +369,10 @@ export const relay = <E>(target: ToolsTarget<E>, notice: string) =>
                 ...message,
                 result: {
                   ...message.result,
-                  instructions: withRelayInstructions(notice, instructions.value, target.profile),
+                  instructions: withRelayInstructions(notice, instructions.value, {
+                    mentionsShellCommands,
+                    profile: target.profile,
+                  }),
                 },
               };
           }

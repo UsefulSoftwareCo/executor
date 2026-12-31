@@ -1725,6 +1725,14 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `local-by-default` proof: The client finds the local apps' tools.
 - behavior `other-version` works: When the npm launcher starts a stable Executor 2 on a computer that also has an Executor 1 setup and nobody has chosen between them, executor mcp begins the server's instructions with that fact, that the Executor 1 data is unchanged, and the commands that choose either version. After a choice the instructions no longer say so.
 - behavior `other-version` proof: An MCP client reads the launcher's notice first in the server's instructions, and without a notice the usual instructions alone.
+- behavior `asks-as-flagged` works: An entry with any flag of Executor 1's executor mcp asks for approvals at least as strictly as Executor 1 did: in the browser with --elicitation-mode browser, otherwise through the agent. When the sign-in is looser and its host lets one connection be stricter, the connection is; the flags never loosen a sign-in. The instructions then leave out the shell commands, which use a sign-in of their own.
+- behavior `asks-as-flagged` proof: A tool that asks for approval waits for the answer, though the same sign-in without the flag runs it at once.
+- behavior `too-loose-stops` fails: When the sign-in is looser than that and the connection cannot be stricter, executor mcp stops before it serves any tool. When a sign-in is loosened on its host later, the running command refuses every further request.
+- behavior `too-loose-stops` proof: The error on standard error names the flags, the sign-in's setting and how to change it.
+- behavior `executor-1-flags` works: --scope, --no-artifacts and --search-tools of Executor 1's executor mcp are accepted and have no effect of their own.
+- behavior `executor-1-flags` proof: One line on standard error names them as having no effect; for --scope it also says that the folder's Executor 1 setup is not used.
+- behavior `output-is-mcp-only` works: executor mcp keeps standard output for MCP messages: its help and its errors go to standard error.
+- behavior `output-is-mcp-only` proof: Standard output stays empty when the command refuses a flag or cannot start.
 - behavior `host-unreachable` fails: When the host cannot be reached, the command fails with a message instead of serving no tools.
 - behavior `host-unreachable` proof: The client reports the server failed to start.
 
@@ -2025,6 +2033,8 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `executor-1-setup-stays` proof: executor --version prints the Executor 1 version, and the message is on stderr only.
 - behavior `executor-major-chosen` works: executor --v2 or --v1 switches the computer for good, and EXECUTOR_MAJOR switches one run.
 - behavior `executor-major-chosen` proof: The next plain executor command runs the version the flag chose.
+- behavior `executor-1-command` fails: A command that only Executor 1 has, such as executor tools, fails with a message that says so, which version is running and how to run it with Executor 1.
+- behavior `executor-1-command` proof: The message is on standard error, and standard output stays empty.
 - behavior `beta-stays-on-executor-2` works: A beta executor from npm runs Executor 2 even beside an Executor 1 setup.
 - behavior `beta-stays-on-executor-2` proof: executor --version prints the beta version, and nothing is recorded.
 - behavior `executor-1-unavailable` fails: When Executor 1 cannot be downloaded or its archive is not the released one, the command stops and says that the setup is unchanged.

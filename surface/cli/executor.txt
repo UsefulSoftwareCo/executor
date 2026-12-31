@@ -301,10 +301,22 @@ executor logout  flag --profile  description: Saved sign-in on this host. Defaul
 executor logout  flag --profile: string, optional, Config
 executor mcp  command
 executor mcp  description: Serve the resolved host's MCP endpoint over stdio, with this CLI's sign-in, for MCP clients such as `claude mcp add executor -- executor mcp`
+executor mcp  flag --elicitation-mode  description: Ask for approvals at least this strictly: in your browser, or through your agent. Entries from Executor 1 carry this flag. It never loosens the sign-in's own setting, and the command stops when the sign-in cannot be made this strict
+executor mcp  flag --elicitation-mode: "browser" | "model", optional
 executor mcp  flag --host  description: Executor origin, such as https://api.executor.sh. Defaults to EXECUTOR_HOST, then the host you signed in to last, then the local background Executor, which starts if needed
 executor mcp  flag --host: string, optional, Config
+executor mcp  flag --mode  hidden
+executor mcp  flag --mode: "codemode" | "passthrough", optional
+executor mcp  flag --no-artifacts  hidden
+executor mcp  flag --no-artifacts  negation --no-no-artifacts
+executor mcp  flag --no-artifacts: boolean, optional
 executor mcp  flag --profile  description: Saved sign-in on this host. Defaults to EXECUTOR_PROFILE, then the active profile
 executor mcp  flag --profile: string, optional, Config
+executor mcp  flag --scope  hidden
+executor mcp  flag --scope: string, optional
+executor mcp  flag --search-tools  hidden
+executor mcp  flag --search-tools  negation --no-search-tools
+executor mcp  flag --search-tools: boolean, optional
 executor profiles  command
 executor profiles  description: List saved profiles for this host and show which one is active, as JSON
 executor profiles  flag --host  description: Executor origin, such as https://api.executor.sh. Defaults to EXECUTOR_HOST, then the host you signed in to last, then the local background Executor, which starts if needed

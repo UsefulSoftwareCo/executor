@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a subscription is saved for its grant instead of the operator, an event an app emits for the operator matches no subscription on Local and is never delivered."
+}

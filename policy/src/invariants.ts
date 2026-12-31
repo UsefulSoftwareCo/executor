@@ -2725,6 +2725,13 @@ export const invariants = {
       "Which account the app signs a subscription with is seen only by the other server, and the shipped fixtures have none that delivers events.",
     imports: ["../testing/relayed-events.ts"],
   },
+  "local-event-subscriptions-are-the-operators": {
+    file: "apps/local/server/test/event-subscriber.test.ts",
+    rule: "On Local, an event subscription belongs to the operator, whichever grant makes it, so an event an app emits for the operator matches it. It is kept under the grant that made it, whose access is checked at each delivery.",
+    whyNoSurface:
+      "Only an app in the new format emits an event for one member, and building one installs packages from a registry, which tests cannot reach.",
+    imports: ["../testing/event-subscriber.ts"],
+  },
   "apps-host-per-member-app-keeps-server-icons": {
     file: "packages/apps-host/test/per-member-icons.test.ts",
     rule: "Activating a version stores the icons its MCP server declares, in order and with their themes, even when listing tools requires a member's account.",
