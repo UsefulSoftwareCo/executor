@@ -3106,6 +3106,13 @@ export const invariants = {
       "Only an app in the new format emits an event for one member, and building one installs packages from a registry, which tests cannot reach.",
     imports: ["../testing/event-subscriber.ts"],
   },
+  "apps-host-records-the-account-an-event-names": {
+    file: "packages/apps-host/test/app-event-accounts.test.ts",
+    rule: "An app's event is recorded with exactly the account the app names. An event that names an account is for a member, and one that names an account but no member, or by an id that is not Executor's, is refused without holding up the others.",
+    whyNoSurface:
+      "Which account an event names is recorded by the app host, and a client that may not receive the event sees nothing.",
+    imports: ["../testing/app-event-accounts.ts"],
+  },
   "apps-host-per-member-app-keeps-server-icons": {
     file: "packages/apps-host/test/per-member-icons.test.ts",
     rule: "Activating a version stores the icons its MCP server declares, in order and with their themes, even when listing tools requires a member's account.",

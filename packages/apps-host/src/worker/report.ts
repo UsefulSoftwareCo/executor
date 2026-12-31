@@ -116,7 +116,10 @@ const checkEvents = (raw: unknown): Checked<ReadonlyArray<EmittedEvent> | undefi
       (fields["member"] !== null && typeof fields["member"] !== "string") ||
       (fields["build"] !== undefined &&
         fields["build"] !== null &&
-        typeof fields["build"] !== "string")
+        typeof fields["build"] !== "string") ||
+      (fields["account"] !== undefined &&
+        fields["account"] !== null &&
+        typeof fields["account"] !== "string")
     )
       return refused("an entry of events is not an emitted event");
     events.push({
@@ -127,6 +130,7 @@ const checkEvents = (raw: unknown): Checked<ReadonlyArray<EmittedEvent> | undefi
       data: fields["data"],
       member: fields["member"] as string | null,
       ...(fields["build"] === undefined ? {} : { build: fields["build"] as string | null }),
+      ...(fields["account"] === undefined ? {} : { account: fields["account"] as string | null }),
     });
   }
   return { ok: true, value: events };

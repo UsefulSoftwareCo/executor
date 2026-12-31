@@ -1,6 +1,6 @@
 {
  "version": "2.0.0-next.5",
- "digest": "867817a41b0cd3e4007eea3b5974a001780852cbc516f3521376e50aa6911069",
+ "digest": "fca251d3534eab71e43b07b62e639f3be45bcf38d74e3e41c9207a9dcdc2aa1c",
  "entries": [
   {
    "symbol": "apps.Access.AccessDeclaration",
@@ -164,7 +164,7 @@
    "kind": "type",
    "summary": "The account's credential: the token, and every value it holds (several for a multi-field API key).",
    "signatures": [],
-   "definition": "export interface Credential {\n  /** The provider's `auth` key the member signed in with, e.g. `\"oauth\"` or `\"key\"`, so an app can place the secret the way that method needs. */\n  readonly method: string;\n  /** The account's name in Executor, e.g. \"Work\": a member can name each account they link. */\n  readonly label: string;\n  readonly token: Redacted.Redacted<string>;\n  readonly fields: Readonly<Record<string, Redacted.Redacted<string>>>;\n  /** Epoch milliseconds, when known. */\n  readonly expiresAt: number | null;\n}",
+   "definition": "export interface Credential {\n  /** The provider's `auth` key the member signed in with, e.g. `\"oauth\"` or `\"key\"`, so an app can place the secret the way that method needs. */\n  readonly method: string;\n  /** The account's name in Executor, e.g. \"Work\": a member can name each account they link. */\n  readonly label: string;\n  readonly token: Redacted.Redacted<string>;\n  readonly fields: Readonly<Record<string, Redacted.Redacted<string>>>;\n  /** Epoch milliseconds, when known. */\n  readonly expiresAt: number | null;\n  /** Executor's id for the account the credential is of, where the host gives it. */\n  readonly accountId?: string | undefined;\n}",
    "tags": [],
    "docs": "accounts.md",
    "source": "packages/apps-next/src/Accounts.ts",
@@ -870,6 +870,20 @@
    "summary": "An event the app may emit: see {@link event}.",
    "signatures": [],
    "definition": "export type Event<Name extends string, A> = Events.Event<Name, A>;",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.EventAccount",
+   "kind": "type",
+   "summary": "The account an event came from, by Executor's id: see {@link event}.",
+   "signatures": [],
+   "definition": "export type EventAccount = Events.EventAccount;",
    "tags": [],
    "docs": "mcp.md",
    "source": "packages/apps-next/src/McpServer.ts",
@@ -4584,7 +4598,7 @@
    "kind": "type",
    "summary": "One event the app emitted.",
    "signatures": [],
-   "definition": "export interface EmittedTestEvent {\n  readonly name: string;\n  readonly id: string;\n  /** Epoch milliseconds. */\n  readonly occurredAt: number;\n  readonly data: unknown;\n  /** The member the emit named with `member`, `null` for anyone who may use the app. */\n  readonly member: string | null;\n}",
+   "definition": "export interface EmittedTestEvent {\n  readonly name: string;\n  readonly id: string;\n  /** Epoch milliseconds. */\n  readonly occurredAt: number;\n  readonly data: unknown;\n  /** The member the emit named with `member` or `account`, `null` for anyone who may use the app. */\n  readonly member: string | null;\n  /** The id of the member's account the emit named with `account`, or `null`. */\n  readonly account: string | null;\n}",
    "tags": [],
    "docs": "testing.md",
    "source": "packages/apps-next/src/testing.ts",

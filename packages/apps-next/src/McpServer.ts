@@ -485,6 +485,8 @@ export const promptCatalog = <R>(
 
 /** An event the app may emit: see {@link event}. */
 export type Event<Name extends string, A> = Events.Event<Name, A>;
+/** The account an event came from, by Executor's id: see {@link event}. */
+export type EventAccount = Events.EventAccount;
 /** An emit the event's limits refuse: data too large, or an id too long. */
 export const EventRefused = Events.EventRefused;
 export type EventRefused = Events.EventRefused;

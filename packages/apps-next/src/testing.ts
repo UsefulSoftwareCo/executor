@@ -176,8 +176,10 @@ export interface EmittedTestEvent {
   /** Epoch milliseconds. */
   readonly occurredAt: number;
   readonly data: unknown;
-  /** The member the emit named with `member`, `null` for anyone who may use the app. */
+  /** The member the emit named with `member` or `account`, `null` for anyone who may use the app. */
   readonly member: string | null;
+  /** The id of the member's account the emit named with `account`, or `null`. */
+  readonly account: string | null;
 }
 
 /** One skill as the app's MCP server lists it (`skills/list`). */
@@ -842,13 +844,15 @@ export const make = (
           occurred_at: number;
           data: string;
           member: string | null;
-        }>`SELECT name, event_id, occurred_at, data, member FROM ${sql(Events.OUTBOX)} ORDER BY seq`;
+          account: string | null;
+        }>`SELECT name, event_id, occurred_at, data, member, account FROM ${sql(Events.OUTBOX)} ORDER BY seq`;
         return rows.map((row) => ({
           name: row.name,
           id: row.event_id,
           occurredAt: row.occurred_at,
           data: JSON.parse(row.data) as unknown,
           member: row.member,
+          account: row.account,
         }));
       }).pipe(Effect.orDie),
       link: (account, hookOptions) => hook("linked", account, hookOptions),
