@@ -136,6 +136,14 @@ test("MCP OAuth opaque-bearer flow authenticates /mcp end-to-end", async () => {
   );
   const codeChallenge = b64url(challengeBytes);
   const authorizeUrl = new URL(`${BASE}/api/auth/mcp/authorize`);
+  const decide = (code: string, as: string) =>
+    handler(
+      new Request(`${BASE}/api/auth/oauth2/consent`, {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie: as },
+        body: JSON.stringify({ accept: true, consent_code: code }),
+      }),
+    );
   authorizeUrl.search = new URLSearchParams({
     response_type: "code",
     client_id: clientId,
@@ -153,35 +161,48 @@ test("MCP OAuth opaque-bearer flow authenticates /mcp end-to-end", async () => {
   expect(consentRedirect.pathname).toBe("/mcp-consent");
   const consentCode = consentRedirect.searchParams.get("consent_code") ?? "";
   expect(consentCode).not.toBe("");
+  const exchange = (code: string) =>
+    handler(
+      new Request(`${BASE}/api/auth/mcp/token`, {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          grant_type: "authorization_code",
+          code,
+          redirect_uri: "http://localhost:9999/callback",
+          client_id: clientId,
+          code_verifier: verifier,
+        }).toString(),
+      }),
+    );
+  expect((await exchange(consentCode)).status).toBe(401);
+  const malformed = await handler(
+    new Request(`${BASE}/api/auth/mcp/token`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        grant_type: "authorization_code",
+        code: [consentCode],
+        redirect_uri: "http://localhost:9999/callback",
+        client_id: clientId,
+        code_verifier: verifier,
+      }),
+    }),
+  );
+  expect(malformed.status).toBe(400);
 
   // 2b. Approve on the consent screen — the same POST the /mcp-consent page makes.
   // It returns { redirectURI } back to the client's callback carrying the code.
-  const consent = await handler(
-    new Request(`${BASE}/api/auth/oauth2/consent`, {
-      method: "POST",
-      headers: { "content-type": "application/json", cookie },
-      body: JSON.stringify({ accept: true, consent_code: consentCode }),
-    }),
-  );
+  // Only the person who is connecting decides.
+  expect((await decide(consentCode, await signUp("other@env.test"))).status).toBe(401);
+  const consent = await decide(consentCode, cookie);
   expect(consent.status).toBe(200);
   const redirectURI = String((await json(consent)).redirectURI ?? "");
   const code = new URL(redirectURI).searchParams.get("code") ?? "";
   expect(code).not.toBe("");
 
   // 3. Token exchange.
-  const token = await handler(
-    new Request(`${BASE}/api/auth/mcp/token`, {
-      method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({
-        grant_type: "authorization_code",
-        code,
-        redirect_uri: "http://localhost:9999/callback",
-        client_id: clientId,
-        code_verifier: verifier,
-      }).toString(),
-    }),
-  );
+  const token = await exchange(code);
   expect(token.status).toBe(200);
   const accessToken = String((await json(token)).access_token);
   expect(accessToken).not.toBe("");
@@ -209,4 +230,13 @@ test("MCP OAuth opaque-bearer flow authenticates /mcp end-to-end", async () => {
   );
   expect(init.status).toBe(200);
   expect(init.headers.get("mcp-session-id")).not.toBe(null);
+
+  // 5. Connecting again asks again, with the permissions requested this time.
+  authorizeUrl.searchParams.set("scope", "openid profile email");
+  const again = await handler(
+    new Request(authorizeUrl, { headers: { cookie }, redirect: "manual" }),
+  );
+  const asked = new URL(again.headers.get("location") ?? "", BASE);
+  expect(asked.pathname).toBe("/mcp-consent");
+  expect(asked.searchParams.get("scope")).toBe("openid profile email");
 });
