@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a repeat did not ask again, a release someone unlocked during a wait would go on publishing."
+}

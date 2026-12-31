@@ -1,8 +1,17 @@
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { Console, Effect, FileSystem, Option, Path, Schedule, Schema, Stream } from "effect";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import { Console, Effect, FileSystem, Option, Path, Schema } from "effect";
 import { matchesGlob } from "node:path";
+import {
+  isLimited,
+  jobPatience,
+  patiently,
+  publishWaitMinutes,
+  rerunFailedJobs,
+  stoppedByLimit,
+} from "../../ci/src/implementation/patient.ts";
+import { hideSignIns } from "../../ci/src/implementation/hidden.ts";
+import { githubResetsAt, runCommand } from "../../ci/src/implementation/forge.ts";
 import { currentDestination } from "../../ci/src/implementation/destination.ts";
 import { shipsInImage, shipsLocally } from "../../ci/src/implementation/shipped.ts";
 import { channelOf } from "../../ci/src/contracts/release-channels.ts";
@@ -57,36 +66,19 @@ const scratchAuthorization =
       };
 
 const git = (args: ReadonlyArray<string>, cwd?: string) =>
-  Effect.gen(function* () {
-    const processes = yield* ChildProcessSpawner.ChildProcessSpawner;
-    const child = yield* processes.spawn(
-      ChildProcess.make("git", ["-c", "core.quotePath=false", ...args], {
-        cwd,
-        env: cwd === undefined ? {} : scratchAuthorization,
-        extendEnv: true,
-        stdout: "pipe",
-        stderr: "pipe",
-      }),
-    );
-    const [stdout, stderr, exitCode] = yield* Effect.all(
-      [
-        child.stdout.pipe(Stream.decodeText(), Stream.mkString),
-        child.stderr.pipe(Stream.decodeText(), Stream.mkString),
-        child.exitCode,
-      ],
-      { concurrency: "unbounded" },
-    );
-    return { stdout, stderr: stderr.trim(), exitCode: Number(exitCode) };
-  }).pipe(Effect.scoped);
+  runCommand("git", ["-c", "core.quotePath=false", ...args], {
+    cwd,
+    env: cwd === undefined ? {} : scratchAuthorization,
+  }).pipe(Effect.map((result) => ({ ...result, stderr: result.stderr.trim() })));
 
 const gitOk = (args: ReadonlyArray<string>, cwd?: string) =>
   git(args, cwd).pipe(
     Effect.flatMap((result) =>
-      result.exitCode === 0
+      result.code === 0
         ? Effect.succeed(result.stdout)
         : Effect.fail(
             new ReleaseNotesFailed({
-              message: `git ${args.join(" ")} exited ${result.exitCode}: ${result.stderr}`,
+              message: `git ${hideSignIns(args.join(" "))} exited ${result.code}: ${result.stderr}`,
             }),
           ),
     ),
@@ -100,11 +92,20 @@ const earlierReleases = (
 ) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
-    const patient = <A, E, R>(read: Effect.Effect<A, E, R>) =>
-      read.pipe(Effect.retry({ schedule: Schedule.exponential(2_000), times: 4 }));
-    const tags = (yield* patient(
-      gitOk(["ls-remote", "--tags", "--refs", publicRepo, `${prefix}*`]),
-    ))
+    const patience = yield* jobPatience(publishWaitMinutes, process.env.RUNNER_TEMP);
+    const patient = (args: ReadonlyArray<string>, cwd?: string) =>
+      Effect.gen(function* () {
+        const doing = `git ${args[0]} for the release notes`;
+        const answer = yield* patiently(doing, git(args, cwd), { patience });
+        if (answer.code === 0) return answer.stdout;
+        const reason = `git ${hideSignIns(args.join(" "))} exited ${answer.code}: ${answer.stderr}`;
+        return yield* new ReleaseNotesFailed({
+          message: isLimited(answer)
+            ? `${stoppedByLimit(doing, patience, yield* githubResetsAt(cwd === undefined ? undefined : scratchToken || undefined), rerunFailedJobs)}\n${reason}`
+            : reason,
+        });
+      });
+    const tags = (yield* patient(["ls-remote", "--tags", "--refs", publicRepo, `${prefix}*`]))
       .split("\n")
       .flatMap((line) => {
         const tag = line.split("\t")[1]?.replace(/^refs\/tags\//u, "");
@@ -124,17 +125,15 @@ const earlierReleases = (
     const scratch = yield* fs.makeTempDirectoryScoped({ prefix: "executor-release-notes-" });
     yield* gitOk(["init", "--quiet"], scratch);
     yield* patient(
-      gitOk(
-        [
-          "fetch",
-          "--quiet",
-          "--depth=1",
-          "--filter=tree:0",
-          publicRepo,
-          ...tags.map((tag) => `refs/tags/${prefix}${tag}:refs/tags/${prefix}${tag}`),
-        ],
-        scratch,
-      ),
+      [
+        "fetch",
+        "--quiet",
+        "--depth=1",
+        "--filter=tree:0",
+        publicRepo,
+        ...tags.map((tag) => `refs/tags/${prefix}${tag}:refs/tags/${prefix}${tag}`),
+      ],
+      scratch,
     );
     const releases: Array<
       { readonly version: typeof ReleaseVersion.Type } & (
@@ -151,13 +150,15 @@ const earlierReleases = (
       if (exported === undefined) {
         releases.push({
           version: tag,
-          missing: `${prefix}${tag} in ${publicRepo} is "${subject}", not the "Export <sha>" commit a public export makes, so its source is unknown.`,
+          missing: hideSignIns(
+            `${prefix}${tag} in ${publicRepo} is "${subject}", not the "Export <sha>" commit a public export makes, so its source is unknown.`,
+          ),
         });
         continue;
       }
       const source = yield* git(["rev-parse", "--verify", "--quiet", `${exported}^{commit}`]);
       releases.push(
-        source.exitCode === 0
+        source.code === 0
           ? { version: tag, source: source.stdout.trim() }
           : {
               version: tag,
@@ -779,7 +780,7 @@ NodeRuntime.runMain(
     if (earlier === undefined) {
       if (destination.history === "continues")
         return yield* new ReleaseNotesFailed({
-          message: `${publicRepo} has no ${prefix} release tag below ${version}.`,
+          message: `${hideSignIns(publicRepo)} has no ${prefix} release tag below ${version}.`,
         });
       const first = [
         "## Changes",
@@ -793,8 +794,8 @@ NodeRuntime.runMain(
     }
     const { previous, releases } = earlier;
     const ancestor = yield* git(["merge-base", "--is-ancestor", previous.source, to]);
-    const forked = stable && ancestor.exitCode !== 0;
-    if (ancestor.exitCode !== 0 && !forked)
+    const forked = stable && ancestor.code !== 0;
+    if (ancestor.code !== 0 && !forked)
       return yield* new ReleaseNotesFailed({
         message: `${prefix}${previous.version} was built from ${previous.source}, which is not in the history of ${to}.`,
       });
@@ -864,7 +865,7 @@ NodeRuntime.runMain(
         break;
       }
       const ordered = yield* git(["merge-base", "--is-ancestor", before.source, current.source]);
-      const branched = ordered.exitCode !== 0;
+      const branched = ordered.code !== 0;
       if (branched && !stable) {
         yield* leftOut(
           current.version,

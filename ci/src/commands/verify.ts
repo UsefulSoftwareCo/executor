@@ -10,6 +10,9 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { objectKey, storePrefixes } from "../contracts/product-store.ts";
 import { channelOf } from "../contracts/release-channels.ts";
 import { failedChecks, previousOnChannel } from "../contracts/release-rules.ts";
+import { ForgeFailed, patientCommand } from "../implementation/forge.ts";
+import { hideSignIns } from "../implementation/hidden.ts";
+import { jobPatience, publishWaitMinutes } from "../implementation/patient.ts";
 import { DestinationName, destinations, rehearsalMirror } from "../contracts/release.ts";
 import { remoteClient } from "../implementation/store-remote.ts";
 import { evidencePlan, verifier, type VerifyPlatform } from "../implementation/verify.ts";
@@ -42,6 +45,7 @@ const sh = (script: string, seconds = 300) =>
       return { text, code: Number(code) };
     }),
   ).pipe(
+    Effect.mapError((error) => new ForgeFailed({ reason: hideSignIns(error.message) })),
     Effect.timeoutOrElse({
       duration: Duration.seconds(seconds),
       orElse: () => Effect.succeed({ text: `no answer within ${seconds} s`, code: 124 }),
@@ -61,13 +65,17 @@ const detached = (command: string, args: ReadonlyArray<string>, cwd: string, log
     return child.pid ?? 0;
   });
 
-const must = (script: string, seconds = 300) =>
+const waitingInJob = jobPatience(publishWaitMinutes, process.env.RUNNER_TEMP);
+
+const must = (script: string, seconds = 300, shown = script) =>
   sh(script, seconds).pipe(
     Effect.flatMap((result) =>
       result.code === 0
         ? Effect.succeed(result.text)
         : Effect.die(
-            new Error(`${script.slice(0, 200)} exited ${result.code}: ${result.text.slice(-800)}`),
+            new Error(
+              `${hideSignIns(shown).slice(0, 200)} exited ${result.code}: ${hideSignIns(result.text).slice(-800)}`,
+            ),
           ),
     ),
   );
@@ -147,7 +155,11 @@ const registryCommand = Command.make(
       const token = /"token"\s*:\s*"([^"]+)"/u.exec(created)?.[1];
       if (token === undefined)
         return yield* Effect.die(new Error("the rehearsal registry gave no token"));
-      yield* must(`npm config set //127.0.0.1:4873/:_authToken '${token}'`);
+      yield* must(
+        `npm config set //127.0.0.1:4873/:_authToken '${token}' 2>/dev/null`,
+        300,
+        "saving the rehearsal registry's sign-in",
+      );
       yield* Console.log("the rehearsal npm registry answers at http://127.0.0.1:4873");
     }),
 ).pipe(Command.withDescription("Start the rehearsal's npm registry inside this job"));
@@ -167,14 +179,17 @@ const mirrorCommand = Command.make(
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const destination = destinationOf(options.destination);
-      const releases = `gh api 'repos/${destination.releaseRepository}/releases?per_page=100'`;
+      const patience = yield* waitingInJob;
+      const gh = (args: ReadonlyArray<string>, doing: string) =>
+        patientCommand({ command: "gh", args, doing, patience, seconds: 900 });
+      const releases = ["api", `repos/${destination.releaseRepository}/releases?per_page=100`];
       const listed =
         channelOf(options.version) === "beta"
           ? Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Array(Release)))(
-              yield* must(releases),
+              yield* gh(releases, "listing the releases"),
             )
           : Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Array(Schema.Array(Release))))(
-              yield* must(`${releases} --paginate --slurp`),
+              yield* gh([...releases, "--paginate", "--slurp"], "listing the releases"),
             ).flat();
       const prefix = destination.releaseTag("");
       const published = listed
@@ -191,9 +206,19 @@ const mirrorCommand = Command.make(
         const directory = path.join(download, tag);
         yield* fs.makeDirectory(directory, { recursive: true });
         const patterns = tag === destination.feedTag ? ["*.yml"] : options.platforms.split(",");
-        yield* must(
-          `gh release download '${tag}' --repo '${destination.releaseRepository}' --dir '${directory}' --skip-existing ${patterns.map((pattern) => `--pattern '${pattern}'`).join(" ")}`,
-          900,
+        yield* gh(
+          [
+            "release",
+            "download",
+            tag,
+            "--repo",
+            destination.releaseRepository,
+            "--dir",
+            directory,
+            "--skip-existing",
+            ...patterns.flatMap((pattern) => ["--pattern", pattern]),
+          ],
+          `downloading the files of ${tag}`,
         );
       }
       const alias = path.join(download, `executor@${options.version}`);
@@ -248,6 +273,7 @@ const runCommand = Command.make(
       const fs = yield* FileSystem.FileSystem;
       yield* fs.makeDirectory(options.work, { recursive: true });
       const check = yield* verifier({
+        patience: yield* waitingInJob,
         version: options.version,
         previous: options.previous === "" ? undefined : options.previous,
         destination: destinationOf(options.destination),

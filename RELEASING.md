@@ -300,6 +300,19 @@ Release snapshots use `v2-releases` so a release cannot race or replace a newer 
 lines in its commit messages; a release export merges none, because no pull request targets
 `v2-releases`.
 
+## When GitHub's rate limit is used up
+
+GitHub refuses requests once a repository's Actions runs or the release app have made too many in an hour.
+The `git` and `gh` commands that decide, publish, record and verify a release then run again each minute. A
+build that is refused stops, because nothing is public yet; re-run it. All commands of a job share one
+allowance: 10 minutes in `publish` and in each `verify` job, 5 in `decide`, 3 in the checks before it. No wait
+begins more than 30 minutes after the job's first command, which leaves the job time to end by itself.
+
+When the allowance is used up, the job stops and says which step it was and when the limit resets, if GitHub
+gives that. Re-run the run's failed jobs after that: every step first reads what is already there. A stable
+release that had not begun publishing needs a new **Release** run instead. Any other refusal stops the job at
+once.
+
 ## Data of older versions
 
 A release must open the data of earlier ones. That is checked before a change merges, not here: the

@@ -1,0 +1,13 @@
+diff --git a/ci/src/implementation/patient.ts b/ci/src/implementation/patient.ts
+index 011586e252..dd8a872a8a 100644
+--- a/ci/src/implementation/patient.ts
++++ b/ci/src/implementation/patient.ts
+@@ -61,7 +61,7 @@ const interrupted =
+ const interruptedTries = 4;
+ 
+ const answerOf = (result: CommandResult) =>
+-  hideSignIns(result.stderr.trim() || result.stdout.trim().split("\n").slice(-5).join("\n"));
++  (result.stderr.trim() || result.stdout.trim().split("\n").slice(-5).join("\n"));
+ 
+ export const isLimited = (result: CommandResult) =>
+   result.code !== 0 && limited.test(answerOf(result));

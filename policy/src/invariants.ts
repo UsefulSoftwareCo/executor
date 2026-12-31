@@ -2651,6 +2651,7 @@ export const invariants = {
     imports: [
       "../src/contracts/release-rules.ts",
       "../src/contracts/release.ts",
+      "../src/implementation/patient.ts",
       "../src/implementation/release-facts.ts",
       "../testing/release-record.ts",
       "effect/http",
@@ -2665,11 +2666,65 @@ export const invariants = {
     imports: [
       "../src/contracts/release-rules.ts",
       "../src/contracts/release.ts",
+      "../src/implementation/patient.ts",
       "../src/implementation/release-facts.ts",
       "../testing/release-record.ts",
       "effect/http",
       "effect/process",
     ],
+  },
+  "release-messages-shortened-after-hiding": {
+    file: "ci/test/hidden.test.ts",
+    rule: "The commands that decide, publish, record and verify a release take the job's sign-ins out of an answer before they shorten it for a retry line or a failure, so no part of one is left.",
+    whyNoSurface:
+      "The release pipeline is not the product and has no surface a test can start, and a real command does not show a sign-in on demand.",
+    imports: [
+      "../src/implementation/forge.ts",
+      "../src/implementation/hidden.ts",
+      "../src/implementation/patient.ts",
+      "effect/process",
+    ],
+  },
+  "release-messages-hold-no-sign-in": {
+    file: "ci/test/hidden.test.ts",
+    rule: "What the publisher prints, reports and records about its commands and their answers holds no sign-in, neither as it is nor encoded in an address or a header.",
+    whyNoSurface:
+      "The release pipeline is not the product and has no surface a test can start; the publisher passes every command line, answer and report through this one function.",
+    imports: [
+      "../src/implementation/forge.ts",
+      "../src/implementation/hidden.ts",
+      "../src/implementation/patient.ts",
+      "@effect/platform-node",
+      "effect/process",
+    ],
+  },
+  "release-waits-out-rate-limits": {
+    file: "ci/test/patient-commands.test.ts",
+    rule: "A command of the release that GitHub refuses because of a rate limit, which it answers with 403 or 429, runs again every minute. All commands of one job share one waiting time, whether they run at once or in steps of their own, and none begins to wait late in the job, so the job can still say what stopped it before GitHub ends it. A refusal for any other reason, 403 and 404 included, comes back at once, so nothing waits for an answer that cannot change.",
+    whyNoSurface:
+      "The release pipeline is not the product and has no surface a test can start, and GitHub cannot be asked to refuse.",
+    imports: ["../src/implementation/patient.ts", "@effect/platform-node"],
+  },
+  "release-waits-end-before-the-job": {
+    file: "ci/test/patient-commands.test.ts",
+    rule: "Once the last minute for waiting has passed, no command of the job begins to wait or joins a wait, whether a rate limit or a lost connection stopped it, so the job can say what stopped it before GitHub ends it.",
+    whyNoSurface:
+      "The release pipeline is not the product and has no surface a test can start, and GitHub cannot be asked to refuse.",
+    imports: ["../src/implementation/patient.ts", "@effect/platform-node"],
+  },
+  "release-limit-read-from-the-failure": {
+    file: "ci/test/patient-commands.test.ts",
+    rule: "Whether a rate limit refused a command is read from its error alone. A release description that mentions rate limits never makes the job wait.",
+    whyNoSurface:
+      "The release pipeline is not the product and has no surface a test can start, and GitHub cannot be asked to refuse.",
+    imports: ["../src/implementation/patient.ts", "@effect/platform-node"],
+  },
+  "release-repeats-only-while-allowed": {
+    file: "ci/test/patient-commands.test.ts",
+    rule: "Before the publisher repeats a command of a stable release, it checks again that its run holds the publication lock. A release someone unlocked during a wait does not go on.",
+    whyNoSurface:
+      "The release pipeline is not the product and has no surface a test can start, and GitHub cannot be asked to refuse.",
+    imports: ["../src/implementation/patient.ts", "@effect/platform-node"],
   },
   "release-stable-stops-without-its-lock": {
     file: "ci/test/publication-hold.test.ts",

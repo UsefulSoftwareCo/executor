@@ -32,7 +32,16 @@ import {
 } from "../contracts/release-rules.ts";
 import { channelOf } from "../contracts/release-channels.ts";
 import { decodeManifest, encodeManifest, runProducts } from "../implementation/engine.ts";
-import { forgeNotice, forgeOutput, forgeRun, forgeSummary } from "../implementation/forge.ts";
+import {
+  forgeNotice,
+  forgeOutput,
+  forgeRun,
+  forgeSummary,
+  githubApi,
+  patientCommand,
+} from "../implementation/forge.ts";
+import { hideSignIns } from "../implementation/hidden.ts";
+import { jobPatience, patience, publishWaitMinutes } from "../implementation/patient.ts";
 import { readSourceTree } from "../implementation/inputs.ts";
 import {
   PublishFailed,
@@ -73,6 +82,8 @@ const runFlag = Flag.String("run").pipe(Flag.withDescription("An id for this rel
 const destinationOf = (name: string): Destination =>
   destinations[Schema.decodeUnknownSync(DestinationName)(name)];
 
+const waitingInJob = (minutes: number) => jobPatience(minutes, process.env.RUNNER_TEMP);
+
 const client = () => remoteClient.pipe(Effect.provide(FetchHttpClient.layer));
 
 const countedHttp = (requests: { count: number }) =>
@@ -90,7 +101,7 @@ const countedHttp = (requests: { count: number }) =>
 
 const nextVersion = (destination: Destination) =>
   Effect.gen(function* () {
-    const released = yield* releasedVersions(destination, root);
+    const released = yield* releasedVersions(destination, root, patience(5));
     return yield* nextOf(released);
   });
 
@@ -158,7 +169,6 @@ const decideCommand = Command.make(
   },
   (options) =>
     Effect.gen(function* () {
-      const processes = yield* ChildProcessSpawner.ChildProcessSpawner;
       const destination = destinationOf(options.destination);
       const requests = { count: 0 };
       const http = countedHttp(requests);
@@ -175,10 +185,11 @@ const decideCommand = Command.make(
           return value;
         });
       const source = yield* phase("source tree", readSourceTree(root));
+      const waiting = yield* waitingInJob(5);
       const { released, version } = yield* phase(
         "released versions",
         Effect.gen(function* () {
-          const released = yield* releasedVersions(destination, root);
+          const released = yield* releasedVersions(destination, root, waiting);
           const version = Option.isSome(options.version)
             ? options.version.value
             : yield* nextOf(released);
@@ -195,9 +206,13 @@ const decideCommand = Command.make(
                 "workflow tree",
                 Effect.gen(function* () {
                   const git = (args: ReadonlyArray<string>) =>
-                    processes.string(
-                      ChildProcess.make("git", args, { cwd: root, stdin: "ignore" }),
-                    );
+                    patientCommand({
+                      command: "git",
+                      args,
+                      cwd: root,
+                      doing: "comparing the workflows with the commit's own",
+                      patience: waiting,
+                    });
                   yield* git(["fetch", "--quiet", "--depth=1", "--no-tags", "origin", workflow]);
                   const ours = (yield* git(["rev-parse", `${source.commit}:.github`])).trim();
                   const theirs = (yield* git(["rev-parse", `${workflow}:.github`])).trim();
@@ -239,6 +254,7 @@ const decideCommand = Command.make(
                   released,
                   records,
                   run: thisRun,
+                  patience: waiting,
                 }),
               )
             : undefined,
@@ -477,6 +493,7 @@ const publishCommand = Command.make(
         ),
       );
       yield* publisher({
+        patience: yield* waitingInJob(publishWaitMinutes),
         claim,
         held: stillHeld,
         root,
@@ -587,7 +604,9 @@ const jobReportCommand = Command.make(
         ...(published.unmeasured === undefined ? {} : { unmeasured: published.unmeasured }),
         retries: [
           ...published.retries,
-          ...(retriesText ?? "").split("\n").filter((line) => line.startsWith("retry ")),
+          ...hideSignIns(retriesText ?? "")
+            .split("\n")
+            .filter((line) => line.startsWith("retry ")),
         ],
         notarization,
         built: (manifest?.products ?? [])
@@ -641,12 +660,11 @@ const recordCommand = Command.make(
   },
   (options) =>
     Effect.gen(function* () {
-      const processes = yield* ChildProcessSpawner.ChildProcessSpawner;
       const destination = destinationOf(options.destination);
       const store = yield* client();
       const run = yield* forgeRun;
-      const gh = (endpoint: string) =>
-        processes.string(ChildProcess.make("gh", ["api", endpoint], { stdin: "ignore" }));
+      const waiting = yield* waitingInJob(publishWaitMinutes);
+      const gh = (endpoint: string) => githubApi(endpoint, waiting);
       const runInfo = Option.isSome(run)
         ? Schema.decodeUnknownSync(Schema.fromJsonString(GithubRun))(
             yield* gh(`repos/${forgeRepository}/actions/runs/${run.value.id}`),
@@ -1048,7 +1066,7 @@ const dueCommand = Command.make(
       const destination = destinationOf(options.destination);
       const source = yield* readSourceTree(root);
       const store = yield* client();
-      const processes = yield* ChildProcessSpawner.ChildProcessSpawner;
+      const waiting = yield* waitingInJob(3);
       const decidedAt = yield* iso;
       const now = Option.match(options.asOf, {
         onNone: () => Date.parse(decidedAt),
@@ -1063,13 +1081,7 @@ const dueCommand = Command.make(
       const records = yield* publishedRecords(store, destination);
       const last = records.findLast((record) => channelOf(record.version) === "beta");
       const listed = Schema.decodeUnknownSync(Schema.fromJsonString(PublishedReleases))(
-        yield* processes.string(
-          ChildProcess.make(
-            "gh",
-            ["api", `repos/${destination.releaseRepository}/releases?per_page=50`],
-            { stdin: "ignore" },
-          ),
-        ),
+        yield* githubApi(`repos/${destination.releaseRepository}/releases?per_page=50`, waiting),
       );
       const newestPublished = listed
         .filter(
@@ -1096,13 +1108,9 @@ const dueCommand = Command.make(
         yield* store.getText(candidateKey(destination, source.commit)),
       );
       const ghJson = <A>(schema: Schema.Decoder<A, never>, path: string) =>
-        processes
-          .string(
-            ChildProcess.make("gh", ["api", `repos/${forgeRepository}/${path}`], {
-              stdin: "ignore",
-            }),
-          )
-          .pipe(Effect.map(Schema.decodeUnknownSync(schema)));
+        githubApi(`repos/${forgeRepository}/${path}`, waiting).pipe(
+          Effect.map(Schema.decodeUnknownSync(schema)),
+        );
       const releaseRuns = (query: string) =>
         ghJson(WorkflowRuns, `actions/workflows/release.yml/runs?${query}`);
       const releaseRunning = (yield* Effect.forEach(activeRunStatuses, (status) =>
@@ -1196,9 +1204,8 @@ const splitCheckCommand = Command.make(
   },
   (options) =>
     Effect.gen(function* () {
-      const processes = yield* ChildProcessSpawner.ChildProcessSpawner;
-      const gh = (endpoint: string) =>
-        processes.string(ChildProcess.make("gh", ["api", endpoint], { stdin: "ignore" }));
+      const waiting = yield* waitingInJob(3);
+      const gh = (endpoint: string) => githubApi(endpoint, waiting);
       const listed = Schema.decodeUnknownSync(Schema.fromJsonString(Environments))(
         yield* gh(`repos/${options.repository}/environments`),
       ).environments;
