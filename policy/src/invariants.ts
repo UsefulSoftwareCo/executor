@@ -2093,6 +2093,13 @@ export const invariants = {
       "The shipped journey fixtures have no app whose MCP server declares themed icons during initialization and then refuses tools/list without a member.",
     imports: ["../testing/per-member-icons.ts"],
   },
+  "apps-host-live-version-keeps-its-source": {
+    file: "packages/apps-host/test/interrupted-deploy.test.ts",
+    rule: "A new-format version's files are kept before the version is recorded as active, so they are there also when the caller of the deploy leaves right after.",
+    whyNoSurface:
+      "The caller has to leave within the moment between the version going live and its files being kept, which no surface can time.",
+    imports: ["../testing/interrupted-deploy.ts"],
+  },
   "apps-host-undeclared-lists-not-asked": {
     file: "packages/apps-host/test/undeclared-lists.test.ts",
     rule: "Listing prompts, resources or resource templates over MCP sends no request to a new-format app whose MCP server declared at its last tool listing that it serves none of them.",

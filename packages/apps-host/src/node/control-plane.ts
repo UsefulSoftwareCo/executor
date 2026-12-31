@@ -1666,6 +1666,26 @@ export const makeControlPlane = (options: {
           yield* storage(markFailed(version));
           return yield* failed("migrate", deployed.error.message);
         }
+        if (options.pages?.versions !== undefined)
+          yield* options.pages.versions
+            .record(app.id, {
+              id: version,
+              owner: app.owner,
+              build,
+              sourceCommit: commit,
+              createdAt: createdAt.getTime(),
+              files,
+            })
+            .pipe(
+              Effect.retry({ schedule: Schedule.exponential("200 millis"), times: 2 }),
+              Effect.catch((error) =>
+                Effect.logWarning("A version's source could not be kept", {
+                  app: app.id,
+                  version,
+                  reason: error.message,
+                }),
+              ),
+            );
         const activation = activate({
           app: app.id,
           owner: app.owner,
@@ -1742,17 +1762,6 @@ export const makeControlPlane = (options: {
             ),
           ).pipe(Effect.ignore);
         }
-        if (options.pages?.versions !== undefined)
-          yield* options.pages.versions
-            .record(app.id, {
-              id: version,
-              owner: app.owner,
-              build,
-              sourceCommit: commit,
-              createdAt: createdAt.getTime(),
-              files,
-            })
-            .pipe(Effect.ignore);
         if (page?._tag === "Success" && page.success?.builtBy === "host")
           yield* running
             .records(app.id, {
