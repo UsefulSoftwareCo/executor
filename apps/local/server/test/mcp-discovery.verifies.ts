@@ -9,6 +9,17 @@ export default {
       title: "describe shows the JSON shape encoded by the account health tools' string parameters",
       verifies: ["mcp describe", "tools.find-and-call/describe"],
     },
+    "finds-an-apps-id-and-source": {
+      title:
+        "a search for an app's id finds the call that lists apps, whose whole description says what the id is for, and that id reads the app's source",
+      verifies: [
+        "mcp search",
+        "mcp call",
+        "tools.find-and-call/search-by-words",
+        "http local GET /api/apps",
+        "http local GET /api/apps/:app/workspace",
+      ],
+    },
     "odd-schemas-affect-no-other-app": {
       title:
         "search, describe and a program's search answer for every app when one app's API description sets schema keywords to null, and still show the rest of its types",

@@ -80,7 +80,7 @@ const sharedFlags = (root: Command, children: readonly Command[]) => {
   });
 };
 
-const localGroups = ["service", "serve", "local-commands", "upgrade"];
+const localGroups = ["service", "serve", "upgrade"];
 
 export function cliPages(version: string, helpOutput: (path: readonly string[]) => string): Page[] {
   const [root, ...children] = commands(helpOutput);
@@ -147,7 +147,7 @@ export function cliPages(version: string, helpOutput: (path: readonly string[]) 
                 .join(", "),
             ],
             [
-              "Manage the local server, allow local commands and install upgrades",
+              "Manage the local server and install upgrades",
               pages
                 .filter((page) => page.route.startsWith("/reference/cli/service"))
                 .map(pageLink)

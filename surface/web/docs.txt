@@ -1,4 +1,4 @@
-# Pages and files of the docs site (apps/docs), served under /docs: 115 entries.
+# Pages and files of the docs site (apps/docs), served under /docs: 116 entries.
 # Each line is `URL  file`: content pages from content/ and files copied as they are from public/.
 # `URL  generated reference/pages.json` is a page the docs build writes; that file lists them, and a copy a build left in content/ is not listed twice.
 /docs  file content/index.mdx
@@ -28,6 +28,7 @@
 /docs/changelog/through-2-0-0-beta-101  generated reference/pages.json
 /docs/changelog/through-2-0-0-beta-114  generated reference/pages.json
 /docs/changelog/through-2-0-0-beta-122  generated reference/pages.json
+/docs/changelog/through-2-0-0-beta-123  generated reference/pages.json
 /docs/changelog/through-2-0-0-beta-60  generated reference/pages.json
 /docs/changelog/through-2-0-0-beta-77  generated reference/pages.json
 /docs/changelog/through-2-0-0-beta-89  generated reference/pages.json

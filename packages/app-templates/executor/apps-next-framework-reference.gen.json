@@ -1,6 +1,6 @@
 {
  "version": "2.0.0-next.4",
- "digest": "48e0031f939170056b4de62e9b72f745a1836d407c40f85be862b08c7517e832",
+ "digest": "bf1f8e7dcb1043051c62b00fbcc1e17e0ddf18680862030712e4d24c9879198d",
  "entries": [
   {
    "symbol": "apps.Access.AccessDeclaration",
@@ -1335,9 +1335,9 @@
   {
    "symbol": "apps.McpServer.registerToolkit",
    "kind": "function",
-   "summary": "",
+   "summary": "Effect's `McpServer.registerToolkit`, in which a tool whose `parameters` are an empty\n`Schema.Struct({})` takes no input, as one that leaves `parameters` out.",
    "signatures": [
-    "<Tools extends Record<string, Tool.Any>, Names extends keyof Tools = keyof Tools>(toolkit: Toolkit<Tools>, options?: ToolkitOptions<Tools, Names>): Effect.Effect<void, never, Base.ToolkitRequirements<Tools>>"
+    "<Tools extends Record<string, Tool.Any>, Names extends keyof Tools = keyof Tools>(toolkit: Toolkit.Toolkit<Tools>, options?: ToolkitOptions<Tools, Names>): Effect.Effect<void, never, Base.ToolkitRequirements<Tools>>"
    ],
    "tags": [],
    "docs": "mcp.md",
@@ -1612,9 +1612,9 @@
   {
    "symbol": "apps.McpServer.toolkit",
    "kind": "function",
-   "summary": "",
+   "summary": "Effect's `McpServer.toolkit`, in which a tool whose `parameters` are an empty\n`Schema.Struct({})` takes no input, as one that leaves `parameters` out.",
    "signatures": [
-    "<Tools extends Record<string, Tool.Any>, Names extends keyof Tools = keyof Tools>(toolkit: Toolkit<Tools>, options?: ToolkitOptions<Tools, Names>): Layer.Layer<never, never, Base.ToolkitRequirements<Tools>>"
+    "<Tools extends Record<string, Tool.Any>, Names extends keyof Tools = keyof Tools>(toolkit: Toolkit.Toolkit<Tools>, options?: ToolkitOptions<Tools, Names>): Layer.Layer<never, never, Base.ToolkitRequirements<Tools>>"
    ],
    "tags": [],
    "docs": "mcp.md",
