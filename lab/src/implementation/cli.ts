@@ -711,17 +711,18 @@ export const npmRelease = (options: {
     const servedWhileInstalling = path.join(scratch, "served-while-installing");
     yield* fs.makeDirectory(bin);
     yield* fs.symlink(path.join(packageOf(options.installed), "bin.mjs"), command);
-    yield* fs.writeFileString(
-      path.join(bin, "npm"),
-      `#!/bin/sh
+    for (const manager of ["npm", "pnpm"])
+      yield* fs.writeFileString(
+        path.join(bin, manager),
+        `#!/bin/sh
 if [ "$2" = "-g" ] || { [ "$npm_config_global" = true ] && [ "$2" != "--global=false" ]; }; then
   [ -e "$EXECUTOR_DATA_DIR/server.json" ] && touch ${JSON.stringify(servedWhileInstalling)}
   exec ln -sf ${JSON.stringify(path.join(packageOf(options.version), "bin.mjs"))} ${JSON.stringify(command)}
 fi
 mkdir node_modules && cp -R ${JSON.stringify(packageOf(options.version))} node_modules/executor
 `,
-      { mode: 0o755 },
-    );
+        { mode: 0o755 },
+      );
     const server = yield* NodeHttpServer.make(() => createServer(), {
       host: "127.0.0.1",
       port: 0,
@@ -753,6 +754,81 @@ mkdir node_modules && cp -R ${JSON.stringify(packageOf(options.version))} node_m
         .pipe(Effect.map((target) => path.basename(path.dirname(target)))),
       servedWhileInstalling: fs.exists(servedWhileInstalling),
     };
+  }).pipe(Effect.orDie, Effect.provide(NodeServices.layer));
+
+export const pnpmInstall = (
+  cli: Pick<CliDriver, "directory">,
+  options: {
+    readonly version: string;
+    readonly started:
+      | "pnpm 10"
+      | "pnpm 11"
+      | "pnpm 11 dlx"
+      | "a project"
+      | "a pnpm project"
+      | "a pnpm project with .pnpm beside it"
+      | "a pnpm project with a shared store";
+  },
+) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const checkout = fileURLToPath(new URL("../../../", import.meta.url));
+    const root = yield* fs.makeTempDirectoryScoped({ prefix: "pnpm-install-" });
+    const shared = `store/v11/links/@/executor/${options.version}/${"e8".repeat(32)}/node_modules`;
+    const project = "project/node_modules";
+    const layout: { readonly stored: string; readonly linked?: string } = {
+      "pnpm 10": { stored: `global/5/.pnpm/executor@${options.version}/node_modules` },
+      "pnpm 11": { stored: shared, linked: `global/v11/${"00fe".repeat(16)}/node_modules` },
+      "pnpm 11 dlx": { stored: shared },
+      "a project": { stored: "global/v2/frontend/node_modules" },
+      "a pnpm project": {
+        stored: `${project}/.pnpm/executor@${options.version}/node_modules`,
+        linked: project,
+      },
+      "a pnpm project with .pnpm beside it": {
+        stored: `project/.pnpm/executor@${options.version}/node_modules`,
+        linked: project,
+      },
+      "a pnpm project with a shared store": { stored: shared, linked: project },
+    }[options.started];
+    const stored = path.join(root, layout.stored, "executor");
+    yield* fs.makeDirectory(path.dirname(stored), { recursive: true });
+    yield* fs.copy(path.join(checkout, "apps/cli/launcher"), stored);
+    yield* fs.rename(path.join(stored, "npm-launcher.mjs"), path.join(stored, "bin.mjs"));
+    yield* fs.writeFileString(
+      path.join(stored, "package.json"),
+      JSON.stringify({
+        name: "executor",
+        version: options.version,
+        runtimes: { [`${process.platform}-${process.arch}`]: "0".repeat(64) },
+      }),
+    );
+    const linked = path.join(root, layout.linked ?? layout.stored, "executor");
+    if (linked !== stored) {
+      yield* fs.makeDirectory(path.dirname(linked), { recursive: true });
+      yield* fs.symlink(stored, linked);
+    }
+    const runtime = path.join(
+      cli.directory,
+      "../home/.executor/v2/launcher",
+      options.version,
+      "executor",
+    );
+    yield* fs.makeDirectory(path.dirname(runtime), { recursive: true });
+    yield* fs.writeFileString(
+      runtime,
+      `#!/bin/sh\nexec node ${JSON.stringify(path.join(checkout, "apps/local/server/src/bin.ts"))} "$@"\n`,
+      { mode: 0o755 },
+    );
+    const started = path.join(linked, "bin.mjs");
+    const executable = path.join(root, "executor");
+    yield* fs.writeFileString(
+      executable,
+      `#!/bin/sh\nshift\nexec node ${JSON.stringify(started)} "$@"\n`,
+      { mode: 0o755 },
+    );
+    return executable;
   }).pipe(Effect.orDie, Effect.provide(NodeServices.layer));
 
 export const launcherVersions = (cli: Pick<CliDriver, "directory">) =>

@@ -279,6 +279,7 @@ export const behaviorIds = [
   "install.upgrade/executor-1-unavailable",
   "install.upgrade/executor-major-chosen",
   "install.upgrade/failed-download-changes-nothing",
+  "install.upgrade/installer-recognised",
   "install.upgrade/older-version-cannot-open-data",
   "install.upgrade/outdated-cli-notice",
   "install.upgrade/rollback-standalone",

@@ -1235,6 +1235,7 @@ The green result stands on 6 known defects. A test answers each one's smallest c
 - `install.upgrade/upgrade-to-version` (works; cli): neither
 - `install.upgrade/download-before-stop` (works; cli): test `local-npm-upgrade.the-running-and-the-replaced-version-stay`, `local-npm-upgrade.the-server-answers-until-the-new-version-is-there`
 - `install.upgrade/failed-download-changes-nothing` (fails; cli): test `local-npm-upgrade.a-failed-download-changes-nothing`
+- `install.upgrade/installer-recognised` (works; cli): test `local-npm-upgrade.pnpm-is-recognised`
 - `install.upgrade/rollback-standalone` (works; cli): test `local-rollback-data.a-version-that-can-open-the-data-is-switched-to`
 - `install.upgrade/older-version-cannot-open-data` (refuses; cli): test `local-rollback-data.a-first-start-is-not-taken-for-no-data`, `local-rollback-data.a-version-that-cannot-open-the-data-is-refused`, `local-rollback-data.an-early-server-may-have-data-left-to-convert`, `local-rollback-data.data-that-appears-meanwhile-is-checked`
 - `install.upgrade/downgrade-needs-confirmation` (refuses; cli): neither

@@ -839,6 +839,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `install.upgrade/executor-1-unavailable` (fails): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
 - `install.upgrade/executor-major-chosen` (works): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
 - `install.upgrade/failed-download-changes-nothing` (fails): none
+- `install.upgrade/installer-recognised` (works): none
 - `install.upgrade/older-version-cannot-open-data` (refuses): none
 - `install.upgrade/outdated-cli-notice` (works): journey `upgrade.outdated-notice`
 - `install.upgrade/rollback-standalone` (works): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs

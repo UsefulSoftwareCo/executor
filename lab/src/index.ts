@@ -35,6 +35,7 @@ export {
   launcherVersions,
   lockedSignInStore,
   npmRelease,
+  pnpmInstall,
   openCli,
   scriptInstall,
   stoppedHelper,

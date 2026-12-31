@@ -2009,6 +2009,8 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `download-before-stop` proof: executor service status answers on the old version during the download and on the new one afterwards. The version that ran and the one that was replaced stay on disk.
 - behavior `failed-download-changes-nothing` fails: When the new version can't be downloaded or its checksum is wrong, executor upgrade says so and changes nothing.
 - behavior `failed-download-changes-nothing` proof: executor --version prints the same version as before, and the same background Executor still runs.
+- behavior `installer-recognised` works: Without --method, executor upgrade uses the package manager that installed it. When it can't tell, it installs nothing and prints the command for each one.
+- behavior `installer-recognised` proof: The output names the package manager's own command, and executor --version prints the new version.
 - behavior `rollback-standalone` works: executor upgrade --rollback switches a standalone install back to the version it ran before.
 - behavior `rollback-standalone` proof: executor --version prints the previous version.
 - behavior `older-version-cannot-open-data` refuses: Rolling back or downgrading to a version that can't open the data is refused, also with --yes. The message says which versions can open it.

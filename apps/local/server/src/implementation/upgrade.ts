@@ -46,6 +46,7 @@ import {
   installMethod,
   isOneShot,
   npmRegistry,
+  realEntry,
 } from "./update-notice.ts";
 
 export interface UpgradeHost {
@@ -687,7 +688,7 @@ export const upgrade = (options: UpgradeOptions, host: UpgradeHost) =>
       return yield* failed(
         "unknown-install",
         [
-          `Executor could not tell which package manager installed it${host.entry === undefined ? "" : ` (${path.dirname(host.entry)})`}, so it did not install anything.`,
+          `Executor could not tell which package manager installed it${host.entry === undefined ? "" : ` (${path.dirname(yield* realEntry(host.entry))})`}, so it did not install anything.`,
           `Install v${target} with the one you used:`,
           ...(["npm", "pnpm", "bun", "yarn"] as const).map(
             (installer) => `  ${installCommand(installer, target)}`,
