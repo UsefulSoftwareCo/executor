@@ -1270,6 +1270,13 @@ export const invariants = {
       "A discovery that succeeds lists the same tools whether its spans failed or not; span status reaches only the operator's trace collector, which no surface returns.",
     imports: ["../src/implementation/mcp.ts", "@executor-js/telemetry"],
   },
+  "oauth-setup-names-the-service-of-unused-clients": {
+    file: "packages/sdk/test/oauth-client-addresses.test.ts",
+    rule: "When an app names a service but signs in at an address that service does not publish, and a client has to be entered, its sign-in setup gives both the address and the service, so a form can say why a client saved for the service is not offered. In every other case it gives only the issuer that its clients belong to.",
+    whyNoSurface:
+      "It takes a service and an app whose sign-in names another address, which no test host has. The test reads the SDK's real setup over a real database, against stand-in services.",
+    imports: ["../testing/oauth-callbacks.ts"],
+  },
   "oauth-client-used-only-at-its-address": {
     file: "packages/sdk/test/oauth-client-addresses.test.ts",
     rule: "An OAuth client kept for a service signs in only at a token address that service publishes. An app that names the service with another address is offered none of them, and picking one is refused.",
@@ -7516,6 +7523,13 @@ export const invariants = {
     whyNoSurface:
       "An app built with apps 2 installs its own Effect from npm when it is deployed, which a test without a network cannot do. The test runs the address the button opens through the form's own reader.",
     imports: ["../src/contracts/account-connection-link.ts"],
+  },
+  "oauth-form-explains-an-unused-saved-client": {
+    file: "packages/ui/test/oauth-client-choice.test.ts",
+    rule: "When the person has a client saved for the service an app names, but that service does not confirm the app's sign-in address, the connect form says that the client's details have to be entered again and why. Without such a client, or when another client can be chosen, it says nothing.",
+    whyNoSurface:
+      "It takes a service and an app whose sign-in names another address, which no test host has. The test runs the form's own sentence over each setup.",
+    imports: ["../src/contracts/credentials.ts"],
   },
   "oauth-form-never-guesses-between-saved-clients": {
     file: "packages/ui/test/oauth-client-choice.test.ts",

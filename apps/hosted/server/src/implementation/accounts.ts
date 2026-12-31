@@ -183,11 +183,18 @@ export const oauthSetup = (
       owner,
       ...(reconnecting[0] === undefined ? {} : { account: reconnecting[0].id }),
     });
-    const clients =
-      setup.grant === "client_credentials"
+    if (setup.grant === "client_credentials") return { ...setup, clients: [] };
+    const actor = yield* currentResourceAuthority;
+    const clients = yield* usableOAuthClients(executor, owner, actor, setup.issuer);
+    const elsewhere =
+      setup.namedIssuer === undefined
         ? []
-        : yield* usableOAuthClients(executor, owner, yield* currentResourceAuthority, setup.issuer);
-    return { ...setup, clients };
+        : yield* usableOAuthClients(executor, owner, actor, setup.namedIssuer);
+    return {
+      ...setup,
+      clients,
+      ...(elsewhere.length === 0 ? {} : { savedForNamedIssuer: true as const }),
+    };
   });
 
 export const removeAccount = ({

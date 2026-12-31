@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Telling a person to reuse a client that nobody saved sends them looking for something that does not exist."
+}

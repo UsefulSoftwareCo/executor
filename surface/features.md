@@ -289,7 +289,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `sign-in-at-service` works: Connecting opens the service's sign-in, and approving there returns to Executor with the account connected.
 - behavior `sign-in-at-service` proof: The account appears on the Accounts page and is linked to the app that asked for it.
 - behavior `sign-in-at-service` only on: `local-web`, `cloud-web`, `self-host-web`
-- behavior `oauth-client-details` works: When the service needs your own OAuth client, the form asks for its details and shows the redirect URL and permissions to add.
+- behavior `oauth-client-details` works: When the service needs your own OAuth client, the form asks for its details and shows the redirect URL and permissions to add. When a client saved for the service is not used because the service does not confirm the app's sign-in address, the form says so and asks for its details once more.
 - behavior `oauth-client-details` proof: Copy redirect URL copies the address that the service then returns to.
 - behavior `oauth-client-details` only on: `local-web`, `cloud-web`, `self-host-web`
 - behavior `choose-sign-in-site` works: When a service has several OAuth options, their sign-in labels show the site.

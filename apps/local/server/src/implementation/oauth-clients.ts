@@ -14,14 +14,18 @@ export const connectOptions = (
 ) =>
   Effect.gen(function* () {
     const setup = yield* executor.accountConnections.oauthSetup(input);
-    const clients =
-      setup.grant === "client_credentials"
-        ? []
-        : (yield* executor.oauthClients.list({
-            owner: input.owner,
-            issuer: setup.issuer,
-          })).filter((client) => client.source === "manual");
-    return { ...setup, clients };
+    if (setup.grant === "client_credentials") return { ...setup, clients: [] };
+    const savedFor = (issuer: typeof setup.issuer) =>
+      executor.oauthClients
+        .list({ owner: input.owner, issuer })
+        .pipe(Effect.map((clients) => clients.filter((client) => client.source === "manual")));
+    const clients = yield* savedFor(setup.issuer);
+    const elsewhere = setup.namedIssuer === undefined ? [] : yield* savedFor(setup.namedIssuer);
+    return {
+      ...setup,
+      clients,
+      ...(elsewhere.length === 0 ? {} : { savedForNamedIssuer: true as const }),
+    };
   });
 
 export const connectionClient = (
