@@ -24,5 +24,10 @@ export default {
         "in Cloudflare's runtime, every request a session server was answering when it died, waiting or half streamed, gets an answer that the connection was interrupted and to check before running the work again",
       invariant: "cloud-mcp-session-server-dies",
     },
+    "an-opened-call-ends-as-what-happened": {
+      title:
+        "in Cloudflare's runtime, a call whose reply was already open is recorded with its method as cut off when its session server dies, as lost when the session is no longer active, and as left when the client leaves, and the first two are told to check before running the work again",
+      invariant: "cloud-mcp-opened-call-ends-as-what-happened",
+    },
   },
 } as const satisfies TestFile;

@@ -1221,6 +1221,18 @@ export const invariants = {
       "../testing/production-workers.ts",
     ],
   },
+  "cloud-mcp-opened-call-ends-as-what-happened": {
+    file: "apps/hosted/cloud/test/mcp-restarts.test.ts",
+    rule: "When a Cloud MCP call already has an open reply and its session goes away, the client is told that the connection was interrupted and to check current state before running the same work again. Traces record, with the call's method, whether the reply was cut off, its answer was lost, or the client left.",
+    whyNoSurface:
+      "Nothing a client can send makes Cloudflare stop the server of a session, and no surface shows the traces. The test runs the gateway in Cloudflare's runtime and reads the spans it records.",
+    imports: [
+      "../src/implementation/mcp-forward.ts",
+      "../testing/client-left/session-server.ts",
+      "../testing/client-left/workerd.ts",
+      "../testing/production-workers.ts",
+    ],
+  },
   "mcp-excerpts-do-not-hold-their-text": {
     file: "packages/mcp/test/kept-excerpts.test.ts",
     rule: "A program that reads many large texts and keeps only a short piece of each, cut with a string or regular expression method, in one step or many, holds the pieces and not the texts. The exception is a split or global match of a text of 16 million characters or more, whose pieces stay pointers into it. Memory grows with what the program keeps.",
@@ -1281,6 +1293,20 @@ export const invariants = {
     whyNoSurface:
       "Which pieces a large answer is cut into is up to the network between a session and the gateway. The test chooses them, with a test clock.",
     imports: ["../testing/keep-alive.ts"],
+  },
+  "mcp-quiet-calls-open-in-time": {
+    file: "packages/mcp/test/quiet-call.test.ts",
+    rule: "A tool call that has said nothing for five seconds gets its status, its headers and an event stream, then a comment about every five seconds, and its result when it is there. A faster call is answered as before, and so is any other request: initialize names its session only once it is done. A client that leaves cancels the program, whether or not the response has started.",
+    whyNoSurface:
+      "Clients wait a minute or more before they give up on a silent response, too long for a test on a surface. The test calls the MCP handler with a test clock and notes when each part of the response arrives.",
+    imports: ["../testing/quiet-call.ts"],
+  },
+  "mcp-quiet-calls-end-with-an-answer": {
+    file: "packages/mcp/test/quiet-call.test.ts",
+    rule: "When answering a tool call breaks after its stream opened, every request in it gets a JSON-RPC error saying that its work may have finished, and the failure is reported. A client never settles a request whose stream just ends.",
+    whyNoSurface:
+      "A surface cannot make the server fail outside a tool while it answers one. The test breaks the answer itself, with a test clock.",
+    imports: ["../testing/quiet-call.ts"],
   },
   "mcp-call-keeps-one-input-copy": {
     file: "packages/mcp/test/call-input-memory.test.ts",

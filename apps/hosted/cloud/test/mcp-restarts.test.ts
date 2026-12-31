@@ -118,6 +118,7 @@ const brokenAfter = (bytes: Uint8Array, size: number) => {
 };
 const event = "data: {}\n\n";
 const comment = ": waiting";
+const opened = ": keep-alive\n\n";
 
 tests(declarations, {
   "say-what-happened": property(
@@ -322,6 +323,63 @@ tests(declarations, {
             }
           }
         }
+      }),
+    { setup, runs: 1 },
+  ),
+  "an-opened-call-ends-as-what-happened": property(
+    {},
+    (_, { setup: gateway }) =>
+      Effect.gen(function* () {
+        const ask = (name: string, method = "tools/call") => ({
+          jsonrpc: "2.0",
+          id: 7,
+          method,
+          params: { name },
+        });
+        const explained = (text: string) => {
+          expect(text.startsWith(opened)).toBe(true);
+          const answer = Schema.decodeSync(Answers)(
+            text.slice(opened.length).trim().slice("data: ".length),
+          );
+          expect(answer).toMatchObject({ id: 7 });
+          expect(JSON.stringify(answer)).toContain("was interrupted");
+          expect(JSON.stringify(answer)).toContain(
+            "check current state before running the same work again",
+          );
+        };
+        for (const method of ["tools/call", "subscriptions/listen"]) {
+          const died = yield* Effect.promise(() => gateway.served(ask("dies while quiet", method)));
+          explained(died.text);
+          expect((yield* Effect.promise(() => gateway.closed())).at(-1)).toMatchObject({
+            "rpc.method": method,
+            "executor.mcp.stream.phase": "gateway",
+            "executor.mcp.stream.outcome": "failed",
+            "executor.mcp.stream.failure": "disconnected",
+          });
+        }
+
+        const before = (yield* Effect.promise(() => gateway.closed())).length;
+        const inactive = yield* Effect.promise(() =>
+          gateway.served(ask("inactive while quiet"), "session"),
+        );
+        explained(inactive.text);
+        const since = (yield* Effect.promise(() => gateway.closed())).slice(before);
+        expect(since.filter(({ span }) => span === "mcp.answer.lost")).toEqual([
+          {
+            span: "mcp.answer.lost",
+            within: "mcp.session.request",
+            "executor.mcp.refused": "session-interrupted",
+          },
+        ]);
+
+        const left = yield* Effect.promise(() => gateway.leavesOnceOpened(ask("while quiet")));
+        expect(left.opened).toBe(opened);
+        expect(left.handled).toMatchObject({ status: 200 });
+        expect(left.handled).not.toHaveProperty("failure");
+        expect(left.closed).toMatchObject({
+          "rpc.method": "tools/call",
+          "executor.mcp.stream.outcome": "interrupted",
+        });
       }),
     { setup, runs: 1 },
   ),

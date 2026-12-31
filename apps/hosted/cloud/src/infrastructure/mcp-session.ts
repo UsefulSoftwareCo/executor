@@ -24,6 +24,7 @@ import { PgPool } from "@effect/sql-pg";
 import { CacheHintBook, makeCacheHintBook } from "@executor-js/sdk/core";
 import {
   defaultMcpLimits,
+  ExplainLostAnswer,
   heldByPrograms,
   runningCalls,
   runningPrograms,
@@ -48,7 +49,7 @@ import {
 import { isolateTelemetryFlushes } from "@executor-js/telemetry/isolate";
 import { makeAnswer } from "../implementation/mcp-session-timing.ts";
 import { makeMcpFirstUse } from "../implementation/mcp-first-use.ts";
-import { labelRestart } from "../implementation/mcp-forward.ts";
+import { explainLostAnswer, labelRestart } from "../implementation/mcp-forward.ts";
 import { keepAliveUnlessGatewayDoes } from "../implementation/mcp-keep-alive.ts";
 import { isListing, makeListingQueue } from "../implementation/mcp-listing-queue.ts";
 import { holdPrograms } from "../implementation/mcp-program-hold.ts";
@@ -336,6 +337,7 @@ export const makeMcpSession = Effect.fn(function* ({
         analytics.wrap,
         reportErrors,
         labelRestart,
+        Effect.provideService(ExplainLostAnswer, explainLostAnswer),
         Effect.provideService(ObjectDatabase, database),
         objectRequest(requests),
       ),

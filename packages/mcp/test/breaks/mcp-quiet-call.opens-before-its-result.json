@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The server sends nothing, not even its headers, until the tool answers, so a client that waits a minute for a response gives up and loses the result of a program that is still running."
+}

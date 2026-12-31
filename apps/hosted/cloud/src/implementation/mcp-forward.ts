@@ -104,6 +104,17 @@ export const labelRestart = <E, R>(
     }),
   );
 
+export const explainLostAnswer = (cause: Cause.Cause<unknown>) => {
+  const restart = restartOf(cause, "in the session");
+  return restart === undefined
+    ? Effect.succeed(undefined)
+    : Effect.succeed(restartMessages[restart]).pipe(
+        Effect.withSpan("mcp.answer.lost", {
+          attributes: { "executor.mcp.refused": refusals[restart] },
+        }),
+      );
+};
+
 interface RequestIds {
   readonly batch: boolean;
   readonly ids: ReadonlyArray<string | number>;

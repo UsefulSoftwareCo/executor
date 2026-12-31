@@ -15,7 +15,7 @@ import {
   type Scope,
 } from "effect";
 import { Hex } from "effect/encoding";
-import { withKeepAlive } from "./keep-alive.ts";
+import { openingWhileQuiet, withKeepAlive } from "./keep-alive.ts";
 import { holdingUntilSent } from "./result-turns.ts";
 import { McpProtocol, McpServer } from "effect/ai";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
@@ -55,6 +55,7 @@ import {
 import { operationPath, routerPage, surfaceApps, surfaceLimits } from "./tool-surface.ts";
 
 interface RequestEntry {
+  readonly id?: unknown;
   readonly method: string;
   readonly params?: Readonly<Record<string, unknown>> | undefined;
 }
@@ -80,6 +81,7 @@ const registersNative = (
 };
 
 const JsonRpcEntry = Schema.Struct({
+  id: Schema.optional(Schema.Unknown),
   method: Schema.String,
   params: Schema.optional(Schema.Record(Schema.String, Schema.Unknown)),
 });
@@ -598,16 +600,24 @@ const serveMcp = (options: McpOptions) =>
                     single === undefined
                       ? undefined
                       : yield* catalogPreparation.current(single.method, single.params ?? {});
-                  return { listing, request: singleReadText(request, body) };
+                  return {
+                    listing,
+                    request: singleReadText(request, body),
+                    callsTool: parsed?.entries.some(({ method }) => method === "tools/call"),
+                    ids: (parsed?.entries ?? [])
+                      .map(({ id }) => id)
+                      .filter((id) => typeof id === "string" || typeof id === "number"),
+                  };
                 }),
               ),
             );
             if (prepared === undefined) return mcpRequestTooLarge();
-            const answered = Effect.provideService(
+            const served = Effect.provideService(
               surfaced,
               HttpServerRequest.HttpServerRequest,
               prepared.request,
             );
+            const answered = prepared.callsTool ? openingWhileQuiet(served, prepared.ids) : served;
             return yield* prepared.listing === undefined
               ? answered
               : Effect.provideService(answered, CurrentCatalogListing, prepared.listing);

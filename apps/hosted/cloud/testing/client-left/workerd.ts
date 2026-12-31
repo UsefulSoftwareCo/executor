@@ -86,17 +86,42 @@ const gateway :Workerd.Worker = (
     (await (await fetch(`http://127.0.0.1:${port}/handled`)).json()) as {
       readonly handled: ReadonlyArray<Handled>;
       readonly received: ReadonlyArray<string>;
+      readonly closed: ReadonlyArray<Readonly<Record<string, unknown>>>;
     };
   return {
     stop,
-    served: async (requests: unknown) => {
-      const response = await fetch(`http://127.0.0.1:${port}/served`, {
+    served: async (requests: unknown, by: "served" | "session" = "served") => {
+      const response = await fetch(`http://127.0.0.1:${port}/${by}`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(requests),
       });
       return { status: response.status, text: await response.text().catch(() => "(broken off)") };
     },
+    leavesOnceOpened: async (request: unknown) => {
+      const before = (await seen()).closed.length;
+      const client = new AbortController();
+      const response = await fetch(`http://127.0.0.1:${port}/served`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(request),
+        signal: client.signal,
+      });
+      const opened = await response.body?.getReader().read();
+      client.abort();
+      for (let waited = 0; waited < 400; waited += 1) {
+        const now = await seen();
+        if (now.closed.length > before)
+          return {
+            opened: new TextDecoder().decode(opened?.value),
+            handled: now.handled.at(-1),
+            closed: now.closed.at(-1),
+          };
+        await sleep(50);
+      }
+      throw new Error(`The gateway never closed the reply:\n${log.join("\n")}`);
+    },
+    closed: async () => (await seen()).closed,
     send: async (tool: string, leavesWhileSending: boolean) => {
       const before = await seen();
       const body = JSON.stringify({

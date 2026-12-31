@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The stream ends without an answer, and a client waits for the result of a request that already failed."
+}

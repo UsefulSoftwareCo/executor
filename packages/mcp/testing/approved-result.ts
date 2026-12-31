@@ -6,7 +6,7 @@ import { runningCalls, unfinishedResultBytes } from "../src/implementation/execu
 import { accounts, notesSession, version } from "./notes-session.ts";
 
 type Asked = Parameters<McpBackend<Error>["callTool"]>[0];
-const approvalFor = (app: Asked["app"], input: Asked["input"]) =>
+export const approvalFor = (app: Asked["app"], input: Asked["input"]) =>
   ({
     status: "approval-required",
     requestId: "apr_1" as ApprovalRequestId,

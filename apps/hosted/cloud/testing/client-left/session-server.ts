@@ -11,6 +11,13 @@ export const startSessionServer = async () => {
       response.write("data: {}\n\n", () => setTimeout(() => request.socket.destroy(), 50));
       return;
     }
+    if (body.includes("while quiet")) {
+      response.writeHead(200, { "content-type": "text/event-stream" });
+      response.write(": keep-alive\n\n", () => {
+        if (body.includes("dies")) setTimeout(() => request.socket.destroy(), 50);
+      });
+      return;
+    }
     if (body.includes("dies")) return void request.socket.destroy();
     response.writeHead(200, { "content-type": "application/json" });
     response.end('{"jsonrpc":"2.0","id":7,"result":{}}');
