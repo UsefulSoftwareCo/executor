@@ -13,6 +13,11 @@ export default {
       title: "a delivery that may have reached the app is never sent again",
       invariant: "cloud-unclear-delivery-failures-run-once",
     },
+    "only-the-object-queue-refuses": {
+      title:
+        "the API server learns through the Worker that prepares a call that the app never got it, and an app cannot claim that",
+      invariant: "cloud-refusals-pass-the-preparing-worker",
+    },
     "a-burst-stays-within-the-waiting-room": {
       title: "a burst of refused deliveries holds no more than the limit",
       invariant: "cloud-waiting-deliveries-stay-bounded",

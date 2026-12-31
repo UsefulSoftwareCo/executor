@@ -1,12 +1,14 @@
 import { RpcCallError } from "alchemy/Rpc";
 import { makeControlledClock, requestHeader } from "@executor-js/lab";
-import { Clock, Context, Effect, Fiber, Tracer } from "effect";
-import { HttpRouter } from "effect/http";
-import { TestClock } from "effect/testing";
+import { Clock, Context, Effect, Fiber, Schema, Tracer } from "effect";
+import { HttpRouter, HttpServerRequest } from "effect/http";
 import { RuntimeProtocolFailed, WebhookFailed, webhookCallback } from "@executor-js/sdk/core";
+import { makeAppRunner } from "../../../../packages/sdk/src/implementation/app-runner.ts";
+import { credentialKey } from "../../../../packages/sdk/src/implementation/credential-handles.ts";
 import {
   remoteAppRunner,
   runnerResult,
+  serveAppRunner,
 } from "../../../../packages/sdk/src/implementation/remote-app-runner.ts";
 import { DeliveryNotReceived } from "../../../../packages/sdk/src/implementation/webhooks.ts";
 import {
@@ -29,6 +31,11 @@ export const limits = defaultWebhookRetryLimits;
 export const waitsFor = sentOnce;
 export const firstTryRefused = FirstTryRefused;
 
+const webhookId = "00000000-0000-4000-8000-000000000000";
+export const deliveryUrl = `https://executor.test/api/webhooks/app_${webhookId}/whk_${webhookId}?a=1`;
+
+const Answered = Schema.Struct({ ok: Schema.Literal(true), value: Schema.Json });
+
 interface CloudflareError {
   readonly message: string;
   readonly overloaded?: boolean;
@@ -40,12 +47,51 @@ export const fullQueue: CloudflareError = {
   overloaded: true,
 };
 
+const unused = () => {
+  throw new Error("A delivery asks its object for nothing else");
+};
+const throughRunner = (
+  invoke: () => Effect.Effect<
+    { readonly value: Schema.Json; readonly revision: number },
+    RpcCallError | RuntimeProtocolFailed
+  >,
+) =>
+  remoteAppRunner(
+    serveAppRunner(
+      makeAppRunner({
+        loader: { get: unused },
+        outbound: unused,
+        credentialKey: credentialKey("made-up"),
+        waitUntil: () => {},
+        data: () => ({ invoke, cancel: () => Effect.void, cache: unused }),
+      }),
+      () => Effect.succeed({ mainModule: "index.js", modules: {}, database: true, protocol: 14 }),
+    ),
+  ).invoke(
+    {
+      app: "app_one",
+      build: "bld_00000000-0000-4000-8000-000000000000",
+      database: true,
+      command: { operation: "webhooks" },
+      accounts: { app: {} },
+      headers: {},
+    },
+    {
+      load: () => Promise.reject(new Error("A delivery loads nothing here")),
+      elicit: null,
+      controls: null,
+    },
+  );
+const buildIsKnown = throughRunner(() =>
+  Effect.succeed({ value: { ok: true, value: null }, revision: 1 }),
+);
+
 export const busyObject = (
   respond: (call: {
     readonly delivery: number;
     readonly attempt: number;
     readonly at: number;
-  }) => CloudflareError | "answered",
+  }) => CloudflareError | "answered" | { readonly app: Schema.Json },
   limits?: WebhookRetryLimits,
 ) => {
   const received: Array<{ readonly delivery: number; readonly at: number }> = [];
@@ -69,35 +115,20 @@ export const busyObject = (
         const attempt = (attempts.get(delivery) ?? 0) + 1;
         attempts.set(delivery, attempt);
         const response = respond({ delivery, attempt, at });
-        if (response === "answered") return JSON.stringify({ ok: true, value: response });
+        if (response === "answered") return { value: { ok: true, value: response }, revision: 1 };
+        if ("app" in response) return { value: response.app, revision: 1 };
         broken = new RpcCallError({
-          method: "run",
+          method: "invoke",
           cause: Object.assign(new Error(response.message), response),
         });
         return yield* broken;
       });
     };
-    const call = remoteAppRunner({
-      invoke: () => notStarted(connect()),
-      declare: () => Effect.die("A delivery declares nothing"),
-    }).invoke(
-      {
-        app: "app_one",
-        build: "bld_one",
-        database: true,
-        command: { operation: "webhooks" },
-        accounts: { app: {} },
-        headers: {},
-      },
-      {
-        load: () => Promise.reject(new Error("A delivery loads nothing here")),
-        elicit: null,
-        controls: null,
-      },
-    );
+    const call = throughRunner(() => notStarted(connect()));
     return send(chars, call).pipe(
       Effect.withSpan("delivery"),
       Effect.withTracer(tracer),
+      Effect.map((answer) => (Schema.is(Answered)(answer) ? answer.value : ("failed" as const))),
       Effect.catch((error) =>
         Effect.succeed(
           error._tag === "RuntimeProtocolFailed" && error.notSent === true
@@ -114,26 +145,45 @@ export const busyObject = (
       ),
     );
   };
+  const deliverAll = (deliveries: ReadonlyArray<number>, chars: number) =>
+    Effect.gen(function* () {
+      yield* buildIsKnown;
+      const clock = yield* makeControlledClock(yield* Clock.currentTimeMillis);
+      const sent = yield* Effect.forEach(deliveries, (delivery) =>
+        Effect.map(clock.track(`delivery ${delivery}`), ({ id, done }) =>
+          deliver(delivery, chars).pipe(
+            Effect.provideService(
+              HttpServerRequest.HttpServerRequest,
+              HttpServerRequest.fromWeb(
+                new Request(deliveryUrl, { headers: { [requestHeader]: id } }),
+              ),
+            ),
+            Effect.provideService(Clock.Clock, clock.clock),
+            Effect.ensuring(done),
+          ),
+        ),
+      );
+      const running = yield* Effect.forkChild(Effect.all(sent, { concurrency: "unbounded" }));
+      return { advance: clock.advance, running };
+    });
   return {
     received,
     burst: (count: number, chars = 1_000, first = 0) =>
       Effect.gen(function* () {
-        const running = yield* Effect.forEach(
+        const { advance, running } = yield* deliverAll(
           Array.from({ length: count }, (_, index) => first + index),
-          (index) => deliver(index, chars),
-          { concurrency: "unbounded" },
-        ).pipe(Effect.forkChild);
-        yield* TestClock.adjust("20 seconds");
+          chars,
+        );
+        yield* advance("20 seconds");
         return yield* Fiber.join(running);
       }),
     abandon: (count: number) =>
       Effect.gen(function* () {
-        const running = yield* Effect.forEach(
+        const { advance, running } = yield* deliverAll(
           Array.from({ length: count }, (_, index) => index),
-          (index) => deliver(index, 1_000),
-          { concurrency: "unbounded" },
-        ).pipe(Effect.forkChild);
-        yield* TestClock.adjust("1 second");
+          1_000,
+        );
+        yield* advance("1 second");
         yield* Fiber.interrupt(running);
       }),
   };
@@ -177,9 +227,6 @@ export const callbackAnswer = (received: boolean) =>
     yield* Effect.promise(dispose);
     return { status: response.status, body };
   });
-
-const webhookId = "00000000-0000-4000-8000-000000000000";
-export const deliveryUrl = `https://executor.test/api/webhooks/app_${webhookId}/whk_${webhookId}?a=1`;
 
 export const cloudWebhooks = (
   tries: (received: {

@@ -291,14 +291,16 @@ const describeSupervisorFailure = ({ kind, ...failure }: typeof SupervisorFailur
   };
 };
 const failedData = (cause: unknown) =>
-  Option.match(Schema.decodeUnknownOption(SupervisorFailure)(cause), {
-    onNone: () => failedFrom(false)(cause),
-    onSome: (failure) =>
-      Effect.annotateCurrentSpan({
-        "executor.runtime.failure": "data",
-        ...describeSupervisorFailure(failure),
-      }).pipe(Effect.andThen(Effect.fail(new RuntimeProtocolFailed({ reason: "data" })))),
-  });
+  Schema.is(RuntimeProtocolFailed)(cause) && cause.notSent === true
+    ? failed(cause.reason ?? "unrecognized").pipe(Effect.mapError(() => cause))
+    : Option.match(Schema.decodeUnknownOption(SupervisorFailure)(cause), {
+        onNone: () => failedFrom(false)(cause),
+        onSome: (failure) =>
+          Effect.annotateCurrentSpan({
+            "executor.runtime.failure": "data",
+            ...describeSupervisorFailure(failure),
+          }).pipe(Effect.andThen(Effect.fail(new RuntimeProtocolFailed({ reason: "data" })))),
+      });
 const attempt = <A>(work: () => Promise<A>, explain = false) =>
   Effect.tryPromise({ try: work, catch: (cause) => cause }).pipe(Effect.catch(failedFrom(explain)));
 const protocols = new Map<string, AppProtocol>();

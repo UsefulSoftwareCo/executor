@@ -125,6 +125,7 @@ const RemoteRefusal = Schema.Struct({
   ok: Schema.Literal(false),
   reason: Schema.optionalKey(RuntimeFailure),
   message: Schema.optionalKey(Schema.String),
+  notSent: Schema.optionalKey(Schema.Literal(true)),
   unsupported: Schema.optionalKey(RuntimeProtocolUnsupported),
 });
 const RemoteResult = Schema.fromJsonString(
@@ -335,6 +336,7 @@ const refused = (error: unknown) =>
           ok: false as const,
           ...(error.reason === undefined ? {} : { reason: error.reason }),
           ...(error.message ? { message: error.message } : {}),
+          ...(error.notSent === undefined ? {} : { notSent: error.notSent }),
         }
       : { ok: false as const, reason: classify(error) };
 const encodeResult = Schema.encodeUnknownEffect(RemoteResult);
@@ -509,6 +511,7 @@ const replyResult =
                   new RuntimeProtocolFailed({
                     ...(reply.reason === undefined ? {} : { reason: reply.reason }),
                     ...(reply.message === undefined ? {} : { message: reply.message }),
+                    ...(reply.notSent === undefined ? {} : { notSent: reply.notSent }),
                   }),
                 );
           if (hostApi !== undefined && reply.hostApi !== hostApi)

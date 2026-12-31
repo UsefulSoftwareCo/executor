@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the runner dropped the mark that nothing was sent, a delivery Cloudflare turned away would look like one the app may have handled, and it would be lost."
+}

@@ -775,6 +775,13 @@ export const invariants = {
       "Only Cloudflare turns a call to a Durable Object away, and no request can ask for it. The test turns the deliveries away itself.",
     imports: ["../testing/turned-away-deliveries.ts"],
   },
+  "cloud-refusals-pass-the-preparing-worker": {
+    file: "apps/hosted/cloud/test/webhook-retry.test.ts",
+    rule: "When the stateless Worker that prepares a call to an app's object is turned away by Cloudflare, the API server learns through it that the app received nothing. An answer of the app that claims the same counts as an ordinary failure, and a delivery is not sent again.",
+    whyNoSurface:
+      "Only Cloudflare turns a call to a Durable Object away, and no request can ask for it. The test turns the deliveries away itself, behind the real runner on both sides.",
+    imports: ["../testing/turned-away-deliveries.ts"],
+  },
   "cloud-unclear-delivery-failures-run-once": {
     file: "apps/hosted/cloud/test/webhook-retry.test.ts",
     rule: "A delivery that failed in any way that leaves it open whether the app ran is never sent again. That includes the storage timeout that Cloudflare also marks as overloaded, a reset, a lost connection and an error thrown inside the object.",
