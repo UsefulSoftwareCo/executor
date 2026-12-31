@@ -3020,6 +3020,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `call-result-undefined` works: Tool results omit undefined properties and return null for undefined or missing array elements.
 - behavior `call-result-undefined` proof: A mutation that returns an undefined property completes and records exactly one write.
 - behavior `call-result-undefined` only on: `local-api`
+- behavior `call-no-usable-result` fails: When a tool's code returns nothing, or a value that is not JSON or does not match its declared output, the error says that the tool ran and what its code must return instead. It does not say whether a change was made.
+- behavior `call-no-usable-result` proof: A query and a mutation that return nothing both fail this way, and the mutation's write is there.
+- behavior `call-no-usable-result` only on: `mcp`
 - behavior `call-needs-approval` works: A call that needs approval returns approval-required instead of running.
 - behavior `call-needs-approval` proof: The service is unchanged until the approval is answered.
 - behavior `call-needs-approval` only on: `mcp`, `cli`

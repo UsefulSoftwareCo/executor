@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the server drops what it knows about an unusable result, the author is told only that the tool failed, and an agent is advised to try a read again although it fails the same way."
+}

@@ -92,6 +92,7 @@ import {
   mayHaveWritten,
   operationMcpFailure,
   type RenewalFailure,
+  unusableToolResult,
   ToolCallFailed,
   ToolNotFound,
   ToolKindMismatch,
@@ -729,7 +730,12 @@ const runtimeFailure = (
       HostToolBlocked: () => new ToolBlocked(identity),
       HostToolApprovalRequired: () => new ToolApprovalRequired(identity),
       HostToolPolicyFailed: () => new ToolPolicyFailed(identity),
-      HostOutputInvalid: () => new ToolCallFailed({ ...identity, reason: "Tool execution failed" }),
+      HostOutputInvalid: () =>
+        new ToolCallFailed({
+          ...identity,
+          reason: unusableToolResult.message,
+          failure: unusableToolResult,
+        }),
       HostRequestInvalid: (error) => evaluationFailure(identity, error),
       HostAccountsInvalid: (error) => evaluationFailure(identity, error),
       HostDeclarationInvalid: () =>

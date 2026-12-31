@@ -936,6 +936,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `tools.find-and-call/app-tool-inputs` (works): none
 - `tools.find-and-call/call` (works): journey `find-and-call.call-mcp`
 - `tools.find-and-call/call-needs-approval` (works): journey `find-and-call.approval-mcp`
+- `tools.find-and-call/call-no-usable-result` (fails): none
 - `tools.find-and-call/call-rejected-input` (refuses): none
 - `tools.find-and-call/call-service-refusal` (fails): none
 - `tools.find-and-call/describe` (works): journey `find-and-call.describe-mcp`

@@ -9847,6 +9847,11 @@
 @executor-js/sdk  toolSearchListings  value{1}.superseded: Column<NullOr<BigInt>, true>
 @executor-js/sdk  unportablePath  const
 @executor-js/sdk  unportablePath  signature: (paths: ReadonlyArray<string>) => string | undefined
+@executor-js/sdk  unusableToolResult  const
+@executor-js/sdk  unusableToolResult  value.errorName: "InvalidToolResult"
+@executor-js/sdk  unusableToolResult  value.message: "The tool ran, but it returned nothing (undefined), or a value that is not JSON or does not match its declared output. Its code must return a JSON value, or null when it has no result."
+@executor-js/sdk  unusableToolResult  value.source: "app"
+@executor-js/sdk  unusableToolResult  value: object
 @executor-js/sdk  version4010Schema  declared in packages/sdk/src/implementation/storage-schema.ts, not exported
 @executor-js/sdk  version4010Schema  value: Schema<"4.0.10", CreateSchemaTables<typeof version4010Tables, {1}>>
 @executor-js/sdk  version4010Schema  value{1}.accounts: (__0: RelationBuilder<typeof version4010Tables, "accounts">) => {1}

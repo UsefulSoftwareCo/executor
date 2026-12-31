@@ -15,6 +15,17 @@ export default {
         "http local GET /api/framework/release",
       ],
     },
+    "nothing-returned-says-so": {
+      title:
+        "a query and a mutation that return nothing fail with an error that says the tool ran, what to return instead, and that a change may have happened",
+      verifies: [
+        "tools.find-and-call/call-no-usable-result",
+        "mcp call",
+        "http local POST /v1/tools/call",
+        "http local POST /v1/apps/deploy",
+        "http local GET /api/framework/release",
+      ],
+    },
     "failed-read-keeps-read-advice": {
       title:
         "a failed query called without a kind keeps read advice over HTTP and exact MCP, while a failed mutation warns about possible writes",

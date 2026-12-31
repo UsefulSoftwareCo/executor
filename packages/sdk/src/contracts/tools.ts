@@ -735,6 +735,14 @@ export const AppFailure = Schema.Struct({
 });
 export type AppFailure = typeof AppFailure.Type;
 
+/** The tool's code ran, and its result could not be used. The app's report does not say why. */
+export const unusableToolResult = {
+  source: "app",
+  errorName: "InvalidToolResult",
+  message:
+    "The tool ran, but it returned nothing (undefined), or a value that is not JSON or does not match its declared output. Its code must return a JSON value, or null when it has no result.",
+} as const satisfies AppFailure;
+
 /** The thrown error's fields as `name: value` pairs, each value as JSON. */
 const fieldsText = (fields: FailureFields | undefined) =>
   fields === undefined
@@ -2187,6 +2195,21 @@ export const ToolCallFailed = UserFacingError.define({
                 retryable: false,
               };
         case "app":
+          if (
+            failure.errorName === unusableToolResult.errorName &&
+            failure.message === unusableToolResult.message
+          )
+            return {
+              title: "The tool did not return a usable result",
+              description: reason,
+              recovery: {
+                action: "Correct what the tool’s code returns, then deploy the app again.",
+                instructions:
+                  "The tool ran, so any change it makes may already have happened. Another call runs it again and fails the same way until its code is fixed.",
+              },
+              forWrite: true,
+              retryable: false,
+            };
           return {
             title: "The app’s tool failed",
             description: reason,
