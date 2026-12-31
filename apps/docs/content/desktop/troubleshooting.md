@@ -15,10 +15,10 @@ When the local server cannot start or stops unexpectedly, the desktop app displa
 
 ### Locked or denied keychain
 
-If Local startup fails because the OS credential store is locked or denies access, Executor stops before opening the workspace database or saving keys to `keys.json`. In Desktop, **Executor needs access to your keychain** offers **Restart**, **Show logs**, and **Quit**. Click **Restart** and grant access if prompted, or unlock the original credential store first.
+If Local startup fails because the OS credential store is locked or denies access, Executor stops before opening the workspace database or saving keys to `keys.json`. In Desktop, **Executor needs access to your keychain** offers **Restart**, **Show logs**, and **Quit**. Click **Restart** and grant access if prompted, or unlock the original credential store first. If the store does not answer within a few seconds, the start page says **Executor needs your keychain** and how to unlock it.
 
 - On macOS, unlock the keychain that holds the Executor entry in **Keychain Access**, or use `security unlock-keychain` for the relevant keychain, then click **Restart**.
-- On Linux, unlock the Secret Service used by your desktop session, then click **Restart**. If you use GNOME Keyring, `gnome-keyring-daemon --unlock` is one way to unlock it.
+- On Linux, unlock the Secret Service used by your desktop session, then click **Restart**. Over SSH or without a desktop session, unlock GNOME Keyring with `systemd-ask-password | tr -d '\n' | gnome-keyring-daemon --replace --unlock`, then run `executor service restart` in the same terminal. The keyring can lock again when that terminal closes; Executor needs it only while it starts.
 - On Windows, retry from the Windows user session that stores the Executor credential.
 
 ### Other recovery screens

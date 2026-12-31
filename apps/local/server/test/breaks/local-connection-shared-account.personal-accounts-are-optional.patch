@@ -1,0 +1,12 @@
+diff --git a/apps/local/server/src/implementation/mcp-connections.ts b/apps/local/server/src/implementation/mcp-connections.ts
+--- a/apps/local/server/src/implementation/mcp-connections.ts
++++ b/apps/local/server/src/implementation/mcp-connections.ts
+@@ -42,7 +42,7 @@
+       return input;
+     }
+     const needsAccount = Object.values(app.requirements.accounts).some(
+-      (requirement) => requirement.scope === "user" && requirement.cardinality === "one",
++      (requirement) => requirement.scope === "user",
+     );
+     const linked = new Set(
+       (yield* linkedAccounts(sql, executor, app)).map((account) => account.id),

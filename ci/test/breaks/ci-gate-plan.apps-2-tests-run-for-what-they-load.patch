@@ -1,0 +1,12 @@
+diff --git a/ci/src/contracts/gate-paths.ts b/ci/src/contracts/gate-paths.ts
+index 1be255a381..f4e6f50e4a 100644
+--- a/ci/src/contracts/gate-paths.ts
++++ b/ci/src/contracts/gate-paths.ts
+@@ -94,7 +94,6 @@ export const hostedHarnessPaths = [
+ export const appsNextTestPaths = [
+   "packages/apps-next/",
+   "packages/apps/src/",
+-  "packages/apps-host/src/",
+   "packages/apps-host/scripts/",
+   "packages/apps-host/package.json",
+   "bun.lock",

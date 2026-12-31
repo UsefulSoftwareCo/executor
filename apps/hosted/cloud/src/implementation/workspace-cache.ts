@@ -1,4 +1,5 @@
 import {
+  isServedAsIsPath,
   SourceCommit,
   SourceError,
   SourceFiles,
@@ -11,6 +12,7 @@ import { Effect, Option, Schedule, Schema } from "effect";
 export interface WorkspaceObjects {
   readonly get: (
     code: AppCodeId,
+    largest?: number,
   ) => Effect.Effect<
     Option.Option<{ readonly etag: string; readonly body: Uint8Array }>,
     BlobStoreError
@@ -64,8 +66,8 @@ export const cachedWorkspaces = (
       ),
       Effect.withSpan("source.workspace.cache.invalidate"),
     );
-  const stored = (code: AppCodeId) =>
-    objects.get(code).pipe(
+  const stored = (code: AppCodeId, largest?: number) =>
+    objects.get(code, largest).pipe(
       Effect.map(
         Option.map((object) => ({
           etag: object.etag,
@@ -182,8 +184,31 @@ export const cachedWorkspaces = (
       );
       return snapshot;
     }).pipe(Effect.withSpan("source.workspace.commit_cache.read"));
+  const savedWithin = (code: AppCodeId, bytes: number) =>
+    Effect.gen(function* () {
+      const current = yield* stored(code, bytes);
+      const entry = Option.getOrUndefined(Option.flatMap(current, ({ entry }) => entry));
+      if (entry === undefined || entry.commit === null) return undefined;
+      yield* background(revalidate(code, entry.commit));
+      const [first, ...rest] = entry.files.filter(({ path }) => !isServedAsIsPath(true, path));
+      return first === undefined
+        ? undefined
+        : { commit: entry.commit, files: [first, ...rest] as const };
+    }).pipe(
+      Effect.catchCause(() => Effect.succeed(undefined)),
+      Effect.tap((found) =>
+        Effect.annotateCurrentSpan("source.workspace.cache", found === undefined ? "miss" : "hit"),
+      ),
+      Effect.withSpan("source.workspace.cache.read_within"),
+    );
   return {
     ...git,
+    readWithin: (code, ref, bytes) =>
+      ref === "main"
+        ? Effect.flatMap(savedWithin(code, bytes), (found) =>
+            found === undefined ? git.readWithin(code, ref, bytes) : Effect.succeed(found),
+          )
+        : git.readWithin(code, ref, bytes),
     read: (code, ref) =>
       ref === "main"
         ? workspace(code)

@@ -4,8 +4,9 @@ import {
   firstPartyFailure,
   scriptDirectory,
 } from "@executor-js/telemetry/browser-errors";
+import { parseUrl } from "@executor-js/utils/url";
 const pathOnly = (value: string) => {
-  const url = URL.parse(value, location.origin);
+  const url = parseUrl(value, location.origin);
   if (url === null) return "";
   url.search = "";
   url.hash = "";

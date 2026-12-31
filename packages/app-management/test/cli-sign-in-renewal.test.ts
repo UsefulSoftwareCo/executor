@@ -1,5 +1,11 @@
 import { expect } from "@effect/vitest";
-import { checkoutCli, fixedAnswer, startFixedServer, tests } from "@executor-js/lab";
+import {
+  checkoutCli,
+  fixedAnswer,
+  lockedSignInStore,
+  startFixedServer,
+  tests,
+} from "@executor-js/lab";
 import { Effect } from "effect";
 import declarations from "./cli-sign-in-renewal.verifies.ts";
 
@@ -171,5 +177,20 @@ tests(declarations, {
       yield* host.answer("/token", renewedBeforeEveryUse("second"));
       const recovered = yield* cli.run(["whoami"]);
       expect(recovered.exitCode).toBe(0);
+    }),
+  "locked-store-does-not-hang": () =>
+    Effect.gen(function* () {
+      const { host, cli } = yield* signedIn;
+      const locked = { environment: yield* lockedSignInStore };
+
+      const login = yield* cli.run(["login", "--host", host.url], locked);
+      expect(login.exitCode).toBe(0);
+      expect(login.stderr).toContain("The system credential store is locked");
+      expect((yield* cli.run(["whoami"], locked)).exitCode).toBe(0);
+
+      const logout = yield* cli.run(["logout"], locked);
+      expect(logout.exitCode).toBe(1);
+      expect(logout.stderr).toContain("could not read the system credential store");
+      expect((yield* cli.run(["whoami"], locked)).exitCode).toBe(1);
     }),
 });

@@ -1,0 +1,13 @@
+diff --git a/ci/src/implementation/npm-publish.ts b/ci/src/implementation/npm-publish.ts
+index 76bb84bb0f..81cbe22005 100644
+--- a/ci/src/implementation/npm-publish.ts
++++ b/ci/src/implementation/npm-publish.ts
+@@ -152,7 +152,7 @@ export const npmPublish = (publication: NpmPublication) =>
+     const hasFallback =
+       (yield* present(publication, requestUrl)) && (yield* present(publication, storedToken));
+     const first = yield* runNpm(publication, {});
+-    if (!hasFallback || first.published || !npmRefusedSignIn(first.output))
++    if (!hasFallback || first.published)
+       return yield* settle(publication, first);
+     yield* Console.log(
+       `::warning title=npm refused the first publish::Publishing once more with only ${storedToken}. If this one works, check the package's trusted publisher on npm.`,

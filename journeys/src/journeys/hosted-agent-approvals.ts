@@ -83,3 +83,17 @@ export const declineSelfHost = {
     "On self-host, declining an agent's request in the browser tells the agent it was declined",
   instance: "self-host",
 } as const satisfies Journey;
+
+export const nativeSelfHost = {
+  id: "hosted-agent-approvals.native-self-host",
+  feature: "approvals.agent-approvals",
+  surface: "mcp",
+  title:
+    "On self-host, with approvals in the client, the client's own prompt confirms or declines a program's call",
+  instance: "self-host",
+  person: "signed-in",
+  agent: "native",
+  npmRegistry: "stand-in",
+  proves: ["approvals.agent-approvals/client-confirms"],
+  checkpoints: [],
+} as const satisfies Journey;

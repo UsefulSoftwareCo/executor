@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Restoring the product-operation and tool-execution start events makes the counted analytics sequence contain events the invariant forbids."
+}

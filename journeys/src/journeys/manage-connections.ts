@@ -60,3 +60,19 @@ export const notDeployed = {
     },
   ],
 } as const satisfies Journey;
+
+export const sharedAccount = {
+  id: "manage-connections.shared-account",
+  feature: "connections.manage-connections",
+  surface: "local-web",
+  title: "An app that only accepts personal accounts runs on its shared account",
+  instance: "local",
+  proves: ["connections.manage-connections/run-on-shared-account"],
+  checkpoints: [
+    {
+      id: "chosen",
+      behavior: "connections.manage-connections/run-on-shared-account",
+      caption: "Turning the app on runs it on its shared account",
+    },
+  ],
+} as const satisfies Journey;

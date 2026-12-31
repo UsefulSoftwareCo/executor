@@ -15,12 +15,33 @@ export default {
         "http local GET /api/framework/release",
       ],
     },
+    "failed-read-keeps-read-advice": {
+      title:
+        "a failed query called without a kind keeps read advice over HTTP and exact MCP, while a failed mutation warns about possible writes",
+      verifies: [
+        "tools.find-and-call/call-failed-read",
+        "mcp call",
+        "http local POST /v1/tools/call",
+        "http local POST /v1/apps/deploy",
+        "http local GET /api/framework/release",
+      ],
+    },
     "undefined-dropped-like-json": {
       title:
         "tool results omit undefined properties and preserve array positions with or without a schema, and a mutation completes exactly once",
       verifies: [
         "tools.find-and-call/call-result-undefined",
         "http local POST /v1/tools/call",
+        "http local POST /v1/apps/deploy",
+        "http local GET /api/framework/release",
+      ],
+    },
+    "failed-program-names-finished-calls": {
+      title:
+        "a program that fails after calling tools names the calls that already ran, with how often, and one that failed on its first call or before any does not",
+      verifies: [
+        "tools.execute/program-error",
+        "mcp execute",
         "http local POST /v1/apps/deploy",
         "http local GET /api/framework/release",
       ],

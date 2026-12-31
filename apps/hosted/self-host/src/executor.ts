@@ -4,7 +4,12 @@ import type { HostEgress } from "@executor-js/utils/url-policy";
 import { McpBackendExtension } from "@executor-js/hosted-server";
 import { Config, Effect, Layer, Option, Path } from "effect";
 import { SqlClient } from "effect/sql";
-import { allowPrivateAppFetch, dataDirectory, npmRegistry } from "./contracts/config.ts";
+import {
+  allowPrivateAppFetch,
+  allowedPrivateAppOrigins,
+  dataDirectory,
+  npmRegistry,
+} from "./contracts/config.ts";
 import { selfHostExecutorServices } from "./implementation/executor-services.ts";
 import { selfHostMcpExtension } from "./implementation/apps-host.ts";
 import { selfHostAppsHostOnBun } from "./implementation/apps-host-bun.ts";
@@ -25,6 +30,7 @@ const acquire =
         blobs,
         executor,
         allowPrivateAppFetch: yield* allowPrivateAppFetch,
+        privateAppOrigins: yield* allowedPrivateAppOrigins,
         encryptionKey: yield* Config.Redacted("EXECUTOR_ENCRYPTION_KEY"),
         ...Option.match(yield* npmRegistry, {
           onNone: () => ({}),

@@ -1,0 +1,13 @@
+diff --git a/ci/src/implementation/remote-budget.ts b/ci/src/implementation/remote-budget.ts
+index d8b2529209..dbdc9d75bd 100644
+--- a/ci/src/implementation/remote-budget.ts
++++ b/ci/src/implementation/remote-budget.ts
+@@ -25,7 +25,7 @@ export const stopReason = (
+ ): string | undefined => {
+   const last = readings.at(-1);
+   if (last?.dollars !== undefined)
+-    return last.dollars > minimum
++    return last.dollars >= minimum
+       ? undefined
+       : "the paid machine time is used up to the minimum that always stays";
+   if (last === undefined || phase === "before")

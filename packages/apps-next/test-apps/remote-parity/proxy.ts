@@ -58,7 +58,7 @@ export const rpc = (
           accept: "application/json, text/event-stream",
           "mcp-protocol-version": "2026-07-28",
           "mcp-method": method,
-          ...(revision === undefined ? {} : { "x-executor-call": JSON.stringify({ revision }) }),
+          "x-executor-call": JSON.stringify({ revision, callerSession: "chat" }),
           ...(name === undefined ? {} : { "mcp-name": name }),
         },
         body: JSON.stringify({

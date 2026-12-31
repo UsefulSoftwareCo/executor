@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A delivery the app never received would be refused without a reason."
+}

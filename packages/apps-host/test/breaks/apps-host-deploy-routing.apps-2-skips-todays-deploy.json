@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Starting today's deploy for every app aborts its transaction for each apps 2 app, so every successful apps 2 deploy also records a failed one."
+}

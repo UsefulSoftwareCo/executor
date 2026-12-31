@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a tool must hold every searched word itself, tools that hold only some of them disappear or lose their score."
+}

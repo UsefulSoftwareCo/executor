@@ -3,6 +3,7 @@ import type { AuthContext } from "@better-auth/core";
 import { AppSignInId } from "apps/ui/auth/contracts";
 import { UiFailed, UiForbidden, UiUnauthorized } from "apps/ui/contracts";
 import { refuse } from "./auth-telemetry.ts";
+import { mayImpersonate, type ImpersonationPolicy } from "./impersonation-policy.ts";
 import { Clock, Effect, Redacted, Result, Schema } from "effect";
 import {
   AppUiAttempt,
@@ -70,6 +71,7 @@ export const hostedAppSessions = (
     readonly adapter: Pick<AuthContext["adapter"], "findOne" | "findMany">;
   },
   crypto: Crypto,
+  impersonation: ImpersonationPolicy = "off",
 ) => {
   const query = <A>(call: () => Promise<A>) => Effect.tryPromise({ try: call, catch: unavailable });
   const nonce = Effect.sync(() =>
@@ -133,7 +135,13 @@ export const hostedAppSessions = (
       if (session.userId !== user) return yield* refuse("wrong_resource", new UiUnauthorized());
       if (session.expiresAt.getTime() <= (yield* Clock.currentTimeMillis))
         return yield* refuse("expired", new UiUnauthorized());
-      return { expiresAt: session.expiresAt, impersonatedBy: session.impersonatedBy };
+      const impersonator = session.impersonatedBy;
+      if (
+        typeof impersonator === "string" &&
+        !(yield* query(() => mayImpersonate(context.adapter, impersonation, impersonator)))
+      )
+        return yield* refuse("revoked", new UiUnauthorized());
+      return { expiresAt: session.expiresAt, impersonatedBy: impersonator };
     });
   const oauthGrant = (
     id: Extract<AppUiParent, { readonly grant: unknown }>["grant"],

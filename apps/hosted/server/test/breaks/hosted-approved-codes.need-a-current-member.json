@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An approved code must be exchanged only for a current member."
+}

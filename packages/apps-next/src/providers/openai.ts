@@ -52,7 +52,7 @@ export const OpenAI = Provider.make({
 /**
  * The HTTP client Effect's own `OpenAiClient` builds on, signed in as this
  * account: the token goes on every request and a rejected one is reported and
- * retried once. The app never sees the token.
+ * retried once, without your code reading the token.
  *
  * ```ts
  * const model = OpenAiLanguageModel.layer({ model: "gpt-5-mini" }).pipe(

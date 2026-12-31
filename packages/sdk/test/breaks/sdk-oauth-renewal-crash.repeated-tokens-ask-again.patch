@@ -1,0 +1,11 @@
+diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/implementation/oauth.ts
+--- a/packages/sdk/src/implementation/oauth.ts
++++ b/packages/sdk/src/implementation/oauth.ts
+@@ -3003,7 +3003,6 @@ export const makeOAuth = (
+             decode(OAuthGrant, {
+               ...Struct.omit(withoutRefusals(base), ["expiresAt"]),
+               fields,
+-              renewedAs,
+               ...(base.grant === "client_credentials" || refreshToken === undefined
+                 ? {}
+                 : { refreshToken }),

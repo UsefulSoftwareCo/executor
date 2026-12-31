@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Checking the lock only at the start lets a release go on moving names after someone released its lock to repair it by hand."
+}

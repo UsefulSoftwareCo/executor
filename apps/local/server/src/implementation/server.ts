@@ -1,4 +1,6 @@
+import { requestBodyLimits, withRequestBodyLimit } from "@executor-js/utils/request-body";
 import { appsHostPlane, newFormatDeclared } from "@executor-js/apps-host/portable";
+import { withSourceWarnings } from "@executor-js/app-management";
 import { localSourceFormatter } from "@executor-js/app-management/source-format";
 import { mcpWhoamiPath } from "@executor-js/mcp-auth";
 import {
@@ -183,8 +185,11 @@ const installationIdentity = (directory: string) =>
 export const localApi = (
   config: ServerConfig,
   crypto: Crypto,
-  existingAuth: LocalAuth | Effect.Effect<LocalAuth, StartupFailed> | undefined,
-  options: LocalServerOptions,
+  existingAuth:
+    | LocalAuth
+    | Effect.Effect<LocalAuth, StartupFailed | LocalConfigurationError>
+    | undefined,
+  options: LocalServerOptions & { readonly dataAccepted?: Deferred.Deferred<void> },
 ) =>
   Layer.unwrap(
     Effect.gen(function* () {
@@ -200,7 +205,7 @@ export const localApi = (
         {
           auth: authWork,
           serverId: installationIdentity(directory),
-          opened: openStorage(directory),
+          opened: openStorage(directory, options.dataAccepted),
           appsPlatform: appsPlatformOn,
           httpClient: safeHttpClient(config.urlPolicy),
           framework: shippedFramework.pipe(startupPhase("runtime")),
@@ -386,11 +391,11 @@ export const localApi = (
       );
       yield* Deferred.succeed(grants, oauth);
       yield* Effect.forkScoped(deliverEvents(executor));
-      const toolCallLog = localToolCallLog(sql, () => Effect.succeed(undefined));
+      const toolCallLog = localToolCallLog(sql, () => Effect.succeed(undefined), server);
       const agentLookup = oauthAgentLookup(oauth);
       const agentToolCallLog = (grant: string) =>
         Effect.map(Effect.cached(agentLookup(grant)), (agent) =>
-          localToolCallLog(sql, () => agent),
+          localToolCallLog(sql, () => agent, server),
         );
       yield* Effect.forkScoped(
         toolCallLog.prune.pipe(repeatEvery("1 day", "Tool call log pruning failed")),
@@ -454,9 +459,9 @@ export const localApi = (
                 create: (input) => api.apps.create({ ...input, owner: localOwner }),
                 copy: (input) => api.apps.copy({ ...input, owner: localOwner }),
                 deploy: (input) =>
-                  api.apps.deploy(
-                    input.app === undefined ? { ...input, owner: localOwner } : input,
-                  ),
+                  input.app === undefined
+                    ? api.apps.deploy({ ...input, owner: localOwner })
+                    : withSourceWarnings(api.apps, input, api.apps.deploy(input)),
               },
               oauthClients: {
                 ...api.oauthClients,
@@ -725,7 +730,11 @@ export const localApi = (
                     requestTiming,
                   )
                 : appHandler.pipe(requestTiming);
-          }).pipe(recordRequestRejections, Effect.provideService(CurrentActor, localActor)),
+          }).pipe(
+            withRequestBodyLimit(requestBodyLimits.toolInput),
+            recordRequestRejections,
+            Effect.provideService(CurrentActor, localActor),
+          ),
         ),
       );
     }),

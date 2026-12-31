@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A server whose data was converted would be sent back to the older version for ever."
+}

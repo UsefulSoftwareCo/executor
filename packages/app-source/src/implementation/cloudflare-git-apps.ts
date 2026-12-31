@@ -1,4 +1,5 @@
 import { protectGit } from "./protected-git.ts";
+import { readWithin } from "./cloudflare-git-within.ts";
 import { Clock, Context, Effect, Exit, Redacted, Schedule, Schema, Scope, Stream } from "effect";
 import {
   FetchHttpClient,
@@ -567,6 +568,7 @@ export const cloudflareRepositories = (
         Effect.withSpan("source.git.read"),
         Effect.tapError(observeFailure),
       ),
+    readWithin: readWithin(tokens),
     blob: (id, object) =>
       Effect.gen(function* () {
         const oid = yield* Schema.decodeUnknownEffect(GitObjectId)(object);

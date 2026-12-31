@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Removing entries by age alone can take a catalog's parts and leave the entry that names them, so its tools seem to be missing."
+}

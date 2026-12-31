@@ -1,3 +1,4 @@
+import { parseUrl } from "@executor-js/utils/url";
 /**
  * Protocols between the Executor desktop app and the pages it shows. The desktop's preload exposes
  * each bridge as one frozen global, only in windows it owns, and checks the page's exact origin on
@@ -254,7 +255,7 @@ export const loopbackHostname = (hostname: string) =>
   /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/u.test(hostname);
 
 const dashboardOrigin = (value: string) => {
-  const url = URL.parse(value);
+  const url = parseUrl(value);
   if (url === null || url.origin !== value) return undefined;
   if (url.protocol === "https:") return url.origin;
   return url.protocol === "http:" && loopbackHostname(url.hostname) ? url.origin : undefined;
@@ -272,7 +273,7 @@ export const desktopInstallLink = (link: DesktopInstallLink): string | undefined
 
 /** Read an install link strictly: any other part, repeated or unknown parameter is refused. */
 export const parseDesktopInstallLink = (value: string): DesktopInstallLink | undefined => {
-  const url = URL.parse(value);
+  const url = parseUrl(value);
   if (
     url === null ||
     url.protocol !== `${desktopLinkProtocol}:` ||

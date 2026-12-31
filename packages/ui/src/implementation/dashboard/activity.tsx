@@ -9,8 +9,8 @@ import {
   type ReactNode,
 } from "react";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
-import { AsyncResult } from "effect/reactivity";
-import { Equal, Option } from "effect";
+import { AsyncResult, Atom } from "effect/reactivity";
+import { type Cause, Equal, Option } from "effect";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   ArrowLeft01Icon,
@@ -25,23 +25,37 @@ import {
   ConnectIcon,
   FilterIcon,
   FlowIcon,
+  HelpCircleIcon,
   HourglassOffIcon,
   Key01Icon,
+  PencilEdit01Icon,
   RobotIcon,
   UnavailableIcon,
   UserIcon,
+  ViewIcon,
   WebhookIcon,
 } from "@hugeicons/core-free-icons";
 import type { App, Cursor } from "@executor-js/sdk";
 import type {
   ToolCall,
   ToolCallFilters,
+  ToolCallKindFilter,
   ToolCallPage,
   ToolCallRange,
   ToolCallSource,
   ToolCallStatus,
 } from "@executor-js/sdk/tool-call-log";
 import type { FailureProps, Query } from "../../contracts/dashboard.ts";
+import {
+  type Look,
+  lookedAt,
+  lookIsOver,
+  nextLook,
+  resumeLook,
+  startLook,
+  stopLook,
+} from "../../contracts/tool-call-look.ts";
+import { freshForMs } from "../../contracts/refresh.ts";
 import {
   activeFilters,
   anyToolCallRequest,
@@ -75,6 +89,7 @@ import {
   DropdownMenuTrigger,
 } from "../components/dropdown-menu.tsx";
 import { Skeleton } from "../components/skeleton.tsx";
+import { Spinner } from "../components/spinner.tsx";
 import { productTitle, useDocumentTitle } from "../hooks/document-title.ts";
 import { useMediaQuery } from "../hooks/media-query.ts";
 import { useSettling } from "../hooks/settle.ts";
@@ -286,6 +301,12 @@ const statuses: Record<
     ink: "text-muted-foreground",
   },
 };
+const kinds: Record<ToolCallKindFilter, { readonly label: string; readonly icon: Icon }> = {
+  query: { label: "Reads only", icon: ViewIcon },
+  mutation: { label: "Can make changes", icon: PencilEdit01Icon },
+  unrecorded: { label: "Not recorded", icon: HelpCircleIcon },
+};
+const kindOrder: readonly ToolCallKindFilter[] = ["query", "mutation", "unrecorded"];
 const statusOrder: readonly ToolCallStatus[] = [
   "succeeded",
   "failed",
@@ -295,7 +316,8 @@ const statusOrder: readonly ToolCallStatus[] = [
 ];
 
 type Person = NonNullable<ToolCall["member"]>;
-const personName = (person: Person) => person.name ?? person.email ?? "Unknown member";
+const personName = (person: Pick<Person, "name" | "email">) =>
+  person.name || person.email || "Unknown member";
 
 const appName = (call: ToolCall) => call.app.name ?? "An app you can no longer use";
 const toolName = (call: ToolCall) => call.tool ?? "A tool the app does not have";
@@ -334,6 +356,8 @@ export const failureReason = (call: ToolCall): string | undefined => {
       return "The app failed to load before the tool ran.";
     case "ToolListingTimedOut":
       return "The app took too long to list its tools.";
+    case "ToolListingBusy":
+      return "The server was busy with other large tool lists.";
     case "ToolNotFound":
       return "The app has no tool with this name.";
     case "ToolKindMismatch":
@@ -374,6 +398,7 @@ const counted = (count: number, noun: string) =>
 const duration = (ms: number | null) =>
   ms === null ? "–" : ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`;
 const exactMoment: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "long" };
+const searchedMoment: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" };
 
 const typingDelayMs = 250;
 
@@ -484,7 +509,7 @@ const facetsFor = (
       none: "All members",
       value: search.member,
       choices: members.map((member) => {
-        const label = member.name ?? member.email ?? "Unknown member";
+        const label = personName(member);
         return {
           value: member.id,
           label,
@@ -510,6 +535,19 @@ const facetsFor = (
       onNone: () => "Another app",
       onSome: appName,
     }),
+  });
+  facets.push({
+    name: "kind",
+    label: "Kind",
+    icon: PencilEdit01Icon,
+    none: "All kinds",
+    value: search.kind,
+    choices: kindOrder.map((kind) => ({
+      value: kind,
+      label: kinds[kind].label,
+      mark: <HugeiconsIcon icon={kinds[kind].icon} strokeWidth={2} aria-hidden />,
+    })),
+    fallback: "Another kind",
   });
   facets.push({
     name: "status",
@@ -655,6 +693,8 @@ function FilterMenuContent<E>({
     if (facet.name === "range") {
       const next = ranges.find(([each]) => each === value)?.[0];
       onChange({ range: next === defaultToolCallRange ? undefined : next });
+    } else if (facet.name === "kind") {
+      onChange({ kind: kindOrder.find((kind) => kind === value) });
     } else if (facet.name === "status") {
       onChange({ status: statusOrder.find((status) => status === value) });
     } else if (facet.name === "app") {
@@ -773,7 +813,7 @@ function Choices({
           <span className="min-w-0 truncate">{choice.label}</span>
         </DropdownMenuRadioItem>
       ))}
-      {loading && facet.name !== "status" && facet.name !== "range" && (
+      {loading && facet.name !== "kind" && facet.name !== "status" && facet.name !== "range" && (
         <div role="status" className="px-2 py-1.5 text-xs text-muted-foreground">
           Loading choices…
         </div>
@@ -836,7 +876,9 @@ function Summary<E>({
       ? page.items.length === 0
         ? "No tool call has this reference"
         : "1 tool call with this reference"
-      : `${total} in the ${rangeLabel(range).toLowerCase()}`;
+      : page.searchedTo !== undefined
+        ? `Newest matches first, in the ${rangeLabel(range).toLowerCase()}`
+        : `${total} in the ${rangeLabel(range).toLowerCase()}`;
   const facets = facetsFor(search, source.filters, source.MemberMark, page.items);
   const ignored = reference && activeFilters(search).length > 0;
   return (
@@ -888,10 +930,16 @@ function CallList<E>({
 }) {
   const { Failure, people } = bindings;
   const key = toolCallPageQuery(search);
-  const atom = bindings.page(search);
+  const [frozen, setFrozen] = useState<{
+    readonly key: ToolCallPageQuery;
+    readonly page: ToolCallPage;
+  }>();
+  const first = frozen !== undefined && Equal.equals(frozen.key, key) ? frozen.page : undefined;
+  if (frozen !== undefined && first === undefined) setFrozen(undefined);
+  const atom = first === undefined ? bindings.page(search) : notReading;
   const result = useAtomValue(atom);
   const retry = useAtomRefresh(atom);
-  const current = Option.getOrUndefined(AsyncResult.value(result));
+  const current = first ?? Option.getOrUndefined(AsyncResult.value(result));
   const [kept, setKept] = useState(current);
   if (current !== undefined && current !== kept) setKept(current);
   const reference = searchedReference(search);
@@ -930,7 +978,7 @@ function CallList<E>({
           <Failure cause={result.cause} retry={retry} retrying={result.waiting} layout="compact" />
         </div>
       )}
-      {page.items.length === 0 ? (
+      {page.items.length === 0 && page.searchedTo === undefined ? (
         <NoCalls bindings={bindings} search={search} onChange={onChange} />
       ) : (
         <div className={waiting && current === undefined ? "opacity-60 transition-opacity" : ""}>
@@ -950,7 +998,14 @@ function CallList<E>({
               <Continuation
                 bindings={bindings}
                 search={search}
-                next={page.next}
+                page={page}
+                found={page.items.length}
+                refresh={waiting ? "waiting" : AsyncResult.isFailure(result) ? "failed" : "done"}
+                freeze={(stopping) => {
+                  if (!stopping && !freshEnough(result, retry)) return false;
+                  setFrozen({ key, page });
+                  return true;
+                }}
                 cursors={cursors}
                 open={(cursor) => setMore({ key, cursors: [...cursors, cursor] })}
                 opened={opened}
@@ -989,64 +1044,249 @@ function Rows({
   ));
 }
 
-function Continuation<E>({
-  bindings,
-  search,
-  next,
-  cursors,
-  open,
-  opened,
-  narrow,
-}: {
+const notReading: Atom.Atom<AsyncResult.AsyncResult<ToolCallPage, never>> = Atom.make(
+  AsyncResult.initial<ToolCallPage, never>(),
+);
+
+type Refresh = "waiting" | "failed" | "done";
+
+const freshEnough = (
+  result: AsyncResult.AsyncResult<ToolCallPage, unknown>,
+  refreshNow: () => void,
+) => {
+  if (!AsyncResult.isSuccess(result) || Date.now() - result.timestamp < freshForMs) return true;
+  refreshNow();
+  return false;
+};
+
+interface OlderCalls<E> {
   readonly bindings: ActivityBindings<E>;
   readonly search: ToolCallSearch;
-  readonly next: Cursor | undefined;
   readonly cursors: readonly Cursor[];
   readonly open: (cursor: Cursor) => void;
   readonly opened: Opened;
   readonly narrow: (next: Partial<ToolCallSearch>) => void;
+}
+
+function Continuation<E>({
+  page,
+  found,
+  refresh,
+  freeze,
+  ...older
+}: OlderCalls<E> & {
+  readonly page: ToolCallPage;
+  readonly found: number;
+  readonly refresh: Refresh;
+  readonly freeze: (stopping: boolean) => boolean;
 }) {
-  if (next === undefined) return null;
-  if (!cursors.includes(next))
+  const { next, searchedTo } = page;
+  if (next === undefined)
+    return older.cursors.length > 0 && page.items.length === 0 ? (
+      <NoOlderCalls found={found} />
+    ) : null;
+  if (searchedTo !== undefined)
+    return (
+      <LookFurther
+        key={JSON.stringify([toolCallPageQuery(older.search), next])}
+        from={page}
+        found={found}
+        refresh={refresh}
+        freeze={freeze}
+        {...older}
+      />
+    );
+  if (!older.cursors.includes(next))
     return (
       <li className="flex justify-center py-4">
-        <Button variant="outline" size="sm" onClick={() => open(next)}>
+        <Button variant="outline" size="sm" onClick={() => older.open(next)}>
           Load more tool calls
         </Button>
       </li>
     );
+  return <NextPage cursor={next} found={found} {...older} />;
+}
+
+function NoOlderCalls({ found }: { readonly found: number }) {
   return (
-    <NextPage
-      bindings={bindings}
-      search={search}
-      cursor={next}
-      cursors={cursors}
-      open={open}
-      opened={opened}
-      narrow={narrow}
-    />
+    <li role="status" className="px-3 py-4 text-center text-xs text-muted-foreground">
+      {found > 0 ? "No older tool calls match." : "No tool calls match."}
+    </li>
+  );
+}
+
+function LookFurther<E>({
+  from,
+  found,
+  refresh,
+  freeze,
+  ...older
+}: OlderCalls<E> & {
+  readonly from: ToolCallPage;
+  readonly found: number;
+  readonly refresh: Refresh;
+  readonly freeze: (stopping: boolean) => boolean;
+}) {
+  const { bindings, search, opened, narrow } = older;
+  const [look, setLook] = useState<Look>();
+  const begin = (stopping: boolean) => {
+    if (!freeze(stopping)) return;
+    const started = startLook(from, found, Date.now());
+    setLook(stopping ? stopLook(started) : started);
+  };
+  const beginRefreshed = useEffectEvent(() => {
+    if (look === undefined) begin(false);
+  });
+  useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- the time limit starts in the browser
+    if (refresh === "done") beginRefreshed();
+  }, [refresh]);
+  const cursor = look === undefined ? undefined : nextLook(look);
+  const [failure, setFailure] = useState<Cause.Cause<E>>();
+  const reading = useTurn(cursor);
+  const atom =
+    cursor === undefined || !reading ? notReading : bindings.page(search, { cursor, once: true });
+  const result = useAtomValue(atom);
+  const failed = AsyncResult.isFailure(result) && !result.waiting ? result.cause : undefined;
+  const answer =
+    AsyncResult.isSuccess(result) && !result.waiting && cursor !== undefined
+      ? result.value
+      : undefined;
+  useEffect(() => {
+    if (answer === undefined || cursor === undefined) return;
+    // oxlint-disable-next-line react/set-state-in-effect -- each answer moves the look on by one
+    setLook((before) =>
+      before !== undefined && nextLook(before) === cursor
+        ? lookedAt(before, answer, Date.now())
+        : before,
+    );
+  }, [answer, cursor]);
+  useEffect(() => {
+    if (failed === undefined) return;
+    // oxlint-disable-next-line react/set-state-in-effect -- a failed read gives up its turn
+    setFailure(failed);
+    setLook((before) => before && stopLook(before));
+  }, [failed]);
+  const resume = () => {
+    setFailure(undefined);
+    setLook((before) => before && resumeLook(before, Date.now()));
+  };
+  const stop = () => (look === undefined ? begin(true) : setLook(stopLook(look)));
+  const { Failure } = bindings;
+  const last = look?.last ?? from;
+  if (look === undefined && refresh === "failed") return null;
+  return (
+    <>
+      {look?.pages.map((page, index) => (
+        <Rows key={index} people={bindings.people} page={page} opened={opened} narrow={narrow} />
+      ))}
+      {look !== undefined && lookIsOver(look) ? (
+        last.next === undefined ? (
+          last.items.length === 0 && <NoOlderCalls found={look.found} />
+        ) : (
+          <Continuation page={last} found={look.found} refresh="done" freeze={freeze} {...older} />
+        )
+      ) : failure !== undefined ? (
+        <li className="py-3">
+          <Failure cause={failure} retry={resume} retrying={false} />
+        </li>
+      ) : (
+        <LookProgress
+          searchedTo={last.searchedTo}
+          found={look?.found ?? found}
+          resting={look?.resting}
+          stop={stop}
+          resume={resume}
+        />
+      )}
+    </>
+  );
+}
+
+const lookLock = "executor-activity-look";
+function useTurn(cursor: Cursor | undefined): boolean {
+  const [turn, setTurn] = useState<Cursor>();
+  useEffect(() => {
+    if (cursor === undefined) return;
+    const over = new AbortController();
+    const take = () =>
+      new Promise<void>((release) => {
+        if (over.signal.aborted) return release();
+        over.signal.addEventListener("abort", () => release(), { once: true });
+        setTurn(cursor);
+      });
+    // external: browsers offer locks only to pages served over https or from this computer.
+    if ("locks" in navigator)
+      navigator.locks.request(lookLock, { signal: over.signal }, take).catch(() => {});
+    else void take();
+    return () => {
+      over.abort();
+      setTurn(undefined);
+    };
+  }, [cursor]);
+  return cursor !== undefined && turn === cursor;
+}
+
+function LookProgress({
+  searchedTo,
+  found,
+  resting,
+  stop,
+  resume,
+}: {
+  readonly searchedTo: Date | undefined;
+  readonly found: number;
+  readonly resting: Look["resting"];
+  readonly stop: () => void;
+  readonly resume: () => void;
+}) {
+  const time = searchedTo !== undefined && (
+    <LocalTime value={searchedTo} options={searchedMoment} />
+  );
+  return (
+    <li className="flex flex-col items-center gap-3 px-3 py-4 text-center text-xs text-muted-foreground">
+      {resting === undefined ? (
+        <span className="flex items-center gap-2">
+          <Spinner aria-hidden role="presentation" className="size-3.5" />
+          <span>
+            <span role="status">
+              {found > 0 ? "Looking for older matches." : "No matches yet. Still looking."}
+            </span>{" "}
+            Searched back to {time}.
+          </span>
+        </span>
+      ) : (
+        <span role="status">
+          {found > 0 ? "" : "No matches yet. "}
+          {resting === "out-of-time" ? "Stopped after two minutes, at " : "Searched back to "}
+          {time}.{" "}
+          {resting === "out-of-time"
+            ? "Older tool calls are not checked yet. Choose a shorter range or add a filter to finish sooner."
+            : "Older tool calls may match too."}
+        </span>
+      )}
+      <Button variant="outline" size="sm" onClick={resting === undefined ? stop : resume}>
+        {resting === undefined ? "Stop" : "Keep looking"}
+      </Button>
+    </li>
   );
 }
 
 function NextPage<E>({
-  bindings,
-  search,
   cursor,
-  ...rest
-}: {
-  readonly bindings: ActivityBindings<E>;
-  readonly search: ToolCallSearch;
+  found,
+  ...older
+}: OlderCalls<E> & {
   readonly cursor: Cursor;
-  readonly cursors: readonly Cursor[];
-  readonly open: (cursor: Cursor) => void;
-  readonly opened: Opened;
-  readonly narrow: (next: Partial<ToolCallSearch>) => void;
+  readonly found: number;
 }) {
+  const { bindings } = older;
   const { Failure } = bindings;
-  const atom = bindings.page(search, { cursor });
+  const [frozen, setFrozen] = useState<ToolCallPage>();
+  const atom = frozen === undefined ? bindings.page(older.search, { cursor }) : notReading;
   const result = useAtomValue(atom);
   const retry = useAtomRefresh(atom);
-  const page = Option.getOrUndefined(AsyncResult.value(result));
+  const page = frozen ?? Option.getOrUndefined(AsyncResult.value(result));
   const failure = AsyncResult.isFailure(result) && (
     <li className="py-3">
       <Failure
@@ -1060,9 +1300,19 @@ function NextPage<E>({
   if (page !== undefined)
     return (
       <>
-        <Rows people={bindings.people} page={page} opened={rest.opened} narrow={rest.narrow} />
+        <Rows people={bindings.people} page={page} opened={older.opened} narrow={older.narrow} />
         {failure}
-        <Continuation bindings={bindings} search={search} next={page.next} {...rest} />
+        <Continuation
+          page={page}
+          found={found + page.items.length}
+          refresh={result.waiting ? "waiting" : AsyncResult.isFailure(result) ? "failed" : "done"}
+          freeze={(stopping) => {
+            if (!stopping && !freshEnough(result, retry)) return false;
+            setFrozen(page);
+            return true;
+          }}
+          {...older}
+        />
       </>
     );
   if (failure) return failure;
@@ -1312,7 +1562,13 @@ function Narrow({
   );
 }
 
-function Approval({ approval }: { readonly approval: NonNullable<ToolCall["approval"]> }) {
+function Approval({
+  approval,
+  fromMcpClient,
+}: {
+  readonly approval: NonNullable<ToolCall["approval"]>;
+  readonly fromMcpClient: boolean;
+}) {
   const by = approval.decidedBy === null ? undefined : personName(approval.decidedBy);
   const at = approval.decidedAt ?? approval.expiresAt;
   switch (approval.decision) {
@@ -1323,6 +1579,11 @@ function Approval({ approval }: { readonly approval: NonNullable<ToolCall["appro
           <span className="block text-xs text-muted-foreground">
             Expires <LocalTime value={approval.expiresAt} options={shortMoment} />
           </span>
+          {fromMcpClient && (
+            <span className="block text-xs text-muted-foreground">
+              Answer it where the agent is working, or on the approval page it links to.
+            </span>
+          )}
         </>
       );
     case "approved":
@@ -1391,9 +1652,11 @@ function CallDetail({
             ) : (
               <>
                 {personName(member)}
-                <span className="block text-xs text-muted-foreground">
-                  {member.member ? member.email : "No longer a member"}
-                </span>
+                {(!member.member || member.email !== personName(member)) && (
+                  <span className="block text-xs text-muted-foreground">
+                    {member.member ? member.email : "No longer a member"}
+                  </span>
+                )}
               </>
             )}
           </Field>
@@ -1420,8 +1683,7 @@ function CallDetail({
           </span>
           <span className="block text-xs text-muted-foreground">
             {appName(call)}
-            {call.kind === "mutation" && " · Can make changes"}
-            {call.kind === "query" && " · Reads only"}
+            {call.kind !== null && ` · ${kinds[call.kind].label}`}
           </span>
         </Field>
         {call.version !== null && (
@@ -1442,7 +1704,13 @@ function CallDetail({
         </Field>
         {call.approval !== null && (
           <Field label="Approval">
-            <Approval approval={call.approval} />
+            <Approval
+              approval={call.approval}
+              fromMcpClient={
+                call.source.kind === "agent" ||
+                (call.source.kind === "api-key" && call.session !== null)
+              }
+            />
           </Field>
         )}
         {reason !== undefined && (

@@ -58,7 +58,11 @@ import {
   type Invocation as OpenInvocation,
   openInvocation,
 } from "./app-database.ts";
-import { CapabilityPaths } from "../contracts/capability-paths.ts";
+import {
+  ACCOUNT_LINE_HEADER,
+  accountLineHeader,
+  CapabilityPaths,
+} from "../contracts/capability-paths.ts";
 import { hostProcess } from "./local-process.ts";
 import { appCode } from "./app-code.ts";
 import { checkIcon, dataBytes, ICON_BYTES } from "./icon-check.ts";
@@ -98,7 +102,7 @@ import {
   PINS_HEADER,
   type CallPins,
 } from "../contracts/host-api.ts";
-import { isPrivateHostname } from "@executor-js/utils/url-policy";
+import { privateOriginAccess } from "@executor-js/utils/url-policy";
 import {
   isNamedOwner,
   parseNamedOrganizations,
@@ -107,12 +111,15 @@ import {
 import { Effect, Schedule, Semaphore } from "effect";
 import { memoryPublicRateLimit, type Admission } from "../node/rate-limit.ts";
 import {
+  accountCallLimits,
   accountHookLimits,
   appLoadLimit,
   cloudPublicRateLimits,
   suspendedHostRecheck,
 } from "../contracts/limits.ts";
+import { BoundedLine } from "./bounded-line.ts";
 import { buildApp, type ShippedVendorSet } from "./build.ts";
+import { checkedAgainAt, nextAlarm, stillWaiting } from "./next-alarm.ts";
 import { checkReport } from "./report.ts";
 import {
   type Invocation,
@@ -150,7 +157,7 @@ export interface Environment {
   readonly FIRST_RESPONSE_CEILING_MS: number;
   readonly PUBLIC_FETCH: Fetcher;
   readonly APPS_PRIVATE_FETCH?: boolean;
-  readonly APPS_ALLOWED_ORIGINS?: ReadonlyArray<string>;
+  readonly APPS_PRIVATE_ORIGINS?: ReadonlyArray<string>;
   readonly EXECUTOR_APPS_PLATFORM_ORGANIZATIONS?: string;
 }
 
@@ -208,16 +215,8 @@ interface AppHostStub {
     account: AccountRef,
     credential: AccountCredential,
   ): Promise<Result<AccountProfile>>;
-  tokenContext(
-    invocation: string | null,
-    account: AccountRef,
-  ): Promise<{
-    readonly hostCaller: string | null;
-    readonly pins: CallPins | null;
-    readonly hostCall: string;
-    readonly delivering: string | null;
-    readonly checking: boolean;
-  }>;
+  accountCall<A>(app: string, call: AccountCall): Promise<Result<A>>;
+  tokenContext(invocation: string | null, account: AccountRef): Promise<TokenContext>;
   ingest(batch: TelemetryBatch): Promise<void>;
   appUsage(usage: ReadonlyArray<AppUsage>): Promise<void>;
   records(request: RecordsRequest): Promise<Result<unknown>>;
@@ -285,47 +284,74 @@ const describeError = (error: unknown): string => {
   return error.cause === undefined ? error.message : `${error.message}: ${String(error.cause)}`;
 };
 
-export class Capabilities extends WorkerEntrypoint<Environment> {
-  #app(): string {
-    const props = (this.ctx as unknown as { readonly props: { readonly app: string } }).props;
-    return props.app;
-  }
-  #control<A>(pathname: string, body: unknown): Promise<Result<A>> {
-    return this.env.CONTROL.fetch(`https://control.internal${pathname}`, {
+const askControl = <A>(
+  control: Fetcher,
+  pathname: string,
+  body: unknown,
+  headers: Readonly<Record<string, string>> = {},
+): Promise<Result<A>> =>
+  control
+    .fetch(`https://control.internal${pathname}`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { ...headers, "content-type": "application/json" },
       body: JSON.stringify(body),
-    }).then(
+    })
+    .then(
       async (response) =>
         response.ok
           ? ((await response.json()) as Result<A>)
           : failure("Unavailable", `The host could not answer (${response.status}).`),
       (error: unknown) => failure("Unavailable", describeError(error)),
     );
+
+interface TokenContext {
+  readonly hostCaller: string | null;
+  readonly pins: CallPins | null;
+  readonly hostCall: string;
+  readonly delivering: string | null;
+  readonly checking: boolean;
+}
+
+type AccountCall =
+  | {
+      readonly operation: "token";
+      readonly account: AccountRef;
+      readonly caller: string | null;
+      readonly invocation: string | null;
+    }
+  | { readonly operation: "owners"; readonly name: string }
+  | { readonly operation: "list"; readonly name: string; readonly owner: AccountRef["owner"] }
+  | { readonly operation: "rejected"; readonly account: AccountRef; readonly token: string };
+
+export class Capabilities extends WorkerEntrypoint<Environment> {
+  #app(): string {
+    const props = (this.ctx as unknown as { readonly props: { readonly app: string } }).props;
+    return props.app;
+  }
+  #control<A>(pathname: string, body: unknown): Promise<Result<A>> {
+    return askControl(this.env.CONTROL, pathname, body);
   }
   get process() {
     return (
-      this.env.PROCESSES && hostProcess(this.env.PROCESSES, (task) => this.ctx.waitUntil(task))
+      this.env.PROCESSES &&
+      hostProcess(this.env.PROCESSES, (task) => this.ctx.waitUntil(task), this.#app())
     );
   }
   get accounts(): HostAccounts {
     const app = this.#app();
+    const host = this.env.APPS.getByName(app);
     return {
-      token: async (account, use) => {
-        const host = this.env.APPS.getByName(app);
-        const context = await host.tokenContext(
-          typeof use.invocation === "string" ? use.invocation : null,
+      token: (account, use) =>
+        host.accountCall(app, {
+          operation: "token",
           account,
-        );
-        return this.#control(CapabilityPaths.accounts(app, "token"), {
-          account,
-          use: { caller: use.caller, ...context },
-        });
-      },
-      owners: (name) => this.#control(CapabilityPaths.accounts(app, "owners"), { name }),
-      list: (name, owner) => this.#control(CapabilityPaths.accounts(app, "list"), { name, owner }),
+          caller: use.caller,
+          invocation: typeof use.invocation === "string" ? use.invocation : null,
+        }),
+      owners: (name) => host.accountCall(app, { operation: "owners", name }),
+      list: (name, owner) => host.accountCall(app, { operation: "list", name, owner }),
       rejected: (account, token) =>
-        this.#control(CapabilityPaths.accounts(app, "rejected"), { account, token }),
+        host.accountCall(app, { operation: "rejected", account, token }),
     };
   }
   get settings(): HostSettings {
@@ -451,23 +477,26 @@ const refusal = (url: URL, reason: string) =>
 export class AppOutbound extends WorkerEntrypoint<Environment> {
   async fetch(request: Request): Promise<Response> {
     const open = this.env.APPS_PRIVATE_FETCH === true;
-    const allowed = new Set(this.env.APPS_ALLOWED_ORIGINS ?? []);
+    const privateOrigins = this.env.APPS_PRIVATE_ORIGINS ?? [];
     let current = request;
     for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
       const url = new URL(current.url);
       if (!["http:", "https:", "ws:", "wss:"].includes(url.protocol))
         throw refusal(url, "apps may only reach http, https, ws and wss addresses.");
-      const exact = allowed.has(url.origin);
-      if (!open && !exact && isPrivateHostname(url.hostname))
+      const access = privateOriginAccess(url, privateOrigins);
+      if (!open && access === "refused")
         throw refusal(
           url,
           "it is a loopback, link-local or private address, which apps on this Executor may not reach.",
         );
       if (open) return fetch(current);
       const sending = new Request(current, { redirect: "manual" });
-      const response: Response = exact
-        ? await fetch(sending)
-        : ((await this.env.PUBLIC_FETCH.fetch(sending as never)) as unknown as Response);
+      // external: global fetch reaches private addresses, so a listed origin goes out one hop at a
+      // time with redirect: "manual" and every Location comes back through this loop's check.
+      const response: Response =
+        access === "listed"
+          ? await fetch(sending)
+          : ((await this.env.PUBLIC_FETCH.fetch(sending as never)) as unknown as Response);
       const location = response.headers.get("location");
       if (
         current.redirect === "manual" ||
@@ -509,7 +538,7 @@ const fetchIcon = async (
   | { readonly ok: false; readonly reason: string }
 > => {
   const signal = AbortSignal.timeout(ICON_FETCH_MS);
-  const allowed = new Set(env.APPS_ALLOWED_ORIGINS ?? []);
+  const privateOrigins = env.APPS_PRIVATE_ORIGINS ?? [];
   let url: URL;
   try {
     url = new URL(address);
@@ -522,12 +551,12 @@ const fetchIcon = async (
       if (url.protocol !== "https:" && url.protocol !== "http:")
         return { ok: false, reason: "its address is not http or https" };
       if (url.host !== first.host) return { ok: false, reason: "it redirected to another host" };
-      const exact = allowed.has(url.origin);
-      if (env.APPS_PRIVATE_FETCH !== true && !exact && isPrivateHostname(url.hostname))
+      const access = privateOriginAccess(url, privateOrigins);
+      if (env.APPS_PRIVATE_FETCH !== true && access === "refused")
         return { ok: false, reason: "its address is a private one" };
       const sending = new Request(url, { redirect: "manual", signal });
       const response: Response =
-        exact || env.APPS_PRIVATE_FETCH === true
+        access === "listed" || env.APPS_PRIVATE_FETCH === true
           ? await fetch(sending)
           : ((await env.PUBLIC_FETCH.fetch(sending as never)) as unknown as Response);
       const location = response.headers.get("location");
@@ -647,8 +676,16 @@ export class AppTail extends WorkerEntrypoint<Environment> {
   }
 }
 
+interface Unanswered {
+  readonly times: number;
+  readonly until: number;
+}
+
 const DRAIN_MS = 5_000;
 const RECHECK_MS = 1_000;
+const START_RETRY_FIRST_MS = 5_000;
+const START_RETRY_CEILING_MS = 120_000;
+const STARTS_UNANSWERED = "starts-unanswered";
 const ARM_RETRY_FIRST_MS = 1_000;
 const ARM_RETRY_CEILING_MS = 30_000;
 const WAKE_FAILURES = "wake-failures";
@@ -873,6 +910,7 @@ const RELEASE_RETRY_MS = 250;
 const hookDeadline = (ms: number) => `accountEvent() did not answer within ${ms} ms`;
 const NOT_A_RESULT = "The app's hook answered with something that is not a result.";
 const DELIVERY_SLACK_MS = 5_000;
+const DELIVERY_CHECK_MS = HOOK_MS + DELIVERY_SLACK_MS;
 
 const within = <A>(ms: number, what: string, promise: Promise<A>): Promise<A> =>
   new Promise<A>((resolve, reject) => {
@@ -911,6 +949,7 @@ export class AppHost extends DurableObject<Environment> {
   #unsavedFailures: RecordWriteFailures | undefined;
   #calls = new Set<OpenCall>();
   #hostCalls = new Map<string, string>();
+  readonly #accountCalls = new BoundedLine(accountCallLimits);
   readonly #stopping = new Map<string, AbortController>();
   readonly #live = new Set<Live>();
   #stoppedBecause: string | undefined;
@@ -2034,16 +2073,19 @@ export class AppHost extends DurableObject<Environment> {
   async #arm(requested: number | null) {
     const at =
       this.#suspended() && !this.#removed ? Date.now() + suspendedHostRecheck.ms : requested;
+    this.#armed += 1;
+    const turn = this.#armed;
     const set = await Effect.runPromise(
-      Effect.tryPromise(() =>
-        at === null
-          ? this.ctx.storage.deleteAlarm()
-          : this.ctx.storage.setAlarm(Math.max(at, Date.now() + 5)),
-      ).pipe(
+      Effect.tryPromise(async () => {
+        if (turn !== this.#armed) return;
+        if (at === null) await this.ctx.storage.deleteAlarm();
+        else await this.ctx.storage.setAlarm(Math.max(at, Date.now() + 5));
+      }).pipe(
         Effect.retry({ schedule: Schedule.exponential("100 millis"), times: 3 }),
         Effect.result,
       ),
     );
+    if (turn !== this.#armed) return true;
     if (set._tag === "Failure") {
       this.#wakeTrouble("wake not set", at, set.failure);
       this.#armAgainSoon();
@@ -2067,6 +2109,7 @@ export class AppHost extends DurableObject<Environment> {
     if (booked._tag === "Failure") this.#wakeTrouble("wake not booked", at, booked.failure);
   }
 
+  #armed = 0;
   #armRetries = 0;
   #armRetry: ReturnType<typeof setTimeout> | undefined;
 
@@ -2110,7 +2153,7 @@ export class AppHost extends DurableObject<Environment> {
     this.#rearm().catch((error: unknown) => this.#wakeTrouble("wake not set", null, error));
   }
 
-  #rearm(): Promise<boolean> {
+  #rearm(startsWait = this.#hold === undefined ? 0 : RECHECK_MS): Promise<boolean> {
     if (this.#removed) return Promise.resolve(true);
     const due = this.ctx.storage.kv.get<number | null>(APP_WAKE) ?? null;
     const held = this.ctx.storage.kv.get<number | null>(WAKE_HELD) ?? null;
@@ -2125,13 +2168,23 @@ export class AppHost extends DurableObject<Environment> {
       this.ctx.storage.kv.get(EVENTS_HELD) === undefined
         ? null
         : (this.ctx.storage.kv.get<{ readonly until: number }>(AWAITING_RECORD)?.until ?? null);
-    const full = this.#databaseFull() !== undefined;
-    const times = (
-      full
-        ? [recheck, this.#deliveryDeadline ?? null]
-        : [wake, recheck, events, outbox, heldUntil, this.#deliveryDeadline ?? null]
-    ).filter((at): at is number => at !== null);
-    return this.#arm(times.length === 0 ? null : Math.min(...times));
+    const now = Date.now();
+    if (this.#deliveryDeadline !== undefined)
+      this.#deliveryDeadline = checkedAgainAt(this.#deliveryDeadline, now, DELIVERY_CHECK_MS);
+    return this.#arm(
+      nextAlarm({
+        now,
+        startsWait,
+        unansweredUntil: this.ctx.storage.kv.get<Unanswered>(STARTS_UNANSWERED)?.until ?? null,
+        databaseFull: this.#databaseFull() !== undefined,
+        wake,
+        events,
+        outbox,
+        heldUntil,
+        recheck,
+        delivery: this.#deliveryDeadline ?? null,
+      }),
+    );
   }
 
   #startDelivery(active: Active) {
@@ -2141,7 +2194,7 @@ export class AppHost extends DurableObject<Environment> {
     this.#delivering = true;
     const rings = this.#rings;
     this.#opened();
-    this.#deliveryDeadline = Date.now() + HOOK_MS + DELIVERY_SLACK_MS;
+    this.#deliveryDeadline = Date.now() + DELIVERY_CHECK_MS;
     this.#rearmInBackground();
     this.#deliverAccountEvents(active)
       .then(() => {
@@ -2154,6 +2207,7 @@ export class AppHost extends DurableObject<Environment> {
       .finally(() => {
         this.#delivering = false;
         this.#deliveryDeadline = undefined;
+        if (this.#open > 1) this.#rearmInBackground();
         this.#closed();
       });
   }
@@ -2487,8 +2541,10 @@ export class AppHost extends DurableObject<Environment> {
       this.ctx.storage.kv.delete(DATABASE_AHEAD);
       this.#keepOnly(build);
       let failure = description.startFailure;
-      const woke = await this.#runWake(active, "deploy");
-      if ("report" in woke) {
+      const woke =
+        (await this.#mayStart(app)) === true ? await this.#runWake(active, "deploy") : undefined;
+      if (woke === undefined) this.#wakeBy(Date.now());
+      else if ("report" in woke) {
         failure = woke.report.status.failure;
         if (this.#databaseFull() !== undefined) await this.#cleanUpWhileFull(active);
       } else {
@@ -2750,7 +2806,7 @@ export class AppHost extends DurableObject<Environment> {
         console.log(
           `[apps-host app] ${call.row.name} answered 404 from build ${call.row.version}, ${Date.now() - call.row.startedAt} ms after it began`,
         );
-      this.#invocation({
+      const ended: Invocation = {
         ...call.row,
         ...started,
         durationMs: Date.now() - call.row.startedAt,
@@ -2774,7 +2830,8 @@ export class AppHost extends DurableObject<Environment> {
                   ? AUTHORIZATION_WITHHELD_MESSAGE
                   : null,
         bytesOut,
-      });
+      };
+      this.#keep((records) => records.finish(ended));
     };
     let startFailed: string | undefined;
     let started: StartOf | undefined;
@@ -3054,12 +3111,24 @@ export class AppHost extends DurableObject<Environment> {
     }
     const active = await this.#active();
     if (active === undefined) {
-      await this.#rearm();
+      await this.#rearm(START_RETRY_CEILING_MS);
       return;
     }
     this.#keep((records) => records.prune(PRUNE_BUDGET));
     this.#pruneAdmissions();
     this.#closeUnanswered();
+    if (this.#wantsToStart(active)) {
+      const allowed = this.#startsWait() ? undefined : await this.#mayStart(active.app);
+      if (this.#gone()) return;
+      if (allowed === undefined) {
+        await this.#rearm();
+        return;
+      }
+      if (!allowed) {
+        await this.#arm(Date.now() + suspendedHostRecheck.ms);
+        return;
+      }
+    }
     if (this.#databaseFull() !== undefined) {
       if (this.#databaseFull()?.cleanedAt === undefined && !(await this.#cleanupNotYet()))
         await this.#cleanUpWhileFull(active);
@@ -3081,6 +3150,61 @@ export class AppHost extends DurableObject<Environment> {
       await this.#runWake(active, "alarm");
     }
     await this.#rearm();
+  }
+
+  #wantsToStart(active: Active): boolean {
+    const due = (key: string) => {
+      const at = this.ctx.storage.kv.get<number | null>(key) ?? null;
+      return at !== null && at <= Date.now() + 5;
+    };
+    return (
+      this.#databaseFull() !== undefined ||
+      due(EVENTS_DUE) ||
+      due(APP_WAKE) ||
+      this.#outboxDue(active)
+    );
+  }
+
+  #startsWait(): boolean {
+    const until = this.ctx.storage.kv.get<Unanswered>(STARTS_UNANSWERED)?.until ?? null;
+    return stillWaiting(until, Date.now());
+  }
+
+  #startsUnanswered() {
+    const times = this.ctx.storage.kv.get<Unanswered>(STARTS_UNANSWERED)?.times ?? 0;
+    const longest = Math.min(START_RETRY_CEILING_MS, START_RETRY_FIRST_MS * 2 ** times);
+    const wait = longest * (0.5 + Math.random() / 2);
+    this.ctx.storage.kv.put<Unanswered>(STARTS_UNANSWERED, {
+      times: times + 1,
+      until: Date.now() + wait,
+    });
+  }
+
+  async #mayStart(app: string): Promise<boolean | undefined> {
+    const owner = this.ctx.storage.kv.get<string>(OWNER) ?? null;
+    try {
+      const response = await within(
+        CONTROL_CALL_MS,
+        "The host's control plane",
+        this.env.CONTROL.fetch(`https://control.internal${CapabilityPaths.mayStart(app)}`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ owner }),
+        }),
+      );
+      if (!response.ok) throw new Error(`The host's control plane answered ${response.status}`);
+      const answer = (await response.json()) as { readonly allowed?: unknown };
+      if (typeof answer.allowed !== "boolean")
+        throw new Error("The host's control plane gave no answer");
+      this.ctx.storage.kv.delete(STARTS_UNANSWERED);
+      return answer.allowed;
+    } catch (error) {
+      console.error(
+        `The app did not start its due work: whether it may was not answered. ${describeError(error)}`,
+      );
+      this.#startsUnanswered();
+      return undefined;
+    }
   }
 
   async accountEvents(): Promise<void> {
@@ -3202,16 +3326,55 @@ export class AppHost extends DurableObject<Environment> {
     }
   }
 
-  async tokenContext(
-    invocation: string | null,
-    account: AccountRef,
-  ): Promise<{
-    readonly hostCaller: string | null;
-    readonly pins: CallPins | null;
-    readonly hostCall: string;
-    readonly delivering: string | null;
-    readonly checking: boolean;
-  }> {
+  async accountCall<A>(app: string, call: AccountCall): Promise<Result<A>> {
+    const context =
+      call.operation === "token"
+        ? await this.tokenContext(call.invocation, call.account)
+        : undefined;
+    const place = await this.#accountCalls.enter();
+    if (place === undefined)
+      return {
+        ok: false,
+        error: {
+          reason: "RetryLater",
+          message: `This app is asking for more accounts at once than Executor answers. This request waited ${accountCallLimits.waitMs / 1_000} seconds for its turn; ask for fewer at a time and try again.`,
+          retryAfterMs: accountCallLimits.retryAfterMs,
+        },
+      };
+    try {
+      return await askControl<A>(
+        this.env.CONTROL,
+        CapabilityPaths.accounts(app, call.operation),
+        this.#accountCallBody(call, context),
+        { [ACCOUNT_LINE_HEADER]: accountLineHeader(place) },
+      );
+    } finally {
+      place.leave();
+    }
+  }
+
+  #accountCallBody(call: AccountCall, context: TokenContext | undefined) {
+    switch (call.operation) {
+      case "token":
+        return {
+          account: call.account,
+          use: {
+            caller: call.caller,
+            ...context,
+            delivering: this.#deliveringFor(call.account),
+            checking: this.#checkingFor(call.account),
+          },
+        };
+      case "owners":
+        return { name: call.name };
+      case "list":
+        return { name: call.name, owner: call.owner };
+      case "rejected":
+        return { account: call.account, token: call.token };
+    }
+  }
+
+  async tokenContext(invocation: string | null, account: AccountRef): Promise<TokenContext> {
     const called = invocation === null ? undefined : this.#callFor(invocation);
     return {
       hostCaller: called?.row.callerUser ?? null,

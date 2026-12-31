@@ -13,7 +13,11 @@ const grantPage = 200;
 const call = <A>(run: () => Promise<A>) =>
   Effect.tryPromise({ try: run, catch: () => new AuthenticationUnavailable() });
 
-export const deleteOrganizationRecords = (adapter: Adapter, organization: OrganizationId) =>
+export const deleteOrganizationRecords = (
+  adapter: Adapter,
+  organization: OrganizationId,
+  deleteRecord: Effect.Effect<void, AuthenticationUnavailable>,
+) =>
   Effect.gen(function* () {
     const existing = yield* call(() =>
       adapter.findOne({
@@ -63,9 +67,7 @@ export const deleteOrganizationRecords = (adapter: Adapter, organization: Organi
       if (last === undefined || grants.length < grantPage) break;
       after = last.id;
     }
-    yield* call(() =>
-      adapter.delete({ model: "organization", where: [{ field: "id", value: organization }] }),
-    );
+    yield* deleteRecord;
     for (const model of ["member", "invitation"] as const)
       yield* call(() =>
         adapter.deleteMany({

@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/shared-work.ts b/packages/sdk/src/implementation/shared-work.ts
+index 3af6987c8f..cf75d18144 100644
+--- a/packages/sdk/src/implementation/shared-work.ts
++++ b/packages/sdk/src/implementation/shared-work.ts
+@@ -16,7 +16,7 @@ export const joinWork = <K, A, E, R>(
+ ): Effect.Effect<A, E, R> =>
+   Effect.suspend(() => {
+     const started = running.get(key);
+-    if (started !== undefined)
++    if (started !== undefined && started.isSettled())
+       return Effect.flatMap(Effect.timeoutOption(started.await, joinMillis), (done) => {
+         if (Option.isSome(done) && done.value !== undefined)
+           return Effect.succeed(done.value.value);

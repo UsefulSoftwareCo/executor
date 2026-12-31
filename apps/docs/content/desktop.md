@@ -3,7 +3,7 @@ title: Executor desktop app
 description: "Install the Executor desktop app on macOS, Windows, or Linux to run Local Executor, switch between Cloud and self-hosted teams, and manage updates and diagnostics."
 ---
 
-The Executor desktop app (`Executor 2`) runs Local Executor and lets you switch between that dashboard and your **Cloud** or **Self-host** teams. Use the welcome screen (**Sign in**, **Run locally**, **Customize**), the sidebar account menu (**This computer**, **Switch to**, **Add account**), **Updates**, and **Help** (**Show diagnostics folder**, **Export diagnostics…**, **Reset Executor data…**). For standalone app windows, see [Install an app as a desktop app](/docs/desktop-apps) (using Executor CLI 2.0.0-beta.79? For app management and Git, run `executor apps login` and add `--host <your origin>` for Self-host).
+The Executor desktop app (`Executor 2`) runs Local Executor and lets you switch between that dashboard and your **Cloud** or **Self-host** teams. Use the welcome screen (**Sign in**, **Run locally**, **Customize**), the sidebar account menu (**This computer**, **Switch to**, **Add account**), **Updates**, and **Help** (**Show diagnostics folder**, **Export diagnostics…**, **Reset Executor data…**). For standalone app windows, see [Install an app as a desktop app](/docs/desktop-apps).
 
 **Key step:** download the installer at [executor.sh/#install](https://executor.sh/#install), launch **Executor 2**, and pick **Sign in**, **Run locally**, or **Customize**.
 
@@ -69,4 +69,4 @@ Excerpt from `manifest.json` inside an exported diagnostics archive (also includ
 - [Command line](/docs/run/cli)
 - [Self-host Executor](/docs/run/self-host)
 
-Using Executor CLI 2.0.0-beta.79? For app management and Git, run `executor apps login`. For tool commands and MCP, run `executor login`. For Self-host, add `--host <your origin>` to the sign-in command.
+To use the CLI with Cloud, sign in with `executor login`. For Self-host, add `--host <your origin>`. Local needs no sign-in.

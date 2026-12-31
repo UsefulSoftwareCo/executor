@@ -31,8 +31,28 @@ const SharedListing = Schema.Struct({
   tools: Schema.Array(StoredTool),
   routers: Schema.Array(ToolRouter),
 });
-const DefsListingJson = Schema.fromJsonString(DefsListing);
 const ListingJson = Schema.fromJsonString(Schema.Union([DefsListing, SharedListing]));
+
+const encodeListing = Schema.encodeSync(DefsListing);
+const encodeStoredTool = Schema.encodeSync(StoredTool);
+const pieceChars = 256 * 1024;
+const inPieces = function* <A>(open: string, items: ReadonlyArray<A>, text: (item: A) => string) {
+  let piece = open;
+  for (const [index, item] of items.entries()) {
+    piece += `${index === 0 ? "" : ","}${text(item)}`;
+    if (piece.length < pieceChars) continue;
+    yield piece;
+    piece = "";
+  }
+  yield piece;
+};
+
+export interface OwnListing extends Omit<ToolListing, "items"> {
+  readonly items: Array<Tool>;
+}
+interface Shareable extends Omit<ToolListing, "items"> {
+  readonly items: Iterable<Tool>;
+}
 
 class ListingJsonInvalid extends Schema.TaggedError<ListingJsonInvalid>()(
   "ListingJsonInvalid",
@@ -52,7 +72,15 @@ const hashText = (text: string, seed: number) => {
   return 4294967296 * (2097151 & h2) + (h1 >>> 0);
 };
 
-export const shareListing = (listing: ToolListing) => {
+const drained = function* (items: Array<Tool>) {
+  items.reverse();
+  for (let tool = items.pop(); tool !== undefined; tool = items.pop()) yield tool;
+};
+export const shareOwnListing = ({ items, ...rest }: OwnListing) =>
+  shareListing({ ...rest, items: drained(items) });
+
+export const shareListing = (given: Shareable) => {
+  const { catalog, routers } = given;
   type Interned = { readonly text: string; readonly at: number; readonly definition: Json };
   type Bucket = {
     readonly name: string;
@@ -60,7 +88,7 @@ export const shareListing = (listing: ToolListing) => {
     byHash?: Map<number, Array<Interned>>;
   };
   const known = new Map<number, Array<Bucket>>();
-  const objects = new Map<Json, Interned>();
+  const objects = new WeakMap<object, Interned>();
   const definitions: Array<Json> = [];
   const definitionLengths: Array<number> = [];
   let definitionChars = 0;
@@ -73,13 +101,14 @@ export const shareListing = (listing: ToolListing) => {
     return { text, at: definitions.push(definition) - 1, definition };
   };
   const intern = (name: string, definition: Json) => {
-    const same = typeof definition === "object" ? objects.get(definition) : undefined;
+    const same =
+      typeof definition === "object" && definition !== null ? objects.get(definition) : undefined;
     if (same !== undefined) {
       copies += 1;
       return same;
     }
     const found = internText(name, definition);
-    if (typeof definition === "object") objects.set(definition, found);
+    if (typeof definition === "object" && definition !== null) objects.set(definition, found);
     return found;
   };
   const internText = (name: string, definition: Json) => {
@@ -129,7 +158,7 @@ export const shareListing = (listing: ToolListing) => {
   };
   const defs: Array<{ readonly [name: string]: number }> = [];
   const defsPositions: Array<ReadonlyArray<number>> = [];
-  const defsByObject = new Map<JsonObject, Defs>();
+  const defsByObject = new WeakMap<JsonObject, Defs>();
   const defsByPositions = new Map<number, Array<Defs>>();
   const same = <A>(left: ReadonlyArray<A>, right: ReadonlyArray<A>) =>
     left.length === right.length && left.every((value, index) => value === right[index]);
@@ -180,7 +209,7 @@ export const shareListing = (listing: ToolListing) => {
   const items: Array<Tool> = [];
   const tools: Array<StoredTool> = [];
   const texts: Array<StoredTool> = [];
-  for (const tool of listing.items) {
+  for (const tool of given.items) {
     const input = share(tool.inputSchema);
     const output = share(tool.outputSchema);
     const shared: Array<SchemaKey> = [
@@ -217,6 +246,8 @@ export const shareListing = (listing: ToolListing) => {
           },
     );
   }
+  known.clear();
+  defsByPositions.clear();
   const stored: {
     readonly definitions: ReadonlyArray<Json>;
     readonly tools: ReadonlyArray<StoredTool>;
@@ -248,7 +279,7 @@ export const shareListing = (listing: ToolListing) => {
     return (counts = { chars, items: lengths });
   };
   return {
-    listing: { catalog: listing.catalog, routers: listing.routers, items },
+    listing: { catalog, routers, items },
     get bytes() {
       return counted().chars * 2;
     },
@@ -265,17 +296,28 @@ export const shareListing = (listing: ToolListing) => {
         "executor.listing.defs": defs.length,
       };
     },
-    json: Effect.suspend(() =>
-      Schema.encodeEffect(DefsListingJson)({
+    json: function* (): Generator<string> {
+      const {
+        definitions: _,
+        tools: __,
+        ...rest
+      } = encodeListing({
         format: 3,
-        catalog: listing.catalog,
-        definitions,
+        catalog,
+        definitions: [],
         defs,
-        tools: texts,
+        tools: [],
         chars: counted().items,
-        routers: listing.routers,
-      }),
-    ),
+        routers,
+      });
+      yield* inPieces(
+        `${JSON.stringify(rest).slice(0, -1)},"definitions":[`,
+        definitions,
+        JSON.stringify,
+      );
+      yield* inPieces('],"tools":[', texts, (tool) => JSON.stringify(encodeStoredTool(tool)));
+      yield "]}";
+    },
   };
 };
 

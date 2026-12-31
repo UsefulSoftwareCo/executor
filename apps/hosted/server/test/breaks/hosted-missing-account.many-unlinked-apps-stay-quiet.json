@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If every matching app without an account is named, a search in an organization with many of them returns a wall of notices instead of tools."
+}

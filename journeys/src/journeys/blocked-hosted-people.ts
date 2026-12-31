@@ -54,6 +54,7 @@ const approvedRunUnseen =
 
 export const hostedPeopleBlocked: ReadonlyArray<Blocked> = [
   ...both(unlinkStatus, ["accounts.app-accounts/unlink"]),
+  ...both(provisioning, ["accounts.app-accounts/changed-executor-app"]),
   ...both(lateLinkStatus, [
     "accounts.app-accounts/replace-link",
     "accounts.app-accounts/link-existing",
@@ -71,6 +72,7 @@ export const hostedPeopleBlocked: ReadonlyArray<Blocked> = [
     "connections.manage-connections/choose-tools",
     "connections.manage-connections/create-connection",
     "connections.manage-connections/revoke-connection",
+    "connections.manage-connections/run-on-shared-account",
     "organizations.delete-organization/delete-after-confirming-url",
     "organizations.groups/group-apps",
     "organizations.members/member-limit",
@@ -97,6 +99,7 @@ export const hostedPeopleBlocked: ReadonlyArray<Blocked> = [
     "approvals.scheduled-run-approvals/decline",
     "approvals.scheduled-run-approvals/waiting-list",
     "connections.manage-connections/choose-tools",
+    "connections.manage-connections/run-on-shared-account",
     "organizations.groups/group-apps",
     "organizations.setup/connect-accounts-per-app",
     "profile.tokens/app-token-marked",

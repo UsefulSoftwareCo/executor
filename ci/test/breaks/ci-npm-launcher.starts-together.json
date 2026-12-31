@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without accepting the copy another start just installed, all but one of several agents starting at once fail."
+}

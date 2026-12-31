@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "One statement must not delete a large part of the history."
+}

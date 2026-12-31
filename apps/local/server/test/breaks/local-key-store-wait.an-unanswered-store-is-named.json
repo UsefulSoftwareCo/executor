@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The command drops the reason the starting server gives, so it shows only that Executor is starting while the credential store does not answer."
+}

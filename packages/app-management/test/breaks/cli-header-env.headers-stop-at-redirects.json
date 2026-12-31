@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The CLI follows a redirect from the selected host, so the other origin receives the request with the proxy headers."
+}

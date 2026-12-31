@@ -76,3 +76,23 @@ export const nameAccount = (web: Web, name: string) =>
     await naming.waitFor({ state: "detached" });
     await page.getByText("Checking…").waitFor({ state: "detached" });
   });
+
+const connectForm = (page: Page) => page.getByRole("dialog", { name: "Connect Vault" });
+
+export const readClientChoice = (web: Web) =>
+  web.read("read the OAuth client choice", async (page) => ({
+    offered: await connectForm(page).getByRole("combobox", { name: "OAuth client" }).innerText(),
+    connectable: await connectForm(page).getByRole("button", { name: "Connect Vault" }).isEnabled(),
+  }));
+
+export const chooseClient = (web: Web, clientId: string) =>
+  web.act(`choose the OAuth client ${clientId}`, async (page) => {
+    await connectForm(page).getByRole("combobox", { name: "OAuth client" }).click();
+    await page.getByRole("option", { name: clientId }).click();
+    await connectForm(page).getByRole("button", { name: "Connect Vault" }).waitFor();
+  });
+
+export const clientAtService = (web: Web) =>
+  web.read("read the client the service's sign-in is for", async (page) =>
+    new URL(page.url()).searchParams.get("client_id"),
+  );

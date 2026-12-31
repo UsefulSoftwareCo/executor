@@ -42,7 +42,7 @@ const resolveApp = (sql: SqlClient.SqlClient, executor: Executor, input: Connect
       return input;
     }
     const needsAccount = Object.values(app.requirements.accounts).some(
-      (requirement) => requirement.scope === "user",
+      (requirement) => requirement.scope === "user" && requirement.cardinality === "one",
     );
     const linked = new Set(
       (yield* linkedAccounts(sql, executor, app)).map((account) => account.id),

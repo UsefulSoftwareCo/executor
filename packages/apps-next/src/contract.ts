@@ -85,6 +85,13 @@ export interface CallContext {
    * a tool call. A part whose tool now has another revision refuses the call.
    */
   readonly revision?: string | undefined;
+  /**
+   * The client session a tool call or forwarded MCP method (`kind` `tool` or `mcp`) comes from, as
+   * an opaque name the gateway derives from the caller and its MCP session. A part keeps a remote
+   * server's session between requests only under it, so two client sessions, or two members, never
+   * share one. Absent on requests without one.
+   */
+  readonly callerSession?: string | undefined;
 }
 
 /**
@@ -528,6 +535,13 @@ export interface McpDescription {
    * per member: a deploy warns when one of them is a name Executor lists for the app itself.
    */
   readonly ownTools?: ReadonlyArray<string> | undefined;
+  /**
+   * The skills the app registers itself that are left out, each with the reason it was refused.
+   * The app's tools and its other skills are served without them.
+   */
+  readonly refusedSkills?:
+    | ReadonlyArray<{ readonly uri: string; readonly reason: string }>
+    | undefined;
 }
 
 export interface ScheduledJobDescription {

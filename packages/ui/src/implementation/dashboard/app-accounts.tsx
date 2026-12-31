@@ -18,11 +18,16 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Add01Icon, MoreHorizontalIcon } from "@hugeicons/core-free-icons";
 import { RadioGroup } from "radix-ui";
 import type { Account, AccountScope, App, AccountId, AccountRequirement } from "@executor-js/sdk";
-import type { RequirementChoice, RequirementLink } from "../../contracts/app-accounts.ts";
+import {
+  requirementChoices,
+  type RequirementChoice,
+  type RequirementLink,
+} from "../../contracts/app-accounts.ts";
 import {
   providerDisplayUrl,
   accountAppStatus,
   accountSignInWarning,
+  refusedSignInNote,
   type AccountDetail,
   type AccountSummary,
   type FailureProps,
@@ -330,9 +335,13 @@ const scoped = (app: App, scope: AccountScope): readonly RequirementEntry[] =>
   );
 
 export interface LinkEditing<E> {
-  readonly choices: (
-    slot: string,
-  ) => Query<{ readonly accounts: readonly RequirementChoice<Account>[] }, E>;
+  readonly choices: (slot: string) => Query<
+    {
+      readonly accounts: readonly RequirementChoice<Account>[];
+      readonly changedApp?: true | undefined;
+    },
+    E
+  >;
   readonly link: (slot: string, account: AccountId) => Atom.AtomResultFn<void, unknown, E>;
   readonly unlink: (slot: string, account: AccountId) => Atom.AtomResultFn<void, unknown, E>;
   readonly connect: (slot: string, requirement: AccountRequirement) => void;
@@ -619,6 +628,9 @@ function RequirementView<E>({
 
 const rowClass =
   "group/account flex min-h-10 min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 px-3.5 py-2 transition-colors";
+const nameClass = "min-w-0 flex-[1_1_10rem]";
+const statusClass =
+  "ml-auto flex min-w-0 max-w-[calc(100%-3.5rem)] justify-end empty:hidden max-[740px]:basis-[calc(100%-3.5rem)]";
 const radioClass =
   "grid size-4 shrink-0 place-items-center rounded-full border border-input shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-primary";
 const radioDot = "size-2 rounded-full bg-primary";
@@ -658,9 +670,12 @@ function ReadOnlyChoices<E>({
         <Checkbox checked disabled aria-label={accountName(account)} />
       )}
       <AccountAvatar info={account.health?.info} className="size-5" />
-      <span className="min-w-0 flex-1 break-words">{accountName(account)}</span>
-      <AccountStatus app={app} account={account} />
+      <span className={cn(nameClass, "break-words")}>{accountName(account)}</span>
+      <div className={statusClass}>
+        <AccountStatus app={app} account={account} requirement={requirement} />
+      </div>
       {data.accountMenu?.(account, slot, requirement, true)}
+      <RefusedSignIn account={account} requirement={requirement} />
     </li>
   ));
   const list = (
@@ -710,10 +725,14 @@ function EditableChoices<E>({
     Option.match(loaded, {
       onNone: () => linked.map((account) => ({ account, linked: true })),
       onSome: (value) =>
-        value.accounts.flatMap((choice) =>
-          choice.linked || accounts.some((item) => item.id === choice.account.id)
-            ? [{ account: summarize(choice.account), linked: choice.linked }]
-            : [],
+        requirementChoices(
+          requirement,
+          value.accounts.flatMap((choice) =>
+            choice.linked || accounts.some((item) => item.id === choice.account.id)
+              ? [{ account: summarize(choice.account), linked: choice.linked }]
+              : [],
+          ),
+          linked,
         ),
     }),
   );
@@ -746,6 +765,12 @@ function EditableChoices<E>({
         <div className="px-3.5 py-2.5 text-xs">
           <Failure cause={result.cause} retry={refresh} retrying={result.waiting} />
         </div>
+      )}
+      {linked.length === 0 && Option.exists(loaded, (value) => value.changedApp === true) && (
+        <p className="text-pretty px-3.5 py-2.5 text-[13px] text-muted-foreground">
+          This app was changed in your organization, so Executor doesn't link your access to it by
+          itself. Connect a new account if you want this version to use your access.
+        </p>
       )}
       {choices.length > 0 &&
         (plain ? (
@@ -835,17 +860,21 @@ function ChoiceRow<E>({
           onCheckedChange={(checked) => void change(checked === true)}
         />
       )}
-      <label htmlFor={id} className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5">
+      <label htmlFor={id} className={cn(nameClass, "flex cursor-pointer items-center gap-2.5")}>
         <AccountAvatar info={account.health?.info} className="size-5" />
         <span className="min-w-0 flex-1 break-words">{name}</span>
       </label>
       {pending && <Spinner className="size-3.5 text-muted-foreground" />}
-      <AccountStatus
-        app={app}
-        account={account}
-        reconnect={data.reconnectAction?.(account, slot, requirement)}
-      />
+      <div className={statusClass}>
+        <AccountStatus
+          app={app}
+          account={account}
+          requirement={requirement}
+          reconnect={data.reconnectAction?.(account, slot, requirement)}
+        />
+      </div>
       {data.accountMenu?.(account, slot, requirement, linked)}
+      <RefusedSignIn account={account} requirement={requirement} />
       {error && (
         <div className="basis-full text-xs">
           <Failure cause={error} />
@@ -855,16 +884,33 @@ function ChoiceRow<E>({
   );
 }
 
+function RefusedSignIn({
+  account,
+  requirement,
+}: {
+  readonly account: AccountSummary;
+  readonly requirement: AccountRequirement;
+}) {
+  const note = account.provider === requirement.provider ? refusedSignInNote(account) : undefined;
+  return note === undefined ? null : (
+    <p className="basis-full text-xs text-muted-foreground">{note}</p>
+  );
+}
+
 function AccountStatus({
   app,
   account,
+  requirement,
   reconnect,
 }: {
   readonly app: App;
   readonly account: AccountSummary;
+  readonly requirement: AccountRequirement;
   readonly reconnect?: ReactNode;
 }) {
   const rechecks = useContext(Checking);
+  if (account.provider !== requirement.provider)
+    return <span className="text-xs text-sign-in-warning">Outdated, connect again</span>;
   const status = accountAppStatus(account, app.id);
   if (status.kind === "sign-in")
     return status.state === "reconnect" ? (

@@ -1,13 +1,15 @@
 import { Schema } from "effect";
-import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
+import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api";
 import {
   AccountScope,
   AppId,
   AppSchedule,
   ScheduleSettings,
   ScheduleApprovalMode,
-  ScheduledRun,
+  ListedScheduledRun,
   ScheduledRunId,
+  ScheduledRunsQuery,
+  scheduledRunsDescription,
   ScheduleErrors,
   ScheduleId,
   ScheduleName,
@@ -83,13 +85,10 @@ export const DashboardSchedules = HttpApiGroup.make("schedules")
   )
   .add(
     HttpApiEndpoint.get("runs", `${prefix}/scheduled-runs`, {
-      query: {
-        app: Schema.optional(AppId),
-        pending: Schema.optional(Schema.Boolean),
-      },
-      success: Schema.Array(ScheduledRun),
+      query: ScheduledRunsQuery.fields,
+      success: Schema.Array(ListedScheduledRun),
       error: ScheduleErrors,
-    }),
+    }).annotate(OpenApi.Description, scheduledRunsDescription),
   )
   .add(
     HttpApiEndpoint.get("approval", `${prefix}/scheduled-runs/:run/approval`, {

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without offset 0 and coalesce Postgres starts from the word index and reads the entries of every owner's tools that hold the word."
+}

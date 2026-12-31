@@ -17,17 +17,20 @@ import {
   SkillsInputInvalid,
   type SkillsFailure,
   type SkillsResult,
-  type SkillSummary,
+  SkillSummary,
 } from "../contracts/skills.ts";
 import { diagnosticSummary, failureReference, reportFailure } from "./diagnostics.ts";
 
-const summaries = (catalog: AppSkillCatalog): readonly (typeof SkillSummary.Type)[] =>
-  catalog.skills.map((skill) => ({
-    ...skill,
-    app: catalog.app,
-    version: catalog.version,
-    revision: catalog.revision,
-  }));
+const checkSummaries = Schema.decodeUnknownEffect(Schema.toType(Schema.Array(SkillSummary)));
+const summaries = (catalog: AppSkillCatalog) =>
+  checkSummaries(
+    catalog.skills.map((skill) => ({
+      ...skill,
+      app: catalog.app,
+      version: catalog.version,
+      revision: catalog.revision,
+    })),
+  );
 const failure = (error: Error) =>
   reportFailure(error).pipe(
     Effect.andThen(failureReference),
@@ -54,11 +57,13 @@ export const skillAccounts = <E extends Error>(
   backend: McpBackend<E>,
   app: ListedApp,
   version: ListedApp["activeVersion"],
+  accessCheckedNext?: boolean,
 ) =>
   backend
     .listAccounts({
       app: app.id,
       ...(version === null || version === app.activeVersion ? {} : { version }),
+      accessCheckedNext,
     })
     .pipe(
       Effect.flatMap((linked) =>
@@ -85,13 +90,15 @@ export const skills = <E extends Error>(
             Effect.flatMap((accounts) =>
               backend.listSkills({ app: app.id, accounts }, { refreshStale: false }),
             ),
-            Effect.map((catalog) => ({
-              skills: summaries(catalog),
-              unavailable:
-                catalog.unavailable === undefined
-                  ? []
-                  : [{ app: app.id, name: app.name, reason: catalog.unavailable.reason }],
-            })),
+            Effect.flatMap((catalog) =>
+              Effect.map(summaries(catalog), (skills) => ({
+                skills,
+                unavailable:
+                  catalog.unavailable === undefined
+                    ? []
+                    : [{ app: app.id, name: app.name, reason: catalog.unavailable.reason }],
+              })),
+            ),
             Effect.catchIf(Schema.is(AccountRequired), () =>
               Effect.succeed({ skills: [], unavailable: [] }),
             ),
@@ -127,10 +134,11 @@ export const skills = <E extends Error>(
       const catalog = yield* backend
         .listSkills({ app: app.id, ...selection })
         .pipe(Effect.catch(failure));
+      const listed = yield* summaries(catalog).pipe(Effect.catch(failure));
       return catalog.unavailable === undefined
-        ? { skills: summaries(catalog) }
+        ? { skills: listed }
         : {
-            skills: summaries(catalog),
+            skills: listed,
             unavailableApps: [{ app: app.id, name: app.name, reason: catalog.unavailable.reason }],
           };
     }

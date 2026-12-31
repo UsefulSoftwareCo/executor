@@ -461,9 +461,9 @@ export const nestJsonSchema = (
   targetDraft?: "2020-12",
 ): JsonObject => {
   const document = structuredClone(input);
-  const lookup = dereference(document);
-  const evaluated = evaluatedSchemas(document, lookup);
   const draft = declaredDraft(input.$schema);
+  const lookup = resolvedSchemas(document, draft);
+  const evaluated = evaluatedSchemas(document, lookup);
   if (targetDraft === "2020-12" && draft !== targetDraft)
     for (const schema of evaluated) upgradeToDraft2020(schema, draft);
   const pointers = new Map<unknown, string>();
@@ -730,6 +730,35 @@ const evaluatedSchemas = (
     }
   }
   return found;
+};
+/** Whether every reference an evaluated schema makes names a schema in the document. */
+const resolvesReferences = (
+  document: ValidatorSchema,
+  lookup: Readonly<Record<string, ValidatorSchema | boolean>>,
+) =>
+  [...evaluatedSchemas(document, lookup)].every((schema) =>
+    [schema.__absolute_ref__, schema.__absolute_recursive_ref__].every(
+      (reference) => reference === undefined || lookup[reference] !== undefined,
+    ),
+  );
+/**
+ * Index a document's schemas by URI. Only draft 4 identifies a schema with `id`; later drafts use
+ * `$id`, but the validator reads both in every draft. Exa's OpenAPI 3.1 definition repeats one `id`
+ * in the branches of a `oneOf`, so later drafts ignore it. Some schemas written for draft 4 omit or
+ * misstate their draft and refer to each other by `id`: it is kept when a reference needs it. The
+ * reading without it is tried on a copy, as the validator marks the schemas it indexes.
+ */
+const resolvedSchemas = (document: ValidatorSchema, draft: SchemaDraft) => {
+  const withoutIds = (root: ValidatorSchema) => {
+    for (const schema of evaluatedSchemas(root, {})) delete schema.id;
+    return root;
+  };
+  if (draft === "4" || ![...evaluatedSchemas(document, {})].some((schema) => "id" in schema))
+    return dereference(document);
+  const trial = withoutIds(structuredClone(document));
+  return dereference(
+    resolvesReferences(trial, dereference(trial)) ? withoutIds(document) : document,
+  );
 };
 function interpretedDocument(value: EffectSchema.Json): EffectSchema.Json {
   if (typeof value === "boolean") return value;
@@ -1566,56 +1595,93 @@ const declaredDraft = (declared: unknown): SchemaDraft => {
   }
 };
 
+/**
+ * How a decoder reads `oneOf`. `"exact"` refuses a value that several alternatives accept, as JSON
+ * Schema says. `"overlapping"` accepts a value that the exact reading accepts, or that is valid
+ * once every `oneOf` is read as `anyOf`. It suits only a value that a service validates again, such
+ * as an OpenAPI request: descriptions often declare alternatives that overlap, such as an open
+ * reference object beside an inline one, or ones that differ only by `format`, which is not checked.
+ */
+export type OneOfReading = "exact" | "overlapping";
+
+/**
+ * Read each `oneOf` as `anyOf`. A schema that has its own `anyOf` must still satisfy both, so its
+ * `oneOf` moves into `allOf`, with the discriminator that problems read beside it. References were
+ * resolved to schema objects first, so one that names an alternative still finds it.
+ */
+const acceptOverlaps = (schemas: Iterable<ValidatorSchema>) => {
+  for (const schema of schemas) {
+    const { oneOf, anyOf, allOf, discriminator } = schema;
+    if (oneOf === undefined) continue;
+    delete schema.oneOf;
+    if (anyOf === undefined) schema.anyOf = oneOf;
+    else
+      schema.allOf = [
+        ...(allOf ?? []),
+        { anyOf: oneOf, ...(discriminator === undefined ? {} : { discriminator }) },
+      ];
+  }
+};
+
 /** Prepare an interpreted validator. No eval or generated JavaScript runs in any host. */
-export const compileJsonSchemaDecoder = (document: JsonObject) =>
+export const compileJsonSchemaDecoder = (document: JsonObject, reading: OneOfReading = "exact") =>
   Effect.gen(function* () {
-    const validator = yield* Effect.try({
-      try: () => {
-        const draft = declaredDraft(document.$schema);
-        const normalized = interpretedDocument(document);
-        if (normalized === null || typeof normalized !== "object" || Array.isArray(normalized))
-          throw new ValidationError();
-        const lookup = dereference(normalized);
-        for (const schema of evaluatedSchemas(normalized, lookup)) {
-          for (const pattern of [schema.pattern, ...Object.keys(schema.patternProperties ?? {})]) {
-            if (pattern === undefined) continue;
-            try {
-              new RegExp(pattern, "u");
-            } catch (error) {
-              if (!(error instanceof SyntaxError)) throw error;
-              new RegExp(pattern);
-            }
-          }
-          for (const reference of [schema.__absolute_ref__, schema.__absolute_recursive_ref__]) {
-            if (reference !== undefined && lookup[reference] === undefined)
-              throw new ValidationError();
+    const compile = (overlapping: boolean) => {
+      const draft = declaredDraft(document.$schema);
+      const normalized = interpretedDocument(document);
+      if (normalized === null || typeof normalized !== "object" || Array.isArray(normalized))
+        throw new ValidationError();
+      const lookup = resolvedSchemas(normalized, draft);
+      const evaluated = evaluatedSchemas(normalized, lookup);
+      for (const schema of evaluated) {
+        for (const pattern of [schema.pattern, ...Object.keys(schema.patternProperties ?? {})]) {
+          if (pattern === undefined) continue;
+          try {
+            new RegExp(pattern, "u");
+          } catch (error) {
+            if (!(error instanceof SyntaxError)) throw error;
+            new RegExp(pattern);
           }
         }
-        const inspection = (input: EffectSchema.Json): Inspection => ({
-          schemaAt: (segments) => schemaAt(normalized, lookup, segments),
-          referenced: (node) => referenced(lookup, node),
-          accepts: (node, value) => {
-            if (typeof node !== "boolean" && !isJsonRecord(node)) return false;
-            try {
-              return validate(value, node, draft, lookup).valid;
-            } catch {
-              return false;
-            }
-          },
-          input,
-        });
-        return {
-          validate: (input: EffectSchema.Json) => validate(input, normalized, draft, lookup),
-          inspection,
-        };
-      },
+        for (const reference of [schema.__absolute_ref__, schema.__absolute_recursive_ref__]) {
+          if (reference !== undefined && lookup[reference] === undefined)
+            throw new ValidationError();
+        }
+      }
+      if (overlapping) acceptOverlaps(evaluated);
+      const inspection = (input: EffectSchema.Json): Inspection => ({
+        schemaAt: (segments) => schemaAt(normalized, lookup, segments),
+        referenced: (node) => referenced(lookup, node),
+        accepts: (node, value) => {
+          if (typeof node !== "boolean" && !isJsonRecord(node)) return false;
+          try {
+            return validate(value, node, draft, lookup).valid;
+          } catch {
+            return false;
+          }
+        },
+        input,
+      });
+      return {
+        validate: (input: EffectSchema.Json) => validate(input, normalized, draft, lookup),
+        inspection,
+      };
+    };
+    const validator = yield* Effect.try({
+      try: () => compile(false),
       catch: () => new ValidationError(),
     });
+    const overlapping = once(() => compile(true));
     const check = EffectSchema.makeFilter(
       (value: EffectSchema.Json) => {
         try {
-          const result = validator.validate(value);
-          return result.valid || jsonSchemaProblems(result.errors, validator.inspection(value));
+          const exact = validator.validate(value);
+          if (exact.valid) return true;
+          const reread =
+            reading === "overlapping" && exact.errors.some(({ keyword }) => keyword === "oneOf");
+          const used = reread ? overlapping() : validator;
+          const result = reread ? used.validate(value) : exact;
+          return result.valid || jsonSchemaProblems(result.errors, used.inspection(value));
         } catch {
           return false;
         }
@@ -1633,13 +1699,13 @@ export const compileJsonSchemaDecoder = (document: JsonObject) =>
  * without making each one self-contained up front. Construction runs no Effect: an app
  * evaluation constructs one of these for every imported schema.
  */
-const lazyCompiledDecoder = (document: () => JsonObject) => {
+const lazyCompiledDecoder = (document: () => JsonObject, reading?: OneOfReading) => {
   const read = once(document);
   let compiled: Exit.Exit<EffectSchema.Decoder<EffectSchema.Json>, ValidationError> | undefined;
   const compile = Effect.suspend(
     () =>
       compiled ??
-      compileJsonSchemaDecoder(read()).pipe(
+      compileJsonSchemaDecoder(read(), reading).pipe(
         Effect.onExit((exit) =>
           Effect.sync(() => {
             if (Exit.isSuccess(exit) || !Cause.hasInterrupts(exit.cause)) compiled = exit;
@@ -1657,9 +1723,10 @@ const lazyCompiledDecoder = (document: () => JsonObject) => {
   );
   return { decoder: withLazyJsonSchemaDocument(decoder, read), compile };
 };
-const lazyDecoder = (document: () => JsonObject) => lazyCompiledDecoder(document).decoder;
-export const lazyJsonSchemaDecoder = (document: () => JsonObject) =>
-  Effect.sync(() => lazyDecoder(document));
+const lazyDecoder = (document: () => JsonObject, reading?: OneOfReading) =>
+  lazyCompiledDecoder(document, reading).decoder;
+export const lazyJsonSchemaDecoder = (document: () => JsonObject, reading?: OneOfReading) =>
+  Effect.sync(() => lazyDecoder(document, reading));
 /**
  * A lazy decoder and the compilation it decodes with. Running `compile` first lets a caller
  * reject an unsupported schema before a side effect whose result the decoder will check.

@@ -65,7 +65,7 @@ export const addSignals = (cli: CliDriver) =>
 export const createSignals = (person: HostedPerson) =>
   createSource(person, { name: "Signals", files: signalsFiles, deploy: true });
 
-export const signalsConfiguration = "Webhook configuration for Signals token";
+export const signalsConfiguration = "Webhook configuration for Signals token (Signal service)";
 export const watching = '{"pushes":{"repository":"notes"}}';
 
 interface Web {

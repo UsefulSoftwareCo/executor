@@ -69,6 +69,15 @@ export const feature: Feature = {
   ],
   behaviors: [
     {
+      id: "changed-executor-app",
+      outcome: "works",
+      observed:
+        "When someone changed the Executor app the organization started with, a person with no account linked to it is told that Executor doesn't link their access by itself and that they can connect an account.",
+      proof:
+        "The note is gone once an account is linked, and the app's tools then run with that account.",
+      surfaces: ["cloud-web", "self-host-web"],
+    },
+    {
       id: "link-existing",
       outcome: "works",
       observed:

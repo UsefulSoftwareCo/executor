@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a public beta without a record went unnoticed, a stable release could rest on that beta's checks."
+}

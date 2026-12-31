@@ -55,8 +55,19 @@ export {
   type SlugHint,
   type StatementGroups,
 } from "./contracts/executor.ts";
+export {
+  callerReads,
+  callLine,
+  makeSharedReads,
+  SharedCallReads,
+  SharedListReads,
+  sharingServedApps,
+  type SharedReads,
+} from "./implementation/shared-reads.ts";
 export { OrganizationDefaults } from "./contracts/organization-defaults.ts";
+export { suppliedByExecutor } from "./implementation/executor-app-links.ts";
 export { organizationDefaults } from "./implementation/organization-defaults.ts";
+export { followResourceOrigin } from "./implementation/executor-app-origin.ts";
 export {
   lookupMembership,
   lookupOrganizationSlug,
@@ -75,12 +86,17 @@ export {
   previewOrganizationRemoval,
   removeOrganizationDurably,
 } from "./implementation/organization-removal.ts";
-export { makeOrganizationRemovals } from "./implementation/organization-removals.ts";
+export {
+  makeOrganizationRemovals,
+  organizationPresent,
+} from "./implementation/organization-removals.ts";
 export { migrateOrganizationRemovals } from "./implementation/organization-removal-schema.ts";
 export * from "./contracts/user-removal.ts";
 export { previewUserRemoval, removeUser } from "./implementation/user-removal.ts";
 export { deleteUserRecords } from "./implementation/user-records.ts";
 export { inviterMayInvite, invitingRoles } from "./implementation/organization-auth.ts";
+export { requireSessionOrganization } from "./implementation/session-organization.ts";
+export { joinOrganization } from "./implementation/join-organization.ts";
 
 export { hostedOAuthCallback } from "./implementation/accounts.ts";
 export * from "./contracts/oauth-client-metadata.ts";
@@ -131,6 +147,7 @@ export {
 export {
   makeHostedMcp,
   mcpSessionKey,
+  mcpAccessRefusal,
   dispatchHostedMcp,
   authenticatedMcp,
   rememberedMcp,
@@ -160,6 +177,13 @@ export {
 } from "./implementation/organization-reference.ts";
 
 export * from "./contracts/schedules.ts";
-export { makeScheduledAuthority } from "./implementation/schedules.ts";
+export { makeScheduledAuthority, suspendedOwners } from "./implementation/schedules.ts";
 export * from "./contracts/tool-call-log.ts";
-export { pruneToolCallLog, toolCallRetentionDays } from "./implementation/tool-call-log.ts";
+export { eraseRemovedApps } from "./implementation/removed-apps.ts";
+export {
+  keepToolCallLog,
+  pruneToolCallLog,
+  toolCallRetentionDays,
+} from "./implementation/tool-call-log.ts";
+export { ToolCallLogSteps } from "./implementation/tool-call-log-walk.ts";
+export { withExactCookies } from "./implementation/exact-cookie.ts";

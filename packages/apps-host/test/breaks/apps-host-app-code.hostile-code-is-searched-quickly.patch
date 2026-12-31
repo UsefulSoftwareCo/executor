@@ -1,0 +1,13 @@
+diff --git a/packages/app-data/src/contracts/worker-bundle.ts b/packages/app-data/src/contracts/worker-bundle.ts
+index c15d9ba437..6bb4e9de4c 100644
+--- a/packages/app-data/src/contracts/worker-bundle.ts
++++ b/packages/app-data/src/contracts/worker-bundle.ts
+@@ -22,7 +22,7 @@ export const workerModules = (modules: (typeof WorkerBundle.Type)["modules"]) =>
+     ]),
+   );
+ 
+-const moduleSpecifier = /\b(?:from|import)\s*(?:\(\s*)?(?=(["'])([^"'\n]+)\1)/g;
++const moduleSpecifier = /\b(?:from|import)\s*\(?\s*(?=(["'])([^"'\n]+)\1)/g;
+ const computedImport = /\bcreateRequire\b|\bimport\s*\((?!\s*(["'])[^"'\n]+\1\s*\))/;
+ 
+ const resolveSpecifier = (importer: string, specifier: string) => {

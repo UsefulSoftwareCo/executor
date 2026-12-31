@@ -334,6 +334,25 @@ export const ActivatedApp = Schema.Struct({
  */
 export type PlainApp = Omit<App, "hostDeployment"> & { readonly hostDeployment?: never };
 
+/**
+ * An app as a list that reads no requirements returns it. Like {@link PlainApp}, it never names an
+ * app host's deployment.
+ */
+export type ListedApp = Pick<PlainApp, "id" | "name" | "slug" | "activeVersion">;
+
+/**
+ * Host-only: an owner's apps without what their versions require, so a host that needs only the
+ * list does not fetch requirements. Outside the public HTTP/Promise facade.
+ */
+export const AppListHost = Symbol("executor.AppListHost");
+export interface AppListHost {
+  /** The apps `apps.list` would return, in its order, without reading their versions. */
+  readonly list: (input: {
+    readonly owner?: OwnerId | undefined;
+    readonly ids?: ReadonlyArray<AppId> | undefined;
+  }) => Effect.Effect<ReadonlyArray<ListedApp>, StorageError>;
+}
+
 const DeployedAppFields = AppFields.mapFields((fields) => ({
   ...fields,
   activeVersion: VersionId,
@@ -989,6 +1008,9 @@ export const AppsGroup = HttpApiGroup.make("apps")
     HttpApiEndpoint.post("deploy", "/v1/apps/deploy", {
       payload: AppInputs.deploy,
       success: Schema.Struct({
+        warnings: Schema.optionalKey(
+          Schema.Array(Schema.Struct({ code: Schema.String, message: Schema.String })),
+        ),
         app: DeployedApp,
         version: VersionMetadata,
         /** For an app built with apps 2 or later: its own address, and whether it answers yet. */
@@ -1002,9 +1024,6 @@ export const AppsGroup = HttpApiGroup.make("apps")
         ),
         /** For an app built with apps 2 or later: the settings it declares, never a value. */
         settings: Schema.optionalKey(DeploySettings),
-        warnings: Schema.optionalKey(
-          Schema.Array(Schema.Struct({ code: Schema.String, message: Schema.String })),
-        ),
         /** For an app built with apps 2 or later: how many hooks run when an account is linked or unlinked. */
         accountHooks: Schema.optionalKey(
           Schema.Struct({ onLink: Schema.Number, onUnlink: Schema.Number }),

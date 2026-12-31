@@ -11,6 +11,8 @@ A pull request has one required result: the `gate` check. For the pushed commit 
 
 - **checks**: every step of `bun run check`, from the one list in `ci/src/contracts/checks.ts`;
 - **tests**: `bun run test`, and `bun run test:hosted` for the hosted tests;
+- **apps 2 tests**: `bun run apps-next:test`, on a machine of their own, when `packages/apps-next` or code its tests
+  load changed (`appsNextTestPaths` in `src/contracts/gate-paths.ts`);
 - **journeys**: the journeys the change reaches, on the change (the **head**), in a pinned browser
   image. A failing journey fails the gate.
 
@@ -27,7 +29,8 @@ gate.
 platform and the step's inputs, and reuses it when a later run has the same key
 (`ci/src/implementation/gate/inputs.ts`). For most checks the inputs are the whole commit tree, so
 any change runs them again; steps with narrower inputs are listed in
-`ci/src/implementation/gate/steps.ts`. Never re-run a failed gate to get a pass: the same inputs
+`ci/src/implementation/gate/steps.ts`. The key covers a result, not the files a step left: a step that passed
+runs again when a step that needs it runs. Never re-run a failed gate to get a pass: the same inputs
 give the same result.
 
 ## Adding a step to `bun run check`
@@ -61,13 +64,29 @@ These no longer exist, and nothing replaces them:
 
 ## After a push
 
-`bun run ci verdict --sha $(git rev-parse HEAD) --pr <number>` waits for the gate's verdict on that
-commit and prints it with what to do next, and the address of its proof page; its exit codes are in
+`bun run ci verdict --sha $(git rev-parse HEAD) --pr <number> --max 1700` waits for the gate's verdict
+on that commit and prints it with what to do next, and the address of its proof page; its exit codes are in
 `bun run ci verdict --help`. `bun run ci proof show --pr <number>` reads the same proof in a
 terminal. The page is built by
 `ci/src/implementation/proof-build.ts` and drawn by `ci/src/implementation/proof-viewer.ts`.
 
-A change to the code that produces proof can only get an inconclusive verdict, which the owner
-reviews: the changed code produced the proof. That code is `proofCodePaths` in
-`ci/src/contracts/gate-paths.ts`. It includes `ci/`, `lab/` and all of `journeys/` except the
-recordings, so a change that adds or edits a journey declaration or body is inconclusive too.
+A change to the code that produces proof can only get an inconclusive verdict: the changed code
+produced the proof. That code is `proofCodePaths` in `ci/src/contracts/gate-paths.ts`. It includes
+`ci/`, `lab/` and all of `journeys/` except the recordings, so a change that adds or edits a journey
+declaration or body is inconclusive too.
+
+### Who reviews it
+
+Changes to `ci/`, `lab/`, `.github/` and `journeys/` need the independent review described in the
+workspace's full-send Review section. That review counts as the owner's review. Ask the owner first
+only for a one-way door or a major product change, as the workspace's `AGENTS.md` defines them. The
+same holds for the other files in `proofCodePaths`; the recordings are not part of it.
+
+In this code, always ask the owner before merging a change that:
+
+- publishes a package or a release, or changes how one is published;
+- exposes a secret, or lets more code, jobs or people reach one;
+- runs against production data.
+
+The reviewer looks specifically at every change that skips, weakens or removes a test or a required
+check, and says in the review what stops being caught.

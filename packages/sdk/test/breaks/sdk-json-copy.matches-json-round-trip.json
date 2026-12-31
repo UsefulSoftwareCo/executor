@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Copying numbers as they are keeps NaN, infinities and negative zero, which JSON turns into null and zero."
+}

@@ -13,7 +13,7 @@ import {
   defaultHostLimits,
 } from "@executor-js/apps-host/contracts/limits";
 import { productionStage, stageName, testStage } from "./stage.ts";
-import { cloudObservability } from "./telemetry.ts";
+import { cloudObservability, sampledCloudObservability } from "./telemetry.ts";
 import { workerBuild } from "./worker-build.ts";
 
 export const onProduction = stageName.pipe(
@@ -107,7 +107,7 @@ export const AppsCapabilities = atRuntime(
       return {
         main: entry("apps-capabilities.ts"),
         build: workerBuild("apps-capabilities"),
-        ...(yield* cloudObservability),
+        ...(yield* sampledCloudObservability),
         workersDev: false,
         compatibility: platformCompatibility,
         assets: { directory: yield* platformAssets },
@@ -162,7 +162,7 @@ export const AppsHost = atRuntime(
             },
           },
         },
-        ...(yield* cloudObservability),
+        ...(yield* sampledCloudObservability),
         workersDev: false,
         compatibility: platformCompatibility,
         env: {

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a reconnect treats an entered client as Executor's own, it silently signs in with another client."
+}

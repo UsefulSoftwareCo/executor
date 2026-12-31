@@ -119,6 +119,31 @@ export const referencedErrors = <
   };
 };
 
+export const toolCallWalk = {
+  wholeMs: 1_500,
+  statementMs: 5_000,
+  budgetMs: 3_000,
+  stepMs: 1_000,
+  stepLimitMs: 1_500,
+  firstCalls: 2_000,
+  fewestCalls: 50,
+  mostCalls: 100_000,
+  reason:
+    "How a list of tool calls is read when the whole range takes longer than wholeMs: newest first, a step of calls at a time, checking every one of them. The first step is firstCalls long and later ones grow, up to mostCalls, to take about stepMs each. A step that passes stepLimitMs is tried again from the same place with an eighth of the calls, down to fewestCalls. Once budgetMs has passed, the list says how far back it looked and how to go on, instead of failing at the statementMs limit or looking complete when it is not.",
+} as const;
+
+export const toolCallSteps = {
+  ...toolCallWalk,
+  stepMs: 100,
+  firstCalls: 250,
+  mostCalls: 50_000,
+  wholeCost: 1_000,
+  countMs: 1_000,
+  pauseMs: 20,
+  reason:
+    "How a list of tool calls is read where one database thread serves every request and no statement can be stopped (PGlite). Other requests wait for the statement that is running, so a step aims at stepMs and starts small enough for a disk that has nothing cached. The whole range is read at once only when Postgres expects it to cost no more than wholeCost, about a thousand pages read in order. Counting stops after countMs. A request runs several statements, so after each step the log waits pauseMs for them.",
+} as const;
+
 export const ToolCallLogBusy = UserFacingError.define({
   tag: "ToolCallLogBusy",
   status: 503,
@@ -152,7 +177,7 @@ export const HostedToolCalls = HttpApiGroup.make("toolCalls")
       .annotate(RequiredAction, "read")
       .annotate(
         OpenApi.Description,
-        "List the organization's logged tool calls, newest first. Owners and admins see every call; members see only their own. A search that is exactly a call reference returns that call alone. Each call has its start time (startedAt), running time (durationMs), status, app, tool and the agent or key that made it (source).",
+        "List the organization's logged tool calls, newest first. Owners and admins see every call; members see only their own. A search that is exactly a call reference returns that call alone. When searchedTo is present, the read stopped there to stay quick: every matching call from then until now is in this and earlier pages, and older ones may match too. Pass next as cursor to keep looking, even after a page with few or no items; the list is complete only once next is absent. Each call has its start time (startedAt), running time (durationMs), status, app, tool and the agent or key that made it (source).",
       ),
   )
   .add(

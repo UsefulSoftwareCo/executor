@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the package imports resolver the # specifiers stay external in the bundle, so the deploy fails."
+}

@@ -1,0 +1,20 @@
+diff --git a/apps/hosted/server/src/implementation/mcp.ts b/apps/hosted/server/src/implementation/mcp.ts
+--- a/apps/hosted/server/src/implementation/mcp.ts
++++ b/apps/hosted/server/src/implementation/mcp.ts
+@@ -596,15 +596,7 @@ export const hostedMcpBackend = Effect.gen(function* () {
+       const pins = policyPins(policy, "", app);
+       const accounts = pins === undefined ? { app: {} } : pinned(pins.accounts);
+       return authorizeTool({ app, tool: tool.name, accounts }, tool).pipe(
+-        Effect.andThen(
+-          keepAccounts(
+-            app,
+-            accounts,
+-            (first, now) =>
+-              sameAccounts(pinned(userAccountIds(first)), now) &&
+-              userAccountIds(first).join() === userAccountIds(now).join(),
+-          ),
+-        ),
++        Effect.asVoid,
+         Effect.provideContext(context),
+       );
+     },

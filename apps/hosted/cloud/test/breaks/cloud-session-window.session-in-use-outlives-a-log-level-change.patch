@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/infrastructure/mcp-session-store.ts b/apps/hosted/cloud/src/infrastructure/mcp-session-store.ts
+index 8e6acd7827..7b358e8e9a 100644
+--- a/apps/hosted/cloud/src/infrastructure/mcp-session-store.ts
++++ b/apps/hosted/cloud/src/infrastructure/mcp-session-store.ts
+@@ -108,7 +108,7 @@ export const mcpSessionStore = (storage: Cloudflare.DurableObjectStorage) => {
+         yield* Effect.sync(() => {
+           const earlier = decodeRecord(kv.get(key(sessionId)));
+           const usedAgain = earlier._tag === "Some" && earlier.value.usedAgain === true;
+-          kv.put(key(sessionId), { at: now, session, ...(usedAgain ? { usedAgain } : {}) });
++          kv.put(key(sessionId), { at: now, session });
+           prune(now);
+         });
+       });

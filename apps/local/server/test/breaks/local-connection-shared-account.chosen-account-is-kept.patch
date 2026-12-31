@@ -1,0 +1,13 @@
+diff --git b/apps/local/server/src/implementation/mcp.ts a/apps/local/server/src/implementation/mcp.ts
+index c3140c1671..e3ebbcbead 100644
+--- b/apps/local/server/src/implementation/mcp.ts
++++ a/apps/local/server/src/implementation/mcp.ts
+@@ -122,7 +122,7 @@ export const localMcpBackend = <G extends Error>(
+         sql,
+         executor,
+         version,
+-        targetsAccount(authority, version.app.id),
++        () => true,
+       );
+       const refusal = untargetedLinkRefusal(authority, version.app.id, linked);
+       if (refusal !== undefined) return yield* new GrantForbidden({ refusal });

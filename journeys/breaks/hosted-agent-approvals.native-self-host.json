@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "A program in native mode no longer asks the client, so it runs the call the person would have declined."
+}

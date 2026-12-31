@@ -1,4 +1,4 @@
-import { Cause, Clock, Context, Effect, Exit, Match, Option, Schema } from "effect";
+import { Cause, Clock, Context, Effect, Exit, Fiber, Match, Option, Schema } from "effect";
 import { invocationEntries, type AppAccounts } from "../contracts/apps.ts";
 import type { AppId, ApprovalRequestId, ToolName, VersionId } from "../contracts/shared.ts";
 import { invocationAccounts } from "./linked-accounts.ts";
@@ -90,10 +90,24 @@ export const toolCallAccountIds = (accounts: AppAccounts | undefined) => [
   ...new Set((accounts === undefined ? [] : invocationEntries(accounts)).flatMap(([, ids]) => ids)),
 ];
 
+export type ToolKindLookup = Fiber.Fiber<ToolKind | undefined>;
+
+export const foundKind = (lookup: ToolKindLookup) => {
+  const exit = lookup.pollUnsafe();
+  return exit !== undefined && Exit.isSuccess(exit) ? exit.value : undefined;
+};
+
+export const awaitKind = (lookup: ToolKindLookup) =>
+  Fiber.await(lookup).pipe(
+    Effect.map(() => foundKind(lookup)),
+    Effect.onInterrupt(() => Fiber.interrupt(lookup)),
+  );
+
 export interface ToolCallLogStore<R> {
   readonly insert: (
     row: ToolCallRow,
     wait: boolean,
+    lookup: ToolKindLookup | undefined,
   ) => Effect.Effect<ToolCallId | undefined, never, R>;
   readonly resume: (
     requestId: ApprovalRequestId,
@@ -157,13 +171,20 @@ export const loggedToolCall = <E, R, S>(
     const startedAt = yield* Clock.currentTimeMillis;
     const details: ToolCallDetails = { kind: call.kind };
     let reference: ToolCallId | undefined;
+    let lookup: ToolKindLookup | undefined;
     const exit = yield* work.pipe(
       Effect.provideService(LoggedCallDetails, details),
-      Effect.provideService(ToolCallKindObserved, (kind) => {
-        details.kind = kind;
+      Effect.provideService(ToolCallKindObserved, {
+        known: (kind) => {
+          details.kind = kind;
+        },
+        looking: (started) => {
+          lookup = started;
+        },
       }),
       Effect.onExit((exit) =>
         Effect.gen(function* () {
+          if (lookup !== undefined) details.kind ??= foundKind(lookup);
           const durationMs = Math.max(0, (yield* Clock.currentTimeMillis) - startedAt);
           const row = rowOf(exit, approvals, {
             id,
@@ -177,7 +198,9 @@ export const loggedToolCall = <E, R, S>(
           });
           const interrupted = Exit.isFailure(exit) && Cause.hasInterrupts(exit.cause);
           const wait = !interrupted && row.ending.status !== "succeeded";
-          const stored = yield* store.insert(row, wait);
+          const looking = row.details.kind === undefined && lookup?.pollUnsafe() === undefined;
+          if (!looking) lookup?.interruptUnsafe();
+          const stored = yield* store.insert(row, wait, looking ? lookup : undefined);
           if (wait) reference = stored;
         }),
       ),

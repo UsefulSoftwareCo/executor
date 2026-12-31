@@ -86,7 +86,7 @@ export const feature: Feature = {
       id: "configure",
       outcome: "works",
       observed:
-        "Save webhook configuration stores a JSON object with one configuration per webhook name.",
+        "Configuration titles show the account and provider, adding the account ID when titles match. Save webhook configuration stores a JSON object with one configuration per webhook name.",
       proof: "The saved configuration is shown after a reload.",
       surfaces: ["local-web", "cloud-web", "self-host-web"],
     },

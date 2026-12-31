@@ -1,0 +1,11 @@
+--- a/packages/sdk/src/implementation/listings.ts
++++ b/packages/sdk/src/implementation/listings.ts
+@@ -322,7 +322,7 @@
+         const quick =
+           outcome.error._tag !== "ToolListingTimedOut" &&
+           spent(load, outcome.at) < policy.slowFailureMillis;
+-        if (passing(outcome.error, quick)) return;
++        if (passing(outcome.error, true)) return;
+         const current = yield* cache.get(id);
+         if (
+           current?.kind === "value" &&

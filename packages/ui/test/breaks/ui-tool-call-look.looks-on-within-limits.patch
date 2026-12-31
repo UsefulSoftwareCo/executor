@@ -1,0 +1,11 @@
+diff --git a/packages/ui/src/contracts/tool-call-look.ts b/packages/ui/src/contracts/tool-call-look.ts
+--- a/packages/ui/src/contracts/tool-call-look.ts
++++ b/packages/ui/src/contracts/tool-call-look.ts
+@@ -56,6 +56,6 @@
+ const unfinished = (page: ToolCallPage) => page.next !== undefined && page.searchedTo !== undefined;
+ 
+ export const nextLook = (look: Look): Cursor | undefined =>
+-  look.resting === undefined && unfinished(look.last) ? look.last.next : undefined;
++  unfinished(look.last) ? look.last.next : undefined;
+ 
+ export const lookIsOver = (look: Look) => !unfinished(look.last);

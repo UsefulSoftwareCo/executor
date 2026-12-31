@@ -1,4 +1,5 @@
 import { isolatedApps } from "./device-account-cookie.ts";
+import { isHostOnlyCookie } from "../contracts/browser.ts";
 import type { BetterAuthPlugin, GenericEndpointContext } from "@better-auth/core";
 import {
   APIError,
@@ -19,17 +20,23 @@ const Saved = Schema.fromJsonString(
 const Selection = Schema.Struct({ userId: Schema.NonEmptyString });
 const cookie = (ctx: GenericEndpointContext) =>
   ctx.context.createAuthCookie("device_accounts", {
-    path: "/api/auth",
+    path: isHostOnlyCookie(ctx.context.authCookies.sessionToken.name) ? "/" : "/api/auth",
     httpOnly: true,
     sameSite: "lax",
   });
 
-const read = async (ctx: GenericEndpointContext) => {
+const savedTokens = async (ctx: GenericEndpointContext) => {
   const value = await ctx.getSignedCookie(cookie(ctx).name, ctx.context.secret);
   if (typeof value !== "string") return [];
-  const saved = Schema.decodeUnknownOption(Saved)(value);
-  if (Option.isNone(saved) || !saved.value.accounts.length) return [];
-  const sessions = await ctx.context.internalAdapter.findSessions([...saved.value.accounts], {
+  return Option.match(Schema.decodeUnknownOption(Saved)(value), {
+    onNone: () => [],
+    onSome: ({ accounts }) => [...accounts],
+  });
+};
+const read = async (ctx: GenericEndpointContext) => {
+  const tokens = await savedTokens(ctx);
+  if (!tokens.length) return [];
+  const sessions = await ctx.context.internalAdapter.findSessions(tokens, {
     onlyActiveSessions: true,
   });
   return sessions.filter(
@@ -148,16 +155,25 @@ export const deviceAccounts = {
       {
         matcher: (ctx) => ctx.path === "/sign-out",
         handler: createAuthMiddleware(async (ctx) => {
+          const all = ctx.request?.headers.get("x-executor-sign-out-all") === "1";
+          if (all) {
+            const tokens = await savedTokens(ctx);
+            if (!tokens.length) return;
+            await ctx.context.internalAdapter.deleteSessions(tokens);
+            return write(ctx, []);
+          }
           const saved = await read(ctx);
           if (!saved.length) return;
           const active = await getSessionFromCtx(ctx, { disableRefresh: true });
-          const all = ctx.request?.headers.get("x-executor-sign-out-all") === "1";
-          const revoke = saved.filter(({ user }) => all || user.id === active?.user.id);
+          const revoke = saved.filter(({ user }) => user.id === active?.user.id);
           if (!revoke.length) return;
           await ctx.context.internalAdapter.deleteSessions(
             revoke.map(({ session }) => session.token),
           );
-          await write(ctx, all ? [] : saved.filter(({ user }) => user.id !== active?.user.id));
+          await write(
+            ctx,
+            saved.filter(({ user }) => user.id !== active?.user.id),
+          );
         }),
       },
     ],

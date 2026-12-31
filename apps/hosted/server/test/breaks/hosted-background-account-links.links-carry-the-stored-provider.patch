@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/resource-lifecycle.ts b/apps/hosted/server/src/implementation/resource-lifecycle.ts
+index a08754748b..fd97b1d8a6 100644
+--- a/apps/hosted/server/src/implementation/resource-lifecycle.ts
++++ b/apps/hosted/server/src/implementation/resource-lifecycle.ts
+@@ -179,7 +179,7 @@ export const hostedResourceLifecycle = Effect.gen(function* () {
+             linked.map((link) => ({
+               requirement: link.requirement,
+               account: link.id,
+-              provider: link.provider,
++              provider: (linked[0] ?? link).provider,
+             })),
+           ),
+         ),

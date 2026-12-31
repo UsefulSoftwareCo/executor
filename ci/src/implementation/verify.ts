@@ -6,6 +6,7 @@ import { chromium } from "playwright-core";
 import type { EvidencePlan, PlannedItem } from "../contracts/proof-evidence.ts";
 import { EvidenceId } from "../contracts/proof-manifest.ts";
 import { rehearsalMirror, type Destination } from "../contracts/release.ts";
+import { channelOf, releaseChannels } from "../contracts/release-channels.ts";
 import { formulaPath } from "./publication.ts";
 import { archiveName } from "./recipes/cli.ts";
 import { desktopApp } from "./recipes/desktop.ts";
@@ -76,7 +77,7 @@ export const platformItems: Readonly<Record<VerifyPlatform, ReadonlyArray<Planne
       "linux-x64-npm",
       "cli",
       "cli",
-      "Linux x64: npm i -g executor@beta from the registry, then executor --version",
+      "Linux x64: the npm launcher from the registry, then executor --version",
     ),
     transcript(
       "linux-x64-homebrew",
@@ -315,12 +316,13 @@ export const verifier = (context: Context) =>
     const npmLauncher = (prefix: string) =>
       Effect.gen(function* () {
         const registry = context.destination.npmRegistry;
+        const launcher = `executor@${releaseChannels[channelOf(context.version)].npm}`;
         const install = yield* exec(
-          `npm install --global --prefix ${prefix} executor@beta --registry ${registry}`,
-          `npm install --global --prefix '${prefix}' executor@beta --registry '${registry}' --ignore-scripts && npm view executor dist-tags --registry '${registry}'`,
+          `npm install --global --prefix ${prefix} ${launcher} --registry ${registry}`,
+          `npm install --global --prefix '${prefix}' ${launcher} --registry '${registry}' --ignore-scripts && npm view executor dist-tags --registry '${registry}'`,
         );
         if (install.code !== 0)
-          return yield* new VerifyFailed({ reason: "npm could not install executor@beta" });
+          return yield* new VerifyFailed({ reason: `npm could not install ${launcher}` });
         const binary = windows
           ? path.join(prefix, "executor.cmd")
           : path.join(prefix, "bin", "executor");
@@ -532,7 +534,7 @@ exit $status`,
       Effect.gen(function* () {
         if (context.previous === undefined)
           return yield* new VerifyFailed({
-            reason: "no previous rehearsal release to update from",
+            reason: `there is no release before ${context.version} on its channel to update from`,
           });
         const directory = path.join(context.evidence, "items", options.id);
         const executable = yield* options.installPrevious;

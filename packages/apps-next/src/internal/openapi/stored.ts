@@ -25,9 +25,15 @@ import * as CatalogStore from "../catalog-store.ts";
 import { applyPatches, type Patch } from "./patches.ts";
 import * as Provided from "./provided.ts";
 import { compileOpenApiDocument } from "./copied/implementation/openapi-compile.ts";
-import { bundler, parameterDefaultsInput, references } from "./copied/implementation/openapi.ts";
+import {
+  bundler,
+  parameterDefaultsInput,
+  references,
+  requestReading,
+} from "./copied/implementation/openapi.ts";
 import type { OpenapiOperation } from "./copied/contracts/openapi.ts";
 import { JsonObject, type JsonValue } from "./copied/contracts/schema.ts";
+import { parseUrl } from "../url.ts";
 
 class PieceMissing extends Data.TaggedError("PieceMissing") {}
 
@@ -143,6 +149,8 @@ const tooLargeNote = `Its schema is larger than ${maxListedSchemaBytes / 1024} K
  */
 const schemasOf = (definitions: Readonly<Record<string, JsonObject>>) => {
   const bundle = bundler(definitions);
+  const request = requestReading(definitions);
+  const bundleInput = bundler(definitions, request.definition);
   const sizes = new Map<string, number>();
   const direct = new Map<string, ReadonlySet<string>>();
   const sizeOf = (name: string, definition: JsonObject) => {
@@ -186,8 +194,9 @@ const schemasOf = (definitions: Readonly<Record<string, JsonObject>>) => {
   };
   return {
     /** The input schema, bundled within the cap, or with its definitions named, or an object. */
-    input: (schema: JsonObject): JsonObject => {
-      if (bundledBytes(schema) <= maxListedSchemaBytes) return bundle(schema);
+    input: (declared: JsonObject): JsonObject => {
+      const schema = request.input(declared);
+      if (bundledBytes(schema) <= maxListedSchemaBytes) return bundleInput(schema);
       const shallow = named(schema) as JsonObject;
       return JSON.stringify(shallow).length <= maxListedSchemaBytes
         ? shallow
@@ -489,7 +498,7 @@ const parsed = (text: string) =>
  * whatever is stored.
  */
 const CATALOG_LAYOUT =
-  "names resolved across every operation, relative servers against the document, operation revisions, schema-free summaries, 5";
+  "names resolved across every operation, relative servers against the document, operation revisions, schema-free summaries, callable operations, bodies left out of GET, 7";
 
 /** One load several requests wait on, run apart from all of them. */
 interface SharedLoad {
@@ -760,7 +769,7 @@ export const make = (config: Config) => {
       const location = response.headers["location"];
       if (!followedStatuses.has(response.status) || location === undefined)
         return { response, url };
-      const target = URL.parse(location, url);
+      const target = parseUrl(location, url);
       if (target === null || target.origin !== new URL(url).origin)
         return yield* new OpenapiLoadError({
           message: "the document's address redirected to another origin, which is not followed",

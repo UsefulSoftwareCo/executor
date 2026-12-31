@@ -1,9 +1,10 @@
 import { expect } from "@effect/vitest";
 import { Effect } from "effect";
 import { journey } from "../src/implementation/harness.ts";
-import { create, notDeployed, revoke } from "../src/journeys/manage-connections.ts";
+import { create, notDeployed, revoke, sharedAccount } from "../src/journeys/manage-connections.ts";
 import { chooseTools, openNewConnection } from "./support/connections.ts";
 import { addNotebook } from "./support/notebook.ts";
+import { addPantry, linkForEveryone } from "./support/pantry.ts";
 
 journey(create, ({ local, cli, web }) =>
   Effect.gen(function* () {
@@ -87,5 +88,27 @@ journey(notDeployed, ({ local, cli, web }) =>
     const tree = yield* web.checkpoint("deploy-first");
     expect(tree).toContain('button "Create connection" [disabled]');
     expect(tree).toContain("Deploy this app to choose individual tools.");
+  }),
+);
+
+journey(sharedAccount, ({ local, cli, web }) =>
+  Effect.gen(function* () {
+    const app = yield* addPantry(cli);
+    yield* web.signIn(yield* local.signInLink);
+    yield* linkForEveryone(cli, web, app.id);
+    yield* openNewConnection(web);
+    yield* web.act("name it", (page) =>
+      page.getByRole("textbox", { name: "Name" }).fill("Pantry agent"),
+    );
+    yield* web.act("turn on Pantry", (page) =>
+      page.getByRole("checkbox", { name: /^Pantry/ }).check(),
+    );
+    expect(yield* web.checkpoint("chosen")).toContain('checkbox "Pantry Shared account" [checked]');
+    yield* web.act("create the connection", (page) =>
+      page.getByRole("button", { name: "Create connection" }).click(),
+    );
+    yield* web.act("see the connection", (page) =>
+      page.getByRole("heading", { level: 1, name: "Pantry agent" }).waitFor(),
+    );
   }),
 );

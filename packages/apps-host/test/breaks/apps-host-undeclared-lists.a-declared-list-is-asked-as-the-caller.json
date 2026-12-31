@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If resources were judged by whether the server declares prompts, the resources of an app without prompts, and those of an app that packages a skill, would vanish from every member's list."
+}

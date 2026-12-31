@@ -1,11 +1,11 @@
 diff --git a/ci/src/contracts/release-rules.ts b/ci/src/contracts/release-rules.ts
-index f6a921eb8c..2411c28b85 100644
+index 49d34df..dc18bc9 100644
 --- a/ci/src/contracts/release-rules.ts
 +++ b/ci/src/contracts/release-rules.ts
-@@ -221,8 +221,6 @@ export const decisionRefusals = (facts: DecisionFacts): ReadonlyArray<string> =>
-     if (newer !== undefined)
-       problems.push(`${newer} is already public, newer than ${facts.version}`);
-   }
+@@ -372,8 +372,6 @@ export const decisionRefusals = (facts: DecisionFacts): ReadonlyArray<string> =>
+   } else if (facts.stable === undefined)
+     problems.push(`nothing says whether this commit may become ${facts.version}`);
+   else problems.push(...stableRefusals(facts.version, facts.fromBeta, facts.stable));
 -  if (facts.mode === "release" && facts.commitReleasedAs !== undefined)
 -    problems.push(`this commit is already released as ${facts.commitReleasedAs}`);
    if (facts.mode === "release" && facts.publicationHeldBy !== undefined)

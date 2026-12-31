@@ -1,0 +1,20 @@
+diff --git a/packages/sdk/src/implementation/schedules.ts b/packages/sdk/src/implementation/schedules.ts
+index 62bf58d3fa..d962485fa0 100644
+--- a/packages/sdk/src/implementation/schedules.ts
++++ b/packages/sdk/src/implementation/schedules.ts
+@@ -887,6 +887,7 @@ export const makeSchedules = (
+       }).pipe(Effect.asVoid);
+       if (yield* beforeLease(lease, suspended(setting.owner))) return yield* whileSuspended;
+       const waiting = yield* beforeLease(lease, waitingOn(setting));
++      const accounts = yield* accountsFor(setting);
+       if (
+         waiting !== undefined &&
+         (yield* skipOccurrence(
+@@ -961,7 +962,6 @@ export const makeSchedules = (
+           }),
+         );
+         yield* authorize({ ...setting, phase: "start" });
+-        const accounts = yield* accountsFor(setting);
+         const declared = yield* definition(setting, accounts);
+         const nextAt = yield* nextOccurrence(declared.timing, yield* now);
+         yield* query(() =>

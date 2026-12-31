@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/mcp.ts b/apps/hosted/server/src/implementation/mcp.ts
+index 32e76ec5aa..b750a03352 100644
+--- a/apps/hosted/server/src/implementation/mcp.ts
++++ b/apps/hosted/server/src/implementation/mcp.ts
+@@ -158,7 +158,7 @@ export const hostedMcpBackend = Effect.gen(function* () {
+         );
+         for (const { activeVersion } of listed)
+           if (activeVersion !== null && !requirementsByVersion.has(activeVersion)) {
+-            asked.add(activeVersion);
++            if (asked.size === 0) asked.add(activeVersion);
+             requirementsByVersion.set(activeVersion, read);
+           }
+       }

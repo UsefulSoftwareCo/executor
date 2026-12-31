@@ -1,4 +1,5 @@
 import { Cause, Effect, Option, Schema } from "effect";
+import { LocalConfigurationError } from "../contracts/auth.ts";
 import { StartupCode, StartupFailed } from "../contracts/startup.ts";
 import { executorAppOwner } from "./owners.ts";
 
@@ -46,13 +47,14 @@ export const startupPhase =
   (stage: StartupFailed["stage"]) =>
   <A, E, R>(work: Effect.Effect<A, E, R>) =>
     work.pipe(
-      Effect.catchCause((cause): Effect.Effect<never, StartupFailed> => {
+      Effect.catchCause((cause): Effect.Effect<never, StartupFailed | LocalConfigurationError> => {
         if (Cause.hasInterruptsOnly(cause))
           return Effect.failCause(
             Cause.fromReasons<never>(cause.reasons.filter(Cause.isInterruptReason)),
           );
         const error = Cause.squash(cause);
-        if (Schema.is(StartupFailed)(error)) return Effect.fail(error);
+        if (Schema.is(StartupFailed)(error) || Schema.is(LocalConfigurationError)(error))
+          return Effect.fail(error);
         const detail = detailFrom(error);
         return Effect.fail(
           new StartupFailed({

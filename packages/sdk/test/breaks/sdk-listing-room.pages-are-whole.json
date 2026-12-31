@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If pieces do not join to the same text, a client reads other JSON than the schema gives."
+}

@@ -34,7 +34,12 @@ import {
 import { EvaluatedCommandJson, EvaluatedReplyJson } from "@executor-js/app-data/evaluated";
 import { makeAppRunner } from "./app-runner.ts";
 import { runnerReply } from "./remote-app-runner.ts";
-import { credentialFetch, credentialKey } from "./credential-handles.ts";
+import {
+  appEgressSend,
+  credentialFetch,
+  credentialKey,
+  type AppEgress,
+} from "./credential-handles.ts";
 import {
   defaultAppWorkerLimit,
   defaultAppWorkerIdleSeconds,
@@ -68,6 +73,7 @@ import {
   workflowFailureMessage,
 } from "../contracts/workflow-errors.ts";
 import { nativeEngineFailure } from "./native-engine-failure.ts";
+import { parseUrl } from "@executor-js/utils/url";
 
 declare const WebSocketPair: { new (): { 0: NativeWebSocket; 1: NativeWebSocket } };
 
@@ -111,6 +117,7 @@ interface Environment {
   readonly AUTH: string;
   readonly CREDENTIAL_SECRET: string;
   readonly APPS_PRIVATE_FETCH: boolean;
+  readonly APPS_PRIVATE_ORIGINS: ReadonlyArray<string>;
   readonly PUBLIC_FETCH: HttpService;
   readonly SELF_ORIGIN: string;
   readonly SELF?: HttpService;
@@ -173,18 +180,24 @@ type OutboundProps = typeof OutboundProps.Type;
 const credentials = (env: Environment) => credentialKey(env.CREDENTIAL_SECRET);
 export class AppOutbound extends WorkerEntrypoint<Environment> {
   async fetch(request: Request): Promise<Response> {
-    const self = this.env.SELF === undefined ? undefined : URL.parse(this.env.SELF_ORIGIN)?.origin;
+    const selfService = this.env.SELF;
+    const self = selfService === undefined ? undefined : parseUrl(this.env.SELF_ORIGIN)?.origin;
     const props = Schema.decodeUnknownSync(OutboundProps)(this.ctx.props);
+    const egress: AppEgress = {
+      refusePrivateAddresses: !this.env.APPS_PRIVATE_FETCH,
+      selfOrigin: self,
+      privateOrigins: this.env.APPS_PRIVATE_ORIGINS,
+    };
     return credentialFetch(request, {
       app: props.app,
       ...(props.hostApi === undefined ? {} : { hostApi: props.hostApi }),
       key: await Effect.runPromise(credentials(this.env)),
-      egress: { refusePrivateAddresses: !this.env.APPS_PRIVATE_FETCH, selfOrigin: self },
-      send: (request) => {
-        if (this.env.SELF !== undefined && new URL(request.url).origin === self)
-          return this.env.SELF.fetch(request);
-        return this.env.APPS_PRIVATE_FETCH ? fetch(request) : this.env.PUBLIC_FETCH.fetch(request);
-      },
+      egress,
+      send: appEgressSend(egress, {
+        self: selfService === undefined ? undefined : (request) => selfService.fetch(request),
+        anyAddress: (request) => fetch(request),
+        publicOnly: (request) => this.env.PUBLIC_FETCH.fetch(request),
+      }),
     });
   }
 }
@@ -194,7 +207,7 @@ class TarballDestinationRefused extends Error {
 const publicTarballFetch =
   (network: HttpService) =>
   (input: string, init?: RequestInit): Promise<Response> => {
-    const url = URL.parse(input);
+    const url = parseUrl(input);
     if (url === null || isPrivateHostname(url.hostname))
       return Promise.reject(new TarballDestinationRefused());
     return network.fetch(new Request(url, init));

@@ -1,0 +1,13 @@
+diff --git a/packages/apps-host/src/worker/records.ts b/packages/apps-host/src/worker/records.ts
+index 7421869379..15c2c4093d 100644
+--- a/packages/apps-host/src/worker/records.ts
++++ b/packages/apps-host/src/worker/records.ts
+@@ -612,7 +612,7 @@ export class Records {
+       `UPDATE records_invocations
+          SET outcome = ?, error_tag = ?, error_message = ?,
+              duration_ms = MAX(0, ? - started_at)
+-       WHERE start IS NULL AND outcome = 'running' AND started_at < ?`,
++       WHERE outcome = 'running' AND started_at < ?`,
+       outcome,
+       clip(tag, 200),
+       clip(message, WRITE_LIMITS.errorMessageChars),

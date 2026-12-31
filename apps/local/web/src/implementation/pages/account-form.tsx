@@ -17,6 +17,7 @@ export function AppAccountForm({
   scope,
   requirement,
   provider,
+  newFormat,
   account,
   checkWith,
   header,
@@ -29,6 +30,7 @@ export function AppAccountForm({
   readonly scope: AccountScope;
   readonly requirement: string;
   readonly provider: Provider;
+  readonly newFormat: boolean;
   readonly account?: Account | undefined;
   readonly checkWith?: boolean;
   readonly header?: ReactNode;
@@ -56,6 +58,7 @@ export function AppAccountForm({
   return (
     <SharedAccountForm<Account, DashboardError>
       provider={provider}
+      newFormat={newFormat}
       {...(account ? { account } : {})}
       Failure={Failure}
       submitLabel={account ? "Save credentials" : "Add account"}

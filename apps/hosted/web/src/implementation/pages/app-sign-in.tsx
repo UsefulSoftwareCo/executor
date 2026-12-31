@@ -42,7 +42,7 @@ export function AppSignInPage({
   );
 }
 
-export function OpenAppAction({ app }: { readonly app: App }) {
+export function OpenAppAction({ app, likely }: { readonly app: App; readonly likely: boolean }) {
   const active = activeId(app);
   return active === null ? (
     <DesktopAppActions
@@ -51,7 +51,7 @@ export function OpenAppAction({ app }: { readonly app: App }) {
       ui={{ status: "unavailable", reason: "Deploy this app before opening its page." }}
     />
   ) : (
-    <DeployedOpenAppAction app={app} version={active} />
+    <DeployedOpenAppAction app={app} version={active} likely={likely} />
   );
 }
 
@@ -70,6 +70,7 @@ const checkAgain = (message: string, refresh: () => void) => (
 
 const appUi = (
   app: App["id"],
+  likely: boolean,
   result: Atom.Type<ReturnType<typeof appUiLocationAtom>>,
   refresh: () => void,
 ): DesktopAppUi => {
@@ -79,7 +80,7 @@ const appUi = (
       reason: unavailableReason,
       notice: checkAgain(appUiError(result.cause), refresh),
     };
-  if (!AsyncResult.isSuccess(result)) return { status: "checking" };
+  if (!AsyncResult.isSuccess(result)) return { status: "checking", likely };
   const location = result.value;
   if (location.status === "ready")
     return {
@@ -124,7 +125,9 @@ const appUi = (
 function DeployedOpenAppAction({
   app,
   version,
+  likely,
 }: {
+  readonly likely: boolean;
   readonly app: App;
   readonly version: NonNullable<App["activeVersion"]>;
 }) {
@@ -146,7 +149,7 @@ function DeployedOpenAppAction({
           ? undefined
           : { name: app.name, organization: id, ...(name === undefined ? {} : { team: name }) }
       }
-      ui={appUi(app.id, result, refresh)}
+      ui={appUi(app.id, likely, result, refresh)}
     />
   );
 }

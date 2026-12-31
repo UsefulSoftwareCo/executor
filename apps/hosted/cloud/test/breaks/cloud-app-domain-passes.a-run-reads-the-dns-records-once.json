@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If each group reads the records again, the work grows with the number of groups."
+}

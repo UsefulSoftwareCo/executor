@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/implementation/invocation-summary.ts b/apps/hosted/cloud/src/implementation/invocation-summary.ts
+index 0f256868c6..2e3cd60ca4 100644
+--- a/apps/hosted/cloud/src/implementation/invocation-summary.ts
++++ b/apps/hosted/cloud/src/implementation/invocation-summary.ts
+@@ -79,7 +79,7 @@ export const invocationSummary = (hosts: Option.Option<CloudHosts>, input: unkno
+           }
+         }
+       for (const [response, wait] of Object.entries(waitBeforeResponse))
+-        if (attributes[response] !== undefined) attributes[wait] ??= 0;
++        if (attributes[response] === undefined) attributes[wait] ??= 0;
+       if (event.eventTimestamp !== null)
+         attributes["cloudflare.event.timestamp_ms"] = event.eventTimestamp;
+       if (event.scriptName !== null) attributes["cloudflare.script_name"] = event.scriptName;

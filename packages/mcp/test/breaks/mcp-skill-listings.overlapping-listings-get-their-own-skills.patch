@@ -1,13 +1,11 @@
-diff --git a/packages/mcp/src/implementation/skill-catalog.ts b/packages/mcp/src/implementation/skill-catalog.ts
-index 62e73e49d6..e7cf9b8fd0 100644
 --- a/packages/mcp/src/implementation/skill-catalog.ts
 +++ b/packages/mcp/src/implementation/skill-catalog.ts
-@@ -85,7 +85,7 @@
-   const listingLoad = (caller: string, app: ListedApp, turns: Semaphore.Semaphore) =>
+@@ -95,7 +95,7 @@
+   ) =>
      Effect.gen(function* () {
        const context = yield* Effect.context<never>();
 -      const key = JSON.stringify([caller, app.id, app.activeVersion]);
 +      const key = JSON.stringify([app.id, app.activeVersion]);
        const now = yield* Clock.currentTimeMillis;
        const running = loading.get(key);
-       if (running !== undefined && now < running.until) return running.listed;
+       if (running?.permissions === permissions && now < running.until) return running.listed;

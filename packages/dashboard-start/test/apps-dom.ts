@@ -1,7 +1,5 @@
-import { readFileSync } from "node:fs";
-import { registerHooks } from "node:module";
 import { JSDOM } from "jsdom";
-import ts from "typescript-5";
+import { withTsx } from "./tsx.ts";
 
 const { window } = new JSDOM("<!doctype html><html><body></body></html>", {
   url: "https://dashboard.example.org",
@@ -29,23 +27,20 @@ Object.defineProperty(globalThis, "localStorage", {
   configurable: true,
 });
 
-// external: The test runner loads modules with Node, which strips TS but cannot load JSX.
-const hooks = registerHooks({
-  load(url, context, next) {
-    if (!url.endsWith(".tsx")) return next(url, context);
-    const source = ts.transpileModule(readFileSync(new URL(url), "utf8"), {
-      compilerOptions: {
-        jsx: ts.JsxEmit.ReactJSX,
-        module: ts.ModuleKind.ESNext,
-        target: ts.ScriptTarget.ES2022,
-      },
-    }).outputText;
-    return { shortCircuit: true, format: "module", source };
-  },
-});
-export const { AppsPage } = await import("@executor-js/ui/dashboard/apps");
-export const { DashboardProvider } = await import("@executor-js/ui/dashboard/context");
-export const { DesktopAppActions } = await import("@executor-js/ui/dashboard/desktop-app");
-export const { DesktopDownload } = await import("@executor-js/ui/dashboard/desktop-download");
-export const { InventoryPageSkeleton } = await import("@executor-js/ui/dashboard/loading");
-hooks.deregister();
+export const [
+  { AppsPage },
+  { DashboardProvider },
+  { DesktopAppActions },
+  { DesktopDownload },
+  { AppDetailLayout },
+  { InventoryPageSkeleton },
+] = await withTsx(() =>
+  Promise.all([
+    import("@executor-js/ui/dashboard/apps"),
+    import("@executor-js/ui/dashboard/context"),
+    import("@executor-js/ui/dashboard/desktop-app"),
+    import("@executor-js/ui/dashboard/desktop-download"),
+    import("@executor-js/ui/dashboard/app-detail"),
+    import("@executor-js/ui/dashboard/loading"),
+  ]),
+);

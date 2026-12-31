@@ -1,0 +1,12 @@
+--- a/apps/hosted/cloud/src/implementation/webhook-retry.ts
++++ b/apps/hosted/cloud/src/implementation/webhook-retry.ts
+@@ -24,8 +24,7 @@ export const notStarted = <A, E, R>(call: Effect.Effect<A, E, R>) =>
+ 
+ // external: GitHub never sends a failed delivery again. Other senders do, some after only 3 seconds, and other Git hosts send `x-github-delivery` too.
+ export const sentOnce = (headers: Readonly<Record<string, string>>) =>
+-  headers["x-github-delivery"] !== undefined &&
+-  headers["user-agent"]?.startsWith("GitHub-Hookshot/") === true;
++  headers["x-github-delivery"] !== undefined;
+ 
+ const record = (retry: string, attributes: Record<string, number> = {}) =>
+   Effect.annotateCurrentSpan({ "executor.webhook.retry": retry, ...attributes });

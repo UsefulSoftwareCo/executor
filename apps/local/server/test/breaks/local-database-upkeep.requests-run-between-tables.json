@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If nothing waits between the tables, requests that queued up during one vacuum also wait for the next."
+}

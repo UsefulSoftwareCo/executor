@@ -77,6 +77,7 @@ export const unclaimedEntrypoints: ReadonlyArray<Unclaimed> = [
       "POST /api/internal/app-domains/drain",
       "POST /api/internal/app-domains/resume",
       "POST /api/internal/jobs/:job",
+      "POST /api/internal/scheduled-runs",
     ],
   ),
   ...unclaimed(

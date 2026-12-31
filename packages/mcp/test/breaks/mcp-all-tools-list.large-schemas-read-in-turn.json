@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a list reads ahead without counting the size of the schemas, several reads of nine million characters are held at once and can take the object past its memory limit."
+}

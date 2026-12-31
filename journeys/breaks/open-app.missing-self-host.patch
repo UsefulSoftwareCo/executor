@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/app-ui.ts b/apps/hosted/server/src/implementation/app-ui.ts
+index f8384ebe9f..9e1384bd4a 100644
+--- a/apps/hosted/server/src/implementation/app-ui.ts
++++ b/apps/hosted/server/src/implementation/app-ui.ts
+@@ -616,7 +616,7 @@ export const hostedAppUi = <R = never>(
+       ),
+     UiForbidden: () =>
+       orNoticeForPeople(
+-        APP_NOT_AVAILABLE,
++        APP_NOT_OPENED,
+         HttpServerResponse.text("App unavailable.", { status: 403, headers: appPrivateHeaders }),
+       ),
+     UiFailed: () =>

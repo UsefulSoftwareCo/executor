@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If each SDK had its own class for the shared reads, only the SDK that made them could use them, and every other one would read each app again."
+}

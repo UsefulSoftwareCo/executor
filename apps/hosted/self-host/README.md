@@ -8,7 +8,8 @@ Node, or Bun on the host.
 
 The beta image is `ghcr.io/usefulsoftwareco/executor-selfhost:beta`, for Linux
 amd64 and arm64. The `latest` tag still belongs to Executor v1. Use a new data
-volume for v2; this is not an in-place v1 data migration.
+volume for v2; this is not an in-place v1 data migration. On a v1 volume the server
+does not start, changes nothing, and logs what to do.
 
 No environment variables are required locally. Executor generates and saves its
 session and encryption keys in the persistent volume on first boot.
@@ -99,8 +100,8 @@ still fail now and then; only three failures in a row count. Give your own probe
   period.
 
   On a very slow disk the first start, which creates the database, can outlast that: with the disk
-  limited to 5 writes a second it took 204 seconds. On storage that slow, raise the startup probe's
-  `failureThreshold`, for example to 36 for about six minutes.
+  limited to 5 writes a second it took 61 seconds. On storage slower than that, raise the startup
+  probe's `failureThreshold`, for example to 36 for about six minutes.
 
 - **Railway** checks `/health` only while a deployment starts, to decide when to send it traffic,
   and does not probe a running service. Set the path to `/health` and the timeout to 120 seconds.
@@ -220,7 +221,17 @@ one, `docker exec <container> rm -rf /app/motel-data/motel` deletes it.
 Before an upgrade, stop the server and back up the whole volume, including the
 key files. Keep any explicit secret overrides in your secret manager. An existing
 database with a missing or invalid saved key will not start; restore the original
-key instead of generating a replacement. To build and start an updated version:
+key instead of generating a replacement.
+
+Five minutes after the first start on a version that cleans up its database, a very large database
+pauses the server several times over a few minutes. Each pause usually lasts seconds, and longer on
+a slow or busy disk. No request is answered during a pause, `/health` included. Before the upgrade,
+let a supervisor or probe with a short timeout wait at least two minutes for an answer; in
+Kubernetes, raise the `failureThreshold` of the liveness probe above to 5. The database file keeps
+its size, and the freed space is used again. After two interrupted clean-ups of a table the server
+leaves it alone until the next version and logs a warning.
+
+To build and start an updated version:
 
 ```sh
 git pull --ff-only
@@ -333,10 +344,11 @@ list `0.0.0.0/0` or `::/0`, which trusts every client.
   `cloudflared` passes it on, so no other setting is needed.
 
 Localhost derives app UI addresses automatically. For a public installation,
-set `EXECUTOR_APP_UI_BASE_URL` to a separate HTTPS base such as
-`https://apps.example.com`. Route that base and its wildcard subdomains to the
-same server, with a matching TLS certificate. App addresses take the form
-`<app-slug>--<organization-slug>.apps.example.com`.
+set `EXECUTOR_APP_UI_BASE_URL` to an HTTPS base on a separately registered
+domain. For a dashboard at `https://executor.example.com`, use a base such as
+`https://apps.example.net`, not `https://apps.example.com`. Route that base and
+its wildcard subdomains to the same server, with a matching TLS certificate. App
+addresses take the form `<app-slug>.<organization-slug>.apps.example.net`.
 
 App code can reach only public addresses. Requests to the dashboard origin go
 straight to the server, so the built-in Executor app works when that origin
@@ -346,6 +358,21 @@ setting for every download off the registry's origin: a dependency declared by
 tarball URL, and a tarball or redirect the registry's metadata sends elsewhere.
 Downloads from the registry's own origin, including a private
 `EXECUTOR_NPM_REGISTRY`, work either way.
+
+To let app code reach only named private services, such as an MCP server on
+your tailnet, leave private fetch off and set
+`EXECUTOR_APPS_ALLOW_PRIVATE_ORIGINS` to a JSON array of exact origins, for
+example `'["https://my-host.tail1234.ts.net"]'`. Write each entry as a
+browser prints an origin: the scheme, the lowercase hostname, and a port only
+when it is not the scheme's default, with no path or trailing slash. A request
+matches only by its whole origin. A listed hostname under another scheme or port
+is refused as a private address, and so is every other private destination,
+including a redirect target; a name that only resolves to a private address
+fails as a network error. Listing a name trusts whatever address your DNS
+returns for it. Every app on the instance can reach a listed origin, and
+credentials are still placed only over HTTPS. The list does not apply to app
+builds, or to Executor's own MCP import and OAuth requests. If your apps use an
+address from `EXECUTOR_URL_ALLOW_HTTP_ORIGINS`, list it here too.
 
 Host-side MCP import and OAuth requests have a separate exact-origin allowlist.
 Set `EXECUTOR_URL_ALLOW_HTTP_ORIGINS` to a JSON array of HTTP or HTTPS origins,

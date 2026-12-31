@@ -1,0 +1,10 @@
+diff --git a/packages/apps-host/src/worker/next-alarm.ts b/packages/apps-host/src/worker/next-alarm.ts
+index a02e892afc..1c0212eb81 100644
+--- a/packages/apps-host/src/worker/next-alarm.ts
++++ b/packages/apps-host/src/worker/next-alarm.ts
+@@ -36,4 +36,4 @@ export const nextAlarm = (times: AlarmTimes): Time => {
+ };
+ 
+ export const checkedAgainAt = (deadline: number, now: number, every: number): number =>
+-  deadline > now ? deadline : now + every;
++  Math.min(deadline, now + every);

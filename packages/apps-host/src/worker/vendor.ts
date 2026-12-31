@@ -1,5 +1,6 @@
 import * as esbuild from "esbuild-wasm/lib/browser.js";
 import esbuildWasm from "esbuild-wasm/esbuild.wasm";
+import { packageImport } from "@executor-js/sdk/package-imports";
 import type { InMemoryFileSystem } from "@cloudflare/worker-bundler";
 
 export const VENDORED = ["effect"] as const;
@@ -131,14 +132,29 @@ const memoryFiles = (files: InMemoryFileSystem): esbuild.Plugin => ({
   name: "executor-vendor-files",
   setup(build) {
     build.onResolve({ filter: new RegExp(".*") }, (args) => {
-      if (args.path.startsWith("cloudflare:") || args.path.startsWith("node:"))
-        return { path: args.path, external: true };
+      const mapped = args.path.startsWith("#")
+        ? packageImport((path) => files.read(path), args.importer, args.path, [
+            args.kind === "import-statement" || args.kind === "dynamic-import"
+              ? "import"
+              : "require",
+            "production",
+            ...(build.initialOptions.conditions ?? []),
+          ])
+        : undefined;
+      if (mapped !== undefined && "problem" in mapped)
+        return args.kind === "import-statement"
+          ? { errors: [{ text: mapped.problem }] }
+          : { path: args.path, external: true };
+      const specifier = mapped?.target ?? args.path;
+      const importer = mapped === undefined ? args.importer : `${mapped.root}/package.json`;
+      if (specifier.startsWith("cloudflare:") || specifier.startsWith("node:"))
+        return { path: specifier, external: true };
       const path =
         args.kind === "entry-point"
           ? args.path
-          : args.path.startsWith(".") || args.path.startsWith("/")
-            ? normalize(`${dirname(args.importer)}/${args.path}`)
-            : resolveBare(files, args.path);
+          : specifier.startsWith(".") || specifier.startsWith("/")
+            ? normalize(`${dirname(importer)}/${specifier}`)
+            : resolveBare(files, specifier);
       const found =
         path === undefined
           ? undefined

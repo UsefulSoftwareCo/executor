@@ -33,6 +33,8 @@ export const ToolCallStatus = Schema.Literals([
   "expired",
 ]);
 export type ToolCallStatus = typeof ToolCallStatus.Type;
+export const ToolCallKindFilter = Schema.Literals([...ToolKind.literals, "unrecorded"]);
+export type ToolCallKindFilter = typeof ToolCallKindFilter.Type;
 export const ToolCallRange = Schema.Literals(["24h", "7d", "30d"]);
 export type ToolCallRange = typeof ToolCallRange.Type;
 export const toolCallRetentionDays = 30;
@@ -46,6 +48,7 @@ export const ToolCallQuery = Schema.Struct({
   member: Schema.optional(Text),
   app: Schema.optional(AppId),
   tool: Schema.optional(ToolName),
+  kind: Schema.optional(ToolCallKindFilter),
   status: Schema.optional(ToolCallStatus),
   source: Schema.optional(ToolCallSource),
   agent: Schema.optional(Text),
@@ -120,6 +123,9 @@ export type ToolCall = typeof ToolCall.Type;
 export const ToolCallPage = Schema.Struct({
   items: Schema.Array(ToolCall),
   next: Schema.optional(Cursor),
+  /** Set when the read stopped before the end of the range: only calls since then were checked. */
+  searchedTo: Schema.optional(Schema.Date),
+  /** How many calls match; at least this many when totalCapped. */
   total: Schema.Int,
   totalCapped: Schema.Boolean,
   apps: Schema.Array(App),

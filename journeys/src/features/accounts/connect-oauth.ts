@@ -96,6 +96,23 @@ export const feature: Feature = {
       surfaces: ["local-web", "cloud-web", "self-host-web"],
     },
     {
+      id: "choose-saved-client",
+      outcome: "works",
+      observed:
+        "When more than one saved OAuth client could sign a new account in, the form asks which one to use and Connect waits until one is chosen.",
+      proof:
+        "The service's sign-in is for the chosen client, and approving it connects the account.",
+      surfaces: ["local-web", "cloud-web", "self-host-web"],
+    },
+    {
+      id: "old-client-may-not-allow-redirect",
+      outcome: "works",
+      observed:
+        "Reconnecting an account whose OAuth client was saved before Executor's redirect URL changed, when Executor cannot tell whether the client allows the new one, says so, shows the redirect URL to add and offers another client.",
+      proof: "Reconnect keeps the current client until the person chooses another.",
+      surfaces: ["cloud-web"],
+    },
+    {
       id: "desktop-return",
       outcome: "works",
       observed:

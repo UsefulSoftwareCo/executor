@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A run keeps its machines at exactly the minimum, and goes on into the part that always stays."
+}

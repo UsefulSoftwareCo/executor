@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If cursors are not remembered, a listing whose cursor repeats is followed forever."
+}

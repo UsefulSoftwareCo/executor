@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If only the target as written is checked, text matched by its wildcard can turn it into an absolute path, a URL or another # name, so a package can bundle the app's own files."
+}

@@ -24,6 +24,11 @@ export default {
         "calling a router with no operation searches its app, explicit operations (including list) and direct tools run through call with approval and resume and the generic call tool's result, and tools the surface does not show are not found",
       invariant: "mcp-tool-surface-calls-through-call",
     },
+    "router-pages-end": {
+      title:
+        "following next from a router's listing through the router or search reads every tool once and ends, and input a listing cannot use is refused instead of returning the first page again",
+      invariant: "mcp-router-pages-end",
+    },
     "surface-tools-call-without-session": {
       title:
         "a sessionless MCP 2026-07-28 tools/call to a router or direct tool runs it under its own Mcp-Name header, and a header naming another tool is still refused as a mismatch",
@@ -34,15 +39,25 @@ export default {
         "a router operation or direct tool that needs approval completes at once in automatic mode, pauses with an approval link that resumes once answered in browser mode, and in native mode completes on the client's approval and asks the client for input through elicitation",
       invariant: "mcp-tool-surface-approvals-follow-mode",
     },
+    "resume-listing-fits-every-mode": {
+      title:
+        "a client that keeps the resume tool listed in one approval mode can use it in another: response is listed as optional, browser mode ignores one and waits for the browser's answer, and model mode refuses its absence and keeps the request waiting",
+      invariant: "mcp-resume-listing-fits-every-mode",
+    },
     "surface-reads-bounded": {
       title:
-        "initialize, tools/list and tools/call read the backend no more often for a fixed grant in every mode and client than the surface did before it moved onto effect's tool source",
+        "initialize, tools/list and tools/call read the backend no more often for a fixed grant in every mode and client than the surface did before it moved onto effect's tool source, and an all-tools page cut at 2,500 tools opens at most seven apps and makes at most one page read more",
       invariant: "mcp-tool-surface-reads-bounded",
     },
     "surface-reads-in-flight-bounded": {
       title:
-        "a JSON-RPC batch of tools/list requests never has more than eight catalog reads in flight at once, however many lists and apps it holds",
+        "one tools/list reads side by side in every surfaced mode, and a JSON-RPC batch of them never has more than eight catalog reads in flight at once, however many lists and apps it holds",
       invariant: "mcp-tool-surface-reads-in-flight-bounded",
+    },
+    "calls-carry-their-client-session": {
+      title:
+        "every tool call and approval resume reaches the backend carrying one opaque client session for its MCP session, the same across that session's calls and another for another MCP session of the same caller",
+      invariant: "mcp-calls-carry-their-client-session",
     },
     "surface-follows-grant": {
       title:

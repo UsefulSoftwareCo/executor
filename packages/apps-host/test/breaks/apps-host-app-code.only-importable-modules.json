@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the filter every app isolate compiles and holds its whole vendor set, hundreds of modules it never imports, which about doubles the memory of a small app."
+}

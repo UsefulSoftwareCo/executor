@@ -121,7 +121,7 @@ for (const declaration of [open.selfHost, open.cloud])
       expect(person.organization).toBe(hosted.organization?.id);
       yield* answers(
         yield* api.request("GET", "/api/context/identity", { credential: "journey" }),
-        403,
+        200,
       );
       const bookmark = yield* appAddress(api, app.id, token.credential);
       const hands = signInRequest(hosted);

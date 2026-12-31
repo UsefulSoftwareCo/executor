@@ -22,7 +22,9 @@ import {
   type LocalServer,
   type TargetFlags,
 } from "./implementation/hosts.ts";
+import { headerEnvSetting } from "./contracts/header-env.ts";
 import {
+  hostHeaders,
   listProfiles,
   logout,
   ProfileName,
@@ -117,6 +119,7 @@ export const toolCommands = <E, R>(
         ),
       ),
     }).pipe(
+      Command.withGlobalFlags([headerEnvSetting]),
       Command.withDescription(
         "Sign in to a host, with a code approved in any browser. The tool commands, executor mcp and executor apps all use this sign-in. Choose which apps it reaches and how approvals are answered on the approval page; creating, changing and deploying apps needs All apps. Later commands use this host by default",
       ),
@@ -130,6 +133,12 @@ export const toolCommands = <E, R>(
           command: "executor login --host https://executor.example.com",
           description: "Sign in to a self-hosted Executor",
         },
+        {
+          command:
+            "executor login --host https://executor.example.com --header-env CF-Access-Client-Id=CF_ACCESS_CLIENT_ID --header-env CF-Access-Client-Secret=CF_ACCESS_CLIENT_SECRET",
+          description:
+            "Sign in to a self-hosted Executor behind Cloudflare Access; later commands send both headers from those variables",
+        },
       ]),
       Command.withHandler(({ host, profile }) =>
         Effect.gen(function* () {
@@ -141,6 +150,7 @@ export const toolCommands = <E, R>(
             host,
             url: session.resource,
             token: Effect.succeed(Redacted.make(session.accessToken)),
+            headers: yield* hostHeaders(host),
             local: false,
           };
           const known = yield* whoami(target).pipe(
@@ -195,6 +205,7 @@ export const toolCommands = <E, R>(
       ),
     ),
     Command.make("whoami", { host: targetFlags }).pipe(
+      Command.withGlobalFlags([headerEnvSetting]),
       Command.withDescription(
         "Print the host, its organization, what the sign-in reaches and how its approvals are answered, as JSON",
       ),
@@ -235,6 +246,7 @@ export const toolCommands = <E, R>(
         Flag.optional,
       ),
     }).pipe(
+      Command.withGlobalFlags([headerEnvSetting]),
       Command.withDescription(`Find app tools and their exact paths and input types. ${prints}`),
       Command.withExamples([
         { command: 'executor search "github issues"', description: "Find tools by words" },
@@ -259,6 +271,7 @@ export const toolCommands = <E, R>(
         Argument.atLeast(1),
       ),
     }).pipe(
+      Command.withGlobalFlags([headerEnvSetting]),
       Command.withDescription(
         `Print the whole description and TypeScript signature of tools at exact paths. ${prints}`,
       ),
@@ -282,6 +295,7 @@ export const toolCommands = <E, R>(
       ),
       files: filesFlag,
     }).pipe(
+      Command.withGlobalFlags([headerEnvSetting]),
       Command.withDescription(
         `Call app tools directly. Use executor execute when one result feeds another, or to keep only part of a large result. ${pauses}`,
       ),
@@ -329,6 +343,7 @@ export const toolCommands = <E, R>(
       file: fileFlag("file", "Read the program from this file, or from standard input with -"),
       files: filesFlag,
     }).pipe(
+      Command.withGlobalFlags([headerEnvSetting]),
       Command.withDescription(
         `Run a JavaScript program over your apps, where app tools are async functions such as tools.github.issues.list(input); return only what you need. ${pauses}`,
       ),
@@ -374,6 +389,7 @@ export const toolCommands = <E, R>(
       ),
       files: filesFlag,
     }).pipe(
+      Command.withGlobalFlags([headerEnvSetting]),
       Command.withDescription(
         `Continue a paused call or program with the person's answer; never run it again instead. ${pauses}`,
       ),
@@ -435,6 +451,7 @@ export const toolCommands = <E, R>(
         Flag.optional,
       ),
     }).pipe(
+      Command.withGlobalFlags([headerEnvSetting]),
       Command.withDescription(
         `List or read the skills apps ship. Start with --app executor --name executor. ${prints}`,
       ),
@@ -451,6 +468,7 @@ export const toolCommands = <E, R>(
       ),
     ),
     Command.make("mcp", { host: targetFlags }).pipe(
+      Command.withGlobalFlags([headerEnvSetting]),
       Command.withDescription(
         "Serve the resolved host's MCP endpoint over stdio, with this CLI's sign-in, for MCP clients such as `claude mcp add executor -- executor mcp`",
       ),

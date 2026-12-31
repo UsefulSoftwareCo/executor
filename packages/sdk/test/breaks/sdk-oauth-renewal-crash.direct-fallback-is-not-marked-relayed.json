@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a direct renewal is claimed as relayed, a process that dies during it leaves the next one waiting for a relay that never had the request."
+}

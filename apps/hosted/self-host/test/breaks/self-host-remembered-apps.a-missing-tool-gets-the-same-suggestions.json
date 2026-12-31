@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a remembered app's missing tool is reported as a failed call, the caller loses the closest tool names the catalog gives."
+}

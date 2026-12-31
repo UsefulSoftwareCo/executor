@@ -21,6 +21,7 @@ import { ConnectionLinkFailure, ProviderIcon } from "../components/common.tsx";
 import { AccountForm } from "@executor-js/ui/dashboard/account-form";
 import { LinkOAuthFields } from "./oauth-fields.tsx";
 import { useSettled, leaveDocument } from "@executor-js/ui/hooks/settle";
+import { parseUrl } from "@executor-js/utils/url";
 
 export function ConnectAccountPage() {
   const entry = useAtomValue(connectionEntryAtom);
@@ -131,6 +132,7 @@ function ConnectionForm({
       {failure && <div className="-mt-3 mb-4">{failure}</div>}
       <AccountForm
         provider={connection.provider}
+        newFormat={connection.target.format === "new"}
         {...(connection.reconnectAccount ? { account: connection.reconnectAccount } : {})}
         Failure={ConnectionLinkFailure}
         submitLabel="Connect account"
@@ -194,7 +196,7 @@ function ReturnToApp({ grant }: { readonly grant: ConnectionGrant }) {
     })
       .then((response) => (response.ok ? response.json() : undefined))
       .then((body: { readonly url?: string | null } | undefined) => {
-        const url = typeof body?.url === "string" ? URL.parse(body.url) : null;
+        const url = typeof body?.url === "string" ? parseUrl(body.url) : null;
         if (url === null || (url.protocol !== "https:" && url.protocol !== "http:")) return;
         setTarget(url.href);
         leaveDocument((here) => here.assign(url.href));

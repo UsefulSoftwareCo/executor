@@ -9,7 +9,7 @@ const catalog =
 const exploreCatalog =
   "needs hosted support for the catalog stand-in: the harness hands the lab's catalog feed (EXECUTOR_CATALOG_URL) only to a Local instance, so the journeys' Cloud API reads no catalog and its Explore lists no templates; listing, deduplicating, looking up and reading a template's README from a stand-in feed are proven by the explore catalog invariants instead";
 const mcpServerEgress =
-  "product gap: on self-host an MCP server app's tools are listed by the app's own request to the server, and an app on self-host may reach only public addresses: creating an app from the MCP server stand-in's address makes its Tools tab say Tools could not be loaded, with The app threw NetworkRefused (private_address): Executor refused a request to the stand-in: apps on this instance can reach only public addresses, and it is a private, loopback or internal address. The request was not sent. Needs app egress on self-host that honours the same exact allowed origins Executor's own egress does";
+  "product gap: on self-host an MCP server app's tools are listed by the app's own request to the server, and an app on self-host may reach only public addresses: creating an app from the MCP server stand-in's address makes its Tools tab say Tools could not be loaded, with The app threw NetworkRefused (private_address): Executor refused a request to the stand-in: apps on this instance can reach only public addresses, and it is a private, loopback or internal address. The request was not sent. App code on self-host reaches a private origin only when an operator lists it in EXECUTOR_APPS_ALLOW_PRIVATE_ORIGINS, and the harness lists the stand-in only in EXECUTOR_URL_ALLOW_HTTP_ORIGINS, which covers Executor's own requests; needs the harness to list the stand-in's origin in EXECUTOR_APPS_ALLOW_PRIVATE_ORIGINS as well";
 const copyPrompt =
   "map and product disagree: on Cloud and self-host no skill has a Copy prompt; the only Copy prompt is on the No skills yet panel of an app with no skills, where it copies a prompt to add skills to the app (and is disabled for someone who cannot edit it), not one that points an agent at a skill (evidence: the No skills yet panel in packages/ui/src/implementation/dashboard/app-skills.tsx, the only Copy prompt in the Skills tab)";
 const notDeployed =
@@ -65,6 +65,9 @@ const backgroundRegistration =
 const callReference =
   "product defect: the server waits only 500 ms for the tool call log write (awaitedWriteTimeout in apps/hosted/server/src/implementation/tool-call-log.ts); if the write takes longer it answers without the call reference, and nothing sends the reference later, so the tool runner shows no Call reference for that call (1 of 10 runs on Cloud, with The tool call log write outlasted its caller's wait in Cloud's log); a reference from the tool runner can only be proven with the reference present";
 
+const manyCalls =
+  "needs a log of hundreds of thousands of tool calls: a list says how far back it searched only when reading the whole range takes over a second and a half (toolCallWalk in apps/hosted/server/src/contracts/tool-call-log.ts), and a journey records calls one at a time; the hosted-tool-call-walk invariants prove that following the steps loses nothing and that an unfinished page says so";
+
 const both = (seam: string, behaviors: ReadonlyArray<BehaviorId>): ReadonlyArray<Blocked> =>
   behaviors.flatMap((behavior) => [
     { behavior, surface: "cloud-web" as const, seam },
@@ -94,6 +97,7 @@ export const hostedAppsBlocked: ReadonlyArray<Blocked> = [
   ...both(appsPageProvisioning, ["apps.rename-app/rename", "apps.delete-app/delete"]),
   ...both(hostedToolError, ["tools.run-tool/tool-fails"]),
   ...both(callReference, ["activity.tool-calls/find-by-reference"]),
+  ...both(manyCalls, ["activity.tool-calls/keep-looking"]),
   ...both(failedBuild, ["apps.deploy/failed-build-keeps-version"]),
   ...both(catalog, [
     "apps.add-from-catalog/search-catalog",

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Marking an expiry at the moment it is cleared makes the list whose evaluation cleared it look outdated, so it is refused."
+}

@@ -1,13 +1,25 @@
-import { Effect, Schema } from "effect";
-import type { SqlClient } from "effect/sql";
+import { type Duration, Effect, Schema } from "effect";
+import type { SqlClient, Statement } from "effect/sql";
 import type { OrganizationId } from "../contracts/organization.ts";
 import {
   OrganizationRemovalRecord,
   OrganizationRemovalUnavailable,
   OrganizationRemovals,
 } from "../contracts/organization-removal.ts";
+import {
+  clearOrganizationHistory,
+  deleteOrganizationRecord,
+  longestHistoryTurn,
+} from "./organization-history.ts";
 
 const unavailable = () => new OrganizationRemovalUnavailable();
+
+export const organizationPresent = (
+  sql: SqlClient.SqlClient,
+  organization: OrganizationId | Statement.Fragment,
+) =>
+  sql`not exists (select 1 from hosted_organization_removal removal
+    where removal.organization_id = ${organization})`;
 const Row = Schema.Struct({
   organization_id: OrganizationRemovalRecord.fields.organization,
   instance_id: OrganizationRemovalRecord.fields.instance,
@@ -31,6 +43,7 @@ const decode = (rows: unknown) =>
 
 export const makeOrganizationRemovals = (
   database: Effect.Effect<SqlClient.SqlClient, OrganizationRemovalUnavailable>,
+  historyTurn: Duration.Input = longestHistoryTurn,
 ) => {
   const read = (organization: OrganizationId) =>
     database.pipe(
@@ -75,6 +88,18 @@ export const makeOrganizationRemovals = (
           Effect.flatMap((record) =>
             record === null ? Effect.fail(unavailable()) : Effect.succeed(record),
           ),
+        ),
+      clearHistory: (organization, position) =>
+        database.pipe(
+          Effect.flatMap((sql) =>
+            clearOrganizationHistory(sql, organization, historyTurn, position),
+          ),
+          Effect.mapError(unavailable),
+        ),
+      deleteRecord: (organization) =>
+        database.pipe(
+          Effect.flatMap((sql) => deleteOrganizationRecord(sql, organization)),
+          Effect.mapError(unavailable),
         ),
       recordLogo: (organization, logo) =>
         database.pipe(

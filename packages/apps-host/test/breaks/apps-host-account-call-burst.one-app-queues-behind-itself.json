@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If every account call an app makes went straight to the host, one app asking for several hundred tokens at once would take the database connections all apps share, and everyone's tool calls would slow down or fail."
+}

@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 import { Clock, Console, Duration, Effect, FileSystem, Option, Path, Schema, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
-import { compareReleaseVersions } from "@executor-js/utils/release-version";
 import type { ProductManifest } from "../contracts/products.ts";
 import {
   docsSurface,
@@ -10,16 +9,22 @@ import {
   type Surface,
   type Unmeasured,
 } from "../contracts/release.ts";
+import { channelOf, releaseChannels, type Channel } from "../contracts/release-channels.ts";
 import {
   channelMayMove,
   channelMove,
+  channelsMoved,
   publishSteps,
   type PublishStep,
 } from "../contracts/release-rules.ts";
-import { releaseChannel } from "./recipes/desktop.ts";
+import { npmPublish } from "./npm-publish.ts";
+import { lostHold } from "./publication-hold.ts";
+import { findPublishedRelease, PublishedRelease } from "./published-releases.ts";
 import {
   feedFiles,
+  feedNamesOf,
   formulaPath,
+  formulaVersion,
   homebrewFormula,
   publishedFiles,
   sha256Sums,
@@ -51,6 +56,7 @@ export interface PublishRequest {
   readonly releaseNotes: string;
   readonly feedNotes: FeedNotes | undefined;
   readonly claim: Effect.Effect<void, PublishFailed>;
+  readonly held: Effect.Effect<boolean, PublishFailed>;
 }
 
 interface Shell {
@@ -71,7 +77,9 @@ export const publisher = (request: PublishRequest) =>
     const processes = yield* ChildProcessSpawner.ChildProcessSpawner;
     const { destination, manifest } = request;
     const version = manifest.version;
-    const channel = releaseChannel(version);
+    const channel = channelOf(version);
+    const names = releaseChannels[channel];
+    const exportBranch = destination.exportBranches[channel];
     const tag = destination.releaseTag(version);
     const phases: Array<Phase> = [];
     const surfaces: Array<Surface> = [];
@@ -165,6 +173,26 @@ export const publisher = (request: PublishRequest) =>
         )
         .pipe(Effect.ignore);
 
+    const alsoNamed: Array<string> = [];
+    const ensureHeld = (name: PublishStep) =>
+      Effect.gen(function* () {
+        const lost = yield* lostHold({
+          version,
+          step: name,
+          held: request.held,
+          reached: [
+            ...surfaces.map((reached) => `${reached.name} (${reached.evidence})`),
+            ...alsoNamed,
+          ],
+        });
+        if (lost !== undefined) return yield* new PublishFailed({ step: name, reason: lost });
+      });
+
+    let claimed = false;
+    const claim = Effect.suspend(() =>
+      claimed && channel === "latest" ? ensureHeld("image") : request.claim,
+    ).pipe(Effect.tap(() => Effect.sync(() => (claimed = true))));
+
     let position = 0;
     const step = (name: PublishStep, body: Effect.Effect<string, PublishFailed>) =>
       Effect.gen(function* () {
@@ -178,9 +206,11 @@ export const publisher = (request: PublishRequest) =>
         const startedAt = yield* now;
         const start = yield* Clock.currentTimeMillis;
         yield* Console.log(`publish ${name}`);
-        const detail = yield* body.pipe(
+        const detail = yield* ensureHeld(name).pipe(
+          Effect.andThen(body),
           Effect.tapError((error) => writeReport({ failedAt: name, reason: error.reason })),
         );
+        if (name === "export" || name === "image") alsoNamed.push(`${name}: ${detail}`);
         const seconds = Math.round(((yield* Clock.currentTimeMillis) - start) / 100) / 10;
         phases.push({ name: `publish ${name}`, startedAt, seconds, detail });
         yield* Console.log(`done    ${name} in ${seconds}s: ${detail}`);
@@ -193,25 +223,14 @@ export const publisher = (request: PublishRequest) =>
 
     const newer = (current: string | undefined) => !channelMayMove(channelMove(current, version));
 
-    const ReleaseView = Schema.Struct({
-      id: Schema.Number,
-      draft: Schema.Boolean,
-      tag_name: Schema.String,
-      assets: Schema.Array(
-        Schema.Struct({
-          id: Schema.Number,
-          name: Schema.String,
-          size: Schema.Number,
-          state: Schema.String,
-        }),
-      ),
-    });
-    const findRelease = (repository: string, wanted: string) =>
-      Effect.gen(function* () {
-        const listed = yield* api("draft", [`repos/${repository}/releases?per_page=100`]);
-        const releases = Schema.decodeUnknownSync(Schema.Array(ReleaseView))(listed);
-        return Option.fromNullishOr(releases.find((release) => release.tag_name === wanted));
+    const unreadable = (step: string, name: string) =>
+      new PublishFailed({
+        step,
+        reason: `${name} exists but names no version, so it cannot be told whether ${version} would move it back`,
       });
+
+    const findRelease = (step: string, repository: string, wanted: string) =>
+      findPublishedRelease((args) => api(step, args), repository, wanted);
 
     const sums = sha256Sums(manifest);
     if (sums.value === undefined)
@@ -222,7 +241,7 @@ export const publisher = (request: PublishRequest) =>
     );
 
     const feedCurrent = Effect.gen(function* () {
-      const release = yield* findRelease(destination.feedRepository, destination.feedTag);
+      const release = yield* findRelease("feed", destination.feedRepository, destination.feedTag);
       const versions: Record<string, string> = {};
       if (Option.isNone(release)) return { release, versions };
       for (const asset of release.value.assets.filter((entry) => entry.name.endsWith(".yml"))) {
@@ -235,6 +254,7 @@ export const publisher = (request: PublishRequest) =>
         const found =
           /"version":\s*"([^"]+)"/u.exec(text)?.[1] ?? /^version:\s*(\S+)/mu.exec(text)?.[1];
         if (found !== undefined) versions[asset.name] = found;
+        else if (channel === "latest") return yield* unreadable("feed", asset.name);
       }
       return { release, versions };
     });
@@ -264,12 +284,18 @@ export const publisher = (request: PublishRequest) =>
           tapDirectory,
         ]);
         yield* must("homebrew", "git", ["-C", tapDirectory, "remote", "add", "origin", tapUrl]);
-        return undefined;
       }
-      const file = path.join(tapDirectory, formulaPath(version));
-      if (!(yield* fs.exists(file).pipe(Effect.orElseSucceed(() => false)))) return undefined;
-      const text = yield* fs.readFileString(file).pipe(Effect.orElseSucceed(() => ""));
-      return /^\s*version "([^"]+)"/mu.exec(text)?.[1];
+      const named = (wanted: Channel) =>
+        Effect.gen(function* () {
+          const text = yield* fs
+            .readFileString(path.join(tapDirectory, formulaPath(version, wanted)))
+            .pipe(Effect.orElseSucceed(() => undefined));
+          const found = text === undefined ? undefined : formulaVersion(text);
+          if (text !== undefined && found === undefined && channel === "latest")
+            return yield* unreadable("homebrew", formulaPath(version, wanted));
+          return found;
+        });
+      return { beta: yield* named("beta"), latest: yield* named("latest") };
     });
 
     const imageVersionOf = (reference: string) =>
@@ -282,38 +308,122 @@ export const publisher = (request: PublishRequest) =>
           "--format",
           "{{json .Image}}",
         ]);
-        if (inspected.code !== 0) return undefined;
-        const match = /EXECUTOR_BUILD_VERSION=([^"\\]+)/u.exec(inspected.stdout);
-        return match?.[1];
+        if (inspected.code !== 0) {
+          if (channel === "latest" && !/not found|manifest unknown/iu.test(inspected.stderr))
+            return yield* new PublishFailed({
+              step: "image",
+              reason: `${reference} could not be read: ${inspected.stderr.trim().slice(-300)}`,
+            });
+          return undefined;
+        }
+        const found = /EXECUTOR_BUILD_VERSION=([^"\\]+)/u.exec(inspected.stdout)?.[1];
+        if (found === undefined && channel === "latest")
+          return yield* unreadable("image", reference);
+        return found;
       });
+
+    const npmTags = shell("npm", [
+      "view",
+      "executor",
+      "dist-tags",
+      "--json",
+      "--registry",
+      destination.npmRegistry,
+    ]).pipe(
+      Effect.filterOrFail(
+        (tags) => channel === "beta" || tags.code === 0,
+        (tags) =>
+          new PublishFailed({
+            step: "npm",
+            reason: `npm's tags could not be read: ${tags.stderr.trim().slice(-300)}`,
+          }),
+      ),
+      Effect.map(
+        (tags) => (name: string) =>
+          tags.code === 0
+            ? new RegExp(`"${name}":\\s*"([^"]+)"`, "u").exec(tags.stdout)?.[1]
+            : undefined,
+      ),
+    );
+
+    let moved: ReadonlyArray<Channel> = [channel];
+    let stableOnNpm: string | undefined;
+
+    const moveNpmBeta = Effect.gen(function* () {
+      const beta = releaseChannels.beta.npm;
+      const current = (yield* npmTags)(beta);
+      if (current === version) return;
+      if (newer(current))
+        return yield* new PublishFailed({
+          step: "npm",
+          reason: `npm's ${beta} names ${current}, newer than ${version}`,
+        });
+      const added = yield* shell("npm", [
+        "dist-tag",
+        "add",
+        `executor@${version}`,
+        beta,
+        "--registry",
+        destination.npmRegistry,
+      ]);
+      for (let attempt = 0; added.code === 0 && attempt < 60; attempt += 1) {
+        if ((yield* npmTags)(beta) === version) return;
+        yield* Effect.sleep(Duration.seconds(5));
+      }
+      return yield* new PublishFailed({
+        step: "npm",
+        reason: `executor@${version} is published, but npm's ${beta} still names ${current ?? "nothing"}. Run npm dist-tag add executor@${version} ${beta}, then re-run this job: ${added.stderr.trim().slice(-300)}`,
+      });
+    });
 
     yield* step(
       "preflight",
       Effect.gen(function* () {
         const seen: Array<string> = [];
         const feed = yield* feedCurrent;
+        const ownFeed = feedNamesOf(channel);
         for (const [name, current] of Object.entries(feed.versions)) {
-          if (newer(current))
+          if (ownFeed.has(name) && newer(current))
             return yield* new PublishFailed({
               step: "preflight",
               reason: `the desktop feed's ${name} names ${current}, newer than ${version}; nothing was changed`,
             });
           seen.push(`${name}=${current}`);
         }
-        const formula = yield* readTap;
+        const formulas = yield* readTap;
+        const formula = formulas[channel];
         if (newer(formula))
           return yield* new PublishFailed({
             step: "preflight",
             reason: `the Homebrew formula names ${formula}, newer than ${version}; nothing was changed`,
           });
         seen.push(`formula=${formula ?? "none"}`);
-        const image = yield* imageVersionOf(`${destination.image}:${channel}`);
+        const image = yield* imageVersionOf(`${destination.image}:${names.image}`);
         if (newer(image))
           return yield* new PublishFailed({
             step: "preflight",
-            reason: `${destination.image}:${channel} is ${image}, newer than ${version}; nothing was changed`,
+            reason: `${destination.image}:${names.image} is ${image}, newer than ${version}; nothing was changed`,
           });
         seen.push(`image=${image ?? "none"}`);
+        if (channel === "latest") {
+          const npm = (yield* npmTags)(names.npm);
+          if (newer(npm))
+            return yield* new PublishFailed({
+              step: "preflight",
+              reason: `npm's ${names.npm} names ${npm}, newer than ${version}; nothing was changed`,
+            });
+          seen.push(`npm=${npm ?? "none"}`);
+          const betas = [
+            ...[...feedNamesOf("beta")].map((name) => feed.versions[name]),
+            formulas.beta,
+            yield* imageVersionOf(`${destination.image}:${releaseChannels.beta.image}`),
+            (yield* npmTags)(releaseChannels.beta.npm),
+          ];
+          moved = channelsMoved(version, betas);
+          seen.push(
+            `beta ${moved.includes("beta") ? "moves along" : "stays"} from ${[...new Set(betas)].map((beta) => beta ?? "none").join("/")}`,
+          );
+        }
         return `every channel is at or behind ${version} (${seen.join(", ")})`;
       }),
     );
@@ -381,12 +491,12 @@ export const publisher = (request: PublishRequest) =>
           exported = tagged;
           return `${tag} already names the export ${tagged.slice(0, 12)} (${built.files} files)`;
         }
-        const tip = yield* refOf(destination.exportRepository, `heads/${destination.exportBranch}`);
+        const tip = yield* refOf(destination.exportRepository, `heads/${exportBranch}`);
         if (tip !== undefined) {
           const head = yield* commitOf(destination.exportRepository, tip);
           if (head.tree.sha === built.tree && head.message.trim() === exportMessage) {
             exported = tip;
-            return `${destination.exportRepository}@${destination.exportBranch} is already this export, ${tip.slice(0, 12)}`;
+            return `${destination.exportRepository}@${exportBranch} is already this export, ${tip.slice(0, 12)}`;
           }
           const tipPackage = yield* shell("gh", [
             "api",
@@ -401,7 +511,7 @@ export const publisher = (request: PublishRequest) =>
           if (newer(tipVersion))
             return yield* new PublishFailed({
               step: "export",
-              reason: `${destination.exportBranch} already holds ${tipVersion}, newer than ${version}; nothing was changed`,
+              reason: `${exportBranch} already holds ${tipVersion}, newer than ${version}; nothing was changed`,
             });
           yield* must("export", "git", [
             ...exportAuth,
@@ -412,7 +522,7 @@ export const publisher = (request: PublishRequest) =>
             "--depth=1",
             "--no-tags",
             exportUrl,
-            `refs/heads/${destination.exportBranch}`,
+            `refs/heads/${exportBranch}`,
           ]);
           const fetched = (yield* must("export", "git", [
             "-C",
@@ -423,7 +533,7 @@ export const publisher = (request: PublishRequest) =>
           if (fetched !== tip)
             return yield* new PublishFailed({
               step: "export",
-              reason: `${destination.exportBranch} moved during the export; run the job again`,
+              reason: `${exportBranch} moved during the export; run the job again`,
             });
         }
         const author = (yield* must("export", "git", [
@@ -458,7 +568,7 @@ export const publisher = (request: PublishRequest) =>
           ],
           { env: identity },
         )).trim();
-        yield* request.claim;
+        yield* claim;
         yield* must("export", "git", [
           ...exportAuth,
           "-C",
@@ -466,21 +576,21 @@ export const publisher = (request: PublishRequest) =>
           "push",
           "--quiet",
           exportUrl,
-          `${created}:refs/heads/${destination.exportBranch}`,
+          `${created}:refs/heads/${exportBranch}`,
         ]);
         exported = created;
-        return `${destination.exportRepository}@${destination.exportBranch} = ${created.slice(0, 12)}: ${built.files} files, ${built.excluded} kept private, stamped ${version}`;
+        return `${destination.exportRepository}@${exportBranch} = ${created.slice(0, 12)}: ${built.files} files, ${built.excluded} kept private, stamped ${version}`;
       }),
     );
 
     yield* step(
       "draft",
       Effect.gen(function* () {
-        yield* request.claim;
-        const existing = yield* findRelease(destination.releaseRepository, tag);
+        yield* claim;
+        const existing = yield* findRelease("draft", destination.releaseRepository, tag);
         const release = Option.isSome(existing)
           ? existing.value
-          : Schema.decodeUnknownSync(ReleaseView)(
+          : Schema.decodeUnknownSync(PublishedRelease)(
               yield* api("draft", [
                 "-X",
                 "POST",
@@ -494,7 +604,7 @@ export const publisher = (request: PublishRequest) =>
                 "-F",
                 "draft=true",
                 "-F",
-                "prerelease=true",
+                `prerelease=${names.prerelease}`,
                 "-f",
                 "make_latest=false",
                 "-f",
@@ -595,7 +705,7 @@ export const publisher = (request: PublishRequest) =>
     yield* step(
       "release",
       Effect.gen(function* () {
-        const existing = yield* findRelease(destination.releaseRepository, tag);
+        const existing = yield* findRelease("draft", destination.releaseRepository, tag);
         if (Option.isNone(existing))
           return yield* new PublishFailed({ step: "release", reason: `the draft ${tag} vanished` });
         const missing = [...assetFiles.map((file) => file.path), "SHA256SUMS"].filter(
@@ -609,6 +719,26 @@ export const publisher = (request: PublishRequest) =>
             step: "release",
             reason: `the draft lacks ${missing.join(", ")}; it stays a draft`,
           });
+        const githubLatest = shell("gh", [
+          "api",
+          `repos/${destination.releaseRepository}/releases/latest`,
+          "--jq",
+          ".tag_name",
+        ]).pipe(
+          Effect.flatMap((found) =>
+            found.code === 0
+              ? Effect.succeed(found.stdout.trim())
+              : /HTTP 404|Not Found/u.test(found.stderr)
+                ? Effect.succeed(undefined)
+                : Effect.fail(
+                    new PublishFailed({
+                      step: "release",
+                      reason: `GitHub's Latest release could not be read: ${found.stderr.trim().slice(-300)}`,
+                    }),
+                  ),
+          ),
+        );
+        const latestBefore = channel === "latest" ? yield* githubLatest : undefined;
         if (existing.value.draft)
           yield* api("release", [
             "-X",
@@ -617,10 +747,16 @@ export const publisher = (request: PublishRequest) =>
             "-F",
             "draft=false",
             "-F",
-            "prerelease=true",
+            `prerelease=${names.prerelease}`,
             "-f",
             "make_latest=false",
           ]);
+        const latestAfter = channel === "latest" ? yield* githubLatest : undefined;
+        if (latestAfter === tag)
+          return yield* new PublishFailed({
+            step: "release",
+            reason: `GitHub's Latest release is now ${tag}; Executor 1 reads it for its updates. Mark the newest Executor 1 release as latest again${latestBefore === undefined || latestBefore === tag ? "" : ` (gh release edit ${latestBefore} --latest --repo ${destination.releaseRepository})`}, then re-run this job`,
+          });
         const served = yield* must("release", "gh", [
           "release",
           "download",
@@ -678,31 +814,26 @@ export const publisher = (request: PublishRequest) =>
               reason: `${registry} already holds executor@${version} with another archive; this release needs another version`,
             });
         } else {
-          const tags = yield* shell("npm", [
-            "view",
-            "executor",
-            "dist-tags",
-            "--json",
-            "--registry",
-            registry,
-          ]);
-          const current =
-            tags.code === 0 ? /"beta":\s*"([^"]+)"/u.exec(tags.stdout)?.[1] : undefined;
-          if (channel === "beta" && newer(current))
+          const current = (yield* npmTags)(names.npm);
+          if (newer(current))
             return yield* new PublishFailed({
               step: "npm",
-              reason: `npm's beta names ${current}, newer than ${version}`,
+              reason: `npm's ${names.npm} names ${current}, newer than ${version}`,
             });
-          yield* must("npm", "npm", [
-            "publish",
-            tarball,
-            "--tag",
-            channel,
-            "--registry",
+          yield* npmPublish({
+            name: "executor",
+            version,
+            tag: names.npm,
+            integrity,
             registry,
-            "--ignore-scripts",
-            ...(destination.npmPublishes ? ["--access", "public"] : []),
-          ]);
+            target: tarball,
+            args: ["--ignore-scripts", ...(destination.npmPublishes ? ["--access", "public"] : [])],
+            env: {},
+            storedToken: "NODE_AUTH_TOKEN",
+          }).pipe(
+            Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, processes),
+            Effect.mapError((error) => new PublishFailed({ step: "npm", reason: error.reason })),
+          );
         }
         for (let attempt = 0; attempt < 60; attempt += 1) {
           const tags = yield* shell("npm", [
@@ -714,18 +845,24 @@ export const publisher = (request: PublishRequest) =>
             registry,
           ]);
           if (
-            new RegExp(`"${channel}":\\s*"${version.replaceAll(".", "\\.")}"`, "u").test(
+            new RegExp(`"${names.npm}":\\s*"${version.replaceAll(".", "\\.")}"`, "u").test(
               tags.stdout,
             )
           ) {
-            yield* surface("npm launcher", `${registry} executor@${channel} = ${version}`);
+            yield* surface("npm launcher", `${registry} executor@${names.npm} = ${version}`);
+            stableOnNpm = /"latest":\s*"(2\.[^"]+)"/u.exec(tags.stdout)?.[1];
+            if (channel === "latest" && moved.includes("beta")) {
+              yield* ensureHeld("npm");
+              yield* moveNpmBeta;
+              alsoNamed.push(`npm ${releaseChannels.beta.npm}`);
+            }
             return `executor@${version} on ${registry} with integrity ${integrity.slice(0, 20)}…`;
           }
           yield* Effect.sleep(Duration.seconds(5));
         }
         return yield* new PublishFailed({
           step: "npm",
-          reason: `executor@${channel} did not name ${version} within 5 minutes`,
+          reason: `executor@${names.npm} did not name ${version} within 5 minutes`,
         });
       }),
     );
@@ -734,35 +871,42 @@ export const publisher = (request: PublishRequest) =>
       "homebrew",
       Effect.gen(function* () {
         const current = yield* readTap;
-        if (newer(current))
-          return yield* new PublishFailed({
-            step: "homebrew",
-            reason: `the formula names ${current}, newer than ${version}`,
-          });
-        const formula = homebrewFormula(version, sumsText);
-        if (formula.value === undefined)
-          return yield* new PublishFailed({
-            step: "homebrew",
-            reason: formula.problems.join("; "),
-          });
-        const file = path.join(tapDirectory, formulaPath(version));
-        const before = yield* fs.readFileString(file).pipe(Effect.orElseSucceed(() => ""));
-        if (before === formula.value) {
+        for (const wanted of moved)
+          if (newer(current[wanted]))
+            return yield* new PublishFailed({
+              step: "homebrew",
+              reason: `the formula ${releaseChannels[wanted].formula} names ${current[wanted]}, newer than ${version}`,
+            });
+        const written: Array<Channel> = [];
+        for (const wanted of moved) {
+          const formula = homebrewFormula(version, sumsText, wanted);
+          if (formula.value === undefined)
+            return yield* new PublishFailed({
+              step: "homebrew",
+              reason: formula.problems.join("; "),
+            });
+          const file = path.join(tapDirectory, formulaPath(version, wanted));
+          const before = yield* fs.readFileString(file).pipe(Effect.orElseSucceed(() => ""));
+          if (before === formula.value) continue;
+          yield* fs.makeDirectory(path.dirname(file), { recursive: true }).pipe(Effect.orDie);
+          yield* fs.writeFileString(file, formula.value).pipe(Effect.orDie);
+          written.push(wanted);
+        }
+        if (written.length === 0) {
           yield* surface(
             "Homebrew formula",
             `${destination.tapRepository}@${destination.tapBranch} already names ${version}`,
           );
           return "the formula already names this release";
         }
-        yield* fs.makeDirectory(path.dirname(file), { recursive: true }).pipe(Effect.orDie);
-        yield* fs.writeFileString(file, formula.value).pipe(Effect.orDie);
+        const files = written.map((wanted) => formulaPath(version, wanted));
         const identity = [
           "-c",
           "user.name=executor-release",
           "-c",
           "user.email=release@executor.sh",
         ];
-        yield* must("homebrew", "git", ["-C", tapDirectory, "add", formulaPath(version)]);
+        yield* must("homebrew", "git", ["-C", tapDirectory, "add", ...files]);
         yield* must("homebrew", "git", [
           "-C",
           tapDirectory,
@@ -770,7 +914,7 @@ export const publisher = (request: PublishRequest) =>
           "commit",
           "--quiet",
           "-m",
-          `executor-beta ${version}`,
+          `${written.map((wanted) => releaseChannels[wanted].formula).join(" and ")} ${version}`,
         ]);
         yield* must("homebrew", "git", [
           "-C",
@@ -782,40 +926,44 @@ export const publisher = (request: PublishRequest) =>
         ]);
         yield* surface(
           "Homebrew formula",
-          `${destination.tapRepository}@${destination.tapBranch} ${formulaPath(version)} = ${version}`,
+          `${destination.tapRepository}@${destination.tapBranch} ${files.join(" and ")} = ${version}`,
         );
-        return `${formulaPath(version)} names ${version}`;
+        return `${files.join(" and ")} ${files.length === 1 ? "names" : "name"} ${version}`;
       }),
     );
 
     yield* step(
       "image-channel",
       Effect.gen(function* () {
-        const current = yield* imageVersionOf(`${destination.image}:${channel}`);
-        if (newer(current))
-          return yield* new PublishFailed({
-            step: "image-channel",
-            reason: `${destination.image}:${channel} is ${current}`,
-          });
-        yield* must("image-channel", "docker", [
-          "buildx",
-          "imagetools",
-          "create",
-          "--tag",
-          `${destination.image}:${channel}`,
-          `${destination.image}:${version}`,
-        ]);
-        const reported = yield* imageVersionOf(`${destination.image}:${channel}`);
-        if (reported !== version)
-          return yield* new PublishFailed({
-            step: "image-channel",
-            reason: `:${channel} reports ${reported}`,
-          });
+        const tags = moved.map((wanted) => releaseChannels[wanted].image);
+        for (const tag of tags) {
+          const current = yield* imageVersionOf(`${destination.image}:${tag}`);
+          if (newer(current))
+            return yield* new PublishFailed({
+              step: "image-channel",
+              reason: `${destination.image}:${tag} is ${current}`,
+            });
+          yield* must("image-channel", "docker", [
+            "buildx",
+            "imagetools",
+            "create",
+            "--tag",
+            `${destination.image}:${tag}`,
+            `${destination.image}:${version}`,
+          ]);
+          const reported = yield* imageVersionOf(`${destination.image}:${tag}`);
+          if (reported !== version)
+            return yield* new PublishFailed({
+              step: "image-channel",
+              reason: `:${tag} reports ${reported}`,
+            });
+        }
+        const listed = tags.map((tag) => `:${tag}`).join(" and ");
         yield* surface(
           "self-host image tags",
-          `${destination.image}:${version} and :${channel} report ${version}`,
+          `${destination.image}:${version} and ${listed} report ${version}`,
         );
-        return `${destination.image}:${channel} names ${version}`;
+        return `${destination.image}${listed} ${tags.length === 1 ? "names" : "name"} ${version}`;
       }),
     );
 
@@ -823,8 +971,9 @@ export const publisher = (request: PublishRequest) =>
       "feed",
       Effect.gen(function* () {
         const current = yield* feedCurrent;
+        const movedFeed = new Set(moved.flatMap((wanted) => [...feedNamesOf(wanted)]));
         for (const [name, published] of Object.entries(current.versions))
-          if (newer(published))
+          if (movedFeed.has(name) && newer(published))
             return yield* new PublishFailed({
               step: "feed",
               reason: `${name} names ${published}, newer than ${version}`,
@@ -833,8 +982,7 @@ export const publisher = (request: PublishRequest) =>
           manifest,
           releaseDate: yield* now,
           notes: request.feedNotes,
-          publishedVersions: current.versions,
-          newer: (published, candidate) => compareReleaseVersions(published, candidate) > 0,
+          channels: moved,
         });
         if (files.value === undefined)
           return yield* new PublishFailed({ step: "feed", reason: files.problems.join("; ") });
@@ -896,6 +1044,11 @@ export const publisher = (request: PublishRequest) =>
         if (docs.kind === "none") {
           unmeasured.push({ surface: docsSurface, why: docs.why });
           return `not measured: ${docs.why}`;
+        }
+        if (channel === "beta" && stableOnNpm !== undefined) {
+          const why = `The docs name the stable release, ${stableOnNpm}, not a beta.`;
+          unmeasured.push({ surface: docsSurface, why });
+          return `not measured: ${why}`;
         }
         for (let attempt = 1; attempt <= 90; attempt += 1) {
           const page = yield* shell("curl", [

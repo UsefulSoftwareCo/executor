@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A stored copy handed over without checking access again gives the skills to a reader who lost access while it was being read."
+}

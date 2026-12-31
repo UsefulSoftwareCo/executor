@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If every request reads for itself in turn, hundreds arriving together outlast the 30 seconds each may wait, and those clients are left without a tool list."
+}

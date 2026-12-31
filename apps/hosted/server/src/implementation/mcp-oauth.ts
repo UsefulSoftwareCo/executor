@@ -23,6 +23,7 @@ import {
   type OAuthResourceSeedContext,
 } from "@executor-js/mcp-auth/oauth";
 import { AuthenticationUnavailable } from "../contracts/auth.ts";
+import { requireSessionOrganization } from "./session-organization.ts";
 import {
   McpAccess,
   McpApprovalForbidden,
@@ -62,6 +63,7 @@ const membership = (
         Effect.mapError(
           () =>
             new APIError("FORBIDDEN", {
+              code: "MCP_ORGANIZATION_ACCESS_DENIED",
               message: "You no longer have access to this organization.",
             }),
         ),
@@ -120,6 +122,7 @@ const hostedGrantOAuth = ({
             }),
           );
         yield* membership(ctx.context, userId, organization);
+        yield* requireSessionOrganization(ctx, organization);
         return organization;
       }),
     checkResource: (ctx, userId, resource) =>

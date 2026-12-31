@@ -1,0 +1,10 @@
+diff --git a/packages/sdk/src/implementation/schedule-to-run.ts b/packages/sdk/src/implementation/schedule-to-run.ts
+--- a/packages/sdk/src/implementation/schedule-to-run.ts
++++ b/packages/sdk/src/implementation/schedule-to-run.ts
+@@ -5,5 +5,5 @@
+   { name, actor }: { readonly name: string; readonly actor: string },
+ ): ScheduleSettings | undefined => {
+   const named = settings.filter((item) => item.name === name);
+-  return named.find((item) => item.actor === actor) ?? named.find((item) => item.actor === null);
++  return named.find((item) => item.actor === actor);
+ };

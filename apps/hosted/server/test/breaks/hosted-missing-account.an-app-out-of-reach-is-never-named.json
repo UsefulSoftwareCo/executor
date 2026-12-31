@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If search considers apps that are private to someone else, a person asking about one learns that it exists."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The last call on a closed session must end it at the server."
+}

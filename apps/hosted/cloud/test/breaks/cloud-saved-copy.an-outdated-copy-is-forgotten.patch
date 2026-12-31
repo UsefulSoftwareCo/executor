@@ -1,0 +1,11 @@
+diff --git a/apps/hosted/cloud/src/implementation/workspace-cache.ts b/apps/hosted/cloud/src/implementation/workspace-cache.ts
+--- a/apps/hosted/cloud/src/implementation/workspace-cache.ts
++++ b/apps/hosted/cloud/src/implementation/workspace-cache.ts
+@@ -189,7 +189,6 @@ export const cachedWorkspaces = (
+       const current = yield* stored(code, bytes);
+       const entry = Option.getOrUndefined(Option.flatMap(current, ({ entry }) => entry));
+       if (entry === undefined || entry.commit === null) return undefined;
+-      yield* background(revalidate(code, entry.commit));
+       const [first, ...rest] = entry.files.filter(({ path }) => !isServedAsIsPath(true, path));
+       return first === undefined
+         ? undefined

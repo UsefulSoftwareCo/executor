@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If every request that waits for the new-format apps also started the app list, tool calls, page reads and refused batches would read apps and access they do not use."
+}

@@ -1,0 +1,13 @@
+diff --git a/packages/app-cache/src/sqlite.ts b/packages/app-cache/src/sqlite.ts
+index 4575b81934..a894abed24 100644
+--- a/packages/app-cache/src/sqlite.ts
++++ b/packages/app-cache/src/sqlite.ts
+@@ -121,7 +121,7 @@
+             const askedFresh = Math.min(entry.freshUntil, askedStale);
+             const extra = askedStale - now >= shortestRetentionWithHeadroomMs ? headroom : 0;
+             const row = read(key);
+-            const covers = (kept: number, asked: number) => kept >= asked && kept <= asked + extra;
++            const covers = (kept: number, asked: number) => kept >= asked;
+             if (
+               extra > 0 &&
+               row !== undefined &&

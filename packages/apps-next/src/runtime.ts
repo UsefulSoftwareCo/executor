@@ -25,7 +25,8 @@
  * stand-in services that record what the app registers (scheduled jobs,
  * workflows) and refuse any I/O.
  */
-import { forget } from "./internal/secrets.ts";
+import { installRedirectGuard } from "./internal/redirect-guard.ts";
+import { forget, heldSecrets } from "./internal/secrets.ts";
 import { RpcTarget, WorkerEntrypoint } from "cloudflare:workers";
 import {
   Cause,
@@ -45,8 +46,10 @@ import {
 } from "effect";
 import * as Digest from "effect/crypto/Digest";
 import * as CatalogStore from "./internal/catalog-store.ts";
+import { answeredWithResponse } from "./internal/route-answer.ts";
 import * as Defects from "./internal/defects.ts";
 import * as PublicRoutes from "./internal/public-routes.ts";
+import * as RefusedSkills from "./internal/refused-skills.ts";
 import {
   ClusterCron,
   ClusterError,
@@ -527,8 +530,9 @@ const describeApp = async (appLayer: AppLayer, build: AppBuild): Promise<AppDesc
     }
     const context = exit.value as Context.Context<HttpRouter.HttpRouter>;
     const handler = HttpEffect.toWebHandlerWith(context)(
-      Context.get(context, HttpRouter.HttpRouter).asHttpEffect() as never,
+      answeredWithResponse(Context.get(context, HttpRouter.HttpRouter).asHttpEffect()) as never,
     ) as (request: Request) => Promise<Response>;
+    RefusedSkills.refusedSkills.length = 0;
     const discovered = await discoverMcp(handler, mcpPath).then(
       (found) => ({ found }),
       (error: unknown) => ({ failed: error instanceof Error ? error.message : String(error) }),
@@ -585,13 +589,20 @@ const describeApp = async (appLayer: AppLayer, build: AppBuild): Promise<AppDesc
         startFailure: { reason: "start-failed", message, settings: [], at: Date.now() },
       };
     }
+    const refusedSkills = [...RefusedSkills.refusedSkills];
     return {
       ...base,
       events: Events.described(),
       mcp:
-        mcp === null || McpServer.declarations.tools.length === 0
+        mcp === null
           ? mcp
-          : { ...mcp, ownTools: [...McpServer.declarations.tools] },
+          : {
+              ...mcp,
+              ...(McpServer.declarations.tools.length === 0
+                ? {}
+                : { ownTools: [...McpServer.declarations.tools] }),
+              ...(refusedSkills.length === 0 ? {} : { refusedSkills }),
+            },
       scheduledJobs: jobs,
       workflows,
       unknownReason: null,
@@ -1117,7 +1128,7 @@ class Invocation {
     const context = exit.value as Context.Context<HttpRouter.HttpRouter>;
     const router = Context.get(context, HttpRouter.HttpRouter);
     const handler = HttpEffect.toWebHandlerWith(context)(
-      Effect.interruptible(router.asHttpEffect()) as never,
+      Effect.interruptible(answeredWithResponse(router.asHttpEffect())) as never,
     ) as (request: Request, context?: Context.Context<never>) => Promise<Response>;
     if (runner) {
       try {
@@ -1574,7 +1585,13 @@ class Invocation {
       if (cause instanceof StartFailed) return failureResponse(forCaller(request, cause.failure));
       throw cause;
     }
-    return Defects.withRedactedFailure(request, response, firstResponseBy(request), slot);
+    const until = firstResponseBy(request);
+    return Defects.withRedactedFailure(
+      request,
+      await Defects.withReason(request, response, until, slot),
+      until,
+      slot,
+    );
   }
 
   /**
@@ -1631,6 +1648,7 @@ export const makeEntrypoint = (
   build: AppBuild,
   options: RuntimeOptions = {},
 ): EntrypointClass => {
+  installRedirectGuard(heldSecrets);
   const settings: Settings_ = {
     appLayer,
     build,

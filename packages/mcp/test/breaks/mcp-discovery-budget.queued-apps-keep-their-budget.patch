@@ -1,0 +1,19 @@
+--- a/packages/mcp/src/implementation/execute.ts
++++ b/packages/mcp/src/implementation/execute.ts
+@@ -1454,6 +1454,7 @@
+       selected: ReadonlyArray<{ readonly app: ListedApp; readonly load: Effect.Effect<void> }>,
+     ) =>
+       Effect.gen(function* () {
++        const began = progressed;
+         const watch: Effect.Effect<never> = Effect.gen(function* () {
+           const now = yield* Clock.currentTimeMillis;
+           const quiet = progressed + discoveryIdleMs;
+@@ -1462,7 +1463,7 @@
+           for (const { app } of selected) {
+             const from = started.get(app.id);
+             if (from === undefined || !running.get(app.id)) continue;
+-            const due = Math.max(from + discoveryWaitMs, quiet);
++            const due = Math.max(began + discoveryWaitMs, quiet);
+             if (due <= now) stalled.push(app.id);
+             else next = Math.min(next, due);
+           }

@@ -1,0 +1,11 @@
+diff --git a/packages/telemetry/src/idle-spans.ts b/packages/telemetry/src/idle-spans.ts
+--- a/packages/telemetry/src/idle-spans.ts
++++ b/packages/telemetry/src/idle-spans.ts
+@@ -29,7 +29,6 @@
+ 
+ const idle = (span: ExportedSpan) =>
+   idleSpanNames.has(span.name) &&
+-  span.startTimeUnixNano === span.endTimeUnixNano &&
+   span.kind === internalKind &&
+   span.status.code !== errorStatus &&
+   span.events.length === 0 &&

@@ -1,0 +1,14 @@
+diff --git a/packages/apps-next/src/internal/delivery-ledger.ts b/packages/apps-next/src/internal/delivery-ledger.ts
+index bb088d6fe4..0cb9b08624 100644
+--- a/packages/apps-next/src/internal/delivery-ledger.ts
++++ b/packages/apps-next/src/internal/delivery-ledger.ts
+@@ -60,9 +60,6 @@ export const claim = (path: string, id: string, earlier?: string) =>
+         SELECT rowid FROM apps_webhook_claims WHERE path = ${path} AND handled = 1
+         ORDER BY claimed_at LIMIT max(0, (SELECT count(*) FROM apps_webhook_claims WHERE path = ${path}) - ${kept}))`;
+       if (earlier !== undefined) {
+-        yield* sql`INSERT INTO apps_webhook_claims (path, id, claim, claimed_at)
+-          VALUES (${earlier}, ${id}, ${byMembers}, ${now})
+-          ON CONFLICT (path, id) DO UPDATE SET claim = ${byMembers}, claimed_at = ${now}`;
+         yield* sql`DELETE FROM apps_webhook_claims WHERE rowid IN (
+           SELECT rowid FROM apps_webhook_claims
+           WHERE path = ${earlier} AND claim = ${byMembers}

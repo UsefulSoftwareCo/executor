@@ -9,9 +9,10 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { ReleaseVersion } from "@executor-js/utils/release-version";
 import { ProductId } from "../contracts/products.ts";
 import { ProductStore, StoredProduct } from "../contracts/store.ts";
-import { compareReleaseVersions } from "@executor-js/utils/release-version";
+import { channelsMoved } from "../contracts/release-rules.ts";
 import {
   feedFiles,
+  feedNamesOf,
   feedNotesOf,
   NotesHistoryJson,
   formulaPath,
@@ -268,10 +269,13 @@ const publicationCommand = Command.make(
         manifest,
         releaseDate: options.releaseDate,
         notes,
-        publishedVersions: Object.fromEntries(
-          options.published.map((entry) => entry.split("=", 2) as [string, string]),
+        channels: channelsMoved(
+          manifest.version,
+          options.published
+            .map((entry) => entry.split("=", 2))
+            .filter(([name = ""]) => feedNamesOf("beta").has(name))
+            .map(([, published]) => published),
         ),
-        newer: (published, candidate) => compareReleaseVersions(published, candidate) > 0,
       });
       const launcher = launcherRuntimes(manifest);
       const problems = [

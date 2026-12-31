@@ -1,0 +1,15 @@
+diff --git a/apps/hosted/server/src/implementation/organization-history.ts b/apps/hosted/server/src/implementation/organization-history.ts
+index 56fcbbab10..222822426b 100644
+--- a/apps/hosted/server/src/implementation/organization-history.ts
++++ b/apps/hosted/server/src/implementation/organization-history.ts
+@@ -107,8 +107,8 @@ const vacuumOfLargeTable = (sql: SqlClient.SqlClient) =>
+ // external: without sorting, Postgres has to read the rows through the index that has their order.
+ const withoutSorting = <A, E, R>(sql: SqlClient.SqlClient, read: Effect.Effect<A, E, R>) =>
+   sql.withTransaction(
+-    sql`select set_config('enable_sort', 'off', true),
+-      set_config('enable_incremental_sort', 'off', true)`.pipe(Effect.andThen(read)),
++    sql`select set_config('enable_sort', 'on', true),
++      set_config('enable_incremental_sort', 'on', true)`.pipe(Effect.andThen(read)),
+   );
+ 
+ // external: with the record, Postgres looks for the organization's calls. Its statistics can still

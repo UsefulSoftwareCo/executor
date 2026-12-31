@@ -1,0 +1,11 @@
+--- a/packages/sdk/src/implementation/listings.ts
++++ b/packages/sdk/src/implementation/listings.ts
+@@ -672,7 +672,7 @@
+         if (age >= 0 && age < policy.freshMillis) {
+           yield* authorize;
+           yield* Effect.annotateCurrentSpan("executor.declarations.cache", "failed");
+-          if (checkedAt >= kept.value.retryAt) yield* refresh(0);
++          yield* refresh(0);
+           return yield* Effect.fail(kept.value.error);
+         }
+       }

@@ -1,13 +1,13 @@
 {
   "api": {
-    "bytes": 5475170,
-    "staticBytes": 3934049,
-    "why": "Signed packages: redirect-checked DID fetches, organization liveness and purge, owner-serialized package writes, app-bound publishing and private bundle URLs"
+    "bytes": 5451134,
+    "staticBytes": 3959964,
+    "why": "One-label app addresses add about 2 KB; the other 50 KB came with earlier merges that each stayed within the allowance"
   },
   "api-apps": {
-    "bytes": 5815893,
-    "staticBytes": 4273655,
-    "why": "Apps V2 twin of the API Worker, serving the organisations named for new-format apps"
+    "bytes": 5808422,
+    "staticBytes": 4316293,
+    "why": "About 49.8 KB from changes merged since the last record, 2.2 KB for naming each skill a deploy leaves out, then 4.8 KB so that a failed build names the apps version its code needs"
   },
   "app-cards": {
     "bytes": 713080,
@@ -15,24 +15,24 @@
     "why": "Draws the preview card image for a public app page"
   },
   "app-data": {
-    "bytes": 675393,
-    "staticBytes": 675393,
-    "why": "Size when sizes began to be recorded in the repository; no growth allowed since."
+    "bytes": 644275,
+    "staticBytes": 644275,
+    "why": "Smaller than before: error reporting reads the current organization from a module of its own, so this Worker no longer bundles the organization, catalog and sign-in contracts"
   },
   "app-pages": {
-    "bytes": 2540669,
-    "staticBytes": 2181029,
-    "why": "Cumulative growth from MCP Tools connection mode on main plus signed package support"
+    "bytes": 2512650,
+    "staticBytes": 2282069,
+    "why": "About 45.6 KB from changes merged since the last record, then 5.1 KB for pausing renewals a service keeps refusing and the texts that say who can fix it"
   },
   "app-pages-apps": {
-    "bytes": 2542760,
-    "staticBytes": 2182919,
-    "why": "Apps V2 twin of app-pages, serving app pages for the organisations named for new-format apps"
+    "bytes": 2514649,
+    "staticBytes": 2283912,
+    "why": "About 45.6 KB from changes merged since the last record, then 5.1 KB for pausing renewals a service keeps refusing and the texts that say who can fix it"
   },
   "authoring": {
-    "bytes": 888562,
-    "staticBytes": 888562,
-    "why": "Serves authoring reference including the new-format framework reference (executor-authoring-apps.json), measured as production deploys it"
+    "bytes": 474098,
+    "staticBytes": 474098,
+    "why": "Its texts are carried compressed, less than half the bytes, and unpacked once when they are first read"
   },
   "compiler": {
     "bytes": 1578832,
@@ -60,13 +60,13 @@
     "why": "Effect 4.1.4 to 4.2.1: the Effect modules the marketing Worker bundles grew with the release, as they did in every Worker; it is 50,087 bytes past its record, and taking the upgrade is worth about 2 ms of its cold start."
   },
   "mcp-server": {
-    "bytes": 2472441,
-    "staticBytes": 2352421,
-    "why": "Removed in-worker Better Auth, Kysely, @better-auth/api-key, and better-auth/api from mcp-server by delegating browser-grant checks to Api RPC"
+    "bytes": 2626232,
+    "staticBytes": 2508224,
+    "why": "About 46.6 KB from changes merged since the last record, then 5.1 KB for pausing renewals a service keeps refusing and the texts that say who can fix it"
   },
   "mcp-server-apps": {
-    "bytes": 2730896,
-    "staticBytes": 2592287,
-    "why": "Removed in-worker Better Auth, Kysely, @better-auth/api-key, and better-auth/api from mcp-server-apps by delegating browser-grant checks to Api RPC"
+    "bytes": 2885994,
+    "staticBytes": 2749359,
+    "why": "About 49.2 KB from changes merged since the last record, then 3.4 KB for comparing a deploy with the version it replaces and the saved source, so its answer can say which changes it leaves out"
   }
 }

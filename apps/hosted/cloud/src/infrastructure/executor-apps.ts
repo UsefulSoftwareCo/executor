@@ -32,6 +32,7 @@ import { cachedVersionSources } from "../implementation/version-source-cache.ts"
 import type { AppSources } from "./source.ts";
 import { isolateDeclarations } from "./isolate-memory.ts";
 import { CloudExecutorAccounts } from "./cloud-executor-accounts.ts";
+import { ListingRoomSetting } from "./listing-room.ts";
 import { isolateCredentials } from "./isolate-credentials.ts";
 import { cloudBlobs } from "./blobs.ts";
 import { cloudWorkflows } from "./workflow-runtime.ts";
@@ -46,6 +47,7 @@ import { cloudOrigin, cloudResourceOrigins, productionStage, stageName } from ".
 import { missingFirstPartyGitHubClient } from "./first-party-oauth-settings.ts";
 import { cloudAccountSignIns } from "../implementation/oauth-proxy-settings.ts";
 import { cloudClientMetadata } from "./client-metadata.ts";
+import { oauthRenewals } from "./oauth-renewals.ts";
 import type { AppDataSupervisor } from "./app-data.ts";
 
 export const cloudEgress = Effect.gen(function* () {
@@ -97,9 +99,11 @@ export const cloudExecutor = Effect.fn(function* (
         );
   const accountSignIns = yield* cloudAccountSignIns.pipe(Effect.orDie);
   const egress = yield* cloudEgress;
+  const renewals = yield* oauthRenewals;
   const clientMetadata = yield* cloudClientMetadata.pipe(Effect.orDie);
   const firstPartyClients = yield* cloudFirstPartyOAuthClients.pipe(Effect.orDie);
   const { toolListings } = yield* declarationConfig.pipe(Effect.orDie);
+  const room = yield* ListingRoomSetting;
   const makeRuntime = yield* cloudRuntime(origin, databases);
   const workflows = yield* cloudWorkflows;
   const blobs = yield* cloudBlobs;
@@ -226,11 +230,12 @@ export const cloudExecutor = Effect.fn(function* (
             : {}),
           statePrefix: accountSignIns.statePrefix,
           firstPartyClients,
+          renewals,
         },
         cache: {
           memory: isolateDeclarations,
           durable: durableDeclarations(databases),
-          toolListings,
+          toolListings: room === undefined ? toolListings : { ...toolListings, room },
         },
         background,
         events: {

@@ -73,6 +73,7 @@ export const cloudAppsAccounts = (input: CloudAppsAccountsInput) =>
       mayManage: rules.mayManage,
       members: rules.members,
       mayUse: rules.mayUse,
+      mayStart: rules.mayStart,
       departedLinks: rules.departedLinks,
       owners: input.owners,
       connectionToken: (connection, token) =>

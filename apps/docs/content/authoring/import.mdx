@@ -35,6 +35,8 @@ No extra peer dependency is needed beyond `apps`.
 
 If a download fails, `source_fetch` reports the source origin and the HTTP status when available. Check that the URL serves a public document. Executor omits the path, query, redirect target, and response body from the error because they can contain secrets.
 
+If the API refuses a call with a 403, or with another 4xx that its document does not describe, the error quotes the message the API stated in its JSON body, such as `message` or `error.message`, with its code. The quote is limited to 1,024 characters, has the account's secrets replaced, and leaves out the rest of the body.
+
 ### GraphQL endpoint (`apps/graphql`)
 
 1. Add `"graphql": "16.11.0"` (peer range `^16.11.0`) to `dependencies` in `package.json`.

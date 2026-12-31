@@ -1,6 +1,6 @@
 import { expect, it } from "@effect/vitest";
 import { Accounts, Provider } from "apps";
-import { Effect, Exit, Redacted } from "effect";
+import { Effect, Exit, Redacted, Stream } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import type { HostCapabilities } from "../../src/contract.ts";
 import { Host, HostInvocation } from "../../src/internal/host.ts";
@@ -11,6 +11,7 @@ const Service = Provider.apiKey({
   hosts: ["service.example"],
 });
 const accounts = Accounts.declare({ user: { service: Service } });
+const several = Accounts.declare({ user: { services: Provider.many(Service) } });
 
 const capabilities = (rejected: HostCapabilities["accounts"]["rejected"]) =>
   ({
@@ -207,3 +208,30 @@ it.effect("reportRejected drops the token the invocation held", () => {
     Effect.provideService(Host, host(capabilities)),
   );
 });
+
+it.effect("a list or owners call told to try again carries the host's retryAfterMs", () =>
+  Effect.gen(function* () {
+    const later = async () => ({
+      ok: false,
+      error: { reason: "RetryLater", message: "Try again.", retryAfterMs: 5000 },
+    });
+    const host = {
+      accounts: { ...capabilities(later as never).accounts, list: later, owners: later },
+    } as unknown as HostCapabilities;
+    const run = <A, E>(work: Effect.Effect<A, E, HttpClient.HttpClient>) =>
+      Effect.flip(work).pipe(
+        Effect.provideService(HttpClient.HttpClient, refusing),
+        Effect.provideService(Host, {
+          capabilities: host,
+          appId: "app_test",
+          appUrl: "http://app.test",
+        }),
+      );
+    for (const error of [
+      yield* run(several.user.services.of("u1")),
+      yield* run(Stream.runCollect(several.user.services.all)),
+      yield* run(Stream.runCollect(accounts.user.service.all)),
+    ])
+      expect(error).toMatchObject({ _tag: "AccountUnavailable", retryAfterMs: 5000 });
+  }),
+);

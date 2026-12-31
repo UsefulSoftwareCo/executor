@@ -11,10 +11,12 @@ import {
   OrganizationRemovalFailed,
   OrganizationRemovals,
   OrganizationRemovalUnavailable,
+  decodeOrganizationRemovalInput,
   removeOrganizationDurably,
   type OrganizationRemovalStepRunner,
 } from "@executor-js/hosted-server";
 import { PackageRegistryHost } from "@executor-js/app-atproto";
+import { OwnerServices } from "@executor-js/sdk/core";
 import { Billing } from "../contracts/billing.ts";
 import { cloudSentry } from "../implementation/error-reporting.ts";
 import { EventCleanup, sqlCancellation } from "./event-cleanup.ts";
@@ -82,17 +84,16 @@ export class OrganizationRemoval extends Cloudflare.Workflow<OrganizationRemoval
     const packages = OrganizationPackages.of({
       remove: (owner) => Effect.flatMap(registry, (opened) => opened.removeOwner(owner)),
     });
-    return (input: { organization: string }) =>
-      Effect.suspend(() => {
-        const organization = OrganizationId.make(input.organization);
-        return removeOrganizationDurably(organization, runner(organization)).pipe(
+    return (input: unknown) =>
+      Effect.gen(function* () {
+        const { organization, services: outside } = yield* decodeOrganizationRemovalInput(input);
+        return yield* removeOrganizationDurably(organization, runner(organization)).pipe(
+          Effect.provideService(OwnerServices, outside ?? "end-sign-ins"),
           Effect.provide(services),
           Effect.provideService(OrganizationBilling, cancellation),
           Effect.provideService(OrganizationPackages, packages),
-          reportErrors,
-          Effect.orDie,
         );
-      });
+      }).pipe(reportErrors, Effect.orDie);
   }),
 ) {}
 

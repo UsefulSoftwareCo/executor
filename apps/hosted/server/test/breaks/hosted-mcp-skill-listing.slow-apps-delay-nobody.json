@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a list waits for its apps one after another, two slow apps hold it for ten seconds instead of five."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the two checks before a remembered call take any member of the app's groups for the caller, a person who left the group still runs the app's tools, though the list hides it."
+}

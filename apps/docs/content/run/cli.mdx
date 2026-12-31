@@ -43,7 +43,7 @@ With the default service settings, `executor` starts the background Executor if 
 | `executor` | With the default service settings, start the background Executor if it is not running, open the dashboard, and exit. Accepts `--standalone` and `--server <url>`. |
 | `executor serve` | Run Executor in the current terminal without opening a browser until you press Ctrl+C. |
 | `executor service` | Start, stop, restart, inspect, and configure the background Executor; print a connection link or rotate its local API key. |
-| `executor login`, `executor apps login`, `executor logout`, `executor whoami` | Sign in to a **Self-host** or **Cloud** host for tool commands or app commands, sign out, and inspect the active sign-in. |
+| `executor login`, `executor logout`, `executor whoami` | Sign in to a **Self-host** or **Cloud** host, sign out, and inspect the active sign-in. |
 | `executor search`, `describe`, `call`, `execute`, `resume`, `skills` | Search, inspect, and call app tools and skills from a shell. |
 | `executor mcp` | Serve the resolved host's MCP endpoint to an MCP client over stdio. |
 | `executor apps` | Create, edit, deploy, share, and install apps. See [Build an app](/docs/build). |
@@ -61,7 +61,7 @@ Set `EXECUTOR_PORT`, `EXECUTOR_DATA_DIR`, `EXECUTOR_KEY_STORAGE`, `EXECUTOR_API_
 
 ## Use your tools from a shell
 
-For **Cloud** and **Self-host**, use `executor login` for tools and MCP and `executor apps login` for app commands. Pass `--host <your Self-host origin>` for Self-host. With no target host selected, tool and app commands and the stdio bridge use Local. See [background service settings](/docs/run/cli/background-server#settings-stored-in-servicejson) for standalone mode. Run `executor search`, `describe`, `call`, `execute`, `resume`, and `skills` from any shell. See [Use Executor from a shell](/docs/run/cli/from-a-shell).
+For **Cloud** and **Self-host**, sign in with `executor login`: tools, MCP and app commands all use it. Pass `--host <your Self-host origin>` for Self-host. With no target host selected, tool and app commands and the stdio bridge use Local. See [background service settings](/docs/run/cli/background-server#settings-stored-in-servicejson) for standalone mode. Run `executor search`, `describe`, `call`, `execute`, `resume`, and `skills` from any shell. See [Use Executor from a shell](/docs/run/cli/from-a-shell).
 
 ### Serve your tools to an MCP client
 

@@ -16,6 +16,7 @@ import {
   type Observation,
   type Setting,
   type Step,
+  type RecordedSource,
   type StoredSource,
 } from "../../contracts/scoreboard.ts";
 import {
@@ -29,12 +30,13 @@ import {
 } from "./forge-github.ts";
 
 export type Adapted = {
+  readonly sources: ReadonlyArray<RecordedSource>;
   readonly candidates: ReadonlyArray<Candidate>;
   readonly observations: ReadonlyArray<Observation>;
   readonly watched: ReadonlyArray<FlakyEvent>;
   readonly attempts: ReadonlyArray<Attempt>;
   readonly outcomes: ReadonlyArray<RunOutcome>;
-  readonly refused: ReadonlyArray<{ readonly source: StoredSource; readonly why: string }>;
+  readonly refused: ReadonlyArray<{ readonly source: RecordedSource; readonly why: string }>;
 };
 
 const secondsBetween = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 1000;
@@ -279,7 +281,9 @@ const gateSteps = (timeline: NonNullable<GateReportFacts["timeline"]>): Readonly
   ];
 };
 
-const gateReportAdapted = (source: StoredSource): Adapted | string => {
+const gateReportAdapted = (
+  source: StoredSource,
+): Pick<Adapted, "candidates" | "observations" | "attempts" | "outcomes"> | string => {
   const decoded = Schema.decodeUnknownOption(GateReportFacts)(source.body);
   if (Option.isNone(decoded)) return "not a gate report this adapter can read";
   const report = decoded.value;
@@ -308,13 +312,14 @@ const gateReportAdapted = (source: StoredSource): Adapted | string => {
         ]
       : [],
   );
-  const journeyObservations: Array<Observation> = (report.journeys ?? []).flatMap((side) =>
-    side.outcomes.flatMap((outcome) =>
+  const journeyObservations: Array<Observation> = (report.journeys ?? []).flatMap((side) => {
+    const input = `product ${short(side.commit)}${(side.overlays ?? []).length > 0 ? ` with ${(side.overlays ?? []).map(short).join(", ")}` : ""}, journey code from tree ${short(report.tree)}, ${side.isolation}`;
+    return side.outcomes.flatMap((outcome) =>
       outcome.status === "passed" || outcome.status === "failed"
         ? [
             {
               check: `journey ${outcome.journey}`,
-              input: `product ${short(side.commit)}${(side.overlays ?? []).length > 0 ? ` with ${(side.overlays ?? []).map(short).join(", ")}` : ""}, journey code from tree ${short(report.tree)}, ${side.isolation}`,
+              input,
               outcome: outcome.status,
               at,
               run: runLink,
@@ -324,8 +329,8 @@ const gateReportAdapted = (source: StoredSource): Adapted | string => {
             },
           ]
         : [],
-    ),
-  );
+    );
+  });
   const testsPassed = report.steps.some(
     (entry) => entry.id === "test" && (entry.outcome === "passed" || entry.outcome === "reused"),
   );
@@ -421,10 +426,8 @@ const gateReportAdapted = (source: StoredSource): Adapted | string => {
   return {
     candidates,
     observations: [...observations, ...journeyObservations],
-    watched: [],
     attempts,
     outcomes,
-    refused: [],
   };
 };
 
@@ -454,7 +457,7 @@ const phaseWords: Readonly<Record<string, string>> = {
 const productionStage = "v2";
 
 const deployCandidate = (
-  source: StoredSource,
+  source: RecordedSource,
   record: DeployFacts,
   records: ReadonlyArray<DeployFacts>,
   jobs: ReadonlyMap<string, ReadonlyArray<ForgeJob>>,
@@ -635,7 +638,7 @@ const tableCandidate = (source: StoredSource): Candidate | string => {
 const ReleaseFacts = ReleaseRecord;
 type ReleaseFacts = typeof ReleaseFacts.Type;
 
-const releaseCandidate = (source: StoredSource, record: ReleaseFacts): Candidate => {
+const releaseCandidate = (source: RecordedSource, record: ReleaseFacts): Candidate => {
   const timed = record.phases.filter((phase) => phase.startedAt !== "");
   const jobOf = (job: string | undefined) =>
     job === undefined
@@ -691,9 +694,9 @@ const releaseCandidate = (source: StoredSource, record: ReleaseFacts): Candidate
 };
 
 const releaseAttempts = (
-  records: ReadonlyArray<{ readonly source: StoredSource; readonly record: ReleaseFacts }>,
+  records: ReadonlyArray<{ readonly source: RecordedSource; readonly record: ReleaseFacts }>,
 ): ReadonlyArray<Attempt> => {
-  const byVersion = new Map<string, Array<{ source: StoredSource; record: ReleaseFacts }>>();
+  const byVersion = new Map<string, Array<{ source: RecordedSource; record: ReleaseFacts }>>();
   for (const entry of records) {
     const key = `${entry.record.destination} ${entry.record.version}`;
     byVersion.set(key, [...(byVersion.get(key) ?? []), entry]);
@@ -778,77 +781,102 @@ const flakeEvent = (source: StoredSource): FlakyEvent | string => {
   );
 };
 
-export const adapt = (sources: ReadonlyArray<StoredSource>): Adapted => {
-  const refused: Array<{ source: StoredSource; why: string }> = [];
+const withoutBody = ({ schema, kind, id, origin, ref, addedAt }: StoredSource): RecordedSource => ({
+  schema,
+  kind,
+  id,
+  origin,
+  ref,
+  addedAt,
+});
+
+export const adapting = () => {
+  const sources: Array<RecordedSource> = [];
+  const refused: Array<{ source: RecordedSource; why: string }> = [];
   const candidates: Array<Candidate> = [];
   const observations: Array<Observation> = [];
   const watched: Array<FlakyEvent> = [];
   const attempts: Array<Attempt> = [];
   const outcomes: Array<RunOutcome> = [];
   const jobs = new Map<string, ReadonlyArray<ForgeJob>>();
-  for (const source of sources.filter((entry) => entry.kind === "forge-jobs")) {
-    const read = jobsOf(source.body);
-    if (read === undefined)
-      refused.push({ source, why: "not a job list this forge adapter can read" });
-    else jobs.set(read.run, read.jobs);
-  }
-  const deploys = sources.flatMap((source) =>
-    source.kind === "deploy-record"
-      ? Option.match(Schema.decodeUnknownOption(DeployFacts)(source.body), {
-          onNone: () => {
-            refused.push({ source, why: "not a deploy record this adapter can read" });
-            return [];
-          },
-          onSome: (record) => [{ source, record }],
-        })
-      : [],
-  );
-  const releases = sources.flatMap((source) =>
-    source.kind === "release-record"
-      ? Option.match(Schema.decodeUnknownOption(ReleaseFacts)(source.body), {
-          onNone: () => {
-            refused.push({ source, why: "not a release record this adapter can read" });
-            return [];
-          },
-          onSome: (record) => [{ source, record }],
-        })
-      : [],
-  );
-  for (const { source, record } of deploys)
-    candidates.push(
-      deployCandidate(
-        source,
-        record,
-        deploys.map((entry) => entry.record),
-        jobs,
-      ),
-    );
-  for (const { source, record } of releases) candidates.push(releaseCandidate(source, record));
-  attempts.push(...releaseAttempts(releases));
-  const single = (source: StoredSource, read: (source: StoredSource) => Candidate | string) => {
-    const result = read(source);
-    if (typeof result === "string") refused.push({ source, why: result });
-    else candidates.push(result);
+  const deploys: Array<{ source: RecordedSource; record: DeployFacts }> = [];
+  const releases: Array<{ source: RecordedSource; record: ReleaseFacts }> = [];
+  const texts = new Map<string, string>();
+  const shared = (text: string) => {
+    const known = texts.get(text);
+    if (known === undefined) texts.set(text, text);
+    return known ?? text;
   };
-  for (const source of sources) {
-    if (source.kind === "gate-research-log") single(source, gateResearchCandidate);
-    if (source.kind === "deploy-research-log") single(source, warmCandidate);
-    if (source.kind === "report-table") single(source, tableCandidate);
+  const add = (source: StoredSource) => {
+    const recorded = withoutBody(source);
+    sources.push(recorded);
+    const refuse = (why: string) => {
+      refused.push({ source: recorded, why });
+    };
+    const single = (result: Candidate | string) => {
+      if (typeof result === "string") refuse(result);
+      else candidates.push(result);
+    };
+    if (source.kind === "forge-jobs") {
+      const read = jobsOf(source.body);
+      if (read === undefined) refuse("not a job list this forge adapter can read");
+      else jobs.set(read.run, read.jobs);
+    }
+    if (source.kind === "deploy-record")
+      Option.match(Schema.decodeUnknownOption(DeployFacts)(source.body), {
+        onNone: () => refuse("not a deploy record this adapter can read"),
+        onSome: (record) => {
+          deploys.push({ source: recorded, record });
+        },
+      });
+    if (source.kind === "release-record")
+      Option.match(Schema.decodeUnknownOption(ReleaseFacts)(source.body), {
+        onNone: () => refuse("not a release record this adapter can read"),
+        onSome: (record) => {
+          releases.push({ source: recorded, record });
+        },
+      });
+    if (source.kind === "gate-research-log") single(gateResearchCandidate(source));
+    if (source.kind === "deploy-research-log") single(warmCandidate(source));
+    if (source.kind === "report-table") single(tableCandidate(source));
     if (source.kind === "gate-report") {
       const result = gateReportAdapted(source);
-      if (typeof result === "string") refused.push({ source, why: result });
+      if (typeof result === "string") refuse(result);
       else {
         candidates.push(...result.candidates);
-        observations.push(...result.observations);
+        for (const observation of result.observations)
+          observations.push({ ...observation, check: shared(observation.check) });
         attempts.push(...result.attempts);
         outcomes.push(...result.outcomes);
       }
     }
     if (source.kind === "flake-event") {
       const result = flakeEvent(source);
-      if (typeof result === "string") refused.push({ source, why: result });
+      if (typeof result === "string") refuse(result);
       else watched.push(result);
     }
-  }
-  return { candidates, observations, watched, attempts, outcomes, refused };
+  };
+  const adapted = (): Adapted => {
+    const records = deploys.map((entry) => entry.record);
+    return {
+      sources,
+      candidates: [
+        ...deploys.map(({ source, record }) => deployCandidate(source, record, records, jobs)),
+        ...releases.map(({ source, record }) => releaseCandidate(source, record)),
+        ...candidates,
+      ],
+      observations,
+      watched,
+      attempts: [...releaseAttempts(releases), ...attempts],
+      outcomes,
+      refused,
+    };
+  };
+  return { add, adapted };
+};
+
+export const adapt = (sources: Iterable<StoredSource>): Adapted => {
+  const reading = adapting();
+  for (const source of sources) reading.add(source);
+  return reading.adapted();
 };

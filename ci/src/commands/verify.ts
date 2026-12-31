@@ -7,8 +7,9 @@ import { Console, Duration, Effect, FileSystem, Layer, Option, Path, Schema, Str
 import { Command, Flag } from "effect/cli";
 import { FetchHttpClient } from "effect/http";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
-import { compareReleaseVersions } from "@executor-js/utils/release-version";
 import { objectKey, storePrefixes } from "../contracts/product-store.ts";
+import { channelOf } from "../contracts/release-channels.ts";
+import { failedChecks, previousOnChannel } from "../contracts/release-rules.ts";
 import { DestinationName, destinations, rehearsalMirror } from "../contracts/release.ts";
 import { remoteClient } from "../implementation/store-remote.ts";
 import { evidencePlan, verifier, type VerifyPlatform } from "../implementation/verify.ts";
@@ -166,18 +167,21 @@ const mirrorCommand = Command.make(
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const destination = destinationOf(options.destination);
-      const listed = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Array(Release)))(
-        yield* must(`gh api 'repos/${destination.releaseRepository}/releases?per_page=100'`),
-      );
+      const releases = `gh api 'repos/${destination.releaseRepository}/releases?per_page=100'`;
+      const listed =
+        channelOf(options.version) === "beta"
+          ? Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Array(Release)))(
+              yield* must(releases),
+            )
+          : Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Array(Schema.Array(Release))))(
+              yield* must(`${releases} --paginate --slurp`),
+            ).flat();
       const prefix = destination.releaseTag("");
       const published = listed
         .filter((release) => !release.draft && release.tag_name.startsWith(prefix))
         .map((release) => release.tag_name.slice(prefix.length))
-        .filter((version) => /^\d+\.\d+\.\d+-beta\.\d+$/u.test(version))
-        .toSorted(compareReleaseVersions);
-      const previous = published
-        .filter((version) => compareReleaseVersions(version, options.version) < 0)
-        .at(-1);
+        .filter((version) => /^\d+\.\d+\.\d+(?:-beta\.\d+)?$/u.test(version));
+      const previous = previousOnChannel(options.version, published);
       const download = path.join(options.root, "download");
       for (const tag of [
         destination.releaseTag(options.version),
@@ -256,6 +260,8 @@ const runCommand = Command.make(
       yield* Console.log(
         `${results.filter(Boolean).length} of ${results.length} checks passed on ${options.platform}`,
       );
+      const failure = failedChecks(options.platform, results);
+      if (failure !== undefined) return yield* Effect.die(new Error(failure));
     }),
 ).pipe(
   Command.withDescription(

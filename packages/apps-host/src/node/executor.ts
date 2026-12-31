@@ -1,3 +1,4 @@
+import { withFormatMismatch } from "./format-mismatch.ts";
 import {
   Clock,
   Data,
@@ -53,6 +54,7 @@ import {
   type ControlPlane,
 } from "./control-plane.ts";
 import type { AppsHost, HostStart } from "./host-client.ts";
+import { runningKept, withKeptSource } from "./kept-source.ts";
 import { AppsHostUnavailable } from "../contracts/errors.ts";
 import {
   defaultDeployLimits,
@@ -76,7 +78,7 @@ import { activeDescription, type Membership } from "./accounts.ts";
 import { activeForRequest } from "./request-deployments.ts";
 import { accountCapabilityParts } from "./account-capabilities.ts";
 import { Digest, SecureRandom } from "effect/crypto";
-import { capabilityRoute, withoutAccountsRoute } from "./capabilities.ts";
+import { capabilityRoute, withoutAccountsRoute, type MayStart } from "./capabilities.ts";
 import { recordAppEvents, type MayUseApp } from "./events-sink.ts";
 import { iconsPath, type AppIconEntry, type IconTheme } from "./icons.ts";
 
@@ -101,6 +103,7 @@ import {
   type Doorbell,
 } from "./account-events.ts";
 import { pagesRoutes, type PagesLinks } from "./pages.ts";
+import { relistTurnLimits } from "./relist-turns.ts";
 import { makeAgentAccounts, type AgentAccounts } from "./agent-accounts.ts";
 import { makeCheckSaved } from "./check-saved.ts";
 import type { PagesAccess } from "../contracts/pages-access.ts";
@@ -318,6 +321,7 @@ export interface AppsHostAccountsOptions {
   readonly overdue?: { readonly everyMs: number; readonly afterMs: number } | undefined;
   readonly members: Membership;
   readonly mayUse: MayUseApp;
+  readonly mayStart: MayStart;
   readonly departedLinks?:
     | ((
         owners: ReadonlyArray<string> | undefined,
@@ -334,7 +338,7 @@ const accountParts = (
   options: AppsHostOptions,
   executor: Executor,
 ) => {
-  const { broker, settings, events } = accountCapabilityParts({
+  const { broker, settings, events, mayStart } = accountCapabilityParts({
     sql: options.sql,
     executor,
     encryptionKey: accounts.encryptionKey,
@@ -343,6 +347,7 @@ const accountParts = (
     overdueAfterMs: accounts.overdue?.afterMs,
     members: accounts.members,
     mayUse: accounts.mayUse,
+    mayStart: accounts.mayStart,
   });
   const accountLink = makeAccountLink({
     sql: options.sql,
@@ -358,6 +363,7 @@ const accountParts = (
     broker,
     settings,
     events,
+    mayStart,
     accountLink,
   };
 };
@@ -572,6 +578,7 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
       hostLimits: options.hostLimits,
       background: options.background,
       backgroundOutlivesRequests: options.backgroundOutlivesRequests,
+      relistTurns: perProcess ? relistTurnLimits : undefined,
       storeGraceMs: options.storeGraceMs,
       accountsUrl: options.accounts?.accountsUrl,
       memberListLimits: options.memberListLimits,
@@ -885,19 +892,39 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
         );
       });
     const deploy: Executor["apps"]["deploy"] = (input) =>
-      input.app === undefined
+      (input.app === undefined
         ? unversionedDeploy(input)
-        : executor.apps
-            .deployChecked(
-              { ...input, app: input.app },
-              (app, files): Effect.Effect<void, Unversioned | VersionBuildFailed> =>
-                app.activeVersion === null
-                  ? Effect.fail(new Unversioned())
-                  : isNewFormat(files)
-                    ? Effect.fail(refusal(app, formatChange.toNew))
-                    : Effect.void,
-            )
-            .pipe(Effect.catchTag("Unversioned", () => unversionedDeploy(input)));
+        : Effect.flatMap(executor.apps.get({ app: input.app, owner: input.owner }), (current) =>
+            current.activeVersion === null
+              ? unversionedDeploy(input)
+              : deployVersioned({ ...input, app: current.id }),
+          )
+      ).pipe(
+        Effect.catchTag("VersionBuildFailed", (error) =>
+          Effect.flatMap(deployedFiles(input), (files) =>
+            Effect.fail(files === undefined ? error : withFormatMismatch(files, error)),
+          ),
+        ),
+      );
+    const deployedFiles = (input: Parameters<Executor["apps"]["deploy"]>[0]) =>
+      input.commit === undefined || input.app === undefined
+        ? Effect.succeed(input.files)
+        : executor.apps.revision({ app: input.app, owner: input.owner, commit: input.commit }).pipe(
+            Effect.orElseSucceed(() => undefined),
+            Effect.catchDefect(() => Effect.succeed(undefined)),
+          );
+    const deployVersioned = (input: Parameters<Executor["apps"]["deployChecked"]>[0]) =>
+      executor.apps
+        .deployChecked(
+          input,
+          (app, files): Effect.Effect<void, Unversioned | VersionBuildFailed> =>
+            app.activeVersion === null
+              ? Effect.fail(new Unversioned())
+              : isNewFormat(files)
+                ? Effect.fail(refusal(app, formatChange.toNew))
+                : Effect.void,
+        )
+        .pipe(Effect.catchTag("Unversioned", () => unversionedDeploy(input)));
     const previewOf = (build: string) =>
       Effect.gen(function* () {
         const stored = yield* (yield* host).preview(build);
@@ -999,13 +1026,7 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
                 }),
                 endMemberLinks: (input) =>
                   endMemberLinks(options.sql, accounts.options.doorbell, input),
-                settingsChanged: (app) =>
-                  Effect.gen(function* () {
-                    yield* Effect.flatMap(host, (running) => running.restart(app));
-                    yield* options.sql`update apps_host_deployments set refreshed_at = null, listed_at = null
-                where app = ${app} and status = 'active'`;
-                    yield* plane.freshen(app);
-                  }),
+                settingsChanged: plane.settingsChanged,
                 host,
                 access,
                 background: accounts.options.doorbell.background,
@@ -1013,6 +1034,17 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
           }),
       apps: {
         ...executor.apps,
+        ...withKeptSource({
+          apps: executor.apps,
+          running: plane.active,
+          versions: options.pages?.versions,
+        }),
+        compareSources: (input, use) =>
+          executor.apps.compareSources(
+            input,
+            use,
+            runningKept({ running: plane.active, versions: options.pages?.versions }, input.app),
+          ),
         deploy,
         list: (input) =>
           Effect.flatMap(executor.apps.list(input), (apps) =>
@@ -1133,8 +1165,8 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
               },
             ),
           ),
-        deployReplacing: (input) =>
-          executor.apps.deployReplacing(input).pipe(
+        deployReplacing: (input, accept) =>
+          executor.apps.deployReplacing(input, accept).pipe(
             Effect.catchIf(
               (error) =>
                 tagOf(error) === "AppVersionChanged" &&

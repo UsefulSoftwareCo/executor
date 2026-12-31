@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/infrastructure/object-database.ts b/apps/hosted/cloud/src/infrastructure/object-database.ts
+index 3e6d0d787e..59742363cc 100644
+--- a/apps/hosted/cloud/src/infrastructure/object-database.ts
++++ b/apps/hosted/cloud/src/infrastructure/object-database.ts
+@@ -151,7 +151,7 @@ export const cloudObjectDatabase = Effect.fn(function* <E, R>(
+       );
+       let idleSeconds = 0;
+       for (let second = 0; idleSeconds < Duration.toSeconds(linger); second += 1) {
+-        if (second % heldCheckSeconds === 0) yield* check;
++        if (second === 0) yield* check;
+         yield* Effect.sleep("1 second");
+         idleSeconds = waitingPrograms() > 0 ? 0 : idleSeconds + 1;
+       }

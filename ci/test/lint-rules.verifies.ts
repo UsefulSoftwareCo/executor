@@ -36,6 +36,10 @@ export default {
       title: "dashboard code calling crypto.randomUUID is refused",
       check: "executor/no-secure-context-api",
     },
+    "url-static-parse": {
+      title: "dashboard code calling URL.parse is refused",
+      check: "executor/no-url-static-parse",
+    },
     "sync-stdio-write": {
       title: "product code writing stdout synchronously is refused",
       check: "executor/no-sync-stdio-write",

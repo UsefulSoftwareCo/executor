@@ -185,7 +185,9 @@ export const dashboard = (
       Effect.map((state) =>
         state.state === "saved"
           ? ({ state: "saved", reconnectAt: state.reconnectAt } as const)
-          : ({ state: state.state } as const),
+          : state.state === "reconnect" && state.reason !== undefined
+            ? ({ state: "reconnect", reason: state.reason } as const)
+            : ({ state: state.state } as const),
       ),
       Effect.catch(() => Effect.succeed({ state: "unavailable" } as const)),
     );

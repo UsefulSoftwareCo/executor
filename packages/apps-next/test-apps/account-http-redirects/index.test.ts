@@ -4,7 +4,13 @@ import { Effect, Option } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { app } from "./index.ts";
 
-const received: Array<{ readonly url: string; readonly authorization: string | undefined }> = [];
+const received: Array<{
+  readonly url: string;
+  readonly authorization: string | undefined;
+  readonly workspace: string | undefined;
+  readonly agent: string | undefined;
+  readonly accept: string | undefined;
+}> = [];
 
 const answer = (url: URL, authorization: string | undefined): Response => {
   const authorized = authorization === "Bearer key-u1";
@@ -18,6 +24,16 @@ const answer = (url: URL, authorization: string | undefined): Response => {
       return new Response(null, {
         status: 302,
         headers: { location: "https://files.service.example/blob" },
+      });
+    if (url.pathname === "/with-key")
+      return new Response(null, {
+        status: 302,
+        headers: { location: "https://files.service.example/blob?key=key-u1" },
+      });
+    if (url.pathname === "/userinfo")
+      return new Response(null, {
+        status: 302,
+        headers: { location: "https://name:word@files.service.example/blob" },
       });
     if (url.pathname === "/same")
       return new Response(null, { status: 302, headers: { location: "/final" } });
@@ -39,7 +55,13 @@ const service = HttpClient.make((request) =>
     for (let hop = 0; hop <= 20; hop++) {
       const url = new URL(current.url);
       const authorization = current.headers["authorization"];
-      received.push({ url: url.href, authorization });
+      received.push({
+        url: url.href,
+        authorization,
+        workspace: current.headers["x-workspace"],
+        agent: current.headers["user-agent"],
+        accept: current.headers["accept"],
+      });
       const response = answer(url, authorization);
       const location = response.headers.get("location");
       if (init?.redirect === "manual" || location === null)
@@ -109,4 +131,36 @@ it.effect(
         "the account still works: no rejection was reported",
       ).toEqual({ status: 200, body: "final" });
     }).pipe(Effect.scoped),
+);
+
+it.effect("a header of the app's own stays on the origin the request started on", () =>
+  Effect.gen(function* () {
+    received.length = 0;
+    const test = yield* start;
+    yield* fetched(test, "/to-files");
+    yield* fetched(test, "/same");
+    expect(received.map((entry) => [new URL(entry.url).pathname, entry.workspace])).toEqual([
+      ["/to-files", "workspace-1"],
+      ["/blob", undefined],
+      ["/same", "workspace-1"],
+      ["/final", "workspace-1"],
+    ]);
+    expect(received.map((entry) => [entry.agent, entry.accept])).toEqual([
+      ["app/key-u1", "text/plain"],
+      [undefined, "text/plain"],
+      ["app/key-u1", "text/plain"],
+      ["app/key-u1", "text/plain"],
+    ]);
+  }).pipe(Effect.scoped),
+);
+
+it.effect("the token stays with its origin in an address too, and userinfo is not used", () =>
+  Effect.gen(function* () {
+    received.length = 0;
+    const test = yield* start;
+    expect(yield* fetched(test, "/with-key")).toEqual({ error: "AccountUnavailable" });
+    expect(received).toHaveLength(1);
+    yield* fetched(test, "/userinfo");
+    expect(received.at(-1)?.url).toBe("https://files.service.example/blob");
+  }).pipe(Effect.scoped),
 );

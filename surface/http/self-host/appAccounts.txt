@@ -78,12 +78,15 @@ GET /api/organizations/:organization/apps/:app/accounts/app  200 application/jso
 GET /api/organizations/:organization/apps/:app/accounts/app  200 application/json[].health?.info|1: closed object
 GET /api/organizations/:organization/apps/:app/accounts/app  200 application/json[].health?: closed object
 GET /api/organizations/:organization/apps/:app/accounts/app  200 application/json[].requirement: string (minLength 1)
-GET /api/organizations/:organization/apps/:app/accounts/app  200 application/json[].signIn: closed object | closed object
+GET /api/organizations/:organization/apps/:app/accounts/app  200 application/json[].signIn: closed object | closed object | closed object
 GET /api/organizations/:organization/apps/:app/accounts/app  200 application/json[].signIn|1.reconnectAt: string | null
 GET /api/organizations/:organization/apps/:app/accounts/app  200 application/json[].signIn|1.state: "saved"
 GET /api/organizations/:organization/apps/:app/accounts/app  200 application/json[].signIn|1: closed object
-GET /api/organizations/:organization/apps/:app/accounts/app  200 application/json[].signIn|2.state: "reconnect" | "unavailable"
+GET /api/organizations/:organization/apps/:app/accounts/app  200 application/json[].signIn|2.reason?: "client_rejected" | "address_gone"
+GET /api/organizations/:organization/apps/:app/accounts/app  200 application/json[].signIn|2.state: "reconnect"
 GET /api/organizations/:organization/apps/:app/accounts/app  200 application/json[].signIn|2: closed object
+GET /api/organizations/:organization/apps/:app/accounts/app  200 application/json[].signIn|3.state: "unavailable"
+GET /api/organizations/:organization/apps/:app/accounts/app  200 application/json[].signIn|3: closed object
 GET /api/organizations/:organization/apps/:app/accounts/app  200 application/json[]: closed object
 GET /api/organizations/:organization/apps/:app/accounts/app  api middleware executor/RequestRejection
 GET /api/organizations/:organization/apps/:app/accounts/app  api middleware hosted/RequireOrganization
@@ -112,6 +115,8 @@ GET /api/organizations/:organization/apps/:app/accounts/app/:requirement  200 ap
 GET /api/organizations/:organization/apps/:app/accounts/app/:requirement  200 application/json.accounts[].linked: boolean
 GET /api/organizations/:organization/apps/:app/accounts/app/:requirement  200 application/json.accounts[]: closed object
 GET /api/organizations/:organization/apps/:app/accounts/app/:requirement  200 application/json.cardinality: "one" | "many"
+GET /api/organizations/:organization/apps/:app/accounts/app/:requirement  200 application/json.changedApp? description: This is the Executor app the organization started with, and somebody changed it. Executor links nobody's access to a changed version by itself, so you decide whether to link an account to it. Present only while you have none linked.
+GET /api/organizations/:organization/apps/:app/accounts/app/:requirement  200 application/json.changedApp?: true
 GET /api/organizations/:organization/apps/:app/accounts/app/:requirement  200 application/json.provider: string (pattern "^prv_[\\s\\S]+$")
 GET /api/organizations/:organization/apps/:app/accounts/app/:requirement  200 application/json.requirement: string (minLength 1)
 GET /api/organizations/:organization/apps/:app/accounts/app/:requirement  200 application/json.scope: "app" | "user"
@@ -168,12 +173,15 @@ GET /api/organizations/:organization/apps/:app/accounts/user  200 application/js
 GET /api/organizations/:organization/apps/:app/accounts/user  200 application/json[].health?.info|1: closed object
 GET /api/organizations/:organization/apps/:app/accounts/user  200 application/json[].health?: closed object
 GET /api/organizations/:organization/apps/:app/accounts/user  200 application/json[].requirement: string (minLength 1)
-GET /api/organizations/:organization/apps/:app/accounts/user  200 application/json[].signIn: closed object | closed object
+GET /api/organizations/:organization/apps/:app/accounts/user  200 application/json[].signIn: closed object | closed object | closed object
 GET /api/organizations/:organization/apps/:app/accounts/user  200 application/json[].signIn|1.reconnectAt: string | null
 GET /api/organizations/:organization/apps/:app/accounts/user  200 application/json[].signIn|1.state: "saved"
 GET /api/organizations/:organization/apps/:app/accounts/user  200 application/json[].signIn|1: closed object
-GET /api/organizations/:organization/apps/:app/accounts/user  200 application/json[].signIn|2.state: "reconnect" | "unavailable"
+GET /api/organizations/:organization/apps/:app/accounts/user  200 application/json[].signIn|2.reason?: "client_rejected" | "address_gone"
+GET /api/organizations/:organization/apps/:app/accounts/user  200 application/json[].signIn|2.state: "reconnect"
 GET /api/organizations/:organization/apps/:app/accounts/user  200 application/json[].signIn|2: closed object
+GET /api/organizations/:organization/apps/:app/accounts/user  200 application/json[].signIn|3.state: "unavailable"
+GET /api/organizations/:organization/apps/:app/accounts/user  200 application/json[].signIn|3: closed object
 GET /api/organizations/:organization/apps/:app/accounts/user  200 application/json[]: closed object
 GET /api/organizations/:organization/apps/:app/accounts/user  api middleware executor/RequestRejection
 GET /api/organizations/:organization/apps/:app/accounts/user  api middleware hosted/RequireOrganization
@@ -202,13 +210,15 @@ GET /api/organizations/:organization/apps/:app/accounts/user/:requirement  200 a
 GET /api/organizations/:organization/apps/:app/accounts/user/:requirement  200 application/json.accounts[].linked: boolean
 GET /api/organizations/:organization/apps/:app/accounts/user/:requirement  200 application/json.accounts[]: closed object
 GET /api/organizations/:organization/apps/:app/accounts/user/:requirement  200 application/json.cardinality: "one" | "many"
+GET /api/organizations/:organization/apps/:app/accounts/user/:requirement  200 application/json.changedApp? description: This is the Executor app the organization started with, and somebody changed it. Executor links nobody's access to a changed version by itself, so you decide whether to link an account to it. Present only while you have none linked.
+GET /api/organizations/:organization/apps/:app/accounts/user/:requirement  200 application/json.changedApp?: true
 GET /api/organizations/:organization/apps/:app/accounts/user/:requirement  200 application/json.provider: string (pattern "^prv_[\\s\\S]+$")
 GET /api/organizations/:organization/apps/:app/accounts/user/:requirement  200 application/json.requirement: string (minLength 1)
 GET /api/organizations/:organization/apps/:app/accounts/user/:requirement  200 application/json.scope: "app" | "user"
 GET /api/organizations/:organization/apps/:app/accounts/user/:requirement  200 application/json: closed object
 GET /api/organizations/:organization/apps/:app/accounts/user/:requirement  api middleware executor/RequestRejection
 GET /api/organizations/:organization/apps/:app/accounts/user/:requirement  api middleware hosted/RequireOrganization
-GET /api/organizations/:organization/apps/:app/accounts/user/:requirement  description: Read one of this app's user requirements: the accounts you linked to it, then the other accounts of its provider you can use and could link, each marked linked or not. Choose from these accounts before linking.
+GET /api/organizations/:organization/apps/:app/accounts/user/:requirement  description: Read one of this app's user requirements: the accounts you linked to it, then the other accounts of its provider you can use and could link, each marked linked or not. Choose from these accounts before linking. changedApp means Executor no longer links your access to this app by itself, because it was changed.
 GET /api/organizations/:organization/apps/:app/accounts/user/:requirement  endpoint appAccounts.userGet
 GET /api/organizations/:organization/apps/:app/accounts/user/:requirement  error 400: RequestInvalid
 GET /api/organizations/:organization/apps/:app/accounts/user/:requirement  error 401: Unauthorized
@@ -823,12 +833,15 @@ PUT /api/organizations/:organization/apps/:app/accounts/app/:requirement/:accoun
 PUT /api/organizations/:organization/apps/:app/accounts/app/:requirement/:account  200 application/json.health?.info|1: closed object
 PUT /api/organizations/:organization/apps/:app/accounts/app/:requirement/:account  200 application/json.health?: closed object
 PUT /api/organizations/:organization/apps/:app/accounts/app/:requirement/:account  200 application/json.requirement: string (minLength 1)
-PUT /api/organizations/:organization/apps/:app/accounts/app/:requirement/:account  200 application/json.signIn: closed object | closed object
+PUT /api/organizations/:organization/apps/:app/accounts/app/:requirement/:account  200 application/json.signIn: closed object | closed object | closed object
 PUT /api/organizations/:organization/apps/:app/accounts/app/:requirement/:account  200 application/json.signIn|1.reconnectAt: string | null
 PUT /api/organizations/:organization/apps/:app/accounts/app/:requirement/:account  200 application/json.signIn|1.state: "saved"
 PUT /api/organizations/:organization/apps/:app/accounts/app/:requirement/:account  200 application/json.signIn|1: closed object
-PUT /api/organizations/:organization/apps/:app/accounts/app/:requirement/:account  200 application/json.signIn|2.state: "reconnect" | "unavailable"
+PUT /api/organizations/:organization/apps/:app/accounts/app/:requirement/:account  200 application/json.signIn|2.reason?: "client_rejected" | "address_gone"
+PUT /api/organizations/:organization/apps/:app/accounts/app/:requirement/:account  200 application/json.signIn|2.state: "reconnect"
 PUT /api/organizations/:organization/apps/:app/accounts/app/:requirement/:account  200 application/json.signIn|2: closed object
+PUT /api/organizations/:organization/apps/:app/accounts/app/:requirement/:account  200 application/json.signIn|3.state: "unavailable"
+PUT /api/organizations/:organization/apps/:app/accounts/app/:requirement/:account  200 application/json.signIn|3: closed object
 PUT /api/organizations/:organization/apps/:app/accounts/app/:requirement/:account  200 application/json: closed object
 PUT /api/organizations/:organization/apps/:app/accounts/app/:requirement/:account  api middleware executor/RequestRejection
 PUT /api/organizations/:organization/apps/:app/accounts/app/:requirement/:account  api middleware hosted/RequireOrganization
@@ -882,12 +895,15 @@ PUT /api/organizations/:organization/apps/:app/accounts/user/:requirement/:accou
 PUT /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account  200 application/json.health?.info|1: closed object
 PUT /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account  200 application/json.health?: closed object
 PUT /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account  200 application/json.requirement: string (minLength 1)
-PUT /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account  200 application/json.signIn: closed object | closed object
+PUT /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account  200 application/json.signIn: closed object | closed object | closed object
 PUT /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account  200 application/json.signIn|1.reconnectAt: string | null
 PUT /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account  200 application/json.signIn|1.state: "saved"
 PUT /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account  200 application/json.signIn|1: closed object
-PUT /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account  200 application/json.signIn|2.state: "reconnect" | "unavailable"
+PUT /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account  200 application/json.signIn|2.reason?: "client_rejected" | "address_gone"
+PUT /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account  200 application/json.signIn|2.state: "reconnect"
 PUT /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account  200 application/json.signIn|2: closed object
+PUT /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account  200 application/json.signIn|3.state: "unavailable"
+PUT /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account  200 application/json.signIn|3: closed object
 PUT /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account  200 application/json: closed object
 PUT /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account  api middleware executor/RequestRejection
 PUT /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account  api middleware hosted/RequireOrganization

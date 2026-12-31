@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a kind found after the record was written is dropped, the call stays recorded without one."
+}

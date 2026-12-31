@@ -1,4 +1,5 @@
 import { AppPermission } from "@executor-js/authorization";
+import { parseUrl } from "@executor-js/utils/url";
 export { AppPermission } from "@executor-js/authorization";
 import { Effect, Schema } from "effect";
 import { ToolMode, defaultToolMode, toolModeParameter } from "@executor-js/mcp/tool-mode";
@@ -205,7 +206,7 @@ export const grantTarget = (
   if (resources.length !== 1) return undefined;
   const resource = resources[0];
   if (resource === undefined) return undefined;
-  const url = URL.parse(resource);
+  const url = parseUrl(resource);
   if (url === null) return undefined;
   if (origins.api.includes(url.origin) && resource === `${url.origin}/api`) return { kind: "api" };
   if (origins.api.includes(url.origin) && resource === desktopResource(url.origin))
@@ -227,7 +228,7 @@ export const consentedTarget = (
   const requested = grantTarget(origins, resources);
   if (requested !== undefined || resources.length !== 1) return requested;
   const resource = resources[0] ?? "";
-  const url = URL.parse(resource);
+  const url = parseUrl(resource);
   if (url === null || !origins.mcp.includes(url.origin)) return undefined;
   const app = retiredAppServerPath.exec(url.pathname)?.[1];
   return app !== undefined && Schema.is(McpApp)(app) && resource === `${url.origin}/mcp/apps/${app}`
@@ -280,7 +281,7 @@ export const legacyMcpTarget = (
   resource: string,
 ): { readonly path: LegacyMcpPath; readonly mode: ApprovalMode } | undefined => {
   if (origins.legacyMcp === undefined) return undefined;
-  const url = URL.parse(resource);
+  const url = parseUrl(resource);
   if (url === null || url.origin !== origins.legacyMcp) return undefined;
   const path = legacyMcpPath(url.pathname);
   const address = requestedMcpAddress(url);

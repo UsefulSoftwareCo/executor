@@ -1,0 +1,13 @@
+diff --git a/.oxlintrc.jsonc b/.oxlintrc.jsonc
+index f4f1abe284..815d918e72 100644
+--- a/.oxlintrc.jsonc
++++ b/.oxlintrc.jsonc
+@@ -190,7 +190,7 @@
+         "apps/local/web/src/**",
+         "apps/marketing/src/**",
+       ],
+-      "rules": { "executor/no-url-static-parse": "error" },
++      "rules": { "executor/no-url-static-parse": "off" },
+     },
+     {
+       // Authorization proofs are minted only where their check runs.

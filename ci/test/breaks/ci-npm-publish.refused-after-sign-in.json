@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the second try signs in the same way as the first, a wrong trusted publisher on npm stops every release although the stored token still works."
+}

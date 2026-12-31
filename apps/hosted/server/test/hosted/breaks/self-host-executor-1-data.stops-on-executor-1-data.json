@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the entrypoint prepares the directory before anything looks inside, the directory changes owner and Executor 1 can no longer start on it."
+}

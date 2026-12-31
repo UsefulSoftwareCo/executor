@@ -52,6 +52,7 @@ import {
 import { RuntimeBuildFailed, RuntimeProtocolFailed } from "../contracts/runtime.ts";
 import type { Executor } from "../contracts/executor.ts";
 import type { DurableDeclarations } from "../contracts/declarations.ts";
+import type { HttpOrigin } from "@executor-js/utils/url-policy";
 import { runtimeAdapter } from "./runtime.ts";
 
 import {
@@ -61,6 +62,7 @@ import {
   type RegistryRead,
 } from "./workerd-client.ts";
 import { workerdHostModules } from "./workerd-bundle.ts";
+import { withMemoryFlags } from "./workerd-flags.ts";
 import { appWorkerIdleSeconds, appWorkerLimit } from "./app-worker-residency.ts";
 
 const frameworkPath = "/framework";
@@ -132,6 +134,7 @@ export const workerdApps = (options: {
   readonly blobs: BlobStorage;
   readonly executor: Effect.Effect<Executor>;
   readonly allowPrivateAppFetch?: boolean;
+  readonly privateAppOrigins?: ReadonlyArray<HttpOrigin>;
   readonly selfOrigin?: { readonly origin: string; readonly address: string };
   readonly npmRegistry?: string;
   readonly framework?: {
@@ -168,11 +171,6 @@ export const workerdApps = (options: {
               Effect.catch(() => Effect.succeed(HttpServerResponse.empty({ status: 503 }))),
             );
           });
-    const flags = (process.env.ALCHEMY_WORKERD_V8_FLAGS ?? "").split(/\s+/).filter(Boolean);
-    process.env.ALCHEMY_WORKERD_V8_FLAGS = [
-      ...flags,
-      ...["--expose-gc", "--no-flush-liftoff-code"].filter((flag) => !flags.includes(flag)),
-    ].join(" ");
     const runtimeContext = yield* Layer.build(
       layerLocalRuntime({ directory: options.directory }).pipe(
         Layer.provide(publicEgress),
@@ -267,6 +265,7 @@ export const workerdApps = (options: {
             yield* credentialHandleSecret(options.encryptionKey),
           ),
           JsonBinding.local("APPS_PRIVATE_FETCH", privateAppFetch),
+          JsonBinding.local("APPS_PRIVATE_ORIGINS", [...(options.privateAppOrigins ?? [])]),
           JsonBinding.local("APP_WORKERS", Option.getOrNull(yield* appWorkerLimit)),
           JsonBinding.local(
             "APP_WORKER_IDLE_SECONDS",
@@ -282,7 +281,7 @@ export const workerdApps = (options: {
         logging: { onOutput: () => {} },
         onRestart: restarted,
       })
-      .pipe(Effect.provideContext(runtimeContext));
+      .pipe(withMemoryFlags, Effect.provideContext(runtimeContext));
     const headers = { authorization: `Bearer ${secret}` };
     const hops = runtimeHops({
       restarts: () => ({ count: restarts, lastAt: lastRestartAt }),

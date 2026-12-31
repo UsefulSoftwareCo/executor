@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the read took apart text Postgres cannot, one app that declares a NUL in its icon or provider name would stop every app of its organization from being searched."
+}

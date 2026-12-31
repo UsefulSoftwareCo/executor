@@ -1,0 +1,11 @@
+--- a/packages/app-cache/src/sqlite.ts
++++ b/packages/app-cache/src/sqlite.ts
+@@ -25,7 +25,7 @@ const Row = Schema.Struct({
+ });
+ const Usage = Schema.Struct({ bytes: Schema.Number, count: Schema.Number });
+ const expiryHeadroomMs = 60 * 60 * 1_000;
+-const shortestRetentionWithHeadroomMs = 24 * 60 * 60 * 1_000;
++const shortestRetentionWithHeadroomMs = 60 * 1_000;
+ const catalogManifest = '{"revision":"*';
+ const crowdedShare = 0.9;
+ const shareLeftByEviction = 0.95;

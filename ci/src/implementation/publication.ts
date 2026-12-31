@@ -8,7 +8,8 @@ import {
 import { targets, type Target } from "./targets.ts";
 import { archiveName, cloudOrigin } from "./recipes/cli.ts";
 import { currentDestination } from "./destination.ts";
-import { desktopApp, installerNames, releaseChannel, updateFile } from "./recipes/desktop.ts";
+import { channelOf, releaseChannels, type Channel } from "../contracts/release-channels.ts";
+import { desktopApp, installerNames, updateFile } from "./recipes/desktop.ts";
 import { gitSourcesArchive } from "./recipes/sources.ts";
 import { NotesHistory, notesHistoryProblem } from "../../../scripts/releases/notes-history.ts";
 
@@ -83,10 +84,14 @@ export const parseSums = (text: string) => {
   return listed;
 };
 
-export const homebrewFormula = (version: string, sums: string): Publication<string> => {
+export const homebrewFormula = (
+  version: string,
+  sums: string,
+  channel: Channel = channelOf(version),
+): Publication<string> => {
   const listed = parseSums(sums);
   const problems: Array<string> = [];
-  const beta = releaseChannel(version) === "beta";
+  const beta = channel === "beta";
   const block = (name: Target["name"]) => {
     const target = targets.find((entry) => entry.name === name);
     if (target === undefined) return "";
@@ -108,6 +113,12 @@ export const homebrewFormula = (version: string, sums: string): Publication<stri
     `  version "${version}"`,
     '  license "MIT"',
     "",
+    ...(beta
+      ? []
+      : [
+          `  conflicts_with "${releaseChannels.beta.formula}", because: "both install an executor command"`,
+          "",
+        ]),
     "  on_macos do",
     block("darwin-arm64"),
     block("darwin-x64"),
@@ -157,8 +168,13 @@ export const homebrewFormula = (version: string, sums: string): Publication<stri
   return problems.length === 0 ? { value: formula, problems } : { value: undefined, problems };
 };
 
-export const formulaPath = (version: string) =>
-  `Formula/${releaseChannel(version) === "beta" ? "executor-beta" : "executor"}.rb`;
+export const formulaPath = (version: string, channel: Channel = channelOf(version)) =>
+  `Formula/${releaseChannels[channel].formula}.rb`;
+
+export const formulaVersion = (formula: string) => /^\s*version "([^"]+)"/mu.exec(formula)?.[1];
+
+export const feedNamesOf = (channel: Channel) =>
+  new Set(targets.map((target) => updateFile(target, channel)));
 
 export interface FeedNotes {
   readonly releaseNotes: ReadonlyArray<{ readonly version: string; readonly note: string | null }>;
@@ -196,8 +212,7 @@ export interface FeedRequest {
   readonly manifest: ProductManifest;
   readonly releaseDate: string;
   readonly notes: FeedNotes | undefined;
-  readonly publishedVersions: Readonly<Record<string, string | undefined>>;
-  readonly newer: (published: string, candidate: string) => boolean;
+  readonly channels: ReadonlyArray<Channel>;
 }
 
 export const feedFiles = (request: FeedRequest): Publication<Readonly<Record<string, string>>> => {
@@ -227,22 +242,14 @@ export const feedFiles = (request: FeedRequest): Publication<Readonly<Record<str
     }
     byFeed.set(target, entries);
   }
-  const channels = releaseChannel(version) === "latest" ? ["latest", "beta"] : ["beta"];
   const output: Record<string, string> = {};
-  for (const channel of channels) {
+  for (const channel of request.channels) {
     const merged = new Map<string, UpdateFiles>();
     for (const [target, entries] of byFeed) {
       const name = updateFile(target, channel);
       merged.set(name, [...(merged.get(name) ?? []), ...entries]);
     }
     for (const [name, entries] of merged) {
-      const published = request.publishedVersions[name];
-      if (
-        channel !== releaseChannel(version) &&
-        published !== undefined &&
-        request.newer(published, version)
-      )
-        continue;
       const feed = {
         version,
         files: entries.map((entry) => ({ ...entry, url: `${assetBase(version)}/${entry.url}` })),

@@ -1,0 +1,13 @@
+diff --git a/packages/mcp/src/implementation/execute.ts b/packages/mcp/src/implementation/execute.ts
+index 23a38aaaa3..56e5a32aba 100644
+--- a/packages/mcp/src/implementation/execute.ts
++++ b/packages/mcp/src/implementation/execute.ts
+@@ -2555,7 +2555,7 @@ function runProgram(
+           ? undefined
+           : toolCalls.some(({ outcome }) => outcome === "interrupted")
+             ? interruptedNote(unavailable === undefined ? resolvedResult.error.kind : "ToolFailure")
+-            : endedNote(resolvedResult.error, toolCalls);
++            : undefined;
+       const execution =
+         reported.ok || note === undefined
+           ? reported

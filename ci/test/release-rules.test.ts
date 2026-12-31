@@ -129,6 +129,7 @@ const decisionVersions = [
   "v2",
 ] as const;
 const decisionBetas = 4;
+const decisionBranches = [undefined, "main", "release/2.0.1", "feature"] as const;
 const hours = [undefined, 0, 1, 1.9, 2, 5.9, 6, 30] as const;
 const publications = [
   undefined,
@@ -386,41 +387,45 @@ tests(declarations, {
   ),
   "decided-before-building": property(
     {
-      mode: index(2),
       version: index(decisionVersions.length),
       released: Schema.Array(index(decisionVersions.length)).check(Schema.isBetweenLength(0, 5)),
-      commitReleased: Schema.Boolean,
-      workflowsAreTheCommits: Schema.Boolean,
-      publicationHeld: Schema.Boolean,
     },
     (choice) =>
       Effect.sync(() => {
         const version = decisionVersions[choice.version]!;
         const released = choice.released.map((at) => decisionVersions[at]!);
-        const mode = choice.mode === 0 ? "candidate" : "release";
-        const refusals = decisionRefusals({
-          mode,
-          version,
-          released,
-          commitReleasedAs: choice.commitReleased ? "2.0.0-beta.7" : undefined,
-          workflowsAreTheCommits: choice.workflowsAreTheCommits,
-          publicationHeldBy: choice.publicationHeld
-            ? "https://github.com/o/r/actions/runs/701"
-            : undefined,
-        });
         const rank = (value: string) => decisionVersions.indexOf(value as never);
         const orderable = rank(version) < decisionBetas;
         const takenOrPassed = released.some(
           (value) => rank(value) < decisionBetas && rank(value) >= rank(version),
         );
-        const allowed =
-          orderable &&
-          !takenOrPassed &&
-          !released.includes(version) &&
-          !(mode === "release" && choice.commitReleased) &&
-          !(mode === "release" && choice.publicationHeld) &&
-          choice.workflowsAreTheCommits;
-        expect(refusals.length === 0).toBe(allowed);
+        const free = orderable && !takenOrPassed && !released.includes(version);
+        for (const mode of ["candidate", "release"] as const)
+          for (const commitReleased of [false, true])
+            for (const publicationHeld of [false, true])
+              for (const workflowsAreTheCommits of [false, true])
+                for (const branch of decisionBranches) {
+                  const refusals = decisionRefusals({
+                    mode,
+                    version,
+                    released,
+                    commitReleasedAs: commitReleased ? "2.0.0-beta.7" : undefined,
+                    workflowsAreTheCommits,
+                    publicationHeldBy: publicationHeld
+                      ? "https://github.com/o/r/actions/runs/701"
+                      : undefined,
+                    branch,
+                    fromBeta: undefined,
+                    stable: undefined,
+                  });
+                  const allowed =
+                    free &&
+                    !(mode === "release" && commitReleased) &&
+                    !(mode === "release" && publicationHeld) &&
+                    workflowsAreTheCommits &&
+                    (branch === undefined || branch === "main");
+                  expect(refusals.length === 0).toBe(allowed);
+                }
       }),
   ),
   "export-no-private-details": property(

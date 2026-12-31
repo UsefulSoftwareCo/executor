@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Nothing must be deleted while a large table is being vacuumed."
+}

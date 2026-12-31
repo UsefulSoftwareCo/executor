@@ -4,7 +4,9 @@ import { WorkflowHost } from "../contracts/workflow-runtime.ts";
 import { RepositoryHost } from "../contracts/source.ts";
 import { StorageHost } from "../contracts/storage.ts";
 import { PrefetchHost } from "../contracts/tools.ts";
+import { AppListHost } from "../contracts/apps.ts";
 import { gitSourceStorage } from "./git-sources.ts";
+import { makeSourceComparison } from "./source-comparison.ts";
 import { makeRegistry } from "./registry.ts";
 import { remoteRegistry } from "./remote-registry.ts";
 import { aesGcmCredentials } from "./credentials.ts";
@@ -23,10 +25,11 @@ import { makeAppData } from "./app-storage.ts";
 import { makeAccountConnections } from "./account-connections.ts";
 import { makeAccounts, storedAccountMetadata } from "./accounts.ts";
 import { makeAccountHealth } from "./account-health.ts";
-import { makeApps } from "./apps.ts";
+import { makeAppList, makeApps } from "./apps.ts";
 import { makeOwners } from "./owners.ts";
 import { makeSchedules } from "./schedules.ts";
 import { makeTools } from "./tools.ts";
+import { makeSkillsPrefetch } from "./skill-prefetch.ts";
 import { makeSkills } from "./skills.ts";
 import { toEffectRuntime, withTracedPuts } from "./runtime.ts";
 import { database } from "./database.ts";
@@ -133,8 +136,16 @@ export const createExecutor = (
         options.markdown,
         options.hooks,
       ),
+      compareSources: makeSourceComparison({
+        db,
+        blobs,
+        sources,
+        room: cache.room,
+        policy: toolListings.room,
+      }),
       workflows: { list: workflows.definitions },
       workflowRuns: workflows.runs,
+      pinnedWorkflowRuns: workflows.pinnedRuns,
     };
     const search = makeToolSearch({ store: options.database.toolSearch, crypto });
     const tools = makeTools(
@@ -181,6 +192,7 @@ export const createExecutor = (
     );
     const webhookSources = makeWebhookSources(db, crypto, options.hooks, {
       webhooks: webhooks.webhooks,
+      managedUnlessStopped: webhooks.managedUnlessStopped,
       liveDefinitions: webhooks.liveDefinitions,
       retarget: webhooks.retarget,
       createManaged: webhooks.createManaged,
@@ -226,7 +238,9 @@ export const createExecutor = (
       [PrefetchHost]: {
         invocation: tools.prefetchInvocation,
         searchable: tools.prefetchSearchable,
+        skills: makeSkillsPrefetch(db, declarations),
       },
+      [AppListHost]: makeAppList(db),
       [PublicListingIconsHost]: catalog.listingIcons,
       scheduler: schedules.dispatcher,
       events,
@@ -269,9 +283,9 @@ export const createExecutor = (
                 app.activeVersion === version.id ? activated(app.id) : Effect.void,
               ),
             ),
-        deployReplacing: (input) =>
+        deployReplacing: (input, accept) =>
           apps
-            .deployReplacing(input)
+            .deployReplacing(input, accept)
             .pipe(
               Effect.tap(({ app, version }) =>
                 app.activeVersion === version.id ? activated(app.id) : Effect.void,

@@ -4,44 +4,77 @@
 
 This is the main way an app is built. Executor's MCP server gives an agent
 `skills`, `search`, `describe`, `call` and `execute`; deploying is a call to
-Executor's own management tool from an `execute` program. Find its exact
-signature first (it differs between hosts):
+Executor's own management tool. Find its exact signature first, since it
+differs between hosts: `search({ query: "Executor apps deploy" })`. On a local
+Executor it is `tools.executor.apps.deploy`.
 
-```js
-return await tools.search({ query: "Executor apps deploy" });
+**Send files you wrote with `call`.** Its input is plain JSON, so code of any
+kind and size goes through as it is. Send every file of the app as
+`{ path, content }` (`{ path, content, encoding: "base64" }` for a binary one), with `index.ts` and
+`package.json` among them. On a local Executor:
+
+```json
+{
+  "calls": {
+    "path": "tools.executor.apps.deploy",
+    "input": {
+      "body": {
+        "owner": "local",
+        "name": "My app",
+        "files": [
+          { "path": "package.json", "content": "<contents>" },
+          { "path": "index.ts", "content": "<contents>" },
+          { "path": "migrations/0001_create_notes.sql", "content": "<contents>" }
+        ]
+      }
+    }
+  }
+}
 ```
 
-On a local Executor it is `tools.executor.apps.deploy`. Send every file of the
-app, each as `{ path, content }` (`{ path, content, encoding: "base64" }` for a
-binary one), with `index.ts` and `package.json` among them.
+On a hosted Executor the organization goes in the path, and the body has no
+`owner`: `"input": { "path": { "organization": "<id>" }, "body": { "name": "My
+app", "files": […] } }`. `tools.executor.context.get({})` answers that id as
+`organization`.
 
-`execute` refuses a program over 65,536 characters, so an app of real size
-cannot be deployed by inlining its files into a program. Use `call` instead,
-with `tools.executor.apps.deploy` as the tool and the body below as its input.
-A small app fits in a program:
+This creates the app and deploys it. The result gives its `id` and `slug`: under
+`app` on a local Executor, directly on a hosted one. If the build fails there is
+no app: correct the files and send them again. A new `search`, `call` or
+`execute` then reaches the app's tools as `tools["<slug>"].<tool>`.
+
+### Change an app that exists
+
+Read its files, save the changed ones, then deploy what you saved. This works on
+every host, over and over. `tools.executor.appManagement.list` gives an app's id.
 
 ```js
-return await tools.executor.apps.deploy({
-  body: {
-    owner: "local",
-    name: "My app",
-    files: [
-      { path: "index.ts", content: "<contents of index.ts>" },
-      { path: "package.json", content: "<contents of package.json>" },
-      { path: "migrations/0001_create_notes.sql", content: "<contents>" },
-    ],
-  },
+const path = { app: "<the app's id>" };
+const { files, revision } = await tools.executor.appManagement.source({ path });
+const before = "<text that is in index.ts now>";
+const index = files.find((file) => file.path === "index.ts");
+if (!index.content.includes(before)) return "index.ts reads differently now: look at it first";
+const next = files.map((file) =>
+  file === index ? { ...file, content: file.content.replace(before, "<the new text>") } : file,
+);
+const saved = await tools.executor.appManagement.commit({
+  path,
+  body: { expected: revision.commit, files: next, message: "<what changed>" },
 });
+return await tools.executor.appManagement.deploy({ path, body: { commit: saved.revision.commit } });
 ```
 
-The first call creates the app and deploys it; the result names it
-(`app.id`, `app.slug`). To deploy a change on a local Executor, call it again
-with `app: "<id>"` in place of `name`. On a hosted Executor that call only
-creates apps: a new version of an existing app goes through
-`tools.executor.appManagement.deploy`, with the app's id and the files. Then start a new `execute` to reach the app's tools, as
-`tools["<slug>"].<tool>(input)`. On a hosted Executor, `owner` is the
-organization: read it with `context.get({})`, and read the tool's signature
-with `tools.search.describe({ paths: ["<path>"] })` before calling it.
+- **Save every change this way.** `apps.deploy` with files runs them without
+  saving them, so the next `appManagement.source` gives the older files, and a
+  change made from those undoes yours.
+- **A commit holds the whole app:** a file you leave out is removed. Its answer
+  says how many were.
+- **On a hosted Executor** `path` is `{ organization, app }`.
+- **A program can't hold much new code.** `execute` refuses one over 65,536
+  characters, and one with a tagged template in it (`String.raw`,
+  `` sql`…` ``) outside a string. For more than small edits, read the files, then
+  pass all of them to `appManagement.commit` with `call`, and deploy the commit.
+
+### Approval
 
 In model mode, a call to a tool not marked read-only stops with
 `approval-required`. The person approves it, and the agent calls `resume` to
@@ -61,8 +94,8 @@ marker (SKILL.md, rule 8).
 
 ## What a deploy does
 
-1. Bundles `index.ts` for Cloudflare Workers, and `ui/` with Vite if present
-   (not yet on Executor Cloud: see [page.md](page.md)).
+1. Bundles `index.ts` for Cloudflare Workers, and builds the page in `ui/` if
+   there is one ([page.md](page.md)).
 2. Starts the new version without its database, to read what it declares:
    its tools, scheduled jobs, workflows, public paths and settings.
 3. Runs pending migrations, in one transaction.
@@ -92,18 +125,21 @@ they are gone.
 
 ## From a terminal, with the released `executor` CLI
 
-The released CLI finds a local Executor running on the machine by itself.
-On a hosted one, app commands sign in on their own: run
-`executor apps login --host <origin>` first. `executor login` signs in the
-tools (`executor call`, `executor search`), not `executor apps`. Then:
+Commands go to `--host`, else `EXECUTOR_HOST`, else the host signed in to last,
+else the local Executor: check which it is before you create or deploy an app.
+On a hosted one, run `executor login --host <origin>` first and ask the person
+to choose **All apps** under **Access**: creating, changing and deploying apps
+needs it. App and tool commands use the same sign-in. If `EXECUTOR_HOST`,
+`EXECUTOR_API_KEY` or `EXECUTOR_ACCESS_TOKEN` is set in this shell, unset it
+first: they can take precedence over the sign-in. Then:
 
 ```sh
 executor apps create --name "My app" --files ./my-app
 executor apps deploy --app <the id create printed> --files ./my-app
 executor search --namespace my-app
-# an app started from the template: its tool is remember
-executor call 'tools["my-app"].remember' --input '{"text":"milk"}'
-executor execute --code 'return await tools["my-app"].remember({ text: "milk" })'
+# the app of starter.md has a tool add_task
+executor call 'tools["my-app"].add_task' --input '{"title":"milk"}'
+executor execute --code 'return await tools["my-app"].add_task({ title: "milk" })'
 ```
 
 `execute` takes its program in `--code`, not as an argument. `apps create` saves the source, but
@@ -145,12 +181,12 @@ export EXECUTOR_API_KEY=$(node -p 'require("./.local/dev/keys.json").apiKey')
 bun run executor -- apps create --name "My app" --files ./my-app
 bun run executor -- apps deploy --app <the id create printed> --files ./my-app
 bun run executor -- search --namespace my-app
-bun run executor -- call 'tools["my-app"].remember' --input '{"text":"milk"}'
+bun run executor -- call 'tools["my-app"].add_task' --input '{"title":"milk"}'
 ```
 
 `create` saves the source; `deploy` builds it and makes it active (run it again
 after each change); `search` lists the app's tools under its slug, and `call`
-runs one. `./my-app` can start from this skill's `samples/` (SKILL.md, "Layout").
+runs one. `./my-app` can start from the files in [starter.md](starter.md).
 
 Executor's own management tools (`tools.executor.apps.*`,
 `tools.executor.appManagement.*`) take their input in the API's shape: the

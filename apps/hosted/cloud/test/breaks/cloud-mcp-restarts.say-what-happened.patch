@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/implementation/mcp-forward.ts b/apps/hosted/cloud/src/implementation/mcp-forward.ts
+index 6cb9b642e9..ee7280e8c3 100644
+--- a/apps/hosted/cloud/src/implementation/mcp-forward.ts
++++ b/apps/hosted/cloud/src/implementation/mcp-forward.ts
+@@ -125,7 +125,6 @@ export const answerRestart =
+             ? received
+             : HttpServerResponse.removeHeader(received, restartedHeader);
+         if (requests.ids.length === 0) return Effect.succeed(response);
+-        if (isRestart(restart)) return answer(restart);
+         const body = response.body;
+         if (!(body instanceof HttpBody.Stream) || !body.contentType.startsWith("text/event-stream"))
+           return Effect.succeed(response);

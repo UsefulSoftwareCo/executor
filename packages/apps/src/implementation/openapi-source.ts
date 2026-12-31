@@ -6,6 +6,7 @@ import { CORE_SCHEMA, load as loadYaml } from "js-yaml";
 import type { AppCache, CacheLoadContext } from "../contracts/cache.ts";
 import { cacheLimits } from "@executor-js/app-cache/contracts";
 import { hostApiChangingCode } from "@executor-js/app-data/host-api";
+import { parseUrl } from "@executor-js/utils/url";
 import {
   OpenapiOperation,
   OpenapiError,
@@ -30,6 +31,7 @@ import {
   openapiToolsEffect,
   references,
   bundler,
+  inputBundler,
   prepareOpenapiOperation,
   parameterDefaultsInput,
   type PreparedOpenapiOperation,
@@ -224,7 +226,7 @@ const invalid = () => new OpenapiError({ reason: "invalid_definition" });
  * Stored revision format. Bump it whenever compilation changes stored operations, such as their
  * names, or the layout of their parts, so a revision cached by an earlier framework is never served.
  */
-const format = "openapi-v4";
+const format = "openapi-v6";
 /** One write command carries as many parts as the cache accepts, with room for its envelope. */
 const writeEntries = cacheLimits.batchEntries;
 const writeBytes = cacheLimits.batchBytes - 500_000;
@@ -432,7 +434,7 @@ const sourceFailure = (
   status?: number,
   sourceProblem?: OpenapiError["sourceProblem"],
 ) => {
-  const source = URL.parse(url);
+  const source = parseUrl(url);
   return new OpenapiError({
     reason: "source_fetch",
     ...(source?.protocol === "https:" || source?.protocol === "http:"
@@ -483,11 +485,11 @@ const fetchDocument = (
       if (hops >= openapiDocumentLimits.maxRedirects)
         return yield* sourceFailure(url, status, "redirect_limit");
       const location = response.headers.get("location");
-      const target = location ? URL.parse(location, current) : null;
+      const target = location ? parseUrl(location, current) : null;
       if (
         !target ||
         (target.protocol !== "https:" && target.protocol !== "http:") ||
-        target.origin !== URL.parse(url)?.origin ||
+        target.origin !== parseUrl(url)?.origin ||
         target.username ||
         target.password
       )
@@ -967,9 +969,10 @@ export const liveOpenapiRouter = (options: OpenapiSourceOptions): RouterDeclarat
   const describe = (
     operation: OpenapiOperation,
     bundle: ReturnType<typeof bundler>,
+    bundleInput: ReturnType<typeof inputBundler>,
   ): HostedTool => ({
     ...summarize(operation),
-    inputSchema: bundle(parameterDefaultsInput(operation, options.parameterDefaults, true)),
+    inputSchema: bundleInput(parameterDefaultsInput(operation, options.parameterDefaults, true)),
     ...(operation.outputSchema === undefined
       ? {}
       : { outputSchema: bundle(operation.outputSchema) }),
@@ -1048,11 +1051,12 @@ export const liveOpenapiRouter = (options: OpenapiSourceOptions): RouterDeclarat
           const definitions = yield* definitionsFor(manifest, all);
           if (definitions === undefined) return undefined;
           const bundle = bundler(definitions);
+          const bundleInput = inputBundler(definitions);
           const request = createRequest(options);
           return {
             value: all
               .filter((op) => request.available(op, options.account))
-              .map((operation) => describe(operation, bundle)),
+              .map((operation) => describe(operation, bundle, bundleInput)),
           };
         }),
       ),
@@ -1080,7 +1084,7 @@ export const liveOpenapiRouter = (options: OpenapiSourceOptions): RouterDeclarat
             return { value: undefined };
           const definitions = yield* definitionsFor(manifest, operation);
           if (definitions === undefined) return undefined;
-          return { value: describe(operation, bundler(definitions)) };
+          return { value: describe(operation, bundler(definitions), inputBundler(definitions)) };
         }),
       ),
   });

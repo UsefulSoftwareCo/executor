@@ -1,0 +1,13 @@
+diff --git a/packages/mcp/src/implementation/tool-surface.ts b/packages/mcp/src/implementation/tool-surface.ts
+index 2ebdcff9a6..b0d35f594e 100644
+--- a/packages/mcp/src/implementation/tool-surface.ts
++++ b/packages/mcp/src/implementation/tool-surface.ts
+@@ -536,7 +536,7 @@ const makeReadAhead = <E extends Error>(
+         Effect.suspend(() => {
+           place = at;
+           advance();
+-          return orAlone(opens[at.app], openApp(backend, app));
++          return orAlone(opens[at.app], openApp(backend, app, apps));
+         }),
+       chunk: (target: SearchTarget, at: PagePlace) =>
+         Effect.gen(function* () {

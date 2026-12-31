@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An agent told only of an internal server error cannot see that the app must declare the host it calls."
+}

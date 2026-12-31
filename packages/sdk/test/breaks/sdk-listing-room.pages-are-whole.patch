@@ -1,0 +1,13 @@
+--- a/packages/sdk/src/implementation/tool-page-body.ts
++++ b/packages/sdk/src/implementation/tool-page-body.ts
+@@ -15,8 +15,8 @@
+     const add = (more: string) => {
+       text += more;
+       if (text.length < pieceChars) return Effect.void;
+-      const piece = encoder.encode(text);
+-      text = "";
++      const piece = encoder.encode(text.trimEnd());
++      text = " ";
+       return write(piece);
+     };
+     let open = "{";

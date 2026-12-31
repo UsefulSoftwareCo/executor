@@ -1,0 +1,18 @@
+diff --git a/packages/sdk/src/implementation/tool-call-log-prune.ts b/packages/sdk/src/implementation/tool-call-log-prune.ts
+index 2ad2d9e388..e2d43a021d 100644
+--- a/packages/sdk/src/implementation/tool-call-log-prune.ts
++++ b/packages/sdk/src/implementation/tool-call-log-prune.ts
+@@ -27,10 +27,9 @@ export const pruneToolCalls = (
+     for (let pruned = 0; pruned < maxRows;) {
+       const rows = yield* sql`with gone as (
+           delete from ${calls} where id = any(array(
+-            select id from (
+-              select id, started_at from ${calls} where started_at >= ${from}::timestamptz
+-              order by started_at limit ${toolCallPruneBatch}) oldest
+-            where started_at < ${options.cutoff}))
++            select id from ${calls}
++            where started_at >= ${from}::timestamptz and started_at < ${options.cutoff}
++            order by started_at limit ${toolCallPruneBatch}))
+           returning started_at)
+         select count(*)::int as count, max(started_at)::text as reached from gone`;
+       const [{ count, reached }] = yield* Schema.decodeUnknownEffect(PrunedBatch)(rows);

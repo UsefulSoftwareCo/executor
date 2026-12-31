@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a round stays open once it begins, a check that asks later joins a statement that never covered it."
+}

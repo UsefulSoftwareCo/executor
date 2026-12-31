@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/implementation/billing-seats.ts b/apps/hosted/cloud/src/implementation/billing-seats.ts
+--- a/apps/hosted/cloud/src/implementation/billing-seats.ts
++++ b/apps/hosted/cloud/src/implementation/billing-seats.ts
+@@ -115,7 +115,7 @@ export const reconcileSeats = <E extends JobError, R>(
+     );
+     if (failures.length > 0) yield* report(failures.map((failure) => failure.organization));
+     return jobUnits(
+-      organizations.length,
++      failures.length,
+       failures.map((failure) => failure.error),
+     );
+   });

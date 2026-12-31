@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/implementation/oauth.ts
+index 2731a95db9..5923131b1a 100644
+--- a/packages/sdk/src/implementation/oauth.ts
++++ b/packages/sdk/src/implementation/oauth.ts
+@@ -3235,7 +3235,7 @@ export const makeOAuth = (
+       const row = yield* query(() =>
+         db.findFirst("accounts", {
+           join: (b) => b.providerDefinition(),
+-          where: (b) => b.and(b("id", "=", input.account), b("owner", "=", verified.owner)),
++          where: (b) => b("id", "=", input.account),
+         }),
+       );
+       if (row === null) return yield* refused;

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a program's later calls are not compared with its first one, a program that waited writes to one account what it read from another."
+}

@@ -1,6 +1,8 @@
+import { appFileCacheSeconds } from "../contracts/limits.ts";
 import { createHash } from "node:crypto";
 import { Context, Effect, FileSystem, Layer, Option, Path, Schema } from "effect";
 import { isPublic } from "../../../apps-next/src/Access.ts";
+import { isNavigation } from "../contracts/navigation.ts";
 import { unportablePath } from "@executor-js/sdk/core";
 import type { BuiltPage, PageBuildFailed, PageFile } from "./page-build.ts";
 
@@ -52,13 +54,7 @@ export interface PageRequest {
   readonly headers: Readonly<Record<string, string | undefined>>;
 }
 
-export const isNavigation = (request: PageRequest) => {
-  const mode = request.headers["sec-fetch-mode"];
-  if (mode !== undefined) return mode === "navigate";
-  return request.headers.accept?.includes("text/html") === true;
-};
-
-const isDocument = (file: string) => contentType(file).startsWith("text/html");
+export const isDocument = (file: string) => contentType(file).startsWith("text/html");
 
 export const cachePolicy = (file: string, contentAddressed: boolean): CachePolicy =>
   isDocument(file) ? "no-store" : contentAddressed ? "immutable" : "revalidate";
@@ -276,7 +272,7 @@ export const cacheHeader = (policy: CachePolicy, isPublic: boolean) =>
   policy === "no-store"
     ? "no-store"
     : policy === "immutable"
-      ? `${isPublic ? "public" : "private"}, max-age=31536000, immutable`
+      ? `${isPublic ? "public" : "private"}, max-age=${appFileCacheSeconds}, immutable`
       : isPublic
         ? "no-cache"
         : "private, no-cache";

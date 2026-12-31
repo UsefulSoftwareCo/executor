@@ -30,6 +30,7 @@ import {
   previewDatabase,
   previewShape,
 } from "./preview-database.ts";
+import { PlanReuse } from "../implementation/sql-tracing.ts";
 import { migrationsCommand } from "./deploy-bundles.ts";
 
 const certificateAuthority = Effect.gen(function* () {
@@ -208,6 +209,8 @@ export const cloudDirectDatabaseConnection = Effect.gen(function* () {
 
 const connectAttemptTimeout = Duration.millis(2500);
 
+export const cloudApplicationName = "executor";
+
 export const cloudDatabasePool = (options: {
   readonly url: Redacted.Redacted;
   readonly route: DatabaseRoute;
@@ -219,6 +222,7 @@ export const cloudDatabasePool = (options: {
   Layer.effectContext(
     Effect.gen(function* () {
       const tracer = yield* Effect.tracer;
+      const prepare = yield* PlanReuse;
       let opened = 0;
       const counting = Tracer.make({
         span: (spanOptions) => {
@@ -238,7 +242,9 @@ export const cloudDatabasePool = (options: {
           idleTimeout: options.idleTimeout,
           applicationName: options.applicationName,
           ...(options.statementGroups === true ? { multiplex: true, multiplexConcurrency: 1 } : {}),
-          prepare: false,
+          prepare,
+          closePreparedStatements: false,
+          maxPreparedParameterBytes: 65_536,
           connectTimeout: connectAttemptTimeout,
           connectRetries: 1,
         }),

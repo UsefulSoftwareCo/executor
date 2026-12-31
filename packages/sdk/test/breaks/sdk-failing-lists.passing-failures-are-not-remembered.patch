@@ -1,0 +1,10 @@
+--- a/packages/sdk/src/implementation/listings.ts
++++ b/packages/sdk/src/implementation/listings.ts
+@@ -132,7 +132,6 @@ const passing = (error: ListingFailure, quick: boolean) => {
+       const { mcp, skills, failure } = error;
+       const status = mcp?.status ?? skills?.status ?? failure?.fields?.["status"];
+       return (
+-        refusedHostApi(failure) ||
+         (quick &&
+           (status === 403 ||
+             status === 429 ||

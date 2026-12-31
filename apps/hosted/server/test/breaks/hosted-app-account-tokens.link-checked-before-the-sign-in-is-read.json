@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Reading the sign-in ahead of the link check reads the refresh token of an account the app is about to be refused."
+}

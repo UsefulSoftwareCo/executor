@@ -1,0 +1,24 @@
+--- a/apps/hosted/server/src/implementation/tool-call-log.ts
++++ b/apps/hosted/server/src/implementation/tool-call-log.ts
+@@ -597,17 +597,8 @@
+     if (outdated.length > 0) yield* sql`analyze ${sql(table)}`;
+   }).pipe(Effect.withSpan("product.tool_call_log.statistics"));
+ 
+-export const keepToolCallLog = Effect.all(
+-  [
+-    refreshToolCallStatistics("hosted_tool_calls").pipe(
+-      repeatEvery("5 minutes", "Tool call statistics refresh failed", { logCause: true }),
+-    ),
+-    refreshToolCallStatistics("hosted_tool_call_accounts").pipe(
+-      repeatEvery("5 minutes", "Tool call statistics refresh failed", { logCause: true }),
+-    ),
+-    pruneToolCallLog.pipe(
+-      repeatEvery("5 minutes", "Tool call log pruning failed", { logCause: true }),
+-    ),
+-  ],
+-  { concurrency: "unbounded", discard: true },
++export const keepToolCallLog = pruneToolCallLog.pipe(
++  Effect.andThen(refreshToolCallStatistics("hosted_tool_calls")),
++  Effect.andThen(refreshToolCallStatistics("hosted_tool_call_accounts")),
++  repeatEvery("5 minutes", "Tool call log pruning failed", { logCause: true }),
+ );

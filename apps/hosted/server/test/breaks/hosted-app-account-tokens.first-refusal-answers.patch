@@ -1,0 +1,15 @@
+diff --git a/packages/apps-host/src/node/accounts.ts b/packages/apps-host/src/node/accounts.ts
+index 81b6a85c86..4e51fda74a 100644
+--- a/packages/apps-host/src/node/accounts.ts
++++ b/packages/apps-host/src/node/accounts.ts
+@@ -466,7 +466,9 @@ export const makeBroker = (options: {
+           from executor_apps x
+           join apps_host_active a on a.app = x.id
+           join apps_host_deployments d on d.id = a.deployment
+-          where x.id = ${app} and x.active_deployment is null`,
++          where x.id = ${app} and x.active_deployment is null
++          and exists (select 1 from jsonb_array_elements(d.description -> 'accounts') as declared
++            where declared ->> 'name' = ${name})`,
+       ),
+       (rows) =>
+         rows[0] === undefined

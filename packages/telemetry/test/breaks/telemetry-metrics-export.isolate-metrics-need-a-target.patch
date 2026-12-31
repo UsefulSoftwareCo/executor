@@ -1,0 +1,24 @@
+diff --git a/packages/telemetry/src/isolate.ts b/packages/telemetry/src/isolate.ts
+index 15075b4676..57573836d0 100644
+--- a/packages/telemetry/src/isolate.ts
++++ b/packages/telemetry/src/isolate.ts
+@@ -195,7 +195,7 @@ export const isolateTelemetry = (
+       records: number,
+       body: () => HttpBody.HttpBody,
+     ) => {
+-      const target = config[signal];
++      const target = config[signal] ?? config.logs;
+       return target === undefined || records === 0
+         ? Effect.void
+         : client
+@@ -316,9 +316,7 @@ export const isolateTelemetry = (
+     );
+     return Layer.mergeAll(
+       Layer.succeedContext(isolate),
+-      config.metrics === undefined
+-        ? Layer.empty
+-        : OtlpMetrics.layer({
++      OtlpMetrics.layer({
+             url: buffered("metrics"),
+             resource,
+             exportInterval: "30 seconds",

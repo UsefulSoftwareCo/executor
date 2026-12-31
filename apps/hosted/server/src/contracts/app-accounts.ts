@@ -12,6 +12,7 @@ import {
   AccountSelectionInvalid,
   AppId,
   AppNotFound,
+  OAuthRefusedRenewal,
   ProviderNotFound,
   StorageError,
 } from "@executor-js/sdk/core";
@@ -69,7 +70,11 @@ export type RequirementMismatch = typeof RequirementMismatch.Type;
 
 export const LinkedAccountSignIn = Schema.Union([
   Schema.Struct({ state: Schema.Literal("saved"), reconnectAt: Schema.NullOr(Schema.Date) }),
-  Schema.Struct({ state: Schema.Literals(["reconnect", "unavailable"]) }),
+  Schema.Struct({
+    state: Schema.Literal("reconnect"),
+    reason: Schema.optionalKey(OAuthRefusedRenewal),
+  }),
+  Schema.Struct({ state: Schema.Literal("unavailable") }),
 ]);
 export type LinkedAccountSignIn = typeof LinkedAccountSignIn.Type;
 
@@ -97,6 +102,12 @@ export const AppAccountRequirement = Schema.Struct({
   provider: AccountRequirement.fields.provider,
   cardinality: AccountRequirement.fields.cardinality,
   accounts: Schema.Array(RequirementAccount),
+  changedApp: Schema.optionalKey(
+    Schema.Literal(true).annotate({
+      description:
+        "This is the Executor app the organization started with, and somebody changed it. Executor links nobody's access to a changed version by itself, so you decide whether to link an account to it. Present only while you have none linked.",
+    }),
+  ),
 });
 export type AppAccountRequirement = typeof AppAccountRequirement.Type;
 
@@ -150,7 +161,7 @@ const scopeEndpoints = <const S extends AccountScope>(scope: S) => {
         OpenApi.Description,
         forEveryone
           ? "Read one of this app's own requirements: the accounts linked to it, then the other accounts of its provider you can use and could link, each marked linked or not. Needs edit access to the app."
-          : "Read one of this app's user requirements: the accounts you linked to it, then the other accounts of its provider you can use and could link, each marked linked or not. Choose from these accounts before linking.",
+          : "Read one of this app's user requirements: the accounts you linked to it, then the other accounts of its provider you can use and could link, each marked linked or not. Choose from these accounts before linking. changedApp means Executor no longer links your access to this app by itself, because it was changed.",
       ),
     HttpApiEndpoint.put(`${scope}Link`, `${path}/:requirement/:account`, {
       params: link,

@@ -1,0 +1,12 @@
+diff --git a/packages/app-management/src/implementation/os-store.ts b/packages/app-management/src/implementation/os-store.ts
+--- a/packages/app-management/src/implementation/os-store.ts
++++ b/packages/app-management/src/implementation/os-store.ts
+@@ -30,7 +30,7 @@ export const osStoreLocked = Effect.gen(function* () {
+       { stdin: "ignore", stderr: "ignore" },
+     ),
+   );
+-  return answer.trim() === "b true";
++  return answer.trim() === "never";
+ }).pipe(
+   Effect.timeout("3 seconds"),
+   Effect.orElseSucceed(() => false),

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without placement the twin's Api runs near each caller, so a new session object is created there and stays far from the database."
+}

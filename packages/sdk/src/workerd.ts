@@ -27,13 +27,19 @@ export {
   remoteAppRunner,
   RunnerUnanswered,
   serveAppRunner,
+  RemoteAnswer,
   type RemoteAppRunner,
+  type ServedAppRunner,
   type RemoteCapabilities,
 } from "./implementation/remote-app-runner.ts";
 export {
+  appEgressRoute,
+  appEgressSend,
   credentialFetch,
   credentialKey,
   type AppEgress,
+  type AppEgressRoute,
+  type AppNetworks,
   type CredentialOutbound,
 } from "./implementation/credential-handles.ts";
 export {
@@ -42,3 +48,8 @@ export {
   outboundGroupHeader,
 } from "./implementation/app-network.ts";
 export { HostApiCheck } from "./contracts/host-api.ts";
+export {
+  renewalRelayScript,
+  type RenewalRelay,
+  type RenewalRelays,
+} from "./implementation/oauth-renewal-relay.ts";

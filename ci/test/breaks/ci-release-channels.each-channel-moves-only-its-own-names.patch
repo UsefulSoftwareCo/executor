@@ -1,0 +1,13 @@
+diff --git a/ci/src/contracts/release-rules.ts b/ci/src/contracts/release-rules.ts
+index 3d5065c..8509ab0 100644
+--- a/ci/src/contracts/release-rules.ts
++++ b/ci/src/contracts/release-rules.ts
+@@ -71,7 +71,7 @@ export const channelsMoved = (
+     ? ["beta"]
+     : betaNames.every((current) => channelMayMove(channelMove(current, version)))
+       ? ["latest", "beta"]
+-      : ["latest"];
++      : ["latest", "beta"];
+ 
+ export const publishedThings = ["public source", "release assets", "image by version"] as const;
+ export type PublishedThing = (typeof publishedThings)[number];

@@ -1,0 +1,12 @@
+diff --git a/packages/apps/src/implementation/openapi.ts b/packages/apps/src/implementation/openapi.ts
+--- a/packages/apps/src/implementation/openapi.ts
++++ b/packages/apps/src/implementation/openapi.ts
+@@ -249,7 +249,7 @@
+     const bundleInput = inputBundler(definitions);
+     const input = yield* lazyJsonSchemaDecoder(
+       () => bundleInput(parameterDefaultsInput(op, defaults, false)),
+-      "overlapping",
++      "exact",
+     );
+     const errors = yield* Effect.forEach(op.errorResponses ?? [], (response) =>
+       lazyJsonSchemaDecoder(() => bundle(response.schema)).pipe(

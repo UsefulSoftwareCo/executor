@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/oauth-renewal-relay.ts b/packages/sdk/src/implementation/oauth-renewal-relay.ts
+--- a/packages/sdk/src/implementation/oauth-renewal-relay.ts
++++ b/packages/sdk/src/implementation/oauth-renewal-relay.ts
+@@ -86,7 +86,7 @@
+   async settle(kept) {
+     await this.keeping;
+     const found = await this.ctx.storage.get("answer");
+-    if (found?.kept !== kept) return;
++    if (found === undefined) return;
+     await this.ctx.storage.deleteAlarm();
+     await this.ctx.storage.deleteAll();
+   }

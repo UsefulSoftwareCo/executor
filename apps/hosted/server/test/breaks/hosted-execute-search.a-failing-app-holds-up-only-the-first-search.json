@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If search did not say how long it waits, every search of a chat would wait again for the app whose service is down."
+}

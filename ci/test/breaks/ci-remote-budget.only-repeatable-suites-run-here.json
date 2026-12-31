@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A deploy or a command that rewrites the checkout starts on the caller's own machine without being asked for there."
+}

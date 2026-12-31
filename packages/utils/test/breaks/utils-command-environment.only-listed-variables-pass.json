@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the reserved names were not checked when the environment is built, an EXECUTOR_ variable of the server allowed by name would be passed on."
+}

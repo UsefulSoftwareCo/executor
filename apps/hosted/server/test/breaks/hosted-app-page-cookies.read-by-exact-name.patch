@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/server/src/implementation/exact-cookie.ts b/apps/hosted/server/src/implementation/exact-cookie.ts
+--- a/apps/hosted/server/src/implementation/exact-cookie.ts
++++ b/apps/hosted/server/src/implementation/exact-cookie.ts
+@@ -2,7 +2,7 @@
+ 
+ export const exactCookie = (header: string | undefined, name: string): string | undefined => {
+   const values = (header ?? "").split(";").flatMap((pair) => {
+-    const cookie = withoutBlanksAround(pair);
++    const cookie = pair.trim();
+     return cookie.startsWith(`${name}=`) ? [cookie.slice(name.length + 1)] : [];
+   });
+   return values.length === 1 ? values[0] : undefined;

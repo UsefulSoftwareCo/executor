@@ -1,0 +1,20 @@
+diff --git a/packages/mcp/src/implementation/executions.ts b/packages/mcp/src/implementation/executions.ts
+--- a/packages/mcp/src/implementation/executions.ts
++++ b/packages/mcp/src/implementation/executions.ts
+@@ -293,6 +293,7 @@ export const makeExecutions = (
+           timeoutMessage(limits.timeoutMs, run.progress.phase),
+         );
+       });
++    const usedAccounts = new Map<AppId, UsedAccounts>();
+     const wake = (run: Run) => Queue.offer(run.events, { kind: "wake" });
+     const forget = (pending: Pending, reason: Ended) => {
+       const id = pending.request.requestId;
+@@ -838,7 +839,7 @@ export const makeExecutions = (
+             events: yield* Queue.unbounded<Event>(),
+             pending: new Map(),
+             insisted: new Set(),
+-            usedAccounts: new Map(),
++            usedAccounts,
+             operations: new Set(),
+             progress: executionProgress(yield* failureReference),
+             expired: yield* Deferred.make<void>(),

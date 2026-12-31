@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If requests to unlisted public-looking names went out on the network that reaches private addresses, a name resolving to a private address, such as a tailnet name, would reach it without being listed."
+}

@@ -62,6 +62,13 @@ journey(reconnect, ({ web, hosted, provider }) =>
     );
     const refused = yield* web.checkpoint("refused");
     expect(refused).toContain("Credentials not working");
+    yield* web.act("see the account's name on a phone", async (page) => {
+      const desktop = page.viewportSize();
+      await page.setViewportSize({ width: 430, height: 932 });
+      const box = await page.locator("label", { hasText: "Vault as admin" }).boundingBox();
+      if (desktop !== null) await page.setViewportSize(desktop);
+      expect(box?.width).toBeGreaterThan(200);
+    });
     yield* web.act("reconnect Vault from the account's menu", async (page) => {
       await page.getByRole("button", { name: "Manage Vault as admin" }).click();
       await page.getByRole("menuitem", { name: "Reconnect" }).click();

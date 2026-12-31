@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If lists are shared by user alone, someone asking through a connection limited to one app, or in another organization, is shown what their other connection may see."
+}

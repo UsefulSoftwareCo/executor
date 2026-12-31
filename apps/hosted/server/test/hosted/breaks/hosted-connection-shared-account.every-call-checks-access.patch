@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/server/src/implementation/app-accounts.ts b/apps/hosted/server/src/implementation/app-accounts.ts
+--- a/apps/hosted/server/src/implementation/app-accounts.ts
++++ b/apps/hosted/server/src/implementation/app-accounts.ts
+@@ -87,7 +87,7 @@ const permittedLinks = (linked: ReadonlyArray<LinkedAccount>) =>
+   Effect.map(CurrentPolicy, (policy) =>
+     linked.filter((account) => {
+       const targets = permittedTargets(policy.tools, account.app);
+-      return targets === undefined || targets.accounts.has(account.id);
++      return targets === undefined || targets.accounts.size >= 0;
+     }),
+   );
+ 

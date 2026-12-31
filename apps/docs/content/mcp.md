@@ -6,7 +6,7 @@ description: "Connect a compatible MCP client over streamable HTTP or stdio and 
 Executor stores credentials for your connected accounts and exposes one streamable HTTP MCP endpoint at `/mcp` so an agent can use authorized app tools through a single server. Connect your client to `https://mcp.executor.sh/mcp` (**Cloud**), `<your origin>/mcp` (**Self-host**), or `http://127.0.0.1:4312/mcp` (**Local**, default port), or run `executor mcp` over stdio.
 
 - **Available on:** Local, Self-host, and Cloud.
-- **Prerequisites:** At least one app in Executor with its required accounts linked (see [Connect an account](/docs/connect-an-account)) and an MCP client that supports streamable HTTP or stdio commands. For the stdio bridge, install the Executor 2 CLI first (`npm i -g executor@2.0.0-beta.79`). With no host selected or remembered, `executor mcp` starts or uses Local; for Cloud, sign in with `executor login` first; for Self-host, sign in with `executor login --host "$EXECUTOR_ORIGIN"`.
+- **Prerequisites:** At least one app in Executor with its required accounts linked (see [Connect an account](/docs/connect-an-account)) and an MCP client that supports streamable HTTP or stdio commands. For the stdio bridge, install the Executor 2 CLI first (`npm i -g executor@beta`). With no host selected or remembered, `executor mcp` starts or uses Local; for Cloud, sign in with `executor login` first; for Self-host, sign in with `executor login --host "$EXECUTOR_ORIGIN"`.
 - **Main command (stdio bridge):**
 
 ```bash
@@ -89,13 +89,13 @@ The `executor` CLI calls the same MCP tools from a terminal and prints JSON: `ex
 
 - The CLI picks an explicit `--host` (or `EXECUTOR_HOST`), then the remembered host from a prior sign-in, then the Local service.
 - On **Local**, with no host selected or remembered, run tool commands directly—the CLI starts the local server if needed.
-- On **Cloud**, sign in with `executor login`. On **Self-host**, run `EXECUTOR_ORIGIN="https://executor.example.com"` and `executor login --host "$EXECUTOR_ORIGIN"` to authorize tool commands and `executor mcp` in your browser. In `2.0.0-beta.79`, `executor apps` commands use a separate sign-in via `executor apps login`.
+- On **Cloud**, sign in with `executor login`. On **Self-host**, run `EXECUTOR_ORIGIN="https://executor.example.com"` and `executor login --host "$EXECUTOR_ORIGIN"` and approve it in your browser. `executor apps` commands use the same sign-in.
 
 `executor mcp` runs a local stdio MCP server that forwards messages to the selected host and refreshes its session automatically. Its instructions also tell the agent that the `executor` CLI is available in the shell so large results can be written to disk with `executor execute --file list-app-tools.js > result.json`.
 
 ## Example
 
-Verify your local endpoint from a shell using `executor@2.0.0-beta.79` with no hosted target selected or remembered:
+Verify your local endpoint from a shell with no hosted target selected or remembered:
 
 ```bash
 executor search "apps"

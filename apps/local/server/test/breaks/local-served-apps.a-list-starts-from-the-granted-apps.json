@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If Local names an owner to the app host, every list there runs one more statement about apps the agent's grant may not allow."
+}

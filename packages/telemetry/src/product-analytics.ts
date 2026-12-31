@@ -1,6 +1,7 @@
 import { Cause, Config, Effect, Exit, Option, Queue, Schema, Semaphore } from "effect";
 import { ApiError } from "@executor-js/utils/api-error";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
+import { parseUrl } from "@executor-js/utils/url";
 
 export const FeedbackMessage = Schema.String.check(
   Schema.isMinLength(1),
@@ -186,7 +187,7 @@ export interface AnalyticsDestination {
 
 const IngestionHost = Schema.String.check(
   Schema.makeFilter((value) => {
-    const url = URL.parse(value);
+    const url = parseUrl(value);
     return (
       url !== null &&
       url.protocol === "https:" &&

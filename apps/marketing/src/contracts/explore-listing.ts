@@ -9,6 +9,7 @@ import {
   registryPublicationPath,
 } from "@executor-js/sdk/core";
 import { Option, Schema } from "effect";
+import { canParseUrl } from "@executor-js/utils/url";
 
 export const ExploreAsset = Schema.Struct({
   cid: Schema.String,
@@ -69,9 +70,9 @@ export const ExploreListing = Schema.Struct({
 export type ExploreListing = typeof ExploreListing.Type;
 
 const isAllowedAssetUrl = (raw: string, allowedOrigin?: string): URL | undefined => {
-  if (!URL.canParse(raw)) return undefined;
+  if (!canParseUrl(raw)) return undefined;
   const url = new URL(raw);
-  if (allowedOrigin !== undefined && URL.canParse(allowedOrigin)) {
+  if (allowedOrigin !== undefined && canParseUrl(allowedOrigin)) {
     const allowed = new URL(allowedOrigin);
     if (url.origin !== allowed.origin) return undefined;
     return url.protocol === "https:" || url.protocol === "http:" ? url : undefined;

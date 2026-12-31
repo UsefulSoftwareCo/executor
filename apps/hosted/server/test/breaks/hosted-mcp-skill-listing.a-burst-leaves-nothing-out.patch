@@ -1,0 +1,11 @@
+--- a/apps/hosted/server/src/implementation/skill-listings.ts
++++ b/apps/hosted/server/src/implementation/skill-listings.ts
+@@ -91,7 +91,7 @@
+         while (true) {
+           const target = reads?.targets.find(({ app }) => app === input.app);
+           if (
+-            reads === undefined ||
++            reads !== undefined ||
+             target === undefined ||
+             target.version !== input.version ||
+             (tried !== undefined && sameAccounts(tried, target.accounts)) ||

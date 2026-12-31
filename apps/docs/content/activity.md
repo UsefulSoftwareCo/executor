@@ -1,6 +1,6 @@
 ---
 title: Activity and tool call log
-description: "Inspect tool calls on the Activity page, filter by member, app, status, agent, or connection, and look up failed calls by reference."
+description: "Inspect tool calls on the Activity page, filter by member, app, kind, status, agent, or connection, and look up failed calls by reference."
 ---
 
 The **Activity** page (`/activity` on **Local**; `/org/<slug>/activity` on **Self-host** and **Cloud**) records tool calls made through Executor over the last 30 days, showing which tool ran, who or what called it, which account it used, whether it succeeded, and how long it took. Open **Activity** in the sidebar to filter calls or paste a `call_...` reference into the search box (`Search or paste a reference`).
@@ -23,12 +23,13 @@ Available on **Local**, **Self-host**, and **Cloud**. On Local, Activity lists t
 3. Click **Filters** to narrow the list by:
    - **Member** (owners and admins only; default **All members**)
    - **App** (**All apps**)
+   - **Kind** (**All kinds**: **Reads only**, **Can make changes**, **Not recorded** for calls logged without a kind)
    - **Status** (**All statuses**: **Succeeded**, **Failed**, **Needs approval**, **Denied**, **Expired**)
    - **Agent** (**All agents and keys** — MCP clients, API keys, and other callers)
    - **Connection** (**All connections** — scoped MCP connections)
    - **Time range** (**Last 24 hours**, **Last 7 days**, or **Last 30 days**)
 4. Remove an active filter by clicking its chip above the table, or open **Filters → Clear filters**.
-5. Click **Load more tool calls** at the bottom of the list to load older pages (50 calls per page).
+5. Click **Load more tool calls** at the bottom of the list to load older pages (50 calls per page). A long search shows **Keep looking** instead; see [Limits](#limits).
 
 Each row shows five columns — **Tool** (with a `write` badge on mutations), **Called by** (the member and source: **Agent**, **API key**, **Dashboard**, **Schedule**, **Webhook**, or **Workflow**), **Account**, **Status**, and **Time** (start timestamp and duration). App-initiated calls such as schedules, webhooks, and workflows show `The <app> app, on its own`.
 
@@ -38,7 +39,7 @@ Click any row to open its detail panel:
 
 - **Called by** and source (**Agent**, **API key**, **Made from**, **Schedule**, **Webhook**, or **Workflow**)
 - **Connection** (when called through a scoped MCP connection)
-- **Tool** (annotated `Reads only` or `Can make changes`) and **Version**
+- **Tool** (annotated `Reads only` or `Can make changes` when the call's kind was recorded) and **Version**
 - **Account** or **Accounts** used by the call
 - **Approval** (the decision — **Approved** or **Denied** — or status such as **Waiting for an answer** or **No answer was recorded** with expiry timestamps, plus who decided and when when recorded)
 - **Failure** or **Reason** (a plain-language explanation when a call fails or is denied)
@@ -78,8 +79,9 @@ The endpoint enforces the same role visibility and 30-day window as the dashboar
 ## Limits
 
 - **30-day window:** Activity shows records from the past 30 days. Executor periodically deletes older records.
-- **Pagination and count cap:** The UI loads 50 calls per page (API `limit` allows 1–200). Matching totals are capped at 10,000 (`More than 10,000 tool calls`), search text is capped at 200 characters, and each filter menu lists up to 200 recent choices.
-- **Query timeout:** On Self-host and Cloud, Activity queries have a 5-second database statement timeout. Broad queries can return HTTP `503` (`ToolCallLogBusy`); narrow the time range or add a filter and try again.
+- **Pagination and count cap:** The UI loads 50 calls per page (API `limit` allows 1–200). Matching totals are capped at 10,000 (`More than 10,000 tool calls`). On Self-host, counting also stops after about a second, so a large log can show `More than 50 tool calls` instead. Search text is capped at 200 characters, and each filter menu lists up to 200 recent choices.
+- **Long searches:** On Self-host and Cloud, a search or filter with too many calls to go through at once shows the newest matches and how far back it searched, and keeps looking further back by itself. Click **Stop** to end the search. It also stops after finding 50 more matches or after about two minutes, and says how far back it got; click **Keep looking** to go on from there, or choose a shorter range or a filter to finish sooner. Tabs of the same browser take turns, so searches in several tabs each go slower (not on a Self-host server opened over plain `http`). In the API, such a page has `searchedTo`: every matching call since then is in the pages so far, and older ones may match too. Pass `next` as `cursor` to continue; the list is complete only when `next` is absent.
+- **Query timeout:** On Cloud, a single database read stops after 5 seconds and returns HTTP `503` (`ToolCallLogBusy`); narrow the time range or add a filter and try again. Self-host reads in short steps instead, so that other requests can run in between.
 - **Reference visibility:** Regular members looking up another member's call reference see `No tool call has this reference`.
 - **No payloads in Activity:** Input arguments and tool responses are not stored in the Activity log (pending tool approvals are stored separately).
 

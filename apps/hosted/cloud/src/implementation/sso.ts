@@ -1,11 +1,17 @@
 import { sso } from "@better-auth/sso";
 import type { AuthContext, BetterAuthPlugin, GenericEndpointContext } from "better-auth";
-import { getCurrentAdapter } from "better-auth";
+import { getCurrentAdapter, runWithTransaction } from "@better-auth/core/context";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { symmetricDecrypt, symmetricEncrypt } from "better-auth/crypto";
-import { inviterMayInvite } from "@executor-js/hosted-server";
+import {
+  inviterMayInvite,
+  joinOrganization,
+  requireSessionOrganization,
+} from "@executor-js/hosted-server";
+import { runAuth } from "@executor-js/mcp-auth/oauth";
 import { Option, Schema } from "effect";
 import type { CloudBillingHooks } from "./auth-options.ts";
+import type { OrganizationStanding } from "./organization-routes-auth.ts";
 
 const Provider = Schema.Struct({
   providerId: Schema.NonEmptyString,
@@ -22,6 +28,16 @@ const Registration = Schema.Struct({
   providerId: ProviderId,
   domain: Domain,
 });
+
+const managedConnection = new Set([
+  "/sso/get-provider",
+  "/sso/update-provider",
+  "/sso/delete-provider",
+  "/sso/request-domain-verification",
+  "/sso/verify-domain",
+]);
+const NamedConnection = Schema.Struct({ providerId: Schema.String });
+const ConnectionOrganization = Schema.Struct({ organizationId: Schema.NonEmptyString });
 
 const invalid = () => new APIError("BAD_REQUEST", { message: "Invalid SSO configuration." });
 const invalidEmail = () =>
@@ -54,7 +70,7 @@ export const ssoVerifiedEmail = async (
   return true;
 };
 
-export const cloudSso = (billing?: CloudBillingHooks) => {
+export const cloudSso = (standing: OrganizationStanding, billing?: CloudBillingHooks) => {
   let secret: AuthContext["secretConfig"] | undefined;
   let auth: AuthContext | undefined;
   const configurationTransform = {
@@ -116,9 +132,12 @@ export const cloudSso = (billing?: CloudBillingHooks) => {
     provisionUser: async ({ user, provider: row }) => {
       if (auth === undefined) throw invalid();
       const provider = parse(Provider, row);
+      if (await standing.removed(provider.organizationId)) return;
       const limit =
         billing === undefined ? undefined : await billing.memberLimit(provider.organizationId);
-      await auth.adapter.transaction(async (database) => {
+      const { adapter } = auth;
+      await runWithTransaction(adapter, async () => {
+        const database = await getCurrentAdapter(adapter);
         const team = await database.update({
           model: "organization",
           where: [{ field: "id", value: provider.organizationId }],
@@ -154,14 +173,10 @@ export const cloudSso = (billing?: CloudBillingHooks) => {
           throw new APIError("FORBIDDEN", {
             message: "This team has no available seats. Contact your team administrator.",
           });
-        await database.create({
-          model: "member",
-          data: {
-            organizationId: provider.organizationId,
-            userId: user.id,
-            role: "member",
-            createdAt: new Date(),
-          },
+        await joinOrganization(adapter, {
+          organizationId: provider.organizationId,
+          userId: user.id,
+          role: "member",
         });
       });
     },
@@ -289,10 +304,30 @@ export const cloudSso = (billing?: CloudBillingHooks) => {
         },
         {
           matcher: (context: { path?: string }) =>
+            context.path !== undefined && managedConnection.has(context.path),
+          handler: createAuthMiddleware(async (context) => {
+            const named = Schema.decodeUnknownOption(NamedConnection)(
+              context.path === "/sso/get-provider" ? context.query : context.body,
+            );
+            if (Option.isNone(named)) return;
+            const connection = Schema.decodeUnknownOption(ConnectionOrganization)(
+              await context.context.adapter.findOne({
+                model: "ssoProvider",
+                where: [{ field: "providerId", value: named.value.providerId }],
+                select: ["organizationId"],
+              }),
+            );
+            if (Option.isSome(connection))
+              await runAuth(requireSessionOrganization(context, connection.value.organizationId));
+          }),
+        },
+        {
+          matcher: (context: { path?: string }) =>
             context.path === "/sso/register" || context.path === "/sso/update-provider",
           handler: createAuthMiddleware(async (context) => {
             if (context.path === "/sso/register") {
-              parse(Registration, context.body);
+              const { organizationId } = parse(Registration, context.body);
+              await runAuth(requireSessionOrganization(context, organizationId));
               const body = parse(
                 Schema.Struct({
                   oidcConfig: Schema.optionalKey(Schema.Unknown),

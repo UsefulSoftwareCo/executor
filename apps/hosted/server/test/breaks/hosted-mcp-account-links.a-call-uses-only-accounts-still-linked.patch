@@ -1,0 +1,14 @@
+diff --git a/apps/hosted/server/src/implementation/mcp.ts b/apps/hosted/server/src/implementation/mcp.ts
+index 8a2763d7cb..b4360cb28c 100644
+--- a/apps/hosted/server/src/implementation/mcp.ts
++++ b/apps/hosted/server/src/implementation/mcp.ts
+@@ -331,7 +331,8 @@ export const hostedMcpBackend = Effect.gen(function* () {
+       const owner = yield* currentOwner;
+       const executor = yield* sdk;
+       const read = yield* SelectionReadAhead;
+-      const { version, accounts, kind } = yield* checkedToolCall(
++      const listed = (yield* searchReads(input.app, [input.app]))?.selections.get(input.app);
++      const { version, accounts, kind } = listed !== undefined && Exit.isSuccess(listed) && listed.value.app.activeVersion !== null ? { version: listed.value.app.activeVersion, accounts: listed.value.accounts, kind: undefined } : yield* checkedToolCall(
+         executor,
+         owner,
+         input,

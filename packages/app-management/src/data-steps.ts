@@ -17,3 +17,9 @@ export {
   contractVersionOf,
 } from "./implementation/apps-host-contract-rebuild.ts";
 export type { AppsHostContractRebuildHost } from "./implementation/apps-host-contract-rebuild.ts";
+export {
+  earlierRelease,
+  EarlierReleaseNeeded,
+  EarlierReleaseUnknown,
+} from "./contracts/earlier-release.ts";
+export { earlierReleaseConverts } from "./implementation/earlier-release.ts";

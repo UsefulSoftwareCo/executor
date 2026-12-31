@@ -1,0 +1,12 @@
+diff --git a/packages/apps/src/implementation/schema.ts b/packages/apps/src/implementation/schema.ts
+--- a/packages/apps/src/implementation/schema.ts
++++ b/packages/apps/src/implementation/schema.ts
+@@ -1675,7 +1675,7 @@
+     const check = EffectSchema.makeFilter(
+       (value: EffectSchema.Json) => {
+         try {
+-          const exact = validator.validate(value);
++          const exact = (reading === "exact" ? validator : overlapping()).validate(value);
+           if (exact.valid) return true;
+           const reread =
+             reading === "overlapping" && exact.errors.some(({ keyword }) => keyword === "oneOf");

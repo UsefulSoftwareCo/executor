@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/implementation/runtime-build-cache.ts b/apps/hosted/cloud/src/implementation/runtime-build-cache.ts
+index d1727fb8b7..9a123e9f0a 100644
+--- a/apps/hosted/cloud/src/implementation/runtime-build-cache.ts
++++ b/apps/hosted/cloud/src/implementation/runtime-build-cache.ts
+@@ -158,7 +158,7 @@ const writeCache = <A>(
+         new Response(body, {
+           headers: {
+             "content-type": "application/json",
+-            "cache-control": part === "record" ? cachedAppCopyControl : retainedFrameworkControl,
++            "cache-control": retainedFrameworkControl,
+           },
+         }),
+       ),

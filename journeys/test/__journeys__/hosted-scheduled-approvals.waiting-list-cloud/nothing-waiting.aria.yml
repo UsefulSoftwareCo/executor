@@ -33,4 +33,4 @@
   - heading "Approvals" [level=1]
   - paragraph: Review scheduled runs before they continue.
   - heading "No approvals waiting" [level=2]
-  - text: Scheduled runs that need your review will appear here.
+  - text: Scheduled runs that need your review will appear here. Requests from your agents are answered where the agent is working, or on the approval page it links to.

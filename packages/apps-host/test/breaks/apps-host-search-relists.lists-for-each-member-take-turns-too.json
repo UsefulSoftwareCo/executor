@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Apps that proxy a remote server with each member's account keep a list for each member. If a search started all of those listings at once, the next tool call would still wait behind every such app."
+}

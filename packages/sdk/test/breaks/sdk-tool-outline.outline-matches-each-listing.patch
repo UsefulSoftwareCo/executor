@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/tool-search-store.ts b/packages/sdk/src/implementation/tool-search-store.ts
+--- a/packages/sdk/src/implementation/tool-search-store.ts
++++ b/packages/sdk/src/implementation/tool-search-store.ts
+@@ -324,7 +324,7 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
+               scope as (
+                 select t.ordinal, min(s.id) as id, s.name, bool_and(s.read_only) as read_only
+                 from present t join executor_tool_search s on s.listing = t.listing
+-                where ${permitted}
++                where true
+                 group by t.ordinal, s.name, s.signature),
+               ranked as (
+                 select ordinal, id, name, read_only,

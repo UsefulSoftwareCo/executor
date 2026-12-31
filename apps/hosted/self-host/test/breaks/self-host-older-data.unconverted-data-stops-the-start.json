@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "After the update the old links are gone, so a check that runs then finds nothing to keep and the server starts without them."
+}

@@ -19,6 +19,7 @@ import {
   version4019Tables,
   version4019ScopedRunKeyIndex,
   eventSelectionIndexes,
+  ownedReadIndexStatements,
   appScheduleIndex,
   scopedRunKeyIndex,
   version402Tables,
@@ -77,6 +78,7 @@ export const currentIndexes = [
   ...storedOAuthClientIssuerIndexes,
   ...queueReadIndexes,
   ...eventSelectionIndexes,
+  ...ownedReadIndexStatements,
 ] as const;
 
 const indexOnlyVersions = new WeakSet<AnySchema>();
@@ -432,6 +434,26 @@ const version4015Schema = schema({
   },
 });
 
+const version4020Schema = schema({
+  version: "4.0.20",
+  tables: version4019Tables,
+  relations: {
+    accounts: ({ one }) => ({
+      providerDefinition: one("providers", ["provider", "id"]).foreignKey(),
+    }),
+    apps: ({ one }) => ({
+      deployment: one("deployments", ["activeDeployment", "id"], ["code", "code"]).foreignKey(),
+    }),
+  },
+  up: ({ auto }) =>
+    auto.pipe(
+      Effect.map((operations) => [
+        ...operations,
+        ...version4020Conversion.map((sql) => ({ type: "custom" as const, sql })),
+      ]),
+    ),
+});
+
 export const storageSchemas = [
   version4("4.0.0"),
   version4("4.0.1", () =>
@@ -623,25 +645,8 @@ export const storageSchemas = [
         ]),
       ),
   }),
-  schema({
-    version: "4.0.20",
-    tables: version4019Tables,
-    relations: {
-      accounts: ({ one }) => ({
-        providerDefinition: one("providers", ["provider", "id"]).foreignKey(),
-      }),
-      apps: ({ one }) => ({
-        deployment: one("deployments", ["activeDeployment", "id"], ["code", "code"]).foreignKey(),
-      }),
-    },
-    up: ({ auto }) =>
-      auto.pipe(
-        Effect.map((operations) => [
-          ...operations,
-          ...version4020Conversion.map((sql) => ({ type: "custom" as const, sql })),
-        ]),
-      ),
-  }),
+  version4020Schema,
+  indexOnlyVersion(version4020Schema, "4.0.21", ownedReadIndexStatements),
 ] as const;
 
 export const trailingStorageIndexVersions = trailingIndexVersions(storageSchemas);

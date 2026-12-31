@@ -1,8 +1,12 @@
 import { Effect, Schema } from "effect";
+import { channelOf, releaseChannels } from "../../ci/src/contracts/release-channels.ts";
 import { release } from "../../scripts/releases/config.ts";
 import { publishedRelease } from "../../scripts/releases/published.ts";
 
 const published = await Effect.runPromise(publishedRelease);
+const channel = channelOf(published.version);
+const names = releaseChannels[channel];
+const npmInstall = `npm i -g executor${channel === "beta" ? `@${names.npm}` : ""}`;
 
 export const ReleaseCommandProduct = Schema.Literals([
   "cli",
@@ -18,7 +22,7 @@ export const ReleaseCommandProduct = Schema.Literals([
 export const releaseCommands = {
   cli: {
     description: `With npm, on Node ${release.minimumNodeVersion} or newer. The package is a launcher that downloads Executor's own runtime for your platform on first run, so Node only starts it. Check that executor --version prints ${published.version} before starting. Supports macOS on Apple Silicon and Intel, Linux (glibc) on ARM64 and x64, and Windows on x64.`,
-    command: `${release.npmInstall}\nexecutor --version\nexecutor`,
+    command: `${npmInstall}\nexecutor --version\nexecutor`,
   },
   "cli-script": {
     description:
@@ -31,7 +35,7 @@ export const releaseCommands = {
   },
   "cli-homebrew": {
     description: "With Homebrew, on macOS or Linux:",
-    command: `brew install usefulsoftwareco/tap/${release.channel === "beta" ? "executor-beta" : "executor"}`,
+    command: `brew install usefulsoftwareco/tap/${names.formula}`,
   },
   docker: {
     description: `Use version ${published.version} on Linux AMD64 or ARM64:`,
@@ -40,8 +44,8 @@ export const releaseCommands = {
   ${release.image}:${published.imageTag}`,
   },
   "docker-channel": {
-    description: `To follow the ${release.channel} channel, use this image tag in the run command. Pull it again before recreating the container to update. Back up the volume before upgrading.`,
-    command: `docker pull ${release.image}:${release.channel}`,
+    description: `To follow the ${channel === "beta" ? "beta" : "stable"} channel, use this image tag in the run command. Pull it again before recreating the container to update. Back up the volume before upgrading.`,
+    command: `docker pull ${release.image}:${names.image}`,
   },
   "docker-image": {
     description: "Create a Railway service from this image:",

@@ -1,0 +1,11 @@
+diff --git a/apps/hosted/cloud/src/implementation/sql-tracing.ts b/apps/hosted/cloud/src/implementation/sql-tracing.ts
+--- a/apps/hosted/cloud/src/implementation/sql-tracing.ts
++++ b/apps/hosted/cloud/src/implementation/sql-tracing.ts
+@@ -12,7 +12,6 @@ export const sqlTracing = Layer.mergeAll(
+   Layer.succeed(Statement.CurrentTransformer, (statement, sql, fiber, span) => {
+     if (Context.get(fiber.context, PlanReuse)) {
+       span.attribute("db.query.plan_reuse", true);
+-      return Effect.succeed(statement);
+     }
+     if (
+       !span.sampled ||

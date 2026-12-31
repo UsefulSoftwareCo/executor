@@ -1,4 +1,4 @@
-import { isDeployed, activeId } from "@executor-js/sdk";
+import { isDeployed, activeId, isNewFormat } from "@executor-js/sdk";
 import { use, useContext, useState } from "react";
 import { RegistryContext, useAtomSet, useAtomMount } from "@effect/atom-react";
 import { AtomRegistry } from "effect/reactivity";
@@ -320,6 +320,7 @@ function AppConnectionFields({
   return (
     <HostedAccountForm<HostedOAuthSignIn & { readonly connection: AccountConnectionId }>
       provider={form.provider}
+      newFormat={isNewFormat(current)}
       app={checks ? app : undefined}
       {...(account ? { account } : {})}
       redirectUri={form.redirectUri}

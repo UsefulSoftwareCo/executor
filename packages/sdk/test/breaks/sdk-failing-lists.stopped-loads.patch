@@ -1,0 +1,12 @@
+--- a/packages/sdk/src/implementation/listings.ts
++++ b/packages/sdk/src/implementation/listings.ts
+@@ -415,8 +415,7 @@
+             const at = yield* Clock.currentTimeMillis;
+             if (
+               load.room?.waiting !== true &&
+-              ((owner === "host" && Cause.hasInterruptsOnly(exit.cause)) ||
+-                spent(load, at) >= policy.loadMillis)
++              spent(load, at) >= policy.loadMillis
+             )
+               yield* keep(new Failed(timedOut(spent(load, at), false), at), load);
+             cache.end(id, load);

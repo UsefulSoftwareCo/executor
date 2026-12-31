@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If listing apps read each app's version as well, every list request would fetch the requirements of all the caller's apps, icons included, and drop them, which is most of what the hosted database sends."
+}

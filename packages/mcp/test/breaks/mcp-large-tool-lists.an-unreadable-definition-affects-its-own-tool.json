@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a definition that cannot be read fails the request, one app with a broken list stops every other tool from being described."
+}

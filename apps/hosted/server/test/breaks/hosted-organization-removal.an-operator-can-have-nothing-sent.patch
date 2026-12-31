@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/owners.ts b/packages/sdk/src/implementation/owners.ts
+index 9285daf56a..e1aa1fffe5 100644
+--- a/packages/sdk/src/implementation/owners.ts
++++ b/packages/sdk/src/implementation/owners.ts
+@@ -172,7 +172,7 @@ export const makeOwners = (
+             const encrypted = new Map(stored.map((grant) => [grant.id, grant.encrypted]));
+             for (const account of accounts) {
+               const bytes = encrypted.get(account.id);
+-              if (bytes !== undefined && !sendNothing)
++              if (bytes !== undefined)
+                 grants.push({
+                   account: account.id,
+                   owner,

@@ -82,6 +82,24 @@ export const feature: Feature = {
       surfaces: ["cli"],
     },
     {
+      id: "locked-key-store",
+      outcome: "refuses",
+      observed:
+        "On Linux, when the keyring is locked and its unlock window cannot be shown, starting Executor stops and says how to unlock the keyring or, on a new directory, how to keep the keys in a file.",
+      proof:
+        "executor serve exits 1 with that message, and Executor does not save keys to a file by itself.",
+      surfaces: ["cli"],
+    },
+    {
+      id: "waiting-for-key-store",
+      outcome: "works",
+      observed:
+        "When the OS credential store does not answer within a few seconds, every command that starts Executor says that it waits for the store, how to unlock it and, on a new directory, how to keep the keys in a file.",
+      proof:
+        "executor service start prints the message while it waits, and choosing file storage as it says stops the waiting server.",
+      surfaces: ["cli"],
+    },
+    {
       id: "desktop-changes-port",
       outcome: "works",
       observed:

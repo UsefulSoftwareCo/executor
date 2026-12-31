@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Restoring the start event records a tool_execution_started event before each completion or approval, which the invariant forbids."
+}

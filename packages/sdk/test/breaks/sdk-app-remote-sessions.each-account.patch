@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/app-network.ts b/packages/sdk/src/implementation/app-network.ts
+index 52711e85ef..702ac27299 100644
+--- a/packages/sdk/src/implementation/app-network.ts
++++ b/packages/sdk/src/implementation/app-network.ts
+@@ -235,7 +235,7 @@ const ownerOf = (scope, url, given) => {
+     const held = scope.accounts[at];
+     let sends = false;
+     for (let mark = 0; mark < held.marks.length; mark++) sends ||= apply(includes, text, [held.marks[mark]]);
+-    if (sends) account = ++seen === 1 ? held.id : undefined;
++    if (sends) account = "any";
+   }
+   const owner = (account === undefined ? "call\\n" + scope.call : "caller\\n" + scope.caller + "\\n" + account) + "\\n" + apply(locatorOrigin, new Locator(url), []);
+   return { owner, place: owner + "\\n" + url + kept };

@@ -1,0 +1,13 @@
+diff --git a/ci/src/contracts/release-rules.ts b/ci/src/contracts/release-rules.ts
+index 2d7aeddd29..55bc8e04af 100644
+--- a/ci/src/contracts/release-rules.ts
++++ b/ci/src/contracts/release-rules.ts
+@@ -253,7 +253,7 @@ export const unrecordedAfter = (
+           orderable.test(version) &&
+           channelOf(version) === "beta" &&
+           compareReleaseVersions(version, beta) > 0 &&
+-          !records.some((record) => record.version === version),
++          records.length === 0,
+       );
+ 
+ export const failedChecks = (

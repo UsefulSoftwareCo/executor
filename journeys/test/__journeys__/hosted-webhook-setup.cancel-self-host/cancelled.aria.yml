@@ -60,7 +60,7 @@
   - link "Finish removal":
     - /url: /org/executor/webhooks/<id:1>/<id:2>
   - group:
-    - text: Webhook configuration for Signals token
-    - textbox "Webhook configuration for Signals token": "{}"
+    - text: Webhook configuration for Signals token (Signal service)
+    - textbox "Webhook configuration for Signals token (Signal service)": "{}"
     - paragraph: Enter a JSON object with one configuration per webhook name.
     - button "Save webhook configuration"

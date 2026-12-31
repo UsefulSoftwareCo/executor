@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Refreshes the statistics only after old calls were cleared, so a clean-up that fails leaves them out of date."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The Git client follows the redirect, so the other origin receives the read with the access proxy's secret header."
+}

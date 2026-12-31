@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a quote inside a text ends it, an answer that holds one is refused or read wrongly."
+}

@@ -8,7 +8,7 @@ export const StepId = Schema.String.check(Schema.isPattern(/^[a-z0-9][a-z0-9-]{0
 );
 export type StepId = typeof StepId.Type;
 
-export const MachineGroup = Schema.Literals(["checks", "tests", "hosted", "journeys"]);
+export const MachineGroup = Schema.Literals(["checks", "tests", "hosted", "apps-next", "journeys"]);
 export type MachineGroup = typeof MachineGroup.Type;
 
 export type StepDefinition = {
@@ -120,6 +120,13 @@ export const TestSummary = Schema.Struct({
 });
 export type TestSummary = typeof TestSummary.Type;
 
+export const isPreTestCrash = (summary: TestSummary) =>
+  summary.passed === 0 &&
+  summary.failed > 0 &&
+  summary.unhandledErrors.length > 0 &&
+  summary.files.length > 0 &&
+  summary.files.every((file) => file.passed === 0 && file.failed === 0);
+
 export const KnownResult = Schema.Struct({
   schema: Schema.Literal(knownResultVersion),
   step: StepId,
@@ -134,6 +141,15 @@ export const KnownResult = Schema.Struct({
 });
 export type KnownResult = typeof KnownResult.Type;
 export const KnownResultJson = Schema.fromJsonString(KnownResult);
+
+export const canReuseKnownResult = (step: StepDefinition, known: KnownResult) =>
+  step.id !== "test" || known.tests === undefined || !isPreTestCrash(known.tests);
+
+export const shouldRecordKnownResult = (
+  step: StepDefinition,
+  deterministic: boolean,
+  tests: TestSummary | undefined,
+) => deterministic && !(step.id === "test" && tests !== undefined && isPreTestCrash(tests));
 
 export const TimelineStep = Schema.Struct({
   name: Schema.String,
@@ -215,6 +231,9 @@ export const GatePlan = Schema.Struct({
   ),
   proofCode: Schema.Struct({ touched: Schema.Boolean, paths: Schema.Array(Schema.String) }),
   hosted: Schema.Struct({ planned: Schema.Boolean, because: Schema.Array(Schema.String) }),
+  appsNext: Schema.optionalKey(
+    Schema.Struct({ planned: Schema.Boolean, because: Schema.Array(Schema.String) }),
+  ),
   journeys: Schema.Struct({
     considered: Schema.Int,
     sharedReasons: Schema.Array(Schema.String),

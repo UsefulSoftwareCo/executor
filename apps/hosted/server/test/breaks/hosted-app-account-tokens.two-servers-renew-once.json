@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A server that does not check it won the claim sends the same refresh token again, which ends the sign-in at a service that accepts it once."
+}

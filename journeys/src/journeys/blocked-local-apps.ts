@@ -82,5 +82,9 @@ export const localAppsBlocked: ReadonlyArray<Blocked> = [
     "install.upgrade/upgrade-to-version",
     "install.upgrade/rollback-standalone",
     "install.upgrade/downgrade-needs-confirmation",
+    "install.upgrade/executor-1-setup-stays",
+    "install.upgrade/executor-major-chosen",
+    "install.upgrade/beta-stays-on-executor-2",
+    "install.upgrade/executor-1-unavailable",
   ]),
 ];

@@ -4,7 +4,7 @@ import { AppProviderFailed, mayHaveWritten } from "../contracts/tools.ts";
 import { CurrentActor, type ResourceLifecycle } from "../contracts/executor.ts";
 import type { WorkflowHostControls } from "apps/contracts";
 import { CompleteWebhookSetup, WebhookSetupView } from "../contracts/webhook-setup.ts";
-import { Clock, Effect, Exit, Redacted, Result, Schema } from "effect";
+import { Context, Clock, Effect, Exit, Redacted, Result, Schema } from "effect";
 import type { HostCrypto } from "./host-crypto.ts";
 import {
   ManualWebhookDescriptor,
@@ -63,6 +63,10 @@ const deliveryRefusals = {
   OAuthRenewalFailed: "oauth-renewal-failed",
   AppProviderFailed: undefined,
 } as const;
+export const DeliveryNotReceived = Context.Reference<() => void>(
+  "@executor-js/sdk/DeliveryNotReceived",
+  { defaultValue: () => () => undefined },
+);
 const handlerErrors = {
   OpenapiResponseError: true,
   WorkflowFailure: true,
@@ -100,6 +104,20 @@ const StoredWebhook = Schema.Struct({
   revision: Schema.String,
   leaseUntil: Schema.Date,
 }).pipe(Schema.encodeKeys({ version: "deployment" }));
+const subscriptionColumns = [
+  "id",
+  "app",
+  "owner",
+  "actor",
+  "key",
+  "deployment",
+  "name",
+  "sourceAccount",
+  "callbackUrl",
+  "status",
+  "failure",
+  "createdAt",
+] as const;
 interface Registration {
   readonly actor: string | null;
   readonly accounts: SelectedAccounts;
@@ -403,6 +421,11 @@ export const makeWebhooks = (
         command,
       })
       .pipe(
+        Effect.tapError((error) =>
+          Schema.is(RuntimeProtocolFailed)(error) && error.notSent === true
+            ? Effect.map(DeliveryNotReceived, (notReceived) => notReceived())
+            : Effect.void,
+        ),
         Effect.tapError((error) =>
           command.operation === "webhook-handle"
             ? refused(Schema.is(ProviderError)(error) ? "provider" : "handler", {
@@ -881,6 +904,7 @@ export const makeWebhooks = (
         yield* storedApp(db, input);
         const rows = yield* query(() =>
           db.findMany("webhooks", {
+            select: [...subscriptionColumns],
             where: (b) => b("app", "=", input.app),
             orderBy: ["id", "asc"],
           }),
@@ -942,6 +966,23 @@ export const makeWebhooks = (
   };
   return {
     webhooks,
+    managedUnlessStopped: (source: { readonly app: AppId; readonly account: AccountId }) =>
+      query(() =>
+        db.findMany("webhooks", {
+          select: [...subscriptionColumns],
+          where: (b) =>
+            b.and(
+              b("app", "=", source.app),
+              b("sourceAccount", "=", source.account),
+              b("status", "!=", "stopped"),
+            ),
+          orderBy: ["id", "asc"],
+        }),
+      ).pipe(
+        Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(WebhookSubscription))),
+        Effect.catchTag("SchemaError", () => Effect.fail(new StorageError())),
+        Effect.map((rows) => rows.filter((row) => row.key.startsWith("setup-"))),
+      ),
     liveDefinitions: (state: InvocationSnapshot) => definitions(state, true),
     createManaged: (input: typeof ManagedWebhook.Type, activation: number) =>
       create(input, activation),

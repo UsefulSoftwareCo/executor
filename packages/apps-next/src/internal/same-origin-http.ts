@@ -8,6 +8,7 @@ import {
 } from "effect/http";
 import type * as Accounts from "../Accounts.ts";
 import * as Provider from "../Provider.ts";
+import { canParseUrl } from "./url.ts";
 
 export type PartHttp =
   | HttpClient.HttpClient
@@ -84,7 +85,7 @@ export const sameOrigin = (
         const location = response.headers["location"];
         if (!followedStatuses.has(response.status) || location === undefined)
           return Effect.succeed(response);
-        if (!URL.canParse(location, request.url))
+        if (!canParseUrl(location, request.url))
           return Effect.as(
             Effect.logWarning(
               `${part}: the server under ${label} redirected to an address that is not a URL, which is not followed`,

@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/refused-skills.ts b/packages/apps-host/src/node/refused-skills.ts
+--- a/packages/apps-host/src/node/refused-skills.ts
++++ b/packages/apps-host/src/node/refused-skills.ts
+@@ -8,7 +8,7 @@
+ 
+ export const refusedSkillMessages = (mcp: AppDescription["mcp"]): ReadonlyArray<string> =>
+   leftOutMessages(
+-    (mcp === null || mcp === "unknown" ? [] : (mcp.refusedSkills ?? [])).map(({ uri, reason }) => ({
++    (mcp === null || mcp === "unknown" ? [] : (mcp.refusedSkills ?? []).slice(1)).map(({ uri, reason }) => ({
+       file: oneLine(uri, longestAddress),
+       fault: oneLine(reason, longestReason).replace(/[.\s]+$/u, ""),
+     })),

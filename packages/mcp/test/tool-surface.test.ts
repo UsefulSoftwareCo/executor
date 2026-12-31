@@ -140,6 +140,7 @@ const counted = (backend: McpBackend<Error>): McpBackend<Error> =>
         : method,
     ]),
   ) as unknown as McpBackend<Error>;
+const calledFrom: Array<string | undefined> = [];
 
 const fakeBackend = (): McpBackend<Error> => {
   let approvals = 0;
@@ -186,8 +187,31 @@ const fakeBackend = (): McpBackend<Error> => {
         accounts: accounts ?? { app: {} },
         routers: [],
       }),
-    searchTools: ({ targets, query, offset, limit }) =>
+    searchTools: ({ targets, query, offset, limit, outline }) =>
       Effect.map(Grant, (apps) => {
+        if (outline !== undefined) {
+          const listed = targets.map((target) => {
+            const app = apps.find((candidate) => candidate.slug === slugOf(target.app));
+            return app === undefined
+              ? []
+              : app.tools
+                  .map((tool) => sdkTool(app, tool))
+                  .toSorted((left, right) => (left.name < right.name ? -1 : 1));
+          });
+          const unlisted = listed.map((tools) => Math.max(0, tools.length - outline.tools));
+          return {
+            items: listed.flatMap((tools, target) =>
+              tools.slice(0, outline.tools).map((tool, index) => ({
+                target,
+                also: [],
+                tool: index < outline.described ? tool : { ...tool, inputSchema: {} },
+              })),
+            ),
+            remaining: unlisted.reduce((sum, count) => sum + count, 0),
+            missing: [],
+            unlisted,
+          };
+        }
         const words = query
           .toLowerCase()
           .split(/\s+/u)
@@ -220,6 +244,7 @@ const fakeBackend = (): McpBackend<Error> => {
       }),
     callTool: ({ app, tool, input }, options) =>
       Effect.flatMap(find(app), (found): Effect.Effect<ToolCallResult, Error> => {
+        calledFrom.push(options?.callerSession);
         const named = found?.tools.find((candidate) => candidate.name === tool);
         if (found === undefined || named === undefined)
           return Effect.fail(new Error(`No tool ${tool} in ${app}`));
@@ -272,22 +297,38 @@ const fakeBackend = (): McpBackend<Error> => {
           expiresAt: farFuture,
         });
       }),
-    resumeInvocation: (request, response) =>
-      Effect.succeed(
-        response.action === "accept"
-          ? {
-              status: "completed" as const,
-              value: {
-                approved: true,
-                tool: request.invocation.tool,
-                input: request.invocation.input,
-              },
-            }
-          : { status: "denied" as const, requestId: request.requestId },
+    resumeInvocation: (request, response, options) =>
+      Effect.sync(() => {
+        calledFrom.push(options?.callerSession);
+      }).pipe(
+        Effect.as(
+          response.action === "accept"
+            ? {
+                status: "completed" as const,
+                value: {
+                  approved: true,
+                  tool: request.invocation.tool,
+                  input: request.invocation.input,
+                },
+              }
+            : { status: "denied" as const, requestId: request.requestId },
+        ),
       ),
     findEventSubscription: () => Effect.succeed(null),
     subscribeEvent: () => unused,
     unsubscribeEvent: () => unused,
+    nativeApps: {
+      declared: Effect.succeed([]),
+      visible: Effect.succeed(new Set<string>()),
+      served: Effect.succeed([]),
+      resources: Effect.succeed([]),
+      resourceTemplates: Effect.succeed([]),
+      prompts: Effect.succeed([]),
+      readPage: () => unused,
+      readResource: () => unused,
+      getPrompt: () => unused,
+      complete: () => unused,
+    },
   };
 };
 
@@ -717,6 +758,19 @@ const toolName = /^[a-zA-Z0-9_]{1,64}$/u;
 
 const readsGrant = makeApps([3, 5, 2, 30, 1], 0);
 const readsInFlightPerRequest = 8;
+const cutGrant = makeApps(
+  Array.from({ length: 12 }, () => 900),
+  0,
+);
+const aheadOfCut: Readonly<Record<string, number>> = {
+  listAccounts: 7,
+  searchableTools: 7,
+  searchTools: 1,
+};
+const readsBeforeReadingAhead: ReadonlyArray<Readonly<Record<string, number>>> = [
+  { listAccounts: 3, searchTools: 25, searchableTools: 3 },
+  { listAccounts: 4, searchTools: 25, searchableTools: 4 },
+];
 
 const readsBeforeToolSource: Readonly<
   Record<string, Readonly<Record<string, Readonly<Record<string, number>>>>>
@@ -737,7 +791,7 @@ const readsBeforeToolSource: Readonly<
   },
   "optimized/Codex": {
     initialize: { listAccounts: 5, listApps: 1 },
-    "tools/list": { listAccounts: 5, listApps: 1, searchTools: 5, searchableTools: 5 },
+    "tools/list": { listAccounts: 5, listApps: 1, searchTools: 1, searchableTools: 5 },
     "tools/call surfaced": { callTool: 1, hintAppBySlug: 1, listApps: 1 },
     "tools/call search": { listAccounts: 6, listApps: 1, searchTools: 1, searchableTools: 6 },
     "tools/call unknown": { listApps: 1 },
@@ -751,14 +805,14 @@ const readsBeforeToolSource: Readonly<
   },
   "per-app/Codex": {
     initialize: { listAccounts: 5, listApps: 1 },
-    "tools/list": { listAccounts: 5, listApps: 1, searchTools: 5, searchableTools: 5 },
+    "tools/list": { listAccounts: 5, listApps: 1, searchTools: 1, searchableTools: 5 },
     "tools/call surfaced": { callTool: 1, hintAppBySlug: 1, listApps: 1 },
     "tools/call search": { listAccounts: 6, listApps: 1, searchTools: 1, searchableTools: 6 },
     "tools/call unknown": { listApps: 1 },
   },
   "per-app/executor-cli": {
     initialize: { listAccounts: 5, listApps: 1 },
-    "tools/list": { listAccounts: 5, listApps: 1, searchTools: 5, searchableTools: 5 },
+    "tools/list": { listAccounts: 5, listApps: 1, searchTools: 1, searchableTools: 5 },
     "tools/call surfaced": { callTool: 1, hintAppBySlug: 1, listApps: 1 },
     "tools/call search": { listAccounts: 6, listApps: 1, searchTools: 1, searchableTools: 6 },
     "tools/call unknown": { listApps: 1 },
@@ -1123,6 +1177,83 @@ tests(declarations, {
       }),
     { runs: 25 },
   ),
+  "router-pages-end": property(
+    {
+      counts: Schema.Array(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 45 }))).check(
+        Schema.isMinLength(1),
+        Schema.isMaxLength(4),
+      ),
+      offset: Offset,
+      family: Family,
+      limit: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 20 }))),
+    },
+    ({ counts, offset, family, limit }) =>
+      Effect.gen(function* () {
+        const { connect } = yield* server;
+        const grant = makeApps(counts, offset);
+        const session = yield* connect(grant, "per-app", family);
+        const routers = yield* session.tools;
+        for (const target of grant) {
+          const router = routers.find((candidate) => candidate.title === target.name)?.name ?? "";
+          const sized = limit === undefined ? {} : { limit };
+          const follow = (
+            request: (next: Message) => readonly [string, Message],
+            asked: readonly [string, Message],
+            pagesLeft: number,
+          ): Effect.Effect<ReadonlyArray<string>> =>
+            Effect.gen(function* () {
+              expect(pagesLeft).toBeGreaterThan(0);
+              const called = yield* session.call(...asked);
+              expect(called.error).toBeUndefined();
+              expect(called.result["isError"]).not.toBe(true);
+              const paths = list(called.structured["items"]).map((item) =>
+                text(record(item)["path"]),
+              );
+              return called.structured["next"] === null
+                ? paths
+                : [
+                    ...paths,
+                    ...(yield* follow(
+                      request,
+                      request(record(called.structured["next"])),
+                      pagesLeft - 1,
+                    )),
+                  ];
+            });
+          for (const request of [
+            (next: Message) => [router, { input: next }] as const,
+            (next: Message) => [router, next] as const,
+            (next: Message) => ["search", next] as const,
+          ]) {
+            const paths = yield* follow(request, [router, sized], target.tools.length + 1);
+            expect(paths.length).toBe(target.tools.length);
+            expect(new Set(paths).size).toBe(target.tools.length);
+          }
+          for (const ignored of [
+            { input: { cursor: "10" } },
+            { input: { query: "image" } },
+            { input: { next: { offset: 10 } } },
+            { input: { offset: "10" } },
+            { input: { namespace: "another-app", offset: 10 } },
+            { input: "10" },
+            { next: { offset: 10 } },
+          ]) {
+            const refused = yield* session.call(router, ignored);
+            expect(refused.error).toBeUndefined();
+            expect(refused.result["isError"]).toBe(true);
+            expect(JSON.stringify(refused.result["content"])).toContain(
+              "pass the returned next object as input",
+            );
+          }
+        }
+        for (const ignored of [{ next: { offset: 10 } }, { input: { offset: 10 } }]) {
+          const refused = yield* session.call("search", ignored);
+          expect(record(refused.error)["code"]).toBe(-32602);
+          expect(text(record(refused.error)["message"])).toContain(Object.keys(ignored)[0]);
+        }
+      }),
+    { runs: 25 },
+  ),
   "surface-tools-call-without-session": property(
     {
       counts: ToolCounts(1, 8),
@@ -1243,13 +1374,28 @@ tests(declarations, {
                     count: Math.min(count, ceiling[step]?.[method] ?? 0),
                   });
             }
+        const cut = yield* connect(cutGrant, "all-tools", "Codex");
+        let cursor: string | undefined;
+        for (const before of readsBeforeReadingAhead) {
+          const reads = new Map<string, number>();
+          const page = yield* cut.page(cursor).pipe(Effect.provideService(Reads, reads));
+          expect(page.tools.length).toBe(2_500 + (cursor === undefined ? genericTools.length : 0));
+          expect(reads.get("listApps")).toBe(1);
+          reads.delete("listApps");
+          for (const [method, count] of reads)
+            expect({ method, count }).toEqual({
+              method,
+              count: Math.min(count, (before[method] ?? 0) + (aheadOfCut[method] ?? 0)),
+            });
+          cursor = page.next;
+        }
       }),
     { runs: 4 },
   ),
   "surface-reads-in-flight-bounded": property(
     {
       apps: Schema.Int.check(Schema.isBetween({ minimum: 9, maximum: 16 })),
-      lists: Schema.Int.check(Schema.isBetween({ minimum: 2, maximum: 5 })),
+      lists: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 5 })),
     },
     ({ apps, lists }) =>
       Effect.gen(function* () {
@@ -1266,14 +1412,14 @@ tests(declarations, {
             .pipe(Effect.provideService(Concurrent, inFlight));
           for (const listed of answered)
             expect(pageOf(listed).tools.length).toBeGreaterThan(genericTools.length);
-          if (mode !== "all-tools") expect(inFlight.peak).toBeGreaterThan(1);
+          expect(inFlight.peak).toBeGreaterThan(1);
           expect({ mode, peak: inFlight.peak }).toEqual({
             mode,
             peak: Math.min(inFlight.peak, readsInFlightPerRequest),
           });
         }
       }),
-    { runs: 6 },
+    { runs: 6, regressions: { "one list": { apps: 9, lists: 1 } } },
   ),
   "surface-approvals-follow-mode": property(
     {
@@ -1348,6 +1494,107 @@ tests(declarations, {
         expect(valueOf(elicited.structured)).toEqual({ tool: tool.name, asked: "accept" });
       }),
     { runs: 10 },
+  ),
+  "resume-listing-fits-every-mode": property(
+    {
+      offset: Offset,
+      family: Family,
+      sent: Schema.Literals(["accept", "decline", "cancel"]),
+      approved: Schema.Boolean,
+    },
+    ({ offset, family, sent, approved }) =>
+      Effect.gen(function* () {
+        const { connect, approvals } = yield* server;
+        const grant = makeApps([1], offset, 1);
+        const target = grant[0];
+        const tool = target?.tools[0];
+        if (target === undefined || tool === undefined) return;
+        const args = {
+          calls: { path: `tools.${target.slug}.${tool.name}`, input: { query: "a" } },
+        };
+        const open = (elicit: ElicitationMode) =>
+          connect(grant, "legacy", family, "2025-06-18", { elicit });
+        for (const elicit of ["automatic", "model", "browser"] as const) {
+          const listed = (yield* (yield* open(elicit)).tools).find(({ name }) => name === "resume");
+          expect(record(listed?.raw["inputSchema"])["required"]).toEqual(["requestId"]);
+        }
+
+        const browser = yield* open("browser");
+        const linked = (yield* browser.call("call", args)).structured;
+        const requestId = text(linked["requestId"]);
+        expect(text(linked["next"])).toContain("{action: 'cancel'}");
+        const [decided] = yield* Effect.all(
+          [
+            browser.call("resume", { requestId, response: { action: sent } }),
+            approvals.answer(
+              "test",
+              { sessionId: browser.session, requestId: requestId as never },
+              { action: approved ? "accept" : "decline" },
+            ),
+          ],
+          { concurrency: "unbounded" },
+        );
+        expect(decided.structured["status"]).toBe("completed");
+        expect(record(record(decided.structured["execution"])["value"])["ok"]).toBe(approved);
+
+        const model = yield* open("model");
+        const asked = text((yield* model.call("call", args)).structured["requestId"]);
+        const refused = yield* model.call("resume", { requestId: asked });
+        expect(refused.result["isError"]).toBe(true);
+        expect(JSON.stringify(refused.result["content"])).toContain("resume needs response");
+        const resumed = yield* model.call("resume", {
+          requestId: asked,
+          response: { action: "accept" },
+        });
+        expect(resumed.structured["status"]).toBe("completed");
+        expect(record(record(resumed.structured["execution"])["value"])["ok"]).toBe(true);
+      }),
+    { runs: 6 },
+  ),
+  "calls-carry-their-client-session": property(
+    { offset: Offset, family: Family, approve: Schema.Boolean },
+    ({ offset, family, approve }) =>
+      Effect.gen(function* () {
+        const { connect } = yield* server;
+        const grant = makeApps([3], offset, approve ? 1 : 0);
+        const target = grant[0];
+        const tool = target?.tools[0];
+        if (target === undefined || tool === undefined) return;
+        const first = yield* connect(grant, "per-app", family);
+        const second = yield* connect(grant, "per-app", family);
+        const router = (yield* first.tools).find((candidate) => candidate.title === target.name);
+        expect(router).toBeDefined();
+        const run = (session: typeof first) =>
+          Effect.gen(function* () {
+            calledFrom.length = 0;
+            const called = yield* session.call(router?.name ?? "", {
+              operation: tool.name,
+              input: { query: "q" },
+            });
+            if (tool.approval) {
+              expect(called.structured["status"]).toBe("approval-required");
+              yield* session.call("resume", {
+                requestId: called.structured["requestId"],
+                response: { action: "accept" },
+              });
+            }
+            const seen = [...calledFrom];
+            expect(seen.length, "every call and resume reaches the backend").toBe(
+              tool.approval ? 2 : 1,
+            );
+            expect(new Set(seen).size, "one MCP session's calls carry one client session").toBe(1);
+            expect(seen[0]).toMatch(/^[0-9a-f]{64}$/u);
+            return seen[0];
+          });
+        const firstSession = yield* run(first);
+        expect(yield* run(first), "a client session's later calls carry the same name").toBe(
+          firstSession,
+        );
+        expect(
+          yield* run(second),
+          "a second MCP session of the same caller carries a client session of its own",
+        ).not.toBe(firstSession);
+      }),
   ),
   "surface-follows-grant": property(
     {

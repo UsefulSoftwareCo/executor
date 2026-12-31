@@ -1,7 +1,7 @@
-import { Config, Effect, Redacted, Schema } from "effect";
+import { Config, DateTime, Effect, Redacted, Schema } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import { proofBucketName } from "../../contracts/proof-store.ts";
-import { StoredSourceJson, type StoredSource } from "../../contracts/scoreboard.ts";
+import { StoredSourceJson, keysToPull, type StoredSource } from "../../contracts/scoreboard.ts";
 import {
   RenderId,
   SourceList,
@@ -78,15 +78,40 @@ const decodeSource = (key: string, text: string) =>
     ),
   );
 
-export const pullThroughStore = (origin: string) =>
+const pullShown = <E, R, E2, R2>(
+  keys: ReadonlyArray<string>,
+  read: (key: string) => Effect.Effect<StoredSource, E, R>,
+  save: (source: StoredSource) => Effect.Effect<unknown, E2, R2>,
+) =>
   Effect.gen(function* () {
-    const { oidc } = yield* runToken("pull");
+    const now = DateTime.formatIso(yield* DateTime.now);
+    const wanted = yield* keysToPull(
+      keys,
+      (key) => read(key).pipe(Effect.map((source) => source.addedAt)),
+      now,
+    );
+    yield* Effect.forEach(wanted, (key) => read(key).pipe(Effect.flatMap(save)), {
+      concurrency: 24,
+      discard: true,
+    });
+    return { pulled: wanted.length, stored: keys.length };
+  });
+
+export const pullThroughStore = <E, R>(
+  origin: string,
+  save: (source: StoredSource) => Effect.Effect<unknown, E, R>,
+) =>
+  Effect.gen(function* () {
+    const token = yield* Effect.cachedWithTTL(
+      runToken("pull").pipe(Effect.map(({ oidc }) => oidc)),
+      "2 minutes",
+    );
     const keys: Array<string> = [];
     let cursor: string | null = null;
     do {
       const page: string | null = cursor;
       const text: string = yield* call(
-        oidc,
+        yield* token,
         HttpClientRequest.get(
           `${origin}/api/scoreboard/sources${page === null ? "" : `?cursor=${encodeURIComponent(page)}`}`,
         ),
@@ -98,31 +123,35 @@ export const pullThroughStore = (origin: string) =>
       keys.push(...list.keys);
       cursor = list.cursor;
     } while (cursor !== null);
-    return yield* Effect.forEach(
+    return yield* pullShown(
       keys,
       (key) =>
-        call(oidc, HttpClientRequest.get(`${origin}/api/${key}`), `reading ${key}`).pipe(
+        token.pipe(
+          Effect.flatMap((oidc) =>
+            call(oidc, HttpClientRequest.get(`${origin}/api/${key}`), `reading ${key}`),
+          ),
           Effect.flatMap((text) => decodeSource(key, text)),
         ),
-      { concurrency: 8 },
+      save,
     );
   });
 
-export const pullDirect = Effect.gen(function* () {
-  const keys = yield* listObjects(proofBucketName, scoreboardSourcesPrefix);
-  return yield* Effect.forEach(
-    keys,
-    (key) =>
-      getObject(proofBucketName, key).pipe(
-        Effect.flatMap((text) =>
-          text === undefined
-            ? Effect.fail(new StoreRefused({ message: `${key} was listed but is gone` }))
-            : decodeSource(key, text),
+export const pullDirect = <E, R>(save: (source: StoredSource) => Effect.Effect<unknown, E, R>) =>
+  Effect.gen(function* () {
+    const keys = yield* listObjects(proofBucketName, scoreboardSourcesPrefix);
+    return yield* pullShown(
+      keys,
+      (key) =>
+        getObject(proofBucketName, key).pipe(
+          Effect.flatMap((text) =>
+            text === undefined
+              ? Effect.fail(new StoreRefused({ message: `${key} was listed but is gone` }))
+              : decodeSource(key, text),
+          ),
         ),
-      ),
-    { concurrency: 8 },
-  );
-});
+      save,
+    );
+  });
 
 export const loadDirect = (sources: ReadonlyArray<StoredSource>) =>
   Effect.gen(function* () {

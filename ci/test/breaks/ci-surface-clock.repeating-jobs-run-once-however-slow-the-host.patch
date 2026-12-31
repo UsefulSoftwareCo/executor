@@ -1,0 +1,12 @@
+diff --git a/ci/src/implementation/surface/probe-clock.ts b/ci/src/implementation/surface/probe-clock.ts
+--- a/ci/src/implementation/surface/probe-clock.ts
++++ b/ci/src/implementation/surface/probe-clock.ts
+@@ -124,7 +124,7 @@ export const onProbeClock = <A, E, R>(
+         ),
+       );
+     return yield* host({ answer }).pipe(
+-      Effect.provideService(Clock.Clock, hostClock),
++      Effect.provideService(Clock.Clock, ambient),
+       failingAfter(
+         hostHangAfter,
+         ambient,

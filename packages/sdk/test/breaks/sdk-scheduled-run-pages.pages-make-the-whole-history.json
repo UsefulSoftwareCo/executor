@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The next page starts after the moment the last run started, so other runs that started at that moment are on no page and the history silently misses them."
+}

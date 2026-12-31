@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "One skill whose header can't be read leaves agents without any skill, so a guide nobody serves yet is read too."
+}

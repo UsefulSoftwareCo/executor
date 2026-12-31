@@ -31,6 +31,7 @@ import {
   WhoamiUnavailable,
 } from "../client-error.ts";
 import type { ToolsTarget } from "./hosts.ts";
+import { parseUrl } from "@executor-js/utils/url";
 
 const toolResponseTimeoutMs = 15 * 60_000;
 
@@ -49,6 +50,7 @@ const authorizedFetch =
         throw new Error("The credential for this request could not be resolved.");
       }
       const headers = new Headers(init?.headers);
+      for (const [name, value] of Object.entries(target.headers(input))) headers.set(name, value);
       headers.set("authorization", `Bearer ${Redacted.value(token.value)}`);
       return fetch(input, { ...init, headers, redirect: "error" });
     };
@@ -88,7 +90,7 @@ const toolFailure =
   (error: unknown) => {
     const credential = failures.find((failure) => failure !== undefined);
     if (credential !== undefined) return credential;
-    const path = URL.parse(target.url)?.pathname ?? "/mcp";
+    const path = parseUrl(target.url)?.pathname ?? "/mcp";
     const status = httpStatus(error);
     if (status !== undefined && status > 0) {
       if (status === 401)
@@ -166,7 +168,7 @@ export const callTool = <E>(
       return yield* new HostRequestFailed({
         reason: "response",
         method: "POST",
-        path: URL.parse(target.url)?.pathname ?? "/mcp",
+        path: parseUrl(target.url)?.pathname ?? "/mcp",
       });
     return { value: json.value, content, session: used };
   }).pipe(Effect.scoped);
@@ -190,7 +192,10 @@ export const whoami = <E>(target: ToolsTarget<E>) =>
     const url = new URL(mcpWhoamiPath, target.url);
     const token = yield* target.token;
     const response = yield* HttpClient.execute(
-      HttpClientRequest.get(url).pipe(HttpClientRequest.bearerToken(token)),
+      HttpClientRequest.get(url).pipe(
+        HttpClientRequest.setHeaders(target.headers(url)),
+        HttpClientRequest.bearerToken(token),
+      ),
     ).pipe(
       Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
       Effect.provide(FetchHttpClient.layer),

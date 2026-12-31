@@ -1,0 +1,13 @@
+diff --git a/packages/apps-next/src/Webhooks.ts b/packages/apps-next/src/Webhooks.ts
+index 69aaf253c5..daefa4a41c 100644
+--- a/packages/apps-next/src/Webhooks.ts
++++ b/packages/apps-next/src/Webhooks.ts
+@@ -683,7 +683,7 @@ const perAccount = <S, I, RR, RU, RH, RS, RG, RN>(
+         options.id === undefined
+           ? undefined
+           : yield* Ledger.claim(
+-              Ledger.memberAddress(options.path, account.userId ?? null),
++              options.path,
+               options.id(delivery),
+               options.path,
+             );

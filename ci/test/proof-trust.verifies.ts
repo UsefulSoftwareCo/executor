@@ -6,7 +6,7 @@ export default {
   tests: {
     "one-verdict-everywhere": {
       title:
-        "when the gate decided, the manifest, the status's first word and the comment's first line all carry its verdict, and needing the owner's review is a qualifier on it, never a verdict of its own",
+        "when the gate decided, the manifest, the status's first word and the comment's first line all carry its verdict, and needing the full-send review is a qualifier on it, never a verdict of its own",
       invariant: "proof-one-verdict-everywhere",
     },
     "refused-only-when-the-store-refuses": {

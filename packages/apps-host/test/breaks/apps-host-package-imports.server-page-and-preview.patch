@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/worker/page-built-in.ts b/packages/apps-host/src/worker/page-built-in.ts
+--- a/packages/apps-host/src/worker/page-built-in.ts
++++ b/packages/apps-host/src/worker/page-built-in.ts
+@@ -567,7 +567,7 @@
+         minify: true,
+         __dangerouslyUseEsBuildPluginsDoNotUseOrYouWillBeFired: [
+           ownFileSize.plugin,
+-          packageImports(pageManifests(page, surfaceInUse === undefined ? vendor : undefined)),
++          packageImports((path) => page.read(path)),
+           browserPlugin(
+             vendor,
+             surfaceInUse,

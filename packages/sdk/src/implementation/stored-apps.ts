@@ -60,6 +60,31 @@ export const storedVersion = (
     );
   });
 
+export const storedVersions = (
+  db: Query,
+  app: Pick<StoredApp, "code">,
+  versions: ReadonlyArray<VersionId>,
+) =>
+  Effect.gen(function* () {
+    const read = new Map<string, Effect.Effect<StoredVersion, StorageError>>();
+    if (versions.length === 0) return read;
+    const rows = yield* query(() =>
+      db.findMany("deployments", {
+        where: (b) => b.and(b("code", "=", app.code), b("id", "in", [...versions])),
+      }),
+    );
+    for (const row of rows)
+      read.set(
+        row.id,
+        yield* Effect.cached(
+          Schema.decodeUnknownEffect(StoredVersion)(row).pipe(
+            Effect.mapError(() => new StorageError()),
+          ),
+        ),
+      );
+    return read;
+  });
+
 export const appWriteFailure =
   (app: Pick<StoredApp, "owner" | "name" | "slug">) => (error: unknown) => {
     if (SqlError.isSqlError(error) && Schema.is(SqlError.UniqueViolation)(error.reason)) {

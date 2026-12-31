@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/gateway.ts b/packages/apps-host/src/node/gateway.ts
+--- a/packages/apps-host/src/node/gateway.ts
++++ b/packages/apps-host/src/node/gateway.ts
+@@ -1893,7 +1893,7 @@ export const appsHostBackend = <E extends Error>(
+         if (deployment === undefined) return yield* new StorageError();
+         if (deployment.deploying) return yield* notServingFailure(deployment, deployingState);
+         const file = input.file ?? "SKILL.md";
+-        const catalog = yield* catalogOf(deployment, { skill: input.name, file });
++        const catalog = yield* catalogOf(deployment, "all");
+         const skill = catalog.skills.find((candidate) => candidate.name === input.name);
+         const content = skill?.files[file];
+         const failure =

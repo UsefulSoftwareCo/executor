@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/oauth-renewal-relay.ts b/packages/sdk/src/implementation/oauth-renewal-relay.ts
+--- a/packages/sdk/src/implementation/oauth-renewal-relay.ts
++++ b/packages/sdk/src/implementation/oauth-renewal-relay.ts
+@@ -72,7 +72,7 @@ export class OAuthRenewals extends DurableObject {
+       clearTimeout(timer);
+     }
+     const kept = crypto.randomUUID();
+-    if (response.ok) {
++    if (response.redirected) {
+       this.keeping = this.keep(key, answer, kept);
+       this.ctx.waitUntil(this.keeping);
+     }

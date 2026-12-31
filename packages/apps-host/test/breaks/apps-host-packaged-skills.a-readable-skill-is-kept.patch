@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/packaged-skills.ts b/packages/apps-host/src/node/packaged-skills.ts
+--- a/packages/apps-host/src/node/packaged-skills.ts
++++ b/packages/apps-host/src/node/packaged-skills.ts
+@@ -53,7 +53,7 @@ export type YamlReader = () => Promise<Pick<typeof import("yaml"), "parseDocumen
+ const readHeader = (header: string, yaml: YamlReader): Effect.Effect<ReadHeader> =>
+   Effect.tryPromise(async () => {
+     const { parseDocument } = await yaml();
+-    const document = parseDocument(header);
++    const document = parseDocument(header.replace(/\n +/gu, "\n#"));
+     return document.errors.length === 0 ? document.toJS() : undefined;
+   }).pipe(
+     Effect.option,

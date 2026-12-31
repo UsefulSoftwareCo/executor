@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An empty field that takes the line below serves a skill under another field's text."
+}

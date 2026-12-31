@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the deploy waits longer than a second for the table, Postgres cancels the vacuum that holds it, and all the work that vacuum had done starts over."
+}

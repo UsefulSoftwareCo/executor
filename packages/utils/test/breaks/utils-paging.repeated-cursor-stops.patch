@@ -1,0 +1,11 @@
+diff --git a/packages/utils/src/paging.ts b/packages/utils/src/paging.ts
+--- a/packages/utils/src/paging.ts
++++ b/packages/utils/src/paging.ts
+@@ -25,7 +25,6 @@ export const pageProgress = (listing: string) => {
+     Effect.suspend(() => {
+       if (next === undefined) return Effect.void;
+       if (seen.has(next)) return Effect.fail(new PagingStalled({ listing }));
+-      seen.add(next);
+       return Effect.void;
+     });
+ };

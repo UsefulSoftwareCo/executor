@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a rate limit were remembered, an agent that waits as told and searches again would still hear that the service limits requests."
+}

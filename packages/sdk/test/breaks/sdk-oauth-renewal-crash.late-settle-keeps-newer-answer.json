@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a drop does not name its answer, one that arrives late removes the answer to a later renewal, and a process killed then loses that sign-in."
+}

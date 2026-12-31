@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a list that cannot be read fails the whole request, the write still running is interrupted and the answer says to send it again."
+}

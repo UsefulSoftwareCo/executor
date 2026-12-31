@@ -1,0 +1,11 @@
+diff --git a/packages/utils/src/command-environment.ts b/packages/utils/src/command-environment.ts
+--- a/packages/utils/src/command-environment.ts
++++ b/packages/utils/src/command-environment.ts
+@@ -88,7 +88,6 @@
+   );
+   const allowed = new Set((options.allowed ?? []).map(identity));
+   const passes = (name: string, value: string) =>
+-    !reserved(name) &&
+     (allowed.has(identity(name)) || (listed.has(identity(name)) && !proxyWithLogin(name, value)));
+   const merged = new Map<string, readonly [string, string]>();
+   const put = (name: string, value: string) => {

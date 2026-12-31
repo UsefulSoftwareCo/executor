@@ -1,0 +1,13 @@
+diff --git a/ci/src/contracts/gate.ts b/ci/src/contracts/gate.ts
+index d7b670a62d..b301e572c9 100644
+--- a/ci/src/contracts/gate.ts
++++ b/ci/src/contracts/gate.ts
+@@ -143,7 +143,7 @@ export type KnownResult = typeof KnownResult.Type;
+ export const KnownResultJson = Schema.fromJsonString(KnownResult);
+ 
+ export const canReuseKnownResult = (step: StepDefinition, known: KnownResult) =>
+-  step.id !== "test" || known.tests === undefined || !isPreTestCrash(known.tests);
++  false;
+ 
+ export const shouldRecordKnownResult = (
+   step: StepDefinition,

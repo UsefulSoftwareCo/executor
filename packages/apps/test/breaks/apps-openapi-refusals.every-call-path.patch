@@ -1,0 +1,13 @@
+diff --git a/packages/apps/src/implementation/error-body.ts b/packages/apps/src/implementation/error-body.ts
+index d894337244..077904137d 100644
+--- a/packages/apps/src/implementation/error-body.ts
++++ b/packages/apps/src/implementation/error-body.ts
+@@ -32,7 +32,7 @@ export const responseStatedError = (response: Response) =>
+   Effect.gen(function* () {
+     if (response.bodyUsed || response.body === null || response.body.locked) return undefined;
+     const json = yield* errorBody(
+-      HttpClientResponse.fromWeb(HttpClientRequest.get("https://app.invalid"), response.clone()),
++      HttpClientResponse.fromWeb(HttpClientRequest.get("https://app.invalid"), response),
+     );
+     return json === undefined ? undefined : bodyStatedError(json);
+   });

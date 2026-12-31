@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A recorder that ends its answer after the first event cuts the stream short, so the client never receives the events that follow."
+}

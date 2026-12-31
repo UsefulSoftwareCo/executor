@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If every personal account requirement counts as needed, an app that also runs on a shared account cannot be saved without one and answers ConnectionAccessInvalid."
+}

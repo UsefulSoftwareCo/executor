@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the member check, a person who left the organization keeps lending their account to its app for as long as the link is stored."
+}

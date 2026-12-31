@@ -84,6 +84,7 @@ const forward = (
     response.statusCode = status;
     response.end(why);
   };
+  const unfinished = () => refuse(502, "The package registry's answer did not finish.");
   if (method !== "GET" && method !== "HEAD")
     return refuse(405, "Only GET and HEAD reach the package registry.");
   if (!path.startsWith("/") || path.startsWith("//"))
@@ -99,7 +100,7 @@ const forward = (
     response.setHeader("content-length", String(cached.bytes.byteLength));
     return response.end(method === "HEAD" ? undefined : cached.bytes);
   }
-  fetch(target, {
+  const forwarding = fetch(target, {
     method,
     headers: { accept: request.headers.accept ?? "*/*", "accept-encoding": "identity" },
     redirect: "manual",
@@ -148,7 +149,7 @@ const forward = (
               );
         const forwarded = Readable.fromWeb(
           streamed as unknown as NodeReadableStream<Uint8Array>,
-        ).on("error", () => refuse(502, "The package registry's answer did not finish."));
+        ).on("error", unfinished);
         if (release !== undefined) {
           let finished = false;
           const done = () => {
@@ -177,6 +178,7 @@ const forward = (
     },
     () => refuse(502, "The package registry did not answer in time."),
   );
+  forwarding.catch(unfinished);
 };
 
 export const registryProxy = (registry: string) => {

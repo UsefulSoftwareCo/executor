@@ -1,0 +1,15 @@
+--- a/packages/sdk/src/implementation/listings.ts
++++ b/packages/sdk/src/implementation/listings.ts
+@@ -728,7 +728,11 @@
+           yield* stopRecalling;
+           load.waiters += 1;
+           yield* attend(load);
+-          yield* run(load, read.hosted === true ? "host" : "reader", leaveRoom);
++          yield* run(
++            load,
++            read.hosted === true ? "host" : "reader",
++            load.room?.share() ?? Effect.void,
++          );
+           return yield* restore(outcome(yield* load.done.await, load.started));
+         }),
+       );

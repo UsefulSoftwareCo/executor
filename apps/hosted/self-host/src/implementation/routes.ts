@@ -1,3 +1,4 @@
+import { requestBodyLimits, withRequestBodyLimit } from "@executor-js/utils/request-body";
 import { localSourceFormatter } from "@executor-js/app-management/source-format";
 import { publishedSkillRoutes } from "@executor-js/app-templates/executor";
 import {
@@ -336,7 +337,7 @@ export const selfHostRouteMap = <DashboardE, DashboardR>(options: {
             return yield* observed(apps.pipe(requestTiming));
           if (addresses.ownsHost(request.headers.host)) return notFound;
           return yield* observed(product);
-        }).pipe(recordRequestRejections),
+        }).pipe(withRequestBodyLimit(requestBodyLimits.toolInput), recordRequestRejections),
       ),
     );
     return routes;

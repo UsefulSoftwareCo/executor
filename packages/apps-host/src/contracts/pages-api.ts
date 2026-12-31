@@ -101,7 +101,11 @@ export const appPagesGroup = <P extends `/${string}`>(prefix: P) =>
       }),
       HttpApiEndpoint.post("connect", "/apps/:app/accounts/:name/connections", {
         params: Named,
-        success: Schema.Struct({ connection: Schema.String, scope: Schema.String }),
+        success: Schema.Struct({
+          connection: Schema.String,
+          scope: Schema.String,
+          url: Schema.RedactedFromValue(Schema.String),
+        }),
         error: PagesRefusal,
       }),
       HttpApiEndpoint.put("link", "/apps/:app/accounts/:name/link", {

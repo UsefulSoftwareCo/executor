@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the pieces of a page are joined wrongly, a client gets a tool list it cannot read."
+}

@@ -1,9 +1,7 @@
-import { storedApp, storedVersion } from "./stored-apps.ts";
-import { snapshot as invocation } from "./tools.ts";
+import { invocationOf, ownedVersion } from "./tools.ts";
 import { appProviderFailure } from "./provider-error.ts";
 import { AppSkills, ProviderError } from "apps/contracts";
 import { AppEvaluationFailed, evaluationFailure } from "../contracts/tools.ts";
-import { AppNotDeployed } from "../contracts/apps.ts";
 import { Effect, Schema } from "effect";
 import type { HostCrypto } from "./host-crypto.ts";
 import { Digest } from "effect/crypto";
@@ -16,6 +14,10 @@ import type { Runtime } from "../contracts/runtime.ts";
 import type { Query } from "./database.ts";
 import type { Declarations } from "./declarations.ts";
 import { readVersionSource } from "./version-source.ts";
+import type { Handoff } from "./handoff.ts";
+import { copyJson } from "./json-copy.ts";
+import { joinWork } from "./shared-work.ts";
+import { skillsReadAhead } from "./skill-prefetch.ts";
 import { prepareAppSkills } from "./skill-source.ts";
 
 const Catalog = Schema.Struct({
@@ -41,6 +43,26 @@ const sorted = (skills: typeof AppSkills.Type) =>
       files: [...skill.files].sort((a, b) => a.path.localeCompare(b.path)),
     }));
 
+interface PreparedSkills {
+  readonly skills: ReturnType<typeof sorted>;
+  readonly revision: string;
+}
+const prepared = new WeakMap<object, PreparedSkills>();
+const preparing = new WeakMap<object, Handoff<{ readonly value: PreparedSkills } | undefined>>();
+const prepareOnce = <E, R>(value: unknown, work: Effect.Effect<PreparedSkills, E, R>) =>
+  Effect.suspend(() => {
+    if (typeof value !== "object" || value === null) return work;
+    const known = prepared.get(value);
+    if (known !== undefined) return Effect.succeed(known);
+    return joinWork(
+      preparing,
+      value,
+      work.pipe(Effect.tap((made) => Effect.sync(() => prepared.set(value, made)))),
+    );
+  });
+
+const ownCopy = <A>(shared: A) => copyJson(shared) as A;
+
 export const makeSkills = (
   db: Query,
   runtime: Runtime,
@@ -50,10 +72,10 @@ export const makeSkills = (
 ) => {
   const snapshot = (input: typeof AppSkillInputs.list.Type, read: CatalogReadOptions = {}) =>
     Effect.gen(function* () {
-      const app = yield* storedApp(db, input);
-      const version = input.version ?? app.activeVersion;
-      if (version === null) return yield* new AppNotDeployed({ app: app.id });
-      const retained = yield* storedVersion(db, app, version);
+      const ahead = yield* skillsReadAhead(input);
+      const found = yield* ownedVersion(db, input, ahead?.reads);
+      const { app, version: retained } = found;
+      const version = retained.id;
       const decode = (value: unknown) =>
         Schema.decodeUnknownEffect(AppSkills)(value).pipe(
           Effect.map(sorted),
@@ -66,11 +88,29 @@ export const makeSkills = (
               }),
           ),
         );
+      const prepare = (value: unknown) =>
+        prepareOnce(
+          value,
+          Schema.decodeUnknownEffect(Catalog)(value).pipe(
+            Effect.mapError(
+              () =>
+                new AppEvaluationFailed({
+                  app: app.id,
+                  version,
+                  reason: "Invalid skill catalog",
+                }),
+            ),
+            Effect.flatMap((catalog) => decode(catalog.skills)),
+            Effect.flatMap((skills) =>
+              Effect.map(catalogRevision(crypto, skills), (revision) => ({ skills, revision })),
+            ),
+          ),
+        );
       const capabilities = retained.requirements.capabilities;
       const live =
         capabilities?.skills === true
           ? yield* Effect.gen(function* () {
-              const state = yield* invocation(db, { ...input, version });
+              const state = yield* invocationOf(db, found, input.accounts);
               const sources = capabilities.skillSources === true;
               const known = input.revision;
               const catalog = yield* declarations.read(
@@ -98,38 +138,32 @@ export const makeSkills = (
                     ),
                 {
                   ...(read.refreshStale === undefined ? {} : { refreshStale: read.refreshStale }),
+                  shareDecoded: true,
+                  shareLoads: true,
+                  ...(ahead === undefined ? {} : { beforeRun: ahead.check() }),
                   retain: (value) => Schema.is(Reusable)(value),
                   revalidate: (value) => known === undefined && Schema.is(Published)(value),
                   current: (value) =>
                     known === undefined
                       ? Effect.succeed(true)
-                      : Schema.decodeUnknownEffect(Catalog)(value).pipe(
-                          Effect.flatMap((catalog) => decode(catalog.skills)),
-                          Effect.flatMap((skills) => catalogRevision(crypto, skills)),
-                          Effect.map((revision) => revision === known),
+                      : prepare(value).pipe(
+                          Effect.map(({ revision }) => revision === known),
                           Effect.orElseSucceed(() => false),
                         ),
                 },
               );
-              const skills = yield* Schema.decodeUnknownEffect(Catalog)(catalog).pipe(
-                Effect.mapError(
-                  () =>
-                    new AppEvaluationFailed({
-                      app: app.id,
-                      version,
-                      reason: "Invalid skill catalog",
-                    }),
-                ),
-                Effect.flatMap((catalog) => decode(catalog.skills)),
-              );
-              return skills;
+              yield* ahead?.check(state) ?? Effect.void;
+              return yield* prepare(catalog);
             })
           : yield* readVersionSource(blobs, retained.id).pipe(
               Effect.flatMap(prepareAppSkills),
               Effect.flatMap(decode),
+              Effect.flatMap((skills) =>
+                Effect.map(catalogRevision(crypto, skills), (revision) => ({ skills, revision })),
+              ),
+              Effect.tap(() => ahead?.check({ app, selections: [] }) ?? Effect.void),
             );
-      const skills = live;
-      const revision = yield* catalogRevision(crypto, skills);
+      const { skills, revision } = live;
       if (input.revision !== undefined && input.revision !== revision)
         return yield* new SkillRevisionChanged({
           app: app.id,
@@ -148,6 +182,7 @@ export const makeSkills = (
       Schema.decodeUnknownEffect(AppSkillInputs.list)(input).pipe(
         Effect.mapError(() => new RequestInvalid()),
         Effect.flatMap((input) => snapshot(input, options)),
+        Effect.map((snapshot) => ({ ...snapshot, skills: ownCopy(snapshot.skills) })),
         Effect.withSpan("sdk.skills.bundle"),
       ),
     list: (input: typeof AppSkillInputs.list.Type, options?: CatalogReadOptions) =>
@@ -156,7 +191,7 @@ export const makeSkills = (
         Effect.flatMap((input) => snapshot(input, options)),
         Effect.map((snapshot) => ({
           ...snapshot,
-          skills: snapshot.skills.map(({ files: _files, ...metadata }) => metadata),
+          skills: snapshot.skills.map(({ files: _files, ...metadata }) => ownCopy(metadata)),
         })),
         Effect.withSpan("sdk.skills.list"),
       ),
@@ -174,7 +209,7 @@ export const makeSkills = (
               return yield* new AppSkillNotFound({ app: app.id, name: input.name, file });
             const { files, ...metadata } = skill;
             return {
-              ...metadata,
+              ...ownCopy(metadata),
               ...identity,
               file,
               content: resource.content,

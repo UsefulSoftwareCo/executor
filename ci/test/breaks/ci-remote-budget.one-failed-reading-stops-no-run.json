@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "One failed reading of the balance ends a run whose machines are paid for."
+}

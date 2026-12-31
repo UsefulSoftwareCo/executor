@@ -24,7 +24,8 @@ export function ApprovalsPage<E>({
         {(items) =>
           items.length === 0 ? (
             <EmptyState title="No approvals waiting">
-              Scheduled runs that need your review will appear here.
+              Scheduled runs that need your review will appear here. Requests from your agents are
+              answered where the agent is working, or on the approval page it links to.
             </EmptyState>
           ) : (
             <div className="divide-y rounded-lg border">

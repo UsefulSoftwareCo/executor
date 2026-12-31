@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/apps-host-accounts.ts b/apps/hosted/server/src/apps-host-accounts.ts
+index 2a52751dd8..28b5161a45 100644
+--- a/apps/hosted/server/src/apps-host-accounts.ts
++++ b/apps/hosted/server/src/apps-host-accounts.ts
+@@ -255,7 +255,7 @@ export const hostedAppsHostAccountRules = (sql: SqlClient.SqlClient) => {
+   const appPage = (dashboardOrigin: string) => (app: string) =>
+     sql<{
+       readonly slug: string;
+-    }>`select o.slug from executor_apps a join organization o on o.id = substr(a.owner, 14)
++    }>`select o.slug from executor_apps a join organization o on o.id = substr(a.owner, 13)
+       where a.id = ${app} and starts_with(a.owner, 'organization:')
+       and ${organizationPresent(sql, sql`o.id`)}`.pipe(
+       Effect.mapError(() => new StorageError()),

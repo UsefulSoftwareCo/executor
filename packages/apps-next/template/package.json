@@ -1,5 +1,5 @@
 {
-  "name": "my-app",
+  "name": "tasks",
   "private": true,
   "type": "module",
   "scripts": {
@@ -7,13 +7,18 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@effect/atom-react": "4.1.6",
     "apps": "2.0.0-next.4",
-    "effect": "4.1.6"
+    "effect": "4.1.6",
+    "react": "19.2.0",
+    "react-dom": "19.2.0"
   },
   "devDependencies": {
     "@effect/sql-sqlite-node": "4.1.6",
     "@effect/vitest": "4.1.6",
     "@types/node": "26.6.1",
+    "@types/react": "19.2.7",
+    "@types/react-dom": "19.2.3",
     "typescript": "7.0.2",
     "vitest": "5.0.1"
   }

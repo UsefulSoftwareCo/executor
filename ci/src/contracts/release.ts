@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 import { ReleaseVersion } from "@executor-js/utils/release-version";
 import { CommitSha } from "./products.ts";
+import type { Channel } from "./release-channels.ts";
 import type { CandidateCadence } from "./release-rules.ts";
 
 export const candidateCadence: CandidateCadence = "when-due";
@@ -47,7 +48,7 @@ export interface Destination {
   readonly tapBranch: string;
   readonly image: string;
   readonly exportRepository: string;
-  readonly exportBranch: string;
+  readonly exportBranches: Readonly<Record<Channel, string>>;
   readonly appsRecords: string;
   readonly history: "continues" | "may-start-empty";
   readonly docs:
@@ -76,7 +77,7 @@ export const destinations: Readonly<Record<DestinationName, Destination>> = {
     tapBranch: "main",
     image: "ghcr.io/usefulsoftwareco/executor-selfhost",
     exportRepository: "UsefulSoftwareCo/executor",
-    exportBranch: "v2-releases",
+    exportBranches: { beta: "v2-releases", latest: "v2-stable-releases" },
     appsRecords: "releases/apps/",
     history: "continues",
     docs: { kind: "probe", url: "https://executor.sh/docs/run/self-host.md" },
@@ -97,7 +98,10 @@ export const destinations: Readonly<Record<DestinationName, Destination>> = {
     tapBranch: "rehearsal-homebrew-tap",
     image: "ghcr.io/usefulsoftwareco/executor-next-rehearsal",
     exportRepository: "UsefulSoftwareCo/executor-next",
-    exportBranch: "rehearsal-v2-releases",
+    exportBranches: {
+      beta: "rehearsal-v2-releases",
+      latest: "rehearsal-v2-stable-releases",
+    },
     appsRecords: "rehearsals/apps/",
     history: "may-start-empty",
     docs: {

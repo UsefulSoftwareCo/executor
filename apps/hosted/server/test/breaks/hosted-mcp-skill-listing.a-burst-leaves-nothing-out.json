@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If each app reads its own version, access and accounts, a burst queues thousands of statements on four connections and lists answer at five seconds without the apps still waiting."
+}

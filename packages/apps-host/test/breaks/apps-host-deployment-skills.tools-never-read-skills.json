@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the active-deployment read selected the skills again, every search and tool call would move all of an app's skills out of the database to use none of them, and an app's skills can be megabytes."
+}

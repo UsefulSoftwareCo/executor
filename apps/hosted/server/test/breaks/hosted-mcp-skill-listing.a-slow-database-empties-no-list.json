@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a shared statement gets only half a second on its first try, every try is lost on a database whose statements all take a little longer, and the list is empty."
+}

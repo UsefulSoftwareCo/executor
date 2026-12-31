@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If an isolate builds its metrics exporter without a metrics target and falls back to another signal's target, its metrics go to that collector."
+}

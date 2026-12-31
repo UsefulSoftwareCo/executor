@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/schedules.ts b/packages/sdk/src/implementation/schedules.ts
+index 8033ee20df..7ec4e293cb 100644
+--- a/packages/sdk/src/implementation/schedules.ts
++++ b/packages/sdk/src/implementation/schedules.ts
+@@ -649,7 +649,7 @@ export const makeSchedules = (
+                   ? true
+                   : b.and(
+                       b("startedAt", "<=", after.startedAt),
+-                      b.or(b("startedAt", "<", after.startedAt), b("id", "<", after.id)),
++                      b("startedAt", "<", after.startedAt),
+                     ),
+               ),
+             orderBy: [

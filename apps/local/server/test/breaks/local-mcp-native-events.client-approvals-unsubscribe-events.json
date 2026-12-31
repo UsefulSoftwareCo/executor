@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If events/unsubscribe stays in native mode, a client with approvals in the client is refused with -32022 and keeps receiving events it no longer wants."
+}

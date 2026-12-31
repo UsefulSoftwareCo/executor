@@ -1,0 +1,11 @@
+--- a/packages/sdk/src/implementation/webhook-http.ts
++++ b/packages/sdk/src/implementation/webhook-http.ts
+@@ -34,7 +34,7 @@ const explainNotReceived = <A, E, R>(delivery: Effect.Effect<A, E, R>) =>
+         received = false;
+       }),
+       Effect.catchIf(
+-        () => !received,
++        () => true,
+         () => Effect.flatten(UnreceivedDeliveryAnswer),
+       ),
+     );

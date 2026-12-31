@@ -1,8 +1,8 @@
 diff --git a/apps/hosted/cloud/src/infrastructure/auth.ts b/apps/hosted/cloud/src/infrastructure/auth.ts
-index 3088618bae..c0dfe55df5 100644
+index 4f17338a41..bbc72778e3 100644
 --- a/apps/hosted/cloud/src/infrastructure/auth.ts
 +++ b/apps/hosted/cloud/src/infrastructure/auth.ts
-@@ -90,7 +90,7 @@ export const cloudAuth = (send: SendAuthEmail) =>
+@@ -93,7 +93,7 @@ export const cloudAuth = (send: SendAuthEmail) =>
      const observation = authObservability();
      const options = cloudAuthOptions(
        settings,
@@ -10,11 +10,12 @@ index 3088618bae..c0dfe55df5 100644
 +      [],
        send,
        {
-         memberLimit: (id) =>
+         removed: (id) =>
 diff --git a/apps/hosted/self-host/src/auth.ts b/apps/hosted/self-host/src/auth.ts
+index 5b258f4ce5..64411c177e 100644
 --- a/apps/hosted/self-host/src/auth.ts
 +++ b/apps/hosted/self-host/src/auth.ts
-@@ -42,7 +42,7 @@ export const selfHostAuth = Effect.gen(function* () {
+@@ -43,7 +43,7 @@ export const selfHostAuth = Effect.gen(function* () {
    const database = yield* AuthDatabase;
    const sql = yield* SqlClient.SqlClient;
    const discovery = yield* selfHostSsoDiscovery(settings);

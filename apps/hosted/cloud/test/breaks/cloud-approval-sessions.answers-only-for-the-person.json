@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An approval lookup must answer only for the person's own session."
+}

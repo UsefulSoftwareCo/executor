@@ -1,0 +1,14 @@
+diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/implementation/oauth.ts
+index 2731a95db9..cca4d24271 100644
+--- a/packages/sdk/src/implementation/oauth.ts
++++ b/packages/sdk/src/implementation/oauth.ts
+@@ -3225,6 +3225,9 @@ export const makeOAuth = (
+       );
+       if (app.activeVersion !== null) return yield* refused;
+       const verified = { id: app.id, owner: app.owner };
++      yield* query(() =>
++        db.findFirst("oauthGrants", { where: (b) => b("id", "=", input.account) }),
++      );
+       const linked =
+         forLink === undefined
+           ? newFormat

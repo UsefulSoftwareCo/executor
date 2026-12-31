@@ -47,6 +47,7 @@ const profileFunctions = [
 ];
 const shippedVersions = storageSchemas.slice(0, -1).map((entry) => entry.version);
 const profileVersion = shippedVersions.indexOf("4.0.13");
+const retiredColumnsDropped = "4.0.20";
 const appRecordsDropped = shippedVersions.indexOf("4.0.18");
 const legacyTableSince = {
   executor_installations: "4.0.0",
@@ -364,9 +365,11 @@ tests(declarations, {
     ({ start, collide }) =>
       Effect.gen(function* () {
         const upgraded = start !== "fresh" && start !== "fresh 4.0.19";
+        const collides =
+          collide && upgraded && shippedIndex(start) < shippedIndex(retiredColumnsDropped);
         if (start === "fresh 4.0.19") yield* freshAt4019;
         else if (upgraded) yield* migrateToShipped(start);
-        if (upgraded && collide) {
+        if (collides) {
           if (shippedIndex(start) < shippedIndex("4.0.18")) yield* upgradeTo("4.0.18");
           yield* insertCollisions;
         }
@@ -378,7 +381,7 @@ tests(declarations, {
         const stored = (yield* collisionKeys).toSorted(byId);
         const hashes = new Map(stored.map((row) => [row.id, row.hash]));
         expect(stored.map(({ hash: _hash, ...row }) => row)).toEqual(
-          upgraded && collide
+          collides
             ? [...collidingHooks, ...collidingRuns]
                 .map((row) => {
                   const key = row.id.startsWith("whk_") ? hookKey : runKey;
@@ -395,9 +398,9 @@ tests(declarations, {
         );
         const previous = ormAt4019();
         yield* storedOAuthClientsRoundTrip(previous, "4019");
-        yield* storedOAuthClientsRoundTrip(storage.orm("4.0.20"), "4020");
-        const seeded = upgraded && collide;
-        for (const db of [previous, storage.orm("4.0.20")]) {
+        yield* storedOAuthClientsRoundTrip(storage.orm("4.0.21"), "4020");
+        const seeded = collides;
+        for (const db of [previous, storage.orm("4.0.21")]) {
           expect(yield* db.findMany("workflowRuns", {})).toHaveLength(
             seeded ? collidingRuns.length : 0,
           );
@@ -414,6 +417,7 @@ tests(declarations, {
         production: { start: "4.0.19", collide: true },
         preSplit: { start: "4.0.18", collide: true },
         freshAt4019: { start: "fresh 4.0.19", collide: false },
+        columnsAlreadyDropped: { start: "4.0.20", collide: true },
         fresh: { start: "fresh", collide: false },
       },
     },

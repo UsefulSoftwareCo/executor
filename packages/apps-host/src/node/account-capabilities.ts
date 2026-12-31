@@ -5,7 +5,7 @@ import type { Executor, StorageError } from "@executor-js/sdk/core";
 import { makeBroker, type Membership } from "./accounts.ts";
 import { makeSettings } from "./settings.ts";
 import { makeAccountEvents } from "./account-events.ts";
-import { capabilityRoute } from "./capabilities.ts";
+import { capabilityRoute, type MayStart } from "./capabilities.ts";
 import { recordAppEvents, type MayUseApp } from "./events-sink.ts";
 import type { CapabilitiesHandler } from "./host-client.ts";
 
@@ -18,6 +18,7 @@ export interface AccountCapabilitiesOptions {
   readonly overdueAfterMs?: number | undefined;
   readonly members: Membership;
   readonly mayUse: MayUseApp;
+  readonly mayStart: MayStart;
 }
 
 export const accountCapabilityParts = (options: AccountCapabilitiesOptions) => {
@@ -42,6 +43,7 @@ export const accountCapabilityParts = (options: AccountCapabilitiesOptions) => {
     broker,
     settings,
     events,
+    mayStart: options.mayStart,
     appEvents: recordAppEvents(options.executor, options.sql, options.mayUse),
   };
 };

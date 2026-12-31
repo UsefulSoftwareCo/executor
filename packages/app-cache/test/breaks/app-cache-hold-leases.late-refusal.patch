@@ -1,0 +1,12 @@
+diff --git a/packages/app-cache/src/index.ts b/packages/app-cache/src/index.ts
+--- a/packages/app-cache/src/index.ts
++++ b/packages/app-cache/src/index.ts
+@@ -272,7 +272,7 @@
+     const renewLease = ([key, lease]: readonly [string, string]) =>
+       command({ operation: "renew", key, lease }).pipe(
+         Effect.map((reply) => {
+-          if (reply !== true && held.get(key) === lease) held.delete(key);
++          if (reply !== true) held.delete(key);
+         }),
+         Effect.catch(() => Effect.annotateCurrentSpan("cache.lease.renew.failed", true)),
+       );

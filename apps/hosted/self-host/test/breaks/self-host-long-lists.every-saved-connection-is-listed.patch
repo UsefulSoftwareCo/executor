@@ -1,0 +1,11 @@
+--- a/packages/mcp-auth/src/implementation/oauth.ts
++++ b/packages/mcp-auth/src/implementation/oauth.ts
+@@ -1399,7 +1399,7 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
+               return yield* Effect.forEach(
+                 rows.toSorted(
+                   (a, b) =>
+-                    a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id),
++                    a.id.localeCompare(b.id),
+                 ),
+                 connectionView,
+               );

@@ -30,6 +30,7 @@ export const seamJourneys: ReadonlyArray<Journey> = [
   execute.limitsCli,
   execute.limitsMcp,
   connectOAuth.signIn,
+  connectOAuth.chooseSavedClient,
   connectOAuth.ended,
   connectOAuth.cancelled,
   browseTools.reconnect,

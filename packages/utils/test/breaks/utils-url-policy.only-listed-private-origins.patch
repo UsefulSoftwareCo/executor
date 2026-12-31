@@ -1,0 +1,12 @@
+diff --git a/packages/utils/src/url-policy.ts b/packages/utils/src/url-policy.ts
+--- a/packages/utils/src/url-policy.ts
++++ b/packages/utils/src/url-policy.ts
+@@ -116,7 +116,7 @@
+   url: URL,
+   privateOrigins: ReadonlyArray<string>,
+ ): PrivateOriginAccess => {
+-  if (url.origin !== "null" && privateOrigins.includes(url.origin)) return "listed";
++  if (privateOrigins.some((origin) => parseUrl(origin)?.hostname === url.hostname)) return "listed";
+   if (
+     isPrivateHostname(url.hostname) ||
+     privateOrigins.some((origin) => parseUrl(origin)?.hostname === url.hostname)

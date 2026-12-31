@@ -68,17 +68,20 @@ class OAuthSetupKey extends Data.Class<{
   readonly organization: OrganizationReference;
   readonly provider: ProviderId;
   readonly method: string;
+  readonly account?: AccountId;
 }> {}
-const oauthSetupQuery = Atom.family((key: OAuthSetupKey) =>
-  HostedClient.query("accounts", "oauthSetup", hydrated({ params: key })).pipe(
-    revalidated,
-    settles,
-  ),
+const oauthSetupQuery = Atom.family(({ account, ...params }: OAuthSetupKey) =>
+  HostedClient.query(
+    "accounts",
+    "oauthSetup",
+    hydrated({ params, query: account === undefined ? {} : { account } }),
+  ).pipe(revalidated, settles),
 );
 export const oauthSetupAtom = (key: {
   organization: OrganizationReference;
   provider: ProviderId;
   method: string;
+  account?: AccountId;
 }) => oauthSetupQuery(new OAuthSetupKey(key));
 
 const appQuery = Atom.family(

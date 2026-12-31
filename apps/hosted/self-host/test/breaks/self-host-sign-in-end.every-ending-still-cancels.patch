@@ -1,0 +1,11 @@
+--- a/apps/hosted/server/src/implementation/session-deletion.ts
++++ b/apps/hosted/server/src/implementation/session-deletion.ts
+@@ -164,7 +164,7 @@ const endOthers = createAuthMiddleware(async (ctx) => {
+         where: [
+           { field: "userId", value: active.user.id },
+           { field: "id", operator: "ne", value: active.session.id },
+-          { field: "expiresAt", operator: "gt", value: new Date(Date.now() - accessLifetimeMs) },
++          { field: "expiresAt", operator: "gt", value: new Date() },
+         ],
+       }),
+     );

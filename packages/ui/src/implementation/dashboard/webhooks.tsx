@@ -13,6 +13,7 @@ import { Exit, Schema } from "effect";
 import { useState, type ComponentType, type ReactNode } from "react";
 import type { FailureProps, Query } from "../../contracts/dashboard.ts";
 import { QueryView } from "./context.tsx";
+import { titledSources } from "./webhook-titles.ts";
 import { Button } from "../components/button.tsx";
 import { Textarea } from "../components/textarea.tsx";
 import { useSettled, useSettling } from "../hooks/settle.ts";
@@ -103,6 +104,7 @@ function WebhookRow<E>({
     </div>
   );
 }
+
 export function WebhookSourceConfigurations<E>({
   query,
   configure,
@@ -117,10 +119,11 @@ export function WebhookSourceConfigurations<E>({
       {(sources) =>
         sources.length > 0 && (
           <div className="space-y-3">
-            {sources.map((source) => (
+            {titledSources(sources).map(({ source, title }) => (
               <WebhookConfiguration
                 key={source.account}
                 source={source}
+                title={title}
                 update={configure(source.account)}
                 Failure={Failure}
               />
@@ -133,10 +136,12 @@ export function WebhookSourceConfigurations<E>({
 }
 function WebhookConfiguration<E>({
   source,
+  title,
   update,
   Failure,
 }: {
   readonly source: WebhookSourceSummary;
+  readonly title: string;
   readonly update: SourceUpdate<E>;
   readonly Failure: ComponentType<FailureProps<E>>;
 }) {
@@ -151,9 +156,7 @@ function WebhookConfiguration<E>({
       onToggle={(event) => setOpen(event.currentTarget.open)}
       className="max-w-xl"
     >
-      <summary className="cursor-pointer text-xs text-muted-foreground">
-        Webhook configuration for {source.label}
-      </summary>
+      <summary className="cursor-pointer text-xs text-muted-foreground">{title}</summary>
       <form
         className="mt-3 space-y-3"
         onSubmit={async (event) => {
@@ -167,7 +170,7 @@ function WebhookConfiguration<E>({
         }}
       >
         <Textarea
-          aria-label={`Webhook configuration for ${source.label}`}
+          aria-label={title}
           className="min-h-32 font-mono text-xs"
           value={config}
           onChange={(event) => setConfig(event.target.value)}

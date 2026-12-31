@@ -20,7 +20,7 @@ interface Web {
   ) => Effect.Effect<A, JourneyStepFailed>;
 }
 
-export const configuration = "Webhook configuration for Vault as admin";
+export const configuration = "Webhook configuration for Vault as admin (Vault)";
 
 export const openWebhooks = (web: Web, local: LocalInstance) =>
   Effect.gen(function* () {

@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/implementation/oauth.ts
+--- a/packages/sdk/src/implementation/oauth.ts
++++ b/packages/sdk/src/implementation/oauth.ts
+@@ -1041,7 +1041,7 @@ export const makeOAuth = (
+     Effect.gen(function* () {
+       const callback = yield* registeredCallback(row, resolved, grant);
+       const replaceable =
+-        row.source !== "manual" ||
++        row.source !== "" ||
+         ((callback?.href !== resolved.redirect?.href ||
+           renewalRefused(grant) === "client_rejected") &&
+           (yield* provenRegistered(row, grant)));

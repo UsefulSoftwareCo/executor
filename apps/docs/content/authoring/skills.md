@@ -14,7 +14,7 @@ An Executor app can ship Agent Skills (Markdown instructions and reference files
 
 ## How to use it
 
-Skill files and loaders work the same way on **Local**, **Self-host**, and **Cloud**. Deploy to the target you plan to read from: on **Local** without a configured (`--host` / `EXECUTOR_HOST`) or remembered host, `executor skills` uses the background service. On **Cloud** and **Self-host**, tools CLI sign-in (`executor login --host <origin>`) is separate from `executor apps login` on `2.0.0-beta.79`; alternatively use an MCP connection with access to the same organization and app. Link any accounts required by the app or its loader before reading.
+Skill files and loaders work the same way on **Local**, **Self-host**, and **Cloud**. Deploy to the target you plan to read from: on **Local** without a configured (`--host` / `EXECUTOR_HOST`) or remembered host, `executor skills` uses the background service. On **Cloud** and **Self-host**, sign in with `executor login --host <origin>`, or use an MCP connection with access to the same organization and app. Link any accounts required by the app or its loader before reading.
 
 ### 1. Ship a packaged `skills/` folder
 

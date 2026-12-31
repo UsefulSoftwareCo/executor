@@ -1,0 +1,12 @@
+diff --git a/apps/local/server/src/implementation/storage.ts b/apps/local/server/src/implementation/storage.ts
+index fcd366e60d..53b7417bf6 100644
+--- a/apps/local/server/src/implementation/storage.ts
++++ b/apps/local/server/src/implementation/storage.ts
+@@ -71,6 +71,7 @@ const migrateLocalProduct = Effect.gen(function* () {
+       "3_tool_calls": migrateToolCallLog,
+     }),
+   });
++  yield* sql`delete from local_tool_calls where started_at < now()`;
+ });
+ 
+ const guide = "https://executor.sh/docs/run/cli/upgrade#update-local-from-an-older-beta";

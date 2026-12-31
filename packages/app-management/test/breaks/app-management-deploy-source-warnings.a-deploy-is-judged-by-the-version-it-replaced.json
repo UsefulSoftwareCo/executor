@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A version that is compared with itself has left nothing out, so the person loses the warning exactly when it matters."
+}

@@ -1,0 +1,43 @@
+diff --git a/packages/apps-host/src/worker/records.ts b/packages/apps-host/src/worker/records.ts
+index 7421869379..bebfc0bb22 100644
+--- a/packages/apps-host/src/worker/records.ts
++++ b/packages/apps-host/src/worker/records.ts
+@@ -762,6 +762,8 @@ export class Records {
+ 
+   closeExpiredApprovals(now: number, lifetimeMs: number): void {
+     const before = now - lifetimeMs;
++    const from = this.#approvalsSweptTo;
++    this.#approvalsSweptTo = before;
+     this.#exec(
+       `UPDATE records_invocations
+          SET outcome = 'denied', error_tag = 'ApprovalExpired', error_message = ?,
+@@ -770,14 +772,15 @@ export class Records {
+          AND started_at >= ? AND started_at < ?`,
+       APPROVAL_EXPIRED,
+       now,
+-      this.#approvalsSweptTo,
++      from,
+       before,
+     );
+-    this.#approvalsSweptTo = before;
+   }
+ 
+   closeUnanswered(now: number, firstResponseCeilingMs: number): void {
+     const before = now - firstResponseCeilingMs;
++    const from = this.#runningSweptTo;
++    this.#runningSweptTo = before;
+     this.#exec(
+       `UPDATE records_invocations
+          SET outcome = 'unknown', error_tag = 'OutcomeUnknown', error_message = ?,
+@@ -786,10 +789,9 @@ export class Records {
+          AND started_at >= ? AND started_at < ?`,
+       OUTCOME_UNKNOWN,
+       now,
+-      this.#runningSweptTo,
++      from,
+       before,
+     );
+-    this.#runningSweptTo = before;
+   }
+ 
+   usage(usage: Usage): boolean {

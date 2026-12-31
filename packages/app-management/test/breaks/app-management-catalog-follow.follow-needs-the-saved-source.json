@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the comparison, an update replaces edits the owner saved but has not published."
+}

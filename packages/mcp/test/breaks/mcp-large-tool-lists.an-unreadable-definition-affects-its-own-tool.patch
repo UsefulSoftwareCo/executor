@@ -1,0 +1,11 @@
+--- a/packages/mcp/src/implementation/execute.ts
++++ b/packages/mcp/src/implementation/execute.ts
+@@ -1755,7 +1755,7 @@
+     const full = (entry: Entry): Effect.Effect<Entry> => {
+       const describeTool = backend.describeTool;
+       if (describeTool === undefined || (entry.tool as AppTool & PerTool).perTool !== true)
+-        return readable(entry);
++        return definition(entry) as never;
+       return describeTool({
+         app: entry.tool.app,
+         version: entry.tool.version,

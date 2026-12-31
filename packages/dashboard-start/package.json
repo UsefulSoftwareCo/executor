@@ -19,7 +19,8 @@
     "./document-build": "./src/implementation/document-build.ts",
     "./build-header": "./src/implementation/build-header.ts",
     "./build-change": "./src/implementation/build-change.ts",
-    "./split-views": "./src/implementation/split-views.ts"
+    "./split-views": "./src/implementation/split-views.ts",
+    "./translated-pages": "./src/implementation/translated-pages.ts"
   },
   "dependencies": {
     "@effect/atom-react": "4.2.1",

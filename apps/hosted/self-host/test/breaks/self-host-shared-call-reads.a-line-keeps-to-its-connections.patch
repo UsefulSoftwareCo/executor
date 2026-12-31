@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/shared-reads.ts b/apps/hosted/server/src/implementation/shared-reads.ts
+index 967272db42..8bef6ea911 100644
+--- a/apps/hosted/server/src/implementation/shared-reads.ts
++++ b/apps/hosted/server/src/implementation/shared-reads.ts
+@@ -115,7 +115,7 @@ export const makeSharedReads = ({
+               if (ended.kind === "left") return enter(key, alone, together, misses);
+               return Effect.andThen(
+                 missing(ended.kind),
+-                misses + 1 < triesMillis.length
++                misses < 0
+                   ? enter(key, alone, together, misses + 1)
+                   : together,
+               );

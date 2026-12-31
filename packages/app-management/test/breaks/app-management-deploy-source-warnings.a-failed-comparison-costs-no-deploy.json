@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Saying nothing when the sources could not be compared reads as if no change was left out."
+}

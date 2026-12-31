@@ -131,7 +131,7 @@ export const cloudProductServices = Effect.fn(function* (
   const bindings = yield* appsHostBindings;
   const base = yield* cloudAppUiBase.pipe(Effect.orDie);
   const hosts = yield* cloudHosts.pipe(Effect.orDie);
-  const addresses = appAddresses(hosts.browser, base);
+  const addresses = appAddresses(hosts.browser, base, { flat: true });
   const relayOrigin = hosts.resourceOrigins.api[0];
   const addressStatusOf = yield* cloudAddressStatus(environment.AppDomainCoordinator, base);
   const settingsKey = yield* cloudSettingsKey(environment.APPS_SETTINGS_KEY);
@@ -190,6 +190,7 @@ export const cloudProductServices = Effect.fn(function* (
         accountsUrl: options.accountsUrl,
         members: options.members,
         mayUse: options.mayUse,
+        mayStart: options.mayStart,
       });
     }).pipe(Effect.orDie),
   );
@@ -224,6 +225,7 @@ export const cloudProductServices = Effect.fn(function* (
               recordResume: request.recordResume,
               pins: (app) => request.pins(AppId.make(app)),
               listing: "backend",
+              owner: request.owner,
               eventRelayUrl: (subscription) => eventRelayUrl(relayOrigin, subscription),
               caller,
             }) as unknown as Record<string, Method | undefined>;

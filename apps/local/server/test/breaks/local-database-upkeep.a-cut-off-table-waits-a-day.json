@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a table is vacuumed again right after the start that followed a cut-off vacuum, one that takes too long ends every server a few minutes after it starts."
+}

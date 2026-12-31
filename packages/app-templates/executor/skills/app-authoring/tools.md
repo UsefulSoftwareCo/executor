@@ -36,7 +36,10 @@ optional `title` and `description`, such as
 `string({ description: "An ISO 8601 date" })`, which agents see in the tool's
 input schema. `Infer<typeof Input>` gives the parsed input type. `object`
 strips undeclared properties. `decodeJson(response, schema)` checks HTTP status
-and parses a JSON response.
+and parses a JSON response. When a service answers 4xx, it throws
+`ResponseStatusError`, and the agent also reads the message the service's JSON body
+states, limited to 1,024 characters with account secrets replaced. The body stays
+readable.
 
 ## Give the app an icon
 
@@ -315,6 +318,9 @@ it cheaply. Errors are not cached. `invalidate(key)` also fences pending loaders
 
 The cache keeps an entry at most 7 days. A longer `freshFor` plus `staleFor`,
 or a longer `write` retention, is shortened to 7 days, taking `staleFor` first.
+Within those 7 days, a value stored by `write` with a retention of 1 day or more
+can stay readable for up to 1 hour longer than you asked. Shorter retentions and
+`get` windows get no extra hour.
 A call that exceeds another limit fails with `CacheError` and code `capacity`,
 and the message names the limit:
 

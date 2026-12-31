@@ -1,0 +1,18 @@
+diff --git a/apps/hosted/cloud/src/implementation/app-domain-records.ts b/apps/hosted/cloud/src/implementation/app-domain-records.ts
+--- a/apps/hosted/cloud/src/implementation/app-domain-records.ts
++++ b/apps/hosted/cloud/src/implementation/app-domain-records.ts
+@@ -68,12 +68,9 @@ export const writeAppDomainRecords = (
+   checkedAt: DateTime.Utc,
+ ) =>
+   Effect.gen(function* () {
+-    const [, failures] = yield* Effect.partition(
+-      Array.chunksOf(records, recordsPerStatement),
+-      (group) => saveGroup(group, checkedAt),
++    yield* Effect.forEach(Array.chunksOf(records, recordsPerStatement), (group) =>
++      saveGroup(group, checkedAt),
+     );
+-    const [failure] = failures;
+-    if (failure !== undefined) return yield* failure;
+   }).pipe(
+     Effect.tapError((error) => Effect.annotateCurrentSpan(writeFailure(error.reason))),
+     Effect.withSpan("app_domains.write", { attributes: { "app_domains.teams": records.length } }),

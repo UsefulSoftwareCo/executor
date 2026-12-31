@@ -22,6 +22,7 @@ import {
   organizationOwner,
 } from "../contracts/organization.ts";
 import { AccessRevision, AppAccess, type AppAudience } from "../contracts/resource-access.ts";
+import { organizationPresent } from "./organization-removals.ts";
 
 export const policyDatabase = Effect.flatten(GroupDatabase).pipe(
   Effect.mapError(() => new StorageError()),
@@ -32,7 +33,8 @@ const membership = (organization: OrganizationId, user: string | undefined, lock
     if (user === undefined) return yield* new OrganizationForbidden();
     const sql = yield* policyDatabase;
     const rows = yield* sql`select id, role from member
-      where "organizationId" = ${organization} and "userId" = ${user}${lock ? sql` for share` : sql``}`;
+      where "organizationId" = ${organization} and "userId" = ${user}
+        and ${organizationPresent(sql, organization)}${lock ? sql` for share` : sql``}`;
     const members = yield* Schema.decodeUnknownEffect(Schema.Array(Membership))(rows);
     const member = members[0];
     if (members.length !== 1 || member === undefined) return yield* new OrganizationForbidden();
@@ -137,7 +139,8 @@ export const resourceAuthorityForApps = (
       where g.app_id = p.id and gm.member_id = m.id) as granted
     from member m
     left join hosted_app_access p on ${sql.in("p.id", apps)} and p.organization_id = m."organizationId"
-    where m."organizationId" = ${organization} and m."userId" = ${user}`;
+    where m."organizationId" = ${organization} and m."userId" = ${user}
+      and ${organizationPresent(sql, organization)}`;
     const found = yield* Schema.decodeUnknownEffect(Schema.Array(MemberAppPolicy))(rows);
     const row = found[0];
     if (row === undefined || found.some((other) => other.id !== row.id))
@@ -256,7 +259,8 @@ export const resourceAuthorityForLinks = (
       '[]'::json)::text from ${usableAppLinks(sql, [app])}) as "appLinks"
     from member m
     left join hosted_app_access p on p.id = ${app} and p.organization_id = m."organizationId"
-    where m."organizationId" = ${organization} and m."userId" = ${user}`;
+    where m."organizationId" = ${organization} and m."userId" = ${user}
+      and ${organizationPresent(sql, organization)}`;
     const found = yield* Schema.decodeUnknownEffect(Schema.Array(MemberLinksPolicy))(rows);
     const row = found[0];
     if (found.length !== 1 || row === undefined) return yield* new OrganizationForbidden();
@@ -319,7 +323,8 @@ export const resourceAuthorityForAppsWithLinks = (
     (select coalesce(json_agg(${json} order by l.created_at, a.id), '[]'::json)::text
       from ${usableAppLinks(sql, apps)}) as "appLinks"
     from member m
-    where m."organizationId" = ${organization} and m."userId" = ${user}`;
+    where m."organizationId" = ${organization} and m."userId" = ${user}
+      and ${organizationPresent(sql, organization)}`;
     const found = yield* Schema.decodeUnknownEffect(Schema.Array(MemberPoliciesLinks))(rows);
     const row = found[0];
     if (found.length !== 1 || row === undefined) return yield* new OrganizationForbidden();
@@ -438,6 +443,7 @@ export const requireAppUse = (app: App, organization: OrganizationId, user: stri
     const rows = yield* sql`select m.role from member m
       join hosted_app_access p on p.organization_id = m."organizationId"
       where m."organizationId" = ${organization} and m."userId" = ${user}
+        and ${organizationPresent(sql, organization)}
         and p.id = ${app.id}
         and (p.audience = 'everyone'
           or (p.audience = 'private' and p.creator_id = ${user})
@@ -478,7 +484,7 @@ export const visibleAccountsAs = (actor: ResourceAuthority, accounts: readonly A
     );
     return accounts.filter((account) => owned.has(account.id));
   });
-export const visibleApps = (apps: readonly App[]) =>
+export const visibleApps = <A extends Pick<App, "id">>(apps: readonly A[]) =>
   Effect.gen(function* () {
     const { access } = yield* resourceAuthorityForApps(
       (yield* CurrentOrganization).organization,

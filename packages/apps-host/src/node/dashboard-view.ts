@@ -3,13 +3,11 @@ import type { McpBackend } from "@executor-js/mcp";
 import {
   AppId,
   ToolNotFound,
-  VersionId,
-  VersionNotFound,
   type Executor,
   type Tool,
   type AppAddress,
 } from "@executor-js/sdk/core";
-import type { KeptVersion } from "./version-store.ts";
+import { keptMetadata, keptVersion } from "./kept-source.ts";
 import type { CallerIdentity } from "../../../apps-next/src/contract.ts";
 import {
   AppsHostPlane,
@@ -140,33 +138,10 @@ export const appsHostDashboard = (
   const emptyPage = answerFor({ items: [] });
 
   const kept = plane.pages?.versions;
-  const metadataOf = (code: string, version: KeptVersion) => ({
-    id: VersionId.make(version.id),
-    code,
-    owner: version.owner,
-    sourceCommit: version.sourceCommit,
-    build: version.build,
-    createdAt: new Date(version.createdAt),
-  });
-  const keptVersion = (executor: Executor, app: AppId, requested: VersionId | undefined) =>
-    Effect.gen(function* () {
-      const found = yield* executor.apps.get({ app });
-      const deployment = yield* active(app);
-      const wanted = requested ?? (deployment === undefined ? undefined : deployment.id);
-      const version =
-        wanted === undefined || kept === undefined
-          ? Option.none<KeptVersion>()
-          : yield* kept
-              .read(app, wanted)
-              .pipe(Effect.orElseSucceed(() => Option.none<KeptVersion>()));
-      if (Option.isNone(version))
-        return yield* new VersionNotFound({ app, version: VersionId.make(wanted ?? "none") });
-      return { app: found, version: version.value };
-    });
 
   const view = (executor: Executor): AppView => {
     const shown = appsHostAppView({ ...executor, [AppsHostPlane]: plane } as WithAppsHost);
-    const gateway = appsHostBackend(executor, executorBackend(executor), {
+    const gateway: DashboardBackend = appsHostBackend(executor, executorBackend(executor), {
       restrict: (backend) => backend,
       caller: options.caller,
     });
@@ -256,37 +231,6 @@ export const appsHostDashboard = (
         },
         get: shown.apps.get,
         list: shown.apps.list,
-        versions: ((input: Parameters<Executor["apps"]["versions"]>[0]) =>
-          Effect.flatMap(executor.apps.versions(input), (today): Effect.Effect<unknown, unknown> =>
-            today.length > 0 || kept === undefined
-              ? Effect.succeed(today)
-              : Effect.flatMap(isNew(input.app), (yes): Effect.Effect<unknown, unknown> =>
-                  !yes
-                    ? Effect.succeed(today)
-                    : Effect.gen(function* () {
-                        const app = yield* executor.apps.get({ app: input.app });
-                        const versions = yield* kept
-                          .list(app.id)
-                          .pipe(Effect.orElseSucceed(() => []));
-                        return versions.map((version) => ({
-                          id: VersionId.make(version.id),
-                          code: app.code,
-                          owner: version.owner,
-                          createdAt: new Date(version.createdAt),
-                          fileCount: Math.max(1, version.fileCount),
-                        }));
-                      }),
-                ),
-          )) as unknown as Executor["apps"]["versions"],
-        source: ((input: Parameters<Executor["apps"]["source"]>[0]) =>
-          todayFirst(input.app, executor.apps.source(input), (): Effect.Effect<unknown, unknown> =>
-            kept === undefined
-              ? executor.apps.source(input)
-              : Effect.map(keptVersion(executor, input.app, input.version), ({ app, version }) => ({
-                  ...metadataOf(app.code, version),
-                  files: version.files,
-                })),
-          )) as unknown as Executor["apps"]["source"],
         version: ((input: Parameters<Executor["apps"]["version"]>[0]) =>
           todayFirst(
             input.app,
@@ -295,9 +239,9 @@ export const appsHostDashboard = (
               kept === undefined
                 ? executor.apps.version(input)
                 : Effect.map(
-                    keptVersion(executor, input.app, input.version),
+                    keptVersion({ apps: executor.apps, running: active, versions: kept }, input),
                     ({ app, version }) => ({
-                      ...metadataOf(app.code, version),
+                      ...keptMetadata(app.code, version),
                       requirements: { accounts: {} },
                     }),
                   ),

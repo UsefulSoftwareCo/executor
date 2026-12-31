@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the connection does not close after the last program, every session that once waited for approval is billed for as long as Cloudflare lets the connection hold it."
+}

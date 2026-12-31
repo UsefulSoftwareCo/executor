@@ -51,6 +51,9 @@ export default defineApp({}, {
     failedHandler: mutation({ input: object({}) }, async () => {
       throw new Error("InputInvalid");
     }),
+    failedRead: query({ input: object({}) }, async () => {
+      throw new Error("The service refused the request.");
+    }),
     countWrites: query(
       { input: object({}), output: object({ count: number() }) },
       async ({ sql }: QueryContext<{}>) => ({
@@ -66,6 +69,15 @@ const migration =
 
 const Deployed = Schema.Struct({ app: Schema.Struct({ id: Schema.String }) });
 const Release = Schema.Struct({ version: Schema.String });
+const FailedProgram = Schema.Struct({
+  structuredContent: Schema.Struct({
+    execution: Schema.Struct({
+      ok: Schema.Literal(false),
+      error: Schema.Struct({ message: Schema.String }),
+      toolCalls: Schema.Array(Schema.Struct({ outcome: Schema.String })),
+    }),
+  }),
+});
 
 const deployedApp = Effect.gen(function* () {
   const host = yield* localHost;
@@ -168,6 +180,48 @@ tests(declarations, {
         },
       });
     }),
+  "failed-read-keeps-read-advice": () =>
+    Effect.gen(function* () {
+      const { host, call } = yield* deployedApp;
+      const httpRead = yield* call("failedRead");
+      const httpWrite = yield* call("failedHandler");
+      const unknown = yield* call("missing");
+      const mcp = yield* host.mcp;
+      const exact = yield* mcp.callTool("call", {
+        calls: [{ path: "tools.results.failedRead", input: {} }],
+      });
+      expect(httpRead).toMatchObject({
+        status: 502,
+        body: { recovery: { instructions: expect.not.stringContaining("may have changed data") } },
+      });
+      expect(httpWrite).toMatchObject({
+        status: 502,
+        body: { recovery: { instructions: expect.stringContaining("may have changed data") } },
+      });
+      expect(unknown).toMatchObject({
+        status: 404,
+        body: { _tag: "ToolNotFound", mayHaveWritten: true },
+      });
+      expect(exact).toMatchObject({
+        structuredContent: {
+          execution: {
+            ok: true,
+            value: [
+              {
+                ok: false,
+                error: {
+                  response: {
+                    recovery: {
+                      instructions: expect.not.stringContaining("may have changed data"),
+                    },
+                  },
+                },
+              },
+            ],
+          },
+        },
+      });
+    }),
   "undefined-dropped-like-json": () =>
     Effect.gen(function* () {
       const { call } = yield* deployedApp;
@@ -202,5 +256,42 @@ tests(declarations, {
         before: completed({ count: 0 }),
         after: completed({ count: 1 }),
       });
+    }),
+  "failed-program-names-finished-calls": () =>
+    Effect.gen(function* () {
+      const { host } = yield* deployedApp;
+      const mcp = yield* host.mcp;
+      const failed = (code: string) =>
+        Effect.gen(function* () {
+          const result = yield* mcp.callTool("execute", { code });
+          const { execution } = Schema.decodeUnknownSync(FailedProgram)(result).structuredContent;
+          return { ...execution, message: execution.error.message };
+        });
+      const write = "await tools.results.writeThenUndefined({});";
+      const before = "Before the program stopped,";
+
+      const waited = yield* failed(
+        `${write} ${write} await tools.results.failedRead({}).catch(() => {}); setTimeout(() => {}, 1);`,
+      );
+      expect(waited.message).toContain("Unknown identifier 'setTimeout'.");
+      expect(waited.message).toContain(
+        `${before} results.writeThenUndefined (2 times) had finished and results.failedRead had failed. Nothing was rolled back`,
+      );
+      expect(waited.toolCalls.map(({ outcome }) => outcome)).toEqual([
+        "success",
+        "success",
+        "failure",
+      ]);
+
+      const refused = yield* failed(`${write} await tools.results.failedRead({});`);
+      expect(refused.message).toContain("The service refused the request.");
+      expect(refused.message).toContain(
+        `${before} results.writeThenUndefined had finished. Nothing`,
+      );
+
+      const alone = yield* failed("await tools.results.failedRead({});");
+      expect(alone.message).not.toContain(before);
+      const unstarted = yield* failed("setTimeout(() => {}, 1);");
+      expect(unstarted.message).not.toContain(before);
     }),
 });

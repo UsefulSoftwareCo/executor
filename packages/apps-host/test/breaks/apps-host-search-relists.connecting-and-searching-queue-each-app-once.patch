@@ -1,0 +1,11 @@
+diff --git a/packages/apps-host/src/node/relist-turns.ts b/packages/apps-host/src/node/relist-turns.ts
+--- a/packages/apps-host/src/node/relist-turns.ts
++++ b/packages/apps-host/src/node/relist-turns.ts
+@@ -63,7 +63,6 @@ export const makeRelistTurns = (
+       inTurn: (app: string, relist: Effect.Effect<unknown>): Effect.Effect<void> =>
+         Effect.uninterruptible(
+           Effect.gen(function* () {
+-            if (waiting.has(app)) return;
+             yield* active;
+             waiting.set(app, { relist, waitsUntil: activeAt + limits.longestWaitMs });
+             yield* background(turns.withPermit(turn));

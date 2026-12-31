@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Taking any Executor 1 setup for the answer moves people who already use Executor 2 back to Executor 1 when they update to a stable release."
+}

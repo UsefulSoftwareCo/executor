@@ -1,11 +1,11 @@
 diff --git a/packages/sdk/src/implementation/skills.ts b/packages/sdk/src/implementation/skills.ts
-index 8afd1be04f..8c7475a500 100644
+index 46bfada620..fce41fa33b 100644
 --- a/packages/sdk/src/implementation/skills.ts
 +++ b/packages/sdk/src/implementation/skills.ts
-@@ -148,6 +148,13 @@ export const makeSkills = (
-       Schema.decodeUnknownEffect(AppSkillInputs.list)(input).pipe(
+@@ -179,6 +179,13 @@ export const makeSkills = (
          Effect.mapError(() => new RequestInvalid()),
          Effect.flatMap((input) => snapshot(input, options)),
+         Effect.map((snapshot) => ({ ...snapshot, skills: ownCopy(snapshot.skills) })),
 +        Effect.map((read) => ({
 +          ...read,
 +          skills: read.skills.map((skill) => ({

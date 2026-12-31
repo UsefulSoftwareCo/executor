@@ -1,0 +1,13 @@
+diff --git a/packages/app-cache/src/sqlite.ts b/packages/app-cache/src/sqlite.ts
+index 4575b81934..12782ad922 100644
+--- a/packages/app-cache/src/sqlite.ts
++++ b/packages/app-cache/src/sqlite.ts
+@@ -135,7 +135,7 @@
+             const freshUntil = Math.min(askedFresh + extra, staleUntil);
+             const previous = row?.value ?? null;
+             if (previous !== null && previous !== value) replaced = true;
+-            const resize = row?.bytes === bytes ? "" : "bytes=excluded.bytes, ";
++            const resize = "";
+             storage.sql.exec(
+               `INSERT INTO executor_cache VALUES (?, ?, ?, ?, ?, ?, NULL, 0, ?, ?)
+             ON CONFLICT(namespace, key) DO UPDATE SET value=excluded.value, version=excluded.version,

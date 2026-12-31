@@ -158,6 +158,19 @@ const refuseRemoved = (organization: OrganizationId) =>
     ),
   );
 
+export const presentMembership = (
+  identity: typeof SessionAuthentication.Service,
+  principal: Principal,
+  organization: OrganizationId,
+) =>
+  Effect.all(
+    [
+      identity.membership(principal, organization).pipe(refusedAs("not_member")),
+      refuseRemoved(organization),
+    ],
+    { concurrency: 2 },
+  ).pipe(Effect.map(([membership]) => membership));
+
 export const withOrganizationRequest = <E, R>(
   response: (
     namespace: Effect.Effect<string, AuthenticationUnavailable | OrganizationForbidden>,
@@ -227,13 +240,7 @@ export const withOrganizationRequest = <E, R>(
       .organization(reference)
       .pipe(refusedAs("organization_not_found"));
     const organization = resolved.id;
-    const [membership] = yield* Effect.all(
-      [
-        identity.membership(principal, organization).pipe(refusedAs("not_member")),
-        refuseRemoved(organization),
-      ],
-      { concurrency: 2 },
-    );
+    const membership = yield* presentMembership(identity, principal, organization);
     const routed = yield* routeOrganization(organization);
     if (routed !== undefined) return routed;
     yield* recordCaller(organization, principal.userId);

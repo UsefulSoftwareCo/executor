@@ -12,7 +12,7 @@ import {
   type RequirementLink,
 } from "@executor-js/ui/contracts/app-accounts";
 import { AppAccessSettings } from "./resource-settings.tsx";
-import { appAccessAtom } from "../../contracts/resource-access.ts";
+import { appAccessAtom, useListedApp } from "../../contracts/resource-access.ts";
 import {
   emptyManyRequirements,
   type AccountSummary,
@@ -28,14 +28,7 @@ import { Atom, AsyncResult } from "effect/reactivity";
 import { HostedFailure, useDashboardAtoms } from "../components/dashboard-bindings.tsx";
 import { dashboardAtoms } from "../../contracts/dashboard-bindings.ts";
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
-import {
-  AccountConnectionId,
-  AppId,
-  hasDeclaredAccounts,
-  type App,
-  activeId,
-  isNewFormat,
-} from "@executor-js/sdk";
+import { AccountConnectionId, AppId, type App, activeId, isNewFormat } from "@executor-js/sdk";
 import { Link, useBlocker, useNavigate } from "@tanstack/react-router";
 import { lazy, useState, type ReactNode } from "react";
 import { SplitViewBoundary } from "@executor-js/dashboard-start/split-views";
@@ -56,7 +49,8 @@ import { RenameApp } from "@executor-js/ui/dashboard/rename-app";
 import { CopyApp } from "@executor-js/ui/dashboard/copy-app";
 import { PublishApp } from "@executor-js/ui/dashboard/publish-app";
 import { AppSettings } from "@executor-js/ui/dashboard/app-settings";
-import { AppDetailLayout, newFormatSections } from "@executor-js/ui/dashboard/app-detail";
+import { ReservedActions } from "@executor-js/ui/dashboard/desktop-app";
+import { AppDetailLayout } from "@executor-js/ui/dashboard/app-detail";
 import type { RunDetailView } from "@executor-js/ui/dashboard/app-runs";
 import { WorkflowRunsLoading } from "@executor-js/ui/dashboard/app-browser-loading";
 import { AppSetupNotice } from "@executor-js/ui/dashboard/app-setup-notice";
@@ -64,7 +58,8 @@ import type { ComponentType } from "react";
 import type { FailureProps } from "@executor-js/ui/contracts/dashboard";
 import type { OrganizationReference } from "@executor-js/hosted-server/organization";
 import {
-  appHostFactsAtom,
+  appSetupAtom,
+  noAppSetupAtom,
   hostedCallsAtom,
   hostedCancelRunAtom,
   hostedRerunRunAtom,
@@ -164,15 +159,6 @@ export const appDetailPageReads: OrganizationPageReads = (organization, params) 
 const appWideViews: ReadonlySet<AppView> = new Set(["settings", "versions", "source", "history"]);
 
 const noLinks = Atom.make(AsyncResult.success<ReadonlyArray<AppAccountLink>>([]));
-
-const todaysFormat = Atom.make(
-  AsyncResult.success({
-    format: "today" as const,
-    deployedAt: null,
-    needsSetup: null,
-    databaseFull: null,
-  }),
-);
 
 const RecordsFailure = HostedFailure as unknown as ComponentType<FailureProps<unknown>>;
 
@@ -369,13 +355,11 @@ export function AppDetailPage({
   view,
   tool,
   openApp,
-  appsHost = false,
 }: {
-  readonly appsHost?: boolean;
   readonly appId: AppId;
   readonly view?: AppView | undefined;
   readonly tool?: string | undefined;
-  readonly openApp?: (app: App) => ReactNode;
+  readonly openApp?: (app: App, likely: boolean) => ReactNode;
 }) {
   const { organization, role, slug: organizationSlug } = useOrganizationRoute();
   const navigate = useNavigate();
@@ -388,30 +372,26 @@ export function AppDetailPage({
   usePreload(...appDetailPageReads(organization, { appId }));
   const inventory = useQuery(atoms.inventory);
   const query = useQuery(liveAppAtom({ organization, app: appId }));
+  const listed = useListedApp(organization, appId);
   const app = Option.isSome(query.data)
     ? query.data.value
-    : Option.isSome(inventory.data)
-      ? inventory.data.value.apps.find((item) => item.id === appId)
-      : undefined;
+    : ((Option.isSome(inventory.data)
+        ? inventory.data.value.apps.find((item) => item.id === appId)
+        : undefined) ?? listed.app);
+  const nextFormat = app !== undefined && isNewFormat(app);
   const requestedView = view ?? (tool === undefined ? "overview" : "tools");
-  const linksHere = !(Option.isSome(query.data) && isNewFormat(query.data.value));
-  const appLinks = useQuery(linksHere ? appLinksAtom({ organization, app: appId }) : noLinks);
-  const userLinks = useQuery(linksHere ? userLinksAtom({ organization, app: appId }) : noLinks);
+  const appLinks = useQuery(nextFormat ? noLinks : appLinksAtom({ organization, app: appId }));
+  const userLinks = useQuery(nextFormat ? noLinks : userLinksAtom({ organization, app: appId }));
   const session = useAtomValue(sessionAtom);
   const userId = AsyncResult.isSuccess(session) ? session.value?.user.id : undefined;
   const authority = useQuery(appAccessAtom({ organization, app: appId }));
-  const newFormat =
-    Option.isSome(query.data) &&
-    (hasDeclaredAccounts(query.data.value) || isNewFormat(query.data.value));
-  const facts = useQuery(
-    appsHost && newFormat ? appHostFactsAtom({ organization, app: appId }) : todaysFormat,
-  );
-  const nextFormat = Option.isSome(facts.data) && facts.data.value.format === "next";
+  const setup = useQuery(nextFormat ? appSetupAtom({ organization, app: appId }) : noAppSetupAtom);
   const selectedView =
-    nextFormat || (requestedView !== "runs" && requestedView !== "calls")
+    app === undefined || nextFormat || (requestedView !== "runs" && requestedView !== "calls")
       ? requestedView
       : "overview";
-  const needsSetup = Option.isSome(facts.data) ? facts.data.value.needsSetup : null;
+  const needsSetup = Option.getOrElse(setup.data, () => listed.needsSetup);
+  const likelyPage = nextFormat && needsSetup === null;
   const access = Option.getOrUndefined(authority.data);
   const canManage = access?.canManage === true,
     canUse = access?.canUse === true;
@@ -463,7 +443,6 @@ export function AppDetailPage({
       key={appId}
       app={app}
       view={selectedView}
-      {...(nextFormat ? { shown: newFormatSections } : {})}
       canInspectSource={canManage}
       sourceDisabledReason={sourceReason}
       back={
@@ -478,10 +457,13 @@ export function AppDetailPage({
       }
       actions={
         app === undefined || access === undefined ? (
-          <Skeleton className="h-9 w-28 max-[740px]:h-11" />
+          <>
+            {likelyPage && <ReservedActions label="Checking the app's page" />}
+            <Skeleton className="h-9 w-21 max-[740px]:h-11" />
+          </>
         ) : (
           <>
-            {canUse && openApp?.(app)}
+            {canUse && openApp?.(app, likelyPage)}
             {app.copiedFrom?.name === "@executor.sh/executor" ? null : canManage &&
               (role === "owner" || role === "admin") ? (
               <PublishApp app={app} atoms={appManagement(organization)} Failure={HostedFailure} />
@@ -510,7 +492,10 @@ export function AppDetailPage({
       <SplitViewBoundary view={selectedView} fallback={<TabLoading>{pending}</TabLoading>}>
         {appWideViews.has(selectedView) || !canUse ? (
           <QueryResult
-            result={allResults({ access: authority.result, current: query.result })}
+            result={allResults({
+              access: authority.result,
+              current: query.result,
+            })}
             Failure={HostedFailure}
             retry={() => {
               authority.refresh();

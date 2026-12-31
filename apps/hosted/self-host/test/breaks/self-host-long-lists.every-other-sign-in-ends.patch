@@ -1,0 +1,10 @@
+--- a/apps/hosted/server/src/implementation/session-deletion.ts
++++ b/apps/hosted/server/src/implementation/session-deletion.ts
+@@ -160,6 +160,7 @@ const endOthers = createAuthMiddleware(async (ctx) => {
+   try {
+     const others = Schema.decodeUnknownSync(Tokens)(
+       await adapter.findMany({
++        limit: 100,
+         model: "session",
+         where: [
+           { field: "userId", value: active.user.id },

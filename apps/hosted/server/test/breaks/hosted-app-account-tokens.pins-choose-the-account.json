@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Taking whichever linked account the database returns first runs a pinned connection on another of its caller's accounts."
+}

@@ -239,7 +239,7 @@ const buildSurface = async (files: InMemoryFileSystem, out: string): Promise<Pag
       bundle: true,
       format: "esm",
       platform: "browser",
-      conditions: ["browser"],
+      conditions: ["browser", "production"],
       minify: true,
       write: false,
       define: { "process.env.NODE_ENV": '"production"' },

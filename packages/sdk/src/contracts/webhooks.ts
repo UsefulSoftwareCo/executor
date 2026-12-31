@@ -221,10 +221,12 @@ export const WebhookSource = WebhookSourceFields.pipe(
   withLegacyKeys({ reconciledVersion: "reconciledDeployment" }),
 );
 export type WebhookSource = typeof WebhookSource.Type;
-/** A listed webhook source, with its account's label so views can name it. */
+/** A listed webhook source, with its account's label and provider name so views can name it. */
 export const WebhookSourceSummary = Schema.Struct({
   ...WebhookSourceFields.fields,
   label: Schema.String,
+  /** Absent when the server predates it or the provider's stored definition has no name. */
+  providerName: Schema.optionalKey(Schema.String),
 }).pipe(withLegacyKeys({ reconciledVersion: "reconciledDeployment" }));
 export type WebhookSourceSummary = typeof WebhookSourceSummary.Type;
 /** Change a webhook source's configuration. */
@@ -269,9 +271,13 @@ export interface WebhookSourceDispatcher {
   /**
    * Reconcile up to `limit` webhook sources: saved intent first, then due retries. Succeeds with
    * `true` when the batch was full of saved intent, so more may be waiting and the host should run
-   * another pass now instead of at its next wake.
+   * another pass now instead of at its next wake. A source whose owner is `suspended` is left as it
+   * is and tried again later.
    */
-  readonly tick: (limit: number) => Effect.Effect<boolean, StorageError>;
+  readonly tick: (
+    limit: number,
+    suspended?: (owner: OwnerId) => Effect.Effect<boolean, StorageError>,
+  ) => Effect.Effect<boolean, StorageError>;
 }
 
 /** Host-created delivery envelope; public callback senders supply only the enclosed request. */

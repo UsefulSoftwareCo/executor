@@ -17,6 +17,7 @@ export const prepare = async (
   outDir: string,
   port: number,
   appDir = path.resolve(here, "../example"),
+  privateNetwork = false,
 ) => {
   outDir = path.resolve(outDir);
   mkdirSync(path.join(outDir, "store"), { recursive: true });
@@ -34,7 +35,7 @@ export const prepare = async (
     path.join(outDir, "config.capnp"),
     `using Workerd = import "/workerd/workerd.capnp";
 const config :Workerd.Config = (
-  services = [ (name = "main", worker = .host), (name = "disk", disk = (path = "${path.join(outDir, "store")}", writable = true)) ],
+  services = [ (name = "main", worker = .host), (name = "disk", disk = (path = "${path.join(outDir, "store")}", writable = true))${privateNetwork ? `, (name = "internet", network = (allow = ["public", "private"]))` : ""} ],
   sockets = [ (name = "http", address = "127.0.0.1:${port}", http = (), service = "main") ],
 );
 const host :Workerd.Worker = (

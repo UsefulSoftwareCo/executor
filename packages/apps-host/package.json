@@ -21,6 +21,8 @@
     "./contracts/page-vendor": "./src/contracts/page-vendor.ts",
     "./account-capabilities": "./src/node/account-capabilities.ts",
     "./contracts/page-host-paths": "./src/contracts/page-host-paths.ts",
+    "./contracts/page-notice": "./src/contracts/page-notice.ts",
+    "./notice-response": "./src/node/notice-response.ts",
     "./contracts/return-path": "./src/contracts/return-path.ts",
     "./stores/files-unavailable": "./src/stores/files-unavailable.ts",
     "./stores/r2-files": "./src/stores/r2-files.ts",
@@ -34,6 +36,7 @@
     "@alchemy.run/cloudflare-runtime": "2.0.0-beta.80",
     "@cloudflare/worker-bundler": "0.2.4",
     "@effect/platform-node": "4.2.1",
+    "@executor-js/app-data": "workspace:*",
     "@executor-js/mcp": "workspace:*",
     "@executor-js/sdk": "workspace:*",
     "@executor-js/utils": "workspace:*",
@@ -45,7 +48,8 @@
     "saxes": "6.0.0",
     "semver": "7.8.5",
     "tailwindcss": "4.3.3",
-    "tailwindcss-iso": "1.0.7"
+    "tailwindcss-iso": "1.0.7",
+    "yaml": "2.9.1"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20260729.1"

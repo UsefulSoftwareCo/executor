@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/contracts/tools.ts b/packages/sdk/src/contracts/tools.ts
+index eaefcb6fdc..f971afe8f0 100644
+--- a/packages/sdk/src/contracts/tools.ts
++++ b/packages/sdk/src/contracts/tools.ts
+@@ -1700,7 +1700,7 @@ export const routerFailure = (
+   Schema.is(ProviderError)(error)
+     ? new AppProviderFailed({
+         ...identity,
+-        reason: providerReason(error),
++        reason: error.reason,
+         ...(error.status === undefined ? {} : { status: error.status }),
+         ...(error.phase === undefined ? {} : { phase: error.phase }),
+         ...(error.upstream === undefined ? {} : { upstream: error.upstream }),

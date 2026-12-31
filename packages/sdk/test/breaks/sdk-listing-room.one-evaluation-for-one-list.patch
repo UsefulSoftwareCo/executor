@@ -1,0 +1,11 @@
+--- a/packages/sdk/src/implementation/listings.ts
++++ b/packages/sdk/src/implementation/listings.ts
+@@ -701,7 +701,7 @@
+         yield* Effect.annotateCurrentSpan("executor.declarations.cache", "joined");
+         return yield* orRecalled(join(ended));
+       }
+-      if (running !== undefined) {
++      if (running !== undefined && running.room === undefined) {
+         const elapsed = now - running.started;
+         const bound = read.reportRunningAfterMillis;
+         if (

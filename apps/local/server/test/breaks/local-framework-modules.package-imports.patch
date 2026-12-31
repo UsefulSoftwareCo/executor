@@ -1,0 +1,11 @@
+diff --git a/packages/sdk/src/implementation/worker-build.ts b/packages/sdk/src/implementation/worker-build.ts
+--- a/packages/sdk/src/implementation/worker-build.ts
++++ b/packages/sdk/src/implementation/worker-build.ts
+@@ -177,7 +177,6 @@
+           ...(plan === undefined ? {} : { client: [...plan.entries] }),
+           __dangerouslyUseEsBuildPluginsDoNotUseOrYouWillBeFired: [
+             quietCompiler,
+-            packageImports((file) => filesystem.read(file)),
+             dependencies.plugin,
+             wasm.plugin,
+             sourceMap.plugin,

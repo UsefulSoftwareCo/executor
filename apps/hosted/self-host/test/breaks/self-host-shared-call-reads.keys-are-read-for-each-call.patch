@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/mcp-http.ts b/apps/hosted/server/src/implementation/mcp-http.ts
+index b417de27f9..924e1bcb69 100644
+--- a/apps/hosted/server/src/implementation/mcp-http.ts
++++ b/apps/hosted/server/src/implementation/mcp-http.ts
+@@ -506,7 +506,7 @@ export const dispatchHostedMcp = <E, R>(
+               yield* batch(leaves, { outside: 0 });
+               return { sdk, rows, recheck, fold, read: yield* sdk.take };
+             });
+-          if (shared === undefined || readsOwnToken) return send(current);
++          if (shared === undefined) return send(current);
+           const together = Effect.suspend(() => send(checkedAgain, new Map())).pipe(
+             Effect.filterOrFail(
+               ({ fold, read }) =>

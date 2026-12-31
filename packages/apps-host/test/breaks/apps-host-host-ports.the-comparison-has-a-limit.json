@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An app that declares very many hosts could hold the server for seconds at each deploy."
+}

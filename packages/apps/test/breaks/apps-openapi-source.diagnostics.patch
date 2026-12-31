@@ -2,7 +2,7 @@ diff --git a/packages/apps/src/implementation/openapi-source.ts b/packages/apps/
 --- a/packages/apps/src/implementation/openapi-source.ts
 +++ b/packages/apps/src/implementation/openapi-source.ts
 @@ -434,5 +434,5 @@
-   const source = URL.parse(url);
+   const source = parseUrl(url);
    return new OpenapiError({
 -    reason: "source_fetch",
 +    reason: "invalid_definition",

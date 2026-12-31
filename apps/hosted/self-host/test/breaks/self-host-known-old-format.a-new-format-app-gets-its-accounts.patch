@@ -1,0 +1,13 @@
+diff --git a/packages/apps-host/src/node/gateway.ts b/packages/apps-host/src/node/gateway.ts
+index ab77466efe..2cef3024e6 100644
+--- a/packages/apps-host/src/node/gateway.ts
++++ b/packages/apps-host/src/node/gateway.ts
+@@ -1998,7 +1998,7 @@ export const appsHostBackend = <E extends Error>(
+     });
+   const hostedUnlessVersioned = (app: string) =>
+     Effect.flatMap(options.unversioned?.(app) ?? Effect.succeed(undefined), (unversioned) =>
+-      unversioned === false ? Effect.succeed(false) : hostedOrToday(app),
++      unversioned !== true ? Effect.succeed(false) : hostedOrToday(app),
+     );
+   const markedApprovalWhenHosted =
+     (app: string) =>

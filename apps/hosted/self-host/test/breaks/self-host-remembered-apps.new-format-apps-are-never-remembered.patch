@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/server/src/implementation/mcp-http.ts b/apps/hosted/server/src/implementation/mcp-http.ts
+--- a/apps/hosted/server/src/implementation/mcp-http.ts
++++ b/apps/hosted/server/src/implementation/mcp-http.ts
+@@ -591,7 +591,7 @@ export const dispatchHostedMcp = <E, R>(
+                 slugHints.delete(k);
+                 if (
+                   counts.get(app.slug) === 1 &&
+-                  versioned.has(app.id) &&
++                  app.activeVersion !== null &&
+                   hintsDirectCall(grantPolicy, app.id)
+                 ) {
+                   slugHints.set(k, {

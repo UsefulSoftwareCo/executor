@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/package-imports.ts b/packages/sdk/src/implementation/package-imports.ts
+--- a/packages/sdk/src/implementation/package-imports.ts
++++ b/packages/sdk/src/implementation/package-imports.ts
+@@ -166,7 +166,7 @@
+     build.onResolve({ filter: /^#/ }, async (args) => {
+       const condition = conditionByKind[args.kind];
+       if (condition === undefined) return undefined;
+-      const alwaysRuns = args.kind === "import-statement";
++      const alwaysRuns = args.kind !== "url-token";
+       const failed = (problem: string) =>
+         alwaysRuns ? { errors: [{ text: problem }] } : undefined;
+       const mapped = packageImport(read, args.importer, args.path, [

@@ -1,0 +1,11 @@
+--- a/packages/sdk/src/implementation/skill-prefetch.ts
++++ b/packages/sdk/src/implementation/skill-prefetch.ts
+@@ -73,7 +73,7 @@
+             ),
+             ([checks, still, unreplaced]) =>
+               asked.map(({ app, loaded }) => {
+-                if (!still.has(app)) return false;
++                if (still.size !== asked.length) return false;
+                 if (loaded === undefined) return unreplaced.has(app);
+                 const check = checks[loads.indexOf(loaded)];
+                 return check !== undefined && Result.isSuccess(check);

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the links of one requirement are not told apart from another's, a scheduled copy from one account to a second reads and writes the same account."
+}

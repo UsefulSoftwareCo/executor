@@ -1,0 +1,10 @@
+--- a/packages/sdk/src/implementation/evaluated-declarations.ts
++++ b/packages/sdk/src/implementation/evaluated-declarations.ts
+@@ -55,7 +55,6 @@
+         const now = yield* admit({ ...load, wait: false });
+         if (now === "unwanted") return undefined;
+         if (now === "later") {
+-          entry = undefined;
+           if ((yield* admit(load)) !== "admitted") return undefined;
+           entry = yield* read;
+         }

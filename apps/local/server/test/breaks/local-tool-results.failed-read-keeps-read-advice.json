@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a query counts as a read only when the call names its kind, a failed query called by app and tool name is told it may have changed data and must not be repeated."
+}

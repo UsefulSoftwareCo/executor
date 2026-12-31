@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the access read ran on a fiber of its own, it would go on holding a database connection after the app read broke or the caller left."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A write can set an expiry already past, and marking that expiry keeps the lists that read the value until the write."
+}

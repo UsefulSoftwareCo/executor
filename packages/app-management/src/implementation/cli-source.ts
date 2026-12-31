@@ -1,4 +1,4 @@
-import { Effect, FileSystem, Option, Path, Schema } from "effect";
+import { Effect, FileSystem, Option, Path, type Redacted, Schema } from "effect";
 import type { PlatformError } from "effect/PlatformError";
 import {
   SourceError,
@@ -295,7 +295,7 @@ export const codeOnly = (files: ReadonlyArray<LocalFile>) => {
 
 export const pushSource = (input: {
   readonly url: string;
-  readonly authorization: string;
+  readonly headers: Redacted.Redacted<Readonly<Record<string, string>>>;
   readonly expected: string;
   readonly remote: SourceFiles;
   readonly files: ReadonlyArray<LocalFile>;
@@ -322,7 +322,7 @@ export const pushSource = (input: {
     );
     const pushed = yield* pushTree({
       url: input.url,
-      authorization: input.authorization,
+      headers: input.headers,
       expected: input.expected,
       present,
       files,

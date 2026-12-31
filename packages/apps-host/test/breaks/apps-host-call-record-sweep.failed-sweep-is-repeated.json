@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the mark moved before the write, a sweep whose write failed would leave its calls open for as long as the object lives."
+}

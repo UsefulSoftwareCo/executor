@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If recovery ignores leases, every coordinator restart ends the runs that are still executing in their own Worker requests."
+}

@@ -20,6 +20,7 @@ import {
 } from "../../contracts/billing.ts";
 import type { BillingPlan } from "../../../../src/contracts/billing.ts";
 import { useSettled, leaveDocument } from "@executor-js/ui/hooks/settle";
+import { parseUrl } from "@executor-js/utils/url";
 
 const members = (count: number) =>
   `${count.toLocaleString("en-US")} member${count === 1 ? "" : "s"}`;
@@ -38,7 +39,7 @@ const planFeatures = (plan: typeof BillingPlan.Type) => [
 ];
 
 const openBillingUrl = (url: string) => {
-  const target = URL.parse(url);
+  const target = parseUrl(url);
   if (target === null || target.protocol !== "https:" || target.username || target.password)
     return false;
   leaveDocument((here) => here.assign(url));

@@ -182,6 +182,8 @@ GET /dashboard/api/scheduled-runs  200 application/json[].failure: string | null
 GET /dashboard/api/scheduled-runs  200 application/json[].finishedAt: string | null
 GET /dashboard/api/scheduled-runs  200 application/json[].id: string (pattern "^[^\\u0000]*$", minLength 1)
 GET /dashboard/api/scheduled-runs  200 application/json[].name: string
+GET /dashboard/api/scheduled-runs  200 application/json[].older? description: Only on the last run of a page that is not the whole history: older runs exist. Pass it as `cursor` to read them.
+GET /dashboard/api/scheduled-runs  200 application/json[].older?: string (minLength 1)
 GET /dashboard/api/scheduled-runs  200 application/json[].owner: string (minLength 1)
 GET /dashboard/api/scheduled-runs  200 application/json[].requestId: string (pattern "^apr_[\\s\\S]+$") | null
 GET /dashboard/api/scheduled-runs  200 application/json[].scheduleId: string (pattern "^[^\\u0000]*$", minLength 1)
@@ -191,6 +193,7 @@ GET /dashboard/api/scheduled-runs  200 application/json[].status: "running" | "a
 GET /dashboard/api/scheduled-runs  200 application/json[]: closed object
 GET /dashboard/api/scheduled-runs  api middleware DashboardAccess
 GET /dashboard/api/scheduled-runs  api middleware executor/RequestRejection
+GET /dashboard/api/scheduled-runs  description: List scheduled runs, newest first, 200 at a time unless `limit` says otherwise. When older runs exist, the last run listed has `older`: pass it as `cursor` for the next page. A page whose last run has no `older` ends the history. `pending: true` lists every run waiting for approval and takes neither `limit` nor `cursor`.
 GET /dashboard/api/scheduled-runs  endpoint schedules.runs
 GET /dashboard/api/scheduled-runs  error 400: AccountChoiceUnsupported | RequestInvalid | ScheduleInvalid
 GET /dashboard/api/scheduled-runs  error 401: DashboardUnauthorized
@@ -203,6 +206,8 @@ GET /dashboard/api/scheduled-runs  error 502: AppEvaluationFailed | AppProviderF
 GET /dashboard/api/scheduled-runs  error 503: AuthStorageError
 GET /dashboard/api/scheduled-runs  query app? description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 GET /dashboard/api/scheduled-runs  query app?: string (pattern "^app_[\\s\\S]+$")
+GET /dashboard/api/scheduled-runs  query cursor?: string (minLength 1)
+GET /dashboard/api/scheduled-runs  query limit?: string
 GET /dashboard/api/scheduled-runs  query pending?: "true" | "false"
 GET /dashboard/api/scheduled-runs/:run/approval  200 Success
 GET /dashboard/api/scheduled-runs/:run/approval  200 application/json: closed object | closed object | closed object
@@ -496,6 +501,8 @@ GET /v1/scheduled-runs  200 application/json[].failure: string | null
 GET /v1/scheduled-runs  200 application/json[].finishedAt: string | null
 GET /v1/scheduled-runs  200 application/json[].id: string (pattern "^[^\\u0000]*$", minLength 1)
 GET /v1/scheduled-runs  200 application/json[].name: string
+GET /v1/scheduled-runs  200 application/json[].older? description: Only on the last run of a page that is not the whole history: older runs exist. Pass it as `cursor` to read them.
+GET /v1/scheduled-runs  200 application/json[].older?: string (minLength 1)
 GET /v1/scheduled-runs  200 application/json[].owner: string (minLength 1)
 GET /v1/scheduled-runs  200 application/json[].requestId: string (pattern "^apr_[\\s\\S]+$") | null
 GET /v1/scheduled-runs  200 application/json[].scheduleId: string (pattern "^[^\\u0000]*$", minLength 1)
@@ -504,6 +511,7 @@ GET /v1/scheduled-runs  200 application/json[].startedAt: string
 GET /v1/scheduled-runs  200 application/json[].status: "running" | "awaiting-approval" | "ready" | "succeeded" | "failed" | "denied" | "cancelled" | "expired" | "interrupted"
 GET /v1/scheduled-runs  200 application/json[]: closed object
 GET /v1/scheduled-runs  api middleware executor/RequestRejection
+GET /v1/scheduled-runs  description: List scheduled runs, newest first, 200 at a time unless `limit` says otherwise. When older runs exist, the last run listed has `older`: pass it as `cursor` for the next page. A page whose last run has no `older` ends the history. `pending: true` lists every run waiting for approval and takes neither `limit` nor `cursor`.
 GET /v1/scheduled-runs  endpoint schedules.runs
 GET /v1/scheduled-runs  error 400: AccountChoiceUnsupported | RequestInvalid | ScheduleInvalid
 GET /v1/scheduled-runs  error 404: AccountNotFound | AppNotFound | ScheduleNotFound | VersionNotFound
@@ -513,6 +521,9 @@ GET /v1/scheduled-runs  error 500: CredentialsError | StorageError
 GET /v1/scheduled-runs  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
 GET /v1/scheduled-runs  query app? description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 GET /v1/scheduled-runs  query app?: string (pattern "^app_[\\s\\S]+$")
+GET /v1/scheduled-runs  query apps?: string
+GET /v1/scheduled-runs  query cursor?: string (minLength 1)
+GET /v1/scheduled-runs  query limit?: string
 GET /v1/scheduled-runs  query owner?: string (minLength 1)
 GET /v1/scheduled-runs  query pending?: "true" | "false"
 GET /v1/scheduled-runs/:run/approval  200 Success

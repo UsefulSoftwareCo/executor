@@ -1,0 +1,13 @@
+diff --git a/packages/apps-host/src/node/events-answer.ts b/packages/apps-host/src/node/events-answer.ts
+index fbd2399b8a..9554d84769 100644
+--- a/packages/apps-host/src/node/events-answer.ts
++++ b/packages/apps-host/src/node/events-answer.ts
+@@ -23,7 +23,7 @@ export const refuseAppEvents = (request: Request, message: string): Effect.Effec
+     const read = yield* HttpServerRequest.fromWeb(request).text.pipe(
+       Effect.provideService(
+         HttpIncomingMessage.MaxBodySize,
+-        ByteSize.bytes(refusedEventsBodyBytes),
++        ByteSize.gibibytes(1),
+       ),
+       Effect.result,
+     );

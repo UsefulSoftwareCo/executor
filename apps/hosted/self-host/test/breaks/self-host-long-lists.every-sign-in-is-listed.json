@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Only the first 100 sign-ins, ended ones included, would be looked at."
+}

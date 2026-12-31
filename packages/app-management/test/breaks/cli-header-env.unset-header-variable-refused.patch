@@ -1,0 +1,13 @@
+diff --git a/packages/app-management/src/implementation/node-auth.ts b/packages/app-management/src/implementation/node-auth.ts
+--- a/packages/app-management/src/implementation/node-auth.ts
++++ b/packages/app-management/src/implementation/node-auth.ts
+@@ -207,8 +207,7 @@
+     const headers: Record<string, string> = Object.create(null);
+     for (const [header, variable] of Object.entries(headerEnv)) {
+       const value = yield* Config.Redacted(variable).pipe(Config.option);
+-      if (Option.isNone(value) || Redacted.value(value.value) === "")
+-        return yield* new HeaderVariableUnset({ host, header, variable });
++      if (Option.isNone(value) || Redacted.value(value.value) === "") continue;
+       headers[header] = Redacted.value(value.value);
+     }
+     const values = Redacted.make(headers);

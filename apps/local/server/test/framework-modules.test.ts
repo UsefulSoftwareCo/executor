@@ -28,12 +28,25 @@ const identify = query(
 export default defineApp({}, { tools: router({ identify }) });
 `;
 
+const mapped = `import { defineApp, object, query, router, string } from "apps";
+import { describe } from "mapped";
+import { own } from "#own";
+
+const identify = query(
+  { description: "Identify the modules", input: object({}), output: string() },
+  async () => [describe(), own].join(" "),
+);
+
+export default defineApp({}, { tools: router({ identify }) });
+`;
+
 const Deployed = Schema.Struct({ app: Schema.Struct({ id: Schema.String }) });
 const Release = Schema.Struct({ version: Schema.String });
 
 const deploy = (
   files: ReadonlyArray<{ path: string; content: string }>,
   dependencies: Readonly<Record<string, string>> = {},
+  imports?: Readonly<Record<string, string>>,
 ) =>
   Effect.gen(function* () {
     const host = yield* localHost;
@@ -65,6 +78,7 @@ const deploy = (
               private: true,
               type: "module",
               dependencies: { apps: version, ...dependencies },
+              imports,
             }),
           },
         ],
@@ -143,6 +157,57 @@ document.body.append(element);`,
       expect(yield* call("identify", {})).toEqual({
         status: 200,
         body: { status: "completed", value: "workerd worker default" },
+      });
+    }),
+  "package-imports": () =>
+    Effect.gen(function* () {
+      const mappedPackage = yield* serveNpmTarball({
+        "package.json": JSON.stringify({
+          name: "mapped",
+          version: "1.0.0",
+          type: "module",
+          exports: "./index.js",
+          imports: {
+            "#target": {
+              node: "./node.js",
+              workerd: "./workerd.js",
+              browser: "./browser.js",
+              default: "./node.js",
+            },
+            "#mode": { production: "./production.js", default: "./development.js" },
+            "#internal/*": "./*.js",
+          },
+        }),
+        "index.js": `import { target } from "#target";
+import { name } from "#internal/name";
+import { mode } from "#mode";
+export const describe = () => [name, target(), mode].join(" ");`,
+        "name.js": 'export const name = "mapped";',
+        "production.js": 'export const mode = "production";',
+        "development.js": 'export const mode = "development";',
+        "node.js": 'export { hostname as target } from "node:os";',
+        "workerd.js": 'export const target = () => "workerd";',
+        "browser.js": "export const target = () => document.title;",
+      });
+      const call = yield* deploy(
+        [
+          { path: "index.ts", content: mapped },
+          { path: "lib/own.ts", content: 'export const own: string = "own";' },
+          {
+            path: "ui/index.html",
+            content: '<!doctype html><script type="module" src="./main.ts"></script>',
+          },
+          {
+            path: "ui/main.ts",
+            content: 'import { describe } from "mapped"; document.body.append(describe());',
+          },
+        ],
+        { mapped: mappedPackage },
+        { "#own": "./lib/own.ts" },
+      );
+      expect(yield* call("identify", {})).toEqual({
+        status: 200,
+        body: { status: "completed", value: "mapped workerd production own" },
       });
     }),
 });

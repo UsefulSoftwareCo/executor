@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the version changed although the keys could not be removed, the app's version and its links would no longer match."
+}

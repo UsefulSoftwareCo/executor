@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A deadline that has passed must not set the alarm again at once."
+}

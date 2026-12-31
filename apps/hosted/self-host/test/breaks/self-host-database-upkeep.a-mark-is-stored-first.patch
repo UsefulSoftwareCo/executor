@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/pglite-upkeep.ts b/packages/sdk/src/implementation/pglite-upkeep.ts
+--- a/packages/sdk/src/implementation/pglite-upkeep.ts
++++ b/packages/sdk/src/implementation/pglite-upkeep.ts
+@@ -62,7 +62,7 @@
+     yield* thenPause(
+       Effect.acquireUseRelease(
+         noteInterruptions(table, table.interruptions + 1),
+-        () => Effect.andThen(stored, statement),
++        () => Effect.andThen(statement, stored),
+         () => noteInterruptions(table, table.interruptions),
+       ),
+     );

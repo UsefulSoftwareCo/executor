@@ -1,22 +1,13 @@
 import type { Fetcher, WorkerLoader } from "@cloudflare/workers-types";
-import {
-  Clock,
-  Context,
-  Effect,
-  Exit,
-  Option,
-  Redacted,
-  Result,
-  Schema,
-  type Scope,
-  Semaphore,
-} from "effect";
+import { Clock, Context, Effect, Exit, Option, Redacted, Result, Schema, type Scope } from "effect";
 import {
   ElicitationReply,
   type HostRequest,
   type HostAccounts,
   scopedSlots,
+  type CallerSession,
   type InvocationDeadline,
+  type ResolvedAccount,
   type ResolvedAccounts,
   type TrustedToolApproval,
   type WorkflowExecution,
@@ -35,6 +26,7 @@ import {
 import { reachableModules, workerModules } from "@executor-js/app-data/worker-bundle";
 import { CacheCommand, CacheError, type CacheTransport } from "@executor-js/app-cache/contracts";
 import { holdLeases } from "@executor-js/app-cache";
+import { makeCacheSlots } from "./cache-slots.ts";
 import { discardsEvaluated } from "@executor-js/app-cache/changes";
 import {
   describeBuildCause,
@@ -52,8 +44,14 @@ import {
   type CachePrefetchHint,
 } from "../contracts/cache-prefetch.ts";
 import { appFacetBridge, appNetworkModuleName, appRpcBridge } from "./worker-bridge.ts";
-import { appNetworkModule, outboundGroupHeader } from "./app-network.ts";
-import { sealAccounts, unsealedAccounts } from "./credential-handles.ts";
+import {
+  appNetworkModule,
+  outboundGroupHeader,
+  plainCredentialsHeader,
+  type RemoteSessionScope,
+  remoteSessionsHeader,
+} from "./app-network.ts";
+import { plainCredentials, sealAccounts, unsealedAccounts } from "./credential-handles.ts";
 import { AppRpcEntrypoint, AppRpcInvocation } from "./worker-elicitation.ts";
 import { invocationWorkflow } from "./worker-workflow-rpc.ts";
 import { type AppWorkerResidency, namedWorker } from "./app-worker-residency.ts";
@@ -84,6 +82,7 @@ export interface AppRunnerHost {
   readonly unloadFacet?: (app: string, identity: string) => Effect.Effect<boolean, unknown>;
   readonly within?: { readonly supervisor: { readonly serves: (app: string) => boolean } };
   readonly outboundGroup?: (group: string) => Effect.Effect<void, never, Scope.Scope>;
+  readonly cacheWrites?: number;
 }
 
 export interface AppInvocation {
@@ -96,6 +95,7 @@ export interface AppInvocation {
   readonly approval?: typeof TrustedToolApproval.Type;
   readonly replay?: typeof WorkflowReplay.Type;
   readonly deadline?: typeof InvocationDeadline.Type;
+  readonly callerSession?: typeof CallerSession.Type;
   readonly run?: string;
   readonly headers: Readonly<Record<string, string>>;
   readonly outboundGroup?: string;
@@ -362,6 +362,8 @@ class ColdStartFailed extends Schema.TaggedError<ColdStartFailed>()("ColdStartFa
 const identities = new Map<string, string>();
 const identityLimit = 4096;
 
+export const hostModulesRevision = "25a751a878ca";
+
 const selectedIdentity = (build: string, accounts: HostAccounts) => {
   const slots = Object.fromEntries(scopedSlots(accounts));
   const key = JSON.stringify([
@@ -375,7 +377,7 @@ const selectedIdentity = (build: string, accounts: HostAccounts) => {
   ]);
   const known = identities.get(key);
   if (known !== undefined) return Effect.succeed(known);
-  return facetIdentity(build, slots).pipe(
+  return facetIdentity(`${build}\n${hostModulesRevision}`, slots).pipe(
     Effect.tap((identity) =>
       Effect.sync(() => {
         identities.set(key, identity);
@@ -421,6 +423,27 @@ const bundleAccounts = (
     return sealAccounts(accounts, { app, key }).pipe(Effect.map(protocol.accounts));
   const unsealed = unsealedAccounts(accounts);
   return unsealed === undefined ? failed("managed") : Effect.succeed(protocol.accounts(unsealed));
+};
+
+const credentialMarks = (account: ResolvedAccount) =>
+  Array.from(JSON.stringify(account.fields).matchAll(/exsec2?_[0-9a-f]{24}/gu), ([mark]) => mark);
+
+const remoteSessionScope = (
+  accounts: ResolvedAccounts,
+  { callerSession }: Pick<AppInvocation, "callerSession">,
+  { workflow }: Pick<AppCapabilities, "workflow">,
+): RemoteSessionScope => {
+  const call = crypto.randomUUID();
+  return {
+    call,
+    caller: workflow === undefined ? (callerSession ?? call) : call,
+    accounts: scopedSlots(accounts)
+      .flatMap(([, selected]) => ("id" in selected ? [selected] : selected))
+      .map((account) => ({
+        id: JSON.stringify([account.id, account.generation]),
+        marks: credentialMarks(account),
+      })),
+  };
 };
 
 const boundWorkflow = (
@@ -790,12 +813,26 @@ export const makeAppRunner = (host: AppRunnerHost) => {
         const accountsFor = (resolved: HostAccounts) =>
           bundleAccounts(protocol, invocation.app, host.credentialKey, resolved);
         const accounts = yield* accountsFor(invocation.accounts);
+        const plain = plainCredentials(invocation.accounts, protocol.sealedCredentials);
+        const sent = {
+          ...invocation,
+          headers: {
+            ...invocation.headers,
+            ...(plain.length > 0 && { [plainCredentialsHeader]: JSON.stringify(plain) }),
+            [remoteSessionsHeader]: JSON.stringify(
+              remoteSessionScope(accounts, invocation, capabilities),
+            ),
+          },
+        };
         const body = protocol.invocation({
           command: invocation.command,
           accounts,
           ...(invocation.approval === undefined ? {} : { approval: invocation.approval }),
           ...(invocation.replay === undefined ? {} : { replay: invocation.replay }),
           ...(invocation.deadline === undefined ? {} : { deadline: invocation.deadline }),
+          ...(invocation.callerSession === undefined
+            ? {}
+            : { callerSession: invocation.callerSession }),
           ...(capabilities.workflow === undefined
             ? {}
             : { workflowRun: capabilities.workflow.runId }),
@@ -819,7 +856,7 @@ export const makeAppRunner = (host: AppRunnerHost) => {
               }
               return yield* facet(
                 data,
-                invocation,
+                sent,
                 identity,
                 capabilities,
                 protocol,
@@ -833,25 +870,23 @@ export const makeAppRunner = (host: AppRunnerHost) => {
         const namespace = appCacheNamespace(invocation.build, invocation.hostApi);
         const prefetchSession = makePrefetchSession(capabilities.prefetch, namespace);
         const store =
-          (lanes: Semaphore.Semaphore): CacheTransport =>
+          (slots: ReturnType<typeof makeCacheSlots>): CacheTransport =>
           (command) =>
             Clock.currentTimeMillis.pipe(
               Effect.flatMap((now) => {
                 const hit = prefetchSession.tryServe(command, now);
                 if (hit !== undefined) return Effect.succeed(hit);
-                return lanes
-                  .withPermits(1)(data.cache(namespace, command))
-                  .pipe(
-                    Effect.flatMap(Schema.decodeUnknownEffect(FastCacheReply)),
-                    Effect.mapError(() => new CacheError({ reason: "storage" })),
-                    Effect.flatMap((reply) =>
-                      reply.ok ? Effect.succeed(reply.value) : Effect.fail(reply.error),
-                    ),
-                  );
+                return slots(command, data.cache(namespace, command)).pipe(
+                  Effect.flatMap(Schema.decodeUnknownEffect(FastCacheReply)),
+                  Effect.mapError(() => new CacheError({ reason: "storage" })),
+                  Effect.flatMap((reply) =>
+                    reply.ok ? Effect.succeed(reply.value) : Effect.fail(reply.error),
+                  ),
+                );
               }),
             );
         const cache = Effect.suspend(() =>
-          holdLeases(store(Semaphore.makeUnsafe(cacheLanes))),
+          holdLeases(store(makeCacheSlots({ all: cacheLanes, writes: host.cacheWrites }))),
         ).pipe(
           Effect.map((leases): CacheSession => ({
             callback: (command) =>
@@ -879,9 +914,7 @@ export const makeAppRunner = (host: AppRunnerHost) => {
         if (group !== undefined && host.outboundGroup !== undefined)
           yield* host.outboundGroup(group);
         const grouped =
-          group === undefined
-            ? invocation.headers
-            : { ...invocation.headers, [outboundGroupHeader]: group };
+          group === undefined ? sent.headers : { ...sent.headers, [outboundGroupHeader]: group };
         const reply = yield* start(name, load, {
           body,
           headers: grouped,

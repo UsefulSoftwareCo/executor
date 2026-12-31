@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a lookup starts without room, a server holds more than its limit whenever such lookups run beside lists."
+}

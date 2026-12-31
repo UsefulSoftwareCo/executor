@@ -156,6 +156,7 @@ export const selfHostAppsHost =
         mayManage: rules.mayManage,
         members: rules.members,
         mayUse: rules.mayUse,
+        mayStart: rules.mayStart,
         departedLinks: rules.departedLinks,
         connectionToken: (connection, token) =>
           accountConnectValid(globalThis.crypto, returnKey, connection, token),
@@ -254,6 +255,7 @@ export const selfHostMcpExtension =
               recordResume: request.recordResume,
               pins: (app) => request.pins(AppId.make(app)),
               listing: "backend",
+              owner: request.owner,
               eventRelayUrl: (subscription) => eventRelayUrl(origin, subscription),
               caller,
             }) as unknown as Record<string, Method | undefined>;

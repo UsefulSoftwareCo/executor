@@ -322,6 +322,7 @@ hosted public.executor_scheduled_runs  constraint executor_scheduled_runs_schedu
 hosted public.executor_scheduled_runs  constraint executor_scheduled_runs_scheduled_at_not_null: NOT NULL scheduled_at
 hosted public.executor_scheduled_runs  constraint executor_scheduled_runs_started_at_not_null: NOT NULL started_at
 hosted public.executor_scheduled_runs  constraint executor_scheduled_runs_status_not_null: NOT NULL status
+hosted public.executor_scheduled_runs  index executor_scheduled_runs_app_started: CREATE INDEX executor_scheduled_runs_app_started ON public.executor_scheduled_runs USING btree (app, started_at)
 hosted public.executor_scheduled_runs  index executor_scheduled_runs_owner: CREATE INDEX executor_scheduled_runs_owner ON public.executor_scheduled_runs USING btree (owner, started_at)
 hosted public.executor_scheduled_runs  index executor_scheduled_runs_pending: CREATE INDEX executor_scheduled_runs_pending ON public.executor_scheduled_runs USING btree (status, expires_at)
 hosted public.executor_scheduled_runs  index executor_scheduled_runs_pkey: CREATE UNIQUE INDEX executor_scheduled_runs_pkey ON public.executor_scheduled_runs USING btree (id)
@@ -400,6 +401,7 @@ hosted public.executor_tool_approvals  constraint executor_tool_approvals_owner_
 hosted public.executor_tool_approvals  constraint executor_tool_approvals_pkey: PRIMARY KEY (id)
 hosted public.executor_tool_approvals  constraint executor_tool_approvals_revision_not_null: NOT NULL revision
 hosted public.executor_tool_approvals  constraint executor_tool_approvals_status_not_null: NOT NULL status
+hosted public.executor_tool_approvals  index executor_tool_approvals_owner_expires: CREATE INDEX executor_tool_approvals_owner_expires ON public.executor_tool_approvals USING btree (owner, expires_at)
 hosted public.executor_tool_approvals  index executor_tool_approvals_pkey: CREATE UNIQUE INDEX executor_tool_approvals_pkey ON public.executor_tool_approvals USING btree (id)
 hosted public.executor_tool_approvals  table
 hosted public.executor_tool_search  column definitions: json not null
@@ -536,6 +538,7 @@ hosted public.executor_webhooks  constraint executor_webhooks_revision_not_null:
 hosted public.executor_webhooks  constraint executor_webhooks_source_account_not_null: NOT NULL source_account
 hosted public.executor_webhooks  constraint executor_webhooks_status_not_null: NOT NULL status
 hosted public.executor_webhooks  constraint executor_webhooks_subscription_key_not_null: NOT NULL subscription_key
+hosted public.executor_webhooks  index executor_webhooks_app_id: CREATE INDEX executor_webhooks_app_id ON public.executor_webhooks USING btree (app, id)
 hosted public.executor_webhooks  index executor_webhooks_context_key: CREATE UNIQUE INDEX executor_webhooks_context_key ON public.executor_webhooks USING btree (app, COALESCE(actor, ''::character varying), subscription_key) WHERE ((status)::text <> 'stopped'::text)
 hosted public.executor_webhooks  index executor_webhooks_pkey: CREATE UNIQUE INDEX executor_webhooks_pkey ON public.executor_webhooks USING btree (id)
 hosted public.executor_webhooks  table
@@ -749,6 +752,15 @@ hosted public.hosted_provisioning  index hosted_provisioning_member: CREATE INDE
 hosted public.hosted_provisioning  index hosted_provisioning_pending: CREATE INDEX hosted_provisioning_pending ON public.hosted_provisioning USING btree (available_at) WHERE (status = ANY (ARRAY['queued'::text, 'running'::text]))
 hosted public.hosted_provisioning  index hosted_provisioning_pkey: CREATE UNIQUE INDEX hosted_provisioning_pkey ON public.hosted_provisioning USING btree (id)
 hosted public.hosted_provisioning  table
+hosted public.hosted_removed_apps  column app: text not null
+hosted public.hosted_removed_apps  column owner: text not null
+hosted public.hosted_removed_apps  column removed_at: timestamp with time zone not null default now()
+hosted public.hosted_removed_apps  constraint hosted_removed_apps_app_not_null: NOT NULL app
+hosted public.hosted_removed_apps  constraint hosted_removed_apps_owner_not_null: NOT NULL owner
+hosted public.hosted_removed_apps  constraint hosted_removed_apps_pkey: PRIMARY KEY (app)
+hosted public.hosted_removed_apps  constraint hosted_removed_apps_removed_at_not_null: NOT NULL removed_at
+hosted public.hosted_removed_apps  index hosted_removed_apps_pkey: CREATE UNIQUE INDEX hosted_removed_apps_pkey ON public.hosted_removed_apps USING btree (app)
+hosted public.hosted_removed_apps  table
 hosted public.hosted_tool_call_accounts  column account_id: text not null
 hosted public.hosted_tool_call_accounts  column account_name: text not null
 hosted public.hosted_tool_call_accounts  column call_id: text not null
@@ -805,6 +817,7 @@ hosted public.hosted_tool_calls  constraint hosted_tool_calls_started_at_not_nul
 hosted public.hosted_tool_calls  constraint hosted_tool_calls_status_check: CHECK ((status = ANY (ARRAY['awaiting-approval'::text, 'succeeded'::text, 'failed'::text, 'denied'::text, 'expired'::text])))
 hosted public.hosted_tool_calls  constraint hosted_tool_calls_status_not_null: NOT NULL status
 hosted public.hosted_tool_calls  constraint hosted_tool_calls_user_id_fkey: FOREIGN KEY (user_id) REFERENCES "user"(id) ON DELETE SET NULL
+hosted public.hosted_tool_calls  index hosted_tool_calls_app_started: CREATE INDEX hosted_tool_calls_app_started ON public.hosted_tool_calls USING btree (organization_id, app_id, started_at DESC)
 hosted public.hosted_tool_calls  index hosted_tool_calls_approval: CREATE INDEX hosted_tool_calls_approval ON public.hosted_tool_calls USING btree (organization_id, approval_id) WHERE (approval_id IS NOT NULL)
 hosted public.hosted_tool_calls  index hosted_tool_calls_awaiting: CREATE INDEX hosted_tool_calls_awaiting ON public.hosted_tool_calls USING btree (approval_expires_at) WHERE (status = 'awaiting-approval'::text)
 hosted public.hosted_tool_calls  index hosted_tool_calls_connection_started: CREATE INDEX hosted_tool_calls_connection_started ON public.hosted_tool_calls USING btree (organization_id, connection_id, started_at DESC) WHERE (connection_id IS NOT NULL)
@@ -815,6 +828,7 @@ hosted public.hosted_tool_calls  index hosted_tool_calls_run: CREATE INDEX hoste
 hosted public.hosted_tool_calls  index hosted_tool_calls_session_started: CREATE INDEX hosted_tool_calls_session_started ON public.hosted_tool_calls USING btree (organization_id, session_id, started_at DESC) WHERE (session_id IS NOT NULL)
 hosted public.hosted_tool_calls  index hosted_tool_calls_source_started: CREATE INDEX hosted_tool_calls_source_started ON public.hosted_tool_calls USING btree (organization_id, source_id, started_at DESC) WHERE (source_id IS NOT NULL)
 hosted public.hosted_tool_calls  index hosted_tool_calls_started: CREATE INDEX hosted_tool_calls_started ON public.hosted_tool_calls USING btree (started_at)
+hosted public.hosted_tool_calls  index hosted_tool_calls_status_started: CREATE INDEX hosted_tool_calls_status_started ON public.hosted_tool_calls USING btree (organization_id, status, started_at DESC) WHERE (status <> 'succeeded'::text)
 hosted public.hosted_tool_calls  index hosted_tool_calls_tool_started: CREATE INDEX hosted_tool_calls_tool_started ON public.hosted_tool_calls USING btree (organization_id, app_id, tool, started_at DESC)
 hosted public.hosted_tool_calls  index hosted_tool_calls_user_started: CREATE INDEX hosted_tool_calls_user_started ON public.hosted_tool_calls USING btree (user_id, started_at DESC) WHERE (user_id IS NOT NULL)
 hosted public.hosted_tool_calls  table

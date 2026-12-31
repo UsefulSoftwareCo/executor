@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Making the source map takes about an eighth of the compiler's memory, so with it the second build runs out of memory like the first."
+}

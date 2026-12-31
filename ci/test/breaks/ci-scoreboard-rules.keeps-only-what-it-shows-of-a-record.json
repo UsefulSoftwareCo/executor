@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Every record stays whole in memory until the pages are written, so the build runs out of memory once there are enough records, and no render is published again."
+}

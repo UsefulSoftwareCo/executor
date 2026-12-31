@@ -49,7 +49,7 @@ export const data = onHosts({
   feature: "apps.app-ui",
   hosts: ["local", "cloud", "self-host"],
   title: (host) =>
-    `${host}'s app data endpoints run an app's mutation, and its next query returns the change`,
+    `${host}'s app data endpoints run an app's mutation, its next query returns the change, and an unknown operation answers 404`,
   proves: ["apps.app-ui/api-app-data"],
 });
 

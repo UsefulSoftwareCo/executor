@@ -1,0 +1,11 @@
+--- a/packages/sdk/src/implementation/gathered.ts
++++ b/packages/sdk/src/implementation/gathered.ts
+@@ -29,7 +29,7 @@
+         });
+         return Effect.flatMap(
+           turn.withPermits(1)(Effect.andThen(Effect.yieldNow, answered)),
+-          (answers) => (answers === undefined ? alone(item) : Effect.succeed(answers[index] as B)),
++          (answers) => Effect.succeed(answers?.[index] as B),
+         );
+       });
+   });

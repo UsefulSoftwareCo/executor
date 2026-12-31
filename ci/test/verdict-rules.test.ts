@@ -752,7 +752,7 @@ tests(declarations, {
             : "pass";
         const description =
           proofVerdict === "inconclusive"
-            ? "Inconclusive: the change touches proof code; needs its owner's review"
+            ? "Inconclusive: the change touches proof code; needs the full-send review"
             : proofVerdict === "fail"
               ? "Failed: 1 of 3 failed"
               : "Passed: 3 of 3 proven";
@@ -801,7 +801,7 @@ tests(declarations, {
                 : unreadable
                   ? "no-verdict"
                   : readable
-                    ? causes > 0
+                    ? causes > 0 || annotated
                       ? "fail"
                       : "no-verdict"
                     : annotated
@@ -809,7 +809,8 @@ tests(declarations, {
                       : "no-verdict";
         expect(verdict.outcome).toBe(expected);
         expect(verdict.exitCode).toBe(verdictExitCodes[expected]);
-        if (expected === "fail" && readable) expect(verdict.causes.length).toBe(causes);
+        if (expected === "fail" && readable)
+          expect(verdict.causes.length).toBe(causes > 0 ? causes : 1);
       }),
   ),
   "one-entry-per-cause": property(
@@ -917,7 +918,8 @@ tests(declarations, {
           expect(verdict.exitCode).toBe(verdictExitCodes["no-verdict"]);
           expect(verdict.next).toContain("tell the owner");
         }
-        if (readable && reportCauses === 0) expect(verdict.outcome).toBe("no-verdict");
+        if (readable && reportCauses === 0)
+          expect(verdict.outcome).toBe(annotationCauses === 0 ? "no-verdict" : "fail");
         if (readable) expect(verdict.timeline?.startsFrom).toBe(pushed ? "push" : "run-created");
       }),
   ),

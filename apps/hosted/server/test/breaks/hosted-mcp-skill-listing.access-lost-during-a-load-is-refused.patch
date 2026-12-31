@@ -1,0 +1,10 @@
+--- a/packages/sdk/src/implementation/skills.ts
++++ b/packages/sdk/src/implementation/skills.ts
+@@ -152,7 +152,6 @@
+                         ),
+                 },
+               );
+-              yield* ahead?.check(state) ?? Effect.void;
+               return yield* prepare(catalog);
+             })
+           : yield* readVersionSource(blobs, retained.id).pipe(

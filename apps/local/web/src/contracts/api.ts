@@ -154,7 +154,7 @@ export const overviewAtom = acknowledgedLiveQuery(
       return AsyncResult.map(result, (data) => ({
         ...data,
         accounts: data.accounts.map((account) =>
-          accountNeedsSignIn(account, now)
+          account.signIn.state === "saved" && accountNeedsSignIn(account, now)
             ? { ...account, signIn: { state: "reconnect" as const } }
             : account,
         ),

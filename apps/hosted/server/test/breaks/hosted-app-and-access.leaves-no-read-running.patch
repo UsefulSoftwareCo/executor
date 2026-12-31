@@ -1,0 +1,25 @@
+diff --git a/apps/hosted/server/src/implementation/access.ts b/apps/hosted/server/src/implementation/access.ts
+index 04489c0030..50fd2aef7b 100644
+--- a/apps/hosted/server/src/implementation/access.ts
++++ b/apps/hosted/server/src/implementation/access.ts
+@@ -29,7 +29,7 @@ import type {
+ } from "@executor-js/sdk/core";
+ import type { ToolIdentity } from "@executor-js/authorization";
+ import type { ToolAuthorization } from "./authorization.ts";
+-import { Context, Effect, type Exit, Result } from "effect";
++import { Context, Effect, type Exit, Fiber, Result } from "effect";
+ import { HttpServerRequest } from "effect/http";
+ import {
+   BearerAuthentication,
+@@ -161,7 +161,10 @@ const usableAppWithLinks = (
+             fold.user === user &&
+             fold.app === app
+             ? fold.result
+-            : resourceAuthorityForLinks(organization, user, app),
++            : Effect.flatMap(
++                Effect.forkDetach(resourceAuthorityForLinks(organization, user, app)),
++                Fiber.join,
++              ),
+         ),
+       ],
+       { concurrency: "unbounded" },

@@ -1,0 +1,12 @@
+diff --git a/packages/mcp-auth/src/implementation/oauth.ts b/packages/mcp-auth/src/implementation/oauth.ts
+index 2a819180e3..c960308c57 100644
+--- a/packages/mcp-auth/src/implementation/oauth.ts
++++ b/packages/mcp-auth/src/implementation/oauth.ts
+@@ -317,7 +317,6 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
+               const code = yield* parse(ApprovedCode, verificationValue).pipe(
+                 Effect.mapError(() => refusedCode()),
+               );
+-              yield* requireIssuable(ctx, code.referenceId);
+               return {};
+             })
+           : Effect.succeed({}),

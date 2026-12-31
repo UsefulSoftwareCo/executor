@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The table must be allowed to exist already."
+}

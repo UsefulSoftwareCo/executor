@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a reconnect ignores the grant's proof that Executor registered the client, it keeps the old client, which is not registered at the current callback."
+}

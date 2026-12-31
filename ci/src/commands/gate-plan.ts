@@ -74,6 +74,7 @@ writeGithubOutputs({
   "journey-shards": JSON.stringify(shards),
   "has-journeys": shards.length > 0 ? "true" : "false",
   "has-hosted": plan.hosted.planned ? "true" : "false",
+  "has-apps-next": plan.appsNext?.planned === true ? "true" : "false",
   clock: clock === undefined ? "" : JSON.stringify(clock),
 });
 if (github) appendGithubSummary(`### Plan\n\n\`\`\`\n${text}\n\`\`\``);

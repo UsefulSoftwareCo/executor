@@ -90,6 +90,13 @@ const page = (recovery: DesktopRecovery): Page => {
               "Another Executor process that is not its background server is using this data directory. Quit it, then restart.",
             actions: ["restart", "logs", "quit"],
           };
+        case "older-data":
+          return {
+            title: "Your data needs an older Executor first",
+            detail:
+              "An older version last used this data, and updating it straight to this version would lose linked accounts, profiles and saved sign-in clients. Your data has not been changed. The guide shows how to run the version in between once.",
+            actions: ["guide", "restart", "quit"],
+          };
         case "io":
           return {
             title: "Executor cannot read its data",
@@ -104,10 +111,17 @@ const page = (recovery: DesktopRecovery): Page => {
 const labels: Record<RecoveryAction, string> = {
   start: "Start",
   restart: "Restart",
+  guide: "Open guide",
   logs: "Show logs",
   reset: "Reset data…",
   quit: "Quit",
 };
+
+export const olderDataGuide =
+  "https://executor.sh/docs/run/cli/upgrade#update-local-from-an-older-beta";
+
+export const needsOlderVersion = (recovery: DesktopRecovery) =>
+  recovery.stage === "configuration" && recovery.reason === "older-data";
 
 export const recoveryActions = (recovery: DesktopRecovery) => page(recovery).actions;
 export const recoveryTitle = (recovery: DesktopRecovery) => page(recovery).title;
@@ -124,7 +138,13 @@ const messageLimit = 2000;
 
 export const recoveryUrl = (recovery: DesktopRecovery) => {
   const { title, detail, actions } = page(recovery);
-  const said = "detail" in recovery ? recovery.detail.trim().slice(-messageLimit) : "";
+  const said =
+    "detail" in recovery
+      ? recovery.detail
+          .trim()
+          .slice(-messageLimit)
+          .replace(/\p{Surrogate}/gu, "\uFFFD")
+      : "";
   const message = said === "" ? "" : `<pre>${escape(said)}</pre>`;
   const buttons = actions
     .map(

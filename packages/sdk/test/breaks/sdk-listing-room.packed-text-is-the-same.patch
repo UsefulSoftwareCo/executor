@@ -1,0 +1,11 @@
+--- a/packages/sdk/src/implementation/packed-text.ts
++++ b/packages/sdk/src/implementation/packed-text.ts
+@@ -13,7 +13,7 @@
+ 
+ const sliceEnd = (text: string, from: number, chars: number) => {
+   const next = Math.min(from + chars, text.length);
+-  return next < text.length && highSurrogate(text.charCodeAt(next - 1)) ? next - 1 : next;
++  return next < text.length && highSurrogate(text.charCodeAt(next - 1)) ? next : next;
+ };
+ const encoded = (pieces: Iterable<string>) => {
+   const encoder = new TextEncoder();

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a session falls silent without knowing that its gateway speaks, connections opened during a deploy carry nothing, and Cloudflare or the client ends them."
+}

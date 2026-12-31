@@ -34,5 +34,15 @@ export default {
         "a host error during renewal is reported as the host's failure, and the sign-in works once the host answers",
       verifies: ["sign-in.cli-sign-in/renewal-host-failed", "cli executor whoami"],
     },
+    "locked-store-does-not-hang": {
+      title:
+        "with a locked credential store and nowhere to show its prompt, login saves to a file, and logout says the store could not be checked",
+      verifies: [
+        "sign-in.cli-sign-in/locked-store",
+        "cli executor login",
+        "cli executor whoami",
+        "cli executor logout",
+      ],
+    },
   },
 } as const satisfies TestFile;

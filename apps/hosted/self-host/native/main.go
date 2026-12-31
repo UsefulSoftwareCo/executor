@@ -29,6 +29,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 )
@@ -71,6 +72,92 @@ func randomUUID() string {
 	b[8] = b[8]&0x3f | 0x80
 	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
 }
+
+// privateAppOrigins checks a JSON array of exact HTTP(S) origins, each written as a browser writes an
+// origin: lowercase, without a path, credentials or a default port. It returns the array as JSON.
+func privateAppOrigins(value string) (string, error) {
+	invalid := errors.New("EXECUTOR_APPS_ALLOW_PRIVATE_ORIGINS must be a JSON array of exact HTTP(S) origins, such as [\"https://my-host.tail1234.ts.net\"]")
+	if value == "" {
+		return "[]", nil
+	}
+	var origins []string
+	if json.Unmarshal([]byte(value), &origins) != nil || origins == nil {
+		return "", invalid
+	}
+	for _, origin := range origins {
+		if !canonicalOrigin(origin) {
+			return "", invalid
+		}
+	}
+	encoded, err := json.Marshal(origins)
+	if err != nil {
+		return "", invalid
+	}
+	return string(encoded), nil
+}
+
+// canonicalOrigin accepts exactly the strings a browser URL parser returns as an origin: lowercase
+// scheme and host, canonical IP literals, and only a non-default port without leading zeros. Any
+// other spelling could never equal a request's origin, so it is refused at startup.
+func canonicalOrigin(origin string) bool {
+	scheme, rest, ok := strings.Cut(origin, "://")
+	defaultPort := map[string]string{"http": "80", "https": "443"}[scheme]
+	if !ok || defaultPort == "" {
+		return false
+	}
+	host, port, hasPort := rest, "", false
+	if strings.HasPrefix(rest, "[") {
+		end := strings.Index(rest, "]")
+		if end < 0 {
+			return false
+		}
+		host = rest[1:end]
+		after := rest[end+1:]
+		if after != "" {
+			if !strings.HasPrefix(after, ":") {
+				return false
+			}
+			port, hasPort = after[1:], true
+		}
+		address, err := netip.ParseAddr(host)
+		if err != nil || !address.Is6() || address.Zone() != "" || address.Is4In6() || address.String() != host {
+			return false
+		}
+	} else {
+		host, port, hasPort = strings.Cut(rest, ":")
+		if !canonicalDomain(host) {
+			return false
+		}
+	}
+	if hasPort {
+		number, err := strconv.Atoi(port)
+		if err != nil || strconv.Itoa(number) != port || number < 1 || number > 65535 || port == defaultPort {
+			return false
+		}
+	}
+	return true
+}
+
+func canonicalDomain(host string) bool {
+	if host == "" {
+		return false
+	}
+	for _, character := range host {
+		if !(character >= 'a' && character <= 'z' || character >= '0' && character <= '9' || strings.ContainsRune("-._", character)) {
+			return false
+		}
+	}
+	labels := strings.Split(strings.TrimSuffix(host, "."), ".")
+	last := labels[len(labels)-1]
+	numeric := last != "" && strings.Trim(last, "0123456789") == ""
+	hexadecimal := strings.HasPrefix(last, "0x") && strings.Trim(last[2:], "0123456789abcdef") == ""
+	if !numeric && !hexadecimal {
+		return true
+	}
+	address, err := netip.ParseAddr(host)
+	return err == nil && address.Is4() && address.String() == host
+}
+
 func exists(path string) bool { _, err := os.Stat(path); return err == nil }
 func saveKey(path, value string) error {
 	file, err := os.CreateTemp(filepath.Dir(path), ".key-")
@@ -466,15 +553,29 @@ func (b *limitedOutput) Write(data []byte) (int, error) {
 }
 
 func serve(mode string) error {
-	directory, err := filepath.Abs(setting("EXECUTOR_DATA_DIR", "/app/data"))
+	directory, err := filepath.Abs(setting("EXECUTOR_DATA_DIR", dataDirectory))
 	if err != nil {
 		return err
+	}
+	// The entrypoint asks this too, before it prepares the directory. It does neither in a
+	// container that starts as another user than root.
+	if message := executor1Refusal(directory, dataDirectory, executor1Directory); message != "" {
+		if mode == "export" {
+			return errors.New(message)
+		}
+		return refuse(message)
 	}
 	release, err := lockVolume(directory)
 	if err != nil {
 		return err
 	}
 	defer release()
+	// Beside the start, which never waits for a look through a large file.
+	go func() {
+		if notice := executor1Notice(directory, executor1Directory); notice != "" {
+			fmt.Fprintln(os.Stderr, notice)
+		}
+	}()
 	values, err := configuration(directory, mode == "export")
 	if err != nil {
 		return err
@@ -570,7 +671,7 @@ func serve(mode string) error {
 	if err != nil {
 		return err
 	}
-	// The generated file contains paths, the dashboard origin, the npm registry and a network-policy boolean, never keys.
+	// The generated file contains paths, the dashboard origin, the npm registry and the app network policy, never keys.
 	// App requests for the dashboard origin reach the product through a service binding, so the
 	// bundled Executor app never needs private fetch. Other private destinations are an explicit opt-in.
 	privateFetch := values["EXECUTOR_APPS_ALLOW_PRIVATE_FETCH"]
@@ -581,17 +682,19 @@ func serve(mode string) error {
 		return errors.New("EXECUTOR_APPS_ALLOW_PRIVATE_FETCH must be true or false")
 	}
 	config = bytes.ReplaceAll(config, []byte("@@APPS_PRIVATE_FETCH@@"), []byte(privateFetch))
-	allowedOrigins := []string{}
-	if value := values["EXECUTOR_URL_ALLOW_HTTP_ORIGINS"]; value != "" {
-		if err := json.Unmarshal([]byte(value), &allowedOrigins); err != nil {
-			return errors.New("EXECUTOR_URL_ALLOW_HTTP_ORIGINS must be a JSON array of origins")
+	// Exact origins app code may reach on a private address while private fetch is off. This list is
+	// separate from EXECUTOR_URL_ALLOW_HTTP_ORIGINS, which covers only Executor's own requests.
+	privateOrigins := "[]"
+	if mode != "export" {
+		if privateOrigins, err = privateAppOrigins(values["EXECUTOR_APPS_ALLOW_PRIVATE_ORIGINS"]); err != nil {
+			return err
 		}
 	}
-	allowedJSON, err := json.Marshal(allowedOrigins)
-	if err != nil {
-		return err
+	config = bytes.ReplaceAll(config, []byte(`"@@APPS_PRIVATE_ORIGINS@@"`), []byte(strconv.Quote(privateOrigins)))
+	// The two lists are separate, so an operator with only Executor's own list learns how to let apps in too.
+	if own := strings.TrimSpace(values["EXECUTOR_URL_ALLOW_HTTP_ORIGINS"]); appsPlatform && mode != "export" && privateFetch == "false" && values["EXECUTOR_APPS_ALLOW_PRIVATE_ORIGINS"] == "" && own != "" && own != "[]" {
+		fmt.Fprintln(os.Stderr, "EXECUTOR_URL_ALLOW_HTTP_ORIGINS covers only Executor's own MCP import and sign-in requests. To let apps reach a private address too, list its origin in EXECUTOR_APPS_ALLOW_PRIVATE_ORIGINS.")
 	}
-	config = bytes.ReplaceAll(config, []byte(`"@@APPS_ALLOWED_ORIGINS@@"`), []byte(strconv.Quote(string(allowedJSON))))
 	// The most app Workers workerd keeps loaded; the apps Worker applies its default for null.
 	appWorkers := "null"
 	if value := values["EXECUTOR_APP_WORKERS"]; value != "" {
@@ -810,7 +913,7 @@ func serve(mode string) error {
 		return err
 	case <-stalled:
 		endWatching()
-		return stopStalled(command.Process, stopped, stallGrace)
+		return stopStalled(public, command.Process, stopped, stallGrace)
 	case <-signals:
 	case err := <-serverError:
 		if !errors.Is(err, http.ErrServerClosed) {
@@ -818,6 +921,7 @@ func serve(mode string) error {
 		}
 	}
 	endWatching()
+	stopPublicServer(public)
 	command.Process.Signal(syscall.SIGTERM)
 	select {
 	case err := <-stopped:
@@ -827,6 +931,18 @@ func serve(mode string) error {
 		return <-stopped
 	}
 }
+
+// stopPublicServer closes the listener and every active client connection before the
+// supervised workerd begins its shutdown. This keeps host shutdown bounded by workerd's grace period even when a client left a request open.
+func stopPublicServer(public *http.Server) {
+	ctx, cancel := context.WithTimeout(context.Background(), publicShutdownGrace)
+	defer cancel()
+	if err := public.Shutdown(ctx); err != nil {
+		_ = public.Close()
+	}
+}
+
+const publicShutdownGrace = time.Second
 
 // collectorBounds are the bounds the image gives its telemetry collector, the ones it gave Motel:
 // four exports at once of at most 16 MiB each, a week of telemetry in at most 1 GiB.
@@ -925,7 +1041,45 @@ func startingGate(opened <-chan struct{}, next http.Handler) http.Handler {
 // publicHandler serves the public listener. fullDuplex sits outside the compressor so it reaches
 // the connection's own writer; Git's streamed requests and responses pass through unencoded.
 func publicHandler(proxy http.Handler) http.Handler {
-	return fullDuplex(compressedHandler(proxy))
+	return fullDuplex(pausedUploads(compressedHandler(proxy), uploadPauseLimit))
+}
+
+// A request body may not pause for longer than this.
+const uploadPauseLimit = 60 * time.Second
+
+// pausedUploads ends a request whose body stops arriving. Only a read in progress has a deadline:
+// a product that reads slowly, or an answer that streams for hours, is not affected.
+func pausedUploads(next http.Handler, limit time.Duration) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Body != nil && r.Body != http.NoBody {
+			paused := new(atomic.Bool)
+			r = r.WithContext(context.WithValue(r.Context(), uploadPaused{}, paused))
+			r.Body = &pausingBody{ReadCloser: r.Body, connection: http.NewResponseController(w), limit: limit, paused: paused}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// uploadPaused is the context key of whether a request's body paused too long. The proxy's error
+// does not always say so: the transport can report the connection it closed as a result instead.
+type uploadPaused struct{}
+
+type pausingBody struct {
+	io.ReadCloser
+	connection *http.ResponseController
+	limit      time.Duration
+	paused     *atomic.Bool
+}
+
+func (b *pausingBody) Read(data []byte) (int, error) {
+	b.connection.SetReadDeadline(time.Now().Add(b.limit))
+	n, err := b.ReadCloser.Read(data)
+	if errors.Is(err, os.ErrDeadlineExceeded) {
+		b.paused.Store(true)
+	} else {
+		b.connection.SetReadDeadline(time.Time{})
+	}
+	return n, err
 }
 
 // fullDuplex lets a response start before its request body is read. A Git push streams its
@@ -1037,6 +1191,11 @@ func productProxy(socket string, upstreamIdleTimeout time.Duration, trusted ...n
 				http.Error(w, "Executor is starting", http.StatusServiceUnavailable)
 				return
 			}
+			if paused, _ := r.Context().Value(uploadPaused{}).(*atomic.Bool); paused != nil && paused.Load() {
+				w.Header().Set("Connection", "close")
+				http.Error(w, "The request stopped arriving, so Executor ended it. Send it again.", http.StatusRequestTimeout)
+				return
+			}
 			if r.Context().Err() == nil {
 				fmt.Fprintln(os.Stderr, "Executor request failed:", r.Method, err)
 			}
@@ -1127,6 +1286,18 @@ func main() {
 		err = serve(mode)
 	case "telemetry":
 		err = queryTelemetry(os.Args[2:], os.Stdout)
+	case "executor-1":
+		// The entrypoint reads the answer: empty when nothing stops the start.
+		var directory string
+		if directory, err = filepath.Abs(setting("EXECUTOR_DATA_DIR", dataDirectory)); err == nil {
+			fmt.Print(executor1Refusal(directory, dataDirectory, executor1Directory))
+		}
+	case "refuse":
+		if len(os.Args) < 3 {
+			err = errors.New("usage: executor-host refuse <message> <command>")
+		} else {
+			err = refuseCommand(os.Args[2], os.Args[3:])
+		}
 	case "health":
 		err = checkHealth(setting("PORT", "4400"), healthTimeout)
 	default:
@@ -1165,7 +1336,7 @@ func queryTelemetry(args []string, output io.Writer) error {
 	if len(args) != 1 || !strings.HasPrefix(args[0], "/") {
 		return errors.New("usage: executor-host telemetry '/api/traces?limit=20'")
 	}
-	directory, err := filepath.Abs(setting("EXECUTOR_DATA_DIR", "/app/data"))
+	directory, err := filepath.Abs(setting("EXECUTOR_DATA_DIR", dataDirectory))
 	if err != nil {
 		return err
 	}

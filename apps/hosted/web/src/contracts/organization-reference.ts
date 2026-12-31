@@ -7,6 +7,7 @@ import {
 import { Effect, Equal, Layer, Option, Schema } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import { Atom } from "effect/reactivity";
+import { parseUrl } from "@executor-js/utils/url";
 
 export const organizationTargetAtom = Atom.family((reference: OrganizationReference) =>
   Atom.make<OrganizationId | undefined>(undefined).pipe(
@@ -49,7 +50,7 @@ export const organizationHttpClient = (get: Atom.AtomContext) =>
     Effect.map(HttpClient.HttpClient, (client) =>
       client.pipe(
         HttpClient.mapRequest((request) => {
-          const url = URL.parse(request.url, "https://executor.invalid");
+          const url = parseUrl(request.url, "https://executor.invalid");
           if (url?.pathname.startsWith("/dashboard/api/apps-host/") === true) {
             const organization = actingOrganization(get);
             return organization === undefined

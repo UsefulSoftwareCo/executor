@@ -5,6 +5,7 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
+    "./app-forwarder": "./src/app-forwarder.ts",
     "./browser": "./src/browser.ts",
     "./browser-errors": "./src/browser-errors.ts",
     "./http": "./src/http.ts",

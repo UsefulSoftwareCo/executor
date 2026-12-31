@@ -34,6 +34,8 @@ export const cacheLimits = {
    */
   leaseMs: 15_000,
   renewMs: 5_000,
+  /** Renewals sent at once, so they leave a host's store connections for the invocation itself. */
+  renewConcurrency: 4,
   /** The longest a caller waits on another loader before loading for itself without publishing. */
   waitMs: 10_000,
   /** Bound for one command to a host store; a lost reply fails instead of holding its caller. */

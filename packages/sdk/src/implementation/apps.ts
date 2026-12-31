@@ -1,5 +1,5 @@
 import type { AppBeforeWrite, ResourceLifecycle } from "../contracts/executor.ts";
-import { AppWorkflowsActive, type PlainApp } from "../contracts/apps.ts";
+import { AppWorkflowsActive, type AppListHost, type PlainApp } from "../contracts/apps.ts";
 import { AppWebhooksActive } from "../contracts/apps.ts";
 import { appSlug } from "../contracts/app-slug.ts";
 import { Clock, Effect, Schema, Struct } from "effect";
@@ -39,9 +39,10 @@ import {
   StorageError,
   JsonObject,
 } from "../contracts/shared.ts";
-import { StoredApp } from "../contracts/storage.ts";
+import { StoredApp, StoredListedApp } from "../contracts/storage.ts";
 import { appWriteFailure, createApp, lockApp, storedApp, storedVersion } from "./stored-apps.ts";
 import { query, transaction, type Query } from "./database.ts";
+import { unfinishedRunStatuses } from "./schedules.ts";
 import { removeToolSearch } from "./tool-search-store.ts";
 import { identifyProvider } from "./provider.ts";
 import { setupHelp, setupHelpProblems } from "./help-text.ts";
@@ -175,6 +176,28 @@ const webhookSourcesPending = (db: Query, app: AppId) =>
       }),
     );
   });
+
+export const makeAppList = (db: Query): AppListHost => ({
+  list: (input) =>
+    query(() =>
+      db.findMany("apps", {
+        select: ["id", "name", "slug", "activeDeployment"],
+        where: (b) =>
+          b.and(
+            input.owner === undefined ? true : b("owner", "=", input.owner),
+            input.ids === undefined ? true : b("id", "in", input.ids),
+          ),
+        orderBy: ["id", "asc"],
+      }),
+    ).pipe(
+      Effect.flatMap((rows) =>
+        Schema.decodeUnknownEffect(Schema.Array(StoredListedApp))(rows).pipe(
+          Effect.mapError(() => new StorageError()),
+        ),
+      ),
+      Effect.withSpan("sdk.apps.listed"),
+    ),
+});
 
 export const makeApps = (
   db: Query,
@@ -336,6 +359,7 @@ export const makeApps = (
         activates: boolean,
       ) => Effect.Effect<void, E>;
       readonly unanswered: (name: string) => U;
+      readonly accept?: ((requirements: AppRequirements) => Effect.Effect<void, E>) | undefined;
     },
     beforeWrite?: (app: AppBeforeWrite, files: SourceFiles) => Effect.Effect<void, E>,
   ) =>
@@ -396,6 +420,7 @@ export const makeApps = (
             ? undefined
             : { unanswered: () => replacing.unanswered(deployName) },
         );
+      if (replacing?.accept !== undefined) yield* replacing.accept(requirements);
       const appId = before?.id ?? reserved ?? AppId.make(`app_${yield* crypto.random.uuidV4()}`);
       const droppedMigrations = (target: Query, app: AppCodeId) =>
         requirements.sql === true
@@ -538,13 +563,20 @@ export const makeApps = (
               activatedSequence: sequence,
             });
             if (lifecycle) yield* lifecycle.appCreated({ ...app, requirements });
-          } else if (promote)
+          } else if (promote) {
+            if (lifecycle?.appVersionActivating)
+              yield* lifecycle.appVersionActivating({
+                app,
+                from: existing.activeVersion,
+                to: version.id,
+              });
             yield* query(() =>
               tx.updateMany("apps", {
                 where: (b) => b("id", "=", app.id),
                 set: { activeDeployment: version.id, activatedSequence: sequence },
               }),
             );
+          }
           if (promote) yield* webhookSourcesPending(tx, app.id);
           const projected = promote
             ? { ...app, requirements }
@@ -600,9 +632,13 @@ export const makeApps = (
           );
           if (run !== null) return yield* new AppWorkflowsActive({ app: app.id });
           if (lifecycle) yield* lifecycle.appRemoving(app.id);
-          yield* query(() =>
-            tx.deleteMany("workflowRuns", { where: (b) => b("app", "=", app.id) }),
-          );
+          const leavesRows = lifecycle?.appLeavingRows;
+          if (leavesRows !== undefined)
+            yield* leavesRows({ id: AppId.make(app.id), owner: OwnerId.make(app.owner) });
+          else
+            yield* query(() =>
+              tx.deleteMany("workflowRuns", { where: (b) => b("app", "=", app.id) }),
+            );
 
           yield* query(() => tx.deleteMany("webhooks", { where: (b) => b("app", "=", app.id) }));
           const subscriptions = yield* query(() =>
@@ -628,7 +664,13 @@ export const makeApps = (
           }
           yield* query(() => tx.deleteMany("events", { where: (b) => b("app", "=", app.id) }));
           yield* query(() =>
-            tx.deleteMany("scheduledRuns", { where: (b) => b("app", "=", app.id) }),
+            tx.deleteMany("scheduledRuns", {
+              where: (b) =>
+                b.and(
+                  b("app", "=", app.id),
+                  leavesRows === undefined ? true : b("status", "in", [...unfinishedRunStatuses]),
+                ),
+            }),
           );
           yield* query(() => tx.deleteMany("schedules", { where: (b) => b("app", "=", app.id) }));
           yield* query(() =>
@@ -637,7 +679,7 @@ export const makeApps = (
           yield* query(() =>
             tx.deleteMany("accountChecks", { where: (b) => b("app", "=", app.id) }),
           );
-          yield* removeToolSearch(tx, [app.id]);
+          if (leavesRows === undefined) yield* removeToolSearch(tx, [app.id]);
           yield* query(() => tx.deleteMany("apps", { where: (b) => b("id", "=", app.id) }));
         }
         return { app: input.app, code: app === null ? null : AppCodeId.make(app.code) };
@@ -724,8 +766,11 @@ export const makeApps = (
   return {
     ...authoring,
     deploy: (input: DeployInput) => deploy(input),
-    deployReplacing: (input: Parameters<Executor["apps"]["deployReplacing"]>[0]) =>
-      deploy(
+    deployReplacing: <E = never>(
+      input: Parameters<Executor["apps"]["deployReplacing"]>[0],
+      accept?: (requirements: AppRequirements) => Effect.Effect<void, E>,
+    ) =>
+      deploy<AppVersionChanged | E, BuildUnanswered>(
         { owner: input.owner, app: input.app, files: input.files },
         null,
         undefined,
@@ -742,6 +787,7 @@ export const makeApps = (
                   }),
                 ),
           unanswered: (name) => new BuildUnanswered({ owner: input.owner, name }),
+          accept,
         },
       ).pipe(Effect.withSpan("sdk.apps.deploy_replacing")),
     build: (input: Parameters<Executor["apps"]["build"]>[0]) =>
@@ -836,6 +882,12 @@ export const makeApps = (
             );
           }
           const version = yield* storedVersion(tx, app, input.version);
+          if (lifecycle?.appVersionActivating && version.id !== app.activeVersion)
+            yield* lifecycle.appVersionActivating({
+              app,
+              from: app.activeVersion,
+              to: version.id,
+            });
           yield* query(() =>
             tx.updateMany("apps", {
               where: (b) => b("id", "=", app.id),

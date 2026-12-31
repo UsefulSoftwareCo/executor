@@ -1,6 +1,8 @@
+import { expect } from "@effect/vitest";
 import { property, tests, Violation } from "@executor-js/lab";
 import { Arbitrary, Effect, Schema } from "effect";
-import { Statement } from "effect/sql";
+import { SqlClient, Statement } from "effect/sql";
+import { pgliteLayer } from "fumadb-effect/pglite";
 import {
   callMatching,
   type CallAfter,
@@ -28,6 +30,7 @@ const filterKeys = [
   "member",
   "app",
   "tool",
+  "kind",
   "status",
   "source",
   "agent",
@@ -41,6 +44,7 @@ const setFilterPredicate: Record<FilterKey, RegExp> = {
   member: /c\.user_id = \$(\d+)/gu,
   app: /c\.app_id = \$(\d+)/gu,
   tool: /c\.tool = \$(\d+)/gu,
+  kind: /c\.kind = \$(\d+)/gu,
   status: /else c\.status end\) = \$(\d+)/gu,
   source: /c\.source = \$(\d+)/gu,
   agent: /c\.source_id = \$(\d+)/gu,
@@ -56,6 +60,7 @@ const Request = Schema.Struct({
   member: Schema.optional(Value),
   app: Schema.optional(Value),
   tool: Schema.optional(Value),
+  kind: Schema.optional(Schema.Literals(["query", "mutation", "unrecorded"])),
   status: Schema.optional(Value),
   source: Schema.optional(Value),
   agent: Schema.optional(Value),
@@ -71,16 +76,18 @@ type Request = typeof Request.Type;
 
 const request = Arbitrary.schema(Request);
 
+const otherKind = { query: "mutation", mutation: "query", unrecorded: "unrecorded" } as const;
 const sameShapeOtherValues = (from: Request): Request => {
   const other = (value: string) => `other ${value} '$1 is null`;
   const changed = Object.fromEntries(
     filterKeys.flatMap((key) => {
       const value = from[key];
-      return value === undefined ? [] : [[key, other(value)]];
+      return value === undefined || key === "kind" ? [] : [[key, other(value)]];
     }),
   );
   return {
     ...changed,
+    ...(from.kind === undefined ? {} : { kind: otherKind[from.kind] }),
     ...(from.own === undefined ? {} : { own: other(from.own) }),
     ...(from.reference === undefined ? {} : { reference: other(from.reference) }),
     ...(from.search === undefined
@@ -134,6 +141,16 @@ const compiled = (from: Request) => {
 const boundValues = (text: string, params: ReadonlyArray<unknown>, pattern: RegExp) =>
   Array.from(text.matchAll(pattern), (match) => params[Number(match[1]) - 1]);
 
+const statuses = ["awaiting-approval", "succeeded", "failed", "denied", "expired"] as const;
+const expiries = ["past", "future"] as const;
+const StoredCall = Schema.Struct({
+  status: Schema.Literals(statuses),
+  expires: Schema.Literals(expiries),
+});
+const everyStoredCall = statuses.flatMap((status) =>
+  expiries.map((expires) => ({ status, expires })),
+);
+
 tests(declarations, {
   "names-only-set-filters": property(
     { request },
@@ -142,10 +159,17 @@ tests(declarations, {
         const { text, params } = compiled(asked);
         const fail = (message: string) =>
           new Violation({ message: `${message}\nrequest ${JSON.stringify(asked)}\nsql ${text}` });
-        if (/is null/iu.test(text)) return yield* fail("the SQL guards an unset value");
+        const filtering = asked.reference === undefined;
+        const unrecorded = filtering && asked.kind === "unrecorded";
+        const nulls = Array.from(text.matchAll(/[^(\s]+ is null/giu), ([found]) => found);
+        if (nulls.join() !== (unrecorded ? "c.kind is null" : ""))
+          return yield* fail(
+            unrecorded
+              ? "the calls without a kind are not asked for"
+              : "the SQL guards an unset value",
+          );
         if (params.some((param) => param === null || param === undefined))
           return yield* fail("the SQL binds a null value");
-        const filtering = asked.reference === undefined;
         const setCount = filterKeys.filter((key) => asked[key] !== undefined).length;
         context.count(
           !filtering
@@ -157,10 +181,14 @@ tests(declarations, {
                 : "several filters",
         );
         if (filtering && asked.search !== undefined) context.count("search");
+        if (unrecorded) context.count("filter kind, not recorded");
         if (asked.after !== undefined) context.count("cursor");
         if (asked.own !== undefined) context.count("own calls only");
         for (const key of filterKeys) {
-          const set = filtering && asked[key] !== undefined;
+          const set =
+            filtering &&
+            asked[key] !== undefined &&
+            !(key === "kind" && asked.kind === "unrecorded");
           if (set) context.count(`filter ${key}`);
           const expected = (set ? 1 : 0) + (key === "member" && asked.own !== undefined ? 1 : 0);
           const values = boundValues(text, params, setFilterPredicate[key]);
@@ -185,5 +213,37 @@ tests(declarations, {
           return yield* fail("the bound values change in number with the values");
       }),
     { seed, runs: 1000 },
+  ),
+  "status-finds-every-call": property(
+    {
+      calls: Schema.Array(StoredCall).check(Schema.isBetweenLength(0, 20)),
+    },
+    ({ calls: more }) =>
+      Effect.gen(function* () {
+        const calls = [...everyStoredCall, ...more];
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`create table hosted_tool_calls (id text, organization_id text, status text,
+          approval_expires_at timestamptz, started_at timestamptz)`;
+        const now = "2026-01-08T00:00:00.000Z";
+        const at = { past: "2026-01-07T00:00:00.000Z", future: "2026-01-09T00:00:00.000Z" };
+        for (const [index, call] of calls.entries())
+          yield* sql`insert into hosted_tool_calls values (${`call-${index}`}, 'org',
+            ${call.status}, ${at[call.expires]}::timestamptz, '2026-01-06T00:00:00Z')`;
+        const shown = calls.map(({ status, expires }) =>
+          status === "awaiting-approval" && expires === "past" ? "expired" : status,
+        );
+        for (const status of statuses) {
+          const since = "2026-01-01T00:00:00.000Z";
+          const rows = yield* sql`select c.id from hosted_tool_calls c where ${callMatching(sql, {
+            scope: { organization: "org", onlyUser: null, keptSince: since },
+            now,
+            match: { filters: { since, status } },
+          })}`;
+          expect(rows.map((row) => row.id).toSorted()).toEqual(
+            shown.flatMap((one, index) => (one === status ? [`call-${index}`] : [])).toSorted(),
+          );
+        }
+      }).pipe(Effect.provide(pgliteLayer())),
+    { runs: 2 },
   ),
 });

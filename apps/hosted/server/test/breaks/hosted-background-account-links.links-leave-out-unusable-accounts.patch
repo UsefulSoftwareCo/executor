@@ -1,0 +1,15 @@
+diff --git a/apps/hosted/server/src/implementation/resource-policy.ts b/apps/hosted/server/src/implementation/resource-policy.ts
+index 6c7a75d730..788143e0c6 100644
+--- a/apps/hosted/server/src/implementation/resource-policy.ts
++++ b/apps/hosted/server/src/implementation/resource-policy.ts
+@@ -209,9 +209,7 @@ export const usableAppLinks = (
+       join executor_accounts a on a.id = l.account and a.owner = l.owner
+       join hosted_account_access p on p.account_id = a.id
+         and a.owner = 'organization:' || p.organization_id
+-      where exists(select 1 from member owner_member
+-          where owner_member."organizationId" = p.organization_id
+-            and owner_member."userId" = p.personal_user_id)`;
++      where true`;
+ export const linkedAccountJson = `json_build_object('app', l.app, 'requirement', l.requirement,
+   'id', a.id, 'provider', a.provider, 'label', a.label, 'description', a.description)`;
+ 

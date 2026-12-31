@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A turn must not go through what earlier turns have cleared."
+}

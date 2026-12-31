@@ -75,15 +75,21 @@ import {
 } from "../contracts/limits.ts";
 import { unknownMigrationsMessage, type RecordsHealth } from "../contracts/host-api.ts";
 import { memberListText, storedToolOf } from "./member-list.ts";
+import { unlistedPorts } from "./host-ports.ts";
 import { scheduledJobWarnings, type DeployWarning } from "./job-cadence.ts";
+import { packagedSkills } from "./packaged-skills.ts";
+import { refusedSkillMessages } from "./refused-skills.ts";
+import { unrunResponses } from "./unrun-responses.ts";
 export type { DeployWarning } from "./job-cadence.ts";
 import {
   forgetApp,
   readActive,
   readActiveIds,
+  readActiveIdsOwnedBy,
   readListedTool,
   readListedTools,
   readPageTools,
+  readSkills,
   type ActiveId,
   type PageTools,
   liveBuilds,
@@ -91,7 +97,9 @@ import {
   readPending,
   FormatTaken,
   claimApproval,
+  declaresNone,
   readApproval,
+  readSettingsChange,
   claimQuestion,
   readQuestion,
   recordQuestion,
@@ -111,14 +119,18 @@ import {
   type StoredApproval,
   recordActivation,
   recordListing,
+  recordServesByMember,
+  recordSettingsChange,
   recordPending,
   retainPageBuilds,
   type ActiveDeployment,
   type UnavailablePart,
   type McpTool,
+  type Serves,
   type StoredSkill,
   storeIcons,
 } from "./storage.ts";
+import { makeRelistTurns, type RelistTurnLimits } from "./relist-turns.ts";
 import {
   droppedIconFields,
   keptIcons,
@@ -132,6 +144,7 @@ type ToolSearchStore = Parameters<typeof toolSearchIndex>[0];
 export { NEW_FORMAT_MAJOR };
 
 export const REFRESH_EVERY_MS = 60_000;
+const FRESHENED_AT_ONCE = 4;
 // external: a 2026-07-28 MCP server answers tools/list with ttlMs 0 unless its author sets a cache hint, and earlier revisions send none; both mean no hint, not an already stale listing.
 export const LISTING_FRESH_FOR_MS = 5 * 60_000;
 const listingFreshForMs = (ttlMs: number | null) =>
@@ -403,33 +416,6 @@ const pageStage = {
   output: "compile",
 } as const;
 
-const frontmatter = (markdown: string) => {
-  const block = /^---\n([\s\S]*?)\n---/u.exec(markdown)?.[1] ?? "";
-  const field = (name: string) =>
-    new RegExp(`^${name}:\\s*(.*)$`, "mu")
-      .exec(block)?.[1]
-      ?.trim()
-      .replace(/^["']|["']$/gu, "");
-  return { name: field("name"), description: field("description") };
-};
-
-const skillsOf = (files: Readonly<Record<string, string>>): ReadonlyArray<StoredSkill> => {
-  const folders = new Map<string, Record<string, string>>();
-  for (const [path, content] of Object.entries(files)) {
-    const match = /^skills\/([^/]+)\/(.+)$/u.exec(path);
-    if (match?.[1] === undefined || match[2] === undefined) continue;
-    const folder = folders.get(match[1]) ?? {};
-    folder[match[2]] = content;
-    folders.set(match[1], folder);
-  }
-  return [...folders].flatMap(([folder, contents]) => {
-    const document = contents["SKILL.md"];
-    if (document === undefined) return [];
-    const { name, description } = frontmatter(document);
-    return [{ name: name ?? folder, description: description ?? "", files: contents }];
-  });
-};
-
 interface Watched {
   readonly fetch: typeof globalThis.fetch;
   readonly seen: { stop?: PlatformStopped | AppHostFailed; lost?: AnswerLost };
@@ -449,15 +435,22 @@ export interface ControlPlane {
     apps: ReadonlyArray<string>,
   ) => Effect.Effect<ReadonlyArray<ActiveDeployment>, StorageError>;
   readonly activeIdsFor: (
-    apps: ReadonlyArray<string> | "all",
+    apps: ReadonlyArray<string>,
+  ) => Effect.Effect<ReadonlyArray<ActiveId>, StorageError>;
+  readonly activeIdsOwnedBy: (
+    owner: string,
   ) => Effect.Effect<ReadonlyArray<ActiveId>, StorageError>;
   readonly tools: (
     deployment: ActiveDeployment,
+    names?: ReadonlyArray<string>,
   ) => Effect.Effect<ReadonlyArray<McpTool>, StorageError>;
   readonly tool: (
     deployment: ActiveDeployment,
     name: string,
   ) => Effect.Effect<McpTool | undefined, StorageError>;
+  readonly skills: (
+    deployment: ActiveDeployment,
+  ) => Effect.Effect<ReadonlyArray<StoredSkill> | undefined, StorageError>;
   readonly pageTools: (
     apps: ReadonlyArray<string> | "all",
   ) => Effect.Effect<ReadonlyArray<PageTools>, StorageError>;
@@ -474,20 +467,30 @@ export interface ControlPlane {
     },
     VersionBuildFailed | StorageError | AppHostUnavailable
   >;
+  readonly freshenEachLater: (known: ReadonlyArray<ActiveDeployment>) => Effect.Effect<void>;
+  readonly settingsChanged: (
+    app: string,
+  ) => Effect.Effect<void, AppsHostUnavailable | StorageError>;
   readonly remove: (app: string) => Effect.Effect<void, StorageError>;
   readonly reconcile: (app: string | "all") => Effect.Effect<void, StorageError>;
   readonly freshen: (app: string, alreadyRead?: ActiveDeployment) => Effect.Effect<boolean>;
   readonly freshenLater: (app: string, known?: ActiveDeployment) => Effect.Effect<void>;
+  readonly freshenInTurn: (app: string, known: ActiveDeployment) => Effect.Effect<void>;
   readonly relist: (app: string) => Effect.Effect<ActiveDeployment | undefined, ListingFailed>;
   readonly memberList: (
     deployment: ActiveDeployment,
     caller: CallerIdentity,
+    refresh?: "in turn",
   ) => Effect.Effect<MemberList, ListingFailed | MemberListTooLarge | StorageError>;
   readonly memberTool: (
     deployment: ActiveDeployment,
     caller: CallerIdentity,
     name: string,
   ) => Effect.Effect<McpTool | undefined, StorageError>;
+  readonly links: (
+    app: string,
+    user: string,
+  ) => Effect.Effect<Effect.Success<ReturnType<typeof memberLinks>>, StorageError>;
   readonly callTool: (
     app: string,
     path: string,
@@ -505,6 +508,7 @@ export interface ControlPlane {
     ToolCallAnswer,
     McpClientError.McpClientError | StorageError | PlatformStopped | AppHostFailed | AnswerLost
   >;
+  readonly commandHint: NonNullable<AppsHost["commandHint"]>;
   readonly approvals: {
     readonly record: (
       row: Parameters<typeof recordApproval>[0],
@@ -564,6 +568,9 @@ export interface ToolCallAnswer {
   readonly requestState?: unknown;
 }
 
+export const withCommandHint = (text: string, hint: string | undefined) =>
+  hint === undefined ? text : `${text}${/[.!?]\s*$/u.test(text) ? "" : "."} ${hint}`;
+
 const CALLER_REQUIRED = -32001;
 
 const callerRequired = (error: unknown) => {
@@ -616,6 +623,7 @@ export const makeControlPlane = (options: {
   readonly hostLimits?: HostLimits | undefined;
   readonly background?: ((work: Effect.Effect<void>) => Effect.Effect<void>) | undefined;
   readonly backgroundOutlivesRequests?: boolean | undefined;
+  readonly relistTurns?: RelistTurnLimits | undefined;
   readonly storeGraceMs?: number | undefined;
   readonly accountsUrl?: ((app: string) => Effect.Effect<string, StorageError>) | undefined;
   readonly memberListLimits?: MemberListLimits | undefined;
@@ -625,7 +633,17 @@ export const makeControlPlane = (options: {
     const { sql } = options;
     const memberRefreshMs = options.memberRefreshEveryMs ?? MEMBER_REFRESH_EVERY_MS;
     const memberLimits = options.memberListLimits ?? defaultMemberListLimits;
-    const host = options.host.pipe(Effect.mapError(() => new StorageError()));
+    let runningHint: AppsHost["commandHint"];
+    const host = options.host.pipe(
+      Effect.tap((running) =>
+        Effect.sync(() => {
+          runningHint = running.commandHint;
+        }),
+      ),
+      Effect.mapError(() => new StorageError()),
+    );
+    const commandHint: ControlPlane["commandHint"] = (app, since, said) =>
+      Effect.suspend(() => runningHint?.(app, since, said) ?? Effect.succeed(undefined));
     const migratedByDeadDeploy = (running: AppsHost, app: string, build: string) =>
       running.records(app, { op: "health" }).pipe(
         Effect.flatMap((answer) => {
@@ -928,6 +946,7 @@ export const makeControlPlane = (options: {
     ) => {
       let ttlMs: number | null = null;
       let serverIcons: ReadonlyArray<ListedIcon> = [];
+      let serves: Serves | null = null;
       const listing = (via: string) =>
         mcp(
           app,
@@ -935,6 +954,8 @@ export const makeControlPlane = (options: {
           caller,
           (client) => {
             serverIcons = client.serverInfo?.icons ?? [];
+            const { prompts, resources } = client.capabilities;
+            serves = { prompts: prompts !== undefined, resources: resources !== undefined };
             return Effect.map(client.listTools(), (listed) => {
               const tools = listed.filter((tool) => partMarker(tool) === undefined);
               return {
@@ -944,6 +965,7 @@ export const makeControlPlane = (options: {
                 listedIcons: tools.map((tool) => ({ tool: tool.name, icons: tool.icons ?? [] })),
                 instructions: client.instructions ?? declared,
                 unavailable: unavailableOf(listed),
+                serves,
                 tools: tools.map(storedToolOf),
               };
             });
@@ -975,6 +997,8 @@ export const makeControlPlane = (options: {
           ),
           (instructions) => ({ ...listed, instructions }),
         );
+      const since = Date.now();
+      const hint = (said: string) => commandHint(app, since, said);
       return listing("internal").pipe(
         Effect.catchIf(
           (error) =>
@@ -984,6 +1008,19 @@ export const makeControlPlane = (options: {
           () => listing("resent:internal"),
         ),
         Effect.flatMap(instructionsKeptByListing),
+        Effect.flatMap((listed) => {
+          const failed = listed.unavailable?.filter((part) => part.kind === "failed") ?? [];
+          if (failed.length === 0) return Effect.succeed(listed);
+          return Effect.map(hint(failed.map((part) => part.message).join("\n")), (added) => ({
+            ...listed,
+            unavailable:
+              listed.unavailable?.map((part) =>
+                part.kind === "failed"
+                  ? { ...part, message: withCommandHint(part.message, added) }
+                  : part,
+              ) ?? null,
+          }));
+        }),
         Effect.map((listed) => ({ ...listed, perMember: false })),
         Effect.catchIf(
           (error) => caller === undefined && callerRequired(error),
@@ -995,15 +1032,22 @@ export const makeControlPlane = (options: {
               listedIcons: [] as ReadonlyArray<ListedToolIcons>,
               instructions: declared,
               unavailable: null,
+              serves,
               tools: [] as ReadonlyArray<McpTool>,
               perMember: true,
             }),
         ),
-        Effect.mapError(
-          (error) =>
-            new ListingFailed({
-              message: `The app's MCP server did not list its tools: ${String(error)}`,
-            }),
+        Effect.catch((error) =>
+          Effect.flatMap(
+            hint(String(error)),
+            (added) =>
+              new ListingFailed({
+                message: withCommandHint(
+                  `The app's MCP server did not list its tools: ${String(error)}`,
+                  added,
+                ),
+              }),
+          ),
         ),
       );
     };
@@ -1019,6 +1063,7 @@ export const makeControlPlane = (options: {
         readonly tools: ReadonlyArray<McpTool>;
         readonly instructions: string | null;
         readonly unavailable: ReadonlyArray<UnavailablePart> | null;
+        readonly serves: Serves | null;
         readonly perMember: boolean;
       },
       ListingFailed
@@ -1035,6 +1080,7 @@ export const makeControlPlane = (options: {
           tools: [] as ReadonlyArray<McpTool>,
           instructions: null,
           unavailable: null,
+          serves: null,
           perMember: false,
         });
       return listFrom(app, mcpPath, declared, undefined);
@@ -1141,46 +1187,53 @@ export const makeControlPlane = (options: {
         Effect.provideService(SqlClient.SqlClient, sql),
         Effect.mapError(() => new StorageError()),
       );
+    const withSettingsChange =
+      (deployment: string) =>
+      <A extends object, E>(listing: Effect.Effect<A, E>) =>
+        Effect.flatMap(storage(readSettingsChange(deployment)), (settingsChange) =>
+          Effect.map(listing, (listed) => ({ ...listed, settingsChange })),
+        );
     const expired = (deployment: ActiveDeployment, now: number) =>
       deployment.mcp_path !== null &&
       (deployment.needs_setup !== null ||
         deployment.unavailable !== null ||
         deployment.listed_at === null ||
         now >= deployment.listed_at.getTime() + listingFreshForMs(deployment.tools_ttl_ms));
+    const leaseMs = options.refreshEveryMs ?? REFRESH_EVERY_MS;
+    const due = (deployment: ActiveDeployment, now: number) =>
+      expired(deployment, now) &&
+      (deployment.refreshed_at === null || now >= deployment.refreshed_at.getTime() + leaseMs);
     const freshen = (app: string, known?: ActiveDeployment) =>
       Effect.gen(function* () {
         const deployment =
           known ?? (yield* storage(readActive([app])).pipe(Effect.map((rows) => rows[0])));
         const now = yield* Clock.currentTimeMillis;
-        if (deployment === undefined || deployment.mcp_path === null || !expired(deployment, now))
+        if (deployment === undefined || deployment.mcp_path === null || !due(deployment, now))
           return false;
-        const leaseMs = options.refreshEveryMs ?? REFRESH_EVERY_MS;
-        if (deployment.refreshed_at !== null && now < deployment.refreshed_at.getTime() + leaseMs)
-          return false;
-        if (
-          !(yield* storage(claimRefresh(deployment.id, options.refreshEveryMs ?? REFRESH_EVERY_MS)))
-        )
-          return false;
+        if (!(yield* storage(claimRefresh(deployment.id, leaseMs)))) return false;
         const fetched = yield* listFrom(
           app,
           deployment.mcp_path,
           deployment.instructions,
           undefined,
-        );
+        ).pipe(withSettingsChange(deployment.id));
         const withIcons = yield* iconed(app, deployment.build, fetched);
         const listed = { ...fetched, tools: withIcons.tools };
         yield* storage(storeIcons(deployment.id, withIcons.stored, withIcons.appOrder));
         const listedAt = new Date(yield* Clock.currentTimeMillis);
-        yield* storage(
+        const recorded = yield* storage(
           recordListing({
             id: deployment.id,
+            settingsChange: listed.settingsChange,
             tools: listed.tools,
             instructions: listed.instructions,
             unavailable: listed.unavailable,
+            serves: listed.serves,
             ttlMs: listed.ttlMs,
             listedAt,
           }),
         );
+        if (!recorded) return true;
         if (listed.perMember !== deployment.per_member)
           if (listed.perMember !== deployment.per_member)
             yield* storage(
@@ -1219,21 +1272,24 @@ export const makeControlPlane = (options: {
             deployment.mcp_path,
             deployment.instructions,
             undefined,
-          );
+          ).pipe(withSettingsChange(deployment.id));
           const withIcons = yield* iconed(app, deployment.build, fetched);
           const listed = { ...fetched, tools: withIcons.tools };
           yield* storage(storeIcons(deployment.id, withIcons.stored, withIcons.appOrder));
           const listedAt = new Date(yield* Clock.currentTimeMillis);
-          yield* storage(
+          const recorded = yield* storage(
             recordListing({
               id: deployment.id,
+              settingsChange: listed.settingsChange,
               tools: listed.tools,
               instructions: listed.instructions,
               unavailable: listed.unavailable,
+              serves: listed.serves,
               ttlMs: listed.ttlMs,
               listedAt,
             }),
           );
+          if (!recorded) return (yield* storage(readActive([app])))[0];
           if (listed.perMember !== deployment.per_member)
             yield* storage(
               listed.perMember ? markPerMember(deployment.id) : unmarkPerMember(deployment.id),
@@ -1280,6 +1336,7 @@ export const makeControlPlane = (options: {
           tools: [] as ReadonlyArray<McpTool>,
           instructions: null,
           unavailable: null,
+          serves: null,
           perMember: false,
         };
         const tried =
@@ -1307,6 +1364,7 @@ export const makeControlPlane = (options: {
           tools: listed.tools,
           instructions: listed.instructions,
           unavailable: listed.unavailable,
+          serves: listed.serves,
           ttlMs: listed.ttlMs,
           listedAt: setup === null ? new Date(yield* Clock.currentTimeMillis) : null,
           needsSetup: setup,
@@ -1573,6 +1631,7 @@ export const makeControlPlane = (options: {
         const version = VersionId.make(`dpl_${crypto.randomUUID()}`);
         const createdAt = new Date(yield* Clock.currentTimeMillis);
         const previous = yield* running.running(app.id).pipe(Effect.mapError(hostFailed));
+        const packaged = yield* packagedSkills(source);
         yield* storage(
           recordPending({
             id: version,
@@ -1580,7 +1639,7 @@ export const makeControlPlane = (options: {
             owner: app.owner,
             build,
             sourceCommit: commit,
-            skills: skillsOf(source),
+            skills: packaged.skills,
             createdAt,
           }),
         );
@@ -1642,6 +1701,26 @@ export const makeControlPlane = (options: {
           yield* storage(markFailed(version));
           return yield* failed("migrate", deployed.error.message);
         }
+        if (options.pages?.versions !== undefined)
+          yield* options.pages.versions
+            .record(app.id, {
+              id: version,
+              owner: app.owner,
+              build,
+              sourceCommit: commit,
+              createdAt: createdAt.getTime(),
+              files,
+            })
+            .pipe(
+              Effect.retry({ schedule: Schedule.exponential("200 millis"), times: 2 }),
+              Effect.catch((error) =>
+                Effect.logWarning("A version's source could not be kept", {
+                  app: app.id,
+                  version,
+                  reason: error.message,
+                }),
+              ),
+            );
         const activation = activate({
           app: app.id,
           owner: app.owner,
@@ -1718,17 +1797,6 @@ export const makeControlPlane = (options: {
             ),
           ).pipe(Effect.ignore);
         }
-        if (options.pages?.versions !== undefined)
-          yield* options.pages.versions
-            .record(app.id, {
-              id: version,
-              owner: app.owner,
-              build,
-              sourceCommit: commit,
-              createdAt: createdAt.getTime(),
-              files,
-            })
-            .pipe(Effect.ignore);
         if (page?._tag === "Success" && page.success?.builtBy === "host")
           yield* running
             .records(app.id, {
@@ -1763,6 +1831,19 @@ export const makeControlPlane = (options: {
           ...(notBuilt === undefined
             ? []
             : [{ code: "PageNotBuilt" as const, message: notBuilt.message }]),
+          ...unlistedPorts(deployed.value.description.accounts, source).map((message) => ({
+            code: "HostPortNotListed" as const,
+            message,
+          })),
+          ...packaged.leftOut.map((message) => ({ code: "SkillLeftOut" as const, message })),
+          ...refusedSkillMessages(deployed.value.description.mcp).map((message) => ({
+            code: "SkillLeftOut" as const,
+            message,
+          })),
+          ...unrunResponses(source).map((message) => ({
+            code: "ResponseNotRun" as const,
+            message,
+          })),
           ...buildWarnings.map((message) => ({ code: "PreviewNotBuilt" as const, message })),
           ...(page?._tag === "Success" &&
           page.success !== undefined &&
@@ -1844,6 +1925,12 @@ export const makeControlPlane = (options: {
           caller,
         );
         const listMs = (yield* Clock.currentTimeMillis) - listStarted;
+        const { serves } = listed;
+        if (
+          (serves?.prompts === true && declaresNone(deployment, "prompts")) ||
+          (serves?.resources === true && declaresNone(deployment, "resources"))
+        )
+          yield* storage(recordServesByMember(deployment.id));
         const tools = listed.tools.slice(0, memberLimits.toolsPerList);
         const listedTotal = listed.tools.length > tools.length ? listed.tools.length : null;
         const content = memberListText({
@@ -1989,20 +2076,32 @@ export const makeControlPlane = (options: {
       deployment: ActiveDeployment,
       caller: CallerIdentity,
       member: string,
-    ) =>
-      background(
-        Effect.gen(function* () {
-          if (!(yield* storage(claimMemberRefresh(deployment.id, member, memberRefreshMs)))) return;
-          yield* listMember(deployment, caller, member);
-        }).pipe(
-          Effect.catch((error) =>
-            Effect.logWarning("A member's tool list could not be refreshed", {
-              app: deployment.app,
-              error: String(error),
-            }),
-          ),
+      refresh?: "in turn",
+    ) => {
+      const line = refresh === undefined ? undefined : relists;
+      const work = Effect.gen(function* () {
+        if (
+          line !== undefined &&
+          (yield* storage(readActive([deployment.app])))[0]?.id !== deployment.id
+        )
+          return;
+        if (!(yield* storage(claimMemberRefresh(deployment.id, member, memberRefreshMs)))) return;
+        yield* listMember(deployment, caller, member);
+      }).pipe(
+        Effect.catch((error) =>
+          Effect.logWarning("A member's tool list could not be refreshed", {
+            app: deployment.app,
+            error: String(error),
+          }),
         ),
       );
+      return line === undefined
+        ? background(work)
+        : line.inTurn(
+            `${deployment.id}\u0000${member}`,
+            Effect.andThen(hostAnswers(deployment.app), work),
+          );
+    };
     const touchInBackground = (deployment: ActiveDeployment, member: string, digest: string) =>
       background(
         storage(touchMemberList(deployment.id, member, digest)).pipe(
@@ -2015,7 +2114,7 @@ export const makeControlPlane = (options: {
           ),
         ),
       );
-    const memberList: ControlPlane["memberList"] = (deployment, caller) =>
+    const memberList: ControlPlane["memberList"] = (deployment, caller, refresh) =>
       Effect.gen(function* () {
         const member = memberOf(caller);
         const stored = yield* storage(readMemberList(deployment.id, member));
@@ -2030,7 +2129,7 @@ export const makeControlPlane = (options: {
           const ttl = stored.ttl_ms ?? 0;
           const current = now < stored.listed_at.getTime() + listingFreshForMs(stored.ttl_ms);
           if (ttl <= 0 || current) {
-            if (!current) yield* refreshInBackground(deployment, caller, member);
+            if (!current) yield* refreshInBackground(deployment, caller, member, refresh);
             return {
               digest: stored.digest,
               listing: yield* memberListing(deployment.id, stored.digest),
@@ -2070,6 +2169,26 @@ export const makeControlPlane = (options: {
       options.background ??
       ((work: Effect.Effect<void>) =>
         Effect.asVoid(Effect.forkIn(Effect.setContext(work, built), scope)));
+    const freshenLater: ControlPlane["freshenLater"] = (app, known) =>
+      background(Effect.asVoid(freshen(app, known)));
+    // external: workerd restarts in a second or two after it runs out of memory, and a listing sent meanwhile fails at once, so the whole line would fail with it.
+    const hostAnswers = (app: string) =>
+      Effect.flatMap(host, (running) => running.running(app)).pipe(
+        Effect.retry({ schedule: Schedule.spaced("250 millis"), times: 40 }),
+        Effect.ignore,
+      );
+    const relists =
+      options.relistTurns === undefined
+        ? undefined
+        : yield* makeRelistTurns(options.relistTurns, background);
+    const freshenInTurn: ControlPlane["freshenInTurn"] = (app, known) =>
+      relists === undefined
+        ? freshenLater(app, known)
+        : Effect.flatMap(Clock.currentTimeMillis, (now) =>
+            due(known, now)
+              ? relists.inTurn(app, Effect.andThen(hostAnswers(app), freshen(app)))
+              : Effect.void,
+          );
     const sweep = (vendorSets: boolean) =>
       Effect.gen(function* () {
         const running = yield* host;
@@ -2109,13 +2228,17 @@ export const makeControlPlane = (options: {
     const prune = sweep(true);
     const plane: ControlPlane = {
       host,
+      commandHint,
       reconcile,
       freshen,
-      freshenLater: (app, known) => background(Effect.asVoid(freshen(app, known))),
+      freshenLater,
+      freshenInTurn,
       relist,
       memberList,
       memberTool,
-      callTool,
+      links: (app, user) => storage(memberLinks(app, user)),
+      callTool:
+        relists === undefined ? callTool : (...input) => relists.duringCall(callTool(...input)),
       approvals: {
         record: (row) => storage(recordApproval(row)),
         claim: (id) => storage(claimApproval(id)),
@@ -2126,17 +2249,34 @@ export const makeControlPlane = (options: {
         read: (id) => storage(readQuestion(id)),
         claim: (id) => storage(claimQuestion(id)),
       },
+      freshenEachLater: (known) =>
+        relists === undefined
+          ? background(
+              Effect.forEach(known, (deployment) => freshen(deployment.app, deployment), {
+                concurrency: FRESHENED_AT_ONCE,
+                discard: true,
+              }),
+            )
+          : Effect.forEach(known, (deployment) => freshenInTurn(deployment.app, deployment), {
+              discard: true,
+            }),
+      settingsChanged: (app) =>
+        Effect.gen(function* () {
+          yield* Effect.flatMap(host, (running) => running.restart(app));
+          yield* storage(recordSettingsChange(app));
+          yield* freshen(app);
+        }),
       prune,
       active: (app) => storage(readActive([app])).pipe(Effect.map((rows) => rows[0])),
       activeAll: storage(readActive("all")),
       activeFor: (apps) =>
         apps.length === 0 ? Effect.succeed([]) : storage(readActive([...apps])),
       activeIdsFor: (apps) =>
-        apps !== "all" && apps.length === 0
-          ? Effect.succeed([])
-          : storage(readActiveIds(apps === "all" ? "all" : [...apps])),
-      tools: (deployment) => storage(readListedTools(deployment.id)),
+        apps.length === 0 ? Effect.succeed([]) : storage(readActiveIds([...apps])),
+      activeIdsOwnedBy: (owner) => storage(readActiveIdsOwnedBy(owner)),
+      tools: (deployment, names) => storage(readListedTools(deployment.id, names)),
       tool: (deployment, name) => storage(readListedTool(deployment.id, name)),
+      skills: (deployment) => storage(readSkills(deployment.id)),
       pageTools: (apps) =>
         apps !== "all" && apps.length === 0
           ? Effect.succeed([])

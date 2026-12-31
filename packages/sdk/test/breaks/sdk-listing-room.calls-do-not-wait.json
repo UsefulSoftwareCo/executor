@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a tool call waits as long as a reader does, it is slow whenever large listings are being read, though it needs one tool."
+}

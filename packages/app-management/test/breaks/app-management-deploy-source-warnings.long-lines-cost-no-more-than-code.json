@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Comparing very long lines word by word can hold the server for seconds."
+}

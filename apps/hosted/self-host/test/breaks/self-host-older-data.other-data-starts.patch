@@ -1,0 +1,12 @@
+diff --git a/packages/app-management/src/implementation/earlier-release.ts b/packages/app-management/src/implementation/earlier-release.ts
+index 73e3fb3b7a..8b910d84be 100644
+--- a/packages/app-management/src/implementation/earlier-release.ts
++++ b/packages/app-management/src/implementation/earlier-release.ts
+@@ -38,7 +38,6 @@ export const earlierReleaseConverts = (journal: DataStepJournal) =>
+         )
+       : [];
+     const completed = (name: string) => steps.some((step) => step.name === name && step.completed);
+-    if (completed(lastConversion)) return false;
+     if (steps.some((step) => !step.completed && step.pass > passesBeforeGivingUp)) return false;
+     return (
+       (yield* holds(

@@ -239,20 +239,7 @@ const propertyKey = (node: { readonly computed: boolean; readonly key: ESTree.Pr
     : undefined;
 };
 
-const secureContextOnly = new Map([
-  ["crypto", new Set(["randomUUID", "subtle"])],
-  ["navigator", new Set(["clipboard"])],
-]);
 const globalObjects = new Set(["window", "globalThis", "self"]);
-type Holder = "global" | "crypto" | "navigator";
-
-const member = (holder: Holder | undefined, key: string | undefined): Holder | undefined => {
-  if (holder !== "global" || key === undefined) return undefined;
-  if (globalObjects.has(key)) return "global";
-  return key === "crypto" || key === "navigator" ? key : undefined;
-};
-const isSecureOnly = (holder: Holder | undefined, key: string | undefined) =>
-  holder !== undefined && key !== undefined && secureContextOnly.get(holder)?.has(key) === true;
 
 const aliasDepth = 4;
 
@@ -270,94 +257,123 @@ const pathTo = (pattern: ESTree.Node, name: string): readonly string[] | undefin
   return undefined;
 };
 
-const noSecureContextApi = defineRule({
-  meta: {
-    type: "problem",
-    docs: { description: "Keep browser code off APIs that exist only in secure contexts." },
-    messages: {
-      secureOnly:
-        "{{name}} is undefined on a plain HTTP origin other than localhost, where a self-hosted dashboard may be served. Call randomUuid from @executor-js/utils/random-uuid or copyText from @executor-js/ui/lib/clipboard instead. Any feature detection for it belongs inside such a helper.",
+const restrictedGlobalMembers = (options: {
+  readonly description: string;
+  readonly message: string;
+  readonly restricted: ReadonlyMap<string, ReadonlySet<string>>;
+}) => {
+  const roots = new Set(options.restricted.keys());
+  const member = (holder: string | undefined, key: string | undefined): string | undefined => {
+    if (holder !== "global" || key === undefined) return undefined;
+    if (globalObjects.has(key)) return "global";
+    return roots.has(key) ? key : undefined;
+  };
+  const isRestricted = (holder: string | undefined, key: string | undefined) =>
+    holder !== undefined && key !== undefined && options.restricted.get(holder)?.has(key) === true;
+
+  return defineRule({
+    meta: {
+      type: "problem",
+      docs: { description: options.description },
+      messages: { restricted: options.message },
     },
-  },
-  create: (context) => {
-    const source = context.sourceCode;
+    create: (context) => {
+      const source = context.sourceCode;
 
-    const declared = (node: ESTree.Node, name: string) => {
-      for (
-        let scope: ReturnType<typeof source.getScope> | null = source.getScope(node);
-        scope;
-        scope = scope.upper
-      ) {
-        const variable = scope.set.get(name);
-        if (variable !== undefined && variable.defs.length > 0) return variable;
-      }
-      return undefined;
-    };
-
-    const denotes = (node: ESTree.Node, depth = 0): Holder | undefined => {
-      if (depth > aliasDepth) return undefined;
-      if (
-        node.type === "ParenthesizedExpression" ||
-        node.type === "TSNonNullExpression" ||
-        node.type === "TSAsExpression" ||
-        node.type === "TSSatisfiesExpression"
-      )
-        return denotes(node.expression, depth);
-      if (node.type === "MemberExpression")
-        return member(denotes(node.object, depth), staticKey(node));
-      if (node.type !== "Identifier") return undefined;
-      const variable = declared(node, node.name);
-      if (variable === undefined) {
-        if (globalObjects.has(node.name)) return "global";
-        return node.name === "crypto" || node.name === "navigator" ? node.name : undefined;
-      }
-      const [definition, ...others] = variable.defs;
-      if (definition === undefined || others.length > 0 || definition.type !== "Variable")
+      const declared = (node: ESTree.Node, name: string) => {
+        for (
+          let scope: ReturnType<typeof source.getScope> | null = source.getScope(node);
+          scope;
+          scope = scope.upper
+        ) {
+          const variable = scope.set.get(name);
+          if (variable !== undefined && variable.defs.length > 0) return variable;
+        }
         return undefined;
-      const declarator = definition.node;
-      const declaration = definition.parent;
-      if (
-        declarator.type !== "VariableDeclarator" ||
-        declaration?.type !== "VariableDeclaration" ||
-        declaration.kind !== "const" ||
-        declarator.init === null
-      )
-        return undefined;
-      const path = pathTo(declarator.id, node.name);
-      if (path === undefined) return undefined;
-      return path.reduce<Holder | undefined>(
-        (holder, key) => member(holder, key),
-        denotes(declarator.init, depth + 1),
-      );
-    };
+      };
 
-    const report = (node: ESTree.Node, holder: Holder, key: string) =>
-      context.report({ node, messageId: "secureOnly", data: { name: `${holder}.${key}` } });
+      const denotes = (node: ESTree.Node, depth = 0): string | undefined => {
+        if (depth > aliasDepth) return undefined;
+        if (
+          node.type === "ParenthesizedExpression" ||
+          node.type === "TSNonNullExpression" ||
+          node.type === "TSAsExpression" ||
+          node.type === "TSSatisfiesExpression"
+        )
+          return denotes(node.expression, depth);
+        if (node.type === "MemberExpression")
+          return member(denotes(node.object, depth), staticKey(node));
+        if (node.type !== "Identifier") return undefined;
+        const variable = declared(node, node.name);
+        if (variable === undefined) {
+          if (globalObjects.has(node.name)) return "global";
+          return roots.has(node.name) ? node.name : undefined;
+        }
+        const [definition, ...others] = variable.defs;
+        if (definition === undefined || others.length > 0 || definition.type !== "Variable")
+          return undefined;
+        const declarator = definition.node;
+        const declaration = definition.parent;
+        if (
+          declarator.type !== "VariableDeclarator" ||
+          declaration?.type !== "VariableDeclaration" ||
+          declaration.kind !== "const" ||
+          declarator.init === null
+        )
+          return undefined;
+        const path = pathTo(declarator.id, node.name);
+        if (path === undefined) return undefined;
+        return path.reduce<string | undefined>(
+          (holder, key) => member(holder, key),
+          denotes(declarator.init, depth + 1),
+        );
+      };
 
-    const destructured = (pattern: ESTree.Node, holder: Holder | undefined) => {
-      if (holder === undefined) return;
-      if (pattern.type === "AssignmentPattern") return destructured(pattern.left, holder);
-      if (pattern.type !== "ObjectPattern") return;
-      for (const property of pattern.properties) {
-        if (property.type !== "Property") continue;
-        const key = propertyKey(property);
-        if (key !== undefined && isSecureOnly(holder, key)) report(property, holder, key);
-        else destructured(property.value, member(holder, key));
-      }
-    };
+      const report = (node: ESTree.Node, holder: string, key: string) =>
+        context.report({ node, messageId: "restricted", data: { name: `${holder}.${key}` } });
 
-    return {
-      MemberExpression(node) {
-        const holder = denotes(node.object);
-        const key = staticKey(node);
-        if (holder !== undefined && key !== undefined && isSecureOnly(holder, key))
-          report(node, holder, key);
-      },
-      VariableDeclarator(node) {
-        if (node.init !== null) destructured(node.id, denotes(node.init));
-      },
-    };
-  },
+      const destructured = (pattern: ESTree.Node, holder: string | undefined) => {
+        if (holder === undefined) return;
+        if (pattern.type === "AssignmentPattern") return destructured(pattern.left, holder);
+        if (pattern.type !== "ObjectPattern") return;
+        for (const property of pattern.properties) {
+          if (property.type !== "Property") continue;
+          const key = propertyKey(property);
+          if (key !== undefined && isRestricted(holder, key)) report(property, holder, key);
+          else destructured(property.value, member(holder, key));
+        }
+      };
+
+      return {
+        MemberExpression(node) {
+          const holder = denotes(node.object);
+          const key = staticKey(node);
+          if (holder !== undefined && key !== undefined && isRestricted(holder, key))
+            report(node, holder, key);
+        },
+        VariableDeclarator(node) {
+          if (node.init !== null) destructured(node.id, denotes(node.init));
+        },
+      };
+    },
+  });
+};
+
+const noSecureContextApi = restrictedGlobalMembers({
+  description: "Keep browser code off APIs that exist only in secure contexts.",
+  message:
+    "{{name}} is undefined on a plain HTTP origin other than localhost, where a self-hosted dashboard may be served. Call randomUuid from @executor-js/utils/random-uuid or copyText from @executor-js/ui/lib/clipboard instead. Any feature detection for it belongs inside such a helper.",
+  restricted: new Map([
+    ["crypto", new Set(["randomUUID", "subtle"])],
+    ["navigator", new Set(["clipboard"])],
+  ]),
+});
+
+const noUrlStaticParse = restrictedGlobalMembers({
+  description: "Keep code that may run in a browser off URL statics older Safari lacks.",
+  message:
+    "{{name}} is missing before Safari 18 (URL.parse) and Safari 17 (URL.canParse), so calling it throws before the code around it runs. Call parseUrl or canParseUrl from @executor-js/utils/url instead (packages/apps-next, which ships without workspace dependencies, has its own in src/internal/url.ts).",
+  restricted: new Map([["URL", new Set(["parse", "canParse"])]]),
 });
 
 const effectBindings = () => {
@@ -1860,6 +1876,7 @@ export default definePlugin({
     "exportable-schema-pattern": exportableSchemaPattern,
     "authored-code-through-adapter": authoredCodeThroughAdapter,
     "no-secure-context-api": noSecureContextApi,
+    "no-url-static-parse": noUrlStaticParse,
     "no-sync-stdio-write": noSyncStdioWrite,
     "no-comments": noComments,
     "no-test-waiting": noTestWaiting,

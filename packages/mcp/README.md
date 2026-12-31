@@ -102,5 +102,17 @@ app account lists the app again rather than serving a listing read with the prev
 
 Discovery lists an app's catalog and skills with the same accounts a call uses. An app whose
 plain requirement has no linked account exposes no tools (calling into it reports
-`AppAccountRequired`) and lists no skills. Calls are pinned to the version discovery listed and
-resolve their accounts again; backends recheck them.
+`AppAccountRequired`) and lists no skills. An app whose requirements all accept any
+number of accounts reports the same when none is linked and it lists no tools. A search over every app names at most three
+such apps, only those whose name best matches it; a search or `describe` within one always names it. Calls are pinned to the version discovery listed and
+resolve their accounts again; backends recheck them. `CurrentUsedAccounts` holds the accounts one
+program first called each app with. On a connection that allows an app certain accounts, at least one
+of them the caller's, the hosted backend refuses a later call to an app with a stored version that
+would use others with `AppAccountsChanged`, and runs nothing. Two cases differ:
+
+- A new-format app picks its linked account itself at each call. A call is refused when the accounts
+  the connection allows for the app, or their order, change. The next call is not refused when one of
+  them is linked, unlinked or replaced. A call that waited for an approval or an answer is: it runs
+  only with the accounts it was asked for. Until then the approval page offers it only while
+  they are the same.
+- A connection limited to the accounts linked for everyone uses the ones linked at each call.

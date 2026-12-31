@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a skill's files could be waited for until the whole catalog's limit, one skill that never answers would leave out all the others."
+}

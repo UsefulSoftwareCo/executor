@@ -13,7 +13,11 @@ import {
 import { hostPageBuilder } from "@executor-js/apps-host/development-page-builder";
 import { Config, Context, Effect, Layer, Option, Path } from "effect";
 import { urlPolicyConfig } from "@executor-js/utils/url-policy";
-import { allowPrivateAppFetch, dataDirectory } from "../contracts/config.ts";
+import {
+  allowPrivateAppFetch,
+  allowedPrivateAppOrigins,
+  dataDirectory,
+} from "../contracts/config.ts";
 import { selfHostAppsHost, type SelfHostAppsPlatform } from "./apps-host.ts";
 
 export class SelfHostPageBuilds extends Context.Reference<"confined" | "unconfined">(
@@ -44,14 +48,23 @@ const bunPlatform = Effect.gen(function* () {
       ),
     ),
   );
+  const privateOrigins = yield* allowedPrivateAppOrigins;
+  const privateFetch = yield* allowPrivateAppFetch;
+  if (!privateFetch && privateOrigins.length === 0) {
+    const { allowedHttpOrigins } = yield* urlPolicyConfig;
+    if (allowedHttpOrigins.length > 0)
+      yield* Effect.logWarning(
+        "EXECUTOR_URL_ALLOW_HTTP_ORIGINS covers only Executor's own MCP import and sign-in requests. To let apps reach a private address too, list its origin in EXECUTOR_APPS_ALLOW_PRIVATE_ORIGINS.",
+      );
+  }
   const platform: SelfHostAppsPlatform = {
     start: nodeAppsHost({
       directory,
       npmRegistry: registry,
       fileLimits: defaultFileLimits,
       egress: {
-        allowPrivateAppFetch: yield* allowPrivateAppFetch,
-        allowedOrigins: (yield* urlPolicyConfig).allowedHttpOrigins,
+        allowPrivateAppFetch: privateFetch,
+        privateOrigins,
       },
     }),
     pages: {

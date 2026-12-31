@@ -3,7 +3,7 @@ import { Effect, Layer, Schema } from "effect";
 import { Api } from "./infrastructure/api-worker.ts";
 import { appDataSupervisors } from "./infrastructure/app-data.ts";
 import { cloudInvocationDatabase } from "./infrastructure/invocation-database.ts";
-import { McpSession, SessionNamespace } from "./infrastructure/mcp.ts";
+import { McpSession, SessionNamespace, sessionWorkerLimits } from "./infrastructure/mcp.ts";
 import { cloudMcpIdentity } from "./infrastructure/mcp-auth.ts";
 import { McpServer } from "./infrastructure/mcp-server-worker.ts";
 import { namedOrganizationsLive } from "./infrastructure/named-organizations.ts";
@@ -14,8 +14,8 @@ import { postHogBindings } from "./infrastructure/posthog.ts";
 import { sentryBindings } from "./infrastructure/sentry.ts";
 import { cloudServingProduct } from "./infrastructure/serving-product.ts";
 import {
-  cloudObservability,
   cloudTelemetry,
+  sampledCloudObservability,
   telemetryBindings,
 } from "./infrastructure/telemetry.ts";
 import { frontsBuildAppsPlatform } from "./infrastructure/apps-platform-setting.ts";
@@ -51,8 +51,9 @@ export default McpServer.make(
           appsPlatform: yield* frontsBuildAppsPlatform.pipe(Effect.orDie),
         }),
       )),
-      ...(yield* cloudObservability),
+      ...(yield* sampledCloudObservability),
       workersDev: false,
+      limits: sessionWorkerLimits,
       compatibility: {
         date: "2026-09-08",
         flags: [

@@ -252,6 +252,7 @@ export const endpointIds = [
   "http cloud POST /api/internal/app-domains/drain",
   "http cloud POST /api/internal/app-domains/resume",
   "http cloud POST /api/internal/jobs/:job",
+  "http cloud POST /api/internal/scheduled-runs",
   "http cloud POST /api/mcp/approvals/:requestId",
   "http cloud POST /api/oauth/callback/resolve",
   "http cloud POST /api/onboarding/create",

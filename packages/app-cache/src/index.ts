@@ -269,32 +269,29 @@ export const holdLeases = (transport: CacheTransport) =>
         Effect.timeout(cacheLimits.commandTimeoutMs),
         Effect.catchTag("TimeoutError", () => Effect.fail(new CacheError({ reason: "timeout" }))),
       );
+    const renewLease = ([key, lease]: readonly [string, string]) =>
+      command({ operation: "renew", key, lease }).pipe(
+        Effect.map((reply) => {
+          if (reply !== true && held.get(key) === lease) held.delete(key);
+        }),
+        Effect.catch(() => Effect.annotateCurrentSpan("cache.lease.renew.failed", true)),
+      );
     const renew = Effect.suspend(() => {
       const leases = [...held];
       return leases.length === 0
         ? Effect.void
-        : Effect.forEach(
-            leases,
-            ([key, lease]) =>
-              command({ operation: "renew", key, lease }).pipe(
-                Effect.map((reply) => reply === true),
-                Effect.orElseSucceed(() => false),
-                Effect.flatMap((renewed) =>
-                  Effect.sync(() => {
-                    if (!renewed && held.get(key) === lease) held.delete(key);
-                  }),
-                ),
-              ),
-            { discard: true },
-          ).pipe(
+        : Effect.forEach(leases, renewLease, {
+            concurrency: cacheLimits.renewConcurrency,
+            discard: true,
+          }).pipe(
             Effect.withSpan("app.cache.lease.renew", {
               attributes: { "cache.leases": leases.length },
             }),
           );
     });
     yield* renew.pipe(
-      Effect.delay(cacheLimits.renewMs),
-      Effect.repeat(Schedule.forever),
+      Effect.forkChild,
+      Effect.schedule(Schedule.fixed(cacheLimits.renewMs)),
       Effect.forkIn(scope),
     );
     const observe = (input: CacheCommand, reply: Schema.Json) =>

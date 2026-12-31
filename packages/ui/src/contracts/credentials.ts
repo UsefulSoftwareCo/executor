@@ -131,3 +131,26 @@ export interface OAuthSubmission {
   readonly update?: OAuthClientId;
   readonly chooseAgain?: true;
 }
+
+export type ClientChoice =
+  | { readonly kind: "current" }
+  | { readonly kind: "registered"; readonly id: OAuthClientId }
+  | { readonly kind: "automatic" }
+  | { readonly kind: "manual" };
+
+export const clientChoiceKey = (choice: ClientChoice) =>
+  choice.kind === "registered" ? `client:${choice.id}` : choice.kind;
+
+export const chosenClient = (
+  choices: ReadonlyArray<ClientChoice>,
+  picked: ClientChoice | undefined,
+): ClientChoice | undefined => {
+  const offered =
+    picked && choices.find((choice) => clientChoiceKey(choice) === clientChoiceKey(picked));
+  if (offered !== undefined) return offered;
+  const first = choices[0];
+  if (first?.kind === "manual") return first;
+  if (picked !== undefined) return undefined;
+  const severalSaved = choices.filter((choice) => choice.kind === "registered").length > 1;
+  return severalSaved && first?.kind === "registered" ? undefined : first;
+};

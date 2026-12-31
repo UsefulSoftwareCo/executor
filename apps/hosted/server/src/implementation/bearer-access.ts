@@ -1,3 +1,4 @@
+import { approvedAccessWorks } from "@executor-js/mcp-auth/sign-in-end";
 import {
   fullAuthority,
   selectedAuthority,
@@ -104,6 +105,11 @@ export const BearerHashes = Context.Reference<Map<string, string> | undefined>(
   { defaultValue: () => undefined },
 );
 
+export type OAuthRows = Map<string, ReadonlyArray<unknown>>;
+export const SharedOAuthRows = Context.Reference<OAuthRows | undefined>("hosted/SharedOAuthRows", {
+  defaultValue: () => undefined,
+});
+
 const jsonText = (text: string | null): unknown => {
   if (text === null) return null;
   try {
@@ -152,10 +158,12 @@ const ResourceRows = Schema.fromJsonString(
 
 const OAuthRow = Schema.Struct({
   expiresAt: Schema.NullOr(Schema.Number),
+  issuedAt: Schema.NullOr(Schema.Number),
   revoked: Schema.Boolean,
   clientActive: Schema.Boolean,
   session: Schema.NullOr(Schema.String),
   sessionExpiresAt: Schema.NullOr(Schema.Number),
+  sessionUpdatedAt: Schema.NullOr(Schema.Number),
   bound: Schema.Boolean,
   subject: Schema.NullOr(Schema.String),
   tokenClient: Schema.NullOr(Schema.String),
@@ -198,11 +206,13 @@ const loadOAuth = (
   sql`
   select
     floor(extract(epoch from t."expiresAt") * 1000)::float8 as "expiresAt",
+    floor(extract(epoch from t."createdAt") * 1000)::float8 as "issuedAt",
     t.revoked is not null as revoked,
     t."clientId" is not null and c."clientId" is not null
       and c."clientDiscoveryId" is null and c.disabled is not true as "clientActive",
     t."sessionId" as session,
     floor(extract(epoch from s."expiresAt") * 1000)::float8 as "sessionExpiresAt",
+    floor(extract(epoch from s."updatedAt") * 1000)::float8 as "sessionUpdatedAt",
     t.confirmation is not null as bound,
     u.id as subject,
     t."clientId" as "tokenClient",
@@ -249,7 +259,7 @@ const loadOAuth = (
     ${matches(sql, header)} as "headerOrganizations"
   from "oauthAccessToken" t
   left join "oauthClient" c on c."clientId" = t."clientId"
-  left join session s on s.id = t."sessionId"
+  left join session s on s.id = t."sessionId" and s."userId" = t."userId"
   left join "user" u on u.id = t."userId"
   left join "mcpGrant" g on g.id = t."referenceId"
   left join lateral (
@@ -271,12 +281,12 @@ const oauthAccess = (
   Effect.gen(function* () {
     const header = request.headers.get("x-executor-organization");
     yield* recordCredential({ kind: "oauth_access_token" });
-    const rows = yield* loadOAuth(
-      sql,
-      yield* storedHash(token),
-      request.organization ?? null,
-      header,
-    );
+    const hash = yield* storedHash(token);
+    const url = request.organization ?? null;
+    const shared = yield* SharedOAuthRows;
+    const asked = JSON.stringify([hash, url, header]);
+    const rows = shared?.get(asked) ?? (yield* loadOAuth(sql, hash, url, header));
+    shared?.set(asked, rows);
     if (rows[0] === undefined) return yield* unauthorized("unknown");
     const row = yield* Schema.decodeUnknownEffect(OAuthRow)(rows[0]).pipe(
       Effect.mapError(() => unavailable),
@@ -286,11 +296,21 @@ const oauthAccess = (
     if (row.expiresAt === null || row.expiresAt < now) return yield* unauthorized("expired");
     if (!row.clientActive) return yield* unauthorized("revoked");
     if (row.bound) return yield* unauthorized("wrong_resource");
-    if (row.session !== null && (row.sessionExpiresAt === null || row.sessionExpiresAt < now))
+    const scopes = strings(row.scopes) ?? [];
+    if (
+      row.session !== null &&
+      (row.sessionExpiresAt === null ||
+        !approvedAccessWorks({
+          now,
+          issuedAt: row.issuedAt ?? 0,
+          sessionExpiresAt: row.sessionExpiresAt,
+          sessionUpdatedAt: row.sessionUpdatedAt ?? now,
+          scopes,
+        }))
+    )
       return yield* unauthorized("expired");
     if (row.subject === null || row.tokenClient === null) return yield* unauthorized("revoked");
     yield* recordCredential({ kind: "oauth_access_token", id: row.tokenClient, user: row.subject });
-    const scopes = strings(row.scopes) ?? [];
     const resources = strings(row.resources) ?? [];
     const userInfo = `${origin}/api/auth/oauth2/userinfo`;
     const stored = new Map(

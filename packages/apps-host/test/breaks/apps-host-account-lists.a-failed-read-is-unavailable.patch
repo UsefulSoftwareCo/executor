@@ -1,0 +1,13 @@
+diff --git a/packages/apps-host/src/node/accounts.ts b/packages/apps-host/src/node/accounts.ts
+index 81b6a85c86..30affd3fd0 100644
+--- a/packages/apps-host/src/node/accounts.ts
++++ b/packages/apps-host/src/node/accounts.ts
+@@ -749,7 +749,7 @@ export const makeBroker = (options: {
+ 
+   const list = (app: string, name: string, owner: AccountRef["owner"]) =>
+     Effect.map(
+-      Effect.all([options.accountsUrl(app), linkedAccounts(app, name, owner)], { concurrency: 2 }),
++      Effect.all([options.accountsUrl(app), linkedAccounts(app, name, owner).pipe(Effect.orElseSucceed(() => []))], { concurrency: 2 }),
+       ([url, accounts]) => ok({ accounts, url }),
+     );
+ 

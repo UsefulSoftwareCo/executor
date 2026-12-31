@@ -11,10 +11,14 @@ POST /api/organizations/:organization/apps/:app/data/mutate  body application/js
 POST /api/organizations/:organization/apps/:app/data/mutate  body application/json.version?: string (pattern "^dpl_[\\s\\S]+$") | null
 POST /api/organizations/:organization/apps/:app/data/mutate  body application/json: closed object
 POST /api/organizations/:organization/apps/:app/data/mutate  endpoint appData.mutate
-POST /api/organizations/:organization/apps/:app/data/mutate  error 400: RequestInvalid
+POST /api/organizations/:organization/apps/:app/data/mutate  error 400: AccountChoiceUnsupported | RequestInvalid
 POST /api/organizations/:organization/apps/:app/data/mutate  error 401: Unauthorized
 POST /api/organizations/:organization/apps/:app/data/mutate  error 403: Forbidden | OrganizationForbidden
-POST /api/organizations/:organization/apps/:app/data/mutate  error 500: AccountChoiceUnsupported | AccountNotFound | AccountRequired | AccountSelectionInvalid | AppDataFailed | AppDataNotFound | AppNotDeployed | AppNotFound | CredentialsError | OAuthReconnectRequired | OAuthRenewalFailed | StorageError | VersionNotFound
+POST /api/organizations/:organization/apps/:app/data/mutate  error 404: AccountNotFound | AppDataNotFound | AppNotFound | VersionNotFound
+POST /api/organizations/:organization/apps/:app/data/mutate  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired
+POST /api/organizations/:organization/apps/:app/data/mutate  error 422: AccountSelectionInvalid | AppDataFailed
+POST /api/organizations/:organization/apps/:app/data/mutate  error 500: CredentialsError | StorageError
+POST /api/organizations/:organization/apps/:app/data/mutate  error 502: OAuthRenewalFailed
 POST /api/organizations/:organization/apps/:app/data/mutate  error 503: AuthenticationUnavailable
 POST /api/organizations/:organization/apps/:app/data/mutate  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 POST /api/organizations/:organization/apps/:app/data/mutate  path app: string (pattern "^app_[\\s\\S]+$")
@@ -29,10 +33,14 @@ POST /api/organizations/:organization/apps/:app/data/query  body application/jso
 POST /api/organizations/:organization/apps/:app/data/query  body application/json.version?: string (pattern "^dpl_[\\s\\S]+$") | null
 POST /api/organizations/:organization/apps/:app/data/query  body application/json: closed object
 POST /api/organizations/:organization/apps/:app/data/query  endpoint appData.query
-POST /api/organizations/:organization/apps/:app/data/query  error 400: RequestInvalid
+POST /api/organizations/:organization/apps/:app/data/query  error 400: AccountChoiceUnsupported | RequestInvalid
 POST /api/organizations/:organization/apps/:app/data/query  error 401: Unauthorized
 POST /api/organizations/:organization/apps/:app/data/query  error 403: Forbidden | OrganizationForbidden
-POST /api/organizations/:organization/apps/:app/data/query  error 500: AccountChoiceUnsupported | AccountNotFound | AccountRequired | AccountSelectionInvalid | AppDataFailed | AppDataNotFound | AppNotDeployed | AppNotFound | CredentialsError | OAuthReconnectRequired | OAuthRenewalFailed | StorageError | VersionNotFound
+POST /api/organizations/:organization/apps/:app/data/query  error 404: AccountNotFound | AppDataNotFound | AppNotFound | VersionNotFound
+POST /api/organizations/:organization/apps/:app/data/query  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired
+POST /api/organizations/:organization/apps/:app/data/query  error 422: AccountSelectionInvalid | AppDataFailed
+POST /api/organizations/:organization/apps/:app/data/query  error 500: CredentialsError | StorageError
+POST /api/organizations/:organization/apps/:app/data/query  error 502: OAuthRenewalFailed
 POST /api/organizations/:organization/apps/:app/data/query  error 503: AuthenticationUnavailable
 POST /api/organizations/:organization/apps/:app/data/query  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 POST /api/organizations/:organization/apps/:app/data/query  path app: string (pattern "^app_[\\s\\S]+$")
@@ -50,10 +58,14 @@ POST /api/organizations/:organization/apps/:app/data/subscribe  body application
 POST /api/organizations/:organization/apps/:app/data/subscribe  body application/json.version?: string (pattern "^dpl_[\\s\\S]+$") | null
 POST /api/organizations/:organization/apps/:app/data/subscribe  body application/json: closed object
 POST /api/organizations/:organization/apps/:app/data/subscribe  endpoint appData.subscribe
-POST /api/organizations/:organization/apps/:app/data/subscribe  error 400: RequestInvalid
+POST /api/organizations/:organization/apps/:app/data/subscribe  error 400: AccountChoiceUnsupported | RequestInvalid
 POST /api/organizations/:organization/apps/:app/data/subscribe  error 401: Unauthorized
 POST /api/organizations/:organization/apps/:app/data/subscribe  error 403: Forbidden | OrganizationForbidden
-POST /api/organizations/:organization/apps/:app/data/subscribe  error 500: AccountChoiceUnsupported | AccountNotFound | AccountRequired | AccountSelectionInvalid | AppDataFailed | AppDataNotFound | AppNotDeployed | AppNotFound | CredentialsError | OAuthReconnectRequired | OAuthRenewalFailed | StorageError | VersionNotFound
+POST /api/organizations/:organization/apps/:app/data/subscribe  error 404: AccountNotFound | AppDataNotFound | AppNotFound | VersionNotFound
+POST /api/organizations/:organization/apps/:app/data/subscribe  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired
+POST /api/organizations/:organization/apps/:app/data/subscribe  error 422: AccountSelectionInvalid | AppDataFailed
+POST /api/organizations/:organization/apps/:app/data/subscribe  error 500: CredentialsError | StorageError
+POST /api/organizations/:organization/apps/:app/data/subscribe  error 502: OAuthRenewalFailed
 POST /api/organizations/:organization/apps/:app/data/subscribe  error 503: AuthenticationUnavailable
 POST /api/organizations/:organization/apps/:app/data/subscribe  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 POST /api/organizations/:organization/apps/:app/data/subscribe  path app: string (pattern "^app_[\\s\\S]+$")

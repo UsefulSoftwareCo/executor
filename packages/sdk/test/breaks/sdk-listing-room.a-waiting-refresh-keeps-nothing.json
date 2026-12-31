@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a refresh keeps the listing its reader was given, every refresh that waits holds a whole listing in memory that nothing counts."
+}

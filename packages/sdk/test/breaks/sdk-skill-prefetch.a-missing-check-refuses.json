@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If an app without an answer passes, skills are served without the check after their load."
+}

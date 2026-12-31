@@ -1,0 +1,82 @@
+/* Executor's look, from the variables of apps/theme.css: they follow light and dark by themselves. */
+:root {
+  background: var(--executor-background);
+  color: var(--executor-foreground);
+  font-family: var(--executor-font-sans);
+}
+
+main {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 2rem 1rem;
+}
+
+form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+input,
+button {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--executor-border);
+  border-radius: var(--executor-radius-md);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+form input {
+  flex: 1;
+  min-width: 0;
+}
+
+button {
+  background: var(--executor-primary);
+  color: var(--executor-primary-foreground);
+}
+
+ul {
+  padding: 0;
+  list-style: none;
+}
+
+/* A waiting row is as tall as a real one, so nothing jumps when the rows arrive. */
+li {
+  min-height: 1.5rem;
+  padding: 0.625rem 0;
+  border-bottom: 1px solid var(--executor-border);
+  line-height: 1.5rem;
+  overflow-wrap: anywhere;
+}
+
+li label {
+  display: flex;
+  gap: 0.75rem;
+}
+
+/* Only a slow answer shows them: a quick one would make them flash. */
+.waiting {
+  animation: waiting 0s 0.3s both;
+}
+
+.waiting li::before {
+  content: "";
+  display: inline-block;
+  width: 60%;
+  height: 0.75rem;
+  border-radius: var(--executor-radius-sm);
+  background: var(--executor-hover);
+}
+
+@keyframes waiting {
+  from {
+    visibility: hidden;
+  }
+}
+
+[role="alert"] {
+  flex-basis: 100%;
+  color: var(--executor-destructive);
+}
