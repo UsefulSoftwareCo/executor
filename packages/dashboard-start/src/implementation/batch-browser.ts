@@ -127,6 +127,11 @@ export const batchReads = <Id extends string, Groups extends HttpApiGroup.Constr
   HttpApi.reflect(api, {
     onGroup: () => {},
     onEndpoint: ({ group, endpoint }) => {
+      if (
+        (group.identifier === "appManagement" || group.identifier === "apps") &&
+        ["source", "sourceDisplayFile", "legacySourceDisplayFile"].includes(endpoint.identifier)
+      )
+        return;
       if (batchable(endpoint) && routable(endpoint.path))
         endpoints.on("GET", endpoint.path, {
           group: group.identifier,

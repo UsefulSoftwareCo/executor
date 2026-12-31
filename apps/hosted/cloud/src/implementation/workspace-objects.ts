@@ -1,4 +1,4 @@
-import { BlobStoreError, type AppCodeId } from "@executor-js/sdk/core";
+import { SourceError, admitSource, BlobStoreError, type AppCodeId } from "@executor-js/sdk/core";
 import { RuntimeContext } from "alchemy";
 import type * as Cloudflare from "alchemy/Cloudflare";
 import { Effect, Option } from "effect";
@@ -28,8 +28,22 @@ export const workspaceObjects = (bucket: Bucket): WorkspaceObjects => {
           yield* Effect.ignore(Effect.tryPromise(async () => object.readable?.cancel()));
           return Option.none();
         }
-        return Option.some({ etag: object.etag, body: yield* object.bytes() });
-      }).pipe(readR2Object, Effect.provide(RuntimeContext.phantom), observe("get")),
+        if (largest === Number.POSITIVE_INFINITY)
+          yield* admitSource(object.size).pipe(
+            Effect.onError(() =>
+              Effect.ignore(Effect.tryPromise(async () => object.readable?.cancel())),
+            ),
+          );
+        return Option.some({ etag: object.etag, body: yield* object.json<unknown>() });
+      }).pipe(
+        readR2Object,
+        Effect.provide(RuntimeContext.phantom),
+        Effect.catch((error): Effect.Effect<never, BlobStoreError | SourceError> =>
+          error instanceof SourceError
+            ? Effect.fail(error)
+            : Effect.fail(error).pipe(observe("get")),
+        ),
+      ),
     put: (code, body) =>
       bucket.put(key(code), body).pipe(
         Effect.flatMap((object) =>

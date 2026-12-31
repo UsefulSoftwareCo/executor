@@ -1232,19 +1232,19 @@ SkillRevisionChangedEncoded.message: string
 SkillRevisionChangedEncoded: closed object
 SourceConflictEncoded._tag: "SourceError"
 SourceConflictEncoded.message: string
-SourceConflictEncoded.reason: "not-found" | "conflict" | "invalid-source" | "git" | "storage" | "limit" | "protected"
+SourceConflictEncoded.reason: "not-found" | "conflict" | "invalid-source" | "git" | "storage" | "busy" | "limit" | "protected"
 SourceConflictEncoded: closed object
 SourceInvalidEncoded._tag: "SourceError"
 SourceInvalidEncoded.message: string
-SourceInvalidEncoded.reason: "not-found" | "conflict" | "invalid-source" | "git" | "storage" | "limit" | "protected"
+SourceInvalidEncoded.reason: "not-found" | "conflict" | "invalid-source" | "git" | "storage" | "busy" | "limit" | "protected"
 SourceInvalidEncoded: closed object
 SourceLimitEncoded._tag: "SourceError"
 SourceLimitEncoded.message: string
-SourceLimitEncoded.reason: "not-found" | "conflict" | "invalid-source" | "git" | "storage" | "limit" | "protected"
+SourceLimitEncoded.reason: "not-found" | "conflict" | "invalid-source" | "git" | "storage" | "busy" | "limit" | "protected"
 SourceLimitEncoded: closed object
 SourceMissingEncoded._tag: "SourceError"
 SourceMissingEncoded.message: string
-SourceMissingEncoded.reason: "not-found" | "conflict" | "invalid-source" | "git" | "storage" | "limit" | "protected"
+SourceMissingEncoded.reason: "not-found" | "conflict" | "invalid-source" | "git" | "storage" | "busy" | "limit" | "protected"
 SourceMissingEncoded: closed object
 SourcePathConflictEncoded._tag: "SourcePathConflict"
 SourcePathConflictEncoded.file: string
@@ -1257,11 +1257,11 @@ SourcePathNotUnicodeEncoded.path: string
 SourcePathNotUnicodeEncoded: closed object
 SourceProtectedEncoded._tag: "SourceError"
 SourceProtectedEncoded.message: string
-SourceProtectedEncoded.reason: "not-found" | "conflict" | "invalid-source" | "git" | "storage" | "limit" | "protected"
+SourceProtectedEncoded.reason: "not-found" | "conflict" | "invalid-source" | "git" | "storage" | "busy" | "limit" | "protected"
 SourceProtectedEncoded: closed object
 SourceUnavailableEncoded._tag: "SourceError"
 SourceUnavailableEncoded.message: string
-SourceUnavailableEncoded.reason: "not-found" | "conflict" | "invalid-source" | "git" | "storage" | "limit" | "protected"
+SourceUnavailableEncoded.reason: "not-found" | "conflict" | "invalid-source" | "git" | "storage" | "busy" | "limit" | "protected"
 SourceUnavailableEncoded: closed object
 StorageErrorEncoded._tag: "StorageError"
 StorageErrorEncoded.mayHaveWritten?: true | null
@@ -1269,6 +1269,7 @@ StorageErrorEncoded.message: string
 StorageErrorEncoded.recovery.action: string
 StorageErrorEncoded.recovery.instructions: string
 StorageErrorEncoded.recovery: closed object
+StorageErrorEncoded.sourceBusy?: true | null
 StorageErrorEncoded: closed object
 StorageErrorWithReference._tag: "StorageError"
 StorageErrorWithReference.mayHaveWritten?: true | null
@@ -1277,6 +1278,7 @@ StorageErrorWithReference.recovery.action: string
 StorageErrorWithReference.recovery.instructions: string
 StorageErrorWithReference.recovery: closed object
 StorageErrorWithReference.reference?: string (pattern "^call_[0-9a-hjkmnp-tv-z]{14}$")
+StorageErrorWithReference.sourceBusy?: true | null
 StorageErrorWithReference: closed object
 TeamDetailsInvalidEncoded description: The team details are invalid or too large.
 TeamDetailsInvalidEncoded._tag: "TeamDetailsInvalid"

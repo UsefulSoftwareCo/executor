@@ -1,4 +1,6 @@
 import {
+  admitSource,
+  admitSourceFiles,
   isServedAsIsPath,
   SourceCommit,
   SourceError,
@@ -14,8 +16,8 @@ export interface WorkspaceObjects {
     code: AppCodeId,
     largest?: number,
   ) => Effect.Effect<
-    Option.Option<{ readonly etag: string; readonly body: Uint8Array }>,
-    BlobStoreError
+    Option.Option<{ readonly etag: string; readonly body: unknown }>,
+    BlobStoreError | SourceError
   >;
   readonly put: (code: AppCodeId, body: Uint8Array) => Effect.Effect<string, BlobStoreError>;
   readonly replace: (
@@ -43,7 +45,7 @@ const Entry = Schema.Union([
   Schema.Struct({ commit: Schema.Null, invalidation: Schema.String }),
 ]);
 const EntryJson = Schema.fromJsonString(Entry);
-const decode = Schema.decodeUnknownOption(EntryJson);
+const decode = Schema.decodeUnknownOption(Entry);
 const encode = (entry: typeof Entry.Type) =>
   Schema.encodeEffect(EntryJson)(entry).pipe(Effect.map((text) => new TextEncoder().encode(text)));
 const unknownEntry = Effect.sync(
@@ -71,10 +73,10 @@ export const cachedWorkspaces = (
       Effect.map(
         Option.map((object) => ({
           etag: object.etag,
-          entry: decode(new TextDecoder().decode(object.body)),
+          entry: decode(object.body),
         })),
       ),
-      Effect.catchCause(() =>
+      Effect.catchTag("BlobStoreError", () =>
         Effect.annotateCurrentSpan("source.workspace.cache.unavailable", true).pipe(
           Effect.as(Option.none()),
         ),
@@ -141,11 +143,21 @@ export const cachedWorkspaces = (
         catch: () => undefined,
       }).pipe(Effect.catch(() => Effect.succeed<Response | undefined>(undefined)));
       if (matched === undefined) return Option.none<typeof Entry.Type>();
-      const text = yield* Effect.tryPromise({
-        try: () => matched.text(),
+      const size = matched.headers.get("content-length");
+      if (size !== null)
+        yield* admitSource(Number(size)).pipe(
+          Effect.onError(() =>
+            Effect.ignore(Effect.tryPromise(async () => matched.body?.cancel())),
+          ),
+        );
+      const body = yield* Effect.tryPromise({
+        try: () => matched.json(),
         catch: () => undefined,
-      }).pipe(Effect.catch(() => Effect.succeed<string | undefined>(undefined)));
-      return text === undefined ? Option.none<typeof Entry.Type>() : decode(text);
+      }).pipe(Effect.catch(() => Effect.succeed(undefined)));
+      const decoded = decode(body);
+      if (size === null && Option.isSome(decoded) && decoded.value.commit !== null)
+        yield* admitSourceFiles(decoded.value.files);
+      return decoded;
     });
   const saveCommitCache = (code: AppCodeId, commit: string, body: Uint8Array) =>
     Effect.gen(function* () {

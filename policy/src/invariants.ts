@@ -253,6 +253,13 @@ export const invariants = {
       "Only Sentry receives these reports. The test reads the requests that the reporter sends.",
     imports: ["../testing/failures.ts", "../testing/sent-reports.ts"],
   },
+  "cloud-large-sources-share-room": {
+    file: "apps/hosted/cloud/test/saved-copy.test.ts",
+    rule: "A large saved source takes the same room as a large tool list before its body is read, holds it until the answer is delivered and gives it back on completion, cancellation, failure or the download deadline. A small source never waits. A wait ends with a busy response.",
+    whyNoSurface:
+      "Seeing whether the object body was loaded before admission and whether two readers share an isolate requires controlling the store and the request clock.",
+    imports: ["../testing/saved-copy.ts"],
+  },
   "cloud-saved-copy-read-stays-within-its-limit": {
     file: "apps/hosted/cloud/test/saved-copy.test.ts",
     rule: "Reading an app's saved source within a limit asks for its saved copy once and learns the copy's size before any of its content is loaded. A larger copy is let go, and the repository is read with the same limit.",

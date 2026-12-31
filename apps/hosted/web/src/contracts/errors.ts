@@ -58,9 +58,11 @@ const errorMessage = Match.type<HostedError>().pipe(
     AppDataFailed: () => "The app could not complete this data operation.",
     AppNotDeployed: () => "Deploy this app before running its tools or configuring accounts.",
     SourceError: (error) =>
-      error.reason === "conflict"
-        ? "The source changed elsewhere. Reload it before saving again."
-        : "The app source could not be saved or loaded. Check its files and try again.",
+      error.reason === "busy"
+        ? error.message
+        : error.reason === "conflict"
+          ? "The source changed elsewhere. Reload it before saving again."
+          : "The app source could not be saved or loaded. Check its files and try again.",
     SourcePathConflict: ({ file, nested }) =>
       `${file} is a file, so ${nested} cannot be inside it. Rename or remove one, then save again.`,
     SourcePathNotUnicode: ({ path }) =>
@@ -191,7 +193,8 @@ const errorMessage = Match.type<HostedError>().pipe(
       "A webhook operation is in progress, or this subscription key has different settings. Check the subscription before retrying.",
     WebhookFailed: () =>
       "The webhook could not run. Check its definition, settings, and connected accounts.",
-    StorageError: () => "Your data could not load. Try again.",
+    StorageError: (error) =>
+      error.sourceBusy ? error.message : "Your data could not load. Try again.",
     ToolCallLogBusy: () =>
       "Tool calls took too long to read. Try again, or narrow the time range, filters or search.",
     AccountNotFound: () => "This account is no longer available in this organization.",

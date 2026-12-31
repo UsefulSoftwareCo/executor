@@ -58,6 +58,7 @@ import type { Registry } from "../contracts/registry.ts";
 import { resolvePublication } from "./registry.ts";
 
 import { BlobStoreError, type BlobStorage } from "../contracts/blobs.ts";
+import { admitSourceFiles } from "./source-room.ts";
 import { readVersionSource, writeVersionSource } from "./version-source.ts";
 import { readInitialSource, writeInitialSource } from "./initial-source.ts";
 import {
@@ -238,6 +239,9 @@ export const makeApps = (
           stage: "source",
           message: `App build failed: ${message}`,
         });
+      yield* admitSourceFiles(files).pipe(
+        Effect.mapError(() => new StorageError({ sourceBusy: true })),
+      );
       const split = splitSource(files);
       const codeFiles = yield* Schema.decodeUnknownEffect(CodeFiles)(split.code).pipe(
         Effect.mapError(() => invalidSource("the source files are invalid.")),
@@ -955,7 +959,6 @@ export const makeApps = (
         Effect.flatMap((version) =>
           readVersionSource(blobs, version.id).pipe(
             Effect.map((files) => Version.make({ ...version, files })),
-            Effect.mapError(() => new StorageError()),
           ),
         ),
         Effect.withSpan("sdk.apps.source"),

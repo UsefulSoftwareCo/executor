@@ -15,6 +15,7 @@ import {
   AppCodeId,
   SourceError,
   SourceFiles,
+  SourceAdmission,
   Branch,
   GitObjectId,
   SourceCommit,
@@ -433,6 +434,17 @@ export const cloudflareRepositories = (
               return { object, size: known?.size ?? 0, bytes: known?.bytes ?? null };
             });
           });
+        const admit = yield* SourceAdmission;
+        if (admit !== undefined) {
+          const sizes = yield* read(
+            entries.map((entry) => entry.object),
+            "sizes",
+            0,
+          );
+          yield* admit(
+            sizes.reduce((sum, blob) => sum + (blob.size <= sourceLimits.bytes ? blob.size : 0), 0),
+          );
+        }
         const codeBlobs = yield* read(
           code.map((entry) => entry.object),
           "bytes",

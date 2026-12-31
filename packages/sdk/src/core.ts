@@ -9,6 +9,14 @@ export {
   eventRelayUrl,
 } from "./implementation/event-relay-http.ts";
 export { makeDeclarationCache } from "./implementation/declarations.ts";
+export {
+  SourceAdmission,
+  withSourceRoom,
+  withSourceDownload,
+  sourceResponse,
+  admitSource,
+  admitSourceFiles,
+} from "./implementation/source-room.ts";
 export { withListingUse } from "./implementation/listing-room.ts";
 export { toolPageBody } from "./implementation/tool-page-body.ts";
 export { declarationConfig } from "./implementation/declaration-config.ts";
