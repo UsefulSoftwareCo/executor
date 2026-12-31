@@ -1893,9 +1893,16 @@ export const invariants = {
   },
   "apps-host-skills-content-and-revision": {
     file: "packages/apps-host/test/deployment-skills.test.ts",
-    rule: "Listing, bundling and reading serve the packaged skills, less those the app's own catalog replaces, then the catalog's. All three answer with one revision, taken from packaged files and from the digests the app lists for its own, so an unchanged version keeps the revision it was served with before.",
+    rule: "Listing, bundling and reading serve the packaged skills, less those the app's own catalog replaces, then the catalog's. All three answer with one revision, taken from packaged files and from the digests the app lists for its own, so a version keeps its revision while its skills stay the same.",
     whyNoSurface:
       "Journeys show that packaged skills are listed and read. A revision that changed for every app at once would still look valid to each of them; the test compares it with recorded values.",
+    imports: ["../testing/deployment-skills.ts"],
+  },
+  "apps-host-served-skills-keep-one-order": {
+    file: "packages/apps-host/test/deployment-skills.test.ts",
+    rule: "The skills an app serves from its own MCP server follow its packaged ones by name, in whatever order that server lists them. So while a version's skills and their contents stay the same, listing, bundling and reading them always answer with the same order and revision. Which skill of a name is served doesn't change.",
+    whyNoSurface:
+      "An app registers its skills at once, and which comes first differs from start to start. The test turns the app's answer round, which no journey can.",
     imports: ["../testing/deployment-skills.ts"],
   },
   "apps-host-skill-read-reads-its-file-alone": {

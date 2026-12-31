@@ -118,7 +118,13 @@ import {
 import { appListOf, appsHostPlane } from "./executor.ts";
 import { declaredEventTypes } from "./events-sink.ts";
 import { relayedEvents } from "./relayed-events.ts";
-import { servedSkills, skillsRevision, usableSkills, type CatalogSkill } from "./served-skills.ts";
+import {
+  inNameOrder,
+  servedSkills,
+  skillsRevision,
+  usableSkills,
+  type CatalogSkill,
+} from "./served-skills.ts";
 
 const toolOf = (deployment: ActiveDeployment, tool: McpTool): Tool & PerTool & AppOnly => ({
   name: ToolName.make(tool.name),
@@ -996,7 +1002,7 @@ export const appsHostBackend = <E extends Error>(
       );
     }).pipe(
       Effect.timeout(skillCatalogLimits.ms),
-      Effect.map((skills) => ({ skills })),
+      Effect.map((skills) => ({ skills: inNameOrder(skills) })),
       Effect.catch((error) => {
         const reason = reasonOf("The skills", error);
         return Effect.as(

@@ -70,6 +70,10 @@ export const usableSkills = <S extends StoredSkill>(skills: ReadonlyArray<S>) =>
   return { usable, leftOut };
 };
 
+export const inNameOrder = <S extends Pick<StoredSkill, "name">>(
+  skills: ReadonlyArray<S>,
+): ReadonlyArray<S> => skills.toSorted((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+
 export const skillsRevision = (skills: ReadonlyArray<ServedSkill>): string =>
   JSON.stringify(
     skills.map(({ paths: _paths, digests, failure: _failure, ...skill }) =>

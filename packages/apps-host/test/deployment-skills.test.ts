@@ -163,6 +163,49 @@ tests(declarations, {
       ),
     { runs: 1 },
   ),
+  "one-order-whatever-the-app-registers-first": property(
+    {},
+    () =>
+      withSkillsHost((host) =>
+        Effect.gen(function* () {
+          const { app, deploy } = yield* host.install("Manual");
+          let turned = false;
+          const listings: Array<ReadonlyArray<string>> = [];
+          yield* deploy({
+            id: "dpl_manual",
+            packaged: [skill("zebra", "Packaged."), skill("both", "Packaged and replaced.")],
+            served: [skill("both", "Served instead."), skill("live", "Served live.")],
+            onSkillRequest: async ({ method, answer }) => {
+              const response = await answer();
+              if (method !== "skills/list") return response;
+              const { result, ...rest } = (await response.json()) as {
+                readonly result: { readonly skills: ReadonlyArray<{ readonly uri: string }> };
+              };
+              const byAddress = result.skills.toSorted((a, b) => (a.uri < b.uri ? -1 : 1));
+              const skills = turned ? byAddress.toReversed() : byAddress;
+              listings.push(skills.map(({ uri }) => uri));
+              return Response.json({ ...rest, result: { ...result, skills } });
+            },
+          });
+          const revisions: Array<string> = [];
+          for (const now of [false, true]) {
+            turned = now;
+            const listed = yield* host.request().listSkills({ app });
+            const bundled = yield* host.request().bundleSkills({ app });
+            const read = yield* host.request().readSkill(skillFile(app, "live"));
+            for (const { skills } of [listed, bundled]) {
+              expect(skills.map(({ name }) => name)).toEqual(["zebra", "both", "live"]);
+              expect(skills[1]?.description).toBe("Served instead.");
+            }
+            revisions.push(listed.revision, bundled.revision, read.revision);
+          }
+          expect(new Set(revisions).size).toBe(1);
+          expect(listings.at(0)).toEqual(["skill://both/SKILL.md", "skill://live/SKILL.md"]);
+          expect(listings.at(-1)).toEqual(["skill://live/SKILL.md", "skill://both/SKILL.md"]);
+        }),
+      ),
+    { runs: 1 },
+  ),
   "a-removed-app-fails": property(
     {},
     () =>
