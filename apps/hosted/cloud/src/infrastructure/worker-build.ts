@@ -234,14 +234,27 @@ const twinWorkers: ReadonlySet<WorkerName> = new Set([
   "app-pages-apps",
 ]);
 
+// external: Better Auth's SSO and passkey plugins import these when one of their endpoints runs, and SSO also on sign-out and after a social sign-in.
+const frontOnlyLibraries = [
+  "@simplewebauthn/server",
+  "@xmldom/xmldom",
+  "fast-xml-parser",
+  "samlify",
+  "tldts",
+];
+
 const appsPlatformAliases = (worker: WorkerName) => {
   const directory = new URL(".", import.meta.url);
-  return Object.fromEntries(
-    (appsPlatformSwaps[worker] ?? []).map(([original, variant]) => [
+  return Object.fromEntries([
+    ...(appsPlatformSwaps[worker] ?? []).map(([original, variant]) => [
       fileURLToPath(new URL(original, directory)),
       fileURLToPath(new URL(variant, directory)),
     ]),
-  );
+    ...(worker === "api-apps" ? frontOnlyLibraries : []).map((library) => [
+      library,
+      fileURLToPath(new URL("../implementation/front-only-library.ts", directory)),
+    ]),
+  ]);
 };
 
 export const workerBuild = (

@@ -4841,6 +4841,19 @@ export const invariants = {
       "lab starts Cloud with no named-organisation list, so this refusal is not reached through an endpoint.",
     imports: ["../src/infrastructure/organization-route.ts", "@executor-js/sdk/core"],
   },
+  "cloud-sign-in-requests-stay-on-the-front": {
+    file: "apps/hosted/cloud/test/twin-sign-in.test.ts",
+    rule: "With a named-organisation list set, Cloud's Api forwards no sign-out, social sign-in callback, or endpoint of Better Auth's SSO or passkey plugin to its Apps V2 twin, also when the request names an organisation the twin serves. The twin is built without the SAML, public suffix and passkey libraries, so it could not answer them.",
+    whyNoSurface:
+      "lab starts Cloud with no named-organisation list and no twin, so no journey can see which of the two Workers answers.",
+    imports: [
+      "../src/implementation/sso.ts",
+      "../src/infrastructure/accounts-forward.ts",
+      "@better-auth/passkey",
+      "@executor-js/hosted-server/auth",
+      "@executor-js/mcp-auth",
+    ],
+  },
   "app-address-events-refusal-body-read-is-bounded": {
     file: "packages/apps-host/test/events-refusal.test.ts",
     rule: "An app's own address refuses an MCP events request after reading its body up to a fixed limit, and answers a larger one 413 with the JSON-RPC refusal.",
