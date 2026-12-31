@@ -1,0 +1,13 @@
+diff --git a/ci/src/implementation/recipes/runtime.ts b/ci/src/implementation/recipes/runtime.ts
+index 0f46395718..84148a10aa 100644
+--- a/ci/src/implementation/recipes/runtime.ts
++++ b/ci/src/implementation/recipes/runtime.ts
+@@ -336,7 +336,7 @@ export const bundleStandalone = (root: string, output: string, web = "apps/local
+         },
+         external: ["bun", "bun:*"],
+         banner: { js: standaloneBanner },
+-        plugins: [importsKeepTheirNames(root), installed, plugin],
++        plugins: [installed, plugin],
+       }),
+     ).pipe(Effect.orDie);
+     yield* refuseUnsandboxedPageBuilds(root, Object.keys(bundled.metafile.outputs));

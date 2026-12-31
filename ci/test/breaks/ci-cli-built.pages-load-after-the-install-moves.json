@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Every chunk looks for the executable again when it loads, so a page whose code loads after the folder has moved stays empty."
+}

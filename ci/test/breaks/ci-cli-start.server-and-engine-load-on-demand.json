@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The SDK's core entry also exports its engine, so importing a schema from it makes every CLI command parse the engine's storage, migrations and sign-in code first."
+}
