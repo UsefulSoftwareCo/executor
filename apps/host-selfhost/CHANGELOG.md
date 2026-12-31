@@ -1,5 +1,11 @@
 # @executor-js/host-selfhost
 
+## 0.0.56
+
+### Patch Changes
+
+- Security fix for self-hosted servers. Please update.
+
 ## 0.0.55
 
 ### Patch Changes

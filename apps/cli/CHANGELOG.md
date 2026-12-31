@@ -1,5 +1,11 @@
 # executor
 
+## 1.6.14
+
+### Patch Changes
+
+- Security fix for self-hosted servers. Please update.
+
 ## 1.6.13
 
 ### Patch Changes
