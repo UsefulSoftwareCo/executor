@@ -69,16 +69,28 @@ interface AuthRouteContext {
   readonly body?: unknown;
 }
 
-const decodeCodeOwner = Schema.decodeUnknownOption(
-  Schema.fromJsonString(Schema.Struct({ userId: Schema.optional(Schema.NullOr(Schema.String)) })),
+const decodeIssuedCode = Schema.decodeUnknownOption(
+  Schema.fromJsonString(
+    Schema.Struct({
+      userId: Schema.optional(Schema.NullOr(Schema.String)),
+      requireConsent: Schema.optional(Schema.NullOr(Schema.Boolean)),
+    }),
+  ),
 );
 
 /**
  * Whose credentials a `grant` request would issue, or `null` when it names no
  * grant we know (the route then refuses it itself). Covers every credential those
- * routes accept: a refresh token, an authorization code and a device code.
+ * routes accept: a refresh token, an authorization code and a device code. An
+ * authorization code whose approval is still open is `"unapproved"`, and a
+ * credential that is not text is `"malformed"`.
  */
-const grantSubject = async (auth: Auth, path: string, body: unknown): Promise<string | null> => {
+const grantSubject = async (
+  auth: Auth,
+  path: string,
+  body: unknown,
+): Promise<{ readonly userId: string } | "unapproved" | "malformed" | null> => {
+  const subject = (userId: string | null | undefined) => (userId ? { userId } : null);
   const fields: Record<string, unknown> =
     body instanceof FormData
       ? Object.fromEntries(body.entries())
@@ -92,23 +104,38 @@ const grantSubject = async (auth: Auth, path: string, body: unknown): Promise<st
       model: "deviceCode",
       where: [{ field: "deviceCode", value: fields.device_code }],
     });
-    return device?.userId ?? null;
+    return subject(device?.userId);
   }
   // The route picks its branch from `grant_type`, so read them the same way.
   if (fields.grant_type === "refresh_token") {
-    if (typeof fields.refresh_token !== "string") return null;
+    if (fields.refresh_token === undefined) return null;
+    if (typeof fields.refresh_token !== "string") return "malformed";
     const token = await adapter.findOne<{ readonly userId?: string | null }>({
       model: "oauthAccessToken",
       where: [{ field: "refreshToken", value: fields.refresh_token }],
     });
-    return token?.userId ?? null;
+    return subject(token?.userId);
   }
-  if (typeof fields.code !== "string") return null;
+  if (fields.code === undefined) return null;
+  if (typeof fields.code !== "string") return "malformed";
   const issued = await internalAdapter.findVerificationValue(fields.code);
   if (!issued) return null;
-  return Option.match(decodeCodeOwner(issued.value), {
+  return Option.match(decodeIssuedCode(issued.value), {
     onNone: () => null,
-    onSome: (owner) => owner.userId ?? null,
+    onSome: (code) => (code.requireConsent ? "unapproved" : subject(code.userId)),
+  });
+};
+
+/** Whose MCP connection an approval or refusal decides, `null` when it names none. */
+const consentOwner = async (auth: Auth, body: unknown): Promise<string | null> => {
+  const code =
+    typeof body === "object" && body !== null && "consent_code" in body ? body.consent_code : null;
+  if (typeof code !== "string") return null;
+  const issued = await (await auth.$context).internalAdapter.findVerificationValue(code);
+  if (!issued) return null;
+  return Option.match(decodeIssuedCode(issued.value), {
+    onNone: () => null,
+    onSome: (open) => open.userId ?? null,
   });
 };
 
@@ -154,8 +181,18 @@ const guardAuthRoute = async (
 
   if (policy === "open" || policy === "server") return;
   if (policy === "grant") {
-    const userId = await read(Effect.tryPromise(() => grantSubject(auth, path, ctx.body)));
-    if (userId !== null && (await read(resolveInstanceMembership(ref, userId))) === null) {
+    const grant = await read(Effect.tryPromise(() => grantSubject(auth, path, ctx.body)));
+    if (grant === null) return;
+    if (grant === "malformed") {
+      throw new APIError("BAD_REQUEST", { error: "invalid_request" });
+    }
+    if (grant === "unapproved") {
+      throw new APIError("UNAUTHORIZED", {
+        error: "invalid_grant",
+        error_description: "This connection has not been approved",
+      });
+    }
+    if ((await read(resolveInstanceMembership(ref, grant.userId))) === null) {
       throw new APIError("UNAUTHORIZED", {
         error: path === "/device/token" ? "access_denied" : "invalid_grant",
         error_description: NOT_A_MEMBER_MESSAGE,
@@ -182,6 +219,15 @@ const guardAuthRoute = async (
   if (policy === "session") return;
   const role = await read(resolveInstanceMembership(ref, session.user.id));
   if (role === null) throw new APIError("FORBIDDEN", { message: NOT_A_MEMBER_MESSAGE });
+  if (path === "/oauth2/consent") {
+    const owner = await read(Effect.tryPromise(() => consentOwner(auth, ctx.body)));
+    if (owner !== session.user.id) {
+      throw new APIError("UNAUTHORIZED", {
+        error: "invalid_request",
+        error_description: "Invalid code",
+      });
+    }
+  }
   if (policy === "admin" && role !== "admin") {
     throw new APIError("FORBIDDEN", { message: "Only an organization admin can do this" });
   }

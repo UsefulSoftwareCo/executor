@@ -7,7 +7,12 @@ import type { SelfHostDbHandle } from "../db/self-host-db";
 import { BetterAuth, buildBetterAuth, type BetterAuthHandle } from "./better-auth";
 import { betterAuthIdentityLayer } from "./identity";
 import { betterAuthMemberDirectoryLayer } from "./member-directory";
-import { consentRedirectClientId, withClientName, withForcedMcpConsent } from "./force-mcp-consent";
+import {
+  consentRedirectClientId,
+  withClientName,
+  withForcedMcpConsent,
+  withoutMcpFlowCookies,
+} from "./force-mcp-consent";
 import { rewriteInvalidOrigin } from "./invalid-origin-help";
 
 export { BetterAuth, buildBetterAuth, type BetterAuthHandle } from "./better-auth";
@@ -66,7 +71,7 @@ export const resolveAuthProviders = async (
   // resulting consent redirect with the registered client name.
   const config = loadConfig();
   const authHandler = async (request: Request): Promise<Response> => {
-    const response = await betterAuth.handler(withForcedMcpConsent(request));
+    const response = await betterAuth.handler(withForcedMcpConsent(withoutMcpFlowCookies(request)));
     // Turn Better Auth's bare 403 "Invalid origin" into a setup instruction —
     // on a fresh deploy it almost always means the public URL needs configuring.
     const friendlier = await rewriteInvalidOrigin(request, response, config.webBaseUrl);

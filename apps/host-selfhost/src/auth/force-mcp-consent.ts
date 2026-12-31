@@ -4,9 +4,9 @@
 // request carries `prompt=consent` (it otherwise auto-issues an authorization
 // code — see better-auth/plugins/mcp/authorize). MCP clients don't send that,
 // so a connecting client would be granted a token with no human approval. This
-// wraps Better Auth's web handler and adds `consent` to the `prompt` of every
-// `GET /api/auth/mcp/authorize`, so — paired with `oidcConfig.consentPage` —
-// every connect is gated on the `/oauth/consent` approval screen.
+// wraps Better Auth's web handler and sets the `prompt` of every
+// `GET /api/auth/mcp/authorize` to `consent`, so — paired with
+// `oidcConfig.consentPage` — every connect is gated on the approval screen.
 //
 // Pure + Effect-free; the wrapper is a plain Request -> Request transform so it
 // composes with whatever serves the Better Auth handler (prod + vite dev both
@@ -15,25 +15,32 @@
 const AUTHORIZE_PATH = "/api/auth/mcp/authorize";
 const CONSENT_PAGE = "/mcp-consent";
 
-/** Merge `consent` into a possibly-empty space-separated `prompt` value. */
-export const promptWithConsent = (prompt: string | null): string => {
-  const set = new Set((prompt ?? "").split(/\s+/).filter((value) => value.length > 0));
-  set.add("consent");
-  return Array.from(set).join(" ");
-};
-
 /**
- * Return the MCP-authorize request with `prompt=consent` ensured, or the
- * original request unchanged when it isn't an MCP authorize call.
+ * Return the MCP-authorize request with `prompt=consent` as its only prompt, or
+ * the original request unchanged when it isn't an MCP authorize call.
  */
 export const withForcedMcpConsent = (request: Request): Request => {
   if (request.method !== "GET") return request;
   const url = new URL(request.url);
   if (url.pathname !== AUTHORIZE_PATH) return request;
-  const prompt = url.searchParams.get("prompt");
-  if (prompt && prompt.split(/\s+/).includes("consent")) return request;
-  url.searchParams.set("prompt", promptWithConsent(prompt));
+  url.searchParams.set("prompt", "consent");
   return new Request(url, request);
+};
+
+// Better Auth keeps an interrupted authorize request and an open approval in
+// these cookies. Here the login page resumes through the authorize URL
+// (./return-to) and the approval page names its request, so neither is read.
+const FLOW_COOKIES = new Set(["oidc_login_prompt", "oidc_consent_prompt"]);
+
+/** Return the request without Better Auth's MCP flow cookies. */
+export const withoutMcpFlowCookies = (request: Request): Request => {
+  const cookies = (request.headers.get("cookie") ?? "").split(";");
+  const kept = cookies.filter((cookie) => !FLOW_COOKIES.has(cookie.split("=", 1)[0]!.trim()));
+  if (kept.length === cookies.length) return request;
+  const headers = new Headers(request.headers);
+  headers.delete("cookie");
+  if (kept.length > 0) headers.set("cookie", kept.join(";").trim());
+  return new Request(request, { headers });
 };
 
 /**
