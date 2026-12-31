@@ -3902,6 +3902,20 @@ export const invariants = {
       "The wait belongs to the harness, not the product. A product test cannot tell a wait that skipped the runner's own timer from one that waited for it and happened to finish.",
     imports: ["../src/implementation/handles.ts"],
   },
+  "desktop-stop-ends-within-its-limit": {
+    file: "lab/test/desktop-stop.test.ts",
+    rule: "Stopping the desktop app asks its process to quit and ends on that process exiting within the quit limit; a process still running at the limit is killed, and the outcome says it was still running and how the kill ended.",
+    whyNoSurface:
+      "The stop belongs to the journey driver, not the product. A journey cannot tell a stop that waits with a limit from one without, until the app fails to exit and the run hangs.",
+    imports: ["../src/implementation/desktop-stop.ts"],
+  },
+  "desktop-uncaught-errors-are-named": {
+    file: "lab/test/desktop-stop.test.ts",
+    rule: "Every line the desktop app logs for an uncaught error is found in its output, with its origin, what it was closing and the error text, and no other line is.",
+    whyNoSurface:
+      "Reading the app's output belongs to the journey driver. A journey that passes cannot show that an uncaught error it missed was there.",
+    imports: ["../src/implementation/desktop-stop.ts"],
+  },
 
   "gate-plans-what-a-change-reaches": {
     file: "ci/test/gate-plan.test.ts",

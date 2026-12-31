@@ -1022,6 +1022,7 @@ const run = <J extends Journey>(
         normaliser,
       } as unknown as JourneyContext<J>);
       if (desktop !== undefined) {
+        yield* desktop.finish;
         const unread = yield* desktop.unread;
         if (unread.length > 0)
           return yield* Effect.die(

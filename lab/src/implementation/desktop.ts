@@ -39,6 +39,7 @@ import {
   withShownTextFrozen,
 } from "./browser.ts";
 import { redactCodes } from "./cli.ts";
+import { stopProcess, uncaughtErrors } from "./desktop-stop.ts";
 import type { Normaliser } from "./normalise.ts";
 import { openPersonPage } from "./person-browser.ts";
 
@@ -105,22 +106,25 @@ const decodeDialog = Schema.decodeUnknownOption(Schema.fromJsonString(DesktopDia
 const decodeOpen = Schema.decodeUnknownOption(Schema.fromJsonString(SystemOpen));
 
 const readApplicationMenu = (application: ElectronApplication) =>
-  promise("read the application menu", () =>
-    application.evaluate(({ Menu }) => {
-      const walk = (menu: Electron.Menu): Array<unknown> =>
-        menu.items.map((item) => ({
-          label: item.label,
-          role: item.role ?? null,
-          type: item.type,
-          enabled: item.enabled,
-          visible: item.visible,
-          checked: item.checked,
-          accelerator: typeof item.accelerator === "string" ? item.accelerator : null,
-          submenu: item.submenu ? walk(item.submenu) : null,
-        }));
-      const menu = Menu.getApplicationMenu();
-      return menu === null ? [] : walk(menu);
-    }),
+  within(
+    "read the application menu",
+    promise("read the application menu", () =>
+      application.evaluate(({ Menu }) => {
+        const walk = (menu: Electron.Menu): Array<unknown> =>
+          menu.items.map((item) => ({
+            label: item.label,
+            role: item.role ?? null,
+            type: item.type,
+            enabled: item.enabled,
+            visible: item.visible,
+            checked: item.checked,
+            accelerator: typeof item.accelerator === "string" ? item.accelerator : null,
+            submenu: item.submenu ? walk(item.submenu) : null,
+          }));
+        const menu = Menu.getApplicationMenu();
+        return menu === null ? [] : walk(menu);
+      }),
+    ),
   ).pipe(
     Effect.flatMap((entries) =>
       decodeMenu(entries).pipe(
@@ -173,10 +177,18 @@ const sandboxHelper = `${electronDirectory}/chrome-sandbox`;
 type Running = {
   readonly application: ElectronApplication;
   readonly exit: Promise<DesktopExit>;
+  readonly pid: number | undefined;
+  readonly hasExited: () => boolean;
+  readonly output: Array<Buffer>;
+  readonly errors: Array<Buffer>;
+  readonly outputClosed: Promise<void>;
   readonly launch: number;
   readonly pages: Array<Page>;
   traced: boolean;
 };
+
+const quitWithinSeconds = journeyDefaults.actionWithinSeconds;
+const evidenceWithinSeconds = 15;
 
 export const openDesktop = (options: {
   readonly checkout: string;
@@ -279,9 +291,12 @@ export const openDesktop = (options: {
       readonly socket: Socket;
     }>();
     const handedOver = yield* Queue.unbounded<string>();
+    const connected = new Set<Socket>();
     yield* Effect.acquireRelease(
       Effect.callback<ReturnType<typeof createServer>, JourneyStepFailed>((resume) => {
         const opened = createServer((socket) => {
+          connected.add(socket);
+          socket.once("close", () => connected.delete(socket));
           let received = "";
           socket.setEncoding("utf8");
           socket.on("error", () => undefined);
@@ -314,7 +329,11 @@ export const openDesktop = (options: {
         );
         opened.listen(channel, () => resume(Effect.succeed(opened)));
       }),
-      (opened) => Effect.callback<void>((resume) => void opened.close(() => resume(Effect.void))),
+      (opened) =>
+        Effect.callback<void>((resume) => {
+          for (const socket of connected) socket.destroy();
+          opened.close(() => resume(Effect.void));
+        }).pipe(Effect.timeoutOption(`${scaled(evidenceWithinSeconds)} seconds`), Effect.asVoid),
     );
     const client = path.join(shims, "system-open.cjs");
     yield* fs.writeFileString(client, shimClient(channel)).pipe(Effect.orDie);
@@ -495,28 +514,97 @@ export const openDesktop = (options: {
       return shown;
     };
 
+    const problems = yield* Ref.make<ReadonlyArray<string>>([]);
+    const problem = (text: string) =>
+      note(`problem: ${text}`).pipe(Effect.andThen(Ref.update(problems, (all) => [...all, text])));
+    const saving = (what: string, save: () => Promise<unknown>) =>
+      Effect.promise(() => save().catch(() => undefined)).pipe(
+        Effect.timeoutOption(`${scaled(evidenceWithinSeconds)} seconds`),
+        Effect.flatMap((saved) =>
+          Option.isSome(saved)
+            ? Effect.void
+            : note(`gave up saving ${what} after ${scaledText(evidenceWithinSeconds)}`),
+        ),
+      );
+
     const stopTracing = (state: Running) =>
-      Effect.promise(async () => {
-        if (!state.traced) return;
+      Effect.suspend(() => {
+        if (!state.traced) return Effect.void;
         state.traced = false;
-        await state.application
-          .context()
-          .tracing.stop({ path: path.join(root, `launch-${state.launch}-${evidenceFiles.trace}`) })
-          .catch(() => undefined);
+        return saving("the trace", () =>
+          state.application.context().tracing.stop({
+            path: path.join(root, `launch-${state.launch}-${evidenceFiles.trace}`),
+          }),
+        );
       });
 
+    // external: Node runs an inspector command as a V8 interrupt, which can land inside its timer loop between checking a due timer and calling it; a quit there that cancels the timer makes Node throw "timer._onTimeout is not a function". The quit is therefore deferred to an ordinary task.
     const stopRunning = (state: Running) =>
       Effect.gen(function* () {
         const launch = `launch-${state.launch}`;
         yield* stopTracing(state);
-        yield* Effect.promise(() => state.application.close().catch(() => undefined));
+        yield* note(`stop the desktop app (launch ${state.launch})`);
+        const outcome = yield* stopProcess(
+          {
+            exit: state.exit,
+            hasExited: state.hasExited,
+            askToQuit: Effect.promise(() =>
+              state.application
+                .evaluate(({ app }) => {
+                  setImmediate(() => app.quit());
+                })
+                .catch(() => undefined),
+            ),
+            kill: () => {
+              if (state.pid === undefined || state.pid <= 0) return;
+              try {
+                process.kill(-state.pid, "SIGKILL");
+              } catch {
+                try {
+                  process.kill(state.pid, "SIGKILL");
+                } catch {}
+              }
+            },
+          },
+          scaled(quitWithinSeconds) * 1000,
+        );
+        if (outcome.kind === "still running") {
+          const output = Buffer.concat(state.output)
+            .toString("utf8")
+            .trimEnd()
+            .split("\n")
+            .slice(-30)
+            .join("\n");
+          yield* problem(
+            [
+              `the desktop app (launch ${state.launch}, pid ${state.pid ?? "unknown"}) was asked to quit and its process was still running ${scaledText(quitWithinSeconds)} later; the stop waited for that process to exit.`,
+              Option.match(outcome.killed, {
+                onNone: () =>
+                  state.pid === undefined || state.pid <= 0
+                    ? "Its pid is unknown, so it could not be killed."
+                    : "It was killed and had not exited 5 seconds later.",
+                onSome: (exit) => `It was killed (${exit.signal ?? exit.code}).`,
+              }),
+              "The app's last output:",
+              indented(options.normaliser.text(output), "  "),
+            ].join("\n"),
+          );
+        } else yield* note(`the desktop app exited (${outcome.exit.signal ?? outcome.exit.code})`);
+        yield* saving("the app's connection", () => state.application.close());
+        yield* saving("the app's last output", () => state.outputClosed);
+        const uncaught = uncaughtErrors(Buffer.concat(state.errors).toString("utf8"));
+        if (uncaught.length > 0)
+          yield* problem(
+            `the desktop app (launch ${state.launch}) had an uncaught error:\n${indented(
+              options.normaliser.text(uncaught.join("\n")),
+              "  ",
+            )}`,
+          );
         for (const [index, page] of [...new Set(state.pages)].entries()) {
           const video = page.video();
           if (video !== null)
-            yield* Effect.promise(() =>
-              video
-                .saveAs(path.join(root, `${launch}-window-${index + 1}.webm`))
-                .catch(() => undefined),
+            yield* saving(`window ${index + 1}'s video`, () =>
+              video.saveAs(path.join(root, `${launch}-window-${index + 1}.webm`)),
             );
         }
         yield* fs
@@ -576,14 +664,34 @@ export const openDesktop = (options: {
           }),
         );
         const child = application.process();
-        child.stdout?.on("data", writeLog);
-        child.stderr?.on("data", writeLog);
+        const output: Array<Buffer> = [];
+        const errors: Array<Buffer> = [];
+        const kept = (into: Array<Buffer>) => (chunk: Buffer | string) => {
+          const bytes = Buffer.from(chunk);
+          into.push(bytes);
+          if (into !== output) output.push(bytes);
+          writeLog(chunk);
+        };
+        child.stdout?.on("data", kept(output));
+        child.stderr?.on("data", kept(errors));
+        const outputClosed = new Promise<void>((resolve) => child.once("close", () => resolve()));
         const exit = new Promise<DesktopExit>((resolve) => {
           if (child.exitCode !== null || child.signalCode !== null)
             resolve({ code: child.exitCode, signal: child.signalCode });
           else child.once("exit", (code, signal) => resolve({ code, signal }));
         });
-        const state: Running = { application, exit, launch, pages: [], traced: false };
+        const state: Running = {
+          application,
+          exit,
+          pid: child.pid,
+          hasExited: () => child.exitCode !== null || child.signalCode !== null,
+          output,
+          errors,
+          outputClosed,
+          launch,
+          pages: [],
+          traced: false,
+        };
         application.on("window", (page) => state.pages.push(page));
         state.pages.push(...application.windows());
         yield* Ref.set(running, Option.some(state));
@@ -700,27 +808,32 @@ export const openDesktop = (options: {
         const { application } = yield* current;
         const entries = yield* readApplicationMenu(application);
         yield* record(desktopEvidence.menus, `$ ${step}\n${menuText(entries)}`);
-        const outcome = yield* promise(step, () =>
-          application.evaluate(({ Menu }, labels) => {
-            const menu = Menu.getApplicationMenu();
-            if (menu === null) return "the app has no application menu";
-            let items = menu.items;
-            let chosen: Electron.MenuItem | undefined;
-            for (const [index, label] of labels.entries()) {
-              chosen = items.find((item) => item.label === label);
-              if (chosen === undefined) return `there is no item ${label}`;
-              if (!chosen.visible) return `${label} is hidden`;
-              if (!chosen.enabled) return `${label} is disabled`;
-              if (index < labels.length - 1) {
-                if (!chosen.submenu) return `${label} has no submenu`;
-                items = chosen.submenu.items;
+        const outcome = yield* within(
+          step,
+          promise(step, () =>
+            application.evaluate(({ Menu }, labels) => {
+              const menu = Menu.getApplicationMenu();
+              if (menu === null) return "the app has no application menu";
+              let items = menu.items;
+              let chosen: Electron.MenuItem | undefined;
+              for (const [index, label] of labels.entries()) {
+                chosen = items.find((item) => item.label === label);
+                if (chosen === undefined) return `there is no item ${label}`;
+                if (!chosen.visible) return `${label} is hidden`;
+                if (!chosen.enabled) return `${label} is disabled`;
+                if (index < labels.length - 1) {
+                  if (!chosen.submenu) return `${label} has no submenu`;
+                  items = chosen.submenu.items;
+                }
               }
-            }
-            if (chosen === undefined) return "no item was named";
-            if (chosen.submenu) return `${chosen.label} opens a submenu`;
-            chosen.click();
-            return "chosen";
-          }, menuPath),
+              if (chosen === undefined) return "no item was named";
+              if (chosen.submenu) return `${chosen.label} opens a submenu`;
+              // external: deferred out of the inspector's interrupt, as in stopRunning.
+              const clicked = chosen;
+              setImmediate(() => clicked.click());
+              return "chosen";
+            }, menuPath),
+          ),
         );
         if (outcome !== "chosen")
           return yield* failed(step, `${outcome}. The application menu is:\n${menuText(entries)}`);
@@ -788,11 +901,21 @@ export const openDesktop = (options: {
               cwd: options.checkout,
               env: environment({}, Effect.runSync(Ref.get(lastPort))),
               stdio: ["ignore", "pipe", "pipe"],
+              detached: true,
             });
             child.stdout.on("data", writeLog);
             child.stderr.on("data", writeLog);
             child.once("error", (error) => resume(Effect.fail(failed(step, error.message))));
             child.once("exit", (code, signal) => resume(Effect.succeed({ code, signal })));
+            return Effect.sync(() => {
+              if (child.exitCode !== null || child.signalCode !== null) return;
+              try {
+                if (child.pid !== undefined && child.pid > 0) process.kill(-child.pid, "SIGKILL");
+                else child.kill("SIGKILL");
+              } catch {
+                child.kill("SIGKILL");
+              }
+            });
           }),
         );
       });
@@ -922,6 +1045,13 @@ export const openDesktop = (options: {
         return { id, behavior, tree } satisfies Checkpoint;
       });
 
+    const finish = Effect.gen(function* () {
+      const state = yield* Ref.get(running);
+      if (Option.isSome(state)) yield* stopRunning(state.value);
+      const found = yield* Ref.getAndSet(problems, []);
+      if (found.length > 0) return yield* failed("quit the desktop app", found.join("\n"));
+    });
+
     const unread = Effect.gen(function* () {
       const shown = yield* Queue.clear(dialogs);
       const handed = yield* Queue.clear(handedOver);
@@ -949,5 +1079,6 @@ export const openDesktop = (options: {
       exited,
       checkpoint,
       unread,
+      finish,
     } satisfies DesktopDriver;
   });
