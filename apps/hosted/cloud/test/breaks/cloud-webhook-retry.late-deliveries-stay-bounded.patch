@@ -1,0 +1,11 @@
+--- a/apps/hosted/cloud/src/implementation/webhook-retry.ts
++++ b/apps/hosted/cloud/src/implementation/webhook-retry.ts
+@@ -138,7 +138,7 @@ export const lateDeliveries =
+         const body = yield* request.arrayBuffer;
+         const now = yield* Clock.currentTimeMillis;
+         const place = { until: now + limits.lateDeliveryEndsMs, chars: body.byteLength };
+-        if (!room.enter(now, place, { places: limits.maxLate, chars: limits.maxLateChars }))
++        if (!room.enter(now, place, { places: Infinity, chars: Infinity }))
+           return yield* refuse;
+         const wait = yield* Random.nextIntBetween(
+           limits.shortestLateWaitMs,

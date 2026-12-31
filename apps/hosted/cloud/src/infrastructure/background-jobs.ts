@@ -93,7 +93,7 @@ const recordUnreported = (cause: Cause.Cause<unknown>) =>
     Effect.ignore,
   );
 
-const NativeFetcher = Schema.declare(
+export const NativeFetcher = Schema.declare(
   (value): value is Pick<Fetcher, "fetch"> =>
     typeof value === "object" &&
     value !== null &&

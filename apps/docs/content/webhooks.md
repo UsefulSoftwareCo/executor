@@ -173,6 +173,7 @@ To test delivery on Local:
 - Webhook handlers cannot prompt for [interactive input](/docs/build/input-and-approvals#interactive-input-in-automations).
 - The callback HTTP request waits for `handle` to return a `Response`. Return quickly and start a [workflow](/docs/workflows) with `ctx.workflows.start` for longer work.
 - **No automatic deduplication or replay:** Executor forwards each delivery directly to `handle`. Implement idempotency checks (for example by provider event ID in SQLite) inside your handler.
+- **Busy apps on Cloud:** an app that has too many deliveries waiting can turn new ones away before its handler starts. GitHub never sends a failed delivery again by itself, so Cloud tries a GitHub delivery again after a few seconds. If the app is still busy, Cloud answers HTTP 504 and tries one last time within about 15 seconds. GitHub keeps showing that delivery as failed or timed out even when the last try works. Check the app before you redeliver it, because the app would handle it a second time.
 - **Reconciliation across versions and removal:** each subscription has a source account, and Executor reconciles account-linked subscriptions when the app version changes. A compatible managed manual subscription can keep the same callback URL and signing secret across versions. Before deleting an app or unlinking an account, finish any manual provider removal and resolve any failed cleanup.
 
 ## Related

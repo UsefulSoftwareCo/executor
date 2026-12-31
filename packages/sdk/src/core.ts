@@ -57,7 +57,7 @@ export { makeExecutorStorage, type ExecutorDatabase } from "./implementation/sto
 export { aesGcmCredentials } from "./implementation/credentials.ts";
 export { identifyProvider } from "./implementation/provider.ts";
 export { remoteRegistry } from "./implementation/remote-registry.ts";
-export { webhookCallback } from "./implementation/webhook-http.ts";
+export { UnreceivedDeliveryAnswer, webhookCallback } from "./implementation/webhook-http.ts";
 
 export * from "./contracts/workflows.ts";
 export * from "./contracts/cache-prefetch.ts";
