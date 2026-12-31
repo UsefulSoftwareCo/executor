@@ -125,10 +125,13 @@ they are gone.
 
 ## From a terminal, with the released `executor` CLI
 
-The released CLI finds a local Executor running on the machine by itself.
-On a hosted one, app commands sign in on their own: run
-`executor apps login --host <origin>` first. `executor login` signs in the
-tools (`executor call`, `executor search`), not `executor apps`. Then:
+Commands go to `--host`, else `EXECUTOR_HOST`, else the host signed in to last,
+else the local Executor: check which it is before you create or deploy an app.
+On a hosted one, run `executor login --host <origin>` first and ask the person
+to choose **All apps** under **Access**: creating, changing and deploying apps
+needs it. App and tool commands use the same sign-in. If `EXECUTOR_HOST`,
+`EXECUTOR_API_KEY` or `EXECUTOR_ACCESS_TOKEN` is set in this shell, unset it
+first: they can take precedence over the sign-in. Then:
 
 ```sh
 executor apps create --name "My app" --files ./my-app
