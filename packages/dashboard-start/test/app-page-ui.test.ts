@@ -205,6 +205,16 @@ tests(declarations, {
         expect(container.querySelector("button")?.textContent).toBe("Delete app");
         yield* render(settings(AsyncResult.failure(Cause.die("unreadable"))));
         expect(container.querySelector("button")?.textContent).toBe("Delete app");
+        const updates = (read: AsyncResult.AsyncResult<string>) =>
+          createElement(AppSettings, {
+            app: today,
+            afterUpdates: [Atom.make(read)],
+            copyAction: createElement("button", null, "Make a copy"),
+          });
+        yield* render(updates(AsyncResult.initial()));
+        expect(container.querySelector("button")).toBeNull();
+        yield* render(updates(AsyncResult.success("on")));
+        expect(container.querySelector("button")?.textContent).toBe("Make a copy");
       }),
     { runs: 1 },
   ),

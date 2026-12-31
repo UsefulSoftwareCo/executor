@@ -17,7 +17,7 @@ export default {
       invariant: "app-page-placeholders-match-what-follows",
     },
     "nothing-below-an-unread-part": {
-      title: "Delete app appears once every setting above it has been read",
+      title: "Make a copy and Delete app appear once every setting above them has been read",
       invariant: "app-page-draws-nothing-below-an-unread-part",
     },
     "names-wait-for-members": {

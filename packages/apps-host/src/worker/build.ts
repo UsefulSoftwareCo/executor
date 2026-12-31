@@ -72,11 +72,39 @@ const runtimeModule = (specifier: string) =>
   specifier.startsWith(".") ||
   nodeBuiltins.has(specifier.split("/")[0] ?? "");
 
-const importsOf = (code: string) =>
-  [
-    ...code.matchAll(/^\s*(?:import|export)\s(?:[^"'`;]*?\sfrom\s)?["']([^"']+)["']/gmu),
-    ...code.matchAll(/\bimport\(\s*["']([^"']+)["']\s*\)/gu),
-  ].flatMap((match) => (match[1] === undefined ? [] : [match[1]]));
+const lineOpensStatement = /^[^\S\n\r\u2028\u2029]*(?:import|export)\s/mu;
+const endsWithKeyword = /(?:^|[\n\r\u2028\u2029])[^\S\n\r\u2028\u2029]*(?:import|export)\s$/u;
+
+const statementImports = (code: string) => {
+  const specifiers: Array<string> = [];
+  const delimiter = /["'`;]/gu;
+  const quote = /["']/gu;
+  let start = 0;
+  for (let at = delimiter.exec(code); at !== null; at = delimiter.exec(code)) {
+    const before = code.slice(start, at.index);
+    start = at.index;
+    if (at[0] === ";" || at[0] === "`") continue;
+    const opened = /^\sfrom\s$/u.test(before.slice(-6))
+      ? lineOpensStatement.test(before.slice(0, -6))
+      : endsWithKeyword.test(before);
+    if (!opened) continue;
+    quote.lastIndex = at.index + 1;
+    const close = quote.exec(code)?.index;
+    if (close === undefined) break;
+    if (close === at.index + 1) continue;
+    specifiers.push(code.slice(at.index + 1, close));
+    delimiter.lastIndex = close + 1;
+    start = close;
+  }
+  return specifiers;
+};
+
+const importsOf = (code: string) => [
+  ...statementImports(code),
+  ...[...code.matchAll(/\bimport\(\s*["']([^"']+)["']\s*\)/gu)].flatMap((match) =>
+    match[1] === undefined ? [] : [match[1]],
+  ),
+];
 
 export interface ShippedVendorSet {
   readonly apps: string;

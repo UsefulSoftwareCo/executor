@@ -276,7 +276,7 @@ export const invariants = {
   },
   "app-page-draws-nothing-below-an-unread-part": {
     file: "packages/dashboard-start/test/app-page-ui.test.ts",
-    rule: "Delete app waits for the reads of the settings above it, so it never moves after it appears.",
+    rule: "Make a copy and Delete app wait for the reads of the settings above them, so they never move after they appear.",
     whyNoSurface:
       "Web journeys check a settled page. They cannot hold one read back or see what the page showed before it answered.",
     imports: ["./apps-dom.ts", "@executor-js/sdk", "react", "react-dom/client"],
@@ -6444,6 +6444,13 @@ export const invariants = {
     whyNoSurface:
       "The refusals behind it need an app host that is down or a store that fails, which no request can ask for. The test hands the answers in.",
     imports: ["../src/contracts/page-notice.ts", "../src/node/notice-response.ts"],
+  },
+  "apps-host-names-unshared-page-files": {
+    file: "packages/apps-host/test/page-references.test.ts",
+    rule: "When an anonymous visitor may open a page, a deploy names the stylesheet that page uses and the files that stylesheet refers to if the visitor could not load them. Quotes, spaces and letter case around a reference make no difference, and addresses elsewhere are left out.",
+    whyNoSurface:
+      "Deploying an app with a page needs the packages Executor ships for pages, which tests do not have. The test reads the page and stylesheet as a deploy does.",
+    imports: ["../src/node/page-serve.ts"],
   },
   "apps-host-completes-page-documents": {
     file: "packages/apps-host/test/page-document.test.ts",

@@ -299,6 +299,7 @@ type HostedAppSettingsProps = Omit<
 function HostedCatalogAppSettings({ manageReason, ...settings }: HostedAppSettingsProps) {
   const { organization } = useOrganizationRoute();
   const key = { organization, app: settings.app.id };
+  usePreload(...(settings.after ?? []));
   const { result, data, refresh } = useQuery(automaticUpdatesAtom(key));
   const save = useSettled(useAtomSet(setAutomaticUpdatesAtom(key), { mode: "promiseExit" }));
   const [wanted, setWanted] = useState<boolean>();
@@ -342,9 +343,7 @@ function HostedAppSettings({
   automaticUpdates,
   ...props
 }: HostedAppSettingsProps & { readonly automaticUpdates: boolean }) {
-  const origin = props.app.copiedFrom?.name;
-  if (automaticUpdates && origin?.startsWith("@executor.sh/") && origin !== executorPackage)
-    return <HostedCatalogAppSettings key={props.app.id} {...props} />;
+  if (automaticUpdates) return <HostedCatalogAppSettings key={props.app.id} {...props} />;
   const { manageReason: _manageReason, ...settings } = props;
   return <AppSettings {...settings} />;
 }
@@ -508,7 +507,12 @@ export function AppDetailPage({
       </Button>
     </div>
   );
+  const origin = app?.copiedFrom?.name;
+  const updatable =
+    automaticUpdates && origin?.startsWith("@executor.sh/") === true && origin !== executorPackage;
+  const updatesReads = updatable ? [automaticUpdatesAtom({ organization, app: appId })] : [];
   const settingsReads = [
+    ...updatesReads,
     groupsAtom(organization),
     ...(nextFormat ? [hostedAppSettingsAtom(appId)] : []),
   ];
@@ -591,8 +595,9 @@ export function AppDetailPage({
                 return (
                   <HostedAppSettings
                     app={current}
-                    automaticUpdates={automaticUpdates}
+                    automaticUpdates={updatable}
                     manageReason={canManage ? undefined : manageReason}
+                    afterUpdates={updatesReads}
                     after={settingsReads}
                     copyAction={
                       nextFormat ? (
@@ -643,11 +648,13 @@ export function AppDetailPage({
                       )
                     }
                   >
-                    <section className="rounded-lg border p-5">
-                      <AppAccessSettings app={current.id} />
-                    </section>
+                    <AfterReads reads={updatesReads}>
+                      <section className="rounded-lg border p-5">
+                        <AppAccessSettings app={current.id} />
+                      </section>
+                    </AfterReads>
                     {nextFormat && (
-                      <AfterReads reads={[groupsAtom(organization)]}>
+                      <AfterReads reads={[...updatesReads, groupsAtom(organization)]}>
                         <HostedNewFormatSettings
                           app={current.id}
                           canManage={canManage}

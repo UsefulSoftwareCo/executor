@@ -832,7 +832,7 @@ web cloud /org/$organizationSlug/api-keys  profile.tokens
 web cloud /org/$organizationSlug/approvals  approvals.scheduled-run-approvals
 web cloud /org/$organizationSlug/approvals/$runId  approvals.scheduled-run-approvals
 web cloud /org/$organizationSlug/apps  apps.browse-apps
-web cloud /org/$organizationSlug/apps/$appId  accounts.app-accounts, accounts.connect-account, accounts.connect-oauth, apps.app-access, apps.app-page, apps.app-ui, apps.copy-app, apps.delete-app, apps.deploy, apps.rename-app, apps.source, automation.schedules, automation.webhooks, automation.workflows, desktop.app-permissions, desktop.installed-apps, publishing.publish, skills.edit-skills, skills.read-skills, tools.browse-tools, tools.run-tool
+web cloud /org/$organizationSlug/apps/$appId  accounts.app-accounts, accounts.connect-account, accounts.connect-oauth, apps.app-access, apps.app-page, apps.app-ui, apps.automatic-updates, apps.copy-app, apps.delete-app, apps.deploy, apps.rename-app, apps.source, automation.schedules, automation.webhooks, automation.workflows, desktop.app-permissions, desktop.installed-apps, publishing.publish, skills.edit-skills, skills.read-skills, tools.browse-tools, tools.run-tool
 web cloud /org/$organizationSlug/apps/$appId/setup  accounts.connect-account
 web cloud /org/$organizationSlug/apps/add  apps.add-from-catalog, apps.add-from-mcp-server, apps.create-app
 web cloud /org/$organizationSlug/billing  billing.plans
