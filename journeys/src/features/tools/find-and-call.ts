@@ -41,6 +41,15 @@ export const feature: Feature = {
       surfaces: ["mcp"],
     },
     {
+      id: "local-command-variables",
+      outcome: "works",
+      observed:
+        "A command a new-format app starts on Local gets a short list of environment variables, what the app sets itself, and the names the person allows in EXECUTOR_COMMAND_VARIABLES. When such a call or tool list fails and the command or its error output names another variable of the server, the error names it and says how to allow it.",
+      proof:
+        "The command reports the names it received. A failed call's error names the variable without its value, and the command receives it once the server allows it. EXECUTOR_ variables are never passed on.",
+      surfaces: ["mcp"],
+    },
+    {
       id: "search-by-words",
       outcome: "works",
       observed:

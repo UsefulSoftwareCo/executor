@@ -6,7 +6,15 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-export const stdioApp = (server: string, allowProcesses: boolean) =>
+export const stdioApp = (
+  server: string,
+  allowProcesses: boolean,
+  options: {
+    readonly app?: string;
+    readonly edit?: (source: string) => string;
+    readonly variables?: ReadonlyArray<string>;
+  } = {},
+) =>
   Effect.gen(function* () {
     const directory = yield* Effect.acquireRelease(
       Effect.sync(() => mkdtempSync(join(tmpdir(), "stdio-app-"))),
@@ -26,12 +34,16 @@ export const stdioApp = (server: string, allowProcesses: boolean) =>
     );
     writeFileSync(
       join(directory, "index.ts"),
-      example.replace('"/path/to/server.mjs"', JSON.stringify(script)),
+      (options.edit?.(example) ?? example).replace('"/path/to/server.mjs"', JSON.stringify(script)),
     );
     const bundle = join(directory, "app.js");
     yield* Effect.promise(() => buildApp(directory, bundle));
-    const host = yield* startAppsHost({ directory, allowProcesses });
-    const app = "app_stdio";
+    const host = yield* startAppsHost({
+      directory,
+      allowProcesses,
+      commandVariables: options.variables,
+    });
+    const app = options.app ?? "app_stdio";
     const build = "bld_stdio";
     const url = "https://stdio.test.invalid";
     yield* host.storeBuild(build, {
@@ -76,6 +88,8 @@ export const stdioApp = (server: string, allowProcesses: boolean) =>
         return yield* Effect.promise(() => response.json());
       });
     return {
+      host,
+      build,
       request,
       makeWritable: Effect.sync(() => writeFileSync(join(directory, "writable"), "")),
     };
@@ -105,7 +119,7 @@ export const processProbe = Effect.gen(function* () {
   const { hostProcess } = yield* Effect.promise(
     () => import("../../../packages/apps-host/src/worker/local-process.ts"),
   );
-  const handler = yield* localProcesses;
+  const { handle: handler } = yield* localProcesses([]);
   const server = yield* Effect.acquireRelease(
     Effect.promise(async () => {
       const server = createServer(handler);
@@ -131,8 +145,10 @@ export const processProbe = Effect.gen(function* () {
   };
   return yield* Effect.promise(async () => {
     const uploads: Array<Promise<unknown>> = [];
-    const host = hostProcess(binding as unknown as Parameters<typeof hostProcess>[0], (task) =>
-      uploads.push(task),
+    const host = hostProcess(
+      binding as unknown as Parameters<typeof hostProcess>[0],
+      (task) => uploads.push(task),
+      "app_probe",
     );
     const input = new TransformStream<Uint8Array, Uint8Array>();
     const started = await host.spawn({
@@ -154,3 +170,29 @@ export const processProbe = Effect.gen(function* () {
     return { output, code };
   });
 });
+
+export const commandApp = (options: {
+  readonly server: string;
+  readonly parts?: Readonly<Record<string, ReadonlyArray<string>>>;
+  readonly environment?: string;
+  readonly variables?: ReadonlyArray<string>;
+}) =>
+  Effect.flatMap(
+    Effect.promise(() => import("../../../packages/apps-host/testing/command-variables.ts")),
+    (testing) => testing.commandApp(options),
+  );
+
+export const withVariables = (variables: Readonly<Record<string, string>>) =>
+  Effect.acquireRelease(
+    Effect.sync(() => {
+      const before = Object.keys(variables).map((name) => [name, process.env[name]] as const);
+      Object.assign(process.env, variables);
+      return before;
+    }),
+    (before) =>
+      Effect.sync(() => {
+        for (const [name, value] of before)
+          if (value === undefined) delete process.env[name];
+          else process.env[name] = value;
+      }),
+  );

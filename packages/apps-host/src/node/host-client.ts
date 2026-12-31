@@ -120,6 +120,11 @@ export interface AppsHost {
   ) => typeof globalThis.fetch;
   readonly changes: (app: string, signal: AbortSignal) => Response;
   readonly deployed: (app: string, build: string) => Effect.Effect<void, AppsHostUnavailable>;
+  readonly commandHint?: (
+    app: string,
+    since: number,
+    said: string,
+  ) => Effect.Effect<string | undefined>;
 }
 
 export interface CallSource {

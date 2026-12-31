@@ -21,7 +21,8 @@
     "./redirect-target": "./src/redirect-target.ts",
     "./paging": "./src/paging.ts",
     "./request-body": "./src/request-body.ts",
-    "./within": "./src/within.ts"
+    "./within": "./src/within.ts",
+    "./command-environment": "./src/command-environment.ts"
   },
   "dependencies": {
     "@effect/platform-node": "4.2.1",

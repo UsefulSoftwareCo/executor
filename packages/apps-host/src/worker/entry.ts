@@ -332,7 +332,8 @@ export class Capabilities extends WorkerEntrypoint<Environment> {
   }
   get process() {
     return (
-      this.env.PROCESSES && hostProcess(this.env.PROCESSES, (task) => this.ctx.waitUntil(task))
+      this.env.PROCESSES &&
+      hostProcess(this.env.PROCESSES, (task) => this.ctx.waitUntil(task), this.#app())
     );
   }
   get accounts(): HostAccounts {

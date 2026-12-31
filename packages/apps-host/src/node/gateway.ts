@@ -77,6 +77,7 @@ import {
   type MemberList,
   MemberListTooLarge,
   ListingFailed,
+  withCommandHint,
 } from "./control-plane.ts";
 import { skillCatalogLimits } from "../contracts/limits.ts";
 import { storedToolOf, type ListedTool } from "./member-list.ts";
@@ -449,6 +450,18 @@ export const toolErrorOf = (result: McpCallResult, readOnly: boolean, invocation
     ...(!readOnly && declared === undefined && failure.source === "app"
       ? { mayHaveWritten: true as const }
       : {}),
+  };
+};
+
+const hintedError = (error: ReturnType<typeof toolErrorOf>, hint: string | undefined) => {
+  if (hint === undefined) return error;
+  const hinted = (text: string) => withCommandHint(text.slice(0, 4_000 - hint.length - 2), hint);
+  return {
+    ...error,
+    reason: hinted(error.reason),
+    ...(error.response === undefined
+      ? {}
+      : { response: { ...error.response, message: hinted(error.response.message) } }),
   };
 };
 
@@ -1480,6 +1493,7 @@ export const appsHostBackend = <E extends Error>(
             : canAsk;
       let result: McpCallResult | undefined;
       let sentVia = via;
+      const since = Date.now();
       let callKey = crypto.randomUUID();
       let sentAgainNotStarted = false;
       for (let round = 0; round <= MAX_QUESTION_ROUNDS; round++) {
@@ -1593,12 +1607,14 @@ export const appsHostBackend = <E extends Error>(
       }
       if (result === undefined) return yield* failed("The tool kept asking questions.");
       if (result.isError === true) {
+        const error = toolErrorOf(result, tool.readOnly, callKey);
+        const hint = yield* plane.commandHint(input.app, since, error.reason);
         return yield* newFormatFailure(
           new ToolCallFailed({
             app: input.app,
             version,
             tool: input.tool,
-            ...toolErrorOf(result, tool.readOnly, callKey),
+            ...hintedError(error, hint),
           }),
         );
       }

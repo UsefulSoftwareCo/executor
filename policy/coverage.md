@@ -17,14 +17,14 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | `apps`          | 68        | 6    | 49           | 6         | 7       |
 | `publishing`    | 41        | 3    | 10           | 11        | 17      |
 | `accounts`      | 45        | 0    | 30           | 1         | 14      |
-| `tools`         | 37        | 4    | 24           | 8         | 1       |
+| `tools`         | 38        | 4    | 24           | 9         | 1       |
 | `skills`        | 12        | 2    | 9            | 0         | 1       |
 | `automation`    | 28        | 0    | 22           | 3         | 3       |
 | `approvals`     | 14        | 0    | 11           | 1         | 2       |
 | `connections`   | 22        | 0    | 17           | 0         | 5       |
 | `activity`      | 9         | 0    | 7            | 0         | 2       |
 | `desktop`       | 37        | 0    | 0            | 0         | 37      |
-| all             | 445       | 16   | 251          | 47        | 131     |
+| all             | 446       | 16   | 251          | 48        | 131     |
 
 ## Entrypoints
 
@@ -495,6 +495,7 @@ The only tests that reach code without a public surface. Each states a rule over
 - `app-cache-retention-cap-includes-headroom` in `packages/app-cache/test/unchanged-rewrites.test.ts`: No write stores an expiry more than seven days ahead, with the extra hour counted inside the seven days. No surface shows it: A caller would have to wait a week to see an entry outlast the cap. The test reads the stored expiry.
 - `app-cache-unchanged-writes-fence-loaders` in `packages/app-cache/test/unchanged-rewrites.test.ts`: Writing the same value over an entry whose lease is live or lapsed replaces the entry and clears the lease, so the loader that held it cannot publish over the write. No surface shows it: A caller cannot time a write between another loader's claim and its publication. The test sends the commands in that order.
 - `app-cache-parts-outlive-their-manifest` in `packages/app-cache/test/unchanged-rewrites.test.ts`: When a manifest's loader writes its parts for longer than the manifest lives, every refresh leaves all of them stored until at least the manifest's expiry, whatever the time between refreshes and even if one was lost. No surface shows it: A catalog that lost a part shows only as a failed listing about a day later. The test moves the stored times between refreshes and compares the expiries.
+- `command-environment-holds-only-listed-variables` in `packages/utils/test/command-environment.test.ts`: A command started for an app gets the short list for its system, the names the person allows and what the app sets, whose values win. A variable of the server whose name starts with EXECUTOR_ is never passed, also when it is allowed by name. Names are compared without case on Windows only. No surface shows it: One test run has one operating system, and the list and the way names are compared differ between Linux, macOS and Windows.
 - `url-secrets-removed-from-text` in `packages/utils/test/url-policy.test.ts`: Cleaned text keeps no URL password, user token, query or fragment, whatever the scheme, the characters around the URL or an @ in its path. No surface shows it: The cleaning applies to error text from installing an app's dependencies, and a test can only make the errors the product happens to produce, never one holding each shape of URL secret.
 - `scoreboard-unjudged-and-unstored-runs-counted-apart` in `ci/test/scoreboard-rules.test.ts`: A gate report that says its run had no verdict is never a sample of the verdict's duration and never a first-attempt result, so it is neither a failed verdict nor a late one; the scoreboard counts it on its own, by its cause. A report whose verdict stands but whose proof was not stored is counted by why: the store refused or failed, or the forge could not return the run's evidence, whose status reads that GitHub could not return the run's evidence (artifact download failed) within 140 characters. A Cloud worker that died is counted by worker and side. The page shows each count with the runs behind it, from the report exactly as the gate writes it. No surface shows it: The scoreboard is a page built from pipeline records, not a product surface; these figures are pure functions of the records it is given.
 - `scoreboard-evidence-that-did-not-arrive-is-named` in `ci/test/scoreboard-rules.test.ts`: The proof job downloads the journey machines' evidence one artifact at a time, each with its own retries, so one artifact that GitHub cannot return does not discard the others; a second pass fetches only the artifacts the first did not finish; when some still did not arrive, the proof is built and stored from the rest, the run's warning names every machine whose evidence is missing, the gate's report records them, and the scoreboard counts that run on its own, apart from runs whose proof was not stored at all. No surface shows it: The scoreboard is a page built from pipeline records, not a product surface; these figures are pure functions of the records it is given.
@@ -1406,6 +1407,7 @@ The green result stands on 6 known defects. A test answers each one's smallest c
 - `tools.executor-app/send-feedback` (works; mcp): neither
 - `tools.executor-app/feedback-disabled` (refuses; mcp): journey `executor-app.feedback-off (mcp)`
 - `tools.find-and-call/local-stdio` (works; mcp): test `apps-host-stdio.local-only`
+- `tools.find-and-call/local-command-variables` (works; mcp): test `apps-host-command-variables.short-list-and-named-in-errors`
 - `tools.find-and-call/search-by-words` (works; cli, mcp): journey `find-and-call.search-cli (cli)`, `find-and-call.search-mcp (mcp)`; test `local-mcp-discovery.odd-schemas-affect-no-other-app`, `local-mcp-discovery.shows-router-descriptions`, `local-tool-search.ranks-by-tool-and-app-words`
 - `tools.find-and-call/search-pages` (works; cli, mcp): journey `find-and-call.search-cli (cli)`, `find-and-call.search-mcp (mcp)`
 - `tools.find-and-call/describe` (works; cli, mcp): journey `find-and-call.describe-cli (cli)`, `find-and-call.describe-mcp (mcp)`; test `local-mcp-discovery.describes-json-text-inputs`, `local-mcp-discovery.shows-router-descriptions`

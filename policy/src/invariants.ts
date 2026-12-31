@@ -3672,6 +3672,13 @@ export const invariants = {
       "../../apps-host/testing/prepare-records.ts",
     ],
   },
+  "command-environment-holds-only-listed-variables": {
+    file: "packages/utils/test/command-environment.test.ts",
+    rule: "A command started for an app gets the short list for its system, the names the person allows and what the app sets, whose values win. A variable of the server whose name starts with EXECUTOR_ is never passed, also when it is allowed by name. Names are compared without case on Windows only.",
+    whyNoSurface:
+      "One test run has one operating system, and the list and the way names are compared differ between Linux, macOS and Windows.",
+    imports: ["../src/command-environment.ts"],
+  },
   "url-secrets-removed-from-text": {
     file: "packages/utils/test/url-policy.test.ts",
     rule: "Cleaned text keeps no URL password, user token, query or fragment, whatever the scheme, the characters around the URL or an @ in its path.",

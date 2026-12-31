@@ -508,6 +508,7 @@ export interface ControlPlane {
     ToolCallAnswer,
     McpClientError.McpClientError | StorageError | PlatformStopped | AppHostFailed | AnswerLost
   >;
+  readonly commandHint: NonNullable<AppsHost["commandHint"]>;
   readonly approvals: {
     readonly record: (
       row: Parameters<typeof recordApproval>[0],
@@ -566,6 +567,9 @@ export interface ToolCallAnswer {
   readonly inputRequests?: unknown;
   readonly requestState?: unknown;
 }
+
+export const withCommandHint = (text: string, hint: string | undefined) =>
+  hint === undefined ? text : `${text}${/[.!?]\s*$/u.test(text) ? "" : "."} ${hint}`;
 
 const CALLER_REQUIRED = -32001;
 
@@ -629,7 +633,17 @@ export const makeControlPlane = (options: {
     const { sql } = options;
     const memberRefreshMs = options.memberRefreshEveryMs ?? MEMBER_REFRESH_EVERY_MS;
     const memberLimits = options.memberListLimits ?? defaultMemberListLimits;
-    const host = options.host.pipe(Effect.mapError(() => new StorageError()));
+    let runningHint: AppsHost["commandHint"];
+    const host = options.host.pipe(
+      Effect.tap((running) =>
+        Effect.sync(() => {
+          runningHint = running.commandHint;
+        }),
+      ),
+      Effect.mapError(() => new StorageError()),
+    );
+    const commandHint: ControlPlane["commandHint"] = (app, since, said) =>
+      Effect.suspend(() => runningHint?.(app, since, said) ?? Effect.succeed(undefined));
     const migratedByDeadDeploy = (running: AppsHost, app: string, build: string) =>
       running.records(app, { op: "health" }).pipe(
         Effect.flatMap((answer) => {
@@ -983,6 +997,8 @@ export const makeControlPlane = (options: {
           ),
           (instructions) => ({ ...listed, instructions }),
         );
+      const since = Date.now();
+      const hint = (said: string) => commandHint(app, since, said);
       return listing("internal").pipe(
         Effect.catchIf(
           (error) =>
@@ -992,6 +1008,19 @@ export const makeControlPlane = (options: {
           () => listing("resent:internal"),
         ),
         Effect.flatMap(instructionsKeptByListing),
+        Effect.flatMap((listed) => {
+          const failed = listed.unavailable?.filter((part) => part.kind === "failed") ?? [];
+          if (failed.length === 0) return Effect.succeed(listed);
+          return Effect.map(hint(failed.map((part) => part.message).join("\n")), (added) => ({
+            ...listed,
+            unavailable:
+              listed.unavailable?.map((part) =>
+                part.kind === "failed"
+                  ? { ...part, message: withCommandHint(part.message, added) }
+                  : part,
+              ) ?? null,
+          }));
+        }),
         Effect.map((listed) => ({ ...listed, perMember: false })),
         Effect.catchIf(
           (error) => caller === undefined && callerRequired(error),
@@ -1008,11 +1037,17 @@ export const makeControlPlane = (options: {
               perMember: true,
             }),
         ),
-        Effect.mapError(
-          (error) =>
-            new ListingFailed({
-              message: `The app's MCP server did not list its tools: ${String(error)}`,
-            }),
+        Effect.catch((error) =>
+          Effect.flatMap(
+            hint(String(error)),
+            (added) =>
+              new ListingFailed({
+                message: withCommandHint(
+                  `The app's MCP server did not list its tools: ${String(error)}`,
+                  added,
+                ),
+              }),
+          ),
         ),
       );
     };
@@ -2193,6 +2228,7 @@ export const makeControlPlane = (options: {
     const prune = sweep(true);
     const plane: ControlPlane = {
       host,
+      commandHint,
       reconcile,
       freshen,
       freshenLater,

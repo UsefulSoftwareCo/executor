@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a name that is not on the short list and that nobody allowed were added to it, the command would get it."
+}

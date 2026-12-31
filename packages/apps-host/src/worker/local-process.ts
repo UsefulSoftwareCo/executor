@@ -4,11 +4,12 @@ import type { HostProcess } from "../../../apps-next/src/contract.ts";
 export const hostProcess = (
   binding: Fetcher,
   wait: (task: Promise<unknown>) => void,
+  app: string,
 ): HostProcess => ({
   async spawn({ stdin, command, args, cwd, env, extendEnv }) {
     const started = await binding.fetch("http://process.internal/spawn", {
       method: "POST",
-      body: JSON.stringify({ command, args, cwd, env, extendEnv }),
+      body: JSON.stringify({ app, command, args, cwd, env, extendEnv }),
     });
     if (!started.ok) {
       const code = await started.text();

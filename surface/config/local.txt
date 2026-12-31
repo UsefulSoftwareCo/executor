@@ -11,6 +11,7 @@ EXECUTOR_APP_WORKER_IDLE_SECONDS  read through Effect Config
 EXECUTOR_BROWSER_ORIGIN  read through Effect Config
 EXECUTOR_BUILD_VERSION  read through Effect Config
 EXECUTOR_CATALOG_URL  read through Effect Config
+EXECUTOR_COMMAND_VARIABLES  read through Effect Config
 EXECUTOR_DATA_DIR  read through Effect Config
 EXECUTOR_DATA_STEPS  read through Effect Config
 EXECUTOR_DISABLE_ANALYTICS  read through Effect Config
