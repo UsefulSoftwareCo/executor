@@ -3,6 +3,7 @@ import { Effect } from "effect";
 import { journey } from "../src/implementation/harness.ts";
 import {
   approval,
+  fails,
   form,
   invalidJson,
   list,
@@ -167,6 +168,28 @@ for (const declaration of [approval.selfHost, approval.cloud])
       );
       const approved = yield* web.checkpoint("approved");
       expect(approved).toContain('"saved\\": \\"Water the plants\\"');
+    }),
+  );
+
+for (const declaration of [fails.selfHost, fails.cloud])
+  journey(declaration, ({ web, hosted }) =>
+    Effect.gen(function* () {
+      yield* openAppTab(web, hosted, yield* notebookTools(hosted), "Tools");
+      yield* web.act("choose refuse", (page) =>
+        page.getByRole("button", { name: "refuse", exact: true }).click(),
+      );
+      yield* web.act("run the tool", (page) =>
+        page.getByRole("button", { name: "Run tool" }).click(),
+      );
+      yield* web.act("see the tool's answer", (page) =>
+        page
+          .getByRole("alert")
+          .or(page.getByRole("region", { name: "Tool result" }))
+          .waitFor(),
+      );
+      const tree = yield* web.checkpoint("failed");
+      expect(tree).toContain("The notebook is closed today.");
+      expect(tree).not.toContain("made changes");
     }),
   );
 

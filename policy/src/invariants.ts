@@ -6447,6 +6447,13 @@ export const invariants = {
       "Self-host answers every request on the thread that deletes, so the wait only shows in a log of many calls older than 30 days, which no surface stores.",
     imports: ["../testing/tool-call-log-prune.ts", "@executor-js/sdk/tool-call-log"],
   },
+  "failed-run-keeps-change-warning": {
+    file: "packages/ui/test/tool-run-failure.test.ts",
+    rule: "When a tool run from a dashboard fails, the advice beside its error warns that it may have made changes, unless the tool only reads or the call never reached the app.",
+    whyNoSurface:
+      "Some of these failures need the connection to an app to break in the middle of a call, which no surface can cause.",
+    imports: ["@executor-js/sdk", "../src/contracts/tool-run-failure.ts"],
+  },
   "tool-call-pruning-needs-no-statistics": {
     file: "apps/hosted/server/test/tool-call-log-prune.test.ts",
     rule: "While refreshing the planner statistics of the tool call log fails, calls older than 30 days are still deleted and overdue approvals still expire every five minutes, and the failure is logged.",

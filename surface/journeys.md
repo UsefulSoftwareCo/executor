@@ -57,6 +57,8 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.app-page/unknown-app` (refuses): journey `app-page.unknown`
 - `apps.app-ui/app-not-available` (refuses): journey `open-app.missing-local`
 - `apps.app-ui/ended-sign-in` (refuses): journey `open-app.ended-local`
+- `apps.app-ui/ended-while-open` (works): blocked: needs a new-format app with a page in the lab: its build reads the packages Executor ships with a release, which a checkout under test does not hold. packages/apps-next/test-apps/page-in-browser/page-reload.test.ts opens such a page in a browser and ends the sign-in.
+- `apps.app-ui/keeps-typed-text` (works): blocked: needs a new-format app with a page in the lab: its build reads the packages Executor ships with a release, which a checkout under test does not hold. packages/apps-next/test-apps/page-in-browser/page-reload.test.ts opens such a page in a browser and deploys while text is typed.
 - `apps.app-ui/not-deployed` (refuses): blocked: map and product disagree: in a browser on Local, an app whose active version has no ui/ page shows no Open app and says nothing; the app page passes This app's active version has no page. only as the reason on the desktop app's disabled Open app button (DesktopAppActions in packages/ui/src/implementation/dashboard/desktop-app.tsx), which a browser without the desktop app never draws
 - `apps.app-ui/open-page` (works): journey `open-app.open-local`
 - `apps.app-ui/page-follows-deploys` (works): blocked: needs a signal for when an open app page has taken a deploy: the page learns of a new version only from a push on /_executor/version and then reloads itself, and no settle mark covers that push, so a journey can only wait for the new version's own text, and a change that stops the push leaves it waiting until the driver's hang detection instead of showing a different page
@@ -220,6 +222,8 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.app-ui/app-not-available` (refuses): journey `open-app.missing-cloud`
 - `apps.app-ui/domain-being-prepared` (fails): blocked: needs control of Cloud's app domain while it is still being prepared; the lab's Cloud has no stand-in for the step that prepares an app's domain
 - `apps.app-ui/ended-sign-in` (refuses): journey `open-app.ended-cloud`
+- `apps.app-ui/ended-while-open` (works): blocked: needs a new-format app with a page in the lab: its build reads the packages Executor ships with a release, which a checkout under test does not hold. packages/apps-next/test-apps/page-in-browser/page-reload.test.ts opens such a page in a browser and ends the sign-in.
+- `apps.app-ui/keeps-typed-text` (works): blocked: needs a new-format app with a page in the lab: its build reads the packages Executor ships with a release, which a checkout under test does not hold. packages/apps-next/test-apps/page-in-browser/page-reload.test.ts opens such a page in a browser and deploys while text is typed.
 - `apps.app-ui/not-deployed` (refuses): blocked: map and product disagree: in a browser on Cloud and self-host, an app with no active version, or whose active version has no ui/ page, shows no Open app and says nothing; OpenAppAction (apps/hosted/web/src/implementation/pages/app-sign-in.tsx) passes Deploy this app before opening its page. and This app's active version has no page. only as the reason on the desktop app's disabled Open app button (DesktopAppActions in packages/ui/src/implementation/dashboard/desktop-app.tsx), which a browser without the desktop app never draws
 - `apps.app-ui/open-page` (works): journey `open-app.open-cloud`
 - `apps.app-ui/page-follows-deploys` (works): blocked: needs a signal for when an open app page has taken a deploy: the page learns of a new version only from a push on /_executor/version and then reloads itself, and no settle mark covers that push, so a journey can only wait for the new version's own text, and a change that stops the push leaves it waiting until the driver's hang detection instead of showing a different page
@@ -386,7 +390,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `tools.run-tool/invalid-json-refused` (refuses): journey `hosted-tools.bad-json-cloud`
 - `tools.run-tool/json-input` (works): journey `hosted-tools.form-cloud`
 - `tools.run-tool/run-with-form` (works): journey `hosted-tools.form-cloud`
-- `tools.run-tool/tool-fails` (fails): blocked: map and product disagree: on Cloud and self-host a tool that throws shows only The tool failed. It may have already made changes. Check before trying again. (the hosted text for ToolCallFailed, apps/hosted/web/src/contracts/errors.ts), not the service's error, which Local shows for the same app
+- `tools.run-tool/tool-fails` (fails): journey `hosted-tools.fails-cloud`
 
 ## `self-host-web`: Self-hosted web
 
@@ -456,6 +460,8 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.app-page/unknown-app` (refuses): blocked: map and product disagree: a member denied access to a private app sees Organization access denied in the hosted-app-access journey, while the map expects an app they cannot use to appear missing
 - `apps.app-ui/app-not-available` (refuses): journey `open-app.missing-self-host`
 - `apps.app-ui/ended-sign-in` (refuses): journey `open-app.ended-self-host`
+- `apps.app-ui/ended-while-open` (works): blocked: needs a new-format app with a page in the lab: its build reads the packages Executor ships with a release, which a checkout under test does not hold. packages/apps-next/test-apps/page-in-browser/page-reload.test.ts opens such a page in a browser and ends the sign-in.
+- `apps.app-ui/keeps-typed-text` (works): blocked: needs a new-format app with a page in the lab: its build reads the packages Executor ships with a release, which a checkout under test does not hold. packages/apps-next/test-apps/page-in-browser/page-reload.test.ts opens such a page in a browser and deploys while text is typed.
 - `apps.app-ui/no-app-domain` (refuses): blocked: needs a self-host server on an origin that is not localhost and has no EXECUTOR_APP_UI_BASE_URL; the journeys serve self-host on localhost, where it always derives an app domain
 - `apps.app-ui/not-deployed` (refuses): blocked: map and product disagree: in a browser on Cloud and self-host, an app with no active version, or whose active version has no ui/ page, shows no Open app and says nothing; OpenAppAction (apps/hosted/web/src/implementation/pages/app-sign-in.tsx) passes Deploy this app before opening its page. and This app's active version has no page. only as the reason on the desktop app's disabled Open app button (DesktopAppActions in packages/ui/src/implementation/dashboard/desktop-app.tsx), which a browser without the desktop app never draws
 - `apps.app-ui/open-page` (works): journey `open-app.open-self-host`
@@ -597,7 +603,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `tools.run-tool/invalid-json-refused` (refuses): journey `hosted-tools.bad-json-self-host`
 - `tools.run-tool/json-input` (works): journey `hosted-tools.form-self-host`
 - `tools.run-tool/run-with-form` (works): journey `hosted-tools.form-self-host`
-- `tools.run-tool/tool-fails` (fails): blocked: map and product disagree: on Cloud and self-host a tool that throws shows only The tool failed. It may have already made changes. Check before trying again. (the hosted text for ToolCallFailed, apps/hosted/web/src/contracts/errors.ts), not the service's error, which Local shows for the same app
+- `tools.run-tool/tool-fails` (fails): journey `hosted-tools.fails-self-host`
 
 ## `local-api`: Local HTTP API, called with the server's API key
 

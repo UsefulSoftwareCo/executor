@@ -1,0 +1,12 @@
+diff --git a/packages/ui/src/contracts/tool-run-failure.ts b/packages/ui/src/contracts/tool-run-failure.ts
+index c4deca4a42..2a5729adae 100644
+--- a/packages/ui/src/contracts/tool-run-failure.ts
++++ b/packages/ui/src/contracts/tool-run-failure.ts
+@@ -6,6 +6,4 @@ const neverRan = (failure: ToolCallFailed) =>
+   failure.notSent === true || failure.stopped?.tag === "NotStarted";
+ 
+ export const toolRunAdvice = (failure: ToolCallFailed, readOnly: boolean): string =>
+-  readOnly || failure.mayHaveWritten === true || neverRan(failure)
+-    ? failure.recovery.action
+-    : unknownChange;
++  failure.recovery.action;

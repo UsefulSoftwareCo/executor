@@ -87,6 +87,8 @@ export const behaviorIds = [
   "apps.app-ui/app-not-available",
   "apps.app-ui/domain-being-prepared",
   "apps.app-ui/ended-sign-in",
+  "apps.app-ui/ended-while-open",
+  "apps.app-ui/keeps-typed-text",
   "apps.app-ui/native-open",
   "apps.app-ui/native-refused",
   "apps.app-ui/native-sign-out",

@@ -755,6 +755,12 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `page-follows-deploys` works: An open app page reloads when the app's active version changes.
 - behavior `page-follows-deploys` proof: After a deploy, the open page shows the new version without being reopened.
 - behavior `page-follows-deploys` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `keeps-typed-text` works: When a new version arrives while you are typing on a new-format app's page, the page keeps your text and reloads once you have sent or cleared it.
+- behavior `keeps-typed-text` proof: The text is still in its field after the deploy, and the page reloads after it is sent.
+- behavior `keeps-typed-text` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `ended-while-open` works: When your sign-in to a new-format app ends while its page is open, the page goes through sign-in again and comes back.
+- behavior `ended-while-open` proof: The page starts again on the next refresh or click, and typed text keeps it waiting.
+- behavior `ended-while-open` only on: `local-web`, `cloud-web`, `self-host-web`
 - behavior `not-deployed` refuses: Opening the page of an app with no active version, or whose version has no page, says so.
 - behavior `not-deployed` proof: No page from another version or app is shown.
 - behavior `not-deployed` only on: `local-web`, `cloud-web`, `self-host-web`

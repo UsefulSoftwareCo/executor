@@ -1,7 +1,5 @@
 import type { BehaviorId, Blocked } from "../contracts/journey.ts";
 
-const hostedToolError =
-  "map and product disagree: on Cloud and self-host a tool that throws shows only The tool failed. It may have already made changes. Check before trying again. (the hosted text for ToolCallFailed, apps/hosted/web/src/contracts/errors.ts), not the service's error, which Local shows for the same app";
 const failedBuild =
   "product defect: when Deploy latest fails to build on Cloud or self-host, the Source tab says only Unable to complete this request. The app could not be built. Check its source or try a different catalog entry., naming no stage, file or line (the build fails on index.ts:3); the previous version does stay live";
 const catalog =
@@ -93,7 +91,6 @@ export const hostedAppsBlocked: ReadonlyArray<Blocked> = [
     "apps.browse-apps/empty",
   ]),
   ...both(appsPageProvisioning, ["apps.rename-app/rename", "apps.delete-app/delete"]),
-  ...both(hostedToolError, ["tools.run-tool/tool-fails"]),
   ...both(callReference, ["activity.tool-calls/find-by-reference"]),
   ...both(manyCalls, ["activity.tool-calls/keep-looking"]),
   ...both(failedBuild, ["apps.deploy/failed-build-keeps-version"]),
@@ -110,6 +107,14 @@ export const hostedAppsBlocked: ReadonlyArray<Blocked> = [
   ...both(copyPrompt, ["skills.read-skills/copy-prompt"]),
   ...both(notDeployed, ["apps.app-ui/not-deployed"]),
   ...both(followsDeploys, ["apps.app-ui/page-follows-deploys"]),
+  ...both(
+    "needs a new-format app with a page in the lab: its build reads the packages Executor ships with a release, which a checkout under test does not hold. packages/apps-next/test-apps/page-in-browser/page-reload.test.ts opens such a page in a browser and ends the sign-in.",
+    ["apps.app-ui/ended-while-open"],
+  ),
+  ...both(
+    "needs a new-format app with a page in the lab: its build reads the packages Executor ships with a release, which a checkout under test does not hold. packages/apps-next/test-apps/page-in-browser/page-reload.test.ts opens such a page in a browser and deploys while text is typed.",
+    ["apps.app-ui/keeps-typed-text"],
+  ),
   ...both(
     "The app page journey needs a browser that can block an unrelated script and fail the app bundle independently. The app-failure test exercises both events.",
     ["apps.app-ui/script-load-failure"],
