@@ -2063,6 +2063,13 @@ export const invariants = {
       "Neither the vacuum nor the wait shows in the product. The test puts the vacuum's process and lock where the database lists them.",
     imports: ["../testing/organization-history.ts"],
   },
+  "organization-removal-restarts-only-what-began-restartable": {
+    file: "apps/hosted/cloud/test/organization-removal-restarts.test.ts",
+    rule: "The daily job restarts an organization's removal only when its run failed, it began over an hour ago and it began as a restartable one. A removal that began before that existed keeps its instance and is never restarted, and one that was stopped on purpose, is still running or has no run is left alone.",
+    whyNoSurface:
+      "The job runs once a day in the background and changes nothing that can be read. The test runs it on real storage with stand-in runs.",
+    imports: ["../testing/organization-removal-restarts.ts"],
+  },
   "hosted-background-links-carry-the-stored-provider": {
     file: "apps/hosted/server/test/background-account-links.test.ts",
     rule: "The app links and user links a hosted product gives background work name the provider each account was connected to, including one the app no longer requires, so a schedule or webhook runs on the accounts of the provider it requires now.",
@@ -8035,6 +8042,13 @@ export const invariants = {
     whyNoSurface:
       "Hosts write the index in the background and search keeps answering from the lists they name. A list that is wrongly kept or removed shows only as storage, or as a slower search that lists the app again.",
     imports: ["../testing/search-index-writes.ts"],
+  },
+  "tool-search-splits-names-into-words": {
+    file: "packages/sdk/test/search-words.test.ts",
+    rule: "Tool search reads a name joined from words, abbreviations and digits as those words, in order, whether it is written in camel case, snake case or prose. A long run of capitals stays one word.",
+    whyNoSurface:
+      "Search shows which tools match, not the words each name was read as, so a word joined to its neighbour looks like a tool that does not match.",
+    imports: ["../src/implementation/tool-search.ts"],
   },
   "tool-search-reads-only-its-own-listings": {
     file: "packages/sdk/test/ranked-search.test.ts",

@@ -297,7 +297,7 @@ for (const [status, kind] of [
           content: [
             {
               type: "text",
-              text: `The remote MCP server under "notes" did not run notes.echo (${kind})`,
+              text: `Calling notes.echo on the remote MCP server under "notes" failed (${kind})`,
             },
           ],
         });

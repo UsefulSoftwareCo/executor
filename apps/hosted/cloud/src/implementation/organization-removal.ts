@@ -55,8 +55,8 @@ export const organizationRemovalHandlers = HttpApiBuilder.group(
         .handle("preview", () => previewOrganizationRemoval)
         .handle("remove", () =>
           Effect.gen(function* () {
-            const { started, instance } = yield* beginOrganizationRemoval;
-            yield* dispatchAcceptedRemoval(start, recover, started.organization, instance);
+            const { started, removal } = yield* beginOrganizationRemoval;
+            yield* dispatchAcceptedRemoval(start, recover, removal);
             return started;
           }).pipe(
             audited("organization.delete", {

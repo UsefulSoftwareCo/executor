@@ -16,6 +16,7 @@ import { previewLifetime } from "./test-stage-expiry.ts";
 
 export const BackgroundJob = Schema.Literals([
   "organization-removal",
+  "organization-removal-restart",
   "provisioning",
   "data-steps",
   "repository-recovery",

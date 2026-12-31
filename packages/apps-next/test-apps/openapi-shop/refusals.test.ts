@@ -60,7 +60,7 @@ it.effect(
             const called = yield* shop.callTool("shop.GetCustomers", {}, { as: "ada" });
             expect(called).toMatchObject({
               isError: true,
-              text: `The API under "shop" did not run shop.GetCustomers (${kind})`,
+              text: `Calling shop.GetCustomers on the API under "shop" failed (${kind})`,
               structured: { kind, status: Number(status) },
             });
             expect(JSON.stringify([called, yield* shop.logs])).not.toContain(

@@ -25,6 +25,7 @@ import {
   OrganizationRemoval,
   OrganizationRemovalStart,
   dispatchOrganizationRemovals,
+  restartFailedOrganizationRemovals,
   startOrganizationRemoval,
 } from "./infrastructure/organization-removal-workflow.ts";
 import {
@@ -257,6 +258,11 @@ export const apiRuntime = Effect.suspend(() =>
       Effect.scoped,
       Effect.as(jobCompleted),
     );
+    const organizationRemovalRestarts = restartFailedOrganizationRemovals(removal).pipe(
+      Effect.provide(executor),
+      Effect.scoped,
+      Effect.as(jobCompleted),
+    );
     const startJobs = dispatchWith(installTeam).pipe(lifetime.background);
     const cleanup = yield* EventCleanup;
     const dispatchAfterWrites = <E, R>(
@@ -373,6 +379,7 @@ export const apiRuntime = Effect.suspend(() =>
     yield* jobs.scheduleCrons;
     const backgroundJobs = {
       "organization-removal": organizationRemovals,
+      "organization-removal-restart": organizationRemovalRestarts,
       provisioning: dispatch,
       "data-steps": dataSteps,
       "repository-recovery": repositoryRecovery,

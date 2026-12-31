@@ -59,14 +59,17 @@ The desktop app shares the background Executor with the CLI, but checks for and 
 
 A Local Executor last run on `2.0.0-beta.17` or earlier can't update straight to the current version: its linked accounts, profiles and saved sign-in clients would be lost. The current version then doesn't start, changes nothing in your data, and names the version to run first. Run `2.0.0-beta.85` on the same data once:
 
-1. **Back up.** Quit the desktop app, run `executor service stop` if you use the command line, and copy your `~/.executor/v2/cli` folder somewhere safe. Don't reset your data: nothing is wrong with it.
+1. **Back up.** Quit the desktop app. Press `Ctrl+C` where Executor runs in a terminal, or run `executor service stop` if it runs in the background. Then copy your data somewhere safe. Don't reset it: nothing is wrong with it.
+   - **Always:** the folder `~/.executor/v2/cli`, if it exists.
+   - **If you used an old desktop app:** also its own folder, `Executor v2/data`, if it exists. It is in `~/Library/Application Support` on macOS, in `%APPDATA%` on Windows and in `~/.config` on Linux.
+   - **If you set `EXECUTOR_DATA_DIR` or `EXECUTOR_DESKTOP_DATA_DIR`:** that folder.
 2. **Start `2.0.0-beta.85` once.** Leave out `EXECUTOR_DATA_STEPS` if you normally set it.
-   - **With Node.js:** run `npx executor@2.0.0-beta.85 serve`. This doesn't change your installed Executor.
+   - **With Node.js:** run `npx executor@2.0.0-beta.85 serve`. This doesn't change your installed Executor, and it doesn't open an old desktop app's own folder: for that data, use the desktop app.
    - **With the desktop app:** download [Executor 2.0.0-beta.85](https://github.com/UsefulSoftwareCo/executor/releases/tag/executor%402.0.0-beta.85) for your computer, install it over the current one and open it.
    - **With an install script:** run `executor upgrade 2.0.0-beta.85 --yes`, then `executor serve`.
    - **With Homebrew:** use one of the other ways. It only installs the current version.
 3. **Wait until it is done.** That is when the terminal prints `Executor: http://127.0.0.1:…`, or when the desktop app shows your apps instead of **Starting Executor**. In a terminal, stop it with `Ctrl+C`.
-4. **Update again right away.** `2.0.0-beta.85` is an old version without later fixes. With `npx`, start your installed Executor again. In the desktop app, choose **Updates → Check for updates…**, or install the current version over it. With an install script, run `executor upgrade`.
+4. **Install the current version right away.** `2.0.0-beta.85` is an old version without later fixes. If you used `npx`, update your installed Executor the way you installed it, unless you already did, and then start it. If you have none installed, start `npx executor@beta`. In the desktop app, choose **Updates → Check for updates…** and then **Restart**, or install the current version over it. With an install script, run `executor upgrade`.
 
 Your apps, accounts and API key keep working, and accounts that sign in with OAuth don't need to be connected again. An app you used with more than one profile becomes one app for each profile, such as **Notes** and **Notes (Work)**.
 

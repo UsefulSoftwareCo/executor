@@ -329,7 +329,7 @@ export const tools = <R = never>(
       const declared = error as unknown as { status: number; code: string; message: string };
       const kind = kindOfStatus(declared.status, undefined);
       return failed(
-        `The API under ${label} did not run ${name} (${kind}): ${declared.code}: ${declared.message}`,
+        `Calling ${name} on the API under ${label} failed (${kind}): ${declared.code}: ${declared.message}`,
         { kind, status: declared.status, code: declared.code },
       );
     }
@@ -349,7 +349,7 @@ export const tools = <R = never>(
             ? "unavailable"
             : "failed"
           : kindOfStatus(status, undefined);
-    return failed(`The API under ${label} did not run ${name} (${kind})`, {
+    return failed(`Calling ${name} on the API under ${label} failed (${kind})`, {
       kind,
       ...(status === undefined ? {} : { status }),
     });

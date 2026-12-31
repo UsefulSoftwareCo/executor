@@ -17,6 +17,7 @@ import {
   OrganizationRemovals,
   OrganizationRemovalFailed,
   type OrganizationHistoryPosition,
+  restartableRemoval,
   type OrganizationRemovalRetries,
   type OrganizationRemovalStepRunner,
 } from "../contracts/organization-removal.ts";
@@ -63,11 +64,8 @@ export const beginOrganizationRemoval = Effect.gen(function* () {
   const organization = started.organization;
   const owner = organizationOwner(organization);
   yield* executor.owners.check({ owner });
-  const record = yield* removals.begin(organization, organization);
-  return {
-    started,
-    instance: record.instance,
-  };
+  const removal = yield* removals.begin(organization, restartableRemoval(organization));
+  return { started, removal };
 });
 
 export const removeOrganizationDurably = <R = never>(

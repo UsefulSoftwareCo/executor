@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Matching any instance that names the organization also restarts a removal that began before removals were restartable."
+}

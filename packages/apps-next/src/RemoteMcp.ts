@@ -770,11 +770,20 @@ const warnUndecoded = (label: string, method: string) => (error: unknown) => {
 const listFailedText = (label: string, what: string, error: unknown) =>
   `The remote MCP server under ${label} did not ${what} (${failureKind(error)})`;
 
-const failedText = (label: string, what: string, error: unknown) => {
+const withAnswer = (said: string, error: unknown) => {
   const answer = remoteAnswer(error);
-  const said = `The remote MCP server under ${label} did not ${what} (${failureKind(error)})`;
   return answer === undefined ? said : `${said}: ${answer}`;
 };
+
+const failedText = (label: string, what: string, error: unknown) =>
+  withAnswer(listFailedText(label, what, error), error);
+
+/** A failed tool call. The server may have run the tool, so this claims only that the call failed. */
+const callFailedText = (label: string, name: string, error: unknown) =>
+  withAnswer(
+    `Calling ${name} on the remote MCP server under ${label} failed (${failureKind(error)})`,
+    error,
+  );
 
 const KeptInstructions = Schema.fromJsonString(
   Schema.Struct({
@@ -2406,7 +2415,7 @@ export const proxy = <R = never>(
                             message:
                               error._tag === "NoSession"
                                 ? error.message
-                                : failedText(label, `run ${name}`, error),
+                                : callFailedText(label, name, error),
                           }),
                         ),
               ),

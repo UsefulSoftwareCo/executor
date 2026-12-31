@@ -13,6 +13,7 @@ export const jobCrons = {
   "app-domain-heartbeat": "*/5 * * * *",
   "tool-call-log": "*/5 * * * *",
   "removed-apps": "*/5 * * * *",
+  "organization-removal-restart": "17 4 * * *",
   "billing-reconcile": "17 4 * * *",
   "agent-grant-expiry": "17 4 * * *",
 } as const satisfies Record<BackgroundJob, string>;
@@ -29,6 +30,7 @@ export const jobRunners = {
   "app-domain-heartbeat": "front",
   "tool-call-log": "front",
   "removed-apps": "front",
+  "organization-removal-restart": "front",
   "billing-reconcile": "front",
   "agent-grant-expiry": "front",
 } as const satisfies Record<BackgroundJob, "front" | "each">;
