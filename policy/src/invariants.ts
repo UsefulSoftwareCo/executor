@@ -4122,6 +4122,20 @@ export const invariants = {
       "The provider stands in for a third party; a sign-in journey shows the one path the product took, never that the stand-in would have refused a wrong redirect, a wrong secret or a replayed code.",
     imports: ["../src/implementation/stand-ins.ts"],
   },
+  "run-copies-outlive-only-their-run": {
+    file: "lab/test/run-copies.test.ts",
+    rule: "The test tooling keeps its copies of the code in a folder of its own in the temporary folder, which only its user can open. Each copy records its place and the run that made it: its process id with the time that process started, the machine with its last start, the container and the user. Clearing looks only into that folder, never in a checkout, and removes a copy only if its record names exactly that copy, its run is over on this machine, no process works in it, and no container has it or a folder above it mounted. So neither a process id used again nor another machine's run can cost a live run its copy. Copies without a readable record, checkouts, links and copies with a file named KEEP always stay, also when another clearing runs or an earlier one stopped halfway.",
+    whyNoSurface:
+      "The copies belong to the test tooling, not the product. The test makes real runs, kills some and leaves others going beside records of other machines.",
+    imports: ["./run-copies-made.ts"],
+  },
+  "a-stopped-run-gives-up-its-copy": {
+    file: "lab/test/run-copies.test.ts",
+    rule: "A run that makes a copy of the code and is asked to stop by an interrupt, a termination or a hang-up records before it ends that it gave the copy up, so the next clearing removes it.",
+    whyNoSurface:
+      "The copies belong to the test tooling, not the product. The test sends each signal to a real run.",
+    imports: ["./run-copies-made.ts"],
+  },
   "patched-copy-installs-with-no-network": {
     file: "lab/test/patched-copy.test.ts",
     rule: "A patched copy installs its dependencies without running their install scripts, which would reach the network (dugite downloads git from GitHub), and carries over from the checkout what those scripts downloaded there, and then runs the install scripts that download nothing (embedded Postgres's, which links its libraries) so that the copy's Postgres starts, so a break can be proven where nothing reaches beyond loopback.",
@@ -8039,6 +8053,13 @@ export const invariants = {
     rule: "A gate test run with an actual failed test keeps the existing known-result behavior, so its failure is recorded and reused for unchanged inputs.",
     whyNoSurface:
       "The gate is not the product and has no surface a test can start; only its known-result store can reveal reuse of a real test failure.",
+    imports: ["../src/contracts/gate.ts", "../src/implementation/gate/run.ts"],
+  },
+  "gate-timeouts-run-again": {
+    file: "ci/test/gate-run.test.ts",
+    rule: "A gate test run in which every failed test ran into its time limit decided nothing, so it runs again for the same inputs, with the steps it needs. It stays recorded until it passes, and the gate's log then names both answers. One failure of another kind makes the result count like any real failure.",
+    whyNoSurface:
+      "The gate is not the product and has no surface a test can start; only its known-result store can reveal whether a timeout is reused.",
     imports: ["../src/contracts/gate.ts", "../src/implementation/gate/run.ts"],
   },
   "gate-reuses-a-build-only-when-nothing-needs-its-files": {

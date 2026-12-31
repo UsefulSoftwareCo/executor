@@ -116,6 +116,7 @@ export const TestSummary = Schema.Struct({
   unhandledErrors: Schema.Array(Schema.String),
   files: Schema.Array(TestFileSummary),
   failures: Schema.Array(TestFailure),
+  onlyTimedOut: Schema.optionalKey(Schema.Literal(true)),
   replay: Schema.String,
 });
 export type TestSummary = typeof TestSummary.Type;
@@ -138,12 +139,14 @@ export const KnownResult = Schema.Struct({
   recordedAt: Schema.String,
   failure: Schema.optionalKey(Schema.String),
   tests: Schema.optionalKey(TestSummary),
+  timedOut: Schema.optionalKey(Schema.Literal(true)),
 });
 export type KnownResult = typeof KnownResult.Type;
 export const KnownResultJson = Schema.fromJsonString(KnownResult);
 
 export const canReuseKnownResult = (step: StepDefinition, known: KnownResult) =>
-  step.id !== "test" || known.tests === undefined || !isPreTestCrash(known.tests);
+  known.timedOut !== true &&
+  (step.id !== "test" || known.tests === undefined || !isPreTestCrash(known.tests));
 
 export const shouldRecordKnownResult = (
   step: StepDefinition,

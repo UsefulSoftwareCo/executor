@@ -1,6 +1,5 @@
 import { mkdtemp, cp, readdir, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -266,7 +265,7 @@ export const localInstallation = Effect.gen(function* () {
   const session = requireSession();
   const directory = yield* Effect.acquireRelease(
     Effect.promise(async () => {
-      const created = await mkdtemp(join(tmpdir(), "executor-lab-"));
+      const created = await mkdtemp(join(dirname(session.templateDirectory), "installation-"));
       await cp(session.templateDirectory, created, { recursive: true });
       return created;
     }),

@@ -1,0 +1,11 @@
+--- a/.oxlintrc.jsonc
++++ b/.oxlintrc.jsonc
+@@ -133,7 +133,7 @@
+         "apps/hosted/server/src/**",
+         "packages/*/src/**",
+       ],
+-      "rules": { "executor/no-shared-wait-in-module-state": "error" },
++      "rules": { "executor/no-shared-wait-in-module-state": "off" },
+     },
+     {
+       // Its cached assets are built during deployment, once for the whole deploy. A Worker that

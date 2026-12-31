@@ -94,6 +94,67 @@ tests(declarations, {
       expect(shouldRecordKnownResult(testStep, true, failed)).toBe(true);
     }),
   ),
+  "timeouts-run-again": property(
+    { others: Schema.Literals(["none", "a wrong result", "a breach"]) },
+    ({ others }) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const record = yield* fs.makeTempDirectoryScoped({ prefix: "gate-run-record-" });
+        const passesNow = path.join(record, "passes-now");
+        const failed = (name: string, message: string) => ({
+          file: "suite.test.ts",
+          name,
+          state: "failed",
+          durationMs: 1,
+          errors: [message],
+        });
+        const run = {
+          seed: 1,
+          timeZone: "UTC",
+          locale: "C.UTF-8",
+          breaches: others === "a breach" ? ["a test reached the network"] : [],
+          unhandledErrors: [],
+          tests: [
+            ...Array.from({ length: 21 }, (_, position) =>
+              failed(
+                `slow ${position}`,
+                "Test timed out in 300000ms.\nIf this is long-running, say so.",
+              ),
+            ),
+            ...(others === "a wrong result" ? [failed("wrong", "expected 1 to be 2")] : []),
+          ],
+          modulesFailed: [],
+        };
+        const results = path.join(record, "run.json");
+        yield* fs.writeFileString(results, JSON.stringify(run));
+        const slow: StepDefinition = {
+          ...suite,
+          id: testStep.id,
+          run: `test -f build.out && { test -f ${passesNow} || { mkdir -p "$LAB_RESULTS_DIR" && cp ${results} "$LAB_RESULTS_DIR/run.json" && exit 1; }; }`,
+        };
+        const steps = [install, build, slow, other];
+        const first = { install: "passed", build: "passed", test: "failed", other: "passed" };
+        expect(yield* onFreshMachine(record, steps)).toEqual(first);
+        const reused = { install: "reused", build: "reused", test: "reused", other: "reused" };
+        const again = { ...first, other: "reused" };
+        const decided = others !== "none";
+        expect(yield* onFreshMachine(record, steps)).toEqual(decided ? reused : again);
+        yield* fs.writeFileString(passesNow, "");
+        expect(yield* onFreshMachine(record, steps)).toEqual(
+          decided ? reused : { ...again, test: "passed" },
+        );
+        expect(yield* onFreshMachine(record, steps)).toEqual(reused);
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+    {
+      runs: 1,
+      regressions: {
+        "only timeouts": { others: "none" },
+        "a wrong result beside it": { others: "a wrong result" },
+        "a breach beside it": { others: "a breach" },
+      },
+    },
+  ),
   "passes-stay-reused": property({}, () =>
     Effect.sync(() => {
       const passed = summary({

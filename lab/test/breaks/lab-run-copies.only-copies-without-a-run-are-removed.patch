@@ -1,0 +1,12 @@
+diff --git a/lab/src/implementation/run-copies.ts b/lab/src/implementation/run-copies.ts
+--- a/lab/src/implementation/run-copies.ts
++++ b/lab/src/implementation/run-copies.ts
+@@ -145,7 +145,7 @@
+   if (run.boot !== now.boot) return run.machine !== "";
+   if (run.givenUp) return true;
+   const started = startOf(run.pid);
+-  return run.started !== "unknown" && started !== "unknown" && started !== run.started;
++  return run.started !== "unknown" && started !== "unknown";
+ };
+ 
+ export const isElsewhere = (real: string) =>
