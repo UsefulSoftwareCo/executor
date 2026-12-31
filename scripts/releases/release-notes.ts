@@ -5,6 +5,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { matchesGlob } from "node:path";
 import { currentDestination } from "../../ci/src/implementation/destination.ts";
 import { shipsInImage, shipsLocally } from "../../ci/src/implementation/shipped.ts";
+import { channelOf } from "../../ci/src/contracts/release-channels.ts";
 import { compareReleaseVersions, release, ReleaseVersion } from "./config.ts";
 import {
   cloudNoteDays,
@@ -110,7 +111,9 @@ const earlierReleases = (
         const parsed = Schema.decodeUnknownOption(ReleaseVersion)(
           tag?.startsWith(prefix) === true ? tag.slice(prefix.length) : undefined,
         );
-        return Option.isSome(parsed) && compareReleaseVersions(parsed.value, version) < 0
+        return Option.isSome(parsed) &&
+          channelOf(parsed.value) === channelOf(version) &&
+          compareReleaseVersions(parsed.value, version) < 0
           ? [parsed.value]
           : [];
       })
@@ -175,16 +178,17 @@ interface Commit {
   readonly files: ReadonlyArray<string>;
 }
 
-const commitsBetween = (from: string | undefined, to: string) =>
+const commitsBetween = (from: string | undefined, to: string, forked = false) =>
   gitOk([
     "log",
+    ...(forked ? ["--cherry-pick", "--right-only"] : []),
     "--first-parent",
     "--diff-merges=first-parent",
     "--no-renames",
     "--reverse",
     "--name-only",
     "--format=%x1e%H%x1f%cI%x1f%s%x1f%B%x1f",
-    from === undefined ? to : `${from}..${to}`,
+    from === undefined ? to : `${from}${forked ? "..." : ".."}${to}`,
   ]).pipe(
     Effect.map((log) =>
       log
@@ -505,9 +509,10 @@ NodeRuntime.runMain(
       to: string,
       warn: (sha: string, message: string) => Effect.Effect<void>,
       reach: "release" | "cloud" = "release",
+      forked = false,
     ) =>
       Effect.gen(function* () {
-        const commits = yield* commitsBetween(from, to);
+        const commits = yield* commitsBetween(from, to, forked);
         const cancelled = new Set<string>();
         for (let index = commits.length - 1; index >= 0; index -= 1) {
           const commit = commits[index]!;
@@ -741,12 +746,36 @@ NodeRuntime.runMain(
     const publicRepo =
       process.env.PUBLIC_REPO || `https://github.com/${destination.releaseRepository}.git`;
     const prefix = destination.releaseTag("");
+    const stable = channelOf(version) === "latest";
     const history = Number(options.history ?? "1");
     if (!Number.isInteger(history) || history < 1 || history > maxHistory)
       return yield* new ReleaseNotesFailed({
         message: `--history takes a whole number from 1 to ${maxHistory}; got ${options.history}.`,
       });
     const earlier = yield* earlierReleases(version, publicRepo, prefix, history);
+    const readme = yield* fs.readFileString(
+      path.join(path.dirname(yield* path.fromFileUrl(new URL(import.meta.url))), "README.md"),
+    );
+    const intro = readme
+      .split(/^## /mu)[0]!
+      .replace(/^# .*\n/u, "")
+      .trim();
+    const install = stable ? intro.replaceAll("executor@beta", "executor") : intro;
+    if (earlier === undefined && stable) {
+      const first = [
+        "## Changes",
+        "",
+        "This is the first stable release of Executor 2. The beta releases before it list their changes.",
+        "",
+        "## Install",
+        "",
+        install,
+        "",
+      ].join("\n");
+      if (options.output === undefined) return yield* Console.log(first);
+      yield* fs.makeDirectory(path.dirname(options.output), { recursive: true });
+      return yield* fs.writeFileString(options.output, first);
+    }
     if (earlier === undefined) {
       if (destination.history === "continues")
         return yield* new ReleaseNotesFailed({
@@ -764,12 +793,13 @@ NodeRuntime.runMain(
     }
     const { previous, releases } = earlier;
     const ancestor = yield* git(["merge-base", "--is-ancestor", previous.source, to]);
-    if (ancestor.exitCode !== 0)
+    const forked = stable && ancestor.exitCode !== 0;
+    if (ancestor.exitCode !== 0 && !forked)
       return yield* new ReleaseNotesFailed({
         message: `${prefix}${previous.version} was built from ${previous.source}, which is not in the history of ${to}.`,
       });
 
-    const { listed, other } = yield* listChanges(previous.source, to, warn);
+    const { listed, other } = yield* listChanges(previous.source, to, warn, "release", forked);
 
     const sections = areas.flatMap((area) => {
       const lines = listed.get(area)!;
@@ -790,13 +820,6 @@ NodeRuntime.runMain(
               "",
             ]
           : [`No changes since ${previous.version}.`, ""];
-    const readme = yield* fs.readFileString(
-      path.join(path.dirname(yield* path.fromFileUrl(new URL(import.meta.url))), "README.md"),
-    );
-    const install = readme
-      .split(/^## /mu)[0]!
-      .replace(/^# .*\n/u, "")
-      .trim();
     const notes = [
       `## Changes since ${previous.version}`,
       "",
@@ -819,7 +842,9 @@ NodeRuntime.runMain(
     const plain: Array<NotesHistory["releases"][number]> = [
       {
         version,
-        notes: textByArea((yield* listChanges(previous.source, to, () => Effect.void)).plain),
+        notes: textByArea(
+          (yield* listChanges(previous.source, to, () => Effect.void, "release", forked)).plain,
+        ),
       },
     ];
     let since = previous.version;
@@ -839,7 +864,8 @@ NodeRuntime.runMain(
         break;
       }
       const ordered = yield* git(["merge-base", "--is-ancestor", before.source, current.source]);
-      if (ordered.exitCode !== 0) {
+      const branched = ordered.exitCode !== 0;
+      if (branched && !stable) {
         yield* leftOut(
           current.version,
           `executor@${before.version} was not built from its history.`,
@@ -850,6 +876,8 @@ NodeRuntime.runMain(
         before.source,
         current.source,
         () => Effect.void,
+        "release",
+        branched,
       );
       plain.push({ version: current.version, notes: textByArea(listed) });
       since = before.version;

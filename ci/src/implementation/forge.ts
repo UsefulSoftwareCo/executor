@@ -17,6 +17,7 @@ export interface ForgeRun {
   readonly ref: string;
   readonly sha: string;
   readonly event: string;
+  readonly actor: string;
   readonly workflow: string;
   readonly runner: string;
 }
@@ -38,6 +39,7 @@ export const forgeRun = Effect.gen(function* () {
     ref: yield* value("GITHUB_REF"),
     sha: yield* value("GITHUB_SHA"),
     event: yield* value("GITHUB_EVENT_NAME"),
+    actor: yield* value("GITHUB_TRIGGERING_ACTOR"),
     workflow: yield* value("GITHUB_WORKFLOW_REF"),
     runner: `${yield* value("RUNNER_NAME")} ${yield* value("RUNNER_OS")}-${yield* value("RUNNER_ARCH")}`,
   });

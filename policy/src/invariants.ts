@@ -2483,6 +2483,93 @@ export const invariants = {
       "@effect/platform-node",
     ],
   },
+  "release-next-beta-passes-every-release": {
+    file: "ci/test/release-channels.test.ts",
+    rule: "The next beta counts one up from the newest beta while no stable release has passed it, and starts at the next minor's beta 1 once one has, so it is newer than every release; the 2.0.0 that npm holds from a stale tag is no release and never changes the number. Until the first stable release, a beta of a later version is refused, because it would keep that release from ever being the newest.",
+    whyNoSurface:
+      "The release pipeline is not the product and has no surface a test can start; this decision is a pure function of the inputs the pipeline gives it, and a rehearsal shows only one case of it.",
+    imports: [
+      "../src/contracts/release-channels.ts",
+      "../src/contracts/release-rules.ts",
+      "../src/implementation/publication.ts",
+      "../src/implementation/version.ts",
+      "@executor-js/utils/release-version",
+    ],
+  },
+  "release-channels-kept-apart": {
+    file: "ci/test/release-channels.test.ts",
+    rule: "A beta moves only the beta names (npm, the image tag, the formula, the feed files). A stable release moves the stable names, and the beta names along with them only when it is at or above every one of them. No name moves back, no release of version 2 moves the Docker tag latest, and the release after any sequence is not refused.",
+    whyNoSurface:
+      "The release pipeline is not the product and has no surface a test can start; this decision is a pure function of the inputs the pipeline gives it, and a rehearsal shows only one case of it.",
+    imports: [
+      "../src/contracts/release-channels.ts",
+      "../src/contracts/release-rules.ts",
+      "../src/implementation/publication.ts",
+      "../src/implementation/version.ts",
+      "@executor-js/utils/release-version",
+    ],
+  },
+  "release-stable-only-when-proven": {
+    file: "ci/test/release-channels.test.ts",
+    rule: "A stable release is refused before any builder starts unless stable releases are switched on, a person started it from main as a new run (no push, schedule, account marked as a bot or re-run can), it names a published beta built from the very same commit whose run published nothing else and passed every platform's check and the proof after publishing, it is above every beta when it is the first, its commit holds the newest stable release's, and, when it would be offered to people on the newest beta, it holds that beta's commit too.",
+    whyNoSurface:
+      "The release pipeline is not the product and has no surface a test can start; this decision is a pure function of the inputs the pipeline gives it, and a rehearsal shows only one case of it.",
+    imports: [
+      "../src/contracts/release-channels.ts",
+      "../src/contracts/release-rules.ts",
+      "../src/implementation/publication.ts",
+      "../src/implementation/version.ts",
+      "@executor-js/utils/release-version",
+    ],
+  },
+  "release-stable-begins-in-a-new-run": {
+    file: "ci/test/release-channels.test.ts",
+    rule: "Re-running a run's failed jobs skips the decision, so a re-run may only finish a stable release, and only while its run holds the publication lock. Once the lock is released by hand, or was never taken, no re-run publishes. Betas are not affected.",
+    whyNoSurface:
+      "The release pipeline is not the product and has no surface a test can start; this decision is a pure function of the inputs the pipeline gives it, and a rehearsal shows only one case of it.",
+    imports: [
+      "../src/contracts/release-channels.ts",
+      "../src/contracts/release-rules.ts",
+      "../src/implementation/publication.ts",
+      "../src/implementation/version.ts",
+      "@executor-js/utils/release-version",
+    ],
+  },
+  "release-failed-check-fails-its-job": {
+    file: "ci/test/release-facts.test.ts",
+    rule: "After publishing, a platform's job fails when any of its checks failed or none ran, once it has run them all. A stable release relies on these jobs.",
+    whyNoSurface:
+      "The release pipeline is not the product and has no surface a test can start, and a real release does not fail a check on demand.",
+    imports: [
+      "../src/contracts/release-rules.ts",
+      "../src/contracts/release.ts",
+      "../src/implementation/release-facts.ts",
+      "../testing/release-record.ts",
+      "effect/http",
+      "effect/process",
+    ],
+  },
+  "release-newest-beta-known-without-its-record": {
+    file: "ci/test/release-facts.test.ts",
+    rule: "Which betas are public comes from the release tags and npm, never from the records of past runs. While a newer public beta has no record, a stable release from an older one is refused: people on the newer beta could be offered older code, and the checks of the older beta's run could be the newer one's.",
+    whyNoSurface:
+      "The release pipeline is not the product and has no surface a test can start, and it needs a public beta whose record was lost.",
+    imports: [
+      "../src/contracts/release-rules.ts",
+      "../src/contracts/release.ts",
+      "../src/implementation/release-facts.ts",
+      "../testing/release-record.ts",
+      "effect/http",
+      "effect/process",
+    ],
+  },
+  "release-stable-stops-without-its-lock": {
+    file: "ci/test/publication-hold.test.ts",
+    rule: "Right before every step that makes a stable release public, the publisher checks that its run still holds the publication lock. If someone released the lock in between, it stops there, changes nothing more, and names what already points to the release. The steps of a beta run as before.",
+    whyNoSurface:
+      "The release pipeline is not the product and has no surface a test can start, and releasing the lock between two steps needs a run that waits for it.",
+    imports: ["../src/contracts/release-rules.ts", "../src/implementation/publication-hold.ts"],
+  },
   "release-publication-held-by-one-run": {
     file: "ci/test/release-rules.test.ts",
     rule: "The publication lock is taken by a run only when no run holds it, kept when the same run (a re-run of its failed jobs) claims it again, and refused to every other run, so a second release can never write public surfaces over a publication that began and has not finished.",

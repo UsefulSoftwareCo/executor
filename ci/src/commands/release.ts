@@ -25,10 +25,12 @@ import {
 import { releaseDuration } from "../contracts/requirements.ts";
 import {
   candidateDue,
+  continuesStable,
   decisionRefusals,
   releasePath,
   publicationClaim,
 } from "../contracts/release-rules.ts";
+import { channelOf } from "../contracts/release-channels.ts";
 import { decodeManifest, encodeManifest, runProducts } from "../implementation/engine.ts";
 import { forgeNotice, forgeOutput, forgeRun, forgeSummary } from "../implementation/forge.ts";
 import { readSourceTree } from "../implementation/inputs.ts";
@@ -48,6 +50,11 @@ import {
   releaseProducts,
   windowsJob,
 } from "../implementation/release-products.ts";
+import {
+  publishedRecords,
+  releasedVersions,
+  stableFacts,
+} from "../implementation/release-facts.ts";
 import { copyTree } from "../implementation/store-local.ts";
 import { decideStored, decisionKeys } from "../implementation/release-decision.ts";
 import { remoteClient, remoteStore, remoteStoreLayer } from "../implementation/store-remote.ts";
@@ -81,44 +88,9 @@ const countedHttp = (requests: { count: number }) =>
     ),
   ).pipe(Layer.provide(FetchHttpClient.layer));
 
-const NpmVersions = Schema.Struct({ versions: Schema.Record(Schema.String, Schema.Unknown) });
-
-const releasedVersions = (destination: Destination) =>
-  Effect.gen(function* () {
-    const processes = yield* ChildProcessSpawner.ChildProcessSpawner;
-    const repository = `https://github.com/${destination.releaseRepository}.git`;
-    const listed = yield* processes.string(
-      ChildProcess.make(
-        "git",
-        ["ls-remote", "--tags", "--refs", repository, `refs/tags/${destination.releaseTagPattern}`],
-        {
-          cwd: root,
-        },
-      ),
-    );
-    const prefix = destination.releaseTag("");
-    const tags = listed
-      .split("\n")
-      .map((line) => line.split("refs/tags/")[1] ?? "")
-      .filter((name) => name.startsWith(prefix))
-      .map((name) => name.slice(prefix.length));
-    if (destination.name === "rehearsal")
-      return [
-        ...tags,
-        ...(destination.versionFloor === undefined ? [] : [destination.versionFloor]),
-      ];
-    const npm = yield* HttpClient.HttpClient.pipe(
-      Effect.flatMap((http) => http.get(`${destination.npmRegistry}/executor`)),
-      Effect.flatMap(HttpClientResponse.filterStatusOk),
-      Effect.flatMap((response) => response.json),
-      Effect.flatMap(Schema.decodeUnknownEffect(NpmVersions)),
-    );
-    return [...tags, ...Object.keys(npm.versions)];
-  });
-
 const nextVersion = (destination: Destination) =>
   Effect.gen(function* () {
-    const released = yield* releasedVersions(destination);
+    const released = yield* releasedVersions(destination, root);
     return yield* nextOf(released);
   });
 
@@ -140,32 +112,6 @@ const runKey = (destination: Destination, run: string, name: string) =>
   );
 
 const CandidateJson = Schema.fromJsonString(Candidate);
-
-const publishedRecords = (
-  store: Effect.Success<ReturnType<typeof client>>,
-  destination: Destination,
-) =>
-  Effect.gen(function* () {
-    const listed = yield* store.list(`${storePrefixes.releases}${destination.name}/`);
-    const records = yield* Effect.forEach(
-      listed,
-      (entry) =>
-        store
-          .getText(objectKey(entry.key))
-          .pipe(
-            Effect.map((text) =>
-              Option.flatMap(text, (value) =>
-                Schema.decodeUnknownOption(Schema.fromJsonString(ReleaseRecord))(value),
-              ),
-            ),
-          ),
-      { concurrency: 16 },
-    );
-    return records
-      .flatMap((entry) => (Option.isSome(entry) ? [entry.value] : []))
-      .filter((record) => record.outcome === "published")
-      .toSorted((left, right) => left.triggeredAt.localeCompare(right.triggeredAt));
-  });
 
 const lockKey = (destination: Destination) =>
   objectKey(
@@ -199,6 +145,10 @@ const decideCommand = Command.make(
       Flag.withDescription("Use this version instead of the next one"),
       Flag.optional,
     ),
+    beta: Flag.String("beta").pipe(
+      Flag.withDescription("The published beta a stable release is built from"),
+      Flag.optional,
+    ),
     workflowCommit: Flag.String("workflow-commit").pipe(
       Flag.withDescription(
         "The commit whose workflows run this decision; refused unless its .github tree is the built commit's",
@@ -228,7 +178,7 @@ const decideCommand = Command.make(
       const { released, version } = yield* phase(
         "released versions",
         Effect.gen(function* () {
-          const released = yield* releasedVersions(destination);
+          const released = yield* releasedVersions(destination, root);
           const version = Option.isSome(options.version)
             ? options.version.value
             : yield* nextOf(released);
@@ -255,11 +205,14 @@ const decideCommand = Command.make(
                 }),
               ),
       });
-      const commitReleasedAs = (yield* phase("records", publishedRecords(store, destination))).find(
-        (record) => record.commit === source.commit,
+      const channel = channelOf(version);
+      const records = yield* phase("records", publishedRecords(store, destination));
+      const commitReleasedAs = records.find(
+        (record) => record.commit === source.commit && channelOf(record.version) === channel,
       )?.version;
       const held = yield* heldPublication(store, destination);
       const thisRun = yield* forgeRun;
+      const fromBeta = Option.getOrUndefined(options.beta);
       const refusals = decisionRefusals({
         mode: options.mode,
         version,
@@ -269,6 +222,25 @@ const decideCommand = Command.make(
         publicationHeldBy:
           held !== undefined && (Option.isNone(thisRun) || held.run !== thisRun.value.id)
             ? held.url
+            : undefined,
+        branch:
+          destination.name === "public" && Option.isSome(thisRun)
+            ? thisRun.value.ref.replace(/^refs\/heads\//u, "")
+            : undefined,
+        fromBeta,
+        stable:
+          channel === "latest"
+            ? yield* phase(
+                "stable release",
+                stableFacts({
+                  repository: forgeRepository,
+                  commit: source.commit,
+                  fromBeta,
+                  released,
+                  records,
+                  run: thisRun,
+                }),
+              )
             : undefined,
       });
       if (refusals.length > 0) {
@@ -485,6 +457,12 @@ const publishCommand = Command.make(
             step: "claim",
             reason: `${held?.url} holds the publication of ${held?.version}; nothing else publishes until it finishes or is unlocked`,
           });
+        const attempt = Option.isSome(run) ? run.value.attempt : undefined;
+        if (!continuesStable({ version: manifest.version, claim: outcome, attempt }))
+          return yield* new PublishFailed({
+            step: "claim",
+            reason: `a re-run only finishes a stable release whose publication this run still holds, and it does not hold ${manifest.version}. Nothing was changed. If ${manifest.version} is not public, start a new Release run; otherwise compare its names by hand (RELEASING.md)`,
+          });
         if (outcome === "take")
           yield* store.putText(lockKey(destination), Schema.encodeSync(PublicationLockJson)(lock));
       }).pipe(
@@ -492,8 +470,15 @@ const publishCommand = Command.make(
           Effect.fail(new PublishFailed({ step: "claim", reason: error.message })),
         ),
       );
+      const stillHeld = heldPublication(store, destination).pipe(
+        Effect.map((held) => publicationClaim(held, runId) === "hold"),
+        Effect.catchTag("StoreFailed", (error) =>
+          Effect.fail(new PublishFailed({ step: "claim", reason: error.message })),
+        ),
+      );
       yield* publisher({
         claim,
+        held: stillHeld,
         root,
         destination,
         manifest,
@@ -1076,7 +1061,7 @@ const dueCommand = Command.make(
       const hoursSince = (iso: string | undefined) =>
         iso === undefined ? undefined : (now - Date.parse(iso)) / 3_600_000;
       const records = yield* publishedRecords(store, destination);
-      const last = records.at(-1);
+      const last = records.findLast((record) => channelOf(record.version) === "beta");
       const listed = Schema.decodeUnknownSync(Schema.fromJsonString(PublishedReleases))(
         yield* processes.string(
           ChildProcess.make(
@@ -1091,7 +1076,8 @@ const dueCommand = Command.make(
           (release) =>
             !release.draft &&
             release.published_at !== null &&
-            release.tag_name.startsWith(destination.releaseTag("")),
+            release.tag_name.startsWith(destination.releaseTag("")) &&
+            channelOf(release.tag_name) === "beta",
         )
         .map((release) => release.published_at ?? "")
         .toSorted()

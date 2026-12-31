@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a re-run could publish without its lock, one that failed while building could be published days later, or go on after someone released the lock to repair it by hand."
+}
