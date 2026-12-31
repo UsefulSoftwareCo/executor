@@ -9,6 +9,11 @@ export default {
         "the skills tool opens a page given as the name when one skill of that app lists it, a skill's own name wins, and otherwise the refusal names the call for each candidate",
       invariant: "skills-tool-opens-a-page-given-as-the-name",
     },
+    "a-page-given-as-name-and-file-opens": {
+      title:
+        "the skills tool opens a page given both as the name and as the file, and refuses when several skills list it, when the two are different pages or when the name is a skill without that file",
+      invariant: "skills-tool-opens-a-page-given-twice",
+    },
     "a-short-revision-is-the-whole-one": {
       title:
         "the skills tool prints 12 characters of a revision and checks the short and the whole one alike, for lists, skills and pages of either app format",

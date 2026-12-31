@@ -112,15 +112,21 @@ export const choosePage = (
       `${skillsCall({ app, name, version })}, which gives its files`,
     );
   }
-  if (file !== undefined) {
-    const pages = candidates(file);
+  const underName = listedPages(skills, name);
+  const pages =
+    file === undefined
+      ? underName
+      : listedPages(skills, file).filter((page) =>
+          underName.some((other) => other.name === page.name && other.file === page.file),
+        );
+  if (file !== undefined && pages.length === 0) {
+    const listed = candidates(file);
     return missing(
       `Executor found no skill named ${quoted(name)} in the app ${app}`,
-      pages.length > 0 ? pages : candidates(name),
+      listed.length > 0 ? listed : candidates(name),
       list,
     );
   }
-  const pages = listedPages(skills, name);
   const [page] = pages;
   if (page === undefined)
     return missing(
@@ -137,5 +143,13 @@ export const choosePage = (
               notice: `Executor could not list all skills of the app ${app}, so another skill may have a page named ${quoted(name)} too.`,
             }),
       }
-    : refuse(`The app ${app} has ${pages.length} pages named ${quoted(name)}.`, pages, list);
+    : refuse(
+        `The app ${app} has ${pages.length} pages named ${quoted(name)}.${
+          incomplete === undefined
+            ? ""
+            : " The list of its skills is incomplete, so there may be more."
+        }`,
+        pages,
+        list,
+      );
 };

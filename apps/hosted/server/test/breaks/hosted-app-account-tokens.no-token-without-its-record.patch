@@ -8,6 +8,6 @@ index 81b6a85c86..b459ef1c57 100644
              limit 50)`,
 -      );
 +      ).pipe(Effect.ignore);
-       return ok(credential);
+       return ok({ ...credential, accountId: String(prepared.account) });
      }).pipe(
        Effect.withSpan("apps-host.accounts.token", { attributes: { app, account: ref.name } }),

@@ -58,6 +58,51 @@ tests(declarations, {
       ),
     { runs: 1 },
   ),
+  "a-page-given-as-name-and-file-opens": property(
+    {},
+    () =>
+      eachFormat((format) =>
+        withTwoApps(format, apps, (ask) =>
+          Effect.gen(function* () {
+            const page = { ...guide, file: "deploy.md" };
+            const { read } = yield* ask(page);
+            for (const [name, file] of [
+              ["deploy.md", "deploy.md"],
+              ["deploy", "deploy.md"],
+              ["app-authoring/deploy.md", "deploy.md"],
+              ["deploy.md", "app-authoring/deploy.md"],
+            ]) {
+              const opened = yield* ask({ ...list, name, file });
+              expect(opened.failed, opened.text).toBe(false);
+              expect(opened.read).toEqual(read);
+            }
+
+            const twice = yield* ask({ ...list, name: "setup.md", file: "setup.md" });
+            expect(twice.failed, twice.text).toBe(true);
+            expect(nextCalls(twice.text)).toEqual([
+              { ...guide, file: "setup.md" },
+              { ...list, name: "code-mode", file: "setup.md" },
+            ]);
+            expect(
+              (yield* ask({ ...list, name: "app-authoring/setup.md", file: "setup.md" })).read,
+            ).toMatchObject({ name: "app-authoring", file: "setup.md" });
+
+            expect((yield* ask({ ...list, name: "deploy.md", file: "SKILL.md" })).read).toEqual(
+              read,
+            );
+
+            const skillWins = yield* ask({ ...list, name: "code-mode", file: "code-mode.md" });
+            expect(skillWins.failed, skillWins.text).toBe(true);
+            expect(skillWins.text).toContain('no file "code-mode.md" in the skill');
+
+            const differ = yield* ask({ ...list, name: "upgrades/two.md", file: "deploy.md" });
+            expect(differ.failed, differ.text).toBe(true);
+            expect(nextCalls(differ.text)).toEqual([page]);
+          }),
+        ),
+      ),
+    { runs: 1 },
+  ),
   "a-short-revision-is-the-whole-one": property(
     {},
     () =>
@@ -230,6 +275,19 @@ tests(declarations, {
           expect(opened.read.notice).toContain("could not list all skills of the app manual");
           expect((yield* ask({ ...list, name: "guide" })).read).not.toHaveProperty("notice");
           for (const input of [
+            { ...list, name: "shared.md" },
+            { ...list, name: "shared.md", file: "shared.md" },
+          ]) {
+            const several = yield* ask(input);
+            expect(several.failed, several.text).toBe(true);
+            expect(several.text).toContain("is incomplete, so there may be more");
+            expect(nextCalls(several.text)).toEqual([
+              { ...list, name: "guide", file: "shared.md" },
+              { ...list, name: "tips", file: "shared.md" },
+            ]);
+          }
+          app.reported.length = 0;
+          for (const input of [
             { ...list, name: "page-1.md" },
             { ...list, name: "s1" },
             { ...list, name: "s1", file: "page-1.md" },
@@ -322,7 +380,10 @@ tests(declarations, {
               [{ ...list, file: "SKILL.md" }, [guide, { ...list, name: "code-mode" }]],
               [{ ...list, file: "deploy.md", version: "2" }, [list]],
               [{ ...list, file: "deploy.md", accounts: {} }, [list]],
-              [{ ...list, name: "deploy", file: "deploy.md" }, [{ ...guide, file: "deploy.md" }]],
+              [
+                { ...list, name: "authoring", file: "deploy.md" },
+                [{ ...guide, file: "deploy.md" }],
+              ],
               [{ ...guide, file: "app-authoring/deploy.md" }, [{ ...guide, file: "deploy.md" }]],
               [{ ...guide, file: "nothing-like-it.md" }, [guide]],
               [{ ...guide, file: "/deploy.md" }, [guide]],

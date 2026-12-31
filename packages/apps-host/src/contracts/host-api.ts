@@ -259,6 +259,8 @@ export interface HostRestart {
 
 export const PLATFORM_STOP_HEADER = "x-executor-platform-stop";
 export const HOST_FAILURE_HEADER = "x-executor-host-failure";
+/** On a refusal the app host gave before handing the request to the app's code. */
+export const NOT_RUN_HEADER = "x-executor-not-run";
 
 export class AppHostFailed extends Error {
   override readonly name = "AppHostFailed";
@@ -331,6 +333,12 @@ export const platformStops = {
     message: `The app host was reset before this call reached the app's code, so the call did not run. The platform said: ${said}`,
     action: "The call did not run.",
     retryable: true,
+  }),
+  refused: (said: string): PlatformStopReport => ({
+    tag: "NotStarted",
+    message: `${said} For that reason the call did not run.`,
+    action: "The call did not run.",
+    retryable: false,
   }),
   versionChanged: (): PlatformStopReport => ({
     tag: "NotStarted",

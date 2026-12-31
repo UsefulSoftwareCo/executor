@@ -3,6 +3,7 @@ import type { AppEventType } from "@executor-js/mcp";
 import { SqlClient } from "effect/sql";
 import {
   StorageError,
+  type AccountId,
   type AppId,
   type EventOptions,
   type Executor,
@@ -87,6 +88,7 @@ const filtersOf = (declared: DeclaredEvents, name: string, data: unknown) => {
 
 const EVENT_DATA_BYTES = 250 * 1024;
 const EVENT_ID_CHARS = 200;
+const ACCOUNT_ID = /^acc_[\x21-\x7e]{1,251}$/u;
 
 export interface AppEventsRecorded {
   readonly refused: ReadonlyArray<{ readonly seq: number; readonly reason: string }>;
@@ -97,6 +99,10 @@ const refusalOf = (declared: DeclaredEvents, event: AppEmittedEvent): string | u
     return `the app does not declare an event named ${event.name}`;
   if (event.id.length === 0 || event.id.length > EVENT_ID_CHARS)
     return `its id is not 1 to ${EVENT_ID_CHARS} characters`;
+  if (typeof event.account === "string" && event.member === null)
+    return "it names a member's account but no member";
+  if (typeof event.account === "string" && !ACCOUNT_ID.test(event.account))
+    return "it names an account by an id that is not Executor's";
   if (!Number.isSafeInteger(event.occurredAt) || event.occurredAt < 0)
     return "its time is not a whole number of milliseconds since the epoch";
   const text = (() => {
@@ -176,12 +182,22 @@ export const recordAppEvents =
           filters: filtersOf(declaredFor(event), event.name, event.data),
           account: null,
         }));
-        const members = [...new Set(kept.map((event) => event.member))];
-        for (const member of members)
+        const sources = kept.map(({ member, account }) => ({
+          member,
+          account: (account ?? null) as AccountId | null,
+        }));
+        const groups = new Map(
+          sources.map((source) => [JSON.stringify([source.member, source.account]), source]),
+        );
+        for (const { member, account } of groups.values())
           yield* executor.events.record({
             app: app as AppId,
-            accounts: [],
-            events: emitted.filter((_, index) => kept[index]?.member === member),
+            accounts: account === null ? [] : [account],
+            events: emitted.flatMap((event, index) =>
+              sources[index]?.member === member && sources[index].account === account
+                ? [{ ...event, account }]
+                : [],
+            ),
             ...(member === null ? {} : { member }),
           });
       }

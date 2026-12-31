@@ -1,14 +1,25 @@
 import {
+  CallsLoading,
+  RunsLoading,
+  RunsPreviewLoading,
   SkillBrowserLoading,
   WorkflowBrowserLoading,
-  WorkflowRunsLoading,
 } from "./app-browser-loading.tsx";
 import type { ReactElement, ReactNode } from "react";
 import { AppDetailLayout } from "./app-detail.tsx";
-import { accountNeeds, hasDeclaredAccounts, type App, isDeployed } from "@executor-js/sdk";
+import { AppHostAccountsLoading } from "./app-host-accounts-loading.tsx";
+import {
+  accountNeeds,
+  hasDeclaredAccounts,
+  type App,
+  isDeployed,
+  isNewFormat,
+} from "@executor-js/sdk";
 import type { AppView } from "../../contracts/dashboard.ts";
 import { Skeleton } from "../components/skeleton.tsx";
 import { AppSectionHeader, AppSectionTitle } from "./app-section-header.tsx";
+import { AppCallsHeading, AppRunsHeading, RunFilterLoading } from "./app-records-heading.tsx";
+import { LiveStatusLoading, NotDeployed } from "./deploy-status.tsx";
 import { AppSchedulesLoading } from "./schedules.tsx";
 import { SourceBrowserLoading } from "./source-browser.tsx";
 import { ToolBrowserLoading } from "./tools.tsx";
@@ -41,14 +52,24 @@ export function OverviewCardLoading({
   );
 }
 
+const overviewCards = (app: App | undefined) => [
+  { card: "accounts", title: "Accounts" },
+  { card: "tools", title: "Tools" },
+  { card: "skills", title: "Skills" },
+  app !== undefined && isNewFormat(app)
+    ? { card: "runs", title: "Runs" }
+    : { card: "workflows", title: "Workflows" },
+  { card: "source", title: "Source" },
+];
+
 export function AppOverviewLoading({ app }: { readonly app?: App | undefined }) {
   return (
     <section role="status" aria-label="Loading overview" className="app-overview w-full">
       <div className={cn("grid grid-cols-1 gap-4 p-7 max-[740px]:p-4", "min-[1100px]:grid-cols-3")}>
-        {["Accounts", "Tools", "Skills", "Workflows", "Source"].map((title) => (
+        {overviewCards(app).map(({ card, title }) => (
           <section
-            key={title}
-            aria-label={`App ${title.toLowerCase()} placeholder`}
+            key={card}
+            aria-label={`App ${card} placeholder`}
             className="flex h-60 min-w-0 flex-col overflow-hidden rounded-lg border bg-background p-5 max-[740px]:p-4"
           >
             <div className="mb-1 flex min-h-9 shrink-0 items-center justify-between gap-3 border-b pb-3">
@@ -56,7 +77,9 @@ export function AppOverviewLoading({ app }: { readonly app?: App | undefined }) 
               <Skeleton className="h-3 w-14" />
             </div>
             <div className="min-h-0 flex-1 overflow-auto">
-              {title === "Accounts" && app && accountNeeds(app).length === 0 ? (
+              {card === "runs" ? (
+                <RunsPreviewLoading />
+              ) : card === "accounts" && app && accountNeeds(app).length === 0 ? (
                 <p className="py-5 text-sm text-muted-foreground">
                   {!isDeployed(app) && !hasDeclaredAccounts(app)
                     ? "Account requirements appear after deploying."
@@ -64,10 +87,10 @@ export function AppOverviewLoading({ app }: { readonly app?: App | undefined }) 
                 </p>
               ) : (
                 <OverviewCardLoading
-                  label={`Loading ${title.toLowerCase()} preview`}
-                  rows={title === "Source" ? 2 : 4}
-                  description={title !== "Source"}
-                  descriptionLines={title === "Skills" || title === "Workflows" ? 2 : 1}
+                  label={`Loading ${card} preview`}
+                  rows={card === "source" ? 2 : 4}
+                  description={card !== "source"}
+                  descriptionLines={card === "skills" || card === "workflows" ? 2 : 1}
                 />
               )}
             </div>
@@ -193,7 +216,13 @@ export function SourceHistoryLoading() {
   );
 }
 
-export function AppWorkspaceLoading({ view = "source" }: { readonly view?: "source" | "history" }) {
+export function AppWorkspaceLoading({
+  view = "source",
+  app,
+}: {
+  readonly view?: "source" | "history";
+  readonly app?: App | undefined;
+}) {
   return (
     <section
       role="status"
@@ -202,16 +231,19 @@ export function AppWorkspaceLoading({ view = "source" }: { readonly view?: "sour
     >
       <div className="grid min-h-12 shrink-0 grid-cols-[var(--source-sidebar-width)_minmax(0,1fr)] border-b max-md:grid-cols-1">
         <AppSectionHeader className="min-h-0 justify-start gap-2 border-b-0 border-r max-md:border-r-0">
-          <Skeleton className="size-4 shrink-0" />
+          <Skeleton className="size-3.75 shrink-0" />
           <span className="font-mono">main</span>
           <Skeleton className="h-3 w-[7ch] shrink-0 font-mono" />
           <AppSectionTitle className="truncate">Working source</AppSectionTitle>
         </AppSectionHeader>
-        <AppSectionHeader className="min-h-0 flex-wrap border-b-0">
-          <Skeleton className="h-4 w-28" />
-          <div className="flex gap-2">
+        <AppSectionHeader className="min-h-0 flex-wrap border-b-0 text-muted-foreground">
+          <span className="flex min-h-8 items-center">
+            <Skeleton className="h-3 w-30" />
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            {app === undefined || isDeployed(app) ? <LiveStatusLoading /> : <NotDeployed />}
             <Skeleton className="h-8 max-[740px]:h-11 w-20" />
-            <Skeleton className="h-8 max-[740px]:h-11 w-16" />
+            <Skeleton className="h-8 max-[740px]:h-11 w-28" />
           </div>
         </AppSectionHeader>
       </div>
@@ -281,8 +313,10 @@ export function AppDetailLoading({
   selectedTool,
   canEdit,
   accountAction,
+  filterRuns = false,
 }: {
   readonly view: AppView;
+  readonly filterRuns?: boolean;
   readonly app?: App | undefined;
   readonly selectedTool?: string | undefined;
   readonly canEdit?: boolean | undefined;
@@ -310,6 +344,7 @@ export function AppDetailLoading({
     case "overview":
       return <AppOverviewLoading app={app} />;
     case "accounts":
+      if (app !== undefined && isNewFormat(app)) return <AppHostAccountsLoading app={app} />;
       return <AppAccountsLoading app={app} canEdit={canEdit} action={accountAction} />;
     case "webhooks":
       return (
@@ -323,17 +358,31 @@ export function AppDetailLoading({
       return <ToolBrowserLoading selected={selectedTool} />;
     case "source":
     case "history":
-      return <AppWorkspaceLoading view={view} />;
+      return <AppWorkspaceLoading view={view} app={app} />;
     case "versions":
       return <AppVersionsLoading />;
     case "settings":
       return <AppSettingsLoading app={app} />;
     case "runs":
+      return (
+        <section className="p-5 min-[900px]:p-7">
+          <AppRunsHeading>
+            {filterRuns && (
+              <>
+                <RunFilterLoading label="Started by" />
+                <RunFilterLoading label="For" />
+              </>
+            )}
+          </AppRunsHeading>
+          <RunsLoading />
+        </section>
+      );
     case "calls":
       return (
-        <div className="p-5 min-[900px]:p-7">
-          <WorkflowRunsLoading />
-        </div>
+        <section className="p-5 min-[900px]:p-7">
+          <AppCallsHeading />
+          <CallsLoading />
+        </section>
       );
   }
 }

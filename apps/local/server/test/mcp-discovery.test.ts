@@ -9,6 +9,23 @@ const Described = Schema.Struct({
     items: Schema.Array(Schema.Struct({ path: Schema.String, signature: Schema.String })),
   }),
 });
+const Found = Schema.Struct({
+  structuredContent: Schema.Struct({
+    items: Schema.Array(Schema.Struct({ path: Schema.String, description: Schema.String })),
+  }),
+});
+const Called = <A>(value: Schema.Codec<A, unknown>) =>
+  Schema.Struct({
+    structuredContent: Schema.Struct({
+      execution: Schema.Struct({ value: Schema.Struct({ value }) }),
+    }),
+  });
+const Listed = Called(Schema.Array(Schema.Struct({ id: Schema.String, slug: Schema.String })));
+const Source = Called(
+  Schema.Struct({
+    files: Schema.Array(Schema.Struct({ path: Schema.String, content: Schema.String })),
+  }),
+);
 const Release = Schema.Struct({ version: Schema.String });
 
 const sources = `import { defineApp, object, query, router } from "apps";
@@ -168,6 +185,28 @@ tests(declarations, {
       expect(health).toContain(
         "    /** JSON text of Array<string>. Pass JSON.stringify(value). */\n    apps: string,",
       );
+    }),
+  "finds-an-apps-id-and-source": () =>
+    Effect.gen(function* () {
+      const host = yield* localHost;
+      yield* deploy(host, "Notes", notes);
+      const mcp = yield* host.mcp;
+      const path = "tools.executor.appManagement.list";
+      const searched = yield* mcp.callTool("search", { query: "list my apps id slug" });
+      const { items } = (yield* Schema.decodeUnknownEffect(Found)(searched)).structuredContent;
+      const found = items.find((item) => item.path === path);
+      expect(found?.description).toMatch(/\bid\b.*appManagement\.source/u);
+      expect(found?.description).not.toContain("…");
+      const listed = yield* mcp.callTool("call", { calls: { path, input: {} } });
+      const apps = (yield* Schema.decodeUnknownEffect(Listed)(listed)).structuredContent.execution
+        .value.value;
+      const app = apps.find(({ slug }) => slug === "notes")?.id;
+      const read = yield* mcp.callTool("call", {
+        calls: { path: "tools.executor.appManagement.source", input: { path: { app } } },
+      });
+      const { files } = (yield* Schema.decodeUnknownEffect(Source)(read)).structuredContent
+        .execution.value.value;
+      expect(files.find((file) => file.path === "index.ts")?.content).toBe(notes);
     }),
   "odd-schemas-affect-no-other-app": () =>
     Effect.gen(function* () {

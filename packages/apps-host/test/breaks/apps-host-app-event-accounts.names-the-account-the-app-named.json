@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If an event were recorded without the account the app names, a client limited to that account would not receive it."
+}

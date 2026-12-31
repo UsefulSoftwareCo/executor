@@ -10,6 +10,8 @@ export const EmittedAppEvent = Schema.Struct({
   /** Who the event is for, as `EmittedEvent.member` in `apps`' contract says: a user id, or `null` for anyone who may use the app. */
   member: Schema.NullOr(Schema.String),
   build: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  /** The member's account the event came from, as `EmittedEvent.account` in `apps`' contract says. */
+  account: Schema.optionalKey(Schema.NullOr(Schema.String)),
 });
 export type EmittedAppEvent = typeof EmittedAppEvent.Type;
 

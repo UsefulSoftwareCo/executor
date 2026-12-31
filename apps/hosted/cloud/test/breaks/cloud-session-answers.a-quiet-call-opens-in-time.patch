@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/infrastructure/served-request.ts b/apps/hosted/cloud/src/infrastructure/served-request.ts
+index 166a05ed22..ef6f7101da 100644
+--- a/apps/hosted/cloud/src/infrastructure/served-request.ts
++++ b/apps/hosted/cloud/src/infrastructure/served-request.ts
+@@ -280,7 +280,7 @@ export const objectRequest =
+       return yield* serving(handler)(request).pipe(
+         Scope.provide(scope),
+         Effect.onExit((exit) =>
+-          Effect.andThen(isStreamed(exit) ? Effect.void : request.answerWaited, request.answered),
++          Effect.andThen(request.answerWaited, request.answered),
+         ),
+         Effect.onExit((exit) =>
+           Effect.suspend(() => {

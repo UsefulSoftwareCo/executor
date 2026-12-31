@@ -1,0 +1,13 @@
+diff --git a/packages/apps-host/src/worker/entry.ts b/packages/apps-host/src/worker/entry.ts
+index 0be3f3e5cb..51e0b3794f 100644
+--- a/packages/apps-host/src/worker/entry.ts
++++ b/packages/apps-host/src/worker/entry.ts
+@@ -2931,7 +2931,7 @@ export class AppHost extends DurableObject<Environment> {
+       record(status >= 500 ? "error" : "ok", status, 0);
+       settle(false);
+       this.#closed();
+-      return withoutHostHeaders(new Response(null, response));
++      return new Response(null, response);
+     }
+     let done = false;
+     let bytes = 0;

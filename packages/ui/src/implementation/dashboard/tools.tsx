@@ -14,6 +14,7 @@ import {
 } from "@hugeicons/core-free-icons";
 import type { Query, QueryProps, ToolCatalog } from "../../contracts/dashboard.ts";
 import { QueryResult, useQuery } from "./context.tsx";
+import { AfterReads } from "./after-reads.tsx";
 import { CopyButton } from "./code.tsx";
 import { humanize, SchemaSection } from "./tool-schema.tsx";
 import { ToolMarkdown } from "./markdown.tsx";
@@ -200,7 +201,7 @@ export function ToolBrowser<E>({
                           toolTitle(current, leafLabels.get(current.name)),
                         ) && <ToolDescription description={current.description} />}
                         <ToolSchemas query={detail(current)} Failure={Failure} />
-                        {renderAction?.(current)}
+                        <AfterReads reads={[detail(current)]}>{renderAction?.(current)}</AfterReads>
                       </div>
                     </div>
                   </>

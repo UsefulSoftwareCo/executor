@@ -169,6 +169,61 @@ export const invariants = {
       "node:http",
     ],
   },
+  "cloud-session-answers-wait-only-for-records": {
+    file: "apps/hosted/cloud/test/session-answers.test.ts",
+    rule: "A chat session's answer that is not a stream goes out once the request's records, such as its call records, are written. It does not wait for other work the request left behind, such as refreshing tool lists. The platform keeps the session alive until that work has ended, the request's connections are released, its analytics are sent and its telemetry is exported, in that order. When that work breaks, the answer stands, the rest still ends, and the failure is logged. A stream ends with its request, as before.",
+    whyNoSurface:
+      "Lab's services and database answer at once, so a held answer looks the same there. The test runs Alchemy's own Durable Object bridge with work that ends only after the answer was read.",
+    imports: ["../src/infrastructure/served-request.ts", "../testing/session-answers.ts"],
+  },
+  "cloud-session-answers-streams-open-in-time": {
+    file: "apps/hosted/cloud/test/session-answers.test.ts",
+    rule: "A call in a chat session that has said nothing for five seconds gets its event stream then, also while a record of the request is still being written. A faster call waits for that record, for five seconds at most.",
+    whyNoSurface:
+      "Lab's database answers at once, so a record that is late looks the same there. The test holds the record and controls the clock.",
+    imports: ["../testing/session-answers.ts"],
+  },
+  "cloud-session-answers-wait-for-earlier-programs-records": {
+    file: "apps/hosted/cloud/test/session-answers.test.ts",
+    rule: "A program can outlive the request that started it, for example while it waits for an approval. What it records later holds back the answer of the request the session is serving then.",
+    whyNoSurface:
+      "Lab's database answers at once, so a record that is late looks the same there. The test holds the record.",
+    imports: ["../src/infrastructure/served-request.ts", "../testing/session-answers.ts"],
+  },
+  "cloud-session-answers-only-programs-leave-refreshes": {
+    file: "apps/hosted/cloud/test/session-answers.test.ts",
+    rule: "On Cloud, only a program or call that runs in a chat session leaves tool list refreshes for after its answer. The answer to a direct search or list goes out after the scope of that call has closed, so what it starts runs at once.",
+    whyNoSurface:
+      "No surface shows when a refresh starts. The test asks as each kind of caller whether its refreshes wait.",
+    imports: ["../testing/session-answers.ts"],
+  },
+  "cloud-session-answers-left-work-starts-in-time": {
+    file: "apps/hosted/cloud/test/session-answers.test.ts",
+    rule: "Work that a chat session's request leaves for after its answer starts five seconds after it was left at the latest, however long the answer takes. So a long program does not keep tool lists old.",
+    whyNoSurface: "No surface shows when a refresh starts. The test controls the clock.",
+    imports: ["../testing/session-answers.ts"],
+  },
+  "mcp-left-over-work-holds-back-no-answer": {
+    file: "packages/mcp/test/left-over-work.test.ts",
+    rule: "A call that a program or an agent makes ends for the program when its result is there. Work the call still has to finish, such as a refresh it started, holds back neither a request for approval nor the program's result.",
+    whyNoSurface:
+      "Lab's services finish their work at once, so a held answer looks the same there. The test holds that work.",
+    imports: ["../testing/left-over-work.ts"],
+  },
+  "cloud-session-answers-wait-when-unfinished-requests-pile-up": {
+    file: "apps/hosted/cloud/test/session-answers.test.ts",
+    rule: "While 16 answered requests of a server's chat sessions still have work to finish, a further answer waits for its own. So a client that calls in a loop while a service behind Cloud hangs cannot fill the server's memory with unfinished requests.",
+    whyNoSurface:
+      "It happens only while a service behind Cloud hangs, which no surface can cause. The test holds that work.",
+    imports: ["../src/infrastructure/served-request.ts", "../testing/session-answers.ts"],
+  },
+  "apps-host-refreshes-take-turns": {
+    file: "packages/apps-host/test/refresh-line.test.ts",
+    rule: "On Cloud, the tool lists that a program's search finds old are refreshed four at a time, in the order the search found them. One that takes over a quarter of a second goes on, but gives up its place, so apps that never answer cannot keep the others' lists old.",
+    whyNoSurface:
+      "A search answers from the lists it has, whenever the new ones arrive. The test controls the clock and how long each app takes.",
+    imports: ["../src/node/refresh-line.ts", "../testing/refresh-line.ts"],
+  },
   "cloud-dashboard-batch-resources": {
     file: "apps/hosted/cloud/test/batch-execution.test.ts",
     rule: "Cloud shares SQL pool and executor initialization across reads in a dashboard batch. Concurrent requests have distinct resources. Each read keeps its own scope, which closes before the request releases its executor and then its pool.",
@@ -200,6 +255,41 @@ export const invariants = {
     whyNoSurface:
       "Web journeys check a settled page. They cannot hold one read back or see what the page showed before it answered.",
     imports: ["./apps-dom.ts", "@executor-js/sdk", "react", "react-dom/client"],
+  },
+  "app-page-placeholders-match-what-follows": {
+    file: "packages/dashboard-start/test/app-page-ui.test.ts",
+    rule: "The placeholders of a new-format app's page carry the headings, cards and declared accounts that the loaded page shows in the same places.",
+    whyNoSurface:
+      "Web journeys check a settled page. They cannot hold one read back or see what the page showed before it answered.",
+    imports: ["./apps-dom.ts", "@executor-js/sdk", "react", "react-dom/client"],
+  },
+  "app-page-draws-nothing-below-an-unread-part": {
+    file: "packages/dashboard-start/test/app-page-ui.test.ts",
+    rule: "Delete app waits for the reads of the settings above it, so it never moves after it appears.",
+    whyNoSurface:
+      "Web journeys check a settled page. They cannot hold one read back or see what the page showed before it answered.",
+    imports: ["./apps-dom.ts", "@executor-js/sdk", "react", "react-dom/client"],
+  },
+  "app-page-names-wait-for-members": {
+    file: "packages/dashboard-start/test/app-page-ui.test.ts",
+    rule: "Until the member list has been read, a run keeps room for the member's name. It says that someone left the organization only once the list is there and lacks them.",
+    whyNoSurface:
+      "Web journeys check a settled page. They cannot hold one read back or see what the page showed before it answered.",
+    imports: ["./apps-dom.ts", "@executor-js/sdk", "react", "react-dom/client"],
+  },
+  "app-page-reads-start-together": {
+    file: "packages/dashboard-start/test/app-page-ui.test.ts",
+    rule: "The reads that a part of an app's page waits for all start at once, so waiting never lines them up one after the other.",
+    whyNoSurface:
+      "A settled page looks the same either way. The difference is only how long it takes over a slow network.",
+    imports: ["./apps-dom.ts", "@executor-js/sdk", "react", "react-dom/client"],
+  },
+  "app-page-unanswered-read-hides-nothing-for-good": {
+    file: "packages/dashboard-start/test/app-page-ui.test.ts",
+    rule: "What waits for the reads above it appears after a few seconds although one of them never answers, and at once when one fails.",
+    whyNoSurface:
+      "Web journeys check a settled page. They cannot hold one read back or see what the page showed before it answered.",
+    imports: ["./apps-dom.ts", "@executor-js/sdk", "react", "react-dom/client", "react-dom/server"],
   },
   "apps-filtered-empty-keeps-controls": {
     file: "packages/dashboard-start/test/apps-ui.test.ts",
@@ -2761,6 +2851,13 @@ export const invariants = {
       "It needs two apps in each app format whose skills list the same page, and no lab host serves both formats.",
     imports: ["../testing/deployment-skills.ts", "../testing/skills-tool.ts"],
   },
+  "skills-tool-opens-a-page-given-twice": {
+    file: "packages/apps-host/test/skills-tool.test.ts",
+    rule: "When no skill has the given name, and the name and the file are the same page, the skills tool treats the call as if only the page had been given: it opens the page when one skill of the app lists it, and names the call for each candidate when several do. SKILL.md as the file counts as no file. Any other name and file that are different pages are refused. Apps of both formats behave alike.",
+    whyNoSurface:
+      "It needs an app in each format with two skills that list the same page, and no lab host serves both formats.",
+    imports: ["../testing/deployment-skills.ts", "../testing/skills-tool.ts"],
+  },
   "skills-tool-revision-is-short": {
     file: "packages/apps-host/test/skills-tool.test.ts",
     rule: "The skills tool prints a revision as its first 12 characters in lists and documents. It accepts those or all 64, and refuses either once the app's skills changed. Apps of both formats behave alike.",
@@ -2797,7 +2894,7 @@ export const invariants = {
   },
   "skills-tool-miss-names-an-incomplete-list": {
     file: "packages/apps-host/test/skills-tool.test.ts",
-    rule: "While an app's own server does not list its skills, the skills tool opens a page that one of the other skills lists. The answer says that another skill may have the page too. When it finds none, it says that the list is incomplete and the page may still exist, and the failure is reported.",
+    rule: "While an app's own server does not list its skills, the skills tool opens a page that one of the other skills lists. The answer says that another skill may have the page too, also when it names the call for each of several. When it finds none, it says that the list is incomplete and the page may still exist, and the failure is reported.",
     whyNoSurface:
       "The app's server has to stop listing its skills, which a lab host does only by chance.",
     imports: ["../testing/deployment-skills.ts", "../testing/skills-tool.ts"],
@@ -3039,6 +3136,13 @@ export const invariants = {
       "Only an app in the new format emits an event for one member, and building one installs packages from a registry, which tests cannot reach.",
     imports: ["../testing/event-subscriber.ts"],
   },
+  "apps-host-records-the-account-an-event-names": {
+    file: "packages/apps-host/test/app-event-accounts.test.ts",
+    rule: "An app's event is recorded with exactly the account the app names. An event that names an account is for a member, and one that names an account but no member, or by an id that is not Executor's, is refused without holding up the others.",
+    whyNoSurface:
+      "Which account an event names is recorded by the app host, and a client that may not receive the event sees nothing.",
+    imports: ["../testing/app-event-accounts.ts"],
+  },
   "apps-host-per-member-app-keeps-server-icons": {
     file: "packages/apps-host/test/per-member-icons.test.ts",
     rule: "Activating a version stores the icons its MCP server declares, in order and with their themes, even when listing tools requires a member's account.",
@@ -3073,6 +3177,13 @@ export const invariants = {
     whyNoSurface:
       "A surface cannot make a version stored by an older release, or an unreadable description.",
     imports: ["../testing/undeclared-lists.ts"],
+  },
+  "apps-host-failed-call-says-what-may-have-changed": {
+    file: "packages/apps-host/test/call-outcomes.test.ts",
+    rule: "When a call to a new-format app fails, the failure says that data may have changed if the app's code may have run, unless the tool is known to only read. An error the tool itself answers with does not show that nothing changed, and neither does an earlier part of the call that reached the app. A call that never reached the app says that it did not run, and gives no such warning.",
+    whyNoSurface:
+      "Most of these failures need the app host to break at one exact moment of a call, which no surface can cause.",
+    imports: ["@executor-js/sdk/core", "../testing/call-outcomes.ts"],
   },
   "apps-host-per-member-app-keeps-its-declaration": {
     file: "packages/apps-host/test/undeclared-lists.test.ts",
@@ -4774,6 +4885,19 @@ export const invariants = {
       "lab starts Cloud with no named-organisation list, so this refusal is not reached through an endpoint.",
     imports: ["../src/infrastructure/organization-route.ts", "@executor-js/sdk/core"],
   },
+  "cloud-sign-in-requests-stay-on-the-front": {
+    file: "apps/hosted/cloud/test/twin-sign-in.test.ts",
+    rule: "With a named-organisation list set, Cloud's Api forwards no sign-out, social sign-in callback, or endpoint of Better Auth's SSO or passkey plugin to its Apps V2 twin, also when the request names an organisation the twin serves. The twin is built without the SAML, public suffix and passkey libraries, so it could not answer them.",
+    whyNoSurface:
+      "lab starts Cloud with no named-organisation list and no twin, so no journey can see which of the two Workers answers.",
+    imports: [
+      "../src/implementation/sso.ts",
+      "../src/infrastructure/accounts-forward.ts",
+      "@better-auth/passkey",
+      "@executor-js/hosted-server/auth",
+      "@executor-js/mcp-auth",
+    ],
+  },
   "app-address-events-refusal-body-read-is-bounded": {
     file: "packages/apps-host/test/events-refusal.test.ts",
     rule: "An app's own address refuses an MCP events request after reading its body up to a fixed limit, and answers a larger one 413 with the JSON-RPC refusal.",
@@ -6361,6 +6485,32 @@ export const invariants = {
     whyNoSurface:
       "The apps the hosts ship import only literal names. The test runs the real app host in workerd with a hand-written app and vendor set.",
     imports: ["../testing/stateless-host.ts"],
+  },
+  "apps-host-refused-call-says-it-did-not-run": {
+    file: "packages/apps-host/test/stateless-calls.test.ts",
+    rule: "When the app host refuses a tool call before handing it to the app's code, as it does once the app is removed and while its database is full, the failure gives the host's reason and says that the call did not run.",
+    whyNoSurface:
+      "A surface would have to fill an app's database up to the host's limit, or remove the app while a call is on its way. The test runs the real app host in workerd with a limit of one byte, and with a removed app.",
+    imports: [
+      "effect/crypto",
+      "../src/contracts/host-api.ts",
+      "../src/node/control-plane.ts",
+      "../src/node/host-client.ts",
+      "../testing/stateless-host.ts",
+    ],
+  },
+  "apps-host-alone-says-a-call-did-not-run": {
+    file: "packages/apps-host/test/stateless-calls.test.ts",
+    rule: "Only the app host can say that a call did not run: the headers it says so with are removed from every response of an app, with a body or without one.",
+    whyNoSurface:
+      "The apps the hosts ship set none of these headers. The test runs the real app host in workerd with a hand-written app that does.",
+    imports: [
+      "effect/crypto",
+      "../src/contracts/host-api.ts",
+      "../src/node/control-plane.ts",
+      "../src/node/host-client.ts",
+      "../testing/stateless-host.ts",
+    ],
   },
   "apps-host-invocation-outlives-streamed-headers": {
     file: "packages/apps-host/test/stateless-calls.test.ts",
@@ -8748,6 +8898,13 @@ export const invariants = {
     rule: "With no server running, a rollback reads the storage version from the database. It refuses a release that can't open the data or would lose links in it, allows the one that converts it, and changes no row.",
     whyNoSurface: "The test needs data of versions no suite installs, and compares every row.",
     imports: ["@effect/platform-node", "../testing/older-data.ts"],
+  },
+  "local-app-engines-open-one-port": {
+    file: "apps/local/server/test/listening-ports.test.ts",
+    rule: "Each app engine Local starts listens on the one port Local reaches it at.",
+    whyNoSurface:
+      "Which ports a process Local starts listens on is not part of any answer; the test asks the operating system.",
+    imports: ["../testing/listening-ports.ts"],
   },
   "local-does-not-start-on-newer-data": {
     file: "apps/local/server/test/older-data.test.ts",

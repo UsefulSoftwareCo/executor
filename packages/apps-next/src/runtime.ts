@@ -1389,7 +1389,7 @@ class Invocation {
       },
       { sql: `DELETE FROM ${Events.OUTBOX} WHERE written_at < ?`, params: [before] },
       {
-        sql: `SELECT seq, name, event_id, occurred_at, data, member, build FROM ${Events.OUTBOX} ORDER BY seq LIMIT ?`,
+        sql: `SELECT seq, name, event_id, occurred_at, data, member, build, account FROM ${Events.OUTBOX} ORDER BY seq LIMIT ?`,
         params: [EVENTS_PER_ANSWER],
       },
     ]);
@@ -1397,7 +1397,7 @@ class Invocation {
     const count = Number(expired?.[0] ?? 0);
     const oldest = expired?.[1];
     const events = (results[results.length - 1]?.rows ?? []).map(
-      ([seq, name, id, occurredAt, data, member, build]): EmittedEvent => ({
+      ([seq, name, id, occurredAt, data, member, build, account]): EmittedEvent => ({
         seq: Number(seq),
         build: build === null || build === undefined ? null : String(build),
         name: String(name),
@@ -1405,6 +1405,7 @@ class Invocation {
         occurredAt: Number(occurredAt),
         data: JSON.parse(String(data)) as unknown,
         member: member === null || member === undefined ? null : String(member),
+        account: account === null || account === undefined ? null : String(account),
       }),
     );
     return {

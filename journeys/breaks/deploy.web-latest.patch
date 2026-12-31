@@ -1,10 +1,10 @@
 diff --git a/packages/ui/src/implementation/dashboard/app-workspace.tsx b/packages/ui/src/implementation/dashboard/app-workspace.tsx
-index 98d7ae66e0..fe9e681b95 100644
+index b89d2ecdc1..9221181e1b 100644
 --- a/packages/ui/src/implementation/dashboard/app-workspace.tsx
 +++ b/packages/ui/src/implementation/dashboard/app-workspace.tsx
-@@ -162,7 +162,7 @@ function LiveStatus<E>({
-   const commit = useLiveCommit(live);
+@@ -171,7 +171,7 @@ function LiveStatus<E>({
    const history = AsyncResult.value(useAtomValue(atoms.history(app.id)));
+   if (loading) return <LiveStatusLoading />;
    if (commit === undefined || commit === null) return null;
 -  if (commit === source.revision.commit) return <DeployStatus>Live · up to date</DeployStatus>;
 +  if (commit !== undefined) return <DeployStatus>Live · up to date</DeployStatus>;

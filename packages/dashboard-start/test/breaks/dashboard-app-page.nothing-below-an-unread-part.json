@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Drawing Delete app before the settings above it are read lets it move when they arrive."
+}

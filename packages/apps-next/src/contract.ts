@@ -507,8 +507,8 @@ export interface EventDescription {
 
 /**
  * One emitted event, as the runtime hands it to the host. `member` is the member the event is
- * for, as the author named it with `emit`'s `member` option: a non-empty user id, so only that
- * member's subscriptions may receive it, or `null` for every matching subscription of anyone who
+ * for, as the author named it with `emit`'s `member` option or a member's `account`: a non-empty
+ * user id, so only that member's subscriptions may receive it, or `null` for every matching subscription of anyone who
  * may use the app. Nothing is inferred from whose call, run or webhook emitted it. (An outbox row
  * written by apps 2.0.0-next.3 or earlier holds the inferred caller instead, which narrows that
  * event to the caller.) `seq` orders the app's events and names one for acknowledgement.
@@ -523,6 +523,11 @@ export interface EmittedEvent {
   /** The event's data, JSON. */
   readonly data: unknown;
   readonly member: string | null;
+  /**
+   * Executor's id for the member's account the event came from, as the author named it with
+   * `emit`'s `account` option, or `null`. Absent from apps 2.0.0-next.5 or earlier.
+   */
+  readonly account?: string | null | undefined;
 }
 
 export interface McpDescription {
@@ -799,6 +804,8 @@ export interface AccountCredential {
   /** Epoch milliseconds, when known. */
   readonly expiresAt: number | null;
   readonly scopes: ReadonlyArray<string>;
+  /** Executor's id for the account the credential is of. Absent from an earlier host. */
+  readonly accountId?: string | undefined;
 }
 
 export interface AccountOwnerEntry {

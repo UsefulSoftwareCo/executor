@@ -708,7 +708,7 @@ export const makeBroker = (options: {
               = (${caller}, ${hostCaller}, ${hostCall}, ${pinnedBy})) desc, last_at desc
             limit 50)`,
       );
-      return ok(credential);
+      return ok({ ...credential, accountId: String(prepared.account) });
     }).pipe(
       Effect.withSpan("apps-host.accounts.token", { attributes: { app, account: ref.name } }),
     );

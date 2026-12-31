@@ -3,7 +3,9 @@ import {
   AnswerLost,
   AppHostFailed,
   AppHostUnanswered,
+  NOT_RUN_HEADER,
   PlatformStopped,
+  platformStops,
 } from "../contracts/host-api.ts";
 import { McpClient, McpClientError, McpProtocol, McpSchema } from "effect/ai";
 import { hostHttpClient } from "./host-fetch.ts";
@@ -131,6 +133,7 @@ import {
   type StoredSkill,
   storeIcons,
 } from "./storage.ts";
+import { type AfterAnswer, makeRefreshLine, refreshLineLimits } from "./refresh-line.ts";
 import { makeRelistTurns, type RelistTurnLimits } from "./relist-turns.ts";
 import {
   droppedIconFields,
@@ -417,6 +420,16 @@ const pageStage = {
   output: "compile",
 } as const;
 
+const decodeRefusal = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Struct({ message: Schema.String })),
+);
+
+const refusalOf = async (response: Response) => {
+  const text = await response.text().catch(() => "");
+  const { message } = Option.getOrElse(decodeRefusal(text), () => ({ message: text }));
+  return message === "" ? `The app host refused the call (HTTP ${response.status}).` : message;
+};
+
 interface Watched {
   readonly fetch: typeof globalThis.fetch;
   readonly seen: { stop?: PlatformStopped | AppHostFailed; lost?: AnswerLost };
@@ -623,6 +636,7 @@ export const makeControlPlane = (options: {
     | undefined;
   readonly hostLimits?: HostLimits | undefined;
   readonly background?: ((work: Effect.Effect<void>) => Effect.Effect<void>) | undefined;
+  readonly afterAnswer?: AfterAnswer | undefined;
   readonly backgroundOutlivesRequests?: boolean | undefined;
   readonly relistTurns?: RelistTurnLimits | undefined;
   readonly storeGraceMs?: number | undefined;
@@ -721,6 +735,10 @@ export const makeControlPlane = (options: {
         );
         return sent.then(
           (response) => {
+            if (method === "tools/call" && response.headers.get(NOT_RUN_HEADER) !== null)
+              return refusalOf(response).then((said) => {
+                throw remember(new PlatformStopped(platformStops.refused(said)));
+              });
             const answered = response.status >= 200 && response.status < 300;
             const awaited = answered && id !== undefined;
             const notArrived = (why: string) => {
@@ -2109,7 +2127,7 @@ export const makeControlPlane = (options: {
         ),
       );
       return line === undefined
-        ? background(work)
+        ? orAfterAnswer(work, background(work))
         : line.inTurn(
             `${deployment.id}\u0000${member}`,
             Effect.andThen(hostAnswers(deployment.app), work),
@@ -2182,8 +2200,19 @@ export const makeControlPlane = (options: {
       options.background ??
       ((work: Effect.Effect<void>) =>
         Effect.asVoid(Effect.forkIn(Effect.setContext(work, built), scope)));
-    const freshenLater: ControlPlane["freshenLater"] = (app, known) =>
-      background(Effect.asVoid(freshen(app, known)));
+    const { afterAnswer } = options;
+    const refreshAfterAnswer =
+      afterAnswer === undefined ? undefined : makeRefreshLine(refreshLineLimits, afterAnswer.run);
+    const orAfterAnswer = (refresh: Effect.Effect<void>, now: Effect.Effect<void>) =>
+      afterAnswer === undefined || refreshAfterAnswer === undefined
+        ? now
+        : Effect.flatMap(afterAnswer.applies, (applies) =>
+            applies ? refreshAfterAnswer(refresh) : now,
+          );
+    const freshenLater: ControlPlane["freshenLater"] = (app, known) => {
+      const work = Effect.asVoid(freshen(app, known));
+      return orAfterAnswer(work, background(work));
+    };
     // external: workerd restarts in a second or two after it runs out of memory, and a listing sent meanwhile fails at once, so the whole line would fail with it.
     const hostAnswers = (app: string) =>
       Effect.flatMap(host, (running) => running.running(app)).pipe(

@@ -5,6 +5,8 @@ description: "Upgrade or roll back the Executor CLI, move to Executor 2 beside E
 
 Use `executor upgrade` to install the newest Executor release on your channel (**Local** CLI), `executor upgrade --rollback` to revert a standalone script install, and the guides below when moving from Executor 1 (**Local** and **Cloud**). For **Self-host** Docker servers, see [Storage, backups, and updates](/docs/run/self-host/storage-and-updates#updates), or [Self-host: move from Executor 1](/docs/run/self-host/from-executor-1).
 
+If you connected an account through 1Password, enter its key again.
+
 **Prerequisites:** An existing Executor 2 CLI install (to upgrade) or an Executor 1 installation or **Cloud** v1 organization (to migrate).
 
 **You'll know it worked when** `executor --version` prints the target release, and if the background server is running (or after `executor service start`), `executor service status` reports that version.
@@ -157,10 +159,10 @@ Keys that Executor 1 saved in your system's keychain aren't in these files.
 
 - **Apps.** Add each Executor 1 integration as an app: from the catalog, from the address of an MCP server, or from scratch with your agent. See [Add an app](/docs/apps/add).
 - **Accounts.** Enter API keys again, and sign in again to services that use OAuth. See [Connect an account](/docs/connect-an-account).
-- **1Password references.** On Local, install 1Password's command line, then choose the item from 1Password again when you connect the account. See [Keep a key in 1Password](/docs/connect-an-account#keep-a-key-in-1password-local). Self-host can't read from 1Password: enter the key itself, and update it in Executor when it changes.
+- **1Password references.** Executor 2 can't read a key from 1Password. Enter the key itself, and update it in Executor when it changes.
 - **Policies.** In Executor 2, approval rules are part of each app's code. See [Tools and approvals](/docs/concepts/tools-and-approvals#approvals).
 - **Toolkits.** Use a [scoped connection](/docs/mcp/scoped-connections) to limit a client to certain apps and tools.
-- **Local command (stdio) servers.** Ask your agent to add them again. See [below](#local-command-stdio-servers).
+- **Local command (stdio) servers.** They need an HTTP bridge. See [below](#local-command-stdio-servers).
 
 ### Change your client entries
 
@@ -183,11 +185,13 @@ You can also add `?elicitation_mode=browser` to the address, which preselects **
 
 ### Local command (stdio) servers
 
-Ask your connected agent, for example: *"Add this MCP server to Executor: `npx -y some-mcp`. It needs `SOME_API_KEY`."* Give it the command, arguments, working folder and variable names you used in Executor 1, but not the keys: it sends you a link where you enter those.
+**Add app** has no form for an MCP server that runs as a command on your computer. Put an HTTP bridge in front of it, such as [mcp-proxy](https://github.com/sparfenyuk/mcp-proxy), a separate open-source project that runs with [uv](https://docs.astral.sh/uv/). Replace the part after `--` with your server's command:
 
-Then read the command and allow it, in the window of the desktop app or with `executor local-commands` in a terminal. While Executor 1 stays installed, that is `npx executor@beta local-commands`. See [An MCP server that starts with a command](/docs/apps/add#5-an-mcp-server-that-starts-with-a-command-local-only).
+```bash
+uvx mcp-proxy --host 127.0.0.1 --port 8096 --pass-environment -- npx -y @modelcontextprotocol/server-everything
+```
 
-If you already run an HTTP bridge in front of a server, it keeps working. Your agent adds the server as a new app, so remove the bridge only after you have tried that app and chosen it in each [scoped connection](/docs/mcp/scoped-connections) that used the old one.
+Then choose **Add app** → **From an MCP server** on **Local** and enter `http://127.0.0.1:8096/mcp`. Keep `--host 127.0.0.1`: the bridge asks for no sign-in, so only this computer should reach it. `--pass-environment` gives your server the variables of your terminal, such as its API key. The app works only while the bridge runs, so start it again after a restart.
 
 ### Find an old install
 

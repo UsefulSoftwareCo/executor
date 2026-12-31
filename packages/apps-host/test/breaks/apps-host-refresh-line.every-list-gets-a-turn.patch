@@ -1,0 +1,13 @@
+diff --git a/packages/apps-host/src/node/refresh-line.ts b/packages/apps-host/src/node/refresh-line.ts
+index 3f9373adbd..3576ebe44b 100644
+--- a/packages/apps-host/src/node/refresh-line.ts
++++ b/packages/apps-host/src/node/refresh-line.ts
+@@ -17,7 +17,7 @@ export const makeRefreshLine = (
+     for (let refresh = waiting.shift(); refresh !== undefined; refresh = waiting.shift()) {
+       const ended = yield* Deferred.make<void>();
+       yield* background(Effect.ensuring(refresh, Deferred.succeed(ended, undefined)));
+-      yield* Effect.timeoutOption(Deferred.await(ended), limits.turnMs);
++      yield* Deferred.await(ended);
+     }
+   }).pipe(
+     Effect.ensuring(

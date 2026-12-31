@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/app-loading.tsx b/packages/ui/src/implementation/dashboard/app-loading.tsx
+index e83b69a..b7eb45f 100644
+--- a/packages/ui/src/implementation/dashboard/app-loading.tsx
++++ b/packages/ui/src/implementation/dashboard/app-loading.tsx
+@@ -66,7 +66,7 @@ export function AppOverviewLoading({ app }: { readonly app?: App | undefined })
+   return (
+     <section role="status" aria-label="Loading overview" className="app-overview w-full">
+       <div className={cn("grid grid-cols-1 gap-4 p-7 max-[740px]:p-4", "min-[1100px]:grid-cols-3")}>
+-        {overviewCards(app).map(({ card, title }) => (
++        {overviewCards(undefined).map(({ card, title }) => (
+           <section
+             key={card}
+             aria-label={`App ${card} placeholder`}

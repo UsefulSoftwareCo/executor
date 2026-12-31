@@ -1,0 +1,13 @@
+diff --git a/packages/apps-host/src/node/control-plane.ts b/packages/apps-host/src/node/control-plane.ts
+index 9cc44da67c..b6dc2e5d95 100644
+--- a/packages/apps-host/src/node/control-plane.ts
++++ b/packages/apps-host/src/node/control-plane.ts
+@@ -741,7 +741,7 @@ export const makeControlPlane = (options: {
+         );
+         return sent.then(
+           (response) => {
+-            if (method === "tools/call" && response.headers.get(NOT_RUN_HEADER) !== null)
++            if (method === "tools/list" && response.headers.get(NOT_RUN_HEADER) !== null)
+               return refusalOf(response).then((said) => {
+                 throw remember(new PlatformStopped(platformStops.refused(said)));
+               });

@@ -3,7 +3,8 @@ import { LocalTime, shortMoment } from "../components/local-time.tsx";
 import type { FailureProps, Query } from "../../contracts/dashboard.ts";
 import { EmptyState } from "./empty-state.tsx";
 import { QueryView } from "./context.tsx";
-import { WorkflowRunsLoading } from "./app-browser-loading.tsx";
+import { AppCallsHeading } from "./app-records-heading.tsx";
+import { CallsLoading } from "./app-browser-loading.tsx";
 
 export type CallOutcomeView =
   | "ok"
@@ -100,8 +101,8 @@ export function AppCalls<E>({
   const [selected, setSelected] = useState<string>();
   return (
     <section aria-label="App calls" className="min-h-full p-5 min-[900px]:p-7">
-      <h3 className="mb-6 text-lg font-semibold tracking-tight">Recent calls</h3>
-      <QueryView query={calls} Failure={Failure} pending={<WorkflowRunsLoading />}>
+      <AppCallsHeading />
+      <QueryView query={calls} Failure={Failure} pending={<CallsLoading />}>
         {({ calls: items }) =>
           items.length === 0 ? (
             <EmptyState title="No calls yet">

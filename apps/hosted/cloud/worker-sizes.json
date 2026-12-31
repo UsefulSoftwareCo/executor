@@ -5,9 +5,9 @@
     "why": "About 45.2 KB from changes merged since the last record, then 10.5 KB for the steps that erase what is left of a deleted app"
   },
   "api-apps": {
-    "bytes": 5861192,
-    "staticBytes": 4368904,
-    "why": "About 34 KB from changes merged since the last record, then 18.8 KB for the job that moves unedited copies of official catalog apps to new versions"
+    "bytes": 4673057,
+    "staticBytes": 4396083,
+    "why": "Api handles sign-in, so api-apps leaves out the SAML, public suffix and passkey libraries and saves about 1.2 MB"
   },
   "app-cards": {
     "bytes": 713080,

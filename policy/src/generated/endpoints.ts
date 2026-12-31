@@ -860,6 +860,7 @@ export const endpointIds = [
   "web docs /docs/changelog/through-2-0-0-beta-101",
   "web docs /docs/changelog/through-2-0-0-beta-114",
   "web docs /docs/changelog/through-2-0-0-beta-122",
+  "web docs /docs/changelog/through-2-0-0-beta-123",
   "web docs /docs/changelog/through-2-0-0-beta-60",
   "web docs /docs/changelog/through-2-0-0-beta-77",
   "web docs /docs/changelog/through-2-0-0-beta-89",

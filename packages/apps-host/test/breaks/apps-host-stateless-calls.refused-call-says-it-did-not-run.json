@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the control plane does not read the app host's mark on a refused tool call, the refusal arrives as a failure of the app's MCP server, and an agent is told that data may have changed when nothing ran."
+}

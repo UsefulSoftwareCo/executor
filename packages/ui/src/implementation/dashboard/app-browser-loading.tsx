@@ -42,16 +42,22 @@ export function SkillBrowserLoading() {
   );
 }
 
-export function WorkflowRunsLoading() {
+export function WorkflowRunsLoading({
+  label = "Loading workflow runs",
+  columns = ["Workflow", "Status", "Started"],
+}: {
+  readonly label?: string;
+  readonly columns?: readonly [string, string, string];
+}) {
   return (
-    <div role="status" aria-label="Loading workflow runs">
+    <div role="status" aria-label={label}>
       <div
         aria-hidden
         className="hidden grid-cols-[minmax(0,1fr)_100px_150px] gap-4 border-b px-3 pb-3 text-xs text-muted-foreground min-[640px]:grid"
       >
-        <span>Workflow</span>
-        <span>Status</span>
-        <span>Started</span>
+        {columns.map((column) => (
+          <span key={column}>{column}</span>
+        ))}
       </div>
       <div aria-hidden className="divide-y border-b">
         {Array.from({ length: 4 }, (_, i) => (
@@ -68,7 +74,32 @@ export function WorkflowRunsLoading() {
           </div>
         ))}
       </div>
-      <span className="sr-only">Loading workflow runs…</span>
+      <span className="sr-only">{label}…</span>
+    </div>
+  );
+}
+
+export const RunsLoading = () => (
+  <WorkflowRunsLoading label="Loading runs" columns={["Run", "Status", "Started"]} />
+);
+
+export const CallsLoading = () => (
+  <WorkflowRunsLoading label="Loading calls" columns={["Call", "Outcome", "When"]} />
+);
+
+export function RunsPreviewLoading() {
+  return (
+    <div role="status" aria-label="Loading runs preview" className="divide-y">
+      {Array.from({ length: 4 }, (_, i) => (
+        <div key={i} aria-hidden className="flex items-center justify-between gap-3 py-3.5">
+          <div className="min-w-0 flex-1">
+            <Skeleton className="h-5 w-2/5" />
+            <Skeleton className="mt-1 h-4 w-1/3" />
+          </div>
+          <Skeleton className="h-6 w-16 shrink-0 rounded-full" />
+        </div>
+      ))}
+      <span className="sr-only">Loading runs preview…</span>
     </div>
   );
 }

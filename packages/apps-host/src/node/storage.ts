@@ -202,6 +202,7 @@ export const recordListing = (row: {
 export const QuestionResend = Schema.Struct({
   deployment: Schema.String,
   tool: Schema.String,
+  readOnly: Schema.optionalKey(Schema.Boolean),
   path: Schema.String,
   input: Schema.Json,
   requestState: Schema.NullOr(Schema.String),

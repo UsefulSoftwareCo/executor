@@ -22,6 +22,20 @@ export const signsWith = (client: object, fingerprint: Fingerprint) => {
  */
 export const fingerprintOf = (client: object): Fingerprint | undefined => fingerprints.get(client);
 
+const used = new WeakMap<object, ReadonlySet<string>>();
+
+/** Note the ids of the accounts `credential` has given credentials of, for {@link usedBy}. */
+export const usedWith = (credential: object, ids: ReadonlySet<string>) => {
+  used.set(credential, ids);
+};
+
+/**
+ * Executor's ids for the accounts `credential` has given credentials of so far. A copy of an
+ * account object shares its `credential`, and with it these ids.
+ */
+export const usedBy = (credential: object): ReadonlySet<string> =>
+  used.get(credential) ?? new Set();
+
 export const remember = (client: object, identity: Identity, check: Check = Effect.void) => {
   identities.set(client, { identity, check });
 };

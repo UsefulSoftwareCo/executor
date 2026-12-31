@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Starting each read only once the one above it has answered makes an app's settings wait for two trips to the server instead of one."
+}

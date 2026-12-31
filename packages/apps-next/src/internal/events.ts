@@ -10,7 +10,9 @@
  */
 import { Clock, Effect, Option, Schema } from "effect";
 import { SqlClient } from "effect/sql";
+import type { Account } from "../Accounts.ts";
 import type { EventDescription } from "../contract.ts";
+import * as AccountIdentity from "./account-identity.ts";
 
 /** Today's event limits, the same for both formats. */
 export const limits = {
@@ -37,6 +39,12 @@ export class EventNotRegistered extends Schema.TaggedError<EventNotRegistered>()
   { event: Schema.String, message: Schema.String },
 ) {}
 
+/** A member's account by Executor's id, as `account.id` or a credential's `accountId` gives it. */
+export interface EventAccount {
+  readonly id: string;
+  readonly userId: string;
+}
+
 /** An event the app may emit. */
 export interface Event<Name extends string, A> {
   readonly name: Name;
@@ -49,9 +57,17 @@ export interface Event<Name extends string, A> {
    * `id` are one event, while another event emitted with the same `id` is a different one. Give an
    * `id` where a retry could emit the event again. `occurredAt` is epoch milliseconds and defaults
    * to now. `member` is the user id the event is for (`account.userId`, the caller's id): only
-   * that member's subscriptions receive it. Without `member` (or with `undefined`, as an app
-   * account's `userId` is), every matching subscription of anyone who may use the app receives it,
-   * so an event about one person's data must pass it. An empty `member` is refused.
+   * that member's subscriptions receive it. A member's `account` names the member too. With
+   * neither (or with `undefined`, as an app account's `userId` is), every matching subscription of
+   * anyone who may use the app receives it, so an event about one person's data must pass one of
+   * them. An empty `member` is refused.
+   *
+   * `account` is the account the event came from, so an MCP client limited to some of the member's
+   * accounts receives it when it may use this one. Such a client receives no event that names no
+   * account. Pass the account object the data was read with: the event names the account whose
+   * credential it used, or asks for the credential when it has used none. Where the data was read
+   * earlier, such as in a workflow's activity, keep the credential's `accountId` with it and pass
+   * `{ id, userId }`. The app's own account names nobody.
    */
   readonly emit: (
     data: A,
@@ -59,6 +75,7 @@ export interface Event<Name extends string, A> {
       readonly id?: string;
       readonly occurredAt?: number;
       readonly member?: string | undefined;
+      readonly account?: Account | EventAccount | undefined;
     },
   ) => Effect.Effect<void, EventRefused | EventNotRegistered>;
 }
@@ -78,6 +95,40 @@ const registered = new Set<string>();
 export const register = (events: ReadonlyArray<{ readonly name: string }>) => {
   for (const event of events) registered.add(event.name);
 };
+
+/** Executor's ids: `acc_` and visible ASCII characters, at most 255 in all. */
+const ACCOUNT_ID = /^acc_[\x21-\x7e]{1,251}$/u;
+
+/** Executor's id for the account whose credential `account` gives, or gave. */
+export const accountIdOf = (event: string, account: Account | EventAccount) =>
+  Effect.gen(function* () {
+    if (!("credential" in account)) {
+      if (ACCOUNT_ID.test(account.id)) return account.id;
+      return yield* new EventRefused({
+        event,
+        message: `Event "${event}" names an account by an id that is not Executor's; pass account.id or a credential's accountId`,
+      });
+    }
+    const { id: known, name, credential } = account;
+    if (known === undefined && AccountIdentity.usedBy(credential).size === 0)
+      yield* credential.pipe(
+        Effect.mapError(
+          (error) =>
+            new EventRefused({
+              event,
+              message: `Event "${event}" names the account "${name}", which Executor could not identify: ${error.message}`,
+            }),
+        ),
+      );
+    const ids = new Set(AccountIdentity.usedBy(credential));
+    if (known !== undefined) ids.add(known);
+    if (ids.size > 1)
+      return yield* new EventRefused({
+        event,
+        message: `Event "${event}" names the account "${name}", which was replaced while the app used it; pass { id, userId } of the one the data came from`,
+      });
+    return [...ids][0] ?? null;
+  });
 
 /** Declared events the server does not register, by name. */
 export const unregistered = (): Array<string> =>
@@ -124,10 +175,10 @@ export const emittingBuild: { current: string | null } = { current: null };
 
 /**
  * Columns the outbox gained after it was first made, each nullable and added in place to an older
- * table: the emitting build, and when the row was written (a row from before counts from the
- * first report that sees it).
+ * table: the emitting build, when the row was written (a row from before counts from the first
+ * report that sees it), and the member's account the event came from.
  */
-export const LATER_COLUMNS = ["build TEXT", "written_at INTEGER"] as const;
+export const LATER_COLUMNS = ["build TEXT", "written_at INTEGER", "account TEXT"] as const;
 
 /** The outbox, with its later columns on a table made before them. */
 const ensureOutbox = (sql: SqlClient.SqlClient) =>
@@ -186,16 +237,23 @@ export const event = <const Name extends string, A>(
       const sql = yield* Effect.serviceOption(SqlClient.SqlClient);
       if (Option.isNone(sql))
         return yield* Effect.die(new Error(`${name}.emit needs the app's database`));
-      const member = emitted?.member ?? null;
+      const source = emitted?.account;
+      const member = emitted?.member ?? source?.userId ?? null;
       if (member !== null && member.trim().length === 0)
         return yield* new EventRefused({
           event: name,
           message: `Event "${name}" names a member that is empty; pass the member's user id, or no member for everyone who may use the app`,
         });
+      if (source?.userId !== undefined && source.userId !== member)
+        return yield* new EventRefused({
+          event: name,
+          message: `Event "${name}" names one member and another member's account; pass the account alone, and the event is for the member who linked it`,
+        });
+      const account = source?.userId === undefined ? null : yield* accountIdOf(name, source);
       const occurredAt = emitted?.occurredAt ?? Date.now();
       yield* ensureOutbox(sql.value);
       const writtenAt = yield* Clock.currentTimeMillis;
-      yield* sql.value`INSERT INTO ${sql.value(OUTBOX)} (name, event_id, occurred_at, data, member, build, written_at) VALUES (${name}, ${id}, ${occurredAt}, ${text}, ${member}, ${emittingBuild.current}, ${writtenAt}) ON CONFLICT (name, event_id) DO NOTHING`;
+      yield* sql.value`INSERT INTO ${sql.value(OUTBOX)} (name, event_id, occurred_at, data, member, build, written_at, account) VALUES (${name}, ${id}, ${occurredAt}, ${text}, ${member}, ${emittingBuild.current}, ${writtenAt}, ${account}) ON CONFLICT (name, event_id) DO NOTHING`;
     }).pipe(Effect.catchTag("SqlError", Effect.die));
   const declared = { name, description: options.description, payload: options.payload, filters };
   const earlier = declarations.events.findIndex((event) => event.name === name);

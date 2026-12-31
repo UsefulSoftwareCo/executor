@@ -441,12 +441,13 @@ export const makeExecutions = (
       Effect.gen(function* () {
         const operation: Operation = { waiting: new Set() };
         run.operations.add(operation);
-        yield* Effect.scoped(work(backend, operation)).pipe(
-          Effect.provideService(CurrentMcpExecution, run.id),
-          Effect.provideService(CurrentUsedAccounts, run.usedAccounts),
+        yield* work(backend, operation).pipe(
           Effect.ensuring(
             Effect.sync(() => run.operations.delete(operation)).pipe(Effect.andThen(wake(run))),
           ),
+          Effect.scoped,
+          Effect.provideService(CurrentMcpExecution, run.id),
+          Effect.provideService(CurrentUsedAccounts, run.usedAccounts),
           Effect.forkIn(run.scope),
         );
       });
