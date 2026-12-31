@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Inside the listing's transaction, a refresh can store nothing once that has ended, and its note goes when it rolls back."
+}

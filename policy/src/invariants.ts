@@ -5877,6 +5877,34 @@ export const invariants = {
       "Every call has answered before it waits, so a surface can't see how long it waited or for what. The test runs the framework's runtime and the host's database in the real Workers runtime and holds a refresh open itself.",
     imports: ["../testing/background-refreshes-workerd.ts"],
   },
+  "apps-one-refresh-of-a-catalog-at-a-time": {
+    file: "packages/apps-host/test/background-refreshes.test.ts",
+    rule: "Of several listings that find the same stored catalog past its time at once, one refreshes it in the background. The others answer from the stored copy, end without waiting for that refresh and log nothing.",
+    whyNoSurface:
+      "Every call has answered before it refreshes, so a surface can't see which call refreshed or why one did not. The test runs the framework's runtime and the host's database in the real Workers runtime and holds a refresh open itself.",
+    imports: ["../testing/background-refreshes-workerd.ts"],
+  },
+  "apps-refresh-apart-from-transactions": {
+    file: "packages/apps-host/test/background-refreshes.test.ts",
+    rule: "A listing may run inside a transaction the app has open. The background refresh it starts, and the note of it, are not part of that transaction: they stand whether it commits or rolls back.",
+    whyNoSurface:
+      "Every call has answered before it refreshes, so a surface can't see which call refreshed or why one did not. The test runs the framework's runtime and the host's database in the real Workers runtime and holds a refresh open itself.",
+    imports: ["../testing/background-refreshes-workerd.ts"],
+  },
+  "apps-refresh-noted-before-it-runs": {
+    file: "packages/apps-host/test/background-refreshes.test.ts",
+    rule: "A background refresh notes on the stored catalog when the next one may start before it runs, and the note goes when it succeeds. A refresh ends within a set time of its start, before that note runs out, and with the call that stops waiting for it; later listings answer from the stored copy until that time. The note holds back no other catalog.",
+    whyNoSurface:
+      "Every call has answered before it refreshes, so a surface can't see which call refreshed or why one did not. The test runs the framework's runtime and the host's database in the real Workers runtime and holds a refresh open itself.",
+    imports: ["../testing/background-refreshes-workerd.ts"],
+  },
+  "apps-deploy-refreshes-afresh": {
+    file: "packages/apps-host/test/background-refreshes.test.ts",
+    rule: "The note of an unfinished or failed refresh holds back only the build that wrote it: the first listing of another build may refresh the catalog.",
+    whyNoSurface:
+      "Every call has answered before it refreshes, so a surface can't see which call refreshed or why one did not. The test runs the framework's runtime and the host's database in the real Workers runtime and holds a refresh open itself.",
+    imports: ["../testing/background-refreshes-workerd.ts"],
+  },
   "apps-refresh-cut-off-holds-no-later-call": {
     file: "packages/apps-host/test/background-refreshes.test.ts",
     rule: "When a call ends before its background refresh does, the refresh ends with it and no later call to the app waits for it.",

@@ -1,0 +1,16 @@
+--- a/packages/apps-next/src/runtime.ts
++++ b/packages/apps-next/src/runtime.ts
+@@ -1099,12 +1099,7 @@ class Invocation {
+       Layer.succeed(CatalogStore.CurrentBackgroundRefreshes, this.#refreshes),
+       Layer.succeed(CatalogStore.CurrentDatabase, {
+         atomically: client.withTransaction,
+-        apart: <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+-          Effect.updateContext(
+-            effect,
+-            (context: Context.Context<R>) =>
+-              Context.omit(client.transactionService)(context) as Context.Context<R>,
+-          ),
++        apart: (effect) => effect,
+       }),
+       Layer.succeed(CatalogStore.CurrentBuild, env.EXECUTOR_APP_BUILD),
+     );

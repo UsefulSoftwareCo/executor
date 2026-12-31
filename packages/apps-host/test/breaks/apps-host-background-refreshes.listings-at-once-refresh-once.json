@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With no transaction around reading and noting, listings that read the old catalog together each take themselves for the first and refresh it."
+}
