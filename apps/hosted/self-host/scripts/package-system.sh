@@ -25,7 +25,7 @@ apt-get -o Acquire::Retries=3 update
 apt-get install -y --no-install-recommends binutils
 
 # Keep attribution and exact package versions for the copied system components.
-set -- git gosu dash coreutils libc6 libpcre2-8-0 zlib1g libselinux1
+set -- git dash coreutils libc6 libpcre2-8-0 zlib1g libselinux1
 sysroot=/sysroot
 mkdir -p "$sysroot" /packages
 cd /packages
@@ -107,8 +107,7 @@ for executable in /bin/dash /usr/bin/cat /usr/bin/chmod /usr/bin/chown /usr/bin/
   done
 done
 
-# gosu is static. Git's other required commands are built into the main executable.
-copy "$(located /usr/sbin/gosu)" /usr/bin/gosu
+# Git's other required commands are built into the main executable.
 ln -s dash /runtime/bin/sh
 ln -s ../../bin/git /runtime/usr/lib/git-core/git
 ln -s git /runtime/usr/lib/git-core/git-upload-pack

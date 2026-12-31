@@ -8,7 +8,7 @@ if [ "$(id -u)" = 0 ]; then
   # Looked at as root, before anything changes: the directory can be closed to other users.
   refusal=$(executor-host executor-1 || true)
   if [ -n "$refusal" ]; then
-    exec gosu executor executor-host refuse "$refusal" "$@"
+    exec executor-host run-as executor executor-host refuse "$refusal" "$@"
   fi
   for data_dir in "${EXECUTOR_DATA_DIR:-/app/data}" "${EXECUTOR_MOTEL_DATA_DIR:-/app/motel-data}"; do
     if [ -L "$data_dir" ]; then
@@ -19,6 +19,6 @@ if [ "$(id -u)" = 0 ]; then
     chown --no-dereference executor:executor "$data_dir"
     chmod 700 "$data_dir"
   done
-  exec gosu executor "$@"
+  exec executor-host run-as executor "$@"
 fi
 exec "$@"
