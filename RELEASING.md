@@ -397,8 +397,34 @@ choice is the owner's. The version, tags, filenames
 and links change together. The fixed desktop identity `com.usefulsoftware.executor.v2`,
 product name **Executor 2**, profile **Executor v2**, and CLI data directory
 `~/.executor/v2/cli` remain unchanged. Stable publication writes the desktop
-`latest` channel and moves beta installs forward. Marking v2 as GitHub's latest
-release also changes what Executor 1's updater reads; decide v1's path before cutover.
+`latest` channel and moves beta installs forward. Never mark a v2 release as
+GitHub's latest: Executor 1's desktop updater and install script read that release.
+
+### Executor 1 users
+
+A stable `executor` from npm keeps a computer that is set up only with Executor 1 on Executor 1. A
+beta never does: there only `EXECUTOR_MAJOR=1` starts Executor 1, so nothing changes for beta users
+before the cutover. The rule is in `apps/cli/launcher/executor-1.mjs`, which the npm launcher asks
+before it starts anything:
+
+1. `executor --v1` or `executor --v2` as the first argument. The choice is saved.
+2. `EXECUTOR_MAJOR=1` or `EXECUTOR_MAJOR=2`, for that run only.
+3. The choice saved in `executor-major`, in the data folder.
+4. Executor 1 if the data folder holds `data.db` or `server-connections.json` and Executor 2 was
+   never used there, otherwise Executor 2. This first answer is saved when there is Executor 1 data.
+
+The data folder is `EXECUTOR_DATA_DIR`, or `~/.executor`. Executor 2 counts as used when `~/.executor/v2`
+holds data or a downloaded runtime, not after a failed download, or when the folder `EXECUTOR_DATA_DIR` names holds `installation.json` or `executor.pglite`.
+
+Executor 1 is downloaded from npm on its first start, checked against the SHA-512 in
+`apps/cli/launcher/executor-1.json`, and kept in `~/.executor/v1/launcher/<version>`. A background
+service that Executor 1 registered from the npm package npm has since replaced is pointed at that copy
+the next time the launcher runs Executor 1; until then it does not start at login.
+
+`executor-1.json` pins the Executor 1 release. After publishing a new Executor 1, run
+`node scripts/releases/executor-1.ts`, merge the change and publish a stable release. Before every
+stable release, `node scripts/releases/executor-1.ts --check` must pass: it fails when npm has a newer
+Executor 1 than the pinned one.
 
 The product archives include private workspace packages and carry the release's version, written
 into `runtime/release.json` when an archive is packed.

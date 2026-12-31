@@ -9,7 +9,7 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | Area            | Behaviors | both | journey only | test only | neither |
 | --------------- | --------- | ---- | ------------ | --------- | ------- |
 | `local`         | 20        | 1    | 12           | 3         | 4       |
-| `install`       | 20        | 0    | 2            | 5         | 13      |
+| `install`       | 24        | 0    | 2            | 5         | 17      |
 | `sign-in`       | 30        | 0    | 19           | 9         | 2       |
 | `organizations` | 30        | 0    | 21           | 0         | 9       |
 | `profile`       | 21        | 0    | 14           | 0         | 7       |
@@ -24,7 +24,7 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | `connections`   | 22        | 0    | 17           | 0         | 5       |
 | `activity`      | 9         | 0    | 7            | 0         | 2       |
 | `desktop`       | 37        | 0    | 0            | 0         | 37      |
-| all             | 439       | 16   | 249          | 47        | 127     |
+| all             | 443       | 16   | 249          | 47        | 131     |
 
 ## Entrypoints
 
@@ -66,6 +66,11 @@ The only tests that reach code without a public surface. Each states a rule over
 - `schedule-approvals-named-in-server-html` in `packages/dashboard-start/test/schedules-ui.test.ts`: The server's HTML of an app's schedules names the chosen approval mode in each schedule's approvals box: before the schedule is first enabled, for each saved mode, and when the reader cannot change it. No surface shows it: Web journeys read the page after React has filled the box in the browser. They reach the server's HTML only when a checkpoint lands before that, which depends on the machine's load.
 - `dashboard-workflow-start-scoped-first-pages` in `packages/ui/test/resource-atoms.test.ts`: Starting a workflow acknowledges the returned run on the first page of all runs and the matching workflow in the same app and organization, without changing other filters, cursors or organizations. No surface shows it: A journey sees the list after the next request settles. Only the atom registry can inspect both mounted pages between the confirmed write and the next read.
 - `dashboard-webhooks-scope-and-denial` in `packages/ui/test/resource-atoms.test.ts`: Webhook reads and actions are scoped to the target and only a failure rejected by the host's retention policy clears the previous result. No surface shows it: A journey switches organizations by navigating away. It cannot compare simultaneous atom identities or control the failure between two reads of one mounted query.
+- `npm-launcher-follows-setup-and-choice` in `ci/test/npm-launcher.test.ts`: A stable launcher starts the major version named by --v1 or --v2, else by EXECUTOR_MAJOR, else by the choice saved in the data folder, else Executor 1 only when that folder holds an Executor 1 setup and no use of Executor 2. The flag and the first decision are saved, EXECUTOR_MAJOR is not, all other arguments reach the program, and the launcher itself never writes to stdout. No surface shows it: Journeys and the lab start the command line from source. Only the packed npm launcher chooses between two published major versions.
+- `npm-launcher-beta-ignores-executor-1` in `ci/test/npm-launcher.test.ts`: A beta launcher starts Executor 2 with every argument it was given, whatever Executor 1 setup or saved choice the data folder holds, and writes nothing there but its own runtime. No surface shows it: Journeys and the lab start the command line from source. Only the packed npm launcher chooses between two published major versions.
+- `npm-launcher-starts-together` in `ci/test/npm-launcher.test.ts`: Several first starts at once all run Executor 1 and leave one complete copy of it and nothing half-installed. No surface shows it: Journeys and the lab start the command line from source. Only the packed npm launcher chooses between two published major versions.
+- `npm-launcher-unavailable-changes-nothing` in `ci/test/npm-launcher.test.ts`: When Executor 1's archive cannot be downloaded or is not the one the package records, the launcher exits with an error on stderr, leaves the Executor 1 setup as it was and installs nothing, and a later start succeeds. No surface shows it: Journeys and the lab start the command line from source. Only the packed npm launcher chooses between two published major versions.
+- `executor-1-service-moves-only-from-removed-npm-programs` in `ci/test/executor-1-service.test.ts`: When the npm launcher runs Executor 1, a launchd, systemd or Task Scheduler definition that starts an Executor 1 program npm removed, or an older copy of the launcher's own, starts the current copy instead. Every other byte of the definition stays, and a definition for any other program is not touched. No surface shows it: The definition is read by the operating system's service manager at login, which no journey driver restarts.
 - `release-homebrew-preserves-signed-libraries` in `ci/test/homebrew-signing.test.ts`: Every macOS formula protects the signed native modules and their libraries through Homebrew relocation, then verifies that the installed Keychain module has the CLI signing team. No surface shows it: Only the generated release formula controls what Homebrew sees during relocation. The macOS release job also runs brew test against the installed keg.
 - `release-ships-apps-framework` in `ci/test/shipped-framework.test.ts`: A staged release holds the apps framework it was built with: apps/runtime.json resolves from the release, and the package.json beside it names the framework's version and lists only files that are there, runtime.json among them. The local server reads it there, so its first start needs no npm registry. No surface shows it: Development and the journeys run from the source tree, where the whole framework is present; only a packaged release can miss it.
 - `cloud-dashboard-render-ends-cleanly` in `apps/hosted/cloud/test/document-transfer.test.ts`: Upgraded Dashboard and Api Workers exchange plain response metadata and stream the body through the Api's writable stream. Even with slow readers, workerd records the render as complete (cloudflare/workerd#8674). During rollout or rollback, either Worker can still exchange a complete document with its previous counterpart using the Response protocol. No surface shows it: Cloud journeys render every page through the Dashboard Worker, but the page a person sees is complete either way: the hang is reported only in the Dashboard Worker's own invocation outcome, which workerd gives to tail Workers and Cloudflare's observability, and lab attaches no tail Worker and reads no outcome.
@@ -1066,6 +1071,10 @@ The green result stands on 6 known defects. A test answers each one's smallest c
 - `install.upgrade/downgrade-needs-confirmation` (refuses; cli): neither
 - `install.upgrade/unknown-release-refused` (refuses; cli): journey `upgrade.unknown-release (cli)`
 - `install.upgrade/outdated-cli-notice` (works; cli): journey `upgrade.outdated-notice (cli)`
+- `install.upgrade/executor-1-setup-stays` (works; cli): neither
+- `install.upgrade/executor-major-chosen` (works; cli): neither
+- `install.upgrade/beta-stays-on-executor-2` (works; cli): neither
+- `install.upgrade/executor-1-unavailable` (fails; cli): neither
 
 ### `sign-in`
 

@@ -11,7 +11,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 | `cloud-api`     | 49        | 22             | 8       | 19      |
 | `self-host-api` | 37        | 20             | 6       | 11      |
 | `desktop`       | 39        | 0              | 5       | 34      |
-| `cli`           | 87        | 62             | 13      | 12      |
+| `cli`           | 91        | 62             | 17      | 12      |
 | `mcp`           | 34        | 26             | 2       | 6       |
 | `docs`          | 4         | 0              | 0       | 4       |
 | `marketing`     | 11        | 0              | 1       | 10      |
@@ -812,7 +812,11 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `connections.stdio/host-unreachable` (fails): journey `stdio.host-unreachable`
 - `connections.stdio/local-by-default` (works): blocked: product defect: when the background Executor is slow to start, executor mcp prints Starting background Executor..., never answers the client's initialize and exits 0 with no message, 69-121 s in (gate admission, milder starved cell of 2 CPUs and 4 busy loops at time scale 4: cell 1 failed 8 of 10 and then 6 of 10 runs, cell 3 passed 10 of 10); the journey comes back when executor mcp answers with an error and a non-zero exit whenever the background start does not finish in time, as the feature map says it does
 - `connections.stdio/serve-host` (works): journey `stdio.serve-host`
+- `install.upgrade/beta-stays-on-executor-2` (works): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
 - `install.upgrade/downgrade-needs-confirmation` (refuses): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
+- `install.upgrade/executor-1-setup-stays` (works): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
+- `install.upgrade/executor-1-unavailable` (fails): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
+- `install.upgrade/executor-major-chosen` (works): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
 - `install.upgrade/outdated-cli-notice` (works): journey `upgrade.outdated-notice`
 - `install.upgrade/rollback-standalone` (works): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
 - `install.upgrade/unknown-release-refused` (refuses): journey `upgrade.unknown-release`

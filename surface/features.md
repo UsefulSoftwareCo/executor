@@ -19,7 +19,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## Counts
 
 - features: 76
-- behaviors: 439
+- behaviors: 443
 - features on `local-web`: 35
 - features on `cloud-web`: 55
 - features on `self-host-web`: 49
@@ -1883,6 +1883,14 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `unknown-release-refused` proof: The installed version is unchanged.
 - behavior `outdated-cli-notice` works: When a command fails and a newer CLI release exists, the error says so.
 - behavior `outdated-cli-notice` proof: The failure output includes the newer version to upgrade to.
+- behavior `executor-1-setup-stays` works: With a stable executor from npm, a computer set up only with Executor 1 keeps running Executor 1 and says how to move. One that has used Executor 2, or has neither, runs Executor 2.
+- behavior `executor-1-setup-stays` proof: executor --version prints the Executor 1 version, and the message is on stderr only.
+- behavior `executor-major-chosen` works: executor --v2 or --v1 switches the computer for good, and EXECUTOR_MAJOR switches one run.
+- behavior `executor-major-chosen` proof: The next plain executor command runs the version the flag chose.
+- behavior `beta-stays-on-executor-2` works: A beta executor from npm runs Executor 2 even beside an Executor 1 setup.
+- behavior `beta-stays-on-executor-2` proof: executor --version prints the beta version, and nothing is recorded.
+- behavior `executor-1-unavailable` fails: When Executor 1 cannot be downloaded or its archive is not the released one, the command stops and says that the setup is unchanged.
+- behavior `executor-1-unavailable` proof: The Executor 1 files are as before, and the next try can succeed.
 
 ## local.background-server
 

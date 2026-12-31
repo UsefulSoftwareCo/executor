@@ -152,6 +152,41 @@ export const invariants = {
       "A journey switches organizations by navigating away. It cannot compare simultaneous atom identities or control the failure between two reads of one mounted query.",
     imports: ["@executor-js/sdk", "@executor-js/ui/contracts/resources"],
   },
+  "npm-launcher-follows-setup-and-choice": {
+    file: "ci/test/npm-launcher.test.ts",
+    rule: "A stable launcher starts the major version named by --v1 or --v2, else by EXECUTOR_MAJOR, else by the choice saved in the data folder, else Executor 1 only when that folder holds an Executor 1 setup and no use of Executor 2. The flag and the first decision are saved, EXECUTOR_MAJOR is not, all other arguments reach the program, and the launcher itself never writes to stdout.",
+    whyNoSurface:
+      "Journeys and the lab start the command line from source. Only the packed npm launcher chooses between two published major versions.",
+    imports: ["../testing/npm-launcher.ts"],
+  },
+  "npm-launcher-beta-ignores-executor-1": {
+    file: "ci/test/npm-launcher.test.ts",
+    rule: "A beta launcher starts Executor 2 with every argument it was given, whatever Executor 1 setup or saved choice the data folder holds, and writes nothing there but its own runtime.",
+    whyNoSurface:
+      "Journeys and the lab start the command line from source. Only the packed npm launcher chooses between two published major versions.",
+    imports: ["../testing/npm-launcher.ts"],
+  },
+  "npm-launcher-starts-together": {
+    file: "ci/test/npm-launcher.test.ts",
+    rule: "Several first starts at once all run Executor 1 and leave one complete copy of it and nothing half-installed.",
+    whyNoSurface:
+      "Journeys and the lab start the command line from source. Only the packed npm launcher chooses between two published major versions.",
+    imports: ["../testing/npm-launcher.ts"],
+  },
+  "npm-launcher-unavailable-changes-nothing": {
+    file: "ci/test/npm-launcher.test.ts",
+    rule: "When Executor 1's archive cannot be downloaded or is not the one the package records, the launcher exits with an error on stderr, leaves the Executor 1 setup as it was and installs nothing, and a later start succeeds.",
+    whyNoSurface:
+      "Journeys and the lab start the command line from source. Only the packed npm launcher chooses between two published major versions.",
+    imports: ["../testing/npm-launcher.ts"],
+  },
+  "executor-1-service-moves-only-from-removed-npm-programs": {
+    file: "ci/test/executor-1-service.test.ts",
+    rule: "When the npm launcher runs Executor 1, a launchd, systemd or Task Scheduler definition that starts an Executor 1 program npm removed, or an older copy of the launcher's own, starts the current copy instead. Every other byte of the definition stays, and a definition for any other program is not touched.",
+    whyNoSurface:
+      "The definition is read by the operating system's service manager at login, which no journey driver restarts.",
+    imports: ["../../apps/cli/launcher/executor-1-service.mjs"],
+  },
   "release-homebrew-preserves-signed-libraries": {
     file: "ci/test/homebrew-signing.test.ts",
     rule: "Every macOS formula protects the signed native modules and their libraries through Homebrew relocation, then verifies that the installed Keychain module has the CLI signing team.",
