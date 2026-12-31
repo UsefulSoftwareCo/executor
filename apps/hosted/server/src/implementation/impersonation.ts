@@ -3,6 +3,15 @@ import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/a
 import { Option, Schema } from "effect";
 import { isOperator, mayImpersonate, type ImpersonationPolicy } from "./impersonation-policy.ts";
 
+export interface FoundSession {
+  readonly user: { readonly id: string };
+  readonly session: { readonly id: string; readonly impersonatedBy?: string | undefined };
+}
+
+export interface SessionObserver {
+  readonly onSessionFound?: ((found: FoundSession) => void) | undefined;
+}
+
 const impersonatorOf = (session: Readonly<Record<string, unknown>>) =>
   typeof session.impersonatedBy === "string" ? session.impersonatedBy : undefined;
 const allowedWhileImpersonating = new Set([
@@ -43,6 +52,7 @@ const restricted = () =>
 export const guardImpersonation = async (
   ctx: GenericEndpointContext,
   policy: ImpersonationPolicy,
+  onSessionFound?: SessionObserver["onSessionFound"],
 ) => {
   const sessions = ctx.context.internalAdapter;
   const allowed = isAllowedWhileImpersonating(ctx.path);
@@ -53,6 +63,10 @@ export const guardImpersonation = async (
       const found = await sessions.findSession(token);
       if (found === null) return null;
       const impersonator = impersonatorOf(found.session);
+      onSessionFound?.({
+        user: { id: found.user.id },
+        session: { id: found.session.id, impersonatedBy: impersonator },
+      });
       if (impersonator === undefined) return found;
       if (!allowed) {
         refused = true;

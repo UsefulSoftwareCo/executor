@@ -3,6 +3,10 @@ import type { Credentials } from "../contracts/storage.ts";
 import { Effect, Redacted, Result, Schema } from "effect";
 import { Hex } from "effect/encoding";
 
+const onePasswordEnvelope = 2;
+export const pointsToOnePassword = (stored: Redacted.Redacted<Uint8Array>) =>
+  Redacted.value(stored)[0] === onePasswordEnvelope;
+
 export const aesGcmCredentials = (
   secret: Redacted.Redacted<string>,
   crypto: Crypto,

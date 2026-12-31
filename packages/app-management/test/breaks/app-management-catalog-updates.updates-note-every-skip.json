@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a version the catalog holds back is not told apart, its copies read as copies of a version nobody knows, and the report hides how many wait for a reviewed way forward."
+}

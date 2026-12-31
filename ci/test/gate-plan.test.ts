@@ -85,8 +85,23 @@ const skills = {
   checkpoints: [],
 } as const satisfies Journey;
 
+const desktop = {
+  id: "desktop-local.rotate-key",
+  feature: "local.rotate-api-key",
+  surface: "desktop",
+  title: "Rotate the key in the desktop app",
+  instance: "desktop",
+  proves: ["local.rotate-api-key/desktop-rotates"],
+  checkpoints: [
+    { id: "rotated", behavior: "local.rotate-api-key/desktop-rotates", caption: "Rotated" },
+  ],
+} as const satisfies Journey;
+
 const paths = {
   docs: "apps/docs/content/intro.mdx",
+  desktopCode: "apps/local/desktop/src/implementation/rotation.ts",
+  desktopTest: "apps/local/desktop/test/mac-launcher.test.ts",
+  desktopSupport: "journeys/test/support/desktop.ts",
   hosted: "apps/hosted/cloud/src/main.ts",
   product: "packages/ui/src/button.tsx",
   listed: "journeys/test/__journeys__/browse-apps.web/listed.aria.yml",
@@ -191,8 +206,9 @@ tests(declarations, {
           kind: "pull-request",
           changes,
           productDirectories: ["packages/ui"],
+          desktopDirectories: ["apps/local/desktop", "packages/ui"],
           contract: { features: new Map(), unattributed: [] },
-          journeys: [web, skills],
+          journeys: [web, skills, desktop],
         });
         const has = (name: PathName, status?: string) =>
           changed.some(
@@ -201,8 +217,10 @@ tests(declarations, {
         const all = has("product");
         const webPlanned = all || has("listed") || has("narrowed");
         const skillsPlanned = all || has("skillsBody");
+        const desktopPlanned = all || has("desktopCode") || has("desktopSupport");
         expect(plan.planned.map((journey) => journey.id).toSorted()).toEqual([
           ...(webPlanned ? ["browse-apps.web"] : []),
+          ...(desktopPlanned ? ["desktop-local.rotate-key"] : []),
           ...(skillsPlanned ? ["read-skills.mcp"] : []),
         ]);
         const planned = plan.planned.find((journey) => journey.id === "browse-apps.web");

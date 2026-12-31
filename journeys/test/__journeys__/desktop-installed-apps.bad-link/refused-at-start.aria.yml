@@ -1,0 +1,5 @@
+- dialog "Executor can't use this link":
+  - button "Close"
+  - heading "Executor can't use this link" [level=1]
+  - paragraph: It is not a link to install an app from an Executor dashboard.
+  - button "OK"

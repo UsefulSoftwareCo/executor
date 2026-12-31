@@ -1,4 +1,4 @@
 {
   "fails": "assertion",
-  "why": "Saving a detected Executor 2 would show the line and the agent's notice once, to whoever or whatever started first, and hide both from the person who still has to choose."
+  "why": "Saving a detected Executor 2 would show the line once, to whoever or whatever started first, and hide it from the person who still has to choose."
 }

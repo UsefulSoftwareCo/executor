@@ -1,4 +1,0 @@
-{
-  "fails": "assertion",
-  "why": "If the command stopped after each call, a server that remembers something would start again at one."
-}

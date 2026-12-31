@@ -13,6 +13,7 @@ export const journeySurfaces = [
   "local-api",
   "cloud-api",
   "self-host-api",
+  "desktop",
 ] as const;
 export type JourneySurface = (typeof journeySurfaces)[number];
 
@@ -41,15 +42,16 @@ export type JourneyCheckpoint = {
   readonly behavior: BehaviorId;
   readonly caption: string;
   readonly unordered?: { readonly items: string; readonly because: string };
+  readonly surface?: "local-web";
 };
 
-export type JourneyInstance = "local" | "service" | "self-host" | "cloud" | "none";
+export type JourneyInstance = "local" | "service" | "self-host" | "cloud" | "desktop" | "none";
 export type HostedInstance = "self-host" | "cloud";
 export const hostedInstances = ["self-host", "cloud"] as const;
 
 export const hostedSurface = { "self-host": "self-host-web", cloud: "cloud-web" } as const;
 
-export const approvalSurfaces = ["self-host-web", "cloud-web"] as const;
+export const approvalSurfaces = ["self-host-web", "cloud-web", "local-web"] as const;
 export type ApprovalSurface = (typeof approvalSurfaces)[number];
 
 export const agentApprovalModes = ["browser", "native"] as const;
@@ -85,7 +87,6 @@ export type Journey = {
   readonly agent?: AgentApprovalMode;
   readonly personIn?: PersonSurface;
   readonly catalog?: "stand-in";
-  readonly onePassword?: "stand-in";
   readonly npmRegistry?: "stand-in";
   readonly limits?: ExecuteLimits;
   readonly provider?: ProviderStandIn;
@@ -93,6 +94,7 @@ export type Journey = {
   readonly providerTokens?: ProviderTokenRule;
   readonly client?: "oauth";
   readonly olderData?: OlderRelease;
+  readonly signsInTo?: HostedInstance;
 };
 
 export type Blocked = {

@@ -198,7 +198,8 @@ bun run journeys journeys/test/rename-app.journey.ts --journey rename-app.rename
 bun run journeys journeys/test/rename-app.journey.ts --update
 ```
 
-- `journeys:build` builds what the journeys run (rerun it after product changes).
+- `journeys:build` builds what the journeys run (rerun it after product changes). Desktop journeys
+  need `journeys:build:desktop`, which also builds the desktop app.
 - Pass files to run; never filter with `-t`, which counts the rest as skipped and fails the run. Use
   `--journey <id>[,<id>]` to run some journeys of a file.
 - `--update` records new or changed trees and transcripts. Review every changed recording before

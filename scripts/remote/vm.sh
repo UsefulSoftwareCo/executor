@@ -78,6 +78,8 @@ base() {
   (cd "$COLLECTOR" && cargo fetch --locked -q)
   log "bun install (fills $BUN_INSTALL_CACHE_DIR)"
   bun install --frozen-lockfile
+  log "electron's binary (bun skips its install script when the package comes from the cache)"
+  (cd apps/local/desktop && node node_modules/electron/install.js)
   log "node_modules as one archive (a fresh machine reads one file, not $(find node_modules | wc -l))"
   find . -name node_modules -type d -prune -print0 | tar --null -T - -cf - | zstd -T0 -3 -q -o "$XN/node_modules.tar.zst" -f
   log "playwright browsers and system libraries"
@@ -129,6 +131,14 @@ prepare() {
   fi
   bun install --frozen-lockfile > "$WORK/install.log" 2>&1 || { tail -30 "$WORK/install.log" >&2; exit 97; }
   log "bun install done: $((SECONDS - t0)) s"
+  if [[ -f apps/local/desktop/scripts/sandbox.ts ]]; then
+    if [[ ! -x apps/local/desktop/node_modules/electron/dist/electron ]]; then
+      (cd apps/local/desktop && node node_modules/electron/install.js) > "$WORK/electron.log" 2>&1 || { tail -30 "$WORK/electron.log" >&2; exit 97; }
+      log "electron's binary installed: $((SECONDS - t0)) s"
+    fi
+    node apps/local/desktop/scripts/sandbox.ts >/dev/null || { echo "remote: could not prepare Electron's sandbox helper" >&2; exit 97; }
+    log "electron's sandbox helper prepared: $((SECONDS - t0)) s"
+  fi
   if [[ -f $COLLECTOR/Cargo.lock ]]; then
     (cd "$COLLECTOR" && cargo fetch --locked -q) || { echo "remote: cargo fetch for the collector failed" >&2; exit 97; }
     log "collector crates fetched: $((SECONDS - t0)) s"

@@ -14,7 +14,11 @@ import { Cause, Option, Schema } from "effect";
 import { ToolBrowser } from "@executor-js/ui/dashboard/tools";
 import { runningAs, ToolRunner } from "@executor-js/ui/dashboard/tool-runner";
 import type { RequirementAccounts } from "@executor-js/ui/contracts/app-accounts";
-import { emptyManyRequirements, type FailureProps } from "@executor-js/ui/contracts/dashboard";
+import {
+  emptyManyRequirements,
+  usedOnePasswordNote,
+  type FailureProps,
+} from "@executor-js/ui/contracts/dashboard";
 import { toolRunAdvice } from "@executor-js/ui/contracts/tool-run-failure";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Key01Icon } from "@hugeicons/core-free-icons";
@@ -119,7 +123,7 @@ function AccountReconnect({
                 {status}
               </span>
             </h2>
-            <p>Sign in again to load tools.</p>
+            <p>{usedOnePasswordNote(account) ?? "Sign in again to load tools."}</p>
           </div>
           <Button asChild>
             <Link to="/apps/$appId" params={{ appId: app }} search={{ view: "accounts" }}>

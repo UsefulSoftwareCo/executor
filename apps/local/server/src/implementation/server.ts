@@ -61,13 +61,11 @@ import {
   appsPlatformOn,
   appsHostHolds,
   refusingNewFormat,
-  AppId,
 } from "@executor-js/sdk/core";
 import { filesystemBlobStore, workerdApps } from "@executor-js/sdk/node";
 import { markdownRefusals } from "@executor-js/sdk/markdown";
 import { catalogFeedSetting } from "@executor-js/catalog";
 import {
-  Clock,
   Config,
   Effect,
   FileSystem,
@@ -93,11 +91,7 @@ import { openStorage } from "./storage.ts";
 import { installExecutorApp } from "./executor-app.ts";
 import { shippedFramework } from "./shipped-framework.ts";
 import { localSkills } from "./app-browser.ts";
-import { commandApprovals } from "./command-approvals.ts";
-import { localCommandRoutes } from "./local-command-routes.ts";
 import { loginPath } from "./login-path.ts";
-import { localCommands } from "./local-commands.ts";
-import { serviceVersion } from "./service-files.ts";
 import { localMcp } from "./mcp.ts";
 import { dashboard } from "./dashboard.ts";
 import {
@@ -113,10 +107,6 @@ import { LocalWebhookSetupApi } from "../contracts/webhook-setup.ts";
 import { localWebhookSetupHandlers } from "./webhook-setup.ts";
 import { DesktopReturnApi } from "../contracts/desktop-return.ts";
 import { makeDesktopReturns } from "./desktop-return.ts";
-import { onePasswordSource } from "../contracts/one-password.ts";
-import { openOnePassword } from "./one-password.ts";
-import { guardedByOnePassword } from "./saved-catalog.ts";
-import { onePasswordHandlers } from "./one-password-handlers.ts";
 import { accountConnectHandlers, connectForApp } from "./account-connections.ts";
 import { localOwner } from "./owners.ts";
 import { appUi } from "./app-ui.ts";
@@ -204,7 +194,7 @@ export const localApi = (
       const directory = path.resolve(config.directory);
       const authWork =
         existingAuth === undefined
-          ? makeLocalAuth(crypto, config.directory, config.encryptionKey)
+          ? makeLocalAuth(crypto, config.directory)
           : Effect.isEffect(existingAuth)
             ? existingAuth
             : Effect.succeed(existingAuth);
@@ -248,28 +238,7 @@ export const localApi = (
       const server = yield* Scope.Scope;
       const evaluation = yield* declarationConfig;
       const grants = yield* Deferred.make<LocalMcpOAuth>();
-      const approvals = yield* commandApprovals({
-        directory,
-        platform: process.platform,
-        encryptionKey: config.encryptionKey,
-      });
-      const remembered = makeDeclarationCache(evaluation.limits);
-      const clock = yield* Clock.Clock;
       const commandPath = loginPath(process.platform, process.env);
-      const commands = yield* localCommands({
-        notYet: (app) => remembered.changed(app, clock.currentTimeMillisUnsafe()),
-        exists: (app) =>
-          Deferred.await(ready).pipe(
-            Effect.flatMap((executor) => executor.apps.get({ app: AppId.make(app) })),
-            Effect.as(true),
-            Effect.catchTag("AppNotFound", () => Effect.as(approvals.forget(app), false)),
-            Effect.runPromise,
-          ),
-        gate: ({ app, command, secrets }) =>
-          Effect.runPromise(approvals.check(app, command, secrets)),
-        path: commandPath,
-        version: yield* serviceVersion,
-      });
       const booted = yield* Effect.all(
         {
           runtime: workerdApps({
@@ -277,7 +246,6 @@ export const localApi = (
             blobs,
             executor: Deferred.await(ready),
             allowPrivateAppFetch: true,
-            localCommands: commands.handler,
             encryptionKey: config.encryptionKey,
             ...Option.match(framework, {
               onNone: () => ({}),
@@ -308,21 +276,14 @@ export const localApi = (
       const { runtime, workflows, declarations } = booted.runtime;
       const oauth = booted.oauth;
       const analytics = booted.analytics;
-      const onePassword = yield* openOnePassword(
-        directory,
-        config.encryptionKey,
-        storage.reactivity.write([onePasswordSource], Effect.void),
-      );
       const executor = yield* createExecutor({
         database: storage,
-        credentialSources: { [onePasswordSource]: onePassword.source },
         secret: config.encryptionKey,
         origin: config.webhookOrigin ?? config.browserOrigin ?? `http://localhost:${config.port}`,
         git: repositories,
         markdown: markdownRefusals,
         hooks: {
           ...localResourceLifecycle(Deferred.await(ready), sql),
-          appRemoving: (app) => Effect.sync(() => commands.removed(app)),
           ...(localAccounts === undefined ? {} : { newFormatAccounts: localAccounts.links }),
         },
         blobs,
@@ -330,7 +291,7 @@ export const localApi = (
         workflows,
         registry,
         cache: {
-          memory: remembered,
+          memory: makeDeclarationCache(evaluation.limits),
           durable: declarations,
           toolListings: evaluation.toolListings,
         },
@@ -458,7 +419,6 @@ export const localApi = (
       const handlersOf = (seen: Executor) => executorHandlers(withShownReads(seen, shown(seen)));
       const api = observed("api");
       const linked = linkedOperation(sql, api);
-      const commandRoutes = localCommandRoutes(api, config, approvals, commands.answered);
       const programmatic = Layer.mergeAll(
         HttpRouter.add(
           "GET",
@@ -529,7 +489,6 @@ export const localApi = (
           ),
           Layer.provide(accountChoiceRejections),
         ),
-        commandRoutes.adding,
         HttpApiBuilder.layer(LocalFeedbackApi).pipe(
           Layer.provide(
             HttpApiBuilder.group(LocalFeedbackApi, "feedback", (handlers) =>
@@ -635,7 +594,6 @@ export const localApi = (
           managedAccount: managed.account,
           wakeWebhookSources,
           toolCallLog,
-          onePassword,
           ...(newFormat === undefined
             ? {}
             : { appsHost: { facts: newFormat.facts, setup: newFormat.setup } }),
@@ -660,7 +618,6 @@ export const localApi = (
           Layer.provide(localWebhookSetupHandlers(executor, config, auth, wakeWebhookSources)),
         ),
         HttpApiBuilder.layer(DesktopReturnApi).pipe(Layer.provide(desktopReturns.handlers)),
-        commandRoutes.questions,
         HttpRouter.add("*", "/api/webhooks/:appId/:subscriptionId", webhookCallback(executor)),
         HttpRouter.add("POST", `${EVENT_RELAY_PATH}/:subscriptionId`, eventRelayCallback(executor)),
         authoring,
@@ -716,28 +673,15 @@ export const localApi = (
           localMcpApproval(mcp.approvals, auth, config, sql, executor, oauth),
         ),
         HttpApiBuilder.layer(AccountConnectApi).pipe(
-          Layer.provide(
-            accountConnectHandlers(
-              observed("dashboard"),
-              config,
-              crypto,
-              managed,
-              auth,
-              onePassword,
-            ),
-          ),
+          Layer.provide(accountConnectHandlers(observed("dashboard"), config, crypto, managed)),
           Layer.provide(privateResponses.layer),
         ),
-        appsHostPages(
-          executor,
-          localPagesAccess(config, auth, guardedByOnePassword(executor, onePassword)),
-        ),
+        appsHostPages(executor, localPagesAccess(config, auth)),
         HttpApiBuilder.layer(DashboardApi).pipe(
           Layer.provide(dashboardApi.handlers),
-          Layer.provide(localScheduleHandlers(shown(executor), sql, config, auth, onePassword)),
-          Layer.provide(localAppBrowserHandlers(shown(executor), sql, onePassword)),
+          Layer.provide(localScheduleHandlers(shown(executor), sql, config, auth)),
+          Layer.provide(localAppBrowserHandlers(shown(executor), sql)),
           Layer.provide(localMcpConnectionHandlers(executor, sql, oauth)),
-          Layer.provide(onePasswordHandlers(onePassword, config, auth)),
           Layer.provide(
             localToolCallHandlers(localToolCallReads(sql, executor, oauthAgentIcons(oauth))),
           ),

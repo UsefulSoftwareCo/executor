@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/implementation/app-erasure.ts b/apps/hosted/cloud/src/implementation/app-erasure.ts
+index e0b360f17d..597d118fce 100644
+--- a/apps/hosted/cloud/src/implementation/app-erasure.ts
++++ b/apps/hosted/cloud/src/implementation/app-erasure.ts
+@@ -185,7 +185,6 @@ const begin = (inspected: InspectedApp, mode: "hold" | "erase") =>
+       const allHeld = held && bytes <= emptyDatabaseBytes && stored.length === 0;
+       return allHeld ? null : ("not-held" as const);
+     }
+-    if (held) return null;
+     if (restorePoint === null) return "no-restore-point" as const;
+     yield* stores.held.write(key, restorePoint);
+     return null;

@@ -2,7 +2,7 @@ import { Context, Effect, Option, Schema } from "effect";
 import { BlobKey, type BlobStorage } from "../contracts/blobs.ts";
 import { type AppCodeId, StorageError } from "../contracts/shared.ts";
 import { SourceError, SourceFiles, type AppSourceStorage } from "../contracts/source.ts";
-import { admitStoredSource } from "./source-room.ts";
+import { admitSource, admitStoredSource } from "./source-room.ts";
 import { AppFields } from "../contracts/apps.ts";
 import type { StoredApp } from "../contracts/storage.ts";
 import { database, query, type Query } from "./database.ts";
@@ -41,10 +41,13 @@ export const initializeAppRepository = (
 ) =>
   Effect.gen(function* () {
     if (app.repository !== null) return Option.none();
-    const files = uploadsFrom(
-      yield* readInitialSource(blobs, app.code),
-      storeBytes(blobs, app.code),
+    const initial = yield* readInitialSource(blobs, app.code);
+    const storedBytes = initial.reduce(
+      (bytes, file) => bytes + ("object" in file ? file.size : 0),
+      0,
     );
+    yield* admitSource(storedBytes);
+    const files = uploadsFrom(initial, storeBytes(blobs, app.code));
     yield* sources
       .commit({ code: app.code, expected: null, files, message: "Create app" })
       .pipe(
@@ -94,7 +97,7 @@ export const recoverAppRepositories = (options: {
             Effect.logWarning("App repository initialization failed", { app: app.id }),
           ),
         ),
-      { concurrency: 2, discard: true },
+      { concurrency: 1, discard: true },
     );
   }).pipe(Effect.withSpan("apps.repository.recover"));
 

@@ -1,4 +1,0 @@
-{
-  "fails": "assertion",
-  "why": "Opening the page would check the account by itself, and if its key is in 1Password after all, 1Password asks the person for permission."
-}

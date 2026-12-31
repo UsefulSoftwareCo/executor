@@ -152,7 +152,6 @@ export const workerdApps = (options: {
   readonly privateAppOrigins?: ReadonlyArray<HttpOrigin>;
   readonly selfOrigin?: { readonly origin: string; readonly address: string };
   readonly npmRegistry?: string;
-  readonly localCommands?: Parameters<typeof Loopback.local>[0]["handler"];
   readonly framework?: {
     readonly version: string;
     readonly files: Effect.Effect<string, PlatformError>;
@@ -292,15 +291,6 @@ export const workerdApps = (options: {
           JsonBinding.local("NPM_REGISTRY", options.npmRegistry ?? ""),
           JsonBinding.local("APPS_FRAMEWORK", framework?.version ?? ""),
           ...(options.selfOrigin === undefined ? [] : [selfOriginBinding]),
-          ...(options.localCommands === undefined
-            ? []
-            : [
-                Loopback.local({
-                  binding: "LOCAL_COMMANDS",
-                  name: "executor-local-commands",
-                  handler: options.localCommands,
-                }),
-              ]),
           Loopback.local({ binding: "HOST", name: "executor-workflow-host", handler }),
         ],
         logging: { onOutput: () => {} },

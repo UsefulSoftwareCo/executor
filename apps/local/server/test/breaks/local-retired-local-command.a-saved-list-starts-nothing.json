@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the old address were asked like any other, an approved call from the saved tool list would only report a failed request, and nobody would learn to remove the app."
+}

@@ -3,7 +3,6 @@ import type { HostCrypto } from "./host-crypto.ts";
 import { ScheduleTiming } from "apps/contracts";
 import { CurrentActor, type Executor, type ResourceLifecycle } from "../contracts/executor.ts";
 import { AccountRequired, type AppAccounts } from "../contracts/apps.ts";
-import type { CatalogReadOptions } from "../contracts/declarations.ts";
 import {
   Cursor,
   CredentialsError,
@@ -49,16 +48,11 @@ const terminal = (status: ScheduledRun["status"]) => !unfinishedRunStatuses.incl
 const revisionBeforeToolCall = (id: ScheduledRunId) => `unstarted:${id}`;
 const stoppedBeforeStart = "RunnerStoppedBeforeStart";
 const diagnostic = (error: unknown) =>
-  Schema.is(CredentialsError)(error) && error.unavailable !== undefined
-    ? "CredentialSourceUnavailable"
-    : error instanceof Error && Schema.isSchema(error.constructor)
-      ? (SchemaAST.resolveIdentifier(error.constructor.ast) ?? "ExecutionFailed")
-      : "ExecutionFailed";
+  error instanceof Error && Schema.isSchema(error.constructor)
+    ? (SchemaAST.resolveIdentifier(error.constructor.ast) ?? "ExecutionFailed")
+    : "ExecutionFailed";
 const failureSource = (error: unknown): CallFailureSource =>
-  Schema.is(StorageError)(error) ||
-  (Schema.is(CredentialsError)(error) && error.unavailable === undefined)
-    ? "storage"
-    : "other";
+  Schema.is(StorageError)(error) || Schema.is(CredentialsError)(error) ? "storage" : "other";
 const observedSources = () => {
   let observed: CallFailureSource | undefined;
   return {
@@ -160,17 +154,11 @@ export const makeSchedules = (
     query(() => db.findMany("schedules", { where: (b) => b("app", "=", app) })).pipe(
       Effect.flatMap((rows) => parse(Schema.Array(ScheduleSettings), rows)),
     );
-  const definitions = (
-    input: typeof ScheduleInputs.definitions.Type,
-    options?: CatalogReadOptions,
-  ) =>
+  const definitions = (input: typeof ScheduleInputs.definitions.Type) =>
     Effect.gen(function* () {
       yield* apps.get(input);
       const settings = yield* savedFor(input.app);
-      const declared = yield* tools.scheduled(
-        { app: input.app, accounts: input.accounts },
-        options,
-      );
+      const declared = yield* tools.scheduled({ app: input.app, accounts: input.accounts });
       const results: AppSchedule[] = declared.items.map((schedule) => ({
         ...schedule,
         app: input.app,
@@ -579,7 +567,7 @@ export const makeSchedules = (
       return current;
     });
   const operations = {
-    definitions,
+    definitions: (input: typeof ScheduleInputs.definitions.Type) => definitions(input),
     list: (input: typeof ScheduleInputs.list.Type) =>
       Effect.gen(function* () {
         yield* apps.get(input);

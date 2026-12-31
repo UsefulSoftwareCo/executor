@@ -1,4 +1,0 @@
-{
-  "fails": "assertion",
-  "why": "If variables were left out of the comparison, a deploy could change what an allowed command does."
-}

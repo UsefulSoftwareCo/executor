@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A parameter with blanks around its equals sign is left out of the refusal."
+}

@@ -287,7 +287,7 @@ GET /api/organizations/:organization/resources  200 application/json.accounts[].
 GET /api/organizations/:organization/resources  200 application/json.accounts[].signIn|1.reconnectAt: string | null
 GET /api/organizations/:organization/resources  200 application/json.accounts[].signIn|1.state: "saved"
 GET /api/organizations/:organization/resources  200 application/json.accounts[].signIn|1: closed object
-GET /api/organizations/:organization/resources  200 application/json.accounts[].signIn|2.reason?: "client_rejected" | "address_gone"
+GET /api/organizations/:organization/resources  200 application/json.accounts[].signIn|2.reason?: "client_rejected" | "address_gone" | "one_password"
 GET /api/organizations/:organization/resources  200 application/json.accounts[].signIn|2.state: "reconnect"
 GET /api/organizations/:organization/resources  200 application/json.accounts[].signIn|2: closed object
 GET /api/organizations/:organization/resources  200 application/json.accounts[].signIn|3.state: "unavailable"

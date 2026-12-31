@@ -38,6 +38,17 @@ const playwright = (root: string): string => {
   return version;
 };
 
+const electron = (root: string): string => {
+  const manifest = JSON.parse(
+    readFileSync(join(root, "apps/local/desktop/package.json"), "utf8"),
+  ) as {
+    readonly devDependencies?: Readonly<Record<string, string>>;
+  };
+  const version = manifest.devDependencies?.electron;
+  if (version === undefined) throw new Error("apps/local/desktop/package.json pins no electron");
+  return version;
+};
+
 const installedPackages = () => {
   const listed = spawnSync("dpkg-query", ["-W", "-f", "${Package} ${Version} ${Architecture}\\n"], {
     encoding: "utf8",
@@ -64,6 +75,8 @@ export const machineInputKeys = (root = repository) => ({
     "packages/telemetry/scripts/build-collector.ts",
   ])}`,
   ffmpeg: `ffmpeg-debs-v1-${runner}-${installedPackages()}`,
+  electron: `electron-v1-${runner}-${electron(root)}`,
+  desktop: `desktop-debs-v2-${runner}-${installedPackages()}`,
   images_prefix: `self-host-inputs-v2-${runner}-`,
   workerd: `workerd-v2-${runner}-${digestOf(root, ["apps/hosted/self-host/workerd.json"])}`,
   images: `self-host-inputs-v2-${runner}-${createHash("sha256")
@@ -87,18 +100,20 @@ export const machineInputOutcome = (step: {
           : "missing";
 
 export const recordMachineInputs = (file: string) => {
-  const caches = ["browser", "collector", "ffmpeg", "workerd", "images"].map((name) => {
-    const read = (part: string) => process.env[`${name.toUpperCase()}_${part}`] ?? "";
-    return {
-      cache: name,
-      key: read("KEY"),
-      outcome: machineInputOutcome({
-        found: read("FOUND") === "true",
-        made: read("MADE"),
-        saved: read("SAVED"),
-      }),
-    };
-  });
+  const caches = ["browser", "collector", "ffmpeg", "electron", "desktop", "workerd", "images"].map(
+    (name) => {
+      const read = (part: string) => process.env[`${name.toUpperCase()}_${part}`] ?? "";
+      return {
+        cache: name,
+        key: read("KEY"),
+        outcome: machineInputOutcome({
+          found: read("FOUND") === "true",
+          made: read("MADE"),
+          saved: read("SAVED"),
+        }),
+      };
+    },
+  );
   const bun = (() => {
     try {
       const [line, saved] = readFileSync(

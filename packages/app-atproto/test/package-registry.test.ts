@@ -1,6 +1,6 @@
 import { expect } from "@effect/vitest";
 import { property, tests } from "@executor-js/lab";
-import { Deferred, Effect, Layer, Redacted, Result, Schema } from "effect";
+import { Deferred, Effect, Exit, Layer, Redacted, Result, Schema } from "effect";
 import {
   FetchHttpClient,
   HttpClient,
@@ -1892,6 +1892,49 @@ tests(declarations, {
         expect([...modes]).toEqual(["manual"]);
       }).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
     },
+    { runs: 10 },
+  ),
+  "undecodable-dids-not-found": property(
+    {
+      label: Label,
+      domain: Domain,
+      escape: Schema.Literals(["%", "%ZZ", "%E0%A4%A", "%FF", "publisher:%C3"]),
+      placed: Schema.Literals(["host", "path"]),
+    },
+    ({ label, domain, escape, placed }) =>
+      Effect.gen(function* () {
+        const did = Schema.decodeSync(Did)(
+          placed === "host" ? `did:web:${escape}` : `did:web:did.example.org:${escape}`,
+        );
+        const hops: Array<string> = [];
+        const registry = yield* registryFor({
+          origin: "https://api.executor.test",
+          domain: "executor.community",
+          slugs: new Map([["acme", owner("acme")]]),
+          client: HttpClient.make((request, url) =>
+            Effect.sync(() => {
+              hops.push(url.href);
+              return HttpClientResponse.fromWeb(
+                request,
+                url.pathname === "/.well-known/atproto-did"
+                  ? new Response(did, { headers: { "content-type": "text/plain" } })
+                  : new Response(null, { status: 404 }),
+              );
+            }),
+          ),
+        });
+        const answer = <A>(read: Effect.Effect<A, PackageRegistryError>) =>
+          Effect.exit(failure(read)).pipe(
+            Effect.map(Exit.match({ onFailure: () => "crashed", onSuccess: (reason) => reason })),
+          );
+        const bundle = yield* packBundle(sourceFiles(`@${domain}/${label}`, "1.0.0", "unused"));
+        const name = `@${domain}/${label}` as VersionManifest["name"];
+        const pinned = { did, integrity: bundle.integrity };
+        expect(yield* answer(registry.resolve({ name, ...pinned }, null))).toBe("not-found");
+        expect(yield* answer(registry.bundle(did, bundle.cid.toString(), null))).toBe("not-found");
+        expect(yield* answer(registry.resolve({ name }, null))).toBe("not-found");
+        expect([...new Set(hops)]).toEqual([`https://${domain}/.well-known/atproto-did`]);
+      }),
     { runs: 10 },
   ),
 });

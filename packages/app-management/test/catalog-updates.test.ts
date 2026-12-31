@@ -423,6 +423,7 @@ tests(declarations, {
           yield* host.allowUpdates(off, true);
           yield* host.allowUpdates(meanwhile, true);
           yield* host.save(changed, installed);
+          yield* host.anHourPasses;
           yield* host.tick;
           for (const app of [unopened, off, meanwhile])
             expect(yield* host.answer(app), app.name).toBe("release");
@@ -431,6 +432,113 @@ tests(declarations, {
           yield* host.aDayPasses;
           yield* host.tick;
           expect(yield* host.answer(changed)).toBe("release");
+        }),
+      ),
+    { runs: 1 },
+  ),
+  "updates-note-every-skip": property(
+    {},
+    () =>
+      withCatalogUpdatesHost((host) =>
+        Effect.gen(function* () {
+          const held: DeskSource = { answer: "held" };
+          const off = yield* host.install(installed, { name: "Off" });
+          yield* host.allowUpdates(off, false);
+          const unopened = yield* host.install(installed, { name: "Unopened", opened: false });
+          const current = yield* host.install(release, { name: "Current" });
+          const heldBack = yield* host.install(held, { name: "Held" });
+          const unknown = yield* host.install({ answer: "older" }, { name: "Unknown" });
+          const deployed = yield* host.install(installed, { name: "Edited" });
+          yield* host.deploy(deployed, edited);
+          const saved = yield* host.install({ answer: "oldest" }, { name: "Only saved" });
+          yield* host.save(saved, edited);
+          const follows = yield* host.install(installed, { name: "Follows" });
+          yield* host.install(installed, {
+            name: "Elsewhere",
+            reference: "https://other.example/apps/desk.json",
+          });
+          const notes = (step: string) =>
+            host
+              .recordedIn(step)
+              .pipe(Effect.map((rows) => new Map(rows.map((row) => [row.item, row.outcome]))));
+          const answers = (reasons: ReadonlyArray<string>) =>
+            new Map(
+              [off, unopened, current, heldBack, unknown, deployed, saved, follows].map(
+                ({ id }, index) => [id, reasons[index]],
+              ),
+            );
+          const waiting = Array.from({ length: 6 }, () => "waiting");
+          const judged = ["current", "held", "unknown-version", "edited", "edited", "followed"];
+
+          yield* host.publish({ ...published, holds: [held], releasedAgo: 60 * 1000 });
+          yield* host.control({ step: "first" });
+          expect(yield* host.tick).toMatchObject({ status: "ran", handled: 0 });
+          expect(yield* notes("first")).toEqual(answers(["turned-off", "unopened", ...waiting]));
+
+          yield* host.publish({ ...published, holds: [held] });
+          yield* host.tick;
+          expect(yield* notes("first")).toEqual(answers(["turned-off", "unopened", ...judged]));
+
+          yield* host.control({ step: "second" });
+          expect(yield* host.tick).toMatchObject({ handled: 0 });
+          expect(yield* notes("second")).toEqual(
+            answers(["turned-off", "unopened", ...judged.map((outcome) => `earlier ${outcome}`)]),
+          );
+
+          yield* host.allowUpdates(follows, false);
+          yield* host.control({ step: "first", pace: 99 });
+          yield* host.tick;
+          expect((yield* notes("first")).get(follows.id)).toBe("followed");
+
+          const unread = yield* host.install({ answer: "older" }, { name: "Unreadable" });
+          yield* host.control({ step: "third", apps: [unread.id] });
+          yield* host.withSourceUnreadable(
+            Effect.gen(function* () {
+              expect(yield* host.tick).toMatchObject({ handled: 1, failed: 0 });
+            }),
+          );
+          expect(yield* notes("third")).toEqual(new Map([[unread.id, "not-followed"]]));
+        }),
+      ),
+    { runs: 1 },
+  ),
+  "updates-rest-when-done": property(
+    {},
+    () =>
+      withCatalogUpdatesHost((host) =>
+        Effect.gen(function* () {
+          const app = yield* host.install(installed);
+          const rests = Effect.gen(function* () {
+            expect(yield* host.tick).toMatchObject({ status: "ran", looked: 0, handled: 0 });
+          });
+          yield* host.publish(published);
+          yield* host.control({});
+          expect(yield* host.tick).toMatchObject({ handled: 1 });
+          expect(yield* host.tick).toMatchObject({ looked: 1, handled: 0 });
+          yield* rests;
+
+          const next: DeskSource = { answer: "next" };
+          yield* host.publish({ release: next, from: [release] });
+          expect(yield* host.tick).toMatchObject({ handled: 1 });
+          expect(yield* host.answer(app)).toBe("next");
+          yield* host.tick;
+          yield* rests;
+
+          const another = yield* host.install(release, { name: "Another" });
+          yield* rests;
+          yield* host.anHourPasses;
+          expect(yield* host.tick).toMatchObject({ handled: 1 });
+          expect(yield* host.answer(another)).toBe("next");
+          yield* host.tick;
+          yield* rests;
+
+          const third = yield* host.install(release, { name: "Third" });
+          yield* host.control({ step: "nobody more", most: 0 });
+          expect(yield* host.tick).toMatchObject({ reason: "the step is complete", handled: 0 });
+          yield* rests;
+          yield* host.control({ step: "one more", most: 1 });
+          expect(yield* host.tick).toMatchObject({ handled: 1 });
+          expect(yield* host.answer(third)).toBe("next");
         }),
       ),
     { runs: 1 },

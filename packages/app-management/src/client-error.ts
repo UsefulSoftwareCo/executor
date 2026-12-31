@@ -95,15 +95,6 @@ export class WhoamiUnavailable extends Schema.TaggedError<WhoamiUnavailable>()(
   { host: Schema.String },
 ) {}
 
-export class ApprovalsTooLoose extends Schema.TaggedError<ApprovalsTooLoose>()(
-  "ApprovalsTooLoose",
-  { message: Schema.String },
-) {}
-
-export class McpCommandFailed extends Schema.TaggedError<McpCommandFailed>()("McpCommandFailed", {
-  failure: Schema.Unknown,
-}) {}
-
 export class PageNotBuiltLocally extends Schema.TaggedError<PageNotBuiltLocally>()(
   "PageNotBuiltLocally",
   {

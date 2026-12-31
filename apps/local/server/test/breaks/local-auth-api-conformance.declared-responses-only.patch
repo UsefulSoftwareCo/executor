@@ -1,12 +1,12 @@
 diff --git a/apps/local/server/src/implementation/auth.ts b/apps/local/server/src/implementation/auth.ts
-index 19ea0f37d4..7968a575e4 100644
+index 471081b3ad..e1a0eee268 100644
 --- a/apps/local/server/src/implementation/auth.ts
 +++ b/apps/local/server/src/implementation/auth.ts
-@@ -326,6 +326,7 @@ export const authHandlers = (auth: LocalAuth, config: ServerConfig) => {
-       .handle("logout", () =>
+@@ -246,6 +246,7 @@ export const authHandlers = (auth: LocalAuth, config: ServerConfig) => {
          Effect.gen(function* () {
            const request = yield* localRequest(config.port, config.browserOrigin);
-+          if (request.cookies[name] === undefined) return yield* Effect.die("logout broke");
            yield* auth.revoke(request.cookies[name]);
++          if (request.cookies[name] === undefined) return yield* Effect.die("logout broke");
            return yield* response(false).pipe(
              HttpServerResponse.expireCookie(name, options),
+             Effect.orDie,

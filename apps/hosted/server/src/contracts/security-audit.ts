@@ -22,6 +22,16 @@ export const SecurityAuditAction = Schema.Literals([
   "organization.delete",
   "user.delete",
   "credential.read",
+  "account.connect",
+  "account.disconnect",
+  "account.link",
+  "account.unlink",
+  "app.publish",
+  "app.publish_version",
+  "app.unpublish",
+  "publisher_domain.claim",
+  "publisher_domain.remove",
+  "admin.request",
 ]);
 export type SecurityAuditAction = typeof SecurityAuditAction.Type;
 

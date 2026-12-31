@@ -25,9 +25,14 @@ const journeyCoverage = (
       .filter((journey) =>
         journey.surface === surface
           ? journey.proves.some((behavior) => behavior === id)
-          : journey.browser === surface &&
-            !isApiSurface(journey.surface) &&
-            journey.checkpoints.some((checkpoint) => checkpoint.behavior === id),
+          : journey.checkpoints.some(
+              (checkpoint) =>
+                checkpoint.behavior === id &&
+                (checkpoint.surface === surface ||
+                  (journey.browser === surface &&
+                    !isApiSurface(journey.surface) &&
+                    journey.surface !== "desktop")),
+            ),
       )
       .map((journey) => journey.id)
       .toSorted(byCodePoint);

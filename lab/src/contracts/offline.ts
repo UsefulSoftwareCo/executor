@@ -11,7 +11,7 @@ export const offlineEnvironment = {
   EXECUTOR_DISABLE_ANALYTICS: "1",
   EXECUTOR_CATALOG_URL: "off",
   EXECUTOR_NO_UPDATE_CHECK: "1",
-  EXECUTOR_OP_PATH: "/nonexistent/op",
+  EXECUTOR_DESKTOP_SPELLCHECK: "off",
 } as const satisfies Readonly<Record<string, string>>;
 
 export const applyOfflineEnvironment = () => {

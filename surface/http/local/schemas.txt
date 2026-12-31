@@ -452,8 +452,6 @@ CatalogUnavailableEncoded description: This Executor server could not read its a
 CatalogUnavailableEncoded._tag: "CatalogUnavailable"
 CatalogUnavailableEncoded.message: string
 CatalogUnavailableEncoded: closed object
-CommandQuestionGoneEncoded._tag: "CommandQuestionGone"
-CommandQuestionGoneEncoded: closed object
 ConnectionAccessInvalidEncoded._tag: "ConnectionAccessInvalid"
 ConnectionAccessInvalidEncoded.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 ConnectionAccessInvalidEncoded.app: string (pattern "^app_[\\s\\S]+$")
@@ -481,12 +479,6 @@ CredentialsErrorEncoded.message: string
 CredentialsErrorEncoded.recovery.action: string
 CredentialsErrorEncoded.recovery.instructions: string
 CredentialsErrorEncoded.recovery: closed object
-CredentialsErrorEncoded.unavailable?: closed object | null
-CredentialsErrorEncoded.unavailable?|1.action: string (minLength 1)
-CredentialsErrorEncoded.unavailable?|1.problem: string (minLength 1)
-CredentialsErrorEncoded.unavailable?|1.reason: "locked" | "declined" | "timed_out" | "not_installed" | "outdated" | "not_connected" | "not_found" | "refused" | "rate_limited" | "unsupported" | "failed"
-CredentialsErrorEncoded.unavailable?|1.source: string (minLength 1)
-CredentialsErrorEncoded.unavailable?|1: closed object
 CredentialsErrorEncoded: closed object
 DashboardForbiddenEncoded description: This browser cannot use the current dashboard address. Open Executor directly at its local dashboard address and return to account setup.
 DashboardForbiddenEncoded._tag: "DashboardForbidden"
@@ -773,9 +765,6 @@ InputInvalidEncoded.problems: Array<string>
 InputInvalidEncoded.tool: string (minLength 1)
 InputInvalidEncoded.version: string (pattern "^dpl_[\\s\\S]+$")
 InputInvalidEncoded: closed object
-LocalCommandInvalidEncoded._tag: "LocalCommandInvalid"
-LocalCommandInvalidEncoded.message: string
-LocalCommandInvalidEncoded: closed object
 MarkdownUnavailableEncoded description: Executor could not check the setup help for the raw HTML, images and links it refuses. It never saves help unchecked, so nothing changed. Try again in a moment.
 MarkdownUnavailableEncoded._tag: "MarkdownUnavailable"
 MarkdownUnavailableEncoded.message: string
@@ -888,7 +877,7 @@ OAuthReconnectRequiredEncoded.reason?: "renewal_interrupted" | "scope_exceeded" 
 OAuthReconnectRequiredEncoded.recovery.action: string
 OAuthReconnectRequiredEncoded.recovery.instructions: string
 OAuthReconnectRequiredEncoded.recovery: closed object
-OAuthReconnectRequiredEncoded.refused?: "client_rejected" | "address_gone"
+OAuthReconnectRequiredEncoded.refused?: "client_rejected" | "address_gone" | "one_password"
 OAuthReconnectRequiredEncoded: closed object
 OAuthRenewalFailedEncoded._tag: "OAuthRenewalFailed"
 OAuthRenewalFailedEncoded.account: string (pattern "^acc_", minLength 3)
@@ -952,8 +941,6 @@ PairingUnauthorizedEncoded description: This request needs the local server's AP
 PairingUnauthorizedEncoded._tag: "PairingUnauthorized"
 PairingUnauthorizedEncoded.message: string
 PairingUnauthorizedEncoded: closed object
-PersonRequiredEncoded._tag: "PersonRequired"
-PersonRequiredEncoded: closed object
 ProviderErrorEncoded._tag: "ProviderError"
 ProviderErrorEncoded.accountId?: string (pattern "^acc_", minLength 3) | null
 ProviderErrorEncoded.phase?: "connect" | "discover" | "call" | null

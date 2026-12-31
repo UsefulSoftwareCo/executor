@@ -1,5 +1,5 @@
 import { TelemetryConfig, telemetryConfig } from "@executor-js/telemetry";
-import { isolateTelemetry } from "@executor-js/telemetry/isolate";
+import { IsolateTelemetryConfig, isolateTelemetry } from "@executor-js/telemetry/isolate";
 import { CurrentRuntimeContext } from "alchemy/RuntimeContext";
 import { AlchemyContext } from "alchemy/AlchemyContext";
 import * as Axiom from "alchemy/Axiom";
@@ -25,6 +25,7 @@ export const telemetryDatasets = Effect.gen(function* () {
       traces: `executor-next-${owner}-traces`,
       logs: `executor-next-${owner}-logs`,
       metrics: `executor-next-${owner}-metrics`,
+      security: `executor-next-${owner}-security`,
     },
   };
 });
@@ -36,6 +37,8 @@ export const telemetryExport = Effect.gen(function* () {
   );
   return telemetry === "export";
 }).pipe(Effect.orDie);
+
+const securityRetentionDays = 400;
 
 const unsizedLoss = 100;
 const tolerableLoss = 500;
@@ -114,7 +117,17 @@ export const telemetryResources = Effect.gen(function* () {
       [names.metrics]: { ingest: ["create"] },
     },
   });
-  return { names, traces, logs, ingest };
+  const security = yield* Axiom.Dataset("SecurityLog", {
+    name: names.security,
+    kind: "otel:logs:v1",
+    retentionDays: securityRetentionDays,
+    useRetentionPeriod: true,
+  }).pipe(adopt(shared), retain());
+  const securityIngest = yield* Axiom.ApiToken("SecurityIngest", {
+    name: `executor-next-${stage}-security-ingest`,
+    datasetCapabilities: { [names.security]: { ingest: ["create"] } },
+  });
+  return { names, traces, logs, ingest, security, securityIngest };
 });
 
 const platformLogs = {
@@ -171,11 +184,17 @@ export const telemetryBindings = (worker: string) =>
       const encoded = yield* Schema.encodeEffect(Schema.fromJsonString(TelemetryConfig))(config);
       return { [binding]: Output.asOutput(Redacted.make(encoded)) };
     }
-    const { names, traces, logs, ingest } = yield* telemetryResources;
+    const { names, traces, logs, ingest, security, securityIngest } = yield* telemetryResources;
     return {
-      [binding]: Output.all(traces.otelTracesEndpoint, logs.otelLogsEndpoint, ingest.token).pipe(
-        Output.map(([traceUrl, logUrl, token]) => {
-          const target = (url: string, dataset: string) => ({
+      [binding]: Output.all(
+        traces.otelTracesEndpoint,
+        logs.otelLogsEndpoint,
+        ingest.token,
+        security.otelLogsEndpoint,
+        securityIngest.token,
+      ).pipe(
+        Output.map(([traceUrl, logUrl, token, securityUrl, securityToken]) => {
+          const target = (url: string, dataset: string, token: Redacted.Redacted<string>) => ({
             url,
             headers: {
               Authorization: `Bearer ${Redacted.value(token)}`,
@@ -188,8 +207,9 @@ export const telemetryBindings = (worker: string) =>
               clock: "cloudflare-io",
               version,
               environment,
-              traces: target(traceUrl, names.traces),
-              logs: target(logUrl, names.logs),
+              traces: target(traceUrl, names.traces, token),
+              logs: target(logUrl, names.logs, token),
+              audit: target(securityUrl, names.security, securityToken),
             }),
           );
         }),
@@ -206,7 +226,7 @@ export const cloudTelemetry = Layer.unwrap(
     const bound = yield* context.get<unknown>(binding);
     const value = Redacted.isRedacted(bound) ? Redacted.value(bound) : bound;
     const config = yield* Schema.decodeUnknownEffect(
-      Schema.Union([Schema.fromJsonString(TelemetryConfig), TelemetryConfig]),
+      Schema.Union([Schema.fromJsonString(IsolateTelemetryConfig), IsolateTelemetryConfig]),
     )(value).pipe(Effect.catch(() => Effect.die(new Error("Invalid telemetry configuration"))));
     const { waitUntil } = yield* Effect.promise(() => import("cloudflare:workers"));
     const exporters = yield* isolateTelemetry({ ...config, clock: "cloudflare-io" }, waitUntil);

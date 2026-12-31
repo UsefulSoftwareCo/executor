@@ -1,4 +1,0 @@
-{
-  "fails": "assertion",
-  "why": "If an agent's terminal were accepted, the agent would be answering its own question."
-}

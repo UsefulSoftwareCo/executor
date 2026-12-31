@@ -38,6 +38,7 @@ const newKey = Effect.promise(async () => {
 export interface Published {
   readonly release: DeskSource;
   readonly from: ReadonlyArray<DeskSource>;
+  readonly holds?: ReadonlyArray<DeskSource>;
   readonly releasedAgo?: number;
   readonly signedAgo?: number;
   readonly validFor?: number;
@@ -65,7 +66,9 @@ const make = (host: CatalogFollowTestHost) =>
           digest: yield* host.digest(source),
           releasedAt: now - (published.releasedAgo ?? 2 * day),
           follows: yield* Effect.forEach(published.from, (each) => host.digest(deskFiles(each))),
-          holds: [],
+          holds: yield* Effect.forEach(published.holds ?? [], (each) =>
+            host.digest(deskFiles(each)),
+          ),
         });
         const signedAt = now - (published.signedAgo ?? 0);
         const signed = JSON.stringify({

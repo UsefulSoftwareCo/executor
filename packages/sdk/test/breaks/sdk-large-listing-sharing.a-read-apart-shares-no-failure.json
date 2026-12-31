@@ -1,4 +1,0 @@
-{
-  "fails": "assertion",
-  "why": "If an agent's search joins the listing a dashboard page is evaluating, it gets the page's refusal to ask for a key instead of the app's tools."
-}

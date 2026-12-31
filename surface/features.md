@@ -366,6 +366,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `api-manage` works: The API renames, checks and disconnects an account the same way the dashboard does.
 - behavior `api-manage` proof: The Accounts page shows the new name, the check result, or no longer lists the account.
 - behavior `api-manage` only on: `local-api`, `cloud-api`, `self-host-api`
+- behavior `used-one-password` refuses: An account that used 1Password says that Executor no longer supports it and to reconnect it and enter the key: in a tool call, in the tool list, in a workflow run and on the account.
+- behavior `used-one-password` proof: After its key is entered again, the account works in every app that uses it.
+- behavior `used-one-password` only on: `local-web`, `local-api`
 
 ## accounts.oauth-clients
 
@@ -421,69 +424,6 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `api-invalid-client-id` refuses: Registering or editing an OAuth client with a NUL character in its client ID returns HTTP 400.
 - behavior `api-invalid-client-id` proof: The client list and the saved client details stay unchanged.
 - behavior `api-invalid-client-id` only on: `local-api`, `cloud-api`, `self-host-api`
-
-## accounts.one-password
-
-- title: Use 1Password for an account
-- summary: Keep an account's keys in 1Password on this computer: Executor saves where a value is and reads it when a call needs it.
-- surfaces: `local-web`, `local-api`, `mcp`
-- reach `local-web` 1: An app › Accounts › Connect new account › Use 1Password
-- reach `local-web` 1 web-route: `/accounts`
-- reach `local-web` 1 web-route: `/apps/$appId`
-- reach `local-web` 1 http: `GET /dashboard/api/one-password`
-- reach `local-web` 1 http: `POST /dashboard/api/one-password/fields`
-- reach `local-web` 1 http: `POST /dashboard/api/one-password/items`
-- reach `local-web` 1 http: `POST /dashboard/api/one-password/logins`
-- reach `local-web` 1 http: `POST /dashboard/api/one-password/services`
-- reach `local-web` 1 http: `POST /dashboard/api/one-password/services/remove`
-- reach `local-api` 1: Call the local HTTP API with the server's API key
-- reach `local-api` 1 http: `POST /account-connect/api/submit`
-- reach `local-api` 1 http: `POST /dashboard/api/apps/:app/accounts/app/:requirement/connections`
-- reach `local-api` 1 http: `POST /dashboard/api/apps/:app/accounts/user/:requirement/connections`
-- reach `local-api` 1 http: `POST /dashboard/api/apps/:app/credential-checks`
-- reach `mcp` 1: Call a tool of an app whose account is kept in 1Password
-- behavior `choose-an-item` works: Use 1Password below a secret field lists the person's items, those named like the service first; choosing one selects its key, and the account connects without pasting the value.
-- behavior `choose-an-item` proof: The app's tools load with the value 1Password has.
-- behavior `choose-an-item` only on: `local-web`
-- behavior `set-up-first` refuses: Without 1Password's command line on this computer, Use 1Password says what to install and which switch to turn on.
-- behavior `set-up-first` proof: Once it is installed, Check again lists the person's items in the same form.
-- behavior `set-up-first` only on: `local-web`
-- behavior `says-where-the-key-is` works: An account whose key is in 1Password says 1Password in the account lists and under Update credentials.
-- behavior `says-where-the-key-is` proof: It names neither the item nor its address, and other accounts say nothing.
-- behavior `says-where-the-key-is` only on: `local-web`, `local-api`
-- behavior `says-it-was-not-read` fails: An account whose key 1Password did not give at the last read says so and what to do, instead of Working. Showing it never asks 1Password.
-- behavior `says-it-was-not-read` proof: After 1Password is unlocked, Try again shows Working.
-- behavior `says-it-was-not-read` only on: `local-web`, `local-api`
-- behavior `add-a-service-account` works: On a computer without the 1Password app, a service account's token can be added, and its items can be chosen.
-- behavior `add-a-service-account` proof: The account works, and the token is nowhere in readable form.
-- behavior `add-a-service-account` only on: `local-web`
-- behavior `only-the-person-chooses` refuses: The server's API key is not enough to use 1Password: not in a request, not together with a connection link, and not in a browser paired with that key.
-- behavior `only-the-person-chooses` proof: 1Password is not asked for anything, and no account is saved.
-- behavior `only-the-person-chooses` only on: `local-api`
-- behavior `pair-first` refuses: In a browser paired with the API key, Use 1Password says to open the page from the Executor app or with executor service pair.
-- behavior `pair-first` proof: No item is shown, and the field can still be pasted.
-- behavior `pair-first` only on: `local-web`
-- behavior `read-when-needed` works: A call uses the value 1Password has, together with the fields that were pasted, and no answer holds the value.
-- behavior `read-when-needed` proof: Neither the saved data nor the server's log holds the value.
-- behavior `read-when-needed` only on: `mcp`
-- behavior `changed-value` works: After a value was changed in 1Password, calls use the new one within a minute, or as soon as the service refuses the old one.
-- behavior `changed-value` proof: The call that met the refusal succeeds.
-- behavior `changed-value` only on: `mcp`
-- behavior `one-question` works: Calls made while 1Password waits for the person's approval cause one question, and everything else in Executor goes on meanwhile.
-- behavior `one-question` proof: After one approval, every waiting call finishes.
-- behavior `one-question` only on: `mcp`
-- behavior `says-what-to-do` fails: When 1Password is locked, refuses, is missing or outdated, or no longer has the item, the call says so and what the person can do.
-- behavior `says-what-to-do` proof: The same call works once that is done.
-- behavior `says-what-to-do` only on: `mcp`
-- behavior `schedule-tries-again` fails: A schedule that meets a locked 1Password fails with that reason and stays on for its next time.
-- behavior `schedule-tries-again` proof: The next run succeeds once 1Password is unlocked.
-- behavior `schedule-tries-again` only on: `mcp`
-- behavior `address-stays-here` works: Which 1Password item an account uses stays on this computer: it is in no error, answer, log, trace, app source or usage report.
-- behavior `address-stays-here` proof: Searching all of them for the item's address, its ID and the 1Password account finds nothing.
-- behavior `address-stays-here` only on: `mcp`, `local-api`
-- behavior `a-written-address-is-text` works: An op:// address typed as an ordinary value is sent as that text.
-- behavior `a-written-address-is-text` proof: 1Password is not asked for anything.
-- behavior `a-written-address-is-text` only on: `mcp`
 
 ## activity.tool-calls
 
@@ -688,49 +628,6 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `invalid-url-refused` proof: The Apps page has no new app.
 - behavior `server-sign-in` works: When the server needs sign-in, the app asks for an account before it lists tools. HighLevel sign-in skips the nine permissions its consent page rejects during automatic scope discovery.
 - behavior `server-sign-in` proof: After connecting the account, the Tools tab lists the server's tools.
-
-## apps.add-local-command
-
-- title: Add an MCP server that starts with a command
-- summary: An agent adds an MCP server that runs as a command on this computer, and the person at the computer decides whether that command may run.
-- surfaces: `local-api`, `desktop`, `cli`
-- reach `local-api` 1: Call localCommands.add with the program, its arguments and its variables
-- reach `local-api` 1 http: `GET /api/local-commands/questions`
-- reach `local-api` 1 http: `POST /api/local-commands/questions/:question`
-- reach `local-api` 1 http: `POST /v1/local-commands`
-- reach `desktop` 1: Answer the window that asks about the command
-- reach `cli` 1: Run executor local-commands in a terminal › Type allow or no
-- reach `cli` 1 cli: `executor local-commands`
-- behavior `waits-for-the-person` refuses: A command added this way does not run until the person at the computer allows it. Until then the app's tools say so, and neither the API key, a paired browser nor an agent's connection can answer.
-- behavior `waits-for-the-person` proof: No process starts, and the question is still open after each attempt.
-- behavior `waits-for-the-person` only on: `local-api`
-- behavior `runs-once-allowed` works: Once allowed, the app lists and calls the server's tools, and the server keeps its state between calls.
-- behavior `runs-once-allowed` proof: Two calls to a counter return one and then two from the same process.
-- behavior `runs-once-allowed` only on: `local-api`
-- behavior `changed-command-asks-again` refuses: A deploy that changes the program, an argument, the folder or a variable stops working until the person allows the new command, and the question shows the earlier one.
-- behavior `changed-command-asks-again` proof: The changed command does not start, and the open question names both commands.
-- behavior `changed-command-asks-again` only on: `local-api`
-- behavior `refused-stays-refused` refuses: After a no, the same command is not asked about again and does not run.
-- behavior `refused-stays-refused` proof: The app's tools say that the person refused, and no new question opens.
-- behavior `refused-stays-refused` only on: `local-api`
-- behavior `edited-record-refused` refuses: A stored answer that was edited or moved to another app does not count.
-- behavior `edited-record-refused` proof: After a restart with the edited file, the command does not start and asks again.
-- behavior `edited-record-refused` only on: `local-api`
-- behavior `secrets-by-name` works: A secret in a variable or an argument is only named in the source and the question, and reaches the server when it starts.
-- behavior `secrets-by-name` proof: The server receives the value, while the app's source, the question and the tool's answer never show it.
-- behavior `secrets-by-name` only on: `local-api`
-- behavior `open-secret-refused` refuses: A command with a key or password written into it is refused before anything is saved.
-- behavior `open-secret-refused` proof: No app is created, and the answer names the argument without repeating it.
-- behavior `open-secret-refused` only on: `local-api`
-- behavior `answer-in-terminal` works: The command shows the program, every argument, the folder and the variables, and takes a typed answer.
-- behavior `answer-in-terminal` proof: After allow, the app's tools work.
-- behavior `answer-in-terminal` only on: `cli`
-- behavior `terminal-only` refuses: Without a real terminal, or in one that an agent started, the command refuses and changes nothing.
-- behavior `terminal-only` proof: It exits with an error, and the question is still open.
-- behavior `terminal-only` only on: `cli`
-- behavior `answer-in-window` works: The desktop app opens a window with the whole command. Allow works only once its end was in view.
-- behavior `answer-in-window` proof: After Allow, the app's tools work.
-- behavior `answer-in-window` only on: `desktop`
 
 ## apps.app-access
 
@@ -1736,16 +1633,6 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `serve-host` proof: The client lists skills, search, describe, call, execute and resume.
 - behavior `local-by-default` works: Without a hosted sign-in, executor mcp serves the local Executor, starting it if needed.
 - behavior `local-by-default` proof: The client finds the local apps' tools.
-- behavior `other-version` works: When the npm launcher starts a stable Executor 2 on a computer that also has an Executor 1 setup and nobody has chosen between them, executor mcp begins the server's instructions with that fact, that the Executor 1 data is unchanged, and the commands that choose either version. After a choice the instructions no longer say so.
-- behavior `other-version` proof: An MCP client reads the launcher's notice first in the server's instructions, and without a notice the usual instructions alone.
-- behavior `asks-as-flagged` works: An entry with any flag of Executor 1's executor mcp asks for approvals at least as strictly as Executor 1 did: in the browser with --elicitation-mode browser, otherwise through the agent. When the sign-in is looser and its host lets one connection be stricter, the connection is; the flags never loosen a sign-in. The instructions then leave out the shell commands, which use a sign-in of their own.
-- behavior `asks-as-flagged` proof: A tool that asks for approval waits for the answer, though the same sign-in without the flag runs it at once.
-- behavior `too-loose-stops` fails: When the sign-in is looser than that and the connection cannot be stricter, executor mcp stops before it serves any tool. When a sign-in is loosened on its host later, the running command refuses every further request.
-- behavior `too-loose-stops` proof: The error on standard error names the flags, the sign-in's setting and how to change it.
-- behavior `executor-1-flags` works: --scope, --no-artifacts and --search-tools of Executor 1's executor mcp are accepted and have no effect of their own.
-- behavior `executor-1-flags` proof: One line on standard error names them as having no effect; for --scope it also says that the folder's Executor 1 setup is not used.
-- behavior `output-is-mcp-only` works: executor mcp keeps standard output for MCP messages: its help and its errors go to standard error.
-- behavior `output-is-mcp-only` proof: Standard output stays empty when the command refuses a flag or cannot start.
 - behavior `host-unreachable` fails: When the host cannot be reached, the command fails with a message instead of serving no tools.
 - behavior `host-unreachable` proof: The client reports the server failed to start.
 
@@ -2046,8 +1933,6 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `executor-1-setup-stays` proof: executor --version prints the Executor 1 version, and the message is on stderr only.
 - behavior `executor-major-chosen` works: executor --v2 or --v1 switches the computer for good, and EXECUTOR_MAJOR switches one run.
 - behavior `executor-major-chosen` proof: The next plain executor command runs the version the flag chose.
-- behavior `executor-1-command` fails: A command that only Executor 1 has, such as executor tools, fails with a message that says so, which version is running and how to run it with Executor 1.
-- behavior `executor-1-command` proof: The message is on standard error, and standard output stays empty.
 - behavior `beta-stays-on-executor-2` works: A beta executor from npm runs Executor 2 even beside an Executor 1 setup.
 - behavior `beta-stays-on-executor-2` proof: executor --version prints the beta version, and nothing is recorded.
 - behavior `executor-1-unavailable` fails: When Executor 1 cannot be downloaded or its archive is not the released one, the command stops and says that the setup is unchanged.
@@ -3067,6 +2952,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `local-stdio` works: A local app can list and call the tools of a command it starts over MCP stdio.
 - behavior `local-stdio` proof: The app lists a prefixed tool and returns the child process's answer to a call, while a host without process access refuses to start it.
 - behavior `local-stdio` only on: `mcp`
+- behavior `retired-local-command` refuses: An app that an earlier beta made to start a command on the computer starts nothing. Its tool list and its calls say what to do instead.
+- behavior `retired-local-command` proof: Search and a call both tell the person to remove the app, and the command has not run.
+- behavior `retired-local-command` only on: `mcp`
 - behavior `local-command-variables` works: A command a new-format app starts on Local gets a short list of environment variables, what the app sets itself, and the names the person allows in EXECUTOR_COMMAND_VARIABLES. When such a call or tool list fails and the command or its error output names another variable of the server, the error names it and says how to allow it. A proxy address with a login that was not passed is named the same way after any such failure.
 - behavior `local-command-variables` proof: The command reports the names it received. A failed call's error names the variable without its value, and the command receives it once the server allows it. EXECUTOR_ variables are never passed on.
 - behavior `local-command-variables` only on: `mcp`

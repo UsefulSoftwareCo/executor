@@ -7,7 +7,7 @@ import type {
   AccountId,
   App,
   AppId,
-  OAuthRefusedRenewal,
+  AccountReconnectReason,
   VersionId,
   Provider,
   ProviderDefinition,
@@ -43,10 +43,8 @@ export type AccountSummary = Account & {
   readonly providerUrl?: string | null;
   readonly signIn?:
     | { readonly state: "saved"; readonly reconnectAt: Date | null }
-    | { readonly state: "reconnect"; readonly reason?: OAuthRefusedRenewal }
+    | { readonly state: "reconnect"; readonly reason?: AccountReconnectReason }
     | { readonly state: "unavailable" };
-  readonly keptIn?: string;
-  readonly keyProblem?: { readonly problem: string; readonly action: string };
   readonly health?: AccountHealth;
 };
 export interface AccountDetail {
@@ -171,19 +169,24 @@ export const accountSignInWarning = (account: AccountSummary, now = Date.now()) 
     : accountNeedsSignIn(account, now)
       ? ("reconnect" as const)
       : undefined;
-export const keyReadWithoutAsking = (account: AccountSummary) =>
-  account.keptIn === undefined && account.keyProblem === undefined;
-export const checkedWhenShown = (account: AccountSummary) =>
-  keyReadWithoutAsking(account) && accountSignInWarning(account) === undefined;
+const reconnectNotes: Record<AccountReconnectReason, string> = {
+  client_rejected:
+    "The service no longer accepts this account’s OAuth client. Reconnect to set it up again; if someone entered their own client ID, check it at the service first.",
+  address_gone:
+    "The address this app uses to renew access no longer exists. Ask someone who can edit the app to check its sign-in settings.",
+  one_password:
+    "This account used 1Password, which Executor no longer supports. Reconnect it and enter the key.",
+};
 export const refusedSignInNote = (account: AccountSummary) =>
   account.signIn?.state !== "reconnect" || account.signIn.reason === undefined
     ? undefined
-    : account.signIn.reason === "client_rejected"
-      ? "The service no longer accepts this account’s OAuth client. Reconnect to set it up again; if someone entered their own client ID, check it at the service first."
-      : "The address this app uses to renew access no longer exists. Ask someone who can edit the app to check its sign-in settings.";
+    : reconnectNotes[account.signIn.reason];
+export const usedOnePasswordNote = (account: AccountSummary | undefined) =>
+  account?.signIn?.state === "reconnect" && account.signIn.reason === "one_password"
+    ? reconnectNotes.one_password
+    : undefined;
 export type AccountAppStatus =
   | { readonly kind: "sign-in"; readonly state: "reconnect" | "unavailable" }
-  | { readonly kind: "key"; readonly problem: string; readonly action: string }
   | { readonly kind: "check"; readonly health: AccountAppHealth }
   | { readonly kind: "unchecked" };
 export const accountAppStatus = (
@@ -192,9 +195,7 @@ export const accountAppStatus = (
   now = Date.now(),
 ): AccountAppStatus => {
   const warning = accountSignInWarning(account, now);
-  if (warning === "reconnect" || (warning !== undefined && account.keyProblem === undefined))
-    return { kind: "sign-in", state: warning };
-  if (account.keyProblem !== undefined) return { kind: "key", ...account.keyProblem };
+  if (warning !== undefined) return { kind: "sign-in", state: warning };
   const health = account.health?.apps.find((entry) => entry.app === app);
   return health === undefined || !health.checkable
     ? { kind: "unchecked" }

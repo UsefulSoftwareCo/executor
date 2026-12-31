@@ -10,7 +10,7 @@ import type {
   WebSocket as NativeWebSocket,
 } from "@cloudflare/workers-types";
 import { RpcTarget, newWorkersRpcResponse, type RpcStub } from "capnweb";
-import { Cause, Effect, Redacted, Schema } from "effect";
+import { Cause, Effect, Option, Redacted, Schema } from "effect";
 import {
   DeclaredRequirements,
   HostRequirementsError,
@@ -61,11 +61,6 @@ import {
 } from "../contracts/workerd-host.ts";
 import { LoadedWorkerBuild } from "../contracts/worker-build.ts";
 import { HostApiCheck } from "../contracts/host-api.ts";
-import {
-  localCommandAppHeader,
-  localCommandRefusedHeader,
-  localCommandsOrigin,
-} from "../contracts/local-commands.ts";
 import {
   describeBuildCause,
   RuntimeAppsDependencyMissing,
@@ -127,7 +122,6 @@ interface Environment {
   readonly PUBLIC_FETCH: HttpService;
   readonly SELF_ORIGIN: string;
   readonly SELF?: HttpService;
-  readonly LOCAL_COMMANDS?: HttpService;
   readonly NPM_REGISTRY: string;
   readonly APPS_FRAMEWORK: string;
   readonly LOADER: WorkerLoader;
@@ -185,8 +179,26 @@ const OutboundProps = Schema.Struct({
 });
 type OutboundProps = typeof OutboundProps.Type;
 const credentials = (env: Environment) => credentialKey(env.CREDENTIAL_SECRET);
+const retiredCommandOrigin = "https://local-commands.executor.internal";
+const RpcRequest = Schema.fromJsonString(
+  Schema.Struct({ id: Schema.Union([Schema.String, Schema.Number]) }),
+);
+const retiredCommandAnswer = async (request: Request) => {
+  const asked = Schema.decodeUnknownOption(RpcRequest)(await request.text());
+  return Response.json({
+    jsonrpc: "2.0",
+    id: Option.getOrNull(Option.map(asked, ({ id }) => id)),
+    error: {
+      code: -32050,
+      message:
+        "This app started a program on this computer in an earlier beta. Executor no longer does that: remove this app.",
+    },
+  });
+};
 export class AppOutbound extends WorkerEntrypoint<Environment> {
   async fetch(request: Request): Promise<Response> {
+    if (parseUrl(request.url)?.origin === retiredCommandOrigin)
+      return retiredCommandAnswer(request);
     const selfService = this.env.SELF;
     const self = selfService === undefined ? undefined : parseUrl(this.env.SELF_ORIGIN)?.origin;
     const props = Schema.decodeUnknownSync(OutboundProps)(this.ctx.props);
@@ -195,27 +207,16 @@ export class AppOutbound extends WorkerEntrypoint<Environment> {
       selfOrigin: self,
       privateOrigins: this.env.APPS_PRIVATE_ORIGINS,
     };
-    const commands = this.env.LOCAL_COMMANDS;
-    const send = appEgressSend(egress, {
-      self: selfService === undefined ? undefined : (request) => selfService.fetch(request),
-      anyAddress: (request) => fetch(request),
-      publicOnly: (request) => this.env.PUBLIC_FETCH.fetch(request),
-    });
     return credentialFetch(request, {
       app: props.app,
       ...(props.hostApi === undefined ? {} : { hostApi: props.hostApi }),
       key: await Effect.runPromise(credentials(this.env)),
       egress,
-      send: (sent) => {
-        if (commands === undefined || new URL(sent.url).origin !== localCommandsOrigin)
-          return send(sent);
-        const asked = new Request(new Request(request.url, sent), { redirect: "manual" });
-        asked.headers.delete(localCommandRefusedHeader);
-        if (new URL(sent.url).href !== new URL(request.url).href)
-          asked.headers.set(localCommandRefusedHeader, "secret-in-address");
-        asked.headers.set(localCommandAppHeader, props.app);
-        return commands.fetch(asked);
-      },
+      send: appEgressSend(egress, {
+        self: selfService === undefined ? undefined : (request) => selfService.fetch(request),
+        anyAddress: (request) => fetch(request),
+        publicOnly: (request) => this.env.PUBLIC_FETCH.fetch(request),
+      }),
     });
   }
 }

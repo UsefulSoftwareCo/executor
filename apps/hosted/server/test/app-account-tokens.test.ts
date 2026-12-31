@@ -312,6 +312,47 @@ tests(declarations, {
       ),
     { runs: 1 },
   ),
+  "retired-one-password-says-what-to-do": property(
+    {},
+    () =>
+      onEachHost((host) =>
+        Effect.gen(function* () {
+          const app = yield* host.deploy(both);
+          for (const ref of [mine(host), shared]) {
+            const account = yield* host.connect();
+            yield* host.link(app, ref, account);
+            yield* host.sql`update executor_accounts
+              set encrypted_credentials = '\\x02'::bytea || encrypted_credentials
+              where id = ${account}`;
+            expect((yield* host.ask(app, ref)).answer).toEqual({
+              reason: "NeedsReconnection",
+              message: `This account used 1Password, which Executor no longer supports. Reconnect it and enter the key. ${host.page(app)}`,
+              url: host.page(app),
+            });
+            yield* reject(host, app, account);
+            expect(yield* host.accountsPage(app)).toMatchObject({
+              accounts: expect.arrayContaining([
+                expect.objectContaining({
+                  name: ref.name,
+                  links: [
+                    expect.objectContaining({
+                      account,
+                      needsReconnection: true,
+                      check: expect.objectContaining({
+                        kind: "one_password",
+                        message:
+                          "This account used 1Password, which Executor no longer supports. Reconnect it and enter the key.",
+                      }),
+                    }),
+                  ],
+                }),
+              ]),
+            });
+          }
+        }),
+      ),
+    { runs: 1 },
+  ),
   "account-stays-with-its-owner": property(
     {},
     () =>

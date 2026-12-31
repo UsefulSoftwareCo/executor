@@ -25,10 +25,6 @@ export const RequestPageTools = Context.Reference<RequestPageToolsState | undefi
   { defaultValue: () => undefined },
 );
 
-export const OnlyKeptListings = Context.Reference<boolean>("apps-host/OnlyKeptListings", {
-  defaultValue: () => false,
-});
-
 export const withRequestLookups = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   Effect.suspend(() =>
     effect.pipe(

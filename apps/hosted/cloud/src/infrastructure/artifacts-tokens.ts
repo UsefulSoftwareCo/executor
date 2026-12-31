@@ -83,6 +83,8 @@ interface Coordinator {
     id: string,
     trace: TraceContext | undefined,
   ) => Effect.Effect<typeof envelope.Type | null, SourceError, RuntimeContext>;
+  readonly stored: (id: string) => Effect.Effect<boolean, SourceError, RuntimeContext>;
+  readonly erase: (id: string) => Effect.Effect<void, SourceError, RuntimeContext>;
   readonly alarm: () => Effect.Effect<void, never, RuntimeContext>;
 }
 

@@ -218,6 +218,9 @@ const makeHost = Effect.gen(function* () {
       },
     },
   };
+  const restIsOver = sql`update private_hosted_data_steps
+    set cursor = '0 ' || split_part(cursor, ' ', 2)
+    where name = 'catalog-updates' and run = 'rest'`;
   const main = (app: App) =>
     executor.apps.workspace({ owner, app: app.id }).pipe(Effect.map(({ files }) => files));
   return {
@@ -414,7 +417,10 @@ const makeHost = Effect.gen(function* () {
       }),
     aDayPasses: sql`update private_hosted_data_step_items
       set outcome = split_part(outcome, ' ', 1) || ' 0'
-      where name = 'catalog-updates' and run like 'desk:%' and outcome like '% %'`,
+      where name = 'catalog-updates' and run like 'desk:%' and outcome like '% %'`.pipe(
+      Effect.andThen(restIsOver),
+    ),
+    anHourPasses: restIsOver,
     recordedIn: (step: string) =>
       sql`select item, outcome from private_hosted_data_step_items
         where name = 'catalog-updates' and run = ${`step:apply:${step}`}`,
@@ -423,6 +429,7 @@ const makeHost = Effect.gen(function* () {
       release: DeskSource,
       options: {
         readonly from: ReadonlyArray<DeskSource>;
+        readonly holds?: ReadonlyArray<DeskSource>;
         readonly mode?: "report" | "apply";
         readonly package?: string;
       },
@@ -439,6 +446,9 @@ const makeHost = Effect.gen(function* () {
             digest: yield* digest(files),
             follows: new Set(
               yield* Effect.forEach(options.from, (source) => digest(deskFiles(source))),
+            ),
+            holds: new Set(
+              yield* Effect.forEach(options.holds ?? [], (source) => digest(deskFiles(source))),
             ),
           },
         });

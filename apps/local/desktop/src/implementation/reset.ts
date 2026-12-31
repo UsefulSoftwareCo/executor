@@ -1,4 +1,4 @@
-import { dialog, shell, type BaseWindow } from "electron";
+import { shell, type BaseWindow } from "electron";
 import { lock } from "proper-lockfile";
 import {
   DateTime,
@@ -18,6 +18,7 @@ import { BackupManifest, ResetFailed } from "../contracts/desktop.ts";
 import type { Connection } from "./connection.ts";
 import { recoveryTitle } from "./recovery.ts";
 import { whileHeld } from "./runtime.ts";
+import { showMessageBox } from "./system-dialogs.ts";
 
 const Collector = Schema.Struct({
   state: Schema.Literals(["starting", "running", "restarting", "stopped"]),
@@ -179,12 +180,7 @@ export const makeResetAction = (options: {
     const services = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
     const permit = yield* Semaphore.make(1);
     const messageBox = (box: Electron.MessageBoxOptions) =>
-      Effect.promise(() => {
-        const parent = options.window();
-        return parent === undefined || parent.isDestroyed()
-          ? dialog.showMessageBox(box)
-          : dialog.showMessageBox(parent, box);
-      });
+      Effect.promise(() => showMessageBox(box, options.window()));
     const reset = Effect.gen(function* () {
       const { response } = yield* messageBox({
         type: "warning",

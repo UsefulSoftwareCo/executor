@@ -1,11 +1,11 @@
 --- a/packages/sdk/src/implementation/listings.ts
 +++ b/packages/sdk/src/implementation/listings.ts
 @@ -442,7 +442,7 @@
-           cache.begin(pendingId, load);
+           cache.begin(id, load);
            const leaveRoom = load.room?.share() ?? Effect.void;
            const work = Effect.ensuring(run(load, "host", leaveRoom), refreshed);
 -          if (yield* withParentSpanByIds(background(work))) return;
 +          if (yield* background(work)) return;
            yield* refreshed;
            yield* leaveRoom;
-           cache.end(pendingId, load);
+           cache.end(id, load);

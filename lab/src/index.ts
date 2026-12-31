@@ -28,7 +28,6 @@ export {
   freshConnectionHttpClient,
 } from "./implementation/fresh-connections.ts";
 export * from "./contracts/journey.ts";
-export { standInOp, standInOpState, type StandInOp } from "./implementation/one-password.ts";
 export { launchBrowser, openBrowser } from "./implementation/browser.ts";
 export {
   checkoutCli,
@@ -43,14 +42,14 @@ export {
   unansweredService,
   unfinishedData,
 } from "./implementation/cli.ts";
+export * from "./contracts/desktop.ts";
+export { dialogText, menuText, openDesktop } from "./implementation/desktop.ts";
 export { freePort, serviceHandle } from "./implementation/service.ts";
 export {
   fixedAnswer,
   type StandInExchange,
   startFixedServer,
-  unanswered,
   type FixedAnswer,
-  type FixedRequest,
   type FixedServer,
 } from "./implementation/fixed-server.ts";
 export { startWebSocketEcho } from "./implementation/websocket-echo.ts";
@@ -62,9 +61,9 @@ export { CloudStartFailed, cloudDefaults, cloudStandIns } from "./contracts/clou
 export type { CloudInstance, CloudOptions, CloudStandInName } from "./contracts/cloud.ts";
 export { cloudTemplateName, createCloudTemplate, startCloud } from "./implementation/cloud.ts";
 export { hostedHost, signInCloudByEmail, type HostedSession } from "./implementation/hosted.ts";
-export { textsHolding } from "./implementation/recording.ts";
-export { scheduledRunsEnded } from "./implementation/scheduled-runs.ts";
 export { callsRecorded, type RecordedApp } from "./implementation/tool-calls-recorded.ts";
+export { pointAccountToOnePassword } from "./implementation/account-rows.ts";
+export { answerWhen } from "./implementation/answer-when.ts";
 export {
   actAtStandIn,
   mintOAuthClient,
@@ -127,7 +126,6 @@ export {
   OlderDataUnreadable,
   unpackOlderData,
 } from "./implementation/older-data.ts";
-export { failLookups, mendLookups, spoilCredentials } from "./implementation/account-rows.ts";
 export { redactCodes } from "./implementation/cli.ts";
 export { currentSession } from "./implementation/session.ts";
 export {
@@ -167,12 +165,6 @@ export {
 } from "./implementation/catalog-feed.ts";
 export { openApi, apiEvidenceFiles } from "./implementation/api.ts";
 export {
-  commandServer,
-  commandWithTrace,
-  reviewCommandsIn,
-  rewriteCommandAnswers,
-} from "./implementation/local-commands.ts";
-export {
   commandApp,
   processProbe,
   shellWithProgram,
@@ -180,4 +172,5 @@ export {
   stdioApp,
   withVariables,
 } from "./implementation/stdio-app.ts";
+export { appOfBeta123 } from "./implementation/retired-local-command.ts";
 export { isolateFetch } from "./implementation/isolate-fetch.ts";

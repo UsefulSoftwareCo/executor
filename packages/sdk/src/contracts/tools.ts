@@ -1610,7 +1610,6 @@ const renewalRecovery = (
         },
       };
     case "CredentialsError":
-      if (failure.unavailable !== undefined) return { recovery: failure.recovery };
       return {
         recovery: {
           action: "Check Executor’s credential storage and encryption-key availability.",

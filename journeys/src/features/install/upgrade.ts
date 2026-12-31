@@ -98,13 +98,6 @@ export const feature: Feature = {
       proof: "The next plain executor command runs the version the flag chose.",
     },
     {
-      id: "executor-1-command",
-      outcome: "fails",
-      observed:
-        "A command that only Executor 1 has, such as executor tools, fails with a message that says so, which version is running and how to run it with Executor 1.",
-      proof: "The message is on standard error, and standard output stays empty.",
-    },
-    {
       id: "beta-stays-on-executor-2",
       outcome: "works",
       observed: "A beta executor from npm runs Executor 2 even beside an Executor 1 setup.",

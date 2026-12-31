@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The copy must hold only the named fields."
+}

@@ -95,10 +95,6 @@ GET /dashboard/api/accounts/:account  200 application/json.account.health?.info|
 GET /dashboard/api/accounts/:account  200 application/json.account.health?.info|1: closed object
 GET /dashboard/api/accounts/:account  200 application/json.account.health?: closed object
 GET /dashboard/api/accounts/:account  200 application/json.account.id: string (pattern "^acc_", minLength 3)
-GET /dashboard/api/accounts/:account  200 application/json.account.keptIn?: "1Password"
-GET /dashboard/api/accounts/:account  200 application/json.account.keyProblem?.action: string
-GET /dashboard/api/accounts/:account  200 application/json.account.keyProblem?.problem: string
-GET /dashboard/api/accounts/:account  200 application/json.account.keyProblem?: closed object
 GET /dashboard/api/accounts/:account  200 application/json.account.label: string
 GET /dashboard/api/accounts/:account  200 application/json.account.method: string (minLength 1)
 GET /dashboard/api/accounts/:account  200 application/json.account.owner: string (minLength 1)
@@ -109,7 +105,7 @@ GET /dashboard/api/accounts/:account  200 application/json.account.signIn: close
 GET /dashboard/api/accounts/:account  200 application/json.account.signIn|1.reconnectAt: string | null
 GET /dashboard/api/accounts/:account  200 application/json.account.signIn|1.state: "saved"
 GET /dashboard/api/accounts/:account  200 application/json.account.signIn|1: closed object
-GET /dashboard/api/accounts/:account  200 application/json.account.signIn|2.reason?: "client_rejected" | "address_gone"
+GET /dashboard/api/accounts/:account  200 application/json.account.signIn|2.reason?: "client_rejected" | "address_gone" | "one_password"
 GET /dashboard/api/accounts/:account  200 application/json.account.signIn|2.state: "reconnect"
 GET /dashboard/api/accounts/:account  200 application/json.account.signIn|2: closed object
 GET /dashboard/api/accounts/:account  200 application/json.account.signIn|3.state: "unavailable"
@@ -1689,10 +1685,6 @@ GET /dashboard/api/overview  200 application/json.accounts[].health?.info|1.user
 GET /dashboard/api/overview  200 application/json.accounts[].health?.info|1: closed object
 GET /dashboard/api/overview  200 application/json.accounts[].health?: closed object
 GET /dashboard/api/overview  200 application/json.accounts[].id: string (pattern "^acc_", minLength 3)
-GET /dashboard/api/overview  200 application/json.accounts[].keptIn?: "1Password"
-GET /dashboard/api/overview  200 application/json.accounts[].keyProblem?.action: string
-GET /dashboard/api/overview  200 application/json.accounts[].keyProblem?.problem: string
-GET /dashboard/api/overview  200 application/json.accounts[].keyProblem?: closed object
 GET /dashboard/api/overview  200 application/json.accounts[].label: string
 GET /dashboard/api/overview  200 application/json.accounts[].method: string (minLength 1)
 GET /dashboard/api/overview  200 application/json.accounts[].owner: string (minLength 1)
@@ -1703,7 +1695,7 @@ GET /dashboard/api/overview  200 application/json.accounts[].signIn: closed obje
 GET /dashboard/api/overview  200 application/json.accounts[].signIn|1.reconnectAt: string | null
 GET /dashboard/api/overview  200 application/json.accounts[].signIn|1.state: "saved"
 GET /dashboard/api/overview  200 application/json.accounts[].signIn|1: closed object
-GET /dashboard/api/overview  200 application/json.accounts[].signIn|2.reason?: "client_rejected" | "address_gone"
+GET /dashboard/api/overview  200 application/json.accounts[].signIn|2.reason?: "client_rejected" | "address_gone" | "one_password"
 GET /dashboard/api/overview  200 application/json.accounts[].signIn|2.state: "reconnect"
 GET /dashboard/api/overview  200 application/json.accounts[].signIn|2: closed object
 GET /dashboard/api/overview  200 application/json.accounts[].signIn|3.state: "unavailable"
@@ -2473,14 +2465,8 @@ POST /dashboard/api/apps/:app/accounts/app/:requirement/connections  body applic
 POST /dashboard/api/apps/:app/accounts/app/:requirement/connections  body application/json.fields: object
 POST /dashboard/api/apps/:app/accounts/app/:requirement/connections  body application/json.label?: string (minLength 1) | null
 POST /dashboard/api/apps/:app/accounts/app/:requirement/connections  body application/json.method: string (minLength 1)
-POST /dashboard/api/apps/:app/accounts/app/:requirement/connections  body application/json.references?: Record<string, closed object> | null
-POST /dashboard/api/apps/:app/accounts/app/:requirement/connections  body application/json.references?|1.*.connection: string (minLength 1, maxLength 512)
-POST /dashboard/api/apps/:app/accounts/app/:requirement/connections  body application/json.references?|1.*.reference: string (minLength 1, maxLength 2048)
-POST /dashboard/api/apps/:app/accounts/app/:requirement/connections  body application/json.references?|1.*.source: string (minLength 1, maxLength 64)
-POST /dashboard/api/apps/:app/accounts/app/:requirement/connections  body application/json.references?|1.*: closed object
-POST /dashboard/api/apps/:app/accounts/app/:requirement/connections  body application/json.references?|1: Record<string, closed object>
 POST /dashboard/api/apps/:app/accounts/app/:requirement/connections  body application/json: closed object
-POST /dashboard/api/apps/:app/accounts/app/:requirement/connections  description: Save a new account for one requirement of this scope from the fields entered on the app page, and link it to the requirement. The API key is not enough to send references, fields a password manager keeps.
+POST /dashboard/api/apps/:app/accounts/app/:requirement/connections  description: Save a new account for one requirement of this scope from the fields entered on the app page, and link it to the requirement.
 POST /dashboard/api/apps/:app/accounts/app/:requirement/connections  endpoint dashboard.appConnect
 POST /dashboard/api/apps/:app/accounts/app/:requirement/connections  error 400: RequestInvalid
 POST /dashboard/api/apps/:app/accounts/app/:requirement/connections  error 401: DashboardUnauthorized
@@ -2557,14 +2543,8 @@ POST /dashboard/api/apps/:app/accounts/user/:requirement/connections  body appli
 POST /dashboard/api/apps/:app/accounts/user/:requirement/connections  body application/json.fields: object
 POST /dashboard/api/apps/:app/accounts/user/:requirement/connections  body application/json.label?: string (minLength 1) | null
 POST /dashboard/api/apps/:app/accounts/user/:requirement/connections  body application/json.method: string (minLength 1)
-POST /dashboard/api/apps/:app/accounts/user/:requirement/connections  body application/json.references?: Record<string, closed object> | null
-POST /dashboard/api/apps/:app/accounts/user/:requirement/connections  body application/json.references?|1.*.connection: string (minLength 1, maxLength 512)
-POST /dashboard/api/apps/:app/accounts/user/:requirement/connections  body application/json.references?|1.*.reference: string (minLength 1, maxLength 2048)
-POST /dashboard/api/apps/:app/accounts/user/:requirement/connections  body application/json.references?|1.*.source: string (minLength 1, maxLength 64)
-POST /dashboard/api/apps/:app/accounts/user/:requirement/connections  body application/json.references?|1.*: closed object
-POST /dashboard/api/apps/:app/accounts/user/:requirement/connections  body application/json.references?|1: Record<string, closed object>
 POST /dashboard/api/apps/:app/accounts/user/:requirement/connections  body application/json: closed object
-POST /dashboard/api/apps/:app/accounts/user/:requirement/connections  description: Save a new account for one requirement of this scope from the fields entered on the app page, and link it to the requirement. The API key is not enough to send references, fields a password manager keeps.
+POST /dashboard/api/apps/:app/accounts/user/:requirement/connections  description: Save a new account for one requirement of this scope from the fields entered on the app page, and link it to the requirement.
 POST /dashboard/api/apps/:app/accounts/user/:requirement/connections  endpoint dashboard.userConnect
 POST /dashboard/api/apps/:app/accounts/user/:requirement/connections  error 400: RequestInvalid
 POST /dashboard/api/apps/:app/accounts/user/:requirement/connections  error 401: DashboardUnauthorized
@@ -2644,12 +2624,6 @@ POST /dashboard/api/apps/:app/credential-checks  api middleware executor/Request
 POST /dashboard/api/apps/:app/credential-checks  body application/json.fields: object
 POST /dashboard/api/apps/:app/credential-checks  body application/json.method: string (minLength 1)
 POST /dashboard/api/apps/:app/credential-checks  body application/json.provider: string (pattern "^prv_[\\s\\S]+$")
-POST /dashboard/api/apps/:app/credential-checks  body application/json.references?: Record<string, closed object> | null
-POST /dashboard/api/apps/:app/credential-checks  body application/json.references?|1.*.connection: string (minLength 1, maxLength 512)
-POST /dashboard/api/apps/:app/credential-checks  body application/json.references?|1.*.reference: string (minLength 1, maxLength 2048)
-POST /dashboard/api/apps/:app/credential-checks  body application/json.references?|1.*.source: string (minLength 1, maxLength 64)
-POST /dashboard/api/apps/:app/credential-checks  body application/json.references?|1.*: closed object
-POST /dashboard/api/apps/:app/credential-checks  body application/json.references?|1: Record<string, closed object>
 POST /dashboard/api/apps/:app/credential-checks  body application/json: closed object
 POST /dashboard/api/apps/:app/credential-checks  endpoint dashboard.checkCredentials
 POST /dashboard/api/apps/:app/credential-checks  error 400: RequestInvalid
@@ -2657,7 +2631,7 @@ POST /dashboard/api/apps/:app/credential-checks  error 401: DashboardUnauthorize
 POST /dashboard/api/apps/:app/credential-checks  error 403: DashboardForbidden
 POST /dashboard/api/apps/:app/credential-checks  error 404: AppNotFound
 POST /dashboard/api/apps/:app/credential-checks  error 422: AccountFieldsInvalid | AuthMethodInvalid
-POST /dashboard/api/apps/:app/credential-checks  error 500: CredentialsError | StorageError
+POST /dashboard/api/apps/:app/credential-checks  error 500: StorageError
 POST /dashboard/api/apps/:app/credential-checks  error 503: AuthStorageError
 POST /dashboard/api/apps/:app/credential-checks  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 POST /dashboard/api/apps/:app/credential-checks  path app: string (pattern "^app_[\\s\\S]+$")

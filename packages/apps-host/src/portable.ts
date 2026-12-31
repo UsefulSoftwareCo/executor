@@ -61,7 +61,6 @@ export {
 } from "./node/gateway.ts";
 export { makeNewFormatAccounts, onePersonHost, type Membership } from "./node/accounts.ts";
 export type {
-  GuardedAccount,
   PagesAccess,
   PagesAction,
   PagesPerson,
@@ -134,7 +133,7 @@ export {
 } from "./node/format-memo.ts";
 export { withoutAccountsRoute } from "./node/capabilities.ts";
 export type { AgentAccounts, AgentLink, AgentLinkCheck } from "./node/agent-accounts.ts";
-export { OnlyKeptListings, withRequestLookups } from "./node/request-deployments.ts";
+export { withRequestLookups } from "./node/request-deployments.ts";
 export {
   AppEventsNotRecorded,
   type AppEventsRecorded,

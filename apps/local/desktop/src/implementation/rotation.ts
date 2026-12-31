@@ -1,11 +1,10 @@
-import { dialog } from "electron";
 import { Effect, Semaphore, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import { showMessageBox } from "./system-dialogs.ts";
 
 const messageLimit = 2000;
 
-const show = (options: Electron.MessageBoxOptions) =>
-  Effect.promise(() => dialog.showMessageBox(options));
+const show = (options: Electron.MessageBoxOptions) => Effect.promise(() => showMessageBox(options));
 
 export const rotateKey = (options: {
   readonly command: ReadonlyArray<string>;

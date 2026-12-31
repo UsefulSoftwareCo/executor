@@ -147,11 +147,10 @@ export const startLocal = (options: LocalOptions) =>
           }),
           Effect.tapError(() => stop),
         );
-        return { bound, stop, pid: child.pid, password };
+        return { bound, stop, pid: child.pid };
       });
 
     const first = yield* launch(0);
-    const password = yield* Ref.make(first.password);
     const running = yield* Ref.make<Option.Option<Effect.Effect<void>>>(Option.some(first.stop));
     const down = Ref.getAndSet(running, Option.none()).pipe(
       Effect.flatMap(Option.match({ onNone: () => Effect.void, onSome: (stop) => stop })),
@@ -181,32 +180,30 @@ export const startLocal = (options: LocalOptions) =>
       yield* down;
       const again = yield* launch(port);
       yield* Ref.set(running, Option.some(again.stop));
-      yield* Ref.set(password, again.password);
       if (again.bound.url !== url)
         return yield* started("exited", `restarted at ${again.bound.url}, not ${url}`);
       yield* ready;
     });
 
-    const linkWith = (credential: typeof apiKey) =>
-      Effect.gen(function* () {
-        const key = yield* credential;
-        const failed = (detail: string) =>
-          new LocalRequestFailed({ operation: "sign-in-link", detail });
-        const response = yield* http
-          .execute(
-            HttpClientRequest.post(`${url}/auth/pair`).pipe(HttpClientRequest.bearerToken(key)),
-          )
-          .pipe(
-            Effect.timeout(`${scaled(localDefaults.requestWithinSeconds)} seconds`),
-            Effect.mapError((error) => failed(error.message)),
-          );
-        if (response.status >= 300) return yield* failed(`HTTP ${response.status}`);
-        const text = yield* response.text.pipe(Effect.mapError((error) => failed(error.message)));
-        const link = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(SignInLink))(
-          text,
-        ).pipe(Effect.mapError(() => failed("the server did not return a link")));
-        return Redacted.make(link.url);
-      });
+    const signInLink = Effect.gen(function* () {
+      const key = yield* apiKey;
+      const failed = (detail: string) =>
+        new LocalRequestFailed({ operation: "sign-in-link", detail });
+      const response = yield* http
+        .execute(
+          HttpClientRequest.post(`${url}/auth/pair`).pipe(HttpClientRequest.bearerToken(key)),
+        )
+        .pipe(
+          Effect.timeout(`${scaled(localDefaults.requestWithinSeconds)} seconds`),
+          Effect.mapError((error) => failed(error.message)),
+        );
+      if (response.status >= 300) return yield* failed(`HTTP ${response.status}`);
+      const text = yield* response.text.pipe(Effect.mapError((error) => failed(error.message)));
+      const link = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(SignInLink))(text).pipe(
+        Effect.mapError(() => failed("the server did not return a link")),
+      );
+      return Redacted.make(link.url);
+    });
 
     return {
       url,
@@ -217,8 +214,7 @@ export const startLocal = (options: LocalOptions) =>
       pid: first.pid,
       tools,
       apiKey,
-      signInLink: linkWith(apiKey),
-      personLink: linkWith(Ref.get(password)),
+      signInLink,
       stop: down,
       down,
       up,

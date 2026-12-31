@@ -1,0 +1,12 @@
+diff --git a/packages/apps/scripts/check-publish.mjs b/packages/apps/scripts/check-publish.mjs
+--- a/packages/apps/scripts/check-publish.mjs
++++ b/packages/apps/scripts/check-publish.mjs
+@@ -18,7 +18,7 @@
+   registries.length > 0 &&
+   registries.every((registry) => /^http:\/\/127\.0\.0\.1(?::\d+)?\/?$/u.test(registry)) &&
+   settings("npm_config_scope").every((scope) => scope === "");
+-if (process.env.GITHUB_ACTIONS !== "true" && !rehearsal) {
++if (process.env.GITHUB_ACTIONS === "false" && !rehearsal) {
+   throw new Error(
+     "Publish apps through the release workflow: merge the new version to main and apps-publish.yml publishes it.",
+   );

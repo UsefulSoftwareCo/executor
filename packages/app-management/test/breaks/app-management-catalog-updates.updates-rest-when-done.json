@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the rest, a finished step reads every installed app from the database again each minute for as long as its control stays."
+}

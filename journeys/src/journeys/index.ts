@@ -15,6 +15,7 @@ import * as copyApp from "./copy-app.ts";
 import * as createApp from "./create-app.ts";
 import * as deleteApp from "./delete-app.ts";
 import * as deploy from "./deploy.ts";
+import { desktopJourneys } from "./desktop.ts";
 import * as editSkills from "./edit-skills.ts";
 import * as execute from "./execute.ts";
 import * as executorApp from "./executor-app.ts";
@@ -50,7 +51,6 @@ import * as manageConnections from "./manage-connections.ts";
 import * as olderData from "./older-data.ts";
 import * as openDashboard from "./open-dashboard.ts";
 import * as readSkills from "./read-skills.ts";
-import * as onePassword from "./one-password.ts";
 import * as renameApp from "./rename-app.ts";
 import * as rotateApiKey from "./rotate-api-key.ts";
 import * as runTool from "./run-tool.ts";
@@ -68,6 +68,7 @@ import { nativeAppPageJourneys } from "./native-app-page.ts";
 export const journeys: ReadonlyArray<Journey> = [
   ...openAppJourneys,
   ...nativeAppPageJourneys,
+  ...desktopJourneys,
   openDashboard.connect,
   openDashboard.unconnected,
   openDashboard.pairWithoutServer,
@@ -92,12 +93,6 @@ export const journeys: ReadonlyArray<Journey> = [
   appPage.overview,
   appPage.noVersion,
   appPage.unknown,
-  onePassword.choose,
-  onePassword.service,
-  onePassword.pairFirst,
-  onePassword.setUpFirst,
-  onePassword.marked,
-  onePassword.notRead,
   renameApp.rename,
   renameApp.nameTaken,
   deleteApp.remove,

@@ -67,7 +67,7 @@ export type JourneyResult = typeof JourneyResult.Type;
 export class JourneyStepFailed extends Schema.TaggedError<JourneyStepFailed>()(
   "JourneyStepFailed",
   {
-    surface: Schema.Literals(["browser", "cli", "mcp", "api"]),
+    surface: Schema.Literals(["browser", "cli", "mcp", "api", "desktop"]),
     step: Schema.String,
     detail: Schema.String,
   },
@@ -195,7 +195,6 @@ export interface StdioAgentResult {
 
 export interface StdioAgent {
   readonly connected: boolean;
-  readonly instructions: string | undefined;
   readonly tools: Effect.Effect<ReadonlyArray<string>, JourneyStepFailed>;
   readonly call: (
     tool: string,

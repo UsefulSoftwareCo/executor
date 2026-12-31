@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/implementation/auth-audit.ts b/apps/hosted/cloud/src/implementation/auth-audit.ts
+--- a/apps/hosted/cloud/src/implementation/auth-audit.ts
++++ b/apps/hosted/cloud/src/implementation/auth-audit.ts
+@@ -62,7 +62,7 @@ const auditedEvent = (
+     if (failure !== undefined) return undefined;
+     const subject = Option.getOrUndefined(decodeAdminSubject(ctx.body));
+     return event("admin.request", {
+-      target: { kind: "user", id: subject?.userId ?? returned?.user?.id },
++      target: { kind: "user" },
+       detail: { route, ...(subject?.role === undefined ? {} : { role: subject.role }) },
+     });
+   }

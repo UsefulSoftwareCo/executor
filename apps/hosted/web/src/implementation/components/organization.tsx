@@ -19,7 +19,7 @@ import { lastOrganizationAtom, sessionAtom } from "../../contracts/auth.ts";
 import { OrganizationResume } from "../../contracts/navigation.ts";
 import { rememberOrganization, forgetOrganization } from "../last-organization.ts";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Add01Icon, ArrowUp01Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, ArrowReloadHorizontalIcon, ArrowUp01Icon } from "@hugeicons/core-free-icons";
 import { Dialog, DialogContent, DialogTitle } from "@executor-js/ui/components/dialog";
 import {
   DropdownMenu,
@@ -562,8 +562,16 @@ export function OrganizationSwitcher({ allowCreate = true }: { readonly allowCre
   const triggerRef = useRef<HTMLButtonElement>(null);
   if (route.metadataFailed)
     return (
-      <Button variant="ghost" className="h-12 w-full justify-start text-xs" onClick={route.retry}>
-        Retry organization
+      <Button
+        variant="ghost"
+        className="organization-trigger h-12 w-full justify-start text-xs"
+        aria-label="Retry organization"
+        onClick={route.retry}
+      >
+        <span className="organization-retry hidden" title="Retry organization">
+          <HugeiconsIcon icon={ArrowReloadHorizontalIcon} strokeWidth={2} size={16} aria-hidden />
+        </span>
+        <span className="organization-name">Retry organization</span>
       </Button>
     );
   if (!organization || !AsyncResult.isSuccess(organizations))

@@ -22,7 +22,6 @@ import {
   savedAfterCheck,
   wantsCheck,
   lockConnection,
-  openConnection,
 } from "./connection-state.ts";
 import {
   captureConnectionTarget,
@@ -30,19 +29,12 @@ import {
   targetProvider,
 } from "./connection-target.ts";
 import { query, transaction, type Query } from "./database.ts";
-import type {
-  CredentialReferences,
-  CredentialSources,
-} from "../contracts/credential-references.ts";
-import { checkReferences, readReferences } from "./credential-references.ts";
-import { validateFields } from "./provider.ts";
 
 export const makeAccountConnections = (
   db: Query,
   credentials: Credentials,
   crypto: HostCrypto,
   lifecycle?: ResourceLifecycle,
-  sources?: CredentialSources,
 ) => {
   const provider = (id: typeof Provider.Type.id) =>
     Effect.gen(function* () {
@@ -96,67 +88,6 @@ export const makeAccountConnections = (
           : yield* endedProvider(row),
       );
     });
-  const submit = (
-    input: typeof SubmitAccountConnection.Type & {
-      readonly references?: CredentialReferences | undefined;
-    },
-    checkable: (typeof SubmitAccountConnection.Type)["fields"],
-  ) =>
-    savedAfterCheck(
-      (check, checked) =>
-        transaction(db, (tx) =>
-          Effect.gen(function* () {
-            const saved = yield* lockConnection(tx, input, crypto);
-            if (saved.state.status === "completed") return saved.state.account;
-            const row = yield* requireOpen(input, saved);
-            if (!checked && wantsCheck(lifecycle?.newFormatAccounts, row)) return needsCheck;
-            yield* requireTargetProvider(tx, row, lifecycle?.newFormatAccounts);
-            const accounts = makeAccounts(tx, credentials, crypto, lifecycle, undefined, sources);
-            let account;
-            if (row.reconnectAccount !== null) {
-              const existing = yield* accounts.get({
-                account: row.reconnectAccount,
-                owner: row.owner,
-              });
-              if (existing.method !== input.method)
-                return yield* new AuthMethodInvalid({
-                  provider: row.provider,
-                  method: input.method,
-                });
-              account = yield* accounts.replaceCredentials({
-                account: existing.id,
-                owner: row.owner,
-                fields: input.fields,
-                references: input.references,
-              });
-            } else
-              account = yield* accounts.add({
-                owner: row.owner,
-                provider: row.provider,
-                method: input.method,
-                ...(input.label === undefined ? {} : { label: input.label }),
-                fields: input.fields,
-                references: input.references,
-              });
-            if (lifecycle)
-              yield* lifecycle.connectionCompleting({
-                id: row.id,
-                owner: row.owner,
-                reconnectAccount: row.reconnectAccount,
-                target: { app: row.target.app, requirement: row.target.requirement },
-              });
-            yield* finishConnection(tx, row, account, lifecycle, check);
-            return account;
-          }),
-        ),
-      checkBeforeLink(
-        db,
-        lifecycle?.newFormatAccounts,
-        input,
-        input.method,
-        Redacted.value(checkable),
-      ),
-    ).pipe(Effect.withSpan("sdk.connections.submit"));
   return {
     get,
     create: (input: typeof CreateAccountConnection.Type) =>
@@ -223,21 +154,58 @@ export const makeAccountConnections = (
         }),
       ).pipe(Effect.withSpan("sdk.connections.cancel")),
     submit: (input: typeof SubmitAccountConnection.Type) =>
-      submit({ ...input, references: undefined }, input.fields),
-    submitReferences: (
-      input: typeof SubmitAccountConnection.Type & { readonly references: CredentialReferences },
-    ) =>
-      Effect.gen(function* () {
-        const row = yield* openConnection(db, input);
-        const { id, definition } = yield* provider(row.provider);
-        const own = Redacted.value(input.fields);
-        yield* checkReferences(sources, id, definition, input.method, own, input.references);
-        const all = Redacted.make({
-          ...own,
-          ...(yield* readReferences(sources, input.references)),
-        });
-        yield* validateFields(id, definition, input.method, all);
-        return yield* submit(input, all);
-      }).pipe(Effect.withSpan("sdk.connections.submitReferences")),
+      savedAfterCheck(
+        (check, checked) =>
+          transaction(db, (tx) =>
+            Effect.gen(function* () {
+              const saved = yield* lockConnection(tx, input, crypto);
+              if (saved.state.status === "completed") return saved.state.account;
+              const row = yield* requireOpen(input, saved);
+              if (!checked && wantsCheck(lifecycle?.newFormatAccounts, row)) return needsCheck;
+              yield* requireTargetProvider(tx, row, lifecycle?.newFormatAccounts);
+              const accounts = makeAccounts(tx, credentials, crypto, lifecycle);
+              let account;
+              if (row.reconnectAccount !== null) {
+                const existing = yield* accounts.get({
+                  account: row.reconnectAccount,
+                  owner: row.owner,
+                });
+                if (existing.method !== input.method)
+                  return yield* new AuthMethodInvalid({
+                    provider: row.provider,
+                    method: input.method,
+                  });
+                account = yield* accounts.replaceCredentials({
+                  account: existing.id,
+                  owner: row.owner,
+                  fields: input.fields,
+                });
+              } else
+                account = yield* accounts.add({
+                  owner: row.owner,
+                  provider: row.provider,
+                  method: input.method,
+                  ...(input.label === undefined ? {} : { label: input.label }),
+                  fields: input.fields,
+                });
+              if (lifecycle)
+                yield* lifecycle.connectionCompleting({
+                  id: row.id,
+                  owner: row.owner,
+                  reconnectAccount: row.reconnectAccount,
+                  target: { app: row.target.app, requirement: row.target.requirement },
+                });
+              yield* finishConnection(tx, row, account, lifecycle, check);
+              return account;
+            }),
+          ),
+        checkBeforeLink(
+          db,
+          lifecycle?.newFormatAccounts,
+          input,
+          input.method,
+          Redacted.value(input.fields),
+        ),
+      ).pipe(Effect.withSpan("sdk.connections.submit")),
   };
 };

@@ -1,10 +1,9 @@
-diff --git a/packages/apps-host/src/node/gateway.ts b/packages/apps-host/src/node/gateway.ts
 --- a/packages/apps-host/src/node/gateway.ts
 +++ b/packages/apps-host/src/node/gateway.ts
-@@ -1685,7 +1685,7 @@ export const appsHostBackend = <E extends Error>(
+@@ -1516,7 +1516,7 @@
+         if (deployment.deploying) return yield* notServingFailure(deployment, deployingState);
          if (deployment.needs_setup !== null)
            return yield* notServingFailure(deployment, deployment.needs_setup);
-         if (kept && !stored) return yield* notServingFailure(deployment, notListedState);
 -        const names = stored && !deployment.per_member ? listOptions?.names : undefined;
 +        const names: ReadonlyArray<string> | undefined = undefined;
          const { tools } = yield* toolsFor(deployment, names).pipe(

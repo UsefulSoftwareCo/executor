@@ -196,6 +196,11 @@ class SubrequestLimitReached extends PlatformError {
 const platformFetch = globalThis.fetch;
 const sessionHeader = "mcp-session-id";
 const Answer = Response;
+const copyAnswer = Response.prototype.clone;
+const readerOf = ReadableStream.prototype.getReader;
+const { read: readNext, cancel: cancelReader } = ReadableStreamDefaultReader.prototype;
+const decodeNext = TextDecoder.prototype.decode;
+const removeAt = Array.prototype.splice;
 const HeaderList = Headers;
 const Locator = URL;
 const locatorOrigin = accessor(URL, "origin");
@@ -217,11 +222,12 @@ const perRequest = /^(?:accept|b3|baggage|content-length|content-type|last-event
 export const withRemoteSessions = async (scope, send, waitUntil) => {
   if (scope === undefined) return send();
   const used = create(null);
-  const call = { ...parse(scope), used };
+  const call = { ...parse(scope), used, refusals: [] };
   try {
     return await apply(runIn, remoteSessions, [call, send]);
   } finally {
     call.used = undefined;
+    for (let at = 0; at < call.refusals.length; at++) call.refusals[at].stop();
     for (let at = 0, handles = ownKeys(used); at < handles.length; at++) {
       const { session, url, sentHeaders } = used[handles[at]];
       session.calls -= 1;
@@ -231,6 +237,63 @@ export const withRemoteSessions = async (scope, send, waitUntil) => {
       }
     }
   }
+};
+/** The tool and arguments a request asks a remote server for, or undefined when it is not a tool call. */
+const toolCallIn = (init) => {
+  if (typeof init?.body !== "string") return undefined;
+  try {
+    const { method, params } = parse(init.body);
+    return method === "tools/call" ? stringify([params?.name, params?.arguments]) : undefined;
+  } catch {
+    return undefined;
+  }
+};
+/**
+ * Apps built with apps 0.0.1-beta.149 to 0.0.1-beta.164 send a tool call again, on another session,
+ * after a 401 or 403 to it, though the tool may have run. A call keeps such a refusal and gives it to
+ * the first repeat of the same tool call with the same account, so the server gets it once.
+ */
+const keptRefusals = 8, keptRefusalBytes = 65536;
+const refusalOf = ({ refusals }, handle, place, toolCall) => {
+  for (let at = 0; at < refusals.length; at++) {
+    const refusal = refusals[at];
+    if (refusal.handle === handle || refusal.place !== place || refusal.toolCall !== toolCall) continue;
+    apply(removeAt, refusals, [at, 1]);
+    refusal.stop();
+    return new Answer(refusal.text, { status: refusal.code, headers: refusal.headers });
+  }
+  return undefined;
+};
+const keepRefusal = ({ refusals }, refusal, response) => {
+  if (refusals.length === keptRefusals) apply(removeAt, refusals, [0, 1])[0].stop();
+  refusals[refusals.length] = refusal;
+  refusal.code = apply(status, response, []);
+  refusal.headers = new HeaderList(apply(headers, response, []));
+  apply(deleteHeader, refusal.headers, ["content-length"]);
+  apply(deleteHeader, refusal.headers, ["content-encoding"]);
+  apply(deleteHeader, refusal.headers, [sessionHeader]);
+  refusal.text = null;
+  refusal.stop = () => {};
+  if (apply(body, response, []) !== null) keepText(refusal, apply(readerOf, apply(body, apply(copyAnswer, response, []), []), []));
+};
+const dropped = async (reader) => {
+  try { await apply(cancelReader, reader, []); } catch {}
+};
+/** Keeps a short refusal's text once it has all arrived. The copy it reads is dropped at the limit. */
+const keepText = async (refusal, reader) => {
+  const decoder = new Decoder();
+  let text = "", size = 0;
+  refusal.stop = () => { dropped(reader); };
+  try {
+    for (;;) {
+      const { done, value } = await apply(readNext, reader, []);
+      if (done) break;
+      size += value.byteLength;
+      if (size > keptRefusalBytes) return refusal.stop();
+      text += apply(decodeNext, decoder, [value, { stream: true }]);
+    }
+    refusal.text = text + apply(decodeNext, decoder, []);
+  } catch {}
 };
 const ended = async (url, sentHeaders) => {
   apply(deleteHeader, sentHeaders, ["content-type"]);
@@ -270,7 +333,7 @@ const ownerOf = (scope, url, given) => {
     if (sends) account = ++seen === 1 ? held.id : undefined;
   }
   const owner = (account === undefined ? "call\\n" + scope.call : "caller\\n" + scope.caller + "\\n" + account) + "\\n" + apply(locatorOrigin, new Locator(url), []);
-  return { owner, place: owner + "\\n" + url + kept };
+  return { owner, place: owner + "\\n" + url + kept, certain: account !== undefined };
 };
 /**
  * \`fetch\` for an app that speaks MCP to a remote server. The app knows a session the server opens
@@ -284,7 +347,7 @@ async function fetch(input, init) {
   if (scope === undefined) return sent(input, init);
   const given = new HeaderList(init?.headers ?? (input instanceof Outgoing ? apply(outgoingHeaders, input, []) : undefined));
   let handle = apply(header, given, [sessionHeader]);
-  let request, asked;
+  let request, asked, repeatable = false;
   if (handle !== null) {
     request = new Outgoing(input, init);
     asked = ownerOf(scope, apply(outgoingUrl, request, []), given);
@@ -300,6 +363,9 @@ async function fetch(input, init) {
       session.closed = true;
       return new Answer(null, { status: 204 });
     }
+    repeatable = asked.certain && !closing;
+    const refusal = repeatable && scope.refusals.length > 0 ? refusalOf(scope, handle, asked.place, toolCallIn(init)) : undefined;
+    if (refusal !== undefined) return refusal;
     const sentHeaders = apply(outgoingHeaders, request, []);
     apply(setHeader, sentHeaders, [sessionHeader, session.id]);
     if (closing) {
@@ -317,6 +383,8 @@ async function fetch(input, init) {
   const response = await (request === undefined ? sent(input, init) : sent(request));
   const code = apply(status, response, []);
   if (code === 404 && handle !== null) forgotten(handle);
+  const toolCall = repeatable && (code === 401 || code === 403) ? toolCallIn(init) : undefined;
+  if (toolCall !== undefined) keepRefusal(scope, { handle, place: asked.place, toolCall }, response);
   const id = apply(header, apply(headers, response, []), [sessionHeader]);
   if (id === null) return response;
   if (handle === null || sessions[handle]?.id !== id) {

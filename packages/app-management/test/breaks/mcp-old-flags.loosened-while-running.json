@@ -1,4 +1,0 @@
-{
-  "fails": "assertion",
-  "why": "The sign-in's setting is read only at the start, so loosening it on the host reaches a running command that has to ask."
-}

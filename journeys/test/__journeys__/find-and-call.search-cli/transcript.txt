@@ -1,7 +1,7 @@
 $ executor apps framework
 stdout:
   {
-    "version": "0.0.1-beta.167"
+    "version": "0.0.1-beta.168"
   }
 exit 0
 
@@ -99,11 +99,6 @@ stdout:
         "input": "{ path: { connection: string }, query?: { owner?: string } }"
       },
       {
-        "path": "tools.executor.localCommands.add",
-        "description": "Add a local MCP server that starts with a command",
-        "input": "({ contentType?: \"application/json\", body?: { name: string, command: string, args?: Array<string | Array<string | { secret: unknown }>> | null, cwd?: string | null, env?: { [key: string]: string | { secret: true } } | null } }) & { body: unknown, contentType?: \"application/json\" }"
-      },
-      {
         "path": "tools.notebook.record",
         "description": "Write a note into the notebook",
         "input": "{ message: string, [key: string]: unknown }"
@@ -122,6 +117,11 @@ stdout:
         "path": "tools.executor.appManagement.deploy",
         "description": "Deploy complete files or an immutable Git commit without changing the working branch. App identity, data, and compatible account selections are retained. Returns the app and the new version's metadat…",
         "input": "({ contentType?: \"application/json\", body?: { files: Array<{ path: string, content: string, encoding: \"base64\" } | { path: string, object: string, size: number } | { path: string, content: string }>, commit?: unknown } | { commit: string, files?: unknown } }) & { path: { app: string }, body: unknown, contentType?: \"application/json\" }"
+      },
+      {
+        "path": "tools.executor.apps.activate",
+        "description": "Activate a retained version in the same code lineage. Managed webhooks re-register for it, except that a manual one whose setup the version still serves keeps its callback URL and secret; calls valid…",
+        "input": "({ contentType?: \"application/json\", body?: { version?: string, deployment?: string, expectedVersion?: string | null | null, expectedDeployment?: string | null | null } }) & { path: { app: string }, query?: { owner?: string }, body: unknown, contentType?: \"application/json\" }"
       }
     ],
     "namespaces": [
@@ -135,7 +135,7 @@ stdout:
         "accounts": "executor: <id:6> (Local Executor)"
       }
     ],
-    "remaining": 41,
+    "remaining": 40,
     "next": {
       "query": "double a number",
       "offset": 10

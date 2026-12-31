@@ -6,7 +6,6 @@ import type {
   AccountId,
   AccountScope,
   AppId,
-  CredentialReferences,
   VersionId,
   OAuthClientSelection,
 } from "@executor-js/sdk";
@@ -36,7 +35,6 @@ export function appConnectionAtoms(key: {
           readonly method: string;
           readonly label?: string;
           readonly fields: typeof AccountFieldsInput.Type;
-          readonly references?: CredentialReferences;
         },
         get,
       ) =>

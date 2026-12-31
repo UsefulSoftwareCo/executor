@@ -29,16 +29,6 @@ export default {
         "an app whose own server lists its skills in another order from one request to the next is listed, bundled and read in one order under one revision",
       invariant: "apps-host-served-skills-keep-one-order",
     },
-    "a-page-of-kept-skills-asks-no-app": {
-      title:
-        "a page that may show only what is kept shows an app's packaged skills without asking the app for its own, and says so when there are none to show",
-      invariant: "apps-host-kept-skills-ask-no-app",
-    },
-    "a-page-shows-packaged-skills-without-a-tool-list": {
-      title:
-        "a page that may show only what is kept shows the packaged skills of an app whose tools depend on the person, also before Executor has listed that person's tools",
-      invariant: "apps-host-kept-skills-need-no-tool-list",
-    },
     "a-removed-app-fails": {
       title:
         "an app removed while its skills are being read fails that request instead of answering that it has none",

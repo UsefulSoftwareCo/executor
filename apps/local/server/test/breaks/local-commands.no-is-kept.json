@@ -1,4 +1,0 @@
-{
-  "fails": "assertion",
-  "why": "If a no were not saved, the next use of the app would ask the person again."
-}

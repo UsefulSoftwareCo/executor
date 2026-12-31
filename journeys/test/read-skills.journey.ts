@@ -30,7 +30,6 @@ journey(mcp, ({ mcp }) =>
       "On Cloud and Self-host only, use `organization.catalog",
       "`apps.importCustom` for a remote MCP server without a key.",
       "always on Local, add a remote MCP server yourself as a small app; if it needs a key, give the user its connection link.",
-      "On Local only, add an MCP server that starts with a command, such as `npx`, with `localCommands.add`.",
     ])
       expect(instructions).toContain(direction);
     const reference = {

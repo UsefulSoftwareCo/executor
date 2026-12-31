@@ -7,11 +7,10 @@ const iso = String.raw`\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-
 const loopback = String.raw`(?:127\.0\.0\.1|localhost|\[::1\])(?::|%3A)\d{1,5}`;
 const callReference = String.raw`call_[0-9a-hjkmnp-tv-z]{14}`;
 const generated = String.raw`(?:[a-z]+_)?[A-Za-z0-9]{32}`;
-const escapedQuote = String.raw`%(?:25)*22`;
 const publisherId = String.raw`(?<=publishers[:/])[a-z2-7]{24}`;
 
 const token = new RegExp(
-  `(?<iso>${iso})|(?<loopback>${loopback})|(?:(?<=${escapedQuote})|(?<![A-Za-z0-9_-])(?!(?<=%)(?:25)*22))(?<id>(?:[a-z]+_)?(?:${uuid})|${hex}|${callReference}|${prefixed}|${cuid}|${generated}|${publisherId})(?![A-Za-z0-9_-])`,
+  `(?<iso>${iso})|(?<loopback>${loopback})|(?<![A-Za-z0-9_-])(?<id>(?:[a-z]+_|app-)?(?:${uuid})|${hex}|${callReference}|${prefixed}|${cuid}|${generated}|${publisherId})(?![A-Za-z0-9_-])`,
   "g",
 );
 const month = "(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)";

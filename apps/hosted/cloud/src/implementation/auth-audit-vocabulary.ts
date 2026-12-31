@@ -42,9 +42,38 @@ const actions = new Set([
   "/admin/impersonate-user",
   "/admin/stop-impersonating",
 ]);
+const adminActions = new Set([
+  "ban-user",
+  "create-user",
+  "get-user",
+  "list-user-sessions",
+  "list-users",
+  "remove-user",
+  "revoke-user-session",
+  "revoke-user-sessions",
+  "set-role",
+  "set-user-password",
+  "unban-user",
+  "update-user",
+]);
+const adminRoutes = new Set([
+  ...adminActions,
+  "has-permission",
+  "impersonate-user",
+  "stop-impersonating",
+]);
+export const adminRoute = (route: string) => (adminRoutes.has(route) ? route : "other");
+export const adminAction = (path: string) => {
+  const route = path.startsWith("/admin/") ? path.slice("/admin/".length) : undefined;
+  return route !== undefined && adminActions.has(route) ? route : undefined;
+};
 export const audited = (path: string | undefined) =>
   path !== undefined &&
-  (path in signIns || otpChecks.has(path) || revocations.has(path) || actions.has(path));
+  (path in signIns ||
+    otpChecks.has(path) ||
+    revocations.has(path) ||
+    actions.has(path) ||
+    adminAction(path) !== undefined);
 
 export const failureOf = auditFailureCodes([
   ...Object.keys(BASE_ERROR_CODES),
@@ -85,6 +114,12 @@ export const decodeKeyId = Schema.decodeUnknownOption(Schema.Struct({ keyId: Id 
 export const decodeRole = Schema.decodeUnknownOption(
   Schema.Struct({ role: Schema.Literals(["owner", "admin", "member"]) }),
 );
+export const decodeAdminSubject = Schema.decodeUnknownOption(
+  Schema.Struct({
+    userId: Schema.optionalKey(Id),
+    role: Schema.optionalKey(Schema.Literals(["admin", "user"])),
+  }),
+);
 export const decodeAccept = Schema.decodeUnknownOption(Schema.Struct({ accept: Schema.Boolean }));
 export const decodeOAuthQuery = Schema.decodeUnknownOption(
   Schema.Struct({ oauth_query: Schema.String }),
@@ -98,6 +133,7 @@ const Returned = Schema.Struct({
   ),
   member: Schema.optionalKey(Schema.Struct({ id: Id, organizationId: Id })),
   invitation: Schema.optionalKey(Schema.Struct({ id: Id, organizationId: Id })),
+  user: Schema.optionalKey(Schema.Struct({ id: Id })),
 });
 const ErrorBody = Schema.Struct({ code: Schema.optionalKey(Schema.String) });
 export const decodeReturned = Schema.decodeUnknownOption(Returned);

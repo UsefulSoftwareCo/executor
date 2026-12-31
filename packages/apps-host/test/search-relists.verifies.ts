@@ -39,11 +39,6 @@ export default {
         "describing a stale app lists its tools again at once, while the other apps a search found stale still wait",
       invariant: "apps-host-used-apps-relist-at-once",
     },
-    "a-page-of-kept-lists-asks-no-app": {
-      title:
-        "a page that may show only kept tool lists shows a stale app's list without having it listed again, and says so when none is kept",
-      invariant: "apps-host-kept-lists-ask-no-app",
-    },
     "replaced-and-removed-apps-leave-the-line": {
       title:
         "an app deployed again or removed while it waits is not listed on its turn, and the apps behind it are",

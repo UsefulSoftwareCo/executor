@@ -17,6 +17,9 @@ import {
   startCatalogFeed,
   type CliDriver,
   currentSession,
+  type DesktopDriver,
+  type DesktopTarget,
+  openDesktop,
   evidenceFiles,
   httpRecorder,
   type HttpExchange,
@@ -55,9 +58,6 @@ import {
   openCli,
   evidenceSubdirectory,
   startLocal,
-  standInOp,
-  standInOpState,
-  type StandInOp,
 } from "@executor-js/lab";
 import {
   Cause,
@@ -207,11 +207,27 @@ export interface JourneyWeb<J extends Journey> extends JourneyWebView<J> {
   ) => Effect.Effect<JourneyWebView<J>, JourneyStepFailed, Scope.Scope>;
 }
 
+export interface JourneyDesktop<J extends Journey> extends Omit<DesktopDriver, "checkpoint"> {
+  readonly checkpoint: (
+    id: CheckpointId<J>,
+    target: DesktopTarget,
+    masked?: ReadonlyArray<{
+      readonly text: string;
+      readonly as: string;
+      readonly because: string;
+    }>,
+  ) => Effect.Effect<string, unknown>;
+}
+
 export interface JourneyContext<J extends Journey> {
   readonly local: J["instance"] extends "local" ? LocalInstance : undefined;
-  readonly hosted: J["instance"] extends "self-host" | "cloud" ? HostedPerson : undefined;
+  readonly hosted: J["instance"] extends "self-host" | "cloud"
+    ? HostedPerson
+    : J extends { readonly signsInTo: string }
+      ? HostedPerson
+      : undefined;
   readonly selfHost: J["instance"] extends "self-host" ? HostedPerson : undefined;
-  readonly service: J["instance"] extends "service" ? ServiceHandle : undefined;
+  readonly service: J["instance"] extends "service" | "desktop" ? ServiceHandle : undefined;
   readonly cli: CliDriver;
   readonly web: J["surface"] extends "local-web" | "cloud-web" | "self-host-web"
     ? JourneyWeb<J>
@@ -226,13 +242,13 @@ export interface JourneyContext<J extends Journey> {
       ? McpDriver
       : undefined;
   readonly catalog: J extends { readonly catalog: string } ? CatalogFeedStandIn : undefined;
-  readonly onePassword: J extends { readonly onePassword: string } ? StandInOp : undefined;
   readonly provider: J extends { readonly provider: string } ? StandIn : undefined;
   readonly client: J extends { readonly client: string } ? OAuthAgent : undefined;
   readonly deliveries: J extends { readonly provider: string } ? StandInDeliveries : undefined;
   readonly api: J["surface"] extends "local-api" | "cloud-api" | "self-host-api"
     ? ApiDriver
     : undefined;
+  readonly desktop: J["surface"] extends "desktop" ? JourneyDesktop<J> : undefined;
   readonly normaliser: Normaliser;
 }
 
@@ -297,10 +313,6 @@ const run = <J extends Journey>(
       const standIns: Array<Effect.Effect<ReadonlyArray<StandInExchange>>> = [];
       const catalog = declaration.catalog === "stand-in" ? yield* startCatalogFeed : undefined;
       if (catalog !== undefined) standIns.push(catalog.exchanges);
-      const onePassword =
-        declaration.onePassword === "stand-in"
-          ? yield* standInOp(standInOpState({ key: "good-token", other: "another-password" }))
-          : undefined;
       const strict = declaration.providerTokens === "issued-only";
       const providerHere =
         declaration.provider === undefined || declaration.instance === "self-host"
@@ -340,7 +352,6 @@ const run = <J extends Journey>(
               logFile: path.join(directory, "instance", "server.log"),
               environment: {
                 ...(catalog === undefined ? {} : { EXECUTOR_CATALOG_URL: catalog.url }),
-                ...(onePassword === undefined ? {} : { EXECUTOR_OP_PATH: onePassword.path }),
                 ...(declaration.limits === undefined
                   ? {}
                   : {
@@ -352,8 +363,12 @@ const run = <J extends Journey>(
           : undefined;
       const signedIn = declaration.person !== "none";
       const unique = randomBytes(6).toString("hex");
+      const product =
+        declaration.instance === "self-host" || declaration.instance === "cloud"
+          ? declaration.instance
+          : declaration.signsInTo;
       const hosted =
-        declaration.instance === "self-host"
+        product === "self-host"
           ? yield* Effect.gen(function* () {
               const image = hostedTargets().selfHostImage;
               if (image === undefined)
@@ -554,7 +569,7 @@ const run = <J extends Journey>(
                   }),
               } satisfies HostedPerson;
             })
-          : declaration.instance === "cloud"
+          : product === "cloud"
             ? yield* Effect.gen(function* () {
                 const cloud = hostedTargets().cloud;
                 if (cloud === undefined)
@@ -721,7 +736,10 @@ const run = <J extends Journey>(
       const apiKey = local === undefined ? undefined : yield* local.apiKey;
       const serviceData = path.join(directory, "instance", "data");
       const service =
-        declaration.instance === "service" ? yield* serviceHandle(serviceData) : undefined;
+        declaration.instance === "service" || declaration.instance === "desktop"
+          ? yield* serviceHandle(serviceData)
+          : undefined;
+      const desktopData = declaration.instance === "desktop" ? serviceData : undefined;
       const driver = yield* openCli({
         checkout: config.product,
         directory: path.join(directory, declaration.surface === "cli" ? "" : "setup-cli"),
@@ -786,7 +804,8 @@ const run = <J extends Journey>(
                 stamp,
                 normaliser,
                 reachable,
-                ...(hosted === undefined || declaration.provider === undefined
+                ...(hosted === undefined ||
+                (declaration.provider === undefined && declaration.instance !== "desktop")
                   ? {}
                   : { product: hosted.url }),
               });
@@ -867,6 +886,61 @@ const run = <J extends Journey>(
           ? yield* openOAuthAgent({ mcpUrl: clientMcpUrl, directory, normaliser })
           : undefined;
       if (client !== undefined) standIns.push(client.exchanges);
+      const assertTree = (id: string, tree: string) =>
+        Effect.promise(() =>
+          expect(`${tree}\n`).toMatchFileSnapshot(recorded(declaration.id, `${id}.aria.yml`)),
+        ).pipe(
+          Effect.tapDefect(() =>
+            Effect.sync(() => {
+              failedAt = { at: id, kind: "tree" };
+            }),
+          ),
+        );
+      const desktop =
+        declaration.surface === "desktop" && desktopData !== undefined
+          ? yield* Effect.gen(function* () {
+              const browser = yield* launchBrowser;
+              const driver = yield* openDesktop({
+                checkout: config.product,
+                directory,
+                dataDirectory: desktopData,
+                browser,
+                stamp,
+                normaliser,
+                ...(hosted?.product === "cloud"
+                  ? { environment: { EXECUTOR_DESKTOP_CLOUD_ORIGIN: hosted.url } }
+                  : {}),
+              });
+              const checkpoint = (
+                id: string,
+                target: DesktopTarget,
+                masked: ReadonlyArray<{ readonly text: string; readonly as: string }> = [],
+              ) =>
+                Effect.gen(function* () {
+                  const declared = declaration.checkpoints.find((entry) => entry.id === id);
+                  if (declared === undefined)
+                    return yield* Effect.die(
+                      new Error(`${declaration.id} declares no checkpoint ${id}`),
+                    );
+                  const shown = yield* driver.checkpoint(
+                    id,
+                    declared.behavior,
+                    target,
+                    declared.unordered?.items,
+                    masked,
+                  );
+                  captured.push(id);
+                  const unordered = undeclaredOrder(shown.tree, declared.unordered?.items);
+                  if (unordered.length > 0)
+                    return yield* Effect.die(
+                      new Error(`${declaration.id} checkpoint ${id} ${unordered.join("; ")}`),
+                    );
+                  yield* assertTree(id, shown.tree);
+                  return shown.tree;
+                });
+              return { ...driver, checkpoint } satisfies JourneyDesktop<J>;
+            })
+          : undefined;
       const agentTarget =
         local !== undefined && apiKey !== undefined
           ? { mcpUrl: local.mcpUrl, apiKey }
@@ -940,13 +1014,20 @@ const run = <J extends Journey>(
         web,
         mcp,
         catalog,
-        onePassword,
         provider,
         client,
         deliveries,
         api,
+        desktop,
         normaliser,
       } as unknown as JourneyContext<J>);
+      if (desktop !== undefined) {
+        const unread = yield* desktop.unread;
+        if (unread.length > 0)
+          return yield* Effect.die(
+            new Error(`${declaration.id} left what the app showed unread:\n${unread.join("\n")}`),
+          );
+      }
       const declared = declaration.checkpoints.map((entry) => entry.id);
       if (declared.join(" ") !== captured.join(" "))
         return yield* Effect.die(
@@ -954,7 +1035,7 @@ const run = <J extends Journey>(
             `${declaration.id} declares checkpoints [${declared.join(", ")}] but reached [${captured.join(", ")}]`,
           ),
         );
-      if (!isWebSurface(declaration.surface)) {
+      if (!isWebSurface(declaration.surface) && declaration.surface !== "desktop") {
         const transcript = yield* (api ?? mcp ?? cli).transcript;
         yield* Effect.promise(() =>
           expect(transcript).toMatchFileSnapshot(
@@ -975,9 +1056,15 @@ const run = <J extends Journey>(
       Effect.onExit((exit) =>
         Effect.gen(function* () {
           if (Exit.isSuccess(exit))
-            yield* fs
-              .remove(path.join(directory, "instance", "data"), { recursive: true, force: true })
-              .pipe(Effect.ignore);
+            for (const kept of [
+              "instance/data",
+              "instance/backups",
+              "desktop/profile",
+              "desktop/home",
+            ])
+              yield* fs
+                .remove(path.join(directory, kept), { recursive: true, force: true })
+                .pipe(Effect.ignore);
           const ended = yield* Clock.currentTimeMillis;
           const changed = yield* networkChanged;
           const kills = memoryKillsSince(killsBefore);
@@ -985,7 +1072,9 @@ const run = <J extends Journey>(
             failedAt ??
             failureKind(
               Exit.isFailure(exit) ? exit.cause : Cause.empty,
-              isWebSurface(declaration.surface) ? (captured.at(-1) ?? "start") : "transcript",
+              isWebSurface(declaration.surface) || declaration.surface === "desktop"
+                ? (captured.at(-1) ?? "start")
+                : "transcript",
             );
           const verdict = journeyVerdict(
             Exit.isSuccess(exit)

@@ -3,12 +3,10 @@ import { property, tests } from "@executor-js/lab";
 import { Effect, Result } from "effect";
 import {
   askForGuide,
-  onAPage,
   skill,
   skillFile,
   ways,
   withSkillsHost,
-  type SkillRequest,
 } from "../testing/deployment-skills.ts";
 import declarations from "./deployment-skills.verifies.ts";
 
@@ -65,76 +63,6 @@ tests(declarations, {
             ["guide", "added", "live"].map((name) => ({ name, description: "New." })),
           );
           expect(listed).not.toHaveProperty("unavailable");
-        }),
-      ),
-    { runs: 1 },
-  ),
-  "a-page-of-kept-skills-asks-no-app": property(
-    {},
-    () =>
-      withSkillsHost((host) =>
-        Effect.gen(function* () {
-          const { app, deploy } = yield* host.install("Manual");
-          const asked: Array<string> = [];
-          const served = {
-            served: [skill("live", "Served live.")],
-            onSkillRequest: (request: SkillRequest) => {
-              asked.push(request.method);
-              return request.answer();
-            },
-          };
-          const names = (page: { readonly skills: ReadonlyArray<{ readonly name: string }> }) =>
-            page.skills.map(({ name }) => name);
-          yield* deploy({ id: "dpl_both", packaged: [skill("guide", "A guide.")], ...served });
-          expect(names(yield* onAPage(host.request().bundleSkills({ app })))).toEqual(["guide"]);
-          expect(names(yield* onAPage(host.request().listSkills({ app })))).toEqual(["guide"]);
-          const unread = yield* Effect.flip(
-            onAPage(host.request().readSkill(skillFile(app, "live"))),
-          );
-          expect(String(unread)).toContain("opening a page does not ask the app");
-          yield* deploy({ id: "dpl_served", packaged: [], ...served });
-          const none = yield* Effect.flip(onAPage(host.request().bundleSkills({ app })));
-          expect(String(none)).toContain("opening a page does not ask the app");
-          expect(asked).toEqual([]);
-          expect(names(yield* host.request().bundleSkills({ app }))).toEqual(["live"]);
-        }),
-      ),
-    { runs: 1 },
-  ),
-  "a-page-shows-packaged-skills-without-a-tool-list": property(
-    {},
-    () =>
-      withSkillsHost((host) =>
-        Effect.gen(function* () {
-          const { app, deploy } = yield* host.install("Manual");
-          const listed: Array<string | undefined> = [];
-          yield* deploy({
-            id: "dpl_personal",
-            packaged: [skill("guide", "A guide.")],
-            served: [],
-            listsTools: (caller) => {
-              listed.push(caller);
-              return caller === undefined
-                ? {
-                    error: {
-                      code: -32001,
-                      message: "Ask for someone",
-                      data: { reason: "caller-required", prefix: null },
-                    },
-                  }
-                : { tools: [] };
-            },
-          });
-          const shown = yield* onAPage(host.request().bundleSkills({ app })).pipe(
-            Effect.match({
-              onFailure: String,
-              onSuccess: ({ skills }) => skills.map(({ name }) => name),
-            }),
-          );
-          expect(shown).toEqual(["guide"]);
-          expect(listed.filter((caller) => caller !== undefined)).toEqual([]);
-          yield* host.request().bundleSkills({ app });
-          expect(listed.filter((caller) => caller !== undefined).length).toBeGreaterThan(0);
         }),
       ),
     { runs: 1 },

@@ -246,7 +246,6 @@ export const makeListings = (options: {
   const useAdmission = (use: Parameters<typeof admission>[0]) =>
     useRoom === undefined ? undefined : admission(use);
   const renewalKey = (id: string) => `${id}:renewal`;
-  const apartKey = (id: string) => `${id}:apart`;
   const indexOnce = (
     state: InvocationSnapshot,
     id: ToolSearchListing,
@@ -314,7 +313,6 @@ export const makeListings = (options: {
     id: string,
     evaluated: Effect.Effect<OwnListing, AppEvaluationFailed | AppProviderFailed | ResolveError>,
     retain: boolean,
-    pendingId: string,
   ) => {
     const identity = { app: state.app.id, version: state.version.id };
     const timedOut = (elapsedMs: number, running: boolean) =>
@@ -349,7 +347,7 @@ export const makeListings = (options: {
           if ((yield* quickFailures) > 0) cache.forget(id);
           return;
         }
-        if (!(outcome instanceof Failed) || pendingId !== id) return;
+        if (!(outcome instanceof Failed)) return;
         const quick =
           outcome.error._tag !== "ToolListingTimedOut" &&
           spent(load, outcome.at) < policy.slowFailureMillis;
@@ -451,12 +449,12 @@ export const makeListings = (options: {
                 spent(load, at) >= policy.loadMillis)
             )
               yield* keep(new Failed(timedOut(spent(load, at), false), at), load);
-            cache.end(pendingId, load);
+            cache.end(id, load);
             yield* load.done.settle(new Stopped(spent(load, at)));
           }),
         ),
         Effect.flatMap((outcome) => Effect.interruptible(store(outcome, load))),
-        Effect.ensuring(Effect.sync(() => cache.end(pendingId, load))),
+        Effect.ensuring(Effect.sync(() => cache.end(id, load))),
         Effect.ensuring(leaveRoom),
         Effect.withSpan("sdk.tools.listing.evaluate"),
         Effect.uninterruptible,
@@ -465,19 +463,18 @@ export const makeListings = (options: {
       Effect.uninterruptible(
         Effect.gen(function* () {
           if (background === undefined || cache.pending(id) !== undefined) return;
-          if (cache.pending(pendingId) !== undefined) return;
           const started = yield* Clock.currentTimeMillis;
           const counted = room !== undefined && savedListingBytes(chars) > room.freeBytes;
           const refreshed = counted ? cache.room.refreshing(room, started) : Effect.void;
           if (refreshed === undefined) return;
           const load = pendingLoad(started);
-          cache.begin(pendingId, load);
+          cache.begin(id, load);
           const leaveRoom = load.room?.share() ?? Effect.void;
           const work = Effect.ensuring(run(load, "host", leaveRoom), refreshed);
           if (yield* withParentSpanByIds(background(work))) return;
           yield* refreshed;
           yield* leaveRoom;
-          cache.end(pendingId, load);
+          cache.end(id, load);
           yield* load.done.settle(new Stopped(0));
         }),
       );
@@ -515,8 +512,6 @@ export const makeListings = (options: {
       const now = yield* Clock.currentTimeMillis;
       if (policy.maxStaleMillis <= 0) return { listing: yield* evaluated, at: now };
       const id = yield* options.declarations.key("tools.list", state);
-      const pendingId = read.apart === true ? apartKey(id) : id;
-      const pending = () => cache.pending(id) ?? cache.pending(pendingId);
       const authorize =
         read.authorized === true ? Effect.void : options.declarations.authorize(state);
       const { timedOut, busy, pendingLoad, spent, run, refresh } = evaluationOf(
@@ -524,7 +519,6 @@ export const makeListings = (options: {
         id,
         evaluated,
         read.retain !== false,
-        pendingId,
       );
       const roomWaitMillis = read.roomWaitMillis ?? room?.waitMillis ?? 0;
       const outcome = (value: unknown, at: number) =>
@@ -656,7 +650,7 @@ export const makeListings = (options: {
         (yield* inRoom(early.value, early.chars))
       )
         return yield* serve({ ...early, value: early.value }, "memory");
-      const before = pending() ?? earlier;
+      const before = cache.pending(id) ?? earlier;
       const found = makeHandoff<void>();
       const refused = makeHandoff<number>();
       const usable = (at: number) => servable(at) && !cache.outdated(state.app.id, at);
@@ -730,7 +724,7 @@ export const makeListings = (options: {
         load === undefined || (load.done.isSettled() && cache.outdated(state.app.id, load.started))
           ? undefined
           : load;
-      const running = shared(pending());
+      const running = shared(cache.pending(id));
       const ended = shared(before);
       if (running === undefined && ended !== undefined) {
         yield* Effect.annotateCurrentSpan("executor.declarations.cache", "joined");
@@ -755,7 +749,7 @@ export const makeListings = (options: {
       return yield* Effect.uninterruptibleMask((restore) =>
         Effect.gen(function* () {
           const load = pendingLoad(now);
-          cache.begin(pendingId, load);
+          cache.begin(id, load);
           const leaveRoom = load.room?.share() ?? Effect.void;
           const detached =
             background !== undefined && (yield* background(run(load, "host", leaveRoom)));

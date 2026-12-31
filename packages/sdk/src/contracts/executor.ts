@@ -18,7 +18,6 @@ import type { ExecutorApi } from "./http.ts";
 import type { LegacyVersionEndpoints } from "./apps.ts";
 import { StorageHost, type Credentials } from "./storage.ts";
 import { PrefetchHost } from "./tools.ts";
-import { CredentialReferenceHost } from "./credential-references.ts";
 import { AppListHost } from "./apps.ts";
 import type { ExecutorDatabase } from "../implementation/storage.ts";
 import type { AppRuntime } from "../implementation/runtime.ts";
@@ -352,11 +351,6 @@ export interface ExecutorInputs {
   readonly blobs: BlobStorage;
   readonly runtime: AppRuntime;
   readonly oauth?: OAuthOptions;
-  /**
-   * Stores outside Executor that account fields may point to, by name. Without one, an account
-   * with a pointer to it fails with `CredentialsError`; its pointer is never used as a value.
-   */
-  readonly credentialSources?: import("./credential-references.ts").CredentialSources;
   /** Defaults to reading the hosted Executor registry. */
   readonly registry?: RegistryOptions;
   /** Optional product-owned metadata lifecycle. Failures roll back the resource write. */
@@ -491,18 +485,12 @@ type FlatExecutor = {
         ? WithInvocationOptions<Method<E>>
         : HttpApiEndpoint.Identifier<E> extends "list"
           ? WithListOptions<Method<E>, ToolListOptions>
-          : HttpApiEndpoint.Identifier<E> extends "index" | "get"
-            ? WithListOptions<Method<E>, CatalogReadOptions>
-            : Method<E>
+          : Method<E>
       : HttpApiGroup.Identifier<G> extends "skills"
         ? HttpApiEndpoint.Identifier<E> extends "list" | "bundle"
           ? WithListOptions<Method<E>, CatalogReadOptions>
           : Method<E>
-        : HttpApiGroup.Identifier<G> extends "schedules"
-          ? HttpApiEndpoint.Identifier<E> extends "definitions"
-            ? WithListOptions<Method<E>, CatalogReadOptions>
-            : Method<E>
-          : Method<E>;
+        : Method<E>;
   };
 };
 
@@ -577,9 +565,7 @@ export type Executor = Omit<
     readonly get: (
       input: Parameters<FlatExecutor["apps"]["get"]>[0],
     ) => Effect.Effect<PlainApp, Effect.Error<ReturnType<FlatExecutor["apps"]["get"]>>>;
-    readonly workflows: {
-      readonly list: WithListOptions<FlatExecutor["appWorkflows"]["list"], CatalogReadOptions>;
-    };
+    readonly workflows: FlatExecutor["appWorkflows"];
     readonly workflowRuns: FlatExecutor["appWorkflowRuns"];
     /**
      * Host-only: `workflowRuns.pinned` for a page of one app's runs, in the order given, reading
@@ -721,7 +707,6 @@ export type Executor = Omit<
   readonly [RepositoryHost]: RepositoryHost;
   readonly [StorageHost]: StorageHost;
   readonly [PrefetchHost]: PrefetchHost;
-  readonly [CredentialReferenceHost]: CredentialReferenceHost;
   readonly [AppListHost]: AppListHost;
   /** Host-only: data step 14's backfill of listings published without their app's icon. */
   readonly [PublicListingIconsHost]: import("./registry.ts").PublicListingIcons;
@@ -750,7 +735,6 @@ export type PromiseExecutor = Promisify<
     | typeof RepositoryHost
     | typeof StorageHost
     | typeof PrefetchHost
-    | typeof CredentialReferenceHost
     | typeof AppListHost
     | typeof PublicListingIconsHost
     | "scheduler"

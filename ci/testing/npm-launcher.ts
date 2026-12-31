@@ -19,9 +19,7 @@ const write = (file: string, text: string, mode = 0o644) => {
   writeFileSync(file, text, { mode });
 };
 
-const agentIsTold = "agent is told: ";
-const standIn = (major: string) =>
-  `#!/bin/sh\nprintf '%s\\n' "major ${major}" "$@"\nprintf '${agentIsTold}%s\\n' "$EXECUTOR_AGENT_NOTICE" >&2\n`;
+const standIn = (major: string) => `#!/bin/sh\nprintf '%s\\n' "major ${major}" "$@"\n`;
 
 export const launchers = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
@@ -54,15 +52,10 @@ export const launchers = Effect.gen(function* () {
   const origin = `http://127.0.0.1:${address.port}`;
   const digest = createHash("sha256").update(second).digest("hex");
   const sha512 = createHash("sha512").update(first).digest("base64");
-  for (const [folder, version] of [
-    [stable, stable],
-    [join(stable, "_npx"), stable],
-    [beta, beta],
-  ] as const) {
-    const directory = join(scratch, folder);
-    yield* writeLauncher(root, directory, version, { [executor2]: digest });
+  for (const version of [stable, beta]) {
+    yield* writeLauncher(root, join(scratch, version), version, { [executor2]: digest });
     write(
-      join(directory, "executor-1.json"),
+      join(scratch, version, "executor-1.json"),
       JSON.stringify({
         version: v1,
         sha512: { [executor2]: sha512, [`${executor2}-musl`]: sha512 },
@@ -84,7 +77,6 @@ export const launchers = Effect.gen(function* () {
         const processes = yield* ChildProcessSpawner.ChildProcessSpawner;
         const child = yield* processes.spawn(
           ChildProcess.make(process.execPath, [join(scratch, version, entry), ...args], {
-            cwd: directory,
             env: {
               HOME: directory,
               PATH: "/usr/bin:/bin",
@@ -106,14 +98,7 @@ export const launchers = Effect.gen(function* () {
           ],
           { concurrency: "unbounded" },
         );
-        const lines = stderr.split("\n");
-        const told = lines.find((line) => line.startsWith(agentIsTold));
-        return {
-          stdout,
-          stderr: lines.filter((line) => line !== told).join("\n"),
-          notice: told?.slice(agentIsTold.length),
-          code: Number(code),
-        };
+        return { stdout, stderr, code: Number(code) };
       }),
     ).pipe(Effect.provide(NodeServices.layer), Effect.orDie);
   return { home, launch, origin };

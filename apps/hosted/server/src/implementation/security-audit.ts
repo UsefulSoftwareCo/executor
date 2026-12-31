@@ -1,4 +1,5 @@
 import { currentRequestSpan } from "@executor-js/telemetry/http";
+import { securityAuditMessage } from "@executor-js/telemetry/security-audit";
 import { Cause, Context, Effect, Exit, Option } from "effect";
 import { HttpServerRequest } from "effect/http";
 import { CurrentUserId } from "../contracts/auth.ts";
@@ -49,7 +50,7 @@ export const recordSecurityAudit = (event: SecurityAuditEvent) =>
         const value = span.value.attributes.get(key);
         if (typeof value === "string" || typeof value === "number") annotations[key] = value;
       }
-    yield* Effect.logInfo("security.audit").pipe(Effect.annotateLogs(annotations));
+    yield* Effect.logInfo(securityAuditMessage).pipe(Effect.annotateLogs(annotations));
   });
 
 export const audited =
@@ -57,6 +58,7 @@ export const audited =
     action: SecurityAuditAction,
     target: { readonly kind: string; readonly id: (value: A) => string | undefined },
     detail?: Readonly<Record<string, string>>,
+    actor?: Pick<SecurityAuditEvent, "user" | "organization">,
   ) =>
   <E, R>(effect: Effect.Effect<A, E, R>) =>
     Effect.onExit(effect, (exit) =>
@@ -69,5 +71,6 @@ export const audited =
             : "failure",
         target: { kind: target.kind, id: Exit.isSuccess(exit) ? target.id(exit.value) : undefined },
         detail,
+        ...actor,
       }),
     );

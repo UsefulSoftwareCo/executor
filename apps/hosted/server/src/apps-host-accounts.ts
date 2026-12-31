@@ -13,6 +13,7 @@ import {
 import type { SessionAuthentication } from "./contracts/auth.ts";
 import { GroupDatabase } from "./contracts/groups.ts";
 import { organizationPresent } from "./implementation/organization-removals.ts";
+import { audited, recordSecurityAudit } from "./implementation/security-audit.ts";
 import { OrganizationForbidden, OrganizationId } from "./contracts/organization.ts";
 import {
   ownedAccountIds,
@@ -149,6 +150,40 @@ export const hostedAppsHostPagesAccess =
         usableAccounts: usableAs(sql, actor),
       };
     }).pipe(Effect.provideService(GroupDatabase, Effect.succeed(sql)));
+
+interface PageLink {
+  readonly app: AppRef;
+  readonly account: string | undefined;
+  readonly scope: AccountScope;
+  readonly subject: string;
+}
+
+const pageLinker = (input: PageLink) => ({
+  user: input.subject,
+  organization: input.app.owner.startsWith("organization:")
+    ? input.app.owner.slice("organization:".length)
+    : undefined,
+});
+
+export const auditedPageLinks = {
+  linking: <A, E, R>(input: PageLink, link: Effect.Effect<A, E, R>) =>
+    link.pipe(
+      audited(
+        "account.link",
+        { kind: "account", id: () => input.account },
+        { app: input.app.id, scope: input.scope },
+        pageLinker(input),
+      ),
+    ),
+  unlinked: (input: PageLink) =>
+    recordSecurityAudit({
+      action: "account.unlink",
+      outcome: "success",
+      target: { kind: "account", id: input.account },
+      detail: { app: input.app.id, scope: input.scope },
+      ...pageLinker(input),
+    }),
+};
 
 export const hostedAppsHostAccountRules = (sql: SqlClient.SqlClient) => {
   const provided = <A, E>(effect: Effect.Effect<A, E, GroupDatabase>) =>

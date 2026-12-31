@@ -76,5 +76,10 @@ export default {
         "every redirect the registry follows is checked against the egress policy, and chains past five hops are refused",
       invariant: "package-fetches-check-every-redirect",
     },
+    "undecodable-dids-not-found": {
+      title:
+        "a did:web with escapes that do not decode is not found, and no document is fetched for it",
+      invariant: "package-undecodable-dids-not-found",
+    },
   },
 } as const satisfies TestFile;

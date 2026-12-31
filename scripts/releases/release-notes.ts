@@ -30,6 +30,7 @@ import { notDeployInputs } from "../../apps/hosted/cloud/src/infrastructure/depl
 import { type NotesHistory, notesHistoryProblem } from "./notes-history.ts";
 import { cloudLead } from "./cloud-lead.ts";
 import { noteAudience, noteHash } from "./note-audiences.ts";
+import { correctedNote } from "../../ci/src/contracts/release-note-corrections.ts";
 import { earlierNoteKind } from "./note-kinds.ts";
 
 class ReleaseNotesFailed extends Schema.TaggedError<ReleaseNotesFailed>()("ReleaseNotesFailed", {
@@ -551,7 +552,11 @@ NodeRuntime.runMain(
         let length = 0;
         for (const commit of commits) {
           if (automatedTitle.test(commit.title)) continue;
-          const { notes, ignored, refused, hiddenBy } = notesOf(commit.message);
+          const { notes: written, ignored, refused, hiddenBy } = notesOf(commit.message);
+          const notes = written.map((note) => ({
+            ...note,
+            text: correctedNote(commit.title, note.text),
+          }));
           if (hiddenBy !== undefined)
             yield* warn(
               commit.sha,

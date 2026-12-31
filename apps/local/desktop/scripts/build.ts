@@ -2,8 +2,18 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 
-export async function buildDesktop({ release = false } = {}) {
+export const releaseDefine = {
+  "process.env.EXECUTOR_DESKTOP_DEV": '"0"',
+  "process.env.EXECUTOR_DESKTOP_SYSTEM_DIALOGS": "undefined",
+  "process.env.EXECUTOR_DESKTOP_SPELLCHECK": "undefined",
+};
+
+export async function buildDesktop({
+  release = false,
+  outdir,
+}: { readonly release?: boolean; readonly outdir?: string } = {}) {
   const desktop = fileURLToPath(new URL("..", import.meta.url));
+  const out = outdir ?? `${desktop}/dist`;
   await build({
     entryPoints: {
       main: `${desktop}/src/main.ts`,
@@ -12,7 +22,7 @@ export async function buildDesktop({ release = false } = {}) {
       "preload-app": `${desktop}/src/preload-app.ts`,
       "preload-menu": `${desktop}/src/preload-menu.ts`,
     },
-    outdir: `${desktop}/dist`,
+    outdir: out,
     outExtension: { ".js": ".cjs" },
     bundle: true,
     platform: "node",
@@ -21,7 +31,7 @@ export async function buildDesktop({ release = false } = {}) {
     external: ["electron"],
     loader: { ".png": "dataurl" },
     sourcemap: true,
-    define: release ? { "process.env.EXECUTOR_DESKTOP_DEV": '"0"' } : {},
+    define: release ? releaseDefine : {},
   });
   if (process.platform === "darwin")
     execFileSync("clang", [
@@ -36,7 +46,7 @@ export async function buildDesktop({ release = false } = {}) {
       "-framework",
       "CoreFoundation",
       "-o",
-      `${desktop}/dist/launcher-stub`,
+      `${out}/launcher-stub`,
       `${desktop}/assets/launcher-stub.c`,
     ]);
 }

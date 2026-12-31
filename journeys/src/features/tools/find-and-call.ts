@@ -41,6 +41,15 @@ export const feature: Feature = {
       surfaces: ["mcp"],
     },
     {
+      id: "retired-local-command",
+      outcome: "refuses",
+      observed:
+        "An app that an earlier beta made to start a command on the computer starts nothing. Its tool list and its calls say what to do instead.",
+      proof:
+        "Search and a call both tell the person to remove the app, and the command has not run.",
+      surfaces: ["mcp"],
+    },
+    {
       id: "local-command-variables",
       outcome: "works",
       observed:

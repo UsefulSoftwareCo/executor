@@ -7,7 +7,7 @@ import type {
   AppId,
 } from "@executor-js/sdk";
 import type { Atom } from "effect/reactivity";
-import type { Query } from "./dashboard.ts";
+import type { AccountSummary, Query } from "./dashboard.ts";
 
 export interface ScheduleControls<E> {
   readonly configure: Atom.AtomResultFn<
@@ -33,6 +33,7 @@ export interface ScheduleBindings<E> {
     readonly copy: (name: string, copy: ScheduleId) => ScheduleCopyControls<E>;
   };
   readonly manageApp?: boolean;
+  readonly accounts?: readonly AccountSummary[];
 }
 export interface ApprovalListItem {
   readonly run: ScheduledRun;

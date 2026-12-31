@@ -11,6 +11,7 @@ export interface CatalogRelease {
   readonly files: SourceFiles;
   readonly digest: string;
   readonly follows: ReadonlySet<string>;
+  readonly holds: ReadonlySet<string>;
 }
 
 export const CatalogFollowOutcome = Schema.Literals([
@@ -21,6 +22,9 @@ export const CatalogFollowOutcome = Schema.Literals([
   "undeployed",
   "turned-off",
   "version-chosen",
+  "held",
+  "edited",
+  "unknown-version",
   "not-followed",
   "source-differs",
   "background-work",

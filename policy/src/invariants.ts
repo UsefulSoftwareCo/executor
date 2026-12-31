@@ -261,7 +261,7 @@ export const invariants = {
   },
   "connect-form-notes-follow-the-format": {
     file: "packages/dashboard-start/test/connect-form-ui.test.ts",
-    rule: "The connect form's notes on where credentials are sent, the line below the fields and the mark beside each secret field, are shown for apps of the earlier format, as their hosts declare. For an app built with apps 2 or later the form shows neither, for pasted values, for a field kept in a password manager and for a sign-in, whatever hosts its provider lists.",
+    rule: "The connect form's notes on where credentials are sent, the line below the fields and the mark beside each secret field, are shown for apps of the earlier format, as their hosts declare. For an app built with apps 2 or later the form shows neither, for pasted values and for a sign-in, whatever hosts its provider lists.",
     whyNoSurface:
       "The journeys' app is built in the earlier format, so no journey opens the connect form of an app built with apps 2. The test renders the form for both formats, with and without hosts.",
     imports: ["./connect-form-server.ts", "@executor-js/sdk", "jsdom", "react", "react-dom/server"],
@@ -524,7 +524,7 @@ export const invariants = {
   },
   "npm-launcher-asks-until-chosen": {
     file: "ci/test/npm-launcher.test.ts",
-    rule: "While a data folder holds an Executor 1 setup, a use of Executor 2 and no saved choice, every start of a stable launcher without EXECUTOR_MAJOR runs Executor 2, says on stderr and in EXECUTOR_AGENT_NOTICE how to use either version there and saves nothing. --v1 or --v2 ends both, EXECUTOR_MAJOR chooses for its run without either, and every other start of Executor 2 through the launcher empties EXECUTOR_AGENT_NOTICE.",
+    rule: "While a data folder holds an Executor 1 setup, a use of Executor 2 and no saved choice, every start of a stable launcher without EXECUTOR_MAJOR runs Executor 2, says on stderr how to use either version there and saves nothing. --v1 or --v2 ends it, and EXECUTOR_MAJOR chooses for its run without that line.",
     whyNoSurface:
       "Journeys and the lab start the command line from source. Only the packed npm launcher chooses between two published major versions.",
     imports: ["../testing/npm-launcher.ts"],
@@ -559,10 +559,27 @@ export const invariants = {
   },
   "homebrew-update-names-the-installed-formula": {
     file: "apps/local/server/test/homebrew-update.test.ts",
-    rule: "The CLI's update notice and the version line tell a Homebrew install to upgrade the formula it was installed from, whichever release is newer. Homebrew refuses a formula of the tap that the person did not install.",
+    rule: "The CLI's update notice, the version line and executor upgrade tell a Homebrew install to upgrade the formula it was installed from, whichever release is newer. Homebrew refuses a formula of the tap that the person did not install.",
     whyNoSurface:
       "The formula is read from the place in Homebrew's Cellar the program runs from, and no journey host installs Executor with Homebrew.",
-    imports: ["../src/implementation/update-notice.ts", "@effect/platform-node", "node:http"],
+    imports: [
+      "../src/implementation/update-notice.ts",
+      "../src/implementation/upgrade.ts",
+      "@effect/platform-node",
+      "node:http",
+    ],
+  },
+  "homebrew-update-names-the-formula-not-the-app": {
+    file: "apps/local/server/test/homebrew-update.test.ts",
+    rule: "The CLI's update notice, the version line and executor upgrade give a stable Homebrew install the command brew upgrade --formula executor. Homebrew takes the plain word executor for its app of that name, which is Executor 1, and then leaves Executor 2 as it is.",
+    whyNoSurface:
+      "The formula is read from the place in Homebrew's Cellar the program runs from, and no journey host installs Executor with Homebrew.",
+    imports: [
+      "../src/implementation/update-notice.ts",
+      "../src/implementation/upgrade.ts",
+      "@effect/platform-node",
+      "node:http",
+    ],
   },
   "release-homebrew-preserves-signed-libraries": {
     file: "ci/test/homebrew-signing.test.ts",
@@ -626,6 +643,20 @@ export const invariants = {
     rule: "A large saved source takes the same room as a large tool list before its body is read, holds it until the answer is delivered and gives it back on completion, cancellation, failure or the download deadline. A small source never waits. A wait ends with a busy response.",
     whyNoSurface:
       "Seeing whether the object body was loaded before admission and whether two readers share an isolate requires controlling the store and the request clock.",
+    imports: ["../testing/saved-copy.ts"],
+  },
+  "cloud-unread-large-sources-give-their-room-back": {
+    file: "apps/hosted/cloud/test/saved-copy.test.ts",
+    rule: "When the browser leaves a batch, a large source whose answer it has not been sent yet gives its room back at once.",
+    whyNoSurface:
+      "The answers look the same. The room only shows as a wait for another large read in the same isolate, which a journey cannot place there.",
+    imports: ["../testing/saved-copy.ts"],
+  },
+  "cloud-new-apps-take-turns-for-large-sources": {
+    file: "apps/hosted/cloud/test/saved-copy.test.ts",
+    rule: "The first source of a new app takes a turn with the other large sources before it is loaded, whether its repository is cloned or recovered. So does a large stored file that a small source names.",
+    whyNoSurface:
+      "The clone is the same either way. When the bodies are loaded, and how many at once, only shows in the store.",
     imports: ["../testing/saved-copy.ts"],
   },
   "cloud-saved-copy-read-stays-within-its-limit": {
@@ -979,30 +1010,9 @@ export const invariants = {
       "No feature-map surface installs a tool with binary bodies. The test checks the media classifier across many spellings and parameters.",
     imports: ["../src/contracts/openapi.ts"],
   },
-  "account-app-status-explains-an-unavailable-account": {
-    file: "packages/ui/test/account-app-status.test.ts",
-    rule: "On Accounts and each app's Accounts tab, an account whose key could not be read, or whose key's place could not be looked up, says that and what to do, also when Executor cannot read its sign-in state. Without such a reason it shows Unavailable, and Needs sign-in always comes first.",
-    whyNoSurface:
-      "It needs one account's saved entry that Executor cannot read. Journeys use only what a person can do, and no one can cause that.",
-    imports: ["@executor-js/sdk"],
-  },
-  "account-app-status-leaves-an-unknown-key": {
-    file: "packages/ui/test/account-app-status.test.ts",
-    rule: "On Accounts, on each app's Accounts tab and on the account's own page, an account whose key's place could not be looked up shows that instead of any earlier check, and showing it never starts a check by itself.",
-    whyNoSurface:
-      "A page checks an account by itself only when its last check is more than five minutes old, and journeys cannot advance the running product's clock.",
-    imports: ["@executor-js/sdk"],
-  },
-  "account-app-status-names-an-unread-key": {
-    file: "packages/ui/test/account-app-status.test.ts",
-    rule: "On Accounts and each app's Accounts tab, an account whose key could not be read from the store that keeps it shows that instead of any earlier check. Showing an account kept in such a store never starts a check by itself, because the store may ask the person for permission.",
-    whyNoSurface:
-      "A page checks an account by itself only when its last check is more than five minutes old, and journeys cannot advance the running product's clock. The journey one-password.not-read shows the status itself.",
-    imports: ["@executor-js/sdk"],
-  },
   "account-app-status-prefers-sign-in": {
     file: "packages/ui/test/account-app-status.test.ts",
-    rule: "On Accounts and each app's Accounts tab, a sign-in that needs reconnection or has reached its reconnect time shows Needs sign-in. An unavailable account shows a warning too, or why its key could not be read. All of these take precedence over any earlier check. Otherwise each app shows only its own check.",
+    rule: "On Accounts and each app's Accounts tab, a sign-in that needs reconnection or has reached its reconnect time shows Needs sign-in. An unavailable account shows a warning too. Both states take precedence over any earlier check. Otherwise each app shows only its own check.",
     whyNoSurface:
       "The OAuth stand-ins cannot issue a non-renewable grant that expires after an app records a successful check, and journeys cannot advance the running product's clock past expiry.",
     imports: ["@executor-js/sdk"],
@@ -1063,9 +1073,56 @@ export const invariants = {
       "The record reaches only the operator's collector, where a monitor counts it; the test reads the batches the isolate sends.",
     imports: ["../src/app-forwarder.ts", "../src/isolate.ts", "../src/transport.ts"],
   },
+  "cloud-telemetry-security-log-keeps-named-fields": {
+    file: "packages/telemetry/test/security-audit.test.ts",
+    rule: "A Cloud isolate sends the security log a copy of every audit record Executor itself writes, with its own token and only the fields the security log names. An app's own log lines are not copied.",
+    whyNoSurface:
+      "The security log is the operator's own; the test reads what the isolate sends it.",
+    imports: [
+      "../src/app-forwarder.ts",
+      "../src/isolate.ts",
+      "../src/security-audit.ts",
+      "../src/transport.ts",
+    ],
+  },
+  "cloud-telemetry-security-log-outage-stays-its-own": {
+    file: "packages/telemetry/test/security-audit.test.ts",
+    rule: "When the security log refuses an export, takes only part of it or never answers it, the request still ends and the general logs still leave. A refusal is recorded once, under the security log's own name, with the number of audit records it lost.",
+    whyNoSurface: "Lab has no security log to take away; the test stands in for one that is down.",
+    imports: [
+      "../src/app-forwarder.ts",
+      "../src/isolate.ts",
+      "../src/security-audit.ts",
+      "../src/transport.ts",
+    ],
+  },
+  "cloud-refused-admin-requests-are-audited": {
+    file: "apps/hosted/cloud/test/admin-audit.test.ts",
+    rule: "Every request that a global admin route refuses leaves one audit record with the caller's id, if they are signed in, and the route's name from a fixed list. Any other path is recorded as other.",
+    whyNoSurface:
+      "Audit records reach only the operator's log. The test sends real requests to the hosts' own auth options over an in-memory database.",
+    imports: [
+      "@executor-js/hosted-server",
+      "../../server/testing/auth-host.ts",
+      "../src/implementation/admin-audit.ts",
+      "../src/implementation/auth-audit.ts",
+    ],
+  },
+  "cloud-admin-changes-are-audited": {
+    file: "apps/hosted/cloud/test/admin-audit.test.ts",
+    rule: "An operator's successful admin request leaves one audit record with their id, the route and the person it changed. A permission check leaves none.",
+    whyNoSurface:
+      "Hosted tests have no operator account, and audit records reach only the operator's log. The test sends real requests to the hosts' own auth options over an in-memory database.",
+    imports: [
+      "@executor-js/hosted-server",
+      "../../server/testing/auth-host.ts",
+      "../src/implementation/admin-audit.ts",
+      "../src/implementation/auth-audit.ts",
+    ],
+  },
   "cloud-telemetry-binding-has-no-metrics-target": {
     file: "apps/hosted/cloud/test/telemetry-binding.test.ts",
-    rule: "The telemetry setting a deployed Cloud Worker is bound to names a traces and a logs target, each with its own dataset and the ingest token, and no metrics target.",
+    rule: "The telemetry setting a deployed Cloud Worker is bound to names a traces and a logs target, each with its own dataset and the ingest token, a security log target with its own dataset and a token that reaches only it, and no metrics target.",
     whyNoSurface:
       "The setting is a deploy-time Worker binding, and what it exports reaches only the operator's collector; the test evaluates the binding as a deploy does.",
     imports: [
@@ -1218,13 +1275,6 @@ export const invariants = {
     rule: "Outages, rate limits and answers Executor cannot read never mark an account as refused, and one between refusals starts the day again.",
     whyNoSurface:
       "Every state here follows a day of a service refusing renewals, which no journey waits for. The test signs in and renews through the SDK's real OAuth code over a real database and a controlled clock, against a stand-in service.",
-    imports: ["../testing/oauth-callbacks.ts"],
-  },
-  "keys-kept-elsewhere-never-pause": {
-    file: "packages/sdk/test/oauth-refused-renewals.test.ts",
-    rule: "An account whose key is kept outside Executor is never marked as refused: each run reads the key again, however often its store failed or a service refused the same key, and a new key works at once without a reconnect. An OAuth account beside it is paused as before.",
-    whyNoSurface:
-      "Every state here follows a day of a service refusing renewals, which no journey waits for. The test connects both accounts through the SDK over a real database and a controlled clock, against a stand-in service and a stand-in store.",
     imports: ["../testing/oauth-callbacks.ts"],
   },
   "oauth-refused-renewals-keep-working-tokens": {
@@ -1611,20 +1661,6 @@ export const invariants = {
       "Every surface returns the same tools whether a listing was loaded once or for each page. The test counts loads and collects garbage between reads.",
     imports: ["../testing/large-listing.ts"],
   },
-  "listings-read-apart-share-no-failure": {
-    file: "packages/sdk/test/large-listing-sharing.test.ts",
-    rule: "A tool listing that a read marked `apart` is evaluating is not joined by reads that are not, so what only the first one may not use never fails the others. Other reads that overlap share one evaluation.",
-    whyNoSurface:
-      "Two reads have to overlap while the first is still being evaluated. The test holds the first one open.",
-    imports: ["../testing/large-listing.ts"],
-  },
-  "listings-read-apart-leave-no-failure": {
-    file: "packages/sdk/test/large-listing-sharing.test.ts",
-    rule: "A tool listing that failed for a read marked `apart` is not remembered as the app's failure, so the next read evaluates its own. The failure of any other read is remembered for a while.",
-    whyNoSurface:
-      "What the first read may not use is available to the second one a moment later. The test fails only the first.",
-    imports: ["../testing/large-listing.ts"],
-  },
   "large-listings-remembered-are-bounded": {
     file: "packages/sdk/test/large-listing-sharing.test.ts",
     rule: "A process remembers at most 32 tool listings that are too large to retain, however many it reads.",
@@ -1962,6 +1998,19 @@ export const invariants = {
       "./skill-cache.ts",
     ],
   },
+  "refused-call-reads-bearer-challenge-parameters": {
+    file: "packages/apps/test/openapi-refusals.test.ts",
+    rule: "A refused call carries the first `error` and `error_description` of the Bearer challenge the service answered with, in any order and letter case, with blanks around `=` and backslash escapes in quoted text. A value that is not closed counts as absent.",
+    whyNoSurface:
+      "Agents see one sentence made from the challenge. Only the app host can pair each spelling of a challenge with what was read from it.",
+    imports: [
+      "../src/openapi.ts",
+      "../src/index.ts",
+      "../src/host.ts",
+      "../src/contracts/host.ts",
+      "./skill-cache.ts",
+    ],
+  },
   "openapi-document-redirects": {
     file: "packages/apps/test/openapi-source.test.ts",
     rule: "The OpenAPI document loader follows at most three redirects on the original origin and releases intermediate response bodies.",
@@ -1982,6 +2031,13 @@ export const invariants = {
     whyNoSurface:
       "A caller sees the presented failure. Only the app host can check the failure fields before presentation, observe each rejected response being released and supply a stream that fails after the headers arrive.",
     imports: ["../src/openapi.ts", "../src/index.ts", "../src/host.ts", "./skill-cache.ts"],
+  },
+  "desktop-release-has-no-test-switches": {
+    file: "apps/local/desktop/test/release-bundle.test.ts",
+    rule: "A release build of the desktop app contains neither test switch, EXECUTOR_DESKTOP_SYSTEM_DIALOGS nor EXECUTOR_DESKTOP_SPELLCHECK, in any file it bundles, and the switches' own code compiled as the release compiles it ignores them when they are set: message and error boxes go to Electron and none reaches the named socket, and spellcheck stays on. A development build still follows both.",
+    whyNoSurface:
+      "A person sees a shipped app's dialogs and spelling either way; only the bundled files show whether the app would read a test switch, and no journey runs a release build.",
+    imports: ["../scripts/build.ts", "@effect/platform-node", "esbuild", "node:url"],
   },
   "desktop-mac-launcher-signature": {
     file: "apps/local/desktop/test/mac-launcher.test.ts",
@@ -2221,6 +2277,20 @@ export const invariants = {
     rule: "A copy of an app's build or page that Cloud keeps in a data center's cache, and a page file or icon the app host lets a browser keep, is kept for thirty days at most, then read from storage again. The framework every app shares is kept for a year.",
     whyNoSurface: "Answers are the same whether a copy came from the cache or from storage.",
     imports: ["../testing/cached-copies.ts"],
+  },
+  "held-app-data-can-be-restored": {
+    file: "apps/hosted/cloud/test/app-erasure.test.ts",
+    rule: "Data an operator holds instead of erasing is all there again after a restore: every file under its own name, and the database as it was before the first hold. A hold never touches the repository, and only held data is restored. Nothing is erased for good before all of it was held.",
+    whyNoSurface:
+      "Only an operator can start it, through Cloudflare, for apps that no longer exist on any surface.",
+    imports: ["../testing/app-erasure.ts"],
+  },
+  "erasure-takes-only-listed-unused-apps": {
+    file: "apps/hosted/cloud/test/app-erasure.test.ts",
+    rule: "Erasing the stored data of deleted apps takes only the apps on a list that an earlier inspection saved, one run at a time, and checks each again before every store it erases. An app that exists, is referred to, shares a build, belongs to an unfinished removal, was called since, was deleted less than 14 days ago or differs from what was inspected keeps its data.",
+    whyNoSurface:
+      "Only an operator can start it, through Cloudflare, for apps that no longer exist on any surface.",
+    imports: ["../testing/app-erasure.ts"],
   },
   "organization-removal-finishes-with-webhooks-removed-by-hand": {
     file: "apps/hosted/server/test/organization-removal.test.ts",
@@ -2466,69 +2536,6 @@ export const invariants = {
       "The answers are the same either way; the difference is gigabytes a day leaving the database every organization shares. The test reads the rows the database sends.",
     imports: ["../testing/required-accounts.ts"],
   },
-  "stored-pointers-are-refused-by-earlier-versions": {
-    file: "packages/sdk/test/stored-pointers.test.ts",
-    rule: "An account that points to a value kept outside Executor is stored in a form that versions from before such accounts refuse to read, also when the form's first byte is lost, so none of them sends the pointer to a service as if it were the key.",
-    whyNoSurface:
-      "No surface of this version shows what an earlier version does with data this one saved. The byte that decides it is inside the database.",
-    imports: ["../testing/stored-pointers.ts"],
-  },
-  "one-password-drops-a-refused-value": {
-    file: "apps/local/server/test/one-password-reads.test.ts",
-    rule: "A value from 1Password that a service refused is dropped from memory, so no later call is given it unless 1Password confirms it again.",
-    whyNoSurface:
-      "A later call fails the same way whether it was given the refused value or none. Only the reader's own answer tells the two apart.",
-    imports: ["../testing/one-password-reads.ts"],
-  },
-  "one-password-app-pages-ask-nothing-after-a-failed-lookup": {
-    file: "apps/local/server/test/one-password-reads.test.ts",
-    rule: "When looking up where the key of one of an app's accounts is kept fails, showing the accounts of an app that runs on the app host checks none of them by itself, because the app's check of one account may use another and 1Password could ask for permission. The account says that the lookup failed. The next time the lookup works, the page is as usual.",
-    whyNoSurface:
-      "The check runs in the background, after the page has answered. The test counts the checks the app is asked for.",
-    imports: ["../testing/one-password-reads.ts"],
-  },
-  "one-password-app-pages-check-beside-a-spoiled-key": {
-    file: "apps/local/server/test/one-password-reads.test.ts",
-    rule: "An account whose saved key cannot be decrypted cannot make 1Password ask. Showing the accounts of an app that runs on the app host leaves only that one unchecked, says that its key's place could not be looked up, and checks the app's other accounts as before.",
-    whyNoSurface:
-      "The check runs in the background, after the page has answered. The test counts the checks the app is asked for.",
-    imports: ["../testing/one-password-reads.ts"],
-  },
-  "one-password-app-pages-recover-without-1password": {
-    file: "apps/local/server/test/one-password-reads.test.ts",
-    rule: "When no key is in 1Password, a failed lookup changes only that showing of an app's accounts: the account concerned says so. The next one checks every stale account by itself again.",
-    whyNoSurface:
-      "The check runs in the background, after the page has answered. The test counts the checks the app is asked for.",
-    imports: ["../testing/one-password-reads.ts"],
-  },
-  "one-password-pages-keep-listings-as-they-are": {
-    file: "apps/local/server/test/one-password-reads.test.ts",
-    rule: "While Local shows a page of an app that runs on the app host and uses an account whose key is in 1Password, the app host lists that app's tools only as it kept them. Other apps are listed again as usual.",
-    whyNoSurface:
-      "The app host lists a stale app's tools in the background and reads the key there, after the page has answered. The page is the same either way.",
-    imports: ["../testing/one-password-reads.ts"],
-  },
-  "one-password-pages-know-what-may-ask": {
-    file: "apps/local/server/test/one-password-reads.test.ts",
-    rule: "For each account of a page, Local knows one of three answers: its key is in 1Password, it is not, or its place could not be looked up. It never gives the last as one of the first two, and says on the account that the lookup failed.",
-    whyNoSurface:
-      "It needs a lookup in Local's database that fails while the rest of the page's lookups work. The test makes only that one fail.",
-    imports: ["../testing/one-password-reads.ts"],
-  },
-  "one-password-older-reads-bring-no-refused-value-back": {
-    file: "apps/local/server/test/one-password-reads.test.ts",
-    rule: "A read from 1Password that began before a service refused the value, and ends after it, does not put the refused value back into memory.",
-    whyNoSurface:
-      "It takes a value that a service refuses while another call is already reading it again, and a person who approves that read and declines the next. No surface can hold calls at those points.",
-    imports: ["../testing/one-password-reads.ts"],
-  },
-  "one-password-answers-every-waiting-call": {
-    file: "apps/local/server/test/one-password-reads.test.ts",
-    rule: "While an item is being read from 1Password, a call whose service refused the item's earlier value and any call after it are each answered, so no call waits for a read that nobody makes.",
-    whyNoSurface:
-      "It takes a value that ran out of memory and was refused by a service while another call was already reading it again. No surface can hold calls at those two points.",
-    imports: ["../testing/one-password-reads.ts"],
-  },
   "local-background-links-carry-the-stored-provider": {
     file: "apps/local/server/test/background-account-links.test.ts",
     rule: "The app links and user links Local gives background work name the provider each account was connected to, including one the app no longer requires, so a schedule or webhook runs on the accounts of the provider it requires now.",
@@ -2655,20 +2662,6 @@ export const invariants = {
     rule: "Listing, bundling and reading an app's skills read the packaged skills by the id of the deployment the request already holds, so a deploy that lands after that deployment was read changes neither the version nor the skills in the answer.",
     whyNoSurface:
       "The deploy has to land between two database reads inside one request. The test lands it there with the real gateway, control plane and storage; only the app's host process is a stand-in.",
-    imports: ["../testing/deployment-skills.ts"],
-  },
-  "apps-host-kept-skills-ask-no-app": {
-    file: "packages/apps-host/test/deployment-skills.test.ts",
-    rule: "A read that may use only what is kept shows an app's packaged skills and asks the app's own MCP server for none. When there are none to show, it fails with the reason.",
-    whyNoSurface:
-      "The page shows no request that reached the app. The test records what the app's server is asked for.",
-    imports: ["../testing/deployment-skills.ts"],
-  },
-  "apps-host-kept-skills-need-no-tool-list": {
-    file: "packages/apps-host/test/deployment-skills.test.ts",
-    rule: "A read that may use only what is kept shows an app's packaged skills also when the app's tools depend on the person and Executor has no list of theirs yet. It does not ask the app for that list.",
-    whyNoSurface:
-      "It needs an app whose tools were never listed for the person looking at it. The test deploys one and records what its server is asked for.",
     imports: ["../testing/deployment-skills.ts"],
   },
   "apps-host-skills-retry-reads-the-new-version": {
@@ -2947,13 +2940,6 @@ export const invariants = {
     whyNoSurface:
       "The process restarts only when it crashes or runs out of memory, for a second or two. The next search would list the apps in any case.",
     imports: ["../src/node/relist-turns.ts", "../testing/search-relists.ts"],
-  },
-  "apps-host-kept-lists-ask-no-app": {
-    file: "packages/apps-host/test/search-relists.test.ts",
-    rule: "A read that may use only kept tool lists starts no listing of an app's tools, whether the app lists them for everyone or for each member, and fails with a reason when no list is kept.",
-    whyNoSurface:
-      "A stale app is listed in the background, after the page has answered. The page is the same either way.",
-    imports: ["../testing/search-relists.ts"],
   },
   "apps-host-relists-reach-every-app": {
     file: "packages/apps-host/test/search-relists.test.ts",
@@ -3252,6 +3238,13 @@ export const invariants = {
       "The type check is tooling, not the product. A skipped error shows only later, in CI.",
     imports: ["@executor-js/lab/patched-copy", "@executor-js/test-policy", "@effect/platform-node"],
   },
+  "apps-published-only-by-the-release-workflow": {
+    file: "ci/test/apps-publish-guard.test.ts",
+    rule: "Before npm publishes the apps package, the package's own check passes in a GitHub Actions job, and outside one only when every registry npm was given is on 127.0.0.1 and no scope is set. Anywhere else it ends the publish with one sentence that names the release workflow.",
+    whyNoSurface:
+      "Publishing is tooling, not the product. A publish by hand would reach the public npm registry, so the test runs the same script through npm without publishing.",
+    imports: ["@effect/platform-node", "node:url"],
+  },
   "dashboard-translated-pages-keep-working": {
     file: "packages/dashboard-start/test/translated-pages.test.ts",
     rule: "When the browser translates a dashboard page, and so replaces the texts that React made, the page keeps updating: every text and element appears in its place and goes when it should, whether it was translated or not. Removing something that was never on the page still fails.",
@@ -3401,6 +3394,24 @@ export const invariants = {
     whyNoSurface:
       "bun run remote is tooling, not the product, and the decision is a pure function of the command.",
     imports: ["../src/implementation/remote-budget.ts"],
+  },
+  "release-note-corrections-can-be-published": {
+    file: "ci/test/release-note-corrections.test.ts",
+    rule: "Every correction of a release note already on main is itself a note that can be published, names a text no other correction names, and has the audience stated for the text it replaces. A bad one fails on its pull request, not in a release or a deploy.",
+    whyNoSurface:
+      "The release notes script is not the product and has no surface a test can start; the corrections are a list it reads.",
+    imports: [
+      "../../scripts/releases/note-audiences.ts",
+      "../src/contracts/release-note-corrections.ts",
+      "@executor-js/utils/release-notes",
+    ],
+  },
+  "release-note-correction-changes-one-note": {
+    file: "ci/test/release-note-corrections.test.ts",
+    rule: "A correction replaces a release note only in the change of the pull request it names and only when the text matches exactly; every other note is published as written.",
+    whyNoSurface:
+      "The release notes script is not the product and has no surface a test can start; this is a pure function of a change's title and note.",
+    imports: ["../src/contracts/release-note-corrections.ts"],
   },
   "release-store-writes-only-from-the-pipeline": {
     file: "ci/test/release-rules.test.ts",
@@ -5677,6 +5688,13 @@ export const invariants = {
       "An agent sees only that its call failed after 30 seconds, which a slow server causes as well; the request that ends the session is seen only by the remote server.",
     imports: ["../src/implementation/app-network.ts"],
   },
+  "refused-remote-tool-call-sent-once": {
+    file: "packages/sdk/test/app-remote-sessions.test.ts",
+    rule: "On Cloud, when a remote MCP server answers 401 or 403 to a tool call and the app repeats that call on another session with the same account, the app is given the refusal and the server does not get the call again. Each refusal answers one repeat. Other requests, a different tool call, the same one with another account, a later retry and the next call are sent.",
+    whyNoSurface:
+      "Only apps built with apps 0.0.1-beta.149 to 0.0.1-beta.164 repeat a refused call, and a journey builds its apps with the current one. Only the remote server sees the repeat.",
+    imports: ["../src/implementation/app-network.ts"],
+  },
   "closed-remote-session-ended": {
     file: "packages/sdk/test/app-remote-sessions.test.ts",
     rule: "A remote MCP session an app closes is ended at the server: at once when no other call is on it, otherwise as soon as the last of them ends, whether it succeeds, fails or leaves its answer unread.",
@@ -6735,6 +6753,48 @@ export const invariants = {
       "It takes a failed or hanging statement at a chosen moment among overlapping checks, which no surface can arrange.",
     imports: ["../testing/gathered-checks.ts"],
   },
+  "workflow-starts-overlap": {
+    file: "apps/hosted/server/test/workflow-starts.test.ts",
+    rule: "Starts of one app's workflows, also with the same account, are saved side by side. None waits until another has been saved.",
+    whyNoSurface:
+      "It shows only as time a start takes while others are being saved. The test stops real starts on a real Postgres just before they commit.",
+    imports: ["../testing/workflow-starts.ts"],
+  },
+  "workflow-start-sees-its-app-and-accounts": {
+    file: "apps/hosted/server/test/workflow-starts.test.ts",
+    rule: "A workflow start and a removal of its app, a removal of an account it uses, or a deploy or activation of another version take turns. When the start is saved first, the removal is refused because of the run. When the change is saved first, the start is refused and leaves no run.",
+    whyNoSurface:
+      "Two requests cannot be made to meet at this moment. The test stops one of them midway on a real Postgres.",
+    imports: ["../testing/workflow-starts.ts"],
+  },
+  "app-changes-go-before-later-starts": {
+    file: "apps/hosted/server/test/workflow-starts.test.ts",
+    rule: "A deploy, an activation or a removal of an app that waits for workflow starts under way goes before every start that comes after it, however many starts overlap.",
+    whyNoSurface:
+      "Three requests cannot be made to meet in this order. The test stops a real start on a real Postgres just before it commits.",
+    imports: ["../testing/workflow-starts.ts"],
+  },
+  "workflow-starts-leave-a-gap": {
+    file: "apps/hosted/server/test/workflow-starts.test.ts",
+    rule: "No workflow start begins to be saved in the last 50 milliseconds of a second, so any other write of its app or accounts gets through although starts overlap.",
+    whyNoSurface:
+      "It needs starts that overlap without a gap at an exact moment. The test sets the clock and stops a real start on a real Postgres just before it commits.",
+    imports: ["../testing/workflow-starts.ts"],
+  },
+  "workflow-start-beside-older-server": {
+    file: "apps/hosted/server/test/workflow-starts.test.ts",
+    rule: "While servers are being replaced, a workflow start and one with the same key on a server of the release before, which locks the app before it saves the run, give one run, and neither fails.",
+    whyNoSurface:
+      "It needs two releases at one moment. The test takes the older server's locks itself on a real Postgres.",
+    imports: ["../testing/workflow-starts.ts"],
+  },
+  "workflow-start-key-gives-one-run": {
+    file: "apps/hosted/server/test/workflow-starts.test.ts",
+    rule: "Starts with the same app, caller, input and key that run at the same time save one run and all return it.",
+    whyNoSurface:
+      "Two requests cannot be made to meet at this moment. The test stops one of them midway on a real Postgres.",
+    imports: ["../testing/workflow-starts.ts"],
+  },
   "workflow-run-page-access-as-one-by-one": {
     file: "apps/hosted/server/test/workflow-run-access.test.ts",
     rule: "For any person, app audience and page of workflow runs, the runs a page shows are exactly those that reading each run, its app and its version one at a time and applying the same access checks would show, in the same order, and it fails with the same error when that would (when runs on the page fail in different ways, with one of those errors), including after a member has left or an account or the app is gone.",
@@ -6762,27 +6822,6 @@ export const invariants = {
     whyNoSurface:
       "The bound shows only as how many of one app's requests are open at the host at the same moment, which no surface counts; on Executor Cloud each holds a connection of the database pool every app shares. The test runs the real app host in workerd and counts the requests its two apps have open.",
     imports: ["../testing/account-calls.ts", "../testing/stateless-host.ts"],
-  },
-  "apps-host-account-page-leaves-an-unreadable-key": {
-    file: "packages/apps-host/test/account-page.test.ts",
-    rule: "Showing an app's accounts never checks an account whose key cannot be read and cannot ask the person for anything, but checks the app's other accounts as usual. A person can still have it checked.",
-    whyNoSurface:
-      "The check runs in the background, after the page has answered. The test counts the checks the app is asked for.",
-    imports: ["../testing/account-page.ts"],
-  },
-  "apps-host-account-page-leaves-guarded-apps": {
-    file: "packages/apps-host/test/account-page.test.ts",
-    rule: "Showing an app's accounts starts a check of a linked account whose last check is old, but none at all when reading the key of one of the app's accounts can ask the person for permission, because the app's check of one account may use another. A person can still have each one checked.",
-    whyNoSurface:
-      "The check runs in the background, after the page has answered. The test counts the checks the app is asked for.",
-    imports: ["../testing/account-page.ts"],
-  },
-  "apps-host-account-page-shows-unread-keys": {
-    file: "packages/apps-host/test/account-page.test.ts",
-    rule: "When a key that another program guards could not be read last time, the app's accounts page shows the reason and what to do, not the result of an earlier check. Other accounts keep theirs.",
-    whyNoSurface:
-      "It needs a new-format app with an earlier successful check and a key that failed since. The test gives the page both.",
-    imports: ["../testing/account-page.ts"],
   },
   "apps-host-account-list-reads-do-not-wait-for-the-link": {
     file: "packages/apps-host/test/account-lists.test.ts",
@@ -6845,6 +6884,13 @@ export const invariants = {
     rule: "An account whose credential the service rejected answers that it needs reconnecting to everything but the app's own check of it, and works again once a person has connected it anew.",
     whyNoSurface:
       "The service's answer decides when an account is rejected, and the check runs inside the app host. The test stores the rejection and asks with and without the check's leave.",
+    imports: ["../testing/app-account-tokens.ts"],
+  },
+  "app-token-retired-one-password-says-what-to-do": {
+    file: "apps/hosted/server/test/app-account-tokens.test.ts",
+    rule: "An account that a beta saved as a pointer to 1Password gives an app no token, and the app's error says that Executor no longer supports 1Password and to reconnect the account and enter the key.",
+    whyNoSurface:
+      "Only an earlier beta saved such accounts. The test writes one as that beta did and asks for its token.",
     imports: ["../testing/app-account-tokens.ts"],
   },
   "app-token-account-stays-with-its-owner": {
@@ -7078,6 +7124,13 @@ export const invariants = {
       "The rows a statement writes show only as the app host's storage cost. The test runs Records in a real workerd and counts the rows its statements write.",
     imports: ["../testing/prepare-records.ts"],
   },
+  "removed-organization-billing-cancelled-again": {
+    file: "apps/hosted/server/test/organization-removal.test.ts",
+    rule: "After an organization's removal has finished and every earlier checkout has ended, its billing is cancelled once more. The removal is read only then: billing is left alone when the organization is not removed, and when that can't be read nothing is cancelled and the step is tried again.",
+    whyNoSurface:
+      "The second cancellation runs 25 hours after the removal, for an organization nobody can open any more.",
+    imports: ["../testing/billing-cancelled-again.ts"],
+  },
   "apps-host-finish-restores-removed-call": {
     file: "packages/apps-host/test/call-record-finish.test.ts",
     rule: "A call whose record was closed as unknown and then removed to keep the records under their size limit is recorded whole when it finishes.",
@@ -7203,6 +7256,27 @@ export const invariants = {
     whyNoSurface:
       "How much of a claim is left and whether a hook was reached are between the app host and the event store; a surface sees an unlink finished or not, and only the store's own calls show the hook given more time than its claim, or a claim left held by a hook that never ran.",
     imports: ["../testing/hook-claims.ts"],
+  },
+  "removed-organization-receives-nothing": {
+    file: "apps/hosted/cloud/test/removed-organization-doors.test.ts",
+    rule: "A webhook or relayed event for a removed organization is answered 410 without its body being read or its handler running. Every other delivery is handled, also in a burst and also when the check is slow.",
+    whyNoSurface:
+      "A removed organization's records are deleted within seconds, so a surface cannot send to one in time.",
+    imports: ["../testing/removed-organization-doors.ts"],
+  },
+  "removed-organization-admits-no-sign-in": {
+    file: "apps/hosted/cloud/test/removed-organization-doors.test.ts",
+    rule: "A removed organization's app addresses complete no sign-in. Other sign-ins complete as before.",
+    whyNoSurface:
+      "A removed organization's records are deleted within seconds, so a surface cannot finish a sign-in in time.",
+    imports: ["../testing/removed-organization-doors.ts"],
+  },
+  "removed-organization-addresses-name-no-app": {
+    file: "apps/hosted/cloud/test/removed-organization-doors.test.ts",
+    rule: "A removed organization's app addresses, with or without the organization's name, name no app. Every other organization's addresses name theirs as before.",
+    whyNoSurface:
+      "A removed organization's records are deleted within seconds, so a surface cannot open an address in time.",
+    imports: ["../testing/removed-organization-doors.ts"],
   },
   "apps-host-short-claim-released": {
     file: "packages/apps-host/test/hook-claims.test.ts",
@@ -7437,7 +7511,21 @@ export const invariants = {
   },
   "catalog-updates-look-again": {
     file: "packages/app-management/test/catalog-updates.test.ts",
-    rule: "An app that could not follow a release for a reason that can end gets that same release once the reason is gone: at once when updates were off or its source history did not exist yet, within about a day when it was changed.",
+    rule: "An app that could not follow a release for a reason that can end gets that same release once the reason is gone: within about an hour when updates were off or its source history did not exist yet, within about a day when it was changed.",
+    whyNoSurface:
+      "Only operators choose when catalog updates run, and no surface shows the control, the signed list or a step's limits. The test runs the real job over a real database and guarded deploys; the feed, the control and the compiler are stand-ins.",
+    imports: ["../testing/catalog-updates.ts"],
+  },
+  "catalog-updates-note-every-skip": {
+    file: "packages/app-management/test/catalog-updates.test.ts",
+    rule: "A step of catalog updates keeps one note for each copy of a catalog app it names and has come to: what it did, or why it left the copy alone. A copy judged in an earlier step is marked so. An edited copy, one on a version the catalog holds back and one on a version the catalog does not know get different notes; a copy whose saved source cannot be read gets one that says neither. A note never hides that the step moved or failed a copy.",
+    whyNoSurface:
+      "Only operators choose when catalog updates run, and no surface shows the control, the signed list or a step's limits. The test runs the real job over a real database and guarded deploys; the feed, the control and the compiler are stand-ins.",
+    imports: ["../testing/catalog-updates.ts"],
+  },
+  "catalog-updates-rest-when-done": {
+    file: "packages/app-management/test/catalog-updates.test.ts",
+    rule: "When a step of catalog updates went through every app and found nothing to do, or has moved as many as it may, it does not read the apps again for an hour. Another control or another release in the catalog ends the rest at once.",
     whyNoSurface:
       "Only operators choose when catalog updates run, and no surface shows the control, the signed list or a step's limits. The test runs the real job over a real database and guarded deploys; the feed, the control and the compiler are stand-ins.",
     imports: ["../testing/catalog-updates.ts"],
@@ -8428,6 +8516,24 @@ export const invariants = {
       "effect/http",
     ],
   },
+  "package-undecodable-dids-not-found": {
+    file: "packages/app-atproto/test/package-registry.test.ts",
+    rule: "A did:web whose percent escapes do not decode names no document, so resolving a package by it, reading a bundle from it, or following a domain that serves it is answered not-found, and no document is fetched for it.",
+    whyNoSurface:
+      "Which addresses the registry fetches is invisible in its answer, and no public domain serves such a DID for a test to follow; the registry is exercised against a stand-in HTTP client that records every request.",
+    imports: [
+      "../src/contracts/lexicons.ts",
+      "../src/contracts/registry.ts",
+      "../src/implementation/bundle.ts",
+      "../src/implementation/memory-repository.ts",
+      "../src/implementation/registry.ts",
+      "../src/implementation/keys.ts",
+      "../src/implementation/records.ts",
+      "../src/http.ts",
+      "@executor-js/sdk/core",
+      "effect/http",
+    ],
+  },
   "apps-runtime-telemetry-waits-for-answers": {
     file: "packages/apps-host/test/runtime-host-requests.test.ts",
     rule: "The app runtime sends its buffered telemetry to the host itself only once a buffer is half full or something has been dropped, then sends everything buffered in one export and keeps nothing; below that it sends nothing and everything recorded stays buffered, whole and in order, for the report that ends the invocation.",
@@ -8800,6 +8906,20 @@ export const invariants = {
     whyNoSurface:
       "Search shows an order but not the scores or targets behind it, and its few-tool examples cannot show that the statement and the formula agree for every mix of ties, labels, scopes, repeated targets and pages.",
     imports: ["../testing/ranked-search.ts", "../src/contracts/shared.ts"],
+  },
+  "tool-search-reads-are-bounded": {
+    file: "packages/sdk/test/large-search.test.ts",
+    rule: "One page of a tool search reads at most 4 MiB of tools, routers and shared definitions, or one tool when it alone is larger, and carries a router or definition once however many tools use it. What does not fit is counted as remaining, so the next page starts there.",
+    whyNoSurface:
+      "Only Cloud's Postgres client refuses a larger answer, and no surface shows how much a search read. The test counts the bytes its database answered.",
+    imports: ["../testing/large-search.ts", "../src/contracts/shared.ts"],
+  },
+  "tool-search-checks-skip-working-routers": {
+    file: "packages/sdk/test/large-search.test.ts",
+    rule: "Checking whether a kept tool list is current reads the routers that failed to list their tools and no others, however large those are.",
+    whyNoSurface:
+      "Only Cloud's Postgres client refuses a larger answer, and no surface shows how much the check read. The test counts the bytes its database answered.",
+    imports: ["../testing/large-search.ts", "../src/contracts/shared.ts"],
   },
   "direct-call-hint-within-tool-catalog": {
     file: "packages/authorization/test/direct-call-hint.test.ts",

@@ -1,12 +1,12 @@
 diff --git a/packages/sdk/src/implementation/account-connections.ts b/packages/sdk/src/implementation/account-connections.ts
-index a81d206927..021ae5ffd0 100644
+index e067652d7f..7c8f3cbf7f 100644
 --- a/packages/sdk/src/implementation/account-connections.ts
 +++ b/packages/sdk/src/implementation/account-connections.ts
-@@ -145,7 +145,6 @@ export const makeAccountConnections = (
-                 reconnectAccount: row.reconnectAccount,
-                 target: { app: row.target.app, requirement: row.target.requirement },
-               });
--            yield* finishConnection(tx, row, account, lifecycle, check);
-             return account;
-           }),
-         ),
+@@ -195,7 +195,6 @@ export const makeAccountConnections = (
+                   reconnectAccount: row.reconnectAccount,
+                   target: { app: row.target.app, requirement: row.target.requirement },
+                 });
+-              yield* finishConnection(tx, row, account, lifecycle, check);
+               return account;
+             }),
+           ),

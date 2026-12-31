@@ -1,6 +1,6 @@
 import { homedir } from "node:os";
 import { resolve } from "node:path";
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, session, shell } from "electron";
+import { app, BrowserWindow, ipcMain, Menu, nativeTheme, session, shell } from "electron";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { rotatingJsonLogger } from "@executor-js/telemetry/files";
 import { startProcessMetrics } from "@executor-js/telemetry/process";
@@ -36,7 +36,6 @@ import {
 } from "../../web/src/contracts/desktop-update.ts";
 import { makeOpenBrowserAction } from "./implementation/browser.ts";
 import { startupUrl, waitingUrl } from "./implementation/startup.ts";
-import { askAboutCommand } from "./implementation/command-window.ts";
 import { makeConnection, type Connection } from "./implementation/connection.ts";
 import { holdsData } from "./implementation/data-directory.ts";
 import { developmentRuntime, packagedRuntime } from "./implementation/runtime.ts";
@@ -52,6 +51,8 @@ import { makeResetAction } from "./implementation/reset.ts";
 import { makePortAction, portSource } from "./implementation/settings.ts";
 import { makeExportDiagnosticsAction } from "./implementation/diagnostics.ts";
 import { makeQuitRecord } from "./implementation/quitting.ts";
+import { showErrorBox, showMessageBox } from "./implementation/system-dialogs.ts";
+import { followSpellcheckSwitch } from "./implementation/spellcheck.ts";
 import { announceRotation, makeRotateKeyAction, rotateKey } from "./implementation/rotation.ts";
 import { makeInstalledApps } from "./implementation/installed-apps.ts";
 import { launchedAtLogin } from "./implementation/login-item.ts";
@@ -79,6 +80,7 @@ else
 
 if (process.platform === "darwin")
   app.commandLine.appendSwitch("enable-features", "MacLoopbackAudioForScreenShare");
+followSpellcheckSwitch(app);
 
 const quitting = makeQuitRecord();
 process.on("uncaughtExceptionMonitor", quitting.exception);
@@ -515,7 +517,6 @@ const desktop = Effect.gen(function* () {
               );
               accounts.showLocal();
             }),
-          onCommand: askAboutCommand,
           onRecovery: showRecovery,
         });
         yield* closing("its background server connection");
@@ -535,7 +536,7 @@ const desktop = Effect.gen(function* () {
                 if (Result.isFailure(expected)) {
                   yield* Effect.logWarning("The background Executor did not expect the sign-in");
                   yield* Effect.promise(() =>
-                    dialog.showMessageBox({
+                    showMessageBox({
                       type: "error",
                       message: "Executor could not start this sign-in.",
                       detail:
@@ -835,7 +836,7 @@ const desktop = Effect.gen(function* () {
     Effect.tapErrorTag("DesktopFailed", (error) =>
       error.stage === "renderer"
         ? Effect.sync(() =>
-            dialog.showErrorBox(
+            showErrorBox(
               "Executor could not continue",
               `The Executor window kept crashing, so Executor quit. Its diagnostics are in:\n\n${diagnostics}`,
             ),
@@ -859,7 +860,7 @@ else
             : "configuration";
         console.error(`Executor desktop failed at ${stage}.`);
         if (stage !== "renderer")
-          dialog.showErrorBox(
+          showErrorBox(
             "Executor could not continue",
             app.isPackaged
               ? "The Executor window stopped. Restart Executor Preview."

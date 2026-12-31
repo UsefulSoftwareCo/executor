@@ -6,6 +6,7 @@ import {
   type AppsHostOptions,
 } from "@executor-js/apps-host/portable";
 import {
+  auditedPageLinks,
   hostedAppsHostAccountRules,
   hostedAppsHostPagesAccess,
 } from "@executor-js/hosted-server/apps-host-accounts";
@@ -79,6 +80,7 @@ export const cloudAppsAccounts = (input: CloudAppsAccountsInput) =>
       connectionToken: (connection, token) =>
         accountConnectValid(globalThis.crypto, returnKey, connection, token),
       links,
+      pageLinkObserver: auditedPageLinks,
     });
     const pages = (executor: Executor, session: SessionAuthentication["Service"]) =>
       appsHostPages(executor, hostedAppsHostPagesAccess(input.sql, session));

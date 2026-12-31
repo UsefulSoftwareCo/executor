@@ -1,0 +1,13 @@
+diff --git a/packages/apps/src/implementation/upstream-error.ts b/packages/apps/src/implementation/upstream-error.ts
+index a59dff9e8a..a48d014aae 100644
+--- a/packages/apps/src/implementation/upstream-error.ts
++++ b/packages/apps/src/implementation/upstream-error.ts
+@@ -108,7 +108,7 @@ const authParams = (text: string): ReadonlyMap<string, string> => {
+   const params = new Map<string, string>();
+   const names = /[A-Za-z0-9_-]+/g;
+   for (let found = names.exec(text); found !== null; found = names.exec(text)) {
+-    const equals = /\s*=\s*/y;
++    const equals = /=/y;
+     equals.lastIndex = names.lastIndex;
+     const start = found[0].search(/[A-Za-z]/);
+     if (start === -1 || !equals.test(text)) continue;

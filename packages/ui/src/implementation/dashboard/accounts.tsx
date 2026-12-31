@@ -172,12 +172,6 @@ function AccountsList({
                         </>
                       )}
                       <span>{account.method}</span>
-                      {account.keptIn !== undefined && (
-                        <>
-                          <span aria-hidden>·</span>
-                          <span>{account.keptIn}</span>
-                        </>
-                      )}
                       {account.health?.info && (
                         <>
                           <span aria-hidden>·</span>
@@ -192,11 +186,6 @@ function AccountsList({
                     </div>
                     {note !== undefined && (
                       <p className="mt-0.75 text-[11px] text-muted-foreground">{note}</p>
-                    )}
-                    {account.keyProblem !== undefined && (
-                      <p className="mt-0.75 text-[11px] text-muted-foreground">
-                        {account.keyProblem.problem} {account.keyProblem.action}
-                      </p>
                     )}
                   </div>
                 </div>

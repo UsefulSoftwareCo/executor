@@ -1,11 +1,4 @@
-import type {
-  Account,
-  AccountId,
-  AccountFieldsInput,
-  AppId,
-  CredentialReferences,
-  ProviderId,
-} from "@executor-js/sdk";
+import type { Account, AccountId, AccountFieldsInput, AppId, ProviderId } from "@executor-js/sdk";
 import { DashboardAccountDetail } from "@executor-js/local-server/contracts";
 import { Effect, Option } from "effect";
 import { AsyncResult, Atom } from "effect/reactivity";
@@ -113,17 +106,11 @@ export const checkCredentialsAtom = DashboardClient.runtime.fn(
     readonly provider: ProviderId;
     readonly method: string;
     readonly fields: typeof AccountFieldsInput.Type;
-    readonly references?: CredentialReferences;
   }) =>
     Effect.flatMap(DashboardClient, (client) =>
       client.dashboard.checkCredentials({
         params: { app: input.app },
-        payload: {
-          provider: input.provider,
-          method: input.method,
-          fields: input.fields,
-          ...(input.references === undefined ? {} : { references: input.references }),
-        },
+        payload: { provider: input.provider, method: input.method, fields: input.fields },
       }),
     ),
 );

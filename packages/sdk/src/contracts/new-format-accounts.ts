@@ -160,8 +160,6 @@ export interface BrokeredAccounts {
    * - `newer`: `rejected` is no longer current; `credential` is the newer one. Nothing renewed.
    * - `unrenewable`: `rejected` is current and cannot be renewed (an API key, or an OAuth grant
    *   with nothing to refresh with).
-   * - `unchanged`: `rejected` is what the store the account points to still holds. A person can
-   *   change it there at any time, so the account is not finished: the next call reads it again.
    * - `deferred`: a renewal triggered by a rejection started less than 30 seconds ago, whether or
    *   not it succeeded, so none is started now; try again after `retryAfterMs`. An app cannot
    *   drive the provider's token endpoint faster than that. The window is checked on the grant
@@ -181,7 +179,7 @@ export interface BrokeredAccounts {
 
 export type BrokeredRenewal =
   | {
-      readonly outcome: "renewed" | "newer" | "unrenewable" | "unchanged";
+      readonly outcome: "renewed" | "newer" | "unrenewable";
       readonly credential: BrokeredCredential;
     }
   | { readonly outcome: "deferred"; readonly retryAfterMs: number };

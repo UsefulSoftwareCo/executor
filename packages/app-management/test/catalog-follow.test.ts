@@ -319,7 +319,7 @@ tests(declarations, {
 
           const deployed = yield* host.install(installed, { name: "Deployed" });
           yield* host.deploy(deployed, edited);
-          yield* left("an edited version runs", "not-followed", deployed);
+          yield* left("an edited version runs", "edited", deployed);
 
           const undone = yield* host.install(installed, { name: "Undone" });
           expect(yield* host.follow(undone, release, { from })).toBe("followed");
@@ -328,7 +328,7 @@ tests(declarations, {
           yield* left("someone went back", "version-chosen", undone);
 
           const unreviewed = yield* host.install(edited, { name: "Unreviewed" });
-          yield* left("the release was not reviewed against it", "not-followed", unreviewed);
+          yield* left("the release was not reviewed against it", "unknown-version", unreviewed);
 
           for (const [name, options] of Object.entries({
             Elsewhere: { reference: "https://other.example/apps/desk.json" },

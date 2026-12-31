@@ -1,8 +1,8 @@
 diff --git a/packages/app-management/src/implementation/catalog-updates.ts b/packages/app-management/src/implementation/catalog-updates.ts
 --- a/packages/app-management/src/implementation/catalog-updates.ts
 +++ b/packages/app-management/src/implementation/catalog-updates.ts
-@@ -431,7 +431,7 @@
-             continue;
+@@ -533,7 +533,7 @@
+         for (const { app, id, updates, run, pass } of due) {
            if (!(yield* timeLeft) || builds >= control.pace) return tick("ran");
            if (!(yield* unchanged)) return tick("stopped");
 -          if (troubles >= control.failures) {

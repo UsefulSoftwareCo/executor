@@ -173,7 +173,11 @@ const kindOf = (journey: (typeof chosen)[number]): JourneyKind =>
 const hosted = [
   ...new Set(
     chosen.flatMap((journey) =>
-      journey.instance === "self-host" || journey.instance === "cloud" ? [journey.instance] : [],
+      journey.instance === "self-host" || journey.instance === "cloud"
+        ? [journey.instance]
+        : journey.signsInTo !== undefined
+          ? [journey.signsInTo]
+          : [],
     ),
   ),
 ];

@@ -1,4 +1,0 @@
-{
-  "fails": "assertion",
-  "why": "The app's Accounts tab says only Unavailable, and nobody learns that Executor could not find the account's key or what to do."
-}

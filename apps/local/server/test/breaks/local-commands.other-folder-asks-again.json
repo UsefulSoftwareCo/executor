@@ -1,4 +1,0 @@
-{
-  "fails": "assertion",
-  "why": "If the folder were left out of the comparison, a deploy could start an allowed command somewhere else."
-}

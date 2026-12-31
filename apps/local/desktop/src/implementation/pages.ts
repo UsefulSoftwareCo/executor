@@ -1,11 +1,5 @@
 import { createHash } from "node:crypto";
 import { Effect } from "effect";
-import type { CommandQuestion } from "../../../server/src/contracts/local-commands.ts";
-import {
-  questionNotes,
-  questionRows,
-  questionTitle,
-} from "../../../server/src/implementation/command-question.ts";
 import {
   Add01Icon,
   Alert02Icon,
@@ -48,7 +42,6 @@ export const escape = (value: string) =>
 
 export const welcomeScheme = "executor-welcome:";
 export const promptScheme = "executor-prompt:";
-export const commandScheme = "executor-command:";
 export const appStateScheme = "executor-app-state:";
 
 const theme = `
@@ -195,64 +188,6 @@ const promptStyle = `
   strong { color: var(--fg); font-weight: 500; }
   .actions { display: flex; gap: 8px; justify-content: flex-end; }
 `;
-
-const commandStyle = `
-  body { height: 100vh; }
-  form { height: 100vh; display: flex; flex-direction: column; background: var(--card); }
-  h1 { font-size: 15px; font-weight: 600; margin: 0; padding: 18px 20px 12px; overflow-wrap: anywhere; }
-  .command { flex: 1; min-height: 0; overflow-y: auto; margin: 0 20px; border: 1px solid var(--border); border-radius: 8px; padding: 4px 12px; }
-  dl { margin: 0; }
-  dl > div { padding: 8px 0; border-bottom: 1px solid var(--border); }
-  dl > div:last-child { border-bottom: 0; }
-  dt { color: var(--muted); font-size: 12px; }
-  dd { margin: 2px 0 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; white-space: pre-wrap; }
-  .changed dt { color: var(--warn); font-weight: 600; }
-  .before { color: var(--muted); }
-  .notes { padding: 12px 20px 0; margin: 0; color: var(--muted); line-height: 1.45; }
-  .actions { display: flex; gap: 8px; justify-content: flex-end; align-items: center; padding: 14px 20px 18px; }
-  .actions .more { flex: 1; color: var(--muted); font-size: 12px; }
-  .button:disabled { opacity: 0.45; }
-`;
-
-const commandScript = `
-  const list = document.querySelector(".command");
-  const allow = document.querySelector("#allow");
-  const more = document.querySelector(".more");
-  let ready = false;
-  const update = () => {
-    const end = list.scrollTop + list.clientHeight >= list.scrollHeight - 2;
-    if (end && ready) allow.disabled = false;
-    more.hidden = end;
-  };
-  list.addEventListener("scroll", update);
-  addEventListener("resize", update);
-  setTimeout(() => { ready = true; update(); }, 1000);
-  update();
-`;
-
-export const commandPage = (question: CommandQuestion) =>
-  document({
-    title: "Run a command on this computer?",
-    actions: [commandScheme],
-    style: commandStyle,
-    script: commandScript,
-    body: `<form role="dialog" aria-modal="true" aria-labelledby="title" action="${commandScheme}refuse" method="get">
-  <h1 id="title">${escape(questionTitle(question))}</h1>
-  <div class="command" tabindex="0"><dl>${questionRows(question)
-    .map(({ label, now, before }) =>
-      before === undefined
-        ? `<div><dt>${escape(label)}</dt><dd>${escape(now ?? "")}</dd></div>`
-        : `<div class="changed"><dt>${escape(label)}: CHANGED</dt><dd class="before">before: ${escape(before)}</dd><dd>now: ${escape(now ?? "")}</dd></div>`,
-    )
-    .join("")}</dl></div>
-  <p class="notes">${questionNotes(question).map(escape).join(" ")}</p>
-  <div class="actions">
-    <span class="more" hidden>Scroll down to see the whole command.</span>
-    <button class="button" type="submit" autofocus>Don't allow</button>
-    <button class="button primary" id="allow" type="submit" formaction="${commandScheme}allow" disabled>Allow</button>
-  </div>
-</form>`,
-  });
 
 const markColors = ["#4b5bd6", "#2c8a63", "#8a4bd6", "#c2372f", "#c27a1f", "#1f7ac2"];
 export const markColor = (name: string) =>

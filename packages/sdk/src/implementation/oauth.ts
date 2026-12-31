@@ -47,7 +47,11 @@ import {
   type BrokeredCredential,
   type BrokeredRenewal,
 } from "../contracts/new-format-accounts.ts";
-import { Account, type OAuthRefusedRenewal } from "../contracts/account.ts";
+import {
+  Account,
+  type AccountReconnectReason,
+  type OAuthRefusedRenewal,
+} from "../contracts/account.ts";
 import {
   OAuthClientUnavailable,
   type CheckOAuthSetup,
@@ -115,9 +119,8 @@ import {
   type ProviderId,
 } from "../contracts/shared.ts";
 import { StoredAccount, type Credentials } from "../contracts/storage.ts";
-import type { CredentialSources } from "../contracts/credential-references.ts";
-import { openFields, readReferences, referenced } from "./credential-references.ts";
 import { type AccountCredential, invocationAccount } from "./provider.ts";
+import { pointsToOnePassword } from "./credentials.ts";
 import { inOrder, query, transaction, type Query } from "./database.ts";
 import { declaredFields } from "./declared-fields.ts";
 import {
@@ -297,7 +300,7 @@ type ReconnectReason =
   | "not_renewable"
   | "renewal_refused"
   | "scope_exceeded"
-  | OAuthRefusedRenewal;
+  | AccountReconnectReason;
 
 const causeAttributes = (cause: OAuthFailureCause) => ({
   "oauth.error.stage": cause.stage,
@@ -316,7 +319,7 @@ export class AccountUseRefused extends Schema.TaggedError<AccountUseRefused>()(
 interface Resolution {
   contested: boolean;
   readonly asked?: true;
-  renewal?: "renewed" | "newer" | "unrenewable" | "unchanged" | "deferred";
+  renewal?: "renewed" | "newer" | "unrenewable" | "deferred";
   retryAfterMs?: number;
 }
 type CredentialUse =
@@ -366,7 +369,9 @@ const reconnectRequired = (
       new OAuthReconnectRequired({
         account,
         ...(reason === "renewal_interrupted" || reason === "scope_exceeded" ? { reason } : {}),
-        ...(reason === "client_rejected" || reason === "address_gone" ? { refused: reason } : {}),
+        ...(reason === "client_rejected" || reason === "address_gone" || reason === "one_password"
+          ? { refused: reason }
+          : {}),
         ...(cause === undefined ? {} : { cause }),
       }),
     ),
@@ -613,7 +618,6 @@ export const makeOAuth = (
   options?: OAuthOptions,
   lifecycle?: ResourceLifecycle,
   background?: BackgroundWork,
-  sources?: CredentialSources,
 ) => {
   const hash = (value: string) =>
     crypto.digest
@@ -2796,26 +2800,13 @@ export const makeOAuth = (
                 ),
               );
         const current = replaced ?? account;
+        if (pointsToOnePassword(current.encryptedCredentials))
+          return yield* reconnectRequired("oauth.resolve", account.id, "one_password");
         if (rejected !== undefined && replaced === undefined) resolution.renewal = "unrenewable";
         if (replaced !== undefined)
           yield* Effect.annotateCurrentSpan("oauth.renewal.secrets", "replaced");
-        const stored = yield* openFields(credentials, current.id, current.encryptedCredentials);
-        let fields = stored.values;
-        if (referenced(stored.references)) {
-          resolution.contested = true;
-          fields = {
-            ...fields,
-            ...(yield* readReferences(
-              sources,
-              stored.references,
-              replaced === undefined ? rejected : undefined,
-            )),
-          };
-          if (rejected !== undefined && replaced === undefined)
-            resolution.renewal = sameFields(fields, rejected) ? "unchanged" : "newer";
-        }
         return {
-          fields: Redacted.make(fields),
+          fields: yield* credentials.decrypt(current.id, current.encryptedCredentials),
           firstParty: undefined,
           generation: current.credentialGeneration,
         } satisfies AccountCredential;
@@ -3319,9 +3310,13 @@ export const makeOAuth = (
       yield* Effect.annotateCurrentSpan("oauth.usable.accounts", checks.length);
       for (const { account, provider } of checks) {
         yield* Effect.annotateCurrentSpan("oauth.provider.id", account.provider);
-        if (provider.auth[account.method]?.type === "secrets") continue;
         const reconnect = (reason: ReconnectReason) =>
           reconnectRequired("oauth.usable", account.id, reason);
+        if (provider.auth[account.method]?.type === "secrets") {
+          if (pointsToOnePassword(account.encryptedCredentials))
+            return yield* reconnect("one_password");
+          continue;
+        }
         const row = grants.get(account.id);
         if (row === undefined) return yield* reconnect("grant_missing");
         if (row.status === "reconnect") return yield* reconnect("grant_unusable");

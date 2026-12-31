@@ -1,0 +1,12 @@
+diff --git a/packages/telemetry/src/security-audit.ts b/packages/telemetry/src/security-audit.ts
+--- a/packages/telemetry/src/security-audit.ts
++++ b/packages/telemetry/src/security-audit.ts
+@@ -36,7 +36,7 @@ export const securityAuditLogs = (batch: ReadonlyArray<ResourceLogs>): Array<Res
+         .filter(({ body }) => body?.stringValue === securityAuditMessage)
+         .map((record) => ({
+           ...record,
+-          attributes: record.attributes.filter(({ key }) => keptFields.has(key)),
++          attributes: record.attributes,
+         }));
+       return logRecords.length === 0 ? [] : [{ ...scope, logRecords }];
+     });

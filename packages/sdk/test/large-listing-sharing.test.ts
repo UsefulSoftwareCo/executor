@@ -3,8 +3,6 @@ import { property, tests } from "@executor-js/lab";
 import { Effect, Schema } from "effect";
 import {
   churnLargeListings,
-  joinedReads,
-  readsAfterAFailure,
   readLargeListing,
   recallOlderLargeListing,
 } from "../testing/large-listing.ts";
@@ -31,40 +29,6 @@ tests(declarations, {
         });
       }),
     { runs: 12, regressions: { "three pages": { tools: 40, page: 15, readers: 3 } } },
-  ),
-  "a-read-apart-shares-no-failure": property(
-    {},
-    () =>
-      Effect.gen(function* () {
-        expect(yield* joinedReads({ apart: true })).toEqual({
-          first: "CredentialsError",
-          second: 3,
-          evaluated: ["first", "second"],
-        });
-        expect(yield* joinedReads({ apart: false })).toEqual({
-          first: "CredentialsError",
-          second: "CredentialsError",
-          evaluated: ["first"],
-        });
-      }),
-    { runs: 1 },
-  ),
-  "a-read-apart-leaves-no-failure": property(
-    {},
-    () =>
-      Effect.gen(function* () {
-        expect(yield* readsAfterAFailure({ apart: true })).toEqual({
-          first: "AppEvaluationFailed",
-          second: 3,
-          evaluated: ["first", "second"],
-        });
-        expect(yield* readsAfterAFailure({ apart: false })).toEqual({
-          first: "AppEvaluationFailed",
-          second: "AppEvaluationFailed",
-          evaluated: ["first"],
-        });
-      }),
-    { runs: 1 },
   ),
   "remembers-few-listings": property({ listings: between(33, 200) }, ({ listings }) =>
     Effect.gen(function* () {

@@ -62,7 +62,6 @@ are resolved from the process working directory. `bun run with:local …` loads
 | `EXECUTOR_API_KEY`                      | Optional supplied bearer token; set with the encryption key. At least 32 characters.                                                                                                        |
 | `EXECUTOR_ENCRYPTION_KEY`               | Optional supplied AES key; set with the API key. Exactly 64 hexadecimal characters.                                                                                                         |
 | `EXECUTOR_KEY_STORAGE`                  | Optional key storage for a new directory: `file` for `keys.json`, `os` for the OS credential store without the key file fallback. See [Key storage](#key-storage).                          |
-| `EXECUTOR_OP_PATH`                      | The 1Password command (`op`) to use. Defaults to the one on the path or in its usual folders.                                                                                               |
 | `EXECUTOR_MCP_TIMEOUT_MS`               | Catalog discovery plus program timeout; defaults to `300000`.                                                                                                                               |
 | `EXECUTOR_MCP_MAX_TOOL_CALLS`           | Admitted calls per execute, including search; defaults to `100`.                                                                                                                            |
 | `EXECUTOR_TOOL_LISTING_FRESH_SECONDS`   | Reuse an app's evaluated tool list this long before refreshing it in the background; defaults to `30`.                                                                                      |
@@ -358,13 +357,6 @@ Repository commands run TypeScript source through Node. Released builds use the
 same commands with data in `~/.executor/v2/cli`. Build one with
 `bun run ci release`; see [release packaging](../../../scripts/releases/README.md).
 
-Links issued with the password from `server.json`, by the server itself or by a
-browser that got its own that way also set a second cookie, `executor_person_<port>`.
-Choosing from 1Password needs it. It is a keyed digest of the session under the
-encryption key, so it needs no storage, ends with its session and can't be made with
-the API key. A link issued with the API key pairs a browser for everything else. A
-version from before this cookie ignores it.
-
 The link expires after five minutes and is consumed once. Its token is carried
 in the URL fragment, removed from browser history before exchange, and replaced
 by a seven-day HttpOnly, SameSite=Strict cookie. Refresh retains the session.
@@ -389,25 +381,6 @@ SSE subscriptions driven by committed storage writes, including SDK and MCP writ
 Development and built
 previews both use the local server origin. `src/dev.ts` owns Vite's lifetime;
 the production entry points do not load Vite.
-
-### Fields kept in 1Password
-
-An account can point to an item instead of holding a value. A pointer is saved
-encrypted with the account's other fields, in a form that versions from before
-pointers refuse to read, so none of them can send a pointer to a service.
-
-- Looking into 1Password and saving a pointer need the second cookie above. Calls,
-  schedules and webhooks read what a saved pointer names, and nothing else. A value in an ordinary field, a tool's input or an app's source is never looked up.
-- Reads happen outside database transactions and apart from the request that caused
-  them. A caller that gives up leaves the read running for the next one.
-- Each 1Password sign-in has one line. What is wanted while a question is open is read
-  together by the next command, so many calls ask a person once or twice.
-- The server keeps values in memory only: one minute, ten after a read slow enough to have asked a
-  person, five for a service account. A value that a service refused is
-  dropped and read again. An app gets the value as it gets a pasted one: its process
-  can hold it while it runs, and its code can return or save it.
-- After a refused or unanswered question, calls fail for 30 seconds without asking.
-- What `op` prints is compared with known texts and never logged, recorded or passed on.
 
 ## Hosts and the desktop
 
