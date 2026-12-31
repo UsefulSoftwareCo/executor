@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/private-addresses.ts b/packages/apps-host/src/node/private-addresses.ts
+--- a/packages/apps-host/src/node/private-addresses.ts
++++ b/packages/apps-host/src/node/private-addresses.ts
+@@ -110,7 +110,7 @@ export const privateAddressWarnings = (
+       Effect.timeout(addressAnswerMs),
+     );
+     const refused = named.filter(({ origins }) =>
+-      origins.every((origin) => answer.refused.includes(origin)),
++      origins.length > 0,
+     );
+     const more = refused.length - privateAddressesNamed;
+     return [

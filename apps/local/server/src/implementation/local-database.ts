@@ -4,7 +4,7 @@ import { createPgliteDatabase, pgliteLayer } from "fumadb-effect/pglite";
 import { Effect, Layer, Schema } from "effect";
 import { LocalDatabaseName, StartupCode, StartupFailed } from "../contracts/startup.ts";
 
-const startParams = [...PGlite.defaultStartParams, "-c", "shared_buffers=16MB"];
+export const startParams = [...PGlite.defaultStartParams, "-c", "shared_buffers=16MB"];
 
 export const localDatabase = (dataDir: string) =>
   Layer.unwrap(

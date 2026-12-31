@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/implementation/mcp-forward.ts b/apps/hosted/cloud/src/implementation/mcp-forward.ts
+--- a/apps/hosted/cloud/src/implementation/mcp-forward.ts
++++ b/apps/hosted/cloud/src/implementation/mcp-forward.ts
+@@ -135,7 +135,7 @@
+ 
+ // external: Effect writes each message as one `data: ` line in this key order, a batch as one array.
+ const writtenAnswer =
+-  /^data: \{"jsonrpc":"2\.0","id":("(?:[^"\\]|\\.)*"|-?\d[\d.eE+-]*),"(?:result|error)":/;
++  /^data: \{"id":("(?:[^"\\]|\\.)*"|-?\d[\d.eE+-]*),"(?:result|error)":/;
+ const writtenBatch = 'data: [{"jsonrpc":"2.0",';
+ const lineStartBytes = 1_024;
+ // external: a blank line hands an event over, so a cut line would count as an answer when only its line end was missing. No JSON is valid with this behind it.

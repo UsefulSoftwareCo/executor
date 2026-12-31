@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If creating an existing connection ignores its missing requirement, the caller is told that an ordinary connection requires browser approval."
+}

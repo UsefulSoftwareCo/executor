@@ -1,0 +1,12 @@
+diff --git a/apps/local/server/src/implementation/service-client.ts b/apps/local/server/src/implementation/service-client.ts
+--- a/apps/local/server/src/implementation/service-client.ts
++++ b/apps/local/server/src/implementation/service-client.ts
+@@ -69,7 +69,7 @@
+   exitPolls: 100,
+ };
+ const hungAfter = 3;
+-const hungStartAfter = 30;
++const hungStartAfter = 10;
+ const stderrLimit = 8 * 1024;
+ 
+ export interface RunningService {

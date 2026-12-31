@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without checking the marker before sharing, a result built in a marked checkout can be restored in another checkout."
+}

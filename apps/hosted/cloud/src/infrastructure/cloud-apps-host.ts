@@ -26,7 +26,7 @@ import type { appAddresses } from "@executor-js/hosted-server/app-ui";
 import { makeExecutorStorage, type App, type Executor } from "@executor-js/sdk/core";
 import { Effect, Layer, Schema } from "effect";
 import { SqlClient } from "effect/sql";
-import type { CloudAddressStatus, CloudTeam } from "./app-domain-status-apps.ts";
+import type { CloudAddressOf } from "./app-domain-status-apps.ts";
 
 export interface CloudAppsHostBindings {
   readonly APPS_HOST: { fetch(request: Request): Promise<Response> };
@@ -54,7 +54,7 @@ export const withCloudAppsHost = (
   bindings: CloudAppsHostBindings,
   sql: SqlClient.SqlClient,
   addresses: ReturnType<typeof appAddresses>,
-  addressStatus: (team: CloudTeam) => Effect.Effect<CloudAddressStatus>,
+  address: CloudAddressOf,
   publicFileBlob: SourceBlob,
   accounts?: AppsHostOptions["accounts"],
   background?: AppsHostOptions["background"],
@@ -92,7 +92,9 @@ export const withCloudAppsHost = (
     const appUrl = (app: App) =>
       Effect.gen(function* () {
         const team = yield* teamOf(app);
-        return yield* addresses.origin(app, team.slug);
+        return yield* (yield* address.flat(team))
+          ? addresses.flatOrigin(app)
+          : addresses.origin(app, team.slug);
       }).pipe(
         Effect.mapError(
           (cause) =>
@@ -135,7 +137,7 @@ export const withCloudAppsHost = (
               ),
           ),
           Effect.orDie,
-          Effect.flatMap(addressStatus),
+          Effect.flatMap(address.status),
         ),
       ...(accounts === undefined ? {} : { accounts }),
       ...(background === undefined ? {} : { background }),

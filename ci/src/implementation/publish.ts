@@ -9,7 +9,13 @@ import {
   type Surface,
   type Unmeasured,
 } from "../contracts/release.ts";
-import { channelOf, releaseChannels, type Channel } from "../contracts/release-channels.ts";
+import {
+  channelOf,
+  isPreview,
+  previewChannels,
+  releaseChannels,
+  type Channel,
+} from "../contracts/release-channels.ts";
 import {
   channelMayMove,
   channelMove,
@@ -17,8 +23,19 @@ import {
   publishSteps,
   type PublishStep,
 } from "../contracts/release-rules.ts";
+import { hideSignIns } from "./hidden.ts";
 import { npmPublish } from "./npm-publish.ts";
 import { lostHold } from "./publication-hold.ts";
+import {
+  isLimited,
+  limitReset,
+  limitResetQuery,
+  patiently,
+  rerunFailedJobs,
+  stoppedByLimit,
+  type CommandResult,
+  type Patience,
+} from "./patient.ts";
 import { findPublishedRelease, PublishedRelease } from "./published-releases.ts";
 import {
   feedFiles,
@@ -57,18 +74,8 @@ export interface PublishRequest {
   readonly feedNotes: FeedNotes | undefined;
   readonly claim: Effect.Effect<void, PublishFailed>;
   readonly held: Effect.Effect<boolean, PublishFailed>;
+  readonly patience: Patience;
 }
-
-interface Shell {
-  readonly code: number;
-  readonly stdout: string;
-  readonly stderr: string;
-}
-
-const transientShell = (text: string) =>
-  /HTTP 5\d\d|HTTP 429|connection reset|ECONNRESET|ETIMEDOUT|timeout awaiting|TLS handshake timeout|502 Bad Gateway|503 Service|504 Gateway|i\/o timeout|unexpected EOF/iu.test(
-    text,
-  );
 
 export const publisher = (request: PublishRequest) =>
   Effect.gen(function* () {
@@ -118,11 +125,40 @@ export const publisher = (request: PublishRequest) =>
             ],
             { concurrency: "unbounded" },
           );
-          return { stdout, stderr, code: Number(code) } satisfies Shell;
+          return {
+            stdout,
+            stderr: hideSignIns(stderr),
+            code: Number(code),
+          } satisfies CommandResult;
         }),
       ).pipe(
         Effect.mapError((error) => new PublishFailed({ step: command, reason: error.message })),
       );
+
+    let claimed = false;
+    let running: PublishStep = "preflight";
+    const stillHeld = Effect.suspend(() =>
+      claimed && channel === "latest"
+        ? ensureHeld(running === "export" || running === "draft" ? "image" : running)
+        : Effect.void,
+    );
+
+    const retrying = (what: string, run: Effect.Effect<CommandResult, PublishFailed>) =>
+      patiently(hideSignIns(what), run, {
+        patience: request.patience,
+        onRetry: (line) => void retries.push(line),
+        beforeRetry: stillHeld,
+      });
+
+    const refused = (step: string, result: CommandResult, reason: string) =>
+      Effect.gen(function* () {
+        if (!isLimited(result)) return yield* new PublishFailed({ step, reason });
+        const resetsAt = yield* limitReset(shell("gh", limitResetQuery));
+        return yield* new PublishFailed({
+          step,
+          reason: `${stoppedByLimit(`the step ${step}`, request.patience, resetsAt, rerunFailedJobs)}\n${reason}`,
+        });
+      });
 
     const must = (
       step: string,
@@ -135,22 +171,31 @@ export const publisher = (request: PublishRequest) =>
       } = {},
     ) =>
       Effect.gen(function* () {
-        for (let attempt = 1; ; attempt += 1) {
-          const result = yield* shell(command, args, options);
-          if (result.code === 0) return result.stdout;
-          const text = `${result.stderr}\n${result.stdout}`;
-          if (attempt < 4 && transientShell(text)) {
-            const line = `${step}: ${command} ${args.slice(0, 3).join(" ")} failed transiently (${text.trim().split("\n").at(-1)?.slice(0, 160)}); attempt ${attempt + 1} of 4`;
-            retries.push(line);
-            yield* Console.log(`retry   ${line}`);
-            yield* Effect.sleep(Duration.seconds(2 ** attempt));
-            continue;
-          }
-          return yield* new PublishFailed({
-            step,
-            reason: `${command} ${args.join(" ").slice(0, 300)} exited ${result.code}: ${text.trim().slice(-1200)}`,
-          });
-        }
+        const result = yield* retrying(
+          `${step}: ${command} ${args.slice(0, 3).join(" ")}`,
+          shell(command, args, options),
+        );
+        if (result.code === 0) return result.stdout;
+        return yield* refused(
+          step,
+          result,
+          `${command} ${hideSignIns(args.join(" ")).slice(0, 300)} exited ${result.code}: ${hideSignIns(`${result.stderr}\n${result.stdout}`).trim().slice(-1200)}`,
+        );
+      });
+
+    const readIfThere = (step: string, args: ReadonlyArray<string>) =>
+      Effect.gen(function* () {
+        const found = yield* retrying(
+          `${step}: gh api ${args.at(-1) ?? ""}`,
+          shell("gh", ["api", ...args]),
+        );
+        if (found.code === 0) return found.stdout;
+        if (/HTTP 404|Not Found/u.test(found.stderr)) return undefined;
+        return yield* refused(
+          step,
+          found,
+          `gh api ${args.join(" ").slice(0, 300)} could not be read: ${found.stderr.trim().slice(-400)}`,
+        );
       });
 
     const api = (step: string, args: ReadonlyArray<string>) =>
@@ -169,7 +214,7 @@ export const publisher = (request: PublishRequest) =>
       fs
         .writeFileString(
           path.join(request.work, "publish-report.json"),
-          JSON.stringify({ phases, surfaces, retries, unmeasured, ...extra }, null, 2),
+          hideSignIns(JSON.stringify({ phases, surfaces, retries, unmeasured, ...extra }, null, 2)),
         )
         .pipe(Effect.ignore);
 
@@ -188,7 +233,6 @@ export const publisher = (request: PublishRequest) =>
         if (lost !== undefined) return yield* new PublishFailed({ step: name, reason: lost });
       });
 
-    let claimed = false;
     const claim = Effect.suspend(() =>
       claimed && channel === "latest" ? ensureHeld("image") : request.claim,
     ).pipe(Effect.tap(() => Effect.sync(() => (claimed = true))));
@@ -206,14 +250,18 @@ export const publisher = (request: PublishRequest) =>
         const startedAt = yield* now;
         const start = yield* Clock.currentTimeMillis;
         yield* Console.log(`publish ${name}`);
+        running = name;
         const detail = yield* ensureHeld(name).pipe(
           Effect.andThen(body),
+          Effect.mapError(
+            (error) => new PublishFailed({ step: error.step, reason: hideSignIns(error.reason) }),
+          ),
           Effect.tapError((error) => writeReport({ failedAt: name, reason: error.reason })),
         );
         if (name === "export" || name === "image") alsoNamed.push(`${name}: ${detail}`);
         const seconds = Math.round(((yield* Clock.currentTimeMillis) - start) / 100) / 10;
         phases.push({ name: `publish ${name}`, startedAt, seconds, detail });
-        yield* Console.log(`done    ${name} in ${seconds}s: ${detail}`);
+        yield* Console.log(`done    ${name} in ${seconds}s: ${hideSignIns(detail)}`);
         if (request.interruptAfter === name) {
           yield* Console.log(`interrupting the publication after ${name}, as the rehearsal asked`);
           yield* writeReport({ interruptedAfter: name });
@@ -262,20 +310,29 @@ export const publisher = (request: PublishRequest) =>
     const tapDirectory = path.join(request.work, "tap");
     const tapUrl = `https://x-access-token:${process.env.GH_TOKEN ?? ""}@github.com/${destination.tapRepository}.git`;
     const readTap = Effect.gen(function* () {
-      yield* fs.remove(tapDirectory, { recursive: true, force: true }).pipe(Effect.ignore);
-      const cloned = yield* shell("git", [
-        "clone",
-        "--quiet",
-        "--depth",
-        "1",
-        "--branch",
-        destination.tapBranch,
-        tapUrl,
-        tapDirectory,
-      ]);
+      const cloned = yield* retrying(
+        "homebrew: git clone the tap",
+        fs
+          .remove(tapDirectory, { recursive: true, force: true })
+          .pipe(
+            Effect.ignore,
+            Effect.andThen(
+              shell("git", [
+                "clone",
+                "--quiet",
+                "--depth",
+                "1",
+                "--branch",
+                destination.tapBranch,
+                tapUrl,
+                tapDirectory,
+              ]),
+            ),
+          ),
+      );
       if (cloned.code !== 0) {
         if (!/Remote branch .* not found/u.test(cloned.stderr))
-          return yield* new PublishFailed({ step: "homebrew", reason: cloned.stderr.slice(-400) });
+          return yield* refused("homebrew", cloned, cloned.stderr.slice(-400));
         yield* must("homebrew", "git", [
           "init",
           "--quiet",
@@ -295,7 +352,11 @@ export const publisher = (request: PublishRequest) =>
             return yield* unreadable("homebrew", formulaPath(version, wanted));
           return found;
         });
-      return { beta: yield* named("beta"), latest: yield* named("latest") };
+      return {
+        beta: yield* named("beta"),
+        next: yield* named("next"),
+        latest: yield* named("latest"),
+      };
     });
 
     const imageVersionOf = (reference: string) =>
@@ -331,7 +392,7 @@ export const publisher = (request: PublishRequest) =>
       destination.npmRegistry,
     ]).pipe(
       Effect.filterOrFail(
-        (tags) => channel === "beta" || tags.code === 0,
+        (tags) => isPreview(version) || tags.code === 0,
         (tags) =>
           new PublishFailed({
             step: "npm",
@@ -349,32 +410,32 @@ export const publisher = (request: PublishRequest) =>
     let moved: ReadonlyArray<Channel> = [channel];
     let stableOnNpm: string | undefined;
 
-    const moveNpmBeta = Effect.gen(function* () {
-      const beta = releaseChannels.beta.npm;
-      const current = (yield* npmTags)(beta);
-      if (current === version) return;
-      if (newer(current))
+    const moveNpmTag = (tag: string) =>
+      Effect.gen(function* () {
+        const current = (yield* npmTags)(tag);
+        if (current === version) return;
+        if (newer(current))
+          return yield* new PublishFailed({
+            step: "npm",
+            reason: `npm's ${tag} names ${current}, newer than ${version}`,
+          });
+        const added = yield* shell("npm", [
+          "dist-tag",
+          "add",
+          `executor@${version}`,
+          tag,
+          "--registry",
+          destination.npmRegistry,
+        ]);
+        for (let attempt = 0; added.code === 0 && attempt < 60; attempt += 1) {
+          if ((yield* npmTags)(tag) === version) return;
+          yield* Effect.sleep(Duration.seconds(5));
+        }
         return yield* new PublishFailed({
           step: "npm",
-          reason: `npm's ${beta} names ${current}, newer than ${version}`,
+          reason: `executor@${version} is published, but npm's ${tag} still names ${current ?? "nothing"}. Run npm dist-tag add executor@${version} ${tag}, then re-run this job: ${added.stderr.trim().slice(-300)}`,
         });
-      const added = yield* shell("npm", [
-        "dist-tag",
-        "add",
-        `executor@${version}`,
-        beta,
-        "--registry",
-        destination.npmRegistry,
-      ]);
-      for (let attempt = 0; added.code === 0 && attempt < 60; attempt += 1) {
-        if ((yield* npmTags)(beta) === version) return;
-        yield* Effect.sleep(Duration.seconds(5));
-      }
-      return yield* new PublishFailed({
-        step: "npm",
-        reason: `executor@${version} is published, but npm's ${beta} still names ${current ?? "nothing"}. Run npm dist-tag add executor@${version} ${beta}, then re-run this job: ${added.stderr.trim().slice(-300)}`,
       });
-    });
 
     yield* step(
       "preflight",
@@ -413,16 +474,23 @@ export const publisher = (request: PublishRequest) =>
               reason: `npm's ${names.npm} names ${npm}, newer than ${version}; nothing was changed`,
             });
           seen.push(`npm=${npm ?? "none"}`);
-          const betas = [
-            ...[...feedNamesOf("beta")].map((name) => feed.versions[name]),
-            formulas.beta,
-            yield* imageVersionOf(`${destination.image}:${releaseChannels.beta.image}`),
-            (yield* npmTags)(releaseChannels.beta.npm),
-          ];
-          moved = channelsMoved(version, betas);
-          seen.push(
-            `beta ${moved.includes("beta") ? "moves along" : "stays"} from ${[...new Set(betas)].map((beta) => beta ?? "none").join("/")}`,
-          );
+          const tags = yield* npmTags;
+          const namedBy = (preview: (typeof previewChannels)[number]) =>
+            Effect.map(
+              imageVersionOf(`${destination.image}:${releaseChannels[preview].image}`),
+              (imageVersion) => [
+                ...[...feedNamesOf(preview)].map((name) => feed.versions[name]),
+                formulas[preview],
+                imageVersion,
+                tags(releaseChannels[preview].npm),
+              ],
+            );
+          const previews = { beta: yield* namedBy("beta"), next: yield* namedBy("next") };
+          moved = channelsMoved(version, previews);
+          for (const preview of previewChannels)
+            seen.push(
+              `${preview} ${moved.includes(preview) ? "moves along" : "stays"} from ${[...new Set(previews[preview])].map((current) => current ?? "none").join("/")}`,
+            );
         }
         return `every channel is at or behind ${version} (${seen.join(", ")})`;
       }),
@@ -441,14 +509,13 @@ export const publisher = (request: PublishRequest) =>
       tree: Schema.Struct({ sha: Schema.String }),
     });
     const refOf = (repository: string, ref: string) =>
-      Effect.gen(function* () {
-        const found = yield* shell("gh", ["api", `repos/${repository}/git/ref/${ref}`]);
-        if (found.code !== 0) {
-          if (/HTTP 404|Not Found/u.test(found.stderr)) return undefined;
-          return yield* new PublishFailed({ step: "export", reason: found.stderr.slice(-400) });
-        }
-        return Schema.decodeUnknownSync(Schema.fromJsonString(GitObject))(found.stdout).object.sha;
-      });
+      readIfThere("export", [`repos/${repository}/git/ref/${ref}`]).pipe(
+        Effect.map((found) =>
+          found === undefined
+            ? undefined
+            : Schema.decodeUnknownSync(Schema.fromJsonString(GitObject))(found).object.sha,
+        ),
+      );
     const commitOf = (repository: string, sha: string) =>
       api("export", [`repos/${repository}/git/commits/${sha}`]).pipe(
         Effect.map((value) => Schema.decodeUnknownSync(GitCommit)(value)),
@@ -498,16 +565,12 @@ export const publisher = (request: PublishRequest) =>
             exported = tip;
             return `${destination.exportRepository}@${exportBranch} is already this export, ${tip.slice(0, 12)}`;
           }
-          const tipPackage = yield* shell("gh", [
-            "api",
+          const tipPackage = yield* readIfThere("export", [
             "-H",
             "accept: application/vnd.github.raw+json",
             `repos/${destination.exportRepository}/contents/apps/cli/package.json?ref=${tip}`,
           ]);
-          const tipVersion =
-            tipPackage.code === 0
-              ? /"version":\s*"([^"]+)"/u.exec(tipPackage.stdout)?.[1]
-              : undefined;
+          const tipVersion = /"version":\s*"([^"]+)"/u.exec(tipPackage ?? "")?.[1];
           if (newer(tipVersion))
             return yield* new PublishFailed({
               step: "export",
@@ -719,25 +782,11 @@ export const publisher = (request: PublishRequest) =>
             step: "release",
             reason: `the draft lacks ${missing.join(", ")}; it stays a draft`,
           });
-        const githubLatest = shell("gh", [
-          "api",
+        const githubLatest = readIfThere("release", [
           `repos/${destination.releaseRepository}/releases/latest`,
           "--jq",
           ".tag_name",
-        ]).pipe(
-          Effect.flatMap((found) =>
-            found.code === 0
-              ? Effect.succeed(found.stdout.trim())
-              : /HTTP 404|Not Found/u.test(found.stderr)
-                ? Effect.succeed(undefined)
-                : Effect.fail(
-                    new PublishFailed({
-                      step: "release",
-                      reason: `GitHub's Latest release could not be read: ${found.stderr.trim().slice(-300)}`,
-                    }),
-                  ),
-          ),
-        );
+        ]).pipe(Effect.map((found) => found?.trim()));
         const latestBefore = channel === "latest" ? yield* githubLatest : undefined;
         if (existing.value.draft)
           yield* api("release", [
@@ -851,11 +900,12 @@ export const publisher = (request: PublishRequest) =>
           ) {
             yield* surface("npm launcher", `${registry} executor@${names.npm} = ${version}`);
             stableOnNpm = /"latest":\s*"(2\.[^"]+)"/u.exec(tags.stdout)?.[1];
-            if (channel === "latest" && moved.includes("beta")) {
-              yield* ensureHeld("npm");
-              yield* moveNpmBeta;
-              alsoNamed.push(`npm ${releaseChannels.beta.npm}`);
-            }
+            for (const wanted of moved)
+              if (wanted !== channel) {
+                yield* ensureHeld("npm");
+                yield* moveNpmTag(releaseChannels[wanted].npm);
+                alsoNamed.push(`npm ${releaseChannels[wanted].npm}`);
+              }
             return `executor@${version} on ${registry} with integrity ${integrity.slice(0, 20)}…`;
           }
           yield* Effect.sleep(Duration.seconds(5));
@@ -1045,7 +1095,7 @@ export const publisher = (request: PublishRequest) =>
           unmeasured.push({ surface: docsSurface, why: docs.why });
           return `not measured: ${docs.why}`;
         }
-        if (channel === "beta" && stableOnNpm !== undefined) {
+        if (isPreview(version) && stableOnNpm !== undefined) {
           const why = `The docs name the stable release, ${stableOnNpm}, not a beta.`;
           unmeasured.push({ surface: docsSurface, why });
           return `not measured: ${why}`;

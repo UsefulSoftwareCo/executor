@@ -9,6 +9,7 @@ export const localSkills = (sql: SqlClient.SqlClient, executor: Executor): Execu
   return {
     bundle: linked(executor.skills.bundle),
     list: linked(executor.skills.list),
+    open: linked(executor.skills.open),
     read: linked(executor.skills.read),
   };
 };

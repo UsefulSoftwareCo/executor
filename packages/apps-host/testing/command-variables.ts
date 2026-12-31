@@ -30,6 +30,8 @@ interface Options {
   readonly parts?: Readonly<Record<string, ReadonlyArray<string>>>;
   readonly environment?: string;
   readonly variables?: ReadonlyArray<string>;
+  readonly program?: string;
+  readonly path?: () => Promise<string | undefined>;
 }
 
 const replaced = (source: string, from: string, to: string) => {
@@ -48,8 +50,8 @@ const withParts = (options: Options) => (sample: string) => {
   );
   const command = replaced(
     part,
-    '["/path/to/server.mjs"])',
-    `["/path/to/server.mjs", ...args]${options.environment ?? ""})`,
+    '"node", ["/path/to/server.mjs"])',
+    `${JSON.stringify(options.program ?? "node")}, ["/path/to/server.mjs", ...args]${options.environment ?? ""})`,
   );
   return replaced(command, "}).pipe(", `});\nexport const app = Layer.mergeAll(${parts}).pipe(`);
 };
@@ -78,6 +80,7 @@ const served = (options: Options) =>
       app,
       edit: withParts(options),
       ...(options.variables === undefined ? {} : { variables: options.variables }),
+      ...(options.path === undefined ? {} : { path: options.path }),
     });
     const plane = yield* makeControlPlane({
       host: Effect.succeed(host),

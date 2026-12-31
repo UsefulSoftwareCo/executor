@@ -29,9 +29,11 @@ import { feature as profileTokens } from "./profile/tokens.ts";
 import { feature as billingPlans } from "./billing/plans.ts";
 import { feature as appsAddFromCatalog } from "./apps/add-from-catalog.ts";
 import { feature as appsAddFromMcpServer } from "./apps/add-from-mcp-server.ts";
+import { feature as appsAddLocalCommand } from "./apps/add-local-command.ts";
 import { feature as appsAppAccess } from "./apps/app-access.ts";
 import { feature as appsAppPage } from "./apps/app-page.ts";
 import { feature as appsAppUi } from "./apps/app-ui.ts";
+import { feature as appsAutomaticUpdates } from "./apps/automatic-updates.ts";
 import { feature as appsBrowseApps } from "./apps/browse-apps.ts";
 import { feature as appsCopyApp } from "./apps/copy-app.ts";
 import { feature as appsCreateApp } from "./apps/create-app.ts";
@@ -39,6 +41,7 @@ import { feature as appsDeleteApp } from "./apps/delete-app.ts";
 import { feature as appsDeploy } from "./apps/deploy.ts";
 import { feature as appsRenameApp } from "./apps/rename-app.ts";
 import { feature as appsSource } from "./apps/source.ts";
+import { feature as appsLargeFiles } from "./apps/large-files.ts";
 import { feature as publishingAppDirectory } from "./publishing/app-directory.ts";
 import { feature as publishingInstallPublished } from "./publishing/install-published.ts";
 import { feature as publishingPublish } from "./publishing/publish.ts";
@@ -49,6 +52,7 @@ import { feature as accountsConnectAccount } from "./accounts/connect-account.ts
 import { feature as accountsConnectFromLink } from "./accounts/connect-from-link.ts";
 import { feature as accountsConnectOauth } from "./accounts/connect-oauth.ts";
 import { feature as accountsManageAccount } from "./accounts/manage-account.ts";
+import { feature as accountsOnePassword } from "./accounts/one-password.ts";
 import { feature as accountsOauthClients } from "./accounts/oauth-clients.ts";
 import { feature as toolsBrowseTools } from "./tools/browse-tools.ts";
 import { feature as toolsExecute } from "./tools/execute.ts";
@@ -111,9 +115,11 @@ export const featureMap: FeatureMap = {
   apps: [
     appsAddFromCatalog,
     appsAddFromMcpServer,
+    appsAddLocalCommand,
     appsAppAccess,
     appsAppPage,
     appsAppUi,
+    appsAutomaticUpdates,
     appsBrowseApps,
     appsCopyApp,
     appsCreateApp,
@@ -121,6 +127,7 @@ export const featureMap: FeatureMap = {
     appsDeploy,
     appsRenameApp,
     appsSource,
+    appsLargeFiles,
   ],
   publishing: [
     publishingAppDirectory,
@@ -135,6 +142,7 @@ export const featureMap: FeatureMap = {
     accountsConnectFromLink,
     accountsConnectOauth,
     accountsManageAccount,
+    accountsOnePassword,
     accountsOauthClients,
   ],
   tools: [toolsBrowseTools, toolsExecute, toolsExecutorApp, toolsFindAndCall, toolsRunTool],

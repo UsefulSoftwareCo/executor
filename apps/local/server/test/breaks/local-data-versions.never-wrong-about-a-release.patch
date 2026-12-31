@@ -1,0 +1,13 @@
+diff --git a/apps/local/server/src/implementation/data-versions.ts b/apps/local/server/src/implementation/data-versions.ts
+index cb550acdad..8c60d8fea4 100644
+--- a/apps/local/server/src/implementation/data-versions.ts
++++ b/apps/local/server/src/implementation/data-versions.ts
+@@ -100,7 +100,7 @@ export const releaseOpens = (
+   const releases = known(recorded);
+   const opens = releases.some(
+     ([release, reads]) =>
+-      compareReleaseVersions(release, target) <= 0 && atLeast(reads, data.storage),
++      compareReleaseVersions(release, target) >= 0 && atLeast(reads, data.storage),
+   );
+   if (opens) return { answer: "yes" };
+   const tooOld =

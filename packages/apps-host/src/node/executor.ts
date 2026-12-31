@@ -34,6 +34,7 @@ import {
   VersionId,
   VersionNotFound,
   sourceFiles,
+  admitSourceFiles,
   DescribedAppList,
   AppHostUnavailable,
   setupHelp,
@@ -54,7 +55,7 @@ import {
   type ControlPlane,
 } from "./control-plane.ts";
 import type { AppsHost, HostStart } from "./host-client.ts";
-import { runningKept, withKeptSource } from "./kept-source.ts";
+import { admitKeptVersion, runningKept, withKeptSource } from "./kept-source.ts";
 import { AppsHostUnavailable } from "../contracts/errors.ts";
 import {
   defaultDeployLimits,
@@ -806,6 +807,7 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
         if (deployed?.found !== true)
           return yield* new VersionNotFound({ app: input.app, version: input.version });
         const kept = options.pages?.versions;
+        if (kept !== undefined) yield* admitKeptVersion(kept, input.app, input.version);
         const version =
           kept === undefined
             ? undefined
@@ -860,6 +862,7 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
           yield* claim(target, "today");
           return yield* executor.apps.deploy(input).pipe(Effect.tapError(() => release(target)));
         }
+        yield* admitSourceFiles(files);
         yield* sourceFiles(files);
         yield* admitDeploy(input.owner);
         if (target !== undefined) {

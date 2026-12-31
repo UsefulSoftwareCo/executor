@@ -30,10 +30,23 @@ import {
 export const SkillApp = Schema.Struct({ id: AppId, name: Schema.String, slug: AppSlug });
 /** A content digest identifies the complete evaluated catalog, independently of its version. */
 export const SkillRevision = Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/u));
+/**
+ * Agents copy a revision by hand, and lose digits of the whole one. These 48 bits stay apart for
+ * the revisions of one app: with 10,000 of them, any two share a short one once in 5 million apps.
+ */
+export const shortSkillRevisionLength = 12;
+export const ShortSkillRevision = Schema.String.check(Schema.isPattern(/^[a-f0-9]{12}$/u));
+/** A revision a caller asks for: the short one or the whole one, and nothing between. */
+export const RequestedSkillRevision = Schema.String.check(
+  Schema.isPattern(/^(?:[a-f0-9]{12}|[a-f0-9]{64})$/u),
+);
+export const shortSkillRevision = (revision: string) => revision.slice(0, shortSkillRevisionLength);
+export const isSkillRevision = (requested: string, current: string) =>
+  requested === current || requested === shortSkillRevision(current);
 export const SkillRevisionChanged = ApiError.define({
   tag: "SkillRevisionChanged",
   status: 409,
-  fields: { app: AppId, expected: SkillRevision, current: SkillRevision },
+  fields: { app: AppId, expected: RequestedSkillRevision, current: SkillRevision },
   message:
     "The app's skills changed since the requested revision. List the skills again and read the current revision.",
 });
@@ -72,6 +85,23 @@ export const AppSkillDocument = AppSkillDocumentFields.pipe(
   withLegacyKeys({ version: "deployment" }),
 );
 export type AppSkillDocument = typeof AppSkillDocument.Type;
+/** What a read lists before it opens a page of it. Not an HTTP input. */
+export interface SkillListing {
+  readonly version: VersionId;
+  readonly revision: string;
+  readonly skills: ReadonlyArray<{
+    readonly name: string;
+    readonly paths: ReadonlyArray<string>;
+  }>;
+  /** Why the app may have skills that are not listed, and whether listing again may show them. */
+  readonly incomplete?: { readonly reason: string; readonly retryable: boolean } | undefined;
+}
+export interface SkillPage {
+  readonly name: string;
+  readonly file: string;
+}
+/** Picks a listed page, or none. A read that starts over on a newer version asks again. */
+export type ChooseSkillPage = (listing: SkillListing) => SkillPage | undefined;
 /** Missing skills and files share one failure without exposing other source paths. */
 export const AppSkillNotFound = ApiError.define({
   tag: "AppSkillNotFound",
@@ -85,7 +115,7 @@ export type AppSkillNotFound = typeof AppSkillNotFound.Type;
 export const SkillSelection = {
   version: Schema.optional(VersionId),
   accounts: Schema.optional(AppAccounts),
-  revision: Schema.optional(SkillRevision),
+  revision: Schema.optional(RequestedSkillRevision),
 };
 const selection = { owner: Schema.optional(OwnerId), ...SkillSelection };
 /** The same selection in a GET query. */

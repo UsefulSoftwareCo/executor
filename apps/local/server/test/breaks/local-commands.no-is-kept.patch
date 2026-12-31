@@ -1,0 +1,13 @@
+diff --git a/apps/local/server/src/implementation/command-approvals.ts b/apps/local/server/src/implementation/command-approvals.ts
+index 704fddbe8e..712975008e 100644
+--- a/apps/local/server/src/implementation/command-approvals.ts
++++ b/apps/local/server/src/implementation/command-approvals.ts
+@@ -212,7 +212,7 @@ export const commandApprovals = (options: {
+       Effect.gen(function* () {
+         const asked = (yield* open).find((question) => question.id === id);
+         if (asked === undefined) return yield* new CommandQuestionGone();
+-        yield* save(
++        if (allow) yield* save(
+           asked.app,
+           asked.command,
+           asked.secrets,

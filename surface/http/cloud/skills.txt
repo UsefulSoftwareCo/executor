@@ -39,7 +39,7 @@ GET /api/organizations/:organization/apps/:app/skill-bundle  path app descriptio
 GET /api/organizations/:organization/apps/:app/skill-bundle  path app: string (pattern "^app_[\\s\\S]+$")
 GET /api/organizations/:organization/apps/:app/skill-bundle  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
 GET /api/organizations/:organization/apps/:app/skill-bundle  query deployment?: string (pattern "^dpl_[\\s\\S]+$")
-GET /api/organizations/:organization/apps/:app/skill-bundle  query revision?: string (pattern "^[a-f0-9]{64}$")
+GET /api/organizations/:organization/apps/:app/skill-bundle  query revision?: string (pattern "^(?:[a-f0-9]{12}|[a-f0-9]{64})$")
 GET /api/organizations/:organization/apps/:app/skill-bundle  query version?: string (pattern "^dpl_[\\s\\S]+$")
 GET /api/organizations/:organization/apps/:app/skills  200 Success
 GET /api/organizations/:organization/apps/:app/skills  200 application/json.app.id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
@@ -75,7 +75,7 @@ GET /api/organizations/:organization/apps/:app/skills  path app description: App
 GET /api/organizations/:organization/apps/:app/skills  path app: string (pattern "^app_[\\s\\S]+$")
 GET /api/organizations/:organization/apps/:app/skills  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
 GET /api/organizations/:organization/apps/:app/skills  query deployment?: string (pattern "^dpl_[\\s\\S]+$")
-GET /api/organizations/:organization/apps/:app/skills  query revision?: string (pattern "^[a-f0-9]{64}$")
+GET /api/organizations/:organization/apps/:app/skills  query revision?: string (pattern "^(?:[a-f0-9]{12}|[a-f0-9]{64})$")
 GET /api/organizations/:organization/apps/:app/skills  query version?: string (pattern "^dpl_[\\s\\S]+$")
 GET /api/organizations/:organization/apps/:app/skills/:name  200 Success
 GET /api/organizations/:organization/apps/:app/skills/:name  200 application/json.allowed-tools?: string
@@ -114,5 +114,5 @@ GET /api/organizations/:organization/apps/:app/skills/:name  path name: string (
 GET /api/organizations/:organization/apps/:app/skills/:name  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
 GET /api/organizations/:organization/apps/:app/skills/:name  query deployment?: string (pattern "^dpl_[\\s\\S]+$")
 GET /api/organizations/:organization/apps/:app/skills/:name  query file?: string
-GET /api/organizations/:organization/apps/:app/skills/:name  query revision?: string (pattern "^[a-f0-9]{64}$")
+GET /api/organizations/:organization/apps/:app/skills/:name  query revision?: string (pattern "^(?:[a-f0-9]{12}|[a-f0-9]{64})$")
 GET /api/organizations/:organization/apps/:app/skills/:name  query version?: string (pattern "^dpl_[\\s\\S]+$")

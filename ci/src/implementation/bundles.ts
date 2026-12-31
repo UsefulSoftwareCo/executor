@@ -225,8 +225,8 @@ export const buildBundles = (
     const [, frameworkSeconds] = yield* timedSeconds(
       Effect.all(
         [
-          run("bundles", "bun", ["run", "framework:build"], { cwd: cloud }),
-          run("bundles", "bun", ["run", "apps:build"], { cwd: root }),
+          run("bundles", "bun", ["run", "framework:build", "--fresh"], { cwd: cloud }),
+          run("bundles", "bun", ["run", "apps:build", "--fresh"], { cwd: root }),
         ],
         { concurrency: "unbounded" },
       ),

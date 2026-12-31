@@ -1,3 +1,4 @@
+import type { AppSkillDocument, ChooseSkillPage } from "./skills.ts";
 import { WorkflowHost, type WorkflowRuntime } from "./workflow-runtime.ts";
 import type { PinnedWorkflowRun, WorkflowRunId } from "./workflows.ts";
 import { WebhookSourceHost, type WebhookSourceDispatcher } from "./webhooks.ts";
@@ -17,6 +18,7 @@ import type { ExecutorApi } from "./http.ts";
 import type { LegacyVersionEndpoints } from "./apps.ts";
 import { StorageHost, type Credentials } from "./storage.ts";
 import { PrefetchHost } from "./tools.ts";
+import { CredentialReferenceHost } from "./credential-references.ts";
 import { AppListHost } from "./apps.ts";
 import type { ExecutorDatabase } from "../implementation/storage.ts";
 import type { AppRuntime } from "../implementation/runtime.ts";
@@ -350,6 +352,11 @@ export interface ExecutorInputs {
   readonly blobs: BlobStorage;
   readonly runtime: AppRuntime;
   readonly oauth?: OAuthOptions;
+  /**
+   * Stores outside Executor that account fields may point to, by name. Without one, an account
+   * with a pointer to it fails with `CredentialsError`; its pointer is never used as a value.
+   */
+  readonly credentialSources?: import("./credential-references.ts").CredentialSources;
   /** Defaults to reading the hosted Executor registry. */
   readonly registry?: RegistryOptions;
   /** Optional product-owned metadata lifecycle. Failures roll back the resource write. */
@@ -496,8 +503,21 @@ type FlatExecutor = {
 /** App-related namespaces remain beneath apps, including workflow execution management. */
 export type Executor = Omit<
   FlatExecutor,
-  "apps" | "appWorkflows" | "appWorkflowRuns" | "tools" | "publications"
+  "apps" | "appWorkflows" | "appWorkflowRuns" | "tools" | "publications" | "skills"
 > & {
+  readonly skills: FlatExecutor["skills"] & {
+    /**
+     * Host-only: lists the skills once, lets `choose` pick a page from that list and reads the page
+     * from the same evaluation. Answers undefined when it picks none.
+     */
+    readonly open: (
+      input: Parameters<FlatExecutor["skills"]["list"]>[0],
+      choose: ChooseSkillPage,
+    ) => Effect.Effect<
+      AppSkillDocument | undefined,
+      Effect.Error<ReturnType<FlatExecutor["skills"]["list"]>>
+    >;
+  };
   readonly publications: FlatExecutor["publications"] & {
     /**
      * Host-only: `publish`, calling `beforeWrite` with the app it read before it reads or retains
@@ -604,6 +624,15 @@ export type Executor = Omit<
       | E
     >;
     /**
+     * Host-only: record whether a copy may get updates from where it came from. An app that is no
+     * copy is returned as it is.
+     */
+    readonly allowUpdates: (input: {
+      readonly owner: OwnerId;
+      readonly app: AppId;
+      readonly allowed: boolean;
+    }) => ReturnType<FlatExecutor["apps"]["get"]>;
+    /**
      * Host-only: `deploy` to an existing app, calling `beforeWrite` with the app the deploy read
      * under its lock and the files it is about to build, before it reserves its order, builds or
      * writes anything. A failure of `beforeWrite` fails the deploy with that error and changes
@@ -679,6 +708,7 @@ export type Executor = Omit<
   readonly [RepositoryHost]: RepositoryHost;
   readonly [StorageHost]: StorageHost;
   readonly [PrefetchHost]: PrefetchHost;
+  readonly [CredentialReferenceHost]: CredentialReferenceHost;
   readonly [AppListHost]: AppListHost;
   /** Host-only: data step 14's backfill of listings published without their app's icon. */
   readonly [PublicListingIconsHost]: import("./registry.ts").PublicListingIcons;
@@ -707,6 +737,7 @@ export type PromiseExecutor = Promisify<
     | typeof RepositoryHost
     | typeof StorageHost
     | typeof PrefetchHost
+    | typeof CredentialReferenceHost
     | typeof AppListHost
     | typeof PublicListingIconsHost
     | "scheduler"
@@ -716,7 +747,9 @@ export type PromiseExecutor = Promisify<
     | "tools"
     | "apps"
     | "publications"
+    | "skills"
   > & {
+    readonly skills: Omit<Executor["skills"], "open">;
     readonly tools: Omit<Executor["tools"], "approval" | "searchable" | "search">;
     readonly publications: Omit<Executor["publications"], "publishChecked">;
     readonly apps: Omit<
@@ -724,6 +757,7 @@ export type PromiseExecutor = Promisify<
       | "copyAs"
       | "build"
       | "deployReplacing"
+      | "allowUpdates"
       | "deployChecked"
       | "compareSources"
       | "removeChecked"

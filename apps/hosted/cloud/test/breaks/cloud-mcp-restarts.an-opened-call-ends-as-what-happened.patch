@@ -1,0 +1,12 @@
+diff --git a/packages/mcp/src/implementation/keep-alive.ts b/packages/mcp/src/implementation/keep-alive.ts
+--- a/packages/mcp/src/implementation/keep-alive.ts
++++ b/packages/mcp/src/implementation/keep-alive.ts
+@@ -97,7 +97,7 @@
+             : ErrorReporter.report(cause).pipe(
+                 Effect.andThen(explain(cause)),
+                 Effect.provideContext(context),
+-                Effect.map((message) => errorEvents(ids, message)),
++                Effect.as(errorEvents(ids)),
+               ),
+         ),
+       ),

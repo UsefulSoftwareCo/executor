@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "npm installs the new version although its program could not be downloaded."
+}

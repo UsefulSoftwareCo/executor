@@ -58,6 +58,7 @@ import type { Registry } from "../contracts/registry.ts";
 import { resolvePublication } from "./registry.ts";
 
 import { BlobStoreError, type BlobStorage } from "../contracts/blobs.ts";
+import { admitSourceFiles } from "./source-room.ts";
 import { readVersionSource, writeVersionSource } from "./version-source.ts";
 import { readInitialSource, writeInitialSource } from "./initial-source.ts";
 import {
@@ -72,15 +73,13 @@ import {
 type DeployInput = NonNullable<Parameters<Executor["apps"]["deploy"]>[0]>;
 
 export const versionBuildFailed = (owner: OwnerId, name: string, error: RuntimeBuildFailed) => {
-  const { stage, dependency, location } = error;
-  const hint =
-    dependency === undefined ? undefined : `Add ${dependency} to package.json dependencies.`;
+  const { stage, location } = error;
   const detail =
     error.declaration !== undefined
       ? error.declaration.message
       : error.message.length > 0
         ? error.message
-        : hint;
+        : undefined;
   const where =
     location === undefined || detail?.includes(location.file) === true
       ? ""
@@ -88,7 +87,7 @@ export const versionBuildFailed = (owner: OwnerId, name: string, error: RuntimeB
   return new VersionBuildFailed({
     owner,
     name,
-    reason: hint ?? error.declaration?.message ?? "App build failed",
+    reason: (stage === "dependencies" ? detail : error.declaration?.message) ?? "App build failed",
     stage,
     ...(location === undefined ? {} : { location }),
     message: `App build failed at the ${stage} stage${where}${detail === undefined ? "." : `: ${detail}`}`,
@@ -238,6 +237,9 @@ export const makeApps = (
           stage: "source",
           message: `App build failed: ${message}`,
         });
+      yield* admitSourceFiles(files).pipe(
+        Effect.mapError(() => new StorageError({ sourceBusy: true })),
+      );
       const split = splitSource(files);
       const codeFiles = yield* Schema.decodeUnknownEffect(CodeFiles)(split.code).pipe(
         Effect.mapError(() => invalidSource("the source files are invalid.")),
@@ -855,6 +857,19 @@ export const makeApps = (
           return yield* project(tx, renamed);
         }),
       ).pipe(Effect.withSpan("sdk.apps.rename")),
+    allowUpdates: (input: Parameters<Executor["apps"]["allowUpdates"]>[0]) =>
+      transaction(db, (tx) =>
+        Effect.gen(function* () {
+          const app = yield* lockApp(tx, input);
+          if (app.copiedFrom === null) return yield* project(tx, app);
+          const { updates: _updates, ...origin } = app.copiedFrom;
+          const copiedFrom = input.allowed ? origin : { ...origin, updates: false as const };
+          yield* query(() =>
+            tx.updateMany("apps", { where: (b) => b("id", "=", app.id), set: { copiedFrom } }),
+          );
+          return yield* project(tx, { ...app, copiedFrom });
+        }),
+      ).pipe(Effect.withSpan("sdk.apps.allow_updates")),
     remove: (input: Parameters<Executor["apps"]["remove"]>[0]) => remove(input),
     removeChecked: <E>(
       input: Parameters<Executor["apps"]["remove"]>[0],
@@ -955,7 +970,6 @@ export const makeApps = (
         Effect.flatMap((version) =>
           readVersionSource(blobs, version.id).pipe(
             Effect.map((files) => Version.make({ ...version, files })),
-            Effect.mapError(() => new StorageError()),
           ),
         ),
         Effect.withSpan("sdk.apps.source"),

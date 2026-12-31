@@ -414,6 +414,10 @@ export const restrictMcpBackend = <E extends Error, G extends Error>(
       ),
     readSkill: (input) =>
       checkApp(input.app, input.accounts).pipe(Effect.andThen(() => backend.readSkill(input))),
+    openSkill: (input, choose) =>
+      checkApp(input.app, input.accounts).pipe(
+        Effect.andThen(() => backend.openSkill(input, choose)),
+      ),
     listApps: (input) =>
       Effect.gen(function* () {
         const grant = yield* authority;

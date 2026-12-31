@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/app-ui.ts b/apps/hosted/server/src/implementation/app-ui.ts
+index 0943a9ea65..0cdc7e97e0 100644
+--- a/apps/hosted/server/src/implementation/app-ui.ts
++++ b/apps/hosted/server/src/implementation/app-ui.ts
+@@ -123,7 +123,7 @@ const AppOrganizations = Schema.Array(
+ );
+ 
+ const streamLifeEnds = Random.nextIntBetween(
+-  Duration.toMillis(appPageStreamLife.shortest),
++  Duration.toMillis(appPageStreamLife.longest),
+   Duration.toMillis(appPageStreamLife.longest),
+ ).pipe(Effect.flatMap(Effect.sleep));
+ const unavailable = () => new UiFailed({ reason: "unavailable" });

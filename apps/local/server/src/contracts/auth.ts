@@ -1,7 +1,7 @@
 import { UserFacingError } from "@executor-js/utils/user-facing-error";
 import { ApiError } from "@executor-js/utils/api-error";
 import { Config, Schema, type Effect } from "effect";
-import { AppId } from "@executor-js/sdk";
+import { AppId } from "@executor-js/sdk/contracts";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 
 export const BootstrapToken = Schema.RedactedFromValue(
@@ -82,6 +82,8 @@ export const LocalInstallation = Schema.Struct({
   id: Schema.String.check(Schema.isUUID()),
   state: Schema.Literals(["pending", "ready", "external", "file"]),
 });
+export const windowsRuntimePage =
+  "https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist";
 export const LocalConfigurationReason = Schema.Literals([
   "credential-unavailable",
   "credential-denied",
@@ -90,7 +92,9 @@ export const LocalConfigurationReason = Schema.Literals([
   "misconfigured",
   "locked",
   "older-data",
+  "newer-data",
   "io",
+  "windows-runtime-missing",
 ]);
 export type LocalConfigurationReason = typeof LocalConfigurationReason.Type;
 

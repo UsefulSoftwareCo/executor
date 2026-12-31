@@ -9,7 +9,12 @@ tests(declarations, {
     Effect.gen(function* () {
       const broken = 'export const count: number = "three";\n';
       const run = yield* runCheck("typecheck", {
-        links: ["node_modules", "scripts/typecheck.ts"],
+        links: [
+          "node_modules",
+          "ci/src/implementation/reuse",
+          "scripts/reuse.ts",
+          "scripts/typecheck.ts",
+        ],
         copies: ["tsconfig.json", "scripts/releases/tsconfig.json"],
         files: {
           "apps/hosted/cloud/scripts/build-framework.ts": "export {};\n",

@@ -1,11 +1,18 @@
 import { prepareAppSkills } from "@executor-js/sdk/skill-source";
 import { SourceFiles, type SourceTextFile as SourceFile } from "@executor-js/sdk/core";
-import { Effect, Layer } from "effect";
+import { Clock, Duration, Effect, Layer } from "effect";
 import { Digest } from "effect/crypto";
 import { Hex } from "effect/encoding";
 import { HttpRouter, HttpServerError, HttpServerRequest, HttpServerResponse } from "effect/http";
 
-export const publishedSkillRoutes = (files: Effect.Effect<readonly SourceFile[]>) =>
+export type SkillPublishing = {
+  readonly renewCopiesEvery?: Duration.Input;
+};
+
+export const publishedSkillRoutes = (
+  files: Effect.Effect<readonly SourceFile[]>,
+  { renewCopiesEvery }: SkillPublishing = {},
+) =>
   Layer.unwrap(
     Effect.gen(function* () {
       const digest = yield* Digest.Digest;
@@ -30,9 +37,20 @@ export const publishedSkillRoutes = (files: Effect.Effect<readonly SourceFile[]>
             };
           }),
         );
-        return new Map<string, HttpServerResponse.HttpServerResponse>([
-          ["index.json", HttpServerResponse.jsonUnsafe({ skills: entries }, { headers })],
-          ...skills.flatMap((skill) =>
+        const index = Effect.map(Clock.currentTimeMillis, (now) => {
+          const period =
+            renewCopiesEvery === undefined
+              ? ""
+              : `-${Math.floor(now / Duration.toMillis(renewCopiesEvery))}`;
+          return HttpServerResponse.jsonUnsafe(
+            {
+              skills: entries.map((entry) => ({ ...entry, version: `${entry.version}${period}` })),
+            },
+            { headers },
+          );
+        });
+        const responses = new Map<string, HttpServerResponse.HttpServerResponse>(
+          skills.flatMap((skill) =>
             skill.files.map(
               (file) =>
                 [
@@ -44,15 +62,18 @@ export const publishedSkillRoutes = (files: Effect.Effect<readonly SourceFile[]>
                 ] as const,
             ),
           ),
-        ]);
+        );
+        return { index, responses };
       });
-      let published: ReadonlyMap<string, HttpServerResponse.HttpServerResponse> | undefined;
+      let published: Effect.Success<typeof publish> | undefined;
       return HttpRouter.add(
         "GET",
         "/.well-known/agent-skills/*",
         Effect.gen(function* () {
           if (published === undefined) published = yield* publish;
-          const response = published.get((yield* HttpRouter.params)["*"] ?? "");
+          const path = (yield* HttpRouter.params)["*"] ?? "";
+          if (path === "index.json") return yield* published.index;
+          const response = published.responses.get(path);
           if (response !== undefined) return response;
           return yield* new HttpServerError.HttpServerError({
             reason: new HttpServerError.RouteNotFound({

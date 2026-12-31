@@ -97,6 +97,22 @@ export const approval = onBoth({
   ],
 });
 
+export const fails = onBoth({
+  prefix,
+  name: "fails",
+  selfHostBuildsApps: true,
+  feature: "tools.run-tool",
+  title: (product) => `A tool that fails on ${product} shows its error instead of a result`,
+  proves: ["tools.run-tool/tool-fails"],
+  checkpoints: [
+    {
+      id: "failed",
+      behavior: "tools.run-tool/tool-fails",
+      caption: "The tool's error is shown instead of a result",
+    },
+  ],
+});
+
 export const perAccount = onBoth({
   prefix,
   name: "per-account",

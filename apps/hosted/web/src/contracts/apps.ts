@@ -124,6 +124,11 @@ const connectionQuery = Atom.family((key: ConnectionKey) =>
 );
 const reloadConnection = (get: Atom.FnContext, key: ConnectionKey) =>
   Effect.sync(() => get.refresh(connectionQuery(key)));
+const automaticUpdates = Atom.family((key: AppKey) =>
+  acknowledgedQuery(
+    settles(HostedClient.query("apps", "automaticUpdates", hydrated({ params: key }))),
+  ),
+);
 const activateApp = Atom.family((key: AppKey) =>
   HostedClient.runtime.fn(
     (payload: { version: VersionId; expectedVersion: VersionId | null }, get) =>
@@ -133,6 +138,7 @@ const activateApp = Atom.family((key: AppKey) =>
             acknowledgeApp(get, key.organization, saved);
             get.refresh(toolsAtom(key));
             get.refresh(versionsAtom(key));
+            get.refresh(automaticUpdates(key));
           }),
         ),
       ),
@@ -178,6 +184,26 @@ const removeApp = Atom.family((key: AppKey) =>
     ),
   ),
 );
+const setAutomaticUpdates = Atom.family((key: AppKey) =>
+  HostedClient.runtime.fn((enabled: boolean, get) =>
+    Effect.flatMap(HostedClient, (client) =>
+      client.apps.setAutomaticUpdates({ params: key, payload: { enabled } }),
+    ).pipe(
+      Effect.tap((saved) =>
+        Effect.sync(() => {
+          acknowledgeApp(get, key.organization, saved);
+          acknowledge(get, automaticUpdates(key), () => ({
+            state: enabled ? ("on" as const) : ("off" as const),
+          }));
+        }),
+      ),
+    ),
+  ),
+);
+export const automaticUpdatesAtom = (key: { organization: OrganizationReference; app: AppId }) =>
+  automaticUpdates(new AppKey(key));
+export const setAutomaticUpdatesAtom = (key: { organization: OrganizationReference; app: AppId }) =>
+  setAutomaticUpdates(new AppKey(key));
 export const activateAppAtom = (key: { organization: OrganizationReference; app: AppId }) =>
   activateApp(new AppKey(key));
 export const renameAppAtom = (key: { organization: OrganizationReference; app: AppId }) =>

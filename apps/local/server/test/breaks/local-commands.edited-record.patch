@@ -1,0 +1,13 @@
+diff --git a/apps/local/server/src/implementation/command-approvals.ts b/apps/local/server/src/implementation/command-approvals.ts
+index 704fddbe8e..a98e93b862 100644
+--- a/apps/local/server/src/implementation/command-approvals.ts
++++ b/apps/local/server/src/implementation/command-approvals.ts
+@@ -80,7 +80,7 @@ export const commandApprovals = (options: {
+     const records = new Map<string, Entry>();
+     for (const [app, value] of Object.entries(stored)) {
+       const entry = Option.getOrUndefined(decodeEntry(value));
+-      if (entry !== undefined && genuine(app, entry)) records.set(app, entry);
++      if (entry !== undefined) records.set(app, entry);
+     }
+     const waiting = new Map<string, Asked>();
+     const lock = yield* Semaphore.make(1);

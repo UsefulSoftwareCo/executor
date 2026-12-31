@@ -1,0 +1,12 @@
+diff --git a/ci/src/implementation/deploy.ts b/ci/src/implementation/deploy.ts
+--- a/ci/src/implementation/deploy.ts
++++ b/ci/src/implementation/deploy.ts
+@@ -100,7 +100,7 @@ const deployOnce = (request: DeployRequest) =>
+       Option.isSome(previous) &&
+       previous.value.commit === commit &&
+       sameWorkerBundleSettings(previous.value.settings ?? {}, deploying) &&
+-      start === null
++      (start === null || start !== null)
+     ) {
+       yield* Console.log(
+         `${request.stage} already serves ${commit} (${describeSettings(deploying)}); nothing to deploy. To deploy it again, for example after a setting changed, start the workflow by hand.`,

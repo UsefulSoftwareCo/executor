@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the typed answer were ignored, the person could never allow a command."
+}

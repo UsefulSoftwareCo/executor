@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A rollback is meant to go backwards; holding it to the deploy's rule leaves a bad version live."
+}

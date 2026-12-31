@@ -1,0 +1,13 @@
+diff --git a/ci/src/implementation/cli-chunks.ts b/ci/src/implementation/cli-chunks.ts
+index fc815110fe..503d395b53 100644
+--- a/ci/src/implementation/cli-chunks.ts
++++ b/ci/src/implementation/cli-chunks.ts
+@@ -100,7 +100,7 @@ export const onDemandChunks = ({ entry, directory, chunks }: EmbeddedChunks) =>
+   const unread = [...chunks.keys()].filter(
+     (name) => name !== entry && !onDemand.has(name) && !withImporter.has(name),
+   );
+-  if (unread.length > 0)
++  if (unread.length > chunks.size)
+     throw new Error(
+       `Nothing in the executable is seen to load ${unread.slice(0, 5).join(", ")}${unread.length > 5 ? ` and ${unread.length - 5} more` : ""}, so no check would cover it. Teach onDemandChunks how it is loaded.`,
+     );

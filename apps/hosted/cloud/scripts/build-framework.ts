@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
-import { generateFrameworkReference } from "../../../../packages/apps/scripts/reference.ts";
+import { recorder } from "../../../../ci/src/implementation/reuse/recording.ts";
+import { frameworkReference } from "../../../../ci/src/implementation/reuse/reference.ts";
 import {
   readExecutorSkillDocuments,
   readNewFormatReference,
@@ -24,6 +25,7 @@ NodeRuntime.runMain(
     const replace = (name: string, content: string) =>
       Effect.gen(function* () {
         const target = path.join(generated, name);
+        recorder()?.made(`apps/hosted/cloud/.generated/${name}`, content);
         const existing = yield* fs.readFileString(target).pipe(Effect.option);
         if (Option.isSome(existing) && existing.value === content) return;
         const staged = path.join(generated, `${name}.${process.pid}.staged`);
@@ -38,7 +40,7 @@ NodeRuntime.runMain(
         return JSON.stringify(content);
       });
     const documents = yield* readExecutorSkillDocuments;
-    const reference = yield* Effect.promise(() => generateFrameworkReference());
+    const reference = yield* Effect.promise(() => frameworkReference(path.resolve(root)));
     const authoring = {
       ...Object.fromEntries(documents),
       "framework-reference.json": JSON.stringify(reference),

@@ -161,6 +161,7 @@ export interface CliRunOptions {
   readonly unsettled?: string;
   readonly port?: "any" | "setting";
   readonly environment?: Readonly<Record<string, string>>;
+  readonly executable?: string;
   readonly masked?: ReadonlyArray<{
     readonly text: string;
     readonly as: string;
@@ -194,6 +195,7 @@ export interface StdioAgentResult {
 
 export interface StdioAgent {
   readonly connected: boolean;
+  readonly instructions: string | undefined;
   readonly tools: Effect.Effect<ReadonlyArray<string>, JourneyStepFailed>;
   readonly call: (
     tool: string,

@@ -46,7 +46,7 @@ export function AddAppMenu<E>({
   return (
     <>
       <DropdownMenu>
-        <DropdownMenuTrigger asChild>
+        <DropdownMenuTrigger asChild pressIdentity="add-app">
           <Button>
             Add app
             <HugeiconsIcon icon={ArrowDown01Icon} size={14} aria-hidden />
@@ -75,14 +75,17 @@ export function MakeYourOwn<E>({
     <>
       <DropdownMenu>
         {appearance === "button" ? (
-          <DropdownMenuTrigger asChild>
+          <DropdownMenuTrigger asChild pressIdentity="make-app">
             <Button>
               Make your own
               <HugeiconsIcon icon={ArrowDown01Icon} size={14} aria-hidden />
             </Button>
           </DropdownMenuTrigger>
         ) : (
-          <DropdownMenuTrigger className="font-medium text-foreground underline underline-offset-4 outline-none hover:text-foreground/80 focus-visible:ring-[3px] focus-visible:ring-ring/50 rounded-sm">
+          <DropdownMenuTrigger
+            pressIdentity="make-app"
+            className="font-medium text-foreground underline underline-offset-4 outline-none hover:text-foreground/80 focus-visible:ring-[3px] focus-visible:ring-ring/50 rounded-sm"
+          >
             Make your own
           </DropdownMenuTrigger>
         )}

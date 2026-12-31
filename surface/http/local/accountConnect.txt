@@ -767,6 +767,12 @@ POST /account-connect/api/submit  body application/json.connection: string (patt
 POST /account-connect/api/submit  body application/json.fields: object
 POST /account-connect/api/submit  body application/json.label?: string (minLength 1) | null
 POST /account-connect/api/submit  body application/json.method: string (minLength 1)
+POST /account-connect/api/submit  body application/json.references?: Record<string, closed object> | null
+POST /account-connect/api/submit  body application/json.references?|1.*.connection: string (minLength 1, maxLength 512)
+POST /account-connect/api/submit  body application/json.references?|1.*.reference: string (minLength 1, maxLength 2048)
+POST /account-connect/api/submit  body application/json.references?|1.*.source: string (minLength 1, maxLength 64)
+POST /account-connect/api/submit  body application/json.references?|1.*: closed object
+POST /account-connect/api/submit  body application/json.references?|1: Record<string, closed object>
 POST /account-connect/api/submit  body application/json.token: string (minLength 1)
 POST /account-connect/api/submit  body application/json: closed object
 POST /account-connect/api/submit  endpoint accountConnect.submit
@@ -777,3 +783,4 @@ POST /account-connect/api/submit  error 404: AccountConnectionNotFound | Account
 POST /account-connect/api/submit  error 409: AccountConnectionClosed | AccountConnectionTargetChanged
 POST /account-connect/api/submit  error 422: AccountCheckRefused | AccountFieldsInvalid | AuthMethodInvalid
 POST /account-connect/api/submit  error 500: CredentialsError | StorageError
+POST /account-connect/api/submit  error 503: AuthStorageError

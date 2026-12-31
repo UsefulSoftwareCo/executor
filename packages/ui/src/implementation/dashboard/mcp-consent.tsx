@@ -381,6 +381,17 @@ export function McpConsentApprovals({
   );
 }
 
+export function McpConsentBrowserApprovals() {
+  return (
+    <McpConsentRow
+      label="Approvals"
+      description="This connection only allows approvals in your browser."
+    >
+      {approvalOptions.find((option) => option.value === "browser")?.label}
+    </McpConsentRow>
+  );
+}
+
 export const toolModeOptions: readonly (ConsentOption & { readonly value: ToolMode })[] = [
   {
     value: "optimized",
@@ -466,6 +477,7 @@ const allAppsDetail = "Every app you can use, including later ones, and deployin
 export function McpConsentTargetRows({
   target,
   mode,
+  approvals,
   onMode,
   toolMode,
   onToolMode,
@@ -473,6 +485,7 @@ export function McpConsentTargetRows({
 }: {
   readonly target: RequestedTarget;
   readonly mode?: ApprovalMode | undefined;
+  readonly approvals?: ReactNode;
   readonly onMode?: ((mode: ApprovalMode) => void) | undefined;
   readonly toolMode?: ToolMode | undefined;
   readonly onToolMode?: ((mode: ToolMode) => void) | undefined;
@@ -500,7 +513,9 @@ export function McpConsentTargetRows({
       </McpConsentRow>
       {target.kind === "mcp" && (
         <>
-          <McpConsentApprovals mode={mode ?? target.mode} onMode={onMode} disabled={disabled} />
+          {approvals ?? (
+            <McpConsentApprovals mode={mode ?? target.mode} onMode={onMode} disabled={disabled} />
+          )}
           {toolMode !== undefined && (
             <McpConsentTools mode={toolMode} onMode={onToolMode} disabled={disabled} />
           )}

@@ -102,7 +102,8 @@ import {
   PINS_HEADER,
   type CallPins,
 } from "../contracts/host-api.ts";
-import { privateOriginAccess } from "@executor-js/utils/url-policy";
+import { addressAccess, privateAddressRefusal, refusedAddresses } from "./address-access.ts";
+import { withBoundedChallenge } from "@executor-js/utils/challenge-header";
 import {
   isNamedOwner,
   parseNamedOrganizations,
@@ -476,20 +477,18 @@ const refusal = (url: URL, reason: string) =>
 
 export class AppOutbound extends WorkerEntrypoint<Environment> {
   async fetch(request: Request): Promise<Response> {
-    const open = this.env.APPS_PRIVATE_FETCH === true;
-    const privateOrigins = this.env.APPS_PRIVATE_ORIGINS ?? [];
+    return withBoundedChallenge(await this.#answered(request));
+  }
+
+  async #answered(request: Request): Promise<Response> {
     let current = request;
     for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
       const url = new URL(current.url);
       if (!["http:", "https:", "ws:", "wss:"].includes(url.protocol))
         throw refusal(url, "apps may only reach http, https, ws and wss addresses.");
-      const access = privateOriginAccess(url, privateOrigins);
-      if (!open && access === "refused")
-        throw refusal(
-          url,
-          "it is a loopback, link-local or private address, which apps on this Executor may not reach.",
-        );
-      if (open) return fetch(current);
+      const access = addressAccess(this.env, url);
+      if (access === "refused") throw refusal(url, privateAddressRefusal(this.env, url));
+      if (access === "open") return fetch(current);
       const sending = new Request(current, { redirect: "manual" });
       // external: global fetch reaches private addresses, so a listed origin goes out one hop at a
       // time with redirect: "manual" and every Location comes back through this loop's check.
@@ -538,7 +537,6 @@ const fetchIcon = async (
   | { readonly ok: false; readonly reason: string }
 > => {
   const signal = AbortSignal.timeout(ICON_FETCH_MS);
-  const privateOrigins = env.APPS_PRIVATE_ORIGINS ?? [];
   let url: URL;
   try {
     url = new URL(address);
@@ -551,12 +549,11 @@ const fetchIcon = async (
       if (url.protocol !== "https:" && url.protocol !== "http:")
         return { ok: false, reason: "its address is not http or https" };
       if (url.host !== first.host) return { ok: false, reason: "it redirected to another host" };
-      const access = privateOriginAccess(url, privateOrigins);
-      if (env.APPS_PRIVATE_FETCH !== true && access === "refused")
-        return { ok: false, reason: "its address is a private one" };
+      const access = addressAccess(env, url);
+      if (access === "refused") return { ok: false, reason: "its address is a private one" };
       const sending = new Request(url, { redirect: "manual", signal });
       const response: Response =
-        access === "listed" || env.APPS_PRIVATE_FETCH === true
+        access === "listed" || access === "open"
           ? await fetch(sending)
           : ((await env.PUBLIC_FETCH.fetch(sending as never)) as unknown as Response);
       const location = response.headers.get("location");
@@ -4545,6 +4542,12 @@ const routeRequest = async <E extends Environment>(
       case "icon": {
         const { src } = (await request.json()) as { readonly src: string };
         return Response.json(await iconOf(env, src));
+      }
+      case "addresses": {
+        const { addresses } = (await request.json()) as {
+          readonly addresses: ReadonlyArray<string>;
+        };
+        return Response.json(refusedAddresses(env, addresses));
       }
       case "start":
         return json({

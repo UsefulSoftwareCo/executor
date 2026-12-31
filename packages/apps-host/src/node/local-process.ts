@@ -2,6 +2,7 @@ import {
   commandEnvironment,
   commandVariablesSetting,
   heldBackVariables,
+  leftOutProxies,
 } from "@executor-js/utils/command-environment";
 import { Effect, Schema } from "effect";
 import { spawn } from "node:child_process";
@@ -35,24 +36,40 @@ const keptCommands = 100;
 const keptText = 16_384;
 const endsWithinMs = 500;
 const namedVariables = 5;
+const longestName = 100;
 
 const listed = (names: ReadonlyArray<string>) =>
   names.length === 1 ? names[0]! : `${names.slice(0, -1).join(", ")} and ${names.at(-1)!}`;
 
-const allowing = (names: ReadonlyArray<string>, allowed: ReadonlyArray<string>) => {
+const allowing = (
+  named: ReadonlyArray<string>,
+  proxies: ReadonlyArray<string>,
+  allowed: ReadonlyArray<string>,
+) => {
+  const names = [...named, ...proxies];
   const them = names.length === 1 ? "it" : "them";
   const how =
     allowed.length === 0
       ? `set ${commandVariablesSetting} to ${names.join(",")}, for the background server with \`executor service set env ${commandVariablesSetting} ${names.join(",")}\``
       : `add ${them} to the names in ${commandVariablesSetting}`;
-  return `Executor did not pass ${listed(names)} to the command this app started. If the command needs ${them}, the app can set ${them} in the command's \`env\`, or the person who runs Executor can allow ${them}: ${how}, then start Executor again.`;
+  const why =
+    proxies.length === 0
+      ? ""
+      : ` ${listed(proxies)} ${proxies.length === 1 ? "holds a proxy address" : "hold proxy addresses"} with a login.`;
+  return `Executor did not pass ${listed(names)} to the command this app started.${why} If the command needs ${them}, the app can set ${them} in the command's \`env\`, or the person who runs Executor can allow ${them}: ${how}, then start Executor again.`;
 };
 
-export const localProcesses = Effect.fnUntraced(function* (allowed: ReadonlyArray<string>) {
+export const localProcesses = Effect.fnUntraced(function* (options: {
+  readonly allowed: ReadonlyArray<string>;
+  readonly path?: (() => Promise<string | undefined>) | undefined;
+}) {
+  const { allowed } = options;
   const active = new Map<string, { handle: Handler; close: () => void }>();
   const started: Array<Started> = [];
+  let stopped = false;
   yield* Effect.addFinalizer(() =>
     Effect.sync(() => {
+      stopped = true;
       for (const child of active.values()) child.close();
     }),
   );
@@ -65,19 +82,22 @@ export const localProcesses = Effect.fnUntraced(function* (allowed: ReadonlyArra
       child.handle(request, response);
       return;
     }
-    const options = Schema.decodeUnknownSync(command)(await text(request));
+    const asked = Schema.decodeUnknownSync(command)(await text(request));
     const grouped = process.platform !== "win32";
-    const inherits = options.extendEnv === true || options.env === undefined;
+    const inherits = asked.extendEnv === true || asked.env === undefined;
+    const programs =
+      inherits && asked.env?.["PATH"] === undefined ? await options.path?.() : undefined;
+    if (stopped || response.destroyed) return void response.destroy();
     const environment = inherits
       ? commandEnvironment({
           platform: process.platform,
-          host: process.env,
-          own: options.env ?? {},
+          host: programs === undefined ? process.env : { ...process.env, PATH: programs },
+          own: asked.env ?? {},
           allowed,
         })
-      : options.env;
-    const child = spawn(options.command, options.args, {
-      cwd: options.cwd,
+      : asked.env;
+    const child = spawn(asked.command, asked.args, {
+      cwd: asked.cwd,
       env: environment,
       detached: grouped,
       stdio: "pipe",
@@ -87,9 +107,9 @@ export const localProcesses = Effect.fnUntraced(function* (allowed: ReadonlyArra
     const stderr = child.stderr.pipe(new PassThrough());
     if (inherits && environment !== undefined) {
       const command: Started = {
-        app: options.app,
+        app: asked.app,
         at: Date.now(),
-        named: options.args.join("\n"),
+        named: asked.args.join("\n"),
         passed: Object.keys(environment),
         ended: new Promise((resolve) => {
           child.once("close", () => resolve());
@@ -179,17 +199,24 @@ export const localProcesses = Effect.fnUntraced(function* (allowed: ReadonlyArra
       yield* Effect.promise(() => Promise.all(commands.map((command) => command.ended))).pipe(
         Effect.timeoutOption(endsWithinMs),
       );
-      const names = new Set(
-        commands.flatMap((command) =>
-          heldBackVariables({
-            platform: process.platform,
-            host: process.env,
-            passed: command.passed,
-            text: `${command.named}\n${command.said}\n${said}`,
-          }),
-        ),
+      const system = { platform: process.platform, host: process.env };
+      const proxies = new Set(
+        commands.flatMap((command) => leftOutProxies({ ...system, passed: command.passed })),
       );
-      return names.size === 0 ? undefined : allowing([...names].slice(0, namedVariables), allowed);
+      const names = new Set(
+        commands
+          .flatMap((command) =>
+            heldBackVariables({
+              ...system,
+              passed: [...command.passed, ...proxies],
+              text: `${command.named}\n${command.said}\n${said}`,
+            }),
+          )
+          .filter((name) => name.length <= longestName),
+      );
+      return names.size + proxies.size === 0
+        ? undefined
+        : allowing([...names].slice(0, namedVariables), [...proxies], allowed);
     });
   return { handle, hint };
 });

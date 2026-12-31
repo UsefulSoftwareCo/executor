@@ -1,6 +1,7 @@
 import { Config, Console, Duration, Effect, Option, Schema, Stream } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import { hideSignIns } from "./hidden.ts";
 
 export class NpmPublishFailed extends Schema.TaggedError<NpmPublishFailed>()("NpmPublishFailed", {
   reason: Schema.String,
@@ -9,6 +10,13 @@ export class NpmPublishFailed extends Schema.TaggedError<NpmPublishFailed>()("Np
     return this.reason;
   }
 }
+
+export const appsPublicationAllowed = (registry: string, env: NodeJS.ProcessEnv) =>
+  /^http:\/\/127\.0\.0\.1(?::\d+)?\/?$/u.test(registry) ||
+  (env.GITHUB_ACTIONS === "true" &&
+    env.GITHUB_JOB === "publish" &&
+    env.GITHUB_WORKFLOW_REF ===
+      "UsefulSoftwareCo/executor-next/.github/workflows/apps-publish.yml@refs/heads/main");
 
 export interface NpmPublication {
   readonly name: string;
@@ -111,7 +119,9 @@ const runNpm = (publication: NpmPublication, env: Readonly<Record<string, string
         ],
         { concurrency: "unbounded" },
       );
-      const output = `${stdout}\n${stderr}`.trim();
+      const output = hideSignIns(`${stdout}\n${stderr}`.trim(), [
+        publication.env[publication.storedToken],
+      ]);
       yield* Console.log(output);
       return { published: Number(code) === 0, output };
     }),

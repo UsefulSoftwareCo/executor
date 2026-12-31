@@ -1,0 +1,12 @@
+diff --git a/apps/local/server/src/implementation/login-path.ts b/apps/local/server/src/implementation/login-path.ts
+--- a/apps/local/server/src/implementation/login-path.ts
++++ b/apps/local/server/src/implementation/login-path.ts
+@@ -32,7 +32,7 @@ const askShell = (shell: string, answerWithin: number) =>
+       if (finished) return;
+       finished = true;
+       clearTimeout(timer);
+-      if (child.pid !== undefined && (hung || child.exitCode === null))
++      if (child.pid !== undefined && child.exitCode === null)
+         try {
+           process.kill(-child.pid, "SIGKILL");
+         } catch {

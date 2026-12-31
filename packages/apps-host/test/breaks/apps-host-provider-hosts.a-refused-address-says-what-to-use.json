@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A self-hosted server would tell people their private service has to be on the public internet, although its administrator can allow it."
+}

@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/infrastructure/deploy-bundles.ts b/apps/hosted/cloud/src/infrastructure/deploy-bundles.ts
+--- a/apps/hosted/cloud/src/infrastructure/deploy-bundles.ts
++++ b/apps/hosted/cloud/src/infrastructure/deploy-bundles.ts
+@@ -62,7 +62,7 @@ export const workerCode = (
+     return {
+       main: path.join(bundles.value.directory, workersDirectory, id, worker.main),
+       bundle: false as const,
+-      ...(Option.isSome(start) ? { tags: [startTag(start.value)] } : {}),
++      ...(Option.isSome(start) && id !== "McpServer" ? { tags: [startTag(start.value)] } : {}),
+     };
+   });
+ 

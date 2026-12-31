@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An error status makes the browser stop connecting, so the page never learns that its access ended."
+}

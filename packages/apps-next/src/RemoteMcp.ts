@@ -35,6 +35,7 @@ import {
   Schema,
   type SchemaIssue,
   Scope,
+  Semaphore,
   Stream,
 } from "effect";
 import { McpClient, McpProtocol, McpSchema } from "effect/ai";
@@ -55,6 +56,7 @@ import { calledRevision, changedSinceListed, definitionRevision } from "./intern
 import * as CatalogStore from "./internal/catalog-store.ts";
 import { maxNesting, nestsWithin } from "./internal/nesting.ts";
 import * as RemoteSkills from "./internal/remote-skills.ts";
+import { matchesTemplate } from "./internal/resource-template.ts";
 import { residentContext } from "./internal/resident.ts";
 import * as SameOriginHttp from "./internal/same-origin-http.ts";
 import * as AccountIdentity from "./internal/account-identity.ts";
@@ -768,11 +770,20 @@ const warnUndecoded = (label: string, method: string) => (error: unknown) => {
 const listFailedText = (label: string, what: string, error: unknown) =>
   `The remote MCP server under ${label} did not ${what} (${failureKind(error)})`;
 
-const failedText = (label: string, what: string, error: unknown) => {
+const withAnswer = (said: string, error: unknown) => {
   const answer = remoteAnswer(error);
-  const said = `The remote MCP server under ${label} did not ${what} (${failureKind(error)})`;
   return answer === undefined ? said : `${said}: ${answer}`;
 };
+
+const failedText = (label: string, what: string, error: unknown) =>
+  withAnswer(listFailedText(label, what, error), error);
+
+/** A failed tool call. The server may have run the tool, so this claims only that the call failed. */
+const callFailedText = (label: string, name: string, error: unknown) =>
+  withAnswer(
+    `Calling ${name} on the remote MCP server under ${label} failed (${failureKind(error)})`,
+    error,
+  );
 
 const KeptInstructions = Schema.fromJsonString(
   Schema.Struct({
@@ -1052,21 +1063,6 @@ const TemplatePage = Schema.Struct({
   resourceTemplates: Schema.Array(Schema.Unknown),
   nextCursor: Schema.optional(Schema.String),
 });
-
-/** Whether a URI is one of a template's: each `{name}` stands for one segment, `{+name}` for any text. */
-const fromTemplate = (template: string, uri: string) => {
-  const pattern = template
-    .split(/(\{[^}]+\})/u)
-    .map((piece) =>
-      piece.startsWith("{+")
-        ? ".+"
-        : piece.startsWith("{")
-          ? "[^/]+"
-          : piece.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"),
-    )
-    .join("");
-  return new RegExp(`^${pattern}$`, "u").test(uri);
-};
 
 /**
  * Whether a listed tool must run as a task, which a plain `tools/call` cannot do: Effect's client
@@ -1694,6 +1690,12 @@ const remoteClient = <R>(
   );
   return { connected, exchanged, spoken };
 };
+
+/**
+ * How many of a remote's skills are read at once when listing them. Together they still send at
+ * most `RemoteSkills.FILES_AT_ONCE` reads at a time, as one skill alone does.
+ */
+const SKILLS_AT_ONCE = 4;
 
 /**
  * A part of the app's MCP server that proxies a remote MCP server, read on each
@@ -2413,7 +2415,7 @@ export const proxy = <R = never>(
                             message:
                               error._tag === "NoSession"
                                 ? error.message
-                                : failedText(label, `run ${name}`, error),
+                                : callFailedText(label, name, error),
                           }),
                         ),
               ),
@@ -2532,7 +2534,7 @@ export const proxy = <R = never>(
         })
         .pipe(Effect.ignore);
       return (uri: string) =>
-        uris.includes(uri) || templates.some((template) => fromTemplate(template, uri));
+        uris.includes(uri) || templates.some((template) => matchesTemplate(template, uri));
     });
     const keptOwned = Effect.gen(function* () {
       const store = yield* ownedStore;
@@ -2555,7 +2557,7 @@ export const proxy = <R = never>(
             if (
               Array.isArray(templates) &&
               templates.some(
-                (template) => typeof template === "string" && fromTemplate(template, uri),
+                (template) => typeof template === "string" && matchesTemplate(template, uri),
               )
             )
               return true;
@@ -2786,8 +2788,12 @@ export const proxy = <R = never>(
     });
   const namespace = RemoteSkills.namespaceOf(prefix);
   const unnamed = namespace === "";
-  const served = (client: McpClient.McpClient, skill: McpSchema.Skill) =>
-    Effect.flatMap(RemoteSkills.servedSkill(client, namespace, skill), (answer) =>
+  const served = (
+    client: McpClient.McpClient,
+    skill: McpSchema.Skill,
+    reads: Semaphore.Semaphore,
+  ) =>
+    Effect.flatMap(RemoteSkills.servedSkill(client, namespace, skill, reads), (answer) =>
       "files" in answer
         ? Effect.succeed(answer)
         : Effect.as(
@@ -2813,7 +2819,13 @@ export const proxy = <R = never>(
             ),
         })
         .pipe(
-          Effect.flatMap((skills) => Effect.forEach(skills, (skill) => served(client, skill))),
+          Effect.flatMap((skills) =>
+            Effect.flatMap(Semaphore.make(RemoteSkills.FILES_AT_ONCE), (reads) =>
+              Effect.forEach(skills, (skill) => served(client, skill, reads), {
+                concurrency: SKILLS_AT_ONCE,
+              }),
+            ),
+          ),
           Effect.map((skills) => skills.filter(Predicate.isNotUndefined)),
         ),
     () => Effect.succeed([]),
@@ -2843,7 +2855,7 @@ export const proxy = <R = never>(
               !RemoteSkills.holds(got, RemoteSkills.remoteFileUri(got.uri, servedAt, uri))
             )
               continue;
-            return yield* served(client, got);
+            return yield* served(client, got, yield* Semaphore.make(RemoteSkills.FILES_AT_ONCE));
           }
           return undefined;
         }),

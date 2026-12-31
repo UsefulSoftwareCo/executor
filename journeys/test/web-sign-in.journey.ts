@@ -9,6 +9,7 @@ import {
   cancelledCloud,
   socialCloud,
   passkeyCloud,
+  otherAddressSelfHost,
   passwordSelfHost,
   signOutSelfHost,
 } from "../src/journeys/web-sign-in.ts";
@@ -47,6 +48,36 @@ journey(passwordSelfHost, ({ web, hosted }) =>
     );
     const signedIn = yield* web.checkpoint("signed-in");
     expect(signedIn).toContain('button "Account: Lab Administrator"');
+  }),
+);
+
+journey(otherAddressSelfHost, ({ web, hosted }) =>
+  Effect.gen(function* () {
+    const configured = new URL(hosted.url);
+    const other = new URL("/login?redirect=%2Faccount%2Fsecurity", configured);
+    other.hostname = "127.0.0.1";
+    const signIn = async (page: Parameters<Parameters<JourneyAct>[1]>[0]) => {
+      await page.getByRole("textbox", { name: "Email" }).fill(hosted.email);
+      await page.getByLabel("Password").fill(Redacted.value(hosted.password));
+      await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    };
+    yield* web.act("open the sign-in page at another address", (page) => page.goto(other.href));
+    yield* web.act("sign in there", signIn);
+    yield* web.act("see the answer", (page) => page.getByRole("alert").first().waitFor());
+    yield* web.act("clear the password", (page) => page.getByLabel("Password").clear());
+    const refused = yield* web.checkpoint("refused");
+    expect(refused).toContain("only accepts sign-in at another address");
+    expect(refused).toContain('button "Sign in"');
+    yield* web.act("follow the link to the configured address", async (page) => {
+      await page.getByRole("link", { name: /^Continue at / }).click();
+      await page.waitForURL(`${configured.origin}/login?redirect=%2Faccount%2Fsecurity`);
+    });
+    yield* web.act("sign in with the same password", signIn);
+    yield* web.actWhileLoading("see the page asked for", builtInAppInstalling, async (page) => {
+      await page.waitForURL(`${configured.origin}/account/security`);
+      await page.getByRole("heading", { level: 1 }).first().waitFor();
+    });
+    yield* web.checkpoint("signed-in");
   }),
 );
 

@@ -1,0 +1,11 @@
+--- a/packages/sdk/src/implementation/listings.ts
++++ b/packages/sdk/src/implementation/listings.ts
+@@ -198,7 +198,7 @@
+   const searchFillGate = Semaphore.makeUnsafe(searchFillLimit);
+   const renewalRetryMillis = Math.min(10 * 60_000, policy.renewMillis);
+   const room = policy.room;
+-  const useRoom = room?.counts === "preparing" ? undefined : room;
++  const useRoom = room;
+   const held = (scope: Scope.Scope) => {
+     const hold = makeRoomHold();
+     return Effect.as(Scope.addFinalizer(scope, hold.release), hold);

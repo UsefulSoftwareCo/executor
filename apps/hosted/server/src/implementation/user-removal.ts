@@ -10,7 +10,7 @@ import {
   OrganizationRole,
   organizationOwner,
 } from "../contracts/organization.ts";
-import { OrganizationRemovals } from "../contracts/organization-removal.ts";
+import { OrganizationRemovals, restartableRemoval } from "../contracts/organization-removal.ts";
 import {
   UserRemovalBlocked,
   type UserRemovalOrganization,
@@ -119,10 +119,15 @@ export const removeUser = Effect.gen(function* () {
     }
   }
   const removals = yield* OrganizationRemovals;
-  for (const organization of deleted) yield* removals.begin(organization.id, organization.id);
+  const begun = yield* Effect.forEach(deleted, (organization) =>
+    removals.begin(organization.id, restartableRemoval(organization.id)),
+  );
   yield* (yield* SessionAuthentication).removeUser(user);
   return {
-    organizations: deleted.map((entry) => entry.id),
-    personalAccounts: planned.accounts.length,
+    removed: {
+      organizations: begun.map((removal) => removal.organization),
+      personalAccounts: planned.accounts.length,
+    },
+    begun,
   };
 });

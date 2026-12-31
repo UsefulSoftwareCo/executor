@@ -1,0 +1,13 @@
+diff --git a/apps/local/server/src/implementation/mcp.ts b/apps/local/server/src/implementation/mcp.ts
+index efa400b14f..8d24bdabad 100644
+--- a/apps/local/server/src/implementation/mcp.ts
++++ b/apps/local/server/src/implementation/mcp.ts
+@@ -378,7 +378,7 @@ export const localMcp = (
+       instructions: executorIntro,
+       limits,
+       annotateSkillRead,
+-      maxSessions: mcpSessionsKept,
++      maxSessions: mcpSessionsKept - 1,
+     });
+     const authorized = (
+       authorization: string | undefined,

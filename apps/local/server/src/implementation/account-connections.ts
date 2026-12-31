@@ -10,6 +10,7 @@ import {
 import { HttpApiBuilder } from "effect/http-api";
 import {
   type Executor,
+  CredentialReferenceHost,
   CredentialsError,
   type AccountId,
   type AccountScope,
@@ -24,7 +25,10 @@ import {
 import { AuthForbidden, PairingUnauthorized } from "../contracts/auth.ts";
 import { OAuthCallbackPath } from "../contracts/dashboard.ts";
 import type { ServerConfig } from "../contracts/config.ts";
-import { localBearer, localRequest, requestOrigin } from "./auth.ts";
+import { localBearer, localRequest, requestOrigin, type LocalAuth } from "./auth.ts";
+import { personOnly } from "./browser-only.ts";
+import { personPicked } from "./one-password-handlers.ts";
+import type { OnePassword } from "./one-password.ts";
 import { connectOptions, connectionClient } from "./oauth-clients.ts";
 import { executorAppOwner, localOwner } from "./owners.ts";
 import { requireScopedRequirement } from "./app-accounts.ts";
@@ -64,6 +68,8 @@ export const accountConnectHandlers = (
   config: ServerConfig,
   crypto: Crypto,
   managed: { readonly app: AppId; readonly account: AccountId },
+  auth: LocalAuth,
+  onePassword: OnePassword,
 ) =>
   Layer.unwrap(
     Effect.gen(function* () {
@@ -133,8 +139,22 @@ export const accountConnectHandlers = (
           .handle("cancel", ({ payload }) =>
             authorize(payload).pipe(Effect.andThen(executor.accountConnections.cancel(payload))),
           )
-          .handle("submit", ({ payload }) =>
-            authorize(payload).pipe(Effect.andThen(executor.accountConnections.submit(payload))),
+          .handle("submit", ({ payload: { references, ...payload } }) =>
+            authorize(payload).pipe(
+              Effect.andThen(
+                references === undefined
+                  ? executor.accountConnections.submit(payload)
+                  : personOnly(config, auth).pipe(
+                      Effect.catchTag(["DashboardForbidden", "DashboardUnauthorized"], () =>
+                        Effect.fail(new AuthForbidden()),
+                      ),
+                      Effect.andThen(personPicked(onePassword, references)),
+                      Effect.andThen(
+                        executor[CredentialReferenceHost].submit({ ...payload, references }),
+                      ),
+                    ),
+              ),
+            ),
           )
           .handle("oauthSetup", ({ payload }) =>
             Effect.gen(function* () {

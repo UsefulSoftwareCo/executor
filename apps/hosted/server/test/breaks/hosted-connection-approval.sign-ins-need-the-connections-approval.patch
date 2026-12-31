@@ -1,0 +1,12 @@
+diff --git a/packages/mcp-auth/src/implementation/oauth.ts b/packages/mcp-auth/src/implementation/oauth.ts
+--- a/packages/mcp-auth/src/implementation/oauth.ts
++++ b/packages/mcp-auth/src/implementation/oauth.ts
+@@ -1191,7 +1191,7 @@
+             : { kind: "mcp", mode: chosen.mode ?? named.mode, connection: connection.id, ...tools };
+       const policy =
+         connection !== undefined
+-          ? connectionGrantPlaceholder((yield* connectionPolicy(connection)).approval)
++          ? connectionGrantPlaceholder()
+           : policyHeader === undefined
+             ? GrantPolicy.make({ kind: "all" })
+             : yield* parse(Schema.fromJsonString(GrantPolicy), policyHeader);

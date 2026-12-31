@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "esbuild splits the bundle without the plugin that keeps names, so an import() of a CommonJS package such as the keyring gives only its default and the callers read undefined."
+}

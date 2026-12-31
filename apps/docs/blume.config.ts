@@ -123,6 +123,19 @@ const highlighting: AstroIntegration = {
   },
 };
 
+const executor1DocsRedirects = [
+  { from: "/hosted/docker", to: "/run/self-host/from-executor-1" },
+  { from: "/hosted/cloudflare", to: "/run/self-host/from-executor-1" },
+  { from: "/hosted/cloud", to: "/where-to-run" },
+  { from: "/hosted/tracing", to: "/run/tracing" },
+  { from: "/local/cli", to: "/run/cli" },
+  { from: "/local/desktop", to: "/desktop" },
+  { from: "/mcp-proxy", to: "/mcp" },
+  { from: "/concepts/integrations", to: "/concepts/apps-and-versions" },
+  { from: "/concepts/connections", to: "/concepts/providers-and-accounts" },
+  { from: "/concepts/policies", to: "/concepts/tools-and-approvals" },
+];
+
 export default defineConfig({
   integrations: [errors, highlighting],
   title: "Executor docs",
@@ -143,6 +156,7 @@ export default defineConfig({
       from: "/concepts/apps-and-deployments",
       to: "/concepts/apps-and-versions",
     },
+    ...executor1DocsRedirects,
   ],
   theme: {
     accent: { light: "#111111", dark: "#ededed" },
@@ -248,6 +262,7 @@ export default defineConfig({
           "/run/self-host/sign-in-and-sso",
           "/run/self-host/oauth-clients",
           "/run/self-host/storage-and-updates",
+          "/run/self-host/from-executor-1",
           "/run/tracing",
           "/run/usage-analytics",
         ],

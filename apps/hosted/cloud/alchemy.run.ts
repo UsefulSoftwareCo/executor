@@ -1,4 +1,5 @@
 import * as Alchemy from "alchemy";
+import type { StackProps } from "alchemy/Stack";
 import * as Cloudflare from "alchemy/Cloudflare";
 import * as Command from "alchemy/Command";
 import * as Axiom from "alchemy/Axiom";
@@ -46,6 +47,7 @@ import {
 import { developmentWeb } from "./src/infrastructure/development.ts";
 import { authEmailInfrastructure } from "./src/infrastructure/email.ts";
 import { DeployRecords } from "./src/infrastructure/deploy-records.ts";
+import { checkCloudDeploy } from "./src/infrastructure/production-deploy.ts";
 import { stackState } from "./src/infrastructure/state.ts";
 import {
   AppDomainLifecycle,
@@ -89,128 +91,130 @@ const withAppsControl = Layer.merge(cloudWorkers, AppsControlLive);
 
 export const withTwins = Layer.merge(deployableWorkers, AppsControlLive);
 
-export default Alchemy.Stack(
-  "executor-next-hosted",
-  {
-    providers: Layer.mergeAll(
-      Cloudflare.providers(),
-      Command.providers(),
-      AppDomainLifecycleProvider(),
-      ExecutorShHostnameProvider(),
-      Docker.providers(),
-      Layer.unwrap(
-        AlchemyContext.pipe(
-          Effect.map(({ dev }) =>
-            dev
-              ? Layer.empty
-              : Layer.mergeAll(Planetscale.providers(), Neon.providers(), Axiom.providers()),
-          ),
-        ),
+const providers = Layer.mergeAll(
+  Cloudflare.providers(),
+  Command.providers(),
+  AppDomainLifecycleProvider(),
+  ExecutorShHostnameProvider(),
+  Docker.providers(),
+  Layer.unwrap(
+    AlchemyContext.pipe(
+      Effect.map(({ dev }) =>
+        dev
+          ? Layer.empty
+          : Layer.mergeAll(Planetscale.providers(), Neon.providers(), Axiom.providers()),
       ),
     ),
-    state: stackState,
-  },
-  Effect.gen(function* () {
-    yield* oauthProxyUrlCheck.pipe(Effect.orDie);
-    yield* appsPlatformEnabled.pipe(Effect.orDie);
-    const deployedStage = yield* stageName;
-    yield* Effect.sync(() => {
-      if (deployedStage._tag === "Some") process.env.ALCHEMY_STAGE = deployedStage.value;
-    });
-    yield* databaseInfrastructure;
-    if (yield* appsPlatformEnabled.pipe(Effect.orDie)) yield* AppsControl;
-    yield* authEmailInfrastructure.pipe(Effect.orDie);
-    const api = yield* Api;
+  ),
+);
+
+const program = Effect.gen(function* () {
+  yield* oauthProxyUrlCheck.pipe(Effect.orDie);
+  yield* appsPlatformEnabled.pipe(Effect.orDie);
+  const deployedStage = yield* stageName;
+  yield* Effect.sync(() => {
+    if (deployedStage._tag === "Some") process.env.ALCHEMY_STAGE = deployedStage.value;
+  });
+  yield* databaseInfrastructure;
+  if (yield* appsPlatformEnabled.pipe(Effect.orDie)) yield* AppsControl;
+  yield* authEmailInfrastructure.pipe(Effect.orDie);
+  const api = yield* Api;
+  if (!(yield* AlchemyContext).dev) {
+    const marketing = yield* Marketing;
+    yield* testStageRoleHostRecords;
+    if (Option.getOrUndefined(yield* stageName) === productionStage) yield* AppCatalog;
+    const edge = Option.isSome(yield* testStageEdge) ? yield* Edge : undefined;
+    yield* executorShHostname({ gateway: marketing.workerName, edge: edge?.workerName });
+  }
+  const appBase = yield* cloudAppUiBase.pipe(Effect.orDie);
+  if (appBase !== undefined) {
+    yield* AppPages;
     if (!(yield* AlchemyContext).dev) {
-      const marketing = yield* Marketing;
-      yield* testStageRoleHostRecords;
-      if (Option.getOrUndefined(yield* stageName) === productionStage) yield* AppCatalog;
-      const edge = Option.isSome(yield* testStageEdge) ? yield* Edge : undefined;
-      yield* executorShHostname({ gateway: marketing.workerName, edge: edge?.workerName });
-    }
-    const appBase = yield* cloudAppUiBase.pipe(Effect.orDie);
-    if (appBase !== undefined) {
-      yield* AppPages;
-      if (!(yield* AlchemyContext).dev) {
-        const controller = yield* AppDomainController;
-        const lifecycle = yield* AppDomainLifecycle("AppDomains", {
-          origin: yield* cloudOrigin.pipe(Effect.orDie),
-          workerName: api.workerName,
-          deployment: api.hash,
-          controller: controller.hash,
-        });
-        yield* ResumeAppDomains({
-          origin: lifecycle.origin,
-          secret: (yield* appDomainControlSecret).text,
-          deployment: api.hash,
-          controller: controller.hash,
-        });
-      }
-    }
-    const named = yield* namedOrganizationsRequested.pipe(Effect.orDie);
-    const apiApps =
-      (yield* appsPlatformEnabled.pipe(Effect.orDie)) && named.kind === "named"
-        ? yield* ApiApps
-        : undefined;
-    const mcpServerApps = apiApps === undefined ? undefined : yield* McpServerApps;
-    const appPagesApps =
-      apiApps !== undefined && appBase !== undefined ? yield* AppPagesApps : undefined;
-    if (apiApps !== undefined && mcpServerApps !== undefined && named.kind === "named")
-      yield* bindNamedOrganizations({
-        named,
-        forwards: [
-          { front: api, twin: apiApps, binding: twinBindings.api },
-          ...(appPagesApps === undefined
-            ? []
-            : [
-                {
-                  front: yield* AppPages,
-                  twin: appPagesApps,
-                  binding: twinBindings["app-pages"],
-                },
-              ]),
-        ],
-        sessions: [
-          {
-            front: api,
-            twin: mcpServerApps,
-            binding: twinSessionsBinding,
-            className: "McpSession",
-            roles: { front: yield* McpServer },
-          },
-        ],
-        listed: [yield* AppsControl, yield* AppsHost],
+      const controller = yield* AppDomainController;
+      const lifecycle = yield* AppDomainLifecycle("AppDomains", {
+        origin: yield* cloudOrigin.pipe(Effect.orDie),
+        workerName: api.workerName,
+        deployment: api.hash,
+        controller: controller.hash,
       });
-    if (yield* appsPlatformEnabled.pipe(Effect.orDie))
-      yield* bindAppsPlatform({
-        controlPlane:
-          apiApps === undefined || mcpServerApps === undefined
-            ? [api, yield* McpServer]
-            : [apiApps, mcpServerApps],
-        accounts: apiApps ?? api,
-        pages: appBase === undefined ? undefined : (appPagesApps ?? (yield* AppPages)),
-        addressStatus: [mcpServerApps ?? (yield* McpServer), yield* AppsControl],
-        appsControl: yield* AppsControl,
+      yield* ResumeAppDomains({
+        origin: lifecycle.origin,
+        secret: (yield* appDomainControlSecret).text,
+        deployment: api.hash,
+        controller: controller.hash,
       });
-    yield* McpServer;
-    if (!(yield* AlchemyContext).dev) yield* DeployRecords;
-    return { url: (yield* AlchemyContext).dev ? yield* developmentWeb(api.url) : api.url };
-  }).pipe(
-    Effect.provide(
-      Layer.unwrap(
-        Effect.all([
-          appsPlatformEnabled.pipe(Effect.orDie),
-          namedOrganizationsRequested.pipe(Effect.orDie),
-        ]).pipe(
-          Effect.map(([on, named]) =>
-            on && named.kind === "named"
-              ? withTwins
-              : on
-                ? (withAppsControl as unknown as typeof withTwins)
-                : (cloudWorkers as unknown as typeof withTwins),
-          ),
+    }
+  }
+  const named = yield* namedOrganizationsRequested.pipe(Effect.orDie);
+  const apiApps =
+    (yield* appsPlatformEnabled.pipe(Effect.orDie)) && named.kind === "named"
+      ? yield* ApiApps
+      : undefined;
+  const mcpServerApps = apiApps === undefined ? undefined : yield* McpServerApps;
+  const appPagesApps =
+    apiApps !== undefined && appBase !== undefined ? yield* AppPagesApps : undefined;
+  if (apiApps !== undefined && mcpServerApps !== undefined && named.kind === "named")
+    yield* bindNamedOrganizations({
+      named,
+      forwards: [
+        { front: api, twin: apiApps, binding: twinBindings.api },
+        ...(appPagesApps === undefined
+          ? []
+          : [
+              {
+                front: yield* AppPages,
+                twin: appPagesApps,
+                binding: twinBindings["app-pages"],
+              },
+            ]),
+      ],
+      sessions: [
+        {
+          front: api,
+          twin: mcpServerApps,
+          binding: twinSessionsBinding,
+          className: "McpSession",
+          roles: { front: yield* McpServer },
+        },
+      ],
+      listed: [yield* AppsControl, yield* AppsHost],
+    });
+  if (yield* appsPlatformEnabled.pipe(Effect.orDie))
+    yield* bindAppsPlatform({
+      controlPlane:
+        apiApps === undefined || mcpServerApps === undefined
+          ? [api, yield* McpServer]
+          : [apiApps, mcpServerApps],
+      accounts: apiApps ?? api,
+      pages: appBase === undefined ? undefined : (appPagesApps ?? (yield* AppPages)),
+      addressStatus: [mcpServerApps ?? (yield* McpServer), yield* AppsControl],
+      appsControl: yield* AppsControl,
+    });
+  yield* McpServer;
+  if (!(yield* AlchemyContext).dev) yield* DeployRecords;
+  return { url: (yield* AlchemyContext).dev ? yield* developmentWeb(api.url) : api.url };
+}).pipe(
+  Effect.provide(
+    Layer.unwrap(
+      Effect.all([
+        appsPlatformEnabled.pipe(Effect.orDie),
+        namedOrganizationsRequested.pipe(Effect.orDie),
+      ]).pipe(
+        Effect.map(([on, named]) =>
+          on && named.kind === "named"
+            ? withTwins
+            : on
+              ? (withAppsControl as unknown as typeof withTwins)
+              : (cloudWorkers as unknown as typeof withTwins),
         ),
       ),
     ),
   ),
+);
+
+export const cloudStack = (state: StackProps<never>["state"]) =>
+  Alchemy.Stack("executor-next-hosted", { providers, state }, program);
+
+export default cloudStack(
+  Layer.unwrap(checkCloudDeploy(process.env).pipe(Effect.orDie, Effect.as(stackState))),
 );

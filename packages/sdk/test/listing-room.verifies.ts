@@ -47,6 +47,11 @@ export default {
       title: "a tool call waits at most a second for room for a list",
       invariant: "calls-hardly-wait-for-large-listings",
     },
+    "kept-lists-do-not-wait": {
+      title:
+        "where only preparing takes room, a list that is already kept is served at once while the room is full, and a list that must be prepared waits for its turn",
+      invariant: "a-session-server-counts-prepared-listings",
+    },
     "lookups-count-too": {
       title:
         "a lookup that needs an app's whole large list waits for room like a read does; a tool's lookup ends as busy after 30 s, and a schedule's waits until there is room",

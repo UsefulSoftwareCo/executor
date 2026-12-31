@@ -116,6 +116,14 @@ export const feature: Feature = {
       surfaces: ["local-web", "cloud-web", "self-host-web", "cli"],
     },
     {
+      id: "failed-install-says-why",
+      outcome: "fails",
+      observed:
+        "When a package cannot be downloaded, the deploy says which one and why. If the connection failed, it says to check that Executor can reach the npm registry.",
+      proof: "A package the server answers with an error is reported with that answer instead.",
+      surfaces: ["local-api"],
+    },
+    {
       id: "activate-older-version",
       outcome: "works",
       observed:

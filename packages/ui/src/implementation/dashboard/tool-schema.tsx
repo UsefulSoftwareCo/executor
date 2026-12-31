@@ -300,10 +300,14 @@ export function SchemaSection({
             <p className="text-xs text-muted-foreground">{subtitle}</p>
           </div>
           <TabsList className="h-7! shrink-0">
-            <TabsTrigger value="fields" className="px-2.5 text-xs">
+            <TabsTrigger
+              value="fields"
+              pressIdentity={`${title} fields`}
+              className="px-2.5 text-xs"
+            >
               Fields
             </TabsTrigger>
-            <TabsTrigger value="json" className="px-2.5 text-xs">
+            <TabsTrigger value="json" pressIdentity={`${title} json`} className="px-2.5 text-xs">
               JSON
             </TabsTrigger>
           </TabsList>

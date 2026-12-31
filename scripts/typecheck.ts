@@ -1,122 +1,27 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { availableParallelism, constants } from "node:os";
-import { existsSync, readdirSync } from "node:fs";
+import { constants } from "node:os";
+import {
+  begin,
+  fileClock,
+  forgetResult,
+  lookIn,
+  recordedHere,
+  recordResult,
+  type Moment,
+} from "../ci/src/implementation/reuse/results.ts";
+import { alwaysInFull, checkout } from "../ci/src/implementation/reuse/setup.ts";
+import { concurrency, printWarnings, report } from "./typecheck-report.ts";
+import { typecheckProjects, typecheckStep, type Project, type Step } from "./typecheck-projects.ts";
 
-type Step = {
+const reuse = !alwaysInFull(process.argv.slice(2));
+const projects = typecheckProjects(!reuse);
+const place = checkout();
+const started = await begin(place);
+
+type Result = {
   readonly name: string;
-  readonly command: string;
-  readonly args: ReadonlyArray<string>;
-  readonly mustFinishFirst?: Step;
-};
-type Project = { readonly path: string; readonly needs?: Step };
-
-const frameworkBuild: Step = {
-  name: "framework:build",
-  command: process.execPath,
-  args: ["apps/hosted/cloud/scripts/build-framework.ts"],
-};
-
-const appsNextInstall: Step = {
-  name: "apps-next:install",
-  command: "bun",
-  args: ["install", "--cwd", "packages/apps-next", "--frozen-lockfile"],
-};
-
-const appsNextAuthorSetup: Step = {
-  name: "apps-next:author-setup",
-  command: process.execPath,
-  args: ["packages/apps-next/testing/author-setup.ts"],
-  mustFinishFirst: appsNextInstall,
-};
-
-// external: tsc fails a project with no input files, and test-apps/ can hold none.
-const hasTypeScript = (directory: string): boolean =>
-  existsSync(directory) &&
-  readdirSync(directory, { recursive: true, encoding: "utf8" }).some(
-    (file) => /\.tsx?$/u.test(file) && !file.split("/").includes("node_modules"),
-  );
-
-const projects: ReadonlyArray<Project> = [
-  { path: ".", needs: frameworkBuild },
-  ...(existsSync("packages/apps-next")
-    ? [
-        { path: "packages/apps-next", needs: appsNextInstall },
-        { path: ".local/apps-next-author", needs: appsNextAuthorSetup },
-        { path: ".local/apps-next-author/tsconfig.skill.json", needs: appsNextAuthorSetup },
-        ...(hasTypeScript("packages/apps-next/test-apps")
-          ? [{ path: "packages/apps-next/test-apps", needs: appsNextInstall }]
-          : []),
-      ]
-    : []),
-  { path: "apps/hosted/cloud/web" },
-  { path: "apps/hosted/self-host/web" },
-  { path: "apps/hosted/web" },
-  { path: "apps/marketing/test" },
-  { path: "apps/local/web" },
-  { path: "apps/marketing" },
-  { path: "scripts/releases" },
-  { path: "apps/docs" },
-  { path: "apps/mobile" },
-  { path: "apps/mobile/test" },
-];
-
-const override = process.env.TYPECHECK_CONCURRENCY;
-if (override !== undefined && !/^[1-9][0-9]*$/.test(override)) {
-  console.error(
-    `TYPECHECK_CONCURRENCY must be a positive integer, got ${JSON.stringify(override)}.`,
-  );
-  process.exit(1);
-}
-const concurrency =
-  override === undefined
-    ? Math.min(4, Math.max(2, Math.ceil(availableParallelism() / 4)))
-    : Number(override);
-
-const warningsMode = process.env.TYPECHECK_WARNINGS;
-if (warningsMode !== undefined && warningsMode !== "all" && warningsMode !== "summary") {
-  console.error(
-    `TYPECHECK_WARNINGS must be "all" or "summary", got ${JSON.stringify(warningsMode)}.`,
-  );
-  process.exit(1);
-}
-const allWarnings = warningsMode === "all" || process.argv.slice(2).includes("--all-warnings");
-
-type Result = { readonly name: string; readonly code: number };
-
-const diagnosticStart = /^(?:(.+?)\(\d+,\d+\): )?(error|warning) TS(\d+): /;
-type Warning = { readonly rule: string; readonly file: string };
-const warnings: Array<Warning> = [];
-
-const splitWarnings = (text: string) => {
-  const kept: Array<string> = [];
-  const found: Array<Warning> = [];
-  let errors = 0;
-  let current: { readonly file: string; readonly code: string; lines: Array<string> } | undefined;
-  const finish = () => {
-    if (current === undefined) return;
-    const rule = /effect\((\w+)\)\s*$/.exec(current.lines.join("\n"))?.[1];
-    found.push({ rule: rule ?? `TS${current.code}`, file: current.file });
-    current = undefined;
-  };
-  for (const line of text.split("\n")) {
-    const start = diagnosticStart.exec(line);
-    if (start) {
-      finish();
-      if (start[2] === "warning") {
-        current = { file: start[1] ?? "(project options)", code: start[3] ?? "", lines: [line] };
-        continue;
-      }
-      errors++;
-    } else if (current && line !== "") {
-      current.lines.push(line);
-      continue;
-    } else {
-      finish();
-    }
-    kept.push(line);
-  }
-  finish();
-  return { kept: kept.join("\n"), warnings: found, errors };
+  readonly code: number;
+  readonly started?: Moment;
 };
 
 const running = new Set<ChildProcess>();
@@ -133,9 +38,24 @@ for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
 }
 process.on("exit", () => killAll("SIGKILL"));
 
-const run = (step: Step): Promise<Result> =>
-  new Promise((resolve) => {
-    const started = performance.now();
+type Printed = Result & {
+  readonly streams: ReadonlyArray<string>;
+  readonly program: ReadonlySet<string>;
+};
+
+const withoutProgram = (output: string, lists: boolean) => {
+  const listed = lists ? /(?:^(?:\/|[A-Za-z]:[\\/])[^\n]*\n)+$(?![^])/mu.exec(output) : null;
+  if (listed === null) return { text: output, program: new Set<string>() };
+  return {
+    text: output.slice(0, listed.index),
+    program: new Set(listed[0].trimEnd().split("\n")),
+  };
+};
+
+const run = async (step: Step): Promise<Printed> => {
+  const moment = await fileClock(place);
+  return new Promise((resolve) => {
+    const began = performance.now();
     const child = spawn(step.command, [...step.args], { stdio: ["ignore", "pipe", "pipe"] });
     running.add(child);
     const stdout: Array<Buffer> = [];
@@ -146,22 +66,16 @@ const run = (step: Step): Promise<Result> =>
     child.on("close", (exit, signal) => {
       running.delete(child);
       const code = exit === 0 ? 0 : 1;
-      const seconds = ((performance.now() - started) / 1000).toFixed(1);
+      const seconds = ((performance.now() - began) / 1000).toFixed(1);
       const status = code === 0 ? "ok" : `failed (${signal ?? `exit ${exit}`})`;
-      const streams = [Buffer.concat(stdout).toString(), Buffer.concat(stderr).toString()];
-      const split = streams.map((raw) => ({ raw, ...splitWarnings(raw) }));
-      const hidden = split.flatMap((stream) => stream.warnings);
-      const summarize =
-        !allWarnings &&
-        hidden.length > 0 &&
-        (code === 0 || split.some((stream) => stream.errors > 0));
-      const counted = summarize ? `, ${hidden.length} warnings counted at the end` : "";
-      process.stdout.write(`\n── ${step.name}: ${status} in ${seconds}s${counted}\n`);
-      if (summarize) warnings.push(...hidden);
-      for (const stream of split) process.stdout.write(summarize ? stream.kept : stream.raw);
-      resolve({ name: step.name, code });
+      const lists = step.args.includes("--listFiles");
+      const { text, program } = withoutProgram(Buffer.concat(stdout).toString(), lists);
+      const streams = [text, Buffer.concat(stderr).toString()];
+      report(step.name, `${status} in ${seconds}s`, streams, code);
+      resolve({ name: step.name, code, started: moment, streams, program });
     });
   });
+};
 
 // external: projects typecheck in parallel and several need the same step (one bun install for packages/apps-next and test-apps), so each step runs once and every project that needs it awaits that one run.
 const prepared = new Map<Step, Promise<Result>>();
@@ -179,17 +93,63 @@ const prepare = (step: Step): Promise<Result> => {
   return started;
 };
 
+const look = lookIn(place);
+
+const reused = async (project: Project, name: string): Promise<boolean> => {
+  if (!reuse) return false;
+  const kept = await recordedHere(place, typecheckStep(project), look);
+  if (kept === undefined) return false;
+  report(name, "ok, nothing it reads changed since it was last checked", [kept.text], 0);
+  return true;
+};
+
+const keep = async (project: Project, from: Moment, done: Printed) => {
+  const { typecheckReads } = await import("../ci/src/implementation/reuse/typecheck-reads.ts");
+  const reads = await typecheckReads(place.root, project, done.program);
+  const kept =
+    typeof reads === "string"
+      ? reads
+      : await recordResult(
+          place,
+          {
+            step: typecheckStep(project).id,
+            started: { ...started, ...from },
+            reads,
+            outputs: { kind: "none" },
+            made: new Map(),
+            text: done.streams.join(""),
+          },
+          look,
+        );
+  if (typeof kept === "string") console.log(`${done.name} is not kept for reuse: ${kept}.`);
+};
+
 const typecheck = async (project: Project): Promise<Result> => {
   const name = `tsc-rs -p ${project.path}`;
+  if (!project.needsFirst && (await reused(project, name))) return { name, code: 0 };
+  let copied: Moment | undefined;
   if (project.needs) {
     const before = await prepare(project.needs);
     if (before.code !== 0) return { name, code: before.code };
     if (stoppedBy) return { name, code: 1 };
+    copied = before.started;
   }
-  return run({ name, command: "tsc-rs", args: ["--noEmit", "-p", project.path] });
+  if (project.needsFirst && (await reused(project, name))) return { name, code: 0 };
+  if (reuse) await forgetResult(place, typecheckStep(project).id);
+  const done = await run({
+    name,
+    command: "tsc-rs",
+    args: ["--noEmit", ...(reuse ? ["--listFiles"] : []), "-p", project.path],
+  });
+  const from = project.copied === undefined ? done.started : copied;
+  if (reuse && done.code === 0 && !stoppedBy && from !== undefined)
+    await keep(project, from, done).catch((error: unknown) => {
+      console.log(`${name} is not kept for reuse: ${String(error)}`);
+    });
+  return done;
 };
 
-const started = performance.now();
+const begun = performance.now();
 const queue = [...projects];
 const results: Array<Result> = [];
 await Promise.all(
@@ -200,33 +160,10 @@ await Promise.all(
   }),
 );
 
-const largestFirst = <T>(items: ReadonlyArray<T>, key: (item: T) => string) => {
-  const groups = new Map<string, Array<T>>();
-  for (const item of items) {
-    const group = groups.get(key(item));
-    if (group) group.push(item);
-    else groups.set(key(item), [item]);
-  }
-  return [...groups].sort((a, b) => b[1].length - a[1].length);
-};
-
-if (warnings.length > 0) {
-  const rules = largestFirst(warnings, (warning) => warning.rule);
-  const width = Math.max(...rules.map(([rule]) => rule.length));
-  console.log(
-    `\n${warnings.length} warnings by rule, with the files that have the most. ` +
-      "`--all-warnings` or TYPECHECK_WARNINGS=all prints each one.",
-  );
-  for (const [rule, found] of rules) {
-    const files = largestFirst(found, (warning) => warning.file);
-    const top = files.slice(0, 3).map(([file, inFile]) => `${file} ${inFile.length}`);
-    if (files.length > 3) top.push(`${files.length - 3} more files`);
-    console.log(`${String(found.length).padStart(6)}  ${rule.padEnd(width)}  ${top.join(", ")}`);
-  }
-}
+printWarnings();
 
 const failed = results.filter((result) => result.code !== 0);
-const total = ((performance.now() - started) / 1000).toFixed(1);
+const total = ((performance.now() - begun) / 1000).toFixed(1);
 console.log(
   `\nTypechecked ${results.length} of ${projects.length} projects in ${total}s, ${concurrency} at a time.` +
     (failed.length ? ` Failed: ${failed.map((result) => result.name).join(", ")}.` : "") +

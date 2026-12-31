@@ -1,0 +1,12 @@
+diff --git a/packages/mcp/src/implementation/skills.ts b/packages/mcp/src/implementation/skills.ts
+--- a/packages/mcp/src/implementation/skills.ts
++++ b/packages/mcp/src/implementation/skills.ts
+@@ -277,7 +277,7 @@
+     } = {};
+     const document = yield* backend
+       .openSkill(selection, (listing) => {
+-        const refusal = changed(listing.revision, listing.incomplete?.retryable);
++        const refusal = changed(listing.revision, listing.incomplete !== undefined);
+         const chosen =
+           refusal === undefined ? choosePage(listing, { ...call, app: slug }) : undefined;
+         const opens = chosen !== undefined && "page" in chosen ? chosen : undefined;

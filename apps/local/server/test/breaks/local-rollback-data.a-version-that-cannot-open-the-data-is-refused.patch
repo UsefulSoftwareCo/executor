@@ -1,0 +1,13 @@
+diff --git a/apps/local/server/src/implementation/upgrade.ts b/apps/local/server/src/implementation/upgrade.ts
+index 5a44325aa0..5c8a1b4b59 100644
+--- a/apps/local/server/src/implementation/upgrade.ts
++++ b/apps/local/server/src/implementation/upgrade.ts
+@@ -385,7 +385,7 @@ const rollback = (options: UpgradeOptions, host: UpgradeHost) =>
+     const directory = yield* serviceDirectory;
+     const tryWith = yield* versionExecutable(install.value, previous.value, host.platform);
+     const refuse =
+-      compareReleaseVersions(previous.value, current) < 0
++      compareReleaseVersions(previous.value, current) > 0
+         ? refuseUnopenable(directory, previous.value, current, tryWith)
+         : Effect.void;
+     yield* refuse;

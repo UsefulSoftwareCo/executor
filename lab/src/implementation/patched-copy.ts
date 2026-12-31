@@ -1,5 +1,6 @@
-import { Effect, FileSystem, Option, Path, Schema, Stream } from "effect";
+import { Effect, Exit, FileSystem, Option, Path, Schema, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import { leaveToClearing, makeRunCopy } from "./run-copies.ts";
 
 export class PatchedCopyFailed extends Schema.TaggedError<PatchedCopyFailed>()(
   "PatchedCopyFailed",
@@ -152,6 +153,24 @@ export const offlineInstall = (options: { readonly root: string; readonly direct
       ]);
   });
 
+const stopOnHangUp = () => process.kill(process.pid, "SIGTERM");
+
+export const runCopy = (label: string) =>
+  Effect.acquireRelease(
+    Effect.sync(() => {
+      process.on("SIGHUP", stopOnHangUp);
+      return makeRunCopy(`break-${label}-`);
+    }),
+    (directory, exit) =>
+      (Exit.hasInterrupts(exit)
+        ? Effect.sync(() => leaveToClearing(directory))
+        : FileSystem.FileSystem.pipe(
+            Effect.flatMap((fs) => fs.remove(directory, { recursive: true, force: true })),
+            Effect.catch(() => Effect.sync(() => leaveToClearing(directory))),
+          )
+      ).pipe(Effect.ensuring(Effect.sync(() => process.off("SIGHUP", stopOnHangUp)))),
+  );
+
 export const patchedCopy = (options: {
   readonly root: string;
   readonly patchFile: string;
@@ -160,7 +179,7 @@ export const patchedCopy = (options: {
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const directory = yield* fs.makeTempDirectoryScoped({ prefix: `break-${options.label}-` });
+    const directory = yield* runCopy(options.label);
     const listed = yield* inCopy(options.root, "listing the checkout's files", "git", [
       "ls-files",
       "-co",

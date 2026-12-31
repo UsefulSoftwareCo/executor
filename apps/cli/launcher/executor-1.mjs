@@ -2,7 +2,7 @@ import { spawnSync } from "child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "fs";
 import { createRequire } from "module";
 import { homedir } from "os";
-import { dirname, join } from "path";
+import { dirname, join, resolve } from "path";
 import { fileURLToPath } from "url";
 import { moveService } from "./executor-1-service.mjs";
 
@@ -10,13 +10,18 @@ const require = createRequire(import.meta.url);
 const pinned = require("./executor-1.json");
 
 const home = join(homedir(), ".executor");
-const dataDirectory = process.env.EXECUTOR_DATA_DIR || home;
+const dataDirectory = resolve(process.env.EXECUTOR_DATA_DIR || home);
 const choiceFile = join(dataDirectory, "executor-major");
 const command =
   fileURLToPath(import.meta.url).indexOf("_npx") === -1 ? "executor" : "npx executor@latest";
-const sameFolder = process.env.EXECUTOR_DATA_DIR
-  ? " (keep EXECUTOR_DATA_DIR set to " + dataDirectory + ")"
-  : "";
+const keptFolder = (whose) =>
+  process.env.EXECUTOR_DATA_DIR
+    ? " (keep EXECUTOR_DATA_DIR set to " + dataDirectory + whose + ")"
+    : "";
+const sameFolder = keptFolder("");
+const sameFolderForBoth = keptFolder(" for either command");
+const executor1Command = command + " --v1";
+const executor2Command = command + " --v2";
 const holds = (name) => existsSync(join(dataDirectory, name));
 
 const entries = (directory) => {
@@ -64,6 +69,21 @@ const unsaved = (major) =>
   major +
   " to keep it.";
 
+const personIsAsked =
+  "Using Executor 2. This computer also has an Executor 1 setup; to use that instead, run: " +
+  executor1Command +
+  "; to keep Executor 2 and hide this line, run: " +
+  executor2Command +
+  sameFolderForBoth;
+
+const agentIsAsked =
+  "Executor 2 is running on this computer, which also has an Executor 1 setup, and nobody has chosen between them yet. The Executor 1 setup and its data are unchanged, but Executor 2 starts without them, so apps and accounts from Executor 1 can be missing here. Tell the person this the first time a conversation uses Executor or something they expect in it is missing, together with both commands: to go back to Executor 1, run: " +
+  executor1Command +
+  "; to keep Executor 2 and end this message, run: " +
+  executor2Command +
+  sameFolderForBoth +
+  ". Either one takes effect when this MCP server starts again. The choice is the person's, so never run either command yourself.";
+
 export const chooseMajor = (stable, args) => {
   const asked = process.env.EXECUTOR_MAJOR || "";
   if (asked !== "" && asked !== "1" && asked !== "2") {
@@ -73,34 +93,29 @@ export const chooseMajor = (stable, args) => {
   const using = "Using Executor " + pinned.version;
   if (!stable) {
     if (asked === "1") console.error(using + ", because EXECUTOR_MAJOR is 1.");
-    return { major: asked === "1" ? "1" : "2", args };
+    return { major: asked === "1" ? "1" : "2", args, notice: "" };
   }
 
   const holdsExecutor1 = holds("data.db") || holds("server-connections.json");
   const flag = args[0] === "--v1" ? "1" : args[0] === "--v2" ? "2" : undefined;
   let major = flag || savedMajor();
+  let notice = "";
   if (flag !== undefined) {
     args = args.slice(1);
     if (!saveMajor(flag)) console.error(unsaved(flag));
     else if (flag === "2" && holdsExecutor1)
       console.error(
         "This computer now uses Executor 2. It starts without your Executor 1 setup, which stays as it is. To go back, run: " +
-          command +
-          " --v1" +
+          executor1Command +
           sameFolder,
       );
   } else if (major === undefined && holdsExecutor1) {
     major = usedExecutor2() ? "2" : "1";
     if (major === "1") saveMajor(major);
-    else if (asked === "")
-      console.error(
-        "Using Executor 2. This computer also has an Executor 1 setup; to use that instead, run: " +
-          command +
-          " --v1; to keep Executor 2 and hide this line, run: " +
-          command +
-          " --v2" +
-          sameFolder,
-      );
+    else if (asked === "") {
+      console.error(personIsAsked);
+      notice = agentIsAsked;
+    }
   }
   if (flag === undefined && asked !== "") major = asked;
   if (major === "1")
@@ -109,11 +124,10 @@ export const chooseMajor = (stable, args) => {
         ? using + ", because EXECUTOR_MAJOR is 1."
         : using +
             ", because this computer is set up with Executor 1. To move to Executor 2, run: " +
-            command +
-            " --v2" +
+            executor2Command +
             sameFolder,
     );
-  return { major: major || "2", args };
+  return { major: major || "2", args, notice };
 };
 
 const musl = () => {

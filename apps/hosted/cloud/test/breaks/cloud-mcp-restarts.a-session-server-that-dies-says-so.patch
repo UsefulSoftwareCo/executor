@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/implementation/mcp-forward.ts b/apps/hosted/cloud/src/implementation/mcp-forward.ts
+--- a/apps/hosted/cloud/src/implementation/mcp-forward.ts
++++ b/apps/hosted/cloud/src/implementation/mcp-forward.ts
+@@ -73,7 +73,7 @@ const restartOf = (
+   const message = messageOf(error);
+   if (message.includes("reset because its code was updated")) return "update";
+   // external: the gateway's only connection here is the one to the session. Inside the session the same message can come from its database.
+-  const lostSession = seen === "at the gateway" && message.startsWith("Network connection lost");
++  const lostSession = false;
+   return lostSession || message === inactiveObject ? "interrupted" : undefined;
+ };
+ 

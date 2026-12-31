@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A short revision that is not compared as one is refused as changed, right after the tool printed it."
+}

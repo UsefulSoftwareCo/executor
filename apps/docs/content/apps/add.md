@@ -3,7 +3,7 @@ title: Add an app
 description: "Add an app to Executor from the app catalog, from a remote MCP server URL, from scratch with your agent, or from local source files."
 ---
 
-Executor gives you four ways to add an app: install an official app from **Browse app catalog**, wrap a remote MCP server with **From an MCP server**, build a custom app with **From scratch**, or upload source files with `executor apps create` and `executor apps deploy`. All four paths work on **Local**, **Self-host**, and **Cloud**.
+Executor gives you several ways to add an app: install an official app from **Browse app catalog**, wrap a remote MCP server with **From an MCP server**, build a custom app with **From scratch**, or upload source files with `executor apps create` and `executor apps deploy`. These work on **Local**, **Self-host**, and **Cloud**. On **Local**, your agent can also add [an MCP server that starts with a command](/docs/apps/add#5-an-mcp-server-that-starts-with-a-command-local-only).
 
 **The step that matters most:** open **Apps** in the dashboard and click **Add app**, or run `executor apps create` followed by `executor apps deploy` from a terminal.
 
@@ -63,6 +63,18 @@ The **Local** commands below target the background Executor when no `--host`, `E
      APP_ID="$(executor apps create --name "Hello" --files ./hello | jq -r .id)"
      executor apps deploy --app "$APP_ID" --files ./hello
      ```
+
+### 5. An MCP server that starts with a command (Local only)
+
+Ask your connected agent, for example: *"Add this MCP server to Executor: `npx -y some-mcp`. It needs `SOME_API_KEY`."*
+
+1. The agent calls `tools.executor.localCommands.add` with the program, its arguments and its variables. If the server needs a key, the agent gives you a link where you enter it. Don't paste keys into the chat.
+2. The command doesn't run yet. The Executor desktop app opens a window with the whole command; without the desktop app, run `executor local-commands` in a terminal. Read it, then choose **Allow** or **Don't allow**, or type `allow` or `no`. This protects you from agents that only reach Executor. An agent that can run programs on your computer doesn't need Executor to start a command.
+3. The server's tools then work like those of any other app. Executor starts the command when a tool is used, keeps it running between calls, and stops it after five idle minutes.
+
+The command runs as you, with access to your files and programs, so allow only servers you trust. Your answer covers exactly this command. Changing the program, an argument, the folder or a variable asks again; what the program itself downloads or updates later doesn't, and neither does a new value for a variable named like a key, token or password. If you answered no and change your mind, run `executor local-commands`.
+
+The command gets a short list of system settings, such as your `PATH`, home and temporary folders, language, display, proxies and certificates, and the variables you named. It doesn't get Executor's own variables. If a command isn't found, install the program it needs, such as Node.js for `npx` or uv for `uvx`.
 
 ## Example
 

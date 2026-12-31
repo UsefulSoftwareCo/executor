@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Releasing Enter forgets that Space is still held, so letting go of a Space press that Shift had cancelled is taken for an assistive tool's click, and the dialog opens although nobody chose it."
+}

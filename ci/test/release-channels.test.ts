@@ -1,8 +1,12 @@
 import { expect } from "@effect/vitest";
 import { property, tests } from "@executor-js/lab";
-import { compareReleaseVersions } from "@executor-js/utils/release-version";
+import {
+  compareReleaseVersions,
+  newerRelease,
+  releasesFromDistTags,
+} from "@executor-js/utils/release-version";
 import { Effect, Schema } from "effect";
-import { releaseChannels, type Channel } from "../src/contracts/release-channels.ts";
+import { channelOf, releaseChannels, type Channel } from "../src/contracts/release-channels.ts";
 import {
   channelsMoved,
   checksNotPassed,
@@ -62,6 +66,11 @@ const decided = (version: string, released: ReadonlyArray<string>) =>
     stable: version.includes("-beta.") ? undefined : proven,
   });
 
+const npmTags = (names: ReadonlyMap<string, string>) =>
+  [...names].flatMap(([name, version]) =>
+    name.startsWith("npm:") ? [[name.slice("npm:".length), version] as const] : [],
+  );
+
 const formulaClass = (formula: string | undefined) => /^class (\w+)/mu.exec(formula ?? "")?.[1];
 
 tests(declarations, {
@@ -94,7 +103,7 @@ tests(declarations, {
   ),
   "each-channel-moves-only-its-own-names": property(
     {
-      releases: Schema.Array(Schema.Literals(["beta", "stable", "raise"])).check(
+      releases: Schema.Array(Schema.Literals(["preview", "raise", "stable", "catch up"])).check(
         Schema.isBetweenLength(1, 12),
       ),
     },
@@ -109,44 +118,58 @@ tests(declarations, {
           [formulaPath("2.0.0-beta.120"), "2.0.0-beta.120"],
           ...[...feedNamesOf("beta")].map((name) => [name, "2.0.0-beta.120"] as const),
         ]);
-        const namesOf = (channel: Channel, version: string) => [
+        const namesOf = (channel: Channel) => [
           `npm:${releaseChannels[channel].npm}`,
           `image:${releaseChannels[channel].image}`,
-          formulaPath(version, channel),
+          formulaPath("2.0.1", channel),
           ...feedNamesOf(channel),
         ];
+        const namedBy = (channel: Channel) => namesOf(channel).map((name) => names.get(name));
         for (const kind of releases) {
-          const newestStable = newestOf("latest", released);
+          const newestStable = newestOf("stable", released);
           const next = nextBeta(released)!;
           const version =
-            kind === "beta"
+            kind === "preview"
               ? next
               : kind === "raise"
                 ? next.replace(
                     /^2\.(\d+)\.0-beta\.\d+$/u,
                     (_, minor: string) => `2.${Number(minor) + 1}.0-beta.1`,
                   )
-                : newestStable === undefined
-                  ? "2.0.1"
-                  : newestStable.replace(/\d+$/u, (patch) => String(Number(patch) + 1));
-          const beta = version.includes("-beta.");
+                : kind === "catch up" && newestStable !== undefined
+                  ? next.replace(/-beta\.\d+$/u, "")
+                  : newestStable === undefined
+                    ? "2.0.1"
+                    : newestStable.replace(/\d+$/u, (patch) => String(Number(patch) + 1));
           if (kind === "raise" && newestStable === undefined) {
             expect(decided(version, released).join("; ")).toContain(
               "until the first stable release",
             );
             continue;
           }
+          const channel = channelOf(version);
+          expect(channel).toBe(
+            kind !== "preview" && kind !== "raise"
+              ? "latest"
+              : newestStable === undefined
+                ? "beta"
+                : "next",
+          );
           expect(decided(version, released)).toEqual([]);
 
           const before = new Map(names);
-          const betaNames = namesOf("beta", version).map((name) => before.get(name));
-          const moved = channelsMoved(version, betaNames);
-          const betaWasNewer = betaNames.some(
+          const moved = channelsMoved(version, { beta: namedBy("beta"), next: namedBy("next") });
+          const previewsAreNewer = namedBy("next").some(
             (current) => current !== undefined && compareReleaseVersions(current, version) > 0,
           );
-          expect(moved).toEqual(beta ? ["beta"] : betaWasNewer ? ["latest"] : ["latest", "beta"]);
-          for (const channel of moved)
-            for (const name of namesOf(channel, version)) names.set(name, version);
+          expect(moved).toEqual(
+            channel !== "latest"
+              ? [channel]
+              : names.has("npm:next") && !previewsAreNewer
+                ? ["latest", "beta", "next"]
+                : ["latest", "beta"],
+          );
+          for (const wanted of moved) for (const name of namesOf(wanted)) names.set(name, version);
           for (const [name, current] of names) {
             const previous = before.get(name);
             if (previous === current) continue;
@@ -155,23 +178,41 @@ tests(declarations, {
               true,
             );
           }
-          expect(names.get(`npm:${beta ? "beta" : "latest"}`)).toBe(version);
           expect(names.get("image:latest")).toBe("1.6.13");
+          expect(names.get(`npm:${releaseChannels[channel].npm}`)).toBe(version);
 
-          const stables = released.filter(
-            (other) => other !== "2.0.0" && !other.includes("-beta."),
-          );
-          const betas = released.filter((other) => other.includes("-beta."));
+          const newest = newestOf("stable", [...released, version]);
+          expect(names.get("npm:beta")).toBe(newest ?? version);
+          const offered = (installed: string) =>
+            newerRelease(installed, releasesFromDistTags(Object.fromEntries(npmTags(names))));
+          expect(offered("2.0.0-beta.119")).toBe(names.get("npm:beta"));
+          if (newest !== undefined) {
+            expect(offered(newest)).toBeUndefined();
+            expect(offered("2.0.1")).toBe(newest === "2.0.1" ? undefined : newest);
+          }
+          if (names.has("npm:next")) {
+            const newestOfAll = [...released, version]
+              .filter((other) => other !== "2.0.0")
+              .toSorted(compareReleaseVersions)
+              .at(-1);
+            expect(offered("2.1.0-beta.0")).toBe(newestOfAll);
+          }
+
+          const earlier = released.filter((other) => other !== "2.0.0");
+          const sameChannel = earlier.filter((other) => channelOf(other) === channel);
           expect(previousOnChannel(version, released)).toBe(
-            beta ? betas.at(-1) : (stables.at(-1) ?? (betaWasNewer ? undefined : betas.at(-1))),
+            sameChannel.at(-1) ??
+              (channel === "latest" && moved.includes("beta") ? earlier.at(-1) : undefined),
           );
           released.push(version);
         }
         const sums = ["darwin-arm64", "darwin-x64", "linux-arm64", "linux-x64"]
           .map((target) => `${"a".repeat(64)}  ./executor-2.0.1-${target}.tgz`)
           .join("\n");
-        expect(formulaClass(homebrewFormula("2.0.1", sums).value)).toBe("Executor");
-        expect(formulaClass(homebrewFormula("2.0.1", sums, "beta").value)).toBe("ExecutorBeta");
+        const formula = (channel?: Channel) => homebrewFormula("2.0.1", sums, channel).value;
+        expect(formulaClass(formula())).toBe("Executor");
+        expect(formulaClass(formula("beta"))).toBe("ExecutorBeta");
+        expect(formulaClass(formula("next"))).toBe("ExecutorNext");
       }),
   ),
   "stable-only-from-a-proven-commit": property(

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An app with one faulty skill would never report a change again, and the caller would repeat a call that cannot succeed."
+}

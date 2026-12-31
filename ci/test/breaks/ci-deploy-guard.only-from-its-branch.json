@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the refusal an unmerged commit goes live, and every later deploy from the branch is refused for not containing it."
+}

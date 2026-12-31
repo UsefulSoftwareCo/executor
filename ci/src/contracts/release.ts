@@ -77,7 +77,11 @@ export const destinations: Readonly<Record<DestinationName, Destination>> = {
     tapBranch: "main",
     image: "ghcr.io/usefulsoftwareco/executor-selfhost",
     exportRepository: "UsefulSoftwareCo/executor",
-    exportBranches: { beta: "v2-releases", latest: "v2-stable-releases" },
+    exportBranches: {
+      beta: "v2-releases",
+      next: "v2-releases",
+      latest: "v2-stable-releases",
+    },
     appsRecords: "releases/apps/",
     history: "continues",
     docs: { kind: "probe", url: "https://executor.sh/docs/run/self-host.md" },
@@ -100,6 +104,7 @@ export const destinations: Readonly<Record<DestinationName, Destination>> = {
     exportRepository: "UsefulSoftwareCo/executor-next",
     exportBranches: {
       beta: "rehearsal-v2-releases",
+      next: "rehearsal-v2-releases",
       latest: "rehearsal-v2-stable-releases",
     },
     appsRecords: "rehearsals/apps/",

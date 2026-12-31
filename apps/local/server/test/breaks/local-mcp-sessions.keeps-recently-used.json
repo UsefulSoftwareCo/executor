@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A bound one smaller forgets a session its client used among the last 256 before a newer one opens."
+}

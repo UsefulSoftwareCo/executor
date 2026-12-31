@@ -1,0 +1,13 @@
+diff --git a/ci/src/implementation/recipes/runtime.ts b/ci/src/implementation/recipes/runtime.ts
+index 0f46395718..866a7b73f9 100644
+--- a/ci/src/implementation/recipes/runtime.ts
++++ b/ci/src/implementation/recipes/runtime.ts
+@@ -149,7 +149,7 @@ const standaloneBanner = [
+   'import { pathToFileURL as __runtimeUrl } from "node:url";',
+   'import { dirname as __runtimeDir, join as __runtimeJoin } from "node:path";',
+   'import { realpathSync as __runtimeRealPath } from "node:fs";',
+-  'const __executorRoot = (globalThis[Symbol.for("executor.root")] ??= __runtimeDir(__runtimeRealPath(process.execPath)));',
++  'const __executorRoot = __runtimeDir(__runtimeRealPath(process.execPath));',
+   'const __filename = __runtimeJoin(__executorRoot, "runtime", "cli.mjs");',
+   "const __dirname = __runtimeDir(__filename);",
+   "const __executorModuleUrl = __runtimeUrl(__filename).href;",

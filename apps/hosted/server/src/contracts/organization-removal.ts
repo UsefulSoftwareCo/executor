@@ -48,6 +48,10 @@ export const OrganizationRemovalStepName = Schema.Literals([
 ]);
 export type OrganizationRemovalStepName = typeof OrganizationRemovalStepName.Type;
 
+// external: a removal keeps the instance it began with, so one that began before instances were
+// named this way never reads as restartable.
+export const restartableRemoval = (organization: OrganizationId) => `restartable-${organization}`;
+
 export class OrganizationRemovalFailed extends Schema.TaggedError<OrganizationRemovalFailed>()(
   "OrganizationRemovalFailed",
   { organization: Schema.String, step: OrganizationRemovalStepName },
@@ -74,7 +78,7 @@ export interface OrganizationRemovalStepRunner<R = never> {
 export const OrganizationRemovalRecord = Schema.Struct({
   organization: OrganizationId,
   instance: Schema.NonEmptyString,
-  status: Schema.Literals(["running", "done"]),
+  status: Schema.Literals(["held", "erasing", "running", "done"]),
   logo: Schema.NullOr(Schema.String),
 });
 export type OrganizationRemovalRecord = typeof OrganizationRemovalRecord.Type;

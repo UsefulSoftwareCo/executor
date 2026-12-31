@@ -7,8 +7,14 @@ import { provideFreshArtifactStore } from "alchemy/Artifacts";
 import type { WorkerProps } from "alchemy/Cloudflare";
 import { layerNonInteractive } from "alchemy/Interaction";
 import { evalStack } from "alchemy/Stack";
-import { ConfigProvider, Effect, Layer } from "effect";
+import { ConfigProvider, Effect, FileSystem, Layer, Path } from "effect";
 import { transformSync } from "esbuild";
+import {
+  deployBundlesSetting,
+  manifestFile,
+  type DeployBundleManifest,
+} from "../src/contracts/deploy-bundles.ts";
+import { workerStartsSetting } from "../src/contracts/release.ts";
 
 const repository = new URL("../../../../", import.meta.url).href;
 const unbuilt = (specifier: string) =>
@@ -33,8 +39,9 @@ const hooks = registerHooks({
         }
       : next(url, context),
 });
-const { default: cloudStack } = await import("../alchemy.run.ts");
+const { cloudStack } = await import("../alchemy.run.ts");
 const { production } = await import("../scripts/worker-builds.ts");
+const { siteSettings } = await import("../src/infrastructure/site.ts");
 
 const configuration = {
   ...production.configuration,
@@ -80,11 +87,16 @@ const callersOf = (stack: CompiledStack, className: string) =>
       placement: (Props as WorkerProps).placement,
     }));
 
-const evaluated = <A>(read: (stack: CompiledStack) => A) =>
-  evalStack(cloudStack, (stack) => Effect.sync(() => read(stack)), {
+const evaluated = <A>(
+  read: (stack: CompiledStack) => A,
+  settings: Readonly<Record<string, string>> = {},
+) =>
+  evalStack(cloudStack(localState()), (stack) => Effect.sync(() => read(stack)), {
     stage: production.stage,
   }).pipe(
-    Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env: configuration }))),
+    Effect.provide(
+      ConfigProvider.layer(ConfigProvider.fromEnv({ env: { ...configuration, ...settings } })),
+    ),
     provideFreshArtifactStore,
     Effect.provide(Layer.mergeAll(layerNonInteractive(), localState())),
     Effect.provide(AlchemyContextLive),
@@ -105,3 +117,54 @@ export const productionFlags = (id: string) =>
       .filter(({ LogicalId }) => LogicalId === id)
       .flatMap(({ Props }) => (Props as WorkerProps).compatibility?.flags ?? []),
   );
+
+export const productionStartedByHand = (start: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const { ids, settings } = yield* evaluated((stack) => ({
+      ids: workerResources(stack).map(({ LogicalId }) => LogicalId),
+      settings: siteSettings(
+        (
+          stack.resources.Site?.Props as
+            | { readonly env?: Readonly<Record<string, unknown>> }
+            | undefined
+        )?.env ?? {},
+      ),
+    }));
+    const bundles = yield* fs.makeTempDirectoryScoped({ prefix: "production-bundles-" });
+    const digest = "0".repeat(64);
+    const manifest: DeployBundleManifest = {
+      format: 4,
+      tree: "0".repeat(40),
+      stage: production.stage,
+      site: { hash: digest, settings },
+      workers: Object.fromEntries(
+        ids.map((id) => [
+          id,
+          {
+            main: "main.js",
+            hash: digest,
+            bytes: 1,
+            compatibility: { date: "2026-09-08", flags: [] },
+          },
+        ]),
+      ),
+      apps: { version: "0.0.0", digest },
+      builtWith: {},
+      builtAt: "2027-01-01T00:00:00.000Z",
+      seconds: {},
+    };
+    yield* fs.writeFileString(path.join(bundles, manifestFile), JSON.stringify(manifest));
+    return yield* evaluated(
+      (stack) =>
+        workerResources(stack).map(({ LogicalId, Props }) => {
+          const { main, tags } = Props as WorkerProps;
+          return { id: LogicalId, bundled: main?.startsWith(bundles) === true, tags };
+        }),
+      {
+        [deployBundlesSetting]: bundles,
+        [workerStartsSetting]: JSON.stringify(Object.fromEntries(ids.map((id) => [id, start]))),
+      },
+    );
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));

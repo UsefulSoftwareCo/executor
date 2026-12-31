@@ -47,25 +47,40 @@ const RpcMessage = Schema.Struct({
 });
 const Requests = Schema.Union([RpcMessage, Schema.Array(RpcMessage)]);
 
-type Restart = "memory" | "update";
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : "");
+
+type Restart = "memory" | "update" | "interrupted";
 const restartedHeader = "x-executor-session-restarted";
 const lost =
   "so its response was lost. The request, or tool calls it made, may have finished, so check current state before running the same work again";
 const restartMessages: Record<Restart, string> = {
   memory: `Executor's MCP session ran out of memory and restarted while answering this request, ${lost}. Large results are the usual cause, and requests running at the same time share the memory. Return less, such as selected fields, a count or one page, and run large calls one at a time.`,
   update: `Executor was updated and this MCP session restarted while answering this request, ${lost}. Nothing in the request caused this.`,
+  interrupted: `The connection to Executor's MCP session was interrupted while it was answering this request, ${lost}.`,
 };
 const busyMessage =
   "Executor's MCP session had too many requests waiting at once, so this one was refused before it started. Nothing was done. Wait a few seconds, then try again, and send fewer requests at the same time.";
-const refusals = { memory: "memory-limit", update: "session-updated" } as const;
+const refusals = {
+  memory: "memory-limit",
+  update: "session-updated",
+  interrupted: "session-interrupted",
+} as const;
 
-const restartOf = (cause: Cause.Cause<unknown>): Restart | undefined => {
+const inactiveObject =
+  "Connection closed: this Durable Object instance is no longer active. Reconnect or retry the request.";
+
+const restartOf = (
+  cause: Cause.Cause<unknown>,
+  seen: "in the session" | "at the gateway",
+): Restart | undefined => {
   if (Cause.hasInterruptsOnly(cause)) return undefined;
   const error = Cause.squash(cause);
   if (providerFailureCode(error) === "memory_limit") return "memory";
-  return error instanceof Error && error.message.includes("reset because its code was updated")
-    ? "update"
-    : undefined;
+  const message = messageOf(error);
+  if (message.includes("reset because its code was updated")) return "update";
+  // external: the gateway's only connection here is the one to the session. Inside the session the same message can come from its database.
+  const lostSession = seen === "at the gateway" && message.startsWith("Network connection lost");
+  return lostSession || message === inactiveObject ? "interrupted" : undefined;
 };
 
 const overloaded = (cause: Cause.Cause<unknown>) => {
@@ -79,7 +94,7 @@ export const labelRestart = <E, R>(
 ) =>
   answered.pipe(
     Effect.catchCause((cause) => {
-      const restart = restartOf(cause);
+      const restart = restartOf(cause, "in the session");
       if (overloaded(cause)) return Effect.succeed(HttpServerResponse.empty({ status: 500 }));
       return restart === undefined
         ? Effect.failCause(cause)
@@ -88,6 +103,17 @@ export const labelRestart = <E, R>(
           );
     }),
   );
+
+export const explainLostAnswer = (cause: Cause.Cause<unknown>) => {
+  const restart = restartOf(cause, "in the session");
+  return restart === undefined
+    ? Effect.succeed(undefined)
+    : Effect.succeed(restartMessages[restart]).pipe(
+        Effect.withSpan("mcp.answer.lost", {
+          attributes: { "executor.mcp.refused": refusals[restart] },
+        }),
+      );
+};
 
 interface RequestIds {
   readonly batch: boolean;
@@ -113,7 +139,49 @@ const errorAnswer = ({ batch, ids }: RequestIds, message: string) => {
   }));
   return { errors, json: batch ? errors : errors[0] };
 };
-const isRestart = Schema.is(Schema.Literals(["memory", "update"]));
+const isRestart = Schema.is(Schema.Literals(["memory", "update", "interrupted"]));
+
+const newline = 10;
+const encoder = new TextEncoder();
+
+// external: Effect writes each message as one `data: ` line in this key order, a batch as one array.
+const writtenAnswer =
+  /^data: \{"jsonrpc":"2\.0","id":("(?:[^"\\]|\\.)*"|-?\d[\d.eE+-]*),"(?:result|error)":/;
+const writtenBatch = 'data: [{"jsonrpc":"2.0",';
+const lineStartBytes = 1_024;
+// external: a blank line hands an event over, so a cut line would count as an answer when only its line end was missing. No JSON is valid with this behind it.
+const cutLine = " [cut off]\n\n";
+
+const readAnswers = ({ ids }: RequestIds) => {
+  const answered = new Set<unknown>();
+  let line = new Uint8Array(0);
+  let ending: ReadonlyArray<number | undefined> = [newline, newline];
+  const keep = (part: Uint8Array) => {
+    if (line.length < lineStartBytes)
+      line = Uint8Array.from([...line, ...part.subarray(0, lineStartBytes - line.length)]);
+  };
+  const endLine = () => {
+    const start = new TextDecoder().decode(line);
+    const id = writtenAnswer.exec(start)?.[1];
+    if (id !== undefined) answered.add(JSON.parse(id));
+    if (start.startsWith(writtenBatch)) for (const each of ids) answered.add(each);
+    line = new Uint8Array(0);
+  };
+  return {
+    read: (chunk: Uint8Array) => {
+      let from = 0;
+      for (let end = chunk.indexOf(newline); end !== -1; end = chunk.indexOf(newline, from)) {
+        keep(chunk.subarray(from, end));
+        endLine();
+        from = end + 1;
+      }
+      keep(chunk.subarray(from));
+      ending = [...ending, ...chunk.subarray(-2)].slice(-2);
+    },
+    unanswered: () => ids.filter((id) => !answered.has(id)),
+    toNextMessage: () => (ending[1] !== newline ? cutLine : ending[0] !== newline ? "\n" : ""),
+  };
+};
 
 export const answerRestart =
   (requests: RequestIds) =>
@@ -129,7 +197,7 @@ export const answerRestart =
     const answer = (restart: Restart) => answerWith(refusals[restart], restartMessages[restart]);
     return forward.pipe(
       Effect.catchCause((cause) => {
-        const restart = restartOf(cause);
+        const restart = restartOf(cause, "at the gateway");
         if (requests.ids.length > 0 && overloaded(cause))
           return answerWith("session-overloaded", busyMessage);
         return restart === undefined || requests.ids.length === 0
@@ -147,28 +215,22 @@ export const answerRestart =
         const body = response.body;
         if (!(body instanceof HttpBody.Stream) || !body.contentType.startsWith("text/event-stream"))
           return Effect.succeed(response);
-        let tail = [10, 10];
+        const answers = readAnswers(requests);
         return Effect.succeed(
           HttpServerResponse.setBody(
             response,
             HttpBody.stream(
               body.stream.pipe(
-                Stream.tap((chunk) =>
-                  Effect.sync(() => {
-                    tail = [...tail, ...chunk.subarray(-2)].slice(-2);
-                  }),
-                ),
+                Stream.tap((chunk) => Effect.sync(() => answers.read(chunk))),
                 Stream.catchCause((cause) => {
-                  const restarted = restartOf(cause);
+                  const restarted = restartOf(cause, "at the gateway");
                   if (restarted === undefined) return Stream.failCause(cause);
-                  const events = new TextEncoder().encode(
-                    errorAnswer(requests, restartMessages[restarted])
-                      .errors.map((error) => `data: ${JSON.stringify(error)}\n\n`)
-                      .join(""),
-                  );
-                  return Stream.make(
-                    tail[0] === 10 && tail[1] === 10 ? events : new Uint8Array([10, 10, ...events]),
-                  );
+                  const events = errorAnswer(
+                    { ...requests, ids: answers.unanswered() },
+                    restartMessages[restarted],
+                  ).errors.map((error) => `data: ${JSON.stringify(error)}\n\n`);
+                  const rest = [answers.toNextMessage(), ...events].join("");
+                  return rest === "" ? Stream.empty : Stream.make(encoder.encode(rest));
                 }),
               ),
               body.contentType,
@@ -235,7 +297,6 @@ const answerClientLeft = (during: "sending" | "waiting") =>
     Effect.as(HttpServerResponse.empty({ status: clientLeftStatus })),
   );
 
-const messageOf = (error: unknown) => (error instanceof Error ? error.message : "");
 const namesClientLeft = (error: unknown) =>
   /\bclient (?:has )?disconnected\b/.test(messageOf(error));
 
@@ -247,9 +308,6 @@ const leftWhileSending = (request: Request, error: unknown) =>
 
 // external: Cloudflare marks an error that a Durable Object threw with `remote`, so the session's own failure is told apart from the forward that ended with the client, whatever its message says.
 const thrownBySession = Schema.is(Schema.Struct({ remote: Schema.Literal(true) }));
-
-const inactiveObject =
-  "Connection closed: this Durable Object instance is no longer active. Reconnect or retry the request.";
 
 export const forwardMcpRequest = (
   request: HttpServerRequest.HttpServerRequest,

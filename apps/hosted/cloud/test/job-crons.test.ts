@@ -19,6 +19,7 @@ const jobs = Object.keys(jobCrons) as [Job, ...Array<Job>];
 
 const wholeDatabase: ReadonlyArray<Job> = [
   "organization-removal",
+  "organization-removal-restart",
   "provisioning",
   "site-assets",
   "welcome-emails",
@@ -102,7 +103,10 @@ tests(declarations, {
               "workflow-reconcile",
             ],
           },
-          { cron: "17 4 * * *", jobs: ["agent-grant-expiry", "billing-reconcile"] },
+          {
+            cron: "17 4 * * *",
+            jobs: ["agent-grant-expiry", "billing-reconcile", "organization-removal-restart"],
+          },
         ]);
         expect(yield* dispatched(ApiApps)).toEqual([
           { cron: "* * * * *", jobs: ["data-steps", "repository-recovery", "schedule-wake"] },

@@ -69,6 +69,7 @@ import {
   writeRegistration,
 } from "./service-files.ts";
 import { updateNotice } from "./update-notice.ts";
+import { requireWindowsRuntime } from "./windows-runtime.ts";
 
 export type ServeMode = "foreground" | "service" | "stdio";
 
@@ -214,7 +215,7 @@ const register = (
       ...(group ? { group: true } : {}),
       ...(Option.isSome(browserOrigin) ? { browserOrigin: browserOrigin.value } : {}),
     });
-    yield* writeRegistration(platform, directory, registration);
+    yield* writeRegistration(platform, directory, { ...registration, starting: true });
     const withdraw = removeRegistration(directory, registration).pipe(Effect.ignore);
     yield* Effect.addFinalizer(() => withdraw);
     yield* Effect.raceFirst(stopSignal, Effect.asVoid(listener.stopped)).pipe(
@@ -254,6 +255,17 @@ const register = (
       ),
       Effect.andThen(listener.stop("executable replaced")),
       Effect.forkScoped,
+    );
+    return owned.pipe(
+      Effect.flatMap((owns) =>
+        owns ? writeRegistration(platform, directory, registration) : Effect.void,
+      ),
+      Effect.retry({ schedule: Schedule.spaced("50 millis"), times: 20 }),
+      Effect.catch((error) =>
+        Effect.logWarning("Local server registration still says that the server is starting").pipe(
+          Effect.annotateLogs({ detail: error.message }),
+        ),
+      ),
     );
   });
 
@@ -328,6 +340,7 @@ const serve = (
 ) =>
   Effect.gen(function* () {
     yield* Effect.forkScoped(ownProcess);
+    yield* requireWindowsRuntime.pipe(reportRefusal(options.mode));
     yield* keyStorageSetting.pipe(reportRefusal(options.mode));
     const settingsMs = uptimeMs();
     const locked = yield* Deferred.make<Scope.Scope>();
@@ -412,14 +425,16 @@ const serve = (
         Effect.andThen(listener.stop("data directory lock lost")),
         Effect.forkScoped,
       );
-      if (options.mode !== "stdio")
-        yield* register(
-          options.platform,
-          directory,
-          listener,
-          password,
-          options.mode === "service",
-        );
+      const registeredReady =
+        options.mode === "stdio"
+          ? Effect.void
+          : yield* register(
+              options.platform,
+              directory,
+              listener,
+              password,
+              options.mode === "service",
+            );
       const registeredMs = uptimeMs();
       const configured = yield* Effect.raceFirst(
         localConfiguration(options.platform, {
@@ -455,6 +470,7 @@ const serve = (
         { ...settings, password },
         { product: "cli", web },
       ).pipe(reportRefusal(options.mode));
+      yield* registeredReady;
       switch (options.mode) {
         case "foreground": {
           const link = yield* server.issuePairingLink;

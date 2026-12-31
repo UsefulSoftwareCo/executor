@@ -96,6 +96,16 @@ export const localMcpConnectionHandlers = (
           ),
         ),
       )
+      .handle("get", ({ params }) =>
+        oauth.connections.get(params.connection).pipe(
+          Effect.mapError((status) =>
+            status === 404
+              ? new ConnectionNotFound({ connection: params.connection })
+              : new AuthStorageError(),
+          ),
+          Effect.flatMap(view),
+        ),
+      )
       .handle("create", ({ payload }) =>
         Effect.gen(function* () {
           const policy = yield* resolve(payload.apps);

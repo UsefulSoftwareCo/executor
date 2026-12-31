@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If only a running shell were ended, a process it left behind would stay after the time was up."
+}

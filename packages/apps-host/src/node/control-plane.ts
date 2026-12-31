@@ -76,6 +76,7 @@ import {
 import { unknownMigrationsMessage, type RecordsHealth } from "../contracts/host-api.ts";
 import { memberListText, storedToolOf } from "./member-list.ts";
 import { unlistedPorts } from "./host-ports.ts";
+import { privateAddressWarnings } from "./private-addresses.ts";
 import { scheduledJobWarnings, type DeployWarning } from "./job-cadence.ts";
 import { packagedSkills } from "./packaged-skills.ts";
 import { refusedSkillMessages } from "./refused-skills.ts";
@@ -1576,7 +1577,7 @@ export const makeControlPlane = (options: {
             Effect.annotateLogs("source", "app host"),
           );
         yield* deployStep("storing the build");
-        const { preview, warnings: builtWarnings, ...stored } = built.value;
+        const { preview, warnings: builtWarnings, appsVersion, ...stored } = built.value;
         yield* running
           .storeBuild(build, { ...stored, url: yield* options.appUrl(app) })
           .pipe(Effect.mapError(hostFailed));
@@ -1818,6 +1819,11 @@ export const makeControlPlane = (options: {
           yield* Clock.currentTimeMillis,
         );
         const unknownMigrations = deployed.value.migrated.unknown;
+        const privateAddresses = yield* privateAddressWarnings(
+          deployed.value.description.accounts,
+          source,
+          running.refusedAddresses,
+        );
         const allWarnings: ReadonlyArray<DeployWarning> = [
           ...warnings,
           ...(unknownMigrations.length === 0
@@ -1835,6 +1841,10 @@ export const makeControlPlane = (options: {
             code: "HostPortNotListed" as const,
             message,
           })),
+          ...privateAddresses.map((message) => ({
+            code: "PrivateAddressRefused" as const,
+            message,
+          })),
           ...packaged.leftOut.map((message) => ({ code: "SkillLeftOut" as const, message })),
           ...refusedSkillMessages(deployed.value.description.mcp).map((message) => ({
             code: "SkillLeftOut" as const,
@@ -1845,6 +1855,9 @@ export const makeControlPlane = (options: {
             message,
           })),
           ...buildWarnings.map((message) => ({ code: "PreviewNotBuilt" as const, message })),
+          ...(appsVersion === undefined
+            ? []
+            : [{ code: "AppsVersionDiffers" as const, message: appsVersion }]),
           ...(page?._tag === "Success" &&
           page.success !== undefined &&
           page.success.builtBy !== "none"

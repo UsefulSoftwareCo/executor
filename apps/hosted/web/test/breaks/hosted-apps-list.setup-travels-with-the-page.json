@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the answer in the page, the browser draws an app that needs setup as if it were ready, and React throws away the list the server drew."
+}

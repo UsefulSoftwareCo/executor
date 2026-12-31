@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A run whose starting command was killed loses its keys and its files an hour later, while it still uses them."
+}

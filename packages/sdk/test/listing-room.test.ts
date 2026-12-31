@@ -281,6 +281,31 @@ tests(declarations, {
       expect(answer.tookMs).toBeLessThanOrEqual(1_000 + savedMs + stepMs);
     }).pipe(Effect.scoped, onTestClock),
   ),
+  "kept-lists-do-not-wait": property(
+    { ...Times, size: Schema.Literals(["ordinary", "large", "huge"] satisfies Array<Size>) },
+    ({ size, ...times }) =>
+      Effect.gen(function* () {
+        const server = yield* listingServer(times, { ...testRoom, counts: "preparing" });
+        const kept = `app_${size}_one`;
+        const unprepared = `app_${size}_two`;
+        yield* server.save(kept, 0);
+        const others = yield* server.fill();
+        expect(others.both).toBe(true);
+        const served = yield* server.finish(yield* server.start(kept));
+        expect(served).toMatchObject({ whole: true, own: true, error: undefined });
+        expect(served.tookMs).toBeLessThanOrEqual(times.savedMs + times.writeMs + 4 * stepMs);
+        const waiting = yield* server.finish(yield* server.start(unprepared));
+        expect(waiting.error).toEqual(
+          expect.objectContaining({ _tag: "ToolListingBusy", waitedMs: testRoom.waitMillis }),
+        );
+        yield* others.empty;
+        const prepared = yield* server.finish(yield* server.start(unprepared));
+        expect(prepared).toMatchObject({ whole: true, own: true, error: undefined });
+        yield* server.pass(times.writeMs + 10_000);
+        expect(yield* server.isEmpty).toBe(true);
+      }).pipe(Effect.scoped, onTestClock),
+    { runs: 25 },
+  ),
   "lookups-count-too": property({ loadMs: between(200, 4_000) }, ({ loadMs }) =>
     Effect.gen(function* () {
       const server = yield* listingServer({ savedMs: 0, loadMs, writeMs: 500 });

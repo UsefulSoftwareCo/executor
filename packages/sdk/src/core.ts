@@ -9,6 +9,14 @@ export {
   eventRelayUrl,
 } from "./implementation/event-relay-http.ts";
 export { makeDeclarationCache } from "./implementation/declarations.ts";
+export {
+  SourceAdmission,
+  withSourceRoom,
+  withSourceDownload,
+  sourceResponse,
+  admitSource,
+  admitSourceFiles,
+} from "./implementation/source-room.ts";
 export { withListingUse } from "./implementation/listing-room.ts";
 export { toolPageBody } from "./implementation/tool-page-body.ts";
 export { declarationConfig } from "./implementation/declaration-config.ts";
@@ -47,12 +55,17 @@ export {
   type AppRuntime,
   type ResolvedAppRuntime,
 } from "./implementation/runtime.ts";
+export { readInitialSource } from "./implementation/initial-source.ts";
 export { readVersionSource } from "./implementation/version-source.ts";
 export { sameIconInputs as sameListingCode } from "./implementation/listing-icon.ts";
 export { executorDatabase } from "./implementation/storage-migrations.ts";
 export { StorageMigrationFailed } from "./implementation/storage-migration-error.ts";
 export { ownedReadIndexes } from "./implementation/storage-schema.ts";
-export { makeExecutorStorage, type ExecutorDatabase } from "./implementation/storage.ts";
+export {
+  latestStorageVersion,
+  makeExecutorStorage,
+  type ExecutorDatabase,
+} from "./implementation/storage.ts";
 
 export { aesGcmCredentials } from "./implementation/credentials.ts";
 export { identifyProvider } from "./implementation/provider.ts";

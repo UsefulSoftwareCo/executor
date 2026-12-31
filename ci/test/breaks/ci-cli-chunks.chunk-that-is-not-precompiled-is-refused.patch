@@ -1,0 +1,13 @@
+diff --git a/ci/src/implementation/cli-chunks.ts b/ci/src/implementation/cli-chunks.ts
+index 2b4e38d926..fdf98b8151 100644
+--- a/ci/src/implementation/cli-chunks.ts
++++ b/ci/src/implementation/cli-chunks.ts
+@@ -75,7 +75,7 @@ export const chunkProblems = (
+     if (chunk === undefined) return [`${own} is not in the executable`];
+     if (chunk.code.length !== bytes)
+       return [`${own} holds ${chunk.code.length} of its ${bytes} bytes`];
+-    if (chunk.precompiled === 0)
++    if (chunk.precompiled < 0)
+       return [`${own} is not precompiled, so every start would compile it again`];
+     return [
+       ...imports.flatMap(({ path }) => {

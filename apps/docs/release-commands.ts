@@ -6,7 +6,7 @@ import { publishedRelease } from "../../scripts/releases/published.ts";
 const published = await Effect.runPromise(publishedRelease);
 const channel = channelOf(published.version);
 const names = releaseChannels[channel];
-const npmInstall = `npm i -g executor${channel === "beta" ? `@${names.npm}` : ""}`;
+const npmInstall = `npm i -g executor${channel === "latest" ? "" : `@${names.npm}`}`;
 
 export const ReleaseCommandProduct = Schema.Literals([
   "cli",
@@ -44,7 +44,7 @@ export const releaseCommands = {
   ${release.image}:${published.imageTag}`,
   },
   "docker-channel": {
-    description: `To follow the ${channel === "beta" ? "beta" : "stable"} channel, use this image tag in the run command. Pull it again before recreating the container to update. Back up the volume before upgrading.`,
+    description: `To follow the ${channel === "latest" ? "stable" : channel} channel, use this image tag in the run command. Pull it again before recreating the container to update. Back up the volume before upgrading.`,
     command: `docker pull ${release.image}:${names.image}`,
   },
   "docker-image": {

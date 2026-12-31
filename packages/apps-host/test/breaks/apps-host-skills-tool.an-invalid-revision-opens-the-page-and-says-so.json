@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An answer without the notice lets the caller believe that its revision was checked."
+}

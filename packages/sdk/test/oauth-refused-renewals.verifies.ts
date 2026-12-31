@@ -14,6 +14,11 @@ export default {
         "an account whose service is unavailable, limits requests or answers unreadably for more than a day is asked for at every run and never marked, and such a failure between refusals starts the day again",
       invariant: "oauth-passing-failures-never-pause-renewals",
     },
+    "keys-kept-elsewhere-never-pause": {
+      title:
+        "beside an account that is paused after a day of refused renewals, one whose key is kept elsewhere is read at every run, through failures of its store and refusals of the same key, and uses a new key at once",
+      invariant: "keys-kept-elsewhere-never-pause",
+    },
     "working-token-is-kept": {
       title:
         "an account whose access token has not expired keeps running on it and stays connected while every renewal is refused for a day",
@@ -23,6 +28,11 @@ export default {
       title:
         "reconnecting an account after its service refused the client for a day signs in with a newly registered client when Executor registered the old one, and with the same client when a person entered it",
       invariant: "oauth-reconnect-replaces-refused-client",
+    },
+    "shared-account-says-why": {
+      title:
+        "when a service has refused an account for a day and the app links it for everyone, a call says whether the service rejected the client or the token address is gone, and who can fix it",
+      invariant: "oauth-refused-shared-account-says-why",
     },
   },
 } as const satisfies TestFile;

@@ -1,0 +1,15 @@
+diff --git a/apps/local/server/src/implementation/upgrade.ts b/apps/local/server/src/implementation/upgrade.ts
+index 6c9a13ef0a..7e0144032c 100644
+--- a/apps/local/server/src/implementation/upgrade.ts
++++ b/apps/local/server/src/implementation/upgrade.ts
+@@ -694,7 +694,9 @@ export const upgrade = (options: UpgradeOptions, host: UpgradeHost) =>
+       );
+ 
+     yield* Console.log(`Downloading Executor v${target} for ${host.platform}/${host.arch}`);
+-    yield* downloadThroughLauncher(directory, method, target, current.value, host);
++    yield* downloadThroughLauncher(directory, method, target, current.value, host).pipe(
++      Effect.ignore,
++    );
+     yield* refuse;
+     yield* Console.log(`Upgrading Executor v${current.value} to v${target}: ${command}`);
+     const installed = yield* runStreaming(method, installArgs(method, target), host.platform).pipe(

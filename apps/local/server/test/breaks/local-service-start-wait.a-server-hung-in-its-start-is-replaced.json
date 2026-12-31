@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The command replaces a starting server after ten unanswered questions instead of thirty."
+}

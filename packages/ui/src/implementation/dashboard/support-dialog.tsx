@@ -53,7 +53,7 @@ export function SupportDialog({
         if (open) onOpen();
       }}
     >
-      <DialogTrigger asChild>
+      <DialogTrigger asChild pressIdentity="support">
         {trigger ?? (
           <button
             type="button"

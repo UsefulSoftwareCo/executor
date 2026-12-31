@@ -9,6 +9,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { ReleaseVersion } from "@executor-js/utils/release-version";
 import { ProductId } from "../contracts/products.ts";
 import { ProductStore, StoredProduct } from "../contracts/store.ts";
+import type { Channel } from "../contracts/release-channels.ts";
 import { channelsMoved } from "../contracts/release-rules.ts";
 import {
   feedFiles,
@@ -265,17 +266,19 @@ const publicationCommand = Command.make(
       const sums = sha256Sums(manifest);
       const formula =
         sums.value === undefined ? undefined : homebrewFormula(manifest.version, sums.value);
+      const publishedOn = (channel: Channel) =>
+        options.published
+          .map((entry) => entry.split("=", 2))
+          .filter(([name = ""]) => feedNamesOf(channel).has(name))
+          .map(([, published]) => published);
       const feed = feedFiles({
         manifest,
         releaseDate: options.releaseDate,
         notes,
-        channels: channelsMoved(
-          manifest.version,
-          options.published
-            .map((entry) => entry.split("=", 2))
-            .filter(([name = ""]) => feedNamesOf("beta").has(name))
-            .map(([, published]) => published),
-        ),
+        channels: channelsMoved(manifest.version, {
+          beta: publishedOn("beta"),
+          next: publishedOn("next"),
+        }),
       });
       const launcher = launcherRuntimes(manifest);
       const problems = [

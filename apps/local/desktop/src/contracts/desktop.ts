@@ -41,6 +41,7 @@ export const RecoveryAction = Schema.Literals([
   "logs",
   "reset",
   "quit",
+  "windows-runtime",
 ]);
 export type RecoveryAction = typeof RecoveryAction.Type;
 

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With a version that changes only with the text, an app that kept one file of the other text finds its copy still current and never loads it again, so its agents read a guide made of two."
+}

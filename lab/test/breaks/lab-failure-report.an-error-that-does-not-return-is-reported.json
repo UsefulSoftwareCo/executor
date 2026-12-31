@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A test that fails only sometimes reports that it passed when run again, but not what went wrong, so nobody can find the cause from the failed run."
+}

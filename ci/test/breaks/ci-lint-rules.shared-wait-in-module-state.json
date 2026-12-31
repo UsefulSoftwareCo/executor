@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With executor/no-shared-wait-in-module-state off, lint passes code it exists to refuse: a wait in module state is shared by every request of an isolate, and stays unfinished when the request that should end it ends first."
+}

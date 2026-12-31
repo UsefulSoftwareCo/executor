@@ -1,0 +1,92 @@
+---
+title: "Self-host: move from Executor 1"
+description: "Run a self-hosted Executor 2 server beside your Executor 1 server, back up Executor 1, rename your settings, and set up sign-in, apps, and clients again."
+---
+
+Self-hosted Executor 2 is a new server, not an update of your Executor 1 container. It starts empty and imports nothing. Run it on its own volume beside Executor 1, set it up, and switch your clients when it's ready. Apart from a short stop for the backup, your Executor 1 server keeps running.
+
+Don't start Executor 2 on Executor 1's volume. It can't open that data. If you already did, see [Data from Executor 1](/docs/run/self-host/storage-and-updates#data-from-executor-1).
+
+**Prerequisites:** Docker access to the Executor 1 server. The commands use the names from the Executor 1 guide: the container `executor-selfhost` and the volume `executor-data`. Replace them with yours.
+
+**You'll know it worked when** `docker ps` shows both containers and `curl -sf http://127.0.0.1:4400/health` returns `{"status":"ok"}`.
+
+## What's different
+
+| | Executor 1 | Executor 2 |
+| --- | --- | --- |
+| Image tag of `ghcr.io/usefulsoftwareco/executor-selfhost` | `latest`, or a version such as `1.6.14` | `beta`, or a version such as `2.0.0-beta.N` |
+| Port in the container | `4788` | `4400` |
+| Data folder in the container | `/data` | `/app/data` |
+| Health check | `/api/health` | `/health` |
+
+## 1. Back up Executor 1
+
+Back up the whole `/data` folder, not only `data.db`. After a normal stop, the data can still be in `data.db-wal`, and `secret.key` is needed to read the saved credentials.
+
+```bash
+docker stop executor-selfhost
+(umask 077; docker run --rm -v executor-data:/data:ro alpine tar czf - -C /data . > executor-1-backup.tgz)
+tar tzf executor-1-backup.tgz
+docker start executor-selfhost
+```
+
+The list must include `data.db` and `secret.key`. If you set `EXECUTOR_SECRET_KEY` yourself, there is no `secret.key`: keep that value with the backup. The archive contains keys, so keep it private.
+
+## 2. Prepare your settings
+
+Do this before the first start: Docker can't change the settings of an existing container. To try Executor 2 at `http://localhost:4400` only, you need none of them. Executor 2 ignores Executor 1's setting names without a warning.
+
+| Executor 1 | Executor 2 |
+| --- | --- |
+| `EXECUTOR_WEB_BASE_URL` | `BETTER_AUTH_URL` |
+| `EXECUTOR_SECRET_KEY` | `EXECUTOR_ENCRYPTION_KEY`, exactly 64 hexadecimal characters. Without it, Executor creates a key in the volume. If you set one, use the same value at every start: with another key, Executor can't read the credentials it has saved. |
+| `BETTER_AUTH_SECRET` | The same name. Use a new value, or leave it out and Executor creates one. |
+| `EXECUTOR_HOST` | `HOST` |
+| `EXECUTOR_ALLOW_LOCAL_NETWORK` | `EXECUTOR_APPS_ALLOW_PRIVATE_ORIGINS` for named addresses, or `EXECUTOR_APPS_ALLOW_PRIVATE_FETCH` for all of them. See [Private network fetch](/docs/run/self-host/deploy#private-network-fetch-worker-and-mcp-client-limits). |
+| `EXECUTOR_SSO_DISCOVERY_URL`, `EXECUTOR_SSO_CLIENT_ID`, `EXECUTOR_SSO_CLIENT_SECRET`, `EXECUTOR_SSO_ALLOWED_DOMAINS` | `SSO_DISCOVERY_URL`, `SSO_CLIENT_ID`, `SSO_CLIENT_SECRET`, `SSO_ALLOWED_DOMAINS`. All four are required. Write domains without `@`, such as `example.com`. For Google, set `SSO_DISCOVERY_URL` to `https://accounts.google.com/.well-known/openid-configuration`; Executor 1 filled that in for you. |
+| `EXECUTOR_BOOTSTRAP_ADMIN_EMAIL`, `_PASSWORD`, `_NAME` | None. Create the first administrator in the browser. |
+| `EXECUTOR_ALLOW_STDIO_MCP` | None. Self-host can't run local command (stdio) servers. |
+
+See [all self-host settings](/docs/reference/self-host-env).
+
+## 3. Start Executor 2 beside it
+
+<ReleaseCommand product="docker" />
+
+Add each of your settings to `docker run` before the image name, for example `-e BETTER_AUTH_URL=https://executor.example.com`. Keep the full command: you need the same settings each time you create the container again, such as for an update.
+
+This uses a new volume, `executor-v2-data`. Leave `EXECUTOR_DATA_DIR` unset, and don't mount the Executor 1 volume in this container.
+
+Keep the new server reachable only by you until you have created the first administrator at `http://localhost:4400`, or at the address in `BETTER_AUTH_URL` if you set it. For a public address, see [Deploy, proxy, and tune self-host](/docs/run/self-host/deploy).
+
+## 4. Set up sign-in again
+
+People, passwords, roles, and open invites don't carry over.
+
+- **Passwords:** invite each person again under **Members**.
+- **Single sign-on:** the callback address is different. In your identity provider, add `<BETTER_AUTH_URL>/api/auth/callback/sso`. Executor 1's address, which ends in `/api/auth/oauth2/callback/<provider>`, doesn't work on Executor 2.
+
+See [Sign-in and OIDC SSO](/docs/run/self-host/sign-in-and-sso).
+
+## 5. Add apps, accounts, and clients again
+
+1. **Add your apps** from the catalog, from the address of an MCP server, or from scratch with your agent, and connect their accounts. See [Add an app](/docs/apps/add).
+2. **Set up your approval rules.** Executor 1's policies don't carry over. In Executor 2 the rules are part of each app's code. See [Tools and approvals](/docs/concepts/tools-and-approvals#approvals).
+3. **Replace each client's entry** with `<your new address>/mcp` and sign in again. Executor 1's API keys and toolkit addresses don't work on Executor 2. Create new [access tokens](/docs/api-keys), and use a [scoped connection](/docs/mcp/scoped-connections) in place of a toolkit.
+4. **Choose how approvals are handled.** By default, Executor 1 paused a call that needed approval, and your agent asked you. In Executor 2, **Automatic** is preselected at sign-in and is the default for access tokens: Executor then accepts these calls without asking. To be asked, choose **Through your agent** or **In your browser** under **Approvals** when you sign in. For an access token, add `?elicitation_mode=model` or `?elicitation_mode=browser` to the address. See [Approval modes](/docs/mcp/approval-modes).
+
+## Go back to Executor 1
+
+Point your clients at the Executor 1 address again. If you stopped that server, start it with `docker start executor-selfhost`. Nothing is copied between the two servers, so changes you made in one aren't in the other.
+
+## Executor on Cloudflare Workers
+
+Running Executor on your own Cloudflare account is part of Executor 1 only. That setup keeps working, and its [guide](https://github.com/UsefulSoftwareCo/executor/blob/main/apps/host-cloudflare/README.md) is with the Executor 1 source. To use Executor 2, start fresh with a Docker server as described here, or on [Executor Cloud](/docs/where-to-run#cloud).
+
+## Related
+
+- [Self-host with Docker](/docs/run/self-host)
+- [Storage, backups, and updates](/docs/run/self-host/storage-and-updates)
+- [Upgrade and migrate from Executor 1](/docs/run/cli/upgrade) for the command line and the desktop app
+- [Executor 1 guide for Docker](https://github.com/UsefulSoftwareCo/executor/blob/main/apps/docs/hosted/docker.mdx)

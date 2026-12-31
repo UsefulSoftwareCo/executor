@@ -46,6 +46,8 @@ import {
 import { approvalRefusal } from "../contracts/grant-enforcement.ts";
 import {
   Connection,
+  ConnectionAccess,
+  ConnectionApproval,
   ConnectionName,
   ConnectionPolicy,
   connectionGrantPlaceholder,
@@ -396,6 +398,11 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
     parse(Schema.fromJsonString(ConnectionPolicy), row.policy).pipe(
       Effect.mapError(() => new APIError("SERVICE_UNAVAILABLE")),
     );
+  const storedPolicy = ({ apps }: ConnectionAccess, approval: ConnectionApproval | undefined) =>
+    JSON.stringify({
+      apps,
+      ...(approval === undefined ? {} : { approval }),
+    } satisfies ConnectionPolicy);
   const connectionView = (row: typeof ConnectionRecord.Type) =>
     connectionPolicy(row).pipe(
       Effect.map((policy) =>
@@ -497,7 +504,10 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
       ? Effect.void
       : Effect.fail(
           new APIError("FORBIDDEN", {
-            message: "Browser approval needs a grant whose approval mode is browser.",
+            message:
+              target.kind === "mcp" && target.connection !== undefined
+                ? "This connection only allows approvals in your browser. Choose that and connect again."
+                : "Browser approval needs a grant whose approval mode is browser.",
           }),
         );
   const access = (context: GenericEndpointContext, kind: GrantTarget["kind"]) =>
@@ -1197,7 +1207,7 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
             : { kind: "mcp", mode: chosen.mode ?? named.mode, connection: connection.id, ...tools };
       const policy =
         connection !== undefined
-          ? connectionGrantPlaceholder
+          ? connectionGrantPlaceholder((yield* connectionPolicy(connection)).approval)
           : policyHeader === undefined
             ? GrantPolicy.make({ kind: "all" })
             : yield* parse(Schema.fromJsonString(GrantPolicy), policyHeader);
@@ -1381,10 +1391,16 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
       ),
       listMcpConnections: createAuthEndpoint(
         "/mcp/connections/list",
-        { ...serverOnly, body: Schema.toStandardSchemaV1(Schema.Struct(ConnectionOwner)) },
+        {
+          ...serverOnly,
+          body: Schema.toStandardSchemaV1(
+            Schema.Struct({ ...ConnectionOwner, id: Schema.optionalKey(ConnectionId) }),
+          ),
+        },
         (ctx) =>
           runAuth(
             Effect.gen(function* () {
+              const { id } = ctx.body;
               const rows = yield* authCall(() =>
                 ctx.context.adapter.findMany({
                   model: "mcpConnection",
@@ -1392,6 +1408,7 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
                     { field: "userId", value: ctx.body.userId },
                     { field: "resource", value: ctx.body.resource },
                     { field: "revoked", value: false },
+                    ...(id === undefined ? [] : [{ field: "id", value: id }]),
                   ],
                   limit: everyRow,
                 }),
@@ -1415,7 +1432,8 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
               ...ConnectionOwner,
               id: ConnectionId,
               name: ConnectionName,
-              policy: ConnectionPolicy,
+              policy: ConnectionAccess,
+              approval: Schema.optionalKey(ConnectionApproval),
               toolMode: Schema.optionalKey(ToolMode),
             }),
           ),
@@ -1423,12 +1441,14 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
         (ctx) =>
           runAuth(
             Effect.gen(function* () {
-              const input = ctx.body;
+              const { approval, ...input } = ctx.body;
               const existing = yield* findConnection(ctx, input.id);
               if (existing !== undefined)
                 return existing.userId === input.userId &&
                   existing.resource === input.resource &&
-                  !existing.revoked
+                  !existing.revoked &&
+                  (approval === undefined ||
+                    (yield* connectionPolicy(existing)).approval === approval)
                   ? yield* connectionView(existing)
                   : yield* Effect.fail(new APIError("CONFLICT"));
               yield* authCall(() => seedConnectionResources(ctx.context, input.id));
@@ -1442,7 +1462,7 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
                     userId: input.userId,
                     resource: input.resource,
                     name: input.name,
-                    policy: JSON.stringify(input.policy),
+                    policy: storedPolicy(input.policy, approval),
                     revoked: false,
                     ...(input.toolMode === undefined ? {} : { toolMode: input.toolMode }),
                     createdAt: now,
@@ -1463,7 +1483,7 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
               ...ConnectionOwner,
               id: ConnectionId,
               name: ConnectionName,
-              policy: ConnectionPolicy,
+              policy: ConnectionAccess,
               toolMode: Schema.optionalKey(ToolMode),
             }),
           ),
@@ -1472,7 +1492,9 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
           runAuth(
             Effect.gen(function* () {
               const input = ctx.body;
-              yield* ownedConnection(ctx, input, input.id);
+              const { approval } = yield* connectionPolicy(
+                yield* ownedConnection(ctx, input, input.id),
+              );
               const row = yield* authCall(() =>
                 ctx.context.adapter.update({
                   model: "mcpConnection",
@@ -1482,7 +1504,7 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
                   ],
                   update: {
                     name: input.name,
-                    policy: JSON.stringify(input.policy),
+                    policy: storedPolicy(input.policy, approval),
                     ...(input.toolMode === undefined ? {} : { toolMode: input.toolMode }),
                     updatedAt: new Date(),
                   },

@@ -4,15 +4,16 @@ import { Credentials, apiTokenCredentials } from "@distilled.cloud/cloudflare/Cr
 import { PgClient } from "@effect/sql-pg";
 import { Cause, Clock, DateTime, Effect, Layer, Redacted, Schema, Semaphore } from "effect";
 import { SqlClient } from "effect/sql";
-import { cloudAppUiBase } from "./contracts/app-ui.ts";
+import { cloudAppUiBase, cloudFlatAddresses } from "./contracts/app-ui.ts";
 import { AppDomainZoneSettings } from "./contracts/app-domains.ts";
 import {
   appDomainCertificates,
   type HostCertificates,
 } from "./implementation/app-domain-inventory.ts";
-import { writeAppDomainRecords } from "./implementation/app-domain-records.ts";
+import { teamsWithDomains, writeAppDomainRecords } from "./implementation/app-domain-records.ts";
 import { appDomainHttpClient } from "./implementation/app-domain-http.ts";
-import { appDomainPasses } from "./implementation/app-domain-stack.ts";
+import { appDomainJournal } from "./implementation/app-domain-state.ts";
+import { appDomainPasses, recordedTeams } from "./implementation/app-domain-stack.ts";
 import { AppDomainController } from "./infrastructure/app-domain-controller-worker.ts";
 import { AppDomainCoordinator, AppDomainDrainFailed, Team } from "./infrastructure/app-domains.ts";
 import { appDomainControllerToken, sharedAppDomainZone } from "./infrastructure/app-domain-zone.ts";
@@ -68,6 +69,7 @@ const makeAppDomainCoordinator = Effect.gen(function* () {
     });
   }
   const suffix = new URL(base).hostname;
+  const flat = yield* cloudFlatAddresses.pipe(Effect.orDie);
   const zone = yield* sharedAppDomainZone;
   const zoneBinding = yield* Output.named(
     zone.pipe(Output.map((value) => value.zone)),
@@ -110,7 +112,7 @@ const makeAppDomainCoordinator = Effect.gen(function* () {
         if (existing === null || existing > due || existing < now - 60_000)
           yield* state.storage.setAlarm(due);
       });
-    const dnsPasses = (teams: ReadonlyArray<typeof Team.Type>) =>
+    const dnsPasses = (teams: ReadonlyArray<typeof Team.Type>, shared: boolean) =>
       Effect.gen(function* () {
         const zone = yield* configuration;
         const apiToken = yield* secret;
@@ -121,6 +123,7 @@ const makeAppDomainCoordinator = Effect.gen(function* () {
           suffix,
           credentials: apiTokenCredentials({ apiToken: Redacted.value(apiToken) }),
           teams,
+          shared,
           storage: state.raw.storage,
         });
         return passes.map((pass) =>
@@ -135,13 +138,13 @@ const makeAppDomainCoordinator = Effect.gen(function* () {
         if (suffix !== zone.domain && !suffix.endsWith(`.${zone.domain}`))
           return yield* Effect.die(new Error("App domain suffix is outside the managed zone"));
         const teams = yield* withDatabase(
-          Effect.flatMap(SqlClient.SqlClient, (sql) =>
-            sql`select id, slug from organization`.pipe(
-              Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(Team))),
-            ),
+          teamsWithDomains(
+            flat,
+            flat ? recordedTeams(yield* appDomainJournal(state.raw.storage)) : () => true,
           ),
         ).pipe(Effect.timeout(stepTimeout));
-        for (const pass of yield* dnsPasses(teams.filter(addressable))) {
+        const shared = suffix !== zone.domain;
+        for (const pass of yield* dnsPasses(teams.filter(addressable), shared)) {
           if (yield* state.storage.get<boolean>("stopped")) return undefined;
           yield* pass.pipe(Effect.timeout(stepTimeout));
         }
@@ -201,7 +204,9 @@ const makeAppDomainCoordinator = Effect.gen(function* () {
           yield* state.storage.put("stopped", true);
           yield* state.storage.deleteAlarm();
           yield* lock.withPermits(1)(
-            Effect.flatMap(dnsPasses([]), (passes) => Effect.forEach(passes, (pass) => pass)),
+            Effect.flatMap(dnsPasses([], false), (passes) =>
+              Effect.forEach(passes, (pass) => pass),
+            ),
           );
         }).pipe(Effect.mapError(() => new AppDomainDrainFailed())),
       resume: () =>

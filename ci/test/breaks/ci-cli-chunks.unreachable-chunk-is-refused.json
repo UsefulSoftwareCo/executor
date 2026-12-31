@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The release check no longer looks at the name an importer asks for, so a command that asks for its code under a wrong name reaches users."
+}

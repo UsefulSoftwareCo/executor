@@ -542,7 +542,7 @@ export const openBrowser = (options: {
         yield* note(`checkpoint ${id} (${behavior})`);
         yield* settled.pipe(Effect.catchTag("JourneyStepFailed", explain));
         const snapshot = yield* promise(`read the accessibility tree at ${id}`, () =>
-          page.locator("body").ariaSnapshot(),
+          page.locator(settledSelector).locator("body").ariaSnapshot(),
         );
         const tree = redactCodes(
           options.normaliser.text(

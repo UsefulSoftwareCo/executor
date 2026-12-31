@@ -14,7 +14,7 @@ import {
 import { storageMigrationFailed } from "./storage-migration-error.ts";
 import { makeToolSearchStore } from "./tool-search-store.ts";
 
-const latestVersion = storageSchemas.at(-1)?.version;
+export const latestStorageVersion = storageSchemas.reduce((_, entry) => entry).version;
 const earlierReleaseStorage = "4.0.17";
 const versionIndex = (version: string) =>
   storageSchemas.findIndex((entry) => entry.version === version);
@@ -46,7 +46,7 @@ export const makeExecutorStorage = (options: { readonly provider: SqlProvider })
             yield* Effect.forEach(currentIndexes, (statement) => sql.unsafe(statement).unprepared, {
               discard: true,
             });
-          }).pipe(Effect.mapError((cause) => storageMigrationFailed(cause, latestVersion)));
+          }).pipe(Effect.mapError((cause) => storageMigrationFailed(cause, latestStorageVersion)));
           return;
         }
         const current = storageSchemas.findIndex((entry) => entry.version === version.value);

@@ -1,0 +1,12 @@
+diff --git a/ci/src/implementation/github.ts b/ci/src/implementation/github.ts
+--- a/ci/src/implementation/github.ts
++++ b/ci/src/implementation/github.ts
+@@ -107,7 +107,7 @@ const descendsInCheckout = (older: string, newer: string) =>
+       newer,
+     ]);
+     if (code === 0) return true;
+-    if (code === 1 && errors === "") return false;
++    if (code !== 0) return false;
+     return yield* new AncestryUnknown({
+       message: `git merge-base exited with status ${code}${errors === "" ? "" : ` (${errors})`}`,
+     });

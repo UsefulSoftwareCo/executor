@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Fields that declare a pattern for their names are read, with every other field beside them."
+}

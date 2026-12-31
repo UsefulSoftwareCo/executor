@@ -3,7 +3,7 @@ export * from "./contracts/product-analytics.ts";
 export { withExecutorAnalytics } from "./implementation/product-analytics.ts";
 export { withDeploySetupWake } from "./implementation/deploy-setup.ts";
 export { HostedApi } from "./contracts/api.ts";
-export { HostedCatalog } from "./contracts/catalog.ts";
+export { HostedCatalog, HostedCatalogUpdates } from "./contracts/catalog.ts";
 export { hostedHandlers } from "./implementation/api.ts";
 export { catalogLive } from "./implementation/catalog.ts";
 export {
@@ -89,8 +89,12 @@ export {
 export {
   makeOrganizationRemovals,
   organizationPresent,
+  ownerPresent,
 } from "./implementation/organization-removals.ts";
-export { migrateOrganizationRemovals } from "./implementation/organization-removal-schema.ts";
+export {
+  migrateOrganizationRemovals,
+  migrateOrganizationRemovalStates,
+} from "./implementation/organization-removal-schema.ts";
 export * from "./contracts/user-removal.ts";
 export { previewUserRemoval, removeUser } from "./implementation/user-removal.ts";
 export { deleteUserRecords } from "./implementation/user-records.ts";

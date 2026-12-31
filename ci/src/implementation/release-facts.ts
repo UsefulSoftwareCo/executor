@@ -1,6 +1,5 @@
 import { Effect, Option, Schema } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { objectKey, storePrefixes } from "../contracts/product-store.ts";
 import { ReleaseRecord, type Destination } from "../contracts/release.ts";
 import {
@@ -11,24 +10,28 @@ import {
   type StableFacts,
 } from "../contracts/release-rules.ts";
 import { runIdOf } from "../contracts/verdict.ts";
-import type { ForgeRun } from "./forge.ts";
+import { githubApi, patientCommand, type ForgeRun } from "./forge.ts";
+import type { Patience } from "./patient.ts";
 import type { RemoteClient } from "./store-remote.ts";
 
 const NpmVersions = Schema.Struct({ versions: Schema.Record(Schema.String, Schema.Unknown) });
 
-export const releasedVersions = (destination: Destination, root: string) =>
+export const releasedVersions = (destination: Destination, root: string, patience: Patience) =>
   Effect.gen(function* () {
-    const processes = yield* ChildProcessSpawner.ChildProcessSpawner;
     const repository = `https://github.com/${destination.releaseRepository}.git`;
-    const listed = yield* processes.string(
-      ChildProcess.make(
-        "git",
-        ["ls-remote", "--tags", "--refs", repository, `refs/tags/${destination.releaseTagPattern}`],
-        {
-          cwd: root,
-        },
-      ),
-    );
+    const listed = yield* patientCommand({
+      command: "git",
+      args: [
+        "ls-remote",
+        "--tags",
+        "--refs",
+        repository,
+        `refs/tags/${destination.releaseTagPattern}`,
+      ],
+      cwd: root,
+      doing: "listing the published versions",
+      patience,
+    });
     const prefix = destination.releaseTag("");
     const tags = listed
       .split("\n")
@@ -92,16 +95,11 @@ export const stableFacts = (request: {
   readonly released: ReadonlyArray<string>;
   readonly records: ReadonlyArray<ReleaseRecord>;
   readonly run: Option.Option<ForgeRun>;
+  readonly patience: Patience;
 }) =>
   Effect.gen(function* () {
     const { repository, commit, fromBeta, released, records, run } = request;
-    const processes = yield* ChildProcessSpawner.ChildProcessSpawner;
-    const gh = (endpoint: string) =>
-      processes.string(
-        ChildProcess.make("gh", ["api", `repos/${repository}/${endpoint}`], {
-          stdin: "ignore",
-        }),
-      );
+    const gh = (endpoint: string) => githubApi(`repos/${repository}/${endpoint}`, request.patience);
     const holds = (other: string | undefined) =>
       other === undefined
         ? Effect.succeed(false)
@@ -113,8 +111,8 @@ export const stableFacts = (request: {
             );
     const recordOf = (version: string | undefined) =>
       records.filter((record) => record.version === version).at(-1);
-    const newestBeta = newestOf("beta", released);
-    const newestStable = newestOf("latest", released);
+    const newestBeta = newestOf("preview", released);
+    const newestStable = newestOf("stable", released);
     const beta =
       fromBeta !== undefined && released.includes(fromBeta) ? recordOf(fromBeta) : undefined;
     const betaRun = beta === undefined ? undefined : runIdOf(beta.run);

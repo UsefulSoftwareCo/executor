@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a request does not read the connection's requirement, a client that signed in with another setting keeps running calls in it."
+}

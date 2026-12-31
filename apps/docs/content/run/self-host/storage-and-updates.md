@@ -63,12 +63,12 @@ If the server is restarted during the clean-up, no data is lost. It tries again 
 
 ### Upgrade the Docker container
 
-In the block below, replace `2.0.0-beta.79` on the `TARGET_VERSION=` line with the tag shown in **How to update**. The example uses the loopback quick start's container and volume names. Adapt it to use your existing data volume and preserve your original environment and mounts, including any separate telemetry volume.
+In the block below, replace `beta` on the `TARGET_VERSION=` line with the tag shown in **How to update**. If you leave it, you get the newest beta. The example uses the loopback quick start's container and volume names. Adapt it to use your existing data volume and preserve your original environment and mounts, including any separate telemetry volume.
 
 ```bash
 (
   set -euo pipefail
-  TARGET_VERSION="2.0.0-beta.79"
+  TARGET_VERSION="beta"
   TARGET_IMAGE="ghcr.io/usefulsoftwareco/executor-selfhost:${TARGET_VERSION}"
 
   docker volume inspect executor-v2-data > /dev/null
@@ -96,6 +96,8 @@ In the block below, replace `2.0.0-beta.79` on the `TARGET_VERSION=` line with t
 If the backup or pull fails, fix the failure before recreating the container. The stopped container and its volume are available to restart with `docker start executor-v2`. Save the printed archive path and encrypt the archive before copying it to long-term storage.
 
 You'll know it worked when `docker logs -f executor-v2` prints `Executor is ready at ...` and `curl -sf http://127.0.0.1:4400/health` returns `{"status":"ok"}`.
+
+An older version can refuse data that a newer one has opened: the server then doesn't become ready, and its log says `Executor product storage could not open`. To go back, restore the backup from before the update and start the older version on that.
 
 To test or restore a backup, enter the archive path printed above. Docker assigns a new volume name on each run:
 
@@ -142,7 +144,7 @@ If you already updated past `2.0.0-beta.86` and the links are gone, this route c
 This version can't open the data of an Executor 1 server. If you change the image of such a server, or point `EXECUTOR_DATA_DIR` at its volume, the new version doesn't start and changes nothing in the volume. Its log says `Executor did not start, and it changed nothing in your data`, the browser shows `This server found data from Executor 1`, and the health check fails.
 
 - **To go on with Executor 1,** start `ghcr.io/usefulsoftwareco/executor-selfhost:1.6.14` with the volume at `/data`, port `4788` and the settings you had before. Everything is still there.
-- **To try this version beside it,** follow [Self-host with Docker](/docs/run/self-host): use a second container with a new, empty volume at `/app/data`, port `4400`, and no `EXECUTOR_DATA_DIR`. Don't mount the Executor 1 volume there. The new server starts empty; see [Move from a local Executor](#move-from-a-local-executor) for what to set up again.
+- **To try this version beside it,** follow [Self-host with Docker](/docs/run/self-host): use a second container with a new, empty volume at `/app/data`, port `4400`, and no `EXECUTOR_DATA_DIR`. Don't mount the Executor 1 volume there. The new server starts empty; see [Self-host: move from Executor 1](/docs/run/self-host/from-executor-1) for what to set up again.
 
 A server that already has its own data starts even while the Executor 1 volume is still mounted at `/data`. Its log names the volume, and nothing in it is used or changed.
 
@@ -154,7 +156,7 @@ docker run --rm -v executor-data:/data alpine sh -c 'chown 65532:65532 /data && 
 
 ## Move from a local Executor
 
-A self-hosted server starts empty. Data is not copied automatically from a **Local** Executor or from Executor 1, and both instances keep running independently.
+A self-hosted server starts empty. Data is not copied automatically from a **Local** Executor or from Executor 1, and both instances keep running independently. If you come from an Executor 1 server, follow [Self-host: move from Executor 1](/docs/run/self-host/from-executor-1) instead.
 
 1. **Add your apps again.** Install catalog apps from **Add app** in the self-host dashboard. To deploy custom apps with the `executor` command, sign in to your self-host origin:
 

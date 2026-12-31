@@ -165,7 +165,7 @@ export function DashboardShell({
         <div className="hidden max-[740px]:block h-20 shrink-0" aria-hidden />
       </main>
       <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
-        <DialogTrigger asChild>
+        <DialogTrigger asChild pressIdentity="shell-menu">
           <button
             type="button"
             className="shell-menu-trigger hidden max-[740px]:inline-flex fixed left-1/2 -translate-x-1/2 bottom-[max(16px,_env(safe-area-inset-bottom))] z-40 items-center gap-2 h-11 pl-4 pr-5 rounded-full border border-border bg-background/95 backdrop-blur text-[13px] font-medium text-foreground shadow-[0_2px_5px_#00000010,0_8px_24px_#00000018]"

@@ -14,6 +14,7 @@ import {
   ToolSearchUnavailable,
 } from "@executor-js/sdk/core";
 import { UserFacingError } from "@executor-js/utils/user-facing-error";
+import { recordedMessage } from "@executor-js/utils/recorded-message";
 import { truncateWholeCharacters as bounded } from "./truncate.ts";
 import { maxApiErrorInstructionsLength, maxApiErrorMessageLength } from "apps/contracts";
 import type { CodeMode } from "@opencode-ai/codemode";
@@ -120,6 +121,32 @@ export const diagnostic = (error: Error, site: FailureSite): string =>
 
 export const diagnosticSummary = (error: Error, site: FailureSite): string =>
   Option.match(located(error, site), { onSome: summary, onNone: () => identifier(error) });
+
+export interface ExplainedFailure {
+  readonly text: string;
+  readonly retryable: boolean;
+  readonly recovers: boolean;
+}
+export const explainedFailure = (error: Error, site: FailureSite): ExplainedFailure =>
+  Option.match(located(error, site), {
+    onSome: (response) => ({
+      text: summary(response),
+      retryable: response.retryable,
+      recovers: response.recovery !== undefined,
+    }),
+    onNone: () => {
+      const said = recordedMessage(error) ?? "Executor could not complete this request";
+      const status = SchemaAST.resolveAt<number>("httpApiStatus")(
+        Schema.isSchema(error.constructor) ? error.constructor.ast : Schema.Unknown.ast,
+      );
+      const retryable = status === undefined || status >= 500;
+      return {
+        text: `${identifier(error)}: ${said.replace(/\.$/u, "")}. Retryable (unchanged call): ${retryable ? "yes" : "no"}.${site.reference === undefined ? "" : ` Reference: ${site.reference}.`}`,
+        retryable,
+        recovers: false,
+      };
+    },
+  });
 
 export const refusedMcpRequest = (
   error: UserFacingError,

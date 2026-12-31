@@ -30,6 +30,14 @@ export const feature: Feature = {
       proof: "The client finds the local apps' tools.",
     },
     {
+      id: "other-version",
+      outcome: "works",
+      observed:
+        "When the npm launcher starts a stable Executor 2 on a computer that also has an Executor 1 setup and nobody has chosen between them, executor mcp begins the server's instructions with that fact, that the Executor 1 data is unchanged, and the commands that choose either version. After a choice the instructions no longer say so.",
+      proof:
+        "An MCP client reads the launcher's notice first in the server's instructions, and without a notice the usual instructions alone.",
+    },
+    {
       id: "host-unreachable",
       outcome: "fails",
       observed:

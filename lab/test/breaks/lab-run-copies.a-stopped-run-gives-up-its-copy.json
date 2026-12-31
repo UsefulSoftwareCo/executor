@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A run that is asked to stop ends without giving its copy up, so the copy stays until a clearing finds out that its process is gone."
+}

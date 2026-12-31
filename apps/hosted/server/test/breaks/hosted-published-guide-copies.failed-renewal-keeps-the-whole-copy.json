@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Keeping what did load, with a stand-in for the file that did not, replaces a whole guide with a damaged one."
+}

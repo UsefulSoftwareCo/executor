@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The job starts only removals that are running."
+}

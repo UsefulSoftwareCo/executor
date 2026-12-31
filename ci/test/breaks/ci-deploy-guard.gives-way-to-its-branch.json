@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A newer commit that could not be fetched is passed over without a word, although GitHub may have cancelled its own deploy in favour of this run."
+}

@@ -25,7 +25,7 @@ const version = manifest.version;
 const target = process.platform + "-" + process.arch;
 const digest = (manifest.runtimes || {})[target];
 const stable = version.indexOf("-beta.") === -1;
-const channel = stable ? "" : "@beta";
+const channel = stable ? "" : version.startsWith("2.0.0-beta.") ? "@beta" : "@next";
 const downloads = (
   process.env.EXECUTOR_DOWNLOAD_URL ||
   "https://github.com/UsefulSoftwareCo/executor/releases/download"
@@ -36,7 +36,7 @@ const fail = (lines) => {
   process.exit(1);
 };
 
-const executor2Release = () => {
+const executor2Release = (notice) => {
   const archive = "executor-" + version + "-" + target + ".tgz";
   return {
     version,
@@ -53,6 +53,7 @@ const executor2Release = () => {
     environment: {
       EXECUTOR_LAUNCHER: fileURLToPath(import.meta.url),
       EXECUTOR_LAUNCHER_NODE: process.versions.node,
+      EXECUTOR_AGENT_NOTICE: notice,
     },
     ready: () => {},
   };
@@ -60,13 +61,15 @@ const executor2Release = () => {
 
 let args = process.argv.slice(2);
 let release;
+let notice = "";
 if (stable || process.env.EXECUTOR_MAJOR) {
   const executor1 = await import("./executor-1.mjs");
   const chosen = executor1.chooseMajor(stable, args);
   args = chosen.args;
+  notice = chosen.notice;
   if (chosen.major === "1") release = executor1.executor1Release();
 }
-if (release === undefined) release = executor2Release();
+if (release === undefined) release = executor2Release(notice);
 const installed = join(release.root, release.version);
 const executable = join(installed, release.executable);
 
@@ -131,13 +134,14 @@ const download = async (file) => {
 
 const prune = () => {
   const day = 24 * 60 * 60 * 1000;
+  const keep = (process.env.EXECUTOR_LAUNCHER_KEEP || "").split(",").filter(Boolean);
   const entries = readdirSync(release.root)
-    .filter((name) => name !== release.version)
+    .filter((name) => name !== release.version && keep.indexOf(name) === -1)
     .map((name) => ({ name, time: statSync(join(release.root, name)).mtimeMs }));
   const versions = entries.filter((entry) => !entry.name.startsWith("."));
   versions.sort((left, right) => right.time - left.time);
   const stale = versions
-    .slice(1)
+    .slice(keep.length === 0 ? 1 : 0)
     .concat(entries.filter((entry) => entry.name.startsWith(".") && Date.now() - entry.time > day));
   for (const entry of stale) {
     try {

@@ -1,0 +1,11 @@
+diff --git a/ci/src/implementation/npm-publish.ts b/ci/src/implementation/npm-publish.ts
+--- a/ci/src/implementation/npm-publish.ts
++++ b/ci/src/implementation/npm-publish.ts
+@@ -14,6 +14,6 @@
+ export const appsPublicationAllowed = (registry: string, env: NodeJS.ProcessEnv) =>
+   /^http:\/\/127\.0\.0\.1(?::\d+)?\/?$/u.test(registry) ||
+-  (env.GITHUB_ACTIONS === "true" &&
++  env.CI === "true" || (env.GITHUB_ACTIONS === "true" &&
+     env.GITHUB_JOB === "publish" &&
+     env.GITHUB_WORKFLOW_REF ===
+       "UsefulSoftwareCo/executor-next/.github/workflows/apps-publish.yml@refs/heads/main");

@@ -2,7 +2,6 @@ import { fileURLToPath } from "node:url";
 import { Clock, Console, Effect, FileSystem, Option, Path, Schema } from "effect";
 import { Command, Flag } from "effect/cli";
 import { deployBundlesSetting } from "@executor-js/hosted-cloud/deploy-bundles";
-import { keptReleasesSetting } from "@executor-js/hosted-cloud/release";
 import { GitObject, StageName } from "../contracts/deploy.ts";
 import { alchemyDeploy } from "./alchemy.ts";
 import {
@@ -20,6 +19,7 @@ import { latestServing } from "./records.ts";
 import { rollback } from "./rollback.ts";
 import { checkVersions } from "./versions.ts";
 import { output } from "./run.ts";
+import { deployments, identitySettings } from "./worker-plan.ts";
 
 const stage = Flag.String("stage").pipe(Flag.withSchema(StageName));
 const defaultBundles = fileURLToPath(new URL(".local/deploy-bundles", repositoryRoot));
@@ -77,6 +77,12 @@ const deployCommand = Command.make(
     stage,
     bundles,
     branch: Flag.String("branch").pipe(Flag.withDefault("main")),
+    githubOutage: Flag.Boolean("github-outage-rebuild-locally").pipe(
+      Flag.withDescription(
+        "During a GitHub outage, confirm a fresh v2 build at a terminal on your Mac.",
+      ),
+      Flag.withDefault(false),
+    ),
     artifacts: Flag.Boolean("from-artifacts").pipe(Flag.withDefault(false)),
     landedAt: Flag.String("landed-at").pipe(Flag.optional),
     recordFile: Flag.String("record-file").pipe(
@@ -84,15 +90,16 @@ const deployCommand = Command.make(
       Flag.optional,
     ),
   },
-  ({ stage, bundles, branch, artifacts, landedAt, recordFile }) =>
+  ({ stage, bundles, branch, artifacts, githubOutage, landedAt, recordFile }) =>
     deploy({
       stage,
       branch,
       bundles: Option.getOrNull(bundles),
       artifactRun: artifacts,
+      githubOutage,
       landedAt: Option.getOrNull(Option.map(landedAt, landingTime)),
       recordFile: Option.getOrNull(recordFile),
-    }).pipe(Effect.flatMap(describe)),
+    }).pipe(Effect.flatMap((record) => (record === null ? Effect.void : describe(record)))),
 );
 
 const probeCommand = Command.make(
@@ -110,10 +117,7 @@ const probeCommand = Command.make(
         return yield* Console.error(
           `${stage}'s latest record is ${record.value.commit}, not ${commit.value}; nothing to compare against.`,
         );
-      const expected = Object.fromEntries(
-        Object.entries(record.value.workers).map(([id, worker]) => [id, worker.release]),
-      );
-      const served = yield* probe(stage, expected, {
+      const served = yield* probe(stage, deployments(record.value.workers), {
         timeoutSeconds: timeout,
         since: yield* Clock.currentTimeMillis,
       });
@@ -133,17 +137,11 @@ const planCommand = Command.make("plan", { stage, bundles }, ({ stage, bundles }
         `The bundles are for tree ${manifest.tree}; ${stage} serves ${record.value.tree}.`,
       );
     yield* restoreGenerated(directory);
-    const kept = Object.fromEntries(
-      Object.entries(record.value.workers)
-        .filter(([, worker]) => worker.release !== record.value.commit)
-        .map(([id, worker]) => [id, worker.release]),
-    );
     const result = yield* alchemyDeploy(
       stage,
       {
         [deployBundlesSetting]: directory,
-        [keptReleasesSetting]: JSON.stringify(kept),
-        EXECUTOR_BUILD_VERSION: record.value.commit,
+        ...identitySettings(record.value),
       },
       { dryRun: true },
     );

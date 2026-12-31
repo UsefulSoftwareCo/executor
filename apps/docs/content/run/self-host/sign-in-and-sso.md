@@ -91,7 +91,7 @@ Check startup health, inspect container logs for any discovery errors, and confi
 curl -sf http://127.0.0.1:4400/health
 docker logs executor-v2 2>&1 | grep -i sso || true
 curl -sf http://127.0.0.1:4400/api/auth/self-host/config
-# {"setup":true,"sso":true} (reports that SSO variables are set)
+# {"setup":true,"sso":true,...} (reports that SSO variables are set)
 ```
 
 After completing first-run setup, open `/login`, click **Continue with SSO**, and complete a sign-in with a test account to verify discovery and the IdP callback end to end.

@@ -25,7 +25,14 @@ import {
   WorkflowApp,
 } from "../contracts/workflows.ts";
 import { AccountScope, SelectedAccounts } from "../contracts/apps.ts";
-import { AppId, VersionId, OwnerId, StorageError, type Json } from "../contracts/shared.ts";
+import {
+  AppId,
+  VersionId,
+  OwnerId,
+  StorageError,
+  type CredentialsError,
+  type Json,
+} from "../contracts/shared.ts";
 import type { Credentials } from "../contracts/storage.ts";
 import type { Runtime } from "../contracts/runtime.ts";
 import type { ExecutorDatabase } from "./storage.ts";
@@ -67,6 +74,15 @@ const terminal = (row: typeof StoredRun.Type) =>
 const unavailable = () => new WorkflowFailure({ reason: "unavailable", retryable: false });
 const failure = (reason: WorkflowFailure["reason"], retryable = false) =>
   new WorkflowFailure({ reason, retryable });
+const credentialsFailure = (error: CredentialsError) =>
+  error.unavailable === undefined
+    ? failure("credentials")
+    : new WorkflowFailure({
+        reason: "credentials",
+        retryable: false,
+        errorName: "CredentialSourceUnavailable",
+        message: `${error.unavailable.problem} ${error.unavailable.action}`,
+      });
 const repeatStart = (key: string | undefined) =>
   key === undefined
     ? "This start had no key, so starting again creates another run."
@@ -224,6 +240,7 @@ export const makeWorkflowRuns = (
         return {
           ...(yield* resolve(state, resolveAccount).pipe(
             Effect.provideService(CurrentActor, state.actor),
+            Effect.catchTag("CredentialsError", (error) => credentialsFailure(error)),
           )),
           hostApi: declarations.hostApi(state.version),
           database: ownsDatabase(state.version.requirements),

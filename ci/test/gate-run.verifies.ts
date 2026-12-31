@@ -12,6 +12,11 @@ export default {
       title: "a real test failure keeps the gate's failure reuse behavior",
       invariant: "gate-real-test-failures-stay-cached",
     },
+    "timeouts-run-again": {
+      title:
+        "a test run that failed only by its time limit runs again for the same inputs with the steps it needs, a run with any other failure does not, and the timeout stays on record until the step passes",
+      invariant: "gate-timeouts-run-again",
+    },
     "passes-stay-reused": {
       title: "a passing test result keeps the gate's pass reuse behavior",
       invariant: "gate-passes-stay-cached",

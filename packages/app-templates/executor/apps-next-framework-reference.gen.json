@@ -1,6 +1,6 @@
 {
  "version": "2.0.0-next.4",
- "digest": "d3fcd96b564d2ae2be30823c9f43f905203c84d8de92cf026c84946975b4586f",
+ "digest": "8d64a60864835e99f77381a61c2e2c3423ab4d6d863dcca4c4135c3b8dc8e7e8",
  "entries": [
   {
    "symbol": "apps.Access.AccessDeclaration",
@@ -3549,7 +3549,7 @@
   {
    "symbol": "apps/page.Changes.follow",
    "kind": "value",
-   "summary": "Follows {@link events} for as long as it is in use: invalidates\n{@link dataKey} on a change or a reconnect, and runs {@link OnDeployed} on a\ndeploy. A page that cannot follow changes still works; it just does not\nrefresh by itself, so a failure is logged, not raised.",
+   "summary": "Follows {@link events} for as long as it is in use: invalidates\n{@link dataKey} on a change or a reconnect, and runs {@link OnDeployed} on a\ndeploy. When Executor closed the stream because the sign-in ended, the page\nstarts again too. A page that cannot follow changes still works; it just does\nnot refresh by itself, so any other failure is logged, not raised.",
    "signatures": [],
    "definition": "const follow: Effect.Effect<void, never, Reactivity.Reactivity>",
    "tags": [],
@@ -3577,12 +3577,12 @@
   {
    "symbol": "apps/page.Changes.OnDeployed",
    "kind": "value",
-   "summary": "What the page does when a new version takes traffic: reload. Set it only in tests.",
+   "summary": "What the page does to start again: {@link reload}. Set it only in tests.",
    "signatures": [],
    "definition": "const OnDeployed: Context.Reference<Effect.Effect<void, never, never>>",
    "tags": [],
    "docs": "page.md",
-   "source": "packages/apps-next/src/page/Changes.ts",
+   "source": "packages/apps-next/src/page/reload.ts",
    "related": [],
    "examples": [
     "template"
@@ -3676,7 +3676,7 @@
   {
    "symbol": "apps/page.pageHttpClient",
    "kind": "value",
-   "summary": "Effect's fetch client, aimed at the app's own address. The browser sends the\napp's session cookie with every same-origin request, and the `Origin` header\nExecutor checks on anything but a `GET`.\n\nWhile a write the page sent (anything but a `GET` or a `HEAD`) is still in\nflight, leaving or reloading the page asks the person first, as the browser\ndoes for an unsaved form.",
+   "summary": "Effect's fetch client, aimed at the app's own address. The browser sends the\napp's session cookie with every same-origin request, and the `Origin` header\nExecutor checks on anything but a `GET`.\n\nWhile a write the page sent (anything but a `GET` or a `HEAD`) is still in\nflight, leaving or reloading the page asks the person first, as the browser\ndoes for an unsaved form.\n\nWhen Executor refuses a request because the sign-in ended, the page starts\nagain through sign-in, keeping what is on screen until then. If the person has\ntyped something they have not sent, the app hears of the refusal instead, and\nthe page waits with starting again. It does so at most once a minute.",
    "signatures": [],
    "definition": "const pageHttpClient: Layer.Layer<HttpClient.HttpClient, never, never>",
    "tags": [],

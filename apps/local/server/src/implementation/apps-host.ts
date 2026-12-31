@@ -129,7 +129,8 @@ export const localPagesAccess =
 export const localAppsHostCalls = <G extends Error>(current: Effect.Effect<Grant, G>) => ({
   restrict: (backend: McpBackend<Error>) => restrictMcpBackend(backend, current),
   caller: Effect.succeed(localOperator),
-  pins: (app: string) => Effect.map(current, (grant) => grantPins(grant, AppId.make(app))),
+  pins: (app: string, forEvent?: { readonly event: string | null }) =>
+    Effect.map(current, (grant) => grantPins(grant, AppId.make(app), forEvent)),
 });
 
 export const withLocalAppsHost =
@@ -140,6 +141,7 @@ export const withLocalAppsHost =
     config: ServerConfig,
     newFormat: LocalNewFormatAccounts,
     sourceBlob: SourceBlob,
+    commandPath: () => Promise<string | undefined>,
   ) =>
   (executor: Executor) =>
     Effect.gen(function* () {
@@ -199,6 +201,7 @@ export const withLocalAppsHost =
         start: nodeAppsHost({
           allowProcesses: true,
           commandVariables: variables.allowed,
+          commandPath,
           directory: path.join(directory, "apps-host"),
           npmRegistry: Option.getOrUndefined(registry),
           fileLimits: defaultFileLimits,
@@ -214,7 +217,10 @@ export const withLocalAppsHost =
           mayUse: (_app, user) => Effect.succeed(user === localOperator.user.id),
           mayStart: () => Effect.succeed(true),
           doorbell: newFormat.doorbell,
-          hostPolicy: { allowLoopbackHttp: config.urlPolicy.allowLoopbackHttp },
+          hostPolicy: {
+            allowLoopbackHttp: config.urlPolicy.allowLoopbackHttp,
+            privateReach: "all",
+          },
           startConnection: ({ app, requirement, scope }) =>
             Effect.gen(function* () {
               const connection = yield* connectForApp(executor, undefined, {

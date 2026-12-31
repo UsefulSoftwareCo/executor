@@ -157,7 +157,7 @@ ln -sfn "$root/current/executor" "$bin/executor"
 
 printf 'Installed Executor %s in %s\n' "$version" "$root/versions/$version"
 if [ -n "$replaced" ] && [ "$replaced" != "$version" ]; then
-  printf 'Executor %s stays installed: run executor upgrade --rollback to switch back.\n' "$replaced"
+  printf 'Executor %s stays installed. To switch back, run executor upgrade --rollback: that works as long as %s can open your data.\n' "$replaced" "$replaced"
 fi
 case ":$PATH:" in
   *":$bin:"*) printf 'Run: executor\n' ;;

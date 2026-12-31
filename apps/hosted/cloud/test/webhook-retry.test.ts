@@ -167,7 +167,13 @@ tests(declarations, {
   ),
   "late-deliveries-stay-bounded": property({}, () =>
     Effect.gen(function* () {
-      const small = { ...limits, maxLate: 5, maxLateChars: 10_000 };
+      const small = {
+        ...limits,
+        maxLate: 5,
+        maxLateChars: 10_000,
+        shortestLateWaitMs: 2 * limits.longestWaitMs,
+        longestLateWaitMs: 2 * limits.longestWaitMs + 1,
+      };
       const cloud = yield* cloudWebhooks(({ last }) => (last ? "answered" : "refused"), small);
       const burst = (size: number) =>
         Effect.gen(function* () {
@@ -179,7 +185,7 @@ tests(declarations, {
           return answers.filter(({ status }) => status === 504).length;
         });
       expect(yield* burst(1_000)).toBe(5);
-      expect(yield* burst(1_000)).toBeLessThan(5);
+      expect(yield* burst(1_000)).toBe(0);
       yield* cloud.advance("1 minute");
       expect(yield* burst(4_000)).toBe(2);
       yield* cloud.advance("1 minute");

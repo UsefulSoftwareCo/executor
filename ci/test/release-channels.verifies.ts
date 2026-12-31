@@ -11,7 +11,7 @@ export default {
     },
     "each-channel-moves-only-its-own-names": {
       title:
-        "through any run of betas, stable releases and fixes, a beta moves only the beta names, a stable release moves them only when it is newer than all of them, and the Docker tag latest never moves",
+        "betas move the beta names until the first stable release, later previews move only the next names, a stable release takes the beta names along and the next names once it is newer, nobody on stable or on a beta is offered a preview, and the Docker tag latest never moves",
       invariant: "release-channels-kept-apart",
     },
     "stable-only-from-a-proven-commit": {

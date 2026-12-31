@@ -1,0 +1,13 @@
+diff --git a/ci/src/implementation/recipes/runtime.ts b/ci/src/implementation/recipes/runtime.ts
+index 0f46395718..0f1924913e 100644
+--- a/ci/src/implementation/recipes/runtime.ts
++++ b/ci/src/implementation/recipes/runtime.ts
+@@ -251,7 +251,7 @@ export const importsKeepTheirNames = (root: string): Plugin => ({
+       );
+       // external: Bun 1.4 turns a chunk's import() of itself into a call of a wrapper that it never writes; loaded by its own address, the chunk is found and Bun leaves the import alone.
+       for (const [file, { imports }] of outputs)
+-        if (imports.some(({ path }) => path === file)) {
++        if (imports.some(({ path }) => path === "")) {
+           const code = await readFile(resolve(root, file), "utf8");
+           await writeFile(
+             resolve(root, file),

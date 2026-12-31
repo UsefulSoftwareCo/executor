@@ -90,11 +90,46 @@ const decoder = new TextDecoder();
 const textual = (contentType: string) =>
   /^(application\/([\w.+-]*\+)?json|text\/)/i.test(contentType);
 
-const answerOf = (read: BatchRead, response: HttpServerResponse.HttpServerResponse) => {
+type StreamingAnswer = {
+  readonly status: number;
+  readonly chunks: Stream.Stream<Uint8Array, unknown>;
+};
+
+const streamedAnswer = (
+  id: number,
+  status: number,
+  contentType: string,
+  body: ReadableStream<Uint8Array>,
+): StreamingAnswer => ({
+  status,
+  chunks: Stream.make(
+    encoder.encode(JSON.stringify({ id, status, contentType }).slice(0, -1) + ',"text":"'),
+  ).pipe(
+    Stream.concat(
+      Stream.fromReadableStream({ evaluate: () => body, onError: (error) => error }).pipe(
+        Stream.decodeText,
+        Stream.map((part) => encoder.encode(JSON.stringify(part).slice(1, -1))),
+      ),
+    ),
+    Stream.concat(Stream.make(encoder.encode('"}\n'))),
+  ),
+});
+
+const answerOf = (
+  read: BatchRead,
+  response: HttpServerResponse.HttpServerResponse,
+): Effect.Effect<BatchAnswer | StreamingAnswer> => {
   const body = response.body;
   const carried =
     response.headers["set-cookie"] === undefined &&
     Object.keys(response.cookies.cookies).length === 0;
+  if (
+    carried &&
+    body._tag === "Raw" &&
+    body.contentType === "application/json" &&
+    body.body instanceof ReadableStream
+  )
+    return Effect.succeed(streamedAnswer(read.id, response.status, body.contentType, body.body));
   if (carried && body._tag === "Empty")
     return Effect.succeed<BatchAnswer>({ id: read.id, status: response.status });
   if (carried && body._tag === "Uint8Array")
@@ -114,7 +149,7 @@ const answerOf = (read: BatchRead, response: HttpServerResponse.HttpServerRespon
   );
 };
 
-const recordAnswer = ({ status }: BatchAnswer) =>
+const recordAnswer = ({ status }: BatchAnswer | StreamingAnswer) =>
   Effect.annotateCurrentSpan(
     status >= 500
       ? { "http.response.status_code": status, "executor.outcome": "failed" }
@@ -186,7 +221,11 @@ const serveBatch = (targets: ReadonlyMap<string, Target>) =>
         concurrency: "unbounded",
         unordered: true,
       }),
-      Stream.map((answer) => encoder.encode(`${encodeAnswer(answer)}\n`)),
+      Stream.flatMap((answer) =>
+        "chunks" in answer
+          ? answer.chunks
+          : Stream.make(encoder.encode(`${encodeAnswer(answer)}\n`)),
+      ),
       Stream.provideContext(context),
     );
     return HttpServerResponse.stream(answers, {
@@ -197,6 +236,9 @@ const serveBatch = (targets: ReadonlyMap<string, Target>) =>
 
 export const layerWithBatches = <Id extends string, Groups extends HttpApiGroup.Constraint>(
   api: HttpApi.HttpApi<Id, Groups>,
+  wrap?: <E, R>(
+    handler: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>,
+  ) => Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>,
 ) =>
   HttpRouter.use(
     Effect.fnUntraced(function* (router) {
@@ -204,8 +246,12 @@ export const layerWithBatches = <Id extends string, Groups extends HttpApiGroup.
       const recording = HttpRouter.HttpRouter.of({
         ...router,
         addAll: (routes) => {
-          registered.push(...routes);
-          return router.addAll(routes);
+          const handlers =
+            wrap === undefined
+              ? routes
+              : routes.map((route) => ({ ...route, handler: wrap(route.handler) }));
+          registered.push(...handlers);
+          return router.addAll(handlers);
         },
       });
       yield* Layer.build(HttpApiBuilder.layer(api)).pipe(

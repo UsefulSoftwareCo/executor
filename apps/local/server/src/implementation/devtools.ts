@@ -35,7 +35,7 @@ export const localDevtools = (auth: LocalAuth, settings: ServerConfig) => {
   const pair = Effect.gen(function* () {
     const current = yield* request;
     const grant = yield* auth.issue();
-    const session = yield* auth.exchange(grant.token);
+    const { session } = yield* auth.exchange(grant.token);
     return yield* HttpServerResponse.json({ status: true }).pipe(
       Effect.flatMap(
         HttpServerResponse.setCookie(sessionCookie(settings), Redacted.value(session), {

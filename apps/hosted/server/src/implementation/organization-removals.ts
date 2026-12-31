@@ -1,6 +1,6 @@
 import { type Duration, Effect, Schema } from "effect";
 import type { SqlClient, Statement } from "effect/sql";
-import type { OrganizationId } from "../contracts/organization.ts";
+import { organizationOwner, type OrganizationId } from "../contracts/organization.ts";
 import {
   OrganizationRemovalRecord,
   OrganizationRemovalUnavailable,
@@ -20,6 +20,11 @@ export const organizationPresent = (
 ) =>
   sql`not exists (select 1 from hosted_organization_removal removal
     where removal.organization_id = ${organization})`;
+
+export const ownerPresent = (sql: SqlClient.SqlClient, owner: string) =>
+  sql`not exists (select 1 from hosted_organization_removal removal
+    where 'organization:' || removal.organization_id = ${owner})`;
+
 const Row = Schema.Struct({
   organization_id: OrganizationRemovalRecord.fields.organization,
   instance_id: OrganizationRemovalRecord.fields.instance,
@@ -86,7 +91,9 @@ export const makeOrganizationRemovals = (
           Effect.mapError(unavailable),
           Effect.andThen(read(organization)),
           Effect.flatMap((record) =>
-            record === null ? Effect.fail(unavailable()) : Effect.succeed(record),
+            record === null || record.status === "held" || record.status === "erasing"
+              ? Effect.fail(unavailable())
+              : Effect.succeed(record),
           ),
         ),
       clearHistory: (organization, position) =>
@@ -112,10 +119,16 @@ export const makeOrganizationRemovals = (
         ),
       finish: (organization) =>
         database.pipe(
-          Effect.flatMap(
-            (sql) =>
-              sql`update hosted_organization_removal set status = 'done', finished_at = now()
-                where organization_id = ${organization}`,
+          Effect.flatMap((sql) =>
+            sql.withTransaction(
+              Effect.gen(function* () {
+                // external: the lock waits for a data step's open write, which this delete could not see.
+                yield* sql`lock table private_hosted_data_step_items in share row exclusive mode`;
+                yield* sql`delete from private_hosted_data_step_items where owner = ${organizationOwner(organization)}`;
+                yield* sql`update hosted_organization_removal set status = 'done', finished_at = now()
+                  where organization_id = ${organization}`;
+              }),
+            ),
           ),
           Effect.mapError(unavailable),
           Effect.asVoid,

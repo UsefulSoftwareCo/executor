@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/worker/address-access.ts b/packages/apps-host/src/worker/address-access.ts
+--- a/packages/apps-host/src/worker/address-access.ts
++++ b/packages/apps-host/src/worker/address-access.ts
+@@ -18,7 +18,7 @@ export const addressAccess = (rule: AddressRule, url: URL) =>
+     ? "open"
+     : privateOriginAccess(url, rule.APPS_PRIVATE_ORIGINS ?? []);
+ 
+-const canBeAllowed = (rule: AddressRule) => rule.APPS_PRIVATE_ORIGINS !== undefined;
++const canBeAllowed = (_rule: AddressRule) => false;
+ 
+ export const refusedAddresses = (
+   rule: AddressRule,

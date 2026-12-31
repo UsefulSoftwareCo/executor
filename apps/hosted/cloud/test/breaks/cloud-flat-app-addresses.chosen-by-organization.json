@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Turning flat addresses on would delete the DNS record, and so the working addresses, of an organization whose row was not written yet."
+}

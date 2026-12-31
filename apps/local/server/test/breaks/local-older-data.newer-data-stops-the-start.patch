@@ -1,0 +1,13 @@
+diff --git a/apps/local/server/src/implementation/storage.ts b/apps/local/server/src/implementation/storage.ts
+index e06f1e4df0..a89437cc43 100644
+--- a/apps/local/server/src/implementation/storage.ts
++++ b/apps/local/server/src/implementation/storage.ts
+@@ -91,7 +91,7 @@ const refuseNewerData = (directory: string, storage: string | undefined) =>
+     );
+     if (Option.isSome(opens))
+       return yield* new LocalConfigurationError({
+-        reason: "newer-data",
++        reason: "invalid",
+         message: `Executor did not start, and it changed nothing in your data. A newer version has updated the data in ${directory}, and this version can't open it.${opens.value} Update Executor, then start it again. Don't reset the data: nothing is wrong with it.`,
+       });
+   });

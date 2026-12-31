@@ -4,6 +4,7 @@ import { Effect, Schema } from "effect";
 import {
   commandEnvironment,
   heldBackVariables,
+  leftOutProxies,
   parseCommandVariables,
 } from "../src/command-environment.ts";
 import declarations from "./command-environment.verifies.ts";
@@ -26,6 +27,7 @@ tests(declarations, {
           TERM: "() { ignored; }",
           ALL_PROXY: "http://name:word@proxy.example",
           CI: "1",
+          OS: "system",
           [other]: "other",
           [spelled(reserved)]: "reserved",
           unset: undefined,
@@ -55,11 +57,15 @@ tests(declarations, {
           [other]: "other",
           [reserved]: "own",
         });
-        const text = `Set ${spelled(other)}, ${reserved}, PATH, CI or ${other}_FILE. ${other} is missing: ci error.`;
+        const text = `Set ${spelled(other)}, ${reserved}, PATH, CI or ${other}_FILE. ${other} is missing: ci error, os error 2.`;
         expect(heldBackVariables({ platform, host, passed: Object.keys(plain), text })).toEqual([
           spelled(other),
           "CI",
         ]);
+        const left = (passed: Readonly<Record<string, string>>) =>
+          leftOutProxies({ platform, host, passed: Object.keys(passed) });
+        expect(left(plain)).toEqual(["ALL_PROXY"]);
+        expect(left({ ...plain, [spelled("ALL_PROXY")]: "own" })).toEqual([]);
       }),
     { runs: 50 },
   ),

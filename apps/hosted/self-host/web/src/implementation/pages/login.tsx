@@ -18,6 +18,7 @@ import {
   selfHostSignInAtom,
   type SelfHostSignIn,
 } from "../../contracts/auth.ts";
+import { signInAddress } from "../../contracts/sign-in-address.ts";
 import { ssoRefusalExplanation } from "../../contracts/sso.ts";
 import { productTitle, useDocumentTitle } from "@executor-js/ui/hooks/document-title";
 import { SelfHostLoginPending } from "../components/login-pending.tsx";
@@ -32,6 +33,7 @@ export function SelfHostLoginPage({ redirect, error: callbackError }: LoginProps
   const pending = useAtomValue(selfHostSignInAtom);
   const submit = useSettled(useAtomSet(selfHostSignInAtom, { mode: "promiseExit" }));
   const [error, setError] = useState<string | null>(null);
+  const [elsewhere, setElsewhere] = useState<string | null>(null);
   const [joining, setJoining] = useState(false);
   const [submittedKind, setSubmittedKind] = useState<SelfHostSignIn["kind"] | null>(null);
   const lastSession = AsyncResult.value(session);
@@ -73,10 +75,20 @@ export function SelfHostLoginPage({ redirect, error: callbackError }: LoginProps
   const registration = setup || (joining && invitation !== null);
   const complete = async (input: SelfHostSignIn) => {
     setError(null);
+    setElsewhere(null);
     setSubmittedKind(input.kind);
     const result = await submit(input);
     if (Exit.isFailure(result)) {
       const failure = Cause.squash(result.cause);
+      const { origin } = config.value;
+      if (
+        origin !== undefined &&
+        failure instanceof AuthFailed &&
+        failure.code === "INVALID_ORIGIN"
+      ) {
+        const address = signInAddress(origin, window.location.href);
+        if (address !== null) return setElsewhere(address);
+      }
       setError(
         failure instanceof AuthFailed
           ? failure.message
@@ -166,7 +178,21 @@ export function SelfHostLoginPage({ redirect, error: callbackError }: LoginProps
             Continue with SSO
           </Button>
         )}
-        {(error || callbackError) && (
+        {elsewhere !== null && (
+          <div role="alert" className="flex flex-col gap-2 text-[13px]">
+            <p className="text-destructive">
+              This Executor only accepts sign-in at another address.{" "}
+              <a className="block wrap-anywhere underline underline-offset-4" href={elsewhere}>
+                Continue at {new URL(elsewhere).origin}
+              </a>
+            </p>
+            <p className="text-muted-foreground">
+              If that address doesn’t open, ask your administrator to set BETTER_AUTH_URL to the one
+              you use.
+            </p>
+          </div>
+        )}
+        {elsewhere === null && (error || callbackError) && (
           <p className="auth-error text-destructive text-[13px]" role="alert">
             {error ?? ssoRefusalExplanation(callbackError ?? "")}
           </p>

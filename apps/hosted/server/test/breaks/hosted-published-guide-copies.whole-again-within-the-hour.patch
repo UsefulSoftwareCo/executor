@@ -1,0 +1,12 @@
+diff --git a/packages/app-templates/src/implementation/skill-publishing.ts b/packages/app-templates/src/implementation/skill-publishing.ts
+--- a/packages/app-templates/src/implementation/skill-publishing.ts
++++ b/packages/app-templates/src/implementation/skill-publishing.ts
+@@ -39,7 +39,7 @@
+         );
+         const index = Effect.map(Clock.currentTimeMillis, (now) => {
+           const period =
+-            renewCopiesEvery === undefined
++            renewCopiesEvery !== undefined
+               ? ""
+               : `-${Math.floor(now / Duration.toMillis(renewCopiesEvery))}`;
+           return HttpServerResponse.jsonUnsafe(

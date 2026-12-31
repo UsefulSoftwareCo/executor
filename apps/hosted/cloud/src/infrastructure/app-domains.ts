@@ -9,9 +9,9 @@ import { timingSafeEqual } from "node:crypto";
 import { AppDomainController } from "./app-domain-controller-worker.ts";
 import type { ObjectBuildReporting } from "../contracts/release.ts";
 import { appDomainControlSecret } from "./app-domain-control.ts";
-import { cloudAppUiBase } from "../contracts/app-ui.ts";
+import { cloudAppUiBase, cloudFlatAddresses } from "../contracts/app-ui.ts";
 import { jobCompleted, jobFailedWith } from "../contracts/job-outcome.ts";
-import { readAppDomainRecord } from "../implementation/app-domain-records.ts";
+import { hasFlatAddresses, readAppDomainRecord } from "../implementation/app-domain-records.ts";
 
 export const Team = Schema.Struct({ id: OrganizationId, slug: OrganizationSlug });
 
@@ -91,6 +91,7 @@ export const cloudAppDomains = Effect.gen(function* () {
   const base = yield* cloudAppUiBase.pipe(Effect.orDie);
   const suffix =
     base === undefined || new URL(base).protocol !== "https:" ? undefined : new URL(base).hostname;
+  const flatAddresses = hasFlatAddresses(yield* cloudFlatAddresses.pipe(Effect.orDie));
   const controlSecret = yield* (yield* appDomainControlSecret).text;
   const heartbeat = Effect.suspend(() =>
     coordinator.getByName(domainCoordinatorName).heartbeat(),
@@ -102,6 +103,7 @@ export const cloudAppDomains = Effect.gen(function* () {
   );
   const status = (team: typeof Team.Type) =>
     Effect.gen(function* () {
+      if (yield* flatAddresses(team)) return "flat" as const;
       if (suffix === undefined) return "ready" as const;
       if (`*.${team.slug}.${suffix}`.length > 64)
         return yield* new AppUiAddressInvalid({ reason: "too_long" });

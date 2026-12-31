@@ -9,6 +9,7 @@ import {
   failedChecks,
   verifiedPlatforms,
 } from "../src/contracts/release-rules.ts";
+import { patience } from "../src/implementation/patient.ts";
 import {
   publishedRecords,
   releasedVersions,
@@ -129,7 +130,7 @@ tests(declarations, {
       const all = newerIsPublic ? [...always, second] : always;
       const isRecorded = newerIsPublic && newerIsRecorded;
       return Effect.gen(function* () {
-        const released = yield* releasedVersions(destination, ".");
+        const released = yield* releasedVersions(destination, ".", patience(0));
         const records = yield* publishedRecords(
           storeWith(isRecorded ? [...always, second] : always),
           destination,
@@ -141,6 +142,7 @@ tests(declarations, {
           released,
           records,
           run: Option.none(),
+          patience: patience(0),
         });
         const refusals = decisionRefusals({
           mode: "release",

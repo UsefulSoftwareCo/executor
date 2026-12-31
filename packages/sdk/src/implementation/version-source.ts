@@ -1,6 +1,7 @@
 import { Effect, Option, Schema } from "effect";
 import { BlobKey, type BlobStorage } from "../contracts/blobs.ts";
 import { VersionId, StorageError } from "../contracts/shared.ts";
+import { admitStoredSource } from "./source-room.ts";
 import { SourceFiles } from "../contracts/source.ts";
 
 export const versionSourceKey = (version: VersionId) =>
@@ -13,6 +14,7 @@ export const writeVersionSource = (blobs: BlobStorage, version: VersionId, files
 
 export const findVersionSource = (blobs: BlobStorage, version: VersionId) =>
   Effect.gen(function* () {
+    yield* admitStoredSource(blobs, versionSourceKey(version));
     const bytes = yield* blobs
       .get(versionSourceKey(version))
       .pipe(Effect.mapError(() => new StorageError()));

@@ -1,6 +1,7 @@
 import { Clock, Effect, Option } from "effect";
 import type { HostCrypto } from "./host-crypto.ts";
 import type { BlobStorage } from "../contracts/blobs.ts";
+import { admitSourceFiles } from "./source-room.ts";
 import { initializeAppRepository, writeInitialSource } from "./initial-source.ts";
 import { adoptStoredFiles, type StoredBytes } from "./public-files.ts";
 import { appSlug } from "../contracts/app-slug.ts";
@@ -31,6 +32,7 @@ export const makeAppAuthoring = (
     reserved?: AppId,
   ) =>
     Effect.gen(function* () {
+      yield* admitSourceFiles(input.files);
       yield* sourcePathsFit(input.files);
       const code = AppCodeId.make(`code_${yield* crypto.random.uuidV4()}`);
       if (input.files.some((file) => "object" in file)) {
@@ -94,6 +96,7 @@ export const makeAppAuthoring = (
       Effect.gen(function* () {
         const app = yield* storedApp(db, input);
         yield* initializeAppRepository(db, sources, blobs, app);
+        yield* admitSourceFiles(input.files);
         yield* sourcePathsFit(input.files);
         const { revision, removed } = yield* sources.commit({
           code: app.code,

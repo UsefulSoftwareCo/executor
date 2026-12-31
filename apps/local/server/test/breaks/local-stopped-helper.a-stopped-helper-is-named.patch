@@ -1,0 +1,11 @@
+diff --git a/apps/local/server/src/implementation/server.ts b/apps/local/server/src/implementation/server.ts
+--- a/apps/local/server/src/implementation/server.ts
++++ b/apps/local/server/src/implementation/server.ts
+@@ -259,7 +259,6 @@ export const localApi = (
+               onSome: (registry) => ({ npmRegistry: registry }),
+             }),
+           }).pipe(
+-            nameStoppedHelper(path.resolve(directory, "diagnostics", "executor-local.jsonl")),
+             startupPhase("runtime"),
+           ),
+           oauth: makeLocalMcpOAuth(config, auth, crypto),

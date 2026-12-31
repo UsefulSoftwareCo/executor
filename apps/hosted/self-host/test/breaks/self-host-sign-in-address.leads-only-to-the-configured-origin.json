@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Resolving the page's path against the configured origin lets a path that starts with two slashes name another host."
+}

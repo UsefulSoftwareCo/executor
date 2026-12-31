@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { expect } from "@effect/vitest";
+import { grantSettingsHeader, type GrantSettings } from "@executor-js/mcp-auth/grants";
 import type { Effect } from "effect";
 import { origin, type startAuthHost } from "./auth-host.ts";
 
@@ -12,7 +13,23 @@ const challenge = createHash("sha256").update(verifier).digest("base64url");
 export const resource = `${origin}/mcp`;
 export const json = async (response: Response): Promise<Record<string, string>> => response.json();
 
-export const answerConsent = async (agent: Browser, member: Browser, organization: string) => {
+export interface AskedAccess {
+  readonly resource?: string;
+  readonly settings?: GrantSettings;
+}
+const decisionHeaders = (organization: string, access: AskedAccess) => ({
+  "x-executor-organization": organization,
+  ...(access.settings === undefined
+    ? {}
+    : { [grantSettingsHeader]: JSON.stringify(access.settings) }),
+});
+
+export const answerConsent = async (
+  agent: Browser,
+  member: Browser,
+  organization: string,
+  access: AskedAccess = {},
+) => {
   const registered = await json(
     await agent.send("POST", "/oauth2/register", {
       client_name: "Agent",
@@ -29,7 +46,7 @@ export const answerConsent = async (agent: Browser, member: Browser, organizatio
     response_type: "code",
     scope: "mcp offline_access",
     state: "state",
-    resource,
+    resource: access.resource ?? resource,
     code_challenge: challenge,
     code_challenge_method: "S256",
   });
@@ -39,13 +56,18 @@ export const answerConsent = async (agent: Browser, member: Browser, organizatio
     "POST",
     "/oauth2/consent",
     { accept: true, oauth_query: page.searchParams.toString() },
-    { "x-executor-organization": organization },
+    decisionHeaders(organization, access),
   );
   return { client, consent };
 };
 
 const deviceGrant = "urn:ietf:params:oauth:grant-type:device_code";
-export const answerDevice = async (agent: Browser, member: Browser, organization: string) => {
+export const answerDevice = async (
+  agent: Browser,
+  member: Browser,
+  organization: string,
+  access: AskedAccess = {},
+) => {
   const registered = await json(
     await agent.send("POST", "/oauth2/register", {
       client_name: "Device",
@@ -61,7 +83,7 @@ export const answerDevice = async (agent: Browser, member: Browser, organization
       new URLSearchParams({
         client_id: registered["client_id"] ?? "",
         scope: "mcp offline_access",
-        resource,
+        resource: access.resource ?? resource,
       }),
     ),
   );
@@ -69,12 +91,17 @@ export const answerDevice = async (agent: Browser, member: Browser, organization
     "POST",
     "/device/decide",
     { accept: true, user_code: started["user_code"] },
-    { "x-executor-organization": organization },
+    decisionHeaders(organization, access),
   );
 };
 
-export const approveCode = async (host: AuthHost, agent: Browser, member: Browser) => {
-  const { client, consent } = await answerConsent(agent, member, host.team);
+export const approveCode = async (
+  host: AuthHost,
+  agent: Browser,
+  member: Browser,
+  access: AskedAccess = {},
+) => {
+  const { client, consent } = await answerConsent(agent, member, host.team, access);
   expect(consent.status, await consent.clone().text()).toBe(200);
   const answered = await json(consent);
   const code = new URL(answered["url"] ?? "").searchParams.get("code") ?? "";
@@ -85,6 +112,6 @@ export const approveCode = async (host: AuthHost, agent: Browser, member: Browse
     code,
     redirect_uri: redirect,
     code_verifier: verifier,
-    resource,
+    resource: access.resource ?? resource,
   });
 };

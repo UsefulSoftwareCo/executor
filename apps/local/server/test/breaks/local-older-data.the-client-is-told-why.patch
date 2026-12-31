@@ -1,13 +1,13 @@
 diff --git a/apps/local/server/src/implementation/server-process.ts b/apps/local/server/src/implementation/server-process.ts
-index 6543324bfc..cb1b04ac51 100644
+index 6479433b42..74c5430204 100644
 --- a/apps/local/server/src/implementation/server-process.ts
 +++ b/apps/local/server/src/implementation/server-process.ts
-@@ -431,7 +431,7 @@ const serve = (
+@@ -467,7 +467,7 @@ const serve = (
          listener,
          { ...settings, password },
          { product: "cli", web },
 -      ).pipe(reportRefusal(options.mode));
 +      );
+       yield* registeredReady;
        switch (options.mode) {
          case "foreground": {
-           const link = yield* server.issuePairingLink;

@@ -1,6 +1,12 @@
 import { Cause, Clock, Context, Effect, Exit, Fiber, Match, Option, Schema } from "effect";
 import { invocationEntries, type AppAccounts } from "../contracts/apps.ts";
-import type { AppId, ApprovalRequestId, ToolName, VersionId } from "../contracts/shared.ts";
+import {
+  CredentialsError,
+  type AppId,
+  type ApprovalRequestId,
+  type ToolName,
+  type VersionId,
+} from "../contracts/shared.ts";
 import { invocationAccounts } from "./linked-accounts.ts";
 import {
   AppProviderFailed,
@@ -56,7 +62,12 @@ const serviceStatus = (error: unknown): number | undefined => {
 };
 const failed = (error: unknown): ToolCallEnding => ({
   status: Schema.is(ToolBlocked)(error) ? "denied" : "failed",
-  errorType: Schema.is(ErrorTag)(error) ? error._tag : "UnrecognizedFailure",
+  errorType:
+    Schema.is(CredentialsError)(error) && error.unavailable !== undefined
+      ? "CredentialSourceUnavailable"
+      : Schema.is(ErrorTag)(error)
+        ? error._tag
+        : "UnrecognizedFailure",
   statusCode: serviceStatus(error),
 });
 const endedWith = (cause: Cause.Cause<unknown>): ToolCallEnding => {

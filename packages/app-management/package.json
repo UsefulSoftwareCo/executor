@@ -12,7 +12,9 @@
     "./os-store": "./src/implementation/os-store.ts",
     "./source-display": "./src/implementation/source-display.ts",
     "./source-format": "./src/implementation/source-format.ts",
-    "./contracts/source-display": "./src/contracts/source-display.ts"
+    "./contracts/source-display": "./src/contracts/source-display.ts",
+    "./catalog-follow": "./src/implementation/catalog-follow.ts",
+    "./contracts/catalog-follow": "./src/contracts/catalog-follow.ts"
   },
   "dependencies": {
     "@executor-js/app-atproto": "workspace:*",

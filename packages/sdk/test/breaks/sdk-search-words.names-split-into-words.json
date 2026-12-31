@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An abbreviation stays joined to the word after it, so searching for either finds nothing."
+}

@@ -1,6 +1,11 @@
-import type { OAuthClientId, OAuthClientSelection, ProviderDefinition } from "@executor-js/sdk";
+import type {
+  CredentialReference,
+  OAuthClientId,
+  OAuthClientSelection,
+  ProviderDefinition,
+} from "@executor-js/sdk";
 import { Option, Schema, type Redacted } from "effect";
-import type { ReactNode } from "react";
+import type { ComponentType, ReactNode } from "react";
 
 export const accountMethodOptions = (definition: Pick<ProviderDefinition, "name" | "auth">) => {
   const methods = Object.entries(definition.auth);
@@ -47,12 +52,30 @@ export type AccountFormFields = {
   readonly plain?: readonly string[] | undefined;
   readonly raw?: readonly string[] | undefined;
 };
+export type StoredElsewhere = Readonly<Record<string, CredentialReference | null>>;
+export interface CredentialStore {
+  readonly name: string;
+  readonly Picker: ComponentType<{
+    readonly label: string;
+    readonly chosen: CredentialReference | null;
+    readonly onChange: (chosen: CredentialReference | null) => void;
+    readonly disabled: boolean;
+  }>;
+}
+export const chosenReferences = (elsewhere: StoredElsewhere) => {
+  const chosen = Object.entries(elsewhere).flatMap(([name, pointer]) =>
+    pointer === null ? [] : [[name, pointer] as const],
+  );
+  return chosen.length === 0 ? {} : { references: Object.fromEntries(chosen) };
+};
 export const credentialValues = (
   fields: AccountFormFields,
   values: Readonly<Record<string, string>>,
+  elsewhere: StoredElsewhere = {},
 ) =>
   Object.fromEntries(
     Object.entries(fields.properties).flatMap(([name, field]) => {
+      if (Object.hasOwn(elsewhere, name)) return [];
       const value = values[name] ?? "";
       if (value === "" && !fields.required?.includes(name)) return [];
       return [
@@ -70,7 +93,12 @@ export const credentialValues = (
 export const credentialsComplete = (
   fields: AccountFormFields,
   values: Readonly<Record<string, string>>,
-) => (fields.required ?? []).every((name) => values[name] !== undefined && values[name] !== "");
+  elsewhere: StoredElsewhere = {},
+) =>
+  !Object.values(elsewhere).includes(null) &&
+  (fields.required ?? []).every(
+    (name) => Object.hasOwn(elsewhere, name) || (values[name] !== undefined && values[name] !== ""),
+  );
 export const accountFields = (
   method:
     | {
@@ -116,6 +144,7 @@ export const accountFields = (
 export interface AccountSubmission {
   readonly method: string;
   readonly fields: Redacted.Redacted<Readonly<Record<string, string | number | boolean>>>;
+  readonly references?: Readonly<Record<string, CredentialReference>>;
 }
 export interface AccountOAuthProps {
   readonly method: string;

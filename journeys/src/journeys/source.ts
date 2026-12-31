@@ -50,6 +50,16 @@ export const out = {
   checkpoints: [],
 } as const satisfies Journey;
 
+export const largeBinary = {
+  id: "source.large-binary",
+  feature: "apps.large-files",
+  surface: "cli",
+  title: "A folder or JSON file with a binary file of several megabytes keeps its exact bytes",
+  instance: "local",
+  proves: ["apps.large-files/large-binary-files"],
+  checkpoints: [],
+} as const satisfies Journey;
+
 export const webFiles = {
   id: "source.web-files",
   feature: "apps.source",

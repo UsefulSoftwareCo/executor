@@ -16,6 +16,7 @@ import type {
   AppSkillBundle,
   AppSkillCatalog,
   AppSkillDocument,
+  ChooseSkillPage,
   AppId,
   EventCallbackFailed,
   EventDefinitionChanged,
@@ -54,7 +55,9 @@ export interface ToolsWithheld {
 }
 
 export interface SkillsUnavailable {
-  readonly unavailable?: { readonly reason: string } | undefined;
+  readonly unavailable?:
+    | { readonly reason: string; readonly retryable?: boolean | undefined }
+    | undefined;
 }
 
 export interface SkillBundleOptions extends CatalogReadOptions {
@@ -164,6 +167,10 @@ export interface McpBackend<E extends Error> {
   readonly readSkill: (
     input: Parameters<Executor["skills"]["read"]>[0],
   ) => Effect.Effect<AppSkillDocument, E>;
+  readonly openSkill: (
+    input: Parameters<Executor["skills"]["open"]>[0],
+    choose: ChooseSkillPage,
+  ) => Effect.Effect<AppSkillDocument | undefined, E>;
   readonly authorizeElicitation: (
     input: Pick<Parameters<Executor["tools"]["call"]>[0], "app" | "tool" | "accounts">,
   ) => Effect.Effect<void, ElicitationFailed>;

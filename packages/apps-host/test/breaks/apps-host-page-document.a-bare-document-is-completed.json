@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The page is served as its author wrote it, so a phone lays out a bare document at desktop width."
+}

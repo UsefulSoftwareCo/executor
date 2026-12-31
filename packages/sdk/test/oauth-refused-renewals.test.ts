@@ -1,18 +1,27 @@
 import { expect } from "@effect/vitest";
 import { makeControlledClock, property, tests, type ClockControl } from "@executor-js/lab";
 import { Clock, Effect, Schema, Struct } from "effect";
-import { withOAuthCallbackHost, type OAuthCallbackHost } from "../testing/oauth-callbacks.ts";
+import {
+  lockableStore,
+  withOAuthCallbackHost,
+  type LockableStore,
+  type OAuthCallbackHost,
+} from "../testing/oauth-callbacks.ts";
 import declarations from "./oauth-refused-renewals.verifies.ts";
+import { OAuthReconnectRequired } from "../src/contracts/oauth.ts";
+import { AccountId } from "../src/contracts/shared.ts";
+import { resolve, type InvocationSnapshot } from "../src/implementation/tools.ts";
 
 interface TimedHost extends OAuthCallbackHost {
   readonly advance: ClockControl["advance"];
 }
-const timedHost = <A, E>(use: (host: TimedHost) => Effect.Effect<A, E>) =>
+const timedHost = <A, E>(use: (host: TimedHost) => Effect.Effect<A, E>, store?: LockableStore) =>
   Effect.gen(function* () {
     const clock = yield* makeControlledClock(3_600_000);
-    return yield* withOAuthCallbackHost((host) => use({ ...host, advance: clock.advance })).pipe(
-      Effect.provideService(Clock.Clock, clock.clock),
-    );
+    return yield* withOAuthCallbackHost(
+      (host) => use({ ...host, advance: clock.advance }),
+      store,
+    ).pipe(Effect.provideService(Clock.Clock, clock.clock));
   });
 const owner = "organization:refused";
 const connected = (
@@ -142,6 +151,67 @@ tests(declarations, {
       },
     },
   ),
+  "keys-kept-elsewhere-never-pause": property(
+    {},
+    () => {
+      const store = lockableStore("first");
+      return timedHost(
+        (host) =>
+          Effect.gen(function* () {
+            const { account: signedIn } = yield* connected(host);
+            const pointed = yield* host.connectKeptElsewhere(owner);
+            const read = (rejected?: string) =>
+              Effect.gen(function* () {
+                const before = store.reads;
+                const outcome = yield* host
+                  .run(pointed, rejected === undefined ? false : { key: rejected })
+                  .pipe(
+                    Effect.match({
+                      onSuccess: ({ key }) => key,
+                      onFailure: (error) => (error as { readonly _tag: string })._tag,
+                    }),
+                  );
+                return { outcome, reads: store.reads - before };
+              });
+            host.server.answerRenewals("client rejected");
+            yield* Effect.forEach(Array.from({ length: 60 }), (_, hour) =>
+              Effect.gen(function* () {
+                yield* host.advance("1 hour");
+                yield* run(host, signedIn);
+                const failing = hour < 30;
+                store.key = failing ? undefined : "first";
+                expect(yield* read(failing ? undefined : "first")).toEqual({
+                  outcome: failing ? "CredentialsError" : "first",
+                  reads: 1,
+                });
+                expect(yield* signInState(host, pointed)).toEqual({
+                  state: "saved",
+                  reconnectAt: null,
+                });
+              }),
+            );
+            const grants = yield* host.sql<{
+              readonly id: string;
+            }>`select id from executor_oauth_grants`;
+            expect(grants.map(({ id }) => id)).toEqual([signedIn]);
+            store.key = "second";
+            expect(yield* read("first")).toEqual({ outcome: "second", reads: 1 });
+            expect(yield* read()).toEqual({ outcome: "second", reads: 1 });
+
+            expect(yield* signInState(host, signedIn)).toEqual({
+              state: "reconnect",
+              reason: "client_rejected",
+            });
+            expect(yield* run(host, signedIn)).toEqual({
+              outcome: "OAuthReconnectRequired client_rejected",
+              asked: 0,
+            });
+          }),
+        store,
+      );
+    },
+    { runs: 1 },
+  ),
   "working-token-is-kept": property(
     {},
     () =>
@@ -192,5 +262,42 @@ tests(declarations, {
         }),
       ),
     { runs: 1 },
+  ),
+  "shared-account-says-why": property(
+    { refused: Schema.Literals(["client_rejected", "address_gone"]) },
+    ({ refused }) =>
+      Effect.gen(function* () {
+        const account = AccountId.make("acc_shared");
+        const linkedAs = (scope: "app" | "user") =>
+          resolve(
+            {
+              app: { id: "app_one", owner },
+              selections: [{ slot: "team", required: { scope }, accounts: [{ id: account }] }],
+            } as unknown as InvocationSnapshot,
+            () => Effect.fail(new OAuthReconnectRequired({ account, refused })),
+          ).pipe(
+            Effect.flip,
+            Effect.map((error) => error as OAuthReconnectRequired),
+          );
+        const own = yield* linkedAs("user");
+        const shared = yield* linkedAs("app");
+        expect(own.appRequirement).toBeUndefined();
+        expect(shared.appRequirement).toBe("team");
+        expect(shared.message).toBe(
+          `${own.message} The app uses this account for everyone, so someone who can edit the app must reconnect it.`,
+        );
+        expect(shared.recovery.action).toBe(
+          refused === "address_gone"
+            ? "Ask someone who can edit this app to check the token address in its sign-in settings, then reconnect the account."
+            : "Ask someone who can edit this app to reconnect the app’s account from its Accounts tab.",
+        );
+      }),
+    {
+      runs: 1,
+      regressions: {
+        "client rejected": { refused: "client_rejected" },
+        "address gone": { refused: "address_gone" },
+      },
+    },
   ),
 });

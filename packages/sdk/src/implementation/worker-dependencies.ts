@@ -11,6 +11,11 @@ const Package = Schema.Struct({
   dependencies: Schema.optional(Schema.Record(Schema.String, Schema.String)),
 });
 
+// external: the wordings of `fetchWithTimeout` in patches/@cloudflare%2Fworker-bundler@0.2.4.patch
+const unreachable = /: the (?:connection failed|request timed out)/u;
+const registryAdvice =
+  "Check that Executor can reach the npm registry and the address the package is downloaded from, then deploy again.";
+
 export const workerDependencies = (filesystem: InMemoryFileSystem, host: WorkerHost) =>
   Effect.gen(function* () {
     const { registry, tarballFetch } = host;
@@ -22,6 +27,7 @@ export const workerDependencies = (filesystem: InMemoryFileSystem, host: WorkerH
             .dependencies ?? {});
     const installLock = yield* Semaphore.make(1);
     const { context } = yield* captureTelemetry;
+    let failed: RuntimeBuildFailed | undefined;
     const install = (name: string, version: string, transitive = true) =>
       installLock.withPermits(1)(
         Effect.gen(function* () {
@@ -48,7 +54,6 @@ export const workerDependencies = (filesystem: InMemoryFileSystem, host: WorkerH
             catch: (cause) =>
               new RuntimeBuildFailed({
                 stage: "dependencies",
-                dependency: name,
                 message: boundBuildMessage(
                   withoutUrlSecrets(
                     `Installing ${name}@${version} failed: ${describeBuildCause(cause)}`,
@@ -62,11 +67,10 @@ export const workerDependencies = (filesystem: InMemoryFileSystem, host: WorkerH
           )
             return yield* new RuntimeBuildFailed({
               stage: "dependencies",
-              dependency: name,
               message: boundBuildMessage(
                 withoutUrlSecrets(
                   result.warnings.length > 0
-                    ? `Installing ${name}@${version} failed: ${result.warnings.join("; ")}`
+                    ? `Installing ${name}@${version} failed: ${result.warnings.join("; ")}${unreachable.test(result.warnings.join("\n")) ? `. ${registryAdvice}` : ""}`
                     : `Installing ${name}@${version} did not produce node_modules/${name}/package.json.`,
                 ),
               ),
@@ -74,7 +78,14 @@ export const workerDependencies = (filesystem: InMemoryFileSystem, host: WorkerH
           yield* Effect.annotateCurrentSpan({
             "executor.build.installed_packages": result.installed.length,
           });
-        }).pipe(Effect.withSpan("runtime.cloud.dependencies")),
+        }).pipe(
+          Effect.tapError((error) =>
+            Effect.sync(() => {
+              failed ??= error;
+            }),
+          ),
+          Effect.withSpan("runtime.cloud.dependencies"),
+        ),
       );
     const plugin: Plugin = {
       name: "executor-imported-dependencies",
@@ -100,6 +111,7 @@ export const workerDependencies = (filesystem: InMemoryFileSystem, host: WorkerH
     };
     return {
       plugin,
+      failure: () => failed,
       framework:
         dependencies.apps === undefined
           ? Effect.succeed(false)

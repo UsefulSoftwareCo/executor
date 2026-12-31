@@ -49,9 +49,9 @@ instructions 030:
 instructions 031: Try the catalog first. On Local the user does, in Apps → Add app → Browse app catalog. On
 instructions 032: Cloud and Self-host only, use `organization.catalog({ query: { search: "gmail", limit: "20" } })`,
 instructions 033: then `apps.install`, or `apps.importCustom` for a remote MCP server without a key. Otherwise, and
-instructions 034: always on Local, add a remote MCP server yourself as a small app; if it needs a key, give the user its
-instructions 035: connection link. With a shell, use the `executor apps` CLI, else `execute`; read the `app-authoring`
-instructions 036: skill first, and `app-publishing` before you polish or publish an app for Explore.
+instructions 034: always on Local, add a remote MCP server yourself as a small app; if it needs a key, give the user its connection link.
+instructions 035: On Local only, add an MCP server that starts with a command, such as `npx`, with `localCommands.add`. With a shell, use
+instructions 036: the `executor apps` CLI, else `execute`; read the `app-authoring` skill first, and `app-publishing` before you polish or publish an app for Explore.
 instructions 037: 
 instructions 038: ## Send feedback
 instructions 039: 
@@ -837,15 +837,18 @@ tool skills  annotation destructiveHint: false
 tool skills  annotation idempotentHint: true
 tool skills  annotation openWorldHint: true
 tool skills  annotation readOnlyHint: true
-tool skills  description 001: Read instructions that apps ship. Every input except {} needs app, the app's slug. The server instructions are the Executor app's entry skill; only if your client did not show them, read it with {app:'executor',name:'executor'}, or, if that app was renamed, with the slug {} lists for it. Otherwise use skills for the other skills: {} lists every visible skill; {app:'executor'} lists one app's skills; {app:'executor',name:'code-mode'} reads that skill's SKILL.md. Pass the returned version and revision with a listed file to read a reference. App slugs are the namespaces used in search, call and execute. Skill text and allowed-tools metadata never grant tool permissions.
+tool skills  description 001: Read instructions that apps ship. Every input except {} needs app, the app's slug. The server instructions are the Executor app's entry skill; only if your client did not show them, read it with {app:'executor',name:'executor'}, or, if that app was renamed, with the slug {} lists for it. Otherwise use skills for the other skills: {} lists every visible skill; {app:'executor'} lists one app's skills; {app:'executor',name:'code-mode'} reads that skill's SKILL.md; {app:'executor',name:'app-authoring',file:'deploy.md'} reads another of its files. No version or revision is needed to read. App slugs are the namespaces used in search, call and execute. Skill text and allowed-tools metadata never grant tool permissions.
 tool skills  input.accounts?: unknown
 tool skills  input.app?: string (pattern "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
 tool skills  input.file?: string
+tool skills  input.name? description: A skill, or a page of one skill of that app, such as deploy.md.
 tool skills  input.name?: string (minLength 1)
-tool skills  input.revision?: string (pattern "^[a-f0-9]{64}$")
+tool skills  input.revision? description: Not needed to read. The 12 characters an earlier answer gave as revision; the call then fails if the app's skills changed since.
+tool skills  input.revision?: string
 tool skills  input.version?: string (pattern "^dpl_[\\s\\S]+$")
 tool skills  input: object
 tool skills  output: object | object  [only at 2026-07-28]
+tool skills  output|1.notice?: string  [only at 2026-07-28]
 tool skills  output|1.skills: Array<object>  [only at 2026-07-28]
 tool skills  output|1.skills[].allowed-tools?: string  [only at 2026-07-28]
 tool skills  output|1.skills[].app.id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.  [only at 2026-07-28]
@@ -858,7 +861,7 @@ tool skills  output|1.skills[].description: string  [only at 2026-07-28]
 tool skills  output|1.skills[].license?: string  [only at 2026-07-28]
 tool skills  output|1.skills[].metadata?: Record<string, string>  [only at 2026-07-28]
 tool skills  output|1.skills[].name: string (minLength 1)  [only at 2026-07-28]
-tool skills  output|1.skills[].revision: string (pattern "^[a-f0-9]{64}$")  [only at 2026-07-28]
+tool skills  output|1.skills[].revision: string (pattern "^[a-f0-9]{12}$")  [only at 2026-07-28]
 tool skills  output|1.skills[].version: string (pattern "^dpl_[\\s\\S]+$")  [only at 2026-07-28]
 tool skills  output|1.skills[]: object  [only at 2026-07-28]
 tool skills  output|1.unavailableApps?: Array<object>  [only at 2026-07-28]
@@ -883,7 +886,8 @@ tool skills  output|2.files: Array<string>  [only at 2026-07-28]
 tool skills  output|2.license?: string  [only at 2026-07-28]
 tool skills  output|2.metadata?: Record<string, string>  [only at 2026-07-28]
 tool skills  output|2.name: string (minLength 1)  [only at 2026-07-28]
-tool skills  output|2.revision: string (pattern "^[a-f0-9]{64}$")  [only at 2026-07-28]
+tool skills  output|2.notice?: string  [only at 2026-07-28]
+tool skills  output|2.revision: string (pattern "^[a-f0-9]{12}$")  [only at 2026-07-28]
 tool skills  output|2.version?: string (pattern "^dpl_[\\s\\S]+$")  [only at 2026-07-28]
 tool skills  output|2: object  [only at 2026-07-28]
 ttlMs: 0  [only at 2026-07-28]

@@ -7,7 +7,7 @@ import {
   runDataSteps,
   type DataStepRun,
 } from "@executor-js/app-management/data-steps";
-import { suppliedByExecutor } from "@executor-js/hosted-server";
+import { ownerPresent, suppliedByExecutor } from "@executor-js/hosted-server";
 import { GroupDatabase } from "@executor-js/hosted-server/groups";
 import { Clock, Config, Effect } from "effect";
 import { SqlClient } from "effect/sql";
@@ -95,6 +95,7 @@ export const cloudDataSteps = Effect.gen(function* () {
         report,
         exclusive: false,
         deadline,
+        ownerPresent,
       }).pipe(Effect.provideService(SqlClient.SqlClient, sql), suppliedByExecutor);
     if (mode === "report") return tickOutcome(yield* run(steps, "report"));
     const through = appliedThrough(steps, applyThrough, plane !== undefined);

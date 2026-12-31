@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the pointers were encrypted under the account's own identity, losing the first byte would let an earlier version read them as plain fields."
+}

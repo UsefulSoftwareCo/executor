@@ -1,0 +1,12 @@
+diff --git a/apps/local/server/src/implementation/data-versions.ts b/apps/local/server/src/implementation/data-versions.ts
+index 78156b16fc..66f91cbe5b 100644
+--- a/apps/local/server/src/implementation/data-versions.ts
++++ b/apps/local/server/src/implementation/data-versions.ts
+@@ -131,7 +131,6 @@ const unused = (directory: string) =>
+     const fs = yield* FileSystem.FileSystem;
+     if (!(yield* fs.exists(directory))) return true;
+     yield* refuseEarlierServer(directory);
+-    yield* lockDataDirectory(directory);
+     return true;
+   }).pipe(
+     Effect.scoped,

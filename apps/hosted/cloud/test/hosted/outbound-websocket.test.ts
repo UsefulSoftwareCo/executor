@@ -38,7 +38,13 @@ const upgrade = async (message, headers) => {
   const response = await fetch(origin, { headers: { Upgrade: "websocket", ...headers } });
   if (response.status !== 101 || !response.webSocket)
     throw new Error("Expected a WebSocket upgrade, got " + response.status);
-  return { status: response.status, message: await exchange(response.webSocket, message, true) };
+  const read = name => response.headers.get(name);
+  return {
+    status: response.status,
+    upstream: read("x-upstream"),
+    challenge: read("www-authenticate"),
+    message: await exchange(response.webSocket, message, true),
+  };
 };
 
 export default defineApp({ user: { accounts: { service } } }, {
@@ -124,9 +130,14 @@ tests(declarations, {
       expect(yield* call("echo", { message })).toEqual({
         status: 200,
         body: {
-          plain: { status: 101, message },
+          plain: { status: 101, upstream: "echo", challenge: 'Bearer realm="echo"', message },
           constructorEcho: message,
-          linked: { status: 101, message: `authenticated:${message}` },
+          linked: {
+            status: 101,
+            upstream: "echo",
+            challenge: null,
+            message: `authenticated:${message}`,
+          },
         },
       });
     }),

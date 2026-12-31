@@ -40,9 +40,9 @@
     "why": "Size when sizes began to be recorded in the repository; no growth allowed since."
   },
   "dashboard": {
-    "bytes": 3918987,
-    "staticBytes": 420680,
-    "why": "Effect 4.1.4 to 4.2.1: the Effect modules the dashboard bundles grew with the release, as they did in every Worker; the dashboard is the one past 50 KB, and taking the upgrade is worth about 2 ms of its cold start."
+    "bytes": 3969062,
+    "staticBytes": 421375,
+    "why": "About 47.7 KB from changes merged since the last record, then 2.4 KB for choosing a key from 1Password in the connect form and saying why such a key could not be read"
   },
   "edge": {
     "bytes": 257893,
@@ -65,8 +65,8 @@
     "why": "About 46.6 KB from changes merged since the last record, then 5.1 KB for pausing renewals a service keeps refusing and the texts that say who can fix it"
   },
   "mcp-server-apps": {
-    "bytes": 2885994,
-    "staticBytes": 2749359,
-    "why": "About 49.2 KB from changes merged since the last record, then 3.4 KB for comparing a deploy with the version it replaces and the saved source, so its answer can say which changes it leaves out"
+    "bytes": 2939177,
+    "staticBytes": 2802424,
+    "why": "About 43.5 KB from changes merged since the last record, then 9.7 KB for opening an app's skill page by its file name and naming the next call in every refusal"
   }
 }

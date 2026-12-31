@@ -206,7 +206,7 @@ export const cloudMcp = Effect.gen(function* () {
             yield* Effect.annotateCurrentSpan("executor.organization.id", organization);
           return HttpServerResponse.removeHeader(response, sessionOrganizationHeader);
         }).pipe(
-          Effect.flatMap(observeMcpStream("gateway")),
+          Effect.flatMap(observeMcpStream("gateway", method)),
           answerRestart(body.requests),
           Effect.map(withKeepAlive),
         );
