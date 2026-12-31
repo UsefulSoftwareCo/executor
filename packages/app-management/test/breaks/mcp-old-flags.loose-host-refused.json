@@ -1,4 +1,0 @@
-{
-  "fails": "assertion",
-  "why": "Only --elicitation-mode keeps approvals strict, so an entry with another flag of Executor 1, which asked there, runs tools without a question."
-}

@@ -1300,7 +1300,6 @@ The green result stands on 6 known defects. A test answers each one's smallest c
 - `install.upgrade/outdated-cli-notice` (works; cli): journey `upgrade.outdated-notice (cli)`
 - `install.upgrade/executor-1-setup-stays` (works; cli): neither
 - `install.upgrade/executor-major-chosen` (works; cli): neither
-- `install.upgrade/executor-1-command` (fails; cli): test `mcp-old-flags.executor-1-commands-named`
 - `install.upgrade/beta-stays-on-executor-2` (works; cli): neither
 - `install.upgrade/executor-1-unavailable` (fails; cli): neither
 
@@ -1725,10 +1724,6 @@ The green result stands on 6 known defects. A test answers each one's smallest c
 - `connections.stdio/serve-host` (works; cli): journey `stdio.serve-host (cli)`
 - `connections.stdio/local-by-default` (works; cli): neither
 - `connections.stdio/other-version` (works; cli): journey `stdio.other-version (cli)`
-- `connections.stdio/asks-as-flagged` (works; cli): journey `stdio.flag-asks (cli)`
-- `connections.stdio/too-loose-stops` (fails; cli): journey `stdio.loose-sign-in (cli)`; test `mcp-old-flags.loose-host-refused`, `mcp-old-flags.loosened-while-running`
-- `connections.stdio/executor-1-flags` (works; cli): test `mcp-old-flags.each-flag-accepted`
-- `connections.stdio/output-is-mcp-only` (works; cli): test `mcp-old-flags.leaves-quietly`, `mcp-old-flags.output-is-mcp-only`
 - `connections.stdio/host-unreachable` (fails; cli): journey `stdio.host-unreachable (cli)`
 
 ### `activity`
@@ -1815,7 +1810,7 @@ The green result stands on 6 known defects. A test answers each one's smallest c
 - `cli executor local-commands`: neither
 - `cli executor login`: feature journey `api-runtime.context-cloud`, `api-runtime.context-self-host`, `cli-sign-in.approved-cloud`, `cli-sign-in.approved-self-host`, `cli-sign-in.apps-no-sign-in-host`, `cli-sign-in.denied-cloud`, `cli-sign-in.denied-self-host`, `cli-sign-in.logout-cloud`, `cli-sign-in.logout-self-host`, `cli-sign-in.no-sign-in-cloud`, `cli-sign-in.no-sign-in-self-host`, `cli-sign-in.whoami`, `cli-sign-in.wrong-code-cloud`, `cli-sign-in.wrong-code-self-host`; test `cli-header-env.headers-stay-on-host`, `cli-header-env.login-saves-header-variables`, `cli-sign-in-renewal.locked-store-does-not-hang`, `cli-sign-in-renewal.refused-renewal-asks-for-login`
 - `cli executor logout`: feature journey `api-runtime.context-cloud`, `api-runtime.context-self-host`, `cli-sign-in.approved-cloud`, `cli-sign-in.approved-self-host`, `cli-sign-in.apps-no-sign-in-host`, `cli-sign-in.denied-cloud`, `cli-sign-in.denied-self-host`, `cli-sign-in.logout-cloud`, `cli-sign-in.logout-self-host`, `cli-sign-in.no-sign-in-cloud`, `cli-sign-in.no-sign-in-self-host`, `cli-sign-in.whoami`, `cli-sign-in.wrong-code-cloud`, `cli-sign-in.wrong-code-self-host`; test `cli-header-env.login-saves-header-variables`, `cli-sign-in-renewal.locked-store-does-not-hang`
-- `cli executor mcp`: feature journey `stdio.flag-asks`, `stdio.host-unreachable`, `stdio.loose-sign-in`, `stdio.other-version`, `stdio.serve-host`; test `mcp-old-flags.each-flag-accepted`, `mcp-old-flags.leaves-quietly`, `mcp-old-flags.loose-host-refused`, `mcp-old-flags.loosened-while-running`, `mcp-old-flags.output-is-mcp-only`
+- `cli executor mcp`: feature journey `stdio.host-unreachable`, `stdio.other-version`, `stdio.serve-host`
 - `cli executor profiles`: feature journey `api-runtime.context-cloud`, `api-runtime.context-self-host`, `cli-sign-in.approved-cloud`, `cli-sign-in.approved-self-host`, `cli-sign-in.apps-no-sign-in-host`, `cli-sign-in.denied-cloud`, `cli-sign-in.denied-self-host`, `cli-sign-in.logout-cloud`, `cli-sign-in.logout-self-host`, `cli-sign-in.no-sign-in-cloud`, `cli-sign-in.no-sign-in-self-host`, `cli-sign-in.whoami`, `cli-sign-in.wrong-code-cloud`, `cli-sign-in.wrong-code-self-host`; test `cli-sign-in-renewal.profiles-stay-separate`
 - `cli executor resume`: feature journey `agent-approvals.answer-cli`, `agent-approvals.answer-mcp`, `agent-approvals.browser-approve`, `agent-approvals.browser-approve-mcp`, `agent-approvals.browser-decline`, `agent-approvals.cannot-open`, `agent-approvals.client-confirms`, `agent-approvals.resume-refused-cli`, `agent-approvals.resume-refused-mcp`, `api-runtime.resume-local`, `cli-sign-in.browser-approve-cloud`, `hosted-agent-approvals.approve-cloud`, `hosted-agent-approvals.approve-self-host`, `hosted-agent-approvals.decline-cloud`, `hosted-agent-approvals.decline-self-host`, `hosted-agent-approvals.native-self-host`, `hosted-agent-approvals.unknown-cloud`, `hosted-agent-approvals.unknown-self-host`
 - `cli executor search`: feature journey `api-runtime.call-cloud`, `api-runtime.call-self-host`, `find-and-call.approval-cli`, `find-and-call.approval-mcp`, `find-and-call.call-cli`, `find-and-call.call-mcp`, `find-and-call.describe-cli`, `find-and-call.describe-mcp`, `find-and-call.search-cli`, `find-and-call.search-mcp`, `find-and-call.unavailable-mcp`; test `cli-header-env.headers-stop-at-redirects`

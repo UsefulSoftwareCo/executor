@@ -48,9 +48,7 @@ export {
   fixedAnswer,
   type StandInExchange,
   startFixedServer,
-  unanswered,
   type FixedAnswer,
-  type FixedRequest,
   type FixedServer,
 } from "./implementation/fixed-server.ts";
 export { startWebSocketEcho } from "./implementation/websocket-echo.ts";

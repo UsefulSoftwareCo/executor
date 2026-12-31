@@ -5,7 +5,6 @@ import {
   FileSystem,
   Option,
   Redacted,
-  References,
   Schema,
   Stdio,
   Stream,
@@ -13,13 +12,7 @@ import {
 import { Argument, Command, Flag } from "effect/cli";
 import { McpWhoami } from "@executor-js/mcp-auth/grants";
 import { hostedExecutorOrigin } from "@executor-js/sdk/contracts";
-import { McpCommandFailed, ToolInputInvalid } from "./client-error.ts";
-import {
-  approvalFloor,
-  executor1Flags,
-  scopeUnused,
-  withoutEffect,
-} from "./implementation/executor-1-flags.ts";
+import { ToolInputInvalid } from "./client-error.ts";
 import {
   hostFlag,
   profileFlag,
@@ -41,7 +34,6 @@ import {
 import { saveContentFiles } from "./implementation/tool-files.ts";
 
 const toolsClient = Effect.promise(() => import("./implementation/tools-client.ts"));
-const approvalFloors = Effect.promise(() => import("./implementation/approval-floor.ts"));
 const pausedCalls = Effect.promise(() => import("./implementation/paused-calls.ts"));
 
 const decodeJson = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Json));
@@ -479,36 +471,18 @@ export const toolCommands = <E, R>(
         ),
       ),
     ),
-    Command.make("mcp", { host: targetFlags, executor1: executor1Flags }).pipe(
+    Command.make("mcp", { host: targetFlags }).pipe(
       Command.withGlobalFlags([headerEnvSetting]),
       Command.withDescription(
         "Serve the resolved host's MCP endpoint over stdio, with this CLI's sign-in, for MCP clients such as `claude mcp add executor -- executor mcp`",
       ),
-      Command.withHandler(({ host, executor1 }) =>
+      Command.withHandler(({ host }) =>
         Effect.gen(function* () {
-          const unused = withoutEffect(executor1);
-          if (unused !== undefined) yield* Console.error(`executor mcp: ${unused}`);
-          const unchosen = yield* Config.String("EXECUTOR_AGENT_NOTICE").pipe(
-            Config.withDefault(""),
-          );
-          const notice =
-            unchosen === "" || Option.isNone(executor1.scope)
-              ? unchosen
-              : `${unchosen} ${scopeUnused(executor1.scope.value)}.`;
+          const notice = yield* Config.String("EXECUTOR_AGENT_NOTICE").pipe(Config.withDefault(""));
           const target = yield* toolsTarget(host, localServer, { fresh: true });
           const { relay } = yield* toolsClient;
-          const floor = approvalFloor(executor1);
-          if (floor === undefined)
-            return yield* relay(target, { mentionsShellCommands: true, notice });
-          const { withApprovalFloor } = yield* approvalFloors;
-          return yield* relay(yield* withApprovalFloor(target, floor), {
-            mentionsShellCommands: false,
-            notice,
-          });
-        }).pipe(
-          Effect.provideService(References.LogToStderr, true),
-          Effect.mapError((failure) => new McpCommandFailed({ failure })),
-        ),
+          return yield* relay(target, notice);
+        }),
       ),
     ),
   ];

@@ -1,4 +1,0 @@
-{
-  "fails": "transcript",
-  "why": "The flags are ignored with a sign-in that accepts approvals itself, so tools that asked in Executor 1 run without a question."
-}

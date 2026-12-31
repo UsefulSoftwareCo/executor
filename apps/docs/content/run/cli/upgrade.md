@@ -168,7 +168,7 @@ Keys that Executor 1 saved in your system's keychain aren't in these files.
 | --- | --- |
 | `http://127.0.0.1:4788/mcp` or `http://127.0.0.1:4789/mcp` | `http://127.0.0.1:4312/mcp`. Sign in again. |
 | `executor mcp` | `npx -y executor@beta mcp` while Executor 1 is installed. After you replace Executor 1, the same command reaches Executor 2, which has none of your Executor 1 tools. |
-| `executor mcp` with `--scope`, `--elicitation-mode`, `--no-artifacts`, `--search-tools`, or `--mode` | As above; you can keep the flags. Tools that need approval ask at least as strictly as in Executor 1: in your browser with `--elicitation-mode browser`, otherwise through your agent. If your sign-in is set to **Automatic** and can't be stricter for one client, `executor mcp` stops and says so. The flags have no other effect: Executor 2 doesn't use the Executor 1 setup of a folder. |
+| `executor mcp` with `--scope`, `--elicitation-mode`, `--no-artifacts`, `--search-tools`, or `--mode` | As above, without the flag. Executor 2 stops at these flags with `Unrecognized flag`, and most clients only show that the server failed to start. |
 
 Executor 2 doesn't start with your computer. After a restart, start it before a client connects to the address: `npx executor@beta service start` while Executor 1 is installed, otherwise `executor service start`. See [Add an MCP client](/docs/mcp-clients).
 
@@ -209,7 +209,7 @@ Remove the old install with the package manager that installed it (for example `
 
 ### Replace old commands
 
-Executor 2 removes Executor 1's `web`, `open`, `daemon`, `install`, `tools`, `server`, and `docs` commands; running them says that they are Executor 1 commands. `npx executor@1` runs Executor 1.
+Executor 2 removes Executor 1's `web`, `open`, `daemon`, `install`, `tools`, `server`, and `docs` commands; running them reports an unknown command.
 
 | Executor 1 | Executor 2 |
 | --- | --- |
