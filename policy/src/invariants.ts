@@ -7543,6 +7543,97 @@ export const invariants = {
       "Every spelling would need a failed deploy of its own. The test compares them directly.",
     imports: ["../testing/format-mismatch.ts"],
   },
+  "self-host-lists-every-connected-agent": {
+    file: "apps/hosted/self-host/test/long-lists.test.ts",
+    rule: "The list of connected agents holds every agent that has access, however many there are, beside 110 agents without access and beside an agent with 131 live tokens. Its order stays the same from one read to the next, and all 621 agents in it can be revoked, which ends nobody else's.",
+    whyNoSurface:
+      "Connecting hundreds of agents through a surface would take many minutes. The test copies one connected agent's records.",
+    imports: ["../../server/testing/long-lists.ts", "../testing/database-host.ts"],
+  },
+  "self-host-lists-every-saved-connection": {
+    file: "apps/hosted/self-host/test/long-lists.test.ts",
+    rule: "The list of saved connections holds all of them, oldest first. Deleting a saved connection ends every agent connected through it, 130 included.",
+    whyNoSurface:
+      "Saving and connecting more than a hundred through a surface would take many minutes. The test copies the records of one.",
+    imports: ["../../server/testing/long-lists.ts", "../testing/database-host.ts"],
+  },
+  "self-host-ends-every-other-sign-in": {
+    file: "apps/hosted/self-host/test/long-lists.test.ts",
+    rule: "Signing out everywhere else ends every other sign-in of the person in one request, 751 included, with those that expired in the last hour and the access they hold. A request without a live sign-in of its own ends none. The current sign-in and other people's stay, and an agent that can renew its access keeps working once it renews.",
+    whyNoSurface:
+      "Signing in hundreds of times through a surface would take many minutes. The test copies one sign-in.",
+    imports: ["../../server/testing/long-lists.ts", "../testing/database-host.ts"],
+  },
+  "self-host-lists-every-organization-and-invitation": {
+    file: "apps/hosted/self-host/test/long-lists.test.ts",
+    rule: "A person in 621 organizations sees them all, and an owner sees all 621 pending invitations.",
+    whyNoSurface:
+      "Creating more than a hundred of each through a surface would take many minutes. The test copies the records of one.",
+    imports: ["../../server/testing/long-lists.ts", "../testing/database-host.ts"],
+  },
+  "cloud-lists-every-connected-agent": {
+    file: "apps/hosted/cloud/test/long-lists.test.ts",
+    rule: "With Cloud's own sign-in settings: the list of connected agents holds every agent that has access, however many there are, beside 110 agents without access and beside an agent with 131 live tokens. Its order stays the same from one read to the next, and all 621 agents in it can be revoked, which ends nobody else's.",
+    whyNoSurface:
+      "Connecting hundreds of agents through a surface would take many minutes. The test copies one connected agent's records.",
+    imports: ["../../server/testing/long-lists.ts", "../testing/auth-database-host.ts"],
+  },
+  "cloud-lists-every-saved-connection": {
+    file: "apps/hosted/cloud/test/long-lists.test.ts",
+    rule: "With Cloud's own sign-in settings: the list of saved connections holds all of them, oldest first. Deleting a saved connection ends every agent connected through it, 130 included.",
+    whyNoSurface:
+      "Saving and connecting more than a hundred through a surface would take many minutes. The test copies the records of one.",
+    imports: ["../../server/testing/long-lists.ts", "../testing/auth-database-host.ts"],
+  },
+  "cloud-ends-every-other-sign-in": {
+    file: "apps/hosted/cloud/test/long-lists.test.ts",
+    rule: "With Cloud's own sign-in settings: signing out everywhere else ends every other sign-in of the person in one request, 751 included, with those that expired in the last hour and the access they hold. A request without a live sign-in of its own ends none. The current sign-in and other people's stay, and an agent that can renew its access keeps working once it renews. The security audit names exactly the ended ones.",
+    whyNoSurface:
+      "Signing in hundreds of times through a surface would take many minutes. The test copies one sign-in.",
+    imports: ["../../server/testing/long-lists.ts", "../testing/auth-database-host.ts"],
+  },
+  "cloud-lists-every-organization-and-invitation": {
+    file: "apps/hosted/cloud/test/long-lists.test.ts",
+    rule: "With Cloud's own sign-in settings: a person in 621 organizations sees them all, and an owner sees all 621 pending invitations.",
+    whyNoSurface:
+      "Creating more than a hundred of each through a surface would take many minutes. The test copies the records of one.",
+    imports: ["../../server/testing/long-lists.ts", "../testing/auth-database-host.ts"],
+  },
+  "self-host-lists-every-sign-in": {
+    file: "apps/hosted/self-host/test/long-lists.test.ts",
+    rule: "The list of sign-ins holds all 622 live ones of the person, newest first and in a fixed order for those of the same moment, beside 750 ended ones and beside another person's.",
+    whyNoSurface:
+      "Signing in hundreds of times through a surface would take many minutes. The test copies one sign-in.",
+    imports: ["../../server/testing/long-lists.ts", "../testing/database-host.ts"],
+  },
+  "self-host-lists-every-way-in": {
+    file: "apps/hosted/self-host/test/long-lists.test.ts",
+    rule: "A person with more than a hundred linked accounts and approvals of agents gets all of them listed.",
+    whyNoSurface:
+      "Adding more than a hundred through a surface would take many minutes. The test writes the records.",
+    imports: ["../../server/testing/long-lists.ts", "../testing/database-host.ts"],
+  },
+  "cloud-lists-every-sign-in": {
+    file: "apps/hosted/cloud/test/long-lists.test.ts",
+    rule: "With Cloud's own sign-in settings: the list of sign-ins holds all 622 live ones of the person, newest first and in a fixed order for those of the same moment, beside 750 ended ones and beside another person's.",
+    whyNoSurface:
+      "Signing in hundreds of times through a surface would take many minutes. The test copies one sign-in.",
+    imports: ["../../server/testing/long-lists.ts", "../testing/auth-database-host.ts"],
+  },
+  "cloud-lists-every-way-in": {
+    file: "apps/hosted/cloud/test/long-lists.test.ts",
+    rule: "With Cloud's own sign-in settings: a person with more than a hundred passkeys, linked accounts and approvals of agents gets all of them listed.",
+    whyNoSurface:
+      "Adding more than a hundred through a surface would take many minutes. The test writes the records.",
+    imports: ["../../server/testing/long-lists.ts", "../testing/auth-database-host.ts"],
+  },
+  "local-lists-every-approval-and-agent": {
+    file: "apps/local/server/test/long-lists.test.ts",
+    rule: "Local lists all 131 approvals of agents and all 131 connected agents, the agents in the same order each time.",
+    whyNoSurface:
+      "Connecting more than a hundred agents through a surface would take many minutes. The test writes the records.",
+    imports: ["../testing/long-lists.ts"],
+  },
 } as const satisfies Readonly<Record<string, Invariant>>;
 
 export type InvariantId = keyof typeof invariants;

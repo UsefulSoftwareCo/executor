@@ -118,6 +118,8 @@ export const makeLocalMcpOAuth = (config: ServerConfig, pairing: LocalAuth, cryp
       advanced: {
         cookiePrefix: "executor-local-oauth",
         ipAddress: { ipAddressHeaders: ["x-executor-client-ip"] },
+        // external: Better Auth reads at most 100 rows when no limit is given.
+        database: { defaultFindManyLimit: 2_147_483_647 },
       },
       rateLimit: {
         enabled: true,

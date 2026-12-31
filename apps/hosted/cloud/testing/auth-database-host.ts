@@ -13,7 +13,8 @@ import { betterAuth } from "better-auth";
 import { Clock, ConfigProvider, Effect, Layer, Redacted, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 import { pgliteLayer } from "fumadb-effect/pglite";
-import type { Send, SignInHost } from "../../server/testing/approved-client.ts";
+import { authAudit } from "../src/implementation/auth-audit.ts";
+import type { Audit, Send, SignInHost } from "../../server/testing/approved-client.ts";
 import { cloudAuthOptions, cloudAuthSettings } from "../src/implementation/auth-options.ts";
 import { mcpAuthentication } from "../src/infrastructure/mcp-auth.ts";
 
@@ -56,8 +57,15 @@ export const authDatabaseHost = Effect.gen(function* () {
     },
   );
   const background: Array<Promise<unknown>> = [];
+  const audits: Array<Audit> = [];
   const options = {
     ...base,
+    plugins: [
+      ...base.plugins,
+      authAudit(async ({ action, outcome, target }, session) => {
+        audits.push({ action: `${action} ${outcome}`, target: target?.id, by: session?.user });
+      }),
+    ],
     database: { db, type: "postgres" as const, transaction: true as const },
     secret: "a-secret-only-this-test-uses-0123456789",
     advanced: {
@@ -180,5 +188,7 @@ export const authDatabaseHost = Effect.gen(function* () {
     reaches,
     removeAccount,
     revokeConnections,
+    connections,
+    audits,
   } satisfies SignInHost;
 });
