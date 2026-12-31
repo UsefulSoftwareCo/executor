@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/infrastructure/organization-removal-workflow.ts b/apps/hosted/cloud/src/infrastructure/organization-removal-workflow.ts
+index e1173fc5dd..32ac5040ba 100644
+--- a/apps/hosted/cloud/src/infrastructure/organization-removal-workflow.ts
++++ b/apps/hosted/cloud/src/infrastructure/organization-removal-workflow.ts
+@@ -172,7 +172,7 @@ const reportOverdueRemovals = Effect.gen(function* () {
+       count(*) filter (where started_at >= '2026-12-29T00:00:00Z')::int as added,
+       count(*) filter (where started_at < '2026-12-29T00:00:00Z')::int as known
+     from hosted_organization_removal
+-    where status = 'running' and started_at < now() - interval '1 hour'`.pipe(
++    where status = 'running'`.pipe(
+     Effect.flatMap(Schema.decodeUnknownEffect(Overdue)),
+   );
+   yield* Effect.annotateCurrentSpan({

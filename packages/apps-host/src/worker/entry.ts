@@ -723,6 +723,7 @@ class CallStopped extends Error {
 
 const STOPPED_GRACE_MS = 5_000;
 const PRUNE_BUDGET = 200;
+const CLEAN_UP_PAUSE_MS = 500;
 const RECORD_FAILURES = "records-write-failures";
 const START_FAILURE = "records-start-failure";
 const PARKED = "records-parked";
@@ -968,7 +969,9 @@ export class AppHost extends DurableObject<Environment> {
 
   #keep(write: (records: Records) => void) {
     try {
-      write(this.#records());
+      const records = this.#records();
+      write(records);
+      this.#cleanUpWhileCallsAreOpen(records);
     } catch (error) {
       this.#countLost(describeError(error));
     }
@@ -1474,6 +1477,26 @@ export class AppHost extends DurableObject<Environment> {
 
   #invocation(row: Invocation) {
     this.#keep((records) => records.invocation(row));
+  }
+
+  #cleanUpDue = false;
+  #cleanUpFollows = false;
+  #bytesAfterCleanUp: number | undefined;
+
+  #cleanUpWhileCallsAreOpen(records: Records) {
+    if (this.#cleanUpDue || !records.crowded) return;
+    this.#cleanUpDue = true;
+    this.#recheckSoon();
+  }
+
+  #cleanUpRecords(records: Records) {
+    const before = records.bytes;
+    const grown = before - (this.#bytesAfterCleanUp ?? before);
+    const { more } = records.prune(PRUNE_BUDGET);
+    this.#bytesAfterCleanUp = records.bytes;
+    const keepsUp = grown * 2 < before - records.bytes;
+    this.#cleanUpFollows = more;
+    if (more) this.#recheckSoon(this.#open > 0 && keepsUp ? CLEAN_UP_PAUSE_MS : 0);
   }
 
   async ingest(batch: TelemetryBatch): Promise<void> {
@@ -3091,6 +3114,16 @@ export class AppHost extends DurableObject<Environment> {
   }
 
   async alarm(): Promise<void> {
+    this.#cleanUpDue = true;
+    this.#cleanUpFollows = false;
+    try {
+      await this.#alarmed();
+    } finally {
+      this.#cleanUpDue = this.#cleanUpFollows;
+    }
+  }
+
+  async #alarmed(): Promise<void> {
     if (this.#gone()) {
       await this.#cleanUp();
       return;
@@ -3111,7 +3144,7 @@ export class AppHost extends DurableObject<Environment> {
       await this.#rearm(START_RETRY_CEILING_MS);
       return;
     }
-    this.#keep((records) => records.prune(PRUNE_BUDGET));
+    this.#keep((records) => this.#cleanUpRecords(records));
     this.#pruneAdmissions();
     this.#closeUnanswered();
     if (this.#wantsToStart(active)) {

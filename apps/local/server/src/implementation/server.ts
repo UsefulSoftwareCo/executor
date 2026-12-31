@@ -115,6 +115,7 @@ import { DesktopReturnApi } from "../contracts/desktop-return.ts";
 import { makeDesktopReturns } from "./desktop-return.ts";
 import { onePasswordSource } from "../contracts/one-password.ts";
 import { openOnePassword } from "./one-password.ts";
+import { guardedByOnePassword } from "./saved-catalog.ts";
 import { onePasswordHandlers } from "./one-password-handlers.ts";
 import { accountConnectHandlers, connectForApp } from "./account-connections.ts";
 import { localOwner } from "./owners.ts";
@@ -307,7 +308,11 @@ export const localApi = (
       const { runtime, workflows, declarations } = booted.runtime;
       const oauth = booted.oauth;
       const analytics = booted.analytics;
-      const onePassword = yield* openOnePassword(directory, config.encryptionKey);
+      const onePassword = yield* openOnePassword(
+        directory,
+        config.encryptionKey,
+        storage.reactivity.write([onePasswordSource], Effect.void),
+      );
       const executor = yield* createExecutor({
         database: storage,
         credentialSources: { [onePasswordSource]: onePassword.source },
@@ -723,11 +728,14 @@ export const localApi = (
           ),
           Layer.provide(privateResponses.layer),
         ),
-        appsHostPages(executor, localPagesAccess(config, auth)),
+        appsHostPages(
+          executor,
+          localPagesAccess(config, auth, guardedByOnePassword(executor, onePassword)),
+        ),
         HttpApiBuilder.layer(DashboardApi).pipe(
           Layer.provide(dashboardApi.handlers),
-          Layer.provide(localScheduleHandlers(shown(executor), sql, config, auth)),
-          Layer.provide(localAppBrowserHandlers(shown(executor), sql)),
+          Layer.provide(localScheduleHandlers(shown(executor), sql, config, auth, onePassword)),
+          Layer.provide(localAppBrowserHandlers(shown(executor), sql, onePassword)),
           Layer.provide(localMcpConnectionHandlers(executor, sql, oauth)),
           Layer.provide(onePasswordHandlers(onePassword, config, auth)),
           Layer.provide(

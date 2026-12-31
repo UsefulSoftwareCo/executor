@@ -32,6 +32,7 @@ import { makeControlPlane } from "../src/node/control-plane.ts";
 import { AppsHostPlane } from "../src/node/executor.ts";
 import { appsHostBackend } from "../src/node/gateway.ts";
 import type { AppsHost } from "../src/node/host-client.ts";
+import { OnlyKeptListings } from "../src/node/request-deployments.ts";
 import { migrateAppsHost } from "../src/node/storage-migrations.ts";
 import { recordPending, type StoredSkill } from "../src/node/storage.ts";
 
@@ -161,6 +162,9 @@ export const skillFile = (app: AppId, name: string, file = "SKILL.md") => ({
   name: AppSkillName.make(name),
   file: SourceFilePath.make(file),
 });
+
+export const onAPage = <A, E, R>(read: Effect.Effect<A, E, R>) =>
+  Effect.provideService(read, OnlyKeptListings, true);
 
 export const ways = ["listSkills", "bundleSkills", "readSkill"] as const;
 

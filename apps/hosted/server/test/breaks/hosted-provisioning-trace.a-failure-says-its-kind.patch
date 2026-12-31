@@ -1,0 +1,11 @@
+--- a/apps/hosted/server/src/implementation/provisioning.ts
++++ b/apps/hosted/server/src/implementation/provisioning.ts
+@@ -118,7 +118,7 @@ const attempt = <E, R>(
+   }).pipe(
+     Effect.mapError(provisioningFailed),
+     Effect.tapCause((cause) => {
+-      if (Cause.hasInterruptsOnly(cause)) return Effect.void;
++      if (!Cause.hasFails(cause)) return Effect.void;
+       const { reason } = provisioningFailed(Cause.squash(cause));
+       return Effect.andThen(
+         Effect.annotateCurrentSpan("executor.provisioning.failure", reason),

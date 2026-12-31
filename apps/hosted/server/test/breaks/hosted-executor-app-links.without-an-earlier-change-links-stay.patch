@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/changed-executor-app-links.ts b/apps/hosted/server/src/implementation/changed-executor-app-links.ts
+index a7acd03fb5..2a2d0049f2 100644
+--- a/apps/hosted/server/src/implementation/changed-executor-app-links.ts
++++ b/apps/hosted/server/src/implementation/changed-executor-app-links.ts
+@@ -98,7 +98,7 @@ const suppliedSource = (
+       );
+     const supplied = yield* files(changed.supplied);
+     const active = yield* files(changed.active);
+-    if (sourceFilesEqual(active, supplied)) return true;
++    if (sourceFilesEqual(active, supplied)) return false;
+     const from = discoveredOrigin(supplied);
+     return from !== undefined && sourceFilesEqual(active, movedTo(supplied, from, origin));
+   });

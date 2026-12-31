@@ -491,12 +491,18 @@ type FlatExecutor = {
         ? WithInvocationOptions<Method<E>>
         : HttpApiEndpoint.Identifier<E> extends "list"
           ? WithListOptions<Method<E>, ToolListOptions>
-          : Method<E>
+          : HttpApiEndpoint.Identifier<E> extends "index" | "get"
+            ? WithListOptions<Method<E>, CatalogReadOptions>
+            : Method<E>
       : HttpApiGroup.Identifier<G> extends "skills"
         ? HttpApiEndpoint.Identifier<E> extends "list" | "bundle"
           ? WithListOptions<Method<E>, CatalogReadOptions>
           : Method<E>
-        : Method<E>;
+        : HttpApiGroup.Identifier<G> extends "schedules"
+          ? HttpApiEndpoint.Identifier<E> extends "definitions"
+            ? WithListOptions<Method<E>, CatalogReadOptions>
+            : Method<E>
+          : Method<E>;
   };
 };
 
@@ -571,7 +577,9 @@ export type Executor = Omit<
     readonly get: (
       input: Parameters<FlatExecutor["apps"]["get"]>[0],
     ) => Effect.Effect<PlainApp, Effect.Error<ReturnType<FlatExecutor["apps"]["get"]>>>;
-    readonly workflows: FlatExecutor["appWorkflows"];
+    readonly workflows: {
+      readonly list: WithListOptions<FlatExecutor["appWorkflows"]["list"], CatalogReadOptions>;
+    };
     readonly workflowRuns: FlatExecutor["appWorkflowRuns"];
     /**
      * Host-only: `workflowRuns.pinned` for a page of one app's runs, in the order given, reading
@@ -607,6 +615,9 @@ export type Executor = Omit<
      * its own. A build the host's compiler or runner did not answer is `BuildUnanswered`, as for
      * `build`. `accept` sees what the built version declares before anything is migrated, recorded
      * or activated; its failure fails the deploy with that error and the app keeps its version.
+     * `beforeWrite` sees the app under that lock both times, and its failure does the same.
+     * `version` is the ID the new version gets, for a host that writes it down beforehand to tell
+     * its own version from one somebody else deployed.
      */
     readonly deployReplacing: <E = never>(
       input: {
@@ -614,8 +625,10 @@ export type Executor = Omit<
         readonly app: AppId;
         readonly files: SourceFiles;
         readonly expectedVersion: VersionId;
+        readonly version?: VersionId;
       },
       accept?: (requirements: AppRequirements) => Effect.Effect<void, E>,
+      beforeWrite?: (app: Pick<App, "id" | "copiedFrom">) => Effect.Effect<void, E>,
     ) => Effect.Effect<
       Effect.Success<ReturnType<FlatExecutor["apps"]["deploy"]>>,
       | Effect.Error<ReturnType<FlatExecutor["apps"]["deploy"]>>

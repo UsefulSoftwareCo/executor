@@ -1,9 +1,9 @@
 diff --git a/packages/app-management/src/implementation/tools-client.ts b/packages/app-management/src/implementation/tools-client.ts
-index 4113bf6cd3..3e7003b41c 100644
+index 5da3318926..b44d568355 100644
 --- a/packages/app-management/src/implementation/tools-client.ts
 +++ b/packages/app-management/src/implementation/tools-client.ts
-@@ -250,9 +250,7 @@ export const relay = <E>(target: ToolsTarget<E>) =>
-     const report = (message: string) => Effect.runForkWith(services)(Console.error(message));
+@@ -311,9 +311,7 @@ export const relay = <E>(
+     };
      const failures: Array<unknown> = [];
      const open = () =>
 -      new RelayUpstreamTransport(new URL(target.url), {
@@ -11,5 +11,5 @@ index 4113bf6cd3..3e7003b41c 100644
 -      });
 +      new RelayUpstreamTransport(new URL(target.url));
      let upstream = open();
-     yield* Effect.addFinalizer(() => Effect.promise(() => upstream.close()));
-     const downstream = yield* Effect.acquireRelease(
+     yield* Effect.addFinalizer(() => {
+       ending = true;

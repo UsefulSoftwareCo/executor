@@ -64,9 +64,11 @@ import { localOwner as owner, localOwners } from "./owners.ts";
 import type { HostEgress } from "@executor-js/utils/url-policy";
 import type { AuthStorageError } from "../contracts/auth.ts";
 import type { ServerConfig } from "../contracts/config.ts";
-import { browserOnly, DashboardAccessState, personOnly } from "./browser-only.ts";
+import { browserOnly, DashboardAccessState, pairedByPerson, personOnly } from "./browser-only.ts";
+import { OnlyKeptValues, onePasswordSource } from "../contracts/one-password.ts";
 import { personPicked } from "./one-password-handlers.ts";
 import type { OnePassword } from "./one-password.ts";
+import { onePasswordPointers, savedCatalog, whereKeyIs } from "./saved-catalog.ts";
 import {
   DashboardAccess,
   DashboardApi,
@@ -96,6 +98,7 @@ export const dashboardAccess = (config: ServerConfig, auth: LocalAuth) =>
       if (!bearer && !session) return yield* Effect.fail(new DashboardUnauthorized());
       return yield* response.pipe(
         Effect.provideService(DashboardAccessState, { bearer, session }),
+        Effect.provideService(OnlyKeptValues, request.method === "GET"),
         Effect.map(HttpServerResponse.setHeader("cache-control", "no-store")),
       );
     }),
@@ -178,6 +181,11 @@ export const dashboard = (
       ),
       Effect.catch(() => Effect.succeed({ state: "unavailable" } as const)),
     );
+  const pointers = (account: AccountId) =>
+    Effect.orElseSucceed(onePasswordPointers(executor)(account), () => []);
+  const saved = savedCatalog(executor, onePassword);
+  const keyPlace = whereKeyIs(executor, onePassword);
+  const keptIn = (account: AccountId) => reactivity.read([onePasswordSource], keyPlace(account));
   const manage = <A, E, R>(account: AccountId, operation: Effect.Effect<A, E, R>) =>
     account === managedAccount ? Effect.fail(new AccountManagementBlocked({ account })) : operation;
   const changeLinks = <A, E, R, A2, E2, R2>(
@@ -321,11 +329,14 @@ export const dashboard = (
             },
           ];
     });
-    const [health, setup, signIns] = yield* Effect.all(
+    const [health, setup, signIns, kept] = yield* Effect.all(
       [
         executor.accounts.listHealth({ links: pairs(false) }),
         appsHost === undefined ? Effect.succeed([]) : appsHost.setup,
         Effect.forEach(accounts, (account) => signIn(account.id), {
+          concurrency: signInConcurrency,
+        }),
+        Effect.forEach(accounts, (account) => keptIn(account.id), {
           concurrency: signInConcurrency,
         }),
       ],
@@ -333,6 +344,7 @@ export const dashboard = (
     );
     const checks = new Map(health.map((entry) => [entry.account, entry]));
     const signInsById = new Map(accounts.map((account, index) => [account.id, signIns[index]]));
+    const keptById = new Map(accounts.map((account, index) => [account.id, kept[index]]));
     const definitions = new Map(providers.map((provider) => [provider.id, provider.definition]));
     const display = [];
     for (const account of accounts) {
@@ -344,6 +356,7 @@ export const dashboard = (
         providerName: definition.name,
         providerUrl: providerDisplayUrl(definition),
         signIn: signInsById.get(account.id) ?? { state: "unavailable" as const },
+        ...keptById.get(account.id),
         ...(health === undefined ? {} : { health }),
       });
     }
@@ -410,13 +423,14 @@ export const dashboard = (
         ],
         { concurrency: "unbounded" },
       );
-      const [health, signInState] = yield* Effect.all(
+      const [health, signInState, kept] = yield* Effect.all(
         [
           executor.accounts.health({
             account: account.id,
             apps: apps.map((app) => app.id),
           }),
           signIn(account.id),
+          keptIn(account.id),
         ],
         { concurrency: "unbounded" },
       );
@@ -426,6 +440,7 @@ export const dashboard = (
           providerName: provider.definition.name,
           providerUrl: providerDisplayUrl(provider.definition),
           signIn: signInState,
+          ...kept,
         },
         provider,
         apps,
@@ -509,7 +524,9 @@ export const dashboard = (
     });
   const toolIndex = (app: AppId) =>
     resolved(app).pipe(
-      Effect.flatMap(({ accounts }) => executor.tools.index({ app, accounts })),
+      Effect.flatMap(({ accounts }) =>
+        saved({ app, accounts }, (options) => executor.tools.index({ app, accounts }, options)),
+      ),
       Effect.map((index) => ({ tools: index.items, routers: index.routers })),
       Effect.timeoutOrElse({
         duration: config.mcp.timeoutMs,
@@ -682,7 +699,14 @@ export const dashboard = (
       )
       .handle("account", ({ params }) => accountDetail(params.account))
       .handle("checkAccount", ({ params }) =>
-        linkedApps(params.account).pipe(
+        pairedByPerson(config, auth).pipe(
+          Effect.flatMap((person) => (person ? pointers(params.account) : Effect.succeed([]))),
+          Effect.flatMap((found) =>
+            Effect.forEach(found, ({ connection }) => onePassword.personIsHere(connection), {
+              discard: true,
+            }),
+          ),
+          Effect.andThen(linkedApps(params.account)),
           Effect.flatMap((apps) =>
             executor.accounts.check({ ...params, apps: apps.map((app) => app.id) }),
           ),
@@ -827,7 +851,11 @@ export const dashboard = (
       )
       .handle("tools", ({ params, query }) =>
         resolved(params.app).pipe(
-          Effect.flatMap(({ accounts }) => executor.tools.list({ ...params, ...query, accounts })),
+          Effect.flatMap(({ accounts }) =>
+            saved({ app: params.app, accounts }, (options) =>
+              executor.tools.list({ ...params, ...query, accounts }, options),
+            ),
+          ),
           Effect.timeoutOrElse({
             duration: config.mcp.timeoutMs,
             orElse: () => Effect.fail(new ToolDiscoveryTimedOut(params)),
@@ -836,7 +864,11 @@ export const dashboard = (
       )
       .handle("tool", ({ params, query }) =>
         resolved(params.app).pipe(
-          Effect.flatMap(({ accounts }) => executor.tools.get({ ...params, ...query, accounts })),
+          Effect.flatMap(({ accounts }) =>
+            saved({ app: params.app, accounts }, (options) =>
+              executor.tools.get({ ...params, ...query, accounts }, options),
+            ),
+          ),
           Effect.timeoutOrElse({
             duration: config.mcp.timeoutMs,
             orElse: () => Effect.fail(new ToolDiscoveryTimedOut({ app: params.app })),
@@ -845,7 +877,10 @@ export const dashboard = (
       ),
   );
   return {
-    handlers: Layer.mergeAll(handlers, localResourceHandlers(executor, sql, wakeWebhookSources)),
+    handlers: Layer.mergeAll(
+      handlers,
+      localResourceHandlers(executor, sql, wakeWebhookSources, onePassword),
+    ),
     access,
   };
 };

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A client is found by the service's name alone, so an app with a token address of its own is offered one saved for the service."
+}

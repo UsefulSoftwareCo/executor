@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/pages.ts b/packages/apps-host/src/node/pages.ts
+--- a/packages/apps-host/src/node/pages.ts
++++ b/packages/apps-host/src/node/pages.ts
+@@ -318,7 +318,7 @@ export const pagesRoutes = (options: {
+         };
+         const unread = guarded.get(String(row["account"]))?.unread;
+         if (unread !== undefined)
+-          return { ...known, status: "failed", kind: "unverified", message: unread };
++          return { ...known, status: "ok", kind: null, message: unread };
+         if (row["health"] === null || row["health"] === undefined) return null;
+         return {
+           ...known,

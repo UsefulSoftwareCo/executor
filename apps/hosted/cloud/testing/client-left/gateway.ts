@@ -2,8 +2,9 @@ import { fromCloudflareFetcher } from "alchemy/Cloudflare";
 import { makeRequestEffect } from "alchemy/Cloudflare/Workers";
 import { Effect, Exit, Option, Tracer } from "effect";
 import { ExplainLostAnswer, withKeepAlive } from "@executor-js/mcp";
-import { HttpServerRequest } from "effect/http";
+import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { openingWhileQuiet } from "../../../../../packages/mcp/src/implementation/keep-alive.ts";
+import { withAuthRequest } from "../../src/implementation/auth-request.ts";
 import {
   answerRestart,
   explainLostAnswer,
@@ -80,6 +81,13 @@ export class Session {
   }
 }
 
+const answerAuth = withAuthRequest((request) =>
+  Effect.promise(async () => {
+    received.push(await request.text());
+    return HttpServerResponse.empty();
+  }),
+).pipe(Effect.withSpan("auth.request", { kind: "server" }));
+
 export default {
   async fetch(request: Request, environment: Environment, context: ExecutionContext) {
     if (new URL(request.url).pathname === "/handled")
@@ -96,31 +104,40 @@ export default {
     const answered = Effect.runPromiseExit(
       makeRequestEffect(
         request as unknown as Parameters<typeof makeRequestEffect>[0],
-        Effect.gen(function* () {
-          const body = yield* readMcpRequestBody;
-          const received = yield* HttpServerRequest.HttpServerRequest;
-          const traced = received.modify({ headers: { ...received.headers, "x-traced": "yes" } });
-          const forwarded = forwardMcpRequest(traced, body, session.fetch);
-          return yield* (
-            served || pathname === "/session"
-              ? forwarded.pipe(
-                  Effect.flatMap(observeMcpStream("gateway", body.attributes["rpc.method"])),
-                  answerRestart(body.requests),
-                  Effect.map(withKeepAlive),
-                )
-              : forwarded
-          ).pipe(Effect.withSpan("mcp.session.forward"));
-        }).pipe(Effect.orDie),
+        (pathname.startsWith("/api/auth/")
+          ? answerAuth
+          : Effect.gen(function* () {
+              const body = yield* readMcpRequestBody;
+              const received = yield* HttpServerRequest.HttpServerRequest;
+              const traced = received.modify({
+                headers: { ...received.headers, "x-traced": "yes" },
+              });
+              const forwarded = forwardMcpRequest(traced, body, session.fetch);
+              return yield* (
+                served || pathname === "/session"
+                  ? forwarded.pipe(
+                      Effect.flatMap(observeMcpStream("gateway", body.attributes["rpc.method"])),
+                      answerRestart(body.requests),
+                      Effect.map(withKeepAlive),
+                    )
+                  : forwarded
+              ).pipe(Effect.withSpan("mcp.session.forward"));
+            })
+        ).pipe(Effect.orDie),
       ).pipe(Effect.scoped, Effect.withTracer(tracer)) as Effect.Effect<Response>,
     );
     context.waitUntil(
       answered.then((exit) => {
-        const span = spans.find(({ name }) => name === "mcp.session.forward");
+        const span = spans.find(
+          ({ name }) => name === "mcp.session.forward" || name === "auth.request",
+        );
         const ended = span?.status._tag === "Ended" ? span.status.exit : undefined;
         handled.push({
           status: Exit.isSuccess(exit) ? exit.value.status : undefined,
           failure: ended !== undefined && Exit.isFailure(ended) ? String(ended.cause) : undefined,
-          clientLeft: span?.attributes.get("executor.mcp.client_left"),
+          clientLeft:
+            span?.attributes.get("executor.mcp.client_left") ??
+            span?.attributes.get("auth.client_left"),
         });
       }),
     );

@@ -1,0 +1,12 @@
+diff --git a/apps/local/server/src/implementation/mcp.ts b/apps/local/server/src/implementation/mcp.ts
+--- a/apps/local/server/src/implementation/mcp.ts
++++ b/apps/local/server/src/implementation/mcp.ts
+@@ -75,7 +75,7 @@
+             ? { owner: localOwner, app: null, event: null }
+             : { app: target.app, event: target.event },
+         key: { ...key, principal },
+-        subject: localOperator.user.id,
++        subject: principal,
+       }),
+     unsubscribeEvent: ({ key }) => executor.events.unsubscribe({ ...key, principal }),
+     eventDefinitions: () =>

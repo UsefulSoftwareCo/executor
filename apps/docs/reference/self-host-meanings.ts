@@ -7,9 +7,10 @@ export const meanings: Readonly<Record<string, string>> = {
     "Opts out of usage analytics when set to a truthy value such as `1`. OTLP export is configured separately.",
   EXECUTOR_ANALYTICS_SECRET:
     "Derives stable pseudonymous user IDs by hashing them with an installation-specific HMAC key.",
-  EXECUTOR_ANALYTICS_TEST_PORT: "Routes usage analytics to a local listener when `NODE_ENV=test`.",
   EXECUTOR_APPS_ALLOW_PRIVATE_FETCH:
     "Allows app code to send requests to private network destinations.",
+  EXECUTOR_APPS_ALLOW_PRIVATE_ORIGINS:
+    "Lists the exact private network origins, as a JSON array, that app code may reach while `EXECUTOR_APPS_ALLOW_PRIVATE_FETCH` is off.",
   EXECUTOR_APP_UI_BASE_URL:
     "Sets the base for isolated app UI origins. Localhost derives it from the dashboard origin.",
   EXECUTOR_APP_WORKERS: "Limits the number of app and app-data workers kept loaded.",
@@ -65,8 +66,6 @@ export const meanings: Readonly<Record<string, string>> = {
   EXECUTOR_SCHEDULE_CONCURRENCY: "Limits how many scheduled app jobs can run concurrently.",
   EXECUTOR_STORAGE_EXPORT:
     "Internal Worker flag. When true, normal product requests return HTTP 503. Use `executor-host export` to write an export file.",
-  EXECUTOR_TEST_OAUTH_CLIENT_DEFINITIONS:
-    "Adds synthetic OAuth client definitions on an end-to-end test host.",
   EXECUTOR_TOOL_LISTING_FRESH_SECONDS: "Sets how long a cached tool listing is treated as fresh.",
   EXECUTOR_TOOL_LISTING_LOAD_SECONDS: "Limits how long a tool listing load may run.",
   EXECUTOR_TOOL_LISTING_MAX_AGE_SECONDS:
@@ -107,7 +106,6 @@ export const meanings: Readonly<Record<string, string>> = {
 
 export const settingDetails: Readonly<Record<string, { type?: string; fallback?: string }>> = {
   EXECUTOR_ANALYTICS_SECRET: { type: "64 hexadecimal characters" },
-  EXECUTOR_ANALYTICS_TEST_PORT: { type: "positive integer" },
   EXECUTOR_APP_WORKERS: { type: "positive integer" },
   EXECUTOR_APP_WORKER_IDLE_SECONDS: { type: "nonnegative integer" },
   EXECUTOR_ENVIRONMENT: { fallback: '`"development"` for telemetry, `""` for test detection' },

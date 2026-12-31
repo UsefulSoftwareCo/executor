@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/oauth-protocol.ts b/packages/sdk/src/implementation/oauth-protocol.ts
+--- a/packages/sdk/src/implementation/oauth-protocol.ts
++++ b/packages/sdk/src/implementation/oauth-protocol.ts
+@@ -1272,7 +1272,7 @@ export const makeOAuthProtocol = (options: OAuthOptions) => {
+       Effect.catchIf(
+         (error) =>
+           error.reason !== "request" ||
+-          (error.status !== undefined && error.status !== 429 && error.status < 500),
++          (error.status === undefined || error.status < 600),
+         () => Effect.succeed(undefined),
+       ),
+     );

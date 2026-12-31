@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the page keeps the last check's status, an account whose key 1Password has since refused still looks checked."
+}

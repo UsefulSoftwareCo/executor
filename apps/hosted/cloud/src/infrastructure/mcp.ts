@@ -13,11 +13,11 @@ import { Clock, Effect, Option, Schema, Stream } from "effect";
 import { NamedOrganizationsList, isNamedOrganization } from "@executor-js/sdk/core";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import type { HttpServerError } from "effect/http/HttpServerError";
+import { clientLeftStatus } from "../implementation/client-left.ts";
 import {
   type McpRequestBody,
   type McpRequestTooLarge,
   answerRestart,
-  clientLeftStatus,
   forwardMcpRequest,
   mcpRequestTooLarge,
   readMcpRequestBody,

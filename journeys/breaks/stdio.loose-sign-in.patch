@@ -1,0 +1,13 @@
+diff --git a/packages/app-management/src/implementation/approval-floor.ts b/packages/app-management/src/implementation/approval-floor.ts
+index 5bda2396ac..d01cdd7fca 100644
+--- a/packages/app-management/src/implementation/approval-floor.ts
++++ b/packages/app-management/src/implementation/approval-floor.ts
+@@ -59,7 +59,7 @@ export const withApprovalFloor = <E>(
+     const url = address.toString();
+     if (!strictEnough) {
+       const { identity } = yield* identified(url);
+-      if (!asks(identity, floor)) return yield* tooLoose(identity);
++      if (!asks(identity, floor)) return { ...target, url };
+     }
+     const token = target.local
+       ? target.token

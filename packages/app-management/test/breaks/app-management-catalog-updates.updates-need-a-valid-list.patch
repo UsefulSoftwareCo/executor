@@ -1,0 +1,11 @@
+diff --git a/packages/app-management/src/implementation/catalog-update-list.ts b/packages/app-management/src/implementation/catalog-update-list.ts
+--- a/packages/app-management/src/implementation/catalog-update-list.ts
++++ b/packages/app-management/src/implementation/catalog-update-list.ts
+@@ -64,7 +64,6 @@ export const readCatalogList = (input: {
+     if (Option.isNone(list)) return yield* refused("unreadable");
+     if (list.value.expiresAt <= input.now) return yield* refused("expired");
+     if (list.value.signedAt > input.now + clockSkewMs) return yield* refused("not-yet-valid");
+-    if (list.value.signedAt < input.newestSeen) return yield* refused("older");
+     return list.value;
+   });
+ 

@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import type { SourceFiles } from "@executor-js/sdk/core";
+import type { SourceFiles, VersionId } from "@executor-js/sdk/core";
 
 export const CatalogFollowMode = Schema.Literals(["report", "apply"]);
 export type CatalogFollowMode = typeof CatalogFollowMode.Type;
@@ -28,6 +28,7 @@ export const CatalogFollowOutcome = Schema.Literals([
   "stores-data",
   "build-failed",
   "conflict",
+  "stopped",
   "unfinished",
   "removed",
   "failed",
@@ -82,3 +83,19 @@ export const AutomaticUpdatesState = Schema.Literals([
   "unknown-version",
 ]);
 export type AutomaticUpdatesState = typeof AutomaticUpdatesState.Type;
+
+export class CatalogUpdatesStopped extends Schema.TaggedError<CatalogUpdatesStopped>()(
+  "CatalogUpdatesStopped",
+  {},
+) {}
+
+export interface CatalogMove {
+  readonly from: VersionId;
+  readonly to: VersionId;
+}
+
+export interface CatalogMoveBegun extends CatalogMove {
+  readonly digest: string;
+}
+
+export type CatalogMoveFound = "went-live" | "not-live" | "stopped" | "unfinished" | "removed";

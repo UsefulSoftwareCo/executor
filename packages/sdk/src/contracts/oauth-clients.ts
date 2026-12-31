@@ -94,8 +94,9 @@ export type OAuthConnectOptions = typeof OAuthConnectOptions.Type;
  * the host no longer lets the caller use. `client` is the ID the caller named; a client a sign-in
  * found by itself, from a grant's copy or entered credentials, is refused without its ID, so a
  * refusal never reveals a client the caller cannot list. `clientIssuer` and `serviceIssuer` are
- * set only when a new-format app's link names a client of the caller's own that is registered for
- * another issuer than the provider's; the description then names both.
+ * set only when a client of the caller's own is registered for another issuer than the provider's
+ * and a new-format app's link names it, or the provider signs in at an address of its own; the
+ * description then names both.
  */
 const OAuthClientNotFoundDefined = UserFacingError.define({
   tag: "OAuthClientNotFound",

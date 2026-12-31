@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "--search-tools is accepted without a word, so a person never learns that it does nothing."
+}

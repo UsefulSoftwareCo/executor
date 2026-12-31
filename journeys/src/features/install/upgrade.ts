@@ -43,6 +43,14 @@ export const feature: Feature = {
         "executor --version prints the same version as before, and the same background Executor still runs.",
     },
     {
+      id: "installer-recognised",
+      outcome: "works",
+      observed:
+        "Without --method, executor upgrade uses the package manager that installed it. When it can't tell, it installs nothing and prints the command for each one.",
+      proof:
+        "The output names the package manager's own command, and executor --version prints the new version.",
+    },
+    {
       id: "rollback-standalone",
       outcome: "works",
       observed:
@@ -88,6 +96,13 @@ export const feature: Feature = {
       observed:
         "executor --v2 or --v1 switches the computer for good, and EXECUTOR_MAJOR switches one run.",
       proof: "The next plain executor command runs the version the flag chose.",
+    },
+    {
+      id: "executor-1-command",
+      outcome: "fails",
+      observed:
+        "A command that only Executor 1 has, such as executor tools, fails with a message that says so, which version is running and how to run it with Executor 1.",
+      proof: "The message is on standard error, and standard output stays empty.",
     },
     {
       id: "beta-stays-on-executor-2",

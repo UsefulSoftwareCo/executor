@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If showing an app's page lists a stale app's tools again, the app asks for its key and 1Password asks the person for permission, although they only looked at a page."
+}

@@ -165,6 +165,31 @@ export const dispatchAcceptedRemoval = (
     ),
   );
 
+const Overdue = Schema.Tuple([Schema.Struct({ added: Schema.Int, known: Schema.Int })]);
+
+const reportOverdueRemovals = Effect.gen(function* () {
+  const sql = yield* Effect.flatten(GroupDatabase);
+  // external: the removals that began before this date and are still unfinished are being handled.
+  const [overdue] = yield* sql`select
+      count(*) filter (where started_at >= '2026-12-29T00:00:00Z')::int as added,
+      count(*) filter (where started_at < '2026-12-29T00:00:00Z')::int as known
+    from hosted_organization_removal
+    where status = 'running' and started_at < now() - interval '1 hour'`.pipe(
+    Effect.flatMap(Schema.decodeUnknownEffect(Overdue)),
+  );
+  yield* Effect.annotateCurrentSpan({
+    "executor.removal.overdue_new": overdue.added,
+    "executor.removal.overdue_known": overdue.known,
+  });
+}).pipe(
+  Effect.timeout("2 seconds"),
+  Effect.catchCause((cause) =>
+    Cause.hasInterrupts(cause)
+      ? Effect.interrupt
+      : Effect.logWarning("Overdue organization removals not counted", cause),
+  ),
+);
+
 const startPage = 50;
 
 const PendingStarts = Schema.Array(
@@ -214,6 +239,7 @@ export const dispatchOrganizationRemovals = Effect.gen(function* () {
     "executor.removal.starts.checked": checked,
     "executor.removal.starts.pending": pending,
   });
+  yield* reportOverdueRemovals;
   if (pending > 0) return yield* new OrganizationRemovalUnavailable();
 }).pipe(Effect.withSpan("job.organization-removal.dispatch"));
 

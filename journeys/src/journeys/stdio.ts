@@ -21,6 +21,31 @@ export const otherVersion = {
   checkpoints: [],
 } as const satisfies Journey;
 
+export const flagAsks = {
+  id: "stdio.flag-asks",
+  feature: "connections.stdio",
+  surface: "cli",
+  title:
+    "executor mcp with flags of Executor 1 waits for an answer, though its access token accepts approvals itself",
+  instance: "self-host",
+  person: "signed-in",
+  npmRegistry: "stand-in",
+  proves: ["connections.stdio/asks-as-flagged"],
+  checkpoints: [],
+} as const satisfies Journey;
+
+export const looseSignIn = {
+  id: "stdio.loose-sign-in",
+  feature: "connections.stdio",
+  surface: "cli",
+  browser: "self-host-web",
+  title:
+    "executor mcp with flags of Executor 1 serves nothing with a sign-in whose approvals are Automatic",
+  instance: "self-host",
+  proves: ["connections.stdio/too-loose-stops"],
+  checkpoints: [],
+} as const satisfies Journey;
+
 export const hostUnreachable = {
   id: "stdio.host-unreachable",
   feature: "connections.stdio",

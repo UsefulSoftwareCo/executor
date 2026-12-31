@@ -17,7 +17,6 @@ import { request as httpsRequest } from "https";
 import { createRequire } from "module";
 import { homedir } from "os";
 import { join } from "path";
-import { fileURLToPath } from "url";
 
 const require = createRequire(import.meta.url);
 const manifest = require("./package.json");
@@ -51,7 +50,7 @@ const executor2Release = (notice) => {
     unavailable:
       "Check your connection and try again. EXECUTOR_DOWNLOAD_URL names a mirror of the releases.",
     environment: {
-      EXECUTOR_LAUNCHER: fileURLToPath(import.meta.url),
+      EXECUTOR_LAUNCHER: process.argv[1],
       EXECUTOR_LAUNCHER_NODE: process.versions.node,
       EXECUTOR_AGENT_NOTICE: notice,
     },

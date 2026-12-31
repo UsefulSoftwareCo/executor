@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A setup step that crashes would not say why in the trace."
+}

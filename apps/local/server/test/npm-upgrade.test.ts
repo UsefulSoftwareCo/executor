@@ -1,5 +1,5 @@
 import { expect } from "@effect/vitest";
-import { checkoutCli, launcherVersions, npmRelease, tests } from "@executor-js/lab";
+import { checkoutCli, launcherVersions, npmRelease, pnpmInstall, tests } from "@executor-js/lab";
 import { Effect, Ref } from "effect";
 import declarations from "./npm-upgrade.verifies.ts";
 
@@ -91,5 +91,43 @@ tests(declarations, {
       const upgraded = yield* upgrade(release.environment);
       expect(upgraded.exitCode, upgraded.stderr).toBe(0);
       expect(yield* versions.kept).toEqual([target, running, installed]);
+    }),
+  "pnpm-is-recognised": () =>
+    Effect.gen(function* () {
+      const upgradeOf = (started: Parameters<typeof pnpmInstall>[1]["started"]) =>
+        Effect.gen(function* () {
+          const cli = yield* checkoutCli({ host: "http://127.0.0.1" });
+          const release = yield* npmRelease({
+            installed,
+            version: target,
+            download: Effect.succeed("the archive" as const),
+          });
+          const upgraded = yield* cli.run(["upgrade", target, "--yes"], {
+            host: "none",
+            environment: release.environment,
+            executable: yield* pnpmInstall(cli, { version: installed, started }),
+          });
+          return { ...upgraded, installed: yield* release.installed };
+        });
+      for (const started of ["pnpm 10", "pnpm 11"] as const) {
+        const upgraded = yield* upgradeOf(started);
+        expect(upgraded.exitCode, `${started}: ${upgraded.stderr}`).toBe(0);
+        expect(upgraded.stdout, started).toContain(`pnpm add -g executor@${target}`);
+        expect(upgraded.installed, started).toBe(target);
+      }
+      for (const started of [
+        "pnpm 11 dlx",
+        "a project",
+        "a pnpm project",
+        "a pnpm project with .pnpm beside it",
+        "a pnpm project with a shared store",
+      ] as const) {
+        const refused = yield* upgradeOf(started);
+        expect(refused.exitCode, `${started}: ${refused.stdout}`).toBe(1);
+        expect(refused.stderr).toContain("could not tell which package manager installed it");
+        for (const command of ["npm install -g", "pnpm add -g", "bun add -g", "yarn global add"])
+          expect(refused.stderr, started).toContain(`  ${command} executor@${target}\n`);
+        expect(refused.installed, started).toBe(installed);
+      }
     }),
 });

@@ -1,0 +1,20 @@
+--- a/packages/app-data/src/cloudflare.ts
++++ b/packages/app-data/src/cloudflare.ts
+@@ -479,7 +479,7 @@ export const makeFacetSupervisor = (
+                             ),
+                     ),
+                   )
+-                  .then(Result.succeed, (cause) => Result.fail(facetFailed(cause)));
++                  .then(Result.succeed, Result.fail);
+                 return { id, result };
+               }),
+               ({ id, result }, exit) =>
+@@ -515,7 +515,7 @@ export const makeFacetSupervisor = (
+               Effect.withSpan("runtime.app.data.facet"),
+             );
+             waited(Number((yield* Clock.currentTimeNanos) - from) / 1_000_000);
+-            if (Result.isFailure(result)) return yield* result.failure;
++            if (Result.isFailure(result)) return yield* facetFailed(result.failure);
+             return yield* Schema.decodeUnknownEffect(Schema.Json)(result.success).pipe(
+               Effect.mapError(() => failed("invalid-result")),
+             );

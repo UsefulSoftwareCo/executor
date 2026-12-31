@@ -34,6 +34,13 @@ export const fixedAnswer = (
   headers,
 });
 
+export const unanswered: unique symbol = Symbol.for("@executor-js/lab/Unanswered");
+
+export interface FixedRequest {
+  readonly method: string;
+  readonly body: unknown;
+}
+
 const isFixedAnswer = (value: unknown): value is FixedAnswer =>
   typeof value === "object" && value !== null && fixedAnswerTag in value;
 
@@ -69,7 +76,14 @@ export const startFixedServer = (
           const chunks: Array<Buffer> = [];
           const respond = () => {
             const path = new URL(request.url ?? "/", "http://fixed-server").pathname;
-            const found = served.get(path);
+            const sent = Buffer.concat(chunks).toString("utf8");
+            const body = requestBody(request.headers["content-type"], sent);
+            const route = served.get(path);
+            const found: unknown =
+              typeof route === "function"
+                ? route({ method: request.method ?? "GET", body } satisfies FixedRequest)
+                : route;
+            if (found === unanswered) return;
             const allowed = options.methods?.includes(request.method ?? "GET") ?? true;
             const admitted = Object.entries(options.requiredHeaders ?? {}).every(
               ([name, value]) => request.headers[name.toLowerCase()] === value,
@@ -83,7 +97,6 @@ export const startFixedServer = (
                   : found !== undefined
                     ? fixedAnswer(200, found)
                     : (options.otherwise ?? fixedAnswer(404, { error: "not found" }));
-            const sent = Buffer.concat(chunks).toString("utf8");
             Effect.runSync(
               Ref.update(exchanges, (all) => [
                 ...all,
@@ -92,9 +105,7 @@ export const startFixedServer = (
                   method: request.method ?? "GET",
                   path,
                   status: answer.status,
-                  ...(options.recordBodies === true && sent !== ""
-                    ? { requestBody: requestBody(request.headers["content-type"], sent) }
-                    : {}),
+                  ...(options.recordBodies === true && sent !== "" ? { requestBody: body } : {}),
                   ...(options.recordBodies === true ? { response: answer.body } : {}),
                 },
               ]),

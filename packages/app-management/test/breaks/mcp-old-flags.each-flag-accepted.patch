@@ -1,0 +1,12 @@
+diff --git a/packages/app-management/src/implementation/executor-1-flags.ts b/packages/app-management/src/implementation/executor-1-flags.ts
+index 20c8f3098d..188808fe4e 100644
+--- a/packages/app-management/src/implementation/executor-1-flags.ts
++++ b/packages/app-management/src/implementation/executor-1-flags.ts
+@@ -25,7 +25,6 @@ export interface Executor1Flags {
+ const namesWithoutEffect = (flags: Executor1Flags) => [
+   ...(Option.isSome(flags.scope) ? ["--scope"] : []),
+   ...(Option.isSome(flags.noArtifacts) ? ["--no-artifacts"] : []),
+-  ...(Option.isSome(flags.searchTools) ? ["--search-tools"] : []),
+ ];
+ 
+ export interface ApprovalFloor {

@@ -357,10 +357,11 @@ export const makeApps = (
     reserved?: AppId,
     replacing?: {
       readonly guard: (
-        app: { readonly id: AppId; readonly activeVersion: VersionId | null },
+        app: Pick<App, "id" | "activeVersion" | "copiedFrom">,
         activates: boolean,
       ) => Effect.Effect<void, E>;
       readonly unanswered: (name: string) => U;
+      readonly version?: VersionId | undefined;
       readonly accept?: ((requirements: AppRequirements) => Effect.Effect<void, E>) | undefined;
     },
     beforeWrite?: (app: AppBeforeWrite, files: SourceFiles) => Effect.Effect<void, E>,
@@ -490,7 +491,7 @@ export const makeApps = (
         );
 
       const version = {
-        id: VersionId.make(`dpl_${yield* crypto.random.uuidV4()}`),
+        id: replacing?.version ?? VersionId.make(`dpl_${yield* crypto.random.uuidV4()}`),
         code,
         owner: input.owner,
         sourceCommit: input.commit ?? null,
@@ -771,6 +772,7 @@ export const makeApps = (
     deployReplacing: <E = never>(
       input: Parameters<Executor["apps"]["deployReplacing"]>[0],
       accept?: (requirements: AppRequirements) => Effect.Effect<void, E>,
+      beforeWrite?: (app: Pick<App, "id" | "copiedFrom">) => Effect.Effect<void, E>,
     ) =>
       deploy<AppVersionChanged | E, BuildUnanswered>(
         { owner: input.owner, app: input.app, files: input.files },
@@ -780,7 +782,7 @@ export const makeApps = (
         {
           guard: (app, activates) =>
             app.activeVersion === input.expectedVersion && activates
-              ? Effect.void
+              ? (beforeWrite?.(app) ?? Effect.void)
               : Effect.fail(
                   new AppVersionChanged({
                     app: app.id,
@@ -789,6 +791,7 @@ export const makeApps = (
                   }),
                 ),
           unanswered: (name) => new BuildUnanswered({ owner: input.owner, name }),
+          version: input.version,
           accept,
         },
       ).pipe(Effect.withSpan("sdk.apps.deploy_replacing")),

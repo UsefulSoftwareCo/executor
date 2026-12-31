@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A client that leaves while the host holds a request open gets an error about a host that did not answer."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The help of executor mcp goes to standard output, where an MCP client expects only messages."
+}

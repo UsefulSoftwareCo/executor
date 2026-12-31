@@ -357,6 +357,7 @@ export interface StatelessHost {
   readonly json: <A>(method: string, route: string, body?: unknown) => Promise<A>;
   readonly records: () => Promise<ReadonlyArray<Invocation>>;
   readonly note: (row: Invocation) => Promise<void>;
+  readonly callsKept: () => Promise<number>;
   readonly until: <A>(
     found: (records: ReadonlyArray<Invocation>) => A | undefined,
     withinMs: number,
@@ -521,6 +522,21 @@ const served = (
       );
       if (!answer.ok) throw new Error(JSON.stringify(answer.error));
     };
+    const callsKept = async () => {
+      const answer = await Effect.runPromise(
+        host
+          .records(app, {
+            op: "query",
+            sql: "SELECT count(*) FROM records_invocations",
+            params: [],
+          })
+          .pipe(Effect.orDie),
+      );
+      if (!answer.ok) throw new Error(JSON.stringify(answer.error));
+      return Number(
+        (answer.value as { readonly rows: ReadonlyArray<ReadonlyArray<unknown>> }).rows[0]?.[0],
+      );
+    };
     const observed = (): Observed => ({
       hits: observer.state.hits,
       seen: [...observer.state.seen],
@@ -541,6 +557,7 @@ const served = (
       },
       records,
       note,
+      callsKept,
       until: <A>(found: (records: ReadonlyArray<Invocation>) => A | undefined, withinMs: number) =>
         waitFor(async () => found(await records()), withinMs),
       observed,

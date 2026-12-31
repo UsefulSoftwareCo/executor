@@ -38,13 +38,16 @@ const classify = (location: string): InstallMethod => {
   if (/\/bunx-[^/]*executor@/u.test(file)) return "bunx";
   if (file.includes("/dlx/") && file.includes("/.pnpm/")) return "pnpm dlx";
   if (file.includes("/install/global/node_modules/")) return "bun";
-  if (file.includes("/.pnpm/")) return "pnpm";
+  if (/\/global\/\d+\/\.pnpm\/executor@/u.test(file)) return "pnpm";
   if (/\/yarn\/(data\/)?global\/node_modules\//u.test(file)) return "yarn";
   if (/\/(lib|npm)\/node_modules\/executor\//u.test(file)) return "npm";
   return "unknown";
 };
 
-const realEntry = (entry: string) =>
+// external: pnpm 11 and later link a global install into a store that one-off runs and projects share.
+const pnpmGlobal = /\/global\/v\d+\/[0-9a-f]{64}\/node_modules\/executor\//iu;
+
+export const realEntry = (entry: string) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     return yield* fs.realPath(entry).pipe(Effect.orElseSucceed(() => entry));
@@ -53,7 +56,14 @@ const realEntry = (entry: string) =>
 export const installMethod = (entry: string | undefined) =>
   entry === undefined
     ? Effect.succeed("unknown" as const)
-    : realEntry(entry).pipe(Effect.map(classify));
+    : realEntry(entry).pipe(
+        Effect.map((real) => {
+          const method = classify(real);
+          return method === "unknown" && pnpmGlobal.test(entry.replaceAll("\\", "/"))
+            ? "pnpm"
+            : method;
+        }),
+      );
 
 export const brewFormula = (entry: string | undefined) =>
   realEntry(entry ?? "").pipe(

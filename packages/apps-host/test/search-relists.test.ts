@@ -149,6 +149,33 @@ tests(declarations, {
       ),
     { runs: 1 },
   ),
+  "a-page-of-kept-lists-asks-no-app": property(
+    {},
+    () =>
+      Effect.forEach(
+        ["for everyone", "for each member"] as const,
+        (lists) =>
+          withStaleApps(
+            1,
+            (stale) =>
+              Effect.gen(function* () {
+                const [app] = stale.apps;
+                expect(yield* stale.page(app!)).toEqual(["greet"]);
+                yield* stale.untilFinished;
+                expect(stale.started()).toEqual([]);
+                yield* stale.forgetLists;
+                expect(String(yield* Effect.flip(stale.page(app!)))).toContain(
+                  "opening a page does not ask the app",
+                );
+                yield* stale.untilFinished;
+                expect(stale.started()).toEqual([]);
+              }),
+            lists,
+          ),
+        { concurrency: 2 },
+      ),
+    { runs: 1 },
+  ),
   "replaced-and-removed-apps-leave-the-line": property(
     {},
     () =>

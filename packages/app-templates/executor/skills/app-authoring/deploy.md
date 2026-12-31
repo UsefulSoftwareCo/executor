@@ -11,9 +11,12 @@ npm i -g executor@beta --include=optional
 curl -fsSL https://executor.sh/docs/install.sh | sh
 ```
 
-The `beta` tag is required. The `latest` tag installs the previous Executor,
-which has no `apps` command. Installing globally changes the user's machine,
-so ask first if that has not been approved.
+Keep the `beta` tag. If `executor apps` is still missing afterwards, the
+computer's `executor` runs the previous Executor. Then write
+`EXECUTOR_MAJOR=2 npx executor@beta` in place of `executor` in every command,
+such as `EXECUTOR_MAJOR=2 npx executor@beta apps --help`. After the install
+script, write `~/.local/bin/executor` instead. Installing globally changes the
+user's machine, so ask first if that has not been approved.
 
 Keep one directory per app with `index.ts` and `package.json` at its root. The
 CLI sends the whole directory, skipping `.git`, `node_modules` and `.DS_Store`.

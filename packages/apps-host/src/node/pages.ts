@@ -16,7 +16,12 @@ import {
   type StartConnection,
 } from "./account-link.ts";
 import type { CheckSaved } from "./check-saved.ts";
-import type { PagesAccess, PagesAction, PagesPerson } from "../contracts/pages-access.ts";
+import type {
+  GuardedAccount,
+  PagesAccess,
+  PagesAction,
+  PagesPerson,
+} from "../contracts/pages-access.ts";
 
 export interface PagesLinks {
   readonly requirement: (
@@ -294,12 +299,34 @@ export const pagesRoutes = (options: {
           person.seesEveryMember || row["owner_kind"] === "app" || row["user_id"] === person.userId,
       );
       const held = new Set(yield* options.broker.heldByMembers(app.owner, links));
-      const checking = yield* recheckStale(
-        app.id,
-        description,
-        person,
-        visible.filter((row) => held.has(row)),
-      );
+      const guarded =
+        person.guardedAccounts === undefined
+          ? new Map<string, GuardedAccount>()
+          : yield* person.guardedAccounts([...new Set(links.map((row) => String(row["account"])))]);
+      const checking = [...guarded.values()].some(({ asks }) => asks)
+        ? new Set<string>()
+        : yield* recheckStale(
+            app.id,
+            description,
+            person,
+            visible.filter((row) => held.has(row) && !guarded.has(String(row["account"]))),
+          );
+      const checkOf = (row: (typeof links)[number]) => {
+        const known = {
+          info: typeof row["info"] === "string" ? JSON.parse(row["info"]) : row["info"],
+          checkedAt: row["health_checked_at"],
+        };
+        const unread = guarded.get(String(row["account"]))?.unread;
+        if (unread !== undefined)
+          return { ...known, status: "failed", kind: "unverified", message: unread };
+        if (row["health"] === null || row["health"] === undefined) return null;
+        return {
+          ...known,
+          status: String(row["health"]),
+          kind: row["health_kind"] === null ? null : String(row["health_kind"]),
+          message: row["health_message"] === null ? null : String(row["health_message"]),
+        };
+      };
       const declared = yield* Effect.forEach(description.accounts, (declaration) =>
         Effect.gen(function* () {
           const requirement = yield* options.links.requirement(app, declaration.name);
@@ -348,18 +375,7 @@ export const pagesRoutes = (options: {
                   row["needs_reconnection"] === true ||
                   (row["state"] === "linked" && !held.has(row)),
                 checking: checking.has(String(row["account"])),
-                check:
-                  row["health"] === null || row["health"] === undefined
-                    ? null
-                    : {
-                        status: String(row["health"]),
-                        kind: row["health_kind"] === null ? null : String(row["health_kind"]),
-                        message:
-                          row["health_message"] === null ? null : String(row["health_message"]),
-                        info:
-                          typeof row["info"] === "string" ? JSON.parse(row["info"]) : row["info"],
-                        checkedAt: row["health_checked_at"],
-                      },
+                check: checkOf(row),
               })),
             choices: choices
               .filter((choice) => !mine.some((row) => row["account"] === choice["id"]))

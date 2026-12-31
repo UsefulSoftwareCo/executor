@@ -52,6 +52,7 @@ import {
   ToolCallRefused,
   ToolInputInvalid,
   ToolsSignInRequired,
+  ApprovalsTooLoose,
   WhoamiUnavailable,
 } from "./client-error.ts";
 import {
@@ -117,6 +118,7 @@ const visibility = Flag.Literals("visibility", ["public", "private"]).pipe(
   ),
   Flag.optional,
 );
+export { McpCommandFailed } from "./client-error.ts";
 export type { LocalServer } from "./implementation/hosts.ts";
 export class LocalServerUnavailable extends Schema.TaggedError<LocalServerUnavailable>()(
   "LocalServerUnavailable",
@@ -599,6 +601,8 @@ const describeLoaded = (
       details: { tool: error.tool, ...(error.code === undefined ? {} : { code: error.code }) },
     };
   if (Schema.is(ToolInputInvalid)(error)) return { code: "InputInvalid", message: error.message };
+  if (Schema.is(ApprovalsTooLoose)(error))
+    return { code: "ApprovalsTooLoose", message: error.message };
   if (Schema.is(WhoamiUnavailable)(error))
     return {
       code: "WhoamiUnavailable",

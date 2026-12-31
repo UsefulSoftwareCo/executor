@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Classified only after its span has ended, what the app threw stays in the span."
+}

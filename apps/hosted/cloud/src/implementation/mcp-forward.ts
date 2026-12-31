@@ -1,6 +1,7 @@
 import { Cause, Effect, Option, Result, Schema, Stream } from "effect";
 import { HttpBody, HttpServerRequest, HttpServerResponse } from "effect/http";
 import type { HttpServerError } from "effect/http/HttpServerError";
+import { clientLeftStatus, endedWithClient, namesClientLeft } from "./client-left.ts";
 import { mcpRequestAttributes, parseMcpBody } from "./mcp-request-method.ts";
 import { type RootsNotice, rootsNotice } from "./mcp-roots-changed.ts";
 import { providerFailureCode } from "./provider-failure.ts";
@@ -290,21 +291,13 @@ export const readMcpRequestBody = Effect.gen(function* () {
   return describeBody(undefined, { error: read.failure });
 });
 
-export const clientLeftStatus = 499;
-
 const answerClientLeft = (during: "sending" | "waiting") =>
   Effect.annotateCurrentSpan("executor.mcp.client_left", during).pipe(
     Effect.as(HttpServerResponse.empty({ status: clientLeftStatus })),
   );
 
-const namesClientLeft = (error: unknown) =>
-  /\bclient (?:has )?disconnected\b/.test(messageOf(error));
-
-// external: workerd fails the read with "Network connection lost." when the client leaves before its body ends, and often does not abort the request. The body has no other source, so the lost connection is the client's. The same message from the session is a failure of ours.
 const leftWhileSending = (request: Request, error: unknown) =>
-  request.signal.aborted ||
-  namesClientLeft(error) ||
-  messageOf(error).startsWith("Network connection lost");
+  request.signal.aborted || endedWithClient(error);
 
 // external: Cloudflare marks an error that a Durable Object threw with `remote`, so the session's own failure is told apart from the forward that ended with the client, whatever its message says.
 const thrownBySession = Schema.is(Schema.Struct({ remote: Schema.Literal(true) }));

@@ -1,18 +1,19 @@
 diff --git a/packages/app-management/src/implementation/catalog-follow.ts b/packages/app-management/src/implementation/catalog-follow.ts
 --- a/packages/app-management/src/implementation/catalog-follow.ts
 +++ b/packages/app-management/src/implementation/catalog-follow.ts
-@@ -301,13 +301,7 @@
+@@ -344,14 +344,8 @@
+       yield* mustContinue(input.mayContinue);
+       const { copiedFrom } = yield* host.executor.apps.get(target);
        if (copiedFrom?.updates === false) return yield* new CatalogUpdatesTurnedOff();
-       const expected = yield* runningSource;
+-      const expected = yield* runningSource;
++      yield* runningSource;
        saving = true;
--      const { revision } = yield* host.executor.apps.commit({
+-      yield* host.executor.apps.commit({
 -        ...target,
 -        expected,
 -        files: release.files,
--        message: updateMessage,
+-        message: savedFor(updateMessage, version),
 -      });
--      savedAs = revision.commit;
-+      savedAs = expected;
      });
+     const services = yield* Effect.context<R>();
      const goLive = host.executor.apps.deployReplacing(
-       { ...target, files: release.files, expectedVersion: running.id },

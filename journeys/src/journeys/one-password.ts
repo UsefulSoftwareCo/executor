@@ -70,3 +70,74 @@ export const pairFirst = {
     },
   ],
 } as const satisfies Journey;
+
+export const setUpFirst = {
+  id: "one-password.set-up-first",
+  feature: "accounts.one-password",
+  surface: "local-web",
+  title: "Without 1Password's command line, the form says how to set it up",
+  instance: "local",
+  onePassword: "stand-in",
+  proves: ["accounts.one-password/set-up-first"],
+  checkpoints: [
+    {
+      id: "told",
+      behavior: "accounts.one-password/set-up-first",
+      caption: "What to install and which switch to turn on",
+    },
+    {
+      id: "ready",
+      behavior: "accounts.one-password/set-up-first",
+      caption: "The person's items after Check again",
+    },
+  ],
+} as const satisfies Journey;
+
+export const marked = {
+  id: "one-password.marked",
+  feature: "accounts.one-password",
+  surface: "local-web",
+  title: "See which account's key is in 1Password",
+  instance: "local",
+  onePassword: "stand-in",
+  proves: ["accounts.one-password/says-where-the-key-is"],
+  checkpoints: [
+    {
+      id: "in-the-app",
+      behavior: "accounts.one-password/says-where-the-key-is",
+      caption: "The app's accounts, one of them from 1Password",
+    },
+    {
+      id: "in-update",
+      behavior: "accounts.one-password/says-where-the-key-is",
+      caption: "Update credentials says where the key comes from",
+    },
+    {
+      id: "in-accounts",
+      behavior: "accounts.one-password/says-where-the-key-is",
+      caption: "The same account in the list of all accounts",
+    },
+  ],
+} as const satisfies Journey;
+
+export const notRead = {
+  id: "one-password.not-read",
+  feature: "accounts.one-password",
+  surface: "local-web",
+  title: "See that 1Password was locked, and try again after unlocking it",
+  instance: "local",
+  onePassword: "stand-in",
+  proves: ["accounts.one-password/says-it-was-not-read"],
+  checkpoints: [
+    {
+      id: "locked",
+      behavior: "accounts.one-password/says-it-was-not-read",
+      caption: "The account says that its key was not read, why, and what to do",
+    },
+    {
+      id: "working",
+      behavior: "accounts.one-password/says-it-was-not-read",
+      caption: "Working again after Try again",
+    },
+  ],
+} as const satisfies Journey;

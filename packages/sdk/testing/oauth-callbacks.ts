@@ -28,6 +28,7 @@ import { memoryRegistry, memoryRepositories } from "../src/testing.ts";
 
 export const service = "https://mcp.service.test";
 export const resource = `${service}/mcp`;
+export const elsewhere = "https://elsewhere.test";
 export const currentCallback = "https://executor.test/api/oauth/callback";
 export const previousCallback = "https://v2.executor.test/api/oauth/callback";
 export const scopesSupported = ["read", "write"] as const;
@@ -41,6 +42,13 @@ export interface Advertised {
   readonly authMethods: ReadonlyArray<string>;
   readonly scopes: ReadonlyArray<string>;
   readonly registers: boolean;
+  readonly token?: string;
+  readonly unavailable?: "refuses" | "unreachable" | undefined;
+}
+
+export interface ElsewhereRequest {
+  readonly path: string;
+  readonly client: string | null;
 }
 
 export type RenewalAnswer =
@@ -64,9 +72,58 @@ const standInServer = () => {
   const codes = new Map<string, { readonly client: string; readonly redirect: string }>();
   const tokenRequests: Array<{ readonly grant: string; readonly redirect: string | null }> = [];
   let issued = 0;
+  let elsewhereMetadata: Record<string, unknown> = {};
+  const elsewhereRequests: Array<ElsewhereRequest> = [];
   const json = (body: unknown, status = 200) => Response.json(body, { status });
+  const published = () => ({
+    issuer: service,
+    authorization_endpoint: `${service}/authorize`,
+    token_endpoint: advertised.token ?? `${service}/token`,
+    ...(advertised.registers ? { registration_endpoint: `${service}/register` } : {}),
+    response_types_supported: ["code"],
+    grant_types_supported: ["authorization_code", "refresh_token"],
+    code_challenge_methods_supported: ["S256"],
+    token_endpoint_auth_methods_supported: advertised.authMethods,
+    scopes_supported: advertised.scopes,
+  });
+  const answerElsewhere = async (url: URL, request: Request): Promise<Response> => {
+    if (url.pathname === "/mcp") return new Response(null, { status: 401 });
+    if (url.pathname === "/.well-known/oauth-protected-resource/mcp")
+      return json({
+        resource: `${elsewhere}/mcp`,
+        authorization_servers: [service],
+        scopes_supported: advertised.scopes,
+      });
+    if (url.pathname === "/metadata") return json({ ...published(), ...elsewhereMetadata });
+    if (url.pathname === "/register") {
+      const sent = (await request.json()) as { readonly redirect_uris?: ReadonlyArray<string> };
+      issued += 1;
+      const client = `elsewhere-client-${issued}`;
+      clients.set(client, sent.redirect_uris ?? []);
+      return json(
+        {
+          client_id: client,
+          client_secret: `${client}-secret`,
+          token_endpoint_auth_method: "client_secret_post",
+          redirect_uris: sent.redirect_uris,
+        },
+        201,
+      );
+    }
+    const form = new URLSearchParams(await request.text());
+    elsewhereRequests.push({ path: url.pathname, client: form.get("client_id") });
+    return url.pathname === "/token"
+      ? json({
+          access_token: "elsewhere-access",
+          token_type: "Bearer",
+          refresh_token: "elsewhere-refresh",
+          expires_in: lifetime,
+        })
+      : new Response(null, { status: 200 });
+  };
   const answer = async (request: Request): Promise<Response> => {
     const url = new URL(request.url);
+    if (url.origin === elsewhere) return answerElsewhere(url, request);
     if (url.origin !== service) return new Response(null, { status: 404 });
     if (url.pathname === "/mcp")
       return new Response(null, {
@@ -81,18 +138,12 @@ const standInServer = () => {
         authorization_servers: [service],
         scopes_supported: advertised.scopes,
       });
-    if (url.pathname === "/.well-known/oauth-authorization-server")
-      return json({
-        issuer: service,
-        authorization_endpoint: `${service}/authorize`,
-        token_endpoint: `${service}/token`,
-        ...(advertised.registers ? { registration_endpoint: `${service}/register` } : {}),
-        response_types_supported: ["code"],
-        grant_types_supported: ["authorization_code", "refresh_token"],
-        code_challenge_methods_supported: ["S256"],
-        token_endpoint_auth_methods_supported: advertised.authMethods,
-        scopes_supported: advertised.scopes,
-      });
+    if (url.pathname === "/.well-known/oauth-authorization-server") {
+      if (advertised.unavailable === "unreachable") throw new TypeError("fetch failed");
+      return advertised.unavailable === undefined
+        ? json(published())
+        : new Response(null, { status: 503 });
+    }
     if (url.pathname === "/register" && request.method === "POST") {
       const sent = (await request.json()) as {
         readonly redirect_uris?: ReadonlyArray<string>;
@@ -180,10 +231,14 @@ const standInServer = () => {
     registered: (client: string) => clients.get(client),
     registrations: () => clients.size,
     tokenRequests: () => [...tokenRequests],
+    describeElsewhere: (change: Record<string, unknown>) => {
+      elsewhereMetadata = change;
+    },
+    elsewhereRequests: () => [...elsewhereRequests],
   };
 };
 
-const runtime = {
+const runtimeFor = (declared: () => Readonly<Record<string, unknown>>) => ({
   name: "runtime.stand-in",
   loadBuild: () => Effect.die(new Error("The stand-in runtime keeps no builds")),
   build: () =>
@@ -199,7 +254,7 @@ const runtime = {
                 auth: {
                   [method]: {
                     type: "oauth2",
-                    discover: resource,
+                    ...declared(),
                     response: {
                       type: "object",
                       properties: { access_token: { type: "string" } },
@@ -234,7 +289,7 @@ const runtime = {
   asset: () => Effect.succeed(undefined),
   changes: () => Stream.empty,
   invoke: () => Effect.die(new Error("The stand-in runtime runs no tools")),
-};
+});
 
 export type SignInResult =
   | {
@@ -253,8 +308,11 @@ export interface OAuthCallbackHost {
     readonly owner: string;
     readonly account?: string;
     readonly redirectUri?: string;
+    readonly declares?: Readonly<Record<string, unknown>>;
+    readonly saved?: string;
     readonly client?: { readonly clientId: string; readonly clientSecret?: string };
   }) => Effect.Effect<SignInResult, unknown>;
+  readonly anotherPerson: () => Effect.Effect<void, unknown>;
   readonly grant: (account: string) => Effect.Effect<Record<string, unknown>, unknown>;
   readonly rewriteGrant: (
     account: string,
@@ -325,6 +383,8 @@ export const withOAuthCallbackHost = <A, E>(
     const storage = yield* makeExecutorStorage({ provider: "postgresql" });
     yield* storage.migrate;
     const server = standInServer();
+    const discovers = { discover: resource };
+    let declared: Readonly<Record<string, unknown>> = discovers;
     const oauth = {
       httpClient: server.http,
       clientName: "Executor test",
@@ -337,7 +397,7 @@ export const withOAuthCallbackHost = <A, E>(
       git: memoryRepositories(),
       markdown: markdownRefusals,
       blobs: memoryBlobStore(),
-      runtime: runtimeAdapter((yield* appRuntime(runtime as never)) as never),
+      runtime: runtimeAdapter((yield* appRuntime(runtimeFor(() => declared) as never)) as never),
       registry: memoryRegistry(),
       origin: "https://v2.executor.test",
       oauth,
@@ -346,13 +406,15 @@ export const withOAuthCallbackHost = <A, E>(
     const credentials = yield* aesGcmCredentials(Redacted.make(secret), globalThis.crypto);
     const hosted = yield* hostCrypto;
     const apps = new Map<string, string>();
-    const appOf = (owner: string) =>
+    const appOf = (owner: string, declares: Readonly<Record<string, unknown>> = discovers) =>
       Effect.gen(function* () {
-        const known = apps.get(owner);
+        const key = JSON.stringify([owner, declares]);
+        const known = apps.get(key);
         if (known !== undefined) return known;
+        declared = declares;
         const deployed = (yield* executor.apps.deploy({
           owner,
-          name: "Service app",
+          name: `Service app ${apps.size + 1}`,
           files: [
             { path: "index.ts", content: "export default {}" },
             {
@@ -361,7 +423,7 @@ export const withOAuthCallbackHost = <A, E>(
             },
           ],
         } as never)) as unknown as { readonly app: { readonly id: string } };
-        apps.set(owner, deployed.app.id);
+        apps.set(key, deployed.app.id);
         return deployed.app.id;
       });
     const decryptJson = (identity: string, bytes: Uint8Array) =>
@@ -387,9 +449,9 @@ export const withOAuthCallbackHost = <A, E>(
       executor,
       sql,
       server,
-      signIn: ({ owner, account, redirectUri, client: entered }) =>
+      signIn: ({ owner, account, redirectUri, declares, saved, client: entered }) =>
         Effect.gen(function* () {
-          const app = yield* appOf(owner);
+          const app = yield* appOf(owner, declares);
           const connection = (yield* executor.accountConnections.create({
             owner,
             target: { app, requirement },
@@ -400,6 +462,7 @@ export const withOAuthCallbackHost = <A, E>(
             owner,
             method,
             redirectUri: redirectUri ?? currentCallback,
+            ...(saved === undefined ? {} : { client: { id: saved } }),
             ...(entered === undefined
               ? {}
               : {
@@ -426,6 +489,7 @@ export const withOAuthCallbackHost = <A, E>(
           const client = new URL(started.authorizationUrl).searchParams.get("client_id") ?? "";
           return { kind: "completed", account: completed.id, redirect: approved.redirect, client };
         }),
+      anotherPerson: () => sql`delete from executor_oauth_grants`.pipe(Effect.asVoid),
       grant,
       rewriteGrant,
       asMigrated: ({ owner, account, key }) =>

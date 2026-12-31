@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the failure of a dashboard page's read is remembered for everyone, an agent's next search gets it instead of the app's tools."
+}

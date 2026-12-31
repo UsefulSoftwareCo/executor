@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the limit, a release that breaks apps goes on through everyone chosen for the step."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The next clean-up would choose afresh and take the newer call first."
+}

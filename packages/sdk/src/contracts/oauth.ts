@@ -1544,6 +1544,12 @@ export const OAuthTokenServer = Schema.Struct({
    * URL to key automatic clients, but it is not the service's identifier, so callbacks are not checked against it.
    */
   issuer_derived: Schema.optional(Schema.Literal(true)),
+  /**
+   * The provider names this issuer together with addresses of its own, and the issuer's published
+   * metadata does not confirm them. OAuth clients are then kept for `token_endpoint` instead of the
+   * issuer, and one registered here serves its connection alone.
+   */
+  issuer_unconfirmed: Schema.optional(Schema.Literal(true)),
   authorization_endpoint: Schema.optional(HttpUrl),
   token_endpoint: HttpUrl,
   registration_endpoint: Schema.optional(HttpUrl),

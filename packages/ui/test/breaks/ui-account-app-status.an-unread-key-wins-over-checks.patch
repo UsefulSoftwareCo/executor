@@ -1,0 +1,11 @@
+diff --git a/packages/ui/src/contracts/dashboard.ts b/packages/ui/src/contracts/dashboard.ts
+--- a/packages/ui/src/contracts/dashboard.ts
++++ b/packages/ui/src/contracts/dashboard.ts
+@@ -194,7 +194,6 @@ export const accountAppStatus = (
+   const warning = accountSignInWarning(account, now);
+   if (warning === "reconnect" || (warning !== undefined && account.keyProblem === undefined))
+     return { kind: "sign-in", state: warning };
+-  if (account.keyProblem !== undefined) return { kind: "key", ...account.keyProblem };
+   const health = account.health?.apps.find((entry) => entry.app === app);
+   return health === undefined || !health.checkable
+     ? { kind: "unchecked" }

@@ -35,6 +35,7 @@ export {
   launcherVersions,
   lockedSignInStore,
   npmRelease,
+  pnpmInstall,
   openCli,
   scriptInstall,
   stoppedHelper,
@@ -47,7 +48,9 @@ export {
   fixedAnswer,
   type StandInExchange,
   startFixedServer,
+  unanswered,
   type FixedAnswer,
+  type FixedRequest,
   type FixedServer,
 } from "./implementation/fixed-server.ts";
 export { startWebSocketEcho } from "./implementation/websocket-echo.ts";
@@ -124,6 +127,7 @@ export {
   OlderDataUnreadable,
   unpackOlderData,
 } from "./implementation/older-data.ts";
+export { failLookups, mendLookups, spoilCredentials } from "./implementation/account-rows.ts";
 export { redactCodes } from "./implementation/cli.ts";
 export { currentSession } from "./implementation/session.ts";
 export {

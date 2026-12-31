@@ -18,6 +18,7 @@ type Job = keyof typeof jobCrons;
 const jobs = Object.keys(jobCrons) as [Job, ...Array<Job>];
 
 const wholeDatabase: ReadonlyArray<Job> = [
+  "catalog-updates",
   "organization-removal",
   "organization-removal-restart",
   "provisioning",
@@ -85,6 +86,7 @@ tests(declarations, {
           {
             cron: "* * * * *",
             jobs: [
+              "catalog-updates",
               "data-steps",
               "organization-removal",
               "provisioning",

@@ -1,0 +1,13 @@
+diff --git a/packages/apps-host/src/worker/records.ts b/packages/apps-host/src/worker/records.ts
+index 7347572d31..87fa5cba89 100644
+--- a/packages/apps-host/src/worker/records.ts
++++ b/packages/apps-host/src/worker/records.ts
+@@ -1287,7 +1287,7 @@ export class Records {
+     const left = JSON.parse(
+       String(row.kind).slice(UNFINISHED_BATCH.length),
+     ) as ReadonlyArray<Trimmable>;
+-    return left.filter((item) => this.#unchanged(item));
++    return [...left];
+   }
+ 
+   #unchanged(item: Trimmable): boolean {

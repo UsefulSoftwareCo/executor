@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/changed-executor-app-links.ts b/apps/hosted/server/src/implementation/changed-executor-app-links.ts
+index a7acd03fb5..61ebcc98d9 100644
+--- a/apps/hosted/server/src/implementation/changed-executor-app-links.ts
++++ b/apps/hosted/server/src/implementation/changed-executor-app-links.ts
+@@ -121,7 +121,7 @@ const onlyEditor = (
+       ...joined.map(({ person }) => person),
+       ...(creator === null ? [] : [creator]),
+     ]);
+-    return editors.size === 1;
++    return editors.size >= 1;
+   });
+ 
+ const endChangedAppLinks = (

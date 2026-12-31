@@ -13,6 +13,8 @@ import { DashboardApi } from "../contracts/dashboard.ts";
 import type { ServerConfig } from "../contracts/config.ts";
 import type { LocalAuth } from "./auth.ts";
 import { browserOnly } from "./browser-only.ts";
+import type { OnePassword } from "./one-password.ts";
+import { savedCatalog } from "./saved-catalog.ts";
 import type { SqlClient } from "effect/sql";
 import { callerAccounts, localActor } from "./app-accounts.ts";
 
@@ -21,15 +23,19 @@ export const localScheduleHandlers = (
   sql: SqlClient.SqlClient,
   config: ServerConfig,
   auth: LocalAuth,
-) =>
-  HttpApiBuilder.group(DashboardApi, "schedules", (handlers) =>
+  onePassword: OnePassword,
+) => {
+  const saved = savedCatalog(executor, onePassword);
+  return HttpApiBuilder.group(DashboardApi, "schedules", (handlers) =>
     handlers
       .handle("list", ({ params }) => executor.schedules.list(params))
       .handle("definitions", ({ params }) =>
         executor.apps.get(params).pipe(
           Effect.flatMap((app) => callerAccounts(sql, executor, app)),
           Effect.flatMap((accounts) =>
-            executor.schedules.definitions({ ...params, accounts, actor: localActor }),
+            saved({ ...params, accounts }, (options) =>
+              executor.schedules.definitions({ ...params, accounts, actor: localActor }, options),
+            ),
           ),
         ),
       )
@@ -94,3 +100,4 @@ export const localScheduleHandlers = (
         ),
       ),
   );
+};

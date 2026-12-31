@@ -3,6 +3,7 @@ import { property, tests } from "@executor-js/lab";
 import { Effect } from "effect";
 import {
   deskFiles,
+  neverDeployed,
   withCatalogFollowHost,
   type CatalogFollowTestHost,
   type DeskSource,
@@ -74,10 +75,18 @@ tests(declarations, {
 
           const interrupted = yield* host.install(installed, { name: "Interrupted" });
           yield* host.save(interrupted, release, "Update from the app catalog");
-          expect(
-            yield* host.follow(interrupted, release, { from: [installed], interrupted: true }),
-          ).toBe("followed");
+          expect(yield* host.recover(interrupted, release)).toBe("not-live");
+          expect(yield* host.main(interrupted)).toEqual(deskFiles(release));
+          yield* host.save(interrupted, installed);
+          yield* host.save(interrupted, release, `Update from the app catalog (${neverDeployed})`);
+          expect(yield* host.recover(interrupted, release)).toBe("not-live");
+          expect(yield* host.main(interrupted)).toEqual(deskFiles(installed));
+          expect(yield* host.recover(interrupted, release)).toBe("not-live");
+          expect(yield* host.follow(interrupted, release, { from: [installed] })).toBe("followed");
           expect(yield* host.answer(interrupted)).toBe("release");
+          expect(yield* host.main(interrupted)).toEqual(deskFiles(release));
+          const live = (yield* host.current(interrupted)).activeVersion ?? undefined;
+          expect(yield* host.recover(interrupted, release, live)).toBe("went-live");
           expect(yield* host.main(interrupted)).toEqual(deskFiles(release));
         }),
       ),
@@ -139,11 +148,9 @@ tests(declarations, {
           expect(yield* host.main(editedOnTop)).toEqual(deskFiles(edited));
 
           const stopped = yield* host.install(installed, { name: "Stopped before going live" });
-          yield* host.save(stopped, release, "Update from the app catalog");
+          yield* host.save(stopped, release, `Update from the app catalog (${neverDeployed})`);
           yield* host.deploy(stopped, edited);
-          expect(yield* host.follow(stopped, release, { from, interrupted: true })).toBe(
-            "not-followed",
-          );
+          expect(yield* host.recover(stopped, release)).toBe("not-live");
           expect(yield* host.answer(stopped)).toBe("edited");
           expect(yield* host.main(stopped)).toEqual(deskFiles(installed));
 
@@ -182,14 +189,11 @@ tests(declarations, {
           expect(yield* host.answer(meanwhile)).toBe("installed");
           expect(yield* host.main(meanwhile)).toEqual(deskFiles(installed));
 
-          const interrupted = yield* host.install(installed, { name: "Interrupted" });
-          yield* host.save(interrupted, release, "Update from the app catalog");
-          yield* host.allowUpdates(interrupted, false);
-          expect(yield* host.follow(interrupted, release, { from, interrupted: true })).toBe(
-            "turned-off",
-          );
-          expect(yield* host.answer(interrupted)).toBe("installed");
-          expect(yield* host.main(interrupted)).toEqual(deskFiles(installed));
+          const last = yield* host.install(installed, { name: "Chosen at the last moment" });
+          yield* host.beforeGoingLive(host.allowUpdates(last, false));
+          expect(yield* host.follow(last, release, { from })).toBe("turned-off");
+          expect(yield* host.answer(last)).toBe("installed");
+          expect(yield* host.main(last)).toEqual(deskFiles(installed));
         }),
       ),
     { runs: 1 },

@@ -20,5 +20,10 @@ export default {
         "downloading a new version removes older ones, but neither the one that runs nor the one it replaces",
       verifies: ["install.upgrade/download-before-stop"],
     },
+    "pnpm-is-recognised": {
+      title:
+        "executor upgrade updates a global install of pnpm 10 and of pnpm 11 with pnpm, and installs nothing but prints each command for a one-off run from pnpm's store or a copy inside a project",
+      verifies: ["install.upgrade/installer-recognised"],
+    },
   },
 } as const satisfies TestFile;

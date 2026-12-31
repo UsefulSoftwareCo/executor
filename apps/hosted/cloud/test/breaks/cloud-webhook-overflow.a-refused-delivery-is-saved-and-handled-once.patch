@@ -1,0 +1,11 @@
+--- a/apps/hosted/cloud/src/implementation/webhook-overflow-object.ts
++++ b/apps/hosted/cloud/src/implementation/webhook-overflow-object.ts
+@@ -41,7 +41,7 @@
+         Effect.catchCause(() => Effect.succeed<ReplayOutcome>({ kind: "unclear" })),
+       );
+       const now = yield* Clock.currentTimeMillis;
+-      if (outcome.kind === "refused") store.keep(delivery.seq);
++      if (outcome.kind !== "unclear") store.keep(delivery.seq);
+       else if (outcome.kind === "unclear") store.end(delivery.seq, "unclear", now);
+       else store.end(delivery.seq, outcome.status < 400 ? "handled" : "failed", now);
+       return outcome.kind;

@@ -95,6 +95,10 @@ GET /dashboard/api/accounts/:account  200 application/json.account.health?.info|
 GET /dashboard/api/accounts/:account  200 application/json.account.health?.info|1: closed object
 GET /dashboard/api/accounts/:account  200 application/json.account.health?: closed object
 GET /dashboard/api/accounts/:account  200 application/json.account.id: string (pattern "^acc_", minLength 3)
+GET /dashboard/api/accounts/:account  200 application/json.account.keptIn?: "1Password"
+GET /dashboard/api/accounts/:account  200 application/json.account.keyProblem?.action: string
+GET /dashboard/api/accounts/:account  200 application/json.account.keyProblem?.problem: string
+GET /dashboard/api/accounts/:account  200 application/json.account.keyProblem?: closed object
 GET /dashboard/api/accounts/:account  200 application/json.account.label: string
 GET /dashboard/api/accounts/:account  200 application/json.account.method: string (minLength 1)
 GET /dashboard/api/accounts/:account  200 application/json.account.owner: string (minLength 1)
@@ -1685,6 +1689,10 @@ GET /dashboard/api/overview  200 application/json.accounts[].health?.info|1.user
 GET /dashboard/api/overview  200 application/json.accounts[].health?.info|1: closed object
 GET /dashboard/api/overview  200 application/json.accounts[].health?: closed object
 GET /dashboard/api/overview  200 application/json.accounts[].id: string (pattern "^acc_", minLength 3)
+GET /dashboard/api/overview  200 application/json.accounts[].keptIn?: "1Password"
+GET /dashboard/api/overview  200 application/json.accounts[].keyProblem?.action: string
+GET /dashboard/api/overview  200 application/json.accounts[].keyProblem?.problem: string
+GET /dashboard/api/overview  200 application/json.accounts[].keyProblem?: closed object
 GET /dashboard/api/overview  200 application/json.accounts[].label: string
 GET /dashboard/api/overview  200 application/json.accounts[].method: string (minLength 1)
 GET /dashboard/api/overview  200 application/json.accounts[].owner: string (minLength 1)

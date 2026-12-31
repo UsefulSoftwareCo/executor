@@ -5,6 +5,7 @@ import {
   Deferred,
   Duration,
   Effect,
+  Fiber,
   Option,
   Schema,
   Semaphore,
@@ -22,6 +23,8 @@ import { keep, type Bound, type Sized } from "./bounded-memory.ts";
  * publish runs still finds its pieces. A touch refreshes the pointer only while it still names
  * the same revision. A failed refresh is noted on the pointer (`failures`, `retryAt`) without
  * changing `storedAt`, so the copy ages as before while the next refresh waits until `retryAt`.
+ * A background refresh is noted that way before it runs, and the note goes when it succeeds, so
+ * one that ends without a word has been noted too.
  */
 export const Pointer = Schema.Struct({
   revision: Schema.String,
@@ -31,10 +34,15 @@ export const Pointer = Schema.Struct({
   previous: Schema.optionalKey(Schema.String),
   failures: Schema.optionalKey(Schema.Number),
   retryAt: Schema.optionalKey(Schema.Number),
+  /** The build of the app that noted `failures` and `retryAt`: another build starts afresh. */
+  notedBy: Schema.optionalKey(Schema.String),
   /** Where a shared catalog's pieces are: see `makeShared`. */
   content: Schema.optionalKey(Schema.String),
 });
 export type Pointer = typeof Pointer.Type;
+
+/** What a refresh that did not succeed leaves on its pointer. */
+export type Note = Pick<Pointer, "failures" | "retryAt" | "notedBy">;
 
 const decodePointer = Schema.decodeUnknownOption(Schema.fromJsonString(Pointer));
 
@@ -81,6 +89,52 @@ const lockOf = (store: object, name: string) => {
   return lock;
 };
 
+/** What a catalog's background refresh needs of the database its store is in. */
+export interface Database {
+  /** Runs an effect with nothing else reaching the database between its reads and its writes. */
+  readonly atomically: <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, unknown, R>;
+  /** Runs an effect outside a transaction the caller has open. */
+  readonly apart: <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>;
+}
+
+/**
+ * The app's database, which the runtime gives: every call has a store and locks of its own, so of
+ * two calls that read the same pointer only the database can tell who came first. Without one, a
+ * single process holds the store and its lock is enough.
+ */
+export const CurrentDatabase = Context.Reference<Database | undefined>(
+  "apps/CatalogStore/Database",
+  { defaultValue: () => undefined },
+);
+
+/**
+ * Note `failure` on the pointer under `key` for a refresh about to run, unless it is no longer
+ * the pointer `read` or another refresh of it is already noted: `true` for the one that may run.
+ */
+const beginRefresh = (
+  store: KeyValueStore.KeyValueStore,
+  key: string,
+  lock: Semaphore.Semaphore,
+  read: Pointer,
+  failure: Note,
+) => {
+  const begin = Effect.gen(function* () {
+    const stored = yield* readPointer(store, key);
+    if (
+      stored === undefined ||
+      stored.revision !== read.revision ||
+      stored.storedAt !== read.storedAt ||
+      stored.retryAt !== read.retryAt
+    )
+      return false;
+    yield* store.set(key, JSON.stringify({ ...stored, ...failure }));
+    return true;
+  });
+  return Effect.flatMap(CurrentDatabase, (database) =>
+    database === undefined ? lock.withPermit(begin) : database.atomically(begin),
+  );
+};
+
 const readPointer = (store: KeyValueStore.KeyValueStore, key: string) =>
   Effect.map(store.get(key), (text) =>
     text === undefined ? undefined : Option.getOrUndefined(decodePointer(text)),
@@ -90,10 +144,15 @@ const readPointer = (store: KeyValueStore.KeyValueStore, key: string) =>
 const writePointer = (
   store: KeyValueStore.KeyValueStore,
   key: string,
-  pointer: Omit<Pointer, "storedAt" | "failures" | "retryAt">,
+  pointer: Omit<Pointer, "storedAt" | keyof Note>,
 ) =>
   Effect.gen(function* () {
-    const { failures: _failures, retryAt: _retryAt, ...kept } = pointer as Pointer;
+    const {
+      failures: _failures,
+      retryAt: _retryAt,
+      notedBy: _notedBy,
+      ...kept
+    } = pointer as Pointer;
     const stored: Pointer = { ...kept, storedAt: yield* Clock.currentTimeMillis };
     yield* store.set(key, JSON.stringify(stored));
     return stored;
@@ -132,8 +191,14 @@ export interface CatalogStore {
    */
   readonly failed: (
     pointer: Pointer,
-    failure: { readonly failures: number; readonly retryAt: number },
+    failure: Note,
   ) => Effect.Effect<void, KeyValueStore.KeyValueStoreError>;
+  /**
+   * Note a refresh of `pointer` as failed before it runs, for a refresh that ends without saying
+   * so. `true` when this caller may run it, `false` when the store no longer holds `pointer` as
+   * it was read: another caller refreshed it or is refreshing it.
+   */
+  readonly begin: (pointer: Pointer, failure: Note) => Effect.Effect<boolean, unknown>;
 }
 
 /**
@@ -202,6 +267,7 @@ export const make = (
             yield* store.set(pointerKey, JSON.stringify({ ...stored, ...failure }));
           }),
         ),
+      begin: (pointer, failure) => beginRefresh(store, pointerKey, lock, pointer, failure),
     };
   });
 
@@ -301,6 +367,7 @@ export const makeShared = (
             yield* store.set(pointerKey, JSON.stringify({ ...current, ...failure }));
           }),
         ),
+      begin: (pointer, failure) => beginRefresh(store, pointerKey, lock, pointer, failure),
     };
   });
 
@@ -370,10 +437,28 @@ export const revisionOf = (text: string) =>
       ),
   );
 
+/**
+ * How long a background refresh may run, from its start, before it is stopped, and how long a
+ * request waits for one once its answer is out. Its note holds the next refresh back for
+ * `firstRetryAfter` from the same start, which has to be the longer of the two, or a second
+ * refresh could start beside the first. The app host takes a request's report until 30 seconds
+ * after its answer, and Cloudflare lets its work run on for as long, so waiting, closing and
+ * reporting have to fit in that.
+ */
+export const longestRefresh = Duration.seconds(20);
+
+/** How long a call that answers only once it has ended waits for one: its caller waits too. */
+export const longestRefreshBeforeAnswer = Duration.seconds(10);
+
 /** The first wait after a failed refresh; each failure in a row doubles it, up to `maxRetryAfter`. */
 export const firstRetryAfter = Duration.seconds(30);
 
 export const maxRetryAfter = Duration.hours(1);
+
+/** The build of the app this call runs, or `undefined` outside a host. */
+export const CurrentBuild = Context.Reference<string | undefined>("apps/CatalogStore/Build", {
+  defaultValue: () => undefined,
+});
 
 /** How long after `failures` failed refreshes in a row the next one may start. */
 export const retryAfter = (failures: number) =>
@@ -386,11 +471,13 @@ export const retryAfter = (failures: number) =>
 export interface BackgroundRefreshes {
   count: number;
   settled: Deferred.Deferred<void>;
+  readonly fibers: Set<Fiber.Fiber<unknown>>;
 }
 
 export const makeBackgroundRefreshes = (): BackgroundRefreshes => ({
   count: 0,
   settled: Deferred.makeUnsafe(),
+  fibers: new Set(),
 });
 
 /**
@@ -406,6 +493,10 @@ export const CurrentBackgroundRefreshes = Context.Reference<BackgroundRefreshes>
 /** Done once none of `refreshes` is running. */
 export const settledRefreshes = (refreshes: BackgroundRefreshes): Effect.Effect<void> =>
   Effect.suspend(() => (refreshes.count === 0 ? Effect.void : Deferred.await(refreshes.settled)));
+
+/** Stop every one of `refreshes` still running, for a call that waits no longer. */
+export const stopRefreshes = (refreshes: BackgroundRefreshes): Effect.Effect<void> =>
+  Effect.suspend(() => Fiber.interruptAll([...refreshes.fibers]));
 
 /** Done once no refresh `kept` started here in the background is running. */
 export const backgroundSettled: Effect.Effect<void> = Effect.flatMap(
@@ -426,7 +517,12 @@ export const backgroundSettled: Effect.Effect<void> = Effect.flatMap(
  * detached fiber, which outlives the request ({@link BackgroundRefreshes}); without it, the
  * listing refreshes inside its request. With `noteFailure`, a failed refresh of a usable copy
  * is noted on its pointer, and no listing refreshes that copy again before its `retryAt`
- * ({@link retryAfter}): a dead document costs one attempt per wait, not one per listing.
+ * ({@link retryAfter}): a dead document costs one attempt per wait, not one per listing. Only
+ * the build that noted it is held back, so a deploy is followed by a fresh attempt. With
+ * `begin`, a background refresh is noted as failed before it runs and runs only if `begin` says
+ * so: of listings that find the same old copy at once, one refreshes it, and a refresh cut off
+ * before it could say anything holds back the next like one that failed. A background refresh
+ * runs for {@link longestRefresh} at most.
  */
 export const kept = <E, R>(
   stored: Pointer | undefined,
@@ -439,10 +535,10 @@ export const kept = <E, R>(
     readonly final?: ((error: E) => boolean) | undefined;
     readonly background?: boolean | undefined;
     readonly noteFailure?:
-      | ((
-          stored: Pointer,
-          failure: { readonly failures: number; readonly retryAt: number },
-        ) => Effect.Effect<void, unknown, R>)
+      | ((stored: Pointer, failure: Note) => Effect.Effect<void, unknown, R>)
+      | undefined;
+    readonly begin?:
+      | ((stored: Pointer, failure: Note) => Effect.Effect<boolean, unknown, R>)
       | undefined;
   },
 ): Effect.Effect<Pointer, E, R> =>
@@ -452,19 +548,20 @@ export const kept = <E, R>(
     const age = now - stored.storedAt;
     if (age < Duration.toMillis(options.freshFor) || !options.waits) return stored;
     const usable = age < Duration.toMillis(Duration.sum(options.freshFor, options.staleFor));
-    if (usable && stored.retryAt !== undefined && now < stored.retryAt) return stored;
+    const build = yield* CurrentBuild;
+    const own = stored.notedBy === build;
+    if (usable && own && stored.retryAt !== undefined && now < stored.retryAt) return stored;
+    const failures = (own ? (stored.failures ?? 0) : 0) + 1;
+    const failure = Effect.map(Clock.currentTimeMillis, (at) => ({
+      failures,
+      retryAt: at + Duration.toMillis(retryAfter(failures)),
+      ...(build === undefined ? {} : { notedBy: build }),
+    }));
     const noted = (error: E) =>
       Effect.gen(function* () {
         yield* Effect.logWarning(options.failed(error));
         if (options.noteFailure === undefined) return;
-        const failures = (stored.failures ?? 0) + 1;
-        const at = yield* Clock.currentTimeMillis;
-        yield* options
-          .noteFailure(stored, {
-            failures,
-            retryAt: at + Duration.toMillis(retryAfter(failures)),
-          })
-          .pipe(Effect.ignore);
+        yield* options.noteFailure(stored, yield* failure).pipe(Effect.ignore);
       });
     const attempt = options
       .refresh(stored)
@@ -476,9 +573,20 @@ export const kept = <E, R>(
         ),
       );
     if (!usable || options.background !== true) return yield* attempt;
+    const { begin } = options;
+    const begun =
+      begin === undefined
+        ? Effect.succeed(true)
+        : Effect.flatMap(failure, (unlessItSucceeds) => begin(stored, unlessItSucceeds));
+    const database = yield* CurrentDatabase;
     const running = yield* CurrentBackgroundRefreshes;
     if (running.count++ === 0) running.settled = Deferred.makeUnsafe();
-    yield* attempt.pipe(
+    const fiber = yield* Effect.flatMap(begun, (mayRun) => (mayRun ? attempt : Effect.void)).pipe(
+      Effect.timeoutOrElse({
+        duration: longestRefresh,
+        orElse: () =>
+          Effect.logWarning("a background catalog refresh took too long and was stopped"),
+      }),
       Effect.catchCause((cause) =>
         Cause.hasInterruptsOnly(cause)
           ? Effect.void
@@ -489,7 +597,10 @@ export const kept = <E, R>(
           --running.count === 0 ? Deferred.succeed(running.settled, undefined) : Effect.void,
         ),
       ),
+      (refreshing) => (database === undefined ? refreshing : database.apart(refreshing)),
       Effect.forkDetach,
     );
+    running.fibers.add(fiber);
+    fiber.addObserver(() => running.fibers.delete(fiber));
     return stored;
   });

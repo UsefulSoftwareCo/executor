@@ -209,6 +209,7 @@ tests(declarations, {
             `Next: connect accounts /setup/accounts?grantId=${id}&step=2`,
             `Open http://<loopback>/mcp/approve/${other}?grantId=${id}`,
             `{"grantId":"${id}","client":"${other}"}`,
+            `grantId=pat%3A%257B%2522token%2522%253A%2522${id}%2522%257D`,
             `grant_${id} for ${other}.`,
           ].join("\n");
         for (const t of [t0, undefined]) {
@@ -218,6 +219,7 @@ tests(declarations, {
               "Next: connect accounts /setup/accounts?grantId=<id:1>&step=2",
               "Open http://<loopback>/mcp/approve/<id:2>?grantId=<id:1>",
               '{"grantId":"<id:1>","client":"<id:2>"}',
+              "grantId=pat%3A%257B%2522token%2522%253A%2522<id:1>%2522%257D",
               "<id:3> for <id:2>.",
             ].join("\n"),
           );

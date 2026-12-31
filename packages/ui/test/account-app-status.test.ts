@@ -5,6 +5,8 @@ import { Effect, Schema } from "effect";
 import {
   accountAppStatus,
   accountSignInWarning,
+  checkedWhenShown,
+  keyReadWithoutAsking,
   type AccountSummary,
 } from "@executor-js/ui/contracts/dashboard";
 import declarations from "./account-app-status.verifies.ts";
@@ -79,5 +81,58 @@ tests(declarations, {
         "only the other app has a Working check": { used: null, unrelated: working },
       },
     },
+  ),
+  "an-unread-key-wins-over-checks": property({ used: Schema.NullOr(Check) }, ({ used }) =>
+    Effect.sync(() => {
+      const health = {
+        account: account.id,
+        info: null,
+        infoCheckedAt: null,
+        apps: used === null ? [] : [entry(app, used)],
+      };
+      const keyProblem = { problem: "The store is locked.", action: "Unlock it." };
+      const summary: AccountSummary = { ...account, health, keptIn: "A store", keyProblem };
+      expect(accountAppStatus(summary, app, now)).toEqual({ kind: "key", ...keyProblem });
+      expect(checkedWhenShown(summary)).toBe(false);
+      expect(checkedWhenShown({ ...account, health, keptIn: "A store" })).toBe(false);
+      expect(checkedWhenShown({ ...account, health })).toBe(true);
+    }),
+  ),
+  "an-unread-key-wins-over-unavailable": property({}, () =>
+    Effect.sync(() => {
+      const keyProblem = { problem: "The key's place is not known.", action: "Reload." };
+      const unavailable = { state: "unavailable" } as const;
+      const reconnect = { state: "reconnect" } as const;
+      expect(accountAppStatus({ ...account, signIn: unavailable, keyProblem }, app, now)).toEqual({
+        kind: "key",
+        ...keyProblem,
+      });
+      expect(accountAppStatus({ ...account, signIn: unavailable }, app, now)).toEqual({
+        kind: "sign-in",
+        state: "unavailable",
+      });
+      expect(accountAppStatus({ ...account, signIn: reconnect, keyProblem }, app, now)).toEqual({
+        kind: "sign-in",
+        state: "reconnect",
+      });
+    }),
+  ),
+  "a-key-that-was-not-looked-up-is-not-checked": property(
+    { used: Schema.NullOr(Check) },
+    ({ used }) =>
+      Effect.sync(() => {
+        const health = {
+          account: account.id,
+          info: null,
+          infoCheckedAt: null,
+          apps: used === null ? [] : [entry(app, used)],
+        };
+        const keyProblem = { problem: "The key's place is not known.", action: "Reload." };
+        const summary: AccountSummary = { ...account, health, keyProblem };
+        expect(accountAppStatus(summary, app, now)).toEqual({ kind: "key", ...keyProblem });
+        expect(checkedWhenShown(summary)).toBe(false);
+        expect(keyReadWithoutAsking(summary)).toBe(false);
+        expect(keyReadWithoutAsking({ ...account, health })).toBe(true);
+      }),
   ),
 });

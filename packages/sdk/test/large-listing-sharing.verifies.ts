@@ -9,6 +9,16 @@ export default {
         "readers of a tool listing too large to retain share one copy while it is in memory, and only for the same account selection",
       invariant: "large-listing-shared-while-in-use",
     },
+    "a-read-apart-shares-no-failure": {
+      title:
+        "while a read that may use less than others is still evaluating a listing, another read evaluates its own instead of getting the first one's failure",
+      invariant: "listings-read-apart-share-no-failure",
+    },
+    "a-read-apart-leaves-no-failure": {
+      title:
+        "after a listing failed for a read that may use less than others, the next read evaluates its own instead of getting that remembered failure",
+      invariant: "listings-read-apart-leave-no-failure",
+    },
     "remembers-few-listings": {
       title: "a process remembers a fixed number of listings too large to retain",
       invariant: "large-listings-remembered-are-bounded",

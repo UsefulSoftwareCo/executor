@@ -57,21 +57,29 @@ export const startupDataStepMode = Config.Literals(["report", "apply"], "EXECUTO
 
 const backgroundStepNames: ReadonlySet<string> = new Set([appsHostContractRebuildStepName]);
 
-export const runStartupDataSteps = (host: DataStepHost, journal: DataStepJournal) =>
+export const runStepsAtStartup = (
+  steps: ReadonlyArray<DataStep<SqlClient.SqlClient>>,
+  journal: DataStepJournal,
+) =>
   Effect.gen(function* () {
     const mode = yield* startupDataStepMode;
     const report = `startup-${yield* Clock.currentTimeMillis}`;
+    return yield* runDataSteps(steps, { journal, mode, report, exclusive: true }).pipe(
+      Effect.tap(({ status }) =>
+        mode === "apply" && status === "pending"
+          ? Effect.logWarning("Data steps left items to retry; the next start retries them", {
+              steps: steps.map((step) => step.name),
+            })
+          : Effect.void,
+      ),
+    );
+  });
+
+export const runStartupDataSteps = (host: DataStepHost, journal: DataStepJournal) =>
+  Effect.gen(function* () {
     const steps = hostDataSteps(host);
     const run = (some: ReadonlyArray<DataStep<SqlClient.SqlClient>>) =>
-      runDataSteps(some, { journal, mode, report, exclusive: true }).pipe(
-        Effect.tap(({ status }) =>
-          mode === "apply" && status === "pending"
-            ? Effect.logWarning("Data steps left items to retry; the next start retries them", {
-                steps: some.map((step) => step.name),
-              })
-            : Effect.void,
-        ),
-      );
+      runStepsAtStartup(some, journal);
     yield* run(steps.filter((step) => !backgroundStepNames.has(step.name)));
     const background = steps.filter((step) => backgroundStepNames.has(step.name));
     if (background.length > 0)

@@ -1,0 +1,13 @@
+diff --git a/packages/apps-host/src/worker/records.ts b/packages/apps-host/src/worker/records.ts
+index 4a050d7838..0e8e63c21a 100644
+--- a/packages/apps-host/src/worker/records.ts
++++ b/packages/apps-host/src/worker/records.ts
+@@ -1215,7 +1215,7 @@ export class Records {
+     const over = () => this.#storage.sql.databaseSize > this.#maxBytes;
+     let trimmable = true;
+     const begun = this.#begunBatch();
+-    let unfinished = begun ?? [];
++    let unfinished: ReadonlyArray<Trimmable> = [];
+     this.#countingRows((used) => {
+       const spent = () =>
+         used().read >= CAP_TRIM_ROWS_READ || used().written >= CAP_TRIM_ROWS_WRITTEN;

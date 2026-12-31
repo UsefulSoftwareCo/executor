@@ -36,6 +36,9 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `accounts.one-password/add-a-service-account` (works): journey `one-password.service`
 - `accounts.one-password/choose-an-item` (works): journey `one-password.choose`
 - `accounts.one-password/pair-first` (refuses): journey `one-password.pair-first`
+- `accounts.one-password/says-it-was-not-read` (fails): journey `one-password.not-read`
+- `accounts.one-password/says-where-the-key-is` (works): journey `one-password.marked`
+- `accounts.one-password/set-up-first` (refuses): journey `one-password.set-up-first`
 - `activity.tool-calls/empty` (works): journey `local-activity.empty`
 - `activity.tool-calls/filter-local` (works): journey `local-activity.filter`
 - `activity.tool-calls/list` (works): journey `local-activity.empty`
@@ -626,6 +629,8 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `accounts.oauth-clients/api-register` (works): journey `api-connect.clients-local`
 - `accounts.one-password/address-stays-here` (works): none
 - `accounts.one-password/only-the-person-chooses` (refuses): none
+- `accounts.one-password/says-it-was-not-read` (fails): none
+- `accounts.one-password/says-where-the-key-is` (works): none
 - `approvals.agent-approvals/api-resume` (works): journey `api-runtime.resume-local`
 - `approvals.scheduled-run-approvals/api-answer` (works): blocked: map and product disagree: Local's API answers 403 with an empty body to every request for /v1/scheduled-runs/:run/approval (the server's access middleware refuses that path to API-key callers, apps/local/server/src/implementation/server.ts), so the API can neither read nor answer a scheduled run's approval on Local
 - `apps.add-local-command/changed-command-asks-again` (refuses): none
@@ -831,17 +836,23 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.source/push-does-not-deploy` (works): blocked: product defect: on Local, executor apps credential (the helper the Clone dialog and executor apps git tell you to configure) answers NotSignedIn, because it only knows hosted sign-ins; cloning works only with the API key as the password
 - `apps.source/stale-commit-refused` (refuses): journey `source.stale-commit`
 - `apps.source/write-source-to-directory` (works): journey `source.out`
+- `connections.stdio/asks-as-flagged` (works): journey `stdio.flag-asks`
+- `connections.stdio/executor-1-flags` (works): none
 - `connections.stdio/host-unreachable` (fails): journey `stdio.host-unreachable`
 - `connections.stdio/local-by-default` (works): blocked: product defect: when the background Executor is slow to start, executor mcp prints Starting background Executor..., never answers the client's initialize and exits 0 with no message, 69-121 s in (gate admission, milder starved cell of 2 CPUs and 4 busy loops at time scale 4: cell 1 failed 8 of 10 and then 6 of 10 runs, cell 3 passed 10 of 10); the journey comes back when executor mcp answers with an error and a non-zero exit whenever the background start does not finish in time, as the feature map says it does
 - `connections.stdio/other-version` (works): journey `stdio.other-version`
+- `connections.stdio/output-is-mcp-only` (works): none
 - `connections.stdio/serve-host` (works): journey `stdio.serve-host`
+- `connections.stdio/too-loose-stops` (fails): journey `stdio.loose-sign-in`
 - `install.upgrade/beta-stays-on-executor-2` (works): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
 - `install.upgrade/downgrade-needs-confirmation` (refuses): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
 - `install.upgrade/download-before-stop` (works): none
+- `install.upgrade/executor-1-command` (fails): none
 - `install.upgrade/executor-1-setup-stays` (works): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
 - `install.upgrade/executor-1-unavailable` (fails): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
 - `install.upgrade/executor-major-chosen` (works): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
 - `install.upgrade/failed-download-changes-nothing` (fails): none
+- `install.upgrade/installer-recognised` (works): none
 - `install.upgrade/older-version-cannot-open-data` (refuses): none
 - `install.upgrade/outdated-cli-notice` (works): journey `upgrade.outdated-notice`
 - `install.upgrade/rollback-standalone` (works): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs

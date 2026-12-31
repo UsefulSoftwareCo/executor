@@ -1215,6 +1215,7 @@
 @executor-js/sdk  CallbackFailure  type: (typeof CallbackFailure)["Type"]
 @executor-js/sdk  CallbackFailure  value: Literals<readonly ["connection_refused", "timeout", "tls_error", "http_4xx", "http_5xx", "challenge_failed"]>
 @executor-js/sdk  CatalogReadOptions  interface
+@executor-js/sdk  CatalogReadOptions.apart?: undefined | boolean
 @executor-js/sdk  CatalogReadOptions.refreshStale?: undefined | boolean
 @executor-js/sdk  CheckOAuthSetup  const
 @executor-js/sdk  CheckOAuthSetup  value: Struct<{1}>
@@ -2358,7 +2359,7 @@
 @executor-js/sdk  Executor.apps.workflowRuns.terminate{1}.app: string & Brand<"app">
 @executor-js/sdk  Executor.apps.workflowRuns.terminate{1}.run: string & Brand<"wfr">
 @executor-js/sdk  Executor.apps.workflowRuns: object
-@executor-js/sdk  Executor.apps.workflows.list: (...args: [{1}]) => Promise<ReadonlyArray<HostedWorkflow>>
+@executor-js/sdk  Executor.apps.workflows.list: (...args: [{1}, undefined | {2}?]) => Promise<ReadonlyArray<HostedWorkflow>>
 @executor-js/sdk  Executor.apps.workflows.list{1}.accounts?: undefined | {1}
 @executor-js/sdk  Executor.apps.workflows.list{1}.accounts?{1}.app: object
 @executor-js/sdk  Executor.apps.workflows.list{1}.accounts?{1}.app[string]: ReadonlyArray<string & Brand<"acc">>
@@ -2366,6 +2367,8 @@
 @executor-js/sdk  Executor.apps.workflows.list{1}.accounts?{1}.user?{1}[string]: ReadonlyArray<string & Brand<"acc">>
 @executor-js/sdk  Executor.apps.workflows.list{1}.app: string & Brand<"app">
 @executor-js/sdk  Executor.apps.workflows.list{1}.version?: string & Brand<"dpl"> | undefined
+@executor-js/sdk  Executor.apps.workflows.list{2}.apart?: undefined | boolean
+@executor-js/sdk  Executor.apps.workflows.list{2}.refreshStale?: undefined | boolean
 @executor-js/sdk  Executor.apps.workflows: object
 @executor-js/sdk  Executor.apps.workspace: (...args: [{1}]) => Promise<SourceSnapshot>
 @executor-js/sdk  Executor.apps.workspace{1}.app: string & Brand<"app">
@@ -2466,7 +2469,7 @@
 @executor-js/sdk  Executor.schedules.copy{1}.app: string & Brand<"app">
 @executor-js/sdk  Executor.schedules.copy{1}.name: string
 @executor-js/sdk  Executor.schedules.copy{1}.owner?: string & Brand<"OwnerId"> | undefined
-@executor-js/sdk  Executor.schedules.definitions: (...args: [{1}]) => Promise<ReadonlyArray<AppSchedule>>
+@executor-js/sdk  Executor.schedules.definitions: (...args: [{1}, undefined | {2}?]) => Promise<ReadonlyArray<AppSchedule>>
 @executor-js/sdk  Executor.schedules.definitions{1}.accounts?: undefined | {1}
 @executor-js/sdk  Executor.schedules.definitions{1}.accounts?{1}.app: object
 @executor-js/sdk  Executor.schedules.definitions{1}.accounts?{1}.app[string]: ReadonlyArray<string & Brand<"acc">>
@@ -2475,6 +2478,8 @@
 @executor-js/sdk  Executor.schedules.definitions{1}.actor?: string | undefined
 @executor-js/sdk  Executor.schedules.definitions{1}.app: string & Brand<"app">
 @executor-js/sdk  Executor.schedules.definitions{1}.owner?: string & Brand<"OwnerId"> | undefined
+@executor-js/sdk  Executor.schedules.definitions{2}.apart?: undefined | boolean
+@executor-js/sdk  Executor.schedules.definitions{2}.refreshStale?: undefined | boolean
 @executor-js/sdk  Executor.schedules.list: (...args: [{1}]) => Promise<ReadonlyArray<ScheduleSettings>>
 @executor-js/sdk  Executor.schedules.list{1}.app: string & Brand<"app">
 @executor-js/sdk  Executor.schedules.list{1}.owner?: string & Brand<"OwnerId"> | undefined
@@ -2513,9 +2518,11 @@
 @executor-js/sdk  Executor.skills.bundle{1}.owner?: string & Brand<"OwnerId"> | undefined
 @executor-js/sdk  Executor.skills.bundle{1}.revision?: string | undefined
 @executor-js/sdk  Executor.skills.bundle{1}.version?: string & Brand<"dpl"> | undefined
+@executor-js/sdk  Executor.skills.bundle{2}.apart?: undefined | boolean
 @executor-js/sdk  Executor.skills.bundle{2}.refreshStale?: undefined | boolean
 @executor-js/sdk  Executor.skills.list: (...args: [{1}, undefined | {2}?]) => Promise<AppSkillCatalog>
 @executor-js/sdk  Executor.skills.list{1}: same shape as Executor.skills.bundle{1}
+@executor-js/sdk  Executor.skills.list{2}.apart?: undefined | boolean
 @executor-js/sdk  Executor.skills.list{2}.refreshStale?: undefined | boolean
 @executor-js/sdk  Executor.skills.read: (...args: [{1}]) => Promise<AppSkillDocument>
 @executor-js/sdk  Executor.skills.read{1}.accounts?: undefined | {1}
@@ -2553,7 +2560,7 @@
 @executor-js/sdk  Executor.tools.call{2}.callerSession?: string | undefined
 @executor-js/sdk  Executor.tools.call{2}.elicitation?: (...args: [FormElicitation, AbortSignal]) => Promise<ElicitationResponse> | undefined
 @executor-js/sdk  Executor.tools.call{2}.issuer?: string & Brand<"ToolApprovalIssuer"> | undefined
-@executor-js/sdk  Executor.tools.get: (...args: [{1}]) => Promise<Tool>
+@executor-js/sdk  Executor.tools.get: (...args: [{1}, undefined | {2}?]) => Promise<Tool>
 @executor-js/sdk  Executor.tools.get{1}.accounts?: undefined | {1}
 @executor-js/sdk  Executor.tools.get{1}.accounts?{1}.app: object
 @executor-js/sdk  Executor.tools.get{1}.accounts?{1}.app[string]: ReadonlyArray<string & Brand<"acc">>
@@ -2562,8 +2569,12 @@
 @executor-js/sdk  Executor.tools.get{1}.app: string & Brand<"app">
 @executor-js/sdk  Executor.tools.get{1}.tool: string & Brand<"ToolName">
 @executor-js/sdk  Executor.tools.get{1}.version?: string & Brand<"dpl"> | undefined
-@executor-js/sdk  Executor.tools.index: (...args: [{1}]) => Promise<ToolIndex>
+@executor-js/sdk  Executor.tools.get{2}.apart?: undefined | boolean
+@executor-js/sdk  Executor.tools.get{2}.refreshStale?: undefined | boolean
+@executor-js/sdk  Executor.tools.index: (...args: [{1}, undefined | {2}?]) => Promise<ToolIndex>
 @executor-js/sdk  Executor.tools.index{1}: same shape as Executor.apps.workflows.list{1}
+@executor-js/sdk  Executor.tools.index{2}.apart?: undefined | boolean
+@executor-js/sdk  Executor.tools.index{2}.refreshStale?: undefined | boolean
 @executor-js/sdk  Executor.tools.list: (...args: [{1}, undefined | {2}?]) => Promise<ToolPage>
 @executor-js/sdk  Executor.tools.list{1}.accounts?: undefined | {1}
 @executor-js/sdk  Executor.tools.list{1}.accounts?{1}.app: object
@@ -2574,6 +2585,7 @@
 @executor-js/sdk  Executor.tools.list{1}.cursor?: string & Brand<"Cursor"> | undefined
 @executor-js/sdk  Executor.tools.list{1}.limit?: number | undefined
 @executor-js/sdk  Executor.tools.list{1}.version?: string & Brand<"dpl"> | undefined
+@executor-js/sdk  Executor.tools.list{2}.apart?: undefined | boolean
 @executor-js/sdk  Executor.tools.list{2}.refreshStale?: undefined | boolean
 @executor-js/sdk  Executor.tools.list{2}.reportRunningAfterMillis?: number | undefined
 @executor-js/sdk  Executor.tools.list{2}.room?: undefined | {1}
@@ -2885,11 +2897,12 @@
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.deployChecked{1}|3{1}.owner: string & Brand<"OwnerId">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.deployChecked{1}|3{2}.app: string & Brand<"app">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.deployChecked{2}: same shape as Executor.apps.deploy{2}
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.deployReplacing: <E = never>(input: {1}, accept?: (requirements: AppRequirements) => Effect<void, E, never> | undefined) => Effect<{2}, AccountNotFound | AccountSelectionInvalid | AppHostUnavailable | AppNameTaken | AppNotFound | AppSlugTaken | AppVersionChanged | BuildMemoryExceeded | BuildUnanswered | DeployLimitReached | E | MarkdownUnavailable | SourceError | SourcePathConflict | SourcePathNotUnicode | StorageError | VersionBuildFailed, never>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.deployReplacing: <E = never>(input: {1}, accept?: (requirements: AppRequirements) => Effect<void, E, never> | undefined, beforeWrite?: (app: Pick<App, "copiedFrom" | "id">) => Effect<void, E, never> | undefined) => Effect<{2}, AccountNotFound | AccountSelectionInvalid | AppHostUnavailable | AppNameTaken | AppNotFound | AppSlugTaken | AppVersionChanged | BuildMemoryExceeded | BuildUnanswered | DeployLimitReached | E | MarkdownUnavailable | SourceError | SourcePathConflict | SourcePathNotUnicode | StorageError | VersionBuildFailed, never>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.deployReplacing{1}.app: string & Brand<"app">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.deployReplacing{1}.expectedVersion: string & Brand<"dpl">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.deployReplacing{1}.files: SourceFiles
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.deployReplacing{1}.owner: string & Brand<"OwnerId">
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.deployReplacing{1}.version?: string & Brand<"dpl"> | undefined
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.deployReplacing{2}: same shape as Executor.apps.deploy{2}
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.get: (input: Input<HttpApiEndpoint<"get", "GET", "/v1/apps/:app", toCodecStringTree<Struct<typeof appParams>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/apps.ts>>, never, never, toCodecJson<typeof App>, toCodecJson<typeof AppNotFound | typeof StorageError>, RequestRejection, never>>) => Effect<PlainApp, AppNotFound | StorageError, never>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.pinnedWorkflowRuns: (input: {1}) => Effect<ReadonlyArray<PinnedWorkflowRun>, AccountChoiceUnsupported | AccountNotFound | AccountRequired | AccountSelectionInvalid | AppNotDeployed | AppNotFound | CredentialsError | OAuthReconnectRequired | OAuthRenewalFailed | RequestInvalid | StorageError | VersionNotFound | WorkflowFailure, never>
@@ -2922,11 +2935,10 @@
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.workflowRuns.terminate{1}.app: string & Brand<"app">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.workflowRuns.terminate{1}.run: string & Brand<"wfr">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.workflowRuns: object
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.workflows.list: (input: Input<HttpApiEndpoint<"list", "GET", "/v1/apps/:app/workflows", toCodecStringTree<Struct<{1}>>, toCodecStringTree<withLegacyKeys<Struct<{2}>, {3}>>, never, never, toCodecJson<$Array<typeof HostedWorkflow>>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof RequestInvalid | typeof StorageError | typeof VersionNotFound | typeof WorkflowFailure>, RequestRejection, never>>) => Effect<ReadonlyArray<HostedWorkflow>, AccountChoiceUnsupported | AccountNotFound | AccountRequired | AccountSelectionInvalid | AppEvaluationFailed | AppNotDeployed | AppNotFound | AppProviderFailed | CredentialsError | OAuthReconnectRequired | OAuthRenewalFailed | RequestInvalid | StorageError | VersionNotFound | WorkflowFailure, never>
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.workflows.list{1}.app: brand<String, "app">
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.workflows.list{2}.accounts: typeof AppAccountsQuery
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.workflows.list{2}.version: optional<brand<String, "dpl">>
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.workflows.list{3}.version: "deployment"
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.workflows.list: (input: {1} & {2}, options?: CatalogReadOptions | undefined) => Effect<ReadonlyArray<HostedWorkflow>, AccountChoiceUnsupported | AccountNotFound | AccountRequired | AccountSelectionInvalid | AppEvaluationFailed | AppNotDeployed | AppNotFound | AppProviderFailed | CredentialsError | OAuthReconnectRequired | OAuthRenewalFailed | RequestInvalid | StorageError | VersionNotFound | WorkflowFailure, never>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.workflows.list{1}.app: string & Brand<"app">
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.workflows.list{2}.accounts?: AppAccounts | undefined
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.workflows.list{2}.version?: string & Brand<"dpl"> | undefined
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.workflows: object
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.brokeredAccounts: BrokeredAccounts
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.events: ExecutorEvents
@@ -3023,12 +3035,12 @@
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.call{1}.kind?: "mutation" | "query" | undefined
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.call{1}.tool: string & Brand<"ToolName">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.call{1}.version?: string & Brand<"dpl"> | undefined
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.get: (input: {1}) => Effect<Tool, AccountChoiceUnsupported | AccountNotFound | AccountRequired | AccountSelectionInvalid | AppEvaluationFailed | AppNotDeployed | AppNotFound | AppProviderFailed | CredentialsError | OAuthReconnectRequired | OAuthRenewalFailed | StorageError | ToolListingBusy | ToolListingTimedOut | ToolNotFound | VersionNotFound, never>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.get: (input: {1}, options?: CatalogReadOptions | undefined) => Effect<Tool, AccountChoiceUnsupported | AccountNotFound | AccountRequired | AccountSelectionInvalid | AppEvaluationFailed | AppNotDeployed | AppNotFound | AppProviderFailed | CredentialsError | OAuthReconnectRequired | OAuthRenewalFailed | StorageError | ToolListingBusy | ToolListingTimedOut | ToolNotFound | VersionNotFound, never>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.get{1}.accounts?: AppAccounts | undefined
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.get{1}.app: string & Brand<"app">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.get{1}.tool: string & Brand<"ToolName">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.get{1}.version?: string & Brand<"dpl"> | undefined
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.index: (input: {1}) => Effect<ToolIndex, AccountChoiceUnsupported | AccountNotFound | AccountRequired | AccountSelectionInvalid | AppEvaluationFailed | AppNotDeployed | AppNotFound | AppProviderFailed | CredentialsError | OAuthReconnectRequired | OAuthRenewalFailed | StorageError | ToolListingBusy | ToolListingTimedOut | VersionNotFound, never>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.index: (input: {1}, options?: CatalogReadOptions | undefined) => Effect<ToolIndex, AccountChoiceUnsupported | AccountNotFound | AccountRequired | AccountSelectionInvalid | AppEvaluationFailed | AppNotDeployed | AppNotFound | AppProviderFailed | CredentialsError | OAuthReconnectRequired | OAuthRenewalFailed | StorageError | ToolListingBusy | ToolListingTimedOut | VersionNotFound, never>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.index{1}.accounts?: AppAccounts | undefined
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.index{1}.app: string & Brand<"app">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.index{1}.version?: string & Brand<"dpl"> | undefined
@@ -4289,11 +4301,11 @@
 @executor-js/sdk  FlatExecutor.schedules.copy: (input: Input<HttpApiEndpoint<"copy", "GET", "/v1/apps/:app/schedules/:name/copy", toCodecStringTree<Struct<typeof scheduleParams>>, toCodecStringTree<Struct<{1}>>, never, never, toCodecJson<typeof ScheduleSettings>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof RequestInvalid | typeof ScheduleConflict | typeof ScheduleInvalid | typeof ScheduleNotFound | typeof StorageError | typeof VersionNotFound>, RequestRejection, never>>) => Effect<ScheduleSettings, AccountChoiceUnsupported | AccountNotFound | AccountRequired | AccountSelectionInvalid | AppEvaluationFailed | AppNotDeployed | AppNotFound | AppProviderFailed | CredentialsError | OAuthReconnectRequired | OAuthRenewalFailed | RequestInvalid | ScheduleConflict | ScheduleInvalid | ScheduleNotFound | StorageError | VersionNotFound, never>
 @executor-js/sdk  FlatExecutor.schedules.copy{1}.actor: optional<NonEmptyString>
 @executor-js/sdk  FlatExecutor.schedules.copy{1}.owner: optional<brand<NonEmptyString, "OwnerId">>
-@executor-js/sdk  FlatExecutor.schedules.definitions: (input: Input<HttpApiEndpoint<"definitions", "GET", "/v1/apps/:app/schedules/definitions", toCodecStringTree<Struct<{1}>>, toCodecStringTree<Struct<{2}>>, never, never, toCodecJson<$Array<typeof AppSchedule>>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof RequestInvalid | typeof ScheduleConflict | typeof ScheduleInvalid | typeof ScheduleNotFound | typeof StorageError | typeof VersionNotFound>, RequestRejection, never>>) => Effect<ReadonlyArray<AppSchedule>, AccountChoiceUnsupported | AccountNotFound | AccountRequired | AccountSelectionInvalid | AppEvaluationFailed | AppNotDeployed | AppNotFound | AppProviderFailed | CredentialsError | OAuthReconnectRequired | OAuthRenewalFailed | RequestInvalid | ScheduleConflict | ScheduleInvalid | ScheduleNotFound | StorageError | VersionNotFound, never>
-@executor-js/sdk  FlatExecutor.schedules.definitions{1}.app: brand<String, "app">
-@executor-js/sdk  FlatExecutor.schedules.definitions{2}.accounts: typeof AppAccountsQuery
-@executor-js/sdk  FlatExecutor.schedules.definitions{2}.actor: optional<NonEmptyString>
-@executor-js/sdk  FlatExecutor.schedules.definitions{2}.owner: optional<brand<NonEmptyString, "OwnerId">>
+@executor-js/sdk  FlatExecutor.schedules.definitions: (input: {1} & {2}, options?: CatalogReadOptions | undefined) => Effect<ReadonlyArray<AppSchedule>, AccountChoiceUnsupported | AccountNotFound | AccountRequired | AccountSelectionInvalid | AppEvaluationFailed | AppNotDeployed | AppNotFound | AppProviderFailed | CredentialsError | OAuthReconnectRequired | OAuthRenewalFailed | RequestInvalid | ScheduleConflict | ScheduleInvalid | ScheduleNotFound | StorageError | VersionNotFound, never>
+@executor-js/sdk  FlatExecutor.schedules.definitions{1}.app: string & Brand<"app">
+@executor-js/sdk  FlatExecutor.schedules.definitions{2}.accounts?: AppAccounts | undefined
+@executor-js/sdk  FlatExecutor.schedules.definitions{2}.actor?: string | undefined
+@executor-js/sdk  FlatExecutor.schedules.definitions{2}.owner?: string & Brand<"OwnerId"> | undefined
 @executor-js/sdk  FlatExecutor.schedules.list: (input: Input<HttpApiEndpoint<"list", "GET", "/v1/apps/:app/schedules", toCodecStringTree<Struct<{1}>>, toCodecStringTree<Struct<{2}>>, never, never, toCodecJson<$Array<typeof ScheduleSettings>>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof RequestInvalid | typeof ScheduleConflict | typeof ScheduleInvalid | typeof ScheduleNotFound | typeof StorageError | typeof VersionNotFound>, RequestRejection, never>>) => Effect<ReadonlyArray<ScheduleSettings>, AccountChoiceUnsupported | AccountNotFound | AccountRequired | AccountSelectionInvalid | AppEvaluationFailed | AppNotDeployed | AppNotFound | AppProviderFailed | CredentialsError | OAuthReconnectRequired | OAuthRenewalFailed | RequestInvalid | ScheduleConflict | ScheduleInvalid | ScheduleNotFound | StorageError | VersionNotFound, never>
 @executor-js/sdk  FlatExecutor.schedules.list{1}.app: brand<String, "app">
 @executor-js/sdk  FlatExecutor.schedules.list{2}.owner: optional<brand<NonEmptyString, "OwnerId">>
@@ -5549,6 +5561,7 @@
 @executor-js/sdk  OAuthServer  value{1}.grant_types_supported: optional<$Array<String>>
 @executor-js/sdk  OAuthServer  value{1}.issuer: String
 @executor-js/sdk  OAuthServer  value{1}.issuer_derived: optional<Literal<true>>
+@executor-js/sdk  OAuthServer  value{1}.issuer_unconfirmed: optional<Literal<true>>
 @executor-js/sdk  OAuthServer  value{1}.jwks_uri: optional<String>
 @executor-js/sdk  OAuthServer  value{1}.prompt_values_supported: optional<$Array<String>>
 @executor-js/sdk  OAuthServer  value{1}.registration_endpoint: optional<String>
@@ -5606,6 +5619,7 @@
 @executor-js/sdk  OAuthTokenServer  value{1}.grant_types_supported: optional<$Array<String>>
 @executor-js/sdk  OAuthTokenServer  value{1}.issuer: String
 @executor-js/sdk  OAuthTokenServer  value{1}.issuer_derived: optional<Literal<true>>
+@executor-js/sdk  OAuthTokenServer  value{1}.issuer_unconfirmed: optional<Literal<true>>
 @executor-js/sdk  OAuthTokenServer  value{1}.jwks_uri: optional<String>
 @executor-js/sdk  OAuthTokenServer  value{1}.prompt_values_supported: optional<$Array<String>>
 @executor-js/sdk  OAuthTokenServer  value{1}.registration_endpoint: optional<String>

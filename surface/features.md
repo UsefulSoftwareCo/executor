@@ -428,6 +428,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - summary: Keep an account's keys in 1Password on this computer: Executor saves where a value is and reads it when a call needs it.
 - surfaces: `local-web`, `local-api`, `mcp`
 - reach `local-web` 1: An app › Accounts › Connect new account › Use 1Password
+- reach `local-web` 1 web-route: `/accounts`
 - reach `local-web` 1 web-route: `/apps/$appId`
 - reach `local-web` 1 http: `GET /dashboard/api/one-password`
 - reach `local-web` 1 http: `POST /dashboard/api/one-password/fields`
@@ -441,9 +442,18 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - reach `local-api` 1 http: `POST /dashboard/api/apps/:app/accounts/user/:requirement/connections`
 - reach `local-api` 1 http: `POST /dashboard/api/apps/:app/credential-checks`
 - reach `mcp` 1: Call a tool of an app whose account is kept in 1Password
-- behavior `choose-an-item` works: Use 1Password below a secret field lists the person's items; choosing one and its field connects the account without pasting the value.
+- behavior `choose-an-item` works: Use 1Password below a secret field lists the person's items, those named like the service first; choosing one selects its key, and the account connects without pasting the value.
 - behavior `choose-an-item` proof: The app's tools load with the value 1Password has.
 - behavior `choose-an-item` only on: `local-web`
+- behavior `set-up-first` refuses: Without 1Password's command line on this computer, Use 1Password says what to install and which switch to turn on.
+- behavior `set-up-first` proof: Once it is installed, Check again lists the person's items in the same form.
+- behavior `set-up-first` only on: `local-web`
+- behavior `says-where-the-key-is` works: An account whose key is in 1Password says 1Password in the account lists and under Update credentials.
+- behavior `says-where-the-key-is` proof: It names neither the item nor its address, and other accounts say nothing.
+- behavior `says-where-the-key-is` only on: `local-web`, `local-api`
+- behavior `says-it-was-not-read` fails: An account whose key 1Password did not give at the last read says so and what to do, instead of Working. Showing it never asks 1Password.
+- behavior `says-it-was-not-read` proof: After 1Password is unlocked, Try again shows Working.
+- behavior `says-it-was-not-read` only on: `local-web`, `local-api`
 - behavior `add-a-service-account` works: On a computer without the 1Password app, a service account's token can be added, and its items can be chosen.
 - behavior `add-a-service-account` proof: The account works, and the token is nowhere in readable form.
 - behavior `add-a-service-account` only on: `local-web`
@@ -1728,6 +1738,14 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `local-by-default` proof: The client finds the local apps' tools.
 - behavior `other-version` works: When the npm launcher starts a stable Executor 2 on a computer that also has an Executor 1 setup and nobody has chosen between them, executor mcp begins the server's instructions with that fact, that the Executor 1 data is unchanged, and the commands that choose either version. After a choice the instructions no longer say so.
 - behavior `other-version` proof: An MCP client reads the launcher's notice first in the server's instructions, and without a notice the usual instructions alone.
+- behavior `asks-as-flagged` works: An entry with any flag of Executor 1's executor mcp asks for approvals at least as strictly as Executor 1 did: in the browser with --elicitation-mode browser, otherwise through the agent. When the sign-in is looser and its host lets one connection be stricter, the connection is; the flags never loosen a sign-in. The instructions then leave out the shell commands, which use a sign-in of their own.
+- behavior `asks-as-flagged` proof: A tool that asks for approval waits for the answer, though the same sign-in without the flag runs it at once.
+- behavior `too-loose-stops` fails: When the sign-in is looser than that and the connection cannot be stricter, executor mcp stops before it serves any tool. When a sign-in is loosened on its host later, the running command refuses every further request.
+- behavior `too-loose-stops` proof: The error on standard error names the flags, the sign-in's setting and how to change it.
+- behavior `executor-1-flags` works: --scope, --no-artifacts and --search-tools of Executor 1's executor mcp are accepted and have no effect of their own.
+- behavior `executor-1-flags` proof: One line on standard error names them as having no effect; for --scope it also says that the folder's Executor 1 setup is not used.
+- behavior `output-is-mcp-only` works: executor mcp keeps standard output for MCP messages: its help and its errors go to standard error.
+- behavior `output-is-mcp-only` proof: Standard output stays empty when the command refuses a flag or cannot start.
 - behavior `host-unreachable` fails: When the host cannot be reached, the command fails with a message instead of serving no tools.
 - behavior `host-unreachable` proof: The client reports the server failed to start.
 
@@ -2012,6 +2030,8 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `download-before-stop` proof: executor service status answers on the old version during the download and on the new one afterwards. The version that ran and the one that was replaced stay on disk.
 - behavior `failed-download-changes-nothing` fails: When the new version can't be downloaded or its checksum is wrong, executor upgrade says so and changes nothing.
 - behavior `failed-download-changes-nothing` proof: executor --version prints the same version as before, and the same background Executor still runs.
+- behavior `installer-recognised` works: Without --method, executor upgrade uses the package manager that installed it. When it can't tell, it installs nothing and prints the command for each one.
+- behavior `installer-recognised` proof: The output names the package manager's own command, and executor --version prints the new version.
 - behavior `rollback-standalone` works: executor upgrade --rollback switches a standalone install back to the version it ran before.
 - behavior `rollback-standalone` proof: executor --version prints the previous version.
 - behavior `older-version-cannot-open-data` refuses: Rolling back or downgrading to a version that can't open the data is refused, also with --yes. The message says which versions can open it.
@@ -2026,6 +2046,8 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `executor-1-setup-stays` proof: executor --version prints the Executor 1 version, and the message is on stderr only.
 - behavior `executor-major-chosen` works: executor --v2 or --v1 switches the computer for good, and EXECUTOR_MAJOR switches one run.
 - behavior `executor-major-chosen` proof: The next plain executor command runs the version the flag chose.
+- behavior `executor-1-command` fails: A command that only Executor 1 has, such as executor tools, fails with a message that says so, which version is running and how to run it with Executor 1.
+- behavior `executor-1-command` proof: The message is on standard error, and standard output stays empty.
 - behavior `beta-stays-on-executor-2` works: A beta executor from npm runs Executor 2 even beside an Executor 1 setup.
 - behavior `beta-stays-on-executor-2` proof: executor --version prints the beta version, and nothing is recorded.
 - behavior `executor-1-unavailable` fails: When Executor 1 cannot be downloaded or its archive is not the released one, the command stops and says that the setup is unchanged.
