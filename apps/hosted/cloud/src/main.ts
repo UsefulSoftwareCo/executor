@@ -80,6 +80,7 @@ import { cloudOnboarding } from "./infrastructure/onboarding-service.ts";
 import { cloudMcp } from "./infrastructure/mcp.ts";
 import { cloudApi } from "./implementation/api.ts";
 import { cachedFeedClient } from "./implementation/catalog-feed-cache.ts";
+import { cloudCatalogUpdateRecords } from "./infrastructure/catalog-update-records.ts";
 import { billingLive } from "./implementation/billing.ts";
 import {
   cloudSchedules,
@@ -426,6 +427,7 @@ export const apiRuntime = Effect.suspend(() =>
           catalogFeedUrl,
         ),
       ),
+      HttpRouter.provideRequest(yield* cloudCatalogUpdateRecords(catalogClient, catalogFeedUrl)),
       Layer.provide(schedules.layer),
       Layer.provide(billing),
       Layer.provide(removals),

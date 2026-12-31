@@ -395,6 +395,7 @@
 @executor-js/sdk  AppCopyOrigin  value{1}.commit: NullOr<String>
 @executor-js/sdk  AppCopyOrigin  value{1}.name: NonEmptyString
 @executor-js/sdk  AppCopyOrigin  value{1}.reference: NonEmptyString
+@executor-js/sdk  AppCopyOrigin  value{1}.updates: optionalKey<Literal<false>>
 @executor-js/sdk  AppCopySnapshot  const, type
 @executor-js/sdk  AppCopySnapshot  type: (typeof AppCopySnapshot)["Type"]
 @executor-js/sdk  AppCopySnapshot  value: Struct<{1}>
@@ -2157,6 +2158,7 @@
 @executor-js/sdk  Executor.apps.copy{1}.from{1}|1{1}.origin.commit: null | string
 @executor-js/sdk  Executor.apps.copy{1}.from{1}|1{1}.origin.name: string
 @executor-js/sdk  Executor.apps.copy{1}.from{1}|1{1}.origin.reference: string
+@executor-js/sdk  Executor.apps.copy{1}.from{1}|1{1}.origin.updates?: false | undefined
 @executor-js/sdk  Executor.apps.copy{1}.from{1}|1{1}.origin: object
 @executor-js/sdk  Executor.apps.copy{1}.from{1}|2: {1}
 @executor-js/sdk  Executor.apps.copy{1}.from{1}|2{1}.commit: string
@@ -2786,6 +2788,10 @@
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.workspace{3}.message?: string | undefined
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.workspace{3}.reason: "busy" | "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.workspace{4}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.allowUpdates: (input: {1}) => Effect<App, AppNotFound | StorageError, never>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.allowUpdates{1}.allowed: boolean
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.allowUpdates{1}.app: string & Brand<"app">
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.allowUpdates{1}.owner: string & Brand<"OwnerId">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.build: (input: {1}) => Effect<{2}, BuildMemoryExceeded | BuildUnanswered | MarkdownUnavailable | StorageError | VersionBuildFailed, never>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.build{1}.files: SourceFiles
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.build{1}.name: string

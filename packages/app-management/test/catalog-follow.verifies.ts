@@ -19,6 +19,16 @@ export default {
         "an app whose running version is not exactly its saved source keeps both, up to the moment the release is saved, and a release that is saved but does not go live is taken back out of the source",
       invariant: "catalog-follow-needs-the-saved-source",
     },
+    "follow-respects-the-choice": {
+      title:
+        "an app set to stay on its version stays there, also when that is chosen while a release builds, and follows the catalog again once updates are allowed",
+      invariant: "catalog-follow-respects-the-choice",
+    },
+    "follow-says-who-gets-updates": {
+      title:
+        "a catalog app's settings say whether it gets updates, or that it was edited, went back to an older version, has background work or an unknown version, and nothing for other apps",
+      invariant: "catalog-follow-says-who-gets-updates",
+    },
     "follow-leaves-other-apps": {
       title:
         "an edited app, one put back on an older version, one from elsewhere, one on a version the release was not reviewed against, one with a schedule, webhook or workflow run and one that stores data keep their version, and a report changes nothing",

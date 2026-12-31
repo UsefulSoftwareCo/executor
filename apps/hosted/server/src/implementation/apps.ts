@@ -1,3 +1,4 @@
+import { automaticUpdatesState } from "@executor-js/app-management/catalog-follow";
 import { sourceDisplay, sourceDisplayFile } from "@executor-js/app-management/source-display";
 import { SourceDisplayFile } from "@executor-js/app-management/contracts/source-display";
 import { newFormatDeployFacts, shownApp, Version, sourceResponse } from "@executor-js/sdk/core";
@@ -11,13 +12,15 @@ import {
   type OwnerId,
 } from "@executor-js/sdk/core";
 import { Effect } from "effect";
+import { SqlClient } from "effect/sql";
 import { CurrentOrganizationNamespace } from "../contracts/organization.ts";
 import { HttpApiBuilder } from "effect/http-api";
 import { HostedApi } from "../contracts/api.ts";
-import type { DeployApp, InstallApp } from "../contracts/apps.ts";
-import { HostedCatalog } from "../contracts/catalog.ts";
+import { AutomaticUpdatesUnavailable, type DeployApp, type InstallApp } from "../contracts/apps.ts";
+import { HostedCatalog, HostedCatalogUpdates } from "../contracts/catalog.ts";
 import { HostedExecutor } from "../contracts/executor.ts";
-import { appManagerOwner, currentOwner } from "./access.ts";
+import { GroupDatabase } from "../contracts/groups.ts";
+import { appManagerOwner, appReaderOwner, currentOwner } from "./access.ts";
 
 export const installApp = (owner: OwnerId, input: typeof InstallApp.Type) =>
   Effect.gen(function* () {
@@ -132,6 +135,31 @@ export const renameApp = (owner: OwnerId, app: AppId, name: string) =>
     });
     return saved;
   });
+export const automaticUpdates = (owner: OwnerId, app: AppId) =>
+  Effect.gen(function* () {
+    const catalog = yield* HostedCatalogUpdates;
+    if (catalog === undefined) return { state: null };
+    const executor = yield* Effect.flatten(HostedExecutor);
+    const state = yield* automaticUpdatesState(
+      { executor, blobs: catalog.blobs, feed: catalog.feed },
+      { owner, app },
+      catalog.record,
+    ).pipe(
+      Effect.provideServiceEffect(SqlClient.SqlClient, Effect.flatten(GroupDatabase)),
+      Effect.tapError((error) =>
+        Effect.logWarning("Automatic updates could not be checked", error),
+      ),
+      Effect.mapError(() => new AutomaticUpdatesUnavailable()),
+    );
+    return { state: state ?? null };
+  });
+
+export const setAutomaticUpdates = (owner: OwnerId, app: AppId, enabled: boolean) =>
+  Effect.gen(function* () {
+    const executor = yield* Effect.flatten(HostedExecutor);
+    return yield* executor.apps.allowUpdates({ owner, app, allowed: enabled });
+  });
+
 export const removeApp = (owner: OwnerId, input: { readonly app: AppId }) =>
   Effect.gen(function* () {
     const executor = yield* Effect.flatten(HostedExecutor);
@@ -190,6 +218,14 @@ export const hostedAppHandlers = HttpApiBuilder.group(HostedApi, "apps", (handle
     .handle("rename", ({ params, payload }) =>
       Effect.flatMap(appManagerOwner(params.app), (owner) =>
         renameApp(owner, params.app, payload.name),
+      ),
+    )
+    .handle("automaticUpdates", ({ params }) =>
+      Effect.flatMap(appReaderOwner(params.app), (owner) => automaticUpdates(owner, params.app)),
+    )
+    .handle("setAutomaticUpdates", ({ params, payload }) =>
+      Effect.flatMap(appManagerOwner(params.app), (owner) =>
+        setAutomaticUpdates(owner, params.app, payload.enabled),
       ),
     )
     .handle("remove", ({ params }) =>

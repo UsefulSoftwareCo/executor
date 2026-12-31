@@ -1,7 +1,12 @@
 import { expect } from "@effect/vitest";
 import { property, tests } from "@executor-js/lab";
 import { Effect } from "effect";
-import { deskFiles, withCatalogFollowHost, type DeskSource } from "../testing/catalog-follow.ts";
+import {
+  deskFiles,
+  withCatalogFollowHost,
+  type CatalogFollowTestHost,
+  type DeskSource,
+} from "../testing/catalog-follow.ts";
 import declarations from "./catalog-follow.verifies.ts";
 
 const installed: DeskSource = { answer: "installed" };
@@ -151,6 +156,140 @@ tests(declarations, {
       ),
     { runs: 1 },
   ),
+  "follow-respects-the-choice": property(
+    {},
+    () =>
+      withCatalogFollowHost((host) =>
+        Effect.gen(function* () {
+          const from = [installed];
+          const app = yield* host
+            .install(installed, { name: "Chosen" })
+            .pipe(Effect.flatMap(host.current));
+          const kept = yield* host.allowUpdates(app, false);
+          expect(kept).toEqual({ ...app, copiedFrom: { ...app.copiedFrom, updates: false } });
+          for (const mode of ["report", "apply"] as const)
+            expect(yield* host.follow(app, release, { from, mode })).toBe("turned-off");
+          expect(yield* host.answer(app)).toBe("installed");
+          expect(yield* host.main(app)).toEqual(deskFiles(installed));
+
+          expect(yield* host.allowUpdates(app, true)).toEqual(app);
+          expect(yield* host.follow(app, release, { from })).toBe("followed");
+          expect(yield* host.answer(app)).toBe("release");
+
+          const meanwhile = yield* host.install(installed, { name: "Chosen meanwhile" });
+          yield* host.duringBuild(host.allowUpdates(meanwhile, false));
+          expect(yield* host.follow(meanwhile, release, { from })).toBe("turned-off");
+          expect(yield* host.answer(meanwhile)).toBe("installed");
+          expect(yield* host.main(meanwhile)).toEqual(deskFiles(installed));
+
+          const interrupted = yield* host.install(installed, { name: "Interrupted" });
+          yield* host.save(interrupted, release, "Update from the app catalog");
+          yield* host.allowUpdates(interrupted, false);
+          expect(yield* host.follow(interrupted, release, { from, interrupted: true })).toBe(
+            "turned-off",
+          );
+          expect(yield* host.answer(interrupted)).toBe("installed");
+          expect(yield* host.main(interrupted)).toEqual(deskFiles(installed));
+        }),
+      ),
+    { runs: 1 },
+  ),
+  "follow-says-who-gets-updates": property(
+    {},
+    () =>
+      withCatalogFollowHost((host) =>
+        Effect.gen(function* () {
+          const edited: DeskSource = { answer: "edited" };
+          const record = { current: release, follows: [installed], holds: [edited] };
+          const says = (
+            name: string,
+            app: Parameters<CatalogFollowTestHost["updates"]>[0],
+            expected: string | undefined,
+          ) =>
+            host
+              .updates(app, record)
+              .pipe(Effect.map((state) => expect(state, name).toBe(expected)));
+
+          const fresh = yield* host.install(release, { name: "Fresh", opened: false });
+          yield* says("just installed", fresh, "on");
+          const older = yield* host.install(installed, { name: "Older" });
+          yield* says("an earlier version", older, "on");
+          yield* says("the current version", yield* host.install(release, { name: "Now" }), "on");
+          yield* says("a held version", yield* host.install(edited, { name: "Held" }), "on");
+          yield* host.allowUpdates(older, false);
+          yield* says("turned off", older, "off");
+
+          const saved = yield* host.install(installed, { name: "Saved" });
+          yield* host.save(saved, edited);
+          yield* says("an edit that is not deployed", saved, "edited");
+          const changed = yield* host.install(installed, { name: "Changed" });
+          yield* host.save(changed, { answer: "mine" });
+          yield* host.deploy(changed, { answer: "mine" });
+          yield* says("an edit that is live", changed, "edited");
+
+          const wentBack = yield* host.install(installed, { name: "Went back" });
+          expect(yield* host.follow(wentBack, release, { from: [installed] })).toBe("followed");
+          yield* says("an updated app", wentBack, "on");
+          yield* host.activate(wentBack);
+          yield* says("someone went back", wentBack, "older-version");
+          const editedLater = yield* host.install(installed, { name: "Edited later" });
+          expect(yield* host.follow(editedLater, release, { from: [installed] })).toBe("followed");
+          yield* host.deploy(editedLater, { answer: "mine" });
+          yield* says("an edit on top of an update", editedLater, "edited");
+          for (const [name, source] of Object.entries({
+            Unopened: edited,
+            "Unopened too": { answer: "mine" },
+          })) {
+            const unopened = yield* host.install(installed, { name, opened: false });
+            yield* host.deploy(unopened, source);
+            yield* says("an edit of an app nobody opened", unopened, "edited");
+          }
+          const failed = yield* host.install(installed, { name: "Failed" });
+          expect(yield* host.follow(failed, release, { from: [installed] })).toBe("followed");
+          yield* host.save(failed, { answer: "later" }, "Update from the app catalog");
+          yield* host.save(
+            failed,
+            release,
+            "Undo an update from the app catalog that did not go live",
+          );
+
+          const busy = yield* host.install(installed, { name: "Busy" });
+          yield* host.start(busy, "schedule");
+          yield* says("a schedule", busy, "background-work");
+          const unknown = yield* host.install({ answer: "ancient" }, { name: "Unknown" });
+          yield* says("a version the catalog does not know", unknown, "unknown-version");
+
+          const unrecorded = { current: { answer: "newer" }, follows: [], holds: [] };
+          expect(yield* host.updates(older, unrecorded), "no record for this version").toBe("off");
+          expect(yield* host.updates(changed, unrecorded), "edited, no record").toBe("edited");
+          expect(yield* host.updates(failed, unrecorded), "an update was undone").toBe("on");
+          expect(yield* host.updates(older, undefined), "gone from the catalog").toBe(undefined);
+
+          const elsewhere = { reference: "https://other.example/apps/desk.json" };
+          yield* says(
+            "not from a catalog",
+            yield* host.write(installed, "Written here"),
+            undefined,
+          );
+          yield* says(
+            "another catalog",
+            yield* host.install(installed, { name: "Elsewhere", ...elsewhere }),
+            undefined,
+          );
+          yield* says(
+            "another app's address",
+            yield* host.install(installed, { name: "Renamed", package: "@executor.sh/other" }),
+            undefined,
+          );
+          yield* says(
+            "the built-in app",
+            yield* host.install(installed, { name: "Built in", package: "@executor.sh/executor" }),
+            undefined,
+          );
+        }),
+      ),
+    { runs: 1 },
+  ),
   "follow-leaves-other-apps": property(
     {},
     () =>
@@ -194,6 +333,9 @@ tests(declarations, {
             Renamed: { package: "@executor.sh/other" },
           }))
             yield* left(name, "not-catalog", yield* host.install(installed, { name, ...options }));
+          const written = yield* host.write(installed, "Written here");
+          expect(written.copiedFrom).toBe(null);
+          yield* left("same files, but not from the catalog", "not-catalog", written);
           const builtIn = "@executor.sh/executor";
           yield* left(
             "the built-in app",

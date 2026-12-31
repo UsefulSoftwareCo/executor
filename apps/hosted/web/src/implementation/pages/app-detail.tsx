@@ -23,14 +23,14 @@ import { scheduleBindings } from "../../contracts/schedules.ts";
 import { sessionAtom } from "../../contracts/auth.ts";
 import { membersAtom } from "../../contracts/organization.ts";
 import { AppDetailLoading, OverviewCardLoading } from "@executor-js/ui/dashboard/app-loading";
-import { Exit, Option, Schema } from "effect";
+import { type Cause, Exit, Option, Schema } from "effect";
 import { Atom, AsyncResult } from "effect/reactivity";
 import { HostedFailure, useDashboardAtoms } from "../components/dashboard-bindings.tsx";
 import { dashboardAtoms } from "../../contracts/dashboard-bindings.ts";
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { AccountConnectionId, AppId, type App, activeId, isNewFormat } from "@executor-js/sdk";
 import { Link, useBlocker, useNavigate } from "@tanstack/react-router";
-import { lazy, useState, type ReactNode } from "react";
+import { lazy, useState, type ComponentProps, type ReactNode } from "react";
 import { SplitViewBoundary } from "@executor-js/dashboard-start/split-views";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowLeft02Icon } from "@hugeicons/core-free-icons";
@@ -49,6 +49,10 @@ import { RenameApp } from "@executor-js/ui/dashboard/rename-app";
 import { CopyApp } from "@executor-js/ui/dashboard/copy-app";
 import { PublishApp } from "@executor-js/ui/dashboard/publish-app";
 import { AppSettings } from "@executor-js/ui/dashboard/app-settings";
+import {
+  AutomaticUpdates,
+  AutomaticUpdatesSection,
+} from "@executor-js/ui/dashboard/automatic-updates";
 import { ReservedActions } from "@executor-js/ui/dashboard/desktop-app";
 import { AppDetailLayout } from "@executor-js/ui/dashboard/app-detail";
 import type { RunDetailView } from "@executor-js/ui/dashboard/app-runs";
@@ -98,6 +102,8 @@ import {
   appError,
   removeAppAtom,
   renameAppAtom,
+  automaticUpdatesAtom,
+  setAutomaticUpdatesAtom,
 } from "../../contracts/apps.ts";
 import {
   type OrganizationPageReads,
@@ -276,6 +282,68 @@ function HostedNewFormatAccounts({
   );
 }
 
+const executorPackage = "@executor.sh/executor";
+
+type HostedAppSettingsProps = Omit<
+  ComponentProps<typeof AppSettings>,
+  "updates" | "independent"
+> & {
+  readonly manageReason: string | undefined;
+};
+
+function HostedCatalogAppSettings({ manageReason, ...settings }: HostedAppSettingsProps) {
+  const { organization } = useOrganizationRoute();
+  const key = { organization, app: settings.app.id };
+  const { result, data, refresh } = useQuery(automaticUpdatesAtom(key));
+  const save = useSettled(useAtomSet(setAutomaticUpdatesAtom(key), { mode: "promiseExit" }));
+  const [wanted, setWanted] = useState<boolean>();
+  const [failure, setFailure] = useState<Cause.Cause<HostedError>>();
+  const state = Option.getOrUndefined(data)?.state;
+  const change = async (enabled: boolean) => {
+    setWanted(enabled);
+    setFailure(undefined);
+    const saved = await save(enabled);
+    setWanted(undefined);
+    if (Exit.isFailure(saved)) setFailure(saved.cause);
+  };
+  return (
+    <AppSettings
+      {...settings}
+      independent={state === null}
+      updates={
+        state === undefined ? (
+          AsyncResult.isFailure(result) && (
+            <AutomaticUpdatesSection>
+              <div className="mt-3">
+                <HostedFailure cause={result.cause} retry={refresh} />
+              </div>
+            </AutomaticUpdatesSection>
+          )
+        ) : state === null ? undefined : (
+          <AutomaticUpdates
+            state={wanted === undefined ? state : wanted ? "on" : "off"}
+            saving={wanted !== undefined}
+            failure={failure && <HostedFailure cause={failure} />}
+            disabledReason={manageReason}
+            onEnabledChange={(enabled) => void change(enabled)}
+          />
+        )
+      }
+    />
+  );
+}
+
+function HostedAppSettings({
+  automaticUpdates,
+  ...props
+}: HostedAppSettingsProps & { readonly automaticUpdates: boolean }) {
+  const origin = props.app.copiedFrom?.name;
+  if (automaticUpdates && origin?.startsWith("@executor.sh/") && origin !== executorPackage)
+    return <HostedCatalogAppSettings key={props.app.id} {...props} />;
+  const { manageReason: _manageReason, ...settings } = props;
+  return <AppSettings {...settings} />;
+}
+
 function HostedNewFormatSettings({
   app,
   canManage,
@@ -355,11 +423,13 @@ export function AppDetailPage({
   view,
   tool,
   openApp,
+  automaticUpdates = false,
 }: {
   readonly appId: AppId;
   readonly view?: AppView | undefined;
   readonly tool?: string | undefined;
   readonly openApp?: (app: App, likely: boolean) => ReactNode;
+  readonly automaticUpdates?: boolean;
 }) {
   const { organization, role, slug: organizationSlug } = useOrganizationRoute();
   const navigate = useNavigate();
@@ -464,7 +534,7 @@ export function AppDetailPage({
         ) : (
           <>
             {canUse && openApp?.(app, likelyPage)}
-            {app.copiedFrom?.name === "@executor.sh/executor" ? null : canManage &&
+            {app.copiedFrom?.name === executorPackage ? null : canManage &&
               (role === "owner" || role === "admin") ? (
               <PublishApp app={app} atoms={appManagement(organization)} Failure={HostedFailure} />
             ) : (
@@ -506,8 +576,10 @@ export function AppDetailPage({
             {({ current }) => {
               if (selectedView === "settings")
                 return (
-                  <AppSettings
+                  <HostedAppSettings
                     app={current}
+                    automaticUpdates={automaticUpdates}
+                    manageReason={canManage ? undefined : manageReason}
                     copyAction={
                       nextFormat ? (
                         <Button
@@ -568,7 +640,7 @@ export function AppDetailPage({
                       />
                     )}
                     {canUse && <AppDesktopSettings app={current} />}
-                  </AppSettings>
+                  </HostedAppSettings>
                 );
               if (
                 selectedView === "source" ||

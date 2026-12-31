@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the choice is read only before the build, an app that someone just set to stay on its version still gets the update."
+}

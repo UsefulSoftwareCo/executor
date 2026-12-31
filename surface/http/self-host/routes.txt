@@ -1,5 +1,5 @@
-# Every HTTP route the self-hosted server serves to requests for its product host: 166 routes,
-# 140 of them typed endpoints described in the API group file of the same name.
+# Every HTTP route the self-hosted server serves to requests for its product host: 168 routes,
+# 142 of them typed endpoints described in the API group file of the same name.
 # Recorded from the router table of a real in-process boot on a fresh data directory, by `bun run surface`.
 # Who gets in: each route got one request with no credentials, cookies or Origin header (`anonymous`),
 # and each GET, HEAD or any-method route also got one request as each of these callers: signed-in member, organization API key.
@@ -214,6 +214,11 @@ GET /api/organizations/:organization/apps/:app/authoring  endpoint appManagement
 GET /api/organizations/:organization/apps/:app/authoring  organization API key: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/authoring  router middleware layers 7
 GET /api/organizations/:organization/apps/:app/authoring  signed-in member: admitted 404 AppNotFound
+GET /api/organizations/:organization/apps/:app/automatic-updates  anonymous: rejected 401 Unauthorized
+GET /api/organizations/:organization/apps/:app/automatic-updates  endpoint apps.automaticUpdates
+GET /api/organizations/:organization/apps/:app/automatic-updates  organization API key: admitted 404 AppNotFound
+GET /api/organizations/:organization/apps/:app/automatic-updates  router middleware layers 7
+GET /api/organizations/:organization/apps/:app/automatic-updates  signed-in member: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/commits/:commit/display/file  anonymous: rejected 401 Unauthorized
 GET /api/organizations/:organization/apps/:app/commits/:commit/display/file  endpoint appManagement.sourceDisplayFile
 GET /api/organizations/:organization/apps/:app/commits/:commit/display/file  organization API key: admitted 400 RequestInvalid
@@ -562,6 +567,9 @@ POST /api/organizations/:organization/apps/:app/accounts/user/:requirement/conne
 POST /api/organizations/:organization/apps/:app/activate  anonymous: rejected 403 Forbidden
 POST /api/organizations/:organization/apps/:app/activate  endpoint apps.activate
 POST /api/organizations/:organization/apps/:app/activate  router middleware layers 7
+POST /api/organizations/:organization/apps/:app/automatic-updates  anonymous: rejected 403 Forbidden
+POST /api/organizations/:organization/apps/:app/automatic-updates  endpoint apps.setAutomaticUpdates
+POST /api/organizations/:organization/apps/:app/automatic-updates  router middleware layers 7
 POST /api/organizations/:organization/apps/:app/commits  anonymous: rejected 403 Forbidden
 POST /api/organizations/:organization/apps/:app/commits  endpoint appManagement.commit
 POST /api/organizations/:organization/apps/:app/commits  router middleware layers 7

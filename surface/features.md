@@ -835,6 +835,21 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `native-sign-out` proof: The revoked token can no longer approve an app sign-in.
 - behavior `native-sign-out` only on: `cloud-api`, `self-host-api`
 
+## apps.automatic-updates
+
+- title: Automatic updates
+- summary: Choose whether an app added from the official catalog gets updates on Executor Cloud.
+- surfaces: `cloud-api`, `self-host-api`
+- reach `cloud-api` 1: Ask whether an app gets automatic updates, or turn them off
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/apps/:app/automatic-updates`
+- reach `cloud-api` 1 http: `POST /api/organizations/:organization/apps/:app/automatic-updates`
+- reach `self-host-api` 1: Ask whether an app gets automatic updates; none do
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/automatic-updates`
+- reach `self-host-api` 1 http: `POST /api/organizations/:organization/apps/:app/automatic-updates`
+- behavior `toggle` works: Turning automatic updates off for an app added from the catalog stays chosen, and so does turning them on again.
+- behavior `toggle` proof: Asking again answers with the last choice.
+- behavior `toggle` only on: `cloud-api`
+
 ## apps.browse-apps
 
 - title: Apps

@@ -1,8 +1,8 @@
 diff --git a/packages/app-management/src/implementation/catalog-follow.ts b/packages/app-management/src/implementation/catalog-follow.ts
 --- a/packages/app-management/src/implementation/catalog-follow.ts
 +++ b/packages/app-management/src/implementation/catalog-follow.ts
-@@ -243,13 +243,7 @@ export const followCatalogRelease = <E = never, R = never>(
-     const saveRelease = Effect.gen(function* () {
+@@ -301,13 +301,7 @@
+       if (copiedFrom?.updates === false) return yield* new CatalogUpdatesTurnedOff();
        const expected = yield* runningSource;
        saving = true;
 -      const { revision } = yield* host.executor.apps.commit({

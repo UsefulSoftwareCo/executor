@@ -6505,6 +6505,20 @@ export const invariants = {
       "No surface starts this yet: no host calls it. The test runs it over a real database, account link check and guarded deploy; only the compiler and the app's own code are stand-ins.",
     imports: ["../testing/catalog-follow.ts"],
   },
+  "catalog-follow-respects-the-choice": {
+    file: "packages/app-management/test/catalog-follow.test.ts",
+    rule: "An app whose people chose to keep it on its version is never moved to a catalog release, also when they choose so while the release builds. Allowing updates again restores the app exactly as it was.",
+    whyNoSurface:
+      "No surface starts an update yet: no host calls it. The test runs it over a real database, account link check and guarded deploy; only the compiler and the app's own code are stand-ins.",
+    imports: ["../testing/catalog-follow.ts"],
+  },
+  "catalog-follow-says-who-gets-updates": {
+    file: "packages/app-management/test/catalog-follow.test.ts",
+    rule: "What Executor says about an app's automatic updates follows the rules the update itself follows: a switch only for an untouched copy of the official catalog on the version it last got, otherwise the reason there is none, and nothing for an app that is no such copy.",
+    whyNoSurface:
+      "The journeys cannot give Cloud a catalog feed, and reaching every reason through the page would need old catalog versions and background work for each. The test covers them over a real database and source history.",
+    imports: ["../testing/catalog-follow.ts"],
+  },
   "catalog-follow-leaves-other-apps": {
     file: "packages/app-management/test/catalog-follow.test.ts",
     rule: "Only an untouched copy of the official catalog moves, and only from a version its release was reviewed against. An app that was edited, that someone put back on an older version, that came from elsewhere, that has schedules, webhooks or workflow runs, that stores data, or that is the built-in Executor app is left as it is. A report changes nothing.",

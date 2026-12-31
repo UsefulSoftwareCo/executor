@@ -857,6 +857,19 @@ export const makeApps = (
           return yield* project(tx, renamed);
         }),
       ).pipe(Effect.withSpan("sdk.apps.rename")),
+    allowUpdates: (input: Parameters<Executor["apps"]["allowUpdates"]>[0]) =>
+      transaction(db, (tx) =>
+        Effect.gen(function* () {
+          const app = yield* lockApp(tx, input);
+          if (app.copiedFrom === null) return yield* project(tx, app);
+          const { updates: _updates, ...origin } = app.copiedFrom;
+          const copiedFrom = input.allowed ? origin : { ...origin, updates: false as const };
+          yield* query(() =>
+            tx.updateMany("apps", { where: (b) => b("id", "=", app.id), set: { copiedFrom } }),
+          );
+          return yield* project(tx, { ...app, copiedFrom });
+        }),
+      ).pipe(Effect.withSpan("sdk.apps.allow_updates")),
     remove: (input: Parameters<Executor["apps"]["remove"]>[0]) => remove(input),
     removeChecked: <E>(
       input: Parameters<Executor["apps"]["remove"]>[0],

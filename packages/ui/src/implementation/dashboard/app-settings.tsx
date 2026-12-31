@@ -7,6 +7,8 @@ export function AppSettings({
   deleteAction,
   copyAction,
   notice,
+  updates,
+  independent = true,
   children,
 }: {
   readonly app: App;
@@ -14,6 +16,8 @@ export function AppSettings({
   readonly deleteAction?: ReactNode;
   readonly copyAction?: ReactNode;
   readonly notice?: ReactNode;
+  readonly updates?: ReactNode;
+  readonly independent?: boolean;
   readonly children?: ReactNode;
 }) {
   return (
@@ -49,11 +53,14 @@ export function AppSettings({
                 </>
               )}
             </p>
-            <p className="mt-3 text-xs text-muted-foreground">
-              This app is an independent copy. Changes to the original do not update it.
-            </p>
+            {independent && (
+              <p className="mt-3 text-xs text-muted-foreground">
+                This app is an independent copy. Changes to the original do not update it.
+              </p>
+            )}
           </section>
         )}
+        {updates}
         {copyAction && (
           <section
             aria-label="Copy app"
