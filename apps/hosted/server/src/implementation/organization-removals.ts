@@ -86,7 +86,9 @@ export const makeOrganizationRemovals = (
           Effect.mapError(unavailable),
           Effect.andThen(read(organization)),
           Effect.flatMap((record) =>
-            record === null ? Effect.fail(unavailable()) : Effect.succeed(record),
+            record === null || record.status === "held" || record.status === "erasing"
+              ? Effect.fail(unavailable())
+              : Effect.succeed(record),
           ),
         ),
       clearHistory: (organization, position) =>

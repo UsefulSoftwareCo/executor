@@ -78,7 +78,7 @@ export interface OrganizationRemovalStepRunner<R = never> {
 export const OrganizationRemovalRecord = Schema.Struct({
   organization: OrganizationId,
   instance: Schema.NonEmptyString,
-  status: Schema.Literals(["running", "done"]),
+  status: Schema.Literals(["held", "erasing", "running", "done"]),
   logo: Schema.NullOr(Schema.String),
 });
 export type OrganizationRemovalRecord = typeof OrganizationRemovalRecord.Type;

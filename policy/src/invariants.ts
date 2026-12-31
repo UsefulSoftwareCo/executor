@@ -5886,6 +5886,13 @@ export const invariants = {
       "Every app the hosts ship answers its requests before its body streams nothing that touches the database, so a surface sees the same reply either way. The test runs the real app host in workerd with a hand-written stateless app.",
     imports: ["../testing/stateless-host.ts"],
   },
+  "organization-removal-leaves-waiting-records-alone": {
+    file: "apps/hosted/cloud/test/organization-removal-states.test.ts",
+    rule: "An organization reads as removed in every state of its removal record. The job that starts removals starts only running ones, and beginning a removal again changes no record. Existing records keep their values.",
+    whyNoSurface:
+      "A surface shows only that an organization was removed, not the state of its record. The test saves each state on real storage and runs the job.",
+    imports: ["../testing/organization-removal-states.ts"],
+  },
   "apps-host-failed-call-rolls-back-its-transaction": {
     file: "packages/apps-host/test/stateless-calls.test.ts",
     rule: "A call whose app code fails with an interactive transaction open has that transaction rolled back at once by the app host, not when the host's idle limit or its wait for the call's report runs out: the transaction's write is gone and the next call reads the app's database without waiting on it.",
