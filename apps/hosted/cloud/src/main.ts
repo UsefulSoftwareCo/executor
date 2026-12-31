@@ -34,6 +34,7 @@ import {
 import {
   HostedExecutor,
   lazyHostedApiDocument,
+  eraseRemovedApps,
   pruneToolCallLog,
 } from "@executor-js/hosted-server";
 import { BillingMeter } from "./contracts/billing-meter.ts";
@@ -90,6 +91,7 @@ import {
   selfBinding,
   type BackgroundJob,
 } from "./infrastructure/background-jobs.ts";
+import { cloudLateDeliveries } from "./infrastructure/late-deliveries.ts";
 import { handledJob, jobCompleted, jobFailed } from "./contracts/job-outcome.ts";
 import { cloudEgress } from "./infrastructure/executor.ts";
 import { servedRequest } from "./infrastructure/served-request.ts";
@@ -321,7 +323,7 @@ export const apiRuntime = Effect.suspend(() =>
       documentation: new URL("/docs/", auth.hosts.site).href,
     });
     const appUi = hostedAppUi(
-      appAddresses(auth.origin, yield* cloudAppUiBase.pipe(Effect.orDie)),
+      appAddresses(auth.origin, yield* cloudAppUiBase.pipe(Effect.orDie), { flat: true }),
       appDomains.status,
     );
     const mcp = yield* cloudMcp;
@@ -357,6 +359,16 @@ export const apiRuntime = Effect.suspend(() =>
       Effect.as(jobCompleted),
       handledJob(Effect.logWarning("Tool call log pruning failed")),
     );
+    const removedApps = Effect.gen(function* () {
+      const sql = yield* Effect.flatten(GroupDatabase);
+      yield* eraseRemovedApps().pipe(Effect.provideService(SqlClient.SqlClient, sql));
+    }).pipe(
+      Effect.provide(executor),
+      reportErrors,
+      Effect.scoped,
+      Effect.as(jobCompleted),
+      handledJob(Effect.logWarning("Erasing the rows of removed apps failed")),
+    );
     const jobs = yield* cloudBackgroundJobs;
     yield* jobs.scheduleCrons;
     const backgroundJobs = {
@@ -372,6 +384,7 @@ export const apiRuntime = Effect.suspend(() =>
       "billing-reconcile": billingReconcile,
       "agent-grant-expiry": agentGrantExpiry,
       "tool-call-log": toolCallLog,
+      "removed-apps": removedApps,
     } satisfies Record<BackgroundJob, unknown>;
 
     const egress = yield* cloudEgress;
@@ -524,8 +537,13 @@ export const apiRuntime = Effect.suspend(() =>
         desktopProtectedResource,
       ),
     ).pipe(HttpRouter.provideRequest(auth.apiIdentity));
+    const withLateDeliveries = yield* cloudLateDeliveries;
     const appWebhookRoutes = Layer.mergeAll(
-      HttpRouter.add("*", "/api/webhooks/:appId/:subscriptionId", hostedWebhookCallback),
+      HttpRouter.add(
+        "*",
+        "/api/webhooks/:appId/:subscriptionId",
+        withLateDeliveries(hostedWebhookCallback),
+      ),
       HttpRouter.add(
         "POST",
         `${EVENT_RELAY_PATH}/:subscriptionId`,

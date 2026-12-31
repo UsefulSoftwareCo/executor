@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a change of the log level stores the session as only opened, thousands of sessions opened right after it push out the one in use, and that one gets 404 after the object restarts."
+}

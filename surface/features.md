@@ -18,14 +18,14 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 
 ## Counts
 
-- features: 75
-- behaviors: 434
-- features on `local-web`: 35
+- features: 77
+- behaviors: 445
+- features on `local-web`: 36
 - features on `cloud-web`: 55
-- features on `self-host-web`: 49
+- features on `self-host-web`: 50
 - features on `local-api`: 27
 - features on `cloud-api`: 25
-- features on `self-host-api`: 26
+- features on `self-host-api`: 27
 - features on `desktop`: 10
 - features on `cli`: 18
 - features on `mcp`: 6
@@ -777,7 +777,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `open-page` proof: The app shows data from your linked accounts, including after switching sign-ins on Cloud or self-host.
 - behavior `open-page` only on: `local-web`, `cloud-web`, `self-host-web`
 - behavior `script-load-failure` fails: If the browser cannot load one of the app's scripts, the page says This app could not load.
-- behavior `script-load-failure` proof: The dialog offers Reload page and stays closed when only an unrelated script is blocked.
+- behavior `script-load-failure` proof: The message offers Reload page and does not appear when only an unrelated script is blocked.
 - behavior `script-load-failure` only on: `local-web`, `cloud-web`, `self-host-web`
 - behavior `page-follows-deploys` works: An open app page reloads when the app's active version changes.
 - behavior `page-follows-deploys` proof: After a deploy, the open page shows the new version without being reopened.
@@ -788,6 +788,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `ended-sign-in` refuses: An expired or unusable sign-in attempt says to open the app URL again.
 - behavior `ended-sign-in` proof: The app page is not opened until a new attempt succeeds.
 - behavior `ended-sign-in` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `app-not-available` refuses: Opening the address of an app that was removed, or that you may not use, shows a page that says the app isn't available.
+- behavior `app-not-available` proof: The page is the same whichever it was, and shows nothing of the app.
+- behavior `app-not-available` only on: `local-web`, `cloud-web`, `self-host-web`
 - behavior `no-app-domain` refuses: On a self-hosted server without an app domain, the page says app pages have no address on this server.
 - behavior `no-app-domain` proof: Open app does not open a page.
 - behavior `no-app-domain` only on: `self-host-web`
@@ -1035,6 +1038,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `effect-schema` works: An app can import apps/effect to use an Effect Schema as a tool input.
 - behavior `effect-schema` proof: The app deploys and the tool returns a greeting using the decoded name.
 - behavior `effect-schema` only on: `local-api`
+- behavior `wrong-format-version` refuses: A source whose package.json declares the apps release of the other app format is refused with both facts: the version it declares and the format its code is written for.
+- behavior `wrong-format-version` proof: The answer names the version to declare, and the same source deploys once package.json declares it.
+- behavior `wrong-format-version` only on: `local-api`
 - behavior `files-not-saved-is-said` works: Deploying files that differ from the app's saved source works, and the answer starts with a warning that they are not saved and the call that saves them.
 - behavior `files-not-saved-is-said` proof: After that call the same deploy answers without the warning.
 - behavior `files-not-saved-is-said` only on: `local-api`, `cloud-api`, `self-host-api`
@@ -1819,6 +1825,19 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `failed-download-stops` fails: When the release cannot be read or downloaded, the script stops with a message saying what failed.
 - behavior `failed-download-stops` proof: The previously installed version, if any, still runs.
 
+## install.self-host-executor-1-data
+
+- title: Start on Executor 1 data
+- summary: A self-hosted server that would start on data from Executor 1 leaves it unchanged and says how to go on.
+- surfaces: `self-host-api`
+- reach `self-host-api` 1: Mount the data volume of an Executor 1 server › Start the server › Read its log
+- behavior `own-directory-refused` refuses: When the server's data directory holds data from Executor 1, the server does not start. Its log says that nothing was changed, how to go on with Executor 1 and how to start this version beside it.
+- behavior `own-directory-refused` proof: Every request gets a 503, the health check fails, and the files, owners and modes in the volume are as before.
+- behavior `new-server-beside-refused` refuses: When only the image was changed, so that Executor 1's volume is still at /data and this version has no data yet, the server does not start as a new, empty one. Its log says the same.
+- behavior `new-server-beside-refused` proof: Every request gets a 503, the health check fails, and the files, owners and modes in the volume are as before.
+- behavior `used-server-starts` works: A server that already has its own data starts as usual while Executor 1's volume is still mounted, and its log names that volume.
+- behavior `used-server-starts` proof: The health check passes, and the Executor 1 volume is as before.
+
 ## install.self-host-public-url
 
 - title: Change the public URL
@@ -1845,6 +1864,22 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `update-steps` works: How to update lists the steps: stop the container, back up its data volume, pull the new image, and start it again.
 - behavior `update-steps` proof: After following the steps the notice is gone.
 
+## install.update-keeps-data
+
+- title: Update and keep your data
+- summary: Start a newer version of Local or a self-hosted server on the data of an older one, from beta 85 of version 2 on.
+- surfaces: `local-web`, `self-host-web`
+- reach `local-web` 1: Stop Executor › Start the newer version › Open the dashboard
+- reach `local-web` 1 web-route: `/activity`
+- reach `local-web` 1 web-route: `/apps/$appId`
+- reach `self-host-web` 1: Stop the container › Start the newer image on the same volume › Sign in
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/activity`
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
+- behavior `apps-and-accounts-stay` works: After the update people sign in as before, and their apps still have the accounts linked to them.
+- behavior `apps-and-accounts-stay` proof: The app's Accounts tab shows the account linked before the update, the app's saved data is there, and a second start changes nothing more.
+- behavior `agents-and-activity-stay` works: After the update an agent with the API key from before still calls the app's tools with the linked account, and Activity still lists the calls made before.
+- behavior `agents-and-activity-stay` proof: Activity lists the call made before the update beside the calls made after it.
+
 ## install.upgrade
 
 - title: Upgrade Executor
@@ -1864,6 +1899,14 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `unknown-release-refused` proof: The installed version is unchanged.
 - behavior `outdated-cli-notice` works: When a command fails and a newer CLI release exists, the error says so.
 - behavior `outdated-cli-notice` proof: The failure output includes the newer version to upgrade to.
+- behavior `executor-1-setup-stays` works: With a stable executor from npm, a computer set up only with Executor 1 keeps running Executor 1 and says how to move. One that has neither runs Executor 2. One that has used both and has no saved choice runs Executor 2 and says at every start how to use either, until executor --v1 or --v2 is run.
+- behavior `executor-1-setup-stays` proof: executor --version prints the Executor 1 version, and the message is on stderr only.
+- behavior `executor-major-chosen` works: executor --v2 or --v1 switches the computer for good, and EXECUTOR_MAJOR switches one run.
+- behavior `executor-major-chosen` proof: The next plain executor command runs the version the flag chose.
+- behavior `beta-stays-on-executor-2` works: A beta executor from npm runs Executor 2 even beside an Executor 1 setup.
+- behavior `beta-stays-on-executor-2` proof: executor --version prints the beta version, and nothing is recorded.
+- behavior `executor-1-unavailable` fails: When Executor 1 cannot be downloaded or its archive is not the released one, the command stops and says that the setup is unchanged.
+- behavior `executor-1-unavailable` proof: The Executor 1 files are as before, and the next try can succeed.
 
 ## local.background-server
 
@@ -2812,7 +2855,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `chained-calls` proof: The returned value reflects every call, and each call appears in the activity log.
 - behavior `pauses-for-approval` works: When a call in the program needs approval or input, execute returns approval-required or input-required.
 - behavior `pauses-for-approval` proof: After resume, the same program continues from that call instead of starting again.
-- behavior `program-error` fails: A program that throws returns the error; calls that already completed are not rolled back.
+- behavior `program-error` fails: A program that throws returns the error and names the calls that already ran; they are not rolled back.
 - behavior `program-error` proof: The completed calls' effects remain at the service. When an error includes a location, its line and column point into the submitted program.
 - behavior `limits` refuses: A program that runs too long or makes too many tool calls is stopped with a message saying which limit it hit.
 - behavior `limits` proof: No further tool calls from that program are recorded.

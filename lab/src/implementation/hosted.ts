@@ -163,6 +163,36 @@ export const signInSelfHost = (options: {
     return yield* withApiKey(session, options.email, organizations[0]);
   });
 
+export const signInSelfHostAgain = (options: {
+  readonly baseUrl: string;
+  readonly email: string;
+  readonly password: Redacted.Redacted<string>;
+  readonly apiKey: Redacted.Redacted<string>;
+}) =>
+  Effect.gen(function* () {
+    const session = yield* sessionClient(options.baseUrl);
+    yield* session.send(
+      "sign in with the password",
+      post("/api/auth/sign-in/email", {
+        email: options.email,
+        password: Redacted.value(options.password),
+      }),
+      Schema.Struct({ token: Schema.String }),
+    );
+    const organizations = yield* session.send(
+      "list organizations",
+      HttpClientRequest.get("/api/auth/organization/list"),
+      Schema.NonEmptyArray(Organization),
+    );
+    return {
+      email: options.email,
+      cookies: session.cookies(),
+      setCookies: Cookies.toSetCookieHeaders(session.cookies()),
+      apiKey: options.apiKey,
+      organization: organizations[0],
+    } satisfies HostedSession;
+  });
+
 export const signInCloudByEmail = (options: {
   readonly baseUrl: string;
   readonly email: string;

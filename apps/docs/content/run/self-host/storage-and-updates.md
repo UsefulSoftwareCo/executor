@@ -137,6 +137,21 @@ If the server last ran `2.0.0-beta.8` or earlier, repair two things by hand afte
 
 If you already updated past `2.0.0-beta.86` and the links are gone, this route can't bring them back. Restore a backup from before that update and start from step 1, or link the accounts again.
 
+## Data from Executor 1
+
+This version can't open the data of an Executor 1 server. If you change the image of such a server, or point `EXECUTOR_DATA_DIR` at its volume, the new version doesn't start and changes nothing in the volume. Its log says `Executor did not start, and it changed nothing in your data`, the browser shows `This server found data from Executor 1`, and the health check fails.
+
+- **To go on with Executor 1,** start `ghcr.io/usefulsoftwareco/executor-selfhost:1.6.14` with the volume at `/data`, port `4788` and the settings you had before. Everything is still there.
+- **To try this version beside it,** follow [Self-host with Docker](/docs/run/self-host): use a second container with a new, empty volume at `/app/data`, port `4400`, and no `EXECUTOR_DATA_DIR`. Don't mount the Executor 1 volume there. The new server starts empty; see [Move from a local Executor](#move-from-a-local-executor) for what to set up again.
+
+A server that already has its own data starts even while the Executor 1 volume is still mounted at `/data`. Its log names the volume, and nothing in it is used or changed.
+
+If Executor 1 stops with `EACCES: permission denied` because you started an earlier Executor 2 beta on its volume, give the folder back to Executor 1's user. Replace `executor-data` with your volume's name:
+
+```bash
+docker run --rm -v executor-data:/data alpine sh -c 'chown 65532:65532 /data && chmod 755 /data'
+```
+
 ## Move from a local Executor
 
 A self-hosted server starts empty. Data is not copied automatically from a **Local** Executor or from Executor 1, and both instances keep running independently.

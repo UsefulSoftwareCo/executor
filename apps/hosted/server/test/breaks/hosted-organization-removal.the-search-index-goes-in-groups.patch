@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/organization-history.ts b/apps/hosted/server/src/implementation/organization-history.ts
+index 56fcbbab10..fd04359b7c 100644
+--- a/apps/hosted/server/src/implementation/organization-history.ts
++++ b/apps/hosted/server/src/implementation/organization-history.ts
+@@ -29,7 +29,7 @@ export const searchHistories = (
+   listings: Statement.Fragment,
+ ): ReadonlyArray<History> =>
+   [
+-    { table: "executor_tool_search", rows: 100 },
++    { table: "executor_tool_search", rows: 5_000 },
+     { table: "executor_tool_search_definitions", rows: 200 },
+   ].map(({ table, rows }) => ({
+     table,

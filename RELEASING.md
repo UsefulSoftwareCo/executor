@@ -165,7 +165,7 @@ the invariants `release-decided-before-building` and `release-candidate-cadence`
      builder, with Apple's two notarization rounds per architecture, is then the critical path.
 3. `publish` (environment `publish`): finish the products from the store, write the release notes,
    then publish in order (below). It mints a short-lived token for the public repository and the tap
-   from the public release app, and publishes the launcher with the npm token.
+   from the public release app, and publishes the launcher to npm (see "npm sign-in" below).
 4. `verify`: `release-verify.yml` installs the release on four systems (below).
 
 ## Publishing
@@ -245,6 +245,15 @@ every refused file and line. The next push tries again.
 Release snapshots use `v2-releases` so a release cannot race or replace a newer main export. A main export also merges the public pull requests that main ports, named by `Public-PR`
 lines in its commit messages; a release export merges none, because no pull request targets
 `v2-releases`.
+
+## Data of older versions
+
+A release must open the data of earlier ones. That is checked before a change merges, not here: the
+`older-data.*` journeys in the pull request gate start the Local server and the self-host image of
+the change on data folders that published betas filled, stored in `lab/older-data`. They add
+nothing to a release's time. [`lab/older-data/README.md`](lab/older-data/README.md) says which betas,
+and when to add one. They start Local from the checkout; the packaged command line is not started
+on old data by any check.
 
 ## Verification and the release record
 
@@ -397,8 +406,38 @@ choice is the owner's. The version, tags, filenames
 and links change together. The fixed desktop identity `com.usefulsoftware.executor.v2`,
 product name **Executor 2**, profile **Executor v2**, and CLI data directory
 `~/.executor/v2/cli` remain unchanged. Stable publication writes the desktop
-`latest` channel and moves beta installs forward. Marking v2 as GitHub's latest
-release also changes what Executor 1's updater reads; decide v1's path before cutover.
+`latest` channel and moves beta installs forward. Never mark a v2 release as
+GitHub's latest: Executor 1's desktop updater and install script read that release.
+
+### Executor 1 users
+
+A stable `executor` from npm keeps a computer that is set up only with Executor 1 on Executor 1. A
+beta never does: there only `EXECUTOR_MAJOR=1` starts Executor 1, so nothing changes for beta users
+before the cutover. The rule is in `apps/cli/launcher/executor-1.mjs`, which the npm launcher asks
+before it starts anything:
+
+1. `executor --v1` or `executor --v2` as the first argument. The choice is saved.
+2. `EXECUTOR_MAJOR=1` or `EXECUTOR_MAJOR=2`, for that run only.
+3. The choice saved in `executor-major`, in the data folder.
+4. Executor 1 if the data folder holds `data.db` or `server-connections.json` and Executor 2 was
+   never used there, otherwise Executor 2. A detected Executor 1 is saved. A detected Executor 2 next to
+   Executor 1 data is not: each start says on stderr how to use either version until somebody runs
+   `executor --v1` or `executor --v2`.
+
+The data folder is `EXECUTOR_DATA_DIR`, or `~/.executor`. Executor 2 counts as used when `~/.executor/v2`
+holds data or a downloaded runtime, not after a failed download, or when the folder `EXECUTOR_DATA_DIR` names holds `installation.json` or `executor.pglite`.
+
+Executor 1 is downloaded from npm on its first start, checked against the SHA-512 in
+`apps/cli/launcher/executor-1.json`, and kept in `~/.executor/v1/launcher/<version>`. A background
+service that Executor 1 registered from the npm package npm has since replaced is pointed at that copy
+the next time the launcher runs Executor 1; until then it does not start at login.
+
+`executor-1.json` pins the Executor 1 release. After publishing a new Executor 1, run
+`node scripts/releases/executor-1.ts`, merge the change and publish a stable release. Before every
+stable release, `node scripts/releases/executor-1.ts --check` must pass: it fails when npm has a newer
+Executor 1 than the pinned one. Self-host names the same release, so change `executor1Image` in
+`apps/hosted/self-host/native/executor1.go`, which a hosted test compares with the pin, and the image in
+`apps/docs/content/run/self-host/storage-and-updates.md`, which nothing checks, in the same pull request.
 
 The product archives include private workspace packages and carry the release's version, written
 into `runtime/release.json` when an archive is packed.
@@ -435,6 +474,24 @@ deploy only from `main` (`releaseEnvironments` in `ci/src/contracts/release.ts`)
 - `signing`: the five `EXECUTOR_MAC_*` secrets, used only by the macOS builder;
 - `publish`: `NPM_TOKEN`, `PUBLIC_RELEASE_APP_CLIENT_ID` and `PUBLIC_RELEASE_APP_PRIVATE_KEY`, used
   only by the publish jobs of `release.yml` and `apps-publish.yml`.
+
+**npm sign-in.** npm trusted publishing accepts a job by its GitHub identity, with no stored token. The
+npm CLI tries that first and uses `NPM_TOKEN` only when npm does not accept the job. It needs:
+
+- a GitHub-hosted runner, so the `publish` jobs of `release.yml` and `apps-publish.yml` run on
+  `ubuntu-24.04`, not Blacksmith (npm refuses self-hosted runners);
+- `id-token: write` and npm 11.5.1 or newer;
+- a trusted publisher on each npm package naming this repository, the workflow file and the
+  `publish` environment, with `npm publish` allowed: `release.yml` for `executor`,
+  `apps-publish.yml` for `apps`.
+
+A new trusted publisher expires unless a publish succeeds within two days, so add it just before one
+is due. When npm accepts the job but refuses the publish as not allowed, the job publishes once more
+with only `NPM_TOKEN` and prints a warning. After a timeout, a dropped connection or any other unclear
+answer it never publishes again: it reads npm for up to five minutes, goes on when npm holds the same
+archive under the right tag, and otherwise fails with npm's error. Re-running the failed job is safe,
+because it reads npm first. Remove `NPM_TOKEN` only after npm shows GitHub Actions as the publisher of
+both packages.
 
 Signing never shares an environment with the npm token or the app that writes to the public
 repository. Only `release.yml` and `apps-publish.yml` name the `publish` environment or its secrets,
@@ -592,6 +649,11 @@ it in the body of a commit message on the pull request's branch, not only in the
 pull request's description: this repository squashes with the commits' messages
 as the body (`squash_merge_commit_message: COMMIT_MESSAGES`), so the description
 never reaches main.
+
+On a pull request the last step of the gate's `checks` job runs `--check` on the branch's own
+commits and title, and the gate fails with it, naming the line and how to fix it. It never reuses an
+earlier result, because a commit message can change while the files stay the same. Editing only the
+title does not start it again, so push again after a title change.
 
 To see a release's notes without publishing, run
 `EXECUTOR_RELEASE_DESTINATION=public node scripts/releases/release-notes.ts --version <version> --to <commit>`

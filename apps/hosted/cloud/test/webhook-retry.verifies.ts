@@ -25,5 +25,19 @@ export default {
       title: "a delivery the app never received is answered 503 with the reason",
       invariant: "cloud-unreceived-deliveries-say-so",
     },
+    "a-late-delivery-runs-once-more": {
+      title:
+        "a GitHub delivery turned away twice is answered 504 in time and sent to the app one last time",
+      invariant: "cloud-late-deliveries-run-once",
+    },
+    "only-a-clear-github-refusal-is-tried-late": {
+      title:
+        "a delivery that may have reached the app, or that is not from GitHub, is never tried late",
+      invariant: "cloud-late-deliveries-need-a-clear-refusal",
+    },
+    "late-deliveries-stay-bounded": {
+      title: "a burst holds no more late deliveries than the limit",
+      invariant: "cloud-late-deliveries-stay-bounded",
+    },
   },
 } as const satisfies TestFile;

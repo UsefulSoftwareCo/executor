@@ -1,0 +1,12 @@
+diff --git a/ci/src/implementation/scoreboard/adapters.ts b/ci/src/implementation/scoreboard/adapters.ts
+--- a/ci/src/implementation/scoreboard/adapters.ts
++++ b/ci/src/implementation/scoreboard/adapters.ts
+@@ -808,7 +808,7 @@
+     return known ?? text;
+   };
+   const add = (source: StoredSource) => {
+-    const recorded = withoutBody(source);
++    const recorded = source;
+     sources.push(recorded);
+     const refuse = (why: string) => {
+       refused.push({ source: recorded, why });

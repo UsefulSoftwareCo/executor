@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/self-host/native/executor1.go b/apps/hosted/self-host/native/executor1.go
+index c764a9fb23..6367f3f2bd 100644
+--- a/apps/hosted/self-host/native/executor1.go
++++ b/apps/hosted/self-host/native/executor1.go
+@@ -18,7 +18,7 @@ import (
+ const (
+ 	dataDirectory = "/app/data"
+ 	// Where the Executor 1 image keeps its volume, and the port it listens on.
+-	executor1Directory = "/data"
++	executor1Directory = "/app/executor-1"
+ 	executor1Port      = "4788"
+ 	executor1Image     = "ghcr.io/usefulsoftwareco/executor-selfhost:1.6.14"
+ 	executor1Guide     = "https://executor.sh/docs/run/self-host/storage-and-updates#data-from-executor-1"

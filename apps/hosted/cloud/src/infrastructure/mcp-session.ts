@@ -159,11 +159,12 @@ export const makeMcpSession = Effect.fn(function* ({
     const cacheHints = makeCacheHintBook();
     const clock = yield* Clock.Clock;
     const firstUse = makeMcpFirstUse(state.storage);
+    const stored = mcpSessionStore(state.storage);
     const handler = yield* makeHostedMcp(
       mcpAppsHost,
       undefined,
       { ...defaultMcpLimits, results: sessionResults, keepsAlive: false },
-      mcpSessionStore(state.storage),
+      stored.sessions,
       mcpInteractionStore(state.storage.kv, () => clock.currentTimeMillisUnsafe()),
     ).pipe(Effect.provide(HttpServer.layerServices));
     const hold = holdPrograms(state.storage, handler.programs);
@@ -205,10 +206,17 @@ export const makeMcpSession = Effect.fn(function* ({
       Effect.provide(identity),
       Effect.provide(HttpServer.layerServices),
     );
+    const inUse = Effect.flatMap(HttpServerRequest.HttpServerRequest, ({ headers }) => {
+      const sessionId = headers["mcp-session-id"];
+      return sessionId === undefined ? Effect.void : stored.inUse(sessionId);
+    });
     const serve = (access: McpAccess, address: Parameters<typeof dispatchHostedMcp>[1]) =>
       bound(
         access,
-        firstUse(access, dispatchHostedMcp(access, address, handler.http, mcpAppsHost)).pipe(
+        Effect.andThen(
+          inUse,
+          firstUse(access, dispatchHostedMcp(access, address, handler.http, mcpAppsHost)),
+        ).pipe(
           Effect.provideService(CurrentUserId, access.userId),
           Effect.provideService(ConcurrentStatements, { group: PgPool.grouped }),
           Effect.provideService(StatementBatch, (leaves, { outside }) =>

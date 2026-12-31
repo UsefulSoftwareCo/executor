@@ -1,0 +1,17 @@
+diff --git a/packages/apps-host/src/worker/entry.ts b/packages/apps-host/src/worker/entry.ts
+index 3a8165c9f3..6d1d1a76e5 100644
+--- a/packages/apps-host/src/worker/entry.ts
++++ b/packages/apps-host/src/worker/entry.ts
+@@ -3103,11 +3103,7 @@ export class AppHost extends DurableObject<Environment> {
+       const allowed =
+         this.#startsWaitUntil() === null ? await this.#mayStart(active.app) : undefined;
+       if (this.#gone()) return;
+-      if (allowed === undefined) {
+-        await this.#rearm();
+-        return;
+-      }
+-      if (!allowed) {
++      if (allowed === false) {
+         await this.#arm(Date.now() + suspendedHostRecheck.ms);
+         return;
+       }

@@ -7,6 +7,7 @@ import { HttpClient, HttpClientRequest } from "effect/http";
 import { TestClock } from "effect/testing";
 import { freshConnectionHttpClient } from "./fresh-connections.ts";
 import { inject } from "vitest";
+import executor1 from "../../../apps/cli/launcher/executor-1.json" with { type: "json" };
 import type { Host } from "../contracts/host.ts";
 import {
   type ClientAddress,
@@ -22,7 +23,7 @@ import {
   signInCloudInvitee,
   signInSelfHost,
 } from "./hosted.ts";
-import { startSelfHost } from "./self-host.ts";
+import { executor1Volume, type Executor1State, startSelfHost } from "./self-host.ts";
 import { scaled } from "../contracts/time-scale.ts";
 
 export const HostedTarget = Schema.Union([
@@ -268,6 +269,50 @@ export const movingSelfHost = Effect.gen(function* () {
     }),
   };
 });
+
+export const selfHostWithExecutor1Volume = (options: {
+  readonly state: Executor1State;
+  readonly dataDirectory?: string;
+  readonly alreadyUsed?: boolean;
+}) =>
+  Effect.gen(function* () {
+    const target = Schema.decodeUnknownSync(HostedTarget)(inject("labHosted"));
+    if (target.product !== "self-host")
+      return yield* Effect.die(
+        new Error("selfHostWithExecutor1Volume needs the self-host product"),
+      );
+    const fs = yield* FileSystem.FileSystem;
+    const evidence = yield* fs.makeTempDirectoryScoped();
+    const old = yield* executor1Volume(options.state);
+    const template =
+      options.alreadyUsed === true
+        ? yield* startSelfHost({ image: target.image, logFile: join(evidence, "before.log") }).pipe(
+            Effect.tap((instance) => instance.halt),
+          )
+        : undefined;
+    const before = yield* old.contents;
+    const logFile = join(evidence, "server.log");
+    const instance = yield* startSelfHost({
+      image: target.image,
+      logFile,
+      mounts: [[old.volume, "/data"]],
+      mayRefuse: true,
+      ...(template === undefined ? {} : { template: template.volume }),
+      ...(options.dataDirectory === undefined
+        ? {}
+        : { environment: { EXECUTOR_DATA_DIR: options.dataDirectory } }),
+    });
+    const http = yield* HttpClient.HttpClient.pipe(Effect.provide(freshConnectionHttpClient));
+    const answer = yield* http.execute(HttpClientRequest.get(`${instance.url}/health`));
+    const seen = {
+      status: answer.status,
+      body: yield* answer.text,
+      healthy: yield* instance.healthy,
+      log: yield* fs.readFileString(logFile),
+    };
+    yield* instance.halt;
+    return { ...seen, before, after: yield* old.contents, executor1: executor1.version };
+  }).pipe(Effect.provide(NodeServices.layer));
 
 export interface HostedSignIns {
   readonly product: "cloud" | "self-host";

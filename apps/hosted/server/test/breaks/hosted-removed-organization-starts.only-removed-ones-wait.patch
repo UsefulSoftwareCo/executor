@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/apps-host-accounts.ts b/apps/hosted/server/src/apps-host-accounts.ts
+index e31eb9d72f..6a3055edef 100644
+--- a/apps/hosted/server/src/apps-host-accounts.ts
++++ b/apps/hosted/server/src/apps-host-accounts.ts
+@@ -200,7 +200,7 @@ export const hostedAppsHostAccountRules = (sql: SqlClient.SqlClient) => {
+ 
+   const mayStart = (app: string, owner: string | null) =>
+     sql`select 1 from hosted_organization_removal r where 'organization:' || r.organization_id = ${
+-      owner ?? sql`(select a.owner from executor_apps a where a.id = ${app})`
++      sql`(select a.owner from executor_apps a where a.id = ${app})`
+     }`.pipe(
+       Effect.map((removed) => removed.length === 0),
+       Effect.mapError(() => new StorageError()),

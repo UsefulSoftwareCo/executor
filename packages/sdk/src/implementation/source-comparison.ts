@@ -1,13 +1,16 @@
-import { Effect, Option, Schema } from "effect";
+import { failureAttributes } from "@executor-js/telemetry/failed-span";
+import { Effect, Predicate, Schema } from "effect";
 import type { BlobKey, BlobStorage } from "../contracts/blobs.ts";
 import type { ListingRoom, ListingRoomPolicy } from "../contracts/declarations.ts";
 import type {
   RunningSource,
   SourceComparisonInput,
   ComparedSources,
+  NotCompared,
 } from "../contracts/executor.ts";
 import { StorageError } from "../contracts/shared.ts";
 import {
+  SourceError,
   SourceFiles,
   isServedAsIsPath,
   isTextFile,
@@ -35,6 +38,23 @@ const decodeFiles = Schema.decodeUnknownEffect(Schema.fromJsonString(SourceFiles
 type Stored = Pick<RunningSource, "size" | "files">;
 
 class TooLarge extends Schema.TaggedError<TooLarge>()("TooLarge", {}) {}
+class NoRoom extends Schema.TaggedError<NoRoom>()("NoRoom", {}) {}
+
+const reasonOf = (error: unknown): NotCompared => {
+  if (Schema.is(TooLarge)(error)) return "too-large";
+  if (Schema.is(NoRoom)(error)) return "no-room";
+  return Schema.is(SourceError)(error) && error.reason === "limit" ? "too-large" : "unreadable";
+};
+
+const failureFacts = (error: unknown) => ({
+  "executor.source_comparison.not_compared": reasonOf(error),
+  "error.type": Schema.is(SourceError)(error)
+    ? `SourceError:${error.reason}`
+    : Predicate.hasProperty(error, "_tag")
+      ? String(error._tag)
+      : "unknown",
+  ...failureAttributes(error),
+});
 
 export const makeSourceComparison = (options: {
   readonly db: Query;
@@ -60,7 +80,7 @@ export const makeSourceComparison = (options: {
     const hold = makeRoomHold();
     return Effect.flatMap(
       options.room.take({ policy, bytes, waitMillis: 0, yields: () => false, hold }),
-      (came) => (came ? Effect.succeed(hold.release) : Effect.fail(new TooLarge())),
+      (came) => (came ? Effect.succeed(hold.release) : Effect.fail(new NoRoom())),
     );
   };
   const textsWithin = ({ size, files }: Stored, characters: number) =>
@@ -74,12 +94,9 @@ export const makeSourceComparison = (options: {
       );
       return textLength(texts) > characters ? yield* new TooLarge() : texts;
     });
-  return <A>(
+  const replacedBy = (
     input: SourceComparisonInput,
-    use: (sources: ComparedSources) => A,
-    runningElsewhere: Effect.Effect<RunningSource | undefined, StorageError> = Effect.succeed(
-      undefined,
-    ),
+    runningElsewhere: Effect.Effect<RunningSource | undefined, StorageError>,
   ) =>
     Effect.gen(function* () {
       const app = yield* storedApp(db, input);
@@ -91,7 +108,15 @@ export const makeSourceComparison = (options: {
               saved: sourceCommit !== null,
               ...stored(versionSourceKey(id)),
             }));
-      const running = today ?? (yield* runningElsewhere);
+      return { app, running: today ?? (yield* runningElsewhere) };
+    }).pipe(Effect.withSpan("sdk.apps.replaced_version"), Effect.result);
+  const compared = <A>(
+    replaced: Effect.Success<ReturnType<typeof replacedBy>>,
+    input: SourceComparisonInput,
+    use: (sources: ComparedSources) => A,
+  ) =>
+    Effect.gen(function* () {
+      const { app, running } = yield* Effect.fromResult(replaced);
       const facts = running === undefined ? undefined : { id: running.id, saved: running.saved };
       const unsaved = running?.saved === false ? running : undefined;
       if (unsaved === undefined && input.files === undefined)
@@ -126,8 +151,17 @@ export const makeSourceComparison = (options: {
         (release) => release,
       );
     }).pipe(
-      Effect.asSome,
-      Effect.catch(() => Effect.succeed(Option.none<A>())),
+      Effect.tapError((error) => Effect.annotateCurrentSpan(failureFacts(error))),
+      Effect.mapError(reasonOf),
+      Effect.result,
       Effect.withSpan("sdk.apps.compare_sources"),
     );
+  return <A>(
+    input: SourceComparisonInput,
+    use: (sources: ComparedSources) => A,
+    runningElsewhere: Effect.Effect<RunningSource | undefined, StorageError> = Effect.succeed(
+      undefined,
+    ),
+  ) =>
+    Effect.map(replacedBy(input, runningElsewhere), (replaced) => compared(replaced, input, use));
 };

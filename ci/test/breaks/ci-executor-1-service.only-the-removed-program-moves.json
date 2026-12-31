@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Moving a service whose program still exists would take over an Executor 1 that someone installed on purpose."
+}

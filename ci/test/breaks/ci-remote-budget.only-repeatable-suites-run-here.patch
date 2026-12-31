@@ -1,0 +1,13 @@
+diff --git a/ci/src/implementation/remote-budget.ts b/ci/src/implementation/remote-budget.ts
+index 7e8a3e985b..072a063cd7 100644
+--- a/ci/src/implementation/remote-budget.ts
++++ b/ci/src/implementation/remote-budget.ts
+@@ -84,7 +84,7 @@ export const runsHere = (
+   env: ReadonlyArray<string>,
+   out: string,
+ ): string | undefined => {
+-  if (command[0] !== "bun" || command[1] !== "run" || !repeatable.has(command[2] ?? ""))
++  if (command[0] !== "bun" || command[1] !== "run")
+     return "only this repository's own suites run here by themselves, and this command was written for a machine that is thrown away";
+   const place = command
+     .slice(3)

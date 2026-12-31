@@ -535,6 +535,13 @@ export interface McpDescription {
    * per member: a deploy warns when one of them is a name Executor lists for the app itself.
    */
   readonly ownTools?: ReadonlyArray<string> | undefined;
+  /**
+   * The skills the app registers itself that are left out, each with the reason it was refused.
+   * The app's tools and its other skills are served without them.
+   */
+  readonly refusedSkills?:
+    | ReadonlyArray<{ readonly uri: string; readonly reason: string }>
+    | undefined;
 }
 
 export interface ScheduledJobDescription {

@@ -1,0 +1,15 @@
+diff --git a/apps/hosted/server/src/implementation/migrations.ts b/apps/hosted/server/src/implementation/migrations.ts
+index 9e040e7466..3599fe205b 100644
+--- a/apps/hosted/server/src/implementation/migrations.ts
++++ b/apps/hosted/server/src/implementation/migrations.ts
+@@ -97,6 +97,10 @@ const hostedProductMigrations = migrateProductSteps("private_hosted_migrations",
+     yield* migrateOrganizationRemovals;
+   }),
+   "2_api_key_memberships": migrateApiKeyMemberships,
++  "999_rebuild_app_account_links": Effect.gen(function* () {
++    const sql = yield* SqlClient.SqlClient;
++    yield* sql`delete from hosted_app_account_links`;
++  }),
+   "3_upgrade_executor_apps": queueExecutorAppUpgrades,
+   "4_data_steps": createDataStepJournal("private_hosted"),
+   "5_upgrade_executor_apps": queueExecutorAppUpgrades,

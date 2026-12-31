@@ -232,6 +232,7 @@ const makeOrganization = Effect.gen(function* () {
       accountsUrl: (id: string) => Effect.succeed(`https://executor.test/apps/${id}`),
       members,
       mayUse: rules.mayUse,
+      mayStart: rules.mayStart,
     };
     const answer = accountCapabilitiesAnswer(options);
     const ask = <Value>(path: string, body: unknown): Effect.Effect<Answer<Value>> =>

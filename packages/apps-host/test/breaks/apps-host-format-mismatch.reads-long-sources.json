@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A limit that ordinary large apps reach leaves their authors with the build's missing export and no word about the version."
+}

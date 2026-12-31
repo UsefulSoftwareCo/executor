@@ -1,8 +1,10 @@
+import { createHash } from "node:crypto";
 import { flakyTests, measuresWatchedWithoutATarget } from "../../contracts/requirements.ts";
 import {
   durationRequirements,
   firstAttemptShareOf,
   flakyEventsOf,
+  daysShown,
   minimumDaysForTrend,
   minimumRunsForSlowDay,
   minimumRunsPerDayForTrend,
@@ -18,37 +20,39 @@ import {
   type FlakyEvent,
   type Observation,
   type Origin,
+  type RecordedSource,
   type Sample,
   type Step,
   type StoredSource,
   type Summary,
 } from "../../contracts/scoreboard.ts";
-import { adapt } from "./adapters.ts";
+import { scoreboardLimits, scoreboardSourcesPrefix } from "../../contracts/scoreboard-store.ts";
+import { adapt, type Adapted } from "./adapters.ts";
 
 export type Board = {
   readonly generatedAt: string;
-  readonly sources: ReadonlyArray<StoredSource>;
+  readonly sources: ReadonlyArray<RecordedSource>;
   readonly samples: ReadonlyArray<Sample>;
   readonly observations: ReadonlyArray<Observation>;
   readonly events: ReadonlyArray<FlakyEvent>;
   readonly attempts: ReadonlyArray<Attempt>;
   readonly outcomes: ReadonlyArray<RunOutcome>;
-  readonly refused: ReadonlyArray<{ readonly source: StoredSource; readonly why: string }>;
+  readonly refused: ReadonlyArray<{ readonly source: RecordedSource; readonly why: string }>;
 };
 
-export const boardOf = (sources: ReadonlyArray<StoredSource>, generatedAt: string): Board => {
-  const adapted = adapt(sources);
-  return {
-    generatedAt,
-    sources,
-    samples: samplesOf(adapted.candidates),
-    observations: adapted.observations,
-    events: flakyEventsOf(adapted.observations, adapted.watched),
-    attempts: adapted.attempts,
-    outcomes: adapted.outcomes,
-    refused: adapted.refused,
-  };
-};
+export const boardFrom = (adapted: Adapted, generatedAt: string): Board => ({
+  generatedAt,
+  sources: adapted.sources,
+  samples: samplesOf(adapted.candidates),
+  observations: adapted.observations,
+  events: flakyEventsOf(adapted.observations, adapted.watched),
+  attempts: adapted.attempts,
+  outcomes: adapted.outcomes,
+  refused: adapted.refused,
+});
+
+export const boardOf = (sources: Iterable<StoredSource>, generatedAt: string): Board =>
+  boardFrom(adapt(sources), generatedAt);
 
 const escape = (text: string) =>
   text
@@ -84,10 +88,47 @@ const plainSeconds = (seconds: number) =>
 const count = (n: number, one: string, many = `${one}s`) =>
   `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 
-const runAnchor = (sample: Sample) => `run-${sample.run.replace(/[^A-Za-z0-9]+/gu, "-")}`;
-const runsPage = (requirement: ScoredRequirement) => `runs/${requirement.id}.html`;
-const runHref = (sample: Sample, fromRuns = false) =>
-  `${fromRuns ? "" : `runs/${sample.requirement}.html`}#${runAnchor(sample)}`;
+const longestText = 200;
+const longestDetail = 2000;
+const clipped = (text: string, longest = longestText) =>
+  text.length > longest ? `${text.slice(0, longest)}…` : text;
+
+const linked = (url: string, label: string) => {
+  const href = escape(url);
+  const text = escape(clipped(label));
+  return href.length > longestDetail ? text : `<a href="${href}">${text}</a>`;
+};
+
+const latestLast = (values: ReadonlyArray<string>) =>
+  [...new Set(values.toReversed())].toReversed();
+
+const newestWithin = (oldestFirst: ReadonlyArray<string>, bytes: number) => {
+  const kept: Array<string> = [];
+  let used = 0;
+  for (const item of oldestFirst.toReversed()) {
+    const size = Buffer.byteLength(item);
+    if (used + size > bytes) break;
+    kept.push(item);
+    used += size;
+  }
+  return { kept: kept.toReversed(), unlisted: oldestFirst.length - kept.length };
+};
+
+const frontPageBytes = { events: 1536 * 1024, list: 256 * 1024, words: 48 * 1024 } as const;
+
+const unlistedNote = (unlisted: number) =>
+  unlisted === 0
+    ? ""
+    : `<p class="note quiet">${unlisted.toLocaleString("en-US")} older not listed, to keep this page small enough for its store. Their records are kept there under <code>${scoreboardSourcesPrefix}</code>.</p>`;
+
+const runAnchor = (sample: Sample) => {
+  const name = sample.run.replace(/[^A-Za-z0-9]+/gu, "-");
+  return name !== sample.run || name.length > longestText
+    ? `run-${name.slice(0, longestText)}-${createHash("sha256").update(sample.run).digest("hex").slice(0, 16)}`
+    : `run-${name}`;
+};
+const newestRunsPage = (requirement: ScoredRequirement) => `runs/${requirement.id}.html`;
+type HrefOf = (sample: Sample) => string | undefined;
 
 const originText = (origin: Origin) =>
   `${escape(origin.file)}${origin.row === undefined ? "" : `, ${escape(origin.row)}`}`;
@@ -101,8 +142,7 @@ const importedMark = (origin: Origin) =>
 
 const links = (sample: {
   readonly links: ReadonlyArray<{ readonly label: string; readonly url: string }>;
-}) =>
-  sample.links.map((link) => `<a href="${escape(link.url)}">${escape(link.label)}</a>`).join(" · ");
+}) => sample.links.map((link) => linked(link.url, link.label)).join(" · ");
 
 type Old = ScoredRequirement["replacedProcessBaseline"];
 
@@ -157,6 +197,7 @@ const figures = (
   requirement: ScoredRequirement,
   now: Summary | undefined,
   pair: ReturnType<typeof typicalAndSlowest>,
+  hrefOf: HrefOf,
 ) => {
   const old = requirement.replacedProcessBaseline;
   const cell = (value: string, href?: string) =>
@@ -166,7 +207,7 @@ const figures = (
 ${
   now === undefined || pair === undefined
     ? `<tr><th>Now</th><td colspan="4" class="quiet">not measured yet</td></tr>`
-    : `<tr class="now"><th>Now</th>${cell(amount(requirement, now.typicalSeconds), runHref(pair.typical))}${cell(now.slowDaySeconds === null ? `<span class="quiet">too few</span>` : amount(requirement, now.slowDaySeconds))}${cell(amount(requirement, now.slowestSeconds), runHref(pair.slowest))}<td><a href="${runsPage(requirement)}">${now.runs}</a><span class="when">${escape(span(now.from, now.to))}</span></td></tr>`
+    : `<tr class="now"><th>Now</th>${cell(amount(requirement, now.typicalSeconds), hrefOf(pair.typical))}${cell(now.slowDaySeconds === null ? `<span class="quiet">too few</span>` : amount(requirement, now.slowDaySeconds))}${cell(amount(requirement, now.slowestSeconds), hrefOf(pair.slowest))}<td><a href="${newestRunsPage(requirement)}">${now.runs}</a><span class="when">${escape(span(now.from, now.to))}</span></td></tr>`
 }
 </tbody></table>`;
 };
@@ -209,49 +250,72 @@ const stepRows = (steps: ReadonlyArray<Step>, total: number) => {
   return `<ol class="gantt">${rows}</ol>${looseList}`;
 };
 
+const longestRunBytes = 256 * 1024;
+const longestStepsBytes = 64 * 1024;
+
+const stepsShown = (sample: Sample) => {
+  const rows = stepRows(sample.steps, sample.seconds);
+  return Buffer.byteLength(rows) <= longestStepsBytes
+    ? rows
+    : `<p class="quiet">This run's ${count(sample.steps.length, "step")} are too long to show here; its record has them.</p>`;
+};
+
 const breakdown = (
   requirement: ScoredRequirement,
   sample: Sample,
   label: string,
-  fromRuns = false,
-) =>
-  `<div class="bd"><div class="bdh"><b>${label}</b> <a href="${runHref(sample, fromRuns)}">${escape(sample.title)}</a><span>${escape(amount(requirement, sample.seconds))}</span></div>${
+  hrefOf: HrefOf,
+) => {
+  const href = hrefOf(sample);
+  const title = escape(clipped(sample.title));
+  return `<div class="bd"><div class="bdh"><b>${label}</b> ${href === undefined ? title : `<a href="${href}">${title}</a>`}<span>${escape(amount(requirement, sample.seconds))}</span></div>${
     sample.steps.length === 0
       ? `<p class="quiet">This run was recorded without its steps${sample.origin.imported === "from-report-table" ? " (only its total is in the report's table)" : ""}.</p>`
-      : stepRows(sample.steps, sample.seconds)
+      : stepsShown(sample)
   }</div>`;
+};
 
 const excludedLine = (requirement: ScoredRequirement, samples: ReadonlyArray<Sample>) => {
   const groups = new Map<string, Array<Sample>>();
   for (const sample of samples.filter(
     (entry) => entry.requirement === requirement.id && entry.excluded !== null,
-  ))
-    groups.set(sample.excluded!, [...(groups.get(sample.excluded!) ?? []), sample]);
+  )) {
+    const earlier = groups.get(sample.excluded!) ?? [];
+    groups.delete(sample.excluded!);
+    groups.set(sample.excluded!, [...earlier, sample]);
+  }
   if (groups.size === 0) return "";
-  return `<ul class="notcounted">${[...groups.entries()]
-    .map(([why, group]) => {
+  const { kept, unlisted } = newestWithin(
+    [...groups.entries()].map(([why, group]) => {
       const typical = group.toSorted((left, right) => left.seconds - right.seconds)[
         Math.floor((group.length - 1) / 2)
       ]!;
       const timed = group.every((entry) => entry.seconds > 0);
-      return `<li><a href="${runsPage(requirement)}">${count(group.length, "run")}</a> not counted: ${escape(why.replace(/\.$/u, ""))}${timed ? ` (typical ${escape(amount(requirement, typical.seconds))})` : ""}.</li>`;
-    })
-    .join("")}</ul>`;
+      return `<li><a href="${newestRunsPage(requirement)}">${count(group.length, "run")}</a> not counted: ${escape(clipped(why).replace(/\.$/u, ""))}${timed ? ` (typical ${escape(amount(requirement, typical.seconds))})` : ""}.</li>`;
+    }),
+    frontPageBytes.words,
+  );
+  return `<ul class="notcounted">${kept.join("")}</ul>${unlistedNote(unlisted)}`;
 };
 
-const settingWords = (samples: ReadonlyArray<Sample>) =>
-  [...new Set(samples.map((sample) => sample.where))].join("; ");
+const settingWords = (samples: ReadonlyArray<Sample>) => {
+  const { kept, unlisted } = newestWithin(
+    latestLast(samples.map((sample) => escape(clipped(sample.where)))),
+    frontPageBytes.words,
+  );
+  return `${kept.join("; ")}${unlisted === 0 ? "" : `; and ${unlisted.toLocaleString("en-US")} older`}`;
+};
 
-const durationSection = (board: Board, requirement: ScoredRequirement) => {
+const durationSection = (board: Board, requirement: ScoredRequirement, hrefOf: HrefOf) => {
   const own = board.samples.filter((sample) => sample.requirement === requirement.id);
   const counted = own.filter((sample) => sample.excluded === null);
   const now = summaryOf(requirement.id, board.samples);
   const pair = typicalAndSlowest(requirement.id, board.samples);
   const verdict = verdictOf(requirement, now);
   const old = requirement.replacedProcessBaseline;
-  const gaps = [
-    ...new Set(counted.flatMap((sample) => (sample.clockGap === null ? [] : [sample.clockGap]))),
-  ];
+  const gaps = latestLast(
+    counted.flatMap((sample) => (sample.clockGap === null ? [] : [sample.clockGap])),
+  );
   const rehearsalOnly = counted.length > 0 && counted.every((sample) => sample.setting !== "real");
   const trend = trendOf(requirement.id, board.samples);
   const summaryLine =
@@ -267,46 +331,58 @@ const durationSection = (board: Board, requirement: ScoredRequirement) => {
 <p class="lead"><b>${escape(verdict.word)}.</b> ${escape(summaryLine)}</p>
 ${chart(requirement, now)}
 <p class="key"><i class="k typ"></i>typical <i class="k slow"></i>slow day: 9 runs in 10 are faster <i class="k max"></i>slowest</p>
-${figures(requirement, now, pair)}
+${figures(requirement, now, pair, hrefOf)}
 ${
   now === undefined
     ? ""
-    : `<p class="note">Now: ${count(now.runs, "run")} counted, ${escape(settingWords(counted))}.${rehearsalOnly ? " All are rehearsals: no real run has been recorded yet." : ""}${now.runs < minimumRunsForSlowDay ? ` Only ${count(now.runs, "run")}: too few to say what a slow day looks like (that needs ${minimumRunsForSlowDay}).` : ""}</p>`
+    : `<p class="note">Now: ${count(now.runs, "run")} counted, ${settingWords(counted)}.${rehearsalOnly ? " All are rehearsals: no real run has been recorded yet." : ""}${now.runs < minimumRunsForSlowDay ? ` Only ${count(now.runs, "run")}: too few to say what a slow day looks like (that needs ${minimumRunsForSlowDay}).` : ""}</p>`
 }
 ${excludedLine(requirement, board.samples)}
 ${
   pair === undefined
     ? ""
-    : `<details class="where"><summary>Where the time goes</summary>${breakdown(requirement, pair.typical, "Typical")}${pair.slowest === pair.typical ? "" : breakdown(requirement, pair.slowest, "Slowest")}${pair.slowest.steps.length > 0 || pair.slowestWithSteps === undefined || pair.slowestWithSteps === pair.typical ? "" : breakdown(requirement, pair.slowestWithSteps, "Slowest with its steps")}</details>`
+    : `<details class="where"><summary>Where the time goes</summary>${breakdown(requirement, pair.typical, "Typical", hrefOf)}${pair.slowest === pair.typical ? "" : breakdown(requirement, pair.slowest, "Slowest", hrefOf)}${pair.slowest.steps.length > 0 || pair.slowestWithSteps === undefined || pair.slowestWithSteps === pair.typical ? "" : breakdown(requirement, pair.slowestWithSteps, "Slowest with its steps", hrefOf)}</details>`
 }
 ${
   trend === undefined
     ? now === undefined
       ? ""
       : `<p class="note quiet">Change over time: not enough runs yet (needs ${minimumRunsPerDayForTrend} or more on each of ${minimumDaysForTrend} days).</p>`
-    : `<div class="trend"><div class="lab">Typical, by day</div>${trend
-        .map(
+    : `<div class="trend"><div class="lab">Typical, by day</div>${newestWithin(
+        trend.map(
           (entry) =>
             `<div class="tday"><span>${escape(day(entry.day))}</span><div class="lane"><i style="width:${Math.min(100, (entry.typicalSeconds / scaleOf(requirement, old, now)) * 100).toFixed(2)}%"></i></div><b>${escape(amount(requirement, entry.typicalSeconds))}</b><em>${count(entry.runs, "run")}</em></div>`,
-        )
-        .join("")}</div>`
+        ),
+        frontPageBytes.words,
+      ).kept.join("")}</div>`
 }
-<details class="clock"><summary>How it is timed</summary><p>From <b>${escape(requirement.clock.starts.replace(/\.$/u, "").toLowerCase())}</b> to <b>${escape(requirement.clock.stops.replace(/\.$/u, "").replace(/^./u, (first) => first.toLowerCase()))}</b>.</p>${gaps
-    .map((gap) => `<p>${escape(gap)}</p>`)
-    .join(
-      "",
-    )}<p>Before: the old process, measured over ${escape(span(old.from, old.to))} (<code>ci/src/contracts/requirements.ts</code>, method in <code>deliverables-and-baselines.md</code> §5).</p></details>
+<details class="clock"><summary>How it is timed</summary><p>From <b>${escape(requirement.clock.starts.replace(/\.$/u, "").toLowerCase())}</b> to <b>${escape(requirement.clock.stops.replace(/\.$/u, "").replace(/^./u, (first) => first.toLowerCase()))}</b>.</p>${newestWithin(
+    gaps.map((gap) => `<p>${escape(clipped(gap))}</p>`),
+    frontPageBytes.words,
+  ).kept.join(
+    "",
+  )}<p>Before: the old process, measured over ${escape(span(old.from, old.to))} (<code>ci/src/contracts/requirements.ts</code>, method in <code>deliverables-and-baselines.md</code> §5).</p></details>
 </section>`;
 };
 
 const observationText = (observation: Observation) =>
-  `<b class="${observation.outcome}">${observation.outcome}</b> in <a href="${escape(observation.run.url)}">${escape(observation.run.label)}</a>, ${escape(day(observation.at))} ${escape(clock(observation.at))}`;
+  `<b class="${observation.outcome}">${observation.outcome}</b> in ${linked(observation.run.url, observation.run.label)}, ${escape(day(observation.at))} ${escape(clock(observation.at))}`;
+
+const eventItem = (event: FlakyEvent) => {
+  const detail = event.second.detail ?? event.first.detail ?? "";
+  return `<li class="${event.counted ? "counted" : "rehearsal"}"><div class="ev"><b>${escape(clipped(event.check))}</b><span class="tag">${event.counted ? "counted" : "rehearsal, not counted"}</span></div>
+<div class="ein">on ${escape(clipped(event.input))}</div>
+<div>${observationText(event.first)}</div><div>${observationText(event.second)}</div>
+${detail === "" ? "" : `<div class="ein">${escape(clipped(detail, longestDetail))}</div>`}
+<div class="ein">Found by ${event.foundBy === "flake-watch" ? "the daily flake watch, which reruns every step without reusing results" : "comparing two gate runs of the same inputs"}. ${escape(clipped(event.why, longestDetail))}</div></li>`;
+};
 
 const flakySection = (board: Board) => {
   const old = flakyTests.replacedProcessBaseline;
   const counted = board.events.filter((event) => event.counted);
   const repeated = repeatedInputsOf(board.observations);
-  const checks = new Set(board.observations.map((observation) => observation.check)).size;
+  const checks = new Set<string>();
+  for (const observation of board.observations) checks.add(observation.check);
   const mark = counted.length > 0 ? "over" : repeated === 0 ? "none" : "inside";
   const lead =
     counted.length > 0
@@ -314,21 +390,19 @@ const flakySection = (board: Board) => {
       : repeated === 0
         ? "<b>Nothing to compare yet.</b> No check has run twice on the same inputs, so nothing could disagree."
         : `<b>No flaky result counted.</b> ${repeated === 1 ? "Once" : `${repeated.toLocaleString("en-US")} times`} a check ran again on inputs it had already run on, and it agreed with itself every time.`;
+  const events = newestWithin(board.events.map(eventItem), frontPageBytes.events);
   return `<section id="${flakyTests.id}" class="req">
 <h2><i class="mark ${mark}"></i>${escape(flakyTests.statement)}</h2>
 <p class="lead">${lead}</p>
 <table class="figs two"><tbody>
 <tr><th>Before</th><td>${old.events} of ${old.sampleSize.toLocaleString("en-US")} runs failed, then passed on a re-run of the same commit (about 1 in 20)<span class="when">${escape(span(old.from, old.to))}</span></td></tr>
-<tr class="now"><th>Now</th><td>${count(counted.length, "event")} counted${board.events.length > counted.length ? `, ${board.events.length - counted.length} more in rehearsals` : ""}; ${count(board.observations.length, "result")} of ${count(checks, "check")} compared${
+<tr class="now"><th>Now</th><td>${count(counted.length, "event")} counted${board.events.length > counted.length ? `, ${board.events.length - counted.length} more in rehearsals` : ""}; ${count(board.observations.length, "result")} of ${count(checks.size, "check")} compared${
     board.observations.length === 0
       ? ""
       : `<span class="when">${escape(
           span(
-            board.observations.map((entry) => entry.at).toSorted()[0]!,
-            board.observations
-              .map((entry) => entry.at)
-              .toSorted()
-              .at(-1)!,
+            board.observations.reduce((first, { at }) => (at < first ? at : first), "\uffff"),
+            board.observations.reduce((last, { at }) => (at > last ? at : last), ""),
           ),
         )}</span>`
   }</td></tr>
@@ -336,17 +410,7 @@ const flakySection = (board: Board) => {
 ${
   board.events.length === 0
     ? ""
-    : `<ol class="events">${board.events
-        .map(
-          (
-            event,
-          ) => `<li class="${event.counted ? "counted" : "rehearsal"}"><div class="ev"><b>${escape(event.check)}</b><span class="tag">${event.counted ? "counted" : "rehearsal, not counted"}</span></div>
-<div class="ein">on ${escape(event.input)}</div>
-<div>${observationText(event.first)}</div><div>${observationText(event.second)}</div>
-${(event.first.detail ?? event.second.detail) ? `<div class="ein">${escape(event.second.detail ?? event.first.detail ?? "")}</div>` : ""}
-<div class="ein">Found by ${event.foundBy === "flake-watch" ? "the daily flake watch, which reruns every step without reusing results" : "comparing two gate runs of the same inputs"}. ${escape(event.why)}</div></li>`,
-        )
-        .join("")}</ol>`
+    : `<ol class="events">${events.kept.join("")}</ol>${unlistedNote(events.unlisted)}`
 }
 <details class="clock"><summary>What counts</summary><p>${escape(flakyTests.countedEvent)}</p><p>Same inputs means the same gate step key (tree, command and toolchain) for a check or test step, and for a journey the same product commit, the same journey code and the same isolation. An event counts when either of its two runs is a real one, a pull request or main; one between two rehearsal runs on a work branch is listed but not counted.</p></details>
 </section>`;
@@ -360,15 +424,19 @@ const watchedSection = (board: Board) => {
         : "release-first-attempt",
       board.attempts,
     );
+    const attempts = newestWithin(
+      share.attempts
+        .toSorted((left, right) => left.at.localeCompare(right.at))
+        .map(
+          (attempt) =>
+            `<li><span>${linked(attempt.run.url, attempt.subject)} ${escape(clipped(attempt.detail))}</span><b>${attempt.firstAttempt ? "yes" : "no"}</b></li>`,
+        ),
+      frontPageBytes.list,
+    );
     const now =
       share.total === 0
         ? `<span class="quiet">Not measured yet: ${measure.id === "main-first-attempt-green" ? "no gate run on main recorded" : "no release recorded"}.</span>`
-        : `${share.firstAttempt} of ${share.total}${share.setting === "rehearsal" ? " rehearsals" : ""}<details class="inner"><summary>which</summary><ul>${share.attempts
-            .map(
-              (attempt) =>
-                `<li><span><a href="${escape(attempt.run.url)}">${escape(attempt.subject)}</a> ${escape(attempt.detail)}</span><b>${attempt.firstAttempt ? "yes" : "no"}</b></li>`,
-            )
-            .join("")}</ul></details>`;
+        : `${share.firstAttempt} of ${share.total}${share.setting === "rehearsal" ? " rehearsals" : ""}<details class="inner"><summary>which</summary><ul>${attempts.kept.join("")}</ul>${unlistedNote(attempts.unlisted)}</details>`;
     return `<tr><th colspan="2" class="stmt">${escape(measure.statement)}</th></tr><tr><th>Before</th><td>${escape(measure.replacedProcessBaseline.value)}<span class="when">${escape(span(measure.replacedProcessBaseline.from, measure.replacedProcessBaseline.to))}</span></td></tr><tr class="now"><th>Now</th><td>${now}</td></tr>`;
   });
   return `<section id="watched" class="req"><h2>Watched, with no target</h2><table class="figs two"><tbody>${rows.join("")}</tbody></table></section>`;
@@ -385,25 +453,32 @@ const outcomeWords: Readonly<Record<RunOutcome["kind"], string>> = {
     "Cloud workers that died during a run: on the head side the run failed for it, on the base side the proof waited for its owner.",
 };
 
-const outcomesSection = (board: Board) => {
-  const rows = runOutcomeCounts(board.outcomes).map(
-    (entry) =>
-      `<tr><th colspan="2" class="stmt">${escape(outcomeWords[entry.kind])}</th></tr><tr class="now"><th>${escape(entry.kind)}</th><td>${
-        entry.runs === 0
-          ? `<span class="quiet">None recorded.</span>`
-          : `${count(entry.runs, "run")}<details class="inner"><summary>by cause</summary><ul>${entry.causes
-              .map(
-                (cause) =>
-                  `<li><span>${escape(cause.cause)}: ${cause.outcomes
-                    .map(
-                      (outcome) =>
-                        `<a href="${escape(outcome.run.url)}">${escape(outcome.run.label)}</a>`,
-                    )
-                    .join(", ")}</span><b>${cause.runs}</b></li>`,
-              )
-              .join("")}</ul></details>`
-      }</td></tr>`,
+const causeItem = (cause: ReturnType<typeof runOutcomeCounts>[number]["causes"][number]) => {
+  const runs = newestWithin(
+    cause.outcomes.map((outcome) => linked(outcome.run.url, outcome.run.label)),
+    frontPageBytes.list / 8,
   );
+  return `<li><span>${escape(clipped(cause.cause))}: ${runs.kept.join(", ")}${runs.unlisted === 0 ? "" : ` and ${runs.unlisted.toLocaleString("en-US")} more`}</span><b>${cause.runs}</b></li>`;
+};
+
+const outcomesSection = (board: Board) => {
+  const rows = runOutcomeCounts(
+    board.outcomes.toSorted((left, right) => left.at.localeCompare(right.at)),
+  ).map((entry) => {
+    const causes = newestWithin(
+      entry.causes
+        .toSorted((left, right) =>
+          left.outcomes.at(-1)!.at.localeCompare(right.outcomes.at(-1)!.at),
+        )
+        .map(causeItem),
+      frontPageBytes.list,
+    );
+    return `<tr><th colspan="2" class="stmt">${escape(outcomeWords[entry.kind])}</th></tr><tr class="now"><th>${escape(entry.kind)}</th><td>${
+      entry.runs === 0
+        ? `<span class="quiet">None recorded.</span>`
+        : `${count(entry.runs, "run")}<details class="inner"><summary>by cause</summary><ul>${causes.kept.join("")}</ul>${unlistedNote(causes.unlisted)}</details>`
+    }</td></tr>`;
+  });
   return `<section id="outcomes" class="req"><h2>Counted on their own</h2><table class="figs two"><tbody>${rows.join("")}</tbody></table></section>`;
 };
 
@@ -419,10 +494,10 @@ const kindWords: Readonly<Record<StoredSource["kind"], string>> = {
 };
 
 const sourcesSection = (board: Board) => {
-  const groups = new Map<StoredSource["kind"], Array<StoredSource>>();
+  const groups = new Map<StoredSource["kind"], Array<RecordedSource>>();
   for (const source of board.sources)
     groups.set(source.kind, [...(groups.get(source.kind) ?? []), source]);
-  const folders = (group: ReadonlyArray<StoredSource>) =>
+  const folders = (group: ReadonlyArray<RecordedSource>) =>
     [
       ...new Set(
         group.map((source) =>
@@ -431,11 +506,15 @@ const sourcesSection = (board: Board) => {
       ),
     ].slice(0, 3);
   return `<section id="sources" class="req"><h2>Where these numbers come from</h2>
-<p class="note">Every figure is computed from the records below each time the page is built; nothing is typed in except the old process's figures, which come from <code>ci/src/contracts/requirements.ts</code>.</p>
+<p class="note">Every figure is computed from the records below each time the page is built; nothing is typed in except the old process's figures, which come from <code>ci/src/contracts/requirements.ts</code>. Gate reports and flake watch disagreements count if they were filed in the last ${daysShown} days; older ones are kept in the store under <code>${scoreboardSourcesPrefix}</code>.</p>
 <ul class="srcs">${[...groups.entries()]
     .map(
       ([kind, group]) =>
-        `<li><b>${count(group.length, "record")}</b> ${escape(kindWords[kind])}${importedMark(group[0]!.origin)}<span class="path">${folders(group).map(escape).join(", ")}</span></li>`,
+        `<li><b>${count(group.length, "record")}</b> ${escape(kindWords[kind])}${importedMark(group[0]!.origin)}<span class="path">${folders(
+          group,
+        )
+          .map((folder) => escape(clipped(folder)))
+          .join(", ")}</span></li>`,
     )
     .join("")}</ul>
 ${
@@ -443,7 +522,7 @@ ${
     ? ""
     : `<p class="note warn">${count(board.refused.length, "record")} could not be read and ${board.refused.length === 1 ? "is" : "are"} left out: ${board.refused
         .slice(0, 5)
-        .map((entry) => `${escape(entry.source.id)} (${escape(entry.why)})`)
+        .map((entry) => `${escape(clipped(entry.source.id))} (${escape(clipped(entry.why))})`)
         .join("; ")}.</p>`
 }
 </section>`;
@@ -602,50 +681,151 @@ const document = (title: string, body: string) => `<!doctype html>
 <body>${body}</body></html>
 `;
 
-export const renderIndex = (board: Board) =>
+const runHead = (requirement: ScoredRequirement, sample: Sample) =>
+  `<li id="${runAnchor(sample)}"><details><summary class="${sample.excluded === null ? "" : "x"}"><span class="t">${escape(day(sample.startedAt))} ${escape(sample.startedAt.slice(11, 16))}</span><span class="n">${escape(clipped(sample.title))}</span><span class="s">${sample.seconds > 0 ? escape(amount(requirement, sample.seconds)) : "—"}</span></summary>
+<div class="body">`;
+
+const runInFull = (requirement: ScoredRequirement, sample: Sample) =>
+  `${runHead(requirement, sample)}
+<p>${sample.excluded === null ? "Counted." : `Not counted: ${escape(sample.excluded.replace(/\.$/u, ""))}.`} ${escape(sample.where.replace(/^./u, (first) => first.toUpperCase()))}.${sample.setting === "rehearsal" ? " A rehearsal." : ""}</p>
+${sample.steps.length > 0 ? stepsShown(sample) : ""}
+${sample.clockGap === null ? "" : `<p>${escape(sample.clockGap)}</p>`}
+<p>${links(sample)}</p>
+<p>Record: ${originText(sample.origin)} ${importedMark(sample.origin)}${sample.alsoFrom.map((origin) => `<br>Also in: ${originText(origin)} ${importedMark(origin)}`).join("")}</p>
+</div></details></li>`;
+
+const runItem = (requirement: ScoredRequirement, sample: Sample) => {
+  const full = runInFull(requirement, sample);
+  return Buffer.byteLength(full) <= longestRunBytes
+    ? full
+    : `${runHead(requirement, sample)}
+<p>${sample.excluded === null ? "Counted." : "Not counted."} This run is too long to show here. Its record: ${escape(clipped(sample.origin.file))}</p>
+</div></details></li>`;
+};
+
+type SiteLimits = {
+  readonly maxSiteFiles: number;
+  readonly runsBytesPerPage: number;
+};
+
+const siteLimits: SiteLimits = {
+  maxSiteFiles: scoreboardLimits.maxSiteFiles,
+  runsBytesPerPage: Math.floor(scoreboardLimits.maxSiteFileBytes * 0.8),
+};
+
+type RunsPage = {
+  readonly path: string;
+  readonly runs: ReadonlyArray<{ readonly sample: Sample; readonly html: string }>;
+};
+
+type RunsList = {
+  readonly requirement: ScoredRequirement;
+  readonly recorded: ReadonlyArray<Sample>;
+  readonly pages: ReadonlyArray<RunsPage>;
+};
+
+const runsListOf = (
+  board: Board,
+  requirement: ScoredRequirement,
+  runsBytesPerPage: number,
+): RunsList => {
+  const recorded = board.samples
+    .filter((sample) => sample.requirement === requirement.id)
+    .toSorted((left, right) => left.startedAt.localeCompare(right.startedAt));
+  const pages: Array<Array<RunsPage["runs"][number]>> = [[]];
+  let bytes = 0;
+  for (const sample of recorded) {
+    const html = runItem(requirement, sample);
+    const size = Buffer.byteLength(html);
+    if (bytes > 0 && bytes + size > runsBytesPerPage) {
+      pages.push([]);
+      bytes = 0;
+    }
+    pages.at(-1)!.push({ sample, html });
+    bytes += size;
+  }
+  return {
+    requirement,
+    recorded,
+    pages: pages.map((runs, index) => ({
+      path:
+        index === pages.length - 1
+          ? newestRunsPage(requirement)
+          : `runs/${requirement.id}-${index + 1}.html`,
+      runs: runs.toReversed(),
+    })),
+  };
+};
+
+const withinPages = (lists: ReadonlyArray<RunsList>, most: number): ReadonlyArray<RunsList> => {
+  const kept = lists.map((list) => list.pages.length);
+  while (kept.reduce((sum, pages) => sum + pages, 0) > Math.max(most, lists.length))
+    kept[kept.indexOf(Math.max(...kept))]! -= 1;
+  return lists.map((list, index) => ({ ...list, pages: list.pages.slice(-kept[index]!) }));
+};
+
+const renderRuns = ({ requirement, recorded, pages }: RunsList, index: number) => {
+  const { runs } = pages[index]!;
+  const counted = recorded.filter((sample) => sample.excluded === null).length;
+  const unlisted = recorded.length - pages.reduce((sum, page) => sum + page.runs.length, 0);
+  const beside = (label: string, page: RunsPage | undefined) =>
+    page === undefined ? [] : [`<a href="${page.path.replace(/^runs\//u, "")}">${label}</a>`];
+  const newest = runs[0]?.sample.startedAt;
+  const oldest = runs.at(-1)?.sample.startedAt;
+  const more =
+    (pages.length === 1 && unlisted === 0) || newest === undefined || oldest === undefined
+      ? ""
+      : `<p class="meta">${count(runs.length, "run")} on this page, ${escape(span(oldest, newest))}. ${[...beside("Newer runs", pages[index + 1]), ...beside("Older runs", pages[index - 1])].join(" · ")}</p>`;
+  const rest =
+    index > 0 || unlisted === 0
+      ? ""
+      : `<p class="meta">${count(unlisted, "older run")} ${unlisted === 1 ? "is" : "are"} not listed, because the scoreboard is as many pages as its store takes. Their records are kept in the store under <code>${scoreboardSourcesPrefix}</code>.</p>`;
+  return document(
+    `Runs · ${requirement.statement}`,
+    `<p class="meta"><a href="../index.html#${requirement.id}">← Scoreboard</a></p>
+<h1>${escape(requirement.statement)}</h1>
+<p class="meta">${count(recorded.length, "run")} recorded, ${counted} counted. Newest first, times in UTC; tap a run for its steps and the record it came from.</p>
+${more}
+<ul class="runs">${runs.map(({ html }) => html).join("")}</ul>
+${more}${rest}`,
+  );
+};
+
+export const renderedFiles = (
+  board: Board,
+  limits: SiteLimits = siteLimits,
+): ReadonlyArray<readonly [string, string]> => {
+  const lists = withinPages(
+    durationRequirements.map((requirement) =>
+      runsListOf(board, requirement, limits.runsBytesPerPage),
+    ),
+    limits.maxSiteFiles - 1,
+  );
+  const hrefs = new Map(
+    lists.flatMap(({ pages }) =>
+      pages.flatMap(({ path, runs }) =>
+        runs.map(({ sample }) => [sample, `${path}#${runAnchor(sample)}`] as const),
+      ),
+    ),
+  );
+  return [
+    ["index.html", renderIndex(board, (sample) => hrefs.get(sample))],
+    ...lists.flatMap((list) =>
+      list.pages.map(({ path }, index) => [path, renderRuns(list, index)] as const),
+    ),
+  ];
+};
+
+const renderIndex = (board: Board, hrefOf: HrefOf) =>
   document(
     "CI scoreboard",
     `<h1>CI against its four requirements</h1>
 <p class="meta">Built ${escape(dayYear(board.generatedAt))}, ${escape(clock(board.generatedAt))}, from ${count(board.sources.length, "recorded run file")}. Tap any figure to see the runs behind it.</p>
 ${overview(board)}
-${durationRequirements.map((requirement) => durationSection(board, requirement)).join("")}
+${durationRequirements.map((requirement) => durationSection(board, requirement, hrefOf)).join("")}
 ${flakySection(board)}
 ${watchedSection(board)}
 ${outcomesSection(board)}
 ${sourcesSection(board)}
 <footer>Rebuilt with <code>bun run ci scoreboard render --records &lt;dir&gt; --out &lt;dir&gt;</code>, the same by hand and in CI.</footer>`,
   );
-
-export const renderRuns = (board: Board, requirement: ScoredRequirement) => {
-  const own = board.samples
-    .filter((sample) => sample.requirement === requirement.id)
-    .toSorted((left, right) => right.startedAt.localeCompare(left.startedAt));
-  const counted = own.filter((sample) => sample.excluded === null).length;
-  return document(
-    `Runs · ${requirement.statement}`,
-    `<p class="meta"><a href="../index.html#${requirement.id}">← Scoreboard</a></p>
-<h1>${escape(requirement.statement)}</h1>
-<p class="meta">${count(own.length, "run")} recorded, ${counted} counted. Newest first, times in UTC; tap a run for its steps and the record it came from.</p>
-<ul class="runs">${own
-      .map(
-        (
-          sample,
-        ) => `<li id="${runAnchor(sample)}"><details><summary class="${sample.excluded === null ? "" : "x"}"><span class="t">${escape(day(sample.startedAt))} ${escape(sample.startedAt.slice(11, 16))}</span><span class="n">${escape(sample.title)}</span><span class="s">${sample.seconds > 0 ? escape(amount(requirement, sample.seconds)) : "—"}</span></summary>
-<div class="body">
-<p>${sample.excluded === null ? "Counted." : `Not counted: ${escape(sample.excluded.replace(/\.$/u, ""))}.`} ${escape(sample.where.replace(/^./u, (first) => first.toUpperCase()))}.${sample.setting === "rehearsal" ? " A rehearsal." : ""}</p>
-${sample.steps.length > 0 ? stepRows(sample.steps, sample.seconds) : ""}
-${sample.clockGap === null ? "" : `<p>${escape(sample.clockGap)}</p>`}
-<p>${links(sample)}</p>
-<p>Record: ${originText(sample.origin)} ${importedMark(sample.origin)}${sample.alsoFrom.map((origin) => `<br>Also in: ${originText(origin)} ${importedMark(origin)}`).join("")}</p>
-</div></details></li>`,
-      )
-      .join("")}</ul>`,
-  );
-};
-
-export const renderedFiles = (board: Board): ReadonlyArray<readonly [string, string]> => [
-  ["index.html", renderIndex(board)],
-  ...durationRequirements.map(
-    (requirement) => [runsPage(requirement), renderRuns(board, requirement)] as const,
-  ),
-];

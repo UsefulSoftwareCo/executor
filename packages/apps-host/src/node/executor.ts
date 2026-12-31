@@ -1,3 +1,4 @@
+import { withFormatMismatch } from "./format-mismatch.ts";
 import {
   Clock,
   Data,
@@ -77,7 +78,7 @@ import { activeDescription, type Membership } from "./accounts.ts";
 import { activeForRequest } from "./request-deployments.ts";
 import { accountCapabilityParts } from "./account-capabilities.ts";
 import { Digest, SecureRandom } from "effect/crypto";
-import { capabilityRoute, withoutAccountsRoute } from "./capabilities.ts";
+import { capabilityRoute, withoutAccountsRoute, type MayStart } from "./capabilities.ts";
 import { recordAppEvents, type MayUseApp } from "./events-sink.ts";
 import { iconsPath, type AppIconEntry, type IconTheme } from "./icons.ts";
 
@@ -320,6 +321,7 @@ export interface AppsHostAccountsOptions {
   readonly overdue?: { readonly everyMs: number; readonly afterMs: number } | undefined;
   readonly members: Membership;
   readonly mayUse: MayUseApp;
+  readonly mayStart: MayStart;
   readonly departedLinks?:
     | ((
         owners: ReadonlyArray<string> | undefined,
@@ -336,7 +338,7 @@ const accountParts = (
   options: AppsHostOptions,
   executor: Executor,
 ) => {
-  const { broker, settings, events } = accountCapabilityParts({
+  const { broker, settings, events, mayStart } = accountCapabilityParts({
     sql: options.sql,
     executor,
     encryptionKey: accounts.encryptionKey,
@@ -345,6 +347,7 @@ const accountParts = (
     overdueAfterMs: accounts.overdue?.afterMs,
     members: accounts.members,
     mayUse: accounts.mayUse,
+    mayStart: accounts.mayStart,
   });
   const accountLink = makeAccountLink({
     sql: options.sql,
@@ -360,6 +363,7 @@ const accountParts = (
     broker,
     settings,
     events,
+    mayStart,
     accountLink,
   };
 };
@@ -888,12 +892,26 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
         );
       });
     const deploy: Executor["apps"]["deploy"] = (input) =>
-      input.app === undefined
+      (input.app === undefined
         ? unversionedDeploy(input)
         : Effect.flatMap(executor.apps.get({ app: input.app, owner: input.owner }), (current) =>
             current.activeVersion === null
               ? unversionedDeploy(input)
               : deployVersioned({ ...input, app: current.id }),
+          )
+      ).pipe(
+        Effect.catchTag("VersionBuildFailed", (error) =>
+          Effect.flatMap(deployedFiles(input), (files) =>
+            Effect.fail(files === undefined ? error : withFormatMismatch(files, error)),
+          ),
+        ),
+      );
+    const deployedFiles = (input: Parameters<Executor["apps"]["deploy"]>[0]) =>
+      input.commit === undefined || input.app === undefined
+        ? Effect.succeed(input.files)
+        : executor.apps.revision({ app: input.app, owner: input.owner, commit: input.commit }).pipe(
+            Effect.orElseSucceed(() => undefined),
+            Effect.catchDefect(() => Effect.succeed(undefined)),
           );
     const deployVersioned = (input: Parameters<Executor["apps"]["deployChecked"]>[0]) =>
       executor.apps

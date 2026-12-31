@@ -157,6 +157,15 @@ export const feature: Feature = {
       surfaces: ["local-api"],
     },
     {
+      id: "wrong-format-version",
+      outcome: "refuses",
+      observed:
+        "A source whose package.json declares the apps release of the other app format is refused with both facts: the version it declares and the format its code is written for.",
+      proof:
+        "The answer names the version to declare, and the same source deploys once package.json declares it.",
+      surfaces: ["local-api"],
+    },
+    {
       id: "files-not-saved-is-said",
       outcome: "works",
       observed:

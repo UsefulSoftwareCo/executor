@@ -3,13 +3,19 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Console, DateTime, Effect, FileSystem, Option, Path, Schema } from "effect";
 import { Command, Flag } from "effect/cli";
 import {
+  isShown,
   scoreboardSourceVersion,
   sourceKinds,
   type StoredSource,
 } from "../contracts/scoreboard.ts";
-import { adapt } from "../implementation/scoreboard/adapters.ts";
-import { boardOf, renderedFiles } from "../implementation/scoreboard/page.ts";
-import { RecordUnreadable, readSources, writeSource } from "../implementation/scoreboard/store.ts";
+import { adapt, adapting } from "../implementation/scoreboard/adapters.ts";
+import { boardFrom, renderedFiles } from "../implementation/scoreboard/page.ts";
+import {
+  RecordUnreadable,
+  forEachSource,
+  readSources,
+  writeSource,
+} from "../implementation/scoreboard/store.ts";
 import {
   loadDirect,
   removeDirect,
@@ -35,8 +41,12 @@ const render = Command.make(
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const sources = yield* readSources(records);
-      const board = boardOf(sources, DateTime.formatIso(yield* DateTime.now));
+      const reading = adapting();
+      const now = DateTime.formatIso(yield* DateTime.now);
+      yield* forEachSource(records, (source) => {
+        if (isShown(source, now)) reading.add(source);
+      });
+      const board = boardFrom(reading.adapted(), now);
       for (const [name, html] of renderedFiles(board)) {
         const file = path.join(out, name);
         yield* fs.makeDirectory(path.dirname(file), { recursive: true });
@@ -44,7 +54,7 @@ const render = Command.make(
       }
       const counted = board.samples.filter((sample) => sample.excluded === null).length;
       yield* Console.log(
-        `Rendered ${out}/index.html from ${sources.length} records: ${counted} of ${board.samples.length} timed runs counted, ${board.observations.length} results compared, ${board.events.length} disagreements, ${board.refused.length} records refused.`,
+        `Rendered ${out}/index.html from ${board.sources.length} records: ${counted} of ${board.samples.length} timed runs counted, ${board.observations.length} results compared, ${board.events.length} disagreements, ${board.refused.length} records refused.`,
       );
       for (const entry of board.refused)
         yield* Console.log(`  refused ${entry.source.id}: ${entry.why}`);
@@ -120,11 +130,17 @@ const pull = Command.make(
   },
   ({ out, store, direct }) =>
     Effect.gen(function* () {
-      const sources = direct ? yield* pullDirect : yield* pullThroughStore(store);
-      for (const source of sources) yield* writeSource(out, source);
-      yield* Console.log(`Pulled ${sources.length} records into ${out}.`);
+      const save = (source: StoredSource) => writeSource(out, source);
+      const { pulled, stored } = direct
+        ? yield* pullDirect(save)
+        : yield* pullThroughStore(store, save);
+      yield* Console.log(`Pulled ${pulled} of ${stored} records into ${out}.`);
     }),
-).pipe(Command.withDescription("Copy every record in the store into a records directory"));
+).pipe(
+  Command.withDescription(
+    "Copy the records the scoreboard shows from the store into a records directory",
+  ),
+);
 
 const load = Command.make("load", { records }, ({ records }) =>
   Effect.gen(function* () {

@@ -9,6 +9,7 @@ import { compareReleaseVersions, release, ReleaseVersion } from "./config.ts";
 import {
   cloudNoteDays,
   kindOfNote,
+  maxNoteLength,
   type NoteKind,
   type NoteProduct,
   noteProductNames,
@@ -337,18 +338,27 @@ const checkBranch = (
         .filter((file) => file !== ""),
     );
     const reached = noteProducts.filter((product) => reaching[product].length > 0);
+    const lines = message.split("\n");
+    const quoted = (line: number) => `\n    ${lines[line - 1]!.trim()}`;
+    const hidingLine =
+      hiddenBy === undefined
+        ? 0
+        : lines.findIndex((line) =>
+            (coAuthor.test(line) ? line.replace(trailerParts, " ") : line).includes(hiddenBy),
+          ) + 1;
     const problems = [
       ...(hiddenBy === undefined
         ? []
         : [
-            `the squashed message holds ${JSON.stringify(hiddenBy)}, which can hide text when GitHub renders it, so none of its Release-note: lines would be counted`,
+            `line ${hidingLine} of the squashed message holds ${JSON.stringify(hiddenBy)}, which can hide text when GitHub renders it, so none of the message's Release-note: lines would be counted:${quoted(hidingLine)}`,
           ]),
       ...ignored.map(
-        ({ line, reason }) => `line ${line} of the squashed message has Release-note: ${reason}`,
+        ({ line, reason }) =>
+          `line ${line} of the squashed message has Release-note: ${reason}:${quoted(line)}`,
       ),
       ...refused.map(
         ({ line, reason }) =>
-          `line ${line} of the squashed message has a Release-note: line that ${reason}`,
+          `line ${line} of the squashed message has a Release-note: line that ${reason}:${quoted(line)}`,
       ),
     ];
     for (const note of notes) {
@@ -415,6 +425,8 @@ const checkBranch = (
         message: [
           'These Release-note: lines would be left out of the release notes (RELEASING.md, "Release notes"):',
           ...problems.map((problem) => `- ${problem}`),
+          "To fix it, reword that line in the commit that holds it (amend or rebase, then push again), or in the pull request's title if it is there. A later commit cannot correct it, because the squash keeps every message.",
+          `A note starts its own line and is plain prose: ASCII letters, digits, spaces and . , ; : ! ? ' " ( ) - only, at most ${maxNoteLength} characters, with a dot only at the end of a sentence or between digits. Write 2.0.0-beta.17 as "beta 17 of version 2".`,
         ].join("\n"),
       });
     if (notes.length === 0) yield* Console.log("No Release-note: line in the branch's commits.");

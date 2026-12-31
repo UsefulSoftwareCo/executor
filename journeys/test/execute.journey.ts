@@ -75,6 +75,7 @@ journey(errorMcp, ({ cli, mcp }) =>
     );
     expect(ran.execution.ok).toBe(false);
     expect(ran.execution.error?.message).toContain("The tally ran out of paper.");
+    expect(ran.execution.error?.message).toContain("tally.add had finished.");
     const counted = yield* mcp.call("call", { calls: [{ path: "tools.tally.count", input: {} }] });
     expect(totalOf(counted.raw)).toBe(1);
 
@@ -106,6 +107,7 @@ journey(errorCli, ({ cli }) =>
     );
     expect(ran.execution.ok).toBe(false);
     expect(ran.execution.error?.message).toContain("The tally ran out of paper.");
+    expect(ran.execution.error?.message).toContain("tally.add had finished.");
     const counted = yield* cli.run(["call", "tools.tally.count"]);
     expect(totalOf(yield* cli.json(counted))).toBe(1);
   }),

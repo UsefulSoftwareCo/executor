@@ -140,7 +140,9 @@ export default AppsControl.make(
   Effect.gen(function* () {
     const appSessions = yield* cloudAppSessions;
     const base = yield* cloudAppUiBase.pipe(Effect.orDie);
-    const addresses = appAddresses((yield* cloudHosts.pipe(Effect.orDie)).browser, base);
+    const addresses = appAddresses((yield* cloudHosts.pipe(Effect.orDie)).browser, base, {
+      flat: true,
+    });
     const environment = yield* Cloudflare.WorkerEnvironment;
     const accounts = globalThis.__ALCHEMY_RUNTIME__
       ? cloudAccountsPerExecution({
@@ -240,7 +242,8 @@ export default AppsControl.make(
           exists (select 1 from apps_host_active h where h.app = a.id) as hosted
         from executor_apps a
         join organization o on a.owner = o.id or a.owner = 'organization:' || o.id
-        where ${"slug" in find ? sql`a.slug = ${find.slug}` : sql`a.id = ${find.ids[0]}`} and o.slug = ${target.value.slug}`;
+        where ${"slug" in find ? sql`a.slug = ${find.slug}` : sql`a.id = ${find.ids[0]}`}
+        ${"slug" in target.value ? sql`and o.slug = ${target.value.slug}` : sql``}`;
       const row = rows[0];
       return HttpServerResponse.jsonUnsafe({
         format: row?.hosted === true ? "apps-host" : row?.today === true ? "today" : null,

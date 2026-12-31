@@ -6,7 +6,7 @@ import type {
   SourceCommit,
   SourceFiles,
 } from "@executor-js/sdk/core";
-import { Duration, Effect, Fiber, Option } from "effect";
+import { Cause, Duration, Effect, ErrorReporter, Fiber, Option, Result } from "effect";
 import { compareCharacters, missingChanges, sameTexts } from "./unsaved-changes.ts";
 
 type Apps = Pick<Executor["apps"], "compareSources">;
@@ -42,29 +42,34 @@ const readCall = (
   })})`;
 };
 
-const notCompared: Warning = {
-  code: "SourceNotCompared",
-  message:
-    "Executor could not check whether this version leaves out unsaved changes of the version it replaced. apps.versions lists the earlier versions, and apps.source reads one.",
-};
+const whyNot = {
+  "too-large": "the sources are too large to compare",
+  "no-room": "the server was too busy",
+  unreadable: "an earlier source could not be read",
+  "took-too-long": "reading the earlier sources took too long",
+} as const;
 
-interface Compared {
-  readonly replaced: string | undefined;
+type Reason = keyof typeof whyNot;
+interface Judged {
   readonly warnings: ReadonlyArray<Warning>;
+  readonly notCompared?: Reason;
 }
 
-const uncompared: Compared = { replaced: undefined, warnings: [notCompared] };
+const notCompared = (reason: Reason): Warning => ({
+  code: "SourceNotCompared",
+  message: `Executor could not check whether this version leaves out unsaved changes of the version it replaced: ${whyNot[reason]}. apps.versions lists the earlier versions, and apps.source reads one.`,
+});
 
 const judged =
   (input: DeployedSource) =>
-  ({ running, sources }: ComparedSources): Compared => {
-    if (sources === undefined) return { replaced: running?.id, warnings: [] };
+  ({ running, sources }: ComparedSources): Judged => {
+    if (sources === undefined) return { warnings: [] };
     const missing =
       running === undefined || sources.running === undefined
         ? []
         : missingChanges({ ...sources, running: sources.running, saved: sources.saved.files });
     const warnings: Array<Warning> = [];
-    if (missing === undefined) warnings.push(notCompared);
+    if (missing === undefined) warnings.push(notCompared("too-large"));
     else if (missing.length > 0 && running !== undefined)
       warnings.push({
         code: "RunningChangesLeftOut",
@@ -81,13 +86,27 @@ const judged =
         message: `These files run now but are not saved: appManagement.source still answers the older ones. Save the complete files with appManagement.commit({ path: { app: "${input.app}" }, body: { ${expected}, message, files } }). Earlier versions stay readable, also ones never saved: ${readCall(input, "apps.versions")} lists them, and apps.source with a version's id reads one.`,
       });
     }
-    return { replaced: running?.id, warnings };
+    return { warnings, ...(missing === undefined ? { notCompared: "too-large" } : {}) };
   };
 
-const compared = (apps: Apps, input: DeployedSource) =>
-  Effect.map(
-    apps.compareSources({ ...input, characters: compareCharacters }, judged(input)),
-    Option.getOrElse(() => uncompared),
+const unjudged = (reason: Reason): Judged => ({
+  warnings: [notCompared(reason)],
+  notCompared: reason,
+});
+
+const reportedAsUnreadable = Effect.catchCause((cause: Cause.Cause<never>) =>
+  Effect.as(
+    Cause.hasDies(cause) ? ErrorReporter.report(cause) : Effect.void,
+    unjudged("unreadable"),
+  ),
+);
+
+const lookup = (apps: Apps, input: DeployedSource): Effect.Effect<Effect.Effect<Judged>> =>
+  apps.compareSources({ ...input, characters: compareCharacters }, judged(input)).pipe(
+    Effect.map(Effect.map(Result.getOrElse(unjudged))),
+    Effect.timeoutOption(compareWait),
+    Effect.map(Option.getOrElse(() => Effect.succeed(unjudged("took-too-long")))),
+    Effect.catchCause((cause) => Effect.succeed(reportedAsUnreadable(Effect.failCause(cause)))),
   );
 
 export const withSourceWarnings = <
@@ -103,21 +122,25 @@ export const withSourceWarnings = <
   deploy: Effect.Effect<A, E, R>,
 ): Effect.Effect<A, E, R> =>
   Effect.gen(function* () {
-    const comparing = yield* Effect.forkChild(
-      compared(apps, input).pipe(Effect.catchCause(() => Effect.succeed(uncompared))),
-      { startImmediately: true },
-    );
-    const { deployed, replaced, found } = yield* Effect.gen(function* () {
+    const compare = yield* lookup(apps, input);
+    const comparing = yield* Effect.forkChild(reportedAsUnreadable(compare), {
+      startImmediately: true,
+    });
+    const { deployed, answer } = yield* Effect.gen(function* () {
       const deployed = yield* deploy;
-      const answer = yield* Effect.timeoutOption(Fiber.join(comparing), compareWait);
-      const { replaced, warnings: found } = Option.getOrElse(answer, () => uncompared);
-      return { deployed, replaced, found };
+      const answer = yield* Effect.timeoutOrElse(Fiber.join(comparing), {
+        duration: compareWait,
+        orElse: () => Effect.succeed(unjudged("took-too-long")),
+      });
+      return { deployed, answer };
     }).pipe(Effect.ensuring(Fiber.interrupt(comparing)));
-    const warnings = replaced === deployed.version.id ? uncompared.warnings : found;
-    yield* Effect.annotateCurrentSpan(
-      "executor.deploy.source_warnings",
-      warnings.map(({ code }) => code).join(","),
-    );
+    const { warnings } = answer;
+    yield* Effect.annotateCurrentSpan({
+      "executor.deploy.source_warnings": warnings.map(({ code }) => code).join(","),
+      ...(answer.notCompared === undefined
+        ? {}
+        : { "executor.deploy.source_not_compared": answer.notCompared }),
+    });
     return warnings.length === 0
       ? deployed
       : { ...deployed, warnings: [...warnings, ...(deployed.warnings ?? [])] };

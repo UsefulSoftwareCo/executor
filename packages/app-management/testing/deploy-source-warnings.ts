@@ -1,5 +1,5 @@
 import { AppId, OwnerId, VersionId, type Executor, type SourceFiles } from "@executor-js/sdk/core";
-import { Effect, Option } from "effect";
+import { Effect, Result } from "effect";
 import { withSourceWarnings } from "../src/implementation/deploy-source-warnings.ts";
 import { compareCharacters, missingChanges } from "../src/implementation/unsaved-changes.ts";
 
@@ -41,9 +41,17 @@ export const comparisonMillis = (shape: keyof typeof shapes) => {
   );
 };
 
-type Read = "answers" | "answers during the deploy" | "fails" | "never ends";
+type Read =
+  | "answers"
+  | "answers during the deploy"
+  | "fails"
+  | "never ends"
+  | "lookup fails"
+  | "lookup never ends"
+  | "lookup is slow";
 
 export const slowDeploy = 5_000;
+export const slowLookup = 1_000;
 
 export const tooLarge = "x".repeat(compareCharacters + 1);
 
@@ -54,40 +62,62 @@ export const deployed = (sources: {
   readonly read?: Read;
 }) => {
   const slow = sources.read === "answers during the deploy";
+  const versions = {
+    dpl_running: filesOf(sources.running),
+    dpl_next: filesOf(sources.next),
+  };
+  let active: keyof typeof versions = "dpl_running";
+  const lookup = Effect.sync(() => active);
   const compareSources: Executor["apps"]["compareSources"] = (_input, use) => {
+    const compared = (running: keyof typeof versions) =>
+      Effect.sync(() =>
+        Result.succeed(
+          use({
+            running: { id: VersionId.make(running), saved: false },
+            sources: {
+              running: versions[running],
+              saved: { commit: undefined, files: filesOf(sources.saved) },
+              next: filesOf(sources.next),
+            },
+          }),
+        ),
+      );
     switch (sources.read ?? "answers") {
-      case "fails":
-        return Effect.die(new Error("The store is not reachable."));
-      case "never ends":
+      case "lookup fails":
+        return Effect.die(new Error("The database is not reachable."));
+      case "lookup never ends":
         return Effect.never;
+      case "fails":
+        return Effect.succeed(Effect.die(new Error("The store is not reachable.")));
+      case "never ends":
+        return Effect.succeed(Effect.never);
+      case "lookup is slow":
+        return Effect.map(Effect.delay(lookup, slowLookup), compared);
       case "answers":
+        return Effect.map(lookup, compared);
       case "answers during the deploy":
-        return Effect.sync(() =>
-          Option.some(
-            use({
-              running: { id: VersionId.make("dpl_running"), saved: false },
-              sources: {
-                running: filesOf(sources.running),
-                saved: { commit: undefined, files: filesOf(sources.saved) },
-                next: filesOf(sources.next),
-              },
-            }),
-          ),
-        ).pipe(Effect.delay(slow ? slowDeploy : 0));
+        return Effect.map(lookup, (running) => Effect.delay(compared(running), slowDeploy));
     }
   };
   const answer: {
     readonly version: { readonly id: string };
     readonly warnings?: ReadonlyArray<{ readonly code: string; readonly message: string }>;
   } = { version: { id: "dpl_next" } };
-  return withSourceWarnings(
-    { compareSources },
-    { app, owner, files: filesOf(sources.next) },
-    slow ? Effect.succeed(answer).pipe(Effect.delay(slowDeploy)) : Effect.succeed(answer),
-  ).pipe(
-    Effect.map(({ version, warnings = [] }) => ({
+  return Effect.gen(function* () {
+    const { version, warnings = [] } = yield* withSourceWarnings(
+      { compareSources },
+      { app, owner, files: filesOf(sources.next) },
+      Effect.sync(() => {
+        active = "dpl_next";
+        return answer;
+      }).pipe(Effect.delay(slow ? slowDeploy : 0)),
+    );
+    const { attributes } = yield* Effect.currentSpan;
+    return {
       version: version.id,
       codes: warnings.map(({ code }) => code),
-    })),
-  );
+      said: warnings.map(({ message }) => message).join("\n"),
+      traced: attributes.get("executor.deploy.source_not_compared"),
+    };
+  }).pipe(Effect.withSpan("deploy"), Effect.orDie);
 };

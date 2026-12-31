@@ -1,0 +1,11 @@
+diff --git a/packages/apps-host/src/node/host-ports.ts b/packages/apps-host/src/node/host-ports.ts
+--- a/packages/apps-host/src/node/host-ports.ts
++++ b/packages/apps-host/src/node/host-ports.ts
+@@ -138,6 +138,6 @@ export const unlistedPorts: typeof namedPorts = (accounts, files) => {
+   try {
+     return namedPorts(accounts, files);
+   } catch {
+-    return [];
++    return ["The check failed."];
+   }
+ };

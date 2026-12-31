@@ -53,6 +53,7 @@ import {
   withDeploySetupWake,
   withExecutorAnalytics,
   followResourceOrigin,
+  eraseRemovedApps,
   keepToolCallLog,
   suppliedByExecutor,
   ToolCallLogSteps,
@@ -232,6 +233,11 @@ export const selfHostExecutorServices = <E, R, E1 = never, R1 = never, E2 = neve
         ),
       );
       yield* Effect.forkScoped(keepToolCallLog);
+      yield* Effect.forkScoped(
+        eraseRemovedApps().pipe(
+          repeatEvery("5 minutes", "Erasing the rows of removed apps failed", { logCause: true }),
+        ),
+      );
       const initialize = yield* organizationDefaults(executor, origin, api.document, false);
       yield* followResourceOrigin(executor, origin, api.document, yield* startupDataStepMode);
       const scheduleAuthority = yield* makeScheduledAuthority(executor);

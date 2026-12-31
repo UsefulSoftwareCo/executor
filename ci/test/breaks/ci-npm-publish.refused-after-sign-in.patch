@@ -1,0 +1,13 @@
+diff --git a/ci/src/implementation/npm-publish.ts b/ci/src/implementation/npm-publish.ts
+index 76bb84bb0f..1e8b92a52a 100644
+--- a/ci/src/implementation/npm-publish.ts
++++ b/ci/src/implementation/npm-publish.ts
+@@ -157,7 +157,7 @@ export const npmPublish = (publication: NpmPublication) =>
+     yield* Console.log(
+       `::warning title=npm refused the first publish::Publishing once more with only ${storedToken}. If this one works, check the package's trusted publisher on npm.`,
+     );
+-    return yield* settle(publication, yield* runNpm(publication, tokenOnly)).pipe(
++    return yield* settle(publication, yield* runNpm(publication, {})).pipe(
+       Effect.mapError(
+         (error) =>
+           new NpmPublishFailed({

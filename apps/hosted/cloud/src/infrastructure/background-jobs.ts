@@ -25,6 +25,7 @@ export const BackgroundJob = Schema.Literals([
   "billing-reconcile",
   "agent-grant-expiry",
   "tool-call-log",
+  "removed-apps",
 ]);
 export type BackgroundJob = typeof BackgroundJob.Type;
 
@@ -92,7 +93,7 @@ const recordUnreported = (cause: Cause.Cause<unknown>) =>
     Effect.ignore,
   );
 
-const NativeFetcher = Schema.declare(
+export const NativeFetcher = Schema.declare(
   (value): value is Pick<Fetcher, "fetch"> =>
     typeof value === "object" &&
     value !== null &&

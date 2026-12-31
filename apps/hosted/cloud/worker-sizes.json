@@ -1,13 +1,13 @@
 {
   "api": {
-    "bytes": 5399413,
-    "staticBytes": 3909214,
-    "why": "Smaller than before: the parser for programs agents run is left out, because this Worker never runs one and nothing in it used the parser"
+    "bytes": 5451134,
+    "staticBytes": 3959964,
+    "why": "One-label app addresses add about 2 KB; the other 50 KB came with earlier merges that each stayed within the allowance"
   },
   "api-apps": {
-    "bytes": 5751592,
-    "staticBytes": 4260417,
-    "why": "Smaller than before: the parser for programs agents run is left out, because this Worker never runs one and nothing in it used the parser"
+    "bytes": 5808422,
+    "staticBytes": 4316293,
+    "why": "About 49.8 KB from changes merged since the last record, 2.2 KB for naming each skill a deploy leaves out, then 4.8 KB so that a failed build names the apps version its code needs"
   },
   "app-cards": {
     "bytes": 713080,
@@ -20,19 +20,19 @@
     "why": "Smaller than before: error reporting reads the current organization from a module of its own, so this Worker no longer bundles the organization, catalog and sign-in contracts"
   },
   "app-pages": {
-    "bytes": 2462958,
-    "staticBytes": 2231422,
-    "why": "About 49.8 KB from changes merged since the last record, then 0.6 KB for checking who may see a page of workflow runs together, which takes 6 database statements for a page of 100 instead of about 300"
+    "bytes": 2512650,
+    "staticBytes": 2282069,
+    "why": "About 45.6 KB from changes merged since the last record, then 5.1 KB for pausing renewals a service keeps refusing and the texts that say who can fix it"
   },
   "app-pages-apps": {
-    "bytes": 2464962,
-    "staticBytes": 2233265,
-    "why": "About 49.8 KB from changes merged since the last record, then 0.6 KB for checking who may see a page of workflow runs together, which takes 6 database statements for a page of 100 instead of about 300"
+    "bytes": 2514649,
+    "staticBytes": 2283912,
+    "why": "About 45.6 KB from changes merged since the last record, then 5.1 KB for pausing renewals a service keeps refusing and the texts that say who can fix it"
   },
   "authoring": {
-    "bytes": 942281,
-    "staticBytes": 942281,
-    "why": "About 44 KB from changes merged since the last record, then 10 KB for a complete example app, page included, in the new-format framework reference, for agents that can't read files"
+    "bytes": 474098,
+    "staticBytes": 474098,
+    "why": "Its texts are carried compressed, less than half the bytes, and unpacked once when they are first read"
   },
   "compiler": {
     "bytes": 1578832,
@@ -60,9 +60,9 @@
     "why": "Effect 4.1.4 to 4.2.1: the Effect modules the marketing Worker bundles grew with the release, as they did in every Worker; it is 50,087 bytes past its record, and taking the upgrade is worth about 2 ms of its cold start."
   },
   "mcp-server": {
-    "bytes": 2574511,
-    "staticBytes": 2455062,
-    "why": "About 47.2 KB from changes merged since the last record, then 4.4 KB for reading an organization's apps together in skills/list, which sends about a sixth of the statements for eleven apps"
+    "bytes": 2626232,
+    "staticBytes": 2508224,
+    "why": "About 46.6 KB from changes merged since the last record, then 5.1 KB for pausing renewals a service keeps refusing and the texts that say who can fix it"
   },
   "mcp-server-apps": {
     "bytes": 2885994,

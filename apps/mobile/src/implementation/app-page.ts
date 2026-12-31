@@ -22,7 +22,8 @@ export const navigation = (url: string, home: URL): Navigation => {
       ? { kind: "sign-in", request: request.value, fragment: parsed.hash }
       : { kind: "sign-in-failed" };
   }
-  const domain = home.hostname.split(".").slice(2).join(".");
+  const labels = home.hostname.split(".");
+  const domain = labels.slice(/--[a-z0-9]{25}$/u.test(labels[0] ?? "") ? 1 : 2).join(".");
   const appPage =
     parsed.origin === home.origin ||
     (domain.includes(".") &&

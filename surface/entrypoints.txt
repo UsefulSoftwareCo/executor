@@ -948,13 +948,13 @@ web local /  apps.browse-apps, desktop.updates, local.open-dashboard
 web local /$  not a feature, content: The page shown for an address that matches nothing.
 web local /account-connect/$connectionId  accounts.connect-from-link
 web local /accounts  accounts.browse-accounts, accounts.manage-account
-web local /activity  activity.tool-calls
+web local /activity  activity.tool-calls, install.update-keeps-data
 web local /api/oauth/callback  accounts.connect-oauth
 web local /app-auth  apps.app-ui
 web local /approvals  approvals.scheduled-run-approvals
 web local /approvals/$runId  approvals.scheduled-run-approvals
 web local /apps  apps.browse-apps
-web local /apps/$appId  accounts.app-accounts, accounts.connect-account, accounts.connect-oauth, apps.app-page, apps.app-ui, apps.copy-app, apps.deploy, apps.rename-app, apps.source, automation.schedules, automation.webhooks, automation.workflows, desktop.app-permissions, desktop.installed-apps, skills.edit-skills, skills.read-skills, tools.browse-tools, tools.run-tool
+web local /apps/$appId  accounts.app-accounts, accounts.connect-account, accounts.connect-oauth, apps.app-page, apps.app-ui, apps.copy-app, apps.deploy, apps.rename-app, apps.source, automation.schedules, automation.webhooks, automation.workflows, desktop.app-permissions, desktop.installed-apps, install.update-keeps-data, skills.edit-skills, skills.read-skills, tools.browse-tools, tools.run-tool
 web local /apps/$appId/delete  apps.delete-app
 web local /apps/$appId/setup  accounts.connect-account
 web local /apps/add  apps.add-from-catalog, apps.add-from-mcp-server, apps.create-app
@@ -995,12 +995,12 @@ web self-host /mcp/authorize  connections.authorize-client
 web self-host /oauth/callback  accounts.connect-oauth
 web self-host /org/$organizationSlug  apps.browse-apps, organizations.switch-organization
 web self-host /org/$organizationSlug/accounts  accounts.browse-accounts, accounts.manage-account, accounts.oauth-clients
-web self-host /org/$organizationSlug/activity  activity.tool-calls
+web self-host /org/$organizationSlug/activity  activity.tool-calls, install.update-keeps-data
 web self-host /org/$organizationSlug/api-keys  profile.tokens
 web self-host /org/$organizationSlug/approvals  approvals.scheduled-run-approvals
 web self-host /org/$organizationSlug/approvals/$runId  approvals.scheduled-run-approvals
 web self-host /org/$organizationSlug/apps  apps.browse-apps, install.self-host-update
-web self-host /org/$organizationSlug/apps/$appId  accounts.app-accounts, accounts.connect-account, accounts.connect-oauth, apps.app-access, apps.app-page, apps.app-ui, apps.copy-app, apps.delete-app, apps.deploy, apps.rename-app, apps.source, automation.schedules, automation.webhooks, automation.workflows, desktop.app-permissions, desktop.installed-apps, publishing.publish, skills.edit-skills, skills.read-skills, tools.browse-tools, tools.run-tool
+web self-host /org/$organizationSlug/apps/$appId  accounts.app-accounts, accounts.connect-account, accounts.connect-oauth, apps.app-access, apps.app-page, apps.app-ui, apps.copy-app, apps.delete-app, apps.deploy, apps.rename-app, apps.source, automation.schedules, automation.webhooks, automation.workflows, desktop.app-permissions, desktop.installed-apps, install.update-keeps-data, publishing.publish, skills.edit-skills, skills.read-skills, tools.browse-tools, tools.run-tool
 web self-host /org/$organizationSlug/apps/$appId/setup  accounts.connect-account
 web self-host /org/$organizationSlug/apps/add  apps.add-from-catalog, apps.add-from-mcp-server, apps.create-app
 web self-host /org/$organizationSlug/connect  connections.connect-assistant, connections.manage-connections

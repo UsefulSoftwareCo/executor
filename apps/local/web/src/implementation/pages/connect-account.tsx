@@ -132,6 +132,7 @@ function ConnectionForm({
       {failure && <div className="-mt-3 mb-4">{failure}</div>}
       <AccountForm
         provider={connection.provider}
+        newFormat={connection.target.format === "new"}
         {...(connection.reconnectAccount ? { account: connection.reconnectAccount } : {})}
         Failure={ConnectionLinkFailure}
         submitLabel="Connect account"

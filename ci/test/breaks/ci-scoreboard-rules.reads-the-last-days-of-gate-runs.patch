@@ -1,0 +1,12 @@
+diff --git a/ci/src/contracts/scoreboard.ts b/ci/src/contracts/scoreboard.ts
+--- a/ci/src/contracts/scoreboard.ts
++++ b/ci/src/contracts/scoreboard.ts
+@@ -52,7 +52,7 @@
+   !windowed.has(source.kind) || source.addedAt >= daysBefore(generatedAt, daysShown);
+ 
+ // external: GitHub numbers runs in order, and a later attempt keeps its run's number however late it runs.
+-const firstAttemptOf = (key: string) => /\/gate-report\/run-(\d+)-1-/u.exec(key)?.[1];
++const firstAttemptOf = (key: string) => /\/gate-report\/run-(\d+)-\d+-/u.exec(key)?.[1];
+ 
+ export const keysToPull = <E, R>(
+   keys: ReadonlyArray<string>,

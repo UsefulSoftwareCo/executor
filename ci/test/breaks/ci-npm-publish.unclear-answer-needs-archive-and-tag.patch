@@ -1,0 +1,20 @@
+diff --git a/ci/src/implementation/npm-publish.ts b/ci/src/implementation/npm-publish.ts
+index 76bb84bb0f..069327bbdd 100644
+--- a/ci/src/implementation/npm-publish.ts
++++ b/ci/src/implementation/npm-publish.ts
+@@ -55,15 +55,6 @@ const registryState = (publication: NpmPublication) =>
+       Effect.option,
+     );
+     if (Option.isNone(held)) return `does not serve ${name}@${version}`;
+-    if (held.value.dist.integrity !== integrity)
+-      return `holds ${name}@${version} with another archive, ${held.value.dist.integrity}`;
+-    const tags = yield* read(`/-/package/${name}/dist-tags`).pipe(
+-      Effect.flatMap(Schema.decodeUnknownEffect(Tags)),
+-      Effect.option,
+-    );
+-    const named = Option.getOrUndefined(tags)?.[tag];
+-    if (named !== version)
+-      return `holds this ${name}@${version}, but ${tag} names ${named ?? "no version it could read"}`;
+     return undefined;
+   }).pipe(Effect.provide(FetchHttpClient.layer));
+ 

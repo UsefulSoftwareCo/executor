@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a beta applied the stable rule, everyone on the beta who still has an Executor 1 setup could be started on Executor 1."
+}

@@ -10,6 +10,7 @@ import { readDatabaseSchema } from "../database-catalog.ts";
 import { recordRoutes } from "../route-recorder.ts";
 import { describeServedHost } from "../served-http.ts";
 import { probeAppId, probePort, servedHostArguments } from "./arguments.ts";
+import { onProbeClock } from "../probe-clock.ts";
 import { useStandIns } from "./stand-ins.ts";
 
 const { root, directory, output, reference, environment } = servedHostArguments();
@@ -35,54 +36,56 @@ const { AppId } = await import("@executor-js/sdk");
 const { desktopReturnWaitMillis } =
   await import("../../../../../apps/local/server/src/contracts/desktop-return.ts");
 
-const served = Effect.gen(function* () {
-  const services = yield* Layer.build(localServices(directory));
-  return yield* Effect.gen(function* () {
-    const settings = yield* localConfiguration(process.platform);
-    const auth = yield* makeLocalAuth(globalThis.crypto, settings.directory);
-    const handler = yield* HttpRouter.toHttpEffect(
-      localApi({ ...settings, port: probePort }, globalThis.crypto, auth, { product: "cli" }),
-    ).pipe(Effect.provideService(ScheduleHostReady, Effect.void));
-    const dashboardCookie = sessionCookie({ port: probePort, browserOrigin: undefined });
-    const app = AppId.make(`app_${probeAppId}`);
-    const target = { app, origin: appOrigin(app, probePort) };
-    const dashboard = yield* auth.exchange((yield* auth.issue()).token);
-    const parent = yield* auth.identify(Redacted.value(dashboard));
-    if (parent === undefined) return yield* Effect.die("The dashboard session did not verify");
-    const appSession = yield* auth.exchangeApp(
-      target,
-      (yield* auth.issueApp(target, parent)).token,
-    );
-    const callers = {
-      apiKey: { label: "API key", headers: { authorization: `Bearer ${apiKey}` } },
-      dashboard: {
-        label: "dashboard session",
-        headers: { cookie: `${dashboardCookie}=${Redacted.value(dashboard)}` },
-      },
-      app: {
-        label: "app session",
-        headers: { cookie: `${appSessionCookie(probePort)}=${Redacted.value(appSession)}` },
-      },
-    };
-    return yield* describeServedHost({
-      recorder,
-      handler: handler.pipe(Effect.provideContext(services)),
-      longPolls: [desktopReturnWaitMillis],
-      hosts: [
-        { label: "product", host: `127.0.0.1:${probePort}` },
-        { label: "app UI", host: `app-${probeAppId}.localhost:${probePort}` },
-      ],
-      setup: () =>
-        Effect.succeed({
-          callers: {
-            product: [callers.apiKey, callers.dashboard],
-            "app UI": [callers.apiKey, callers.dashboard, callers.app],
-          },
-          parameters: {},
-        }),
-    });
-  }).pipe(Effect.provideContext(services));
-}).pipe(Effect.scoped);
+const served = onProbeClock([desktopReturnWaitMillis], (clock) =>
+  Effect.gen(function* () {
+    const services = yield* Layer.build(localServices(directory));
+    return yield* Effect.gen(function* () {
+      const settings = yield* localConfiguration(process.platform);
+      const auth = yield* makeLocalAuth(globalThis.crypto, settings.directory);
+      const handler = yield* HttpRouter.toHttpEffect(
+        localApi({ ...settings, port: probePort }, globalThis.crypto, auth, { product: "cli" }),
+      ).pipe(Effect.provideService(ScheduleHostReady, Effect.void));
+      const dashboardCookie = sessionCookie({ port: probePort, browserOrigin: undefined });
+      const app = AppId.make(`app_${probeAppId}`);
+      const target = { app, origin: appOrigin(app, probePort) };
+      const dashboard = yield* auth.exchange((yield* auth.issue()).token);
+      const parent = yield* auth.identify(Redacted.value(dashboard));
+      if (parent === undefined) return yield* Effect.die("The dashboard session did not verify");
+      const appSession = yield* auth.exchangeApp(
+        target,
+        (yield* auth.issueApp(target, parent)).token,
+      );
+      const callers = {
+        apiKey: { label: "API key", headers: { authorization: `Bearer ${apiKey}` } },
+        dashboard: {
+          label: "dashboard session",
+          headers: { cookie: `${dashboardCookie}=${Redacted.value(dashboard)}` },
+        },
+        app: {
+          label: "app session",
+          headers: { cookie: `${appSessionCookie(probePort)}=${Redacted.value(appSession)}` },
+        },
+      };
+      return yield* describeServedHost({
+        recorder,
+        handler: handler.pipe(Effect.provideContext(services)),
+        clock,
+        hosts: [
+          { label: "product", host: `127.0.0.1:${probePort}` },
+          { label: "app UI", host: `app-${probeAppId}.localhost:${probePort}` },
+        ],
+        setup: () =>
+          Effect.succeed({
+            callers: {
+              product: [callers.apiKey, callers.dashboard],
+              "app UI": [callers.apiKey, callers.dashboard, callers.app],
+            },
+            parameters: {},
+          }),
+      });
+    }).pipe(Effect.provideContext(services));
+  }),
+).pipe(Effect.scoped);
 
 NodeRuntime.runMain(
   Effect.gen(function* () {

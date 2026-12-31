@@ -33,6 +33,8 @@ const tables = [
   "executor_workflow_runs",
   "hosted_tool_calls",
   "executor_deployments",
+  "executor_tool_search",
+  "executor_tool_search_definitions",
 ] as const;
 const versions = 45;
 
@@ -61,6 +63,29 @@ const saveHistory = (organization: OrganizationId, rows: number) =>
       from generate_series(1, ${versions}::int) n`;
   });
 
+export const saveSearchIndex = (listing: string, app: string, owner: string, rows: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`insert into executor_tool_search_listings
+        (listing, owner, app, deployment, target, at, digest, routers)
+      values (${listing}, ${owner}, ${app}, 'dpl_any', '{}', 0, '', '[]')`;
+    yield* sql`insert into executor_tool_search
+        (id, listing, name, read_only, terms, length, signature, tool, definitions)
+      select ${listing} || ':' || n, ${listing}, 'tool' || n, true, 'count', 1, '', '{}', '[]'
+      from generate_series(1, ${rows}::int) n`;
+    yield* sql`insert into executor_tool_search_definitions (id, listing, position, definition)
+      select ${listing} || ':' || n, ${listing}, n, '{}' from generate_series(1, ${rows}::int) n`;
+  });
+
+export const searchRowsOf = (listing: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const [found] = yield* sql<{ readonly n: ReadonlyArray<number> }>`select array[
+      (select count(*) from executor_tool_search where listing = ${listing}),
+      (select count(*) from executor_tool_search_definitions where listing = ${listing})]::int[] as n`;
+    return found?.n;
+  });
+
 const saveUnfinishedWork = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const owner = organizationOwner(removed);
@@ -75,7 +100,7 @@ const saveUnfinishedWork = Effect.gen(function* () {
       '{}', 'running', '\\x', ${at}, 'app')`;
 });
 
-const recordDeletes = Effect.gen(function* () {
+export const recordDeletes = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   yield* sql`create table deletes (source text not null, rows int not null)`;
   yield* sql`create function record_delete() returns trigger language plpgsql as
@@ -85,8 +110,17 @@ const recordDeletes = Effect.gen(function* () {
       referencing old table as gone for each statement execute function record_delete()`;
 });
 
+export const largestDeletes = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const [largest] = yield* sql<{
+    readonly rows: Readonly<Record<string, number>> | null;
+  }>`select json_object_agg(source, rows) as rows
+    from (select source, max(rows) as rows from deletes where rows > 0 group by source) by_table`;
+  return largest?.rows ?? {};
+});
+
 // external: Postgres finds a temporary table before the system view of the same name.
-const beginVacuum = (table: string, pages: number) =>
+export const beginVacuum = (table: string, pages: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     yield* sql`create temp table pg_stat_progress_vacuum as select 1 as pid`;
@@ -108,7 +142,7 @@ const steps = (plan: Plan): ReadonlyArray<string> => [
   ...(plan.Plans ?? []).flatMap(steps),
 ];
 
-const recordReads = (sql: SqlClient.SqlClient, reads: Map<string, Set<string>>) =>
+export const recordReads = (sql: SqlClient.SqlClient, reads: Map<string, Set<string>>) =>
   Effect.provideService(Statement.CurrentTransformer, (statement) => {
     const [, table] = /^select id, .* as at from "(\w+)"/su.exec(statement.compile()[0]) ?? [];
     if (table === undefined) return Effect.succeed(statement);
@@ -157,6 +191,8 @@ export const removalOfLongHistory = (
       yield* saveHistory(removed, rows);
       yield* saveHistory(neighbour, 10);
       yield* saveUnfinishedWork;
+      yield* saveSearchIndex("here", backgroundApp, organizationOwner(removed), rows);
+      yield* saveSearchIndex("elsewhere", "app_elsewhere", organizationOwner(neighbour), 10);
       yield* recordDeletes;
       yield* sql`analyze`;
       const reads = new Map<string, Set<string>>();
@@ -173,8 +209,10 @@ export const removalOfLongHistory = (
       }).pipe(Effect.orDie);
       let atCancellation: ReadonlyArray<number> | undefined;
       let atPurge: ReadonlyArray<number> | undefined;
+      let searchAtPurge: ReadonlyArray<number> | undefined;
       const finishWork = Effect.gen(function* () {
         atPurge = yield* stored(removed);
+        searchAtPurge = yield* searchRowsOf("here");
         yield* sql`update executor_workflow_runs set status = 'complete' where id = 'unfinished'`;
       }).pipe(Effect.provideService(SqlClient.SqlClient, sql), Effect.orDie);
       const finishFirstRun = Effect.orDie(
@@ -232,17 +270,15 @@ export const removalOfLongHistory = (
       const duringVacuum = yield* stored(removed);
       if (vacuum !== undefined) yield* sql`delete from pg_temp.pg_stat_progress_vacuum`;
       while (running.pollUnsafe() === undefined) yield* minute;
-      const [largest] = yield* sql<{
-        readonly rows: Readonly<Record<string, number>>;
-      }>`select json_object_agg(source, rows) as rows
-        from (select source, max(rows) as rows from deletes group by source) by_table`;
       return {
         finished: (yield* Fiber.join(running))._tag,
         turns: started.filter((step) => step === "clear-history").length,
-        largestDeletes: largest?.rows,
+        largestDeletes: yield* largestDeletes,
         reads: Object.fromEntries([...reads].map(([table, seen]) => [table, [...seen]])),
         atCancellation,
         atPurge,
+        searchAtPurge,
+        searchElsewhere: yield* searchRowsOf("elsewhere"),
         fullReadsForRecord,
         duringVacuum,
         left: yield* stored(removed),

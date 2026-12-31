@@ -1,0 +1,11 @@
+--- a/packages/sdk/src/implementation/remote-app-runner.ts
++++ b/packages/sdk/src/implementation/remote-app-runner.ts
+@@ -475,7 +475,7 @@
+           served === undefined ? Effect.void : recordLargeAnswer(served, answer),
+         ),
+         Effect.flatMap((answer) =>
+-          capabilities.packs === undefined || answer.length < largeAnswerChars
++          answer.length < largeAnswerChars
+             ? Effect.succeed(answer)
+             : capabilities.packs === "parts"
+               ? packInParts(answer)

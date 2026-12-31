@@ -101,9 +101,8 @@ zero or more, and the app receives a list.
 ### User accounts
 
 Using an app means linking your accounts to it. A link records that you use an
-account with that app; it is not copied into the app and grants nobody else
-anything. Replace the credentials on the account and every app linked to it
-follows. Hosted and local link accounts the same way, from the app's
+account with that app. Replace the credentials on the account and every app
+linked to it follows. Hosted and local link accounts the same way, from the app's
 **Accounts** tab.
 
 Each link names the slot it fills. A plain slot has one linked account per

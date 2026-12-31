@@ -1,4 +1,4 @@
-import { ByteSize, Effect, Result, Schema } from "effect";
+import { ByteSize, Context, Effect, Result, Schema } from "effect";
 import { Base64 } from "effect/encoding";
 import {
   HttpIncomingMessage,
@@ -14,6 +14,18 @@ import { DeliveryNotReceived } from "./webhooks.ts";
 const refused = (refusal: "body-too-large" | "invalid-response-body") =>
   Effect.annotateCurrentSpan("executor.webhook.refusal", refusal);
 
+export const UnreceivedDeliveryAnswer = Context.Reference<
+  Effect.Effect<HttpServerResponse.HttpServerResponse>
+>("@executor-js/sdk/UnreceivedDeliveryAnswer", {
+  defaultValue: () =>
+    Effect.succeed(
+      HttpServerResponse.text(
+        "This app is getting more deliveries than it can handle right now, so it did not receive this one. Send it again later.",
+        { status: 503, headers: { "cache-control": "no-store" } },
+      ),
+    ),
+});
+
 const explainNotReceived = <A, E, R>(delivery: Effect.Effect<A, E, R>) =>
   Effect.suspend(() => {
     let received = true;
@@ -23,13 +35,7 @@ const explainNotReceived = <A, E, R>(delivery: Effect.Effect<A, E, R>) =>
       }),
       Effect.catchIf(
         () => !received,
-        () =>
-          Effect.succeed(
-            HttpServerResponse.text(
-              "This app is getting more deliveries than it can handle right now, so it did not receive this one. Send it again later.",
-              { status: 503, headers: { "cache-control": "no-store" } },
-            ),
-          ),
+        () => Effect.flatten(UnreceivedDeliveryAnswer),
       ),
     );
   });

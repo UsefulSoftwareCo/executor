@@ -24,8 +24,10 @@ journey(webhookDelivery.cloud, ({ deliveries, hosted, provider, web }) =>
       body: { title: "The roof leaks" },
     });
     const exchange = yield* answered;
+    yield* web.act("open the app's tools", (page) =>
+      page.goto(`${hosted.url}${appPath(hosted, app.id)}?view=tools`),
+    );
     yield* web.act("run the issues tool", async (page) => {
-      await page.goto(`${hosted.url}${appPath(hosted, app.id)}?view=tools`);
       await page.getByRole("button", { name: "issues", exact: true }).click();
       await page.getByRole("button", { name: "Run tool" }).click();
       await page.getByRole("region", { name: "Tool result" }).waitFor();

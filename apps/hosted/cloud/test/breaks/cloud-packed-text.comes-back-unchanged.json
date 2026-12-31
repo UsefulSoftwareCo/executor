@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Read in another character set, every guide with a dash, an arrow or an accent would reach agents garbled."
+}

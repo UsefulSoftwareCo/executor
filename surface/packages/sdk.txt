@@ -251,6 +251,7 @@
 @executor-js/sdk  AccountSignIn  value{1}.reconnectAt: NullOr<Date>
 @executor-js/sdk  AccountSignIn  value{1}.state: Literal<"saved">
 @executor-js/sdk  AccountSignIn  value{2}.credentialsFingerprint: String
+@executor-js/sdk  AccountSignIn  value{2}.reason: optionalKey<Literals<readonly ["client_rejected", "address_gone"]>>
 @executor-js/sdk  AccountSignIn  value{2}.state: Literal<"reconnect">
 @executor-js/sdk  AccountSignIn  value{3}.credentialsFingerprint: String
 @executor-js/sdk  AccountSignIn  value{3}.state: Literal<"unavailable">
@@ -1736,11 +1737,14 @@
 @executor-js/sdk  DurableDeclarations  interface
 @executor-js/sdk  DurableDeclarations.changed: (app: string) => Effect<number | undefined, never, never>
 @executor-js/sdk  DurableDeclarations.get: (app: string, key: string) => Effect<DurableEntry | undefined, never, never>
-@executor-js/sdk  DurableDeclarations.set: (app: string, key: string, entry: DurableEntry & {1}) => Effect<void, never, never>
-@executor-js/sdk  DurableDeclarations.set{1}.until: number
+@executor-js/sdk  DurableDeclarations.set: (app: string, key: string, entry: DurableWrite) => Effect<void, never, never>
 @executor-js/sdk  DurableEntry  interface
 @executor-js/sdk  DurableEntry.at: number
 @executor-js/sdk  DurableEntry.json: string
+@executor-js/sdk  DurableWrite  interface
+@executor-js/sdk  DurableWrite.at: number
+@executor-js/sdk  DurableWrite.json: () => Iterable<string, any, any> | string
+@executor-js/sdk  DurableWrite.until: number
 @executor-js/sdk  ElicitationFailed  class
 @executor-js/sdk  ElicitationFailed  extends: {1} & YieldableError
 @executor-js/sdk  ElicitationFailed  extends{1}._tag: "ElicitationFailed"
@@ -2785,7 +2789,7 @@
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.build{1}.name: string
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.build{1}.owner: string & Brand<"OwnerId">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.build{2}.requirements: AppRequirements
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.compareSources: <A>(input: SourceComparisonInput, use: (sources: ComparedSources) => A, running?: Effect<RunningSource | undefined, StorageError, never> | undefined) => Effect<Option<A>, never, never>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.compareSources: <A>(input: SourceComparisonInput, use: (sources: ComparedSources) => A, running?: Effect<RunningSource | undefined, StorageError, never> | undefined) => Effect<Effect<Result<A, NotCompared>, never, never>, never, never>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.copyAs: (input: {1} & {2}) => Effect<App, AccountNotFound | AccountSelectionInvalid | AppHostUnavailable | AppNameTaken | AppNotDeployed | AppNotFound | AppSlugTaken | BuildMemoryExceeded | DeployLimitReached | MarkdownUnavailable | RegistryError | SourceError | SourcePathConflict | SourcePathNotUnicode | StorageError | VersionBuildFailed | VersionNotFound, never>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.copyAs{1}.from: AppCopySnapshot | PublicationReference | string & Brand<"app">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.copyAs{1}.name: string
@@ -5025,6 +5029,8 @@
 @executor-js/sdk  NewFormatRequirement.definition: ProviderDefinition
 @executor-js/sdk  NewFormatRequirement.provider: string & Brand<"prv">
 @executor-js/sdk  NewFormatRequirement.scope: "app" | "user"
+@executor-js/sdk  NotCompared  type
+@executor-js/sdk  NotCompared  type: "no-room" | "too-large" | "unreadable"
 @executor-js/sdk  NotImplemented  class
 @executor-js/sdk  NotImplemented  extends: {1} & YieldableError
 @executor-js/sdk  NotImplemented  extends{1}._tag: "NotImplemented"
@@ -5318,6 +5324,7 @@
 @executor-js/sdk  OAuthGrant  value{1}.oauthClient: optionalKey<brand<NonEmptyString, "OAuthClientId">>
 @executor-js/sdk  OAuthGrant  value{1}.redirectUri: optional<String>
 @executor-js/sdk  OAuthGrant  value{1}.refreshToken: optional<NonEmptyString>
+@executor-js/sdk  OAuthGrant  value{1}.refusals: optional<typeof OAuthRenewalRefusals>
 @executor-js/sdk  OAuthGrant  value{1}.rejectionRenewalAt: optional<Number>
 @executor-js/sdk  OAuthGrant  value{1}.renewedAs: optional<String>
 @executor-js/sdk  OAuthGrant  value{1}.resource: optional<String>
@@ -5331,6 +5338,7 @@
 @executor-js/sdk  OAuthGrant  value{2}.fields: $Record<String, Codec<Json, Json, never, never>>
 @executor-js/sdk  OAuthGrant  value{2}.generation: optional<Int>
 @executor-js/sdk  OAuthGrant  value{2}.grant: Literal<"client_credentials">
+@executor-js/sdk  OAuthGrant  value{2}.refusals: optional<typeof OAuthRenewalRefusals>
 @executor-js/sdk  OAuthGrant  value{2}.rejectionRenewalAt: optional<Number>
 @executor-js/sdk  OAuthGrant  value{2}.renewedAs: optional<String>
 @executor-js/sdk  OAuthGrant  value{2}.resource: optional<String>
@@ -5377,6 +5385,10 @@
 @executor-js/sdk  OAuthReconnectRequired  value{1}.appRequirement: optional<String>
 @executor-js/sdk  OAuthReconnectRequired  value{1}.cause: optional<typeof OAuthFailureCause>
 @executor-js/sdk  OAuthReconnectRequired  value{1}.reason: optional<Literals<readonly ["renewal_interrupted", "scope_exceeded"]>>
+@executor-js/sdk  OAuthReconnectRequired  value{1}.refused: decodeTo<optionalKey<Literals<readonly ["client_rejected", "address_gone"]>>, optionalKey<Literals<readonly ["client_rejected", "address_gone"]>>, never, never>
+@executor-js/sdk  OAuthRefusedRenewal  const, type
+@executor-js/sdk  OAuthRefusedRenewal  type: (typeof OAuthRefusedRenewal)["Type"]
+@executor-js/sdk  OAuthRefusedRenewal  value: Literals<readonly ["client_rejected", "address_gone"]>
 @executor-js/sdk  OAuthRegistration  const, type
 @executor-js/sdk  OAuthRegistration  type: (typeof OAuthRegistration)["Type"]
 @executor-js/sdk  OAuthRegistration  value: Union<readonly [Struct<{1}>, typeof OAuthConfidentialRegistration]>
@@ -5397,6 +5409,14 @@
 @executor-js/sdk  OAuthRenewalFailed  value{1}.cause: optional<typeof OAuthFailureCause>
 @executor-js/sdk  OAuthRenewalFailed  value{1}.reason: Literals<readonly ["service_unavailable", "rate_limited", "incompatible_response", "client_rejected", "renewal_rejected"]>
 @executor-js/sdk  OAuthRenewalFailed  value{1}.retryAfter: optional<Date>
+@executor-js/sdk  OAuthRenewalRefusals  const, type
+@executor-js/sdk  OAuthRenewalRefusals  type: (typeof OAuthRenewalRefusals)["Type"]
+@executor-js/sdk  OAuthRenewalRefusals  value: Struct<{1}>
+@executor-js/sdk  OAuthRenewalRefusals  value{1}.attempts: Int
+@executor-js/sdk  OAuthRenewalRefusals  value{1}.counted: Number
+@executor-js/sdk  OAuthRenewalRefusals  value{1}.reason: Literals<readonly ["client_rejected", "address_gone"]>
+@executor-js/sdk  OAuthRenewalRefusals  value{1}.since: Number
+@executor-js/sdk  OAuthRenewalRefusals  value{1}.triedAt: Number
 @executor-js/sdk  OAuthRenewalRequest  interface
 @executor-js/sdk  OAuthRenewalRequest.body: string
 @executor-js/sdk  OAuthRenewalRequest.headers: ReadonlyArray<readonly [string, string]>
@@ -6506,6 +6526,9 @@
 @executor-js/sdk  ResourceLifecycle.appAccountConnected{1}.requirement: string
 @executor-js/sdk  ResourceLifecycle.appAccountConnected{1}.scope: "app" | "user"
 @executor-js/sdk  ResourceLifecycle.appCreated: (app: App) => Effect<void, StorageError, never>
+@executor-js/sdk  ResourceLifecycle.appLeavingRows?: (app: {1}) => Effect<void, StorageError, never> | undefined
+@executor-js/sdk  ResourceLifecycle.appLeavingRows?{1}.id: string & Brand<"app">
+@executor-js/sdk  ResourceLifecycle.appLeavingRows?{1}.owner: string & Brand<"OwnerId">
 @executor-js/sdk  ResourceLifecycle.appLinks: (input: {1}) => Effect<ReadonlyArray<AccountLinkRecord>, StorageError, never>
 @executor-js/sdk  ResourceLifecycle.appLinks{1}.app: string & Brand<"app">
 @executor-js/sdk  ResourceLifecycle.appRemoving: (app: string & Brand<"app">) => Effect<void, StorageError, never>
@@ -8664,6 +8687,8 @@
 @executor-js/sdk  actorWorkflowRuns  value{1}.profile: Column<NullOr<String>, true>
 @executor-js/sdk  actorWorkflowRuns  value{1}.profileRevision: Column<NullOr<Int>, true>
 @executor-js/sdk  actorWorkflowRuns  value{1}.status: Column<String, false>
+@executor-js/sdk  addressGone  const
+@executor-js/sdk  addressGone  signature: (cause: OAuthFailureCause | undefined) => boolean
 @executor-js/sdk  allowedScopes  function
 @executor-js/sdk  allowedScopes  signature: (client: {1}) => ReadonlyArray<string>
 @executor-js/sdk  allowedScopes{1}.allowedScopes?: ReadonlyArray<string> | undefined
@@ -9244,6 +9269,8 @@
 @executor-js/sdk  publicationListing  signature: (files: ReadonlyArray<SourceFile>, icon: PublicationIcon | undefined, listedSkills: ReadonlyArray<ListingSkillSummary>) => PublicationListing
 @executor-js/sdk  publishingDomain  const
 @executor-js/sdk  publishingDomain  value: "executor.community"
+@executor-js/sdk  refusalsAfter  const
+@executor-js/sdk  refusalsAfter  signature: (previous: OAuthRenewalRefusals | undefined, refusal: "address_gone" | "client_rejected" | undefined, now: number) => OAuthRenewalRefusals | undefined
 @executor-js/sdk  refusedHostApi  const
 @executor-js/sdk  refusedHostApi  signature: (failure: AppFailure | undefined) => boolean
 @executor-js/sdk  refusingNewFormat  const
@@ -9262,6 +9289,10 @@
 @executor-js/sdk  removeAllKeys  value: 1000
 @executor-js/sdk  removedPaths  const
 @executor-js/sdk  removedPaths  signature: (previous: Iterable<string, any, any>, files: ReadonlyArray<SourceFile>) => SourceRemovals
+@executor-js/sdk  renewalPaused  const
+@executor-js/sdk  renewalPaused  signature: (grant: OAuthGrant, now: number) => "address_gone" | "client_rejected" | undefined
+@executor-js/sdk  renewalRefused  const
+@executor-js/sdk  renewalRefused  signature: (grant: OAuthGrant) => "address_gone" | "client_rejected" | undefined
 @executor-js/sdk  retriedWebhookSources  declared in packages/sdk/src/implementation/storage-schema.ts, not exported
 @executor-js/sdk  retriedWebhookSources  value: Table@packages/fumadb-effect/src/contracts/schema/table.ts<{1}, {}>
 @executor-js/sdk  retriedWebhookSources  value{1}.account: Column<brand<String, "acc">, false>

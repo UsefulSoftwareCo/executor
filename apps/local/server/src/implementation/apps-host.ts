@@ -199,6 +199,7 @@ export const withLocalAppsHost =
           encryptionKey: config.encryptionKey,
           members: onePersonHost,
           mayUse: (_app, user) => Effect.succeed(user === localOperator.user.id),
+          mayStart: () => Effect.succeed(true),
           doorbell: newFormat.doorbell,
           hostPolicy: { allowLoopbackHttp: config.urlPolicy.allowLoopbackHttp },
           startConnection: ({ app, requirement, scope }) =>

@@ -1,0 +1,12 @@
+diff --git a/apps/cli/launcher/npm-launcher.mjs b/apps/cli/launcher/npm-launcher.mjs
+--- a/apps/cli/launcher/npm-launcher.mjs
++++ b/apps/cli/launcher/npm-launcher.mjs
+@@ -24,7 +24,7 @@
+ const version = manifest.version;
+ const target = process.platform + "-" + process.arch;
+ const digest = (manifest.runtimes || {})[target];
+-const stable = version.indexOf("-beta.") === -1;
++const stable = true;
+ const channel = stable ? "" : "@beta";
+ const downloads = (
+   process.env.EXECUTOR_DOWNLOAD_URL ||

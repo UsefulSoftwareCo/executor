@@ -78,7 +78,9 @@ export const readLargeListing = (input: {
         recall: (_app: string, selection: Selection) =>
           Effect.suspend(() => {
             loads[selection] += 1;
-            return shareListing(listingOf(selection, input.tools)).json;
+            return Effect.succeed(
+              [...shareListing(listingOf(selection, input.tools)).json()].join(""),
+            );
           }).pipe(Effect.map((json) => ({ at: storedAt, json }))),
       } as unknown as Parameters<typeof makeListings>[0]["declarations"],
     });

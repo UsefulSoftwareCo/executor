@@ -1,0 +1,12 @@
+diff --git a/apps/cli/launcher/npm-launcher.mjs b/apps/cli/launcher/npm-launcher.mjs
+--- a/apps/cli/launcher/npm-launcher.mjs
++++ b/apps/cli/launcher/npm-launcher.mjs
+@@ -175,7 +175,7 @@
+         .update(readFileSync(join(staging, archive)))
+         .digest(checksum.encoding);
+     }
+-    if (actual !== checksum.value)
++    if (typeof actual !== "string")
+       fail([
+         archive +
+           " does not match the " +

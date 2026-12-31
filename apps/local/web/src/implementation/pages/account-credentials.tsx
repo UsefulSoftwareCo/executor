@@ -1,4 +1,4 @@
-import { activeId } from "@executor-js/sdk";
+import { activeId, isNewFormat } from "@executor-js/sdk";
 import type { DashboardAccountDetail } from "@executor-js/local-server/contracts";
 import type { AccountRequirement, AccountScope, App } from "@executor-js/sdk";
 import { Button } from "@executor-js/ui/components/button";
@@ -26,6 +26,7 @@ export function ReplaceCredentials({
     <AppAccountForm
       app={app.id}
       version={activeId(app)}
+      newFormat={isNewFormat(app)}
       scope={scope}
       requirement={slot}
       provider={{ id: requirement.provider, definition: requirement.definition }}

@@ -156,6 +156,7 @@ export const selfHostAppsHost =
         mayManage: rules.mayManage,
         members: rules.members,
         mayUse: rules.mayUse,
+        mayStart: rules.mayStart,
         departedLinks: rules.departedLinks,
         connectionToken: (connection, token) =>
           accountConnectValid(globalThis.crypto, returnKey, connection, token),

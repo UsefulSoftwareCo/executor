@@ -8,7 +8,8 @@ Node, or Bun on the host.
 
 The beta image is `ghcr.io/usefulsoftwareco/executor-selfhost:beta`, for Linux
 amd64 and arm64. The `latest` tag still belongs to Executor v1. Use a new data
-volume for v2; this is not an in-place v1 data migration.
+volume for v2; this is not an in-place v1 data migration. On a v1 volume the server
+does not start, changes nothing, and logs what to do.
 
 No environment variables are required locally. Executor generates and saves its
 session and encryption keys in the persistent volume on first boot.

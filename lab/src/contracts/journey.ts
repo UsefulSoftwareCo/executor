@@ -12,7 +12,8 @@ export const journeyDefaults = {
   stepWithinSeconds: 60,
 } as const;
 
-export const settledSelector = 'html[data-hydrated][data-settling="0"]';
+const streamedHtmlNotYetPlaced = ':has(body > [id*="S:"], body > table[hidden] [id*="S:"])';
+export const settledSelector = `html[data-hydrated][data-settling="0"]:not(${streamedHtmlNotYetPlaced})`;
 export const hydratedSelector = "html[data-hydrated]";
 export const hostNetworkChanged = "the host's network changed";
 export const networkChangedDetail = (urls: ReadonlyArray<string>) =>

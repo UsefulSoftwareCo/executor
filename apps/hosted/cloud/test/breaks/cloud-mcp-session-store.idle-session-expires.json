@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the request that names a session counts as use before the store checks its age, a session idle for more than seven days is current again and is restored."
+}

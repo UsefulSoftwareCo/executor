@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Unknown and deleted addresses must answer alike."
+}

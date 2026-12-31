@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A message about the check itself would read as a fault of the app."
+}

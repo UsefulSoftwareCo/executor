@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A pull request whose earlier run was cancelled after its build reuses the build's pass on a machine without the built files, so every test fails at startup until a new commit changes the inputs."
+}

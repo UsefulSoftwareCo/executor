@@ -1,6 +1,6 @@
 --- a/packages/sdk/src/implementation/listings.ts
 +++ b/packages/sdk/src/implementation/listings.ts
-@@ -490,7 +490,7 @@
+@@ -488,7 +488,7 @@
          evaluated,
          read.retain !== false,
        );

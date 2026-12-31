@@ -140,6 +140,7 @@ import {
   type SelectionAccountsRead,
 } from "./selection.ts";
 import type { Listings, SearchableAhead, ToolListing } from "./listings.ts";
+import type { OwnListing } from "./listing-json.ts";
 import { withListingUse } from "./listing-room.ts";
 import { pageStart, pageTools } from "./tool-pages.ts";
 import { ownsDatabase } from "../contracts/apps.ts";
@@ -1328,7 +1329,7 @@ export const makeTools = (
     });
   const toListing =
     (state: InvocationSnapshot) =>
-    ({ tools, routers }: Effect.Success<ReturnType<typeof runtime.inspect>>): ToolListing => ({
+    ({ tools, routers }: Effect.Success<ReturnType<typeof runtime.inspect>>): OwnListing => ({
       catalog: {
         version: state.version.id,
         accounts: scopedSelection(state.version.requirements.accounts, state.accounts, state.scope),

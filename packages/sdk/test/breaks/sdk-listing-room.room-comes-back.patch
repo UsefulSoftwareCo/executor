@@ -1,6 +1,6 @@
 --- a/packages/sdk/src/implementation/listings.ts
 +++ b/packages/sdk/src/implementation/listings.ts
-@@ -462,7 +462,6 @@
+@@ -460,7 +460,6 @@
      if (room !== undefined) use.page = (bytes) => cache.room.page(room, bytes);
      return Effect.flatMap(Scope.fork(use.scope), (scope) =>
        readIn(scope, state, evaluate, read, earlier).pipe(

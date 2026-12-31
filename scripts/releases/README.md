@@ -31,7 +31,11 @@ is the release download the install scripts and Homebrew use.
 `EXECUTOR_DOWNLOAD_URL` names a mirror of the releases for all of them.
 
 Beta uses `~/.executor/v2/cli` for its data. This path stays the same at the
-stable release. It is separate from Executor 1 data. One server runs per data
+stable release. It is separate from Executor 1 data. A stable release from npm
+keeps a computer that is set up only with Executor 1 on Executor 1: `executor --v2`
+moves it to Executor 2, `executor --v1` moves it back, and `EXECUTOR_MAJOR=1` or
+`EXECUTOR_MAJOR=2` chooses for one run. A beta always runs Executor 2 unless
+`EXECUTOR_MAJOR=1` is set. One server runs per data
 directory; its `.server.lock` stops a second. `EXECUTOR_DATA_DIR` selects another
 directory, and `EXECUTOR_PORT` or `executor service set port` changes the default
 port of 4312. The desktop app uses the same directory and background Executor.

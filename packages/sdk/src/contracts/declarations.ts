@@ -360,6 +360,13 @@ export interface DurableEntry {
   readonly json: string;
 }
 
+/** A result to keep. Its JSON text can come in pieces, so that a large one never exists whole. */
+export interface DurableWrite {
+  readonly at: number;
+  readonly json: string | (() => Iterable<string>);
+  readonly until: number;
+}
+
 /**
  * Evaluated results kept where every process or isolate of a host reads them, under the same keys
  * as `DeclarationCache`. Values can include text derived from credentials, so a host keeps them
@@ -376,11 +383,7 @@ export interface DurableDeclarations {
    * then are outdated. Undefined when it never changed or the store could not say.
    */
   readonly changed: (app: string) => Effect.Effect<number | undefined>;
-  readonly set: (
-    app: string,
-    key: string,
-    entry: DurableEntry & { readonly until: number },
-  ) => Effect.Effect<void>;
+  readonly set: (app: string, key: string, entry: DurableWrite) => Effect.Effect<void>;
 }
 
 /**

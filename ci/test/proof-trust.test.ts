@@ -10,6 +10,7 @@ import {
   contractRelation,
   manifestProblems,
   manifestVerdictOf,
+  ownerReviewRule,
   verdictOf,
   type EvidenceItem,
   type ProofManifest,
@@ -316,15 +317,15 @@ tests(declarations, {
         expect(status.description.startsWith(gateVerdict === "pass" ? "Passed" : "Failed")).toBe(
           true,
         );
-        const heading = renderProofComment({
+        const comment = renderProofComment({
           manifest,
           location: storedLocation("t".repeat(43) as BundleToken),
           pullRequestHead: manifest.commits.head,
-        })
-          .split("\n")
-          .find((line) => line.startsWith("### "))!;
+        }).split("\n");
+        const heading = comment.find((line) => line.startsWith("### "))!;
         expect(heading).toContain(gateVerdict === "pass" ? "Proof passed" : "Proof failed");
-        expect(heading.includes("needs its owner's review")).toBe(touched);
+        expect(heading.includes("needs the full-send review")).toBe(touched);
+        expect(comment.some((line) => line.includes(ownerReviewRule))).toBe(touched);
         const own = verdictOf(evidence, [], plan, touched);
         const { verdictFrom: _decidedBy, ...unmarked } = manifest;
         expect(

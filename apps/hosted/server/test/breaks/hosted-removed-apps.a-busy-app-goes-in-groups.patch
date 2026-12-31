@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/removed-apps.ts b/apps/hosted/server/src/implementation/removed-apps.ts
+index 8eaa90dc3f..471a6610f1 100644
+--- a/apps/hosted/server/src/implementation/removed-apps.ts
++++ b/apps/hosted/server/src/implementation/removed-apps.ts
+@@ -31,7 +31,7 @@ const leftBehind = (sql: SqlClient.SqlClient, app: string): ReadonlyArray<Histor
+     at: "started_at",
+     finished: sql`app = ${app}`,
+     orderedByIndex: sql`started_at`,
+-    rows: 200,
++    rows: 5_000,
+     pause: 500,
+   },
+   {

@@ -16,6 +16,7 @@ import {
   publishSteps,
   type PublishStep,
 } from "../contracts/release-rules.ts";
+import { npmPublish } from "./npm-publish.ts";
 import { findPublishedRelease, PublishedRelease } from "./published-releases.ts";
 import { releaseChannel } from "./recipes/desktop.ts";
 import {
@@ -677,16 +678,20 @@ export const publisher = (request: PublishRequest) =>
               step: "npm",
               reason: `npm's beta names ${current}, newer than ${version}`,
             });
-          yield* must("npm", "npm", [
-            "publish",
-            tarball,
-            "--tag",
-            channel,
-            "--registry",
+          yield* npmPublish({
+            name: "executor",
+            version,
+            tag: channel,
+            integrity,
             registry,
-            "--ignore-scripts",
-            ...(destination.npmPublishes ? ["--access", "public"] : []),
-          ]);
+            target: tarball,
+            args: ["--ignore-scripts", ...(destination.npmPublishes ? ["--access", "public"] : [])],
+            env: {},
+            storedToken: "NODE_AUTH_TOKEN",
+          }).pipe(
+            Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, processes),
+            Effect.mapError((error) => new PublishFailed({ step: "npm", reason: error.reason })),
+          );
         }
         for (let attempt = 0; attempt < 60; attempt += 1) {
           const tags = yield* shell("npm", [

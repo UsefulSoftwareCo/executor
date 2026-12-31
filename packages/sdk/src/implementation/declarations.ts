@@ -12,7 +12,7 @@ import {
   type DeclarationCache,
   type DeclarationLimits,
   type DurableDeclarations,
-  type DurableEntry,
+  type DurableWrite,
   type KeptEntry,
   type PendingLoad,
   type SharedLoad,
@@ -271,7 +271,7 @@ export const makeDeclarations = (options: {
   const persist = <E>(
     app: string,
     id: string,
-    entry: Effect.Effect<DurableEntry & { readonly until: number }, E>,
+    entry: Effect.Effect<DurableWrite, E>,
   ): Effect.Effect<void> => {
     const durable = options.durable;
     if (durable === undefined) return Effect.void;
@@ -283,7 +283,7 @@ export const makeDeclarations = (options: {
   const persistAfterReply = <E>(
     app: string,
     id: string,
-    entry: Effect.Effect<DurableEntry & { readonly until: number }, E>,
+    entry: Effect.Effect<DurableWrite, E>,
   ): Effect.Effect<void> => {
     const write = persist(app, id, entry);
     return options.durable === undefined || options.background === undefined

@@ -131,8 +131,8 @@ client secrets remain with the host. Apps can require approval before a tool run
 - **CLI:** run the local server from your terminal.
 - **Self-hosted:** run the hosted server on infrastructure you control.
 
-Private app pages and saved app data work locally. Self-hosted supports private
-app pages. Cloud app pages and hosted app data are still in development.
+Private app pages and saved app data work on Cloud, on your computer, and on a
+server you host.
 
 ## Pricing
 

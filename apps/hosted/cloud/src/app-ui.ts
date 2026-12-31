@@ -57,7 +57,9 @@ export const appPagesRuntime = Effect.gen(function* () {
   const appSessions = yield* cloudAppSessions;
   const executor = yield* cloudServingProduct(yield* appDataSupervisors);
   const base = yield* cloudAppUiBase.pipe(Effect.orDie);
-  const appUi = hostedAppUi(appAddresses((yield* cloudHosts.pipe(Effect.orDie)).browser, base));
+  const appUi = hostedAppUi(
+    appAddresses((yield* cloudHosts.pipe(Effect.orDie)).browser, base, { flat: true }),
+  );
   const services = requestServices(Layer.mergeAll(appSessions, executor));
   const byOrganization = HttpRouter.middleware()((handler) =>
     Effect.gen(function* () {

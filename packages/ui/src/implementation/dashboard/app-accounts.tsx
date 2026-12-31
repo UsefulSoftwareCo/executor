@@ -27,6 +27,7 @@ import {
   providerDisplayUrl,
   accountAppStatus,
   accountSignInWarning,
+  refusedSignInNote,
   type AccountDetail,
   type AccountSummary,
   type FailureProps,
@@ -627,6 +628,9 @@ function RequirementView<E>({
 
 const rowClass =
   "group/account flex min-h-10 min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 px-3.5 py-2 transition-colors";
+const nameClass = "min-w-0 flex-[1_1_10rem]";
+const statusClass =
+  "ml-auto flex min-w-0 max-w-[calc(100%-3.5rem)] justify-end empty:hidden max-[740px]:basis-[calc(100%-3.5rem)]";
 const radioClass =
   "grid size-4 shrink-0 place-items-center rounded-full border border-input shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-primary";
 const radioDot = "size-2 rounded-full bg-primary";
@@ -666,9 +670,12 @@ function ReadOnlyChoices<E>({
         <Checkbox checked disabled aria-label={accountName(account)} />
       )}
       <AccountAvatar info={account.health?.info} className="size-5" />
-      <span className="min-w-0 flex-1 break-words">{accountName(account)}</span>
-      <AccountStatus app={app} account={account} requirement={requirement} />
+      <span className={cn(nameClass, "break-words")}>{accountName(account)}</span>
+      <div className={statusClass}>
+        <AccountStatus app={app} account={account} requirement={requirement} />
+      </div>
       {data.accountMenu?.(account, slot, requirement, true)}
+      <RefusedSignIn account={account} requirement={requirement} />
     </li>
   ));
   const list = (
@@ -853,24 +860,40 @@ function ChoiceRow<E>({
           onCheckedChange={(checked) => void change(checked === true)}
         />
       )}
-      <label htmlFor={id} className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5">
+      <label htmlFor={id} className={cn(nameClass, "flex cursor-pointer items-center gap-2.5")}>
         <AccountAvatar info={account.health?.info} className="size-5" />
         <span className="min-w-0 flex-1 break-words">{name}</span>
       </label>
       {pending && <Spinner className="size-3.5 text-muted-foreground" />}
-      <AccountStatus
-        app={app}
-        account={account}
-        requirement={requirement}
-        reconnect={data.reconnectAction?.(account, slot, requirement)}
-      />
+      <div className={statusClass}>
+        <AccountStatus
+          app={app}
+          account={account}
+          requirement={requirement}
+          reconnect={data.reconnectAction?.(account, slot, requirement)}
+        />
+      </div>
       {data.accountMenu?.(account, slot, requirement, linked)}
+      <RefusedSignIn account={account} requirement={requirement} />
       {error && (
         <div className="basis-full text-xs">
           <Failure cause={error} />
         </div>
       )}
     </li>
+  );
+}
+
+function RefusedSignIn({
+  account,
+  requirement,
+}: {
+  readonly account: AccountSummary;
+  readonly requirement: AccountRequirement;
+}) {
+  const note = account.provider === requirement.provider ? refusedSignInNote(account) : undefined;
+  return note === undefined ? null : (
+    <p className="basis-full text-xs text-muted-foreground">{note}</p>
   );
 }
 

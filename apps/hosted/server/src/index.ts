@@ -179,6 +179,7 @@ export {
 export * from "./contracts/schedules.ts";
 export { makeScheduledAuthority, suspendedOwners } from "./implementation/schedules.ts";
 export * from "./contracts/tool-call-log.ts";
+export { eraseRemovedApps } from "./implementation/removed-apps.ts";
 export {
   keepToolCallLog,
   pruneToolCallLog,

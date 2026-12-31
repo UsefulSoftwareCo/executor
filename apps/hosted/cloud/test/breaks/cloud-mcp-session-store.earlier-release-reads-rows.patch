@@ -1,0 +1,22 @@
+diff --git a/apps/hosted/cloud/src/infrastructure/mcp-session-store.ts b/apps/hosted/cloud/src/infrastructure/mcp-session-store.ts
+index 8e6acd7827..7faeeeaa5e 100644
+--- a/apps/hosted/cloud/src/infrastructure/mcp-session-store.ts
++++ b/apps/hosted/cloud/src/infrastructure/mcp-session-store.ts
+@@ -42,7 +42,7 @@ export const mcpSessionStore = (storage: Cloudflare.DurableObjectStorage) => {
+     const { at, session, usedAgain } = record.value;
+     const due = Duration.toMillis(usedAgain === true ? refreshedAfter : firstAfter);
+     if (now - at < due || now - at > retention) return "kept";
+-    kv.put(name, { at: now, session, usedAgain: true });
++    kv.put(name, { at, session, usedAgain: true, usedAt: now });
+     return "renewed";
+   };
+   const prune = (now: number) => {
+@@ -127,7 +127,7 @@ export const mcpSessionStore = (storage: Cloudflare.DurableObjectStorage) => {
+             kv.delete(key(sessionId));
+             return { _tag: "invalid" };
+           }
+-          kv.put(key(sessionId), { at: now, session: record.value.session, usedAgain: true });
++          kv.put(key(sessionId), { at: record.value.at, session: record.value.session, usedAgain: true, usedAt: now });
+           return { _tag: "restored", session: record.value.session };
+         });
+         yield* Effect.annotateCurrentSpan("executor.mcp.session.restore", loaded._tag);

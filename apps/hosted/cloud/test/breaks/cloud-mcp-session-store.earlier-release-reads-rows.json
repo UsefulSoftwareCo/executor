@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a session used again keeps the time of its first use as `at` and puts the last use in a new field, the release before it reads the session as older than it is and drops it too early."
+}
