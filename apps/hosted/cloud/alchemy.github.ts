@@ -5,6 +5,7 @@ import { retain } from "alchemy/RemovalPolicy";
 import { Config, Effect, Layer, Option, Redacted } from "effect";
 import { stackState } from "./src/infrastructure/state.ts";
 import { productionSocialCallbackOrigin } from "./src/infrastructure/deploy-settings.ts";
+import { cloudFlatAddresses } from "./src/contracts/app-ui.ts";
 import { BrowserOrigin, browserOriginSetting } from "./src/infrastructure/stage.ts";
 import {
   type ExecutorShOwner,
@@ -210,6 +211,13 @@ export default Alchemy.Stack(
       ...target,
       name: "CLOUD_EXECUTOR_SH",
       value: executorSh,
+      environment: production,
+    }).pipe(retain());
+
+    yield* GitHub.Variable("production-EXECUTOR_FLAT_APP_ADDRESSES", {
+      ...target,
+      name: "EXECUTOR_FLAT_APP_ADDRESSES",
+      value: (yield* cloudFlatAddresses) ? "on" : "off",
       environment: production,
     }).pipe(retain());
 

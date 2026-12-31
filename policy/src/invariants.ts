@@ -46,6 +46,19 @@ export const invariants = {
       "The rehearsal repository holds too few releases to fill a page, so a rehearsed publication cannot tell a lookup that stops after the first one.",
     imports: ["../src/implementation/published-releases.ts"],
   },
+  "cloud-flat-addresses-keep-working-ones": {
+    file: "apps/hosted/cloud/test/flat-app-addresses.test.ts",
+    rule: "With flat app addresses on, an organization created or renamed since gets them and no DNS record. Every other organization keeps its record and its addresses, even if the row that notes the record is missing. With them off, every organization has a record.",
+    whyNoSurface:
+      "Only a deployed Cloud has the DNS records. A visitor sees one address either way, and no surface can lose a row or a journal.",
+    imports: [
+      "../src/implementation/app-domain-records.ts",
+      "../src/implementation/app-domain-stack.ts",
+      "@executor-js/hosted-server/organization",
+      "effect/sql",
+      "fumadb-effect/pglite",
+    ],
+  },
   "npm-publish-recovers-with-stored-token": {
     file: "ci/test/npm-publish.test.ts",
     rule: "When npm accepts the job's identity and then refuses the publish as not allowed, the publisher tries once more with only the stored token. Without a token, or when the token is refused too, it fails with npm's own errors.",

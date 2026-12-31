@@ -24,12 +24,13 @@ tests(declarations, {
           ttl: 1,
           comment: "Made by hand",
         });
-        const run = (teams: ReadonlyArray<ReturnType<typeof team>>) =>
+        const run = (teams: ReadonlyArray<ReturnType<typeof team>>, shared = false) =>
           Effect.gen(function* () {
             const before = { ...zone.seen };
             const passes = yield* appDomainPasses({
               ...zone.settings,
               teams,
+              shared,
               storage,
             });
             yield* Effect.forEach(passes, (pass) => pass, { discard: true });
@@ -50,6 +51,11 @@ tests(declarations, {
         expect(zone.names()).toEqual(
           [...next.map(({ slug }) => wildcard(slug)), other.name].sort(),
         );
+
+        expect(yield* run(next, true)).toMatchObject({ created: 1, deleted: 0 });
+        expect(zone.names()).toContain(`*.${zone.settings.suffix}`);
+        expect(yield* run(next, true)).toEqual({ groups: 3, lists: 1, created: 0, deleted: 0 });
+        expect(yield* run(next)).toMatchObject({ created: 0, deleted: 1 });
       }).pipe(TestClock.withLive),
     { runs: 1 },
   ),

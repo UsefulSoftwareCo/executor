@@ -12,6 +12,12 @@ export const AppDomainRecord = Schema.Struct({
   checked_at: Schema.Date,
 });
 
+const AddressedTeam = Schema.Struct({
+  id: OrganizationId,
+  slug: OrganizationSlug,
+  kept: Schema.Boolean,
+});
+
 export class AppDomainDatabase extends Context.Service<
   AppDomainDatabase,
   Effect.Effect<SqlClient.SqlClient, UiFailed>
@@ -36,6 +42,30 @@ export const readAppDomainRecord = (organization: typeof OrganizationId.Type) =>
       Effect.mapError(() => new UiFailed({ reason: "unavailable" })),
     );
     return rows[0];
+  });
+
+export const hasFlatAddresses =
+  (enabled: boolean) =>
+  (team: { readonly id: typeof OrganizationId.Type; readonly slug: string }) =>
+    enabled
+      ? Effect.map(readAppDomainRecord(team.id), (record) => record?.slug !== team.slug)
+      : Effect.succeed(false);
+
+export const teamsWithDomains = (enabled: boolean, recorded: (slug: string) => boolean) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    if (enabled)
+      yield* sql`delete from cloud_app_domain using organization
+        where organization.id = cloud_app_domain.organization_id
+        and organization.slug <> cloud_app_domain.slug`;
+    const rows = yield* sql`select organization.id, organization.slug,
+        cloud_app_domain.organization_id is not null as kept
+      from organization left join cloud_app_domain
+        on cloud_app_domain.organization_id = organization.id
+        and cloud_app_domain.slug = organization.slug`.pipe(
+      Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(AddressedTeam))),
+    );
+    return rows.filter(({ slug, kept }) => !enabled || kept || recorded(slug));
   });
 
 interface AppDomainObservation {

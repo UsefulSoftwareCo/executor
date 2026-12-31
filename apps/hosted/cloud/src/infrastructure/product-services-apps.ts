@@ -27,7 +27,7 @@ import * as Cloudflare from "alchemy/Cloudflare";
 import { makeExecutionMemo } from "alchemy/Runtime/ExecutionMemo";
 import { Effect, Layer, Schema, Scope } from "effect";
 import type { SqlClient } from "effect/sql";
-import { cloudAppUiBase } from "../contracts/app-ui.ts";
+import { cloudAppUiBase, cloudFlatAddresses } from "../contracts/app-ui.ts";
 import { cloudAddressStatus } from "./app-domain-status-apps.ts";
 import { accountCapabilitiesAnswer } from "@executor-js/apps-host/account-capabilities";
 import { cloudAccountsPerExecution, cloudSettingsKey } from "./cloud-apps-accounts.ts";
@@ -133,7 +133,11 @@ export const cloudProductServices = Effect.fn(function* (
   const hosts = yield* cloudHosts.pipe(Effect.orDie);
   const addresses = appAddresses(hosts.browser, base, { flat: true });
   const relayOrigin = hosts.resourceOrigins.api[0];
-  const addressStatusOf = yield* cloudAddressStatus(environment.AppDomainCoordinator, base);
+  const addressStatusOf = yield* cloudAddressStatus(
+    environment.AppDomainCoordinator,
+    base,
+    yield* cloudFlatAddresses.pipe(Effect.orDie),
+  );
   const settingsKey = yield* cloudSettingsKey(environment.APPS_SETTINGS_KEY);
   const { accountsFor, accountsIn } = cloudAccountsPerExecution({
     dashboardOrigin: addresses.dashboardOrigin,

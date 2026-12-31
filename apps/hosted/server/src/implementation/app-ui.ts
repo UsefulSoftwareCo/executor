@@ -158,8 +158,11 @@ export const hostedAppUi = <R = never>(
   addresses: ReturnType<typeof appAddresses>,
   domainStatus: (
     team: Pick<AppUiTarget, "slug"> & { readonly id: AppUiTarget["organization"] },
-  ) => Effect.Effect<"ready" | "pending" | "failed", UiFailed | AppUiAddressInvalid, R> = () =>
-    Effect.succeed("ready"),
+  ) => Effect.Effect<
+    "flat" | "ready" | "pending" | "failed",
+    UiFailed | AppUiAddressInvalid,
+    R
+  > = () => Effect.succeed("ready"),
   appsHost?: HostedAppsHostUi,
 ) => {
   const requestOrigin = Effect.gen(function* () {
@@ -448,12 +451,13 @@ export const hostedAppUi = <R = never>(
           const organization = yield* sessions
             .organization({ id: access.organization })
             .pipe(Effect.mapError(() => new AppUiUnavailable()));
-          const url = yield* addresses
-            .origin(app, organization.slug)
-            .pipe(Effect.catchTag("UiFailed", () => Effect.fail(new AppUiUnavailable())));
-          const status = yield* domainStatus(organization).pipe(
+          const domain = yield* domainStatus(organization).pipe(
             Effect.catchTag("UiFailed", () => Effect.fail(new AppUiUnavailable())),
           );
+          const url = yield* (
+            domain === "flat" ? addresses.flatOrigin(app) : addresses.origin(app, organization.slug)
+          ).pipe(Effect.catchTag("UiFailed", () => Effect.fail(new AppUiUnavailable())));
+          const status = domain === "flat" ? "ready" : domain;
           return status === "ready"
             ? {
                 status,
