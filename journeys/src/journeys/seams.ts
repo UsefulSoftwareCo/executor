@@ -22,7 +22,6 @@ export const seamJourneys: ReadonlyArray<Journey> = [
   agentApprovals.clientConfirms,
   scheduledRunApprovals.waitingList,
   stdio.serveHost,
-  stdio.otherVersion,
   stdio.hostUnreachable,
   addFromCatalog.search,
   addFromCatalog.add,

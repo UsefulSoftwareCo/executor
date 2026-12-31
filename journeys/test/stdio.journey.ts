@@ -1,7 +1,7 @@
 import { expect } from "@effect/vitest";
 import { Effect } from "effect";
 import { journey } from "../src/implementation/harness.ts";
-import { hostUnreachable, otherVersion, serveHost } from "../src/journeys/stdio.ts";
+import { hostUnreachable, serveHost } from "../src/journeys/stdio.ts";
 import { addNotebook } from "./support/notebook.ts";
 
 const served = ["call", "describe", "execute", "resume", "search", "skills"];
@@ -18,20 +18,6 @@ journey(serveHost, ({ cli }) =>
     expect(JSON.stringify(doubled.raw)).toContain('"value":{"value":42}');
     const ended = yield* agent.close;
     expect(ended.exitCode).toBe(0);
-  }),
-);
-
-journey(otherVersion, ({ cli }) =>
-  Effect.gen(function* () {
-    const notice = "This computer also has an Executor 1 setup.";
-    const usual = yield* cli.mcp(["mcp"]);
-    expect(usual.instructions).toMatch(/^# Executor\n/u);
-    expect((yield* usual.tools).toSorted()).toEqual(served);
-    yield* usual.close;
-    const unchosen = yield* cli.mcp(["mcp"], { environment: { EXECUTOR_AGENT_NOTICE: notice } });
-    expect(unchosen.instructions).toBe(`${notice}\n\n${usual.instructions}`);
-    expect((yield* unchosen.tools).toSorted()).toEqual(served);
-    yield* unchosen.close;
   }),
 );
 

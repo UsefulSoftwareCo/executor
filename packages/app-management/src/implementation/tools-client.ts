@@ -231,13 +231,8 @@ const InitializeResult = Schema.Struct({
 });
 const DiscoverResult = Schema.Struct({ instructions: Schema.optional(Schema.String) });
 
-const withRelayInstructions = (
-  notice: string,
-  instructions: string | undefined,
-  profile: string | undefined,
-) =>
+const withRelayInstructions = (instructions: string | undefined, profile: string | undefined) =>
   [
-    notice,
     instructions,
     relayInstructions,
     ...(profile === undefined
@@ -290,7 +285,7 @@ const reinitializeTimeoutMs = 60_000;
 
 class ReinitializeFailed extends Error {}
 
-export const relay = <E>(target: ToolsTarget<E>, notice: string) =>
+export const relay = <E>(target: ToolsTarget<E>) =>
   Effect.gen(function* () {
     const services = yield* Effect.context<never>();
     const report = (message: string) => Effect.runForkWith(services)(Console.error(message));
@@ -351,7 +346,7 @@ export const relay = <E>(target: ToolsTarget<E>, notice: string) =>
                 ...message,
                 result: {
                   ...message.result,
-                  instructions: withRelayInstructions(notice, instructions.value, target.profile),
+                  instructions: withRelayInstructions(instructions.value, target.profile),
                 },
               };
           }

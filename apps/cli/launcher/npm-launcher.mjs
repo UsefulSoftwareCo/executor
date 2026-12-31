@@ -35,7 +35,7 @@ const fail = (lines) => {
   process.exit(1);
 };
 
-const executor2Release = (notice) => {
+const executor2Release = () => {
   const archive = "executor-" + version + "-" + target + ".tgz";
   return {
     version,
@@ -52,7 +52,6 @@ const executor2Release = (notice) => {
     environment: {
       EXECUTOR_LAUNCHER: process.argv[1],
       EXECUTOR_LAUNCHER_NODE: process.versions.node,
-      EXECUTOR_AGENT_NOTICE: notice,
     },
     ready: () => {},
   };
@@ -60,15 +59,13 @@ const executor2Release = (notice) => {
 
 let args = process.argv.slice(2);
 let release;
-let notice = "";
 if (stable || process.env.EXECUTOR_MAJOR) {
   const executor1 = await import("./executor-1.mjs");
   const chosen = executor1.chooseMajor(stable, args);
   args = chosen.args;
-  notice = chosen.notice;
   if (chosen.major === "1") release = executor1.executor1Release();
 }
-if (release === undefined) release = executor2Release(notice);
+if (release === undefined) release = executor2Release();
 const installed = join(release.root, release.version);
 const executable = join(installed, release.executable);
 

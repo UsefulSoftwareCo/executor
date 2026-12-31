@@ -198,11 +198,5 @@ export const stdioAgent = (options: {
       options.scope,
       Effect.promise(() => client.close()).pipe(Effect.ignore),
     );
-    return {
-      connected,
-      instructions: client.getInstructions(),
-      tools,
-      call,
-      close,
-    } satisfies StdioAgent;
+    return { connected, tools, call, close } satisfies StdioAgent;
   });

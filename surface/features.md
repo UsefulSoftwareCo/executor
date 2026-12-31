@@ -1723,8 +1723,6 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `serve-host` proof: The client lists skills, search, describe, call, execute and resume.
 - behavior `local-by-default` works: Without a hosted sign-in, executor mcp serves the local Executor, starting it if needed.
 - behavior `local-by-default` proof: The client finds the local apps' tools.
-- behavior `other-version` works: When the npm launcher starts a stable Executor 2 on a computer that also has an Executor 1 setup and nobody has chosen between them, executor mcp begins the server's instructions with that fact, that the Executor 1 data is unchanged, and the commands that choose either version. After a choice the instructions no longer say so.
-- behavior `other-version` proof: An MCP client reads the launcher's notice first in the server's instructions, and without a notice the usual instructions alone.
 - behavior `host-unreachable` fails: When the host cannot be reached, the command fails with a message instead of serving no tools.
 - behavior `host-unreachable` proof: The client reports the server failed to start.
 

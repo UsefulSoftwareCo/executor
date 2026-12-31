@@ -1,4 +1,0 @@
-{
-  "fails": "transcript",
-  "why": "executor mcp drops the launcher's notice, so an agent never learns that the computer also has an Executor 1 setup."
-}
