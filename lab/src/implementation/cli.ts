@@ -909,6 +909,7 @@ const { end } = ClientRequest.prototype;
 const pause = new Int32Array(new SharedArrayBuffer(4));
 const busy = () =>
   busyUntil !== null &&
+  registered() === process.pid &&
   lines(files.asked).filter((line) => line.split(" ")[0] === busyUntil.asker).length < busyUntil.questions;
 const registered = () => {
   try {
