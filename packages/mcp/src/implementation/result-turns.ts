@@ -12,7 +12,6 @@ const comparedResults = 9;
 const overdueAtOnce = 2;
 const comparableInputChars = 2_000;
 const firstOfAKind = 2;
-const firstOfATool = 4;
 
 const CurrentAnswer = Context.Reference<Scope.Scope | undefined>("executor/mcp/CurrentAnswer", {
   defaultValue: () => undefined,
@@ -198,27 +197,6 @@ export const makeResultTurns = (limits: ResultLimits | undefined, host: Scope.Sc
   const sizes = makeSizes();
   const asksFirst = new Set<string>();
   const alike = new Map<string, { running: number; readonly first: Handoff<void> }>();
-  const unsized = new Map<string, ReturnType<typeof makeTurns>>();
-  const sized = (tool: string) =>
-    Effect.suspend(() => {
-      const places = unsized.get(tool);
-      unsized.delete(tool);
-      return places?.excuse(tool) ?? Effect.void;
-    });
-  const awaitSize = (tool: string, millis: number, restore: Restore) =>
-    Effect.suspend(() => {
-      const places = unsized.get(tool) ?? makeTurns(firstOfATool);
-      unsized.set(tool, places);
-      const leave = Effect.andThen(
-        places.release(1),
-        Effect.sync(() => {
-          if (places.used() === 0 && unsized.get(tool) === places) unsized.delete(tool);
-        }),
-      );
-      return Effect.map(places.wait(1, tool, millis, restore), (turn) =>
-        turn === "given" ? leave : Effect.void,
-      );
-    });
   const keysOf = (call: TurnCall): CallKeys => {
     const tool = JSON.stringify([call.app, call.tool]);
     const comparable = resultSize(call.input).text <= comparableInputChars;
@@ -274,23 +252,9 @@ export const makeResultTurns = (limits: ResultLimits | undefined, host: Scope.Sc
             const wait = (turnsOf: typeof running, amount: number, millis: number) =>
               turnsOf.wait(amount, keys.tool, millis, restore);
             const sizeUnknown = () => expected(keys).bytes === undefined;
-            const copied = () => {
-              const known = same === undefined ? undefined : alike.get(same);
-              return known !== undefined && known.running >= firstOfAKind ? known : undefined;
-            };
-            if (sizeUnknown() && copied() === undefined) {
-              place.leave = yield* awaitSize(keys.tool, turns.guessMillis, restore);
-              if (!sizeUnknown() || copied() !== undefined) yield* leave;
-              const waited = (yield* Clock.currentTimeMillis) - began;
-              if (waited > 0)
-                yield* Effect.annotateCurrentSpan("executor.tool.size_waited_ms", waited);
-            }
-            const known = copied();
-            if (known !== undefined && sizeUnknown()) {
-              const waited = (yield* Clock.currentTimeMillis) - began;
-              yield* restore(
-                Effect.timeoutOption(known.first.await, Math.max(0, turns.firstMillis - waited)),
-              );
+            const known = same === undefined ? undefined : alike.get(same);
+            if (known !== undefined && known.running >= firstOfAKind && sizeUnknown()) {
+              yield* restore(Effect.timeoutOption(known.first.await, turns.firstMillis));
               if (sizeUnknown()) {
                 const turn = yield* wait(overdue, 1, turns.waitMillis - turns.firstMillis);
                 if (turn === "given" && sizeUnknown()) {
@@ -340,14 +304,12 @@ export const makeResultTurns = (limits: ResultLimits | undefined, host: Scope.Sc
                     asksFirst.add(keys.tool);
                     if (asksFirst.size > rememberedAsking)
                       asksFirst.delete(asksFirst.values().next().value!);
-                    yield* sized(keys.tool);
                     yield* running.excuse(keys.tool);
                     yield* overdue.excuse(keys.tool);
                   }
                   const size = completed === undefined ? undefined : resultSize(completed.value);
                   if (size !== undefined) {
                     sizes.remember(keys, size.memory);
-                    yield* sized(keys.tool);
                   }
                   if (group !== undefined && same !== undefined) {
                     group.running -= 1;

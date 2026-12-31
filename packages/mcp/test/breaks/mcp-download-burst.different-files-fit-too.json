@@ -1,4 +1,0 @@
-{
-  "fails": "assertion",
-  "why": "If every call of a tool not used before runs at once, thirty results are in memory together and the session goes over its bound."
-}
