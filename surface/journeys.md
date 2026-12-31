@@ -36,9 +36,6 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `accounts.one-password/add-a-service-account` (works): journey `one-password.service`
 - `accounts.one-password/choose-an-item` (works): journey `one-password.choose`
 - `accounts.one-password/pair-first` (refuses): journey `one-password.pair-first`
-- `accounts.one-password/says-it-was-not-read` (fails): journey `one-password.not-read`
-- `accounts.one-password/says-where-the-key-is` (works): journey `one-password.marked`
-- `accounts.one-password/set-up-first` (refuses): journey `one-password.set-up-first`
 - `activity.tool-calls/empty` (works): journey `local-activity.empty`
 - `activity.tool-calls/filter-local` (works): journey `local-activity.filter`
 - `activity.tool-calls/list` (works): journey `local-activity.empty`
@@ -626,8 +623,6 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `accounts.oauth-clients/api-register` (works): journey `api-connect.clients-local`
 - `accounts.one-password/address-stays-here` (works): none
 - `accounts.one-password/only-the-person-chooses` (refuses): none
-- `accounts.one-password/says-it-was-not-read` (fails): none
-- `accounts.one-password/says-where-the-key-is` (works): none
 - `approvals.agent-approvals/api-resume` (works): journey `api-runtime.resume-local`
 - `approvals.scheduled-run-approvals/api-answer` (works): blocked: map and product disagree: Local's API answers 403 with an empty body to every request for /v1/scheduled-runs/:run/approval (the server's access middleware refuses that path to API-key callers, apps/local/server/src/implementation/server.ts), so the API can neither read nor answer a scheduled run's approval on Local
 - `apps.add-local-command/changed-command-asks-again` (refuses): none

@@ -38,16 +38,16 @@ Choose **Continue anyway** to save after a failed check. For rejected credential
 On **Local**, including Desktop, a secret field can stay in 1Password. Executor saves where the value is and reads it when a call needs it, so a key you change in 1Password doesn't have to be entered again.
 
 1. Install the [1Password command line](https://www.1password.dev/cli/get-started), version 2.18 or later. In the 1Password app, open **Settings**, then **Developer**, and turn on the 1Password CLI integration.
-2. In the dialog, choose **Use 1Password** below the field. If the command line is missing, it says what to install. Approve 1Password's request.
-3. Choose the item, check the field, then save. Other fields can still be pasted.
+2. In the dialog, choose **Use 1Password** below the field. It appears when Executor finds the command line. Approve 1Password's request.
+3. Choose the item and its field, then save. Other fields can still be pasted.
 
 1Password asks for your approval again from time to time. A call waits up to 45 seconds, and calls that arrive meanwhile share a request. While 1Password is locked, calls and schedules that need the value fail and say so; a schedule tries again at its next time.
 
 For schedules, or on a computer without the 1Password app, choose **Add a service account** and paste the token of a [1Password service account](https://www.1password.dev/service-accounts/get-started). It works without approvals and reaches only the vaults you gave it.
 
-If **Use 1Password** is missing or asks for it, open the dashboard from the Executor app or with `executor service pair` first. A browser that was paired with the server's API key can't choose from 1Password.
+The dialog may ask you to open the dashboard from the Executor app or with `executor service pair` first. A browser that was paired with the server's API key can't choose from 1Password.
 
-An account whose key is in 1Password says **1Password** in the account lists. To use another item or paste the key after all, choose **Update credentials** in the account's menu. OAuth sign-ins always stay in Executor.
+To use another item or paste the key after all, choose **Update credentials** in the account's menu. OAuth sign-ins always stay in Executor.
 
 This is new. It was tested with a stand-in for the 1Password command line, not yet with the real 1Password app, so the app may ask for approval more often than described here.
 

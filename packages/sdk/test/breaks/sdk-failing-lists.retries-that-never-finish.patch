@@ -4,7 +4,7 @@
            if (yield* withParentSpanByIds(background(work))) return;
            yield* refreshed;
            yield* leaveRoom;
--          cache.end(pendingId, load);
+-          cache.end(id, load);
            yield* load.done.settle(new Stopped(0));
          }),
        );

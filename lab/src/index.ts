@@ -125,7 +125,6 @@ export {
   OlderDataUnreadable,
   unpackOlderData,
 } from "./implementation/older-data.ts";
-export { failLookups, mendLookups, spoilCredentials } from "./implementation/account-rows.ts";
 export { redactCodes } from "./implementation/cli.ts";
 export { currentSession } from "./implementation/session.ts";
 export {

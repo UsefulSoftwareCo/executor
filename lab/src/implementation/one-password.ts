@@ -102,12 +102,9 @@ export const standInOp = (initial: StandInOpState) =>
         ),
     );
     const open = Effect.map(commands, (all) => all.some(({ question }) => question !== undefined));
-    const away = join(directory, "op.away.mts");
     return {
       path,
       commands,
-      uninstall: Effect.promise(() => rename(path, away)),
-      install: Effect.promise(() => rename(away, path)),
       asked: Effect.promise(async (signal) => {
         const changes = watch(directory, { signal });
         if (await Effect.runPromise(open)) return;

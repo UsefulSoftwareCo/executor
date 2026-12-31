@@ -28,7 +28,6 @@ import {
   onePasswordItemsAtom,
   onePasswordLoginsAtom,
   onePasswordOffered,
-  onePasswordStatusAtom,
   removeServiceAccountAtom,
 } from "../../contracts/one-password.ts";
 import { Failure } from "../components/common.tsx";
@@ -39,8 +38,7 @@ type Item = Pick<OnePasswordItem, "id" | "title" | "vault">;
 const stores = {
   usable: { name: "1Password", Picker: OnePasswordPicker },
   unpaired: { name: "1Password", Picker: PairFirst },
-  missing: { name: "1Password", Picker: SetUpFirst },
-  unknown: undefined,
+  none: undefined,
 } satisfies Record<string, CredentialStore | undefined>;
 export const useOnePassword = (): CredentialStore | undefined =>
   stores[useAtomValue(onePasswordOffered)];
@@ -51,38 +49,6 @@ function PairFirst() {
       To choose from 1Password, open this page in the Executor app, or run{" "}
       <code className="font-mono">executor service pair</code> on this computer and open its link.
     </p>
-  );
-}
-
-function SetUpFirst({ disabled }: PickerProps) {
-  const checking = useAtomValue(onePasswordStatusAtom).waiting;
-  const again = useAtomRefresh(onePasswordStatusAtom);
-  return (
-    <div className="flex flex-col items-start gap-2.5 rounded-md border border-input p-3 text-xs leading-relaxed text-muted-foreground">
-      <p>
-        Executor reads 1Password through its command line, which is not on this computer yet.{" "}
-        <a
-          className="text-foreground underline underline-offset-2"
-          href="https://www.1password.dev/cli/get-started"
-          target="_blank"
-          rel="noreferrer"
-        >
-          Install it
-        </a>
-        . Then, in the 1Password app, open Settings, then Developer, and turn on the 1Password CLI
-        integration.
-      </p>
-      <Button
-        type="button"
-        size="xs"
-        variant="outline"
-        loading={checking}
-        disabled={disabled || checking}
-        onClick={again}
-      >
-        Check again
-      </Button>
-    </div>
   );
 }
 
@@ -107,7 +73,7 @@ function Asked<A>({
   return children(result.value);
 }
 
-function OnePasswordPicker({ label, service, chosen, onChange, disabled }: PickerProps) {
+function OnePasswordPicker({ label, chosen, onChange, disabled }: PickerProps) {
   const [connection, setConnection] = useState<string>();
   const [item, setItem] = useState<Item>();
   return (
@@ -127,13 +93,7 @@ function OnePasswordPicker({ label, service, chosen, onChange, disabled }: Picke
                 (item === undefined ? (
                   <Asked key={login.connection} read={onePasswordItemsAtom(login.connection)}>
                     {(items) => (
-                      <Items
-                        label={label}
-                        service={service}
-                        items={items}
-                        onSelect={setItem}
-                        disabled={disabled}
-                      />
+                      <Items label={label} items={items} onSelect={setItem} disabled={disabled} />
                     )}
                   </Asked>
                 ) : (
@@ -182,23 +142,13 @@ function OnePasswordPicker({ label, service, chosen, onChange, disabled }: Picke
   );
 }
 
-const namedLike = (service: string) => {
-  const wanted = service.trim().toLowerCase();
-  return ({ title }: OnePasswordItem) => {
-    const name = title.trim().toLowerCase();
-    return wanted.length > 2 && name.length > 2 && (name.includes(wanted) || wanted.includes(name));
-  };
-};
-
 function Items({
   label,
-  service,
   items,
   onSelect,
   disabled,
 }: {
   readonly label: string;
-  readonly service: string;
   readonly items: ReadonlyArray<OnePasswordItem>;
   readonly onSelect: (item: Item) => void;
   readonly disabled: boolean;
@@ -208,8 +158,7 @@ function Items({
   const found = items.filter(({ title, vault }) =>
     `${title} ${vault.name}`.toLowerCase().includes(wanted),
   );
-  const alike = namedLike(service);
-  const shown = [...found.filter(alike), ...found.filter((item) => !alike(item))].slice(0, 50);
+  const shown = found.slice(0, 50);
   return (
     <>
       <Input
@@ -258,8 +207,7 @@ function Fields({
   readonly onChange: (chosen: CredentialReference) => void;
   readonly disabled: boolean;
 }) {
-  const keys = fields.length === 1 ? fields : fields.filter(({ concealed }) => concealed);
-  const only = keys.length === 1 ? keys[0] : undefined;
+  const only = fields.length === 1 ? fields[0] : undefined;
   useEffect(() => {
     if (chosen === null && only !== undefined) onChange(only.pointer);
   }, [chosen, only, onChange]);
@@ -372,12 +320,6 @@ function Logins({
           </Button>
         )}
       </div>
-      {login?.kind === "account" && (
-        <p className="text-xs leading-relaxed text-muted-foreground">
-          For schedules, a service account is the better choice: it also works while 1Password is
-          locked, such as at night.
-        </p>
-      )}
       {error && <Failure cause={error} layout="compact" />}
     </>
   );

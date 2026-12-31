@@ -39,8 +39,6 @@ export function ReplaceCredentials({
             <h2>{account.label || "Unnamed account"}</h2>
           </div>
           <p className="field-hint text-muted-foreground text-[12px] font-normal leading-[1.5]">
-            {account.keptIn !== undefined &&
-              `This account's key comes from ${account.keptIn}. Save a new one to replace it. `}
             Apps using this account will use the new credentials.
           </p>
         </>

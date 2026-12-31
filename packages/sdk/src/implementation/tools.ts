@@ -20,7 +20,7 @@ import {
 import { HttpServerRequest } from "effect/http";
 import type { HostCrypto } from "./host-crypto.ts";
 import { appCacheNamespace } from "../contracts/host-api.ts";
-import { listingRoomCallWaitMillis, type CatalogReadOptions } from "../contracts/declarations.ts";
+import { listingRoomCallWaitMillis } from "../contracts/declarations.ts";
 import {
   CacheHintBook,
   CachePrefetchCalls,
@@ -1486,17 +1486,14 @@ export const makeTools = (
           ...(found.stale === undefined ? {} : { stale: found.stale }),
         };
       }).pipe(Effect.withSpan("sdk.tools.searchable")),
-    scheduled: (input: Parameters<Executor["tools"]["list"]>[0], options?: CatalogReadOptions) =>
+    scheduled: (input: Parameters<Executor["tools"]["list"]>[0]) =>
       Effect.gen(function* () {
-        const live = evaluate(input, (options, _toolIndex, scheduled) =>
+        const {
+          version,
+          value: { tools },
+        } = yield* evaluate(input, (options, _toolIndex, scheduled) =>
           runtime.inspect(scheduled ? { ...options, scheduled: true } : options),
-        ).pipe(Effect.map(({ version, value }) => ({ version, tools: value.tools })));
-        const kept = Effect.gen(function* () {
-          const state = yield* listed(input);
-          const { items } = yield* listings.read(state, listingOf(state), options);
-          return { version: state.version.id, tools: items };
-        }).pipe(Effect.catchTags({ ToolListingBusy: () => live, ToolListingTimedOut: () => live }));
-        const { version, tools } = yield* options?.refreshStale === false ? kept : live;
+        );
         return {
           version,
           items: tools.flatMap((tool) =>
@@ -1507,11 +1504,11 @@ export const makeTools = (
           ),
         };
       }).pipe(Effect.withSpan("sdk.tools.scheduled")),
-    index: (input: Parameters<Executor["tools"]["index"]>[0], options?: CatalogReadOptions) =>
+    index: (input: Parameters<Executor["tools"]["index"]>[0]) =>
       withListingUse((room) =>
         Effect.gen(function* () {
           const state = yield* listed(input);
-          const listing = yield* listings.read(state, listingOf(state), { ...options, room });
+          const listing = yield* listings.read(state, listingOf(state), { room });
           return {
             ...listing.catalog,
             routers: listing.routers,
@@ -1519,10 +1516,10 @@ export const makeTools = (
           };
         }),
       ).pipe(Effect.withSpan("sdk.tools.index")),
-    get: (input: Parameters<Executor["tools"]["get"]>[0], options?: CatalogReadOptions) =>
+    get: (input: Parameters<Executor["tools"]["get"]>[0]) =>
       Effect.gen(function* () {
         const state = yield* listed(input);
-        const listing = yield* listings.read(state, listingOf(state), options);
+        const listing = yield* listings.read(state, listingOf(state));
         const kept = listing.items.find((tool) => tool.name === input.tool);
         if (kept !== undefined) {
           yield* Effect.annotateCurrentSpan("executor.tools.source", "listing");

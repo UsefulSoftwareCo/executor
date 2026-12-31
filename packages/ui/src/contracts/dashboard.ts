@@ -45,8 +45,6 @@ export type AccountSummary = Account & {
     | { readonly state: "saved"; readonly reconnectAt: Date | null }
     | { readonly state: "reconnect"; readonly reason?: OAuthRefusedRenewal }
     | { readonly state: "unavailable" };
-  readonly keptIn?: string;
-  readonly keyProblem?: { readonly problem: string; readonly action: string };
   readonly health?: AccountHealth;
 };
 export interface AccountDetail {
@@ -171,10 +169,6 @@ export const accountSignInWarning = (account: AccountSummary, now = Date.now()) 
     : accountNeedsSignIn(account, now)
       ? ("reconnect" as const)
       : undefined;
-export const keyReadWithoutAsking = (account: AccountSummary) =>
-  account.keptIn === undefined && account.keyProblem === undefined;
-export const checkedWhenShown = (account: AccountSummary) =>
-  keyReadWithoutAsking(account) && accountSignInWarning(account) === undefined;
 export const refusedSignInNote = (account: AccountSummary) =>
   account.signIn?.state !== "reconnect" || account.signIn.reason === undefined
     ? undefined
@@ -183,7 +177,6 @@ export const refusedSignInNote = (account: AccountSummary) =>
       : "The address this app uses to renew access no longer exists. Ask someone who can edit the app to check its sign-in settings.";
 export type AccountAppStatus =
   | { readonly kind: "sign-in"; readonly state: "reconnect" | "unavailable" }
-  | { readonly kind: "key"; readonly problem: string; readonly action: string }
   | { readonly kind: "check"; readonly health: AccountAppHealth }
   | { readonly kind: "unchecked" };
 export const accountAppStatus = (
@@ -192,9 +185,7 @@ export const accountAppStatus = (
   now = Date.now(),
 ): AccountAppStatus => {
   const warning = accountSignInWarning(account, now);
-  if (warning === "reconnect" || (warning !== undefined && account.keyProblem === undefined))
-    return { kind: "sign-in", state: warning };
-  if (account.keyProblem !== undefined) return { kind: "key", ...account.keyProblem };
+  if (warning !== undefined) return { kind: "sign-in", state: warning };
   const health = account.health?.apps.find((entry) => entry.app === app);
   return health === undefined || !health.checkable
     ? { kind: "unchecked" }

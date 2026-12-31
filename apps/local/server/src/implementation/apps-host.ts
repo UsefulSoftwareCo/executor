@@ -16,7 +16,6 @@ import {
   nodeAppsHost,
   makeDoorbell,
   type PagesAccess,
-  type PagesPerson,
   makeNewFormatAccounts,
   onePersonHost,
   localVersionStore,
@@ -111,18 +110,13 @@ export const localNewFormatAccounts = (sql: SqlClient.SqlClient) =>
 export type LocalNewFormatAccounts = Effect.Success<ReturnType<typeof localNewFormatAccounts>>;
 
 export const localPagesAccess =
-  (
-    config: ServerConfig,
-    auth: LocalAuth,
-    guardedAccounts: NonNullable<PagesPerson["guardedAccounts"]>,
-  ): PagesAccess =>
+  (config: ServerConfig, auth: LocalAuth): PagesAccess =>
   (asked) =>
     Effect.gen(function* () {
       const operator = {
         userId: localOperator.user.id,
         seesEveryMember: true,
         usableAccounts: (accounts: ReadonlyArray<string>) => Effect.succeed(new Set(accounts)),
-        guardedAccounts,
       };
       if (asked.action === "connections.return") return operator;
       const request = yield* localRequest(config.port, config.browserOrigin);

@@ -26,7 +26,7 @@ import {
 import {
   providerDisplayUrl,
   accountAppStatus,
-  checkedWhenShown,
+  accountSignInWarning,
   refusedSignInNote,
   type AccountDetail,
   type AccountSummary,
@@ -34,7 +34,7 @@ import {
   type Query,
 } from "../../contracts/dashboard.ts";
 import { AppProviderIcon, ProviderIcon } from "./common.tsx";
-import { AccountAvatar, AccountCheckResult, KeyProblemStatus } from "./account-health.tsx";
+import { AccountAvatar, AccountCheckResult } from "./account-health.tsx";
 import { CopyButton } from "./code.tsx";
 import { Button } from "../components/button.tsx";
 import { Checkbox } from "../components/checkbox.tsx";
@@ -285,7 +285,7 @@ function useRevalidateChecks(
           if (
             account.provider !== requirement.provider ||
             account.health === undefined ||
-            !checkedWhenShown(account)
+            accountSignInWarning(account) !== undefined
           )
             continue;
           const entry = account.health.apps.find((item) => item.app === app.id);
@@ -670,16 +670,12 @@ function ReadOnlyChoices<E>({
         <Checkbox checked disabled aria-label={accountName(account)} />
       )}
       <AccountAvatar info={account.health?.info} className="size-5" />
-      <span className={cn(nameClass, "break-words")}>
-        {accountName(account)}
-        <KeptIn account={account} />
-      </span>
+      <span className={cn(nameClass, "break-words")}>{accountName(account)}</span>
       <div className={statusClass}>
         <AccountStatus app={app} account={account} requirement={requirement} />
       </div>
       {data.accountMenu?.(account, slot, requirement, true)}
       <RefusedSignIn account={account} requirement={requirement} />
-      <KeyProblem app={app} account={account} requirement={requirement} />
     </li>
   ));
   const list = (
@@ -866,10 +862,7 @@ function ChoiceRow<E>({
       )}
       <label htmlFor={id} className={cn(nameClass, "flex cursor-pointer items-center gap-2.5")}>
         <AccountAvatar info={account.health?.info} className="size-5" />
-        <span className="min-w-0 flex-1 break-words">
-          {name}
-          <KeptIn account={account} />
-        </span>
+        <span className="min-w-0 flex-1 break-words">{name}</span>
       </label>
       {pending && <Spinner className="size-3.5 text-muted-foreground" />}
       <div className={statusClass}>
@@ -882,48 +875,12 @@ function ChoiceRow<E>({
       </div>
       {data.accountMenu?.(account, slot, requirement, linked)}
       <RefusedSignIn account={account} requirement={requirement} />
-      <KeyProblem app={app} account={account} requirement={requirement} />
       {error && (
         <div className="basis-full text-xs">
           <Failure cause={error} />
         </div>
       )}
     </li>
-  );
-}
-
-function KeptIn({ account }: { readonly account: AccountSummary }) {
-  return account.keptIn === undefined ? null : (
-    <span className="ml-2 text-xs whitespace-nowrap text-muted-foreground">{account.keptIn}</span>
-  );
-}
-
-function KeyProblem({
-  app,
-  account,
-  requirement,
-}: {
-  readonly app: App;
-  readonly account: AccountSummary;
-  readonly requirement: AccountRequirement;
-}) {
-  const rechecks = useContext(Checking);
-  const status = accountAppStatus(account, app.id);
-  if (account.provider !== requirement.provider || status.kind !== "key") return null;
-  return (
-    <p className="basis-full text-xs text-muted-foreground">
-      {status.problem} {status.action}{" "}
-      {requirement.health === true && (
-        <button
-          type="button"
-          className="underline underline-offset-2"
-          disabled={rechecks.running.has(account.id)}
-          onClick={() => rechecks.retry(account.id)}
-        >
-          Try again
-        </button>
-      )}
-    </p>
   );
 }
 
@@ -963,8 +920,6 @@ function AccountStatus({
     ) : (
       <span className="text-xs text-sign-in-warning">Unavailable</span>
     );
-  if (status.kind === "key")
-    return <KeyProblemStatus checking={rechecks.running.has(account.id)} />;
   if (status.kind === "unchecked") return null;
   return (
     <AccountCheckResult

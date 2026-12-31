@@ -9,7 +9,7 @@ import { useId, useRef, type ClipboardEvent, type DragEvent } from "react";
 import { flushSync } from "react-dom";
 import { SetupHelp } from "../dashboard/markdown.tsx";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Key01Icon, SquareLock02Icon, ViewIcon } from "@hugeicons/core-free-icons";
+import { SquareLock02Icon, ViewIcon } from "@hugeicons/core-free-icons";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./tooltip.tsx";
 import {
   Select,
@@ -142,13 +142,11 @@ export function CredentialFields({
   hosts,
   showAccess = true,
   store,
-  service = "",
   elsewhere = {},
   onElsewhere,
 }: {
   readonly showAccess?: boolean;
   readonly store?: CredentialStore | undefined;
-  readonly service?: string | undefined;
   readonly elsewhere?: StoredElsewhere | undefined;
   readonly onElsewhere?: ((elsewhere: StoredElsewhere) => void) | undefined;
   readonly fields: AccountFormFields;
@@ -185,7 +183,6 @@ export function CredentialFields({
               </span>
               <store.Picker
                 label={fieldLabel(name, field)}
-                service={service}
                 chosen={chosen}
                 onChange={(pointer) => onElsewhere({ ...elsewhere, [name]: pointer })}
                 disabled={pending}
@@ -264,16 +261,15 @@ export function CredentialFields({
             {offered && (
               <Button
                 type="button"
-                variant="outline"
-                size="sm"
-                className="self-start"
+                variant="link"
+                size="xs"
+                className="h-auto self-start p-0 text-muted-foreground"
                 disabled={pending}
                 onClick={() => {
                   onChange({ ...values, [name]: "" });
                   onElsewhere({ ...elsewhere, [name]: null });
                 }}
               >
-                <HugeiconsIcon icon={Key01Icon} strokeWidth={2} aria-hidden />
                 Use {store.name}
               </Button>
             )}

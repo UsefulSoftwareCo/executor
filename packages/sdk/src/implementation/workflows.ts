@@ -43,7 +43,6 @@ import { storedAccount } from "./accounts.ts";
 import { storedApp, storedVersions } from "./stored-apps.ts";
 import { resolve, snapshot, type InvocationSnapshot } from "./tools.ts";
 import { invocationScope, scopedSelection } from "./selection.ts";
-import type { CatalogReadOptions } from "../contracts/declarations.ts";
 import type { Declarations } from "./declarations.ts";
 import { ownsDatabase } from "../contracts/apps.ts";
 import { AppEvaluationFailed, evaluationFailure } from "../contracts/tools.ts";
@@ -755,30 +754,26 @@ export const makeWorkflowRuns = (
   }
   return {
     controls,
-    definitions: (input: typeof WorkflowApp.Type, options: CatalogReadOptions = {}) =>
+    definitions: (input: typeof WorkflowApp.Type) =>
       Effect.gen(function* () {
         const state = yield* snapshot(db, input);
         const identity = { app: state.app.id, version: state.version.id };
-        const value = yield* declarations.read(
-          "workflows",
-          state,
-          (context) =>
-            runtime
-              .workflow({
-                app: input.app,
-                build: state.version.build,
-                hostApi: declarations.hostApi(state.version),
-                ...context,
-                command: { operation: "workflows" },
-              })
-              .pipe(
-                Effect.mapError((error) =>
-                  Schema.is(ProviderError)(error)
-                    ? appProviderFailure(state, error)
-                    : evaluationFailure(identity, error, "Workflow evaluation failed"),
-                ),
+        const value = yield* declarations.read("workflows", state, (context) =>
+          runtime
+            .workflow({
+              app: input.app,
+              build: state.version.build,
+              hostApi: declarations.hostApi(state.version),
+              ...context,
+              command: { operation: "workflows" },
+            })
+            .pipe(
+              Effect.mapError((error) =>
+                Schema.is(ProviderError)(error)
+                  ? appProviderFailure(state, error)
+                  : evaluationFailure(identity, error, "Workflow evaluation failed"),
               ),
-          options.refreshStale === undefined ? {} : { refreshStale: options.refreshStale },
+            ),
         );
         return yield* Schema.decodeUnknownEffect(Schema.Array(HostedWorkflow))(value).pipe(
           Effect.mapError(

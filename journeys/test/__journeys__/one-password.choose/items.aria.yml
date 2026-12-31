@@ -14,14 +14,13 @@
       - img
     - combobox "1Password account": sam@acme.test (acme.1password.com)
     - button "Add a service account"
-    - paragraph: "For schedules, a service account is the better choice: it also works while 1Password is locked, such as at night."
     - textbox "Search 1Password for Token":
       - /placeholder: Search your items
     - list "1Password items":
       - listitem:
-        - button "Notebook service Work"
-      - listitem:
         - button "Bank Work"
+      - listitem:
+        - button "Notebook service Work"
     - button "Paste it instead"
   - paragraph:
     - img

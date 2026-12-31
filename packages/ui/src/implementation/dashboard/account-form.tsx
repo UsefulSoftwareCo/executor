@@ -218,7 +218,6 @@ export function AccountForm<A, E>({
             onChange={changeValues}
             pending={pending}
             store={store}
-            service={provider.definition.name}
             elsewhere={elsewhere}
             onElsewhere={changeElsewhere}
           />

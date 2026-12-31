@@ -428,7 +428,6 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - summary: Keep an account's keys in 1Password on this computer: Executor saves where a value is and reads it when a call needs it.
 - surfaces: `local-web`, `local-api`, `mcp`
 - reach `local-web` 1: An app › Accounts › Connect new account › Use 1Password
-- reach `local-web` 1 web-route: `/accounts`
 - reach `local-web` 1 web-route: `/apps/$appId`
 - reach `local-web` 1 http: `GET /dashboard/api/one-password`
 - reach `local-web` 1 http: `POST /dashboard/api/one-password/fields`
@@ -442,18 +441,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - reach `local-api` 1 http: `POST /dashboard/api/apps/:app/accounts/user/:requirement/connections`
 - reach `local-api` 1 http: `POST /dashboard/api/apps/:app/credential-checks`
 - reach `mcp` 1: Call a tool of an app whose account is kept in 1Password
-- behavior `choose-an-item` works: Use 1Password below a secret field lists the person's items, those named like the service first; choosing one selects its key, and the account connects without pasting the value.
+- behavior `choose-an-item` works: Use 1Password below a secret field lists the person's items; choosing one and its field connects the account without pasting the value.
 - behavior `choose-an-item` proof: The app's tools load with the value 1Password has.
 - behavior `choose-an-item` only on: `local-web`
-- behavior `set-up-first` refuses: Without 1Password's command line on this computer, Use 1Password says what to install and which switch to turn on.
-- behavior `set-up-first` proof: Once it is installed, Check again lists the person's items in the same form.
-- behavior `set-up-first` only on: `local-web`
-- behavior `says-where-the-key-is` works: An account whose key is in 1Password says 1Password in the account lists and under Update credentials.
-- behavior `says-where-the-key-is` proof: It names neither the item nor its address, and other accounts say nothing.
-- behavior `says-where-the-key-is` only on: `local-web`, `local-api`
-- behavior `says-it-was-not-read` fails: An account whose key 1Password did not give at the last read says so and what to do, instead of Working. Showing it never asks 1Password.
-- behavior `says-it-was-not-read` proof: After 1Password is unlocked, Try again shows Working.
-- behavior `says-it-was-not-read` only on: `local-web`, `local-api`
 - behavior `add-a-service-account` works: On a computer without the 1Password app, a service account's token can be added, and its items can be chosen.
 - behavior `add-a-service-account` proof: The account works, and the token is nowhere in readable form.
 - behavior `add-a-service-account` only on: `local-web`

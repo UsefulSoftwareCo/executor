@@ -1,14 +1,7 @@
 import { expect } from "@effect/vitest";
 import { Effect } from "effect";
 import { journey } from "../src/implementation/harness.ts";
-import {
-  choose,
-  marked,
-  notRead,
-  pairFirst,
-  service,
-  setUpFirst,
-} from "../src/journeys/one-password.ts";
+import { choose, pairFirst, service } from "../src/journeys/one-password.ts";
 import { openAppTab } from "./support/dashboard.ts";
 import { addNotebook } from "./support/notebook.ts";
 
@@ -120,117 +113,5 @@ journey(pairFirst, ({ local, cli, web, onePassword }) =>
       await page.getByRole("textbox", { name: /^Token/ }).waitFor();
     });
     expect(yield* onePassword.commands).toEqual([]);
-  }),
-);
-
-journey(setUpFirst, ({ local, cli, web, onePassword }) =>
-  Effect.gen(function* () {
-    yield* onePassword.uninstall;
-    yield* addNotebook(cli, { name: "Ledger", deploy: true, account: true });
-    yield* web.signIn(yield* local.personLink);
-    yield* openAppTab(web, local, "Ledger", "Accounts");
-    yield* web.act("open Use 1Password", async (page) => {
-      await page.getByRole("button", { name: "Connect new account" }).click();
-      await page.getByRole("button", { name: "Use 1Password" }).click();
-      await page.getByRole("link", { name: "Install it" }).waitFor();
-    });
-    yield* web.checkpoint("told");
-    yield* onePassword.install;
-    yield* web.act("check again", (page) =>
-      page.getByRole("button", { name: "Check again" }).click(),
-    );
-    yield* web.act("see the items", (page) =>
-      page.getByRole("button", { name: "Notebook service Work" }).waitFor(),
-    );
-    yield* web.checkpoint("ready");
-  }),
-);
-
-journey(marked, ({ local, cli, web }) =>
-  Effect.gen(function* () {
-    yield* addNotebook(cli, { name: "Ledger", deploy: true, account: true });
-    yield* web.signIn(yield* local.personLink);
-    yield* openAppTab(web, local, "Ledger", "Accounts");
-    const named = (name: string) =>
-      web.act(`add the account and name it ${name}`, async (page) => {
-        await page.getByRole("button", { name: "Add account" }).click();
-        const naming = page.getByRole("dialog", { name: "Name this account" });
-        await naming.getByRole("textbox", { name: "Account name" }).fill(name);
-        await naming.getByRole("button", { name: "Save name" }).click();
-        await naming.waitFor({ state: "detached" });
-      });
-    yield* web.act("paste a token", async (page) => {
-      await page.getByRole("button", { name: "Connect new account" }).click();
-      await page.getByRole("textbox", { name: /^Token/ }).fill("good-pasted");
-    });
-    yield* named("Pasted");
-    yield* web.act("choose a token from 1Password", async (page) => {
-      await page.getByRole("button", { name: "Connect new account" }).click();
-      await page.getByRole("button", { name: "Use 1Password" }).click();
-      await page.getByRole("button", { name: "Notebook service Work" }).click();
-      await page.getByRole("combobox", { name: "Field" }).filter({ hasText: "token" }).waitFor();
-    });
-    yield* named("Shared");
-    yield* web.act("see the mark in the app", (page) =>
-      page.getByRole("listitem").filter({ hasText: "Shared" }).getByText("1Password").waitFor(),
-    );
-    const inTheApp = yield* web.checkpoint("in-the-app");
-    expect(inTheApp.split("1Password").length - 1).toBe(1);
-    yield* web.act("open Update credentials", async (page) => {
-      await page.getByRole("button", { name: "Manage Shared" }).click();
-      await page.getByRole("menuitem", { name: "Update credentials" }).click();
-      await page.getByText("This account's key comes from 1Password").waitFor();
-    });
-    yield* web.checkpoint("in-update");
-    yield* web.act("open all accounts", async (page) => {
-      await page.keyboard.press("Escape");
-      await page.getByRole("link", { name: /^Accounts \d/u }).click();
-      await page.getByRole("heading", { level: 1, name: "Accounts" }).waitFor();
-      await page.getByRole("textbox", { name: "Search accounts…" }).fill("Shared");
-      await page.getByRole("button", { name: "Manage Pasted" }).waitFor({ state: "detached" });
-      await page.getByText("1Password", { exact: true }).waitFor();
-    });
-    const inAccounts = yield* web.checkpoint("in-accounts");
-    expect(inAccounts.split("1Password").length - 1).toBe(1);
-    expect(inAccounts).not.toContain("op://");
-  }),
-);
-
-journey(notRead, ({ local, cli, web, onePassword }) =>
-  Effect.gen(function* () {
-    yield* addNotebook(cli, { name: "Ledger", deploy: true, account: true });
-    yield* web.signIn(yield* local.personLink);
-    yield* openAppTab(web, local, "Ledger", "Accounts");
-    yield* web.act("add an account from 1Password", async (page) => {
-      await page.getByRole("button", { name: "Connect new account" }).click();
-      await page.getByRole("button", { name: "Use 1Password" }).click();
-      await page.getByRole("button", { name: "Notebook service Work" }).click();
-      await page.getByRole("button", { name: "Add account", disabled: false }).click();
-      const naming = page.getByRole("dialog", { name: "Name this account" });
-      await naming.getByRole("textbox", { name: "Account name" }).fill("Shared");
-      await naming.getByRole("button", { name: "Save name" }).click();
-      await naming.waitFor({ state: "detached" });
-      await page.getByText("Working").waitFor();
-    });
-    yield* onePassword.change((state) => ({ ...state, app: "locked" }));
-    yield* local.up;
-    const refused = yield* cli.run(["call", "tools.ledger.list"]);
-    expect(`${refused.stdout}${refused.stderr}`).toContain("Unlock 1Password");
-    yield* web.signIn(yield* local.personLink);
-    yield* openAppTab(web, local, "Ledger", "Accounts");
-    const before = (yield* onePassword.commands).length;
-    yield* web.act("look at the accounts", async (page) => {
-      await page.reload();
-      await page.getByText("1Password is locked.").waitFor();
-    });
-    const locked = yield* web.checkpoint("locked");
-    expect(locked).toContain("Unlock 1Password, then try again.");
-    expect(locked).not.toContain("Working");
-    expect((yield* onePassword.commands).length).toBe(before);
-    yield* onePassword.change((state) => ({ ...state, app: "unlocked" }));
-    yield* web.act("try again", (page) => page.getByRole("button", { name: "Try again" }).click());
-    yield* web.act("see it working", (page) => page.getByText("Working").waitFor());
-    const working = yield* web.checkpoint("working");
-    expect(working).not.toContain("Unlock 1Password");
   }),
 );

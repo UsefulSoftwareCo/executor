@@ -90,17 +90,8 @@ const deployingState = {
     "A new version of this app is being deployed, or is live and not yet recorded. Its tools are listed again once it is.",
 };
 
-const notListedState = {
-  reason: "not-listed",
-  message:
-    "Executor has not listed this app's tools yet, and opening a page does not ask the app for them. Use the app once, then open this page again.",
-};
-
-const skillsNotAsked =
-  "If this app serves skills itself, they are not shown here, because opening a page does not ask the app for them. Agents can still read them.";
-
 const notServing = (state: { readonly reason: string; readonly message: string }) =>
-  state.reason === "deploying" || state.reason === notListedState.reason
+  state.reason === "deploying"
     ? state.message
     : state.reason === "listing-failed"
       ? `The app's live version is running, but its tools could not be listed: ${state.message} Executor lists them again on the next use.`
@@ -113,7 +104,6 @@ const sizeOf = (bytes: number) =>
     ? `${(bytes / (1024 * 1024)).toFixed(1)} MB`
     : `${Math.ceil(bytes / 1024).toLocaleString("en")} KB`;
 import {
-  OnlyKeptListings,
   RequestDeployments,
   RequestListedIds,
   RequestPageTools,
@@ -937,17 +927,7 @@ export const appsHostBackend = <E extends Error>(
     Effect.Error<ReturnType<ControlPlane["memberList"]>> | Error
   > =>
     deployment.per_member
-      ? Effect.flatMap(Effect.all([options.caller, OnlyKeptListings]), ([caller, kept]) =>
-          kept
-            ? plane
-                .memberList(deployment, caller, "never")
-                .pipe(
-                  Effect.catchTag("ListingFailed", () =>
-                    Effect.fail(notServingFailure(deployment, notListedState)),
-                  ),
-                )
-            : plane.memberList(deployment, caller),
-        )
+      ? Effect.flatMap(options.caller, (caller) => plane.memberList(deployment, caller))
       : Effect.map(plane.tools(deployment, names), (tools) => ({
           tools,
           ...sharedListing(deployment),
@@ -981,7 +961,7 @@ export const appsHostBackend = <E extends Error>(
       `${what} this app serves from its own MCP server could not be read: ${
         Predicate.hasProperty(failure, "message") ? String(failure.message) : String(failure)
       }`.slice(0, 2_000);
-    const asked = Effect.gen(function* () {
+    return Effect.gen(function* () {
       const caller = yield* options.caller;
       const via = yield* viaOf(undefined);
       const startedAt = yield* Clock.currentTimeMillis;
@@ -1075,9 +1055,6 @@ export const appsHostBackend = <E extends Error>(
         );
       }),
     );
-    return Effect.flatMap(OnlyKeptListings, (kept) =>
-      kept ? Effect.succeed({ skills: [], failure: skillsNotAsked }) : asked,
-    );
   };
   const settledAfter = (first: ActiveDeployment) =>
     plane.active(first.app).pipe(
@@ -1100,22 +1077,18 @@ export const appsHostBackend = <E extends Error>(
     });
   const catalogFrom = (deployment: ActiveDeployment, wanted: SkillFiles) =>
     Effect.gen(function* () {
-      const onlyKept = yield* OnlyKeptListings;
       const instructions = deployment.per_member
-        ? yield* toolsFor(deployment).pipe(
-            Effect.map((listed) => listed.instructions),
+        ? (yield* toolsFor(deployment).pipe(
             Effect.catch((error) =>
-              onlyKept && error instanceof AppEvaluationFailed
-                ? Effect.succeed(undefined)
-                : Effect.fail(
-                    error instanceof MemberListTooLarge
-                      ? tooLarge(deployment, error)
-                      : error instanceof ListingFailed
-                        ? listFailed(deployment, error)
-                        : error,
-                  ),
+              Effect.fail(
+                error instanceof MemberListTooLarge
+                  ? tooLarge(deployment, error)
+                  : error instanceof ListingFailed
+                    ? listFailed(deployment, error)
+                    : error,
+              ),
             ),
-          )
+          )).instructions
         : deployment.instructions;
       const readPackaged = yield* Effect.cached(plane.skills(deployment));
       const served = (packaged: ReadonlyArray<StoredSkill>, own: ReadonlyArray<CatalogSkill>) => {
@@ -1221,7 +1194,7 @@ export const appsHostBackend = <E extends Error>(
       };
     });
   type Catalog = Effect.Success<ReturnType<typeof catalogFrom>>;
-  const skillUnread = ({ app, version }: Pick<Catalog, "app" | "version">, reason: string) =>
+  const skillUnread = ({ app, version }: Catalog, reason: string) =>
     new AppEvaluationFailed({
       app: app.id,
       version,
@@ -1786,14 +1759,11 @@ export const appsHostBackend = <E extends Error>(
         const found = yield* active(input.app);
         if (found === undefined) return yield* new StorageError();
         const stored = found.listed_at !== null && found.needs_setup === null;
-        const kept = yield* OnlyKeptListings;
-        const deployment =
-          stored || kept ? found : ((yield* freshened(input.app, "5 seconds")) ?? found);
-        if (stored && !kept) yield* plane.freshenLater(input.app, deployment);
+        const deployment = stored ? found : ((yield* freshened(input.app, "5 seconds")) ?? found);
+        if (stored) yield* plane.freshenLater(input.app, deployment);
         if (deployment.deploying) return yield* notServingFailure(deployment, deployingState);
         if (deployment.needs_setup !== null)
           return yield* notServingFailure(deployment, deployment.needs_setup);
-        if (kept && !stored) return yield* notServingFailure(deployment, notListedState);
         const names = stored && !deployment.per_member ? listOptions?.names : undefined;
         const { tools } = yield* toolsFor(deployment, names).pipe(
           Effect.catch((error) =>
@@ -2051,14 +2021,12 @@ export const appsHostBackend = <E extends Error>(
         if (deployment.deploying) return yield* notServingFailure(deployment, deployingState);
         const {
           unavailable: _unavailable,
-          unread,
+          unread: _unread,
           leftOut: _leftOut,
           page: _page,
           lost: _lost,
           ...catalog
         } = yield* catalogOf(deployment, "all");
-        if (unread === skillsNotAsked && catalog.skills.length === 0)
-          return yield* skillUnread(catalog, unread);
         const bundle: AppSkillBundle = {
           ...catalog,
           skills: catalog.skills

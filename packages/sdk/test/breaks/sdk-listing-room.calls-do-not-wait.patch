@@ -1,8 +1,8 @@
 --- a/packages/sdk/src/implementation/listings.ts
 +++ b/packages/sdk/src/implementation/listings.ts
 @@ -488,7 +488,7 @@
+         evaluated,
          read.retain !== false,
-         pendingId,
        );
 -      const roomWaitMillis = read.roomWaitMillis ?? room?.waitMillis ?? 0;
 +      const roomWaitMillis = room?.waitMillis ?? 0;

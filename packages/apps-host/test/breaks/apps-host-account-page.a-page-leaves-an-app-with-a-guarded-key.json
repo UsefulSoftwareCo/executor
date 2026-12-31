@@ -1,4 +1,0 @@
-{
-  "fails": "assertion",
-  "why": "An app's check of one account can use another of its accounts. If a page checks the unguarded ones by itself, opening it can make 1Password ask the person for permission."
-}

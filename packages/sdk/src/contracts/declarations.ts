@@ -161,13 +161,6 @@ export interface CatalogReadOptions {
    * a factory that fetches without the app cache, can be older than they would be otherwise.
    */
   readonly refreshStale?: boolean;
-  /**
-   * Whether an evaluation of the tool listing that this read starts is kept from readers that do
-   * not set it. For a read that may use less than others, such as a page that must not ask for a
-   * credential: its failure is not theirs. It still joins an evaluation another read started, and
-   * a listing it completes is kept for everyone.
-   */
-  readonly apart?: boolean;
 }
 
 /**

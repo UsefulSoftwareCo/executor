@@ -22,7 +22,6 @@ import {
 } from "effect";
 import { Base64 } from "effect/encoding";
 import {
-  OnlyKeptValues,
   onePasswordLimits,
   OnePasswordConnection,
   OnePasswordReference,
@@ -103,14 +102,9 @@ interface Line {
   readonly kept: Map<string, Kept>;
   working: boolean;
   quiet: { readonly until: number; readonly error: CredentialsError } | undefined;
-  readonly problems: Map<string, CredentialsError>;
 }
 
-export const openOnePassword = (
-  directory: string,
-  encryptionKey: Redacted.Redacted<string>,
-  problemsChanged: Effect.Effect<void> = Effect.void,
-) =>
+export const openOnePassword = (directory: string, encryptionKey: Redacted.Redacted<string>) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
@@ -134,7 +128,7 @@ export const openOnePassword = (
       const bytes = yield* Effect.fromResult(Base64.decode(file.encrypted));
       const opened = yield* cipher.decrypt(fileIdentity, Redacted.make(bytes));
       return (yield* Schema.decodeUnknownEffect(Saved)(Redacted.value(opened))).services;
-    }).pipe(Effect.mapError(() => unavailable("unreadable")));
+    }).pipe(Effect.mapError(() => new CredentialsError()));
     const save = (services: (typeof Saved.Type)["services"]) =>
       Effect.gen(function* () {
         const encrypted = yield* cipher.encrypt(fileIdentity, Redacted.make({ services }));
@@ -157,7 +151,7 @@ export const openOnePassword = (
         : Effect.flatMap(saved, (services) => {
             const service = services.find((each) => each.id === id);
             return service === undefined
-              ? Effect.fail(unavailable("removed"))
+              ? Effect.fail(unavailable("refused"))
               : Effect.succeed({ kind: "service", token: Redacted.make(service.token) });
           });
     };
@@ -202,21 +196,10 @@ export const openOnePassword = (
         kept: new Map(),
         working: false,
         quiet: undefined,
-        problems: new Map(),
       };
       lines.set(connection, line);
       return line;
     };
-    const wasRead = (line: Line, reference: string) =>
-      Effect.suspend(() => {
-        return line.problems.delete(reference) ? problemsChanged : Effect.void;
-      });
-    const notRead = (line: Line, reference: string, error: CredentialsError) =>
-      Effect.suspend(() => {
-        const known = line.problems.get(reference)?.unavailable?.reason;
-        line.problems.set(reference, error);
-        return known === error.unavailable?.reason ? Effect.void : problemsChanged;
-      });
     const keep = (
       line: Line,
       reference: string,
@@ -225,7 +208,6 @@ export const openOnePassword = (
       refused?: string,
     ) =>
       Effect.gen(function* () {
-        yield* wasRead(line, reference);
         if (line.waiting.get(reference)?.refused === Redacted.value(value)) return;
         const now = yield* Clock.currentTimeMillis;
         const entry: Kept = {
@@ -255,7 +237,6 @@ export const openOnePassword = (
     ) =>
       result.pipe(
         Effect.tap((value) => keep(line, reference, value, life, wanted.refused)),
-        Effect.tapError((error) => notRead(line, reference, error)),
         Effect.exit,
         Effect.flatMap((exit) =>
           Effect.suspend(() => {
@@ -266,19 +247,14 @@ export const openOnePassword = (
       );
     const giveUp = (line: Line, error: CredentialsError) =>
       Effect.gen(function* () {
-        const wanted = [...line.reading, ...line.waiting];
+        const all = [...line.reading.values(), ...line.waiting.values()];
         line.reading.clear();
         line.waiting.clear();
         line.quiet = {
           until: (yield* Clock.currentTimeMillis) + Duration.toMillis(onePasswordLimits.quietTime),
           error,
         };
-        yield* Effect.forEach(
-          wanted,
-          ([reference, { answer }]) =>
-            Effect.andThen(notRead(line, reference, error), Deferred.fail(answer, error)),
-          { discard: true },
-        );
+        yield* Effect.forEach(all, ({ answer }) => Deferred.fail(answer, error), { discard: true });
       });
 
     const timed = <A>(auth: OnePasswordAuth, read: Effect.Effect<A, CredentialsError>) =>
@@ -379,7 +355,6 @@ export const openOnePassword = (
           }
           line.kept.delete(reference);
         }
-        if (yield* OnlyKeptValues) return yield* unavailable("unasked");
         if (line.quiet !== undefined && now < line.quiet.until) return yield* line.quiet.error;
         if (
           queued === undefined &&
@@ -416,14 +391,6 @@ export const openOnePassword = (
                 pointer.connection,
                 pointer.reference,
                 refused === undefined ? undefined : Redacted.value(refused),
-              ).pipe(
-                Effect.tapError((error) =>
-                  Effect.flatMap(OnlyKeptValues, (showing) =>
-                    showing
-                      ? Effect.void
-                      : notRead(lineOf(pointer.connection), pointer.reference, error),
-                  ),
-                ),
               );
               return [field, value] as const;
             }),
@@ -441,22 +408,15 @@ export const openOnePassword = (
       );
     return {
       source,
-      problemOf: ({ connection, reference }: CredentialReference) =>
-        Effect.gen(function* () {
-          if (connection.startsWith("service:")) {
-            const signIn = yield* Effect.result(authOf(connection));
-            if (signIn._tag === "Failure") return signIn.failure.unavailable;
-          }
-          return lines.get(connection)?.problems.get(reference)?.unavailable;
-        }),
-      holds: ({ connection, reference }: CredentialReference) =>
-        Effect.sync(() => lines.get(connection)?.kept.has(reference) === true),
       personIsHere: (connection: string) =>
         Effect.sync(() => {
           const line = lines.get(connection);
           if (line !== undefined) line.quiet = undefined;
         }),
-      available: command.installed,
+      available: Effect.gen(function* () {
+        if (yield* command.installed) return true;
+        return (yield* Effect.orElseSucceed(saved, () => [])).length > 0;
+      }),
       logins: Effect.gen(function* () {
         const services = yield* saved;
         const accounts = yield* command.json(Accounts)("account list", ["account", "list"]);
@@ -518,14 +478,7 @@ export const openOnePassword = (
               value !== undefined &&
               value !== "" &&
               accepts(pointer)
-              ? [
-                  {
-                    label: label ?? id,
-                    section: section?.label ?? null,
-                    concealed: type === "CONCEALED",
-                    pointer,
-                  },
-                ]
+              ? [{ label: label ?? id, section: section?.label ?? null, pointer }]
               : [];
           });
         }),
@@ -547,10 +500,7 @@ export const openOnePassword = (
               save(services.filter(({ id }) => `service:${id}` !== connection)),
             ),
           )
-          .pipe(
-            Effect.andThen(Effect.sync(() => void lines.delete(connection))),
-            Effect.andThen(problemsChanged),
-          ),
+          .pipe(Effect.andThen(Effect.sync(() => void lines.delete(connection)))),
     };
   });
 export type OnePassword = Effect.Success<ReturnType<typeof openOnePassword>>;

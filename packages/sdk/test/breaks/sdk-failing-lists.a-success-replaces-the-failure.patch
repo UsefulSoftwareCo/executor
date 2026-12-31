@@ -1,11 +1,10 @@
-diff --git a/packages/sdk/src/implementation/listings.ts b/packages/sdk/src/implementation/listings.ts
 --- a/packages/sdk/src/implementation/listings.ts
 +++ b/packages/sdk/src/implementation/listings.ts
-@@ -346,7 +346,6 @@ export const makeListings = (options: {
+@@ -315,7 +315,6 @@
                value: outcome.listed,
                bytes: outcome.bytes,
              });
 -          if ((yield* quickFailures) > 0) cache.forget(id);
            return;
          }
-         if (!(outcome instanceof Failed) || pendingId !== id) return;
+         if (!(outcome instanceof Failed)) return;

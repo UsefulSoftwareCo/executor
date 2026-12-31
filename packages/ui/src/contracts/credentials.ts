@@ -57,7 +57,6 @@ export interface CredentialStore {
   readonly name: string;
   readonly Picker: ComponentType<{
     readonly label: string;
-    readonly service: string;
     readonly chosen: CredentialReference | null;
     readonly onChange: (chosen: CredentialReference | null) => void;
     readonly disabled: boolean;

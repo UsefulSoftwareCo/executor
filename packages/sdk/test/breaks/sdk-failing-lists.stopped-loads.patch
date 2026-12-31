@@ -9,4 +9,4 @@
 +              spent(load, at) >= policy.loadMillis
              )
                yield* keep(new Failed(timedOut(spent(load, at), false), at), load);
-             cache.end(pendingId, load);
+             cache.end(id, load);

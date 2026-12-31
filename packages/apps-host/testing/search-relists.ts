@@ -22,7 +22,6 @@ import { AppsHostUnavailable } from "../src/contracts/errors.ts";
 import { AppHostUnanswered } from "../src/contracts/host-api.ts";
 import type { AppsHost } from "../src/node/host-client.ts";
 import { relistTurnLimits } from "../src/node/relist-turns.ts";
-import { OnlyKeptListings } from "../src/node/request-deployments.ts";
 import { migrateAppsHost } from "../src/node/storage-migrations.ts";
 
 const Greet = Tool.make("greet", {
@@ -73,8 +72,6 @@ export interface StaleApps {
   readonly search: Effect.Effect<void, unknown>;
   readonly connect: Effect.Effect<void, unknown>;
   readonly describe: (app: AppId) => Effect.Effect<ReadonlyArray<string>, unknown>;
-  readonly page: (app: AppId) => Effect.Effect<ReadonlyArray<string>, unknown>;
-  readonly forgetLists: Effect.Effect<void, unknown>;
   readonly call: (app: AppId) => Effect.Effect<unknown, unknown>;
   readonly callWithoutEnd: (app: AppId) => Effect.Effect<void, never, Scope.Scope>;
   readonly cutCall: (app: AppId, whenSent: boolean) => Effect.Effect<void>;
@@ -270,20 +267,14 @@ const makeStaleApps = (count: number, lists: Lists) =>
       backend().callTool({ app, tool: ToolName.make("greet"), input: { name: "Ada" } });
     const step = (millis: number) =>
       Effect.andThen(TestClock.adjust(millis), TestClock.withLive(Effect.sleep("10 millis")));
-    const describe = (app: AppId) =>
-      Effect.map(backend().listTools({ app, accounts }), ({ items }) =>
-        items.map((tool) => String(tool.name)),
-      );
     const stale: StaleApps = {
       apps,
       search,
       connect,
-      describe,
-      page: (app) => Effect.provideService(describe(app), OnlyKeptListings, true),
-      forgetLists:
-        lists === "for each member"
-          ? Effect.asVoid(sql`delete from apps_host_member_lists`)
-          : Effect.asVoid(sql`update apps_host_deployments set listed_at = null`),
+      describe: (app) =>
+        Effect.map(backend().listTools({ app, accounts }), ({ items }) =>
+          items.map((tool) => String(tool.name)),
+        ),
       call,
       callWithoutEnd: (app) =>
         Effect.gen(function* () {

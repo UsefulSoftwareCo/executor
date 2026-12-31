@@ -3,18 +3,18 @@ import { AsyncResult, Atom } from "effect/reactivity";
 import { settles } from "@executor-js/ui/hooks/settle";
 import { DashboardClient } from "./api.ts";
 
-export const onePasswordStatusAtom = settles(
+export const onePasswordOffered = settles(
   DashboardClient.runtime.atom(
     Effect.flatMap(DashboardClient, (client) => client.onePassword.status()).pipe(
       Effect.map(({ available, usable }) =>
-        available ? (usable ? ("usable" as const) : ("unpaired" as const)) : ("missing" as const),
+        available ? (usable ? ("usable" as const) : ("unpaired" as const)) : ("none" as const),
       ),
+      Effect.orElseSucceed(() => "none" as const),
     ),
   ),
-).pipe(Atom.setIdleTTL("1 minute"));
-export const onePasswordOffered = Atom.map(
-  onePasswordStatusAtom,
-  AsyncResult.getOrElse(() => "unknown" as const),
+).pipe(
+  Atom.map((result) => AsyncResult.getOrElse(result, () => "none" as const)),
+  Atom.setIdleTTL("1 minute"),
 );
 
 export const onePasswordLoginsAtom = settles(
