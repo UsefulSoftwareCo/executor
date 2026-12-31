@@ -2831,7 +2831,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `chained-calls` proof: The returned value reflects every call, and each call appears in the activity log.
 - behavior `pauses-for-approval` works: When a call in the program needs approval or input, execute returns approval-required or input-required.
 - behavior `pauses-for-approval` proof: After resume, the same program continues from that call instead of starting again.
-- behavior `program-error` fails: A program that throws returns the error; calls that already completed are not rolled back.
+- behavior `program-error` fails: A program that throws returns the error and names the calls that already ran; they are not rolled back.
 - behavior `program-error` proof: The completed calls' effects remain at the service. When an error includes a location, its line and column point into the submitted program.
 - behavior `limits` refuses: A program that runs too long or makes too many tool calls is stopped with a message saying which limit it hit.
 - behavior `limits` proof: No further tool calls from that program are recorded.

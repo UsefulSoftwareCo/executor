@@ -2069,6 +2069,42 @@ const interruptedNote = (kind: CodeMode.DiagnosticKind) =>
     ? `${interruptedSiblingsNote} ${settleSiblingsAdvice}`
     : interruptedSiblingsNote;
 
+const namedCalls = 5;
+
+const callNames = (calls: ReadonlyArray<McpToolCall>) => {
+  const names = new Map<string, number>();
+  for (const { name } of calls) names.set(name, (names.get(name) ?? 0) + 1);
+  const listed = [...names]
+    .slice(0, namedCalls)
+    .map(([name, times]) => (times === 1 ? name : `${name} (${times} times)`));
+  const more = names.size > namedCalls ? ` and ${names.size - namedCalls} more` : "";
+  return `${listed.join(", ")}${more}`;
+};
+
+const failedLast = (
+  { kind, properties }: CodeMode.Diagnostic,
+  failed: ReadonlyArray<McpToolCall>,
+) => {
+  if (kind !== "ToolFailure") return undefined;
+  if (failed.length === 1) return failed[0];
+  const reference = properties?.["reference"];
+  return reference === undefined ? undefined : failed.find((call) => call.reference === reference);
+};
+
+const endedNote = (error: CodeMode.Diagnostic, toolCalls: ReadonlyArray<McpToolCall>) => {
+  const finished = toolCalls.filter(({ outcome }) => outcome === "success");
+  const failures = toolCalls.filter(({ outcome }) => outcome === "failure");
+  const last = failedLast(error, failures);
+  const failed = failures.filter((call) => call !== last);
+  const ended = [
+    ...(finished.length === 0 ? [] : [`${callNames(finished)} had finished`]),
+    ...(failed.length === 0 ? [] : [`${callNames(failed)} had failed`]),
+  ];
+  return ended.length === 0
+    ? undefined
+    : `Before the program stopped, ${ended.join(" and ")}. Nothing was rolled back, so check what those calls did before running them again. toolCalls lists every call with its outcome.`;
+};
+
 export const timeoutMessage = (timeoutMs: number, phase: "discovery" | "program") =>
   phase === "discovery"
     ? `Execution timed out after ${timeoutMs}ms while loading app tools; no program code ran.`
@@ -2514,15 +2550,18 @@ function runProgram(
           : {}),
         toolCalls,
       });
+      const note =
+        resolvedResult.ok || timedOut
+          ? undefined
+          : toolCalls.some(({ outcome }) => outcome === "interrupted")
+            ? interruptedNote(unavailable === undefined ? resolvedResult.error.kind : "ToolFailure")
+            : endedNote(resolvedResult.error, toolCalls);
       const execution =
-        reported.ok || timedOut || !toolCalls.some(({ outcome }) => outcome === "interrupted")
+        reported.ok || note === undefined
           ? reported
           : {
               ...reported,
-              error: {
-                ...reported.error,
-                message: `${reported.error.message} ${interruptedNote(reported.error.kind)}`,
-              },
+              error: { ...reported.error, message: `${reported.error.message} ${note}` },
             };
       if (timedOut) yield* Effect.annotateCurrentSpan("executor.timeout.phase", "program");
       yield* Effect.annotateCurrentSpan(

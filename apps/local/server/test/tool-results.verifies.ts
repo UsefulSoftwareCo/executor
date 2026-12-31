@@ -36,5 +36,15 @@ export default {
         "http local GET /api/framework/release",
       ],
     },
+    "failed-program-names-finished-calls": {
+      title:
+        "a program that fails after calling tools names the calls that already ran, with how often, and one that failed on its first call or before any does not",
+      verifies: [
+        "tools.execute/program-error",
+        "mcp execute",
+        "http local POST /v1/apps/deploy",
+        "http local GET /api/framework/release",
+      ],
+    },
   },
 } as const satisfies TestFile;
