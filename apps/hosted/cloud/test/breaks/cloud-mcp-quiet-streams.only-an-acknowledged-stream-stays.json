@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If any first message counts as the acknowledgement, a client whose request to listen failed is left with an open stream that nothing stands behind."
+}

@@ -103,6 +103,7 @@ import {
   cloudWebhookOverflow,
   webhookOverflowBinding,
 } from "./infrastructure/webhook-overflow-binding.ts";
+import { quietStreamsBinding } from "./infrastructure/quiet-streams-binding.ts";
 import { savedDeliveriesPath } from "./contracts/webhook-overflow.ts";
 import { handledJob, jobCompleted, jobFailed } from "./contracts/job-outcome.ts";
 import { cloudEgress } from "./infrastructure/executor.ts";
@@ -904,6 +905,7 @@ export default Api.make(
         ...(yield* coloBindings),
         ...(yield* doLocationHintBinding),
         ...(yield* webhookOverflowBinding),
+        ...(yield* quietStreamsBinding),
         ...(yield* authRateLimitSwitchBindings),
         ...(origin === undefined ? {} : yield* clientMetadataBinding.pipe(Effect.orDie)),
         ...(origin === undefined ? {} : yield* appCatalogBinding),

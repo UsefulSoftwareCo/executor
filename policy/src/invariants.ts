@@ -1624,6 +1624,33 @@ export const invariants = {
       "../testing/production-workers.ts",
     ],
   },
+  "cloud-mcp-listening-lets-the-session-rest": {
+    file: "apps/hosted/cloud/test/mcp-quiet-streams.test.ts",
+    rule: "A client that listens for changes on Cloud keeps its stream open for as long as it wants, and the stream keeps speaking, but once the session has acknowledged it, the stream no longer holds the session, and the acknowledgement the client gets promises no announcements. The session can sleep, restart or go away and the client notices nothing. A call still holds its session until it is answered.",
+    whyNoSurface:
+      "No surface shows whether a session is held or sleeps, and nothing a client can send stops the server of a session. The test runs the gateway in Cloudflare's runtime and watches the connection to the server behind it.",
+    imports: ["../testing/quiet-streams.ts"],
+  },
+  "cloud-mcp-only-an-acknowledged-stream-stays": {
+    file: "apps/hosted/cloud/test/mcp-quiet-streams.test.ts",
+    rule: "The Cloud gateway keeps a listening stream open by itself only after the MCP server's own acknowledgement has arrived whole, whatever pieces it arrives in, and nothing after it is passed on. A stream that starts with an error or another message, or ends or breaks off before the acknowledgement, reaches the client as the session sent it and ends with it, and so does the stream of any other request.",
+    whyNoSurface:
+      "Cloudflare decides in which pieces a stream arrives, and no client can choose what the session answers first. The test splits the server's own bytes everywhere.",
+    imports: ["../testing/quiet-streams.ts"],
+  },
+  "cloud-mcp-quiet-streams-by-share": {
+    file: "apps/hosted/cloud/test/mcp-quiet-streams.test.ts",
+    rule: "One setting says for which share of organizations, per client program, a listening stream stays without its session. An organization that is covered stays covered while the share stays the same or grows. Without the setting every stream stays with its session, and a setting that cannot be read, or names a program twice, stops the deploy.",
+    whyNoSurface:
+      "The setting belongs to the deployment, and clients see the same open stream either way.",
+    imports: ["../testing/quiet-streams.ts"],
+  },
+  "cloud-mcp-openings-are-bounded": {
+    file: "apps/hosted/cloud/test/mcp-quiet-streams.test.ts",
+    rule: "The Cloud gateway holds back at most 64 KiB, and the piece that goes over it, of a listening stream while it waits for the acknowledgement. A longer first message is passed on as it came, and the stream then stays with its session, whatever pieces it arrives in.",
+    whyNoSurface: "No surface shows how much the gateway holds in memory.",
+    imports: ["../testing/quiet-streams.ts"],
+  },
   "cloud-mcp-opened-call-ends-as-what-happened": {
     file: "apps/hosted/cloud/test/mcp-restarts.test.ts",
     rule: "When a Cloud MCP call already has an open reply and its session goes away, the client is told that the connection was interrupted and to check current state before running the same work again. Traces record, with the call's method, whether the reply was cut off, its answer was lost, or the client left.",

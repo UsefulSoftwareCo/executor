@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the comparison includes the share itself, a program whose share is 0 still has about one organization in a hundred covered, so nobody could be left out."
+}

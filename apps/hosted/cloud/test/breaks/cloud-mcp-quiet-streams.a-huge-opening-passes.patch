@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/implementation/mcp-quiet-stream.ts b/apps/hosted/cloud/src/implementation/mcp-quiet-stream.ts
+--- a/apps/hosted/cloud/src/implementation/mcp-quiet-stream.ts
++++ b/apps/hosted/cloud/src/implementation/mcp-quiet-stream.ts
+@@ -21,7 +21,7 @@ export const quietStreamsFor = (setting: string) => {
+   };
+ };
+ 
+-const heldBytes = 64 * 1024;
++const heldBytes = 64 * 1024 * 1024;
+ const Acknowledgement = Schema.fromJsonString(
+   Schema.Struct({
+     jsonrpc: Schema.Literal("2.0"),

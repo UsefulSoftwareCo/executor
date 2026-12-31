@@ -11,6 +11,10 @@ import {
   forwardMcpRequest,
   readMcpRequestBody,
 } from "../../src/implementation/mcp-forward.ts";
+import {
+  keepOpenWithoutSession,
+  quietStreamsFor,
+} from "../../src/implementation/mcp-quiet-stream.ts";
 import { observeMcpStream } from "../../src/implementation/mcp-stream-observability.ts";
 
 interface Environment {
@@ -30,6 +34,7 @@ export interface Handled {
   readonly clientLeft: unknown;
 }
 
+const everyone = quietStreamsFor("*=100");
 const handled: Array<Handled> = [];
 const received: Array<string> = [];
 const closed: Array<Readonly<Record<string, unknown>>> = [];
@@ -116,6 +121,11 @@ export default {
               return yield* (
                 served || pathname === "/session"
                   ? forwarded.pipe(
+                      Effect.map((response) =>
+                        everyone(body.attributes["rpc.method"], undefined, undefined)
+                          ? keepOpenWithoutSession(response)
+                          : response,
+                      ),
                       Effect.flatMap(observeMcpStream("gateway", body.attributes["rpc.method"])),
                       answerRestart(body.requests),
                       Effect.map(withKeepAlive),
