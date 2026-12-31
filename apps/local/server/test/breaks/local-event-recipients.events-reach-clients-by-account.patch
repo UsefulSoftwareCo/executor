@@ -1,0 +1,12 @@
+diff --git a/packages/authorization/src/contracts/policy.ts b/packages/authorization/src/contracts/policy.ts
+--- a/packages/authorization/src/contracts/policy.ts
++++ b/packages/authorization/src/contracts/policy.ts
+@@ -198,7 +198,7 @@ export const eventAccess = (
+   );
+   return entries.length === 0
+     ? undefined
+-    : { permits: (accounts) => entries.some((item) => entryPermitsAccounts(item, accounts)) };
++    : { permits: (accounts) => entries.every((item) => entryPermitsAccounts(item, accounts)) };
+ };
+ export const permitsEvent = (policy: AuthorizationPolicy, app: AppId, event: string) =>
+   eventAccess(policy, app, event) !== undefined;

@@ -285,11 +285,11 @@ export interface EventDeliveryAuthority {
 }
 
 /**
- * What a subscriber's access allows for one delivery. `accounts` limits it to occurrences whose
- * accounts are all among them, as a connection that runs only with those accounts.
+ * What a subscriber's access allows for one delivery: whether it permits an occurrence that names
+ * these accounts, or none, as a tool call that runs with them.
  */
 export interface EventDeliveryScope {
-  readonly accounts?: readonly AccountId[];
+  readonly permits: (accounts: readonly AccountId[]) => boolean;
 }
 
 /** Host event options. Without them, subscribing fails with `EventsUnavailable`. */

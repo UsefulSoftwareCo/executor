@@ -2631,6 +2631,13 @@ export const invariants = {
       "An answer never shows an app outside the grant, whether or not the request read it. The test records every app the request asks about.",
     imports: ["../testing/served-apps.ts"],
   },
+  "local-events-follow-the-accounts-a-client-runs-with": {
+    file: "apps/local/server/test/event-recipients.test.ts",
+    rule: "An app's event reaches the clients that may run the app with exactly the accounts the event names: an event that names accounts reaches those that may use each of them, and an event that names none reaches those that may run the app as itself.",
+    whyNoSurface:
+      "Which accounts an event names is recorded by the app host when the app emits it, and a client that may not receive it sees nothing.",
+    imports: ["../testing/event-recipients.ts"],
+  },
   "apps-host-per-member-app-keeps-server-icons": {
     file: "packages/apps-host/test/per-member-icons.test.ts",
     rule: "Activating a version stores the icons its MCP server declares, in order and with their themes, even when listing tools requires a member's account.",

@@ -185,9 +185,9 @@ export const eventAccess = (
   policy: AuthorizationPolicy,
   app: AppId,
   event: string,
-): { readonly accounts?: readonly AccountId[] } | undefined => {
+): { readonly permits: (accounts: readonly AccountId[]) => boolean } | undefined => {
   if (!permitsAction(policy, "run")) return undefined;
-  if (policy.tools.kind === "all") return {};
+  if (policy.tools.kind === "all") return { permits: () => true };
   const entries = policy.tools.apps.filter(
     (item) =>
       item.app === app &&
@@ -196,17 +196,9 @@ export const eventAccess = (
         item.events.kind === "all" ||
         item.events.names.includes(event)),
   );
-  if (entries.length === 0) return undefined;
-  if (entries.some((item) => item.targets === undefined)) return {};
-  return {
-    accounts: [
-      ...new Set(
-        entries.flatMap((item) =>
-          (item.targets ?? []).flatMap((target) => (target.kind === "account" ? [target.id] : [])),
-        ),
-      ),
-    ],
-  };
+  return entries.length === 0
+    ? undefined
+    : { permits: (accounts) => entries.some((item) => entryPermitsAccounts(item, accounts)) };
 };
 export const permitsEvent = (policy: AuthorizationPolicy, app: AppId, event: string) =>
   eventAccess(policy, app, event) !== undefined;

@@ -1917,7 +1917,7 @@
 @executor-js/sdk  EventDeliveryLimits  value{1}.secretOverlapMs: Int
 @executor-js/sdk  EventDeliveryLimits  value{1}.verificationReuseMs: Int
 @executor-js/sdk  EventDeliveryScope  interface
-@executor-js/sdk  EventDeliveryScope.accounts?: ReadonlyArray<string & Brand<"acc">> | undefined
+@executor-js/sdk  EventDeliveryScope.permits: (accounts: ReadonlyArray<string & Brand<"acc">>) => boolean
 @executor-js/sdk  EventNotFound  class
 @executor-js/sdk  EventNotFound  extends: {1} & YieldableError
 @executor-js/sdk  EventNotFound  extends{1}._tag: "EventNotFound"

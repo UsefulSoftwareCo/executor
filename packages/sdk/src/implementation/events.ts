@@ -412,15 +412,6 @@ export const makeEvents = (input: {
       Effect.withSpan("sdk.events.subscribe"),
     );
 
-  const withinAccounts = (allowed: readonly AccountId[], stored: unknown) =>
-    Effect.gen(function* () {
-      const accounts = yield* Schema.decodeUnknownEffect(Schema.Array(AccountId))(stored).pipe(
-        Effect.mapError(() => new StorageError()),
-      );
-      const permitted = new Set<string>(allowed);
-      return accounts.every((account) => permitted.has(account));
-    });
-
   const stopWith = (
     id: EventSubscriptionId,
     reason: "unsubscribed" | "revoked" | "expired" | "changed",
@@ -872,23 +863,20 @@ export const makeEvents = (input: {
                 failedAt,
               );
         });
+      const accounts = yield* Schema.decodeUnknownEffect(Schema.Array(AccountId))(
+        occurrence.accounts,
+      ).pipe(Effect.mapError(() => new StorageError()));
       const authorized = yield* options!
         .authorize({
           subscription: found.metadata,
           app: AppId.make(occurrence.app),
           event: occurrence.name,
           account: occurrence.account,
-          accounts: yield* Schema.decodeUnknownEffect(Schema.Array(AccountId))(
-            occurrence.accounts,
-          ).pipe(Effect.mapError(() => new StorageError())),
+          accounts,
         })
         .pipe(
-          Effect.flatMap((scope) =>
-            scope?.accounts === undefined
-              ? Effect.succeed("allowed" as const)
-              : withinAccounts(scope.accounts, occurrence.accounts).pipe(
-                  Effect.map((within) => (within ? ("allowed" as const) : ("hidden" as const))),
-                ),
+          Effect.map((scope) =>
+            scope?.permits(accounts) === false ? ("hidden" as const) : ("allowed" as const),
           ),
           Effect.catch((error) =>
             Effect.succeed(
