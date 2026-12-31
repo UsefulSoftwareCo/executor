@@ -11,7 +11,7 @@ import {
 } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
 import { McpWhoami } from "@executor-js/mcp-auth/grants";
-import { hostedExecutorOrigin } from "@executor-js/sdk/core";
+import { hostedExecutorOrigin } from "@executor-js/sdk/contracts";
 import { ToolInputInvalid } from "./client-error.ts";
 import {
   hostFlag,

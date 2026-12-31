@@ -32,7 +32,7 @@ import {
   compiledFileLimit,
   publicFileLimits,
   sourceLimits,
-} from "@executor-js/sdk/core";
+} from "@executor-js/sdk/contracts";
 import { GitPushRefused } from "@executor-js/app-source/git-errors";
 import { formatBytes, formatCount, ignoredSource } from "./implementation/format.ts";
 import type { LocalFile } from "./implementation/cli-source.ts";

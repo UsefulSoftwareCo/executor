@@ -1,4 +1,14 @@
-import { Cause, Clock, Deferred, Duration, Effect, Option, Schema, Semaphore } from "effect";
+import {
+  Cause,
+  Clock,
+  Context,
+  Deferred,
+  Duration,
+  Effect,
+  Option,
+  Schema,
+  Semaphore,
+} from "effect";
 import { KeyValueStore } from "effect/persistence";
 import { keep, type Bound, type Sized } from "./bounded-memory.ts";
 
@@ -372,17 +382,35 @@ export const retryAfter = (failures: number) =>
     maxRetryAfter,
   );
 
-const inBackground = { count: 0, settled: Deferred.makeUnsafe<void>() };
+/** The refreshes `kept` started in the background that are still running. */
+export interface BackgroundRefreshes {
+  count: number;
+  settled: Deferred.Deferred<void>;
+}
+
+export const makeBackgroundRefreshes = (): BackgroundRefreshes => ({
+  count: 0,
+  settled: Deferred.makeUnsafe(),
+});
 
 /**
- * How many refreshes `kept` started in the background are still running in this isolate. The
- * runtime counts them as work in flight, so the host keeps the app until they end.
+ * Where `kept` counts the refreshes it starts. The runtime gives every call its own, so a call
+ * waits for the refreshes it started and for no other call's: an isolate serves many calls, and a
+ * refresh ends unfinished, without a word, when the platform ends its call.
  */
-export const backgroundRefreshes = () => inBackground.count;
+export const CurrentBackgroundRefreshes = Context.Reference<BackgroundRefreshes>(
+  "apps/CatalogStore/BackgroundRefreshes",
+  { defaultValue: makeBackgroundRefreshes },
+);
 
-/** Done once no refresh `kept` started in the background is running. */
-export const backgroundSettled: Effect.Effect<void> = Effect.suspend(() =>
-  inBackground.count === 0 ? Effect.void : Deferred.await(inBackground.settled),
+/** Done once none of `refreshes` is running. */
+export const settledRefreshes = (refreshes: BackgroundRefreshes): Effect.Effect<void> =>
+  Effect.suspend(() => (refreshes.count === 0 ? Effect.void : Deferred.await(refreshes.settled)));
+
+/** Done once no refresh `kept` started here in the background is running. */
+export const backgroundSettled: Effect.Effect<void> = Effect.flatMap(
+  CurrentBackgroundRefreshes,
+  settledRefreshes,
 );
 
 /**
@@ -395,7 +423,7 @@ export const backgroundSettled: Effect.Effect<void> = Effect.suspend(() =>
  * account) is the answer even when the copy is usable.
  *
  * With `background`, a listing given a usable copy answers it at once and refreshes in a
- * detached fiber, which outlives the request ({@link backgroundRefreshes}); without it, the
+ * detached fiber, which outlives the request ({@link BackgroundRefreshes}); without it, the
  * listing refreshes inside its request. With `noteFailure`, a failed refresh of a usable copy
  * is noted on its pointer, and no listing refreshes that copy again before its `retryAt`
  * ({@link retryAfter}): a dead document costs one attempt per wait, not one per listing.
@@ -448,7 +476,8 @@ export const kept = <E, R>(
         ),
       );
     if (!usable || options.background !== true) return yield* attempt;
-    if (inBackground.count++ === 0) inBackground.settled = Deferred.makeUnsafe<void>();
+    const running = yield* CurrentBackgroundRefreshes;
+    if (running.count++ === 0) running.settled = Deferred.makeUnsafe();
     yield* attempt.pipe(
       Effect.catchCause((cause) =>
         Cause.hasInterruptsOnly(cause)
@@ -457,9 +486,7 @@ export const kept = <E, R>(
       ),
       Effect.ensuring(
         Effect.suspend(() =>
-          --inBackground.count === 0
-            ? Deferred.succeed(inBackground.settled, undefined)
-            : Effect.void,
+          --running.count === 0 ? Deferred.succeed(running.settled, undefined) : Effect.void,
         ),
       ),
       Effect.forkDetach,

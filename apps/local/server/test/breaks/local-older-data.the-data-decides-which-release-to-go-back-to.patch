@@ -1,0 +1,13 @@
+diff --git a/apps/local/server/src/implementation/data-versions.ts b/apps/local/server/src/implementation/data-versions.ts
+index cb550acdad..f16a355dca 100644
+--- a/apps/local/server/src/implementation/data-versions.ts
++++ b/apps/local/server/src/implementation/data-versions.ts
+@@ -119,7 +119,7 @@ const storageInDatabase = (directory: string, location: string) =>
+     return yield* Effect.gen(function* () {
+       const { version } = yield* makeExecutorStorage({ provider: "postgresql" });
+       const storage = yield* version;
+-      const needsEarlierRelease = yield* earlierReleaseConverts("private_local");
++      const needsEarlierRelease = !(yield* earlierReleaseConverts("private_local"));
+       return storage === undefined ? undefined : { storage, needsEarlierRelease };
+     }).pipe(Effect.provide(pgliteLayer({ dataDir: location, startParams })));
+   }).pipe(Effect.scoped);

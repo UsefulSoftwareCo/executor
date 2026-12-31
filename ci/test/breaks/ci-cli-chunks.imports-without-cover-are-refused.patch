@@ -1,0 +1,13 @@
+diff --git a/ci/src/implementation/recipes/runtime.ts b/ci/src/implementation/recipes/runtime.ts
+index 0f46395718..8e1bf4564d 100644
+--- a/ci/src/implementation/recipes/runtime.ts
++++ b/ci/src/implementation/recipes/runtime.ts
+@@ -245,7 +245,7 @@ export const importsKeepTheirNames = (root: string): Plugin => ({
+       const started = Object.values(builder.initialOptions.entryPoints ?? {});
+       const outputs = Object.entries(metafile?.outputs ?? {});
+       const computed = outputs.flatMap(([, { entryPoint = "" }]) =>
+-        entryPoint === "" || entryPoint.startsWith(`${onDemand}:`) || started.includes(entryPoint)
++        entryPoint.length >= 0
+           ? []
+           : [entryPoint],
+       );

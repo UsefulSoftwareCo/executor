@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Beta 85 can run on data it has not converted, and a later version would lose accounts in it."
+}

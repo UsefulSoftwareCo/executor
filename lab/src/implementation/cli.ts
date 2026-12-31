@@ -1,4 +1,6 @@
+import { createServer } from "node:http";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   Clock,
@@ -14,6 +16,8 @@ import {
   Scope,
   Stream,
 } from "effect";
+import { HttpServerResponse } from "effect/http";
+import { NetAddress } from "effect/net";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import {
   type CliDriver,
@@ -33,6 +37,7 @@ import { makeNormaliser, type Normaliser } from "./normalise.ts";
 import { offlineEnvironment } from "../contracts/offline.ts";
 import { scaled, scaledText } from "../contracts/time-scale.ts";
 
+const dataDirectoryName = "cli-data";
 const browserOpeners = ["xdg-open", "open"] as const;
 
 const failed = (step: string, detail: string) =>
@@ -152,7 +157,7 @@ export const openCli = (options: {
     const outer = yield* Effect.scope;
     const home = path.join(options.directory, "home");
     const work = path.join(options.directory, "work");
-    const data = options.service?.dataDirectory ?? path.join(options.directory, "cli-data");
+    const data = options.service?.dataDirectory ?? path.join(options.directory, dataDirectoryName);
     const shims = path.join(options.directory, "browser-shims");
     const launches = path.join(options.directory, "browser-launches.txt");
     yield* fs.makeDirectory(home, { recursive: true }).pipe(Effect.orDie);
@@ -203,10 +208,11 @@ export const openCli = (options: {
       args: ReadonlyArray<string>,
       env: Record<string, string>,
       stdin: "ignore" | "pipe" = "ignore",
+      executable = "node",
     ) =>
       spawner.spawn(
         ChildProcess.make(
-          "node",
+          executable,
           [path.join(options.checkout, "apps/local/server/src/bin.ts"), ...args],
           {
             cwd: work,
@@ -301,7 +307,11 @@ export const openCli = (options: {
       (runOptions?.masked ?? []).map((entry) => `(${entry.as} stands for ${entry.because})`);
 
     const start = (args: ReadonlyArray<string>, startOptions?: CliStartOptions) =>
-      begin(mask(shown(args), startOptions), spawn(args, environment(startOptions)), startOptions);
+      begin(
+        mask(shown(args), startOptions),
+        spawn(args, environment(startOptions), "ignore", startOptions?.executable),
+        startOptions,
+      );
 
     const begin = (
       command: string,
@@ -614,6 +624,49 @@ const unansweredKeyring = `export class AsyncEntry {
   }
 }
 `;
+
+export const scriptInstall = (releases: { readonly current: string; readonly previous: string }) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const root = path.join(yield* fs.makeTempDirectoryScoped(), "runtime");
+    const executable = (release: string) => path.join(root, "versions", release, "executor");
+    for (const name of ["current", "previous"] as const) {
+      yield* fs.makeDirectory(path.dirname(executable(releases[name])), { recursive: true });
+      yield* fs.symlink(path.join("versions", releases[name]), path.join(root, name));
+    }
+    // external: Node reports the file it was started from, and the command line finds its install by it.
+    yield* fs.copyFile(process.execPath, executable(releases.current));
+    yield* fs.writeFileString(executable(releases.previous), "#!/bin/sh\n", { mode: 0o755 });
+    return {
+      executable: executable(releases.current),
+      current: fs.readLink(path.join(root, "current")).pipe(Effect.map(path.basename)),
+    };
+  }).pipe(Effect.provide(NodeServices.layer));
+
+export const unfinishedData = (cli: Pick<CliDriver, "directory">) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const directory = path.join(cli.directory, "..", dataDirectoryName);
+    const finished = path.join(directory, "executor.pglite", "PG_VERSION");
+    const aside = path.join(directory, "PG_VERSION");
+    return {
+      unfinish: fs.rename(finished, aside).pipe(Effect.orDie),
+      finish: fs.rename(aside, finished).pipe(Effect.orDie),
+    };
+  }).pipe(Effect.provide(NodeServices.layer));
+
+export const releaseRegistry = (version: string, beforeAnswer: Effect.Effect<void>) =>
+  Effect.gen(function* () {
+    const server = yield* NodeHttpServer.make(() => createServer(), {
+      host: "127.0.0.1",
+      port: 0,
+    });
+    yield* server.serve(beforeAnswer.pipe(Effect.as(HttpServerResponse.jsonUnsafe({ version }))));
+    const port = NetAddress.isInetAddressV4(server.address) ? server.address.port : 0;
+    return `http://127.0.0.1:${port}`;
+  }).pipe(Effect.orDie);
 
 export const unansweredKeyStore = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;

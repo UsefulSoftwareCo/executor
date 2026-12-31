@@ -275,7 +275,6 @@ export class RuntimeBuildFailed extends Schema.TaggedError<RuntimeBuildFailed>()
   "RuntimeBuildFailed",
   {
     stage: BuildStage,
-    dependency: Schema.optional(Schema.String),
     /** A named declaration problem the author can fix, reported with the failed deploy. */
     declaration: Schema.optional(DatabaseFieldReserved),
     message: Schema.optional(BuildMessage),
@@ -294,6 +293,12 @@ export class RuntimeBuildFailed extends Schema.TaggedError<RuntimeBuildFailed>()
     return `The build failed at its ${this.stage} stage`;
   }
 }
+/** The host could not read the framework files it ships, which says nothing about the app. */
+export const frameworkUnread = () =>
+  new RuntimeBuildFailed({
+    stage: "dependencies",
+    message: "Executor could not read the apps framework it ships with. Deploy again.",
+  });
 /** The retained build was absent, invalid or could not load in this host. */
 export class RuntimeBuildUnavailable extends Schema.TaggedError<RuntimeBuildUnavailable>()(
   "RuntimeBuildUnavailable",

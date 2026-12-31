@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If every request of a broken stream gets an error, a request whose result already arrived is answered twice, and the second answer says that the first one was lost."
+}

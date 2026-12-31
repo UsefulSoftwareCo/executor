@@ -1,6 +1,6 @@
 import { NodeServices } from "@effect/platform-node";
 import { expect } from "@effect/vitest";
-import { checkoutCli, property, tests } from "@executor-js/lab";
+import { checkoutCli, property, scriptInstall, tests } from "@executor-js/lab";
 import { Effect, Schema } from "effect";
 import { olderData } from "../testing/older-data.ts";
 import declarations from "./older-data.verifies.ts";
@@ -46,6 +46,58 @@ tests(declarations, {
         expect(refused.exitCode, refused.stderr).toBe(1);
         expect(refused.stderr).toContain('{"executorService":"refused","reason":"older-data"}');
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+    { runs: 1 },
+  ),
+  "newer-data-stops-the-start": property(
+    { newer: Schema.Literals(["4.0.999", "4.1.0", "5.0.0"]) },
+    ({ newer }) =>
+      Effect.gen(function* () {
+        const data = yield* olderData("4.0.17", [
+          `update private_executor_settings set value = '${newer}' where key = 'version'`,
+        ]);
+        const kept = yield* data.contents;
+        const { said, accepted } = yield* data.start;
+        expect(said).toContain("newer-data: Executor did not start");
+        expect(said).toContain("Update Executor");
+        expect(accepted, "the other databases wait").toBe(false);
+        expect(yield* data.contents, "the data after the start").toEqual(kept);
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+    { runs: 1 },
+  ),
+  "the-data-decides-which-release-to-go-back-to": property(
+    { current: Schema.Literals(["2.0.0-beta.999", "2.0.0", "2.1.0"]) },
+    ({ current }) =>
+      Effect.forEach(
+        [
+          {
+            version: "4.0.12",
+            previous: "2.0.0-beta.100",
+            says: "only v2.0.0-beta.85 can bring it",
+          },
+          { version: "4.0.12", previous: "2.0.0-beta.85", says: "back to v2.0.0-beta.85" },
+          { version: "4.0.17", previous: "2.0.0-beta.17", says: "v2.0.0-beta.49 and later" },
+        ],
+        ({ version, previous, says }) =>
+          Effect.gen(function* () {
+            const data = yield* olderData(version, [linked]);
+            const kept = yield* data.contents;
+            const cli = yield* checkoutCli({ host: "http://127.0.0.1" });
+            const install = yield* scriptInstall({ current, previous });
+            const result = yield* cli.run(["upgrade", "--rollback", "--yes"], {
+              host: "none",
+              executable: install.executable,
+              environment: {
+                EXECUTOR_BUILD_VERSION: current,
+                EXECUTOR_DATA_DIR: data.directory,
+              },
+            });
+            expect(`${result.stdout}${result.stderr}`, `${version} back to ${previous}`).toContain(
+              says,
+            );
+            expect(yield* data.contents, "the data after the command").toEqual(kept);
+          }).pipe(Effect.scoped),
+        { discard: true },
+      ).pipe(Effect.provide(NodeServices.layer)),
     { runs: 1 },
   ),
   "other-data-starts": property(

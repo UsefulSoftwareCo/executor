@@ -1,0 +1,12 @@
+diff --git a/apps/local/server/src/implementation/upgrade.ts b/apps/local/server/src/implementation/upgrade.ts
+index 5a44325aa0..eb3d23839d 100644
+--- a/apps/local/server/src/implementation/upgrade.ts
++++ b/apps/local/server/src/implementation/upgrade.ts
+@@ -579,7 +579,6 @@ export const upgrade = (options: UpgradeOptions, host: UpgradeHost) =>
+         undefined,
+       );
+ 
+-    yield* refuse;
+     const paused = yield* pauseService(directory);
+     if (paused.state === "running")
+       return yield* failed(

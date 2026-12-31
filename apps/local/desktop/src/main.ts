@@ -41,7 +41,7 @@ import { holdsData } from "./implementation/data-directory.ts";
 import { developmentRuntime, packagedRuntime } from "./implementation/runtime.ts";
 import {
   isRecoveryLink,
-  needsOlderVersion,
+  needsAnotherVersion,
   recoveryAction,
   olderDataGuide,
   recoveryActions,
@@ -358,7 +358,7 @@ const desktop = Effect.gen(function* () {
         };
         let loads = 0;
         let requested: string | undefined;
-        const resetOffered = () => view.kind !== "recovery" || !needsOlderVersion(view.recovery);
+        const resetOffered = () => view.kind !== "recovery" || !needsAnotherVersion(view.recovery);
         let dashboardFailures = 0;
         const followDashboard = (
           current: BrowserWindow,

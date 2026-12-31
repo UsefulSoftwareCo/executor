@@ -193,6 +193,241 @@ export const invariants = {
       "A journey switches organizations by navigating away. It cannot compare simultaneous atom identities or control the failure between two reads of one mounted query.",
     imports: ["@executor-js/sdk", "@executor-js/ui/contracts/resources"],
   },
+  "release-cli-reads-only-what-a-command-needs": {
+    file: "ci/test/cli-start.test.ts",
+    rule: "The code the released CLI reads before it knows its command holds neither the Local server nor the SDK's storage and tool engine; those load when a command that uses them runs, and the release refuses a bundle that puts them back.",
+    whyNoSurface:
+      "Every command behaves the same either way; the difference is how much JavaScript each one parses first, which only the bundle's module graph shows without timing a run.",
+    imports: ["../src/implementation/cli-start.ts", "esbuild", "node:url"],
+  },
+  "release-cli-holds-every-chunk": {
+    file: "ci/test/cli-chunks.test.ts",
+    rule: "Every chunk of the CLI's code that a command loads is inside the finished executable. The release refuses an executable that lacks one, on every platform, and on Linux x64 and Apple silicon it also loads each from a copy of the one it ships.",
+    whyNoSurface:
+      "A missing chunk shows only when someone runs the command that loads it, and only in a compiled release, which journeys do not run.",
+    imports: [
+      "../src/implementation/cli-chunks.ts",
+      "../src/implementation/cli-start.ts",
+      "../src/implementation/on-demand-names.ts",
+      "../src/implementation/recipes/runtime.ts",
+      "@effect/platform-node/NodeServices",
+      "esbuild",
+      "node:child_process",
+      "node:fs",
+      "node:os",
+      "node:path",
+    ],
+  },
+  "release-cli-holds-chunks-whole": {
+    file: "ci/test/cli-chunks.test.ts",
+    rule: "Each chunk in the finished executable has the length Bun wrote. The release refuses an executable in which one ends early, on every platform.",
+    whyNoSurface:
+      "A cut chunk shows only when someone runs the command that loads it, and only in a compiled release, which journeys do not run.",
+    imports: [
+      "../src/implementation/cli-chunks.ts",
+      "../src/implementation/cli-start.ts",
+      "../src/implementation/on-demand-names.ts",
+      "../src/implementation/recipes/runtime.ts",
+      "@effect/platform-node/NodeServices",
+      "esbuild",
+      "node:child_process",
+      "node:fs",
+      "node:os",
+      "node:path",
+    ],
+  },
+  "release-cli-holds-precompiled-code": {
+    file: "ci/test/cli-chunks.test.ts",
+    rule: "Every chunk in the finished executable comes with its precompiled code. The release refuses an executable in which one does not, on every platform.",
+    whyNoSurface:
+      "Bun compiles a chunk without it again on every start, so everything works the same and only starts later.",
+    imports: [
+      "../src/implementation/cli-chunks.ts",
+      "../src/implementation/cli-start.ts",
+      "../src/implementation/on-demand-names.ts",
+      "../src/implementation/recipes/runtime.ts",
+      "@effect/platform-node/NodeServices",
+      "esbuild",
+      "node:child_process",
+      "node:fs",
+      "node:os",
+      "node:path",
+    ],
+  },
+  "release-cli-names-chunks-as-importers-do": {
+    file: "ci/test/cli-chunks.test.ts",
+    rule: "Every chunk in the finished executable has the name under which its importers ask for it. The release refuses an executable in which one differs, on every platform.",
+    whyNoSurface:
+      "A missing chunk shows only when someone runs the command that loads it, and only in a compiled release, which journeys do not run.",
+    imports: [
+      "../src/implementation/cli-chunks.ts",
+      "../src/implementation/cli-start.ts",
+      "../src/implementation/on-demand-names.ts",
+      "../src/implementation/recipes/runtime.ts",
+      "@effect/platform-node/NodeServices",
+      "esbuild",
+      "node:child_process",
+      "node:fs",
+      "node:os",
+      "node:path",
+    ],
+  },
+  "release-cli-checks-pass-over-no-chunk": {
+    file: "ci/test/cli-chunks.test.ts",
+    rule: "The checks of the released executable cover every chunk in it. A chunk that they do not see anything load stops the release.",
+    whyNoSurface:
+      "A chunk that no check covers behaves like any other until it is broken; only the check can tell that it passed one over.",
+    imports: [
+      "../src/implementation/cli-chunks.ts",
+      "../src/implementation/cli-start.ts",
+      "../src/implementation/on-demand-names.ts",
+      "../src/implementation/recipes/runtime.ts",
+      "@effect/platform-node/NodeServices",
+      "esbuild",
+      "node:child_process",
+      "node:fs",
+      "node:os",
+      "node:path",
+    ],
+  },
+  "release-cli-code-can-load-itself": {
+    file: "ci/test/cli-chunks.test.ts",
+    rule: "A command of the released CLI can load its own module on demand, as it can from source. The release refuses an executable in which a chunk imports itself, or calls a module wrapper that it does not define.",
+    whyNoSurface:
+      "No command loads its own module today, and Bun's defect shows only in a compiled release, which journeys do not run.",
+    imports: [
+      "../src/implementation/cli-chunks.ts",
+      "../src/implementation/cli-start.ts",
+      "../src/implementation/on-demand-names.ts",
+      "../src/implementation/recipes/runtime.ts",
+      "@effect/platform-node/NodeServices",
+      "esbuild",
+      "node:child_process",
+      "node:fs",
+      "node:os",
+      "node:path",
+    ],
+  },
+  "release-cli-compares-values-of-on-demand-code": {
+    file: "ci/test/cli-chunks.test.ts",
+    rule: "The release compares what is under each name of the on-demand code with the same name from source. A name that is there with another kind of value, such as undefined, stops the release.",
+    whyNoSurface:
+      "In a compiled release such a name shows only on the path that reads it, and some callers take it for a machine without a key store.",
+    imports: [
+      "../src/implementation/cli-chunks.ts",
+      "../src/implementation/cli-start.ts",
+      "../src/implementation/on-demand-names.ts",
+      "../src/implementation/recipes/runtime.ts",
+      "@effect/platform-node/NodeServices",
+      "esbuild",
+      "node:child_process",
+      "node:fs",
+      "node:os",
+      "node:path",
+    ],
+  },
+  "release-cli-bundles-only-imports-it-can-cover": {
+    file: "ci/test/cli-chunks.test.ts",
+    rule: "The CLI's bundle refuses an import() that it cannot give the names the same import has from source: one of a computed path into the bundle, or one with import attributes.",
+    whyNoSurface:
+      "Nothing imports in these ways today, and a lost name shows only in a compiled release, which journeys do not run.",
+    imports: [
+      "../src/implementation/cli-chunks.ts",
+      "../src/implementation/cli-start.ts",
+      "../src/implementation/on-demand-names.ts",
+      "../src/implementation/recipes/runtime.ts",
+      "@effect/platform-node/NodeServices",
+      "esbuild",
+      "node:child_process",
+      "node:fs",
+      "node:os",
+      "node:path",
+    ],
+  },
+  "release-cli-keeps-the-names-of-on-demand-code": {
+    file: "ci/test/cli-built.test.ts",
+    rule: "Each import() in the released CLI answers with every name the same import has from source, and with a value of the same kind under each, whatever format the code behind it uses. The release loads all of an executable's on-demand code and refuses it if one differs, for all five platforms.",
+    whyNoSurface:
+      "Journeys run the CLI from source, where no name is lost. In a compiled release a lost name shows only on the path that reads it, and some callers take it for a machine without a key store.",
+    imports: [
+      "../src/implementation/cli-chunks.ts",
+      "../src/implementation/cli-start.ts",
+      "../src/implementation/installed-cli.ts",
+      "../src/implementation/on-demand-names.ts",
+      "../src/implementation/recipes/cli.ts",
+      "../src/implementation/recipes/runtime.ts",
+      "@effect/platform-node/NodeServices",
+      "node:child_process",
+      "node:fs",
+      "node:http",
+      "node:os",
+      "node:path",
+      "node:url",
+    ],
+  },
+  "release-cli-keeps-its-keys-in-the-os-store": {
+    file: "ci/test/cli-built.test.ts",
+    rule: "The released CLI saves a new data folder's keys in the operating system's key store and in no file, and after a stop it starts again with the same keys.",
+    whyNoSurface:
+      "A person sees it only in a compiled release on a machine with a key store; journeys run the CLI from source and most give the server its keys.",
+    imports: [
+      "../src/implementation/cli-chunks.ts",
+      "../src/implementation/cli-start.ts",
+      "../src/implementation/installed-cli.ts",
+      "../src/implementation/on-demand-names.ts",
+      "../src/implementation/recipes/cli.ts",
+      "../src/implementation/recipes/runtime.ts",
+      "@effect/platform-node/NodeServices",
+      "node:child_process",
+      "node:fs",
+      "node:http",
+      "node:os",
+      "node:path",
+      "node:url",
+    ],
+  },
+  "release-cli-keeps-sign-ins-in-the-os-store": {
+    file: "ci/test/cli-built.test.ts",
+    rule: "The released CLI saves a sign-in to a host in the operating system's key store and in no file, sends it with later commands, and removes it on sign-out.",
+    whyNoSurface:
+      "A person sees it only in a compiled release on a machine with a key store: without one, the CLI keeps the sign-in in a file, says so in one line and succeeds.",
+    imports: [
+      "../src/implementation/cli-chunks.ts",
+      "../src/implementation/cli-start.ts",
+      "../src/implementation/installed-cli.ts",
+      "../src/implementation/on-demand-names.ts",
+      "../src/implementation/recipes/cli.ts",
+      "../src/implementation/recipes/runtime.ts",
+      "@effect/platform-node/NodeServices",
+      "node:child_process",
+      "node:fs",
+      "node:http",
+      "node:os",
+      "node:path",
+      "node:url",
+    ],
+  },
+  "release-cli-serves-pages-without-its-install-folder": {
+    file: "ci/test/cli-built.test.ts",
+    rule: "A server of the released CLI reads where it is installed once, when it starts. Code that it loads later, such as a dashboard page, does not need the install folder to be there still.",
+    whyNoSurface:
+      "A person sees it only in a compiled release, when an upgrade or a clean-up moves the folder of a server that runs.",
+    imports: [
+      "../src/implementation/cli-chunks.ts",
+      "../src/implementation/cli-start.ts",
+      "../src/implementation/installed-cli.ts",
+      "../src/implementation/on-demand-names.ts",
+      "../src/implementation/recipes/cli.ts",
+      "../src/implementation/recipes/runtime.ts",
+      "@effect/platform-node/NodeServices",
+      "node:child_process",
+      "node:fs",
+      "node:http",
+      "node:os",
+      "node:path",
+      "node:url",
+    ],
+  },
   "npm-launcher-follows-setup-and-choice": {
     file: "ci/test/npm-launcher.test.ts",
     rule: "A stable launcher starts the major version named by --v1 or --v2, else by EXECUTOR_MAJOR, else by the choice saved in the data folder, else Executor 1 only when that folder holds an Executor 1 setup and no use of Executor 2. The flag and a detected Executor 1 are saved, EXECUTOR_MAJOR is not, all other arguments reach the program, and the launcher itself never writes to stdout.",
@@ -942,6 +1177,20 @@ export const invariants = {
       "Only Cloudflare resets a session's isolate, on a deploy or at its memory limit, and no request can ask for either. The test fails the session with Cloudflare's own messages.",
     imports: ["../src/implementation/mcp-forward.ts"],
   },
+  "cloud-mcp-restarts-answer-once": {
+    file: "apps/hosted/cloud/test/mcp-restarts.test.ts",
+    rule: "Wherever a stream of answers from a Cloud MCP session breaks, each request gets exactly one answer: the session's own if its whole line passed, and otherwise a JSON-RPC error that says what happened. An answer that was cut off can't be read as a valid one, not even when only its line end is missing. A batch written as one line answers all its requests, which leaves out only those the client cancelled. A request from the server to the client is no answer, even with the same id. A request whose id takes more than about 980 bytes of JSON can still get both.",
+    whyNoSurface:
+      "The stream has to break between an answer and the end of the stream, and nothing a client can send makes that happen. The test breaks it there.",
+    imports: ["../src/implementation/mcp-forward.ts"],
+  },
+  "cloud-mcp-restarts-know-the-servers-answers": {
+    file: "apps/hosted/cloud/test/mcp-restarts.test.ts",
+    rule: "The JSON that the MCP server writes for an answer is recognised as the answer to its request when the stream of a Cloud MCP session breaks right after it.",
+    whyNoSurface:
+      "The stream has to break between an answer and the end of the stream, and nothing a client can send makes that happen. The test breaks it after an answer the MCP server wrote.",
+    imports: ["../src/implementation/mcp-forward.ts"],
+  },
   "cloud-mcp-session-server-dies": {
     file: "apps/hosted/cloud/test/mcp-restarts.test.ts",
     rule: "When the server that holds a Cloud MCP session dies before or halfway through an answer, each request it was answering gets a JSON-RPC error that the connection was interrupted and to check current state before running the same work again.",
@@ -1146,6 +1395,13 @@ export const invariants = {
     whyNoSurface:
       "Memory is not visible on a surface. The test collects garbage and looks for the listing.",
     imports: ["../testing/listing-memory.ts"],
+  },
+  "a-session-server-counts-prepared-listings": {
+    file: "packages/sdk/test/listing-room.test.ts",
+    rule: "A server that runs agents' sessions counts only the listings it prepares. One that must be evaluated waits until it fits beside the others, and one that is already kept is served without waiting, however full the room is.",
+    whyNoSurface:
+      "No surface can keep a server's room taken while another listing is read. The test does on a test clock.",
+    imports: ["../testing/listing-room.ts"],
   },
   "calls-hardly-wait-for-large-listings": {
     file: "packages/sdk/test/listing-room.test.ts",
@@ -1866,6 +2122,61 @@ export const invariants = {
       "../src/contracts/webhooks.ts",
       "../src/implementation/schedule-worker.ts",
     ],
+  },
+  "declared-fields-keep-their-names": {
+    file: "packages/sdk/test/declared-fields.test.ts",
+    rule: "A `pattern` on an account field or a field of a sign-in reply changes neither which fields are kept nor their types and lengths. Fields that declare a pattern for their names are not read at all.",
+    whyNoSurface:
+      "An app built with `apps` lists its fields by name, so no journey can publish one with a pattern for names.",
+    imports: ["../src/implementation/declared-fields.ts"],
+  },
+  "declared-fields-check-has-a-limit": {
+    file: "packages/sdk/test/declared-fields.test.ts",
+    rule: "Checking an account's fields or a sign-in reply against an app's declaration ends after at most 20,000 steps. A declaration may refer to named definitions, also from within themselves, and has at most 500 entries with those written out, where ten choices count as one.",
+    whyNoSurface:
+      "The answer to fields that take too many steps is the one for fields that do not fit. The test tells them apart.",
+    imports: ["../src/implementation/declared-fields.ts"],
+  },
+  "credential-template-is-filled-as-written": {
+    file: "packages/sdk/test/credential-templates.test.ts",
+    rule: "When an app sends a header or query parameter written as its provider's template says, with the account's readable fields and the stand-ins for its secret ones, the service receives the same text with the real values. Any other text around a stand-in is refused.",
+    whyNoSurface:
+      "A journey can send a few values, but not cover the fields a person can type or what a template can put beside them.",
+    imports: [
+      "../src/implementation/credential-handles.ts",
+      "../src/implementation/placement-match.ts",
+    ],
+  },
+  "credential-template-divides-a-value-one-way": {
+    file: "packages/sdk/test/credential-templates.test.ts",
+    rule: "A value that fits a credential template is divided among its parts in one way: a readable field takes as little text as it can, base64 as much as it can, and earlier parts come first. The work grows with the length of the template times that of the value and ends at a limit.",
+    whyNoSurface:
+      "The request a service receives reads the same however the value was divided. The test compares the division with every possible one.",
+    imports: [
+      "../src/implementation/credential-handles.ts",
+      "../src/implementation/placement-match.ts",
+    ],
+  },
+  "event-filter-values-fit-their-declaration": {
+    file: "packages/sdk/test/event-filters.test.ts",
+    rule: "The arguments of an event subscription fit when each names a filter the event declares and its value passes that filter's type, choices, length and bounds, also through references and combined schemas. No filter is required.",
+    whyNoSurface:
+      "A journey can subscribe with a few values, but not cover every way a filter can be declared.",
+    imports: ["../src/implementation/event-filters.ts"],
+  },
+  "event-filter-check-has-a-limit": {
+    file: "packages/sdk/test/event-filters.test.ts",
+    rule: "Checking a subscription's arguments ends after at most 2,000 steps. Filters that need more, or that are not a schema, are reported as such, not as arguments that do not fit.",
+    whyNoSurface:
+      "An app built with `apps` declares only filters of plain values, so no journey can publish one that refers to itself.",
+    imports: ["../src/implementation/event-filters.ts"],
+  },
+  "event-filter-pattern-is-not-applied-to-subscribers": {
+    file: "packages/sdk/test/event-filters.test.ts",
+    rule: "A filter's `pattern` and `format` describe the values an app emits. They never refuse a subscription, whose value is compared with the emitted one. Its type and length still count.",
+    whyNoSurface:
+      "A journey can subscribe with a few values, but not cover every way a filter can be declared.",
+    imports: ["../src/implementation/event-filters.ts"],
   },
   "event-delivery-outlives-a-failed-pass": {
     file: "packages/sdk/test/worker-recovery.test.ts",
@@ -3242,6 +3553,27 @@ export const invariants = {
     whyNoSurface:
       "People never see the hidden HTML, and it lasts only until React's next reveal. A journey meets it only when the page draws before that, so the test runs React's own streamed document and reveal script.",
     imports: ["./streamed-html-page.ts"],
+  },
+  "early-presses-only-open-what-was-pressed": {
+    file: "packages/dashboard-start/test/early-presses.test.ts",
+    rule: "A press on a dashboard button before the page's code runs is carried out once, when React has attached the button, and only if the button is a trigger for a menu, a panel, a dialog or a tab that names what it opens. Right before that there must be exactly one such button in the pressed place, enabled, for the same account and organization as when the press began, with the same name and kind, and React must have attached it as such; this is checked again before every event of the late press. A press during which the button changed, or which another press, key or scroll interrupted, is left to the browser as if the script were not there. It is dropped after three seconds, on any other press, key, scroll or change of address, and when the focus has moved elsewhere. A button that acts by itself never fires late.",
+    whyNoSurface:
+      "How long a page shows its buttons before its code runs depends on the network, and a journey waits until the page is ready before it presses anything. The test drives the page's own script through every combination with a clock of its own.",
+    imports: ["./early-presses-document.ts"],
+  },
+  "early-presses-are-kept-only-for-openers": {
+    file: "packages/dashboard-start/test/early-openers.test.ts",
+    rule: "A dashboard button whose early press is kept is the trigger of a menu, a panel, a dialog or a tabbed view and nothing more. As the pages' code is written, pressing it changes only what is open on the page: neither the button, what is drawn inside it, a button handed in by the page that uses it, the menu or dialog it belongs to, nor an element around it in the same component runs anything else, submits a form or follows a link. The exceptions are the support dialog and four of the setup tabs, which only record that they were used. What cannot be read from the code, such as properties passed on as a whole, counts as acting.",
+    whyNoSurface:
+      "A journey can press the buttons there are, but not show that none of them does something else as well, or that the next one marked this way will not. The test reads the pages' code. It does not follow what happens once a menu, panel, dialog or tab is open.",
+    imports: ["./early-openers.ts"],
+  },
+  "overlapping-early-keys-open-only-a-whole-press": {
+    file: "packages/dashboard-start/test/early-presses.test.ts",
+    rule: "When keys overlap on a dashboard trigger before the page's code runs, only a last press that nothing else interrupted opens it late: Enter with no key after it, or Space pressed and released with no other key and no repeat in between. Each held key counts until a frame after its own release, so letting go of a press that another key cancelled is never taken for an assistive tool's click.",
+    whyNoSurface:
+      "How long a page shows its buttons before its code runs depends on the network, and a journey waits until the page is ready before it presses anything. The test types random sequences of overlapping keys on the page's own script with a clock of its own.",
+    imports: ["./early-presses-document.ts"],
   },
   "browser-step-acts-on-a-settled-page": {
     file: "lab/test/step-gate.test.ts",
@@ -5061,6 +5393,27 @@ export const invariants = {
       "The client session travels only inside the host, from the MCP server to the app invocation; a journey sees a tool's answer, and two client sessions of one member never meet in one journey run.",
     imports: ["../src/index.ts", "@executor-js/sdk/core"],
   },
+  "apps-call-waits-only-for-its-own-refreshes": {
+    file: "packages/apps-host/test/background-refreshes.test.ts",
+    rule: "A call to an app counts the catalog refreshes it started in the background and, before it ends, waits for those and for no other call's. A refresh the call waited for is stored.",
+    whyNoSurface:
+      "Every call has answered before it waits, so a surface can't see how long it waited or for what. The test runs the framework's runtime and the host's database in the real Workers runtime and holds a refresh open itself.",
+    imports: ["../testing/background-refreshes-workerd.ts"],
+  },
+  "apps-call-settles-every-refresh": {
+    file: "packages/apps-host/test/background-refreshes.test.ts",
+    rule: "A refresh started in the background is settled when it succeeds, fails or is interrupted. The call that started several ends after the last of them.",
+    whyNoSurface:
+      "Every call has answered before it waits, so a surface can't see how long it waited or for what. The test runs the framework's runtime and the host's database in the real Workers runtime and holds a refresh open itself.",
+    imports: ["../testing/background-refreshes-workerd.ts"],
+  },
+  "apps-refresh-cut-off-holds-no-later-call": {
+    file: "packages/apps-host/test/background-refreshes.test.ts",
+    rule: "When a call ends before its background refresh does, the refresh ends with it and no later call to the app waits for it.",
+    whyNoSurface:
+      "Every call has answered before it waits, so a surface can't see how long it waited or for what. The test runs the framework's runtime and the host's database in the real Workers runtime and holds a refresh open itself.",
+    imports: ["../testing/background-refreshes-workerd.ts"],
+  },
   "apps-webhook-going-back-repeats-nothing": {
     file: "packages/apps-host/test/webhook-members.test.ts",
     rule: "Each member's claim on a webhook delivery also marks the address that builds from before members had their own claims use, as handled once that member's handler succeeds. So when an app goes back to such a build, an event some member's handler ran for is acknowledged there and not handled again.",
@@ -5095,6 +5448,41 @@ export const invariants = {
     whyNoSurface:
       "A different fetch reaches the call only in a runtime that already provides one for something else (Cloud's telemetry, billing and analytics); the hosted surface's server provides none, so its tool calls pass either way.",
     imports: ["../src/node/control-plane.ts", "../src/node/host-client.ts", "effect/ai"],
+  },
+  "apps-host-refused-address-says-what-allows-it": {
+    file: "packages/apps-host/test/private-addresses.test.ts",
+    rule: "An app reaches a private address that its Executor's operator lists, over plain http too. A call to another private address is refused before it is sent. The refusal names the address without its path, and says which entry an administrator adds to EXECUTOR_APPS_ALLOW_PRIVATE_ORIGINS, or that no setting allows it. It never repeats the other addresses the operator lists.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test runs the real app host with an app that needs nothing installed.",
+    imports: ["../testing/stateless-host.ts"],
+  },
+  "apps-host-names-a-refused-address": {
+    file: "packages/apps-host/test/private-addresses.test.ts",
+    rule: "A deploy of a new-format app warns about a private address in a string of its server code, or in a provider's hosts, when the Executor it runs on refuses that address. It names the file or the provider, the address and the entry to add, and never refuses the deploy. About an address the Executor lets apps reach, and about public ones, it says nothing.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test asks the function every host's deploy uses, with the rule the app host applies to a call.",
+    imports: ["../src/node/private-addresses.ts", "../src/worker/address-access.ts"],
+  },
+  "apps-host-takes-no-placeholder-for-an-address": {
+    file: "packages/apps-host/test/private-addresses.test.ts",
+    rule: "The check for private addresses passes over comments, tests, pages, the base address of a new URL, and a loopback or one-word name without a port, which code writes where any address will do. An app without a private address asks the app host nothing.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test reads the files with the function every host's deploy uses.",
+    imports: ["../src/node/private-addresses.ts"],
+  },
+  "apps-host-limits-refused-address-messages": {
+    file: "packages/apps-host/test/private-addresses.test.ts",
+    rule: "A deploy names the first five private addresses that its Executor refuses and counts the rest.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test reads the messages of the function every host's deploy uses.",
+    imports: ["../src/node/private-addresses.ts"],
+  },
+  "apps-host-address-check-fails-no-deploy": {
+    file: "packages/apps-host/test/private-addresses.test.ts",
+    rule: "The check for private addresses runs after the app's new version is live. When the app host does not answer it, or anything else in it fails, the deploy is answered as if it had found nothing.",
+    whyNoSurface:
+      "No app can make the check fail. The test gives it files that cannot be read and a host that does not answer.",
+    imports: ["../src/node/private-addresses.ts"],
   },
   "apps-host-names-a-host-without-its-port": {
     file: "packages/apps-host/test/host-ports.test.ts",
@@ -5220,6 +5608,13 @@ export const invariants = {
     whyNoSurface:
       "The refusals behind it need an app host that is down or a store that fails, which no request can ask for. The test hands the answers in.",
     imports: ["../src/contracts/page-notice.ts", "../src/node/notice-response.ts"],
+  },
+  "apps-host-completes-page-documents": {
+    file: "packages/apps-host/test/page-document.test.ts",
+    rule: "The page an app is served, and the demo on its listing, starts with a doctype and names a viewport, also when its author's ui/index.html leaves them out, so a phone shows it at its own width. What the author wrote there stays as it is.",
+    whyNoSurface:
+      "Deploying an app with a page needs the packages Executor ships for pages, which tests do not have. The test runs the real build.",
+    imports: ["../testing/new-format-build.ts"],
   },
   "apps-host-builds-map-package-imports": {
     file: "packages/apps-host/test/package-imports.test.ts",
@@ -6550,6 +6945,25 @@ export const invariants = {
     whyNoSurface: "The test reads the stored token rows, which no surface shows.",
     imports: ["../testing/agent-sign-in.ts", "../testing/auth-host.ts"],
   },
+  "connection-approval-limits-sign-ins": {
+    file: "apps/hosted/server/test/connection-approval.test.ts",
+    rule: "A browser or device sign-in through a connection that requires browser approval is refused, and records no grant, unless its approval mode is browser, however the mode and connection are named; a connection without the requirement accepts every mode.",
+    whyNoSurface: "No surface can create a connection that requires browser approval.",
+    imports: ["@executor-js/mcp-auth", "../testing/agent-sign-in.ts", "../testing/auth-host.ts"],
+  },
+  "connection-approval-limits-earlier-sign-ins": {
+    file: "apps/hosted/cloud/test/connection-approval.test.ts",
+    rule: "Each request reads the connection's current approval requirement, so a grant recorded with another approval mode is refused while its connection requires browser approval.",
+    whyNoSurface:
+      "The test changes the stored connection after the sign-in, which no surface can do.",
+    imports: ["@executor-js/mcp-auth", "../testing/auth-database-host.ts"],
+  },
+  "connection-approval-fixed-at-creation": {
+    file: "apps/hosted/server/test/connection-approval.test.ts",
+    rule: "Only creating a connection can make it require browser approval. An edit keeps the requirement and cannot add it, creating an existing connection without it conflicts, and a connection without it is stored exactly as before.",
+    whyNoSurface: "The test reads the stored connection, which no surface shows.",
+    imports: ["@executor-js/mcp-auth", "../testing/auth-host.ts"],
+  },
   "hosted-refresh-needs-membership": {
     file: "apps/hosted/server/test/approved-codes.test.ts",
     rule: "A connection's token is refreshed only for a current member of the organization.",
@@ -6576,6 +6990,13 @@ export const invariants = {
     whyNoSurface:
       "It takes access that outlasts an expired sign-in, which no surface can bring about. The test moves the stored times and asks the host's own check of the access.",
     imports: ["../../server/testing/sign-in-end.ts", "../testing/database-host.ts"],
+  },
+  "self-host-sign-in-link-stays-on-configured-origin": {
+    file: "apps/hosted/self-host/test/sign-in-address.test.ts",
+    rule: "The link the self-host sign-in page offers after refusing an address keeps the page's path and query and always leads to the origin the server is configured with. A page already open at that origin gets no link.",
+    whyNoSurface:
+      "A browser opens the sign-in page only at its own path. The rule over every address and path can only be stated over the link itself.",
+    imports: ["../web/src/contracts/sign-in-address.ts"],
   },
   "self-host-sign-in-cookies-belong-to-one-host": {
     file: "apps/hosted/self-host/test/sign-in-cookies.test.ts",
@@ -6721,6 +7142,65 @@ export const invariants = {
       "../src/implementation/app-addresses.ts",
       "../src/implementation/app-ui.ts",
       "effect/http",
+    ],
+  },
+  "app-page-streams-end-by-themselves": {
+    file: "apps/hosted/server/test/app-page-stream-life.test.ts",
+    rule: "An app page's live streams, its version stream and each query's, check access every 5 seconds while open. Each ends normally after 25 to 30 minutes, closing what it read from.",
+    whyNoSurface:
+      "The page opens a new stream by itself, so it looks the same either way. It would take a page left open for half an hour to see one end.",
+    imports: [
+      "@executor-js/sdk/core",
+      "apps/ui/contracts",
+      "../src/contracts/app-ui.ts",
+      "../src/contracts/executor.ts",
+      "../src/contracts/groups.ts",
+      "../src/contracts/organization.ts",
+      "../src/implementation/app-addresses.ts",
+      "../src/implementation/app-ui.ts",
+      "../src/implementation/request-services.ts",
+      "effect/http",
+      "effect/http-api",
+      "effect/sql",
+    ],
+  },
+  "app-page-streams-end-apart": {
+    file: "apps/hosted/server/test/app-page-stream-life.test.ts",
+    rule: "Each live stream of an app page draws its own time to end, between 25 and 30 minutes, so streams opened at the same moment do not all end at the same moment.",
+    whyNoSurface:
+      "One page looks the same whenever its streams end. The difference is how many pages connect in the same second.",
+    imports: [
+      "@executor-js/sdk/core",
+      "apps/ui/contracts",
+      "../src/contracts/app-ui.ts",
+      "../src/contracts/executor.ts",
+      "../src/contracts/groups.ts",
+      "../src/contracts/organization.ts",
+      "../src/implementation/app-addresses.ts",
+      "../src/implementation/app-ui.ts",
+      "../src/implementation/request-services.ts",
+      "effect/http",
+      "effect/http-api",
+      "effect/sql",
+    ],
+  },
+  "app-page-version-stream-tells-refusals": {
+    file: "apps/hosted/server/test/app-page-stream-life.test.ts",
+    rule: "A page that opens its version stream without access gets a `revoked` event, which makes it reload. When access cannot be read it gets a stream that ends without one, so the browser connects again. A request that does not ask for an event stream still gets 401, 403 or 422.",
+    whyNoSurface: "It takes access ending in the few seconds between one stream and the next.",
+    imports: [
+      "@executor-js/sdk/core",
+      "apps/ui/contracts",
+      "../src/contracts/app-ui.ts",
+      "../src/contracts/executor.ts",
+      "../src/contracts/groups.ts",
+      "../src/contracts/organization.ts",
+      "../src/implementation/app-addresses.ts",
+      "../src/implementation/app-ui.ts",
+      "../src/implementation/request-services.ts",
+      "effect/http",
+      "effect/http-api",
+      "effect/sql",
     ],
   },
   "hosted-app-browser-origins": {
@@ -7345,6 +7825,26 @@ export const invariants = {
       "A vacuum shows on a surface only as a short wait; the test reads from the database which tables were vacuumed.",
     imports: ["@effect/platform-node", "../src/implementation/storage.ts"],
   },
+  "local-never-wrong-about-which-release-opens-its-data": {
+    file: "apps/local/server/test/data-versions.test.ts",
+    rule: "Local says that a release can open its data, or that it can't, only when that is so, and names no release that can't. It always knows for a release that recorded its storage version and for the published ones that record none.",
+    whyNoSurface:
+      "The rule is over releases that are not published yet and that raise the storage version, which no suite can install.",
+    imports: ["../src/implementation/data-versions.ts"],
+  },
+  "local-goes-back-only-to-a-release-that-keeps-the-data": {
+    file: "apps/local/server/test/older-data.test.ts",
+    rule: "With no server running, a rollback reads the storage version from the database. It refuses a release that can't open the data or would lose links in it, allows the one that converts it, and changes no row.",
+    whyNoSurface: "The test needs data of versions no suite installs, and compares every row.",
+    imports: ["@effect/platform-node", "../testing/older-data.ts"],
+  },
+  "local-does-not-start-on-newer-data": {
+    file: "apps/local/server/test/older-data.test.ts",
+    rule: "Local does not start on data that a newer version has updated, says so, and leaves the data as it was.",
+    whyNoSurface:
+      "The test compares every row before and after a start that is refused, over data of a version that is not published yet.",
+    imports: ["@effect/platform-node", "../testing/older-data.ts"],
+  },
   "local-keeps-data-it-cannot-convert": {
     file: "apps/local/server/test/older-data.test.ts",
     rule: "Local does not start on data that only an older version can convert, says which version to run once, and leaves the data as it was.",
@@ -7369,6 +7869,13 @@ export const invariants = {
     file: "apps/local/desktop/test/older-data-page.test.ts",
     rule: "When an older version has to convert Local's data first, the desktop says the data is unchanged, links the guide and does not offer to reset the data.",
     whyNoSurface: "The desktop shows this page only for data of versions no suite installs.",
+    imports: ["../src/implementation/recovery.ts"],
+  },
+  "desktop-offers-no-reset-for-newer-data": {
+    file: "apps/local/desktop/test/older-data-page.test.ts",
+    rule: "When a newer version has updated Local's data, the desktop says the data is unchanged and to update Executor, and does not offer to reset the data.",
+    whyNoSurface:
+      "The desktop shows this page only for data of a version that is not published yet, which no suite can install.",
     imports: ["../src/implementation/recovery.ts"],
   },
   "local-database-vacuum-passes-a-damaged-table": {

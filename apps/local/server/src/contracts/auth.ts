@@ -1,7 +1,7 @@
 import { UserFacingError } from "@executor-js/utils/user-facing-error";
 import { ApiError } from "@executor-js/utils/api-error";
 import { Config, Schema, type Effect } from "effect";
-import { AppId } from "@executor-js/sdk";
+import { AppId } from "@executor-js/sdk/contracts";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 
 export const BootstrapToken = Schema.RedactedFromValue(
@@ -90,6 +90,7 @@ export const LocalConfigurationReason = Schema.Literals([
   "misconfigured",
   "locked",
   "older-data",
+  "newer-data",
   "io",
 ]);
 export type LocalConfigurationReason = typeof LocalConfigurationReason.Type;

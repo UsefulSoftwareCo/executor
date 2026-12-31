@@ -28,7 +28,6 @@
   },
   "dependencies": {
     "@alchemy.run/cloudflare-runtime": "2.0.0-beta.80",
-    "@cfworker/json-schema": "4.1.1",
     "@cloudflare/worker-bundler": "0.2.4",
     "@distilled.cloud/cloudflare": "1.0.0-rc.13",
     "@effect/platform-node": "4.2.1",

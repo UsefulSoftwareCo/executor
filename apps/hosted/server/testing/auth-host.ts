@@ -40,7 +40,9 @@ export const startAuthHost = (
           adapter.create(
             input.model === "mcpGrant"
               ? { ...input, data: { connection: null, mode: null, toolMode: null, ...input.data } }
-              : input,
+              : input.model === "mcpConnection"
+                ? { ...input, data: { toolMode: null, ...input.data } }
+                : input,
           ),
         findOne: async (query) => {
           if (

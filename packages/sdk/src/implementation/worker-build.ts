@@ -106,6 +106,9 @@ const compileFailure = (cause: unknown) =>
     },
   });
 
+const unusableFramework =
+  "The installed apps package does not describe files this Executor can run. Check the apps version in package.json.";
+
 const selectedFramework = (filesystem: InMemoryFileSystem) =>
   Effect.gen(function* () {
     const selected = yield* Schema.decodeUnknownEffect(
@@ -120,14 +123,14 @@ const selectedFramework = (filesystem: InMemoryFileSystem) =>
             name.split("/").includes(".."),
         )
       )
-        return yield* new RuntimeBuildFailed({ stage: "dependencies", dependency: "apps" });
+        return yield* new RuntimeBuildFailed({ stage: "dependencies", message: unusableFramework });
     }
     return selected;
   }).pipe(
     Effect.mapError((error) =>
       Schema.is(RuntimeBuildFailed)(error)
         ? error
-        : new RuntimeBuildFailed({ stage: "dependencies", dependency: "apps" }),
+        : new RuntimeBuildFailed({ stage: "dependencies", message: unusableFramework }),
     ),
   );
 
@@ -190,7 +193,8 @@ export const compileWorkerApp = (
             sizes.plugin,
           ],
         }),
-      catch: (cause) => sizes.failure() ?? json.failure() ?? compileFailure(cause),
+      catch: (cause) =>
+        sizes.failure() ?? json.failure() ?? dependencies.failure() ?? compileFailure(cause),
     });
     const map = sourceMap.map();
     if (map === undefined && !lean)

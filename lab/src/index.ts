@@ -33,8 +33,11 @@ export {
   checkoutCli,
   lockedSignInStore,
   openCli,
+  releaseRegistry,
+  scriptInstall,
   stoppedHelper,
   unansweredKeyStore,
+  unfinishedData,
 } from "./implementation/cli.ts";
 export { freePort, serviceHandle } from "./implementation/service.ts";
 export {

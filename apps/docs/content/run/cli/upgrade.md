@@ -19,13 +19,13 @@ Choose one upgrade command for your installation:
 | --- | --- |
 | `executor upgrade` | Install the newest release on your channel. |
 | `executor upgrade <version>` | Install a specific release. |
-| `executor upgrade --rollback` | Switch a standalone script install back to its previous release. |
+| `executor upgrade --rollback` | Switch a standalone script install back to its previous release, if that release can open your data. |
 | `executor upgrade --method pnpm` | Force a specific package manager (`npm`, `pnpm`, `bun`, or `yarn`). |
 | `executor upgrade --yes` | Skip the confirmation prompt (required for downgrades without a terminal). |
 
 How `executor upgrade` behaves depends on how Executor was installed:
 
-- **Install script (standalone):** Confirms first, downloads the release, checks its archive against the release's `SHA256SUMS`, confirms the new binary starts, stops an already-running release background server if needed, and flips `~/.executor/v2/runtime/current` to the new release. The previous version stays in `~/.executor/v2/runtime/versions/`, so `executor upgrade --rollback` can switch back when a previous release is present.
+- **Install script (standalone):** Confirms first, downloads the release, checks its archive against the release's `SHA256SUMS`, confirms the new binary starts, stops an already-running release background server if needed, and flips `~/.executor/v2/runtime/current` to the new release. The previous version stays in `~/.executor/v2/runtime/versions/`, so `executor upgrade --rollback` can switch back to it as long as it can open your data.
 - **npm, pnpm, Bun, or Yarn:** Detects which package manager installed Executor (or uses `--method npm|pnpm|bun|yarn`), verifies your Node.js version meets the new launcher's requirement, runs the package manager install, and checks `executor --version`. If Executor cannot tell which package manager installed it, it prints the install command for each one instead of guessing.
 - **Homebrew:** Upgrade with `brew upgrade executor-beta` (for the beta formula) or `brew upgrade executor` (for stable) instead of `executor upgrade`.
 - **`npx`, `bunx`, or `pnpm dlx`:** There is nothing installed to upgrade; run `npx executor@beta` to launch the newest release.
@@ -42,7 +42,14 @@ Your `~/.executor/v2/cli` data directory stays the same when beta transitions to
 
 An older version can refuse data that a newer one has opened. For example, versions before `2.0.0-beta.100` don't start on data that `2.0.0-beta.100` or later has used, and print `Local startup failed at storage`. The data isn't lost: the newer version still opens it.
 
-Before you upgrade, run `executor service stop` and [back up the data folder and its keys](/docs/run/cli/background-server#back-up-your-data-and-keys). To go back, stop Executor, put that backup in place of `~/.executor/v2/cli`, and then start the older version. If you have no backup, run `executor upgrade` to return to the newer version.
+Before you upgrade, run `executor service stop` and [back up the data folder and its keys](/docs/run/cli/background-server#back-up-your-data-and-keys).
+
+How to go back depends on the version you have now. Run `executor upgrade --help`: if it mentions opening your data beside `--rollback`, your version checks that before it switches.
+
+- **With this check:** Run `executor upgrade <version>`, or `executor upgrade --rollback` if you used the install script. If the older version can't open your data, Executor says so and changes nothing. Then either stay on the newer version, or stop Executor, put a backup that the older version can open in place of `~/.executor/v2/cli`, and run the command again.
+- **Without it, or with `npm install -g executor@<version>`, another package manager's own command, or Homebrew:** Nothing checks your data first. Stop Executor and make a copy of your current data first. Then switch to the older version and start it. If it doesn't start, install the newer version again, or stop Executor, put a backup that the older version can open in place of `~/.executor/v2/cli`, and start it again.
+
+A backup doesn't contain anything you did after making it, so keep a copy of your current data before you replace it.
 
 ### Desktop app updates
 
@@ -259,6 +266,7 @@ executor service status
 ## Limits
 
 - `executor upgrade --rollback` works only for installations created by the standalone install script (`install.sh` / `install.ps1`) that have a previous release, not npm, pnpm, Bun, Yarn, or Homebrew installs.
+- In versions with [the check above](#before-you-go-back-to-an-older-version), rolling back or downgrading is refused, also with `--yes`, when the older release can't open your data. Nothing changes, and the message says which releases can. For example, only `2.0.0-beta.100` and later open data that one of them has used.
 - Rolling back or downgrading to a release from before the background Executor existed removes `executor service`; on such releases, run `executor serve` or `executor` and keep it running.
 - A background Executor started from a development build is left running during `executor upgrade`.
 - Executor never upgrades the CLI automatically without you running `executor upgrade` or an external installer.

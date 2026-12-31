@@ -1,11 +1,20 @@
 import { createRequire } from "node:module";
-import { cp, lstat, readFile } from "node:fs/promises";
+import { basename, relative, resolve } from "node:path";
+import { cp, lstat, readFile, writeFile } from "node:fs/promises";
 import { bundleWorkerdHost } from "@executor-js/sdk/node/build";
 import { appsPackage, hostModules } from "@executor-js/apps-host/node/build";
 import type { Module } from "@alchemy.run/cloudflare-runtime/core";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { build, type Metafile, type Plugin } from "esbuild";
+import {
+  engineModule,
+  readAtStart,
+  serverModule,
+  standaloneEntry,
+  startProblem,
+} from "../cli-start.ts";
 import { matchesPatterns } from "../inputs.ts";
+import { installedPackage, onDemand } from "../on-demand-names.ts";
 import { copyTree } from "../store-local.ts";
 import type { Target } from "../targets.ts";
 
@@ -141,7 +150,7 @@ const standaloneBanner = [
   'import { pathToFileURL as __runtimeUrl } from "node:url";',
   'import { dirname as __runtimeDir, join as __runtimeJoin } from "node:path";',
   'import { realpathSync as __runtimeRealPath } from "node:fs";',
-  "const __executorRoot = __runtimeDir(__runtimeRealPath(process.execPath));",
+  'const __executorRoot = (globalThis[Symbol.for("executor.root")] ??= __runtimeDir(__runtimeRealPath(process.execPath)));',
   'const __filename = __runtimeJoin(__executorRoot, "runtime", "cli.mjs");',
   "const __dirname = __runtimeDir(__filename);",
   "const __executorModuleUrl = __runtimeUrl(__filename).href;",
@@ -207,8 +216,61 @@ export const uncoveredInputs = (
     .filter((input) => !placed.some((prefix) => input.startsWith(prefix)))
     .filter((input) => !matchesPatterns(sources, input));
 
-export const bundleStandalone = (root: string, outfile: string) =>
+// external: with splitting, esbuild gives an import() of CommonJS code only `default` (evanw/esbuild#3245, #4377); a module that exports `then` makes import() answer with the names an unsplit bundle has.
+export const importsKeepTheirNames = (root: string): Plugin => ({
+  name: "imports-keep-their-names",
+  setup(builder) {
+    builder.initialOptions.metafile = true;
+    builder.onResolve({ filter: /.*/ }, async ({ path, kind, pluginData, ...from }) => {
+      if (kind !== "dynamic-import" || pluginData === onDemand) return undefined;
+      if (Object.keys(from.with).length > 0)
+        return {
+          errors: [
+            {
+              text: `The released CLI cannot load ${JSON.stringify(path)} with import attributes (with { ... }) on demand. Import it without them, or read the file.`,
+            },
+          ],
+        };
+      const found = await builder.resolve(path, { ...from, kind, pluginData: onDemand });
+      if (found.namespace === onDemand) return found;
+      if (found.external || found.errors.length > 0) return undefined;
+      const module = found.namespace === "file" ? `./${relative(root, found.path)}` : found.path;
+      return { path: `${module}.mjs`, namespace: onDemand, pluginData: module };
+    });
+    builder.onLoad({ filter: /.*/, namespace: onDemand }, ({ pluginData }) => ({
+      contents: `import * as names from ${JSON.stringify(pluginData)}; export const then = (resolve) => resolve(names);`,
+      resolveDir: root,
+      loader: "js",
+    }));
+    builder.onEnd(async ({ metafile }) => {
+      const started = Object.values(builder.initialOptions.entryPoints ?? {});
+      const outputs = Object.entries(metafile?.outputs ?? {});
+      const computed = outputs.flatMap(([, { entryPoint = "" }]) =>
+        entryPoint === "" || entryPoint.startsWith(`${onDemand}:`) || started.includes(entryPoint)
+          ? []
+          : [entryPoint],
+      );
+      // external: Bun 1.4 turns a chunk's import() of itself into a call of a wrapper that it never writes; loaded by its own address, the chunk is found and Bun leaves the import alone.
+      for (const [file, { imports }] of outputs)
+        if (imports.some(({ path }) => path === file)) {
+          const code = await readFile(resolve(root, file), "utf8");
+          await writeFile(
+            resolve(root, file),
+            code.replaceAll(`import("./${basename(file)}")`, "import(import.meta.url)"),
+          );
+        }
+      return {
+        errors: computed.map((module) => ({
+          text: `The released CLI cannot load ${module} by a computed path: import() would answer without the names of a CommonJS module. Write each path out in full.`,
+        })),
+      };
+    });
+  },
+});
+
+export const bundleStandalone = (root: string, output: string, web = "apps/local/web/dist") =>
   Effect.gen(function* () {
+    const path = yield* Path.Path;
     const plugin = yield* sourcePlugin(root);
     const workers = yield* internalWorkers(yield* alchemyRuntime(root));
     const installed: Plugin = {
@@ -217,11 +279,14 @@ export const bundleStandalone = (root: string, outfile: string) =>
         const names = new RegExp(
           `^(?:${installedPackages.map((name) => name.replace("/", "\\/")).join("|")})$`,
         );
+        builder.onResolve({ filter: /^@executor-js\/local-web\/server$/ }, () => ({
+          path: path.resolve(root, web, "server/server.js"),
+        }));
         builder.onResolve({ filter: names }, (args) => ({
           path: args.path,
-          namespace: "installed-package",
+          namespace: installedPackage,
         }));
-        builder.onLoad({ filter: /.*/, namespace: "installed-package" }, (args) => ({
+        builder.onLoad({ filter: /.*/, namespace: installedPackage }, (args) => ({
           contents: `module.exports = __executorRequire(${JSON.stringify(args.path)});`,
           loader: "js",
         }));
@@ -252,9 +317,11 @@ export const bundleStandalone = (root: string, outfile: string) =>
     const bundled = yield* Effect.tryPromise(() =>
       build({
         absWorkingDir: root,
-        entryPoints: ["scripts/releases/standalone-entry.ts"],
-        outfile,
+        entryPoints: { cli: standaloneEntry },
+        outdir: output,
+        outExtension: { ".js": ".mjs" },
         bundle: true,
+        splitting: true,
         format: "esm",
         platform: "node",
         target: "esnext",
@@ -270,10 +337,15 @@ export const bundleStandalone = (root: string, outfile: string) =>
         },
         external: ["bun", "bun:*"],
         banner: { js: standaloneBanner },
-        plugins: [installed, plugin],
+        plugins: [importsKeepTheirNames(root), installed, plugin],
       }),
     ).pipe(Effect.orDie);
     yield* refuseUnsandboxedPageBuilds(root, Object.keys(bundled.metafile.outputs));
+    const early = startProblem(readAtStart(bundled.metafile.outputs, standaloneEntry).modules, [
+      serverModule,
+      engineModule,
+    ]);
+    if (early !== undefined) return yield* failed(early);
     const loaders = Object.keys(bundled.metafile.inputs).filter((input) =>
       /internal[/\\]internal-worker\.mjs$/u.test(input),
     );

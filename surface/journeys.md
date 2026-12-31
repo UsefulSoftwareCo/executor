@@ -66,6 +66,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.app-ui/open-page` (works): journey `open-app.open-local`
 - `apps.app-ui/page-follows-deploys` (works): blocked: needs a signal for when an open app page has taken a deploy: the page learns of a new version only from a push on /_executor/version and then reloads itself, and no settle mark covers that push, so a journey can only wait for the new version's own text, and a change that stops the push leaves it waiting until the driver's hang detection instead of showing a different page
 - `apps.app-ui/script-load-failure` (fails): blocked: The app page journey needs a browser that can block an unrelated script and fail the app bundle independently. The app-failure test exercises both events.
+- `apps.app-ui/starts-in-executors-look` (works): blocked: needs a new-format app with a page in the lab: its build reads the packages Executor ships with a release, which a checkout under test does not hold. packages/apps-next/test-apps/page-in-browser/page-theme.test.ts opens a page with the theme in a browser, and the apps-host-completes-page-documents invariant builds one.
 - `apps.browse-apps/empty` (works): blocked: map and product disagree: Local always installs the built-in Executor app and refuses to delete it, so a person never sees an empty Apps page on Local; a lab switch to start without it would prove a state the product cannot reach
 - `apps.browse-apps/list` (works): journey `browse-apps.web`
 - `apps.browse-apps/search` (works): journey `browse-apps.web`
@@ -233,6 +234,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.app-ui/open-page` (works): journey `open-app.open-cloud`
 - `apps.app-ui/page-follows-deploys` (works): blocked: needs a signal for when an open app page has taken a deploy: the page learns of a new version only from a push on /_executor/version and then reloads itself, and no settle mark covers that push, so a journey can only wait for the new version's own text, and a change that stops the push leaves it waiting until the driver's hang detection instead of showing a different page
 - `apps.app-ui/script-load-failure` (fails): blocked: The app page journey needs a browser that can block an unrelated script and fail the app bundle independently. The app-failure test exercises both events.
+- `apps.app-ui/starts-in-executors-look` (works): blocked: needs a new-format app with a page in the lab: its build reads the packages Executor ships with a release, which a checkout under test does not hold. packages/apps-next/test-apps/page-in-browser/page-theme.test.ts opens a page with the theme in a browser, and the apps-host-completes-page-documents invariant builds one.
 - `apps.browse-apps/empty` (works): blocked: product defect: a new Cloud organisation's Apps page reads as settled while its default Executor app is still waiting for its account, listing it as Needs account and later as Your Executor access (2 of 10 shuffled runs); the installing flag clears when the app exists, before its account lands
 - `apps.browse-apps/filter` (works): blocked: product defect: a new Cloud organisation's Apps page reads as settled while its default Executor app is still waiting for its account, listing it as Needs account and later as Your Executor access (2 of 10 shuffled runs); the installing flag clears when the app exists, before its account lands
 - `apps.browse-apps/list` (works): blocked: product defect: a new Cloud organisation's Apps page reads as settled while its default Executor app is still waiting for its account, listing it as Needs account and later as Your Executor access (2 of 10 shuffled runs); the installing flag clears when the app exists, before its account lands
@@ -474,6 +476,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.app-ui/open-page` (works): journey `open-app.open-self-host`
 - `apps.app-ui/page-follows-deploys` (works): blocked: needs a signal for when an open app page has taken a deploy: the page learns of a new version only from a push on /_executor/version and then reloads itself, and no settle mark covers that push, so a journey can only wait for the new version's own text, and a change that stops the push leaves it waiting until the driver's hang detection instead of showing a different page
 - `apps.app-ui/script-load-failure` (fails): blocked: The app page journey needs a browser that can block an unrelated script and fail the app bundle independently. The app-failure test exercises both events.
+- `apps.app-ui/starts-in-executors-look` (works): blocked: needs a new-format app with a page in the lab: its build reads the packages Executor ships with a release, which a checkout under test does not hold. packages/apps-next/test-apps/page-in-browser/page-theme.test.ts opens a page with the theme in a browser, and the apps-host-completes-page-documents invariant builds one.
 - `apps.browse-apps/empty` (works): blocked: product defect: right after first-run setup, self-host's Apps page can load and read as settled with No apps available and no Installing app status while the organisation's default Executor app is still being installed (the app exists before its access record, and the install flag is false once it exists), and the page does not update when it lands (1 of 10 shuffled runs); its list and search are the default app's card, so they need the npm registry stand-in and meet this window
 - `apps.browse-apps/filter` (works): blocked: product defect: right after first-run setup, self-host's Apps page can load and read as settled with No apps available and no Installing app status while the organisation's default Executor app is still being installed (the app exists before its access record, and the install flag is false once it exists), and the page does not update when it lands (1 of 10 shuffled runs); its list and search are the default app's card, so they need the npm registry stand-in and meet this window
 - `apps.browse-apps/list` (works): blocked: product defect: right after first-run setup, self-host's Apps page can load and read as settled with No apps available and no Installing app status while the organisation's default Executor app is still being installed (the app exists before its access record, and the install flag is false once it exists), and the page does not update when it lands (1 of 10 shuffled runs); its list and search are the default app's card, so they need the npm registry stand-in and meet this window
@@ -588,6 +591,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `sign-in.first-run-setup/create-administrator` (works): journey `first-run-setup.create`
 - `sign-in.first-run-setup/setup-only-once` (refuses): journey `first-run-setup.only-once`
 - `sign-in.web-sign-in/password-sign-in` (works): journey `web-sign-in.password-self-host`
+- `sign-in.web-sign-in/sign-in-at-another-address` (refuses): journey `web-sign-in.address-self-host`
 - `sign-in.web-sign-in/sign-out` (works): journey `web-sign-in.sign-out-self-host`
 - `sign-in.web-sign-in/sso-sign-in` (works): blocked: needs a stand-in SSO identity provider for self-host
 - `sign-in.web-sign-in/switch-account` (works): journey `web-sign-in.switch-self-host`
@@ -638,6 +642,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.delete-app/api-delete` (works): journey `api-apps.delete-local`
 - `apps.deploy/api-deploy` (works): journey `api-apps.deploy-local`
 - `apps.deploy/effect-schema` (works): none
+- `apps.deploy/failed-install-says-why` (fails): none
 - `apps.deploy/files-not-saved-is-said` (works): none
 - `apps.deploy/left-out-changes-are-named` (works): none
 - `apps.deploy/package-conditions` (works): none
@@ -836,6 +841,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `install.upgrade/executor-1-setup-stays` (works): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
 - `install.upgrade/executor-1-unavailable` (fails): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
 - `install.upgrade/executor-major-chosen` (works): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
+- `install.upgrade/older-version-cannot-open-data` (refuses): none
 - `install.upgrade/outdated-cli-notice` (works): journey `upgrade.outdated-notice`
 - `install.upgrade/rollback-standalone` (works): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
 - `install.upgrade/unknown-release-refused` (refuses): journey `upgrade.unknown-release`

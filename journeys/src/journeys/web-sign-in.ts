@@ -23,6 +23,29 @@ export const passwordSelfHost = {
   ],
 } as const satisfies Journey;
 
+export const otherAddressSelfHost = {
+  id: "web-sign-in.address-self-host",
+  feature: "sign-in.web-sign-in",
+  surface: "self-host-web",
+  title:
+    "On self-host, signing in at another address names the one that accepts it and links there",
+  instance: "self-host",
+  person: "signed-in",
+  proves: ["sign-in.web-sign-in/sign-in-at-another-address"],
+  checkpoints: [
+    {
+      id: "refused",
+      behavior: "sign-in.web-sign-in/sign-in-at-another-address",
+      caption: "Sign-in at another address is refused and names the configured address",
+    },
+    {
+      id: "signed-in",
+      behavior: "sign-in.web-sign-in/sign-in-at-another-address",
+      caption: "The link leads to the configured address, where the same password signs in",
+    },
+  ],
+} as const satisfies Journey;
+
 export const emailCodeCloud = {
   id: "web-sign-in.email-code-cloud",
   feature: "sign-in.web-sign-in",

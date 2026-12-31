@@ -38,6 +38,7 @@ export const feature: Feature = {
         http("*", "/api/auth/*"),
         http("GET", "/.well-known/oauth-authorization-server"),
         http("GET", "/.well-known/oauth-protected-resource/mcp"),
+        http("GET", "/dashboard/api/mcp/connections/:connection"),
       ],
     ),
     ...hosted(

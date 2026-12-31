@@ -1,0 +1,13 @@
+diff --git a/packages/app-management/src/implementation/node-auth.ts b/packages/app-management/src/implementation/node-auth.ts
+index 64eb5a6129..8c1dbd88a2 100644
+--- a/packages/app-management/src/implementation/node-auth.ts
++++ b/packages/app-management/src/implementation/node-auth.ts
+@@ -130,7 +130,7 @@ const openEntry = (service: string, account: string) =>
+   }).pipe(Effect.option);
+ const osEntry = (service: string, account: string) =>
+   Effect.flatMap(osStoreLocked, (locked) =>
+-    locked ? Effect.succeed(Option.none<AsyncEntry>()) : openEntry(service, account),
++    locked ? openEntry(service, account) : Effect.succeed(Option.none<AsyncEntry>()),
+   );
+ const credentialFile = (service: string, account: string) =>
+   Effect.gen(function* () {

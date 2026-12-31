@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The keyring package loses its AsyncEntry in the split bundle, so the server takes the machine for one without a key store and writes its new keys to keys.json."
+}

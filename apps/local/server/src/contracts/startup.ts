@@ -166,7 +166,7 @@ export const upgradeCommand = Command.make("upgrade", {
   ),
   rollback: Flag.Boolean("rollback").pipe(
     Flag.withDescription(
-      "Switch a standalone install back to the version it ran before its last upgrade",
+      "Switch a standalone install back to the version it ran before its last upgrade, if that version can open your data",
     ),
     Flag.withDefault(false),
   ),
@@ -198,6 +198,9 @@ export class UpgradeFailed extends Schema.TaggedError<UpgradeFailed>()("UpgradeF
     "no-previous-version",
     "not-standalone",
     "service-running",
+    "data-too-new",
+    "data-needs-earlier-release",
+    "data-unknown",
   ]),
   message: Schema.String,
 }) {}

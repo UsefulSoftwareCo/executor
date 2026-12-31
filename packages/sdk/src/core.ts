@@ -60,7 +60,11 @@ export { sameIconInputs as sameListingCode } from "./implementation/listing-icon
 export { executorDatabase } from "./implementation/storage-migrations.ts";
 export { StorageMigrationFailed } from "./implementation/storage-migration-error.ts";
 export { ownedReadIndexes } from "./implementation/storage-schema.ts";
-export { makeExecutorStorage, type ExecutorDatabase } from "./implementation/storage.ts";
+export {
+  latestStorageVersion,
+  makeExecutorStorage,
+  type ExecutorDatabase,
+} from "./implementation/storage.ts";
 
 export { aesGcmCredentials } from "./implementation/credentials.ts";
 export { identifyProvider } from "./implementation/provider.ts";

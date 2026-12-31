@@ -50,6 +50,11 @@ export const localAppsBlocked: ReadonlyArray<Blocked> = [
   ),
   ...on(
     "local-web",
+    "needs a new-format app with a page in the lab: its build reads the packages Executor ships with a release, which a checkout under test does not hold. packages/apps-next/test-apps/page-in-browser/page-theme.test.ts opens a page with the theme in a browser, and the apps-host-completes-page-documents invariant builds one.",
+    ["apps.app-ui/starts-in-executors-look"],
+  ),
+  ...on(
+    "local-web",
     "The app page journey needs a browser that can block an unrelated script and fail the app bundle independently. The app-failure test exercises both events.",
     ["apps.app-ui/script-load-failure"],
   ),

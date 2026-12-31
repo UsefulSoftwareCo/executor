@@ -137,6 +137,15 @@ export const feature: Feature = {
       surfaces: ["local-web", "cloud-web", "self-host-web"],
     },
     {
+      id: "starts-in-executors-look",
+      outcome: "works",
+      observed:
+        "The page of a new-format app that imports Executor's theme starts with Executor's background, text colour and font, in light and dark, and fits a phone's width.",
+      proof:
+        "The page looks this way before its own styles say anything, and the app's own styles win.",
+      surfaces: ["local-web", "cloud-web", "self-host-web"],
+    },
+    {
       id: "not-deployed",
       outcome: "refuses",
       observed:

@@ -414,7 +414,7 @@ executor upgrade  command
 executor upgrade  description: Install the newest Executor release on this installation's channel, or the given version. A standalone install keeps the previous version for --rollback
 executor upgrade  flag --method  description: Package manager to install with, instead of the detected one
 executor upgrade  flag --method: "npm" | "pnpm" | "bun" | "yarn", optional
-executor upgrade  flag --rollback  description: Switch a standalone install back to the version it ran before its last upgrade
+executor upgrade  flag --rollback  description: Switch a standalone install back to the version it ran before its last upgrade, if that version can open your data
 executor upgrade  flag --rollback  negation --no-rollback
 executor upgrade  flag --rollback: boolean, optional, default false
 executor upgrade  flag --yes  alias -y

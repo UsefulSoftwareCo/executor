@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The release check passes over a chunk without precompiled code, so every start of a command that loads it compiles it again."
+}

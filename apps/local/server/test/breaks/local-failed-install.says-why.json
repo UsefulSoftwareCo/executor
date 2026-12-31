@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the installer's error as the reason, a deploy whose package cannot be downloaded says only that the app build failed."
+}

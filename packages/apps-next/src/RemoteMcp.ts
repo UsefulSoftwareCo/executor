@@ -56,6 +56,7 @@ import { calledRevision, changedSinceListed, definitionRevision } from "./intern
 import * as CatalogStore from "./internal/catalog-store.ts";
 import { maxNesting, nestsWithin } from "./internal/nesting.ts";
 import * as RemoteSkills from "./internal/remote-skills.ts";
+import { matchesTemplate } from "./internal/resource-template.ts";
 import { residentContext } from "./internal/resident.ts";
 import * as SameOriginHttp from "./internal/same-origin-http.ts";
 import * as AccountIdentity from "./internal/account-identity.ts";
@@ -1053,21 +1054,6 @@ const TemplatePage = Schema.Struct({
   resourceTemplates: Schema.Array(Schema.Unknown),
   nextCursor: Schema.optional(Schema.String),
 });
-
-/** Whether a URI is one of a template's: each `{name}` stands for one segment, `{+name}` for any text. */
-const fromTemplate = (template: string, uri: string) => {
-  const pattern = template
-    .split(/(\{[^}]+\})/u)
-    .map((piece) =>
-      piece.startsWith("{+")
-        ? ".+"
-        : piece.startsWith("{")
-          ? "[^/]+"
-          : piece.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"),
-    )
-    .join("");
-  return new RegExp(`^${pattern}$`, "u").test(uri);
-};
 
 /**
  * Whether a listed tool must run as a task, which a plain `tools/call` cannot do: Effect's client
@@ -2539,7 +2525,7 @@ export const proxy = <R = never>(
         })
         .pipe(Effect.ignore);
       return (uri: string) =>
-        uris.includes(uri) || templates.some((template) => fromTemplate(template, uri));
+        uris.includes(uri) || templates.some((template) => matchesTemplate(template, uri));
     });
     const keptOwned = Effect.gen(function* () {
       const store = yield* ownedStore;
@@ -2562,7 +2548,7 @@ export const proxy = <R = never>(
             if (
               Array.isArray(templates) &&
               templates.some(
-                (template) => typeof template === "string" && fromTemplate(template, uri),
+                (template) => typeof template === "string" && matchesTemplate(template, uri),
               )
             )
               return true;

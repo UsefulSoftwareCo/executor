@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The release check compares no length, so an executable whose code ends early reaches users and one command fails when they run it."
+}

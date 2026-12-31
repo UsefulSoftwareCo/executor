@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the lock a rollback takes a server's first start for an empty folder and switches below it."
+}

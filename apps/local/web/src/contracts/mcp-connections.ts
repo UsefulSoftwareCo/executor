@@ -1,7 +1,8 @@
 import { settles } from "@executor-js/ui/hooks/settle";
 import { hydrated } from "@executor-js/ui/contracts/http";
 import { Effect } from "effect";
-import type { ConnectionId } from "@executor-js/mcp-auth/connections";
+import { AsyncResult, Atom } from "effect/reactivity";
+import type { ConnectionApproval, ConnectionId } from "@executor-js/mcp-auth/connections";
 import type { ConnectionSave } from "@executor-js/ui/contracts/scoped-connections";
 import { acknowledge, acknowledgedQuery, upsert } from "@executor-js/ui/contracts/mutations";
 import { DashboardClient } from "./api.ts";
@@ -11,6 +12,22 @@ export const mcpConnectionsAtom = DashboardClient.query(
   "list",
   hydrated({}),
 ).pipe(settles, acknowledgedQuery);
+const mcpConnectionAtom = Atom.family((connection: ConnectionId) =>
+  DashboardClient.query("mcpConnections", "get", hydrated({ params: { connection } })).pipe(
+    settles,
+  ),
+);
+export const requiredApprovalAtom = Atom.family((connection: ConnectionId | undefined) =>
+  Atom.readable(
+    (get) =>
+      connection === undefined
+        ? AsyncResult.success<ConnectionApproval | undefined>(undefined)
+        : AsyncResult.map(get(mcpConnectionAtom(connection)), ({ policy }) => policy.approval),
+    (refresh) => {
+      if (connection !== undefined) refresh(mcpConnectionAtom(connection));
+    },
+  ),
+);
 export const saveMcpConnectionAtom = DashboardClient.runtime.fn(
   ({ existing, input }: ConnectionSave, get) =>
     Effect.gen(function* () {

@@ -505,7 +505,12 @@ export const make = (
         sql<{
           n: number;
         }>`SELECT count(*) AS n FROM cluster_messages WHERE processed = 0 AND (deliver_at IS NULL OR deliver_at <= ${clock.currentTimeMillisUnsafe()})`,
-    ).pipe(Effect.map((rows) => rows[0]!.n === 0 && CatalogStore.backgroundRefreshes() === 0));
+    ).pipe(
+      Effect.zipWith(
+        CatalogStore.CurrentBackgroundRefreshes,
+        (rows, refreshes) => rows[0]!.n === 0 && refreshes.count === 0,
+      ),
+    );
     const settle = Effect.gen(function* () {
       let quietRounds = 0;
       for (let round = 0; round < 400 && quietRounds < 3; round++) {

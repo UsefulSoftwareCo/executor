@@ -3,13 +3,24 @@
 import type * as React from "react";
 import { Popover as PopoverPrimitive } from "radix-ui";
 import { cn } from "../lib/utils.ts";
+import { useOpener, type OpenerProps } from "../hooks/opener.ts";
 
 export function Popover(props: React.ComponentProps<typeof PopoverPrimitive.Root>) {
   return <PopoverPrimitive.Root {...props} />;
 }
 
-export function PopoverTrigger(props: React.ComponentProps<typeof PopoverPrimitive.Trigger>) {
-  return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />;
+export function PopoverTrigger({
+  ref,
+  pressIdentity,
+  ...props
+}: React.ComponentProps<typeof PopoverPrimitive.Trigger> & OpenerProps) {
+  return (
+    <PopoverPrimitive.Trigger
+      data-slot="popover-trigger"
+      {...props}
+      {...useOpener(ref, pressIdentity)}
+    />
+  );
 }
 
 export function PopoverContent({

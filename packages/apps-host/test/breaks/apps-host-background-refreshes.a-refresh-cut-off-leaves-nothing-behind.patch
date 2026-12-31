@@ -1,0 +1,19 @@
+--- a/packages/apps-next/src/runtime.ts
++++ b/packages/apps-next/src/runtime.ts
+@@ -710,6 +710,7 @@ interface Settings_ {
+  * One call into the app: its database client, its start of the app's Layer, what it recorded,
+  * and its report. Nothing here outlives the call.
+  */
++const everyRefresh = CatalogStore.makeBackgroundRefreshes();
+ class Invocation {
+   readonly telemetry = makeTelemetry();
+   readonly recorder = makeRecorder();
+@@ -736,7 +737,7 @@ class Invocation {
+   #queued: "idle" | "sending" | "again" = "idle";
+   #ended = false;
+   /** The catalog refreshes this call left running behind its answers. */
+-  readonly #refreshes = CatalogStore.makeBackgroundRefreshes();
++  readonly #refreshes = everyRefresh;
+   #startSteps: { settingsMs?: number; layerMs?: number; tablesMs?: number } = {};
+ 
+   /** Aborted when the host stops the call (`db.stopped()`): the request, the app's fibers and `wake()`'s loop give up. */

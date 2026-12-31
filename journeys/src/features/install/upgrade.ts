@@ -34,6 +34,14 @@ export const feature: Feature = {
       proof: "executor --version prints the previous version.",
     },
     {
+      id: "older-version-cannot-open-data",
+      outcome: "refuses",
+      observed:
+        "Rolling back or downgrading to a version that can't open the data is refused, also with --yes. The message says which versions can open it.",
+      proof:
+        "executor --version prints the same version as before, and the background Executor still runs.",
+    },
+    {
       id: "downgrade-needs-confirmation",
       outcome: "refuses",
       observed: "Downgrading without a terminal and without --yes is refused.",

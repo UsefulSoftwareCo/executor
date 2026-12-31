@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { cn } from "../lib/utils.ts";
+import { useOpener, type OpenerProps } from "../hooks/opener.ts";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowRight01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
@@ -17,9 +18,17 @@ function DropdownMenuPortal({
 }
 
 function DropdownMenuTrigger({
+  ref,
+  pressIdentity,
   ...props
-}: React.ComponentProps<typeof DropdownMenuPrimitive.Trigger>) {
-  return <DropdownMenuPrimitive.Trigger data-slot="dropdown-menu-trigger" {...props} />;
+}: React.ComponentProps<typeof DropdownMenuPrimitive.Trigger> & OpenerProps) {
+  return (
+    <DropdownMenuPrimitive.Trigger
+      data-slot="dropdown-menu-trigger"
+      {...props}
+      {...useOpener(ref, pressIdentity)}
+    />
+  );
 }
 
 function DropdownMenuContent({

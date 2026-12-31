@@ -826,6 +826,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `ended-while-open` works: When your sign-in to a new-format app ends while its page is open, the page goes through sign-in again and comes back.
 - behavior `ended-while-open` proof: The page starts again on the next refresh or click, and typed text keeps it waiting.
 - behavior `ended-while-open` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `starts-in-executors-look` works: The page of a new-format app that imports Executor's theme starts with Executor's background, text colour and font, in light and dark, and fits a phone's width.
+- behavior `starts-in-executors-look` proof: The page looks this way before its own styles say anything, and the app's own styles win.
+- behavior `starts-in-executors-look` only on: `local-web`, `cloud-web`, `self-host-web`
 - behavior `not-deployed` refuses: Opening the page of an app with no active version, or whose version has no page, says so.
 - behavior `not-deployed` proof: No page from another version or app is shown.
 - behavior `not-deployed` only on: `local-web`, `cloud-web`, `self-host-web`
@@ -1067,6 +1070,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `failed-build-keeps-version` fails: A build that fails reports the failing stage, file and line.
 - behavior `failed-build-keeps-version` proof: The previously active version stays active and its tools keep working.
 - behavior `failed-build-keeps-version` only on: `local-web`, `cloud-web`, `self-host-web`, `cli`
+- behavior `failed-install-says-why` fails: When a package cannot be downloaded, the deploy says which one and why. If the connection failed, it says to check that Executor can reach the npm registry.
+- behavior `failed-install-says-why` proof: A package the server answers with an error is reported with that answer instead.
+- behavior `failed-install-says-why` only on: `local-api`
 - behavior `activate-older-version` works: Activate version on an older version makes it the running code; stored app data is kept.
 - behavior `activate-older-version` proof: Versions marks that version active, and the app's data is unchanged.
 - behavior `activate-older-version` only on: `cloud-web`, `self-host-web`
@@ -1514,6 +1520,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - reach `local-web` 1 http: `* /mcp`
 - reach `local-web` 1 http: `GET /.well-known/oauth-authorization-server`
 - reach `local-web` 1 http: `GET /.well-known/oauth-protected-resource/mcp`
+- reach `local-web` 1 http: `GET /dashboard/api/mcp/connections/:connection`
 - reach `cloud-web` 1: Add Executor in an MCP client that signs in only on the issuer's own origin › Connect to Executor › Organization, Access, Approvals, Tools › Connect
 - reach `cloud-web` 1 http: `* /api/auth/oauth2/authorize`
 - reach `cloud-web` 1 http: `* /api/auth/oauth2/device-authorization`
@@ -1937,6 +1944,8 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `upgrade-to-version` proof: executor --version prints the requested version.
 - behavior `rollback-standalone` works: executor upgrade --rollback switches a standalone install back to the version it ran before.
 - behavior `rollback-standalone` proof: executor --version prints the previous version.
+- behavior `older-version-cannot-open-data` refuses: Rolling back or downgrading to a version that can't open the data is refused, also with --yes. The message says which versions can open it.
+- behavior `older-version-cannot-open-data` proof: executor --version prints the same version as before, and the background Executor still runs.
 - behavior `downgrade-needs-confirmation` refuses: Downgrading without a terminal and without --yes is refused.
 - behavior `downgrade-needs-confirmation` proof: executor --version still prints the version from before the command.
 - behavior `unknown-release-refused` refuses: Asking for a release that does not exist is refused with a message naming it.
@@ -2742,6 +2751,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `password-sign-in` works: On a self-hosted server, an email and password sign in.
 - behavior `password-sign-in` proof: The dashboard loads, and a wrong password leaves the sign-in form showing an error.
 - behavior `password-sign-in` only on: `self-host-web`
+- behavior `sign-in-at-another-address` refuses: Signing in to a self-hosted server at an address other than its configured one says which address accepts sign-in and links to the same page there.
+- behavior `sign-in-at-another-address` proof: The link opens the sign-in form at the configured address, where the same password works.
+- behavior `sign-in-at-another-address` only on: `self-host-web`
 - behavior `sso-sign-in` works: Continue with SSO sends a work email to the company's identity provider and back signed in.
 - behavior `sso-sign-in` proof: The dashboard of the company's organization loads.
 - behavior `sso-sign-in` only on: `cloud-web`, `self-host-web`

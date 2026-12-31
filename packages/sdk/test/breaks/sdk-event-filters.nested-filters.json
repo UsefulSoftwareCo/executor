@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A filter whose check has no end is reported as a value that does not fit."
+}

@@ -12,6 +12,7 @@ export interface DeployWarning {
     | "PageFilesNotPublic"
     | "UnknownMigrations"
     | "HostPortNotListed"
+    | "PrivateAddressRefused"
     | "SkillLeftOut"
     | "PartUnavailable"
     | "ConnectReserved";

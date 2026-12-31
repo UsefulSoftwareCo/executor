@@ -575,6 +575,7 @@ export function OrganizationSwitcher({ allowCreate = true }: { readonly allowCre
           ref={triggerRef}
           className="organization-trigger flex items-center gap-2 w-full min-h-10 p-[6px] rounded-[6px] text-[13px] text-left hover:bg-accent [&[data-state='open']]:bg-accent disabled:cursor-wait disabled:opacity-60"
           aria-label={`Organization: ${organization.name}`}
+          pressIdentity={organization.organization}
         >
           <OrganizationAvatar name={organization.name} logo={organization.logo} />
           <span className="organization-name flex-1 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap font-medium">

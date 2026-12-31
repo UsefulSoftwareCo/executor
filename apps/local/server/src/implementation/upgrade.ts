@@ -4,6 +4,8 @@ import {
   releaseChannel,
   ReleaseVersion,
 } from "@executor-js/utils/release-version";
+import { earlierRelease } from "@executor-js/app-management/data-steps";
+import { latestStorageVersion } from "@executor-js/sdk/core";
 import * as NodeHttpClient from "@effect/platform-node/NodeHttpClient";
 import {
   Console,
@@ -22,6 +24,7 @@ import { Prompt } from "effect/cli";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { UpgradeFailed } from "../contracts/startup.ts";
+import { opensData } from "./data-versions.ts";
 import { discover, ensure, registered, stop } from "./service-client.ts";
 import { serviceDirectory } from "./service-files.ts";
 import {
@@ -309,6 +312,34 @@ const versionInstalled = (install: StandaloneInstall, version: string, platform:
     args,
   }));
 
+const refuseUnopenable = (directory: string, version: string, current: string, tryWith: string) =>
+  Effect.gen(function* () {
+    const running = yield* currentRelease;
+    const opens = yield* opensData(directory, version, {
+      release: Option.getOrElse(running, () => current),
+      storage: latestStorageVersion,
+    });
+    switch (opens.answer) {
+      case "yes":
+        return;
+      case "no":
+        return yield* failed(
+          "data-too-new",
+          `Executor v${version} can't open your data in ${directory}: a newer version has updated it, and only ${opens.from === undefined ? "newer versions" : `v${opens.from} and later`} can open it. Nothing was changed. Stay on v${current}${opens.from === undefined || opens.from === current ? "" : `, or pick a version from v${opens.from} on: executor upgrade <version>`}. To go back to v${version}, you need a backup of that folder from before the update.`,
+        );
+      case "earlier-first":
+        return yield* failed(
+          "data-needs-earlier-release",
+          `Executor v${version} would lose linked accounts in your data in ${directory}: a much older version last used it, and only v${earlierRelease} can bring it up to date. Nothing was changed. Run: executor upgrade ${earlierRelease} --yes`,
+        );
+      case "unknown":
+        return yield* failed(
+          "data-unknown",
+          `Executor can't tell whether v${version} can open your data in ${directory}.${opens.from === undefined ? ` Nothing was changed. Another Executor may be using or starting on it: stop it with \`executor service stop\`, or quit Executor desktop, then run this command again. If it says the same with no Executor running, stay on v${current}.` : ` v${opens.from} and later can. Nothing was changed. To find out yourself, run \`executor service stop\`, then \`${tryWith} serve\`: a version that can't open the data stops and leaves it as it is. If it starts, install v${version} again to keep using it.`}`,
+        );
+    }
+  });
+
 const switchPaused = (
   directory: string,
   install: StandaloneInstall,
@@ -352,13 +383,20 @@ const rollback = (options: UpgradeOptions, host: UpgradeHost) =>
       yield* linkedVersion(install.value.root, "current"),
       () => install.value.version,
     );
+    const directory = yield* serviceDirectory;
+    const tryWith = yield* versionExecutable(install.value, previous.value, host.platform);
+    const refuse =
+      compareReleaseVersions(previous.value, current) < 0
+        ? refuseUnopenable(directory, previous.value, current, tryWith)
+        : Effect.void;
+    yield* refuse;
     yield* confirm(
       `Switch Executor from v${current} back to v${previous.value}?`,
       true,
       options.yes,
       undefined,
     );
-    const directory = yield* serviceDirectory;
+    if (!options.yes) yield* refuse;
     const paused = yield* switchPaused(directory, install.value, previous.value, host.platform);
     yield* Console.log(
       `Switched Executor from v${current} back to v${previous.value}. Run executor upgrade --rollback again to return to v${current}.`,
@@ -435,6 +473,13 @@ export const upgrade = (options: UpgradeOptions, host: UpgradeHost) =>
       return;
     }
 
+    const directory = yield* serviceDirectory;
+    const refuse =
+      compareReleaseVersions(target, current.value) < 0
+        ? refuseUnopenable(directory, target, current.value, `npx executor@${target}`)
+        : Effect.void;
+    yield* refuse;
+
     const release = yield* fetchRelease(target).pipe(
       Effect.mapError(() => unavailable(`release v${target}`)),
     );
@@ -487,10 +532,10 @@ export const upgrade = (options: UpgradeOptions, host: UpgradeHost) =>
         `Downloading Executor v${target} for ${host.platform}/${host.arch} into ${install.value.root}`,
       );
       yield* installVersion(install.value, target, host.platform, host.arch);
-      const directory = yield* serviceDirectory;
+      yield* refuse;
       const paused = yield* switchPaused(directory, install.value, target, host.platform);
       yield* Console.log(
-        `Upgraded Executor from v${current.value} to v${target}. v${current.value} stays installed: run executor upgrade --rollback to switch back.`,
+        `Upgraded Executor from v${current.value} to v${target}. v${current.value} stays installed. To switch back, run executor upgrade --rollback: that works as long as v${current.value} can open your data.`,
       );
       yield* resumeService(
         directory,
@@ -533,7 +578,7 @@ export const upgrade = (options: UpgradeOptions, host: UpgradeHost) =>
         undefined,
       );
 
-    const directory = yield* serviceDirectory;
+    yield* refuse;
     const paused = yield* pauseService(directory);
     if (paused.state === "running")
       return yield* failed(

@@ -216,6 +216,13 @@ something runs `executor` or `executor service start`.
   switch keeps its version directory, and an npm, pnpm, Bun or Yarn upgrade
   stops with `service-running`. A server from a development build is left
   running.
+- Before it stops or switches anything, a rollback or downgrade checks that the
+  older release can open the data, and refuses otherwise, also with `--yes`. The
+  storage version of the data comes from the running server's release or, with
+  none running, from the database, opened under the data directory's lock. What
+  each release reads comes from `src/implementation/data-versions.ts` for
+  releases up to `2.0.0-beta.121`; later ones add themselves to
+  `release-storage.json` in the data directory when they start.
 - A registered server stops itself, removing its registration, once its
   executable is no longer the file it started from: every 5 seconds it compares
   the device, inode, size and modification time of the release executable, or

@@ -1,7 +1,8 @@
 import { expect } from "@effect/vitest";
 import { property, tests } from "@executor-js/lab";
-import { Effect, Exit, Schema, Stream } from "effect";
-import { HttpBody, HttpServerResponse } from "effect/http";
+import { Effect, Exit, Option, Schema, Stream } from "effect";
+import { McpProtocol, McpServer } from "effect/ai";
+import { HttpBody, HttpRouter, HttpServerResponse } from "effect/http";
 import { answerRestart, labelRestart } from "../src/implementation/mcp-forward.ts";
 import { startGateway } from "../testing/client-left/workerd.ts";
 import { productionFlags } from "../testing/production-workers.ts";
@@ -49,6 +50,72 @@ const answeredBySession = (
   labelRestart(broken).pipe(
     Effect.catchCause(() => Effect.succeed(HttpServerResponse.empty({ status: 500 }))),
   );
+const Message = Schema.Struct({
+  id: Schema.optional(Schema.Union([Schema.String, Schema.Number])),
+  method: Schema.optional(Schema.String),
+  result: Schema.optional(Schema.Unknown),
+  error: Schema.optional(Schema.Struct({ code: Schema.Number, message: Schema.String })),
+});
+const Messages = Schema.fromJsonString(Schema.Union([Schema.Array(Message), Message]));
+const messagesIn = (text: string) =>
+  text
+    .split("\n\n")
+    .filter((part) => part.startsWith("data: "))
+    .flatMap((part) =>
+      Schema.decodeOption(Messages)(part.slice("data: ".length)).pipe(Option.toArray),
+    )
+    .flat();
+const RequestId = Schema.Union([
+  Schema.Int.check(Schema.isGreaterThan(0)),
+  Schema.String.check(Schema.isMaxLength(12)),
+]);
+const writtenAnswer = (id: string | number) =>
+  Effect.acquireUseRelease(
+    Effect.sync(() =>
+      HttpRouter.toWebHandler(
+        McpServer.layerHttp({
+          name: "Executor",
+          version: "0.1.0",
+          path: "/mcp",
+          protocols: [McpProtocol.v2025_06_18],
+        }),
+        { disableLogger: true },
+      ),
+    ),
+    ({ handler }) =>
+      Effect.promise(async () => {
+        const response = await handler(
+          new Request("http://localhost/mcp", {
+            method: "POST",
+            headers: {
+              accept: "application/json, text/event-stream",
+              "content-type": "application/json",
+            },
+            body: JSON.stringify({
+              jsonrpc: "2.0",
+              id,
+              method: "initialize",
+              params: {
+                protocolVersion: "2025-06-18",
+                capabilities: {},
+                clientInfo: { name: "test", version: "1" },
+              },
+            }),
+          }),
+        );
+        return `data: ${(await response.text()).trim()}\n\n`;
+      }),
+    ({ dispose }) => Effect.promise(dispose),
+  );
+const brokenAfter = (bytes: Uint8Array, size: number) => {
+  const chunks = Array.from({ length: Math.ceil(bytes.length / size) }, (_, index) =>
+    bytes.slice(index * size, (index + 1) * size),
+  );
+  return HttpServerResponse.stream(
+    Stream.fromIterable(chunks).pipe(Stream.concat(Stream.die(new Error(failures.lost)))),
+    { contentType: "text/event-stream" },
+  );
+};
 const event = "data: {}\n\n";
 const comment = ": waiting";
 
@@ -154,6 +221,70 @@ tests(declarations, {
         }
       }),
     { runs: 160 },
+  ),
+  "one-answer-per-request": property(
+    {
+      ids: Schema.Array(RequestId).check(Schema.isBetweenLength(1, 3), Schema.isUnique()),
+      outcome: Schema.Literals(["result", "error"]),
+      together: Schema.Boolean,
+      size: Schema.Literals([1, 7, 100_000]),
+    },
+    ({ ids, outcome, together, size }) =>
+      Effect.gen(function* () {
+        const own = {
+          result: { result: { rows: [{ text: '{"id":1}\n\n' }, {}] } },
+          error: { error: { code: -32000, message: "The app failed." } },
+        }[outcome];
+        const line = (message: unknown) => `data: ${JSON.stringify(message)}\n\n`;
+        const answers = ids.map((id) => ({ jsonrpc: "2.0", id, ...own }));
+        const lines = [
+          line({ jsonrpc: "2.0", method: "notifications/progress", params: {} }),
+          line({ jsonrpc: "2.0", id: ids[0], method: "elicitation/create", params: {} }),
+          ...(together ? [line(answers)] : answers.map(line)),
+        ];
+        const bytes = new TextEncoder().encode(lines.join(""));
+        const cutAt = (cut: number) =>
+          Effect.gen(function* () {
+            const sent = bytes.subarray(0, cut);
+            const text = yield* Effect.succeed(brokenAfter(sent, size)).pipe(
+              answerRestart({ batch: ids.length > 1, ids }),
+              Effect.flatMap((response) =>
+                Effect.promise(() => HttpServerResponse.toWeb(response).text()),
+              ),
+            );
+            const passed = new TextDecoder().decode(sent).split("\n").length - 1;
+            const whole = Math.floor((passed + 1) / 2) - 2;
+            const answered = Math.max(0, together && whole > 0 ? ids.length : whole);
+            const received = messagesIn(text).filter(({ method }) => method === undefined);
+            expect(received.map(({ id }) => id)).toEqual(ids);
+            for (const [index, message] of received.entries())
+              if (index < answered) expect(message).toMatchObject(own);
+              else expect(message.error?.message).toContain("was interrupted");
+            if (cut === bytes.length) expect(text).toBe(lines.join(""));
+          });
+        yield* Effect.forEach(
+          Array.from({ length: bytes.length + 1 }, (_, cut) => cut),
+          cutAt,
+          { discard: true },
+        );
+      }),
+    { runs: 10 },
+  ),
+  "the-servers-own-answer-counts": property(
+    { id: RequestId },
+    ({ id }) =>
+      Effect.gen(function* () {
+        const answer = yield* writtenAnswer(id);
+        const text = yield* Effect.succeed(brokenAfter(new TextEncoder().encode(answer), 64)).pipe(
+          answerRestart({ batch: false, ids: [id] }),
+          Effect.flatMap((response) =>
+            Effect.promise(() => HttpServerResponse.toWeb(response).text()),
+          ),
+        );
+        expect(messagesIn(answer)).toMatchObject([{ id, result: {} }]);
+        expect(text).toBe(answer);
+      }),
+    { runs: 5 },
   ),
   "a-session-server-that-dies-says-so": property(
     {},

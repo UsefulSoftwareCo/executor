@@ -76,6 +76,7 @@ import {
 import { unknownMigrationsMessage, type RecordsHealth } from "../contracts/host-api.ts";
 import { memberListText, storedToolOf } from "./member-list.ts";
 import { unlistedPorts } from "./host-ports.ts";
+import { privateAddressWarnings } from "./private-addresses.ts";
 import { scheduledJobWarnings, type DeployWarning } from "./job-cadence.ts";
 import { packagedSkills } from "./packaged-skills.ts";
 import { refusedSkillMessages } from "./refused-skills.ts";
@@ -1818,6 +1819,11 @@ export const makeControlPlane = (options: {
           yield* Clock.currentTimeMillis,
         );
         const unknownMigrations = deployed.value.migrated.unknown;
+        const privateAddresses = yield* privateAddressWarnings(
+          deployed.value.description.accounts,
+          source,
+          running.refusedAddresses,
+        );
         const allWarnings: ReadonlyArray<DeployWarning> = [
           ...warnings,
           ...(unknownMigrations.length === 0
@@ -1833,6 +1839,10 @@ export const makeControlPlane = (options: {
             : [{ code: "PageNotBuilt" as const, message: notBuilt.message }]),
           ...unlistedPorts(deployed.value.description.accounts, source).map((message) => ({
             code: "HostPortNotListed" as const,
+            message,
+          })),
+          ...privateAddresses.map((message) => ({
+            code: "PrivateAddressRefused" as const,
             message,
           })),
           ...packaged.leftOut.map((message) => ({ code: "SkillLeftOut" as const, message })),

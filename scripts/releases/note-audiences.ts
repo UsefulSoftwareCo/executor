@@ -20,6 +20,7 @@ export const noteAudiences: ReadonlyArray<{
   { hash: "4836520cebb83b41", audience: ["local", "self-host"] },
   { hash: "17ff61167c1351c1", audience: ["cloud"] },
   { hash: "81d95cfad2331080", audience: ["cloud"] },
+  { hash: "d05f5127f6593cd3", audience: ["self-host"] },
   { hash: "027ff852b3ad2473", audience: ["cloud"] },
   { hash: "a13e66d398eba0bb", audience: ["cloud"] },
   { hash: "d0bed9f33b9ab745", audience: ["cloud", "local", "self-host"] },
@@ -39,8 +40,11 @@ export const noteAudiences: ReadonlyArray<{
   { hash: "fff9469ea898b5fc", audience: ["local"] },
   { hash: "b90e879d5cea4179", audience: ["local"] },
   { hash: "966908651694cc43", audience: ["local"] },
+  { hash: "2e1488dbdae48dfb", audience: ["local"] },
+  { hash: "b3b94b062adf8268", audience: ["local"] },
   { hash: "1c270e1f24b795c5", audience: ["local"] },
   { hash: "db729314eefb75fc", audience: ["local"] },
+  { hash: "ec1853008bb9d5b8", audience: ["cloud"] },
   { hash: "b6ff742ea584fd0d", audience: ["local"] },
   { hash: "89a35f2a70527dac", audience: ["cloud"] },
   { hash: "6a9e7c2904aaa556", audience: ["cloud"] },
@@ -75,6 +79,7 @@ export const noteAudiences: ReadonlyArray<{
   { hash: "abaf4fd449234626", audience: ["cloud"] },
   { hash: "cabfc2bab75324c3", audience: ["cloud"] },
   { hash: "ebc2359d7f165d9f", audience: ["local"] },
+  { hash: "62978b5b1e0ccbaf", audience: ["local"] },
   { hash: "3210da532ac018f8", audience: ["local"] },
   { hash: "5acd45f11a84eab6", audience: ["cloud", "self-host"] },
   { hash: "62910313388a0900", audience: ["cloud"] },
@@ -93,6 +98,7 @@ export const noteAudiences: ReadonlyArray<{
   { hash: "e39bd3fe8ab9cff0", audience: ["cloud", "self-host"] },
   { hash: "12a7532c796f0909", audience: ["cloud"] },
   { hash: "c4aa3529de366c86", audience: ["self-host"] },
+  { hash: "91da12cb29b12896", audience: ["cloud"] },
 ];
 
 export const noteAudience = (text: string): ReadonlyArray<NoteProduct> | undefined => {

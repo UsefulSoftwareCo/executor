@@ -1,6 +1,7 @@
 import { Context, Effect, FileSystem, Option, Path, Schema } from "effect";
 import { BODY_FRAMES_HEADER, BODY_LENGTH_HEADER, unframe } from "../contracts/body-frames.ts";
 import type { FileLimits, HostLimits } from "../contracts/limits.ts";
+import type { AddressAnswer } from "../contracts/private-address.ts";
 import { makeFileStore } from "./files.ts";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import {
@@ -71,6 +72,9 @@ export interface AppsHost {
     | { readonly ok: false; readonly reason: string },
     AppsHostUnavailable
   >;
+  readonly refusedAddresses: (
+    addresses: ReadonlyArray<string>,
+  ) => Effect.Effect<AddressAnswer, AppsHostUnavailable>;
   readonly start: (
     active: ReadonlyArray<string>,
     restart?: HostRestart,
@@ -533,6 +537,7 @@ export const makeAppsHost = (transport: HostTransport, stores: HostStores): Apps
         | { readonly ok: true; readonly mimeType: string; readonly base64: string }
         | { readonly ok: false; readonly reason: string }
       >(HostPaths.icon, { src }),
+    refusedAddresses: (addresses) => post<AddressAnswer>(HostPaths.addresses, { addresses }),
     events: (app) => post<unknown>(HostPaths.events(app), {}).pipe(Effect.asVoid),
     restart: (app) =>
       post<Result<null>>(HostPaths.restart(app), {}).pipe(
