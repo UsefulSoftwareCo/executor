@@ -119,6 +119,7 @@ import {
 } from "../contracts/limits.ts";
 import { BoundedLine } from "./bounded-line.ts";
 import { buildApp, type ShippedVendorSet } from "./build.ts";
+import { checkedAgainAt, nextAlarm, stillWaiting } from "./next-alarm.ts";
 import { checkReport } from "./report.ts";
 import {
   type Invocation,
@@ -909,6 +910,7 @@ const RELEASE_RETRY_MS = 250;
 const hookDeadline = (ms: number) => `accountEvent() did not answer within ${ms} ms`;
 const NOT_A_RESULT = "The app's hook answered with something that is not a result.";
 const DELIVERY_SLACK_MS = 5_000;
+const DELIVERY_CHECK_MS = HOOK_MS + DELIVERY_SLACK_MS;
 
 const within = <A>(ms: number, what: string, promise: Promise<A>): Promise<A> =>
   new Promise<A>((resolve, reject) => {
@@ -2071,16 +2073,19 @@ export class AppHost extends DurableObject<Environment> {
   async #arm(requested: number | null) {
     const at =
       this.#suspended() && !this.#removed ? Date.now() + suspendedHostRecheck.ms : requested;
+    this.#armed += 1;
+    const turn = this.#armed;
     const set = await Effect.runPromise(
-      Effect.tryPromise(() =>
-        at === null
-          ? this.ctx.storage.deleteAlarm()
-          : this.ctx.storage.setAlarm(Math.max(at, Date.now() + 5)),
-      ).pipe(
+      Effect.tryPromise(async () => {
+        if (turn !== this.#armed) return;
+        if (at === null) await this.ctx.storage.deleteAlarm();
+        else await this.ctx.storage.setAlarm(Math.max(at, Date.now() + 5));
+      }).pipe(
         Effect.retry({ schedule: Schedule.exponential("100 millis"), times: 3 }),
         Effect.result,
       ),
     );
+    if (turn !== this.#armed) return true;
     if (set._tag === "Failure") {
       this.#wakeTrouble("wake not set", at, set.failure);
       this.#armAgainSoon();
@@ -2104,6 +2109,7 @@ export class AppHost extends DurableObject<Environment> {
     if (booked._tag === "Failure") this.#wakeTrouble("wake not booked", at, booked.failure);
   }
 
+  #armed = 0;
   #armRetries = 0;
   #armRetry: ReturnType<typeof setTimeout> | undefined;
 
@@ -2147,7 +2153,7 @@ export class AppHost extends DurableObject<Environment> {
     this.#rearm().catch((error: unknown) => this.#wakeTrouble("wake not set", null, error));
   }
 
-  #rearm(): Promise<boolean> {
+  #rearm(startsWait = this.#hold === undefined ? 0 : RECHECK_MS): Promise<boolean> {
     if (this.#removed) return Promise.resolve(true);
     const due = this.ctx.storage.kv.get<number | null>(APP_WAKE) ?? null;
     const held = this.ctx.storage.kv.get<number | null>(WAKE_HELD) ?? null;
@@ -2162,16 +2168,23 @@ export class AppHost extends DurableObject<Environment> {
       this.ctx.storage.kv.get(EVENTS_HELD) === undefined
         ? null
         : (this.ctx.storage.kv.get<{ readonly until: number }>(AWAITING_RECORD)?.until ?? null);
-    const full = this.#databaseFull() !== undefined;
-    const waiting = this.#startsWaitUntil();
-    const starts = waiting !== null ? [waiting] : full ? [] : [wake, events, outbox];
-    const times = [
-      ...starts,
-      recheck,
-      full ? null : heldUntil,
-      this.#deliveryDeadline ?? null,
-    ].filter((at): at is number => at !== null);
-    return this.#arm(times.length === 0 ? null : Math.min(...times));
+    const now = Date.now();
+    if (this.#deliveryDeadline !== undefined)
+      this.#deliveryDeadline = checkedAgainAt(this.#deliveryDeadline, now, DELIVERY_CHECK_MS);
+    return this.#arm(
+      nextAlarm({
+        now,
+        startsWait,
+        unansweredUntil: this.ctx.storage.kv.get<Unanswered>(STARTS_UNANSWERED)?.until ?? null,
+        databaseFull: this.#databaseFull() !== undefined,
+        wake,
+        events,
+        outbox,
+        heldUntil,
+        recheck,
+        delivery: this.#deliveryDeadline ?? null,
+      }),
+    );
   }
 
   #startDelivery(active: Active) {
@@ -2181,7 +2194,7 @@ export class AppHost extends DurableObject<Environment> {
     this.#delivering = true;
     const rings = this.#rings;
     this.#opened();
-    this.#deliveryDeadline = Date.now() + HOOK_MS + DELIVERY_SLACK_MS;
+    this.#deliveryDeadline = Date.now() + DELIVERY_CHECK_MS;
     this.#rearmInBackground();
     this.#deliverAccountEvents(active)
       .then(() => {
@@ -2194,6 +2207,7 @@ export class AppHost extends DurableObject<Environment> {
       .finally(() => {
         this.#delivering = false;
         this.#deliveryDeadline = undefined;
+        if (this.#open > 1) this.#rearmInBackground();
         this.#closed();
       });
   }
@@ -3097,15 +3111,14 @@ export class AppHost extends DurableObject<Environment> {
     }
     const active = await this.#active();
     if (active === undefined) {
-      await this.#rearm();
+      await this.#rearm(START_RETRY_CEILING_MS);
       return;
     }
     this.#keep((records) => records.prune(PRUNE_BUDGET));
     this.#pruneAdmissions();
     this.#closeUnanswered();
     if (this.#wantsToStart(active)) {
-      const allowed =
-        this.#startsWaitUntil() === null ? await this.#mayStart(active.app) : undefined;
+      const allowed = this.#startsWait() ? undefined : await this.#mayStart(active.app);
       if (this.#gone()) return;
       if (allowed === undefined) {
         await this.#rearm();
@@ -3152,9 +3165,9 @@ export class AppHost extends DurableObject<Environment> {
     );
   }
 
-  #startsWaitUntil(): number | null {
-    const until = this.ctx.storage.kv.get<Unanswered>(STARTS_UNANSWERED)?.until ?? 0;
-    return until > Date.now() + 5 ? until : null;
+  #startsWait(): boolean {
+    const until = this.ctx.storage.kv.get<Unanswered>(STARTS_UNANSWERED)?.until ?? null;
+    return stillWaiting(until, Date.now());
   }
 
   #startsUnanswered() {

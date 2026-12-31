@@ -4883,6 +4883,19 @@ export const invariants = {
       "Why due work did not run shows only between the app host and its control plane, and a request cannot make that answer unreadable. The test runs the real app host in workerd and answers for the control plane.",
     imports: ["../testing/start-answers.ts", "../testing/stateless-host.ts"],
   },
+  "apps-host-waits-to-ask-again": {
+    file: "packages/apps-host/test/suspended-starts.test.ts",
+    rule: "While nobody can say whether an app may start its due work, the app host's alarm for that work is the time of its next question, whatever else of it is due or overdue. An app whose database is full keeps that alarm until it was asked. While a deploy holds the app, or it has no build, overdue work sets the alarm a while ahead and never in the past. Otherwise the earliest due time sets the alarm.",
+    whyNoSurface:
+      "When the app host's alarm goes off shows only inside the app host, and a request cannot make the answer unreadable.",
+    imports: ["../src/worker/next-alarm.ts"],
+  },
+  "apps-host-checks-long-deliveries-now-and-then": {
+    file: "packages/apps-host/test/suspended-starts.test.ts",
+    rule: "While an app takes longer over its account events than the app host first allowed, the host's alarm for that delivery lies ahead by a whole waiting time again and never in the past.",
+    whyNoSurface: "When the app host's alarm goes off shows only inside the app host.",
+    imports: ["../src/worker/next-alarm.ts"],
+  },
   "apps-host-wake-at-reported-time": {
     file: "packages/apps-host/test/stateless-wakes.test.ts",
     rule: "Work a call stores for later is run by exactly one wake() from the app host's own alarm, at or after the time the call's report gave, and once that wake() reports nothing left the app is not woken again: there is no wake loop and no idle check.",
