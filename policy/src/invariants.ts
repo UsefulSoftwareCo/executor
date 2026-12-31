@@ -7737,6 +7737,13 @@ export const invariants = {
     whyNoSurface: "The daily check runs on a timer and its outcome is only recorded in telemetry.",
     imports: ["../testing/organization-seats.ts"],
   },
+  "apps-host-serves-older-exact-pins": {
+    file: "packages/apps-host/test/released-app-pins.test.ts",
+    rule: "A host that runs a newer apps 2 release still deploys an app that pins an older one exactly, from 2.0.0-next.4 on, and says which release built it. It refuses a pin newer than its own release or of another major version.",
+    whyNoSurface:
+      "One product under test ships one apps release, so no surface can show it meeting pins of releases before and after its own.",
+    imports: ["../src/worker/framework-pins.ts"],
+  },
   "packed-texts-come-back-unchanged": {
     file: "apps/hosted/cloud/test/packed-text.test.ts",
     rule: "The authoring Worker carries its texts compressed. Unpacked, every text has the name and the content it had, whatever characters it holds.",

@@ -1576,7 +1576,7 @@ export const makeControlPlane = (options: {
             Effect.annotateLogs("source", "app host"),
           );
         yield* deployStep("storing the build");
-        const { preview, warnings: builtWarnings, ...stored } = built.value;
+        const { preview, warnings: builtWarnings, appsVersion, ...stored } = built.value;
         yield* running
           .storeBuild(build, { ...stored, url: yield* options.appUrl(app) })
           .pipe(Effect.mapError(hostFailed));
@@ -1845,6 +1845,9 @@ export const makeControlPlane = (options: {
             message,
           })),
           ...buildWarnings.map((message) => ({ code: "PreviewNotBuilt" as const, message })),
+          ...(appsVersion === undefined
+            ? []
+            : [{ code: "AppsVersionDiffers" as const, message: appsVersion }]),
           ...(page?._tag === "Success" &&
           page.success !== undefined &&
           page.success.builtBy !== "none"

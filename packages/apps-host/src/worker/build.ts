@@ -8,7 +8,7 @@ import { codeTooLarge } from "./code-size.ts";
 import { CompiledFileTooLarge, compiledFileSize } from "./compiled-file-size.ts";
 import type { Plugin } from "esbuild";
 import satisfies from "semver/functions/satisfies.js";
-import { admitsEffect, servesAppsPin } from "./framework-pins.ts";
+import { admitsEffect, builtWithNewerApps, servesAppsPin } from "./framework-pins.ts";
 import maxSatisfying from "semver/ranges/max-satisfying.js";
 import validRange from "semver/ranges/valid.js";
 import { CONTRACT_VERSION } from "../../../apps-next/src/contract.ts";
@@ -673,6 +673,7 @@ export const buildApp = async (
     return failed(
       `The app asks for apps ${askedApps}, and this host runs apps ${hostApps}. Set "apps": "${hostApps}" in package.json dependencies.`,
     );
+  const builtWith = builtWithNewerApps(appsManifest, askedApps);
   const sources = Object.entries(files)
     .filter(([path]) => !path.startsWith("ui/"))
     .map(([, content]) => content);
@@ -1133,6 +1134,7 @@ export const buildApp = async (
         ...(page === undefined ? {} : { page }),
         ...(preview === undefined ? {} : { preview }),
         ...(previewWarning === undefined ? {} : { warnings: [previewWarning] }),
+        ...(builtWith === undefined ? {} : { appsVersion: builtWith }),
       },
     };
   } catch (error) {
