@@ -420,7 +420,9 @@ before it starts anything:
 2. `EXECUTOR_MAJOR=1` or `EXECUTOR_MAJOR=2`, for that run only.
 3. The choice saved in `executor-major`, in the data folder.
 4. Executor 1 if the data folder holds `data.db` or `server-connections.json` and Executor 2 was
-   never used there, otherwise Executor 2. This first answer is saved when there is Executor 1 data.
+   never used there, otherwise Executor 2. A detected Executor 1 is saved. A detected Executor 2 next to
+   Executor 1 data is not: each start says on stderr how to use either version until somebody runs
+   `executor --v1` or `executor --v2`.
 
 The data folder is `EXECUTOR_DATA_DIR`, or `~/.executor`. Executor 2 counts as used when `~/.executor/v2`
 holds data or a downloaded runtime, not after a failed download, or when the folder `EXECUTOR_DATA_DIR` names holds `installation.json` or `executor.pglite`.

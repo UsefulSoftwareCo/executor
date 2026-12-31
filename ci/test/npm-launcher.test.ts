@@ -64,6 +64,51 @@ tests(declarations, {
       }),
     { runs: 60, setup: launchers },
   ),
+  "detected-executor-2-asks-until-chosen": property(
+    {
+      executor1: Schema.Literals(["data.db", "server-connections.json"]),
+      executor2: Schema.Literals(["runtime", "data"]),
+      saved: Schema.Literals(["none", "damaged"]),
+      chosenDirectory: Schema.Boolean,
+      choice: Schema.Literals(["1", "2"]),
+      starts: Schema.Literals([2, 3]),
+    },
+    (setup, { setup: { home, launch } }) =>
+      Effect.gen(function* () {
+        const directory = home();
+        const { data, environment } = prepare(directory, {
+          ...setup,
+          executor2: setup.chosenDirectory ? "data" : setup.executor2,
+          otherHome: false,
+        });
+        const start = (args: ReadonlyArray<string>, asked: Record<string, string> = {}) =>
+          launch(stable, directory, args, { ...environment, ...asked });
+        const choiceSaved = () => files(data)["executor-major"];
+        const before = choiceSaved();
+        const unchosen = Effect.gen(function* () {
+          const started = yield* start(agentArguments);
+          expect(started.stdout, started.stderr).toBe(answered("2", agentArguments));
+          expect(started.stderr).toContain("to use that instead, run: executor --v1;");
+          expect(started.stderr).toContain(
+            `to keep Executor 2 and hide this line, run: executor --v2${setup.chosenDirectory ? ` (keep EXECUTOR_DATA_DIR set to ${data})` : ""}\n`,
+          );
+          expect(choiceSaved()).toBe(before);
+        });
+        yield* Effect.forEach(Array.from({ length: setup.starts }), () => unchosen, {
+          discard: true,
+        });
+        const once = yield* start(agentArguments, { EXECUTOR_MAJOR: "2" });
+        expect(once.stdout, once.stderr).toBe(answered("2", agentArguments));
+        expect(once.stderr).not.toContain("hide this line");
+        expect(choiceSaved()).toBe(before);
+        yield* start([`--v${setup.choice}`, "--version"]);
+        expect(choiceSaved()).toBe(`${setup.choice}\n`);
+        const after = yield* start(agentArguments);
+        expect(after.stdout, after.stderr).toBe(answered(setup.choice, agentArguments));
+        expect(after.stderr).not.toContain("hide this line");
+      }),
+    { runs: 12, setup: launchers },
+  ),
   "beta-ignores-executor-1": property(
     {
       executor1: Setup.executor1,

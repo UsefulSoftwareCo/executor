@@ -55,7 +55,7 @@ export const feature: Feature = {
       id: "executor-1-setup-stays",
       outcome: "works",
       observed:
-        "With a stable executor from npm, a computer set up only with Executor 1 keeps running Executor 1 and says how to move. One that has used Executor 2, or has neither, runs Executor 2.",
+        "With a stable executor from npm, a computer set up only with Executor 1 keeps running Executor 1 and says how to move. One that has neither runs Executor 2. One that has used both and has no saved choice runs Executor 2 and says at every start how to use either, until executor --v1 or --v2 is run.",
       proof: "executor --version prints the Executor 1 version, and the message is on stderr only.",
     },
     {

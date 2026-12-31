@@ -154,7 +154,14 @@ export const invariants = {
   },
   "npm-launcher-follows-setup-and-choice": {
     file: "ci/test/npm-launcher.test.ts",
-    rule: "A stable launcher starts the major version named by --v1 or --v2, else by EXECUTOR_MAJOR, else by the choice saved in the data folder, else Executor 1 only when that folder holds an Executor 1 setup and no use of Executor 2. The flag and the first decision are saved, EXECUTOR_MAJOR is not, all other arguments reach the program, and the launcher itself never writes to stdout.",
+    rule: "A stable launcher starts the major version named by --v1 or --v2, else by EXECUTOR_MAJOR, else by the choice saved in the data folder, else Executor 1 only when that folder holds an Executor 1 setup and no use of Executor 2. The flag and a detected Executor 1 are saved, EXECUTOR_MAJOR is not, all other arguments reach the program, and the launcher itself never writes to stdout.",
+    whyNoSurface:
+      "Journeys and the lab start the command line from source. Only the packed npm launcher chooses between two published major versions.",
+    imports: ["../testing/npm-launcher.ts"],
+  },
+  "npm-launcher-asks-until-chosen": {
+    file: "ci/test/npm-launcher.test.ts",
+    rule: "While a data folder holds an Executor 1 setup, a use of Executor 2 and no saved choice, every start of a stable launcher without EXECUTOR_MAJOR runs Executor 2, says on stderr how to use either version there and saves nothing. --v1 or --v2 ends it, and EXECUTOR_MAJOR chooses for its run without that line.",
     whyNoSurface:
       "Journeys and the lab start the command line from source. Only the packed npm launcher chooses between two published major versions.",
     imports: ["../testing/npm-launcher.ts"],

@@ -1899,7 +1899,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `unknown-release-refused` proof: The installed version is unchanged.
 - behavior `outdated-cli-notice` works: When a command fails and a newer CLI release exists, the error says so.
 - behavior `outdated-cli-notice` proof: The failure output includes the newer version to upgrade to.
-- behavior `executor-1-setup-stays` works: With a stable executor from npm, a computer set up only with Executor 1 keeps running Executor 1 and says how to move. One that has used Executor 2, or has neither, runs Executor 2.
+- behavior `executor-1-setup-stays` works: With a stable executor from npm, a computer set up only with Executor 1 keeps running Executor 1 and says how to move. One that has neither runs Executor 2. One that has used both and has no saved choice runs Executor 2 and says at every start how to use either, until executor --v1 or --v2 is run.
 - behavior `executor-1-setup-stays` proof: executor --version prints the Executor 1 version, and the message is on stderr only.
 - behavior `executor-major-chosen` works: executor --v2 or --v1 switches the computer for good, and EXECUTOR_MAJOR switches one run.
 - behavior `executor-major-chosen` proof: The next plain executor command runs the version the flag chose.

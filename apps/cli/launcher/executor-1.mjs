@@ -14,6 +14,9 @@ const dataDirectory = process.env.EXECUTOR_DATA_DIR || home;
 const choiceFile = join(dataDirectory, "executor-major");
 const command =
   fileURLToPath(import.meta.url).indexOf("_npx") === -1 ? "executor" : "npx executor@latest";
+const sameFolder = process.env.EXECUTOR_DATA_DIR
+  ? " (keep EXECUTOR_DATA_DIR set to " + dataDirectory + ")"
+  : "";
 const holds = (name) => existsSync(join(dataDirectory, name));
 
 const entries = (directory) => {
@@ -83,16 +86,20 @@ export const chooseMajor = (stable, args) => {
       console.error(
         "This computer now uses Executor 2. It starts without your Executor 1 setup, which stays as it is. To go back, run: " +
           command +
-          " --v1",
+          " --v1" +
+          sameFolder,
       );
   } else if (major === undefined && holdsExecutor1) {
     major = usedExecutor2() ? "2" : "1";
-    saveMajor(major);
-    if (major === "2" && asked === "")
+    if (major === "1") saveMajor(major);
+    else if (asked === "")
       console.error(
         "Using Executor 2. This computer also has an Executor 1 setup; to use that instead, run: " +
           command +
-          " --v1",
+          " --v1; to keep Executor 2 and hide this line, run: " +
+          command +
+          " --v2" +
+          sameFolder,
       );
   }
   if (flag === undefined && asked !== "") major = asked;
@@ -103,7 +110,8 @@ export const chooseMajor = (stable, args) => {
         : using +
             ", because this computer is set up with Executor 1. To move to Executor 2, run: " +
             command +
-            " --v2",
+            " --v2" +
+            sameFolder,
     );
   return { major: major || "2", args };
 };
