@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the kind, every failure is recorded as a storage failure."
+}

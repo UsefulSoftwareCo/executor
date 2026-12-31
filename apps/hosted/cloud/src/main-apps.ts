@@ -100,6 +100,11 @@ import {
   type BackgroundJob,
 } from "./infrastructure/background-jobs.ts";
 import { cloudLateDeliveries } from "./infrastructure/late-deliveries.ts";
+import {
+  cloudWebhookOverflow,
+  webhookOverflowBinding,
+} from "./infrastructure/webhook-overflow-binding.ts";
+import { savedDeliveriesPath } from "./contracts/webhook-overflow.ts";
 import { handledJob, jobCompleted, jobFailed } from "./contracts/job-outcome.ts";
 import { cloudEgress } from "./infrastructure/executor.ts";
 import { servedRequest } from "./infrastructure/served-request.ts";
@@ -562,11 +567,19 @@ export const apiRuntime = Effect.suspend(() =>
       ),
     ).pipe(HttpRouter.provideRequest(auth.apiIdentity));
     const withLateDeliveries = yield* cloudLateDeliveries;
+    const overflow = yield* cloudWebhookOverflow;
     const appWebhookRoutes = Layer.mergeAll(
       HttpRouter.add(
         "*",
         "/api/webhooks/:appId/:subscriptionId",
-        withLateDeliveries(hostedWebhookCallback),
+        overflow.saving === undefined
+          ? withLateDeliveries(hostedWebhookCallback)
+          : overflow.saving(hostedWebhookCallback, withLateDeliveries(hostedWebhookCallback)),
+      ),
+      HttpRouter.add(
+        "POST",
+        `${savedDeliveriesPath}/:appId/:subscriptionId`,
+        overflow.replayed(hostedWebhookCallback),
       ),
       HttpRouter.add(
         "POST",
@@ -884,6 +897,7 @@ export default Api.make(
         ...(yield* billingBindings),
         ...(yield* coloBindings),
         ...(yield* doLocationHintBinding),
+        ...(yield* webhookOverflowBinding),
         ...(yield* authRateLimitSwitchBindings),
         ...(origin === undefined ? {} : yield* clientMetadataBinding.pipe(Effect.orDie)),
         ...(origin === undefined ? {} : yield* appCatalogBinding),

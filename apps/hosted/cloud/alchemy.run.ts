@@ -22,6 +22,8 @@ import FormatterLive from "./src/formatter.ts";
 import AuthoringLive from "./src/authoring.ts";
 import AppDataLive from "./src/app-data.ts";
 import ArtifactsCredentialsLive from "./src/artifacts-credentials.ts";
+import WebhookOverflowLive from "./src/webhook-overflow.ts";
+import { bindWebhookOverflow } from "./src/infrastructure/webhook-overflow-binding.ts";
 import McpServerLive from "./src/mcp-server.ts";
 import EdgeLive from "./src/edge.ts";
 import MarketingLive from "./src/marketing.ts";
@@ -72,6 +74,7 @@ export const cloudWorkers = Layer.mergeAll(
   AuthoringLive,
   AppDataLive,
   ArtifactsCredentialsLive,
+  WebhookOverflowLive,
   McpServerLive,
   AppDomainControllerLive,
   InvocationTelemetryLive,
@@ -119,6 +122,7 @@ const program = Effect.gen(function* () {
   if (yield* appsPlatformEnabled.pipe(Effect.orDie)) yield* AppsControl;
   yield* authEmailInfrastructure.pipe(Effect.orDie);
   const api = yield* Api;
+  yield* bindWebhookOverflow(api);
   if (!(yield* AlchemyContext).dev) {
     const marketing = yield* Marketing;
     yield* testStageRoleHostRecords;

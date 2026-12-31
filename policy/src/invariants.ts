@@ -582,6 +582,20 @@ export const invariants = {
       "../../../../packages/app-cache/testing/node-sqlite.ts",
     ],
   },
+  "cloud-build-reads-storage-past-a-silent-cache": {
+    file: "apps/hosted/cloud/test/build-cache-lookups.test.ts",
+    rule: "An app's build is looked up in the data center's cache for a bounded time that covers opening the cache, finding the entry and reading its body. After that the build is read from storage within the same load, the trace says so, and nothing is written back to that cache. A cache that answers is used as before, and one that fails counts as a miss.",
+    whyNoSurface:
+      "Only Cloudflare's cache can stop answering, and no request can ask it to. The test stands in for that cache and moves the clock itself.",
+    imports: ["../testing/build-caches.ts"],
+  },
+  "cloud-deploy-goes-on-past-a-silent-cache": {
+    file: "apps/hosted/cloud/test/build-cache-lookups.test.ts",
+    rule: "A deploy copies the new build into the data center's cache only when that cache answers within the same bounded time. Otherwise the deploy goes on at once and writes nothing there.",
+    whyNoSurface:
+      "Only Cloudflare's cache can stop answering, and no request can ask it to. The test stands in for that cache and moves the clock itself.",
+    imports: ["../testing/build-caches.ts"],
+  },
   "cloud-turned-away-deliveries-wait-once": {
     file: "apps/hosted/cloud/test/webhook-retry.test.ts",
     rule: "When Cloudflare turns a GitHub delivery away because the queue of the app's object is too old, the delivery waits 5 to 8 seconds at random and is sent once more. If it is turned away again it fails, within the 10 seconds GitHub waits. The trace records what became of the second attempt.",
@@ -637,6 +651,48 @@ export const invariants = {
     whyNoSurface:
       "Only Cloudflare turns a call to a Durable Object away, and no request can ask for it. The test turns the deliveries away itself.",
     imports: ["../testing/turned-away-deliveries.ts"],
+  },
+  "cloud-saved-deliveries-run-once": {
+    file: "apps/hosted/cloud/test/webhook-overflow.test.ts",
+    rule: "A GitHub delivery that Cloudflare turned away before the app got it is saved and answered at once. The app then gets the request GitHub sent, a single time, also when GitHub sends the same delivery again while it waits.",
+    whyNoSurface:
+      "Only Cloudflare turns a call to a Durable Object away, and no request can ask for it. The test turns the deliveries away itself.",
+    imports: ["../testing/overflowing-deliveries.ts"],
+  },
+  "cloud-unclear-replays-run-once": {
+    file: "apps/hosted/cloud/test/webhook-overflow.test.ts",
+    rule: "Once a saved delivery may have reached the app, it is dropped and counted, whatever became of it: a failure, a lost answer or a stop in the middle. When it is unclear whether a delivery was saved, it is not tried in any other way.",
+    whyNoSurface:
+      "Only Cloudflare turns a call to a Durable Object away, and no request can ask for it. The test turns the deliveries away itself.",
+    imports: ["../testing/overflowing-deliveries.ts"],
+  },
+  "cloud-saved-deliveries-are-paced": {
+    file: "apps/hosted/cloud/test/webhook-overflow.test.ts",
+    rule: "Saved deliveries are sent a few each second and two at a time, so that they don't overload the app again. While the app still turns them away, the wait between tries grows.",
+    whyNoSurface:
+      "Only Cloudflare turns a call to a Durable Object away, and no request can ask for it. The test turns the deliveries away itself.",
+    imports: ["../testing/overflowing-deliveries.ts"],
+  },
+  "cloud-saved-deliveries-stay-bounded": {
+    file: "apps/hosted/cloud/test/webhook-overflow.test.ts",
+    rule: "Each app has a limit on the number and size of its saved deliveries. What is still waiting after a day is dropped, and a week after the last one nothing of the app is left in this storage.",
+    whyNoSurface:
+      "Only Cloudflare turns a call to a Durable Object away, and no request can ask for it. The test turns the deliveries away itself.",
+    imports: ["../testing/overflowing-deliveries.ts"],
+  },
+  "cloud-only-refused-deliveries-are-saved": {
+    file: "apps/hosted/cloud/test/webhook-overflow.test.ts",
+    rule: "Only a refusal that shows the app never got the call leads to saving, and only for GitHub, which never sends a failed delivery again. If the delivery can't be saved, the ordinary retries apply.",
+    whyNoSurface:
+      "Only Cloudflare turns a call to a Durable Object away, and no request can ask for it. The test turns the deliveries away itself.",
+    imports: ["../testing/overflowing-deliveries.ts"],
+  },
+  "cloud-saved-deliveries-are-sealed": {
+    file: "apps/hosted/cloud/test/webhook-overflow.test.ts",
+    rule: "A saved delivery is encrypted for its own webhook before it leaves the API. The route that replays it accepts nothing that was not sealed that way, so nobody else can use it to reach an app.",
+    whyNoSurface:
+      "Only Cloudflare turns a call to a Durable Object away, and no request can ask for it. The test turns the deliveries away itself.",
+    imports: ["../testing/overflowing-deliveries.ts"],
   },
   "cloud-repeated-acquire-claims-once": {
     file: "apps/hosted/cloud/test/cache-calls.test.ts",
@@ -1685,6 +1741,27 @@ export const invariants = {
     whyNoSurface:
       "The pinned workerd knows every flag, so no surface can meet a refused one. The test adds a flag it does not know and starts it for real.",
     imports: ["../testing/workerd-flags.ts"],
+  },
+  "app-data-failures-record-their-kind": {
+    file: "packages/sdk/test/data-failures.test.ts",
+    rule: "When a call to an app with a database fails outside the app's own error handling, the trace names the kind of failure from a closed set and describes it in that kind's fixed words. The caller's answer doesn't depend on the kind.",
+    whyNoSurface:
+      "A caller gets the same answer whatever the kind; only the trace differs. The test runs the app runner and the data supervisor in the real Workers runtime, with a database copy in its own isolate, and reads what they record.",
+    imports: ["../testing/data-failure-cases.ts", "../testing/data-failures-workerd.ts"],
+  },
+  "app-data-failures-keep-app-text-inside": {
+    file: "packages/sdk/test/data-failures.test.ts",
+    rule: "The text of an error an app throws while its database copy loads, or in a call, is only matched against known platform failures. It never reaches a trace, a log Executor writes or the caller.",
+    whyNoSurface:
+      "A caller gets the same answer whatever the kind; only the trace differs. The test runs the app runner and the data supervisor in the real Workers runtime, with a database copy in its own isolate, and reads what they record.",
+    imports: ["../testing/data-failure-cases.ts", "../testing/data-failures-workerd.ts"],
+  },
+  "app-data-failures-cross-releases": {
+    file: "packages/sdk/test/data-failures.test.ts",
+    rule: "A runner and a data supervisor of different releases read each other's failures. A failure without a kind is recorded as before, a kind the runner doesn't know is recorded as unrecognized, and a runner that knows no kinds reads a storage failure as before. The caller's answer is the same each time.",
+    whyNoSurface:
+      "A caller gets the same answer whatever the kind; only the trace differs. The test runs the app runner and the data supervisor in the real Workers runtime, with a database copy in its own isolate, and reads what they record.",
+    imports: ["../testing/data-failure-cases.ts", "../testing/data-failures-workerd.ts"],
   },
   "app-worker-idle-unload-ends-cleanly": {
     file: "packages/sdk/test/app-worker-retirement.test.ts",

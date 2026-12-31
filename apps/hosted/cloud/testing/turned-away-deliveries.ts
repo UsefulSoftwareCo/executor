@@ -14,18 +14,20 @@ import {
   type WebhookRetryLimits,
 } from "../src/contracts/webhook-retry.ts";
 import {
-  LastDeliveryTry,
+  DeliveryTry,
+  FirstTryRefused,
   WaitingRoom,
   type RepeatedRequest,
-  lastTry,
   lateDeliveries,
   notStarted,
   sentOnce,
+  singleTry,
   webhookRetries,
 } from "../src/implementation/webhook-retry.ts";
 
 export const limits = defaultWebhookRetryLimits;
 export const waitsFor = sentOnce;
+export const firstTryRefused = FirstTryRefused;
 
 interface CloudflareError {
   readonly message: string;
@@ -206,7 +208,8 @@ export const cloudWebhooks = (
         };
       }) =>
         Effect.gen(function* () {
-          const last = yield* LastDeliveryTry;
+          const kind = yield* DeliveryTry;
+          const last = kind !== "retries";
           const once = Effect.gen(function* () {
             const at = yield* Clock.currentTimeMillis;
             const { [requestHeader]: _, ...headers } = input.request.headers;
@@ -218,7 +221,9 @@ export const cloudWebhooks = (
               ...(outcome === "refused" ? { notSent: true } : {}),
             });
           });
-          return yield* (last ? lastTry(once) : webhookRetries(custom, room)(100, once)).pipe(
+          return yield* (
+            kind !== "retries" ? singleTry(kind)(once) : webhookRetries(custom, room)(100, once)
+          ).pipe(
             Effect.tapError((error) =>
               error.notSent === true
                 ? Effect.map(DeliveryNotReceived, (notReceived) => notReceived())

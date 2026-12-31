@@ -1,0 +1,11 @@
+--- a/apps/hosted/cloud/src/implementation/runtime-build-cache.ts
++++ b/apps/hosted/cloud/src/implementation/runtime-build-cache.ts
+@@ -186,7 +186,7 @@ const lookUp = (url: string) =>
+       Effect.catchTag("BuildCacheFailed", () => Effect.succeed(undefined)),
+     );
+     return { cache, text };
+-  }).pipe(answeredInTime);
++  }).pipe(Effect.asSome);
+ 
+ const throughCache = <A, E, R>(
+   url: string,

@@ -5,6 +5,8 @@
   "sideEffects": false,
   "exports": {
     "./contracts": "./src/contracts/database.ts",
+    "./data-failure": "./src/contracts/data-failure.ts",
+    "./platform-failure": "./src/implementation/platform-failure.ts",
     "./worker-bundle": "./src/contracts/worker-bundle.ts",
     "./cloudflare": "./src/cloudflare.ts",
     "./evaluated": "./src/contracts/evaluated.ts",

@@ -14,6 +14,7 @@ export const objectHosts = {
   AppDataSupervisor: "AppData",
   ArtifactsTokenCoordinator: "ArtifactsCredentials",
   AppDomainCoordinator: "AppDomainController",
+  WebhookOverflowQueue: "WebhookOverflow",
 } as const;
 
 export const WorkerNames = Schema.fromJsonString(
