@@ -1,0 +1,11 @@
+--- a/apps/hosted/cloud/src/implementation/auth-request.ts
++++ b/apps/hosted/cloud/src/implementation/auth-request.ts
+@@ -34,7 +34,7 @@ export const withAuthRequest = <E, R>(
+     if (Result.isSuccess(read)) return yield* handle(read.success);
+     if (isBodyTooLarge(read.failure)) return authRequestTooLarge();
+     const cause = readFailure(read.failure);
+-    if (!endedWithClient(cause)) {
++    if (cause === null) {
+       yield* recordAuthError(cause);
+       return yield* Effect.die(new AuthRequestUnread({ cause }));
+     }

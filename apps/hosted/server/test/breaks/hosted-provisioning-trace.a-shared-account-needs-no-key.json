@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A new manager's setup would fail again and again in an organization that shares one account."
+}

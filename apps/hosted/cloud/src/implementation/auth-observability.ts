@@ -5,6 +5,7 @@ import { Clock, Effect, Exit, Option, Schema } from "effect";
 import { HttpServerRequest, type HttpServerResponse } from "effect/http";
 import type { RefreshRejection } from "@executor-js/hosted-server";
 import { clientFamilyOfName, type NamedClientFamily } from "./client-family.ts";
+import { clientLeftStatus } from "./client-left.ts";
 
 const KnownError = Schema.Literals([
   "access_denied",
@@ -196,6 +197,7 @@ const errorBody = (response: HttpServerResponse.HttpServerResponse) =>
     : Option.none();
 
 const tokenError = (response: HttpServerResponse.HttpServerResponse) => {
+  if (response.status === clientLeftStatus) return "client_left";
   if (response.status < 400) return "none";
   return Option.getOrElse(
     Option.flatMap(errorBody(response), (body) =>
@@ -207,6 +209,7 @@ const tokenError = (response: HttpServerResponse.HttpServerResponse) => {
 
 const registrationOutcome = (response: HttpServerResponse.HttpServerResponse) => {
   if (response.status < 400) return { error: "none", rejection: "none" };
+  if (response.status === clientLeftStatus) return { error: "client_left", rejection: "none" };
   const body = Option.getOrUndefined(errorBody(response));
   const error = Option.getOrElse(Schema.decodeUnknownOption(RegistrationError)(body?.error), () =>
     body?.error === undefined ? ("missing" as const) : ("other" as const),

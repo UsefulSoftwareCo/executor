@@ -1,0 +1,11 @@
+--- a/apps/hosted/server/src/implementation/provisioning.ts
++++ b/apps/hosted/server/src/implementation/provisioning.ts
+@@ -103,7 +103,7 @@ const attempt = <E, R>(
+             ),
+       ),
+       Effect.catch((error) =>
+-        Schema.is(OrganizationDefaultsPending)(error)
++        Schema.is(StorageError)(error)
+           ? Effect.annotateCurrentSpan("executor.provisioning.waiting", true).pipe(
+               Effect.andThen(
+                 Effect.logDebug("Member setup is waiting for team installation", { job: id }),

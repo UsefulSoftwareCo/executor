@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A request that Cloud could not read would count as a client that left."
+}

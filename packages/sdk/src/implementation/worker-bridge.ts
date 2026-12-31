@@ -35,16 +35,6 @@ export default {
   }
 };`;
 
-export const nodeAppEntry = (protocol: number) => (files: readonly SourceFile[]) =>
-  [
-    'import app from "./source/index.ts";',
-    'import * as host from "apps/host";',
-    `export const protocol = ${protocol};`,
-    "const handler = host.createAppHandler(app);",
-    `const files = ${JSON.stringify(serverFiles(files))};`,
-    "export default (request, context, accounts) => handler(request, { ...context, ...host.hostContext(accounts, context.approval), files });",
-  ].join("\n");
-
 export const appNetworkModuleName = "__executor_network.js";
 const networkImport = `import { holdPlainCredentials, withRemoteSessions } from "./${appNetworkModuleName}";`;
 

@@ -1,6 +1,46 @@
 import type { Invariant } from "./contracts/test.ts";
 
 export const invariants = {
+  "hosted-provisioning-waiting-is-no-failure": {
+    file: "apps/hosted/server/test/provisioning-trace.test.ts",
+    rule: "A manager's setup that starts before the team's is finished waits: it is tried again, and the trace does not count it as a failure.",
+    whyNoSurface: "It shows only in Executor's own traces.",
+    imports: [
+      "../src/implementation/provisioning.ts",
+      "../testing/executor-app-links.ts",
+      "../testing/provisioning-trace.ts",
+    ],
+  },
+  "hosted-provisioning-warns-only-of-failures": {
+    file: "apps/hosted/server/test/provisioning-trace.test.ts",
+    rule: "A self-hosted server's log warns of a setup step that failed, with the kind of its error. It does not warn of a step that waits for the team's setup. Both are tried again.",
+    whyNoSurface: "It shows only in the server's log.",
+    imports: [
+      "../src/implementation/provisioning.ts",
+      "../testing/executor-app-links.ts",
+      "../testing/provisioning-trace.ts",
+    ],
+  },
+  "hosted-provisioning-failures-say-their-kind": {
+    file: "apps/hosted/server/test/provisioning-trace.test.ts",
+    rule: "A setup step that fails is tried again, and the trace counts it as a failure with the kind of its error and nothing else from it.",
+    whyNoSurface: "It shows only in Executor's own traces.",
+    imports: [
+      "../src/implementation/provisioning.ts",
+      "../testing/executor-app-links.ts",
+      "../testing/provisioning-trace.ts",
+    ],
+  },
+  "hosted-provisioning-shared-accounts-need-no-key": {
+    file: "apps/hosted/server/test/provisioning-trace.test.ts",
+    rule: "When an organization's Executor app uses one shared account, a new manager's setup finishes at the first try, and that manager can use the app with the shared account like everyone else. It makes no key.",
+    whyNoSurface: "No surface shows how often a setup was tried.",
+    imports: [
+      "../src/implementation/provisioning.ts",
+      "../testing/executor-app-links.ts",
+      "../testing/provisioning-trace.ts",
+    ],
+  },
   "redirect-target-is-where-the-browser-goes": {
     file: "packages/utils/test/redirect-target.test.ts",
     rule: "The redirect check reports the origin a browser would open for a value, relative or absolute, and refuses a value it cannot settle. Ordinary paths, trusted hosts and loopback addresses pass unchanged.",
@@ -731,6 +771,47 @@ export const invariants = {
     whyNoSurface:
       "The client has gone, so no surface receives the answer. It shows only in Cloud's own traces and error reports.",
     imports: ["../testing/client-left/workerd.ts", "../testing/production-workers.ts"],
+  },
+  "cloud-auth-half-sent-requests-are-not-handled": {
+    file: "apps/hosted/cloud/test/auth-client-left.test.ts",
+    rule: "When a client leaves before it has sent its whole sign-in request, Cloud does not handle it, and traces it as 499.",
+    whyNoSurface:
+      "The client has gone, so no surface receives the answer. It shows only in Cloud's own traces.",
+    imports: ["../testing/client-left/workerd.ts", "../testing/production-workers.ts"],
+  },
+  "cloud-auth-unread-requests-stay-errors": {
+    file: "apps/hosted/cloud/test/auth-client-left.test.ts",
+    rule: "A sign-in request that Cloud cannot read is a server error with its kind saved, unless its client left.",
+    whyNoSurface:
+      "A client cannot make Cloud fail to read a request that it sent whole. The test ends the read itself.",
+    imports: ["../src/implementation/auth-request.ts"],
+  },
+  "cloud-auth-request-read-is-bounded": {
+    file: "apps/hosted/cloud/test/auth-client-left.test.ts",
+    rule: "Cloud stops reading a sign-in request soon after its limit, with or without a declared length.",
+    whyNoSurface: "A client sees the refusal, but not how much of its request Cloud read.",
+    imports: ["../src/implementation/auth-request.ts", "@executor-js/utils/request-body"],
+  },
+  "cloud-auth-failures-say-their-kind": {
+    file: "apps/hosted/cloud/test/auth-client-left.test.ts",
+    rule: "When the sign-in library fails unexpectedly, Cloud's trace holds the kind of the error, whether the library throws it or answers with it. A refusal is not recorded as an error.",
+    whyNoSurface: "It shows only in Cloud's own traces.",
+    imports: [
+      "../src/implementation/recorded-auth-error.ts",
+      "../testing/failing-auth.ts",
+      "better-auth/api",
+    ],
+  },
+  "cloud-auth-saved-errors-hold-no-values": {
+    file: "apps/hosted/cloud/test/auth-client-left.test.ts",
+    rule: "What Cloud saves about an unexpected sign-in error is its kind and its words, each only if it is on a fixed list.",
+    whyNoSurface: "It shows only in Cloud's own traces.",
+    imports: [
+      "../src/contracts/recorded-auth-error.ts",
+      "../src/implementation/recorded-auth-error.ts",
+      "@executor-js/utils/recorded-message",
+      "better-auth/api",
+    ],
   },
   "cloud-mcp-session-failures-stay-errors": {
     file: "apps/hosted/cloud/test/client-left.test.ts",
@@ -6714,6 +6795,13 @@ export const invariants = {
     whyNoSurface:
       "The answer is the same whether or not the refresh token was read first; only the statements sent show it. The test unlinks the account in the middle of a request and reads the statements.",
     imports: ["../testing/app-account-tokens.ts"],
+  },
+  "organization-removal-job-counts-overdue-removals": {
+    file: "apps/hosted/cloud/test/organization-removal-counts.test.ts",
+    rule: "The job that starts organization removals every minute reports how many have run for over an hour, those that began on or after Dec 29, 2026 apart from earlier ones. It still starts every removal when they cannot be counted, and then reports no count.",
+    whyNoSurface:
+      "The counts are only in the job's trace. The test runs the job on real storage and reads its span.",
+    imports: ["../testing/organization-removal-counts.ts"],
   },
   "app-token-unlinked-while-renewing": {
     file: "apps/hosted/server/test/app-account-tokens.test.ts",

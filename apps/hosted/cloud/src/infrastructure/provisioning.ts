@@ -9,6 +9,7 @@ import {
   provision,
   provisionTeam,
   ProvisioningFailed,
+  provisioningFailed,
   type ProvisioningServices,
 } from "@executor-js/hosted-server/provisioning";
 import { SqlClient } from "effect/sql";
@@ -39,14 +40,13 @@ export class Provisioning extends Cloudflare.Workflow<Provisioning>()(
     const services: ProvisioningServices = {
       requireVerifiedEmail: true,
       user: (id) =>
-        emails.deliverUser(id).pipe(
-          Effect.provide(RuntimeContext.phantom),
-          Effect.mapError(() => new ProvisioningFailed()),
-        ),
-      billing: (id) => meter.syncSeats(id).pipe(Effect.mapError(() => new ProvisioningFailed())),
+        emails
+          .deliverUser(id)
+          .pipe(Effect.provide(RuntimeContext.phantom), Effect.mapError(provisioningFailed)),
+      billing: (id) => meter.syncSeats(id).pipe(Effect.mapError(provisioningFailed)),
       domain: Effect.suspend(() => domains.getByName(domainCoordinatorName).wake()).pipe(
         Effect.provide(RuntimeContext.phantom),
-        Effect.mapError(() => new ProvisioningFailed()),
+        Effect.mapError(provisioningFailed),
       ),
     };
     return (input: { id: string }) =>
@@ -71,7 +71,7 @@ export class Provisioning extends Cloudflare.Workflow<Provisioning>()(
                   Effect.provide(executor),
                   Effect.scoped,
                   Effect.provideContext(context),
-                  Effect.mapError(() => new ProvisioningFailed()),
+                  Effect.mapError(provisioningFailed),
                 ),
               })
               .pipe(
@@ -157,7 +157,7 @@ export const dispatchProvisioning = <R>(
                 return instance.status;
               }
             },
-            catch: () => new ProvisioningFailed(),
+            catch: () => new ProvisioningFailed({ reason: "WorkflowUnavailable" }),
           });
           const persisted =
             status === "complete"
@@ -180,7 +180,7 @@ export const dispatchProvisioning = <R>(
       jobs.length,
       dispatched.filter(Result.isFailure).map((result) => result.failure),
     );
-  }).pipe(Effect.mapError(() => new ProvisioningFailed()));
+  }).pipe(Effect.mapError(provisioningFailed));
 
 export const provisionTeamNow = (job: string) =>
   Effect.gen(function* () {

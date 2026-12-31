@@ -2,6 +2,7 @@ import { createDataStepJournal, runDataSteps } from "@executor-js/app-management
 import { Effect, Redacted } from "effect";
 import { SqlClient } from "effect/sql";
 import {
+  AppId,
   createExecutor,
   OwnerId,
   ProviderId,
@@ -26,7 +27,9 @@ import {
 import { managedKeyName } from "../src/contracts/api-keys.ts";
 import type { HostedApiDocument } from "../src/contracts/api.ts";
 import { CurrentUserId } from "../src/contracts/auth.ts";
+import { GroupDatabase } from "../src/contracts/groups.ts";
 import { OrganizationId } from "../src/contracts/organization.ts";
+import { OrganizationDefaults } from "../src/contracts/organization-defaults.ts";
 import { ScheduleWakeup } from "../src/contracts/schedules.ts";
 import { migrateAppAccountLinks } from "../src/implementation/app-account-schema.ts";
 import { changedExecutorAppLinksStep } from "../src/implementation/changed-executor-app-links.ts";
@@ -36,7 +39,14 @@ import { migrateGroups } from "../src/implementation/group-schema.ts";
 import { organizationDefaults } from "../src/implementation/organization-defaults.ts";
 import { migrateOrganizationRemovals } from "../src/implementation/organization-removal-schema.ts";
 import { migratePersonalAccounts } from "../src/implementation/personal-account-schema.ts";
+import { migrateProvisioning } from "../src/implementation/provisioning-schema.ts";
+import {
+  drainProvisioning,
+  provision,
+  type ProvisioningServices,
+} from "../src/implementation/provisioning.ts";
 import { hostedResourceLifecycle } from "../src/implementation/resource-lifecycle.ts";
+import { resourceAuthorityForLinks } from "../src/implementation/resource-policy.ts";
 import { migrateResourceAccess } from "../src/implementation/resource-schema.ts";
 
 const organization = OrganizationId.make("org_here");
@@ -75,8 +85,8 @@ export const executorAppDatabase = backgroundDatabase;
 export const executorAppHost = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const { db, storage } = yield* backgroundApps({ owner, storage: yield* openBackgroundStorage });
-  yield* sql`create table organization (id text primary key, metadata text)`;
-  yield* sql`create table "user" (id text primary key, "emailVerified" boolean not null default true)`;
+  yield* sql`create table organization (id text primary key, slug text, metadata text)`;
+  yield* sql`create table "user" (id text primary key, name text not null default 'Someone', "emailVerified" boolean not null default true)`;
   yield* sql`create table member (id text primary key, "organizationId" text not null,
     "userId" text not null, role text not null, "createdAt" timestamptz default now())`;
   yield* sql`create table invitation (id text primary key, "organizationId" text not null,
@@ -107,7 +117,7 @@ export const executorAppHost = Effect.gen(function* () {
     sourceCommit: null,
     fileCount: 1,
   } as never);
-  yield* sql`insert into organization values (${organization}, ${JSON.stringify({
+  yield* sql`insert into organization (id, metadata) values (${organization}, ${JSON.stringify({
     executorDefaults: { installed: true, app: backgroundApp, deployment: installed },
     executorKeyAccounts: { ada: accountOf("ada"), bob: accountOf("bob") },
   })})`;
@@ -169,6 +179,18 @@ export const executorAppHost = Effect.gen(function* () {
     serverOrigin,
     Effect.die(new Error("the app is installed already")) as Effect.Effect<HostedApiDocument>,
   );
+  yield* migrateProvisioning;
+  const runJob = (id: string, services: ProvisioningServices) =>
+    Effect.gen(function* () {
+      const exit = yield* provision(id, services).pipe(
+        Effect.provideService(OrganizationDefaults, defaults),
+        Effect.provideService(ScheduleWakeup, Effect.void),
+        Effect.exit,
+      );
+      const [job] = yield* sql<{ readonly status: string; readonly attempts: number }>`
+        select status, attempts from hosted_provisioning where id = ${id}`;
+      return { exit, job };
+    });
   const addressCheck = followResourceOrigin(
     executor,
     serverOrigin,
@@ -186,6 +208,53 @@ export const executorAppHost = Effect.gen(function* () {
       return status;
     });
   return {
+    memberJob: (person: Person, services: ProvisioningServices) =>
+      Effect.andThen(
+        sql`insert into hosted_provisioning (id, kind, organization_id, user_id)
+          values (${`job-${person}`}, 'member', ${organization}, ${person}) on conflict do nothing`,
+        runJob(`job-${person}`, services),
+      ),
+    billingJob: (services: ProvisioningServices) =>
+      Effect.andThen(
+        sql`insert into hosted_provisioning (id, kind, organization_id)
+          values ('job-billing', 'billing', ${organization}) on conflict do nothing`,
+        runJob("job-billing", services),
+      ),
+    drain: (services: ProvisioningServices) =>
+      Effect.gen(function* () {
+        yield* sql`update hosted_provisioning set available_at = now()`;
+        yield* drainProvisioning(services).pipe(
+          Effect.provideService(OrganizationDefaults, defaults),
+          Effect.provideService(ScheduleWakeup, Effect.void),
+        );
+        return yield* sql<{ readonly status: string; readonly attempts: number }>`
+          select status, attempts from hosted_provisioning order by id`;
+      }),
+    use: (person: Person) =>
+      Effect.gen(function* () {
+        const { access, accounts } = yield* resourceAuthorityForLinks(
+          organization,
+          person,
+          AppId.make(backgroundApp),
+        );
+        const { user, app } = yield* accounts;
+        return {
+          canUse: access.canUse,
+          own: user.map(({ label }) => label),
+          shared: app.map(({ label }) => label),
+        };
+      }).pipe(Effect.provideService(GroupDatabase, Effect.succeed(sql))),
+    teamInstalled: (yes: boolean) =>
+      sql`update organization set metadata = jsonb_set(metadata::jsonb, '{executorDefaults,installed}',
+        ${String(yes)}::jsonb)::text where id = ${organization}`,
+    shareAccount: Effect.gen(function* () {
+      yield* sql`update executor_deployments set requirements = ${JSON.stringify({
+        accounts: { service: { ...accounts.service, scope: "app" } },
+      })} where id = ${another}`;
+      yield* sql`delete from hosted_app_account_links where app = ${backgroundApp}`;
+      yield* sql`insert into hosted_app_account_links (app, requirement, subject, account, linked_by)
+        values (${backgroundApp}, 'service', null, ${accountOf("chosen")}, 'bob')`;
+    }),
     activate: (person: Person, version: VersionId) =>
       activate(version).pipe(Effect.provideService(CurrentUserId, person)),
     update: (version: VersionId) =>
