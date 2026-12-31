@@ -4,6 +4,11 @@ export default {
   id: "ci-reused-results",
   kind: "invariant",
   tests: {
+    "marked-checkouts-keep-results-local": {
+      title:
+        "a marked checkout keeps its builds and type checks local but can reuse its own and other checkouts' results",
+      invariant: "reuse-only-here",
+    },
     "only-an-unchanged-build-is-reused": {
       title:
         "a build made in one checkout is reused in another while everything it read is the same, and after a change of any kind the result is what a full build gives",

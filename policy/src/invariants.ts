@@ -73,6 +73,12 @@ export const invariants = {
       "fumadb-effect/pglite",
     ],
   },
+  "apps-publish-from-actions": {
+    file: "ci/test/apps-published.test.ts",
+    rule: "Only the Apps publish job on main may publish apps to npm. A local rehearsal or a comparison without publication can still inspect the staged package.",
+    whyNoSurface: "The release script runs before packaging and outside every product surface.",
+    imports: ["@executor-js/lab/patched-copy", "@executor-js/test-policy", "@effect/platform-node"],
+  },
   "npm-publish-recovers-with-stored-token": {
     file: "ci/test/npm-publish.test.ts",
     rule: "When npm accepts the job's identity and then refuses the publish as not allowed, the publisher tries once more with only the stored token. Without a token, or when the token is refused too, it fails with npm's own errors.",
@@ -2821,6 +2827,12 @@ export const invariants = {
     whyNoSurface:
       "The build is tooling, not the product. A run that reads dist while another command in the same checkout rebuilds it fails at its product's start, for a reason that is not the code under test, and only when the two happen to overlap.",
     imports: ["../../packages/apps/scripts/publish-build.ts", "@effect/platform-node", "node:fs"],
+  },
+  "reuse-only-here": {
+    file: "ci/test/reused-results.test.ts",
+    rule: "A checkout marked only-here publishes no build outputs or typecheck records to the shared store. It can still reuse local results and read results from the shared store.",
+    whyNoSurface: "The shared result store operates across checkouts before any product starts.",
+    imports: ["@executor-js/lab/patched-copy", "@executor-js/test-policy", "@effect/platform-node"],
   },
   "reused-result-equals-a-full-build": {
     file: "ci/test/reused-results.test.ts",

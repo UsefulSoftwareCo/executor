@@ -289,10 +289,10 @@ const typeChanges: Readonly<Record<string, readonly [string, string, string | un
 };
 const typeChangeNames = Object.keys(typeChanges);
 
-const typesSetup = Effect.gen(function* () {
+const typesCheckout = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const { base, checkout } = yield* makeCheckouts;
+  const { base, checkout, store } = yield* makeCheckouts;
   const made = yield* checkout("types", {
     "package.json": '{ "name": "types", "private": true, "type": "module" }\n',
     "tsconfig.json": typeSettings(false),
@@ -327,16 +327,61 @@ const typesSetup = Effect.gen(function* () {
       return { status, errors };
     }),
   );
-  expect((yield* check).status).toMatch(/^ok in/u);
-  expect((yield* check).status).toContain(unchanged);
   return {
     ...made,
+    store,
     check,
     removeAfterItPassed: (file: string) => fs.writeFileString(passed, path.join(made.root, file)),
   };
+});
+
+const typesSetup = Effect.gen(function* () {
+  const made = yield* typesCheckout;
+  expect((yield* made.check).status).toMatch(/^ok in/u);
+  expect((yield* made.check).status).toContain(unchanged);
+  return made;
 }).pipe(Effect.provide(NodeServices.layer));
 
 tests(declarations, {
+  "marked-checkouts-keep-results-local": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const marker = "packages/apps/.generated/reuse/only-here";
+        const { sampleCheckout, store } = yield* makeCheckouts;
+        const local = yield* sampleCheckout("local");
+        yield* local.write(marker, "");
+        const first = yield* local.run(build);
+        expect(first.exitCode, first.output).toBe(0);
+        expect(first.output).toContain("its results stay here");
+        expect(yield* fs.exists(store)).toBe(false);
+        const again = yield* local.run(build);
+        expect(again.exitCode, again.output).toBe(0);
+        expect(again.output).toContain(unchanged);
+        expect(yield* local.builds).toBe(1);
+        expect(yield* fs.exists(path.join(local.root, marker))).toBe(true);
+
+        const clean = yield* sampleCheckout("clean");
+        expect((yield* clean.run(build)).exitCode).toBe(0);
+        expect(yield* clean.builds).toBe(1);
+        expect(yield* fs.exists(store)).toBe(true);
+        const incoming = yield* sampleCheckout("incoming");
+        yield* incoming.write(marker, "");
+        expect((yield* incoming.run(build)).exitCode).toBe(0);
+        expect(yield* incoming.builds).toBe(0);
+        expect(yield* incoming.result).toBe(yield* clean.result);
+
+        const types = yield* typesCheckout;
+        yield* types.write(marker, "");
+        expect((yield* types.check).status).toMatch(/^ok in/u);
+        expect((yield* types.check).status).toContain(unchanged);
+        expect(yield* fs.exists(types.store)).toBe(false);
+        expect(yield* fs.exists(path.join(types.root, marker))).toBe(true);
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+    { runs: 1 },
+  ),
   "only-an-unchanged-build-is-reused": property(
     { change: Schema.Literals(changeNames) },
     ({ change }, { setup, reached }) =>

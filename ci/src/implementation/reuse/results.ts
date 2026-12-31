@@ -726,6 +726,7 @@ const prune = async (place: Place, step: string) => {
 };
 
 export const shareResult = async (place: Place, result: Result) => {
+  if (await orAbsent(lstat(join(place.root, records, "only-here")), undefined)) return "only-here";
   await inBatches(Object.entries(result.outputs), async ([name, digest]) => {
     const kept = objectFile(place, digest);
     if (await touch(kept)) return;
@@ -737,6 +738,7 @@ export const shareResult = async (place: Place, result: Result) => {
   const file = join(stepStore(place, result.step), `${sha256(text)}.json`);
   if (!(await touch(file))) await writeAtomically(file, text);
   await prune(place, result.step);
+  return "shared";
 };
 
 export const fetchOutputs = async (place: Place, result: Result, into: string) => {
