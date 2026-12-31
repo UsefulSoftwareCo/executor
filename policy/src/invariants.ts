@@ -3811,6 +3811,13 @@ export const invariants = {
       "The classification belongs to the journey harness, not the product. A journey cannot make Chromium report a network change on demand, and its result shows only the one classification that run produced.",
     imports: ["../src/implementation/journey-failure.ts"],
   },
+  "a-failed-property-reports-its-last-error": {
+    file: "lab/test/failure-report.test.ts",
+    rule: "When a property fails and the same input then passes in the run that describes the failure, the report names the last error the property had, and says that the input passed when run again.",
+    whyNoSurface:
+      "The report belongs to the test harness, not the product. The test runs a check that fails a chosen number of times and then passes.",
+    imports: ["./failure-report-of.ts"],
+  },
   "journey-browser-presents-as-a-person": {
     file: "lab/test/person-browser.test.ts",
     rule: "The user agent the lab's journeys present is the running browser's own with HeadlessChrome replaced by Chrome and nothing else changed, so the product's bot check sees a person's Chrome of the same version. The replacement is proven here; that every context and page a journey opens gets it is held by executor/lab-browser-as-person, which refuses opening one anywhere in the lab or the journeys except through person-browser.ts.",
