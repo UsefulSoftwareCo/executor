@@ -17,12 +17,14 @@ export interface IndexedTool {
   readonly name: string;
   readonly words: ReadonlyArray<string>;
   readonly readOnly: boolean;
+  readonly kindConfirmed?: boolean;
 }
 
 export interface IndexedApp {
   readonly owner: string;
   readonly app: string;
   readonly listing: string;
+  readonly at?: number;
   readonly tools: ReadonlyArray<IndexedTool>;
 }
 
@@ -81,7 +83,7 @@ export const rankedSearch = Effect.gen(function* () {
       });
     return {
       nextRun: Effect.sync(() => (runs += 1)),
-      index: ({ owner, app, listing, tools }: IndexedApp) =>
+      index: ({ owner, app, listing, at = 1, tools }: IndexedApp) =>
         search
           .index(
             {
@@ -89,7 +91,7 @@ export const rankedSearch = Effect.gen(function* () {
               owner: OwnerId.make(owner),
               app: AppId.make(`app_${app}`),
               version,
-              at: 1,
+              at,
               accounts,
             },
             {
@@ -100,6 +102,7 @@ export const rankedSearch = Effect.gen(function* () {
                 name: ToolName.make(tool.name),
                 description: tool.words.join(" "),
                 ...(tool.readOnly ? { readOnly: true } : {}),
+                ...(tool.kindConfirmed ? { kindConfirmed: true } : {}),
                 inputSchema: { type: "object" },
               })),
               routers: [],

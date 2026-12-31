@@ -2958,13 +2958,13 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `local-command-programs` works: On Linux and macOS, a command a new-format app starts on Local is found in the folders on the PATH of the person's login shell, also when Executor was started without them. A PATH the app sets itself is used as it is.
 - behavior `local-command-programs` proof: The app lists and calls the tools of a program that only the login shell's PATH holds. With a PATH of its own, the app does not find it. No command starts once its caller has gone.
 - behavior `local-command-programs` only on: `mcp`
-- behavior `search-by-words` works: search returns matching tools with exact paths, one-line descriptions and input types, listing each app and its linked accounts once. Router namespaces include the title and first line of the description when provided.
+- behavior `search-by-words` works: search returns matching tools with exact paths, one-line descriptions and input types, listing each app and its linked accounts once. Router namespaces include the title and first line of the description when provided. Each tool says whether it only reads and whether that is confirmed, when its app says so.
 - behavior `search-by-words` proof: A tool listed on an app's Tools tab is found by a word from its description.
 - behavior `search-by-words` only on: `mcp`, `cli`
 - behavior `search-pages` works: When there are more matches than fit, search returns a next value that reads the following page.
 - behavior `search-pages` proof: The last page returns no next value, and no tool repeats across pages.
 - behavior `search-pages` only on: `mcp`, `cli`
-- behavior `describe` works: describe returns the whole description and TypeScript signature of tools at exact paths. It shows the type encoded by JSON string inputs and the same router summaries as search.
+- behavior `describe` works: describe returns the whole description and TypeScript signature of tools at exact paths. It shows the type encoded by JSON string inputs, and the same router summaries and read-only marks as search.
 - behavior `describe` proof: The signature matches the Tools tab and preserves nested choices. Optional and defaulted strings can be omitted and accept a string when supplied.
 - behavior `describe` only on: `mcp`, `cli`
 - behavior `app-tool-inputs` works: When a connection gives each app its own tool, that tool names its operations' fields. For an app that takes an account on each call, it says where the account goes and lists the linked accounts.

@@ -35,7 +35,7 @@ See [Limits](#limits) below for full overflow, cancellation, and restart behavio
 
 ### `search`
 
-`search` matches words against tool paths, descriptions, app names, account labels, router labels, and input names. Each page returns matching tools with their exact callable path (such as `tools.<app-slug>.<tool-name>` or bracket syntax like `tools["app-with-hyphens"].router.tool`), a description preview, and an input type preview (with `inputTruncated: true` when trimmed). Each app namespace and its linked user accounts appear once per page.
+`search` matches words against tool paths, descriptions, app names, account labels, router labels, and input names. Each page returns matching tools with their exact callable path (such as `tools.<app-slug>.<tool-name>` or bracket syntax like `tools["app-with-hyphens"].router.tool`), a description preview, and an input type preview (with `inputTruncated: true` when trimmed). When the app says so, a tool also carries `readOnly` and `kindConfirmed`, here and in `describe`: treat a call as a read only when both are `true`. Each app namespace and its linked user accounts appear once per page.
 
 Pass the returned `next` object as the entire input to fetch the next page; `next` is `null` on the final page. Search uses the current app versions and account scope and may reuse evaluated tool listings—run discovery again after a deploy or account-link change.
 

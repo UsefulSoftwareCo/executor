@@ -306,13 +306,18 @@ function listNamedTools<E extends Error>(
   });
 }
 
+const kindOf = (tool: AppTool) => ({
+  ...(tool.readOnly === undefined ? {} : { readOnly: tool.readOnly }),
+  ...(tool.kindConfirmed === undefined ? {} : { kindConfirmed: tool.kindConfirmed }),
+});
+
 const withoutDefinition = (tool: AppTool & PerTool): AppTool & PerTool => ({
   app: tool.app,
   version: tool.version,
   name: tool.name,
   description: "",
   inputSchema: {},
-  ...(tool.readOnly === undefined ? {} : { readOnly: tool.readOnly }),
+  ...kindOf(tool),
   ...(tool.router === undefined ? {} : { router: tool.router }),
   ...(tool.perTool === undefined ? {} : { perTool: tool.perTool }),
 });
@@ -782,6 +787,7 @@ const searchPage = <E extends Error>(
             ...(type.length > defaultSearchLimits.inputChars
               ? { inputTruncated: true as const }
               : {}),
+            ...kindOf(found.tool),
           };
           const listed = new Set(page.flatMap(({ added }) => added.map((space) => space.path)));
           const added = new Map<string, SearchNamespace>();
@@ -880,6 +886,7 @@ const describeTools = <E>(
         path: CodeMode.toolExpression(whole.path),
         description: whole.tool.description,
         signature: yield* signature(yield* renderSchemas(whole.tool)),
+        ...kindOf(whole.tool),
       });
       for (const space of namespacesOf(entry.target, routerOf(entry)))
         namespaces.set(space.path, space);

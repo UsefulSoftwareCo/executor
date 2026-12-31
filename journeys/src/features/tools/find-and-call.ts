@@ -71,7 +71,7 @@ export const feature: Feature = {
       id: "search-by-words",
       outcome: "works",
       observed:
-        "search returns matching tools with exact paths, one-line descriptions and input types, listing each app and its linked accounts once. Router namespaces include the title and first line of the description when provided.",
+        "search returns matching tools with exact paths, one-line descriptions and input types, listing each app and its linked accounts once. Router namespaces include the title and first line of the description when provided. Each tool says whether it only reads and whether that is confirmed, when its app says so.",
       proof: "A tool listed on an app's Tools tab is found by a word from its description.",
       surfaces: ["mcp", "cli"],
     },
@@ -87,7 +87,7 @@ export const feature: Feature = {
       id: "describe",
       outcome: "works",
       observed:
-        "describe returns the whole description and TypeScript signature of tools at exact paths. It shows the type encoded by JSON string inputs and the same router summaries as search.",
+        "describe returns the whole description and TypeScript signature of tools at exact paths. It shows the type encoded by JSON string inputs, and the same router summaries and read-only marks as search.",
       proof:
         "The signature matches the Tools tab and preserves nested choices. Optional and defaulted strings can be omitted and accept a string when supplied.",
       surfaces: ["mcp", "cli"],

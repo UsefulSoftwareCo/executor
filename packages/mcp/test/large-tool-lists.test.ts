@@ -65,6 +65,7 @@ tests(declarations, {
           signature: readable
             ? expect.stringMatching(new RegExp(`field${index}\\?: string`))
             : expect.not.stringMatching(/field/),
+          readOnly: true,
         });
         const items = (readable: boolean) => [
           ...Array.from({ length: paths }, (_, index) => described("broken", index, readable)),

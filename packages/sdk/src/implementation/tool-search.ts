@@ -115,6 +115,7 @@ export const makeToolSearch = (options: {
             row.name,
             row.signature,
             String(row.readOnly),
+            String(row.tool.kindConfirmed === true),
             row.tool.title ?? "",
             row.terms.join(" "),
           ]),

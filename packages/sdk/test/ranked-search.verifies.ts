@@ -19,5 +19,10 @@ export default {
         "a search returns the tools, order, targets and count that scoring every permitted tool by hand returns",
       invariant: "tool-search-ranks-like-the-plain-formula",
     },
+    "follows-a-changed-kind": {
+      title:
+        "when a renewed tool list differs only in whether a tool reads or whether that is confirmed, a search returns the renewed kind",
+      invariant: "tool-search-follows-a-changed-kind",
+    },
   },
 } as const satisfies TestFile;

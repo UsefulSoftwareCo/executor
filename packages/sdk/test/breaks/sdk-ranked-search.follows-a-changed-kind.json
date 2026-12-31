@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the confirmation in the digest, the renewed list counts as unchanged and search keeps calling the tool a confirmed read."
+}

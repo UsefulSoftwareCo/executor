@@ -8987,6 +8987,13 @@ export const invariants = {
       "The answer is the same either way. Comparing every tool with every match shows only as a slow search over many tools, so the test counts the rows each step of the plan handled.",
     imports: ["../testing/ranked-search.ts", "../src/contracts/shared.ts"],
   },
+  "tool-search-follows-a-changed-kind": {
+    file: "packages/sdk/test/ranked-search.test.ts",
+    rule: "When a tool list is read again and only a tool's kind changed, or whether that kind is confirmed, the search index takes the new list, so search never keeps calling a tool a confirmed read after its app stopped saying so.",
+    whyNoSurface:
+      "No surface changes only a tool's kind while its app's version and accounts stay the same. The test writes both lists to the index and searches it.",
+    imports: ["../testing/ranked-search.ts"],
+  },
   "tool-search-ranks-like-the-plain-formula": {
     file: "packages/sdk/test/ranked-search.test.ts",
     rule: "A tool search returns what scoring every permitted tool of its targets with BM25 returns: tools that hold a searched word themselves or by their target's labels, best score first, ties in target and then name order, the same tool of one app once with every target that has it, and the count left after the page.",
@@ -9510,6 +9517,13 @@ export const invariants = {
     rule: "When the read that a program's search shares between its apps fails, each app is read alone and the search finds every app's tools, whether or not they were indexed before.",
     whyNoSurface:
       "No surface can fail one storage read and let the next ones answer. The test fails the shared access read inside the hosted MCP handler.",
+    imports: ["../testing/execute-search.ts"],
+  },
+  "search-and-describe-carry-the-tools-kind": {
+    file: "apps/hosted/server/test/execute-search.test.ts",
+    rule: "Each tool the search tool, a program's search and describe return says whether it only reads and whether that is confirmed, as the app lists it. What the app does not say is left out, so a client never takes a claimed read for a confirmed one.",
+    whyNoSurface:
+      "A person does not see these fields; an MCP client reads them to decide whether to ask before a call. The test compares them with what the app lists, for every mix of the two.",
     imports: ["../testing/execute-search.ts"],
   },
   "a-new-sign-in-ends-a-remembered-refusal": {

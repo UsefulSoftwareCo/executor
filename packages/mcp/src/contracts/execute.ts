@@ -383,11 +383,26 @@ export const SearchNamespace = Schema.Struct({
   description: Schema.optionalKey(Schema.String),
 });
 export type SearchNamespace = typeof SearchNamespace.Type;
+const toolKind = {
+  readOnly: Schema.optionalKey(
+    Schema.Boolean.annotate({
+      description:
+        "Whether the app lists the tool as one that only reads. Absent means it may write.",
+    }),
+  ),
+  kindConfirmed: Schema.optionalKey(
+    Schema.Boolean.annotate({
+      description:
+        "Whether the app's code or its protocol sets readOnly, not only a service's own hint. Treat a call as a read only when both are true.",
+    }),
+  ),
+};
 export const SearchItem = Schema.Struct({
   path: Schema.String,
   description: Schema.String,
   input: Schema.String,
   inputTruncated: Schema.optionalKey(Schema.Literal(true)),
+  ...toolKind,
 });
 export const SearchResult = Schema.Struct({
   items: Schema.Array(SearchItem),
@@ -408,7 +423,12 @@ export const DescribeInput = Schema.Struct({
 });
 export const DescribeResult = Schema.Struct({
   items: Schema.Array(
-    Schema.Struct({ path: Schema.String, description: Schema.String, signature: Schema.String }),
+    Schema.Struct({
+      path: Schema.String,
+      description: Schema.String,
+      signature: Schema.String,
+      ...toolKind,
+    }),
   ),
   namespaces: Schema.Array(SearchNamespace),
   missing: Schema.Array(
