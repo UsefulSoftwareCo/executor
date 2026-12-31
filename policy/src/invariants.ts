@@ -7069,6 +7069,34 @@ export const invariants = {
       "The limit is reached after 262,144 removals, which no surface arranges. The test runs Records in a real workerd with a small limit and removes traces both ways.",
     imports: ["../testing/prepare-records.ts"],
   },
+  "apps-host-long-clean-up-in-steps": {
+    file: "packages/apps-host/test/record-retention.test.ts",
+    rule: "A clean-up of an app's records does a bounded amount of work, counted in rows read and written, and the next one goes on from there. It removes the same records in the same order as one long clean-up would, and stops when the records fit their size limit.",
+    whyNoSurface:
+      "Filling an app's records far over 500 MB takes longer than any surface test may run. The test runs Records in a real workerd with a small limit and restarts it between the steps.",
+    imports: ["../testing/prepare-records.ts", "../testing/stateless-host.ts"],
+  },
+  "apps-host-begun-batch-finished-first": {
+    file: "packages/apps-host/test/record-retention.test.ts",
+    rule: "What a clean-up has begun to remove, the next one removes completely before it looks for anything else, whatever was recorded in between.",
+    whyNoSurface:
+      "No surface can stop a clean-up inside one run. The test runs Records in a real workerd with a small limit and a run of 6,000 steps.",
+    imports: ["../testing/prepare-records.ts", "../testing/stateless-host.ts"],
+  },
+  "apps-host-changed-record-leaves-batch": {
+    file: "packages/apps-host/test/record-retention.test.ts",
+    rule: "A record that changed after a clean-up chose it is not removed by the next one, unless that one chooses it again.",
+    whyNoSurface:
+      "No surface can change a run between two steps of a clean-up. The test runs Records in a real workerd with a small limit and changes both records in between.",
+    imports: ["../testing/prepare-records.ts", "../testing/stateless-host.ts"],
+  },
+  "apps-host-busy-app-cleaned-up": {
+    file: "packages/apps-host/test/record-retention.test.ts",
+    rule: "Once an app's records are clearly over their size limit, a clean-up starts while calls are open too.",
+    whyNoSurface:
+      "No surface sets a small records limit. The test runs the app host with one, holds a call open and writes past the limit.",
+    imports: ["../testing/prepare-records.ts", "../testing/stateless-host.ts"],
+  },
   "apps-host-earlier-markers-count": {
     file: "packages/apps-host/test/record-retention.test.ts",
     rule: "Markers written and trimmed by the version that found the oldest ones by reading every marker count toward the limit after a restart, and the two versions can take turns on one app, as they do across a deploy or a revert.",

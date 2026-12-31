@@ -1,0 +1,13 @@
+diff --git a/packages/apps-host/src/worker/entry.ts b/packages/apps-host/src/worker/entry.ts
+index 84c662869a..c1a0e3fb15 100644
+--- a/packages/apps-host/src/worker/entry.ts
++++ b/packages/apps-host/src/worker/entry.ts
+@@ -1476,7 +1476,7 @@ export class AppHost extends DurableObject<Environment> {
+   #bytesAfterCleanUp: number | undefined;
+ 
+   #cleanUpWhileCallsAreOpen(records: Records) {
+-    if (this.#cleanUpDue || !records.crowded) return;
++    if (this.#cleanUpDue || !records.crowded || this.#open > 0) return;
+     this.#cleanUpDue = true;
+     this.#recheckSoon();
+   }
