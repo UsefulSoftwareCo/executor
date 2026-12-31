@@ -2604,7 +2604,12 @@ The green result stands on 6 known defects. A test answers each one's smallest c
 - `web docs /docs/authoring/ui`: neither
 - `web docs /docs/authoring/upgrades`: neither
 - `web docs /docs/changelog`: neither
-- `web docs /docs/changelog/through-2-0-0-beta-61`: neither
+- `web docs /docs/changelog/through-2-0-0-beta-101`: neither
+- `web docs /docs/changelog/through-2-0-0-beta-114`: neither
+- `web docs /docs/changelog/through-2-0-0-beta-122`: neither
+- `web docs /docs/changelog/through-2-0-0-beta-60`: neither
+- `web docs /docs/changelog/through-2-0-0-beta-77`: neither
+- `web docs /docs/changelog/through-2-0-0-beta-89`: neither
 - `web docs /docs/cloud/billing`: neither
 - `web docs /docs/cloud/sso`: neither
 - `web docs /docs/concepts/apps-and-versions`: neither
@@ -2634,8 +2639,10 @@ The green result stands on 6 known defects. A test answers each one's smallest c
 - `web docs /docs/reference/cli`: neither
 - `web docs /docs/reference/cli/apps`: neither
 - `web docs /docs/reference/cli/apps-2`: neither
+- `web docs /docs/reference/cli/apps-3`: neither
 - `web docs /docs/reference/cli/service`: neither
 - `web docs /docs/reference/cli/tools`: neither
+- `web docs /docs/reference/cli/tools-2`: neither
 - `web docs /docs/reference/mcp`: neither
 - `web docs /docs/reference/mcp/call`: neither
 - `web docs /docs/reference/mcp/describe`: neither
@@ -2666,6 +2673,7 @@ The green result stands on 6 known defects. A test answers each one's smallest c
 - `web docs /docs/reference/skills/app-authoring/ui-2`: neither
 - `web docs /docs/reference/skills/app-authoring/ui-3`: neither
 - `web docs /docs/reference/skills/app-authoring/upgrades`: neither
+- `web docs /docs/reference/skills/app-publishing`: neither
 - `web docs /docs/reference/skills/code-mode`: neither
 - `web docs /docs/reference/skills/code-mode-2`: neither
 - `web docs /docs/reference/skills/executor`: neither

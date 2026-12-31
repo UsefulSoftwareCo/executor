@@ -34,6 +34,8 @@ On an interactive terminal, `executor upgrade` asks for confirmation before inst
 
 Upgrading or rolling back restarts an already-running release background server on the selected version when possible. If the background server was stopped beforehand, it stays stopped. If an install fails after stopping the server, Executor tries to restart the previous version (which can fail). If the new version fails to start, the upgrade itself still finishes and instructs you to run `executor service start`.
 
+If you installed Executor with npm, pnpm, Bun, or Yarn, updating from `2.0.0-beta.122` or older with `executor upgrade` stops the background Executor for as long as the download takes, this one time. An agent that is open may have to reconnect once: in Claude Code, type `/mcp reconnect executor`.
+
 After an external package update (such as `npm i -g`, `brew upgrade executor-beta`, or another package manager), run `executor service restart` (or bare `executor`) to move a running background server to the new version. If a package replaces or removes the running native executable directly, the local server normally detects it on its next five-second check and stops (an npm launcher update can leave the old cached native executable running until you restart). The standalone install scripts stop a known release background server automatically. On Windows, stop the server first with `executor service stop` because Windows locks running executables.
 
 Your `~/.executor/v2/cli` data directory stays the same when beta transitions to stable.
@@ -155,10 +157,10 @@ Keys that Executor 1 saved in your system's keychain aren't in these files.
 
 - **Apps.** Add each Executor 1 integration as an app: from the catalog, from the address of an MCP server, or from scratch with your agent. See [Add an app](/docs/apps/add).
 - **Accounts.** Enter API keys again, and sign in again to services that use OAuth. See [Connect an account](/docs/connect-an-account).
-- **1Password references.** Executor 2 can't read a key from 1Password. Enter the key itself, and update it in Executor when it changes.
+- **1Password references.** On Local, install 1Password's command line, then choose the item from 1Password again when you connect the account. See [Keep a key in 1Password](/docs/connect-an-account#keep-a-key-in-1password-local). Self-host can't read from 1Password: enter the key itself, and update it in Executor when it changes.
 - **Policies.** In Executor 2, approval rules are part of each app's code. See [Tools and approvals](/docs/concepts/tools-and-approvals#approvals).
 - **Toolkits.** Use a [scoped connection](/docs/mcp/scoped-connections) to limit a client to certain apps and tools.
-- **Local command (stdio) servers.** They need an HTTP bridge. See [below](#local-command-stdio-servers).
+- **Local command (stdio) servers.** Ask your agent to add them again. See [below](#local-command-stdio-servers).
 
 ### Change your client entries
 
@@ -181,13 +183,11 @@ You can also add `?elicitation_mode=browser` to the address, which preselects **
 
 ### Local command (stdio) servers
 
-**Add app** has no form for an MCP server that runs as a command on your computer. Put an HTTP bridge in front of it, such as [mcp-proxy](https://github.com/sparfenyuk/mcp-proxy), a separate open-source project that runs with [uv](https://docs.astral.sh/uv/). Replace the part after `--` with your server's command:
+Ask your connected agent, for example: *"Add this MCP server to Executor: `npx -y some-mcp`. It needs `SOME_API_KEY`."* Give it the command, arguments, working folder and variable names you used in Executor 1, but not the keys: it sends you a link where you enter those.
 
-```bash
-uvx mcp-proxy --host 127.0.0.1 --port 8096 --pass-environment -- npx -y @modelcontextprotocol/server-everything
-```
+Then read the command and allow it, in the window of the desktop app or with `executor local-commands` in a terminal. While Executor 1 stays installed, that is `npx executor@beta local-commands`. See [An MCP server that starts with a command](/docs/apps/add#5-an-mcp-server-that-starts-with-a-command-local-only).
 
-Then choose **Add app** → **From an MCP server** on **Local** and enter `http://127.0.0.1:8096/mcp`. Keep `--host 127.0.0.1`: the bridge asks for no sign-in, so only this computer should reach it. `--pass-environment` gives your server the variables of your terminal, such as its API key. The app works only while the bridge runs, so start it again after a restart.
+If you already run an HTTP bridge in front of a server, it keeps working. Your agent adds the server as a new app, so remove the bridge only after you have tried that app and chosen it in each [scoped connection](/docs/mcp/scoped-connections) that used the old one.
 
 ### Find an old install
 

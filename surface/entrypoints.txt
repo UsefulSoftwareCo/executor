@@ -877,7 +877,12 @@ web docs /docs/authoring/tools  not a feature, content: Documentation pages.
 web docs /docs/authoring/ui  not a feature, content: Documentation pages.
 web docs /docs/authoring/upgrades  not a feature, content: Documentation pages.
 web docs /docs/changelog  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
-web docs /docs/changelog/through-2-0-0-beta-61  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
+web docs /docs/changelog/through-2-0-0-beta-101  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
+web docs /docs/changelog/through-2-0-0-beta-114  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
+web docs /docs/changelog/through-2-0-0-beta-122  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
+web docs /docs/changelog/through-2-0-0-beta-60  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
+web docs /docs/changelog/through-2-0-0-beta-77  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
+web docs /docs/changelog/through-2-0-0-beta-89  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
 web docs /docs/cloud/billing  not a feature, content: Documentation pages.
 web docs /docs/cloud/sso  not a feature, content: Documentation pages.
 web docs /docs/concepts/apps-and-versions  not a feature, content: Documentation pages.
@@ -907,8 +912,10 @@ web docs /docs/quickstart  not a feature, content: Documentation pages.
 web docs /docs/reference/cli  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
 web docs /docs/reference/cli/apps  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
 web docs /docs/reference/cli/apps-2  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
+web docs /docs/reference/cli/apps-3  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
 web docs /docs/reference/cli/service  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
 web docs /docs/reference/cli/tools  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
+web docs /docs/reference/cli/tools-2  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
 web docs /docs/reference/mcp  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
 web docs /docs/reference/mcp/call  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
 web docs /docs/reference/mcp/describe  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
@@ -939,6 +946,7 @@ web docs /docs/reference/skills/app-authoring/ui  not a feature, content: Refere
 web docs /docs/reference/skills/app-authoring/ui-2  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
 web docs /docs/reference/skills/app-authoring/ui-3  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
 web docs /docs/reference/skills/app-authoring/upgrades  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
+web docs /docs/reference/skills/app-publishing  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
 web docs /docs/reference/skills/code-mode  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
 web docs /docs/reference/skills/code-mode-2  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
 web docs /docs/reference/skills/executor  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
