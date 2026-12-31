@@ -12,6 +12,7 @@ export const jobCrons = {
   "workflow-reconcile": "*/5 * * * *",
   "app-domain-heartbeat": "*/5 * * * *",
   "tool-call-log": "*/5 * * * *",
+  "removed-apps": "*/5 * * * *",
   "billing-reconcile": "17 4 * * *",
   "agent-grant-expiry": "17 4 * * *",
 } as const satisfies Record<BackgroundJob, string>;
@@ -27,6 +28,7 @@ export const jobRunners = {
   "workflow-reconcile": "front",
   "app-domain-heartbeat": "front",
   "tool-call-log": "front",
+  "removed-apps": "front",
   "billing-reconcile": "front",
   "agent-grant-expiry": "front",
 } as const satisfies Record<BackgroundJob, "front" | "each">;

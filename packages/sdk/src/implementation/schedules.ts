@@ -39,8 +39,12 @@ import { makeToolApprovals } from "./tool-approvals.ts";
 import type { makeTools } from "./tools.ts";
 
 type Waiting = { readonly reconnectAccount: AccountId } | { readonly accountRequired: string };
-const terminal = (status: ScheduledRun["status"]) =>
-  !["running", "ready", "awaiting-approval"].includes(status);
+export const unfinishedRunStatuses: ReadonlyArray<ScheduledRun["status"]> = [
+  "running",
+  "ready",
+  "awaiting-approval",
+];
+const terminal = (status: ScheduledRun["status"]) => !unfinishedRunStatuses.includes(status);
 const revisionBeforeToolCall = (id: ScheduledRunId) => `unstarted:${id}`;
 const stoppedBeforeStart = "RunnerStoppedBeforeStart";
 const diagnostic = (error: unknown) =>

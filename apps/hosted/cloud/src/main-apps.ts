@@ -36,6 +36,7 @@ import {
 import {
   HostedExecutor,
   lazyHostedApiDocument,
+  eraseRemovedApps,
   pruneToolCallLog,
 } from "@executor-js/hosted-server";
 import { BillingMeter } from "./contracts/billing-meter.ts";
@@ -367,6 +368,16 @@ export const apiRuntime = Effect.suspend(() =>
       Effect.as(jobCompleted),
       handledJob(Effect.logWarning("Tool call log pruning failed")),
     );
+    const removedApps = Effect.gen(function* () {
+      const sql = yield* Effect.flatten(GroupDatabase);
+      yield* eraseRemovedApps().pipe(Effect.provideService(SqlClient.SqlClient, sql));
+    }).pipe(
+      Effect.provide(executor),
+      reportErrors,
+      Effect.scoped,
+      Effect.as(jobCompleted),
+      handledJob(Effect.logWarning("Erasing the rows of removed apps failed")),
+    );
     const jobs = yield* cloudBackgroundJobs;
     yield* jobs.scheduleCrons;
     const backgroundJobs = {
@@ -382,6 +393,7 @@ export const apiRuntime = Effect.suspend(() =>
       "billing-reconcile": billingReconcile,
       "agent-grant-expiry": agentGrantExpiry,
       "tool-call-log": toolCallLog,
+      "removed-apps": removedApps,
     } satisfies Record<BackgroundJob, unknown>;
 
     const egress = yield* cloudEgress;

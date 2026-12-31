@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Erasing must wait for an app that is being created."
+}

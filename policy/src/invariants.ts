@@ -1492,6 +1492,69 @@ export const invariants = {
       "The removal finishes in the background after the organization can no longer be read. The test runs its steps on the real storage.",
     imports: ["../testing/organization-history.ts"],
   },
+  "organization-removal-clears-search-in-groups": {
+    file: "apps/hosted/server/test/organization-removal.test.ts",
+    rule: "Before an organization's other records go, its removal deletes the search index of its apps in small groups with a pause between them, found through the listings of its own apps. Another organization's search index stays.",
+    whyNoSurface:
+      "The removal finishes in the background after the organization can no longer be read. The test runs its steps on the real storage.",
+    imports: ["../testing/organization-history.ts"],
+  },
+  "removed-app-rows-go-in-groups": {
+    file: "apps/hosted/server/test/removed-apps.test.ts",
+    rule: "Removing an app on a hosted product deletes the app and its unfinished scheduled runs at once and records the removal in the same transaction. A job then deletes its other scheduled runs, its workflow runs and its search index in small groups with a pause between them, and reads them through the indexes that start with the app. It forgets the removal only when nothing of the app is left and an hour has passed, so rows written late go too. Another app's rows stay.",
+    whyNoSurface:
+      "An app that was removed can no longer be read, so no surface shows the rows it left. The test runs the removal and the job that erases them on the real storage.",
+    imports: ["../testing/removed-apps.ts"],
+  },
+  "app-removal-is-recorded-or-refused": {
+    file: "apps/hosted/server/test/removed-apps.test.ts",
+    rule: "When a hosted product can't record that an app was removed, the removal fails and the app keeps every row.",
+    whyNoSurface:
+      "An app that was removed can no longer be read, so no surface shows the rows it left. The test runs the removal and the job that erases them on the real storage.",
+    imports: ["../testing/removed-apps.ts"],
+  },
+  "only-recorded-app-removals-are-erased": {
+    file: "apps/hosted/server/test/removed-apps.test.ts",
+    rule: "The job that erases removed apps touches only apps whose removal was recorded. Rows of an app that is missing without a record stay, and so do the rows of an organization's apps while it waits to be removed.",
+    whyNoSurface:
+      "An app that was removed can no longer be read, so no surface shows the rows it left. The test runs the removal and the job that erases them on the real storage.",
+    imports: ["../testing/removed-apps.ts"],
+  },
+  "existing-app-loses-no-rows": {
+    file: "apps/hosted/server/test/removed-apps.test.ts",
+    rule: "Before each group it deletes, in the same transaction, the job that erases removed apps checks that the removal is still recorded and that the app doesn't exist. An app that exists loses no rows, also when it comes back while the job runs. Its record stays.",
+    whyNoSurface:
+      "An app that was removed can no longer be read, so no surface shows the rows it left. The test runs the removal and the job that erases them on the real storage.",
+    imports: ["../testing/removed-apps.ts"],
+  },
+  "erase-waits-for-app-being-created": {
+    file: "apps/hosted/server/test/removed-apps.test.ts",
+    rule: "Creating an app on a hosted product and erasing the rows of a removed app with the same ID never happen at the same time: both lock the record of the removal, and the job checks for the app only once it holds that lock. Whichever comes first, the new app keeps every row of its own.",
+    whyNoSurface:
+      "A new app gets a new random ID, so no surface can make this happen. The test runs the product's own hook and the job on two connections to a real Postgres.",
+    imports: ["../testing/removed-apps.ts"],
+  },
+  "removed-app-erase-goes-on-until-done": {
+    file: "apps/hosted/server/test/removed-apps.test.ts",
+    rule: "The job that erases removed apps waits while the database vacuums a large table and deletes a limited number of rows in each pass. The next pass goes on after a full or a failed one, until nothing is left.",
+    whyNoSurface:
+      "An app that was removed can no longer be read, so no surface shows the rows it left. The test runs the removal and the job that erases them on the real storage.",
+    imports: ["../testing/removed-apps.ts"],
+  },
+  "hosted-migration-numbers-have-no-gap": {
+    file: "apps/hosted/server/test/product-migrations.test.ts",
+    rule: "The hosted product's migrations are numbered from 1 without a gap or a repeat. The migrator never runs a number below the highest one a database has run, so a gap that is filled later would be skipped without an error.",
+    whyNoSurface:
+      "Migrations run while a release is deployed. The test reads the list the product runs.",
+    imports: ["../src/implementation/migrations.ts"],
+  },
+  "removed-apps-table-survives-a-revert": {
+    file: "apps/hosted/server/test/product-migrations.test.ts",
+    rule: "A release without the table of removed apps starts on a database that has it and keeps its rows, and a later release with the table starts on it again.",
+    whyNoSurface:
+      "Migrations run while a release is deployed. The test runs the real migrator on a database.",
+    imports: ["../src/implementation/migrations.ts", "../testing/product-migrations.ts"],
+  },
   "organization-removal-never-starts-over": {
     file: "apps/hosted/server/test/organization-removal.test.ts",
     rule: "A turn of clearing an organization's history starts at the time where the last one stopped, so its work doesn't grow with what is already gone. A run from before that time that finishes only now is left to the later steps.",

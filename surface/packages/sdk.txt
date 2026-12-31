@@ -6511,6 +6511,9 @@
 @executor-js/sdk  ResourceLifecycle.appAccountConnected{1}.requirement: string
 @executor-js/sdk  ResourceLifecycle.appAccountConnected{1}.scope: "app" | "user"
 @executor-js/sdk  ResourceLifecycle.appCreated: (app: App) => Effect<void, StorageError, never>
+@executor-js/sdk  ResourceLifecycle.appLeavingRows?: (app: {1}) => Effect<void, StorageError, never> | undefined
+@executor-js/sdk  ResourceLifecycle.appLeavingRows?{1}.id: string & Brand<"app">
+@executor-js/sdk  ResourceLifecycle.appLeavingRows?{1}.owner: string & Brand<"OwnerId">
 @executor-js/sdk  ResourceLifecycle.appLinks: (input: {1}) => Effect<ReadonlyArray<AccountLinkRecord>, StorageError, never>
 @executor-js/sdk  ResourceLifecycle.appLinks{1}.app: string & Brand<"app">
 @executor-js/sdk  ResourceLifecycle.appRemoving: (app: string & Brand<"app">) => Effect<void, StorageError, never>

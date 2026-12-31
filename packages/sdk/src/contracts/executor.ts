@@ -226,6 +226,16 @@ export interface ResourceLifecycle {
   /** Called after active-work checks, before deleting the app in the same transaction. */
   readonly appRemoving: (app: AppId) => Effect.Effect<void, StorageError>;
   /**
+   * Set by a product that erases, later and in small groups, the rows a removed app can have very
+   * many of: its finished scheduled runs, its workflow runs and its search index. Called in the
+   * transaction that removes the app, which then leaves those rows in place, so the product must
+   * record the app here. A failure keeps the app. Unset, that transaction deletes them too.
+   */
+  readonly appLeavingRows?: (app: {
+    readonly id: AppId;
+    readonly owner: OwnerId;
+  }) => Effect.Effect<void, StorageError>;
+  /**
    * Called when a connection started for an app requirement saves its account, in the same
    * transaction, so the product can link the account to the requirement in its `scope`: for the
    * connecting subject for a user requirement, for the app for an app requirement. It runs under
