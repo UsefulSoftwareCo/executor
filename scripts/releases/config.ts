@@ -136,7 +136,6 @@ export const desktopAsset = (target: Platform): string =>
 export const desktopDownloads = {
   ...desktopReleaseSource(version.split(".")[0] ?? ""),
   releasesPage: `https://github.com/${repository}/releases`,
-  stableOnly: channel === "latest",
 } as const;
 
 export const nativePlatform = (platform: string, arch: string): Platform => {

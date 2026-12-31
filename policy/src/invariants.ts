@@ -137,6 +137,13 @@ export const invariants = {
       "The hosted Apps journeys are blocked on default app provisioning and a settled checkpoint cannot distinguish a mounted search field from a replacement that lost focus.",
     imports: ["./apps-dom.ts", "@executor-js/sdk", "react", "react-dom/client"],
   },
+  "desktop-download-offers-stable": {
+    file: "packages/ui/test/desktop-download.test.ts",
+    rule: "The desktop download offers the newest published stable release of Executor 2, however many previews follow it, and the newest beta only while there is no stable release. It never offers a release of Executor 1.",
+    whyNoSurface:
+      "The dialog reads the public releases on GitHub, and a test has no network. Which release it picks has to be checked with release lists that do not exist yet.",
+    imports: ["../src/contracts/desktop-download.ts"],
+  },
   "desktop-download-menu-outside-dialog": {
     file: "packages/dashboard-start/test/apps-ui.test.ts",
     rule: "The Install as app dialog opens the two alternate desktop downloads in a menu outside its scroll container with the corresponding release links. The standalone download control keeps its inline disclosure.",
@@ -2446,6 +2453,41 @@ export const invariants = {
     whyNoSurface:
       "bun run remote is tooling, not the product, and the decision is a pure function of the readings; reaching it for real would use up the account's machine time.",
     imports: ["../src/implementation/remote-budget.ts"],
+  },
+  "remote-run-outlives-a-failed-look": {
+    file: "ci/test/remote-starter.test.ts",
+    rule: "A run of bun run remote counts the command that started it as gone only after two looks in a row found it gone; a look that failed, or found it there, starts the count again.",
+    whyNoSurface:
+      "bun run remote is tooling, not the product, and the decision is a pure function of what the run last saw; reaching it for real rents a machine.",
+    imports: ["../src/implementation/remote-starter.ts"],
+  },
+  "remote-run-alone-ends-unless-kept": {
+    file: "ci/test/remote-starter.test.ts",
+    rule: "A run whose starting command is gone goes on for fifteen minutes, or until five minutes before its own time limit when that is sooner, and then ends; asked for with bun run remote keep, in advance or within that time, it never ends for that reason.",
+    whyNoSurface:
+      "bun run remote is tooling, not the product, and the decision is a pure function of what the run last saw; reaching it for real rents a machine.",
+    imports: ["../src/implementation/remote-starter.ts"],
+  },
+  "remote-starter-is-known-by-its-start": {
+    file: "ci/test/remote-starter.test.ts",
+    rule: "The starting command is known by its process number together with its start time: a later process with the same number, or one that has ended and only waits to be collected, is not it, and an unreadable answer says neither.",
+    whyNoSurface:
+      "bun run remote is tooling, not the product, and the decision is a pure function of what the run last saw; reaching it for real rents a machine.",
+    imports: ["../src/implementation/remote-starter.ts"],
+  },
+  "remote-work-lands-in-the-temporary-folder": {
+    file: "ci/test/remote-starter.test.ts",
+    rule: "bun run remote keeps a run's files below the system's temporary folder, and below /tmp only when that path is too long for the sockets of its connections or holds characters ssh reads differently; it looks for old ones in both places.",
+    whyNoSurface:
+      "bun run remote is tooling, not the product, and the decision is a pure function of what it saw on this machine; reaching it for real rents a machine.",
+    imports: ["../src/implementation/remote-starter.ts"],
+  },
+  "remote-clears-only-what-nobody-uses": {
+    file: "ci/test/remote-starter.test.ts",
+    rule: "What an ended run left is deleted an hour after its last change, and only when each process recorded as using it, the starting command and the runner alike, was looked up by number and start time and is gone; a folder without that record waits seven hours, longer than any run.",
+    whyNoSurface:
+      "bun run remote is tooling, not the product, and the decision is a pure function of what it saw on this machine; reaching it for real rents a machine.",
+    imports: ["../src/implementation/remote-starter.ts"],
   },
   "remote-runs-only-its-own-suites-here": {
     file: "ci/test/remote-budget.test.ts",

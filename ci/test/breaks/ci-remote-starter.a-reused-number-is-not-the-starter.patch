@@ -1,0 +1,13 @@
+diff --git a/ci/src/implementation/remote-starter.ts b/ci/src/implementation/remote-starter.ts
+index 577ee064b7..49231d168d 100644
+--- a/ci/src/implementation/remote-starter.ts
++++ b/ci/src/implementation/remote-starter.ts
+@@ -38,7 +38,7 @@ export const standingAfter = (before: Standing, seen: Seen): Standing => {
+ export type Started = { readonly pid: number; readonly at: string };
+ 
+ export const lookAt = (starter: Started, now: string | undefined | "gone"): Look =>
+-  now === undefined ? "unknown" : now !== "gone" && now === starter.at ? "here" : "gone";
++  now === undefined ? "unknown" : now !== "gone" ? "here" : "gone";
+ 
+ export const startedAt = (stat: string): string | undefined | "gone" => {
+   const end = stat.lastIndexOf(")");

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A long temporary folder makes the socket path of the connection longer than the system allows, and no run connects."
+}

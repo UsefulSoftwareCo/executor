@@ -1,10 +1,12 @@
 import { spawn, spawnSync, type SpawnSyncOptions } from "node:child_process";
 import { randomBytes, randomInt } from "node:crypto";
 import {
+  appendFileSync,
   chmodSync,
   copyFileSync,
   cpSync,
   existsSync,
+  linkSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -15,7 +17,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, join, relative, resolve } from "node:path";
+import { basename, dirname, join, normalize, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   checkoutName,
@@ -30,6 +32,20 @@ import {
   stopReason,
   type Reading,
 } from "../ci/src/implementation/remote-budget.ts";
+import {
+  atStart,
+  keepsOwnFolder,
+  isWork,
+  lookAt,
+  mayClear,
+  standingAfter,
+  startedAt,
+  takeOverMs,
+  workRoot,
+  workRoots,
+  type Standing,
+  type Started,
+} from "../ci/src/implementation/remote-starter.ts";
 
 const api = "https://boat.dev/api/v1";
 const baseSnapshot = "executor-next-base";
@@ -121,7 +137,17 @@ interface Machine {
   readonly target: string;
 }
 
-const say = (line: string) => process.stderr.write(`remote: ${line}\n`);
+let ownLog: string | undefined;
+const say = (line: string) => {
+  process.stderr.write(`remote: ${line}\n`);
+  if (ownLog === undefined) return;
+  try {
+    appendFileSync(ownLog, `${new Date().toISOString()} ${line}\n`);
+  } catch (error) {
+    ownLog = undefined;
+    process.stderr.write(`remote: ${String(error)}\n`);
+  }
+};
 function fail(line: string, code = 2): never {
   say(line);
   process.exit(code);
@@ -136,6 +162,7 @@ const usage = `Usage:
   bun run remote status     this repository's machines, the base and this month's spend
   bun run remote gc         delete this repository's machines that have stopped; never one that is up
   bun run remote delete ID  delete one machine that is up, only if this checkout started it
+  bun run remote keep RUN   let a run go on although the command that started it was killed
 
 Sends the current commit (git archive) and, with --patch, the uncommitted changes as a patch, to a
 fresh boat.dev machine; runs COMMAND there with no network but loopback and its own containers;
@@ -144,6 +171,11 @@ COMMAND's status. --shards N runs COMMAND on N machines with {shard} and {shards
 replaced by 1..N and N (bun run test --shard={shard}/{shards}), and merges the --back paths.
 --out DIR copies the machine's $REMOTE_OUT, a directory outside the checkout for results that
 must not live in a git work tree (journey evidence), into DIR here.
+If only the starting command is killed, the run goes on by itself. It then waits 15 minutes for
+bun run remote keep RUN, whose RUN it prints at the start and which may also be given in advance.
+Kept, it runs to its end as before. Otherwise it saves its log and results in a folder it names at
+the start, touches neither the checkout nor DIR, and deletes its machines. To end a run at once,
+interrupt it (Ctrl-C, or SIGINT to its process).
 --allow-network runs COMMAND with the machine's network instead: for diagnosing a suite that needs
 it, never for a verdict.
 
@@ -194,7 +226,7 @@ const parse = (argv: ReadonlyArray<string>): Options => {
       network = true;
       index += 1;
     } else if (arg === "--out") out = resolve(value(arg));
-    else if (arg === "--back") back.push(value(arg).replace(/\/+$/u, ""));
+    else if (arg === "--back") back.push(normalize(value(arg)).replace(/\/+$/u, ""));
     else if (arg === "--env") env.push(value(arg));
     else if (arg === "--size") size = value(arg);
     else if (arg === "--shards") shards = Number(value(arg));
@@ -333,6 +365,85 @@ const readBalance = async (): Promise<Reading> => {
 
 class OutOfTime extends Error {}
 class Interrupted extends Error {}
+class Unwanted extends Error {}
+
+const starterCheckMs = 30_000;
+
+interface Alone {
+  readonly standing: () => Standing;
+  readonly settle: () => Promise<void>;
+  readonly folder: string;
+  readonly end: () => void;
+}
+
+const watchStarter = (work: string, deadline: number, halt: AbortController): Alone => {
+  const folder = ownFolderOf(work);
+  let standing: Standing = atStart;
+  const staged = process.env.REMOTE_STAGED;
+  if (staged === undefined)
+    return { standing: () => standing, settle: async () => {}, folder, end: () => {} };
+  const starter = readIdentity(join(staged, identityFile)) ?? { pid: 0, at: "" };
+  for (const stream of [process.stdout, process.stderr]) stream.on("error", () => {});
+  say(
+    `if this command is killed, the run goes on by itself: "bun run remote keep ${work}" within ${takeOverMs / 60_000} minutes keeps it; otherwise it saves its output in ${folder} and deletes its machines`,
+  );
+  const attempt = <A>(action: () => A, otherwise: A): A => {
+    try {
+      return action();
+    } catch (error) {
+      say(String(error));
+      return otherwise;
+    }
+  };
+  const isKept = () =>
+    attempt(() => {
+      const file = join(work, endingFile);
+      return existsSync(file) && readFileSync(file, "utf8") === "kept";
+    }, false);
+  const close = () => attempt(() => decide(work, "closed"), isKept() ? "kept" : "closed");
+  const enter = (next: Standing) => {
+    const before = standing;
+    standing = next.kind === "lapsed" && close() === "kept" ? { kind: "kept" } : next;
+    if (standing.kind === before.kind) return;
+    if (before.kind === "started") {
+      process.on("exit", () => rmSync(work, { recursive: true, force: true }));
+      if (standing.kind !== "started")
+        attempt(() => {
+          mkdirSync(folder, { recursive: true, mode: 0o700 });
+          ownLog = join(folder, "runner.log");
+        }, undefined);
+    }
+    if (standing.kind === "alone")
+      say(
+        `the command that started this run is gone; it goes on by itself until ${new Date(standing.until).toISOString()}. Still wanted? bun run remote keep ${work}`,
+      );
+    if (standing.kind === "kept")
+      say("the command that started this run is gone, and the run is still wanted: it goes on");
+    if (standing.kind === "lapsed")
+      halt.abort(
+        new Unwanted("the command that started this run is gone, and nobody asked to keep it"),
+      );
+  };
+  const check = () =>
+    enter(
+      standingAfter(standing, {
+        look: lookAt(starter, startOf(starter.pid)),
+        wanted: isKept(),
+        now: Date.now(),
+        deadline,
+      }),
+    );
+  const settle = async () => {
+    for (let look = 0; look < 5; look += 1) {
+      check();
+      if (standing.kind !== "started" || !standing.missed) break;
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+    if (standing.kind === "alone" && close() === "kept") enter({ kind: "kept" });
+  };
+  const timer = setInterval(check, starterCheckMs);
+  return { standing: () => standing, settle, folder, end: () => clearInterval(timer) };
+};
 
 const watchBalance = (halt: AbortController, first: Reading) => {
   const readings: Array<Reading> = [first];
@@ -527,6 +638,14 @@ const exec = (command: string, args: ReadonlyArray<string>, tag?: string, signal
     );
   });
 
+const copying = async (args: ReadonlyArray<string>, signal?: AbortSignal) => {
+  for (let attempt = 1; ; attempt += 1) {
+    const got = await exec("rsync", args, undefined, signal);
+    if (got.status === 0 || attempt === 3 || signal?.aborted === true) return got;
+    await new Promise((resolve) => setTimeout(resolve, 3000 * attempt));
+  }
+};
+
 const remote = (machine: Machine, command: string, tag?: string, signal?: AbortSignal) =>
   exec("ssh", [...machine.ssh, machine.target, command], tag, signal);
 const rsyncShell = (machine: Machine) => [
@@ -635,26 +754,37 @@ const ownerOf = (work: string): number | undefined => {
 const lives = (pid: number) => run("ps", ["-o", "pid=", "-p", String(pid)]).status !== 1;
 
 const clearLeftWork = () => {
-  for (const name of readdirSync("/tmp").filter((entry) => entry.startsWith("xnr-"))) {
-    const work = join("/tmp", name);
-    const left = lstatSync(work, { throwIfNoEntry: false });
-    if (
-      left?.isDirectory() !== true ||
-      left.uid !== process.getuid?.() ||
-      Date.now() - left.mtimeMs < longestRunMs + 3600_000
-    )
-      continue;
-    const owner = ownerOf(work);
-    if (owner !== undefined && !lives(owner)) rmSync(work, { recursive: true, force: true });
+  for (const root of workRoots(tmpdir())) {
+    if (!existsSync(root)) continue;
+    for (const name of readdirSync(root)) {
+      const work = join(root, name);
+      if (!isWork(work)) continue;
+      const left = lstatSync(work, { throwIfNoEntry: false });
+      if (left?.isDirectory() !== true || left.uid !== process.getuid?.()) continue;
+      const users = [identityFile, runnerFile]
+        .map((file) => readIdentity(join(work, file)))
+        .filter((user) => user !== undefined);
+      const owner = ownerOf(work);
+      const looks =
+        users.length > 0
+          ? users.map((user) => lookAt(user, startOf(user.pid)))
+          : owner === undefined || lives(owner)
+            ? []
+            : ["gone" as const];
+      if (mayClear({ age: Date.now() - left.mtimeMs, known: users.length > 0, looks }))
+        rmSync(work, { recursive: true, force: true });
+    }
   }
 };
 
 const newWork = () => {
   clearLeftWork();
-  const work = mkdtempSync("/tmp/xnr-");
+  const work = mkdtempSync(join(workRoot(tmpdir()), "xnr-"));
   chmodSync(work, 0o700);
   process.on("exit", () => rmSync(work, { recursive: true, force: true }));
   writeFileSync(join(work, ownerFile), String(process.pid));
+  if (!writeIdentity(join(work, identityFile)))
+    fail("this process could not be looked up, so nobody could tell later that it is gone", 1);
   return work;
 };
 
@@ -666,6 +796,83 @@ const startedBy = (pid: number) => {
   return false;
 };
 
+const startOf = (pid: number): string | undefined | "gone" => {
+  if (process.platform === "linux") {
+    try {
+      return startedAt(readFileSync(`/proc/${pid}/stat`, "utf8"));
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      return (code === "ENOENT" || code === "ESRCH") && existsSync("/proc/self/stat")
+        ? "gone"
+        : undefined;
+    }
+  }
+  const asked = spawnSync("ps", ["-o", "stat=,lstart=", "-p", String(pid)], {
+    encoding: "utf8",
+    timeout: 10_000,
+    env: { ...process.env, LC_ALL: "C", TZ: "UTC" },
+  });
+  if (asked.error !== undefined) return undefined;
+  const [, state, start] = /^(\S+)\s+(\S.*)$/u.exec(asked.stdout.trim()) ?? [];
+  if (asked.status === 0 && start !== undefined) return state?.startsWith("Z") ? "gone" : start;
+  return asked.status === 1 && asked.stdout.trim() === "" && asked.stderr.trim() === ""
+    ? "gone"
+    : undefined;
+};
+
+const identityFile = "starter";
+const runnerFile = "runner";
+const endingFile = "ending";
+
+const writeIdentity = (file: string) => {
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    const at = startOf(process.pid);
+    if (at === undefined || at === "gone") continue;
+    writeFileSync(file, JSON.stringify({ pid: process.pid, at }));
+    return true;
+  }
+  return false;
+};
+
+const readIdentity = (file: string): Started | undefined => {
+  if (lstatSync(file, { throwIfNoEntry: false })?.isFile() !== true) return undefined;
+  const { pid, at } = parsed(readFileSync(file, "utf8")) ?? {};
+  return typeof pid === "number" && Number.isSafeInteger(pid) && pid > 1 && typeof at === "string"
+    ? { pid, at }
+    : undefined;
+};
+
+const decide = (work: string, ending: "kept" | "closed"): "kept" | "closed" => {
+  const file = join(work, endingFile);
+  const own = join(work, `${endingFile}-${process.pid}-${ending}`);
+  writeFileSync(own, ending);
+  try {
+    linkSync(own, file);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+  }
+  return readFileSync(file, "utf8") === "kept" ? "kept" : "closed";
+};
+
+const keep = (work: string | undefined) => {
+  if (work === undefined || !isWork(work))
+    fail(
+      "Usage: bun run remote keep RUN, the .../xnr-... that bun run remote printed at the start",
+    );
+  const own = lstatSync(work, { throwIfNoEntry: false });
+  const runner =
+    own?.isDirectory() === true && own.uid === process.getuid?.()
+      ? readIdentity(join(work, runnerFile))
+      : undefined;
+  if (runner === undefined || lookAt(runner, startOf(runner.pid)) !== "here")
+    fail(`${work} is not a run that is still going on this machine; there is nothing to keep`, 1);
+  if (decide(work, "kept") !== "kept")
+    fail(`${work} is ending already; what it saved is in ${ownFolderOf(work)}`, 1);
+  process.stdout.write(`${work} goes on to its end, also without the command that started it\n`);
+};
+
+const ownFolderOf = (work: string) => join(dirname(work), `remote-${basename(work)}`);
+
 const stageAhead = (options: Options) => {
   const work = newWork();
   writeFileSync(join(work, "staged.json"), JSON.stringify(stage(options, work)));
@@ -673,12 +880,18 @@ const stageAhead = (options: Options) => {
 };
 
 const stagedFor = (options: Options): { readonly work: string; readonly staged: Staged } => {
-  const work = process.env.REMOTE_STAGED;
-  const owner = work === undefined ? undefined : ownerOf(work);
-  if (work !== undefined && owner !== undefined && startedBy(owner))
-    return { work, staged: JSON.parse(readFileSync(join(work, "staged.json"), "utf8")) as Staged };
-  const own = newWork();
-  return { work: own, staged: stage(options, own) };
+  const given = process.env.REMOTE_STAGED;
+  const owner = given === undefined ? undefined : ownerOf(given);
+  const ready = given !== undefined && owner !== undefined && startedBy(owner);
+  const work = ready ? given : newWork();
+  if (!writeIdentity(join(work, runnerFile)))
+    fail("this process could not be looked up, so nobody could tell later that it is gone", 1);
+  return {
+    work,
+    staged: ready
+      ? (JSON.parse(readFileSync(join(work, "staged.json"), "utf8")) as Staged)
+      : stage(options, work),
+  };
 };
 
 const stageFiles = (options: Options, work: string): Staged => {
@@ -845,27 +1058,23 @@ const fetchBack = async (
 ) => {
   let complete = true;
   for (const path of paths) {
-    const exists = await remote(
-      machine,
-      `test -e /tmp/xn/run/${shellQuote(path)}`,
-      undefined,
-      signal,
-    );
+    const look = () =>
+      remote(machine, `test -e /tmp/xn/run/${shellQuote(path)}`, undefined, signal);
+    let exists = await look();
+    if (exists.status > 1 && signal?.aborted !== true) exists = await look();
     if (exists.status !== 0) {
       say(`${machine.name}: no ${path} to copy back`);
       complete &&= exists.status === 1;
       continue;
     }
     mkdirSync(dirname(join(into, path)), { recursive: true });
-    const got = await exec(
-      "rsync",
+    const got = await copying(
       [
         "-az",
         ...rsyncShell(machine),
         `${machine.target}:/tmp/xn/run/${path}`,
         dirname(join(into, path)),
       ],
-      undefined,
       signal,
     );
     if (got.status !== 0) {
@@ -996,10 +1205,8 @@ const collect = async (
   if (out === undefined) return complete;
   mkdirSync(out, { recursive: true });
   const copyAt = Date.now();
-  const got = await exec(
-    "rsync",
+  const got = await copying(
     ["-az", "--stats", ...rsyncShell(machine), `${machine.target}:${machineOut}/`, `${out}/`],
-    undefined,
     signal,
   );
   if (got.status !== 0) say(`${tag}could not copy back $REMOTE_OUT: ${got.stderr}`);
@@ -1010,16 +1217,15 @@ const collect = async (
   return complete && got.status === 0;
 };
 
-const saveStopped = async (machine: Machine, options: Options) => {
+const copyLog = (machine: Machine, into: string, signal?: AbortSignal) =>
+  copying(["-az", ...rsyncShell(machine), `${machine.target}:/tmp/xn/job.log`, into], signal);
+
+const saveStopped = async (machine: Machine, options: Options, folder?: string) => {
   const limit = AbortSignal.timeout(saveMs);
   try {
-    const into = mkdtempSync(join(tmpdir(), "remote-stopped-"));
-    const log = await exec(
-      "rsync",
-      ["-az", ...rsyncShell(machine), `${machine.target}:/tmp/xn/job.log`, `${into}/`],
-      undefined,
-      limit,
-    );
+    const into = folder ?? mkdtempSync(join(tmpdir(), "remote-stopped-"));
+    mkdirSync(into, { recursive: true });
+    const log = await copyLog(machine, `${into}/`, limit);
     const out = options.out === undefined ? undefined : join(into, "out");
     const rest = await collect(machine, options, into, out, "", limit);
     say(
@@ -1170,13 +1376,13 @@ const runHere = async (options: Options, handover: Handover): Promise<never> => 
   return process.exit(code);
 };
 
-const keepFinished = (work: string, shards: ReadonlyArray<number>) => {
+const keepFinished = (work: string, shards: ReadonlyArray<number>, folder?: string) => {
   const folders = shards
     .flatMap((shard) => [`shard-${shard}`, `out-${shard}`])
     .filter((folder) => existsSync(join(work, folder)));
   if (folders.length === 0) return;
   try {
-    const into = mkdtempSync(join(tmpdir(), "remote-finished-"));
+    const into = folder ?? mkdtempSync(join(tmpdir(), "remote-finished-"));
     for (const folder of folders)
       cpSync(join(work, folder), join(into, folder), { recursive: true, verbatimSymlinks: true });
     say(`the shards that had passed before the stop left their files in ${into}`);
@@ -1195,6 +1401,37 @@ const handOver = async (options: Options, handover: Handover): Promise<never> =>
   if (handover.patch !== undefined) copyFileSync(handover.patch, join(notes, "patch"));
   writeFileSync(join(notes, "handover.json"), JSON.stringify({ ...handover, patch }));
   return process.exit(notRunStatus);
+};
+
+const publish = (
+  options: Options,
+  work: string,
+  count: number,
+  to: { readonly back: string; readonly out: string | undefined },
+) => {
+  const copy = (from: string, into: string) => {
+    mkdirSync(into, { recursive: true });
+    const got = spawnSync("rsync", ["-a", from, into], { encoding: "utf8" });
+    if (got.status !== 0) throw new Error(got.error?.message ?? got.stderr);
+  };
+  try {
+    if (count > 1) {
+      if (options.back.length > 0) merge(shardDirsIn(work, "shard", count), to.back);
+      if (to.out !== undefined) merge(shardDirsIn(work, "out", count), to.out);
+      return true;
+    }
+    for (const path of options.back) {
+      const from = join(work, "shard-1", path);
+      if (lstatSync(from, { throwIfNoEntry: false }) !== undefined)
+        copy(from, dirname(join(to.back, path)));
+    }
+    if (to.out !== undefined && existsSync(join(work, "out-1")))
+      copy(`${join(work, "out-1")}/`, to.out);
+    return true;
+  } catch (error) {
+    say(`INCOMPLETE: the results could not be put in their place: ${String(error)}`);
+    return false;
+  }
 };
 
 const runCommand = async (options: Options) => {
@@ -1244,6 +1481,12 @@ const runCommand = async (options: Options) => {
     `${staged.commit.slice(0, 10)} on ${count} x ${options.size} ($${rates[options.size]}/h each), at most ${options.maxMinutes} min`,
   );
   const codes = new Map<number, number>();
+  const lost = new Set<number>();
+  const noLog = new Set<number>();
+  const alone = watchStarter(work, deadline, halt);
+  const orphaned = () => alone.standing().kind !== "started";
+  const placeFor = (name: string, usual: string) =>
+    keepsOwnFolder(alone.standing()) ? join(alone.folder, name) : usual;
   const runShard = async (shard: number) => {
     const tag = count > 1 ? `[s${shard}] ` : "";
     const name = `${prefix}run-${who}-${stamp}-${randomBytes(2).toString("hex")}${count > 1 ? `-s${shard}` : ""}`;
@@ -1306,17 +1549,31 @@ const runCommand = async (options: Options) => {
       );
       codes.set(shard, code);
       say(`${tag}${name}: exit ${code} after ${seconds(runAt)} s`);
-      await collect(
+      const log = await copyLog(machine, join(work, `job-${shard}.log`));
+      if (log.status !== 0) say(`${tag}could not copy the log: ${log.stderr}`);
+      const complete = await collect(
         machine,
         options,
-        count > 1 ? join(work, `shard-${shard}`) : staged.root,
-        options.out === undefined || count === 1 ? options.out : join(work, `out-${shard}`),
+        join(work, `shard-${shard}`),
+        options.out === undefined ? undefined : join(work, `out-${shard}`),
         tag,
       );
+      if (!complete) lost.add(shard);
+      if (log.status !== 0) noLog.add(shard);
     } catch (error) {
       halt.abort(error);
-      if (job !== undefined && !codes.has(shard) && signal.reason instanceof OutOfTime)
-        await saveStopped(job, options);
+      if (codes.has(shard)) lost.add(shard);
+      await alone.settle();
+      if (
+        job !== undefined &&
+        !codes.has(shard) &&
+        (signal.reason instanceof OutOfTime || signal.reason instanceof Unwanted)
+      )
+        await saveStopped(
+          job,
+          options,
+          orphaned() ? join(alone.folder, `stopped-${shard}`) : undefined,
+        );
       throw error;
     } finally {
       clearInterval(heartbeat);
@@ -1325,25 +1582,67 @@ const runCommand = async (options: Options) => {
   };
   await Promise.allSettled(Array.from({ length: count }, (_, index) => runShard(index + 1)));
   unwatch();
-  if (interrupted) return process.exit(130);
-  const code = [...codes.values()].find((value) => value !== 0) ?? 0;
-  const stopped = codes.size < count || (signal.aborted && !(signal.reason instanceof OutOfTime));
-  if (stopped && !(signal.reason instanceof OutOfTime)) {
-    say(String(signal.reason instanceof Error ? signal.reason.message : signal.reason));
-    return process.exit(1);
+  await alone.settle();
+  alone.end();
+  const finish = (code: number): never => {
+    if (!orphaned()) return process.exit(code);
+    let status = code;
+    const save = (action: () => void) => {
+      try {
+        action();
+      } catch (error) {
+        status ||= 1;
+        say(`INCOMPLETE: not everything this run wrote could be saved: ${String(error)}`);
+      }
+    };
+    save(() => {
+      mkdirSync(alone.folder, { recursive: true, mode: 0o700 });
+      for (const shard of codes.keys())
+        if (!noLog.has(shard))
+          copyFileSync(join(work, `job-${shard}.log`), join(alone.folder, `job-${shard}.log`));
+    });
+    save(() => writeFileSync(join(alone.folder, "exit"), `${status}\n`));
+    say(`exit ${status}; the logs of this run are in ${alone.folder}`);
+    return process.exit(status);
+  };
+  if (interrupted) return finish(130);
+  if (orphaned()) for (const shard of noLog) lost.add(shard);
+  if (lost.size > 0)
+    say(
+      `INCOMPLETE: not every result of ${count > 1 ? `shard ${[...lost].join(", ")}` : "this run"} could be copied back, so it doesn't count as passed`,
+    );
+  const failed = [...codes.values()].find((value) => value !== 0);
+  const code = failed ?? (lost.size > 0 ? 1 : 0);
+  const { reason } = signal;
+  const outOfTime = reason instanceof OutOfTime;
+  const stopped =
+    codes.size < count || (signal.aborted && !outOfTime && !(reason instanceof Unwanted));
+  if (stopped && orphaned()) keepFinished(work, [...codes.keys()], join(alone.folder, "finished"));
+  if (stopped && !outOfTime) {
+    say(String(reason instanceof Error ? reason.message : reason));
+    return finish(1);
   }
   if (stopped && code === 0) {
+    if (orphaned()) {
+      say(`${reason.message}, and nobody waits for this run, so it doesn't start again elsewhere`);
+      return finish(notRunStatus);
+    }
     keepFinished(work, [...codes.keys()]);
-    return handOver(options, handover(signal.reason.message));
+    return handOver(options, handover(reason.message));
   }
-  if (count > 1 && options.back.length > 0) merge(shardDirsIn(work, "shard", count), staged.root);
-  if (count > 1 && options.out !== undefined) merge(shardDirsIn(work, "out", count), options.out);
+  const published = publish(options, work, count, {
+    back: placeFor("back", staged.root),
+    out: options.out === undefined ? undefined : placeFor("out", options.out),
+  });
+  if (!published)
+    keepFinished(work, [...codes.keys()], orphaned() ? join(alone.folder, "finished") : undefined);
   if (stopped)
     say(
-      `${signal.reason.message}, and ${count - codes.size} of ${count} shards did not finish. The failure of the others is a result and stands`,
+      `${reason.message}, and ${count - codes.size} of ${count} shards did not finish. The failure of the others is a result and stands`,
     );
-  say(`done in ${seconds()} s; exit ${code}`);
-  return process.exit(code);
+  const status = published || code !== 0 ? code : 1;
+  say(`done in ${seconds()} s; exit ${status}`);
+  return finish(status);
 };
 
 const baseOptions: Options = {
@@ -1447,6 +1746,7 @@ const deleteOne = async (id: string | undefined) => {
 const main = async () => {
   const argv = process.argv.slice(2);
   if (argv[0] === "upload-check") return uploadCheck();
+  if (argv[0] === "keep") return keep(argv[1]);
   if (key === undefined || key === "") {
     const sends = !["status", "gc", "delete"].includes(argv[0] ?? "");
     const staged = sends

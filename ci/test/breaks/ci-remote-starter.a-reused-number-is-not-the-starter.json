@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Any process with the same number passes for the starting command, so a run nobody waits for keeps its machine."
+}
