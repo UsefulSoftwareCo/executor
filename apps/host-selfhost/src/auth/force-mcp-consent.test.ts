@@ -47,7 +47,33 @@ describe("withoutMcpFlowCookies", () => {
     expect(out.headers.get("cookie")).toBe("session=s; theme=dark");
     expect(out.method).toBe("POST");
     expect(await out.text()).toBe("{}");
-    expect(withoutMcpFlowCookies(signIn("oidc_login_prompt=a")).headers.has("cookie")).toBe(false);
+    const bare = withoutMcpFlowCookies(signIn("oidc_login_prompt=a"));
+    expect(bare.headers.has("cookie")).toBe(false);
+  });
+
+  it("keeps a body that arrives as a stream, and a request without one", async () => {
+    const url = "https://host.example/api/auth/oauth2/consent";
+    const headers = { cookie: "oidc_consent_prompt=c", "content-type": "application/json" };
+    const streamed = new Request(url, {
+      method: "POST",
+      headers,
+      body: new Blob(['{"accept":true}']).stream(),
+      duplex: "half",
+    } as RequestInit);
+    const out = withoutMcpFlowCookies(streamed);
+    expect(out.headers.get("content-type")).toBe("application/json");
+    expect(await out.json()).toEqual({ accept: true });
+
+    // Nothing is read before the route that wants the body does.
+    let read = 0;
+    const waiting = new ReadableStream({ pull: () => void (read += 1) }, { highWaterMark: 0 });
+    withoutMcpFlowCookies(
+      new Request(url, { method: "POST", headers, body: waiting, duplex: "half" } as RequestInit),
+    );
+    expect(read).toBe(0);
+
+    const get = withoutMcpFlowCookies(new Request(url, { headers }));
+    expect([get.method, get.url, get.body]).toEqual(["GET", url, null]);
   });
 
   it("leaves every other request alone (same instance)", () => {

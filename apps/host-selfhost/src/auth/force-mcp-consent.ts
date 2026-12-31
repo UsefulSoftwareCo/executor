@@ -32,7 +32,11 @@ export const withForcedMcpConsent = (request: Request): Request => {
 // (./return-to) and the approval page names its request, so neither is read.
 const FLOW_COOKIES = new Set(["oidc_login_prompt", "oidc_consent_prompt"]);
 
-/** Return the request without Better Auth's MCP flow cookies. */
+/**
+ * Return the request without Better Auth's MCP flow cookies. It is built from
+ * its parts: on Bun 1.3, `new Request(request)` never ends when the body comes
+ * from a Node stream.
+ */
 export const withoutMcpFlowCookies = (request: Request): Request => {
   const cookies = (request.headers.get("cookie") ?? "").split(";");
   const kept = cookies.filter((cookie) => !FLOW_COOKIES.has(cookie.split("=", 1)[0]!.trim()));
@@ -40,7 +44,11 @@ export const withoutMcpFlowCookies = (request: Request): Request => {
   const headers = new Headers(request.headers);
   headers.delete("cookie");
   if (kept.length > 0) headers.set("cookie", kept.join(";").trim());
-  return new Request(request, { headers });
+  const { body, method, signal, url } = request;
+  // `duplex` is required for a stream, and TypeScript's DOM types lack it.
+  const init: RequestInit & { duplex?: "half" } = { method, headers, signal };
+  if (body !== null) Object.assign(init, { body, duplex: "half" });
+  return new Request(url, init);
 };
 
 /**
