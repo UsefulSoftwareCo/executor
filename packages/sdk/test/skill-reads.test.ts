@@ -71,6 +71,51 @@ tests(declarations, {
       },
     },
   ),
+  "an-unreadable-skill-file-is-named": property(
+    {
+      way: Way,
+      guide: Schema.Literals([
+        "No header.",
+        "---\nname: guide\ndescription: apps 2: fine\n---\n",
+        "---\nname: other\ndescription: Fine.\n---\n",
+        "---\nname: guide\ndescription: Fine.\nmetadata:\n  version: 1.0\n---\n",
+        "---\nname: guide\ndescription: Fine.\nallowed-tools: [Read]\n---\n",
+        "---\nname: guide\ndescription: Fine.\n---\n",
+      ]),
+      apps: Schema.Literals(["0.0.1-beta.152", "0.0.1-beta.153"]),
+    },
+    ({ way, guide, apps }, { setup: host }) =>
+      Effect.gen(function* () {
+        const { read } = yield* host({ refused: { guide, apps } });
+        const refused = yield* Effect.flip(
+          read({ way, app: "served", version: "unnamed", account: true }),
+        );
+        const otherValues = guide.includes("metadata") || guide.includes("allowed-tools");
+        const readable =
+          guide.includes("name: guide\ndescription: Fine.") &&
+          !(otherValues && apps === "0.0.1-beta.152");
+
+        expect(refused).toMatchObject(
+          readable
+            ? { _tag: "AppEvaluationFailed", loading: "skills" }
+            : {
+                _tag: "AppEvaluationFailed",
+                loading: "skills",
+                skillFile: {
+                  file: "skills/guide/SKILL.md",
+                  reason: otherValues
+                    ? "text-values"
+                    : guide.includes("other")
+                      ? "name-mismatch"
+                      : "frontmatter",
+                },
+              },
+        );
+        expect(refused.message).toContain(readable ? "this app’s skills" : "skills/guide/SKILL.md");
+        expect(refused.message).not.toContain("tool definitions");
+      }),
+    { runs: 24, setup: skillReads },
+  ),
   "another-owners-app-is-not-found": property(
     {
       way: Way,

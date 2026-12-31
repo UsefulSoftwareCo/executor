@@ -444,10 +444,12 @@
 @executor-js/sdk  AppEvaluationFailed  value: Class<AppEvaluationFailed, ErrorFields@packages/utils/src/user-facing-error.ts<"AppEvaluationFailed", {1}>, UserFacingError>
 @executor-js/sdk  AppEvaluationFailed  value{1}.app: brand<String, "app">
 @executor-js/sdk  AppEvaluationFailed  value{1}.failure: optional<typeof AppFailure>
+@executor-js/sdk  AppEvaluationFailed  value{1}.loading: optional<Literal<"skills">>
 @executor-js/sdk  AppEvaluationFailed  value{1}.mayHaveWritten: optional<Literal<true>>
 @executor-js/sdk  AppEvaluationFailed  value{1}.mcp: optional<typeof McpFailure>
 @executor-js/sdk  AppEvaluationFailed  value{1}.reason: String
 @executor-js/sdk  AppEvaluationFailed  value{1}.runtime: optional<typeof EvaluationRuntime>
+@executor-js/sdk  AppEvaluationFailed  value{1}.skillFile: optional<typeof SkillFileProblem>
 @executor-js/sdk  AppEvaluationFailed  value{1}.skills: optional<Struct<{1}>>
 @executor-js/sdk  AppEvaluationFailed  value{1}.skills{1}.message: optional<String>
 @executor-js/sdk  AppEvaluationFailed  value{1}.skills{1}.missing: optional<Literals<readonly ["repository", "ref"]>>
@@ -5218,6 +5220,7 @@
 @executor-js/sdk  OAuthClientSetup  value{1}.grant: Literal<"authorization_code">
 @executor-js/sdk  OAuthClientSetup  value{1}.issuer: String
 @executor-js/sdk  OAuthClientSetup  value{1}.mode: Literals<readonly ["automatic", "client-required"]>
+@executor-js/sdk  OAuthClientSetup  value{1}.namedIssuer: optionalKey<String>
 @executor-js/sdk  OAuthClientSetup  value{1}.operatorScopeRefusal: typeof clientSetup.operatorScopeRefusal
 @executor-js/sdk  OAuthClientSetup  value{1}.resource: typeof OAuthResourceIndicator
 @executor-js/sdk  OAuthClientSetup  value{1}.scopes: $Array<String>
@@ -5293,8 +5296,10 @@
 @executor-js/sdk  OAuthConnectOptions  value{1}.grant: Literal<"authorization_code">
 @executor-js/sdk  OAuthConnectOptions  value{1}.issuer: String
 @executor-js/sdk  OAuthConnectOptions  value{1}.mode: Literals<readonly ["automatic", "client-required"]>
+@executor-js/sdk  OAuthConnectOptions  value{1}.namedIssuer: optionalKey<String>
 @executor-js/sdk  OAuthConnectOptions  value{1}.operatorScopeRefusal: typeof clientSetup.operatorScopeRefusal
 @executor-js/sdk  OAuthConnectOptions  value{1}.resource: typeof OAuthResourceIndicator
+@executor-js/sdk  OAuthConnectOptions  value{1}.savedForNamedIssuer: optionalKey<Literal<true>>
 @executor-js/sdk  OAuthConnectOptions  value{1}.scopes: $Array<String>
 @executor-js/sdk  OAuthConnectOptions  value{1}.tokenEndpointAuthMethod: optional<Literals<readonly ["none", "client_secret_post", "client_secret_basic", "client_secret_basic_raw"]>>
 @executor-js/sdk  OAuthConnectOptions  value{1}.userScopes: optional<$Array<String>>
@@ -6670,6 +6675,7 @@
 @executor-js/sdk  Runtime.build{1}.files: CodeFiles
 @executor-js/sdk  Runtime.build{1}.public?: ReadonlyArray<string> | undefined
 @executor-js/sdk  Runtime.build{1}.retain?: undefined | boolean
+@executor-js/sdk  Runtime.build{1}.unpacked?: ReadonlyArray<string> | undefined
 @executor-js/sdk  Runtime.call: (input: {1} & HostContext) => Effect<Json, {2}, Requirements>
 @executor-js/sdk  Runtime.call{1}.app: string
 @executor-js/sdk  Runtime.call{1}.build: string & Brand<"bld">
@@ -7368,6 +7374,12 @@
 @executor-js/sdk  SkillFile  value: Struct<{1}>
 @executor-js/sdk  SkillFile  value{1}.content: String
 @executor-js/sdk  SkillFile  value{1}.path: NonEmptyString
+@executor-js/sdk  SkillFileProblem  const, type
+@executor-js/sdk  SkillFileProblem  type: (typeof SkillFileProblem)["Type"]
+@executor-js/sdk  SkillFileProblem  value: Struct<{1}>
+@executor-js/sdk  SkillFileProblem  value{1}.fault: String
+@executor-js/sdk  SkillFileProblem  value{1}.file: NonEmptyString
+@executor-js/sdk  SkillFileProblem  value{1}.reason: Union<readonly [Literals<readonly ["files", "directory", "missing-document", "frontmatter", "metadata", "name-mismatch"]>, Literal<"text-values">]>
 @executor-js/sdk  SkillListing  interface
 @executor-js/sdk  SkillListing.incomplete?: undefined | {1}
 @executor-js/sdk  SkillListing.incomplete?{1}.reason: string
@@ -8929,12 +8941,13 @@
 @executor-js/sdk  errors  declared in packages/sdk/src/contracts/app-data.ts, not exported
 @executor-js/sdk  errors  value: readonly [typeof StorageError, typeof CredentialsError, typeof AppNotFound, typeof AppNotDeployed, typeof AccountNotFound, typeof VersionNotFound, typeof AccountRequired, typeof AccountChoiceUnsupported, typeof AccountSelectionInvalid, typeof OAuthReconnectRequired, typeof OAuthRenewalFailed, typeof AppDataNotFound, typeof AppDataFailed]
 @executor-js/sdk  evaluationFailure  const
-@executor-js/sdk  evaluationFailure  signature: (identity: {1}, error: unknown, reason?: string) => {2} & UserFacingError
+@executor-js/sdk  evaluationFailure  signature: (identity: {1}, error: unknown, reason?: string, loading?: "skills" | undefined) => {2} & UserFacingError
 @executor-js/sdk  evaluationFailure{1}.app: string & Brand<"app">
 @executor-js/sdk  evaluationFailure{1}.version: string & Brand<"dpl">
 @executor-js/sdk  evaluationFailure{2}._tag: "AppEvaluationFailed"
 @executor-js/sdk  evaluationFailure{2}.app: string & Brand<"app">
 @executor-js/sdk  evaluationFailure{2}.failure?: AppFailure | undefined
+@executor-js/sdk  evaluationFailure{2}.loading?: "skills" | undefined
 @executor-js/sdk  evaluationFailure{2}.mayHaveWritten?: true | undefined
 @executor-js/sdk  evaluationFailure{2}.mcp?: McpFailure | undefined
 @executor-js/sdk  evaluationFailure{2}.message?: string | undefined
@@ -8975,6 +8988,7 @@
 @executor-js/sdk  evaluationFailure{2}.runtime?{1}|4{1}.kind: "protocol"
 @executor-js/sdk  evaluationFailure{2}.runtime?{1}|4{1}.protocol: number
 @executor-js/sdk  evaluationFailure{2}.runtime?{1}|4{1}.supported: ReadonlyArray<number>
+@executor-js/sdk  evaluationFailure{2}.skillFile?: SkillFileProblem | undefined
 @executor-js/sdk  evaluationFailure{2}.skills?: undefined | {1}
 @executor-js/sdk  evaluationFailure{2}.skills?{1}.message?: string | undefined
 @executor-js/sdk  evaluationFailure{2}.skills?{1}.missing?: "ref" | "repository" | undefined
@@ -9164,7 +9178,7 @@
 @executor-js/sdk  newFormatDeployEndsOpenCalls  const
 @executor-js/sdk  newFormatDeployEndsOpenCalls  value: "For an app built with apps 2 or later, a deploy ends the app's calls still open 5 seconds after it starts. On Executor Cloud a plain HTTP client then sees such a response's body end early with no error, so a long stream should send its own end marker."
 @executor-js/sdk  newFormatDeployFacts  const
-@executor-js/sdk  newFormatDeployFacts  signature: (deployed: {1}) => {}
+@executor-js/sdk  newFormatDeployFacts  signature: (deployed: {1}) => {2}
 @executor-js/sdk  newFormatDeployFacts{1}.accountChanges?: undefined | {1}
 @executor-js/sdk  newFormatDeployFacts{1}.accountChanges?{1}.needsReconnection: ReadonlyArray<string>
 @executor-js/sdk  newFormatDeployFacts{1}.accountChanges?{1}.noLongerRequired: ReadonlyArray<string>
@@ -9181,6 +9195,29 @@
 @executor-js/sdk  newFormatDeployFacts{1}.warnings?: ReadonlyArray<{1}> | undefined
 @executor-js/sdk  newFormatDeployFacts{1}.warnings?{1}.code: string
 @executor-js/sdk  newFormatDeployFacts{1}.warnings?{1}.message: string
+@executor-js/sdk  newFormatDeployFacts{2}|1: {1}
+@executor-js/sdk  newFormatDeployFacts{2}|1{1}.accountChanges.needsReconnection: ReadonlyArray<string>
+@executor-js/sdk  newFormatDeployFacts{2}|1{1}.accountChanges.noLongerRequired: ReadonlyArray<string>
+@executor-js/sdk  newFormatDeployFacts{2}|1{1}.accountChanges.required: ReadonlyArray<string>
+@executor-js/sdk  newFormatDeployFacts{2}|1{1}.accountChanges: object
+@executor-js/sdk  newFormatDeployFacts{2}|1{1}.accountHooks?: undefined | {1}
+@executor-js/sdk  newFormatDeployFacts{2}|1{1}.accountHooks?{1}.onLink: number
+@executor-js/sdk  newFormatDeployFacts{2}|1{1}.accountHooks?{1}.onUnlink: number
+@executor-js/sdk  newFormatDeployFacts{2}|1{1}.address?: AppAddress | undefined
+@executor-js/sdk  newFormatDeployFacts{2}|1{1}.publicPaths?: ReadonlyArray<string> | undefined
+@executor-js/sdk  newFormatDeployFacts{2}|1{1}.settings?: ReadonlyArray<{1}> | undefined
+@executor-js/sdk  newFormatDeployFacts{2}|1{1}.settings?{1}.name: string
+@executor-js/sdk  newFormatDeployFacts{2}|1{1}.settings?{1}.secret: boolean
+@executor-js/sdk  newFormatDeployFacts{2}|1{1}.settings?{1}.set: boolean
+@executor-js/sdk  newFormatDeployFacts{2}|1{1}.warnings?: ReadonlyArray<{1}> | undefined
+@executor-js/sdk  newFormatDeployFacts{2}|1{1}.warnings?{1}.code: string
+@executor-js/sdk  newFormatDeployFacts{2}|1{1}.warnings?{1}.message: string
+@executor-js/sdk  newFormatDeployFacts{2}|2: {1}
+@executor-js/sdk  newFormatDeployFacts{2}|2{1}.warnings: ReadonlyArray<{1}>
+@executor-js/sdk  newFormatDeployFacts{2}|2{1}.warnings{1}.code: string
+@executor-js/sdk  newFormatDeployFacts{2}|2{1}.warnings{1}.message: string
+@executor-js/sdk  newFormatDeployFacts{2}|3: {1}
+@executor-js/sdk  newFormatDeployFacts{2}|3{1}.warnings?: undefined
 @executor-js/sdk  newFormatFailure  const
 @executor-js/sdk  newFormatFailure  signature: <Failure>(failure: Failure) => Failure
 @executor-js/sdk  oauthClientEntryReasons  const
@@ -9504,6 +9541,8 @@
 @executor-js/sdk  shortSkillRevision  signature: (revision: string) => string
 @executor-js/sdk  shortSkillRevisionLength  const
 @executor-js/sdk  shortSkillRevisionLength  value: 12
+@executor-js/sdk  skillFileProblemText  const
+@executor-js/sdk  skillFileProblemText  signature: (__0: Pick<SkillFileProblem, "fault" | "file">) => string
 @executor-js/sdk  skillFormatLimits  const
 @executor-js/sdk  skillFormatLimits  value.compatibilityCharacters: 500
 @executor-js/sdk  skillFormatLimits  value.descriptionCharacters: 1024

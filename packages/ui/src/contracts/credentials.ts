@@ -1,4 +1,10 @@
-import type { OAuthClientId, OAuthClientSelection, ProviderDefinition } from "@executor-js/sdk";
+import type {
+  OAuthClientId,
+  OAuthClientSelection,
+  OAuthConnectOptions,
+  ProviderDefinition,
+} from "@executor-js/sdk";
+import { canParseUrl } from "@executor-js/utils/url";
 import { Option, Schema, type Redacted } from "effect";
 import type { ReactNode } from "react";
 
@@ -154,3 +160,26 @@ export const chosenClient = (
   const severalSaved = choices.filter((choice) => choice.kind === "registered").length > 1;
   return severalSaved && first?.kind === "registered" ? undefined : first;
 };
+
+export const issuerLabel = (issuer: string) => {
+  if (!canParseUrl(issuer)) return issuer;
+  const url = new URL(issuer);
+  const path = url.pathname.replace(/\/$/, "");
+  return `${url.host}${path}`;
+};
+
+export const onlyManualClient = (choices: ReadonlyArray<ClientChoice>) =>
+  choices.length > 0 && choices.every((choice) => choice.kind === "manual");
+
+export const savedElsewhere = (
+  setup: OAuthConnectOptions | "unresolved",
+  providerName: string,
+  choices: ReadonlyArray<ClientChoice>,
+): string | undefined =>
+  onlyManualClient(choices) &&
+  setup !== "unresolved" &&
+  setup.grant === "authorization_code" &&
+  setup.savedForNamedIssuer === true &&
+  setup.namedIssuer !== undefined
+    ? `Your saved client for ${issuerLabel(setup.namedIssuer)} can’t be used here, because that service doesn’t confirm the sign-in address ${providerName} uses. Enter the client’s details once more.`
+    : undefined;

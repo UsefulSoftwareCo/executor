@@ -1,0 +1,12 @@
+diff --git a/packages/ui/src/contracts/credentials.ts b/packages/ui/src/contracts/credentials.ts
+index 1189bd4f46..c0bd51bc70 100644
+--- a/packages/ui/src/contracts/credentials.ts
++++ b/packages/ui/src/contracts/credentials.ts
+@@ -205,7 +205,6 @@ export const savedElsewhere = (
+   onlyManualClient(choices) &&
+   setup !== "unresolved" &&
+   setup.grant === "authorization_code" &&
+-  setup.savedForNamedIssuer === true &&
+   setup.namedIssuer !== undefined
+     ? `Your saved client for ${issuerLabel(setup.namedIssuer)} can’t be used here, because that service doesn’t confirm the sign-in address ${providerName} uses. Enter the client’s details once more.`
+     : undefined;

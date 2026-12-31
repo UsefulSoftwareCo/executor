@@ -151,6 +151,17 @@ export const invariants = {
       "effect/http",
     ],
   },
+  "cloud-plain-http-app-requests-skip-the-database": {
+    file: "apps/hosted/cloud/test/secure-app-addresses.test.ts",
+    rule: "Cloud answers a plain HTTP request to an app address with 308 to the same host and path on HTTPS before any handler or database lookup runs, whatever its method or forwarding headers. HTTPS requests, and every request where the app base itself is HTTP, reach the handler.",
+    whyNoSurface:
+      "Local Cloud serves apps over HTTP, where the rule is off. Only a counted handler shows that the request stopped before the lookup.",
+    imports: [
+      "../src/infrastructure/secure-app-addresses.ts",
+      "@executor-js/hosted-server/app-ui",
+      "effect/http",
+    ],
+  },
   "mobile-identity-isolation": {
     file: "apps/mobile/test/identities.test.ts",
     rule: "Mobile retains existing grants, isolates refresh and sign-out by grant, and binds approvals, app opens and notification taps to the selected user and organization.",
@@ -1300,6 +1311,13 @@ export const invariants = {
       "A discovery that succeeds lists the same tools whether its spans failed or not; span status reaches only the operator's trace collector, which no surface returns.",
     imports: ["../src/implementation/mcp.ts", "@executor-js/telemetry"],
   },
+  "oauth-setup-names-the-service-of-unused-clients": {
+    file: "packages/sdk/test/oauth-client-addresses.test.ts",
+    rule: "When an app names a service but signs in at an address that service does not publish, and a client has to be entered, its sign-in setup gives both the address and the service, so a form can say why a client saved for the service is not offered. In every other case it gives only the issuer that its clients belong to.",
+    whyNoSurface:
+      "It takes a service and an app whose sign-in names another address, which no test host has. The test reads the SDK's real setup over a real database, against stand-in services.",
+    imports: ["../testing/oauth-callbacks.ts"],
+  },
   "oauth-client-used-only-at-its-address": {
     file: "packages/sdk/test/oauth-client-addresses.test.ts",
     rule: "An OAuth client kept for a service signs in only at a token address that service publishes. An app that names the service with another address is offered none of them, and picking one is refused.",
@@ -1526,6 +1544,13 @@ export const invariants = {
       "Journeys read the active version's skills. Naming another app's version takes an id that no page or tool offers for this app.",
     imports: ["../testing/skill-reads.ts"],
   },
+  "skill-read-names-the-unreadable-file": {
+    file: "packages/sdk/test/skill-reads.test.ts",
+    rule: "When a version's app host refuses its skills and a packaged skill file whose header is short enough to check cannot be read, listing, bundling or reading its skills fails with that file and the reason. Otherwise the failure says that the app's skills, not its tools, could not be loaded.",
+    whyNoSurface:
+      "Only versions built before unreadable skills were left out are packed with one; a deploy today leaves it out and says so.",
+    imports: ["../testing/skill-reads.ts"],
+  },
   "skill-read-keeps-to-its-owner": {
     file: "packages/sdk/test/skill-reads.test.ts",
     rule: "A skill read that names an owner answers AppNotFound for an app another owner holds, whichever version or accounts it names, and neither checks access to that app nor runs it.",
@@ -1568,11 +1593,25 @@ export const invariants = {
       "Memory is not visible to a client until Cloudflare ends the isolate, and no local host has that limit.",
     imports: ["../testing/download-burst.ts"],
   },
+  "mcp-new-tool-downloads-fit-the-session": {
+    file: "packages/mcp/test/download-burst.test.ts",
+    rule: "When 30 calls fetch 30 different files of 2.9 MB at once with a tool the MCP session has not used before, a session with the Cloud's bounds stays under 75 MB, runs each call once and returns every file whole.",
+    whyNoSurface:
+      "Memory is not visible to a client until Cloudflare ends the isolate, and no local host has that limit.",
+    imports: ["../testing/download-burst.ts"],
+  },
   "mcp-large-results-take-turns": {
     file: "packages/mcp/test/result-turns.test.ts",
     rule: "A host can make calls whose results are large take turns. Such a call waits before it runs, never after, while the large results of others are being fetched or answered. If its turn does not come within a bounded time it fails saying it did not run, and it did not. Every call that ran gets its result. A call with an input not seen before is expected to be as large as most of its tool's recent results; on such a guess it waits only a short time for room, and then for one of two places set aside for calls of uncertain size. Copies of a call whose size is still unknown when the first of them has taken too long share those two places. A result taken in one keeps it until it is sent. A call known or expected to be small, and any call of a tool that has asked for approval in this session, starts at once, whatever waits. A call that leaves, waiting or running, asks for approval or fails gives its place to the next. A sent answer gives it up shortly after, an answer nobody finishes reading gives it up after a bounded time, and a closing session gives up all of them at once.",
     whyNoSurface:
       "The order in which calls start is not visible to a client, and filling a real session takes tens of megabytes at once. The test uses small bounds and a test clock.",
+    imports: ["../testing/turn-calls.ts"],
+  },
+  "mcp-new-tools-show-their-size-first": {
+    file: "packages/mcp/test/result-turns.test.ts",
+    rule: "While a session does not know how large a tool's results are, at most four calls of that tool with different inputs run at once. The others wait before they run, never after. The first result tells its size to all of them: they start at once when it is small, and take turns when it is large. When a call fails, leaves or needs input, the next takes its place; when the tool asks for approval, they all start. None waits longer than a short bounded time for a size; copies of one call then share the places kept for such copies. Calls of other tools never wait for it.",
+    whyNoSurface:
+      "The order in which calls start is not visible to a client. The test counts the calls that run on a test clock.",
     imports: ["../testing/turn-calls.ts"],
   },
   "mcp-approved-results-fit-the-session": {
@@ -3595,6 +3634,13 @@ export const invariants = {
     whyNoSurface:
       "The webhook journeys cover individual accounts. Testing the title mapping with fixed IDs distinguishes accounts with the same label, provider and ID prefix across reordering and removal of a duplicate. Journeys normalize generated IDs in recordings.",
     imports: ["@executor-js/sdk", "../src/implementation/dashboard/webhook-titles.ts"],
+  },
+  "saved-deliveries-say-what-to-do": {
+    file: "packages/ui/test/saved-deliveries.test.ts",
+    rule: "The Webhooks page reports a webhook's saved deliveries only when there is something to report. Each kind of problem says whether to redeliver from GitHub and when not to, because a delivery that did arrive would run twice.",
+    whyNoSurface:
+      "Only Cloudflare turns a call to a Durable Object away, and no request can ask for it. So no journey can bring a saved delivery about.",
+    imports: ["../src/implementation/dashboard/saved-deliveries.ts"],
   },
   "release-decided-before-building": {
     file: "ci/test/release-rules.test.ts",
@@ -7546,6 +7592,13 @@ export const invariants = {
     whyNoSurface:
       "An app built with apps 2 installs its own Effect from npm when it is deployed, which a test without a network cannot do. The test runs the address the button opens through the form's own reader.",
     imports: ["../src/contracts/account-connection-link.ts"],
+  },
+  "oauth-form-explains-an-unused-saved-client": {
+    file: "packages/ui/test/oauth-client-choice.test.ts",
+    rule: "When the person has a client saved for the service an app names, but that service does not confirm the app's sign-in address, the connect form says that the client's details have to be entered again and why. Without such a client, or when another client can be chosen, it says nothing.",
+    whyNoSurface:
+      "It takes a service and an app whose sign-in names another address, which no test host has. The test runs the form's own sentence over each setup.",
+    imports: ["../src/contracts/credentials.ts"],
   },
   "oauth-form-never-guesses-between-saved-clients": {
     file: "packages/ui/test/oauth-client-choice.test.ts",

@@ -4,9 +4,9 @@
 -import { invocationOf, ownedVersion } from "./tools.ts";
 +import { ownedVersion, snapshot as invocation } from "./tools.ts";
  import { appProviderFailure } from "./provider-error.ts";
- import { AppSkills, ProviderError } from "apps/contracts";
+ import { AppSkills, HostDeclarationInvalid, ProviderError } from "apps/contracts";
  import { AppEvaluationFailed, evaluationFailure } from "../contracts/tools.ts";
-@@ -108,7 +108,7 @@
+@@ -120,7 +120,7 @@ export const makeSkills = (
        const live =
          capabilities?.skills === true
            ? yield* Effect.gen(function* () {

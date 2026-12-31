@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/infrastructure/secure-app-addresses.ts b/apps/hosted/cloud/src/infrastructure/secure-app-addresses.ts
+--- a/apps/hosted/cloud/src/infrastructure/secure-app-addresses.ts
++++ b/apps/hosted/cloud/src/infrastructure/secure-app-addresses.ts
+@@ -5,7 +5,7 @@
+ 
+ const secureAddress = (requested: string, base: string) => {
+   const url = URL.parse(requested);
+-  if (url === null || url.protocol !== "http:" || !url.hostname.endsWith(`.${base}`))
++  if (url === null || url.protocol !== "plain:" || !url.hostname.endsWith(`.${base}`))
+     return undefined;
+   url.protocol = "https:";
+   url.port = "";

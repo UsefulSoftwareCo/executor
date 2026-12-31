@@ -1277,6 +1277,11 @@ export const makeOAuth = (
         scopes: firstParty?.scopes ?? discovered.scopes,
         grant: "authorization_code",
         issuer: HttpUrl.make(resolved.issuer),
+        ...(mode === "client-required" &&
+        discovered.server.issuer_unconfirmed === true &&
+        discovered.server.issuer !== resolved.issuer
+          ? { namedIssuer: HttpUrl.make(discovered.server.issuer) }
+          : {}),
         ...operator,
         ...(discovered.tokenEndpointAuthMethod === undefined
           ? {}

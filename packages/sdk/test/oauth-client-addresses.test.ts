@@ -98,6 +98,40 @@ tests(declarations, {
       ),
     { runs: 1 },
   ),
+  "setup-names-the-service": property(
+    {},
+    () =>
+      withOAuthCallbackHost((host) =>
+        Effect.gen(function* () {
+          host.server.addClient(entered.clientId, [currentCallback]);
+          const other = yield* account(host, { declares: atElsewhere, client: entered });
+          expect(yield* host.setup({ owner, account: other })).toMatchObject({
+            issuer: `${elsewhere}/token`,
+            namedIssuer: service,
+          });
+          const published = yield* account(host, {
+            declares: named(`${service}/token`),
+            client: entered,
+          });
+          const setup = yield* host.setup({ owner, account: published });
+          expect(setup.issuer).toBe(service);
+          expect(setup.namedIssuer).toBeUndefined();
+          const itself = yield* account(host, {
+            declares: named(`${elsewhere}/token`, { issuer: `${elsewhere}/token` }),
+            client: entered,
+          });
+          const same = yield* host.setup({ owner, account: itself });
+          expect(same.issuer).toBe(`${elsewhere}/token`);
+          expect(same.namedIssuer).toBeUndefined();
+          host.server.describeElsewhere({ registration_endpoint: `${elsewhere}/register` });
+          const registers = yield* account(host, { declares: described, client: entered });
+          const automatic = yield* host.setup({ owner, account: registers });
+          expect(automatic).toMatchObject({ mode: "automatic", issuer: `${service}/token` });
+          expect(automatic.namedIssuer).toBeUndefined();
+        }),
+      ),
+    { runs: 1 },
+  ),
   "client-for-that-address-signs-in": property(
     {},
     () =>

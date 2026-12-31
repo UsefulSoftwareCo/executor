@@ -60,6 +60,7 @@ import { resolvePublication } from "./registry.ts";
 
 import { BlobStoreError, type BlobStorage } from "../contracts/blobs.ts";
 import { admitSourceFiles } from "./source-room.ts";
+import { leaveOutSkills } from "./skill-source.ts";
 import { readVersionSource, writeVersionSource } from "./version-source.ts";
 import { readInitialSource, writeInitialSource } from "./initial-source.ts";
 import {
@@ -247,10 +248,12 @@ export const makeApps = (
       const codeFiles = yield* Schema.decodeUnknownEffect(CodeFiles)(split.code).pipe(
         Effect.mapError(() => invalidSource("the source files are invalid.")),
       );
+      const skills = yield* leaveOutSkills(codeFiles);
       const built = yield* runtime
         .build({
           files: codeFiles,
           public: split.public.map((file) => servedPath(file.path)),
+          ...(skills.unpacked.length === 0 ? {} : { unpacked: skills.unpacked }),
           ...(options?.retain === false ? { retain: false } : {}),
         })
         .pipe(
@@ -351,7 +354,7 @@ export const makeApps = (
           ]),
         ),
       };
-      return { files, built, entries, requirements, codeFiles, split, invalidSource };
+      return { files, built, entries, requirements, codeFiles, split, invalidSource, skills };
     });
   const deploy = <E = never, U = never>(
     input: DeployInput,
@@ -418,7 +421,7 @@ export const makeApps = (
         (input.commit === undefined
           ? input.files
           : yield* sources.read({ code, commit: input.commit }));
-      const { files, built, entries, requirements, codeFiles, split, invalidSource } =
+      const { files, built, entries, requirements, codeFiles, split, invalidSource, skills } =
         yield* buildSource(
           input.owner,
           deployName,
@@ -592,7 +595,11 @@ export const makeApps = (
           const deployedApp = yield* Schema.decodeUnknownEffect(DeployedApp)(projected).pipe(
             Effect.mapError(() => new StorageError()),
           );
-          return { app: deployedApp, version };
+          return {
+            app: deployedApp,
+            version,
+            ...(skills.warnings.length === 0 ? {} : { warnings: skills.warnings }),
+          };
         }),
       );
     }).pipe(Effect.withSpan("sdk.apps.deploy"));

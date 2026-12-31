@@ -50,6 +50,7 @@ import { isPrivateHostname } from "@executor-js/utils/url-policy";
 import { defaultNpmRegistry } from "@executor-js/utils/release-version";
 import { compileWorkerApp } from "../workerd-build.ts";
 import { assembleWorkerBundle } from "./worker-build-storage.ts";
+import { withUnpackedFiles } from "./worker-bridge.ts";
 import { declarationFailed } from "./worker-source-map.ts";
 import {
   CompileWorkerApp,
@@ -387,7 +388,8 @@ class AppApi extends RpcTarget {
           },
           request.public ?? [],
         );
-        const { bundle, framework, ui, sourceMap } = compiled;
+        const { framework, ui, sourceMap } = compiled;
+        const bundle = withUnpackedFiles(compiled.bundle, request.files, request.unpacked);
         const requirements = yield* runner(this.#env, this.#context)
           .declare({ ...assembleWorkerBundle(bundle, framework), protocol: compiled.protocol }, {})
           .pipe(

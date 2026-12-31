@@ -1,0 +1,9 @@
+--- a/packages/ui/src/implementation/dashboard/saved-deliveries.ts
++++ b/packages/ui/src/implementation/dashboard/saved-deliveries.ts
+@@ -33,5 +33,5 @@
+       count: unclear,
+       label: "May not have arrived",
+-      action: "Check the app first. Redeliver only what’s missing.",
++      action: "Redeliver from GitHub.",
+     },
+   ].filter(({ count }) => count > 0);

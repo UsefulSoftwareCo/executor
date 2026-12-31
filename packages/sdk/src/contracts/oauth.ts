@@ -139,6 +139,12 @@ export const OAuthClientSetup = Schema.Union([
      * registered for it are the ones a connection may name.
      */
     issuer: HttpUrl,
+    /**
+     * The service the provider names, when a client is required and that service does not publish
+     * the address the provider signs in at. `issuer` is then that address, and clients stored for
+     * the service are not used.
+     */
+    namedIssuer: Schema.optionalKey(HttpUrl),
     /** Omitted when the provider does not declare one; the client secret is then optional. */
     tokenEndpointAuthMethod: Schema.optional(OAuthClientAuth),
     /**

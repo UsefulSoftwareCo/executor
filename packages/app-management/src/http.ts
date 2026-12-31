@@ -371,11 +371,7 @@ export const appManagementHandlers = <I extends HttpApiMiddleware.AnyId, S, Id e
           return {
             app: yield* projectApp(host, deployed.app, identity),
             version: deployed.version,
-            ...(deployed.accountChanges === undefined
-              ? deployed.warnings === undefined
-                ? {}
-                : { warnings: deployed.warnings }
-              : newFormatDeployFacts(deployed)),
+            ...newFormatDeployFacts(deployed),
           };
         }),
       )

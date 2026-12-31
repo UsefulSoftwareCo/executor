@@ -191,6 +191,15 @@ export const feature: Feature = {
       surfaces: ["local-api", "cloud-api", "self-host-api"],
     },
     {
+      id: "unreadable-skill-is-named",
+      outcome: "works",
+      observed:
+        "Deploying an app with a skill file that cannot be read works, and the answer has a warning that names the file and the reason.",
+      proof:
+        "The app's tools and its other skills work; with the file fixed, the app deploys without the warning and serves that skill too.",
+      surfaces: ["local-api"],
+    },
+    {
       id: "api-deploy",
       outcome: "works",
       observed:

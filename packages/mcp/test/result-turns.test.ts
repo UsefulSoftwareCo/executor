@@ -189,4 +189,63 @@ tests(declarations, {
       }).pipe(Effect.scoped),
     { runs: 60 },
   ),
+  "the-first-answers-tell-the-size": property(
+    {
+      calls: Schema.Int.check(Schema.isBetween({ minimum: 5, maximum: 30 })),
+      from: Schema.Literals(["call", "program"]),
+      takes: Schema.Literals([50, 400, 1_900, 5_000]),
+      first: Schema.Literals(["small", "large", "asks approval", "fails", "leaves"]),
+    },
+    ({ calls, from, takes, first }) =>
+      Effect.gen(function* () {
+        const { seen, start, pass } = yield* turnedCalls;
+        const megabytes = first === "large" ? 4 : 0.1;
+        const call = { ...large, tool: "new", from, takes, megabytes, sends: 0 } as const;
+        const crowd = yield* Effect.forEach(Array.from({ length: calls }).keys(), (at) =>
+          start({
+            ...call,
+            input: `new ${at}`,
+            ends: at < 4 && (first === "asks approval" || first === "fails") ? first : "answers",
+          }),
+        );
+        const started = () => crowd.filter(({ asked }) => asked.started).length;
+        expect(started()).toBe(4);
+        const other = yield* start({ ...call, tool: "other" });
+        expect(other.asked.started).toBe(true);
+
+        if (first === "leaves") {
+          yield* Fiber.interrupt(crowd[0]!.fiber);
+          yield* pass(0);
+          expect(started()).toBe(5);
+        }
+        yield* pass(Math.min(takes, turnLimits.guessMillis) - 1);
+        expect(started()).toBe(first === "leaves" ? 5 : 4);
+        yield* pass(1);
+        if (takes > turnLimits.guessMillis) expect(started()).toBe(calls);
+        else if (first === "fails") expect(started()).toBe(Math.min(calls, 8));
+        else if (first === "large") expect(seen.running).toBeLessThanOrEqual(12);
+        else expect(started()).toBe(calls);
+
+        for (const _step of Array.from({ length: 40 })) yield* pass(1_000);
+        for (const { asked, fiber } of crowd) {
+          const exit = yield* Fiber.await(fiber);
+          if (Exit.isFailure(exit) && String(Cause.squash(exit.cause)).includes("did not run"))
+            expect(asked.started).toBe(false);
+          else expect(asked.started).toBe(true);
+        }
+        if (first !== "large") expect(started()).toBe(calls);
+        yield* Fiber.join(other.fiber);
+
+        const slow = { ...call, tool: "slow", takes: 60_000 } as const;
+        yield* Effect.forEach(["a", "b", "c", "d"], (input) => start({ ...slow, input }));
+        const copies = yield* Effect.forEach(Array.from({ length: calls }), () =>
+          start({ ...slow, input: "copy" }),
+        );
+        expect(copies.some(({ asked }) => asked.started)).toBe(false);
+        yield* pass(turnLimits.guessMillis);
+        yield* pass(0);
+        expect(copies.filter(({ asked }) => asked.started).length).toBe(4);
+      }).pipe(Effect.scoped),
+    { runs: 40 },
+  ),
 });

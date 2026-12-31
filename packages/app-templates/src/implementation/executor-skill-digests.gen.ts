@@ -3,7 +3,7 @@
 /** SHA-256 of each file the Executor app publishes as a skill, keyed by `<skill>/<file>`. */
 export const executorSkillDigests: Readonly<Record<string, string>> = {
   "app-authoring/SKILL.md": "8bd8c2f4abf02e790041dacc8bec7ebf9a836ffa898e4646a90f8bd1fee26b97",
-  "app-authoring/accounts.md": "5bc7bb3a20a745e4e47d1819c00e8af28f6220f8f3ec134df10d1b027ff62e7f",
+  "app-authoring/accounts.md": "e5c2d0ca9e15c12015ef033aa558ef11d19135decdf36fd30419d28f9277a778",
   "app-authoring/deploy.md": "77b6cb93f0dffd08f1cd732141166983a1687b52e1a661c5b2eeaf82a07a1335",
   "app-authoring/events.md": "421c322f147a6da7a0bdc5513367e25b96667cf34f74b71918c84fdbe91727d1",
   "app-authoring/integrations.md": "b081155152ed3168eeaf7dea3aab10cfc2a6c49bd5d2aefc72ccfd5866660346",

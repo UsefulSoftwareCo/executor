@@ -1,6 +1,7 @@
 import { Deferred, Effect, Fiber, Layer, Redacted } from "effect";
 import { Digest, SecureRandom } from "effect/crypto";
 import { Statement } from "effect/sql";
+import { HostDeclarationInvalid } from "apps/contracts";
 import { pgliteLayer } from "fumadb-effect/pglite";
 import { AppSlug } from "../src/contracts/app-slug.ts";
 import type { DeclarationCache } from "../src/contracts/declarations.ts";
@@ -42,7 +43,7 @@ const versionId = (app: keyof typeof apps, version: "active" | "inactive") =>
 
 const turns = Effect.forEach(Array.from({ length: 20 }), () => Effect.yieldNow, { discard: true });
 
-export const ways = ["list", "bundle", "read"] as const;
+export const ways = ["list", "bundle", "read", "open"] as const;
 export interface SkillRead {
   readonly way: (typeof ways)[number];
   readonly app: "served" | "packaged";
@@ -115,8 +116,26 @@ export const skillReads = Effect.gen(function* () {
       ],
     });
 
-    return (setup: { readonly held?: "stored" | "shared" } = {}) =>
+    return (
+      setup: {
+        readonly held?: "stored" | "shared";
+        readonly refused?: { readonly guide: string; readonly apps: string };
+      } = {},
+    ) =>
       Effect.gen(function* () {
+        if (setup.refused !== undefined)
+          yield* writeVersionSource(blobs, versionId("served", "active"), [
+            { path: "index.ts", content: "export default {};" },
+            {
+              path: "package.json",
+              content: JSON.stringify({ dependencies: { apps: setup.refused.apps } }),
+            },
+            { path: "skills/guide/SKILL.md", content: setup.refused.guide },
+            {
+              path: "skills/intro/SKILL.md",
+              content: "---\nname: intro\ndescription: Works.\n---\n",
+            },
+          ] as never);
         const events: Array<string> = [];
         const loading = yield* Deferred.make<void>();
         const answer = yield* Deferred.make<void>();
@@ -146,7 +165,9 @@ export const skillReads = Effect.gen(function* () {
           blobs,
           runtime: runtimeAdapter({
             skills: ({ build }: { readonly build: string }) =>
-              load(() => catalog(build.slice("bld_".length))),
+              setup.refused === undefined
+                ? load(() => catalog(build.slice("bld_".length)))
+                : Effect.fail(new HostDeclarationInvalid()),
           } as never),
           cache: {
             memory: {
@@ -197,6 +218,12 @@ export const skillReads = Effect.gen(function* () {
                 }),
           };
           const { skills } = executor;
+          if (input.way === "open")
+            return skills
+              .open(target as never, ({ skills: [first] }) =>
+                first === undefined ? undefined : { name: first.name, file: "SKILL.md" },
+              )
+              .pipe(Effect.map((page) => ({ version: page?.version, guide: page?.description })));
           return input.way === "read"
             ? skills
                 .read({ ...target, name: "guide" } as never)

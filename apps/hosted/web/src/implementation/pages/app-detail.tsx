@@ -755,7 +755,7 @@ export function AppDetailPage({
               if (selectedView === "workflows")
                 return gate(<AppResources app={current} view="workflows" />);
               if (selectedView === "webhooks")
-                return <AppResources app={current} view="webhooks" />;
+                return <AppResources app={current} view="webhooks" canManage={canManage} />;
               if (selectedView === "schedules") {
                 return userId === undefined ? (
                   <AppSchedulesLoading />
