@@ -25,6 +25,7 @@ const wholeDatabase: ReadonlyArray<Job> = [
   "workflow-reconcile",
   "app-domain-heartbeat",
   "tool-call-log",
+  "removed-apps",
   "billing-reconcile",
   "agent-grant-expiry",
 ];
@@ -93,7 +94,13 @@ tests(declarations, {
           },
           {
             cron: "*/5 * * * *",
-            jobs: ["app-domain-heartbeat", "tool-call-log", "welcome-emails", "workflow-reconcile"],
+            jobs: [
+              "app-domain-heartbeat",
+              "removed-apps",
+              "tool-call-log",
+              "welcome-emails",
+              "workflow-reconcile",
+            ],
           },
           { cron: "17 4 * * *", jobs: ["agent-grant-expiry", "billing-reconcile"] },
         ]);

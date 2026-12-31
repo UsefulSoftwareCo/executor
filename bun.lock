@@ -38,7 +38,7 @@
     },
     "apps/cli": {
       "name": "executor",
-      "version": "2.0.0-beta.121",
+      "version": "2.0.0-beta.122",
     },
     "apps/docs": {
       "name": "@executor-js/docs",
@@ -605,6 +605,7 @@
         "semver": "7.8.5",
         "tailwindcss": "4.3.3",
         "tailwindcss-iso": "1.0.7",
+        "yaml": "2.9.1",
       },
       "devDependencies": {
         "@cloudflare/workers-types": "5.20260729.1",

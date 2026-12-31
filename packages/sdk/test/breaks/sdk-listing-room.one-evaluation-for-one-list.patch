@@ -1,6 +1,6 @@
 --- a/packages/sdk/src/implementation/listings.ts
 +++ b/packages/sdk/src/implementation/listings.ts
-@@ -688,7 +688,7 @@
+@@ -686,7 +686,7 @@
          yield* Effect.annotateCurrentSpan("executor.declarations.cache", "joined");
          return yield* join(ended);
        }

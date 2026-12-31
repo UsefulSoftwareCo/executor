@@ -4,14 +4,14 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 
 | Surface         | Behaviors | With a journey | Blocked | Without |
 | --------------- | --------- | -------------- | ------- | ------- |
-| `local-web`     | 142       | 111            | 25      | 6       |
-| `cloud-web`     | 234       | 134            | 95      | 5       |
-| `self-host-web` | 205       | 119            | 81      | 5       |
-| `local-api`     | 38        | 19             | 7       | 12      |
+| `local-web`     | 143       | 112            | 25      | 6       |
+| `cloud-web`     | 235       | 135            | 95      | 5       |
+| `self-host-web` | 206       | 120            | 81      | 5       |
+| `local-api`     | 39        | 19             | 7       | 13      |
 | `cloud-api`     | 49        | 22             | 8       | 19      |
-| `self-host-api` | 34        | 20             | 6       | 8       |
+| `self-host-api` | 37        | 20             | 6       | 11      |
 | `desktop`       | 39        | 0              | 5       | 34      |
-| `cli`           | 87        | 62             | 13      | 12      |
+| `cli`           | 91        | 62             | 17      | 12      |
 | `mcp`           | 34        | 26             | 2       | 6       |
 | `docs`          | 4         | 0              | 0       | 4       |
 | `marketing`     | 11        | 0              | 1       | 10      |
@@ -69,6 +69,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.app-page/no-version-yet` (works): journey `app-page.no-version`
 - `apps.app-page/overview` (works): journey `app-page.overview`
 - `apps.app-page/unknown-app` (refuses): journey `app-page.unknown`
+- `apps.app-ui/app-not-available` (refuses): journey `open-app.missing-local`
 - `apps.app-ui/ended-sign-in` (refuses): journey `open-app.ended-local`
 - `apps.app-ui/not-deployed` (refuses): blocked: map and product disagree: in a browser on Local, an app whose active version has no ui/ page shows no Open app and says nothing; the app page passes This app's active version has no page. only as the reason on the desktop app's disabled Open app button (DesktopAppActions in packages/ui/src/implementation/dashboard/desktop-app.tsx), which a browser without the desktop app never draws
 - `apps.app-ui/open-page` (works): journey `open-app.open-local`
@@ -228,6 +229,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.app-page/overview` (works): journey `hosted-app.overview-cloud`
 - `apps.app-page/source-hidden-without-access` (refuses): journey `hosted-app.hidden-cloud`
 - `apps.app-page/unknown-app` (refuses): blocked: map and product disagree: a member denied access to a private app sees Organization access denied in the hosted-app-access journey, while the map expects an app they cannot use to appear missing
+- `apps.app-ui/app-not-available` (refuses): journey `open-app.missing-cloud`
 - `apps.app-ui/domain-being-prepared` (fails): blocked: needs control of Cloud's app domain while it is still being prepared; the lab's Cloud has no stand-in for the step that prepares an app's domain
 - `apps.app-ui/ended-sign-in` (refuses): journey `open-app.ended-cloud`
 - `apps.app-ui/not-deployed` (refuses): blocked: map and product disagree: in a browser on Cloud and self-host, an app with no active version, or whose active version has no ui/ page, shows no Open app and says nothing; OpenAppAction (apps/hosted/web/src/implementation/pages/app-sign-in.tsx) passes Deploy this app before opening its page. and This app's active version has no page. only as the reason on the desktop app's disabled Open app button (DesktopAppActions in packages/ui/src/implementation/dashboard/desktop-app.tsx), which a browser without the desktop app never draws
@@ -464,6 +466,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.app-page/overview` (works): journey `hosted-app.overview-self-host`
 - `apps.app-page/source-hidden-without-access` (refuses): journey `hosted-app.hidden-self-host`
 - `apps.app-page/unknown-app` (refuses): blocked: map and product disagree: a member denied access to a private app sees Organization access denied in the hosted-app-access journey, while the map expects an app they cannot use to appear missing
+- `apps.app-ui/app-not-available` (refuses): journey `open-app.missing-self-host`
 - `apps.app-ui/ended-sign-in` (refuses): journey `open-app.ended-self-host`
 - `apps.app-ui/no-app-domain` (refuses): blocked: needs a self-host server on an origin that is not localhost and has no EXECUTOR_APP_UI_BASE_URL; the journeys serve self-host on localhost, where it always derives an app domain
 - `apps.app-ui/not-deployed` (refuses): blocked: map and product disagree: in a browser on Cloud and self-host, an app with no active version, or whose active version has no ui/ page, shows no Open app and says nothing; OpenAppAction (apps/hosted/web/src/implementation/pages/app-sign-in.tsx) passes Deploy this app before opening its page. and This app's active version has no page. only as the reason on the desktop app's disabled Open app button (DesktopAppActions in packages/ui/src/implementation/dashboard/desktop-app.tsx), which a browser without the desktop app never draws
@@ -629,6 +632,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.deploy/left-out-changes-are-named` (works): none
 - `apps.deploy/package-conditions` (works): none
 - `apps.deploy/package-imports` (works): none
+- `apps.deploy/wrong-format-version` (refuses): none
 - `apps.rename-app/api-rename` (works): journey `api-apps.rename-local`
 - `apps.source/api-commit` (works): journey `api-apps.commit-local`
 - `automation.schedules/api-invalid-schedule` (refuses): none
@@ -727,6 +731,9 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `automation.schedules/api-run-now` (works): blocked: a client can only learn of the run by polling: on Cloud and self-host, run now answers with the schedule (activeRun null, nextAt moved) and no run id, and GET /scheduled-runs straight after lists nothing; the run is started later by the scheduler with no signal the API gives
 - `automation.webhooks/api-subscribe` (works): blocked: product gap: on self-host an app's own requests reach only public addresses, so the app cannot register a hook with, or call, a stand-in service; the only setting that lets them admits every private address. Needs app egress on self-host that honours the same exact allowed origins Executor's own egress does
 - `automation.workflows/api-start` (works): journey `api-runtime.workflows-self-host`
+- `install.self-host-executor-1-data/new-server-beside-refused` (refuses): none
+- `install.self-host-executor-1-data/own-directory-refused` (refuses): none
+- `install.self-host-executor-1-data/used-server-starts` (works): none
 - `install.self-host-public-url/default-app-follows` (works): none
 - `install.self-host-public-url/revoked-key-stays-revoked` (works): none
 - `publishing.publish/api-publish` (works): blocked: map and product disagree: the map says self-host's API previews and publishes a commit, but self-host has no registry of its own and reads published apps from the public one; its registry answers publishing: false (packages/sdk/src/implementation/registry.ts), and the dashboard disables Publish with Publishing is not available on this server
@@ -805,7 +812,11 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `connections.stdio/host-unreachable` (fails): journey `stdio.host-unreachable`
 - `connections.stdio/local-by-default` (works): blocked: product defect: when the background Executor is slow to start, executor mcp prints Starting background Executor..., never answers the client's initialize and exits 0 with no message, 69-121 s in (gate admission, milder starved cell of 2 CPUs and 4 busy loops at time scale 4: cell 1 failed 8 of 10 and then 6 of 10 runs, cell 3 passed 10 of 10); the journey comes back when executor mcp answers with an error and a non-zero exit whenever the background start does not finish in time, as the feature map says it does
 - `connections.stdio/serve-host` (works): journey `stdio.serve-host`
+- `install.upgrade/beta-stays-on-executor-2` (works): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
 - `install.upgrade/downgrade-needs-confirmation` (refuses): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
+- `install.upgrade/executor-1-setup-stays` (works): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
+- `install.upgrade/executor-1-unavailable` (fails): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
+- `install.upgrade/executor-major-chosen` (works): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
 - `install.upgrade/outdated-cli-notice` (works): journey `upgrade.outdated-notice`
 - `install.upgrade/rollback-standalone` (works): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
 - `install.upgrade/unknown-release-refused` (refuses): journey `upgrade.unknown-release`

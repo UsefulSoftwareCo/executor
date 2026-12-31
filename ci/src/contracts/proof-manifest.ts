@@ -539,6 +539,9 @@ export const ownerReviewTopics = (manifest: Pick<ProofManifest, "plan" | "gate">
     ? ["proof code"]
     : [];
 
+export const ownerReviewRule =
+  "Needs the full-send review before merging. Ask the owner only if this is a one-way door or a major product change. In this code that includes publishing, access to secrets and production data: see ci/README.md";
+
 export const needsOwnerReview = (manifest: Pick<ProofManifest, "plan" | "gate">) =>
   ownerReviewReasons(manifest).length > 0;
 
@@ -559,7 +562,7 @@ export const verdictReason = (
     verdict === "inconclusive" &&
     evidenceVerdict(manifest.evidence, manifest.checks, manifest.plan) === "pass"
   )
-    return "the change touches the code that produces this proof, so the proof cannot pass on its own word; a person who owns that code must review it";
+    return `the change touches the code that produces this proof, so the proof cannot pass on its own word. ${ownerReviewRule}`;
   if (verdict === "pass" && manifest.evidence.length === 0)
     return "no behavior a journey covers is affected, and every check passed";
   return undefined;

@@ -19,6 +19,11 @@ export default {
         "removing an organization clears its runs, calls and old versions in small groups over several turns, and leaves another organization's alone",
       invariant: "organization-removal-clears-history-in-groups",
     },
+    "the-search-index-goes-in-groups": {
+      title:
+        "removing an organization clears the search index of its apps in small groups before the last steps, reading only its own listings, and leaves another organization's alone",
+      invariant: "organization-removal-clears-search-in-groups",
+    },
     "a-turn-goes-on-where-the-last-one-stopped": {
       title:
         "each turn of clearing an organization's history starts where the last one stopped and doesn't go through the earlier part again",

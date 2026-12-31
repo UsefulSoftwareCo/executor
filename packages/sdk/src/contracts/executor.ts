@@ -10,7 +10,6 @@ import {
   type Result,
   type Stream,
   Schema,
-  Option,
 } from "effect";
 import type { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 import type { WebhookSetupApi } from "./webhook-setup.ts";
@@ -226,6 +225,16 @@ export interface ResourceLifecycle {
   }) => Effect.Effect<void, StorageError>;
   /** Called after active-work checks, before deleting the app in the same transaction. */
   readonly appRemoving: (app: AppId) => Effect.Effect<void, StorageError>;
+  /**
+   * Set by a product that erases, later and in small groups, the rows a removed app can have very
+   * many of: its finished scheduled runs, its workflow runs and its search index. Called in the
+   * transaction that removes the app, which then leaves those rows in place, so the product must
+   * record the app here. A failure keeps the app. Unset, that transaction deletes them too.
+   */
+  readonly appLeavingRows?: (app: {
+    readonly id: AppId;
+    readonly owner: OwnerId;
+  }) => Effect.Effect<void, StorageError>;
   /**
    * Called when a connection started for an app requirement saves its account, in the same
    * transaction, so the product can link the account to the requirement in its `scope`: for the
@@ -444,6 +453,8 @@ export interface RunningSource {
   readonly size: Effect.Effect<number, unknown>;
   readonly files: Effect.Effect<SourceFiles, unknown>;
 }
+/** Why a deploy's sources were not compared. */
+export type NotCompared = "too-large" | "no-room" | "unreadable";
 export interface ComparedSources {
   readonly running: Pick<RunningSource, "id" | "saved"> | undefined;
   /** Undefined when a commit replaces a version that was saved. `running` is an unsaved version's. */
@@ -607,18 +618,19 @@ export type Executor = Omit<
       Effect.Error<ReturnType<FlatExecutor["apps"]["deploy"]>> | E
     >;
     /**
-     * Host-only: read what a deploy of `files` or `commit` replaces and hand it to `use`: the
-     * running version when it was never saved, the saved source, and the deployed files. Each is
+     * Host-only: look up the version a deploy of `files` or `commit` replaces, before it does, and
+     * answer the effect that compares. That one hands `use` the running version when it was never
+     * saved, the saved source, and the deployed files, and may run beside the deploy. Each is
      * read only when its stored size fits what `characters` leaves, one after the other, without
      * public and built page files. Nothing is read when a commit replaces a version that was saved.
-     * Answers none, at once, when they do not fit, when this process has no room for them now, or
+     * Fails at once, with why, when they do not fit, when this process has no room for them now, or
      * when a read fails. `running` names a version another host keeps.
      */
     readonly compareSources: <A>(
       input: SourceComparisonInput,
       use: (sources: ComparedSources) => A,
       running?: Effect.Effect<RunningSource | undefined, StorageError>,
-    ) => Effect.Effect<Option.Option<A>>;
+    ) => Effect.Effect<Effect.Effect<Result.Result<A, NotCompared>>>;
     /**
      * Host-only: `remove`, calling `beforeWrite` with the app it read in its transaction before it
      * deletes anything. A failure of `beforeWrite` rolls the removal back and fails with that error.

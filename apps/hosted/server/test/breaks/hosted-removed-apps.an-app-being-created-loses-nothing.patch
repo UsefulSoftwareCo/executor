@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/server/src/implementation/resource-lifecycle.ts b/apps/hosted/server/src/implementation/resource-lifecycle.ts
+index fe6cbeaa09..606360dccb 100644
+--- a/apps/hosted/server/src/implementation/resource-lifecycle.ts
++++ b/apps/hosted/server/src/implementation/resource-lifecycle.ts
+@@ -422,7 +422,6 @@ export const hostedResourceLifecycle = Effect.gen(function* () {
+           const creator = intent.kind === "system" ? null : yield* member(organization, user);
+           yield* sql`insert into hosted_app_access (id, organization_id, creator_id, audience)
+         values (${app.id}, ${organization}, ${creator}, ${intent.kind === "member" ? "private" : "everyone"})`;
+-          yield* lockRemovedApp(sql, app.id);
+         }).pipe(Effect.catchTag("SqlError", () => new StorageError())),
+       secretsRejected: (input) =>
+         Effect.promise(() => import("./managed-executor-key.ts")).pipe(

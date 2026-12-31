@@ -25,6 +25,7 @@ export const BackgroundJob = Schema.Literals([
   "billing-reconcile",
   "agent-grant-expiry",
   "tool-call-log",
+  "removed-apps",
 ]);
 export type BackgroundJob = typeof BackgroundJob.Type;
 

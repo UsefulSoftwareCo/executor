@@ -5,6 +5,7 @@ import {
   comparisonMillis,
   deployed,
   slowDeploy,
+  slowLookup,
   tooLarge,
 } from "../testing/deploy-source-warnings.ts";
 import declarations from "./deploy-source-warnings.verifies.ts";
@@ -14,12 +15,27 @@ const saved = [
   "export const total = (rows: Rows) => rows.length;",
   'export const title = "Invoices";',
 ];
+const why = {
+  "lookup fails": ["unreadable", "an earlier source could not be read"],
+  "lookup never ends": ["took-too-long", "reading the earlier sources took too long"],
+  fails: ["unreadable", "an earlier source could not be read"],
+  "never ends": ["took-too-long", "reading the earlier sources took too long"],
+  answers: ["too-large", "the sources are too large to compare"],
+} as const;
 const lines = (...all: ReadonlyArray<string>) => all.join("\n");
 const word = Schema.Literals(["customer", "amount", "due", "city", "parcel", "owner"]);
 
 tests(declarations, {
   "a-failed-comparison-costs-no-deploy": property(
-    { read: Schema.Literals(["fails", "never ends", "answers"]) },
+    {
+      read: Schema.Literals([
+        "lookup fails",
+        "lookup never ends",
+        "fails",
+        "never ends",
+        "answers",
+      ]),
+    },
     ({ read }) =>
       Effect.gen(function* () {
         const running = read === "answers" ? tooLarge : lines(...saved);
@@ -34,6 +50,9 @@ tests(declarations, {
         );
         expect(answer.version).toBe("dpl_next");
         expect(answer.codes[0]).toBe("SourceNotCompared");
+        const [reason, said] = why[read];
+        expect(answer.said).toContain(`the version it replaced: ${said}.`);
+        expect(answer.traced).toBe(reason);
 
         const slow = yield* makeControlledClock(0);
         const compared = yield* Effect.raceFirst(
@@ -48,7 +67,25 @@ tests(declarations, {
             .pipe(Effect.andThen(slow.advance(slowDeploy)), Effect.andThen(Effect.never)),
         );
         expect(compared.codes).toEqual(["SourceNotSaved"]);
+        expect(compared.traced).toBeUndefined();
       }),
+  ),
+  "a-deploy-is-judged-by-the-version-it-replaced": property({ change: word }, ({ change }) =>
+    Effect.gen(function* () {
+      const clock = yield* makeControlledClock(0);
+      const { codes } = yield* Effect.raceFirst(
+        deployed({
+          saved: lines(...saved),
+          running: lines(...saved, `export const ${change}Of = (row: Row) => row.${change};`),
+          next: lines(...saved, "export const pageSize = 50;"),
+          read: "lookup is slow",
+        }).pipe(Effect.provideService(Clock.Clock, clock.clock)),
+        clock
+          .sleeping(slowLookup)
+          .pipe(Effect.andThen(clock.advance(slowLookup)), Effect.andThen(Effect.never)),
+      );
+      expect(codes).toEqual(["RunningChangesLeftOut", "SourceNotSaved"]);
+    }),
   ),
   "long-lines-cost-no-more-than-code": property(
     {

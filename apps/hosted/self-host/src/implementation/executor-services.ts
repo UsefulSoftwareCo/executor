@@ -53,6 +53,7 @@ import {
   withDeploySetupWake,
   withExecutorAnalytics,
   followResourceOrigin,
+  eraseRemovedApps,
   pruneToolCallLog,
   suppliedByExecutor,
 } from "@executor-js/hosted-server";
@@ -232,6 +233,11 @@ export const selfHostExecutorServices = <E, R, E1 = never, R1 = never, E2 = neve
       yield* Effect.forkScoped(
         pruneToolCallLog.pipe(
           repeatEvery("5 minutes", "Tool call log pruning failed", { logCause: true }),
+        ),
+      );
+      yield* Effect.forkScoped(
+        eraseRemovedApps().pipe(
+          repeatEvery("5 minutes", "Erasing the rows of removed apps failed", { logCause: true }),
         ),
       );
       const initialize = yield* organizationDefaults(executor, origin, api.document, false);

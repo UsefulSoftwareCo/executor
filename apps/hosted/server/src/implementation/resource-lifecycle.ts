@@ -28,6 +28,7 @@ import {
 } from "./app-accounts.ts";
 import { executorAppVersionActivating } from "./executor-app-links.ts";
 import { organizationPresent } from "./organization-removals.ts";
+import { lockRemovedApp, recordRemovedApp } from "./removed-apps.ts";
 import { usableAppLinks } from "./resource-policy.ts";
 
 type AppCreation = { readonly kind: "member" } | { readonly kind: "system" };
@@ -421,6 +422,7 @@ export const hostedResourceLifecycle = Effect.gen(function* () {
           const creator = intent.kind === "system" ? null : yield* member(organization, user);
           yield* sql`insert into hosted_app_access (id, organization_id, creator_id, audience)
         values (${app.id}, ${organization}, ${creator}, ${intent.kind === "member" ? "private" : "everyone"})`;
+          yield* lockRemovedApp(sql, app.id);
         }).pipe(Effect.catchTag("SqlError", () => new StorageError())),
       secretsRejected: (input) =>
         Effect.promise(() => import("./managed-executor-key.ts")).pipe(
@@ -495,6 +497,11 @@ export const hostedResourceLifecycle = Effect.gen(function* () {
         Effect.flatMap(webhooks, (sources) => executorAppVersionActivating(sql, sources, input)),
       appRemoving: (app) =>
         sql`delete from hosted_app_account_links where app = ${app}`.pipe(
+          Effect.asVoid,
+          Effect.catchTag("SqlError", () => new StorageError()),
+        ),
+      appLeavingRows: (app) =>
+        recordRemovedApp(sql, app).pipe(
           Effect.asVoid,
           Effect.catchTag("SqlError", () => new StorageError()),
         ),

@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/host-ports.ts b/packages/apps-host/src/node/host-ports.ts
+--- a/packages/apps-host/src/node/host-ports.ts
++++ b/packages/apps-host/src/node/host-ports.ts
+@@ -110,7 +110,7 @@ const namedPorts = (
+   const listing = (url: URL) =>
+     providers.find(({ hosts }) => hosts.some((host) => hostMatches(host, url)));
+   const isUnlisted = (url: URL) =>
+-    listing(url) === undefined && listing(withoutPort(url)) !== undefined;
++    listing(url) !== undefined && listing(withoutPort(url)) !== undefined;
+   const found = [...addressesOf(files, isUnlisted)].flatMap(([address, { path, url }]) => {
+     const provider = listing(withoutPort(url));
+     return provider === undefined ? [] : [{ address, path, provider }];

@@ -16,5 +16,10 @@ export default {
       title: "a passing test result keeps the gate's pass reuse behavior",
       invariant: "gate-passes-stay-cached",
     },
+    "a-build-runs-again-when-a-step-needs-its-files": {
+      title:
+        "a build that passed on another machine runs again when a step that needs its files runs, and is reused when none does",
+      invariant: "gate-reuses-a-build-only-when-nothing-needs-its-files",
+    },
   },
 } as const satisfies TestFile;

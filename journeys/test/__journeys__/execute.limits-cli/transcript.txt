@@ -77,7 +77,7 @@ stdout:
       "ok": false,
       "error": {
         "kind": "ToolCallLimitExceeded",
-        "message": "Execution exceeded its tool-call limit of 3."
+        "message": "Execution exceeded its tool-call limit of 3. Before the program stopped, notebook.double (3 times) had finished. Nothing was rolled back, so check what those calls did before running them again. toolCalls lists every call with its outcome."
       },
       "toolCalls": [
         {

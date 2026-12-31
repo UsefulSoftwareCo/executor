@@ -58,6 +58,7 @@ import {
 import * as Access from "./Access.ts";
 import { isPublic } from "./Access.ts";
 import * as Accounts from "./Accounts.ts";
+import { answeredWithResponse } from "./internal/route-answer.ts";
 import * as CatalogStore from "./internal/catalog-store.ts";
 import * as Events from "./internal/events.ts";
 import * as Settings from "./Settings.ts";
@@ -439,7 +440,7 @@ export const make = (
       HttpRouter.HttpRouter | SqlClient.SqlClient | Sharding.Sharding | HttpClient.HttpClient
     >;
     const handler = HttpEffect.toWebHandlerWith(context)(
-      Context.get(context, HttpRouter.HttpRouter).asHttpEffect() as never,
+      answeredWithResponse(Context.get(context, HttpRouter.HttpRouter).asHttpEffect()) as never,
     ) as (request: Request) => Promise<Response>;
     const sql = Context.get(context, SqlClient.SqlClient);
     const sharding = Context.get(context, Sharding.Sharding);

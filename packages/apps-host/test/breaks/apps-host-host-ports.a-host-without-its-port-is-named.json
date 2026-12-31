@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the warning, the app deploys and every call to its service is refused."
+}

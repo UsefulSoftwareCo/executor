@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Each code must name exactly one app, and only codes in range may name one."
+}

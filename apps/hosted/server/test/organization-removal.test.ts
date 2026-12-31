@@ -69,6 +69,26 @@ tests(declarations, {
       }),
     { runs: 1 },
   ),
+  "the-search-index-goes-in-groups": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const removal = yield* removalOfLongHistory(450);
+        expect(removal).toMatchObject({
+          finished: "Success",
+          largestDeletes: { executor_tool_search: 100, executor_tool_search_definitions: 200 },
+          reads: {
+            executor_tool_search: expect.arrayContaining(["executor_tool_search_listing"]),
+            executor_tool_search_definitions: expect.arrayContaining([
+              "executor_tool_search_definitions_listing",
+            ]),
+          },
+          searchAtPurge: [0, 0],
+          searchElsewhere: [10, 10],
+        });
+      }),
+    { runs: 1 },
+  ),
   "a-turn-goes-on-where-the-last-one-stopped": property(
     {},
     () =>

@@ -113,7 +113,7 @@ export const runSteps = (input: RunInput) =>
     for (const step of input.steps) settled.set(step.id, yield* Deferred.make<Settled>());
     let tests: TestSummary | undefined;
 
-    const one = (step: StepDefinition) =>
+    const lookUp = (step: StepDefinition) =>
       Effect.gen(function* () {
         const keys = yield* stepKeys({
           root: input.root,
@@ -127,7 +127,25 @@ export const runSteps = (input: RunInput) =>
           [input.known.exact(step.id, keys.key), input.known.fine(step.id, keys.fineKey)],
           { concurrency: 2 },
         );
-        const inputs = { ...keys, fineWouldReuse: Option.isSome(fine) };
+        return {
+          step,
+          keys,
+          inputs: { ...keys, fineWouldReuse: Option.isSome(fine) },
+          known: Option.filter(exact, (result) => canReuseKnownResult(step, result)),
+        };
+      });
+    const lookedUp = yield* Effect.forEach(input.steps, lookUp, { concurrency: "unbounded" });
+    const runsAgain = ({ step, known }: (typeof lookedUp)[number]): boolean =>
+      Option.match(known, {
+        onNone: () => true,
+        onSome: ({ outcome }) =>
+          outcome === "passed" &&
+          lookedUp.some((other) => other.step.needs.includes(step.id) && runsAgain(other)),
+      });
+
+    const one = (looked: (typeof lookedUp)[number]) => {
+      const { step, keys, inputs } = looked;
+      return Effect.gen(function* () {
         const base = {
           id: step.id,
           title: step.title,
@@ -135,8 +153,8 @@ export const runSteps = (input: RunInput) =>
           inputs,
           reproduce: step.reproduce,
         };
-        if (Option.isSome(exact) && canReuseKnownResult(step, exact.value)) {
-          const known = exact.value;
+        if (Option.isSome(looked.known) && !runsAgain(looked)) {
+          const known = looked.known.value;
           if (step.id === testStepId && known.tests !== undefined) tests = known.tests;
           const offset = (yield* Clock.currentTimeMillis) - input.startedAt;
           const result: StepResult = {
@@ -264,7 +282,8 @@ export const runSteps = (input: RunInput) =>
           ]),
         ),
       );
+    };
 
-    const results = yield* Effect.forEach(input.steps, one, { concurrency: "unbounded" });
+    const results = yield* Effect.forEach(lookedUp, one, { concurrency: "unbounded" });
     return { steps: results, tests };
   });

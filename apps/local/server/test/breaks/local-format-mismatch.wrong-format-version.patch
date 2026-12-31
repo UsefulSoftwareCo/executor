@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/executor.ts b/packages/apps-host/src/node/executor.ts
+--- a/packages/apps-host/src/node/executor.ts
++++ b/packages/apps-host/src/node/executor.ts
+@@ -898,7 +898,7 @@
+       ).pipe(
+         Effect.catchTag("VersionBuildFailed", (error) =>
+           Effect.flatMap(deployedFiles(input), (files) =>
+-            Effect.fail(files === undefined ? error : withFormatMismatch(files, error)),
++            Effect.fail(files === null ? withFormatMismatch(files, error) : error),
+           ),
+         ),
+       );

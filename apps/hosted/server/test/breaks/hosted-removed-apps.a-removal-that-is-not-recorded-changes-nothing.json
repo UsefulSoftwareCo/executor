@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An app must not go without a record of its removal."
+}

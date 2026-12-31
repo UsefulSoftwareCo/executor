@@ -1,0 +1,13 @@
+diff --git a/packages/apps-host/src/node/format-mismatch.ts b/packages/apps-host/src/node/format-mismatch.ts
+index 85ff24a2a4..dac61174c3 100644
+--- a/packages/apps-host/src/node/format-mismatch.ts
++++ b/packages/apps-host/src/node/format-mismatch.ts
+@@ -21,7 +21,7 @@ const newFormatNames = [
+ 
+ const todaysName = "defineApp";
+ 
+-const mostSourceCharacters = 1_000_000;
++const mostSourceCharacters = 100_000;
+ 
+ type Import = { readonly from: string; readonly names: ReadonlyArray<string> };
+ 

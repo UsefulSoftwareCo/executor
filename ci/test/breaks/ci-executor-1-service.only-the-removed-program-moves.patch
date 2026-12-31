@@ -1,0 +1,12 @@
+diff --git a/apps/cli/launcher/executor-1-service.mjs b/apps/cli/launcher/executor-1-service.mjs
+--- a/apps/cli/launcher/executor-1-service.mjs
++++ b/apps/cli/launcher/executor-1-service.mjs
+@@ -59,7 +59,7 @@
+   if (found === null) return undefined;
+   const current = read(found[2]);
+   if (current === executable) return undefined;
+-  const removedByNpm = npmExecutable.test(current) && !exists(current);
++  const removedByNpm = npmExecutable.test(current);
+   if (!removedByNpm && !current.startsWith(launcherRoot)) return undefined;
+   return text.replace(found[0], () => found[1] + write(executable) + found[3]);
+ };

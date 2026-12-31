@@ -1,13 +1,17 @@
+import { NodeServices } from "@effect/platform-node";
 import { expect } from "@effect/vitest";
 import { property, tests } from "@executor-js/lab";
-import { Effect } from "effect";
+import { Effect, FileSystem, Path, Schema } from "effect";
 import {
+  StepId,
   canReuseKnownResult,
   shouldRecordKnownResult,
   type KnownResult,
   type StepDefinition,
   type TestSummary,
 } from "../src/contracts/gate.ts";
+import { makeKnownStore } from "../src/implementation/gate/known.ts";
+import { runSteps } from "../src/implementation/gate/run.ts";
 import declarations from "./gate-run.verifies.ts";
 
 const testStep = { id: "test" } as StepDefinition;
@@ -34,6 +38,42 @@ const known = (tests: TestSummary, outcome: "passed" | "failed" = "failed"): Kno
   recordedAt: "2026-12-23T00:00:00Z",
   tests,
 });
+
+const stepId = Schema.decodeSync(StepId);
+const producer = (id: string, needs: ReadonlyArray<string>): StepDefinition => ({
+  id: stepId(id),
+  title: id,
+  group: "tests",
+  run: `${needs.map((need) => `test -f ${need}.out && `).join("")}echo ${id} > ${id}.out`,
+  reproduce: id,
+  needs: needs.map((need) => stepId(need)),
+  fineInputs: { kind: "tree" },
+});
+const install = producer("install", []);
+const build = producer("build", ["install"]);
+const suite = producer("suite", ["build"]);
+const other = producer("other", []);
+
+const onFreshMachine = (record: string, steps: ReadonlyArray<StepDefinition>) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const root = yield* fs.makeTempDirectoryScoped({ prefix: "gate-run-machine-" });
+    const ran = yield* runSteps({
+      root,
+      outDirectory: path.join(root, "gate"),
+      steps,
+      known: yield* makeKnownStore(record),
+      tree: "0".repeat(40),
+      commit: "a".repeat(40),
+      runUrl: undefined,
+      platform: { os: "linux", arch: "x64", node: "24", bun: "1", cpus: 1 },
+      graph: { directories: [], closure: () => [] },
+      testRoots: [],
+      startedAt: 0,
+    });
+    return Object.fromEntries(ran.steps.map((step) => [step.id, step.outcome]));
+  }).pipe(Effect.scoped);
 
 tests(declarations, {
   "crashed-tests-are-not-recorded-or-reused": property({}, () =>
@@ -64,5 +104,29 @@ tests(declarations, {
       expect(canReuseKnownResult(testStep, known(passed, "passed"))).toBe(true);
       expect(shouldRecordKnownResult(testStep, true, passed)).toBe(true);
     }),
+  ),
+  "a-build-runs-again-when-a-step-needs-its-files": property(
+    { finishedBeforeCancel: Schema.Literals([1, 2]) },
+    ({ finishedBeforeCancel }) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const record = yield* fs.makeTempDirectoryScoped({ prefix: "gate-run-record-" });
+        const finished = [install, build].slice(0, finishedBeforeCancel);
+        yield* onFreshMachine(record, [...finished, other]);
+        const everyStep = [install, build, suite, other];
+        expect(yield* onFreshMachine(record, everyStep)).toEqual({
+          install: "passed",
+          build: "passed",
+          suite: "passed",
+          other: "reused",
+        });
+        expect(yield* onFreshMachine(record, everyStep)).toEqual({
+          install: "reused",
+          build: "reused",
+          suite: "reused",
+          other: "reused",
+        });
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+    { runs: 4 },
   ),
 });

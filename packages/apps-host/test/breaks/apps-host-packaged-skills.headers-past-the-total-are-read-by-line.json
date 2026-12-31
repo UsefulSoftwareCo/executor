@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An app with hundreds of skills could hold the server for as long as parsing all their headers takes."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Reading only one kind of quote misses the format of every app written with the other."
+}

@@ -1,13 +1,13 @@
 diff --git a/apps/hosted/server/src/implementation/organization-history.ts b/apps/hosted/server/src/implementation/organization-history.ts
-index 16a0e8b99e..0a4b06b7f4 100644
+index 56fcbbab10..5177026c6e 100644
 --- a/apps/hosted/server/src/implementation/organization-history.ts
 +++ b/apps/hosted/server/src/implementation/organization-history.ts
-@@ -33,7 +33,7 @@ const histories = (
+@@ -53,7 +53,7 @@ const histories = (
        at: "started_at",
        finished: sql`owner = ${owner} and status not in ('running', 'ready', 'awaiting-approval')`,
        orderedByIndex: sql`started_at`,
 -      rows: 200,
 +      rows: 5_000,
-       pause: 200,
+       pause: 500,
      },
      {

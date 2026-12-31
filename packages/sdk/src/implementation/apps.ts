@@ -42,6 +42,7 @@ import {
 import { StoredApp, StoredListedApp } from "../contracts/storage.ts";
 import { appWriteFailure, createApp, lockApp, storedApp, storedVersion } from "./stored-apps.ts";
 import { query, transaction, type Query } from "./database.ts";
+import { unfinishedRunStatuses } from "./schedules.ts";
 import { removeToolSearch } from "./tool-search-store.ts";
 import { identifyProvider } from "./provider.ts";
 import { setupHelp, setupHelpProblems } from "./help-text.ts";
@@ -631,9 +632,13 @@ export const makeApps = (
           );
           if (run !== null) return yield* new AppWorkflowsActive({ app: app.id });
           if (lifecycle) yield* lifecycle.appRemoving(app.id);
-          yield* query(() =>
-            tx.deleteMany("workflowRuns", { where: (b) => b("app", "=", app.id) }),
-          );
+          const leavesRows = lifecycle?.appLeavingRows;
+          if (leavesRows !== undefined)
+            yield* leavesRows({ id: AppId.make(app.id), owner: OwnerId.make(app.owner) });
+          else
+            yield* query(() =>
+              tx.deleteMany("workflowRuns", { where: (b) => b("app", "=", app.id) }),
+            );
 
           yield* query(() => tx.deleteMany("webhooks", { where: (b) => b("app", "=", app.id) }));
           const subscriptions = yield* query(() =>
@@ -659,7 +664,13 @@ export const makeApps = (
           }
           yield* query(() => tx.deleteMany("events", { where: (b) => b("app", "=", app.id) }));
           yield* query(() =>
-            tx.deleteMany("scheduledRuns", { where: (b) => b("app", "=", app.id) }),
+            tx.deleteMany("scheduledRuns", {
+              where: (b) =>
+                b.and(
+                  b("app", "=", app.id),
+                  leavesRows === undefined ? true : b("status", "in", [...unfinishedRunStatuses]),
+                ),
+            }),
           );
           yield* query(() => tx.deleteMany("schedules", { where: (b) => b("app", "=", app.id) }));
           yield* query(() =>
@@ -668,7 +679,7 @@ export const makeApps = (
           yield* query(() =>
             tx.deleteMany("accountChecks", { where: (b) => b("app", "=", app.id) }),
           );
-          yield* removeToolSearch(tx, [app.id]);
+          if (leavesRows === undefined) yield* removeToolSearch(tx, [app.id]);
           yield* query(() => tx.deleteMany("apps", { where: (b) => b("id", "=", app.id) }));
         }
         return { app: input.app, code: app === null ? null : AppCodeId.make(app.code) };

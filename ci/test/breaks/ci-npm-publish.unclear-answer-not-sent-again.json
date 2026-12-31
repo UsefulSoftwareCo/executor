@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If any failure is sent again, a publish that npm already took after a timeout or server error is repeated and the release fails."
+}

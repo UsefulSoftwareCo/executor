@@ -1,0 +1,12 @@
+diff --git a/ci/src/implementation/scoreboard/page.ts b/ci/src/implementation/scoreboard/page.ts
+--- a/ci/src/implementation/scoreboard/page.ts
++++ b/ci/src/implementation/scoreboard/page.ts
+@@ -799,7 +799,7 @@
+     durationRequirements.map((requirement) =>
+       runsListOf(board, requirement, limits.runsBytesPerPage),
+     ),
+-    limits.maxSiteFiles - 1,
++    Number.MAX_SAFE_INTEGER,
+   );
+   const hrefs = new Map(
+     lists.flatMap(({ pages }) =>

@@ -75,7 +75,11 @@ import {
 } from "../contracts/limits.ts";
 import { unknownMigrationsMessage, type RecordsHealth } from "../contracts/host-api.ts";
 import { memberListText, storedToolOf } from "./member-list.ts";
+import { unlistedPorts } from "./host-ports.ts";
 import { scheduledJobWarnings, type DeployWarning } from "./job-cadence.ts";
+import { packagedSkills } from "./packaged-skills.ts";
+import { refusedSkillMessages } from "./refused-skills.ts";
+import { unrunResponses } from "./unrun-responses.ts";
 export type { DeployWarning } from "./job-cadence.ts";
 import {
   forgetApp,
@@ -411,33 +415,6 @@ const pageStage = {
   build: "compile",
   output: "compile",
 } as const;
-
-const frontmatter = (markdown: string) => {
-  const block = /^---\n([\s\S]*?)\n---/u.exec(markdown)?.[1] ?? "";
-  const field = (name: string) =>
-    new RegExp(`^${name}:\\s*(.*)$`, "mu")
-      .exec(block)?.[1]
-      ?.trim()
-      .replace(/^["']|["']$/gu, "");
-  return { name: field("name"), description: field("description") };
-};
-
-const skillsOf = (files: Readonly<Record<string, string>>): ReadonlyArray<StoredSkill> => {
-  const folders = new Map<string, Record<string, string>>();
-  for (const [path, content] of Object.entries(files)) {
-    const match = /^skills\/([^/]+)\/(.+)$/u.exec(path);
-    if (match?.[1] === undefined || match[2] === undefined) continue;
-    const folder = folders.get(match[1]) ?? {};
-    folder[match[2]] = content;
-    folders.set(match[1], folder);
-  }
-  return [...folders].flatMap(([folder, contents]) => {
-    const document = contents["SKILL.md"];
-    if (document === undefined) return [];
-    const { name, description } = frontmatter(document);
-    return [{ name: name ?? folder, description: description ?? "", files: contents }];
-  });
-};
 
 interface Watched {
   readonly fetch: typeof globalThis.fetch;
@@ -1619,6 +1596,7 @@ export const makeControlPlane = (options: {
         const version = VersionId.make(`dpl_${crypto.randomUUID()}`);
         const createdAt = new Date(yield* Clock.currentTimeMillis);
         const previous = yield* running.running(app.id).pipe(Effect.mapError(hostFailed));
+        const packaged = yield* packagedSkills(source);
         yield* storage(
           recordPending({
             id: version,
@@ -1626,7 +1604,7 @@ export const makeControlPlane = (options: {
             owner: app.owner,
             build,
             sourceCommit: commit,
-            skills: skillsOf(source),
+            skills: packaged.skills,
             createdAt,
           }),
         );
@@ -1809,6 +1787,19 @@ export const makeControlPlane = (options: {
           ...(notBuilt === undefined
             ? []
             : [{ code: "PageNotBuilt" as const, message: notBuilt.message }]),
+          ...unlistedPorts(deployed.value.description.accounts, source).map((message) => ({
+            code: "HostPortNotListed" as const,
+            message,
+          })),
+          ...packaged.leftOut.map((message) => ({ code: "SkillLeftOut" as const, message })),
+          ...refusedSkillMessages(deployed.value.description.mcp).map((message) => ({
+            code: "SkillLeftOut" as const,
+            message,
+          })),
+          ...unrunResponses(source).map((message) => ({
+            code: "ResponseNotRun" as const,
+            message,
+          })),
           ...buildWarnings.map((message) => ({ code: "PreviewNotBuilt" as const, message })),
           ...(page?._tag === "Success" &&
           page.success !== undefined &&

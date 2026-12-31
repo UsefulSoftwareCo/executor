@@ -40,6 +40,23 @@ export const endedSignIn = onBoth({
   ],
 });
 
+export const notAvailable = onBoth({
+  prefix: "open-app",
+  name: "missing",
+  feature: "apps.app-ui",
+  title: (product) =>
+    `On ${product}, opening the address of an app that is not there says the app isn't available`,
+  selfHostBuildsApps: true,
+  proves: ["apps.app-ui/app-not-available"],
+  checkpoints: [
+    {
+      id: "refused",
+      behavior: "apps.app-ui/app-not-available",
+      caption: "The address says the app isn't available",
+    },
+  ],
+});
+
 export const openLocal = {
   id: "open-app.open-local",
   feature: "apps.app-ui",
@@ -62,8 +79,19 @@ export const endedSignInLocal = {
   checkpoints: endedSignIn.cloud.checkpoints,
 } as const satisfies Journey;
 
+export const notAvailableLocal = {
+  id: "open-app.missing-local",
+  feature: "apps.app-ui",
+  surface: "local-web",
+  title: "On Local, opening the address of an app that is not there says the app isn't available",
+  instance: "local",
+  proves: notAvailable.cloud.proves,
+  checkpoints: notAvailable.cloud.checkpoints,
+} as const satisfies Journey;
+
 export const openAppJourneys: ReadonlyArray<Journey> = [
   openLocal,
   endedSignInLocal,
-  ...[open, endedSignIn].flatMap((pair) => [pair.selfHost, pair.cloud]),
+  notAvailableLocal,
+  ...[open, endedSignIn, notAvailable].flatMap((pair) => [pair.selfHost, pair.cloud]),
 ];

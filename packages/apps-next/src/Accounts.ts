@@ -31,6 +31,7 @@ import {
 import * as AccountIdentity from "./internal/account-identity.ts";
 import * as CatalogStore from "./internal/catalog-store.ts";
 import * as Defects from "./internal/defects.ts";
+import { hostMatches } from "./internal/host-matches.ts";
 import { CALL_HEADER } from "./contract.ts";
 import type {
   AccountCredential,
@@ -299,21 +300,6 @@ const secretsOf = (name: string, value: AccountCredential): ReadonlyArray<string
       Array.isArray(plain) && plain.includes(field) ? [] : [text],
     ),
   ];
-};
-
-const hostMatches = (pattern: string, url: URL) => {
-  const separator = pattern.lastIndexOf(":");
-  const [host, port] =
-    separator > 0 && /^\d+$/u.test(pattern.slice(separator + 1))
-      ? [pattern.slice(0, separator), pattern.slice(separator + 1)]
-      : [pattern, ""];
-  if (port !== url.port) return false;
-  const hostname = url.hostname.toLowerCase();
-  if (!host.startsWith("*.")) return hostname === host.toLowerCase();
-  const domain = host.slice(2).toLowerCase();
-  if (!hostname.endsWith(`.${domain}`)) return false;
-  const label = hostname.slice(0, -(domain.length + 1));
-  return label.length > 0 && !label.includes(".");
 };
 
 const onDeclaredHost = (name: string, url: URL) =>

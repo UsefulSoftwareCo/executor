@@ -4,6 +4,7 @@ import { feature as localOpenDashboard } from "./local/open-dashboard.ts";
 import { feature as localRotateApiKey } from "./local/rotate-api-key.ts";
 import { feature as installAgentReadableSite } from "./install/agent-readable-site.ts";
 import { feature as installInstallCli } from "./install/install-cli.ts";
+import { feature as installSelfHostExecutor1Data } from "./install/self-host-executor-1-data.ts";
 import { feature as installSelfHostPublicUrl } from "./install/self-host-public-url.ts";
 import { feature as installSelfHostUpdate } from "./install/self-host-update.ts";
 import { feature as installUpgrade } from "./install/upgrade.ts";
@@ -80,6 +81,7 @@ export const featureMap: FeatureMap = {
   install: [
     installAgentReadableSite,
     installInstallCli,
+    installSelfHostExecutor1Data,
     installSelfHostPublicUrl,
     installSelfHostUpdate,
     installUpgrade,

@@ -1,0 +1,11 @@
+--- a/packages/sdk/src/implementation/json-parts.ts
++++ b/packages/sdk/src/implementation/json-parts.ts
+@@ -17,7 +17,7 @@
+     if (end < 0) return -1;
+     let before = end - 1;
+     while (text.charCodeAt(before) === backslash) before -= 1;
+-    if ((end - before) % 2 === 1) return end + 1;
++    if (end > 0) return end + 1;
+     at = end + 1;
+   }
+ };

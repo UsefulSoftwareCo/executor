@@ -1,6 +1,6 @@
 --- a/packages/sdk/src/implementation/listings.ts
 +++ b/packages/sdk/src/implementation/listings.ts
-@@ -444,7 +444,6 @@
+@@ -442,7 +442,6 @@
            if (yield* withParentSpanByIds(background(Effect.ensuring(run(load, "host"), refreshed))))
              return;
            yield* refreshed;

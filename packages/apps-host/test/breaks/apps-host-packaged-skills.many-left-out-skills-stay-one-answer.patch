@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/packaged-skills.ts b/packages/apps-host/src/node/packaged-skills.ts
+--- a/packages/apps-host/src/node/packaged-skills.ts
++++ b/packages/apps-host/src/node/packaged-skills.ts
+@@ -86,7 +86,7 @@ const leftOutMessages = (leftOut: ReadonlyArray<LeftOutFile>) => {
+   const names = more.slice(0, leftOutNames).map(({ file }) => `“${file}”`);
+   return [
+     ...leftOut
+-      .slice(0, leftOutReasons)
++      .slice(0, leftOut.length)
+       .map(
+         ({ file, fault }) =>
+           `“${file}”: ${fault}. The app was deployed without this skill, and nothing else in it is affected. Fix the file and deploy again.`,

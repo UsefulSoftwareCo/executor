@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If any served version counts as published, a release goes on with another archive on npm or with the tag on another version."
+}

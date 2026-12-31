@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "It takes a later attempt to be as old as its run's number, so a run that ran again within the days shown is missing from the scoreboard."
+}

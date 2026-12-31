@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The error says only why the program stopped, so an agent that starts it again may send the same message or make the same change twice."
+}

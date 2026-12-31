@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Correct code would be called wrong: a function inside a generator may return an Effect."
+}

@@ -1736,11 +1736,14 @@
 @executor-js/sdk  DurableDeclarations  interface
 @executor-js/sdk  DurableDeclarations.changed: (app: string) => Effect<number | undefined, never, never>
 @executor-js/sdk  DurableDeclarations.get: (app: string, key: string) => Effect<DurableEntry | undefined, never, never>
-@executor-js/sdk  DurableDeclarations.set: (app: string, key: string, entry: DurableEntry & {1}) => Effect<void, never, never>
-@executor-js/sdk  DurableDeclarations.set{1}.until: number
+@executor-js/sdk  DurableDeclarations.set: (app: string, key: string, entry: DurableWrite) => Effect<void, never, never>
 @executor-js/sdk  DurableEntry  interface
 @executor-js/sdk  DurableEntry.at: number
 @executor-js/sdk  DurableEntry.json: string
+@executor-js/sdk  DurableWrite  interface
+@executor-js/sdk  DurableWrite.at: number
+@executor-js/sdk  DurableWrite.json: () => Iterable<string, any, any> | string
+@executor-js/sdk  DurableWrite.until: number
 @executor-js/sdk  ElicitationFailed  class
 @executor-js/sdk  ElicitationFailed  extends: {1} & YieldableError
 @executor-js/sdk  ElicitationFailed  extends{1}._tag: "ElicitationFailed"
@@ -2785,7 +2788,7 @@
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.build{1}.name: string
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.build{1}.owner: string & Brand<"OwnerId">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.build{2}.requirements: AppRequirements
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.compareSources: <A>(input: SourceComparisonInput, use: (sources: ComparedSources) => A, running?: Effect<RunningSource | undefined, StorageError, never> | undefined) => Effect<Option<A>, never, never>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.compareSources: <A>(input: SourceComparisonInput, use: (sources: ComparedSources) => A, running?: Effect<RunningSource | undefined, StorageError, never> | undefined) => Effect<Effect<Result<A, NotCompared>, never, never>, never, never>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.copyAs: (input: {1} & {2}) => Effect<App, AccountNotFound | AccountSelectionInvalid | AppHostUnavailable | AppNameTaken | AppNotDeployed | AppNotFound | AppSlugTaken | BuildMemoryExceeded | DeployLimitReached | MarkdownUnavailable | RegistryError | SourceError | SourcePathConflict | SourcePathNotUnicode | StorageError | VersionBuildFailed | VersionNotFound, never>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.copyAs{1}.from: AppCopySnapshot | PublicationReference | string & Brand<"app">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.copyAs{1}.name: string
@@ -5025,6 +5028,8 @@
 @executor-js/sdk  NewFormatRequirement.definition: ProviderDefinition
 @executor-js/sdk  NewFormatRequirement.provider: string & Brand<"prv">
 @executor-js/sdk  NewFormatRequirement.scope: "app" | "user"
+@executor-js/sdk  NotCompared  type
+@executor-js/sdk  NotCompared  type: "no-room" | "too-large" | "unreadable"
 @executor-js/sdk  NotImplemented  class
 @executor-js/sdk  NotImplemented  extends: {1} & YieldableError
 @executor-js/sdk  NotImplemented  extends{1}._tag: "NotImplemented"
@@ -6506,6 +6511,9 @@
 @executor-js/sdk  ResourceLifecycle.appAccountConnected{1}.requirement: string
 @executor-js/sdk  ResourceLifecycle.appAccountConnected{1}.scope: "app" | "user"
 @executor-js/sdk  ResourceLifecycle.appCreated: (app: App) => Effect<void, StorageError, never>
+@executor-js/sdk  ResourceLifecycle.appLeavingRows?: (app: {1}) => Effect<void, StorageError, never> | undefined
+@executor-js/sdk  ResourceLifecycle.appLeavingRows?{1}.id: string & Brand<"app">
+@executor-js/sdk  ResourceLifecycle.appLeavingRows?{1}.owner: string & Brand<"OwnerId">
 @executor-js/sdk  ResourceLifecycle.appLinks: (input: {1}) => Effect<ReadonlyArray<AccountLinkRecord>, StorageError, never>
 @executor-js/sdk  ResourceLifecycle.appLinks{1}.app: string & Brand<"app">
 @executor-js/sdk  ResourceLifecycle.appRemoving: (app: string & Brand<"app">) => Effect<void, StorageError, never>

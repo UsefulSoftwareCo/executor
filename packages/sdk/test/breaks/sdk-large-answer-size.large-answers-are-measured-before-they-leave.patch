@@ -1,6 +1,6 @@
 --- a/packages/sdk/src/implementation/remote-app-runner.ts
 +++ b/packages/sdk/src/implementation/remote-app-runner.ts
-@@ -440,9 +440,7 @@
+@@ -471,9 +471,7 @@
            }),
          ).pipe(Effect.ensuring(Effect.sync(() => releaseCapabilities(capabilities)))),
        ).pipe(
@@ -9,5 +9,5 @@
 -        ),
 +        Effect.tap(() => Effect.void),
          Effect.flatMap((answer) =>
-           capabilities.packs === true && answer.length >= largeAnswerChars
-             ? pack(answer)
+           capabilities.packs === undefined || answer.length < largeAnswerChars
+             ? Effect.succeed(answer)

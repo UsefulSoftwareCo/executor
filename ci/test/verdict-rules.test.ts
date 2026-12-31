@@ -752,7 +752,7 @@ tests(declarations, {
             : "pass";
         const description =
           proofVerdict === "inconclusive"
-            ? "Inconclusive: the change touches proof code; needs its owner's review"
+            ? "Inconclusive: the change touches proof code; needs the full-send review"
             : proofVerdict === "fail"
               ? "Failed: 1 of 3 failed"
               : "Passed: 3 of 3 proven";

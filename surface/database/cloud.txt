@@ -890,6 +890,15 @@ cloud public.hosted_provisioning  index hosted_provisioning_member: CREATE INDEX
 cloud public.hosted_provisioning  index hosted_provisioning_pending: CREATE INDEX hosted_provisioning_pending ON public.hosted_provisioning USING btree (available_at) WHERE (status = ANY (ARRAY['queued'::text, 'running'::text]))
 cloud public.hosted_provisioning  index hosted_provisioning_pkey: CREATE UNIQUE INDEX hosted_provisioning_pkey ON public.hosted_provisioning USING btree (id)
 cloud public.hosted_provisioning  table
+cloud public.hosted_removed_apps  column app: text not null
+cloud public.hosted_removed_apps  column owner: text not null
+cloud public.hosted_removed_apps  column removed_at: timestamp with time zone not null default now()
+cloud public.hosted_removed_apps  constraint hosted_removed_apps_app_not_null: NOT NULL app
+cloud public.hosted_removed_apps  constraint hosted_removed_apps_owner_not_null: NOT NULL owner
+cloud public.hosted_removed_apps  constraint hosted_removed_apps_pkey: PRIMARY KEY (app)
+cloud public.hosted_removed_apps  constraint hosted_removed_apps_removed_at_not_null: NOT NULL removed_at
+cloud public.hosted_removed_apps  index hosted_removed_apps_pkey: CREATE UNIQUE INDEX hosted_removed_apps_pkey ON public.hosted_removed_apps USING btree (app)
+cloud public.hosted_removed_apps  table
 cloud public.hosted_tool_call_accounts  column account_id: text not null
 cloud public.hosted_tool_call_accounts  column account_name: text not null
 cloud public.hosted_tool_call_accounts  column call_id: text not null

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the checksum the launcher would install and run whatever a registry answers."
+}

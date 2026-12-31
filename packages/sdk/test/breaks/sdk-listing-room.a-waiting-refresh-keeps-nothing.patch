@@ -1,6 +1,6 @@
 --- a/packages/sdk/src/implementation/listings.ts
 +++ b/packages/sdk/src/implementation/listings.ts
-@@ -441,7 +441,7 @@
+@@ -439,7 +439,7 @@
            if (refreshed === undefined) return;
            const load = pendingLoad(started);
            cache.begin(id, load);
