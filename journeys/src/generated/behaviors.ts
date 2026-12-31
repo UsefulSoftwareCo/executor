@@ -241,6 +241,8 @@ export const behaviorIds = [
   "install.self-host-public-url/revoked-key-stays-revoked",
   "install.self-host-update/notice-when-newer",
   "install.self-host-update/update-steps",
+  "install.update-keeps-data/agents-and-activity-stay",
+  "install.update-keeps-data/apps-and-accounts-stay",
   "install.upgrade/beta-stays-on-executor-2",
   "install.upgrade/downgrade-needs-confirmation",
   "install.upgrade/executor-1-setup-stays",

@@ -1,0 +1,4 @@
+{
+  "fails": "linked",
+  "why": "The app databases move to another folder and the old one is left behind, so what the app had saved is gone."
+}

@@ -540,10 +540,34 @@ export const copySelfHostVolume = (from: string, to: string) =>
     "/to/",
   ]);
 
+// external: the archive keeps the image's own user as the owner of its files, which only root can give them.
+const unpackIntoVolume = (archive: string, volume: string) =>
+  docker("copy", [
+    "run",
+    "--rm",
+    "--network",
+    "none",
+    "--label",
+    selfHostDefaults.label,
+    "-v",
+    `${archive}:/older.tar.xz:ro`,
+    "-v",
+    `${volume}:/to`,
+    selfHostDefaults.copyImage,
+    "tar",
+    "-xJf",
+    "/older.tar.xz",
+    "-C",
+    "/to",
+    "--strip-components=1",
+    "data",
+  ]);
+
 export const startSelfHost = <E = never, R = never>(options: {
   readonly logFile: string;
   readonly image?: string;
   readonly template?: string;
+  readonly olderData?: string;
   readonly environment?: Readonly<Record<string, string>>;
   readonly npmRegistry?: NpmRegistryOptions;
   readonly besides?: ReadonlyArray<BesideLauncher<E, R>>;
@@ -581,6 +605,7 @@ export const startSelfHost = <E = never, R = never>(options: {
         .writeAll(new TextEncoder().encode(`${yield* describeMemoryStorage(volume)}\n`))
         .pipe(Effect.ignore);
     if (options.template !== undefined) yield* copySelfHostVolume(options.template, volume);
+    if (options.olderData !== undefined) yield* unpackIntoVolume(options.olderData, volume);
 
     const origin = yield* forwarder({
       listen: "loopback-both",

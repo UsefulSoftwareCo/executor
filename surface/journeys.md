@@ -4,9 +4,9 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 
 | Surface         | Behaviors | With a journey | Blocked | Without |
 | --------------- | --------- | -------------- | ------- | ------- |
-| `local-web`     | 143       | 112            | 25      | 6       |
+| `local-web`     | 145       | 114            | 25      | 6       |
 | `cloud-web`     | 235       | 135            | 95      | 5       |
-| `self-host-web` | 206       | 120            | 81      | 5       |
+| `self-host-web` | 208       | 122            | 81      | 5       |
 | `local-api`     | 39        | 19             | 7       | 13      |
 | `cloud-api`     | 49        | 22             | 8       | 19      |
 | `self-host-api` | 37        | 20             | 6       | 11      |
@@ -135,6 +135,8 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `desktop.installed-apps/not-available` (refuses): none
 - `desktop.installed-apps/other-platforms-over-dialog` (works): blocked: Web journeys run Linux Chromium, which shows the Mac and Windows downloads inline. Opening Other platforms requires a Mac or Windows browser. The desktop-download-menu-outside-dialog invariant checks where the menu opens and where its links lead.
 - `desktop.updates/update-ready` (works): none
+- `install.update-keeps-data/agents-and-activity-stay` (works): journey `older-data.local-beta-100`, `older-data.local-beta-120`, `older-data.local-beta-85`
+- `install.update-keeps-data/apps-and-accounts-stay` (works): journey `older-data.local-beta-100`, `older-data.local-beta-120`, `older-data.local-beta-85`
 - `local.open-dashboard/cli-opens-dashboard` (works): journey `open-dashboard.cli-opens-browser`
 - `local.open-dashboard/desktop-opens-browser` (works): blocked: needs the desktop driver to choose File › Open in browser
 - `local.open-dashboard/pair-link-connects-browser` (works): journey `open-dashboard.connect`, `open-dashboard.service-pair-browser`
@@ -537,6 +539,8 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `desktop.installed-apps/other-platforms-over-dialog` (works): blocked: Web journeys run Linux Chromium, which shows the Mac and Windows downloads inline. Opening Other platforms requires a Mac or Windows browser. The desktop-download-menu-outside-dialog invariant checks where the menu opens and where its links lead.
 - `install.self-host-update/notice-when-newer` (works): blocked: needs the self-host container started with a release EXECUTOR_BUILD_VERSION (the lab image is built as lab, which turns the check off), the npm registry stand-in serving /-/package/executor/dist-tags with a newer release, and a signal for when the background check has answered (the dashboard reads a value that check fills in later)
 - `install.self-host-update/update-steps` (works): blocked: needs the self-host container started with a release EXECUTOR_BUILD_VERSION (the lab image is built as lab, which turns the check off), the npm registry stand-in serving /-/package/executor/dist-tags with a newer release, and a signal for when the background check has answered (the dashboard reads a value that check fills in later)
+- `install.update-keeps-data/agents-and-activity-stay` (works): journey `older-data.self-host-beta-100`, `older-data.self-host-beta-120`, `older-data.self-host-beta-85`
+- `install.update-keeps-data/apps-and-accounts-stay` (works): journey `older-data.self-host-beta-100`, `older-data.self-host-beta-120`, `older-data.self-host-beta-85`
 - `organizations.groups/add-members` (works): journey `groups.manage-self-host`
 - `organizations.groups/create-group` (works): journey `groups.manage-self-host`
 - `organizations.groups/delete-group` (works): journey `groups.manage-self-host`

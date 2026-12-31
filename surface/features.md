@@ -18,11 +18,11 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 
 ## Counts
 
-- features: 76
-- behaviors: 443
-- features on `local-web`: 35
+- features: 77
+- behaviors: 445
+- features on `local-web`: 36
 - features on `cloud-web`: 55
-- features on `self-host-web`: 49
+- features on `self-host-web`: 50
 - features on `local-api`: 27
 - features on `cloud-api`: 25
 - features on `self-host-api`: 27
@@ -1863,6 +1863,22 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `notice-when-newer` proof: The notice names the newer version and is absent when the server runs the newest.
 - behavior `update-steps` works: How to update lists the steps: stop the container, back up its data volume, pull the new image, and start it again.
 - behavior `update-steps` proof: After following the steps the notice is gone.
+
+## install.update-keeps-data
+
+- title: Update and keep your data
+- summary: Start a newer version of Local or a self-hosted server on the data of an older one, from beta 85 of version 2 on.
+- surfaces: `local-web`, `self-host-web`
+- reach `local-web` 1: Stop Executor › Start the newer version › Open the dashboard
+- reach `local-web` 1 web-route: `/activity`
+- reach `local-web` 1 web-route: `/apps/$appId`
+- reach `self-host-web` 1: Stop the container › Start the newer image on the same volume › Sign in
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/activity`
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
+- behavior `apps-and-accounts-stay` works: After the update people sign in as before, and their apps still have the accounts linked to them.
+- behavior `apps-and-accounts-stay` proof: The app's Accounts tab shows the account linked before the update, the app's saved data is there, and a second start changes nothing more.
+- behavior `agents-and-activity-stay` works: After the update an agent with the API key from before still calls the app's tools with the linked account, and Activity still lists the calls made before.
+- behavior `agents-and-activity-stay` proof: Activity lists the call made before the update beside the calls made after it.
 
 ## install.upgrade
 

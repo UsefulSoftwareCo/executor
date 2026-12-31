@@ -43,7 +43,8 @@ in `journeys/src/journeys/rename-app.ts`. Its fields:
   agent answers approvals: `"browser"` or `"native"`), `personIn` (a person in the dashboard beside
   an MCP agent), `client: "oauth"` (an MCP client that signs in with
   OAuth), `catalog`, `provider`, `providerTokens` and `npmRegistry` (stand-ins, see
-  [lab](../lab/README.md#stand-ins)), `limits` (lower execute limits on Local) and `leavesOut`
+  [lab](../lab/README.md#stand-ins)), `olderData` (a Local or self-host instance that starts on the
+  data folder of a published older version, see [older data](../lab/older-data/README.md)), `limits` (lower execute limits on Local) and `leavesOut`
   (below). `journeys/src/implementation/journey-check.ts` says which combinations are allowed.
 
 The **body** is `journey(declaration, (context) => Effect)` in `journeys/test/<file>.journey.ts`.

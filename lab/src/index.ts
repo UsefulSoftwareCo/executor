@@ -99,6 +99,7 @@ export {
   registerSelfHostInvitee,
   signInCloudInvitee,
   signInSelfHost,
+  signInSelfHostAgain,
   type HostedInvitee,
 } from "./implementation/hosted.ts";
 export {
@@ -107,6 +108,13 @@ export {
   type HttpRecorder,
   redactedFields,
 } from "./implementation/http-recorder.ts";
+export { OlderDataFacts } from "./contracts/older-data.ts";
+export {
+  olderDataArchive,
+  olderDataFacts,
+  OlderDataUnreadable,
+  unpackOlderData,
+} from "./implementation/older-data.ts";
 export { redactCodes } from "./implementation/cli.ts";
 export { currentSession } from "./implementation/session.ts";
 export {

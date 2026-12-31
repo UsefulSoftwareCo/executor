@@ -73,7 +73,10 @@ export const redactFields = (
 
 const pathOnly = (url: string) => url.split("?")[0] ?? url;
 
-export const httpRecorder = (options: { readonly recordBodies: (path: string) => boolean }) =>
+export const httpRecorder = (options: {
+  readonly recordBodies: (path: string) => boolean;
+  readonly port?: number;
+}) =>
   Effect.gen(function* () {
     let target: string | undefined;
     let other: "setup" | "cli" = "setup";
@@ -168,7 +171,7 @@ export const httpRecorder = (options: { readonly recordBodies: (path: string) =>
         server.once("error", (error) =>
           resume(Effect.fail(new HttpRecorderFailed({ detail: error.message }))),
         );
-        server.listen({ port: 0, ipv6Only: false, exclusive: true }, () => {
+        server.listen({ port: options.port ?? 0, ipv6Only: false, exclusive: true }, () => {
           const address = server.address();
           if (address === null || typeof address === "string")
             resume(Effect.fail(new HttpRecorderFailed({ detail: "no TCP address" })));

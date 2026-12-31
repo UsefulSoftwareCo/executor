@@ -246,6 +246,15 @@ Release snapshots use `v2-releases` so a release cannot race or replace a newer 
 lines in its commit messages; a release export merges none, because no pull request targets
 `v2-releases`.
 
+## Data of older versions
+
+A release must open the data of earlier ones. That is checked before a change merges, not here: the
+`older-data.*` journeys in the pull request gate start the Local server and the self-host image of
+the change on data folders that published betas filled, stored in `lab/older-data`. They add
+nothing to a release's time. [`lab/older-data/README.md`](lab/older-data/README.md) says which betas,
+and when to add one. They start Local from the checkout; the packaged command line is not started
+on old data by any check.
+
 ## Verification and the release record
 
 After publishing, `release-verify.yml` runs `bun run ci verify` on Linux x64 and arm64, macOS
