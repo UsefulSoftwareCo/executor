@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/implementation/mcp-forward.ts b/apps/hosted/cloud/src/implementation/mcp-forward.ts
+--- a/apps/hosted/cloud/src/implementation/mcp-forward.ts
++++ b/apps/hosted/cloud/src/implementation/mcp-forward.ts
+@@ -215,7 +215,7 @@
+                   const restarted = restartOf(cause, "at the gateway");
+                   if (restarted === undefined) return Stream.failCause(cause);
+                   const events = errorAnswer(
+-                    { ...requests, ids: answers.unanswered() },
++                    { ...requests, ids: requests.ids },
+                     restartMessages[restarted],
+                   ).errors.map((error) => `data: ${JSON.stringify(error)}\n\n`);
+                   const rest = [answers.toNextMessage(), ...events].join("");

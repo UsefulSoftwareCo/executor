@@ -73,15 +73,13 @@ import {
 type DeployInput = NonNullable<Parameters<Executor["apps"]["deploy"]>[0]>;
 
 export const versionBuildFailed = (owner: OwnerId, name: string, error: RuntimeBuildFailed) => {
-  const { stage, dependency, location } = error;
-  const hint =
-    dependency === undefined ? undefined : `Add ${dependency} to package.json dependencies.`;
+  const { stage, location } = error;
   const detail =
     error.declaration !== undefined
       ? error.declaration.message
       : error.message.length > 0
         ? error.message
-        : hint;
+        : undefined;
   const where =
     location === undefined || detail?.includes(location.file) === true
       ? ""
@@ -89,7 +87,7 @@ export const versionBuildFailed = (owner: OwnerId, name: string, error: RuntimeB
   return new VersionBuildFailed({
     owner,
     name,
-    reason: hint ?? error.declaration?.message ?? "App build failed",
+    reason: (stage === "dependencies" ? detail : error.declaration?.message) ?? "App build failed",
     stage,
     ...(location === undefined ? {} : { location }),
     message: `App build failed at the ${stage} stage${where}${detail === undefined ? "." : `: ${detail}`}`,

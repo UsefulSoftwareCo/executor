@@ -1,5 +1,6 @@
 import { reactErrorHandlers } from "./implementation/error-reporting.tsx";
 import { startAnalytics, capturePageview, pauseReplay } from "./implementation/analytics.tsx";
+import { followEarlyPresses } from "./implementation/early-press-report.ts";
 import { Effect } from "effect";
 import { PageTelemetry } from "@executor-js/hosted-web/contracts/telemetry";
 import { BrowserTelemetry } from "@executor-js/telemetry/browser";
@@ -16,6 +17,7 @@ if (!publicEmailPage) {
       telemetry.navigation({ type: "load", path: window.location.pathname }),
     ),
   ).catch((error) => console.error(error));
+  followEarlyPresses();
 }
 if (Reflect.get(window, "$_TSR") === undefined) throw new Error("Dashboard document is incomplete");
 const router = await hydrateStart();

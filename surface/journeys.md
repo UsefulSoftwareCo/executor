@@ -634,6 +634,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.delete-app/api-delete` (works): journey `api-apps.delete-local`
 - `apps.deploy/api-deploy` (works): journey `api-apps.deploy-local`
 - `apps.deploy/effect-schema` (works): none
+- `apps.deploy/failed-install-says-why` (fails): none
 - `apps.deploy/files-not-saved-is-said` (works): none
 - `apps.deploy/left-out-changes-are-named` (works): none
 - `apps.deploy/package-conditions` (works): none

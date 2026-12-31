@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/app-ui.ts b/apps/hosted/server/src/implementation/app-ui.ts
+index 61bf9b1a01..eed914f1b0 100644
+--- a/apps/hosted/server/src/implementation/app-ui.ts
++++ b/apps/hosted/server/src/implementation/app-ui.ts
+@@ -690,7 +690,7 @@ export const hostedAppUi = <R = never>(
+       Stream.encodeText,
+     );
+     return HttpServerResponse.stream(stream, eventStream);
+-  }).pipe(refusedAsEvents, htmlFailure);
++  }).pipe(htmlFailure);
+   const render = (document: AppUiDocument) =>
+     Effect.gen(function* () {
+       yield* recordRoute(document === "main" ? "/:page" : appMenuBarRoute);

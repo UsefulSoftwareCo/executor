@@ -3,6 +3,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { Tabs as TabsPrimitive } from "radix-ui";
 
 import { cn } from "../lib/utils.ts";
+import { useOpener, type OpenerProps } from "../hooks/opener.ts";
 
 function Tabs({
   className,
@@ -50,7 +51,12 @@ function TabsList({
   );
 }
 
-function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.Trigger>) {
+function TabsTrigger({
+  className,
+  ref,
+  pressIdentity,
+  ...props
+}: React.ComponentProps<typeof TabsPrimitive.Trigger> & OpenerProps) {
   return (
     <TabsPrimitive.Trigger
       data-slot="tabs-trigger"
@@ -62,6 +68,7 @@ function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPr
         className,
       )}
       {...props}
+      {...useOpener(ref, pressIdentity)}
     />
   );
 }

@@ -1,5 +1,5 @@
 import { WorkerEnvironment } from "alchemy/Cloudflare";
-import { CodeFiles, RuntimeBuildFailed } from "@executor-js/sdk/core";
+import { CodeFiles, frameworkUnread, RuntimeBuildFailed } from "@executor-js/sdk/core";
 import { CloudCompileResult } from "./contracts/builds.ts";
 import { withRemoteSpan } from "@executor-js/telemetry";
 import { Config, Effect, Option, Predicate, Schema } from "effect";
@@ -57,9 +57,7 @@ export default AppCompiler.make(
       return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(FrameworkFiles))(
         yield* Effect.tryPromise(() => response.text()),
       );
-    }).pipe(
-      Effect.mapError(() => new RuntimeBuildFailed({ stage: "dependencies", dependency: "apps" })),
-    );
+    }).pipe(Effect.mapError(frameworkUnread));
     let kept: typeof FrameworkFiles.Type | undefined;
     const files = Effect.suspend(() =>
       kept !== undefined

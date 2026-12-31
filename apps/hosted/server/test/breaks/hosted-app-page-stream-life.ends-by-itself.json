@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the end, a query's stream stays open for as long as the page does."
+}

@@ -1048,6 +1048,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `failed-build-keeps-version` fails: A build that fails reports the failing stage, file and line.
 - behavior `failed-build-keeps-version` proof: The previously active version stays active and its tools keep working.
 - behavior `failed-build-keeps-version` only on: `local-web`, `cloud-web`, `self-host-web`, `cli`
+- behavior `failed-install-says-why` fails: When a package cannot be downloaded, the deploy says which one and why. If the connection failed, it says to check that Executor can reach the npm registry.
+- behavior `failed-install-says-why` proof: A package the server answers with an error is reported with that answer instead.
+- behavior `failed-install-says-why` only on: `local-api`
 - behavior `activate-older-version` works: Activate version on an older version makes it the running code; stored app data is kept.
 - behavior `activate-older-version` proof: Versions marks that version active, and the app's data is unchanged.
 - behavior `activate-older-version` only on: `cloud-web`, `self-host-web`

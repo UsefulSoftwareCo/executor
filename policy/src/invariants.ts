@@ -942,6 +942,20 @@ export const invariants = {
       "Only Cloudflare resets a session's isolate, on a deploy or at its memory limit, and no request can ask for either. The test fails the session with Cloudflare's own messages.",
     imports: ["../src/implementation/mcp-forward.ts"],
   },
+  "cloud-mcp-restarts-answer-once": {
+    file: "apps/hosted/cloud/test/mcp-restarts.test.ts",
+    rule: "Wherever a stream of answers from a Cloud MCP session breaks, each request gets exactly one answer: the session's own if its whole line passed, and otherwise a JSON-RPC error that says what happened. An answer that was cut off can't be read as a valid one, not even when only its line end is missing. A batch written as one line answers all its requests, which leaves out only those the client cancelled. A request from the server to the client is no answer, even with the same id. A request whose id takes more than about 980 bytes of JSON can still get both.",
+    whyNoSurface:
+      "The stream has to break between an answer and the end of the stream, and nothing a client can send makes that happen. The test breaks it there.",
+    imports: ["../src/implementation/mcp-forward.ts"],
+  },
+  "cloud-mcp-restarts-know-the-servers-answers": {
+    file: "apps/hosted/cloud/test/mcp-restarts.test.ts",
+    rule: "The JSON that the MCP server writes for an answer is recognised as the answer to its request when the stream of a Cloud MCP session breaks right after it.",
+    whyNoSurface:
+      "The stream has to break between an answer and the end of the stream, and nothing a client can send makes that happen. The test breaks it after an answer the MCP server wrote.",
+    imports: ["../src/implementation/mcp-forward.ts"],
+  },
   "cloud-mcp-session-server-dies": {
     file: "apps/hosted/cloud/test/mcp-restarts.test.ts",
     rule: "When the server that holds a Cloud MCP session dies before or halfway through an answer, each request it was answering gets a JSON-RPC error that the connection was interrupted and to check current state before running the same work again.",
@@ -3304,6 +3318,27 @@ export const invariants = {
     whyNoSurface:
       "People never see the hidden HTML, and it lasts only until React's next reveal. A journey meets it only when the page draws before that, so the test runs React's own streamed document and reveal script.",
     imports: ["./streamed-html-page.ts"],
+  },
+  "early-presses-only-open-what-was-pressed": {
+    file: "packages/dashboard-start/test/early-presses.test.ts",
+    rule: "A press on a dashboard button before the page's code runs is carried out once, when React has attached the button, and only if the button is a trigger for a menu, a panel, a dialog or a tab that names what it opens. Right before that there must be exactly one such button in the pressed place, enabled, for the same account and organization as when the press began, with the same name and kind, and React must have attached it as such; this is checked again before every event of the late press. A press during which the button changed, or which another press, key or scroll interrupted, is left to the browser as if the script were not there. It is dropped after three seconds, on any other press, key, scroll or change of address, and when the focus has moved elsewhere. A button that acts by itself never fires late.",
+    whyNoSurface:
+      "How long a page shows its buttons before its code runs depends on the network, and a journey waits until the page is ready before it presses anything. The test drives the page's own script through every combination with a clock of its own.",
+    imports: ["./early-presses-document.ts"],
+  },
+  "early-presses-are-kept-only-for-openers": {
+    file: "packages/dashboard-start/test/early-openers.test.ts",
+    rule: "A dashboard button whose early press is kept is the trigger of a menu, a panel, a dialog or a tabbed view and nothing more. As the pages' code is written, pressing it changes only what is open on the page: neither the button, what is drawn inside it, a button handed in by the page that uses it, the menu or dialog it belongs to, nor an element around it in the same component runs anything else, submits a form or follows a link. The exceptions are the support dialog and four of the setup tabs, which only record that they were used. What cannot be read from the code, such as properties passed on as a whole, counts as acting.",
+    whyNoSurface:
+      "A journey can press the buttons there are, but not show that none of them does something else as well, or that the next one marked this way will not. The test reads the pages' code. It does not follow what happens once a menu, panel, dialog or tab is open.",
+    imports: ["./early-openers.ts"],
+  },
+  "overlapping-early-keys-open-only-a-whole-press": {
+    file: "packages/dashboard-start/test/early-presses.test.ts",
+    rule: "When keys overlap on a dashboard trigger before the page's code runs, only a last press that nothing else interrupted opens it late: Enter with no key after it, or Space pressed and released with no other key and no repeat in between. Each held key counts until a frame after its own release, so letting go of a press that another key cancelled is never taken for an assistive tool's click.",
+    whyNoSurface:
+      "How long a page shows its buttons before its code runs depends on the network, and a journey waits until the page is ready before it presses anything. The test types random sequences of overlapping keys on the page's own script with a clock of its own.",
+    imports: ["./early-presses-document.ts"],
   },
   "browser-step-acts-on-a-settled-page": {
     file: "lab/test/step-gate.test.ts",
@@ -6691,6 +6726,65 @@ export const invariants = {
       "../src/implementation/app-addresses.ts",
       "../src/implementation/app-ui.ts",
       "effect/http",
+    ],
+  },
+  "app-page-streams-end-by-themselves": {
+    file: "apps/hosted/server/test/app-page-stream-life.test.ts",
+    rule: "An app page's live streams, its version stream and each query's, check access every 5 seconds while open. Each ends normally after 25 to 30 minutes, closing what it read from.",
+    whyNoSurface:
+      "The page opens a new stream by itself, so it looks the same either way. It would take a page left open for half an hour to see one end.",
+    imports: [
+      "@executor-js/sdk/core",
+      "apps/ui/contracts",
+      "../src/contracts/app-ui.ts",
+      "../src/contracts/executor.ts",
+      "../src/contracts/groups.ts",
+      "../src/contracts/organization.ts",
+      "../src/implementation/app-addresses.ts",
+      "../src/implementation/app-ui.ts",
+      "../src/implementation/request-services.ts",
+      "effect/http",
+      "effect/http-api",
+      "effect/sql",
+    ],
+  },
+  "app-page-streams-end-apart": {
+    file: "apps/hosted/server/test/app-page-stream-life.test.ts",
+    rule: "Each live stream of an app page draws its own time to end, between 25 and 30 minutes, so streams opened at the same moment do not all end at the same moment.",
+    whyNoSurface:
+      "One page looks the same whenever its streams end. The difference is how many pages connect in the same second.",
+    imports: [
+      "@executor-js/sdk/core",
+      "apps/ui/contracts",
+      "../src/contracts/app-ui.ts",
+      "../src/contracts/executor.ts",
+      "../src/contracts/groups.ts",
+      "../src/contracts/organization.ts",
+      "../src/implementation/app-addresses.ts",
+      "../src/implementation/app-ui.ts",
+      "../src/implementation/request-services.ts",
+      "effect/http",
+      "effect/http-api",
+      "effect/sql",
+    ],
+  },
+  "app-page-version-stream-tells-refusals": {
+    file: "apps/hosted/server/test/app-page-stream-life.test.ts",
+    rule: "A page that opens its version stream without access gets a `revoked` event, which makes it reload. When access cannot be read it gets a stream that ends without one, so the browser connects again. A request that does not ask for an event stream still gets 401, 403 or 422.",
+    whyNoSurface: "It takes access ending in the few seconds between one stream and the next.",
+    imports: [
+      "@executor-js/sdk/core",
+      "apps/ui/contracts",
+      "../src/contracts/app-ui.ts",
+      "../src/contracts/executor.ts",
+      "../src/contracts/groups.ts",
+      "../src/contracts/organization.ts",
+      "../src/implementation/app-addresses.ts",
+      "../src/implementation/app-ui.ts",
+      "../src/implementation/request-services.ts",
+      "effect/http",
+      "effect/http-api",
+      "effect/sql",
     ],
   },
   "hosted-app-browser-origins": {

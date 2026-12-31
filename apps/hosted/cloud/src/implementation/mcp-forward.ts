@@ -130,6 +130,48 @@ const errorAnswer = ({ batch, ids }: RequestIds, message: string) => {
 };
 const isRestart = Schema.is(Schema.Literals(["memory", "update", "interrupted"]));
 
+const newline = 10;
+const encoder = new TextEncoder();
+
+// external: Effect writes each message as one `data: ` line in this key order, a batch as one array.
+const writtenAnswer =
+  /^data: \{"jsonrpc":"2\.0","id":("(?:[^"\\]|\\.)*"|-?\d[\d.eE+-]*),"(?:result|error)":/;
+const writtenBatch = 'data: [{"jsonrpc":"2.0",';
+const lineStartBytes = 1_024;
+// external: a blank line hands an event over, so a cut line would count as an answer when only its line end was missing. No JSON is valid with this behind it.
+const cutLine = " [cut off]\n\n";
+
+const readAnswers = ({ ids }: RequestIds) => {
+  const answered = new Set<unknown>();
+  let line = new Uint8Array(0);
+  let ending: ReadonlyArray<number | undefined> = [newline, newline];
+  const keep = (part: Uint8Array) => {
+    if (line.length < lineStartBytes)
+      line = Uint8Array.from([...line, ...part.subarray(0, lineStartBytes - line.length)]);
+  };
+  const endLine = () => {
+    const start = new TextDecoder().decode(line);
+    const id = writtenAnswer.exec(start)?.[1];
+    if (id !== undefined) answered.add(JSON.parse(id));
+    if (start.startsWith(writtenBatch)) for (const each of ids) answered.add(each);
+    line = new Uint8Array(0);
+  };
+  return {
+    read: (chunk: Uint8Array) => {
+      let from = 0;
+      for (let end = chunk.indexOf(newline); end !== -1; end = chunk.indexOf(newline, from)) {
+        keep(chunk.subarray(from, end));
+        endLine();
+        from = end + 1;
+      }
+      keep(chunk.subarray(from));
+      ending = [...ending, ...chunk.subarray(-2)].slice(-2);
+    },
+    unanswered: () => ids.filter((id) => !answered.has(id)),
+    toNextMessage: () => (ending[1] !== newline ? cutLine : ending[0] !== newline ? "\n" : ""),
+  };
+};
+
 export const answerRestart =
   (requests: RequestIds) =>
   <E, R>(forward: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>) => {
@@ -162,28 +204,22 @@ export const answerRestart =
         const body = response.body;
         if (!(body instanceof HttpBody.Stream) || !body.contentType.startsWith("text/event-stream"))
           return Effect.succeed(response);
-        let tail = [10, 10];
+        const answers = readAnswers(requests);
         return Effect.succeed(
           HttpServerResponse.setBody(
             response,
             HttpBody.stream(
               body.stream.pipe(
-                Stream.tap((chunk) =>
-                  Effect.sync(() => {
-                    tail = [...tail, ...chunk.subarray(-2)].slice(-2);
-                  }),
-                ),
+                Stream.tap((chunk) => Effect.sync(() => answers.read(chunk))),
                 Stream.catchCause((cause) => {
                   const restarted = restartOf(cause, "at the gateway");
                   if (restarted === undefined) return Stream.failCause(cause);
-                  const events = new TextEncoder().encode(
-                    errorAnswer(requests, restartMessages[restarted])
-                      .errors.map((error) => `data: ${JSON.stringify(error)}\n\n`)
-                      .join(""),
-                  );
-                  return Stream.make(
-                    tail[0] === 10 && tail[1] === 10 ? events : new Uint8Array([10, 10, ...events]),
-                  );
+                  const events = errorAnswer(
+                    { ...requests, ids: answers.unanswered() },
+                    restartMessages[restarted],
+                  ).errors.map((error) => `data: ${JSON.stringify(error)}\n\n`);
+                  const rest = [answers.toNextMessage(), ...events].join("");
+                  return rest === "" ? Stream.empty : Stream.make(encoder.encode(rest));
                 }),
               ),
               body.contentType,

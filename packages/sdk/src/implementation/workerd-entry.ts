@@ -70,6 +70,7 @@ import {
   describeBuildCause,
   RuntimeAppsDependencyMissing,
   RuntimeBuildFailed,
+  frameworkUnread,
   RuntimeProtocolUnsupported,
 } from "../contracts/runtime.ts";
 import {
@@ -275,9 +276,7 @@ const shippedFramework = (env: Environment) =>
               shippedFiles = files;
             }),
           ),
-          Effect.mapError(
-            () => new RuntimeBuildFailed({ stage: "dependencies", dependency: "apps" }),
-          ),
+          Effect.mapError(frameworkUnread),
         ),
   );
 

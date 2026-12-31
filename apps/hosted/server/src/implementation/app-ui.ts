@@ -62,12 +62,25 @@ import {
 } from "apps/ui/serving";
 import { receiveBrowserTelemetry } from "@executor-js/telemetry/http";
 import { currentTraceContext, recordRoute } from "@executor-js/telemetry";
-import { Clock, Context, Effect, Exit, Layer, Option, Redacted, Schema, Stream } from "effect";
+import {
+  Clock,
+  Context,
+  Duration,
+  Effect,
+  Exit,
+  Layer,
+  Option,
+  Random,
+  Redacted,
+  Schema,
+  Stream,
+} from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import {
   AppSignInRefused,
   AppUiUnavailable,
+  appPageStreamLife,
   HostedAppRuntime,
   HostedAppSessions,
   HostedAppUiApi,
@@ -109,6 +122,10 @@ const AppOrganizations = Schema.Array(
   Schema.Struct({ id: OrganizationId, slug: OrganizationSlug }),
 );
 
+const streamLifeEnds = Random.nextIntBetween(
+  Duration.toMillis(appPageStreamLife.shortest),
+  Duration.toMillis(appPageStreamLife.longest),
+).pipe(Effect.flatMap(Effect.sleep));
 const unavailable = () => new UiFailed({ reason: "unavailable" });
 const anonymousNonNavigation = (request: HttpServerRequest.HttpServerRequest, cookieName: string) =>
   (request.method === "GET" || request.method === "HEAD") &&
@@ -642,7 +659,7 @@ export const hostedAppUi = <R = never>(
               ),
               Stream.map(() => ({ type: "heartbeat" as const })),
             ),
-          );
+          ).pipe(Stream.haltWhen(streamLifeEnds));
         }),
       ),
   );
@@ -665,6 +682,24 @@ export const hostedAppUi = <R = never>(
         HttpServerResponse.text("App unavailable.", { status: 422, headers: appPrivateHeaders }),
       ),
   });
+  const revokedEvent = "event: revoked\ndata: {}\n\n";
+  const eventStream = {
+    contentType: "text/event-stream",
+    headers: { ...appPrivateHeaders, "x-accel-buffering": "no" },
+  };
+  // external: An EventSource never connects again after an error status, so a page that comes back
+  // hears a refusal as an event, and tries again when a 200 ends without one.
+  const refusedAsEvents = <A, E, R>(opened: Effect.Effect<A, E, R>) =>
+    Effect.gen(function* () {
+      const request = yield* HttpServerRequest.HttpServerRequest;
+      if (request.headers.accept?.includes("text/event-stream") !== true) return yield* opened;
+      const events = (text: string) => Effect.succeed(HttpServerResponse.text(text, eventStream));
+      return yield* opened.pipe(
+        Effect.catchIf(Schema.is(UiUnauthorized), () => events(revokedEvent)),
+        Effect.catchIf(Schema.is(UiForbidden), () => events(revokedEvent)),
+        Effect.catchIf(Schema.is(UiFailed), () => events(": unavailable\n\n")),
+      );
+    });
   const versions = Effect.gen(function* () {
     const current = yield* authorize;
     const request = yield* HttpServerRequest.HttpServerRequest;
@@ -692,16 +727,14 @@ export const hostedAppUi = <R = never>(
           `event: version\ndata: ${JSON.stringify({ version, deployment: version })}\n\n`,
       ),
       Stream.catchTags({
-        UiUnauthorized: () => Stream.make("event: revoked\ndata: {}\n\n"),
-        UiForbidden: () => Stream.make("event: revoked\ndata: {}\n\n"),
+        UiUnauthorized: () => Stream.make(revokedEvent),
+        UiForbidden: () => Stream.make(revokedEvent),
       }),
+      Stream.haltWhen(streamLifeEnds),
       Stream.encodeText,
     );
-    return HttpServerResponse.stream(stream, {
-      contentType: "text/event-stream",
-      headers: { ...appPrivateHeaders, "x-accel-buffering": "no" },
-    });
-  }).pipe(htmlFailure);
+    return HttpServerResponse.stream(stream, eventStream);
+  }).pipe(refusedAsEvents, htmlFailure);
   const render = (document: AppUiDocument) =>
     Effect.gen(function* () {
       yield* recordRoute(document === "main" ? "/:page" : appMenuBarRoute);

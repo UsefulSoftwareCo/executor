@@ -6920,7 +6920,6 @@
 @executor-js/sdk  RuntimeBuildFailed  extends: {1} & YieldableError
 @executor-js/sdk  RuntimeBuildFailed  extends{1}._tag: "RuntimeBuildFailed"
 @executor-js/sdk  RuntimeBuildFailed  extends{1}.declaration?: DatabaseFieldReserved | undefined
-@executor-js/sdk  RuntimeBuildFailed  extends{1}.dependency?: string | undefined
 @executor-js/sdk  RuntimeBuildFailed  extends{1}.location?: SourceLocation | undefined
 @executor-js/sdk  RuntimeBuildFailed  extends{1}.message?: string | undefined
 @executor-js/sdk  RuntimeBuildFailed  extends{1}.stage: "compile" | "declaration" | "dependencies" | "migrate" | "retain" | "source"
@@ -6928,7 +6927,6 @@
 @executor-js/sdk  RuntimeBuildFailed  static new: (...args: [{1}, MakeOptions | undefined?]) => RuntimeBuildFailed
 @executor-js/sdk  RuntimeBuildFailed  static{1}._tag?: "RuntimeBuildFailed" | undefined
 @executor-js/sdk  RuntimeBuildFailed  static{1}.declaration?: DatabaseFieldReserved | undefined
-@executor-js/sdk  RuntimeBuildFailed  static{1}.dependency?: string | undefined
 @executor-js/sdk  RuntimeBuildFailed  static{1}.location?: undefined | {1}
 @executor-js/sdk  RuntimeBuildFailed  static{1}.location?{1}.column?: number | undefined
 @executor-js/sdk  RuntimeBuildFailed  static{1}.location?{1}.file: string
@@ -6938,7 +6936,6 @@
 @executor-js/sdk  RuntimeBuildFailed  static{1}.unanswered?: true | undefined
 @executor-js/sdk  RuntimeBuildFailed.[RecordedMessage]: string
 @executor-js/sdk  RuntimeBuildFailed.declaration?: DatabaseFieldReserved | undefined
-@executor-js/sdk  RuntimeBuildFailed.dependency?: string | undefined
 @executor-js/sdk  RuntimeBuildFailed.location?: SourceLocation | undefined
 @executor-js/sdk  RuntimeBuildFailed.message: string
 @executor-js/sdk  RuntimeBuildFailed.stage: "compile" | "declaration" | "dependencies" | "migrate" | "retain" | "source"
@@ -9019,6 +9016,8 @@
 @executor-js/sdk  exposure.request  value: optionalKey<typeof Placements>
 @executor-js/sdk  fitsTodaysLimits  const
 @executor-js/sdk  fitsTodaysLimits  signature: (files: ReadonlyArray<SourceFile>) => boolean
+@executor-js/sdk  frameworkUnread  const
+@executor-js/sdk  frameworkUnread  signature: () => RuntimeBuildFailed
 @executor-js/sdk  gitBlobId  const
 @executor-js/sdk  gitBlobId  signature: (bytes: Uint8Array<ArrayBufferLike>) => Effect<string, never, never>
 @executor-js/sdk  grantableScopes  const
