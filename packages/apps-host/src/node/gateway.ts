@@ -566,7 +566,12 @@ export const appsHostBackend = <E extends Error>(
     readonly restrict: (backend: McpBackend<Error>) => McpBackend<Error>;
     readonly caller: Effect.Effect<CallerIdentity, Error>;
     readonly owner?: OwnerId | undefined;
-    readonly pins?: ((app: string) => Effect.Effect<CallPins | undefined, Error>) | undefined;
+    readonly pins?:
+      | ((
+          app: string,
+          forEvent?: { readonly event: string | null },
+        ) => Effect.Effect<CallPins | undefined, Error>)
+      | undefined;
     readonly admit?: ((app: string) => Effect.Effect<void, Error>) | undefined;
     readonly unversioned?: ((app: string) => Effect.Effect<boolean | undefined>) | undefined;
     readonly listing?: "backend" | "host" | undefined;
@@ -662,6 +667,17 @@ export const appsHostBackend = <E extends Error>(
           plane,
           backend: backend as McpBackend<Error>,
           caller: options.caller,
+          accounts: (app, event) =>
+            Effect.gen(function* () {
+              const pins =
+                options.pins === undefined ? undefined : yield* options.pins(app, { event });
+              if (pins === undefined) return undefined;
+              const { user } = yield* options.caller;
+              const linked = (yield* plane.links(app, user.id)).flatMap(({ account, shared }) =>
+                !shared && pins.accounts.includes(account) ? [account] : [],
+              );
+              return linked.length === 0 ? pins : { by: pins.by, accounts: linked };
+            }),
           relayUrl: options.eventRelayUrl,
         });
   const active = (app: string) =>

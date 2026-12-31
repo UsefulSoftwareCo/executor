@@ -213,6 +213,7 @@ export interface McpBackendExtender {
       readonly caller: Effect.Effect<HostedMcpCaller, Error>;
       readonly pins: (
         app: AppId,
+        forEvent?: { readonly event: string | null },
       ) => Effect.Effect<
         { readonly by: string; readonly accounts: ReadonlyArray<string> } | undefined,
         Error

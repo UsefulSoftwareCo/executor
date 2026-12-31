@@ -135,7 +135,13 @@ export interface SubscribeEvent {
    * remote MCP server's: it is known from the app's live `events/list`, with these filters, and
    * its occurrences arrive through {@link ExecutorEvents.relay}.
    */
-  readonly relayed?: { readonly filters: Readonly<Record<string, unknown>> } | undefined;
+  readonly relayed?:
+    | {
+        readonly filters: Readonly<Record<string, unknown>>;
+        /** The accounts the app subscribes with: each relayed event names them. */
+        readonly accounts?: readonly string[] | undefined;
+      }
+    | undefined;
 }
 
 /** Why a relayed delivery was refused. Nothing of the subscription is revealed to the sender. */
@@ -353,12 +359,15 @@ export interface ExecutorEvents {
   readonly unsubscribe: (key: EventSubscriptionKey) => Effect.Effect<void, StorageError>;
   /**
    * The Standard Webhooks secret another system signs a relayed event's deliveries to this
-   * subscription with: derived from the subscriber's own secret and the subscription, so it changes
-   * when the subscriber rotates theirs, and never reveals it.
+   * subscription with: derived from the subscriber's own secret, the subscription and the accounts
+   * the app subscribes with, so it changes with any of them, and never reveals the subscriber's.
    */
   readonly relaySecret: (input: {
     readonly id: EventSubscriptionId;
-  }) => Effect.Effect<Redacted.Redacted<string>, EventNotFound | StorageError | CredentialsError>;
+    /** The secret and accounts given to {@link ExecutorEvents.subscribe}. */
+    readonly secret: Redacted.Redacted<string>;
+    readonly accounts?: readonly string[] | undefined;
+  }) => Effect.Effect<Redacted.Redacted<string>>;
   /**
    * Take one Standard Webhooks request another system sent for a relayed subscription: check its
    * signature against {@link relaySecret} (the current secret, or the previous one during a

@@ -143,14 +143,20 @@ export interface CallSource {
   readonly callerSession?: string | undefined;
 }
 
-const describeCall = (request: Request, source: CallSource): Pick<CallContext, "kind" | "name"> => {
+export const describeCall = (
+  request: Request,
+  source: CallSource,
+): Pick<CallContext, "kind" | "name"> => {
   const address = {
     kind: "request" as const,
     name: `${request.method} ${new URL(request.url).pathname}`,
   };
   if (source.from !== "gateway") return address;
   if (source.via === "internal")
-    return { kind: "internal", name: request.headers.get("mcp-method") ?? address.name };
+    return {
+      kind: source.pins === undefined ? "internal" : "tool",
+      name: request.headers.get("mcp-method") ?? address.name,
+    };
   const method = request.headers.get("mcp-method");
   if (method === "tools/call")
     return { kind: "tool", name: request.headers.get("mcp-name") ?? method };

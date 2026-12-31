@@ -129,7 +129,8 @@ export const localPagesAccess =
 export const localAppsHostCalls = <G extends Error>(current: Effect.Effect<Grant, G>) => ({
   restrict: (backend: McpBackend<Error>) => restrictMcpBackend(backend, current),
   caller: Effect.succeed(localOperator),
-  pins: (app: string) => Effect.map(current, (grant) => grantPins(grant, AppId.make(app))),
+  pins: (app: string, forEvent?: { readonly event: string | null }) =>
+    Effect.map(current, (grant) => grantPins(grant, AppId.make(app), forEvent)),
 });
 
 export const withLocalAppsHost =

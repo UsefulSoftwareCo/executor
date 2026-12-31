@@ -3990,8 +3990,10 @@
 @executor-js/sdk  ExecutorEvents.record{1}.events{1}: same shape as AppEventSink  value{1}.emitted{1}.events{1}
 @executor-js/sdk  ExecutorEvents.record{1}.member?: string | undefined
 @executor-js/sdk  ExecutorEvents.relay: (input: {1}) => Effect<EventRelayAnswer, CredentialsError | EventRelayRefused | StorageError, never>
-@executor-js/sdk  ExecutorEvents.relaySecret: (input: {1}) => Effect<Redacted<string>, CredentialsError | EventNotFound | StorageError, never>
+@executor-js/sdk  ExecutorEvents.relaySecret: (input: {1}) => Effect<Redacted<string>, never, never>
+@executor-js/sdk  ExecutorEvents.relaySecret{1}.accounts?: ReadonlyArray<string> | undefined
 @executor-js/sdk  ExecutorEvents.relaySecret{1}.id: string & Brand<"evs">
+@executor-js/sdk  ExecutorEvents.relaySecret{1}.secret: Redacted<string>
 @executor-js/sdk  ExecutorEvents.relay{1}.body: string
 @executor-js/sdk  ExecutorEvents.relay{1}.headers: Readonly<Record<string, string | undefined>>
 @executor-js/sdk  ExecutorEvents.relay{1}.subscription: string
@@ -7783,6 +7785,7 @@
 @executor-js/sdk  SubscribeEvent  interface
 @executor-js/sdk  SubscribeEvent.key: EventSubscriptionKey
 @executor-js/sdk  SubscribeEvent.relayed?: undefined | {1}
+@executor-js/sdk  SubscribeEvent.relayed?{1}.accounts?: ReadonlyArray<string> | undefined
 @executor-js/sdk  SubscribeEvent.relayed?{1}.filters: Readonly<Record<string, unknown>>
 @executor-js/sdk  SubscribeEvent.secret: Redacted<string>
 @executor-js/sdk  SubscribeEvent.subject: string

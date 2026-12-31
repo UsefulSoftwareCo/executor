@@ -563,7 +563,7 @@ export const hostedMcpBackend = Effect.gen(function* () {
   return extension(backend, {
     executor: sdk,
     owner: organization.owner,
-    pins: (app) => Effect.succeed(policyPins(policy, grant ?? "", app)),
+    pins: (app, forEvent) => Effect.succeed(policyPins(policy, grant ?? "", app, forEvent)),
     caller: Effect.gen(function* () {
       if (user === undefined) return yield* new OrganizationForbidden();
       return {

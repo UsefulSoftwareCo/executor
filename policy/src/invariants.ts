@@ -2669,6 +2669,20 @@ export const invariants = {
       "Which accounts an event names is recorded by the app host when the app emits it, and a client that may not receive it sees nothing.",
     imports: ["../testing/event-recipients.ts"],
   },
+  "relayed-events-name-the-accounts-subscribed-with": {
+    file: "apps/local/server/test/event-recipients.test.ts",
+    rule: "An event another server delivers to a subscription names the accounts the app subscribed with, so it reaches clients as any event that names them does, and a delivery signed for other accounts is refused.",
+    whyNoSurface:
+      "The accounts are kept with the subscription, and the other server only learns whether its delivery was taken.",
+    imports: ["../testing/event-recipients.ts"],
+  },
+  "apps-host-relays-events-with-the-client-s-accounts": {
+    file: "packages/apps-host/test/relayed-events.test.ts",
+    rule: "An app reaches another server's events with the accounts the client runs the app with, in a call the app host treats as that client's own, as it treats its tool calls.",
+    whyNoSurface:
+      "Which account the app signs a subscription with is seen only by the other server, and the shipped fixtures have none that delivers events.",
+    imports: ["../testing/relayed-events.ts"],
+  },
   "apps-host-per-member-app-keeps-server-icons": {
     file: "packages/apps-host/test/per-member-icons.test.ts",
     rule: "Activating a version stores the icons its MCP server declares, in order and with their themes, even when listing tools requires a member's account.",

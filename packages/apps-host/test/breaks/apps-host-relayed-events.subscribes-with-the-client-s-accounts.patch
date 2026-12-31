@@ -1,0 +1,11 @@
+diff --git a/packages/apps-host/src/node/relayed-events.ts b/packages/apps-host/src/node/relayed-events.ts
+--- a/packages/apps-host/src/node/relayed-events.ts
++++ b/packages/apps-host/src/node/relayed-events.ts
+@@ -114,7 +114,6 @@ export const relayedEvents = (input: {
+           via: "internal",
+           from: "gateway",
+           build: deployment.build,
+-          ...(pins === undefined ? {} : { pins }),
+         },
+       );
+       const text = yield* Effect.promise(() => response.text());

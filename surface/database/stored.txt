@@ -760,6 +760,7 @@ record  SubscriptionSecrets  value: Struct<{1}>
 record  SubscriptionSecrets  value{1}.previous: optionalKey<Struct<{1}>>
 record  SubscriptionSecrets  value{1}.previous{1}.secret: String
 record  SubscriptionSecrets  value{1}.previous{1}.until: Number
+record  SubscriptionSecrets  value{1}.relayedAccounts: optionalKey<$Array<String>>
 record  SubscriptionSecrets  value{1}.secret: String
 record  Table  declared in packages/app-data/src/contracts/database.ts
 record  Table  type: (typeof Table)["Type"]
