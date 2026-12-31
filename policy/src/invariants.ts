@@ -8719,6 +8719,13 @@ export const invariants = {
     whyNoSurface: "The test needs data of versions no suite installs, and compares every row.",
     imports: ["@effect/platform-node", "../testing/older-data.ts"],
   },
+  "local-app-engines-open-one-port": {
+    file: "apps/local/server/test/listening-ports.test.ts",
+    rule: "Each app engine Local starts listens on the one port Local reaches it at.",
+    whyNoSurface:
+      "Which ports a process Local starts listens on is not part of any answer; the test asks the operating system.",
+    imports: ["../testing/listening-ports.ts"],
+  },
   "local-does-not-start-on-newer-data": {
     file: "apps/local/server/test/older-data.test.ts",
     rule: "Local does not start on data that a newer version has updated, says so, and leaves the data as it was.",

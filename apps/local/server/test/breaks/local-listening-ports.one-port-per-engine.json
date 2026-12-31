@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the engine opened its debug port again, Local would listen on a port it doesn't use."
+}
