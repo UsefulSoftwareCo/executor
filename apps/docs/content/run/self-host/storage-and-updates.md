@@ -156,14 +156,12 @@ docker run --rm -v executor-data:/data alpine sh -c 'chown 65532:65532 /data && 
 
 A self-hosted server starts empty. Data is not copied automatically from a **Local** Executor or from Executor 1, and both instances keep running independently.
 
-1. **Add your apps again.** Install catalog apps from **Add app** in the self-host dashboard. To deploy custom apps with CLI `2.0.0-beta.79`, sign in for app commands against your self-host origin (and sign in separately with `executor login` if you also use shell tool commands or `executor mcp`):
+1. **Add your apps again.** Install catalog apps from **Add app** in the self-host dashboard. To deploy custom apps with the `executor` command, sign in to your self-host origin:
 
    ```bash
    HOST="https://executor.example.com" # replace with your self-host origin
-   executor apps login --host "$HOST"
-   executor apps list --host "$HOST"
-   # Optional, for shell tool commands and executor mcp:
    executor login --host "$HOST"
+   executor apps list --host "$HOST"
    ```
 
 2. **Connect your accounts again.** Connect each account from its app's page on the new instance.

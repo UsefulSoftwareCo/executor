@@ -160,8 +160,8 @@ createRoot(document.getElementById("root")!).render(<App />);
 
 Import server operations as **types only** (`import type`). Deploy over MCP
 ([Build an app](/docs/build#deploying)), or from a shell. The CLI uses local
-Executor by default. For Cloud or self-host, run `executor apps login` for this
-target ([Use Executor from a shell](/docs/run/cli/from-a-shell#cloud-and-self-host))
+Executor by default. For Cloud, run `executor login`; for self-host, add
+`--host <your origin>`. Choose **All apps** under **Access** ([Use Executor from a shell](/docs/run/cli/from-a-shell#cloud-and-self-host))
 and check with `executor apps list` before creating the app.
 
 Run `executor apps framework`, copy `version` into `dependencies.apps`, save the

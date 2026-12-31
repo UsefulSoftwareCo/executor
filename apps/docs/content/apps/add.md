@@ -7,7 +7,7 @@ Executor gives you four ways to add an app: install an official app from **Brows
 
 **The step that matters most:** open **Apps** in the dashboard and click **Add app**, or run `executor apps create` followed by `executor apps deploy` from a terminal.
 
-**Prerequisites:** a running Executor workspace (Local, Self-host, or Cloud) where you can create apps. For **From scratch**, connect your agent with **Full access** and choose **All apps** on the hosted MCP consent screen; on Cloud or Self-host, make sure the built-in **Executor** app has a linked account with permission to create and deploy apps (the default managed key is available to organization owners and admins; on Cloud, verify your email first). For CLI commands targeting Cloud or Self-host, sign in first with `executor apps login` (pass `--host <origin>` for Self-host); Local CLI commands use the background Executor only when no host is configured or remembered. The shell examples use `jq`—install it first, or copy the named fields from the JSON output.
+**Prerequisites:** a running Executor workspace (Local, Self-host, or Cloud) where you can create apps. For **From scratch**, connect your agent with **Full access** and choose **All apps** on the hosted MCP consent screen; on Cloud or Self-host, make sure the built-in **Executor** app has a linked account with permission to create and deploy apps (the default managed key is available to organization owners and admins; on Cloud, verify your email first). For CLI commands targeting Cloud or Self-host, sign in first with `executor login` (pass `--host <origin>` for Self-host); Local CLI commands use the background Executor only when no host is configured or remembered. The shell examples use `jq`—install it first, or copy the named fields from the JSON output.
 
 **You'll know it worked when…** the new app appears on the **Apps** page with a live version, and its tools show up under the app's **Tools** tab and in MCP `search` (or `executor search greet` for the example below).
 
@@ -48,8 +48,8 @@ The **Local** commands below target the background Executor when no `--host`, `E
 
 1. **Authenticate (Cloud or Self-host) and check the framework version:**
    - **Local:** run `executor apps framework`.
-   - **Cloud:** run `executor apps login`, then `executor apps framework`.
-   - **Self-host:** run `executor apps login --host https://executor.example.com`, then `executor apps framework`.
+   - **Cloud:** run `executor login` and choose **All apps** under **Access**, then `executor apps framework`.
+   - **Self-host:** run `executor login --host https://executor.example.com` and choose **All apps** under **Access**, then `executor apps framework`.
 2. **Create the app files:** save `hello/package.json` (using the `version` returned by `executor apps framework`) and `hello/index.ts` as shown in [Example](/docs/apps/add#example) below.
 3. **Create and deploy the app:**
    - **Local:**

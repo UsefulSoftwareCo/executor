@@ -144,7 +144,7 @@ export default defineApp(requirements, async () => ({
 }));
 ```
 
-Run these commands from the parent of `./webhook-demo` with `jq` installed. On Local, use a CLI profile with no configured or remembered host. On Cloud, run `executor apps login` first. On Self-host, run `executor apps login --host https://executor.example.com` first, using your server's origin.
+Run these commands from the parent of `./webhook-demo` with `jq` installed. On Local, use a CLI profile with no configured or remembered host. On Cloud, run `executor login` first. On Self-host, run `executor login --host https://executor.example.com` first, using your server's origin. On the approval page, choose **All apps** under **Access**: creating, changing and deploying apps needs it.
 
 ```bash
 APP_ID="$(executor apps create --name "Webhook Demo" --files ./webhook-demo | jq -r .id)"
@@ -183,4 +183,4 @@ To test delivery on Local:
 - [Build an app](/docs/build)
 - [Self-host Executor](/docs/run/self-host)
 
-Using Executor CLI 2.0.0-beta.79? For app management and Git, run `executor apps login --host <your origin>`. For tool commands and MCP, run `executor login --host <your origin>`.
+To use the CLI with Self-host, sign in with `executor login --host <your origin>`.

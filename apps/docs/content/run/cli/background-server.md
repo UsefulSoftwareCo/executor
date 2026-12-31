@@ -7,9 +7,9 @@ By default, local `executor` commands and the desktop app share one background E
 
 Run `executor service start` to start the background server without opening a browser, and `executor service status` to inspect its URL, version, and process ID.
 
-**Prerequisites:** Install the [Executor CLI](/docs/run/cli) version 2.0.0-beta.79 to run these commands. The desktop app can share its server and data directory. When using an OS credential store (macOS Keychain, Windows Credential Manager, or Linux Secret Service), unlock it or grant access if prompted on first launch.
+**Prerequisites:** Install the [Executor CLI](/docs/run/cli) to run these commands. The desktop app can share its server and data directory. When using an OS credential store (macOS Keychain, Windows Credential Manager, or Linux Secret Service), unlock it or grant access if prompted on first launch.
 
-**You'll know it worked when** `executor service start` prints `http://127.0.0.1:4312` (or your configured port) and `executor service status` prints `http://127.0.0.1:4312 (version 2.0.0-beta.79, process <pid>)`.
+**You'll know it worked when** `executor service start` prints `http://127.0.0.1:4312` (or your configured port) and `executor service status` prints `http://127.0.0.1:4312 (version <version>, process <pid>)`.
 
 ## Manage the background server
 

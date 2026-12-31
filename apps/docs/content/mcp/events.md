@@ -69,7 +69,7 @@ Each delivery has up to 14 attempts including the first, with a 10-second reques
 
 ## Example
 
-Run a complete Local walkthrough using `executor@2.0.0-beta.79` with no hosted target selected or remembered.
+Run a complete Local walkthrough with no hosted target selected or remembered.
 
 ### 1. Create and deploy a synthetic emitter app
 

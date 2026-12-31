@@ -6,7 +6,7 @@ description: "Discover app tools with search and describe, invoke them directly 
 Executor's MCP endpoint gives agents four execution tools—`search`, `describe`, `call`, and `execute`—plus `skills` for app documentation and `resume` for paused approvals. Use `call` for one or a few direct tool invocations, and use **code mode** (`execute`) when one tool's output feeds the next call or when a large result needs to be filtered before entering the model's context window.
 
 - **Available on:** Local, Self-host, and Cloud.
-- **Prerequisites:** An active MCP connection, or the `executor` CLI (`npm i -g executor@2.0.0-beta.79`) targeting a server with at least one deployed app and its required accounts linked. With no `--host`, `EXECUTOR_HOST`, or remembered sign-in, CLI tool commands start and use Local; for Cloud run `executor login`, and for Self-host run `executor login --host "$EXECUTOR_ORIGIN"`.
+- **Prerequisites:** An active MCP connection, or the `executor` CLI (`npm i -g executor@beta`) targeting a server with at least one deployed app and its required accounts linked. With no `--host`, `EXECUTOR_HOST`, or remembered sign-in, CLI tool commands start and use Local; for Cloud run `executor login`, and for Self-host run `executor login --host "$EXECUTOR_ORIGIN"`.
 - **Main command (CLI):**
 
 ```bash

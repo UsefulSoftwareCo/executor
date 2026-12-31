@@ -78,7 +78,7 @@ docker run -d --name executor-v2 --init --restart unless-stopped \
   -e EXECUTOR_OAUTH_GITHUB_CLIENT_ID=Iv23liExampleClientId \
   -e EXECUTOR_OAUTH_GITHUB_CLIENT_SECRET=example-github-secret \
   -e EXECUTOR_OAUTH_CLIENT_METADATA_URL=https://executor.example.com/oauth/client-metadata.json \
-  ghcr.io/usefulsoftwareco/executor-selfhost:2.0.0-beta.79
+  ghcr.io/usefulsoftwareco/executor-selfhost:beta
 ```
 
 Confirm the container started cleanly and serves the metadata document:

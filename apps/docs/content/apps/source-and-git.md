@@ -7,7 +7,7 @@ Every Executor app keeps its working source in Git on branch `main`. Browse file
 
 **Key step:** clone the app's Git remote, push changes to `main`, and deploy—pushing updates working source only and does not activate a version.
 
-**Prerequisites:** edit access to the app, Git (with author name and email configured if needed), and the `executor` 2.0 beta CLI. For **Cloud** and **Self-host**, sign in with `executor apps login` (`--host <origin>` for Self-host). For **Local**, CLI snapshot commands use the background Executor when no host is configured or remembered (if you also use a hosted profile, unset `EXECUTOR_ACCESS_TOKEN`, set `EXECUTOR_API_KEY` to the Local API key, and pass `--host http://127.0.0.1:4312` without `--organization`). The shell examples use `jq`; install it first, or copy the named fields from the JSON output.
+**Prerequisites:** edit access to the app, Git (with author name and email configured if needed), and the `executor` 2.0 beta CLI. For **Cloud** and **Self-host**, sign in with `executor login` (`--host <origin>` for Self-host). For **Local**, CLI snapshot commands use the background Executor when no host is configured or remembered (if you also use a hosted profile, unset `EXECUTOR_ACCESS_TOKEN`, set `EXECUTOR_API_KEY` to the Local API key, and pass `--host http://127.0.0.1:4312` without `--organization`). The shell examples use `jq`; install it first, or copy the named fields from the JSON output.
 
 **You'll know it worked when…** your commit appears in **History** (or `executor apps history --app "$APP_ID"`) and the status badge reads **Live · up to date** after deploying.
 
@@ -23,7 +23,7 @@ Every Executor app keeps its working source in Git on branch `main`. Browse file
 
 ### Clone, push, and deploy over Git
 
-- **Cloud and Self-host:** sign in first (`executor apps login` for Cloud, or `executor apps login --host https://executor.example.com` for Self-host). Run `executor apps list` and set `APP_ID` to the exact ID of the app you want to edit. Use the full URL returned by `executor apps git --app "$APP_ID"` or shown under **Clone** with the `executor apps credential` helper (even when Cloud serves Git on a different origin than the sign-in host, the helper resolves your saved sign-in for that origin):
+- **Cloud and Self-host:** sign in first (`executor login` for Cloud, or `executor login --host https://executor.example.com` for Self-host) and choose **All apps** under **Access**. Run `executor apps list` and set `APP_ID` to the exact ID of the app you want to edit. Use the full URL returned by `executor apps git --app "$APP_ID"` or shown under **Clone** with the `executor apps credential` helper (even when Cloud serves Git on a different origin than the sign-in host, the helper resolves your saved sign-in for that origin):
   ```bash
   CLONE_URL="$(executor apps git --app "$APP_ID")"
   git clone \
@@ -70,7 +70,7 @@ Follow [Deploy from CI](/docs/api-keys#deploy-from-ci) to use an organization-sc
 
 ## Example
 
-On **Cloud**, run `executor apps login`. On **Self-host**, run `executor apps login --host https://executor.example.com` with your server's origin. Run `executor apps list` on that target and set `APP_ID` to the exact ID of the app you want to edit (for example, `APP_ID="$(executor apps list | jq -r '.[] | select(.name == "Hello") | .id')"`). Then clone the app over HTTP using the Executor credential helper, edit `index.ts`, push to `main`, and deploy the pushed commit:
+On **Cloud**, run `executor login`. On **Self-host**, run `executor login --host https://executor.example.com` with your server's origin. Choose **All apps** under **Access**. Run `executor apps list` on that target and set `APP_ID` to the exact ID of the app you want to edit (for example, `APP_ID="$(executor apps list | jq -r '.[] | select(.name == "Hello") | .id')"`). Then clone the app over HTTP using the Executor credential helper, edit `index.ts`, push to `main`, and deploy the pushed commit:
 
 ```bash
 CLONE_URL="$(executor apps git --app "$APP_ID")"
@@ -110,4 +110,4 @@ executor apps deploy --app "$APP_ID" --commit "$(git rev-parse HEAD)"
 - [Build an app](/docs/build)
 - [Command line](/docs/run/cli)
 
-Using Executor CLI 2.0.0-beta.79? For app management and Git, run `executor apps login`. For tool commands and MCP, run `executor login`. For Self-host, add `--host <your origin>` to the sign-in command.
+To use the CLI with Cloud, sign in with `executor login`. For Self-host, add `--host <your origin>`. Local needs no sign-in.

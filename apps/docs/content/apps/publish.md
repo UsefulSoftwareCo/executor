@@ -7,7 +7,7 @@ Publishing exposes the selected commit's files, package name, `package.json` des
 
 **Key command:** publish from Cloud with `executor apps publish --app "$APP_ID" --commit "$COMMIT"`; install anywhere with `executor apps install --package "$PACKAGE" --commit "$COMMIT" --name "My Copy"`.
 
-**Prerequisites:** to publish, sign in as a Cloud organization **owner** or **admin** with edit access to the app. For the CLI, run `executor apps login`, open the verification link, select the organization, and approve **Executor API** access. Published apps are available to install on Local, Self-host, and Cloud. Hosted installs require app-management write access and an all-apps policy in the target workspace. The shell examples use `jq`; install it first, or copy the named fields from the JSON output.
+**Prerequisites:** to publish, sign in as a Cloud organization **owner** or **admin** with edit access to the app. For the CLI, run `executor login`, open the verification link, select the organization, and choose **All apps** under **Access**. Published apps are available to install on Local, Self-host, and Cloud. Hosted installs require app-management write access and an all-apps policy in the target workspace. The shell examples use `jq`; install it first, or copy the named fields from the JSON output.
 
 **You'll know it worked when…** `executor apps published` (or **View public listing**) shows your package on `executor.sh/explore`, and `executor apps install` creates an independent copy in the target workspace.
 
@@ -26,7 +26,7 @@ Publishing is enabled only on Executor Cloud. **Local** has no **Publish** actio
 
 - **From the CLI (Cloud):** before publishing from the CLI, save a commit whose `package.json` already has a valid scoped `name` matching your organization's current slug (for example, `@your-org.executor.community/hello`). The CLI publishes that commit as-is without modifying `package.json`.
   ```bash
-  executor apps login
+  executor login
   executor apps list
   APP_ID="<id-from-list>"
   executor apps history --app "$APP_ID"
@@ -44,7 +44,7 @@ Publishing is enabled only on Executor Cloud. **Local** has no **Publish** actio
 
 Browse published apps at [executor.sh/explore](https://executor.sh/explore). The dashboard's **Browse app catalog** lists official apps, not community listings. To install a community app, read its current `name` and `commit` from `executor apps catalog` and pass both to `executor apps install`:
 
-- **Local:** run from a CLI profile with no configured or remembered host so commands target your local background Executor (which queries `EXECUTOR_REGISTRY_URL`, defaulting to Executor Cloud). If you are using the same CLI profile you just used for Cloud `executor apps login`, then on both the catalog and install commands unset `EXECUTOR_ACCESS_TOKEN`, set `EXECUTOR_API_KEY` to your Local server's API key, and pass `--host http://127.0.0.1:4312` without `--organization`; check the target before installing:
+- **Local:** run from a CLI profile with no configured or remembered host so commands target your local background Executor (which queries `EXECUTOR_REGISTRY_URL`, defaulting to Executor Cloud). If you are using the same CLI profile you just used for Cloud `executor login`, then on both the catalog and install commands unset `EXECUTOR_ACCESS_TOKEN`, set `EXECUTOR_API_KEY` to your Local server's API key, and pass `--host http://127.0.0.1:4312` without `--organization`; check the target before installing:
   ```bash
   executor apps catalog
   executor apps install \
@@ -52,8 +52,8 @@ Browse published apps at [executor.sh/explore](https://executor.sh/explore). The
     --commit "$COMMIT" \
     --name "My Copy"
   ```
-- **Cloud:** sign in with `executor apps login`, then run `executor apps catalog` and `executor apps install`.
-- **Self-host:** sign in with `executor apps login --host https://executor.example.com`, then run `executor apps catalog` and `executor apps install`. Self-host reads from `EXECUTOR_REGISTRY_URL` (defaulting to Executor Cloud).
+- **Cloud:** sign in with `executor login`, then run `executor apps catalog` and `executor apps install`.
+- **Self-host:** sign in with `executor login --host https://executor.example.com`, then run `executor apps catalog` and `executor apps install`. Self-host reads from `EXECUTOR_REGISTRY_URL` (defaulting to Executor Cloud).
 
 ## Example
 
@@ -61,7 +61,7 @@ Save a commit in your Cloud app whose `package.json` includes `"name": "@your-or
 
 ```bash
 # 1. On Cloud: sign in, find the app ID and latest commit, and publish
-executor apps login
+executor login
 APP_ID="$(executor apps list | jq -r '.[] | select(.name == "Hello") | .id')"
 COMMIT="$(executor apps history --app "$APP_ID" | jq -r '.[0].commit')"
 executor apps publish --app "$APP_ID" --commit "$COMMIT"
@@ -96,4 +96,4 @@ executor apps install \
 - [Why Explore is built on ATProto](/concepts/publishing-on-atproto)
 - [Command line](/docs/run/cli)
 
-Using Executor CLI 2.0.0-beta.79? For app management and Git, run `executor apps login`. For tool commands and MCP, run `executor login`. For Self-host, add `--host <your origin>` to the sign-in command.
+To use the CLI with Cloud, sign in with `executor login`. For Self-host, add `--host <your origin>`. Local needs no sign-in.

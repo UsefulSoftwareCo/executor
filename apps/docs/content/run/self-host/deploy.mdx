@@ -33,7 +33,7 @@ TAILNET_HOST="my-host.tail1234.ts.net" # replace with your Tailscale machine and
 docker run -d --name executor-v2 --init --restart unless-stopped \
   -p 127.0.0.1:4400:4400 -v executor-v2-data:/app/data \
   -e "BETTER_AUTH_URL=https://${TAILNET_HOST}:4443" \
-  ghcr.io/usefulsoftwareco/executor-selfhost:2.0.0-beta.79
+  ghcr.io/usefulsoftwareco/executor-selfhost:beta
 tailscale serve --bg --https=4443 http://127.0.0.1:4400
 ```
 
