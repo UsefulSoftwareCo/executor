@@ -14,11 +14,6 @@ export default {
         "an account whose service is unavailable, limits requests or answers unreadably for more than a day is asked for at every run and never marked, and such a failure between refusals starts the day again",
       invariant: "oauth-passing-failures-never-pause-renewals",
     },
-    "keys-kept-elsewhere-never-pause": {
-      title:
-        "beside an account that is paused after a day of refused renewals, one whose key is kept elsewhere is read at every run, through failures of its store and refusals of the same key, and uses a new key at once",
-      invariant: "keys-kept-elsewhere-never-pause",
-    },
     "working-token-is-kept": {
       title:
         "an account whose access token has not expired keeps running on it and stays connected while every renewal is refused for a day",

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the old address were asked like any other, the app would only report a failed request, and nobody would learn to remove it."
+}

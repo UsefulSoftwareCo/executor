@@ -41,18 +41,14 @@ const served = onProbeClock([desktopReturnWaitMillis], (clock) =>
     const services = yield* Layer.build(localServices(directory));
     return yield* Effect.gen(function* () {
       const settings = yield* localConfiguration(process.platform);
-      const auth = yield* makeLocalAuth(
-        globalThis.crypto,
-        settings.directory,
-        settings.encryptionKey,
-      );
+      const auth = yield* makeLocalAuth(globalThis.crypto, settings.directory);
       const handler = yield* HttpRouter.toHttpEffect(
         localApi({ ...settings, port: probePort }, globalThis.crypto, auth, { product: "cli" }),
       ).pipe(Effect.provideService(ScheduleHostReady, Effect.void));
       const dashboardCookie = sessionCookie({ port: probePort, browserOrigin: undefined });
       const app = AppId.make(`app_${probeAppId}`);
       const target = { app, origin: appOrigin(app, probePort) };
-      const { session: dashboard } = yield* auth.exchange((yield* auth.issue()).token);
+      const dashboard = yield* auth.exchange((yield* auth.issue()).token);
       const parent = yield* auth.identify(Redacted.value(dashboard));
       if (parent === undefined) return yield* Effect.die("The dashboard session did not verify");
       const appSession = yield* auth.exchangeApp(

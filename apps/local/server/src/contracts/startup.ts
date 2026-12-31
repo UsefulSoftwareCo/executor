@@ -144,12 +144,6 @@ export class PairFailed extends Schema.TaggedError<PairFailed>()("PairFailed", {
   }
 }
 
-export const localCommandsCommand = Command.make("local-commands").pipe(
-  Command.withDescription(
-    "Answer whether a command added for an app may run on this computer. For the person at this computer, in a terminal",
-  ),
-);
-
 export const upgradeCommand = Command.make("upgrade", {
   version: Argument.String("version").pipe(
     Argument.withDescription("Release to install, such as 2.0.0-beta.16. Default: the newest"),
@@ -175,11 +169,6 @@ export const upgradeCommand = Command.make("upgrade", {
     "Install the newest Executor release on this installation's channel, or the given version. A standalone install keeps the previous version for --rollback",
   ),
 );
-
-export class CommandReviewRefused extends Schema.TaggedError<CommandReviewRefused>()(
-  "CommandReviewRefused",
-  { message: Schema.String },
-) {}
 
 export class UpgradeFailed extends Schema.TaggedError<UpgradeFailed>()("UpgradeFailed", {
   reason: Schema.Literals([

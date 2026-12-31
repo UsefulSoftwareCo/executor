@@ -19,11 +19,10 @@ const lists = (directory: string) =>
       apiKey: "k".repeat(32),
       encryptionKey: "0".repeat(64),
     });
-    const pairing = yield* makeLocalAuth(globalThis.crypto, directory, config.encryptionKey);
+    const pairing = yield* makeLocalAuth(globalThis.crypto, directory);
     const oauth = yield* makeLocalMcpOAuth(config, pairing, globalThis.crypto);
     const { token } = yield* pairing.issue();
-    const { session } = yield* pairing.exchange(token);
-    const cookie = `${sessionCookie(config)}=${Redacted.value(session)}`;
+    const cookie = `${sessionCookie(config)}=${Redacted.value(yield* pairing.exchange(token))}`;
     const request = new Request(`${origin}/api/auth/oauth2/get-consents`, {
       headers: { host: `127.0.0.1:${port}`, origin, cookie },
     });

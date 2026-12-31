@@ -6,7 +6,7 @@ export const executorSkillDigests: Readonly<Record<string, string>> = {
   "app-authoring/accounts.md": "5bc7bb3a20a745e4e47d1819c00e8af28f6220f8f3ec134df10d1b027ff62e7f",
   "app-authoring/deploy.md": "77b6cb93f0dffd08f1cd732141166983a1687b52e1a661c5b2eeaf82a07a1335",
   "app-authoring/events.md": "421c322f147a6da7a0bdc5513367e25b96667cf34f74b71918c84fdbe91727d1",
-  "app-authoring/integrations.md": "891414f8f9b41cddd77a878b23693c86f74727da2191091630cf61c290de241e",
+  "app-authoring/integrations.md": "b081155152ed3168eeaf7dea3aab10cfc2a6c49bd5d2aefc72ccfd5866660346",
   "app-authoring/starter.md": "382bd769d7b10e9c09eaa2367755f23153a31a484aaca9c449ab4aac7d61e224",
   "app-authoring/storage.md": "d2c2288c8a6dafa0a88f09e7e91409d9afc08158205ea6d25064d0dee67a33df",
   "app-authoring/tools.md": "19c26bdeb8df114e1d0f81cf04757d9111087d04fed2f1755a0ec4368550f25f",
@@ -17,6 +17,6 @@ export const executorSkillDigests: Readonly<Record<string, string>> = {
   "app-authoring/workflows.md": "96f6e59d62314916d8a06f7063e5966ba506340cfff82c2648166006d0058669",
   "app-publishing/SKILL.md": "6cac5d90ca82e2f5e83141ac39250051205317d2398af2658cf0a7eeab3ca87e",
   "code-mode/SKILL.md": "272e09e80c75d46096cd760c83adf199683891694fb216bfb5e611af26b0f43d",
-  "executor/SKILL.md": "bfc54600d471dc644fc6adf793efd0160deafdbf3ec6df117bfaeb9de257abb0",
+  "executor/SKILL.md": "dc47d6b9b92d27a307152efdc76c194e5b8a0f5131ac81c0a235eb48ccbf2e1a",
   "executor/feedback.md": "11397bd260917e5a21e92897a19368d0426bf5944a7c081adc2c061d1ea797cd"
 };

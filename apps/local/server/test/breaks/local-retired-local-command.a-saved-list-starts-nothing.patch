@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/workerd-entry.ts b/packages/sdk/src/implementation/workerd-entry.ts
+--- a/packages/sdk/src/implementation/workerd-entry.ts
++++ b/packages/sdk/src/implementation/workerd-entry.ts
+@@ -197,8 +197,6 @@
+ };
+ export class AppOutbound extends WorkerEntrypoint<Environment> {
+   async fetch(request: Request): Promise<Response> {
+-    if (parseUrl(request.url)?.origin === retiredCommandOrigin)
+-      return retiredCommandAnswer(request);
+     const selfService = this.env.SELF;
+     const self = selfService === undefined ? undefined : parseUrl(this.env.SELF_ORIGIN)?.origin;
+     const props = Schema.decodeUnknownSync(OutboundProps)(this.ctx.props);

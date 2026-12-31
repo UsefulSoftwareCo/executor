@@ -1,6 +1,6 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { Clock, Effect, Redacted } from "effect";
-import { HttpClient, HttpClientResponse } from "effect/http";
+import { HttpClient, HttpClientResponse, HttpRouter } from "effect/http";
 import { SqlClient, Statement } from "effect/sql";
 import {
   AccountId,
@@ -12,12 +12,16 @@ import {
 } from "@executor-js/sdk/core";
 import { defaultUrlPolicy } from "@executor-js/utils/url-policy";
 import { pgliteLayer } from "fumadb-effect/pglite";
-import { accountCapabilitiesAnswer } from "../../../../packages/apps-host/src/node/account-capabilities.ts";
+import {
+  accountCapabilitiesAnswer,
+  accountCapabilityParts,
+} from "../../../../packages/apps-host/src/node/account-capabilities.ts";
 import { beginUnlink } from "../../../../packages/apps-host/src/node/account-events.ts";
 import {
   makeNewFormatAccounts,
   onePersonHost,
 } from "../../../../packages/apps-host/src/node/accounts.ts";
+import { pagesRoutes } from "../../../../packages/apps-host/src/node/pages.ts";
 import { migrateAppsHost } from "../../../../packages/apps-host/src/node/storage-migrations.ts";
 import { createExecutor } from "../../../../packages/sdk/src/implementation/create.ts";
 import { aesGcmCredentials } from "../../../../packages/sdk/src/implementation/credentials.ts";
@@ -146,7 +150,7 @@ const openHost = (name: keyof typeof hosts, { sql, storage }: Effect.Success<typ
         oauth: { httpClient: tokenEndpoint, clientName: "Executor", urlPolicy: defaultUrlPolicy },
         hooks: { newFormatAccounts: links } as unknown as ResourceLifecycle,
       });
-      const answer = accountCapabilitiesAnswer({
+      const options = {
         sql,
         executor,
         encryptionKey: secret,
@@ -163,8 +167,8 @@ const openHost = (name: keyof typeof hosts, { sql, storage }: Effect.Success<typ
               mayStart: () => Effect.succeed(true),
               accountsUrl: (app: string) => Effect.succeed(page(app)),
             }),
-      });
-      return { executor, answer };
+      };
+      return { executor, options, answer: accountCapabilitiesAnswer(options) };
     });
     const servers = [yield* server, yield* server] as const;
     const post = (path: string, body: unknown, asked = 0) =>
@@ -177,6 +181,32 @@ const openHost = (name: keyof typeof hosts, { sql, storage }: Effect.Success<typ
           }),
         )
         .pipe(Effect.flatMap((answered) => Effect.promise(() => answered!.json())));
+
+    const accountsPage = (app: string) =>
+      Effect.gen(function* () {
+        const { broker, settings, events } = accountCapabilityParts(servers[0].options);
+        const routes = pagesRoutes({
+          sql,
+          broker,
+          settings,
+          events,
+          links,
+          background: () => Effect.void,
+          access: () =>
+            Effect.succeed({
+              userId: person,
+              seesEveryMember: true,
+              usableAccounts: () => Effect.succeed(new Set<string>()),
+            }),
+        } as unknown as Parameters<typeof pagesRoutes>[0]);
+        const { handler, dispose } = HttpRouter.toWebHandler(routes, { disableLogger: true });
+        yield* Effect.addFinalizer(() => Effect.promise(dispose));
+        return yield* Effect.promise((): Promise<unknown> =>
+          handler(new Request(`${dashboard}/dashboard/api/apps-host/apps/${app}/accounts`)).then(
+            (response) => response.json(),
+          ),
+        );
+      }).pipe(Effect.scoped);
 
     let made = 0;
     const deploy = (
@@ -299,6 +329,7 @@ const openHost = (name: keyof typeof hosts, { sql, storage }: Effect.Success<typ
         beginUnlink(sql, { app, name: slot, owner: holder, account, cause: "unlink" }),
       startHook: (app: string, id: string) => post(`${app}/events/start`, { id }),
       ask,
+      accountsPage,
       usesOf: (app: string) =>
         Effect.map(
           sql`select coalesce(sum(uses), 0)::int as uses from apps_host_account_uses

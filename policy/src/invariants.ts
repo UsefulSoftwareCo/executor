@@ -231,7 +231,7 @@ export const invariants = {
   },
   "connect-form-notes-follow-the-format": {
     file: "packages/dashboard-start/test/connect-form-ui.test.ts",
-    rule: "The connect form's notes on where credentials are sent, the line below the fields and the mark beside each secret field, are shown for apps of the earlier format, as their hosts declare. For an app built with apps 2 or later the form shows neither, for pasted values, for a field kept in a password manager and for a sign-in, whatever hosts its provider lists.",
+    rule: "The connect form's notes on where credentials are sent, the line below the fields and the mark beside each secret field, are shown for apps of the earlier format, as their hosts declare. For an app built with apps 2 or later the form shows neither, for pasted values and for a sign-in, whatever hosts its provider lists.",
     whyNoSurface:
       "The journeys' app is built in the earlier format, so no journey opens the connect form of an app built with apps 2. The test renders the form for both formats, with and without hosts.",
     imports: ["./connect-form-server.ts", "@executor-js/sdk", "jsdom", "react", "react-dom/server"],
@@ -1167,13 +1167,6 @@ export const invariants = {
     rule: "Outages, rate limits and answers Executor cannot read never mark an account as refused, and one between refusals starts the day again.",
     whyNoSurface:
       "Every state here follows a day of a service refusing renewals, which no journey waits for. The test signs in and renews through the SDK's real OAuth code over a real database and a controlled clock, against a stand-in service.",
-    imports: ["../testing/oauth-callbacks.ts"],
-  },
-  "keys-kept-elsewhere-never-pause": {
-    file: "packages/sdk/test/oauth-refused-renewals.test.ts",
-    rule: "An account whose key is kept outside Executor is never marked as refused: each run reads the key again, however often its store failed or a service refused the same key, and a new key works at once without a reconnect. An OAuth account beside it is paused as before.",
-    whyNoSurface:
-      "Every state here follows a day of a service refusing renewals, which no journey waits for. The test connects both accounts through the SDK over a real database and a controlled clock, against a stand-in service and a stand-in store.",
     imports: ["../testing/oauth-callbacks.ts"],
   },
   "oauth-refused-renewals-keep-working-tokens": {
@@ -2400,34 +2393,6 @@ export const invariants = {
     whyNoSurface:
       "The answers are the same either way; the difference is gigabytes a day leaving the database every organization shares. The test reads the rows the database sends.",
     imports: ["../testing/required-accounts.ts"],
-  },
-  "stored-pointers-are-refused-by-earlier-versions": {
-    file: "packages/sdk/test/stored-pointers.test.ts",
-    rule: "An account that points to a value kept outside Executor is stored in a form that versions from before such accounts refuse to read, also when the form's first byte is lost, so none of them sends the pointer to a service as if it were the key.",
-    whyNoSurface:
-      "No surface of this version shows what an earlier version does with data this one saved. The byte that decides it is inside the database.",
-    imports: ["../testing/stored-pointers.ts"],
-  },
-  "one-password-drops-a-refused-value": {
-    file: "apps/local/server/test/one-password-reads.test.ts",
-    rule: "A value from 1Password that a service refused is dropped from memory, so no later call is given it unless 1Password confirms it again.",
-    whyNoSurface:
-      "A later call fails the same way whether it was given the refused value or none. Only the reader's own answer tells the two apart.",
-    imports: ["../testing/one-password-reads.ts"],
-  },
-  "one-password-older-reads-bring-no-refused-value-back": {
-    file: "apps/local/server/test/one-password-reads.test.ts",
-    rule: "A read from 1Password that began before a service refused the value, and ends after it, does not put the refused value back into memory.",
-    whyNoSurface:
-      "It takes a value that a service refuses while another call is already reading it again, and a person who approves that read and declines the next. No surface can hold calls at those points.",
-    imports: ["../testing/one-password-reads.ts"],
-  },
-  "one-password-answers-every-waiting-call": {
-    file: "apps/local/server/test/one-password-reads.test.ts",
-    rule: "While an item is being read from 1Password, a call whose service refused the item's earlier value and any call after it are each answered, so no call waits for a read that nobody makes.",
-    whyNoSurface:
-      "It takes a value that ran out of memory and was refused by a service while another call was already reading it again. No surface can hold calls at those two points.",
-    imports: ["../testing/one-password-reads.ts"],
   },
   "local-background-links-carry-the-stored-provider": {
     file: "apps/local/server/test/background-account-links.test.ts",
@@ -6703,6 +6668,13 @@ export const invariants = {
     rule: "An account whose credential the service rejected answers that it needs reconnecting to everything but the app's own check of it, and works again once a person has connected it anew.",
     whyNoSurface:
       "The service's answer decides when an account is rejected, and the check runs inside the app host. The test stores the rejection and asks with and without the check's leave.",
+    imports: ["../testing/app-account-tokens.ts"],
+  },
+  "app-token-retired-one-password-says-what-to-do": {
+    file: "apps/hosted/server/test/app-account-tokens.test.ts",
+    rule: "An account that a beta saved as a pointer to 1Password gives an app no token, and the app's error says that Executor no longer supports 1Password and to reconnect the account and enter the key.",
+    whyNoSurface:
+      "Only an earlier beta saved such accounts. The test writes one as that beta did and asks for its token.",
     imports: ["../testing/app-account-tokens.ts"],
   },
   "app-token-account-stays-with-its-owner": {

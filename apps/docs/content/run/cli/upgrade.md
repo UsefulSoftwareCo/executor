@@ -27,7 +27,7 @@ How `executor upgrade` behaves depends on how Executor was installed:
 
 - **Install script (standalone):** Confirms first, downloads the release, checks its archive against the release's `SHA256SUMS`, confirms the new binary starts, stops an already-running release background server if needed, and flips `~/.executor/v2/runtime/current` to the new release. The previous version stays in `~/.executor/v2/runtime/versions/`, so `executor upgrade --rollback` can switch back to it as long as it can open your data.
 - **npm, pnpm, Bun, or Yarn:** Detects which package manager installed Executor (or uses `--method npm|pnpm|bun|yarn`), verifies your Node.js version meets the new launcher's requirement, runs the package manager install, and checks `executor --version`. If Executor cannot tell which package manager installed it, it prints the install command for each one instead of guessing.
-- **Homebrew:** Upgrade with `brew upgrade executor-beta` (for the beta formula) or `brew upgrade executor` (for stable) instead of `executor upgrade`.
+- **Homebrew:** Upgrade with `brew upgrade executor-beta` instead of `executor upgrade`.
 - **`npx`, `bunx`, or `pnpm dlx`:** There is nothing installed to upgrade; run `npx executor@beta` to launch the newest release.
 
 On an interactive terminal, `executor upgrade` asks for confirmation before installing unless you pass `--yes` (`-y`). Without a terminal (agents or CI), upgrades proceed automatically, while downgrading to an older version still requires an explicit version and `--yes`.
@@ -209,7 +209,7 @@ Remove the old install with the package manager that installed it (for example `
 
 ### Replace old commands
 
-Executor 2 removes Executor 1's `web`, `open`, `daemon`, `install`, `tools`, `server`, and `docs` commands; running them reports an unknown command.
+Executor 2 removes Executor 1's `web`, `open`, `daemon`, `install`, `tools`, `server`, and `docs` commands; running them reports an unknown command. `npx executor@1` runs Executor 1.
 
 | Executor 1 | Executor 2 |
 | --- | --- |

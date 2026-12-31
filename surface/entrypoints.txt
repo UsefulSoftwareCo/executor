@@ -34,7 +34,6 @@ cli executor apps unpublish  publishing.publish
 cli executor call  tools.find-and-call
 cli executor describe  tools.find-and-call
 cli executor execute  tools.execute
-cli executor local-commands  apps.add-local-command
 cli executor login  sign-in.cli-sign-in
 cli executor logout  sign-in.cli-sign-in
 cli executor mcp  connections.stdio
@@ -384,7 +383,6 @@ http local GET /api/desktop/oauth-returns  accounts.connect-oauth
 http local GET /api/framework/describe  apps.create-app
 http local GET /api/framework/release  apps.create-app
 http local GET /api/framework/search  apps.create-app
-http local GET /api/local-commands/questions  apps.add-local-command
 http local GET /api/oauth/callback  accounts.connect-oauth
 http local GET /app-auth  apps.app-ui
 http local GET /approvals  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
@@ -434,7 +432,6 @@ http local GET /dashboard/api/mcp-installation  connections.connect-assistant
 http local GET /dashboard/api/mcp/approvals/:requestId  approvals.agent-approvals
 http local GET /dashboard/api/mcp/connections  connections.manage-connections
 http local GET /dashboard/api/mcp/connections/:connection  connections.authorize-client
-http local GET /dashboard/api/one-password  accounts.one-password
 http local GET /dashboard/api/overview  accounts.browse-accounts, apps.browse-apps
 http local GET /dashboard/api/scheduled-runs  approvals.scheduled-run-approvals
 http local GET /dashboard/api/scheduled-runs/:run/approval  approvals.scheduled-run-approvals
@@ -521,7 +518,7 @@ http local POST /account-connect/api/oauth/setup  accounts.connect-from-link
 http local POST /account-connect/api/oauth/start  accounts.connect-from-link
 http local POST /account-connect/api/read  accounts.connect-from-link
 http local POST /account-connect/api/requests  accounts.connect-from-link
-http local POST /account-connect/api/submit  accounts.connect-from-link, accounts.one-password
+http local POST /account-connect/api/submit  accounts.connect-from-link
 http local POST /api/app-packages/labels  publishing.signed-packages
 http local POST /api/app-packages/publisher/domain  publishing.signed-packages
 http local POST /api/app-publications/unpublish  publishing.publish
@@ -538,7 +535,6 @@ http local POST /api/apps/:app/runs/:run/rerun  not a feature, internal: Apps V2
 http local POST /api/apps/copies  apps.copy-app
 http local POST /api/desktop/oauth-returns  accounts.connect-oauth
 http local POST /api/events/relay/:subscriptionId  automation.webhooks
-http local POST /api/local-commands/questions/:question  apps.add-local-command
 http local POST /auth/exchange  local.open-dashboard
 http local POST /auth/pair  local.open-dashboard
 http local POST /dashboard/api/accounts/:account/health  accounts.manage-account
@@ -550,11 +546,11 @@ http local POST /dashboard/api/apps-host/apps/:app/accounts/hooks/:event/retry  
 http local POST /dashboard/api/apps-host/apps/:app/settings/:name/check  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
 http local POST /dashboard/api/apps-host/connections/:connection/return  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
 http local POST /dashboard/api/apps-host/members/:member/end-links  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
-http local POST /dashboard/api/apps/:app/accounts/app/:requirement/connections  accounts.connect-account, accounts.one-password
+http local POST /dashboard/api/apps/:app/accounts/app/:requirement/connections  accounts.connect-account
 http local POST /dashboard/api/apps/:app/accounts/app/:requirement/connections/oauth  accounts.connect-oauth
-http local POST /dashboard/api/apps/:app/accounts/user/:requirement/connections  accounts.connect-account, accounts.one-password
+http local POST /dashboard/api/apps/:app/accounts/user/:requirement/connections  accounts.connect-account
 http local POST /dashboard/api/apps/:app/accounts/user/:requirement/connections/oauth  accounts.connect-oauth
-http local POST /dashboard/api/apps/:app/credential-checks  accounts.connect-account, accounts.one-password
+http local POST /dashboard/api/apps/:app/credential-checks  accounts.connect-account
 http local POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  automation.schedules
 http local POST /dashboard/api/apps/:app/schedules/:name/run  automation.schedules
 http local POST /dashboard/api/apps/:app/tools/approvals/:requestId  tools.run-tool
@@ -567,11 +563,6 @@ http local POST /dashboard/api/catalog/import  apps.add-from-catalog
 http local POST /dashboard/api/mcp/approvals/:requestId  approvals.agent-approvals
 http local POST /dashboard/api/mcp/connections  connections.manage-connections
 http local POST /dashboard/api/mcp/connections/:connection/revoke  connections.manage-connections
-http local POST /dashboard/api/one-password/fields  accounts.one-password
-http local POST /dashboard/api/one-password/items  accounts.one-password
-http local POST /dashboard/api/one-password/logins  accounts.one-password
-http local POST /dashboard/api/one-password/services  accounts.one-password
-http local POST /dashboard/api/one-password/services/remove  accounts.one-password
 http local POST /dashboard/api/scheduled-runs/:run/approval  approvals.scheduled-run-approvals
 http local POST /dashboard/api/telemetry/logs  not a feature, telemetry: Browser telemetry the dashboard sends.
 http local POST /dashboard/api/telemetry/traces  not a feature, telemetry: Browser telemetry the dashboard sends.
@@ -604,7 +595,6 @@ http local POST /v1/apps/:app/workflow-runs/:run/terminate  automation.workflows
 http local POST /v1/apps/copies  apps.copy-app
 http local POST /v1/apps/deploy  apps.deploy
 http local POST /v1/feedback  not a feature, telemetry: Feedback typed into the sidebar's Feedback dialog goes to product analytics; it changes nothing in Executor.
-http local POST /v1/local-commands  apps.add-local-command
 http local POST /v1/oauth-clients  accounts.oauth-clients
 http local POST /v1/publications/removals  publishing.publish
 http local POST /v1/scheduled-runs/:run/approval  approvals.scheduled-run-approvals
@@ -979,7 +969,7 @@ web local /app-auth  apps.app-ui
 web local /approvals  approvals.scheduled-run-approvals
 web local /approvals/$runId  approvals.scheduled-run-approvals
 web local /apps  apps.browse-apps
-web local /apps/$appId  accounts.app-accounts, accounts.connect-account, accounts.connect-oauth, accounts.one-password, apps.app-page, apps.app-ui, apps.copy-app, apps.deploy, apps.rename-app, apps.source, automation.schedules, automation.webhooks, automation.workflows, desktop.app-permissions, desktop.installed-apps, install.update-keeps-data, skills.edit-skills, skills.read-skills, tools.browse-tools, tools.run-tool
+web local /apps/$appId  accounts.app-accounts, accounts.connect-account, accounts.connect-oauth, apps.app-page, apps.app-ui, apps.copy-app, apps.deploy, apps.rename-app, apps.source, automation.schedules, automation.webhooks, automation.workflows, desktop.app-permissions, desktop.installed-apps, install.update-keeps-data, skills.edit-skills, skills.read-skills, tools.browse-tools, tools.run-tool
 web local /apps/$appId/delete  apps.delete-app
 web local /apps/$appId/setup  accounts.connect-account
 web local /apps/add  apps.add-from-catalog, apps.add-from-mcp-server, apps.create-app

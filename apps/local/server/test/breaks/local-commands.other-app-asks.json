@@ -1,4 +1,0 @@
-{
-  "fails": "assertion",
-  "why": "If an answer counted for every app, a second app could run a command nobody allowed it."
-}
