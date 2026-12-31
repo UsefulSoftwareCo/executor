@@ -98,22 +98,60 @@ tests(declarations, {
           { done: "erase", kept: null, stored: gone },
           { done: null, kept: "data-changed", stored: gone },
         ]);
-        const [, stopped, erased, restored] = yield* erasing(
+        const [, stopped, , erased, restored] = yield* erasing(
           "gone",
-          ["inspect", "hold", "erase", "restore"],
+          ["inspect", "hold", "15 minutes", "erase", "restore"],
           { after: "database app_listed", to: "storage fails after two files" },
         );
         expect(stopped).toMatchObject({ failed: "ErasureStoreFailed" });
         expect(stopped?.stored.held).toHaveLength(2);
         expect(erased).toEqual({ done: null, kept: "not-held", stored: stopped?.stored });
         expect(restored).toEqual({ done: "restore", kept: null, stored: all });
-        const [, halfMoved, returned] = yield* erasing("gone", ["inspect", "hold", "restore"], {
-          after: "database app_listed",
-          to: "storage fails between copy and delete",
-        });
+        const [, halfMoved, , returned] = yield* erasing(
+          "gone",
+          ["inspect", "hold", "15 minutes", "restore"],
+          { after: "database app_listed", to: "storage fails between copy and delete" },
+        );
         expect(halfMoved).toMatchObject({ failed: "ErasureStoreFailed" });
         expect(halfMoved?.stored).toMatchObject({ files: all.files, held: [expect.any(String)] });
         expect(returned).toEqual({ done: "restore", kept: null, stored: all });
+      }).pipe(Effect.provide(erasureDatabase)),
+    { runs: 1 },
+  ),
+  "a-failed-run-keeps-its-place-for-a-while": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const [, failed, atOnce, , early, , later] = yield* erasing(
+          "gone",
+          ["inspect", "hold", "restore", "14 minutes", "restore", "1 minutes", "restore"],
+          { after: "database app_listed", to: "storage fails after two files" },
+        );
+        expect(failed).toMatchObject({ failed: "ErasureStoreFailed" });
+        const refused = { failed: "ErasureAlreadyRunning", stored: failed?.stored };
+        expect(atOnce).toEqual(refused);
+        expect(early).toEqual(refused);
+        expect(later).toEqual({ done: "restore", kept: null, stored: storedFor(everyone) });
+      }).pipe(Effect.provide(erasureDatabase)),
+    { runs: 1 },
+  ),
+  "a-run-that-lost-its-place-moves-nothing-more": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const [, overtaken, , restored] = yield* erasing(
+          "gone",
+          ["inspect", "hold", "15 minutes", "restore"],
+          { after: "database app_listed", to: "another run starts after two files" },
+        );
+        expect(overtaken).toMatchObject({ failed: "ErasureStoreFailed" });
+        expect(overtaken?.stored.held).toHaveLength(2);
+        expect(restored).toEqual({ done: "restore", kept: null, stored: storedFor(everyone) });
+        const [, , whileAnotherRuns] = yield* erasing("gone", ["inspect", "hold", "restore"], {
+          after: "files app_listed",
+          to: "another run starts",
+        });
+        expect(whileAnotherRuns).toMatchObject({ failed: "ErasureAlreadyRunning" });
       }).pipe(Effect.provide(erasureDatabase)),
     { runs: 1 },
   ),

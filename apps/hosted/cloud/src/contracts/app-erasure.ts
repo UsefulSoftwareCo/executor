@@ -60,6 +60,12 @@ export interface ErasureReport {
   readonly results: ReadonlyArray<ErasureResult>;
 }
 
+export interface RunningMark {
+  readonly run: string;
+  readonly at: number;
+  readonly tag: string;
+}
+
 export interface StoredFile {
   readonly key: string;
   readonly bytes: number;
@@ -109,8 +115,8 @@ export class ErasureStores extends Context.Service<
       readonly giveBack: (key: string, to: string) => Stored<void>;
       readonly read: (key: string) => Stored<string | null>;
       readonly write: (key: string, text: string) => Stored<void>;
-      readonly claim: (run: string) => Stored<boolean>;
-      readonly release: (run: string) => Stored<void>;
+      readonly running: Stored<RunningMark | null>;
+      readonly markRunning: (run: string, replacing: RunningMark | null) => Stored<boolean>;
     };
   }
 >()("executor/cloud/ErasureStores") {}

@@ -2370,6 +2370,20 @@ export const invariants = {
       "Only an operator can start it, through Cloudflare, for apps that no longer exist on any surface.",
     imports: ["../testing/app-erasure.ts"],
   },
+  "failed-erasing-run-keeps-its-place": {
+    file: "apps/hosted/cloud/test/app-erasure.test.ts",
+    rule: "An erasing run that failed or died keeps its place until it has been quiet for 15 minutes, longer than one try of a step may take. After that the next run can start, so it never blocks one for good.",
+    whyNoSurface:
+      "Only an operator can start it, through Cloudflare, for apps that no longer exist on any surface.",
+    imports: ["../testing/app-erasure.ts"],
+  },
+  "erasing-run-without-its-place-stops": {
+    file: "apps/hosted/cloud/test/app-erasure.test.ts",
+    rule: "An erasing run looks before each file it moves whether the place is still its own. Once another run has taken it, it moves and removes no further file.",
+    whyNoSurface:
+      "Only an operator can start it, through Cloudflare, for apps that no longer exist on any surface.",
+    imports: ["../testing/app-erasure.ts"],
+  },
   "erasure-takes-only-listed-unused-apps": {
     file: "apps/hosted/cloud/test/app-erasure.test.ts",
     rule: "Erasing the stored data of deleted apps takes only the apps on a list that an earlier inspection saved, one run at a time, and checks each again before every store it erases. An app that exists, is referred to, shares a build, belongs to an unfinished removal, was called since, was deleted less than 14 days ago or differs from what was inspected keeps its data.",

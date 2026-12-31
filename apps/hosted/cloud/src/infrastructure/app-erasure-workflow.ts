@@ -2,7 +2,7 @@ import { GroupDatabase } from "@executor-js/hosted-server/groups";
 import { RuntimeContext } from "alchemy";
 import * as Cloudflare from "alchemy/Cloudflare";
 import { retain } from "alchemy/RemovalPolicy";
-import { Clock, Duration, Effect, Option, Schema } from "effect";
+import { Duration, Effect, Option, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 import {
   ErasureInput,
@@ -10,7 +10,7 @@ import {
   ErasureStores,
   type StoredFile,
 } from "../contracts/app-erasure.ts";
-import { eraseApps, type ErasureStep } from "../implementation/app-erasure.ts";
+import { eraseApps, erasureStepTimeout, type ErasureStep } from "../implementation/app-erasure.ts";
 import { cloudSentry } from "../implementation/error-reporting.ts";
 import { readR2Object } from "../implementation/r2-read.ts";
 import { appDataSupervisors } from "./app-data.ts";
@@ -19,9 +19,7 @@ import { ArtifactsTokenCoordinator } from "./artifacts-tokens.ts";
 import { AppBuilds } from "./blobs.ts";
 import { testStage } from "./stage.ts";
 
-const deletedPerRequest = 1_000;
 const runningKey = "running";
-const abandonedAfter = Duration.toMillis("1 hour");
 
 export const HeldAppData = Cloudflare.R2.Bucket(
   "HeldAppData",
@@ -112,11 +110,7 @@ const erasureStores = Effect.gen(function* () {
     files: fileStore(bucket),
     held: {
       ...fileStore(held),
-      remove: (keys) =>
-        Effect.gen(function* () {
-          for (let at = 0; at < keys.length; at += deletedPerRequest)
-            yield* held.delete(keys.slice(at, at + deletedPerRequest));
-        }).pipe(from("files")),
+      remove: (keys) => held.delete([...keys]).pipe(from("files")),
       take: (key, to) => moveFile(bucket, key, held, to),
       giveBack: (key, to) => moveFile(held, key, bucket, to),
       read: (key) =>
@@ -125,27 +119,24 @@ const erasureStores = Effect.gen(function* () {
           return object === null ? null : yield* object.text();
         }).pipe(from("records")),
       write: (key, text) => held.put(key, text).pipe(Effect.asVoid, from("records")),
-      claim: (run) =>
-        Effect.gen(function* () {
-          const current = yield* held.get(runningKey);
-          if (current === null)
-            return (
-              (yield* held.put(runningKey, run, {
-                onlyIf: new Headers({ "if-none-match": "*" }),
-              })) !== null
-            );
-          const mine = (yield* current.text()) === run;
-          const age = (yield* Clock.currentTimeMillis) - current.uploaded.getTime();
-          if (!mine && age < abandonedAfter) return false;
-          return (
-            (yield* held.put(runningKey, run, { onlyIf: { etagMatches: current.etag } })) !== null
-          );
-        }).pipe(from("records")),
-      release: (run) =>
-        Effect.gen(function* () {
-          const current = yield* held.get(runningKey);
-          if (current !== null && (yield* current.text()) === run) yield* held.delete(runningKey);
-        }).pipe(from("records")),
+      running: Effect.gen(function* () {
+        const mark = yield* held.get(runningKey);
+        return mark === null
+          ? null
+          : { run: yield* mark.text(), at: mark.uploaded.getTime(), tag: mark.etag };
+      }).pipe(from("records")),
+      markRunning: (run, replacing) =>
+        held
+          .put(runningKey, run, {
+            onlyIf:
+              replacing === null
+                ? new Headers({ "if-none-match": "*" })
+                : { etagMatches: replacing.tag },
+          })
+          .pipe(
+            Effect.map((marked) => marked !== null),
+            from("records"),
+          ),
     },
   });
 }).pipe(Effect.provide(Cloudflare.R2.ReadWriteBucketBinding));
@@ -170,7 +161,7 @@ export class AppErasure extends Cloudflare.Workflow<AppErasure>()(
           Effect.provideService(ErasureStores, stores),
           Effect.withSpan("app.erasure.step"),
         ),
-        { retries },
+        { retries, timeout: erasureStepTimeout },
       );
     return (input: unknown) =>
       Schema.decodeUnknownEffect(ErasureInput)(input).pipe(

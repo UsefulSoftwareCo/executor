@@ -10,7 +10,7 @@ import { migratePersonalAccounts } from "../../server/src/implementation/persona
 import { migrateResourceAccess } from "../../server/src/implementation/resource-schema.ts";
 import { migrateToolCallLog } from "../../server/src/implementation/tool-call-log-migration.ts";
 import { AppCodeId, AppId, BuildId, VersionId } from "@executor-js/sdk/core";
-import { Duration, Effect, Layer } from "effect";
+import { Clock, Duration, Effect, Layer } from "effect";
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 import {
@@ -20,6 +20,7 @@ import {
   type ErasureItem,
   type ErasureListId,
   type ErasureMode,
+  type RunningMark,
 } from "../src/contracts/app-erasure.ts";
 import { eraseApps, type ErasureStep } from "../src/implementation/app-erasure.ts";
 
@@ -169,9 +170,14 @@ const world = (situation: Situation) =>
     );
     const held = new Map<string, string>();
     const records = new Map<string, string>();
+    let mark: RunningMark | null = null;
+    const marked = (run: string) => {
+      mark = { run, at: now, tag: run };
+    };
     const running = situation === "database-running";
     let takes = Number.POSITIVE_INFINITY;
     let keepsMoved = false;
+    let overtakenAfter = Number.POSITIVE_INFINITY;
     const fileStore = (store: Map<string, string>) => ({
       list: (folder: string) =>
         Effect.sync(() =>
@@ -189,6 +195,8 @@ const world = (situation: Situation) =>
             return Effect.fail(new ErasureStoreFailed({ store: "files" }));
           }
           source.delete(key);
+          overtakenAfter -= 1;
+          if (overtakenAfter === 0) marked("another");
           return Effect.void;
         });
     const stores = ErasureStores.of({
@@ -228,14 +236,13 @@ const world = (situation: Situation) =>
         giveBack: move(held, files),
         read: (key) => Effect.sync(() => records.get(key) ?? null),
         write: (key, text) => Effect.sync(() => void records.set(key, text)),
-        claim: (run) =>
-          Effect.sync(() => {
-            const current = records.get("running");
-            if (current === undefined) records.set("running", run);
-            return current === undefined || current === run;
+        running: Effect.sync(() => mark),
+        markRunning: (run, replacing) =>
+          Effect.map(Clock.currentTimeMillis, (at) => {
+            if (mark?.tag !== replacing?.tag) return false;
+            mark = { run, at, tag: run };
+            return true;
           }),
-        release: (run) =>
-          Effect.sync(() => void (records.get("running") === run && records.delete("running"))),
       },
     });
     return {
@@ -244,7 +251,8 @@ const world = (situation: Situation) =>
         "file appears": () => void files.set(`${ids("listed").build}/late.js`, "new"),
         "file is replaced": () => void files.set(`${ids("listed").build}/worker.json`, "replaced"),
         "database grows": () => void databases.set(ids("listed").app, 16_384),
-        "another run starts": () => void records.set("running", "another"),
+        "another run starts": () => marked("another"),
+        "another run starts after two files": () => void (overtakenAfter = 2),
         "storage fails after two files": () => void (takes = 2),
         "storage fails between copy and delete": () => void (keepsMoved = true),
       },
@@ -283,12 +291,16 @@ export type Change =
   | "file is replaced"
   | "database grows"
   | "another run starts"
+  | "another run starts after two files"
   | "storage fails after two files"
   | "storage fails between copy and delete";
 
+const isWait = (mode: ErasureMode | Wait): mode is Wait => mode.endsWith(" minutes");
+export type Wait = `${number} minutes`;
+
 export const erasing = (
   situation: Situation,
-  modes: ReadonlyArray<ErasureMode>,
+  modes: ReadonlyArray<ErasureMode | Wait>,
   change?: { readonly after: string; readonly to: Change },
 ) =>
   Effect.gen(function* () {
@@ -309,13 +321,19 @@ export const erasing = (
     const input = (mode: ErasureMode): ErasureInput =>
       mode === "inspect" ? { mode, items: [listed(situation)] } : { mode, list };
     return yield* Effect.forEach(modes, (mode) =>
-      Effect.match(eraseApps(input(mode), step), {
-        onSuccess: (report) => {
-          if (report.list !== null) list = report.list;
-          const [result] = report.results;
-          return { done: result?.done, kept: result?.kept, stored: stored() };
-        },
-        onFailure: (error) => ({ failed: error._tag, stored: stored() }),
+      Effect.gen(function* () {
+        if (isWait(mode)) {
+          yield* TestClock.adjust(mode);
+          return { waited: mode, stored: stored() };
+        }
+        return yield* Effect.match(eraseApps(input(mode), step), {
+          onSuccess: (report) => {
+            if (report.list !== null) list = report.list;
+            const [result] = report.results;
+            return { done: result?.done, kept: result?.kept, stored: stored() };
+          },
+          onFailure: (error) => ({ failed: error._tag, stored: stored() }),
+        });
       }),
     );
   });
