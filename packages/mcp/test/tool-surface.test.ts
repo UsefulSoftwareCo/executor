@@ -1255,6 +1255,44 @@ tests(declarations, {
       }),
     { runs: 25 },
   ),
+  "tool-names-search-their-app": property(
+    { counts: ToolCounts(1, 8), offset: Offset, family: Family },
+    ({ counts, offset, family }) =>
+      Effect.gen(function* () {
+        const { connect } = yield* server;
+        const hyphenated: FakeApp = {
+          slug: "my-app",
+          name: "my app workspace",
+          accounts: [],
+          tools: [
+            { name: "list", approval: false },
+            { name: "items.op_1", approval: false },
+          ],
+        };
+        const grant = [hyphenated, ...makeApps(countsOf(counts), offset)];
+        const session = yield* connect(grant, "per-app", family);
+        const routers = yield* session.tools;
+        const found = (namespace: string) =>
+          Effect.map(session.call("search", { namespace }), ({ structured }) => ({
+            items: list(structured["items"]),
+            namespaces: list(structured["namespaces"]),
+          }));
+        expect(routers.map(({ name }) => name)).toContain("my_app");
+        expect((yield* found("my_app")).items).toHaveLength(hyphenated.tools.length);
+        for (const { slug, name } of grant) {
+          const router = routers.find((candidate) => candidate.title === name)?.name ?? "";
+          const suffixedToAvoidCollision = router !== slug.replaceAll("-", "_");
+          if (suffixedToAvoidCollision) continue;
+          for (const [asked, own] of [
+            [router, slug],
+            [`tools.${router}`, slug],
+            [`${router}.items`, `${slug}.items`],
+          ] as const)
+            expect(yield* found(asked)).toEqual(yield* found(own));
+        }
+      }),
+    { runs: 25 },
+  ),
   "surface-tools-call-without-session": property(
     {
       counts: ToolCounts(1, 8),

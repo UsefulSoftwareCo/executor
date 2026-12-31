@@ -1,0 +1,12 @@
+diff --git a/packages/mcp/src/implementation/execute.ts b/packages/mcp/src/implementation/execute.ts
+--- a/packages/mcp/src/implementation/execute.ts
++++ b/packages/mcp/src/implementation/execute.ts
+@@ -654,7 +654,7 @@
+   },
+ ) =>
+   Effect.gen(function* () {
+-    const namespace = input.namespace === undefined ? "" : searchNamespace(input.namespace);
++    const namespace = input.namespace === undefined ? "" : canonical(input.namespace);
+     const { offset, limit } = input;
+     const targets = (yield* searchable(namespace === "" ? "all" : [namespace])).flatMap(
+       (target): ReadonlyArray<{ target: SearchTarget; below: string | undefined }> =>

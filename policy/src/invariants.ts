@@ -5541,6 +5541,13 @@ export const invariants = {
       "The full product of tool counts, page sizes and misplaced cursors cannot be sampled by a few journey requests, and the shipped hosts have no apps to route a router call to.",
     imports: ["../src/index.ts", "@executor-js/sdk/core"],
   },
+  "mcp-tool-names-search-their-app": {
+    file: "packages/mcp/test/tool-surface.test.ts",
+    rule: "When an app's MCP tool name is its slug with each hyphen written as an underscore, search accepts that name as a namespace, alone, as a tools path or followed by a namespace inside the app, and returns the same items and namespaces as for the slug.",
+    whyNoSurface:
+      "The full product of app names, connected apps and client families cannot be sampled by a few journey requests, and the shipped hosts have no apps to list a tool name for.",
+    imports: ["../src/index.ts", "@executor-js/sdk/core"],
+  },
   "mcp-tool-surface-calls-without-session": {
     file: "packages/mcp/test/tool-surface.test.ts",
     rule: "A sessionless MCP 2026-07-28 tools/call to an optimized or per-app router operation, or to an all-tools direct tool, runs the tool with the client's own Mcp-Name header, which names the tool it called; an Mcp-Name header that named a different tool than the request body is still rejected with HeaderMismatch (-32020).",

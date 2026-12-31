@@ -29,6 +29,11 @@ export default {
         "following next from a router's listing through the router or search reads every tool once and ends, and input a listing cannot use is refused instead of returning the first page again",
       invariant: "mcp-router-pages-end",
     },
+    "tool-names-search-their-app": {
+      title:
+        "search given an app's MCP tool name as its namespace, such as my_app for my-app, returns what it returns for the app's slug",
+      invariant: "mcp-tool-names-search-their-app",
+    },
     "surface-tools-call-without-session": {
       title:
         "a sessionless MCP 2026-07-28 tools/call to a router or direct tool runs it under its own Mcp-Name header, and a header naming another tool is still refused as a mismatch",
