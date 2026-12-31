@@ -114,12 +114,26 @@ const usedOnePassword = (account: AccountId) => {
 const json = (value: unknown, status = 200) =>
   HttpServerResponse.jsonUnsafe(value, { status, headers: { "cache-control": "no-store" } });
 
+export interface PageLinkObserver {
+  readonly linking: <A, E, R>(
+    input: Parameters<PagesLinks["linkExisting"]>[0] & { readonly scope: "user" | "app" },
+    link: Effect.Effect<A, E, R>,
+  ) => Effect.Effect<A, E, R>;
+  readonly unlinked: (input: {
+    readonly app: { readonly id: AppId; readonly owner: OwnerId };
+    readonly account: string | undefined;
+    readonly scope: "user" | "app";
+    readonly subject: string;
+  }) => Effect.Effect<void>;
+}
+
 export const pagesRoutes = (options: {
   readonly sql: SqlClient.SqlClient;
   readonly broker: Broker;
   readonly settings: Settings;
   readonly events: AccountEvents;
   readonly links: PagesLinks;
+  readonly observer: PageLinkObserver | undefined;
   readonly host: Effect.Effect<AppsHost, unknown>;
   readonly accountLink: AccountLink;
   readonly startConnection: StartConnection;
@@ -474,12 +488,16 @@ export const pagesRoutes = (options: {
           422,
         );
       if (checked._tag === "Failure") return yield* Effect.fail(checked.failure);
-      yield* options.links.linkExisting({
+      const input = {
         app,
         requirement: name,
         account: body.account,
         subject: person.userId,
-      });
+      };
+      const link = options.links.linkExisting(input);
+      yield* options.observer === undefined
+        ? link
+        : options.observer.linking({ ...input, scope }, link);
       return json(
         checked.success === undefined ? { linked: true } : { linked: true, check: checked.success },
       );
@@ -511,6 +529,13 @@ export const pagesRoutes = (options: {
         owner,
         ...(query.account === undefined ? {} : { accountId: query.account }),
       });
+      if (unlinking && options.observer !== undefined)
+        yield* options.observer.unlinked({
+          app,
+          account: query.account,
+          scope,
+          subject: person.userId,
+        });
       if (unlinking) yield* Effect.flatMap(options.host, (host) => host.events(app.id));
       return json({ unlinking });
     }),

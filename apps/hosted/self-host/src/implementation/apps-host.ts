@@ -58,6 +58,7 @@ import { GroupDatabase } from "@executor-js/hosted-server/groups";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { authSettings, type McpBackendExtender } from "@executor-js/hosted-server";
 import {
+  auditedPageLinks,
   hostedAppsHostAccountRules,
   hostedAppsHostPagesAccess,
 } from "@executor-js/hosted-server/apps-host-accounts";
@@ -162,6 +163,7 @@ export const selfHostAppsHost =
         connectionToken: (connection, token) =>
           accountConnectValid(globalThis.crypto, returnKey, connection, token),
         links,
+        pageLinkObserver: auditedPageLinks,
       });
       return {
         newFormatAccounts: links,

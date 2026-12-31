@@ -103,7 +103,7 @@ import {
   unlinkRemovedAccounts,
   type Doorbell,
 } from "./account-events.ts";
-import { pagesRoutes, type PagesLinks } from "./pages.ts";
+import { pagesRoutes, type PageLinkObserver, type PagesLinks } from "./pages.ts";
 import { relistTurnLimits } from "./relist-turns.ts";
 import { makeAgentAccounts, type AgentAccounts } from "./agent-accounts.ts";
 import { makeCheckSaved } from "./check-saved.ts";
@@ -318,6 +318,7 @@ export interface AppsHostAccountsOptions {
   readonly mayManage: MayManage;
   readonly connectionToken: ConnectionToken;
   readonly links: PagesLinks;
+  readonly pageLinkObserver?: PageLinkObserver | undefined;
   readonly hookRetryAfterMs?: ReadonlyArray<number> | undefined;
   readonly overdue?: { readonly everyMs: number; readonly afterMs: number } | undefined;
   readonly members: Membership;
@@ -1020,6 +1021,7 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
                 settings: accounts.settings,
                 events: accounts.events,
                 links: accounts.options.links,
+                observer: accounts.options.pageLinkObserver,
                 accountLink: accounts.accountLink,
                 startConnection: accounts.options.startConnection,
                 checkSaved: makeCheckSaved({

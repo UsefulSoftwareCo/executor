@@ -1,0 +1,12 @@
+diff --git a/packages/telemetry/src/isolate.ts b/packages/telemetry/src/isolate.ts
+--- a/packages/telemetry/src/isolate.ts
++++ b/packages/telemetry/src/isolate.ts
+@@ -119,7 +119,7 @@ const recordAuditLoss = (
+ ) =>
+   Effect.logWarning("Telemetry export failed").pipe(
+     Effect.annotateLogs({
+-      "executor.telemetry.signal": "audit",
++      "executor.telemetry.signal": "logs",
+       "executor.telemetry.failure": reason,
+       "executor.telemetry.rejected_records": records,
+       "executor.telemetry.http_status": httpStatus,

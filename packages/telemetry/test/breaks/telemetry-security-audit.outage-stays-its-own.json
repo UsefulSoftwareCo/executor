@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A loss must be recorded under the security log's own name."
+}

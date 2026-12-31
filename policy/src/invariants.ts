@@ -1029,9 +1029,56 @@ export const invariants = {
       "The record reaches only the operator's collector, where a monitor counts it; the test reads the batches the isolate sends.",
     imports: ["../src/app-forwarder.ts", "../src/isolate.ts", "../src/transport.ts"],
   },
+  "cloud-telemetry-security-log-keeps-named-fields": {
+    file: "packages/telemetry/test/security-audit.test.ts",
+    rule: "A Cloud isolate sends the security log a copy of every audit record Executor itself writes, with its own token and only the fields the security log names. An app's own log lines are not copied.",
+    whyNoSurface:
+      "The security log is the operator's own; the test reads what the isolate sends it.",
+    imports: [
+      "../src/app-forwarder.ts",
+      "../src/isolate.ts",
+      "../src/security-audit.ts",
+      "../src/transport.ts",
+    ],
+  },
+  "cloud-telemetry-security-log-outage-stays-its-own": {
+    file: "packages/telemetry/test/security-audit.test.ts",
+    rule: "When the security log refuses an export, takes only part of it or never answers it, the request still ends and the general logs still leave. A refusal is recorded once, under the security log's own name, with the number of audit records it lost.",
+    whyNoSurface: "Lab has no security log to take away; the test stands in for one that is down.",
+    imports: [
+      "../src/app-forwarder.ts",
+      "../src/isolate.ts",
+      "../src/security-audit.ts",
+      "../src/transport.ts",
+    ],
+  },
+  "cloud-refused-admin-requests-are-audited": {
+    file: "apps/hosted/cloud/test/admin-audit.test.ts",
+    rule: "Every request that a global admin route refuses leaves one audit record with the caller's id, if they are signed in, and the route's name from a fixed list. Any other path is recorded as other.",
+    whyNoSurface:
+      "Audit records reach only the operator's log. The test sends real requests to the hosts' own auth options over an in-memory database.",
+    imports: [
+      "@executor-js/hosted-server",
+      "../../server/testing/auth-host.ts",
+      "../src/implementation/admin-audit.ts",
+      "../src/implementation/auth-audit.ts",
+    ],
+  },
+  "cloud-admin-changes-are-audited": {
+    file: "apps/hosted/cloud/test/admin-audit.test.ts",
+    rule: "An operator's successful admin request leaves one audit record with their id, the route and the person it changed. A permission check leaves none.",
+    whyNoSurface:
+      "Hosted tests have no operator account, and audit records reach only the operator's log. The test sends real requests to the hosts' own auth options over an in-memory database.",
+    imports: [
+      "@executor-js/hosted-server",
+      "../../server/testing/auth-host.ts",
+      "../src/implementation/admin-audit.ts",
+      "../src/implementation/auth-audit.ts",
+    ],
+  },
   "cloud-telemetry-binding-has-no-metrics-target": {
     file: "apps/hosted/cloud/test/telemetry-binding.test.ts",
-    rule: "The telemetry setting a deployed Cloud Worker is bound to names a traces and a logs target, each with its own dataset and the ingest token, and no metrics target.",
+    rule: "The telemetry setting a deployed Cloud Worker is bound to names a traces and a logs target, each with its own dataset and the ingest token, a security log target with its own dataset and a token that reaches only it, and no metrics target.",
     whyNoSurface:
       "The setting is a deploy-time Worker binding, and what it exports reaches only the operator's collector; the test evaluates the binding as a deploy does.",
     imports: [
@@ -6990,6 +7037,13 @@ export const invariants = {
     whyNoSurface:
       "The rows a statement writes show only as the app host's storage cost. The test runs Records in a real workerd and counts the rows its statements write.",
     imports: ["../testing/prepare-records.ts"],
+  },
+  "removed-organization-billing-cancelled-again": {
+    file: "apps/hosted/server/test/organization-removal.test.ts",
+    rule: "After an organization's removal has finished and every earlier checkout has ended, its billing is cancelled once more. The removal is read only then: billing is left alone when the organization is not removed, and when that can't be read nothing is cancelled and the step is tried again.",
+    whyNoSurface:
+      "The second cancellation runs 25 hours after the removal, for an organization nobody can open any more.",
+    imports: ["../testing/billing-cancelled-again.ts"],
   },
   "apps-host-finish-restores-removed-call": {
     file: "packages/apps-host/test/call-record-finish.test.ts",

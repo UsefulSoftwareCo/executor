@@ -3,7 +3,7 @@ import { GroupDatabase } from "./contracts/groups.ts";
 import { CurrentUserId } from "./contracts/auth.ts";
 import { OrganizationId } from "./contracts/organization.ts";
 import { resourceAuthorityForApps } from "./implementation/resource-policy.ts";
-import { StorageError, type App } from "@executor-js/sdk/core";
+import { AppId, StorageError, type App } from "@executor-js/sdk/core";
 import type { AppCapabilities } from "@executor-js/app-management/contracts";
 import { Context } from "effect";
 import { permitsAction, permittedAppIds } from "@executor-js/authorization";
@@ -13,8 +13,11 @@ import { requireOrganizationAdmin } from "./implementation/access.ts";
 import { HostedAppAccess } from "./contracts/app-management.ts";
 import { withOrganizationRequest } from "./implementation/organization.ts";
 import { AppIdentity, AppGitAccess, AppAccessDenied } from "@executor-js/app-management";
-import { Effect, Layer, Schema } from "effect";
+import { Effect, Layer, Option, Schema } from "effect";
 import { Base64 } from "effect/encoding";
+import { HttpRouter } from "effect/http";
+import type { SecurityAuditAction } from "./contracts/security-audit.ts";
+import { audited } from "./implementation/security-audit.ts";
 import { BearerAuthentication, SessionAuthentication } from "./contracts/auth.ts";
 import { OrganizationTombstones } from "./contracts/organization-removal.ts";
 import {
@@ -57,6 +60,35 @@ export const hostedAppCapabilities = Effect.gen(function* () {
     );
 });
 
+const publishing: Readonly<
+  Record<string, { readonly action: SecurityAuditAction; readonly target: string }>
+> = {
+  publish: { action: "app.publish", target: "app" },
+  publishVersion: { action: "app.publish_version", target: "app" },
+  unpublish: { action: "app.unpublish", target: "app" },
+  claimPublisherDomain: { action: "publisher_domain.claim", target: "publisher_domain" },
+  removePublisherDomain: { action: "publisher_domain.remove", target: "publisher_domain" },
+};
+
+const auditedPublishing =
+  (endpoint: string) =>
+  <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+    Effect.gen(function* () {
+      const published = publishing[endpoint];
+      if (published === undefined) return yield* effect;
+      const route = yield* Effect.serviceOption(HttpRouter.RouteContext);
+      const app = Option.flatMap(route, ({ params }) =>
+        Schema.decodeUnknownOption(AppId)(params["app"]),
+      ).pipe(Option.getOrUndefined);
+      return yield* effect.pipe(
+        audited(
+          published.action,
+          { kind: published.target, id: () => app },
+          app === undefined ? undefined : { app },
+        ),
+      );
+    });
+
 export const hostedAppAccess = Layer.effect(
   HostedAppAccess,
   Effect.gen(function* () {
@@ -95,7 +127,7 @@ export const hostedAppAccess = Layer.effect(
                 appIds: permittedAppIds(policy),
               }),
             );
-          }),
+          }).pipe(auditedPublishing(endpoint.identifier)),
         endpoint.identifier === "list" || endpoint.identifier === "catalog"
           ? "discover"
           : endpoint.identifier === "authoring" ||

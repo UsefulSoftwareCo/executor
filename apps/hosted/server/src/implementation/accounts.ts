@@ -210,7 +210,7 @@ export const removeAccount = ({
           Effect.flatMap(visibleAccountRefusal(executor, refusal), Effect.fail),
         ),
       );
-  });
+  }).pipe(audited("account.disconnect", { kind: "account", id: () => account }));
 export const disconnectAccount = Effect.flatMap(AccountGrants.delete, removeAccount);
 export const updateAccount = (metadata: {
   readonly label?: string | undefined;
@@ -335,9 +335,14 @@ export const submitConnection = (
     yield* checkConnection(connection);
     if (input.method === "apiKey")
       yield* checkExecutorKey(owner, connection.target.app, input.fields);
-    return yield* executor.accountConnections
-      .submit({ ...input, owner })
-      .pipe(Effect.tap(() => Effect.flatten(ScheduleWakeup)));
+    return yield* executor.accountConnections.submit({ ...input, owner }).pipe(
+      audited(
+        "account.connect",
+        { kind: "account", id: (account) => account.id },
+        { app: connection.target.app, method: "credentials" },
+      ),
+      Effect.tap(() => Effect.flatten(ScheduleWakeup)),
+    );
   });
 export const startOAuth = (
   owner: OwnerId,
@@ -362,10 +367,16 @@ export const completeOAuth = (
 ) =>
   Effect.gen(function* () {
     const executor = yield* Effect.flatten(HostedExecutor);
-    yield* checkConnection(yield* ownedConnection(executor, owner, input.connection));
-    return yield* executor.accountConnections
-      .completeOAuth({ ...input, owner })
-      .pipe(Effect.tap(() => Effect.flatten(ScheduleWakeup)));
+    const connection = yield* ownedConnection(executor, owner, input.connection);
+    yield* checkConnection(connection);
+    return yield* executor.accountConnections.completeOAuth({ ...input, owner }).pipe(
+      audited(
+        "account.connect",
+        { kind: "account", id: (account) => account.id },
+        { app: connection.target.app, method: "oauth" },
+      ),
+      Effect.tap(() => Effect.flatten(ScheduleWakeup)),
+    );
   });
 
 export const hostedAccountHandlers = HttpApiBuilder.group(HostedApi, "accounts", (handlers) =>

@@ -12,6 +12,7 @@ import {
   OrganizationRemovals,
   OrganizationRemovalUnavailable,
   decodeOrganizationRemovalInput,
+  cancelBillingAgain,
   removeOrganizationDurably,
   restartableRemoval,
   type OrganizationRemovalRecord,
@@ -21,6 +22,7 @@ import { PackageRegistryHost } from "@executor-js/app-atproto";
 import { OwnerServices } from "@executor-js/sdk/core";
 import { Billing } from "../contracts/billing.ts";
 import { cloudSentry } from "../implementation/error-reporting.ts";
+import { reportCancelledAgain } from "../implementation/billing-cancelled-again.ts";
 import { EventCleanup, sqlCancellation } from "./event-cleanup.ts";
 import type { OrganizationRemovalRecovery } from "./organization-removal-recovery.ts";
 
@@ -54,6 +56,9 @@ const runner =
       ),
       { retries },
     ).pipe(Effect.mapError(() => new OrganizationRemovalFailed({ organization, step: name })));
+
+// external: a Stripe checkout ends at most 24 hours after it was opened.
+const checkoutsEnded = "25 hours";
 
 export class OrganizationRemoval extends Cloudflare.Workflow<OrganizationRemoval>()(
   "OrganizationRemoval",
@@ -89,7 +94,17 @@ export class OrganizationRemoval extends Cloudflare.Workflow<OrganizationRemoval
     return (input: unknown) =>
       Effect.gen(function* () {
         const { organization, services: outside } = yield* decodeOrganizationRemovalInput(input);
-        return yield* removeOrganizationDurably(organization, runner(organization)).pipe(
+        const step = runner(organization);
+        return yield* removeOrganizationDurably(organization, step).pipe(
+          Effect.andThen(
+            cancelBillingAgain(organization, {
+              wait: Cloudflare.Workflows.sleep("outlast-checkouts", checkoutsEnded),
+              step,
+              cancel: billing
+                .cancel(organization)
+                .pipe(Effect.tap(reportCancelledAgain(organization))),
+            }),
+          ),
           Effect.provideService(OwnerServices, outside ?? "end-sign-ins"),
           Effect.provide(services),
           Effect.provideService(OrganizationBilling, cancellation),
