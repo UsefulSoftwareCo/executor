@@ -922,6 +922,7 @@ export const endpointIds = [
   "web docs /docs/run/cli/upgrade",
   "web docs /docs/run/self-host",
   "web docs /docs/run/self-host/deploy",
+  "web docs /docs/run/self-host/from-executor-1",
   "web docs /docs/run/self-host/oauth-clients",
   "web docs /docs/run/self-host/sign-in-and-sso",
   "web docs /docs/run/self-host/storage-and-updates",

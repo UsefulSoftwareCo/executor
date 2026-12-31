@@ -933,6 +933,7 @@ web docs /docs/run/cli/from-a-shell  not a feature, content: Documentation pages
 web docs /docs/run/cli/upgrade  not a feature, content: Documentation pages.
 web docs /docs/run/self-host  not a feature, content: Documentation pages.
 web docs /docs/run/self-host/deploy  not a feature, content: Documentation pages.
+web docs /docs/run/self-host/from-executor-1  not a feature, content: Documentation pages.
 web docs /docs/run/self-host/oauth-clients  not a feature, content: Documentation pages.
 web docs /docs/run/self-host/sign-in-and-sso  not a feature, content: Documentation pages.
 web docs /docs/run/self-host/storage-and-updates  not a feature, content: Documentation pages.

@@ -2503,6 +2503,7 @@ The green result stands on 6 known defects. A test answers each one's smallest c
 - `web docs /docs/run/cli/upgrade`: neither
 - `web docs /docs/run/self-host`: neither
 - `web docs /docs/run/self-host/deploy`: neither
+- `web docs /docs/run/self-host/from-executor-1`: neither
 - `web docs /docs/run/self-host/oauth-clients`: neither
 - `web docs /docs/run/self-host/sign-in-and-sso`: neither
 - `web docs /docs/run/self-host/storage-and-updates`: neither
