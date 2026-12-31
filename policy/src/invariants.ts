@@ -4412,6 +4412,33 @@ export const invariants = {
       "A different fetch reaches the call only in a runtime that already provides one for something else (Cloud's telemetry, billing and analytics); the hosted surface's server provides none, so its tool calls pass either way.",
     imports: ["../src/node/control-plane.ts", "../src/node/host-client.ts", "effect/ai"],
   },
+  "apps-host-names-a-host-without-its-port": {
+    file: "packages/apps-host/test/host-ports.test.ts",
+    rule: "A deploy of a new-format app warns about an address with a port in a string of its server code when a provider lists that host only without the port and no provider lists the address. It names the file, the address, the provider and the hosts to write, and says nothing about comments, tests, pages, hosts no provider lists, or more than 1,000,000 characters of code.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test reads the files with the function every host's deploy uses.",
+    imports: ["../src/node/host-ports.ts"],
+  },
+  "apps-host-limits-host-port-messages": {
+    file: "packages/apps-host/test/host-ports.test.ts",
+    rule: "A deploy names the first five addresses that miss their port in a provider's hosts and counts the rest. It repeats the hosts to write only up to 200 characters, and past that names the entries to add. File and provider names are cut at 200 and 80 characters.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test reads the messages of the function every host's deploy uses.",
+    imports: ["../src/node/host-ports.ts"],
+  },
+  "apps-host-limits-the-host-port-check": {
+    file: "packages/apps-host/test/host-ports.test.ts",
+    rule: "The check for hosts without their port compares at most 500 different addresses, of the first 5,000 it reads, with at most 100 hosts. With more hosts, or one of more than 260 characters, it says nothing. So its time on a server that others share stays small whatever an app declares.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The time the check takes is hidden by the build beside it.",
+    imports: ["../src/node/host-ports.ts"],
+  },
+  "apps-host-host-port-check-fails-no-deploy": {
+    file: "packages/apps-host/test/host-ports.test.ts",
+    rule: "The check for hosts without their port runs after the app's new version is live. Whatever fails in it, the deploy is answered as if it had found nothing.",
+    whyNoSurface: "No app can make the check fail. The test gives it files that cannot be read.",
+    imports: ["../src/node/host-ports.ts"],
+  },
   "apps-host-says-the-stated-reason": {
     file: "packages/apps-host/test/stated-reason.test.ts",
     rule: "When a tool of a new-format app fails with the generic text of an internal error and its framework states a reason beside it with this call's own id, the agent is told that reason, and a tool that is not read-only still warns that it may have changed data. Any other text of the app stands as it is.",

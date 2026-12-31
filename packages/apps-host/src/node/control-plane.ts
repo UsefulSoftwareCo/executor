@@ -75,6 +75,7 @@ import {
 } from "../contracts/limits.ts";
 import { unknownMigrationsMessage, type RecordsHealth } from "../contracts/host-api.ts";
 import { memberListText, storedToolOf } from "./member-list.ts";
+import { unlistedPorts } from "./host-ports.ts";
 import { scheduledJobWarnings, type DeployWarning } from "./job-cadence.ts";
 import { packagedSkills } from "./packaged-skills.ts";
 import { refusedSkillMessages } from "./refused-skills.ts";
@@ -1786,6 +1787,10 @@ export const makeControlPlane = (options: {
           ...(notBuilt === undefined
             ? []
             : [{ code: "PageNotBuilt" as const, message: notBuilt.message }]),
+          ...unlistedPorts(deployed.value.description.accounts, source).map((message) => ({
+            code: "HostPortNotListed" as const,
+            message,
+          })),
           ...packaged.leftOut.map((message) => ({ code: "SkillLeftOut" as const, message })),
           ...refusedSkillMessages(deployed.value.description.mcp).map((message) => ({
             code: "SkillLeftOut" as const,

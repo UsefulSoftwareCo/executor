@@ -10,6 +10,7 @@ export interface DeployWarning {
     | "ResponseNotRun"
     | "PageFilesNotPublic"
     | "UnknownMigrations"
+    | "HostPortNotListed"
     | "SkillLeftOut"
     | "PartUnavailable"
     | "ConnectReserved";
