@@ -29,6 +29,9 @@
     - /url: /connections
   - button "Add app"
   - textbox "Search apps…": zzz
+  - group "Apps view":
+    - button "Cards"
+    - button "List" [pressed]
   - heading "No matching apps" [level=2]
   - text: Try another name.
   - button "Clear search"

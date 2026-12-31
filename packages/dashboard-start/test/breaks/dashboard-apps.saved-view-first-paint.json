@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A server page that says List before React can read the saved view draws a saved Cards page as a List first."
+}

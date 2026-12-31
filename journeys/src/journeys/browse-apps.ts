@@ -38,6 +38,24 @@ export const web = {
   ],
 } as const satisfies Journey;
 
+export const views = {
+  id: "browse-apps.views",
+  feature: "apps.browse-apps",
+  surface: "local-web",
+  title: "The Apps page starts as a List and remembers a choice of Cards",
+  instance: "local",
+  proves: ["apps.browse-apps/views"],
+  checkpoints: [
+    { id: "list", behavior: "apps.browse-apps/views", caption: "Apps start in the List view" },
+    { id: "cards", behavior: "apps.browse-apps/views", caption: "Cards is chosen" },
+    {
+      id: "remembered",
+      behavior: "apps.browse-apps/views",
+      caption: "Cards is still chosen after a reload",
+    },
+  ],
+} as const satisfies Journey;
+
 export const cli = {
   id: "browse-apps.cli",
   feature: "apps.browse-apps",

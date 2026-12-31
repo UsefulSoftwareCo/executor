@@ -1,0 +1,12 @@
+diff --git a/packages/ui/src/implementation/hooks/apps-view.ts b/packages/ui/src/implementation/hooks/apps-view.ts
+--- a/packages/ui/src/implementation/hooks/apps-view.ts
++++ b/packages/ui/src/implementation/hooks/apps-view.ts
+@@ -22,7 +22,7 @@
+ export const useAppsView = () => {
+   const hydrated = useHydrated();
+   const [chosen, setChosen] = useState<AppsView>();
+-  const view = chosen ?? (hydrated ? savedView() : undefined);
++  const view = chosen ?? (hydrated ? savedView() : "list");
+   const choose = (next: AppsView) => {
+     setChosen(next);
+     try {

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Writing the choice without guarding storage reports an error when the browser blocks it."
+}

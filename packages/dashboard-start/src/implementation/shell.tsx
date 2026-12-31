@@ -4,6 +4,7 @@ import { useLayoutEffect } from "react";
 import type { ReactNode } from "react";
 import { DisplayFormatSync } from "@executor-js/ui/hooks/display-format";
 import { markSettling, SettleMarks } from "@executor-js/ui/hooks/settle";
+import { markSavedAppsView } from "@executor-js/ui/hooks/apps-view";
 import type {} from "../contracts/build.ts";
 import { documentBuild } from "./document-build.ts";
 import { BuildChangeNotice } from "./build-change-notice.tsx";
@@ -68,7 +69,7 @@ export function DashboardDocument({
   readonly build?: string | undefined;
 }) {
   return (
-    <html lang="en" data-dashboard="">
+    <html lang="en" data-dashboard="" suppressHydrationWarning>
       <head>
         <meta charSet="UTF-8" />
         <meta name="color-scheme" content="light dark" />
@@ -81,6 +82,7 @@ export function DashboardDocument({
         <link rel="icon" href="/favicon.png" />
         <script dangerouslySetInnerHTML={{ __html: holdEarlySubmissions }} />
         <script dangerouslySetInnerHTML={{ __html: holdEarlyPresses }} />
+        <script dangerouslySetInnerHTML={{ __html: markSavedAppsView }} />
         <HeadContent />
       </head>
       <body>

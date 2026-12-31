@@ -22,6 +22,10 @@ Object.assign(globalThis, {
   IS_REACT_ACT_ENVIRONMENT: true,
 });
 Object.defineProperty(globalThis, "navigator", { value: window.navigator, configurable: true });
+Object.defineProperty(globalThis, "localStorage", {
+  value: window.localStorage,
+  configurable: true,
+});
 
 export const [
   { AppsPage },
@@ -32,6 +36,8 @@ export const [
   { AppDetailLoading },
   { AppSettings },
   { AppRuns },
+  { InventoryPageSkeleton },
+  { DashboardDocument },
 ] = await withTsx(() =>
   Promise.all([
     import("@executor-js/ui/dashboard/apps"),
@@ -42,5 +48,7 @@ export const [
     import("@executor-js/ui/dashboard/app-loading"),
     import("@executor-js/ui/dashboard/app-settings"),
     import("@executor-js/ui/dashboard/app-runs"),
+    import("@executor-js/ui/dashboard/loading"),
+    import("@executor-js/dashboard-start/shell"),
   ]),
 );

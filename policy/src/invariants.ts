@@ -309,6 +309,36 @@ export const invariants = {
       "The hosted Apps journeys are blocked on default app provisioning and a settled checkpoint cannot distinguish a mounted search field from a replacement that lost focus.",
     imports: ["./apps-dom.ts", "@executor-js/sdk", "react", "react-dom/client"],
   },
+  "apps-route-skeleton-follows-saved-view": {
+    file: "packages/dashboard-start/test/apps-ui.test.ts",
+    rule: "The placeholder the Apps route draws before its data arrives uses the view saved in the browser.",
+    whyNoSurface:
+      "The products render the Apps page on the server, and web journeys cannot hold the inventory on the client to observe the route placeholder before it vanishes.",
+    imports: ["./apps-dom.ts", "@executor-js/sdk", "react", "react-dom/client"],
+  },
+  "apps-saved-view-is-drawn-first": {
+    file: "packages/dashboard-start/test/apps-ui.test.ts",
+    rule: "The server's Apps page and its loading placeholder are drawn in the view saved in the browser before React starts, as a List when none is saved or storage is blocked, and hydration reports nothing.",
+    whyNoSurface:
+      "Web journeys observe a page that has settled. They cannot stop between the server's HTML and React reading the saved view, where this is decided.",
+    imports: [
+      "./apps-dom.ts",
+      "@executor-js/sdk",
+      "@tanstack/react-router",
+      "jsdom",
+      "node:fs",
+      "react",
+      "react-dom/client",
+      "react-dom/server",
+    ],
+  },
+  "apps-view-works-without-storage": {
+    file: "packages/dashboard-start/test/apps-ui.test.ts",
+    rule: "When reading and writing browser storage throws, the Apps page shows the List view, switches to Cards when chosen and reports no error.",
+    whyNoSurface:
+      "Web journeys drive the product in an ordinary browser context and cannot make browser storage throw.",
+    imports: ["./apps-dom.ts", "@executor-js/sdk", "react", "react-dom/client"],
+  },
   "desktop-download-offers-stable": {
     file: "packages/ui/test/desktop-download.test.ts",
     rule: "The desktop download offers the newest published stable release of Executor 2, however many previews follow it, and the newest beta only while there is no stable release. It never offers a release of Executor 1.",

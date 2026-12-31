@@ -2,7 +2,7 @@ import { expect } from "@effect/vitest";
 import { Effect, Schema } from "effect";
 import { addGreeter } from "../src/implementation/fixtures.ts";
 import { journey } from "../src/implementation/harness.ts";
-import { cli, web } from "../src/journeys/browse-apps.ts";
+import { cli, views, web } from "../src/journeys/browse-apps.ts";
 
 const Listed = Schema.Array(
   Schema.Struct({ id: Schema.String, slug: Schema.String, name: Schema.String }),
@@ -42,6 +42,29 @@ journey(web, ({ local, cli, web }) =>
     );
     const cleared = yield* web.checkpoint("cleared");
     expect(cleared).toContain('link "Open Greeter"');
+  }),
+);
+
+journey(views, ({ local, web }) =>
+  Effect.gen(function* () {
+    yield* web.signIn(yield* local.signInLink);
+    yield* web.act("see the Executor app", (page) =>
+      page.getByRole("link", { name: "Open Executor" }).waitFor(),
+    );
+    yield* web.checkpoint("list");
+    yield* web.act("choose Cards", (page) =>
+      page.getByRole("button", { name: "Cards", exact: true }).click(),
+    );
+    yield* web.act("see Cards chosen", (page) =>
+      page.getByRole("button", { name: "Cards", exact: true, pressed: true }).waitFor(),
+    );
+    yield* web.checkpoint("cards");
+    yield* web.act("reload the Apps page", (page) => page.reload());
+    yield* web.act("see the Executor app again", (page) =>
+      page.getByRole("link", { name: "Open Executor" }).waitFor(),
+    );
+    const remembered = yield* web.checkpoint("remembered");
+    expect(remembered).toContain('button "Cards" [pressed]');
   }),
 );
 

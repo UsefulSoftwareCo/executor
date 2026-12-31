@@ -1,0 +1,4 @@
+{
+  "fails": "remembered",
+  "why": "Choosing Cards no longer saves it, so the reloaded page is a List again."
+}

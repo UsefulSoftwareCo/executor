@@ -13,3 +13,113 @@ body:has([data-name-account-handoff][data-state="open"])
   :is([data-slot="dialog-content"], [data-slot="dialog-overlay"])[data-state="closed"] {
   display: none;
 }
+
+/* The list shares app links and account state with Cards, changing only their presentation.
+   Until React can read the saved choice the page says "saved", and the mark the document's head
+   script puts on <html> decides: no mark means List. */
+[data-apps-view="list"],
+:root:not([data-saved-apps-view="cards"]) [data-apps-view="saved"] {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+
+  :is(.app-card, .app-card-skeleton) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    align-items: center;
+    min-height: 44px;
+    gap: 12px;
+    padding: 8px 12px;
+    border: 0;
+    border-radius: 0;
+  }
+  /* Inside the row: the next row would cover an outline drawn around it. */
+  .app-card:focus-visible {
+    outline-offset: -2px;
+  }
+  > :first-child,
+  > :first-child .app-card-skeleton {
+    border-radius: 7px 7px 0 0;
+  }
+  > :last-child,
+  > :last-child .app-card-skeleton {
+    border-radius: 0 0 7px 7px;
+  }
+  > :only-child,
+  > :only-child .app-card-skeleton {
+    border-radius: 7px;
+  }
+  > :not(.sr-only) + :not(.sr-only) {
+    border-top: 1px solid var(--border);
+  }
+  .app-card-heading {
+    display: contents;
+  }
+  .app-cell {
+    display: flex;
+    grid-column: 1;
+    grid-row: 1;
+    gap: 10px;
+  }
+  .app-cell > div {
+    grid-area: auto;
+    align-self: center;
+  }
+  .provider-icon {
+    width: 24px;
+    height: 24px;
+  }
+  .app-cell strong {
+    font-size: 13px;
+  }
+  .app-card-footer {
+    grid-column: 2;
+    grid-row: 1;
+    margin: 0;
+    padding: 0;
+    align-self: center;
+  }
+  .app-card-arrow {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .app-card-skeleton > div {
+    display: flex;
+  }
+  .app-card-skeleton > div > :first-child {
+    width: 24px;
+    height: 24px;
+  }
+  .app-card-skeleton > :last-child {
+    margin: 0;
+  }
+  @media (max-width: 600px) {
+    :is(.app-card, .app-card-skeleton) {
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 4px 12px;
+    }
+    .app-card-footer {
+      grid-column: 1;
+      grid-row: 2;
+      padding-left: 34px;
+    }
+    .app-card-arrow {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+    }
+    .app-card-skeleton > :last-child {
+      grid-column: 1;
+      /* The bar takes the room of the footer's 18px line, under the name. */
+      margin: 3px 0 3px 34px;
+    }
+  }
+}
+
+/* The view picker marks the saved choice before React can say which button is pressed. */
+:root:not([data-saved-apps-view="cards"]) [data-apps-choice="saved"] [data-view="list"],
+:root[data-saved-apps-view="cards"] [data-apps-choice="saved"] [data-view="cards"] {
+  background-color: var(--muted);
+  color: var(--foreground);
+}

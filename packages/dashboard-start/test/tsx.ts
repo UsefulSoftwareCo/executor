@@ -14,7 +14,8 @@ export const withTsx = async <A>(load: () => Promise<A>): Promise<A> => {
           target: ts.ScriptTarget.ES2022,
         },
       }).outputText;
-      return { shortCircuit: true, format: "module", source };
+      // external: Vite defines import.meta.env in a built page; under Node the document shell needs it.
+      return { shortCircuit: true, format: "module", source: `import.meta.env ??= {};\n${source}` };
     },
   });
   try {

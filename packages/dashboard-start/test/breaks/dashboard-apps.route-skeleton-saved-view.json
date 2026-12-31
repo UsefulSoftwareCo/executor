@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Defaulting the placeholder to List ignores a saved Cards view on the route that draws it without a view."
+}
