@@ -865,6 +865,7 @@ export const decide = (
         ? { report: artifact, runUrl: run?.url ?? gate.url, bundle: undefined }
         : undefined;
   const runPage = run?.url ?? gate.url;
+  const annotated = causesOfAnnotations(facts.annotations ?? [], run?.url);
   const unreadable = (headline: string) =>
     make("no-verdict", withTimeline, {
       headline,
@@ -872,7 +873,8 @@ export const decide = (
       next: `nothing here says the code is at fault; open the run (${runPage}) and tell the owner`,
     });
   if (source !== undefined) {
-    const causes = causesOf(source);
+    const reported = causesOf(source);
+    const causes = reported.length > 0 ? reported : annotated;
     if (causes.length === 0)
       return unreadable(
         `NO READABLE VERDICT for ${short(asked)}: the gate job failed, but its report names nothing that failed`,
@@ -885,7 +887,6 @@ export const decide = (
     });
   }
 
-  const annotated = causesOfAnnotations(facts.annotations ?? [], run?.url);
   if (annotated.length === 0)
     return unreadable(
       `NO READABLE VERDICT for ${short(asked)}: the gate job failed, but no stored report, run artifact or annotation says why`,

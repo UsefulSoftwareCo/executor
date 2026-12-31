@@ -650,6 +650,11 @@ pull request's description: this repository squashes with the commits' messages
 as the body (`squash_merge_commit_message: COMMIT_MESSAGES`), so the description
 never reaches main.
 
+On a pull request the last step of the gate's `checks` job runs `--check` on the branch's own
+commits and title, and the gate fails with it, naming the line and how to fix it. It never reuses an
+earlier result, because a commit message can change while the files stay the same. Editing only the
+title does not start it again, so push again after a title change.
+
 To see a release's notes without publishing, run
 `EXECUTOR_RELEASE_DESTINATION=public node scripts/releases/release-notes.ts --version <version> --to <commit>`
 from a checkout of main with its history.
