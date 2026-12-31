@@ -8348,6 +8348,24 @@ export const invariants = {
       "effect/http",
     ],
   },
+  "package-undecodable-dids-not-found": {
+    file: "packages/app-atproto/test/package-registry.test.ts",
+    rule: "A did:web whose percent escapes do not decode names no document, so resolving a package by it, reading a bundle from it, or following a domain that serves it is answered not-found, and no document is fetched for it.",
+    whyNoSurface:
+      "Which addresses the registry fetches is invisible in its answer, and no public domain serves such a DID for a test to follow; the registry is exercised against a stand-in HTTP client that records every request.",
+    imports: [
+      "../src/contracts/lexicons.ts",
+      "../src/contracts/registry.ts",
+      "../src/implementation/bundle.ts",
+      "../src/implementation/memory-repository.ts",
+      "../src/implementation/registry.ts",
+      "../src/implementation/keys.ts",
+      "../src/implementation/records.ts",
+      "../src/http.ts",
+      "@executor-js/sdk/core",
+      "effect/http",
+    ],
+  },
   "apps-runtime-telemetry-waits-for-answers": {
     file: "packages/apps-host/test/runtime-host-requests.test.ts",
     rule: "The app runtime sends its buffered telemetry to the host itself only once a buffer is half full or something has been dropped, then sends everything buffered in one export and keeps nothing; below that it sends nothing and everything recorded stays buffered, whole and in order, for the report that ends the invocation.",

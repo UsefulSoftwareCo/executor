@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Decoding a did:web without catching a malformed escape ends the request with an internal error instead of saying that the publisher is not found."
+}
