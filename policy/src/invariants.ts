@@ -904,10 +904,22 @@ export const invariants = {
   },
   "cloud-mcp-restarts-say-what-happened": {
     file: "apps/hosted/cloud/test/mcp-restarts.test.ts",
-    rule: "When a deploy or the memory limit restarts a Cloud MCP session while it answers, every request it was answering gets a JSON-RPC error that says which of the two happened and to check current state before running the same work again, whether the session, the gateway or a half-sent stream saw it first. When Cloudflare refuses a request because the session has too many waiting, each request gets a JSON-RPC error that says it was refused before it started and to try again; an overload of something the session itself called never says so, and neither does a stream that breaks after the answer began, because work may have been done. Any other failure, and a message that expects no answer, is passed on unchanged.",
+    rule: "When a deploy or the memory limit restarts a Cloud MCP session while it answers, or the session goes away, every request it was answering gets a JSON-RPC error that says which of these happened and to check current state before running the same work again, whether the session, the gateway or a half-sent stream saw it first. When Cloudflare refuses a request because the session has too many waiting, each request gets a JSON-RPC error that says it was refused before it started and to try again; an overload of something the session itself called never says so, and neither does a stream that breaks after the answer began, because work may have been done. A connection the session itself lost, any other failure, and a message that expects no answer, are passed on unchanged.",
     whyNoSurface:
       "Only Cloudflare resets a session's isolate, on a deploy or at its memory limit, and no request can ask for either. The test fails the session with Cloudflare's own messages.",
     imports: ["../src/implementation/mcp-forward.ts"],
+  },
+  "cloud-mcp-session-server-dies": {
+    file: "apps/hosted/cloud/test/mcp-restarts.test.ts",
+    rule: "When the server that holds a Cloud MCP session dies before or halfway through an answer, each request it was answering gets a JSON-RPC error that the connection was interrupted and to check current state before running the same work again.",
+    whyNoSurface:
+      "Nothing a client can send makes Cloudflare stop the server of a session. The test runs the gateway in Cloudflare's runtime and closes the connection of the server behind it.",
+    imports: [
+      "../src/implementation/mcp-forward.ts",
+      "../testing/client-left/session-server.ts",
+      "../testing/client-left/workerd.ts",
+      "../testing/production-workers.ts",
+    ],
   },
   "mcp-excerpts-do-not-hold-their-text": {
     file: "packages/mcp/test/kept-excerpts.test.ts",
@@ -4800,6 +4812,20 @@ export const invariants = {
     rule: "The check for hosts without their port runs after the app's new version is live. Whatever fails in it, the deploy is answered as if it had found nothing.",
     whyNoSurface: "No app can make the check fail. The test gives it files that cannot be read.",
     imports: ["../src/node/host-ports.ts"],
+  },
+  "apps-host-says-what-to-write-instead-of-an-address": {
+    file: "packages/apps-host/test/provider-hosts.test.ts",
+    rule: "When a deploy of a new-format app is refused because a provider's hosts name an IP address, the refusal says to use the service's host name. For a private address it also says what this Executor's apps reach: on a server whose administrator allows single addresses, which setting that host name has to be added to; on one whose apps reach no private address, that the service has to be on the public internet.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test asks the function every host's deploy uses.",
+    imports: ["../src/node/provider-hosts.ts"],
+  },
+  "apps-host-accepts-host-names": {
+    file: "packages/apps-host/test/provider-hosts.test.ts",
+    rule: "A provider's hosts may name host names, wildcards of at least two labels, and ports. This computer's own address is accepted only where the server accepts plain HTTP to itself.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test asks the function every host's deploy uses.",
+    imports: ["../src/node/provider-hosts.ts"],
   },
   "apps-host-says-the-stated-reason": {
     file: "packages/apps-host/test/stated-reason.test.ts",

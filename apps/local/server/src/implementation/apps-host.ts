@@ -214,7 +214,10 @@ export const withLocalAppsHost =
           mayUse: (_app, user) => Effect.succeed(user === localOperator.user.id),
           mayStart: () => Effect.succeed(true),
           doorbell: newFormat.doorbell,
-          hostPolicy: { allowLoopbackHttp: config.urlPolicy.allowLoopbackHttp },
+          hostPolicy: {
+            allowLoopbackHttp: config.urlPolicy.allowLoopbackHttp,
+            privateReach: "all",
+          },
           startConnection: ({ app, requirement, scope }) =>
             Effect.gen(function* () {
               const connection = yield* connectForApp(executor, undefined, {

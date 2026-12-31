@@ -15,7 +15,10 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const workerd: { default: string } = createRequire(import.meta.url)("workerd");
 const alchemy = path.dirname(fileURLToPath(import.meta.resolve("alchemy/Cloudflare")));
 
-export const startGateway = async (compatibilityFlags: ReadonlyArray<string>) => {
+export const startGateway = async (
+  compatibilityFlags: ReadonlyArray<string>,
+  sessionServerPort = 9,
+) => {
   const dir = mkdtempSync(path.join(tmpdir(), "cloud-client-left-"));
   await build({
     entryPoints: [path.join(here, "gateway.ts")],
@@ -37,14 +40,20 @@ export const startGateway = async (compatibilityFlags: ReadonlyArray<string>) =>
     path.join(dir, "config.capnp"),
     `using Workerd = import "/workerd/workerd.capnp";
 const config :Workerd.Config = (
-  services = [(name = "gateway", worker = .gateway)],
+  services = [
+    (name = "gateway", worker = .gateway),
+    (name = "session-server", external = (address = "127.0.0.1:${sessionServerPort}", http = ())),
+  ],
   sockets = [(name = "http", address = "127.0.0.1:0", http = (), service = "gateway")],
 );
 const gateway :Workerd.Worker = (
   modules = [(name = "gateway.js", esModule = embed "gateway.js")],
   compatibilityDate = "2026-09-08",
   compatibilityFlags = ${JSON.stringify(compatibilityFlags)},
-  bindings = [(name = "SESSION", durableObjectNamespace = "Session")],
+  bindings = [
+    (name = "SESSION", durableObjectNamespace = "Session"),
+    (name = "SESSION_SERVER", service = "session-server"),
+  ],
   durableObjectNamespaces = [(className = "Session", uniqueKey = "session")],
   durableObjectStorage = (inMemory = void),
 );
@@ -80,6 +89,14 @@ const gateway :Workerd.Worker = (
     };
   return {
     stop,
+    served: async (requests: unknown) => {
+      const response = await fetch(`http://127.0.0.1:${port}/served`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(requests),
+      });
+      return { status: response.status, text: await response.text().catch(() => "(broken off)") };
+    },
     send: async (tool: string, leavesWhileSending: boolean) => {
       const before = await seen();
       const body = JSON.stringify({

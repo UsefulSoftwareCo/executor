@@ -2,9 +2,14 @@ import { fromCloudflareFetcher } from "alchemy/Cloudflare";
 import { makeRequestEffect } from "alchemy/Cloudflare/Workers";
 import { Effect, Exit, Tracer } from "effect";
 import { HttpServerRequest } from "effect/http";
-import { forwardMcpRequest, readMcpRequestBody } from "../../src/implementation/mcp-forward.ts";
+import {
+  answerRestart,
+  forwardMcpRequest,
+  readMcpRequestBody,
+} from "../../src/implementation/mcp-forward.ts";
 
 interface Environment {
+  readonly SESSION_SERVER: Parameters<typeof fromCloudflareFetcher>[0];
   readonly SESSION: {
     idFromName(name: string): unknown;
     get(id: unknown): Parameters<typeof fromCloudflareFetcher>[0];
@@ -36,7 +41,9 @@ export default {
   async fetch(request: Request, environment: Environment, context: ExecutionContext) {
     if (new URL(request.url).pathname === "/handled") return Response.json({ handled, received });
     const session = fromCloudflareFetcher(
-      environment.SESSION.get(environment.SESSION.idFromName("session")),
+      new URL(request.url).pathname === "/served"
+        ? environment.SESSION_SERVER
+        : environment.SESSION.get(environment.SESSION.idFromName("session")),
     );
     const spans: Array<Tracer.NativeSpan> = [];
     const tracer = Tracer.make({
@@ -53,9 +60,12 @@ export default {
           const body = yield* readMcpRequestBody;
           const received = yield* HttpServerRequest.HttpServerRequest;
           const traced = received.modify({ headers: { ...received.headers, "x-traced": "yes" } });
-          return yield* forwardMcpRequest(traced, body, session.fetch).pipe(
-            Effect.withSpan("mcp.session.forward"),
-          );
+          const forwarded = forwardMcpRequest(traced, body, session.fetch);
+          return yield* (
+            new URL(request.url).pathname === "/served"
+              ? forwarded.pipe(answerRestart(body.requests))
+              : forwarded
+          ).pipe(Effect.withSpan("mcp.session.forward"));
         }).pipe(Effect.orDie),
       ).pipe(Effect.scoped, Effect.withTracer(tracer)) as Effect.Effect<Response>,
     );

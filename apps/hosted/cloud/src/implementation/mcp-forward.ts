@@ -47,25 +47,40 @@ const RpcMessage = Schema.Struct({
 });
 const Requests = Schema.Union([RpcMessage, Schema.Array(RpcMessage)]);
 
-type Restart = "memory" | "update";
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : "");
+
+type Restart = "memory" | "update" | "interrupted";
 const restartedHeader = "x-executor-session-restarted";
 const lost =
   "so its response was lost. The request, or tool calls it made, may have finished, so check current state before running the same work again";
 const restartMessages: Record<Restart, string> = {
   memory: `Executor's MCP session ran out of memory and restarted while answering this request, ${lost}. Large results are the usual cause, and requests running at the same time share the memory. Return less, such as selected fields, a count or one page, and run large calls one at a time.`,
   update: `Executor was updated and this MCP session restarted while answering this request, ${lost}. Nothing in the request caused this.`,
+  interrupted: `The connection to Executor's MCP session was interrupted while it was answering this request, ${lost}.`,
 };
 const busyMessage =
   "Executor's MCP session had too many requests waiting at once, so this one was refused before it started. Nothing was done. Wait a few seconds, then try again, and send fewer requests at the same time.";
-const refusals = { memory: "memory-limit", update: "session-updated" } as const;
+const refusals = {
+  memory: "memory-limit",
+  update: "session-updated",
+  interrupted: "session-interrupted",
+} as const;
 
-const restartOf = (cause: Cause.Cause<unknown>): Restart | undefined => {
+const inactiveObject =
+  "Connection closed: this Durable Object instance is no longer active. Reconnect or retry the request.";
+
+const restartOf = (
+  cause: Cause.Cause<unknown>,
+  seen: "in the session" | "at the gateway",
+): Restart | undefined => {
   if (Cause.hasInterruptsOnly(cause)) return undefined;
   const error = Cause.squash(cause);
   if (providerFailureCode(error) === "memory_limit") return "memory";
-  return error instanceof Error && error.message.includes("reset because its code was updated")
-    ? "update"
-    : undefined;
+  const message = messageOf(error);
+  if (message.includes("reset because its code was updated")) return "update";
+  // external: the gateway's only connection here is the one to the session. Inside the session the same message can come from its database.
+  const lostSession = seen === "at the gateway" && message.startsWith("Network connection lost");
+  return lostSession || message === inactiveObject ? "interrupted" : undefined;
 };
 
 const overloaded = (cause: Cause.Cause<unknown>) => {
@@ -79,7 +94,7 @@ export const labelRestart = <E, R>(
 ) =>
   answered.pipe(
     Effect.catchCause((cause) => {
-      const restart = restartOf(cause);
+      const restart = restartOf(cause, "in the session");
       if (overloaded(cause)) return Effect.succeed(HttpServerResponse.empty({ status: 500 }));
       return restart === undefined
         ? Effect.failCause(cause)
@@ -113,7 +128,7 @@ const errorAnswer = ({ batch, ids }: RequestIds, message: string) => {
   }));
   return { errors, json: batch ? errors : errors[0] };
 };
-const isRestart = Schema.is(Schema.Literals(["memory", "update"]));
+const isRestart = Schema.is(Schema.Literals(["memory", "update", "interrupted"]));
 
 export const answerRestart =
   (requests: RequestIds) =>
@@ -129,7 +144,7 @@ export const answerRestart =
     const answer = (restart: Restart) => answerWith(refusals[restart], restartMessages[restart]);
     return forward.pipe(
       Effect.catchCause((cause) => {
-        const restart = restartOf(cause);
+        const restart = restartOf(cause, "at the gateway");
         if (requests.ids.length > 0 && overloaded(cause))
           return answerWith("session-overloaded", busyMessage);
         return restart === undefined || requests.ids.length === 0
@@ -159,7 +174,7 @@ export const answerRestart =
                   }),
                 ),
                 Stream.catchCause((cause) => {
-                  const restarted = restartOf(cause);
+                  const restarted = restartOf(cause, "at the gateway");
                   if (restarted === undefined) return Stream.failCause(cause);
                   const events = new TextEncoder().encode(
                     errorAnswer(requests, restartMessages[restarted])
@@ -235,7 +250,6 @@ const answerClientLeft = (during: "sending" | "waiting") =>
     Effect.as(HttpServerResponse.empty({ status: clientLeftStatus })),
   );
 
-const messageOf = (error: unknown) => (error instanceof Error ? error.message : "");
 const namesClientLeft = (error: unknown) =>
   /\bclient (?:has )?disconnected\b/.test(messageOf(error));
 
@@ -247,9 +261,6 @@ const leftWhileSending = (request: Request, error: unknown) =>
 
 // external: Cloudflare marks an error that a Durable Object threw with `remote`, so the session's own failure is told apart from the forward that ended with the client, whatever its message says.
 const thrownBySession = Schema.is(Schema.Struct({ remote: Schema.Literal(true) }));
-
-const inactiveObject =
-  "Connection closed: this Durable Object instance is no longer active. Reconnect or retry the request.";
 
 export const forwardMcpRequest = (
   request: HttpServerRequest.HttpServerRequest,
