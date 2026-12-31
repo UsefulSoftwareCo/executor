@@ -36,6 +36,7 @@ import { awaitObjects, keepObjectsBusy, objectsWatch, probe } from "./probe.ts";
 import { completeRecord, latestServing, writeRecord } from "./records.ts";
 import { rollbackTo } from "./rollback.ts";
 import { reportOutcome, writeRecordFile } from "./summary.ts";
+import { deployInNewProgram, tipTakenOver } from "./take-over.ts";
 import { isoNow, makePhases, output, run, runUrl } from "./run.ts";
 
 const identityHash = (id: string, worker: string, manifest: DeployBundleManifest) =>
@@ -108,7 +109,7 @@ const fetchTip = (tip: string) =>
     Effect.retry({ times: 2, schedule: Schedule.spaced("5 seconds") }),
   );
 
-const deployOnce = (request: DeployRequest, tookOver: boolean) =>
+const deployOnce = (request: DeployRequest, takenOver: string | null) =>
   Effect.gen(function* () {
     const startedAtMillis = yield* Clock.currentTimeMillis;
     const startedAt = new Date(startedAtMillis).toISOString();
@@ -170,7 +171,10 @@ const deployOnce = (request: DeployRequest, tookOver: boolean) =>
     const { previous, superseded, tip } = yield* phases.timed("confirm")(
       Effect.gen(function* () {
         const previous = yield* latestServing(request.stage);
-        const tip = local === null ? yield* branchTipHolding(request.branch, commit, tookOver) : "";
+        const tip =
+          local === null
+            ? yield* branchTipHolding(request.branch, commit, takenOver === commit)
+            : "";
         const superseded = tip !== commit && tip !== "";
         if (
           !superseded &&
@@ -451,17 +455,18 @@ const deployOnce = (request: DeployRequest, tookOver: boolean) =>
     return completed;
   });
 
-export const deploy = (request: DeployRequest) =>
+export const deployGoingOn = <A, E, R>(
+  request: DeployRequest,
+  goOn: (request: DeployRequest, tip: string) => Effect.Effect<A, E, R>,
+) =>
   Effect.gen(function* () {
-    let current = request;
-    let tookOver = false;
-    while (true) {
-      const result = yield* deployOnce(current, tookOver);
-      if (!("takeover" in result)) return result;
-      tookOver = true;
-      current = { ...current, landedAt: yield* pushedAt(current.branch, result.takeover) };
-    }
+    const result = yield* deployOnce(request, yield* tipTakenOver);
+    if (!("takeover" in result)) return result;
+    const landedAt = yield* pushedAt(request.branch, result.takeover);
+    return yield* goOn({ ...request, landedAt }, result.takeover);
   }).pipe(Effect.scoped);
+
+export const deploy = (request: DeployRequest) => deployGoingOn(request, deployInNewProgram);
 
 export const describeRecord = (record: DeployRecord) => ({
   stage: record.stage,

@@ -99,7 +99,7 @@ const deployCommand = Command.make(
       githubOutage,
       landedAt: Option.getOrNull(Option.map(landedAt, landingTime)),
       recordFile: Option.getOrNull(recordFile),
-    }).pipe(Effect.flatMap(describe)),
+    }).pipe(Effect.flatMap((record) => (record === null ? Effect.void : describe(record)))),
 );
 
 const probeCommand = Command.make(

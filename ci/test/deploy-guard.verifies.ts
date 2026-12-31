@@ -29,6 +29,11 @@ export default {
         "a deploy whose branch moved on goes on with the new tip in the workflow without asking GitHub's API to compare, or fails when it cannot fetch it, and by hand leaves it to the tip's own deploy",
       invariant: "deploy-gives-way-to-its-branch",
     },
+    "goes-on-as-the-tips-own-program": {
+      title:
+        "a deploy that goes on with the new tip installs that commit's packages and starts its deploy command as a new process, with the same options, and ends as that one does",
+      invariant: "deploy-runs-the-code-it-deploys",
+    },
     "only-from-its-branch": {
       title:
         "a deploy of a commit the branch does not hold is refused, says how to go on and changes nothing; one pushed only just now is waited for",

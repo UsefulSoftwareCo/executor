@@ -1,0 +1,12 @@
+diff --git a/ci/src/implementation/deploy.ts b/ci/src/implementation/deploy.ts
+--- a/ci/src/implementation/deploy.ts
++++ b/ci/src/implementation/deploy.ts
+@@ -460,7 +460,7 @@
+     const result = yield* deployOnce(request, yield* tipTakenOver);
+     if (!("takeover" in result)) return result;
+     const landedAt = yield* pushedAt(request.branch, result.takeover);
+-    return yield* goOn({ ...request, landedAt }, result.takeover);
++    return yield* deployOnce({ ...request, landedAt }, result.takeover);
+   }).pipe(Effect.scoped);
+ 
+ export const deploy = (request: DeployRequest) => deployGoingOn(request, deployInNewProgram);

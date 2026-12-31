@@ -22,7 +22,7 @@ import {
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { DeployRecord, type DeployRequest } from "../src/contracts/deploy.ts";
 import { hashDirectory } from "../src/implementation/bundles.ts";
-import { deploy } from "../src/implementation/deploy.ts";
+import { deploy, deployGoingOn } from "../src/implementation/deploy.ts";
 import { descends } from "../src/implementation/github.ts";
 import { git } from "../src/implementation/proof-git.ts";
 import { rollback } from "../src/implementation/rollback.ts";
@@ -176,6 +176,7 @@ const cloud = (
     readonly git?: GitFault;
     readonly waits?: boolean;
     readonly pushed?: string;
+    readonly programs?: boolean;
   } = {},
 ) => {
   const live = options.live ?? [];
@@ -299,7 +300,13 @@ const cloud = (
           );
         const args = command.args.map(String);
         if (command.command !== "git") {
-          world.ran.push(command.command.split("/").at(-1) ?? "");
+          world.ran.push(
+            options.programs === true
+              ? [command.command, ...args].join(" ")
+              : (command.command.split("/").at(-1) ?? ""),
+          );
+          if (options.programs === true)
+            return command.command === "node" ? start("node", args) : start("true", []);
           world.active = unknown;
           return start("false", []);
         }
@@ -367,8 +374,25 @@ const cloud = (
     },
   }));
   const bundles = `${checkout}/no-bundles`;
+  const step = (request: DeployRequest, tip?: string) =>
+    deployGoingOn(request, (next, at) => Effect.succeed({ next, at })).pipe(
+      Effect.provide(
+        ConfigProvider.layerAdd(
+          ConfigProvider.fromUnknown(tip === undefined ? {} : { EXECUTOR_DEPLOY_TIP: tip }),
+          { asPrimary: true },
+        ),
+      ),
+    );
+  const deployInThisProgram = (request: DeployRequest) =>
+    Effect.gen(function* () {
+      const first = yield* step(request);
+      if (!("next" in first)) return first;
+      const second = yield* step(first.next, first.at);
+      if (!("next" in second)) return second;
+      return yield* Effect.die("The branch moved on twice");
+    });
   const run = (request: Partial<DeployRequest> = {}) =>
-    deploy({
+    deployInThisProgram({
       stage,
       branch: "main",
       bundles,
@@ -730,6 +754,65 @@ tests(declarations, {
         "by hand",
       ],
     },
+  ),
+  "goes-on-as-the-tips-own-program": property(
+    { ends: Schema.Literals(["well", "badly"]) },
+    ({ ends }, { reached }) =>
+      inRepository(({ origin, commit, clone }) =>
+        Effect.gen(function* () {
+          reached(ends);
+          const fs = yield* FileSystem.FileSystem;
+          yield* fs.makeDirectory(`${origin}/ci/src`, { recursive: true });
+          const program = (own: string) => ({
+            "package.json": '{ "type": "module" }',
+            "ci/src/own.ts": `export const ${own} = "${own}";`,
+            "ci/src/cli.ts": `import { writeFileSync } from "node:fs";
+import { ${own} } from "./own.ts";
+const tip = process.env.EXECUTOR_DEPLOY_TIP;
+writeFileSync("ran.json", JSON.stringify({ own: ${own}, tip }));
+process.exitCode = ${ends === "well" ? 0 : 3};
+`,
+          });
+          const live = yield* commit(program("live"));
+          const own = yield* commit(program("before"));
+          const tip = yield* commit(program("after"));
+          const checkout = yield* clone(own, "--filter=blob:none");
+          const { world, services, head } = cloud(checkout, { live: [live], programs: true });
+          const result = yield* deploy({
+            stage,
+            branch: "main",
+            bundles: "no-bundles",
+            artifactRun: true,
+            githubOutage: false,
+            landedAt: "2027-01-01T00:00:00.000Z",
+            recordFile: "record.json",
+          }).pipe(Effect.result, Effect.provide(services));
+          expect(result).toMatchObject(
+            ends === "well"
+              ? { _tag: "Success", success: null }
+              : {
+                  _tag: "Failure",
+                  failure: {
+                    _tag: "DeployFailed",
+                    message: expect.stringContaining("exited with status 3"),
+                  },
+                },
+          );
+          expect(yield* head).toBe(tip);
+          expect(world.ran).toEqual([
+            "bun install --frozen-lockfile --filter @executor-js/ci --ignore-scripts",
+            `node ci/src/cli.ts cloud deploy --stage ${stage} --branch main --from-artifacts --bundles no-bundles --record-file record.json`,
+          ]);
+          expect(JSON.parse(yield* fs.readFileString(`${checkout}/ran.json`))).toEqual({
+            own: "after",
+            tip,
+          });
+          expect(world.written).toMatchObject([
+            { commit: own, outcome: "superseded", supersededBy: tip },
+          ]);
+        }),
+      ),
+    { runs: 4, mustReach: ["well", "badly"] },
   ),
   "only-from-its-branch": property(
     {

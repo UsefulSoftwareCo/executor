@@ -3683,6 +3683,21 @@ export const invariants = {
       "@effect/platform-node",
     ],
   },
+  "deploy-runs-the-code-it-deploys": {
+    file: "ci/test/deploy-guard.test.ts",
+    rule: "A deploy that goes on with its branch's newer tip runs that commit's own deploy command: it installs the packages of the tip's lockfile and starts the command from the checked out tip as a new process, with the same stage, branch, options and record file. It ends as that process ends. No program loaded from an older commit builds or deploys a newer one.",
+    whyNoSurface:
+      "A test may not start a deploy, and production shows a wrong answer only as an older version live or a deploy that stopped; the deploy command runs here on a real Git repository with Cloudflare and GitHub answered in memory.",
+    imports: [
+      "../src/contracts/deploy.ts",
+      "../src/implementation/bundles.ts",
+      "../src/implementation/deploy.ts",
+      "../src/implementation/github.ts",
+      "../src/implementation/proof-git.ts",
+      "../src/implementation/rollback.ts",
+      "@effect/platform-node",
+    ],
+  },
   "deploy-only-a-commit-of-its-branch": {
     file: "ci/test/deploy-guard.test.ts",
     rule: "A deploy of a commit the named branch does not hold, asked three times in case it was pushed only just now, is refused and changes nothing. So is a deploy from a branch that does not exist, or that cannot be read unless a push to it started the run. Such a commit would go live unmerged, and every later deploy from the branch would be refused for not containing it.",
