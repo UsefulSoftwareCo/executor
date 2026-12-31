@@ -6069,6 +6069,13 @@ export const invariants = {
       "The full product of tool counts, page sizes and misplaced cursors cannot be sampled by a few journey requests, and the shipped hosts have no apps to route a router call to.",
     imports: ["../src/index.ts", "@executor-js/sdk/core"],
   },
+  "mcp-tool-names-search-their-app": {
+    file: "packages/mcp/test/tool-surface.test.ts",
+    rule: "When an app's MCP tool name is its slug with each hyphen written as an underscore, search accepts that name as a namespace, alone, as a tools path or followed by a namespace inside the app, and returns the same items and namespaces as for the slug. A name that begins like a general tool's with _app, which may stand for two apps, finds nothing.",
+    whyNoSurface:
+      "The full product of app names, connected apps and client families cannot be sampled by a few journey requests, and the shipped hosts have no apps to list a tool name for.",
+    imports: ["../src/index.ts", "@executor-js/sdk/core"],
+  },
   "mcp-tool-surface-calls-without-session": {
     file: "packages/mcp/test/tool-surface.test.ts",
     rule: "A sessionless MCP 2026-07-28 tools/call to an optimized or per-app router operation, or to an all-tools direct tool, runs the tool with the client's own Mcp-Name header, which names the tool it called; an Mcp-Name header that named a different tool than the request body is still rejected with HeaderMismatch (-32020).",
@@ -6369,6 +6376,19 @@ export const invariants = {
       "A surface run deploys a few versions, each a real build. The test compares many made-up histories.",
     imports: ["../testing/deploy-source-warnings.ts"],
   },
+  "sdk-stored-source-reads-every-size": {
+    file: "packages/sdk/test/stored-source.test.ts",
+    rule: "Executor reads a new app's first files and a deployed version's files from its storage, and answers with a version's files, with the same bytes on Node and on Bun when a binary file is large.",
+    whyNoSurface:
+      "The test writes the files into storage itself, so that it checks reading them apart from saving them.",
+    imports: ["../testing/stored-source.ts"],
+  },
+  "sdk-repository-recovery-goes-on": {
+    file: "packages/sdk/test/stored-source.test.ts",
+    rule: "The job that moves new apps' files into Git skips an app whose stored files it cannot read, also when reading them crashes, and goes on with the others. It reports every crash, and ends when it is interrupted.",
+    whyNoSurface: "No request stores a source that Executor cannot read.",
+    imports: ["../testing/stored-source.ts"],
+  },
   "sdk-source-comparison-reads-within-limit": {
     file: "packages/sdk/test/source-comparison.test.ts",
     rule: "Judging a deploy against the version it replaces reads the running, saved and deployed source one after the other, each only when it fits what the limit leaves, and a built page, which is not compared, only counts for the memory its read takes.",
@@ -6388,6 +6408,13 @@ export const invariants = {
     rule: "Reading an app's source answers the files of the running version, or of the version asked for, also for an app the app host runs, and its versions are listed newest first, both only for the version owner asked for; an app that runs nothing is still not deployed.",
     whyNoSurface:
       "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test reads through the functions every host's Executor serves, over a store of kept versions.",
+    imports: ["../testing/kept-source.ts"],
+  },
+  "apps-host-kept-versions-read-every-size": {
+    file: "packages/apps-host/test/kept-source.test.ts",
+    rule: "The app host reads the versions it has kept with the same bytes on Node and on Bun, also when a binary file in them is large.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test keeps and reads versions through the store Local and self-host use.",
     imports: ["../testing/kept-source.ts"],
   },
   "apps-host-names-a-response-nobody-ran": {

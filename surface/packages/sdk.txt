@@ -7720,6 +7720,11 @@
 @executor-js/sdk  StoredScheduledRun  value{1}.scheduledAt: Date
 @executor-js/sdk  StoredScheduledRun  value{1}.startedAt: Date
 @executor-js/sdk  StoredScheduledRun  value{1}.status: Literals<readonly ["running", "awaiting-approval", "ready", "succeeded", "failed", "denied", "cancelled", "expired", "interrupted"]>
+@executor-js/sdk  StoredSourceFiles  const
+@executor-js/sdk  StoredSourceFiles  value: NonEmptyArray<Union<readonly [Struct<{1}>, typeof SourceStoredFile, typeof SourceTextFile]>>
+@executor-js/sdk  StoredSourceFiles  value{1}.content: String
+@executor-js/sdk  StoredSourceFiles  value{1}.encoding: Literal<"base64">
+@executor-js/sdk  StoredSourceFiles  value{1}.path: String
 @executor-js/sdk  StoredVersion  const, type
 @executor-js/sdk  StoredVersion  type: (typeof StoredVersion)["Type"]
 @executor-js/sdk  StoredVersion  value: Struct<{1}>
@@ -8285,7 +8290,7 @@
 @executor-js/sdk  Version  value{1}.build: brand<String, "bld">
 @executor-js/sdk  Version  value{1}.code: brand<String, "code">
 @executor-js/sdk  Version  value{1}.createdAt: Date
-@executor-js/sdk  Version  value{1}.files: typeof SourceFiles
+@executor-js/sdk  Version  value{1}.files: typeof StoredSourceFiles
 @executor-js/sdk  Version  value{1}.id: brand<String, "dpl">
 @executor-js/sdk  Version  value{1}.owner: brand<NonEmptyString, "OwnerId">
 @executor-js/sdk  Version  value{1}.sourceCommit: NullOr<String>

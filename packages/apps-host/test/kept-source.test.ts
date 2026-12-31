@@ -1,9 +1,10 @@
 import { expect } from "@effect/vitest";
 import { property, tests } from "@executor-js/lab";
 import { Effect, Schema } from "effect";
-import { sourceReads } from "../testing/kept-source.ts";
+import { keptFile, onBun, sourceReads } from "../testing/kept-source.ts";
 import declarations from "./kept-source.verifies.ts";
 
+const sizes = [4, 5, 8, 14].map((mebibytes) => mebibytes * 1024 * 1024);
 const Text = Schema.String.check(Schema.isMinLength(1));
 
 tests(declarations, {
@@ -30,5 +31,15 @@ tests(declarations, {
         expect(yield* Effect.flip(undeployed.source())).toMatchObject({ _tag: "AppNotDeployed" });
         expect(yield* undeployed.versions()).toEqual([]);
       }),
+  ),
+  "large-files-read-exactly": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const onNode = yield* Effect.forEach(sizes, keptFile);
+        expect(onNode).toEqual(onNode.map(({ wanted }) => ({ wanted, read: wanted })));
+        expect(yield* onBun(sizes)).toEqual(onNode);
+      }),
+    { runs: 1 },
   ),
 });

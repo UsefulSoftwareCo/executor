@@ -4,7 +4,7 @@ import { ApiError } from "@executor-js/utils/api-error";
 import { RecordedMessage } from "@executor-js/utils/recorded-message";
 import { UserFacingError } from "@executor-js/utils/user-facing-error";
 import { AppCodeId, AppId, BuildId, VersionId, OwnerId } from "./shared.ts";
-import { SourceCommit, SourceFiles } from "./source.ts";
+import { SourceCommit, StoredSourceFiles } from "./source.ts";
 
 export { SourceFiles, SourceFile, SourceFilePath } from "./source.ts";
 
@@ -29,7 +29,7 @@ export type VersionMetadata = typeof VersionMetadata.Type;
 /** Source inspection explicitly hydrates files; serving and execution use metadata. */
 export const Version = Schema.Struct({
   ...VersionMetadata.fields,
-  files: SourceFiles,
+  files: StoredSourceFiles,
 });
 
 export type Version = typeof Version.Type;

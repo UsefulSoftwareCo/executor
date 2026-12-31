@@ -1,0 +1,20 @@
+diff --git a/packages/apps-host/src/node/version-store.ts b/packages/apps-host/src/node/version-store.ts
+index 259f744f53..343931c327 100644
+--- a/packages/apps-host/src/node/version-store.ts
++++ b/packages/apps-host/src/node/version-store.ts
+@@ -1,5 +1,5 @@
+ import { Context, Effect, FileSystem, Layer, Option, Path, Schema } from "effect";
+-import { StoredSourceFiles } from "@executor-js/sdk/core";
++import { SourceFiles } from "@executor-js/sdk/core";
+ 
+ export const KeptVersion = Schema.Struct({
+   id: Schema.String,
+@@ -7,7 +7,7 @@ export const KeptVersion = Schema.Struct({
+   build: Schema.String,
+   sourceCommit: Schema.NullOr(Schema.String),
+   createdAt: Schema.Number,
+-  files: StoredSourceFiles,
++  files: SourceFiles,
+ });
+ export type KeptVersion = typeof KeptVersion.Type;
+ 
