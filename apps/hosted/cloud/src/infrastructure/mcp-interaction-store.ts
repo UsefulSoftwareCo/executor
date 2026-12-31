@@ -4,13 +4,17 @@ import { Duration, Schema } from "effect";
 
 const prefix = "mcp-request:";
 const retention = Duration.toMillis(Duration.days(1));
-const kept = 256;
+const kept = 4_096;
+const prunedEvery = 256;
 
 const IssuedRecord = Schema.Struct({
   caller: Schema.String,
   expiresAt: Schema.Number,
   end: Schema.optionalKey(Schema.Literals(["answered", "expired", "ended"])),
+  endedAt: Schema.optionalKey(Schema.Number),
 });
+const endOf = ({ end, endedAt, expiresAt }: typeof IssuedRecord.Type) =>
+  endedAt ?? (end === undefined ? expiresAt : expiresAt - retention);
 const decodeRecord = Schema.decodeUnknownOption(IssuedRecord);
 
 export const mcpInteractionStore = (
@@ -25,15 +29,20 @@ export const mcpInteractionStore = (
     kv.delete(key(id));
     return undefined;
   };
+  let sincePruned = prunedEvery;
+  let lastEnded = 0;
   const prune = () => {
     const at = now();
-    const deadlines = Array.from(kv.list({ prefix }), ([name, value]) => {
+    const over: Array<{ readonly name: string; readonly endedAt: number }> = [];
+    for (const [name, value] of Array.from(kv.list({ prefix }))) {
       const record = decodeRecord(value);
-      return { name, expiresAt: record._tag === "Some" ? record.value.expiresAt : 0 };
-    }).sort((a, b) => b.expiresAt - a.expiresAt);
-    for (const [index, { name, expiresAt }] of deadlines.entries()) {
-      if (index >= kept || at - expiresAt > retention) kv.delete(name);
+      if (record._tag === "None" || at - record.value.expiresAt > retention) kv.delete(name);
+      else if (record.value.end !== undefined || record.value.expiresAt <= at)
+        over.push({ name, endedAt: endOf(record.value) });
     }
+    over.sort((a, b) => b.endedAt - a.endedAt);
+    for (const { name } of over.slice(kept)) kv.delete(name);
+    sincePruned = 0;
   };
   const step = (work: () => void) => {
     try {
@@ -44,12 +53,15 @@ export const mcpInteractionStore = (
     issued: (id, caller, expiresAt) =>
       step(() => {
         kv.put(key(id), { caller, expiresAt });
-        prune();
+        sincePruned += 1;
+        if (sincePruned >= prunedEvery) prune();
       }),
     ended: (id, end: InteractionEnd) =>
       step(() => {
         const record = read(id);
-        if (record !== undefined && record.end === undefined) kv.put(key(id), { ...record, end });
+        if (record === undefined || record.end !== undefined) return;
+        lastEnded = Math.max(now(), lastEnded + 1);
+        kv.put(key(id), { ...record, end, endedAt: lastEnded });
       }),
     read: (id) => {
       try {

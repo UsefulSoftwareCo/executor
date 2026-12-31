@@ -1,16 +1,13 @@
+import { SavedDeliveries, SavedDeliveriesReader } from "@executor-js/hosted-server/webhooks";
 import { aesGcmCredentials, WebhookId } from "@executor-js/sdk/core";
 import { RuntimeContext } from "alchemy";
 import * as Cloudflare from "alchemy/Cloudflare";
-import { Config, Effect, Redacted, Schema } from "effect";
+import { Config, Effect, Layer, Redacted, Schema } from "effect";
 import {
   defaultWebhookOverflowLimits,
   webhookOverflowSetting,
 } from "../contracts/webhook-overflow.ts";
-import {
-  replayedDelivery,
-  savingOverflow,
-  type WebhookOverflowStorage,
-} from "../implementation/webhook-overflow.ts";
+import { savingOverflow, type WebhookOverflowStorage } from "../implementation/webhook-overflow.ts";
 import { turnedAway } from "../implementation/webhook-retry.ts";
 import { doLocationHintFromEnv } from "./location-hint.ts";
 import { cloudEncryptionKey } from "./secrets.ts";
@@ -69,7 +66,19 @@ export const cloudWebhookOverflow = Effect.gen(function* () {
       (environment as Record<string, unknown>)[webhookOverflowSetting] === "on"
         ? savingOverflow(storage)
         : undefined,
-    replayed: replayedDelivery(storage),
+    storage,
+    reader: Layer.succeed(SavedDeliveriesReader, (app) =>
+      queue
+        .getByName(app, doLocationHintFromEnv(environment))
+        .report()
+        .pipe(
+          Effect.provide(RuntimeContext.phantom),
+          Effect.timeout(defaultWebhookOverflowLimits.saveMs),
+          Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(SavedDeliveries))),
+          Effect.withSpan("webhook.overflow.report"),
+          Effect.orDie,
+        ),
+    ),
   };
 }).pipe(Effect.orDie);
 

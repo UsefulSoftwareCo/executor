@@ -216,6 +216,7 @@ export const makeExecutions = (
     const roomFor = makeResultRoom(limits.results);
     const inTurn = makeResultTurns(limits.results, hostScope);
     const closing = new Set<Run>();
+    const unfinished = new Set<Run>();
     const received = (run: Run, bytes: number) => {
       if (run.closed) return;
       run.resultBytes += bytes;
@@ -231,9 +232,15 @@ export const makeExecutions = (
       InteractionId,
       { readonly caller: string; readonly reason: Ended; readonly until: number }
     >();
+    const knownEnd = (requestId: InteractionId) => {
+      const known = ended.get(requestId);
+      return known !== undefined && known.until > clock.currentTimeMillisUnsafe()
+        ? known
+        : undefined;
+    };
     const reasonFor = (caller: string, requestId: InteractionId) => {
       if (!issuedInteractionId.test(requestId)) return "malformed" as const;
-      const known = ended.get(requestId);
+      const known = knownEnd(requestId);
       if (known !== undefined) return known.caller === caller ? known.reason : "not-found";
       const issued = records?.read(requestId);
       if (issued === undefined || issued.caller !== caller) return "not-found";
@@ -354,23 +361,31 @@ export const makeExecutions = (
         return Effect.forEach([...runs], stop, { concurrency: "unbounded", discard: true });
       }),
     );
-    yield* Effect.forkIn(
-      Effect.gen(function* () {
-        while (true) {
-          yield* Effect.sleep("1 second");
-          const now = yield* Clock.currentTimeMillis;
-          for (const [id, { until }] of ended) if (until <= now) ended.delete(id);
-          for (const run of runs) {
-            const lapsed = [...run.pending.values()].filter(
-              ({ request }) => request.expiresAt <= now,
-            );
-            for (const pending of lapsed) forget(pending, "expired");
-            if (lapsed.length > 0) yield* stop(run);
-          }
+    const hostContext = Context.merge(yield* Effect.context<never>(), baseContext);
+    let expiring = false;
+    // external: Cloudflare bills a session object for as long as a timer is pending in it, so there is one only while a program is unfinished.
+    const expirePending = Effect.gen(function* () {
+      while (unfinished.size > 0) {
+        yield* Effect.sleep("1 second");
+        const now = yield* Clock.currentTimeMillis;
+        for (const [id, { until }] of ended) if (until <= now) ended.delete(id);
+        for (const run of runs) {
+          const lapsed = [...run.pending.values()].filter(
+            ({ request }) => request.expiresAt <= now,
+          );
+          for (const pending of lapsed) forget(pending, "expired");
+          if (lapsed.length > 0) yield* stop(run);
         }
-      }),
-      hostScope,
-    ).pipe(Effect.provideContext(baseContext));
+      }
+      expiring = false;
+    });
+    const watch = (run: Run) =>
+      Effect.suspend(() => {
+        unfinished.add(run);
+        if (expiring) return Effect.void;
+        expiring = true;
+        return Effect.asVoid(Effect.forkIn(expirePending, hostScope));
+      }).pipe(Effect.updateContext<never, never>(() => hostContext));
 
     const record = (pending: Pending) =>
       Effect.gen(function* () {
@@ -441,12 +456,13 @@ export const makeExecutions = (
       Effect.gen(function* () {
         const operation: Operation = { waiting: new Set() };
         run.operations.add(operation);
-        yield* Effect.scoped(work(backend, operation)).pipe(
-          Effect.provideService(CurrentMcpExecution, run.id),
-          Effect.provideService(CurrentUsedAccounts, run.usedAccounts),
+        yield* work(backend, operation).pipe(
           Effect.ensuring(
             Effect.sync(() => run.operations.delete(operation)).pipe(Effect.andThen(wake(run))),
           ),
+          Effect.scoped,
+          Effect.provideService(CurrentMcpExecution, run.id),
+          Effect.provideService(CurrentUsedAccounts, run.usedAccounts),
           Effect.forkIn(run.scope),
         );
       });
@@ -855,23 +871,20 @@ export const makeExecutions = (
             closed: false,
             resultBytes: 0,
           };
-          if (!admitted()) {
-            yield* Scope.close(run.scope, Exit.void);
-            return { status: "capacity-exceeded" };
-          }
-          runs.add(run);
-          if (origin === "execute") live.held.add(run.progress.held);
-          yield* Effect.annotateCurrentSpan("executor.execution.id", run.id);
-          yield* Effect.withSpan(Effect.void, "mcp.execution.started", {
-            attributes: {
-              "executor.execution.id": run.id,
-              "executor.execution.concurrent": live.programs,
-            },
-          });
-          yield* beforeExecute.pipe(
-            Effect.onError(() => stop(run)),
-            Effect.onInterrupt(() => stop(run)),
+          yield* Scope.addFinalizer(
+            run.scope,
+            Effect.sync(() => unfinished.delete(run)),
           );
+          const starting = Effect.gen(function* () {
+            yield* Effect.annotateCurrentSpan("executor.execution.id", run.id);
+            yield* Effect.withSpan(Effect.void, "mcp.execution.started", {
+              attributes: {
+                "executor.execution.id": run.id,
+                "executor.execution.concurrent": live.programs,
+              },
+            });
+            yield* beforeExecute;
+          });
           const program = Effect.acquireUseRelease(
             Effect.sync(() => {
               live.programs += 1;
@@ -901,12 +914,25 @@ export const makeExecutions = (
               }),
             ),
           );
-          return yield* Effect.forkIn(program, run.scope).pipe(
+          const running = Effect.forkIn(program, run.scope).pipe(
             Effect.provideContext(
               Context.add(baseContext, Scheduler.Scheduler, run.scheduling.scheduler),
             ),
             Effect.andThen(drive(run, backend)),
-            Effect.onInterrupt(() => stop(run)),
+          );
+          return yield* Effect.uninterruptibleMask((restore) =>
+            Effect.suspend(() => {
+              if (!admitted())
+                return Scope.close(run.scope, Exit.void).pipe(
+                  Effect.as({ status: "capacity-exceeded" as const }),
+                );
+              runs.add(run);
+              if (origin === "execute") live.held.add(run.progress.held);
+              return watch(run).pipe(
+                Effect.andThen(restore(Effect.andThen(starting, running))),
+                Effect.onError(() => stop(run)),
+              );
+            }),
           );
         }),
       resume: (
@@ -922,7 +948,7 @@ export const makeExecutions = (
           if (pending === undefined || pending.run.caller !== caller) {
             const lost =
               pending === undefined &&
-              !ended.has(input.requestId) &&
+              knownEnd(input.requestId) === undefined &&
               backend.resumeLostQuestion !== undefined &&
               Schema.is(ElicitationRequestId)(input.requestId)
                 ? yield* backend

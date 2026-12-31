@@ -33,6 +33,7 @@ export const feature: Feature = {
       [
         orgRoute("/apps/$appId"),
         orgApi("GET", "/apps/:app/webhooks"),
+        orgApi("GET", "/apps/:app/webhook-saved-deliveries"),
         orgApi("GET", "/apps/:app/webhook-sources"),
         orgApi("PUT", "/apps/:app/webhook-sources/:account/config"),
         orgApi("POST", "/apps/:app/webhooks/:subscription/reconcile"),
@@ -62,6 +63,7 @@ export const feature: Feature = {
       ["Call the organization's HTTP API with a token"],
       [
         orgApi("GET", "/apps/:app/webhooks"),
+        orgApi("GET", "/apps/:app/webhook-saved-deliveries"),
         orgApi("GET", "/apps/:app/webhook-sources"),
         orgApi("PUT", "/apps/:app/webhook-sources/:account/config"),
         orgApi("POST", "/apps/:app/webhooks/:subscription/reconcile"),
@@ -78,7 +80,7 @@ export const feature: Feature = {
       id: "list-subscriptions",
       outcome: "works",
       observed:
-        "Webhooks lists the app's subscriptions and their state, or No webhook subscriptions.",
+        "Each webhook shows its state, a copyable callback URL and its source when known. With no subscriptions, Webhooks says No webhook subscriptions.",
       proof: "A subscription created by the app appears in the list.",
       surfaces: ["local-web", "cloud-web", "self-host-web"],
     },

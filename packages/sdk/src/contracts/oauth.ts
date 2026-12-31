@@ -4,7 +4,7 @@ import { ApiError } from "@executor-js/utils/api-error";
 import type { UrlPolicy } from "@executor-js/utils/url-policy";
 import { AuthMethodName } from "./provider.ts";
 import { AccountConnectionId } from "./shared.ts";
-import { NonEmptyTextInput } from "./text-input.ts";
+import { NonEmptyTextInput, withoutNul } from "./text-input.ts";
 import { Match, Schema, SchemaGetter } from "effect";
 import {
   CredentialHost,
@@ -33,7 +33,9 @@ export const OAuthSignIn = Schema.Struct({
 
 export type OAuthSignIn = typeof OAuthSignIn.Type;
 
-export const OAuthClientId = Schema.NonEmptyString.pipe(Schema.brand("OAuthClientId"));
+export const OAuthClientId = Schema.NonEmptyString.check(withoutNul).pipe(
+  Schema.brand("OAuthClientId"),
+);
 export type OAuthClientId = typeof OAuthClientId.Type;
 
 /**
@@ -139,6 +141,12 @@ export const OAuthClientSetup = Schema.Union([
      * registered for it are the ones a connection may name.
      */
     issuer: HttpUrl,
+    /**
+     * The service the provider names, when a client is required and that service does not publish
+     * the address the provider signs in at. `issuer` is then that address, and clients stored for
+     * the service are not used.
+     */
+    namedIssuer: Schema.optionalKey(HttpUrl),
     /** Omitted when the provider does not declare one; the client secret is then optional. */
     tokenEndpointAuthMethod: Schema.optional(OAuthClientAuth),
     /**

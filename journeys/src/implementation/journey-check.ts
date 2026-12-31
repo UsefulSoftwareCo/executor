@@ -88,9 +88,13 @@ export const checkJourneys = (
     for (const behavior of journey.proves) {
       if (!behavior.startsWith(`${journey.feature}/`))
         problem(`${behavior} belongs to another feature than ${journey.feature}`);
-      if (!known.has(`${journey.surface} ${behavior}`))
+      const elsewhere = journey.checkpoints.some(
+        (checkpoint) => checkpoint.behavior === behavior && checkpoint.surface !== undefined,
+      );
+      if (known.has(`${journey.surface} ${behavior}`))
+        prove(`${journey.surface} ${behavior}`, journey.id);
+      else if (!(journey.surface === "desktop" && elsewhere))
         problem(`the feature map has no behavior ${behavior} on ${journey.surface}`);
-      prove(`${journey.surface} ${behavior}`, journey.id);
     }
     const repeated = journey.proves.filter(
       (behavior, index) => journey.proves.indexOf(behavior) !== index,
@@ -162,7 +166,42 @@ export const checkJourneys = (
       problem(`a ${journey.surface} journey needs the ${apiInstance[journey.surface]} instance`);
     if (journey.providerTokens !== undefined && journey.provider === undefined)
       problem("a token rule belongs to the journey's provider stand-in");
-    if (journey.browser !== undefined) {
+    for (const checkpoint of journey.checkpoints) {
+      if (checkpoint.surface === undefined) continue;
+      if (journey.surface !== "desktop")
+        problem(`checkpoint ${checkpoint.id} names a surface; only desktop journeys do`);
+      if (!known.has(`${checkpoint.surface} ${checkpoint.behavior}`))
+        problem(`the feature map has no behavior ${checkpoint.behavior} on ${checkpoint.surface}`);
+      prove(`${checkpoint.surface} ${checkpoint.behavior}`, journey.id);
+    }
+    if (journey.surface === "desktop") {
+      if (journey.instance !== "desktop") problem("a desktop journey needs the desktop instance");
+      if (
+        journey.browser !== undefined &&
+        journey.browser !== "local-web" &&
+        (journey.signsInTo === undefined || hostedSurface[journey.signsInTo] !== journey.browser)
+      )
+        problem(
+          "a desktop journey's browser shows the local dashboard, or the hosted server it signs in to",
+        );
+      for (const behavior of journey.proves)
+        if (
+          !journey.checkpoints.some(
+            (checkpoint) =>
+              checkpoint.behavior === behavior &&
+              (checkpoint.surface === undefined || !known.has(`desktop ${behavior}`)),
+          )
+        )
+          problem(
+            known.has(`desktop ${behavior}`)
+              ? `no checkpoint on the desktop shows ${behavior}`
+              : `no checkpoint shows ${behavior}`,
+          );
+    } else if (journey.instance === "desktop" || journey.signsInTo !== undefined)
+      problem(
+        "only desktop journeys use the desktop instance or sign the desktop in to a hosted server",
+      );
+    else if (journey.browser !== undefined) {
       if (isApiSurface(journey.surface)) {
         if (apiPage[journey.surface] !== journey.browser)
           problem(`a ${journey.surface} journey shows its effect on ${apiPage[journey.surface]}`);

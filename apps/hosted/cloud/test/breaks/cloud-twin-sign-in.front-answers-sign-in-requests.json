@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the front also forwards SSO requests that name a served organisation, the twin answers them without the SAML libraries and that organisation can no longer manage or use its SSO connection."
+}

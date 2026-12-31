@@ -1,0 +1,4 @@
+{
+  "fails": "refused-at-start",
+  "why": "A link that is not an install link is reported as a failed install to try again, not as a link Executor can't use."
+}

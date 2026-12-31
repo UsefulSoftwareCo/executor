@@ -20,7 +20,7 @@ try {
     join(project, "exports-check.ts"),
     [
       'import "apps/theme.css";',
-      'import { Session, App, Accounts, Provider, Settings, Access, Webhooks, Http, Ask, Changes, McpServer, RemoteMcp, Parts } from "apps";',
+      'import { Session, App, Accounts, Provider, Settings, Access, Webhooks, Http, Ask, Changes, McpServer, Mcp, RemoteMcp, Parts } from "apps";',
       'import { entrySource } from "apps/entry";',
       'import * as Testing from "apps/testing";',
       'import * as Anthropic from "apps/providers/anthropic";',
@@ -33,7 +33,7 @@ try {
       'import { GraphQl } from "apps/graphql";',
       'import { Skills } from "apps/skills";',
       'import * as Source from "apps/source";',
-      "export const seen = [Session, App, Accounts, Provider, Settings, Access, Webhooks, Http, Ask, Changes, McpServer, RemoteMcp, Parts, entrySource, Testing, Anthropic, GitHub, Google, OpenAI, Slack, Page, OpenApi, GraphQl, Skills, Source];",
+      "export const seen = [Session, App, Accounts, Provider, Settings, Access, Webhooks, Http, Ask, Changes, McpServer, Mcp, RemoteMcp, Parts, entrySource, Testing, Anthropic, GitHub, Google, OpenAI, Slack, Page, OpenApi, GraphQl, Skills, Source];",
       "",
     ].join("\n"),
   );

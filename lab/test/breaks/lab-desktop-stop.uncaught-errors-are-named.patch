@@ -1,0 +1,13 @@
+diff --git a/lab/src/implementation/desktop-stop.ts b/lab/src/implementation/desktop-stop.ts
+index bf45454f44..b83c4c309f 100644
+--- a/lab/src/implementation/desktop-stop.ts
++++ b/lab/src/implementation/desktop-stop.ts
+@@ -42,7 +42,7 @@ export const uncaughtErrors = (output: string): ReadonlyArray<string> =>
+   output.split("\n").flatMap((line) =>
+     Option.match(decodeUncaught(line.trim()), {
+       onNone: () => [],
+-      onSome: ({ annotations }) => [
++      onSome: ({ annotations }) => annotations.closing === undefined ? [] : [
+         `${annotations.exceptionOrigin}${
+           annotations.closing === undefined ? "" : `, while closing ${annotations.closing}`
+         }: ${annotations.error}`,

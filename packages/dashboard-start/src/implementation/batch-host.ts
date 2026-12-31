@@ -156,6 +156,9 @@ const recordAnswer = ({ status }: BatchAnswer | StreamingAnswer) =>
       : { "http.response.status_code": status },
   );
 
+const cancelUnread = (body: ReadableStream) =>
+  body.locked ? Promise.resolve() : body.cancel().catch(() => undefined);
+
 const answer = (
   batch: HttpServerRequest.HttpServerRequest,
   scope: Scope.Scope,
@@ -174,6 +177,14 @@ const answer = (
       Effect.provideService(HttpServerRequest.ParsedSearchParams, read.query),
       Effect.catchCause((cause) =>
         Effect.map(HttpServerError.causeResponse(cause), ([response]) => response),
+      ),
+      Effect.tap(({ body }) =>
+        body._tag === "Raw" && body.body instanceof ReadableStream
+          ? Scope.addFinalizer(
+              scope,
+              Effect.promise(() => cancelUnread(body.body as ReadableStream)),
+            )
+          : Effect.void,
       ),
       Effect.flatMap((response) => answerOf(read, response)),
       Effect.tap(recordAnswer),

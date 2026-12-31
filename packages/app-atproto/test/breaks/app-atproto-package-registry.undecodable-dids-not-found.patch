@@ -1,0 +1,14 @@
+diff --git a/packages/app-atproto/src/implementation/did.ts b/packages/app-atproto/src/implementation/did.ts
+--- a/packages/app-atproto/src/implementation/did.ts
++++ b/packages/app-atproto/src/implementation/did.ts
+@@ -29,9 +29,7 @@
+ 
+ export const didWebDocumentUrl = (did: string) => {
+   if (!did.startsWith("did:web:")) return undefined;
+-  const segments = Option.liftThrowable(() =>
+-    did.slice("did:web:".length).split(":").map(decodeURIComponent),
+-  )();
++  const segments = Option.some(did.slice("did:web:".length).split(":").map(decodeURIComponent));
+   if (Option.isNone(segments)) return undefined;
+   const [host = "", ...path] = segments.value;
+   if (host === "" || path.some((segment) => segment === "" || segment.includes("/")))

@@ -19,6 +19,8 @@ import {
   journeyHarnessPackages,
   hostedHarnessPaths,
   hostedProductRoots,
+  desktopJourneySupport,
+  desktopProductRoots,
   hostedTestPattern,
   journeyDeclarationOf,
   journeyEstimateMs,
@@ -234,6 +236,7 @@ export type JourneyPlanInput = {
   readonly changes: ReadonlyArray<Change>;
   readonly productDirectories: ReadonlyArray<string>;
   readonly hostedDirectories?: ReadonlyArray<string>;
+  readonly desktopDirectories?: ReadonlyArray<string>;
   readonly contract: ContractAttribution;
   readonly journeys: ReadonlyArray<Journey>;
 };
@@ -277,21 +280,35 @@ export const planJourneys = (input: JourneyPlanInput) => {
       !product.includes(path) &&
       (input.hostedDirectories ?? []).some((directory) => path.startsWith(`${directory}/`)),
   );
+  const desktopProduct = paths.filter(
+    (path) =>
+      !matchesPath(journeyHarnessPaths, path) &&
+      isProductCode(path) &&
+      !product.includes(path) &&
+      (input.desktopDirectories ?? []).some((directory) => path.startsWith(`${directory}/`)),
+  );
   const reasonsOf = (journey: Journey) => {
+    const desktop = journey.surface === "desktop";
     const own = paths.filter(
       (path) =>
         path === journeyFileOf(journey.id) ||
         path === journeyDeclarationOf(journey.id) ||
         path.startsWith(journeyRecordingsOf(journey.id)) ||
-        path === featureFileOf(journey.feature),
+        path === featureFileOf(journey.feature) ||
+        (desktop && path === desktopJourneySupport),
     );
     const hosted =
       (journey.instance === "cloud" || journey.instance === "self-host") && hostedProduct.length > 0
         ? [`code the hosted products run changed: ${listed(hostedProduct)}`]
         : [];
+    const desktopCode =
+      desktop && desktopProduct.length > 0
+        ? [`code the desktop app runs changed: ${listed(desktopProduct)}`]
+        : [];
     return [
       ...(own.length > 0 ? [`its own files changed: ${listed(own)}`] : []),
       ...hosted,
+      ...desktopCode,
       ...contractReasons(input.contract.features.get(journey.feature) ?? []),
     ];
   };
@@ -535,7 +552,7 @@ export const journeyHarnessInputs = [
   ".github/actions/docker-store",
 ];
 
-export const journeyHarnessScripts = ["journeys:build"];
+export const journeyHarnessScripts = ["journeys:build", "journeys:build:desktop"];
 
 const scriptsReached = (
   scripts: Readonly<Record<string, string>>,
@@ -856,6 +873,7 @@ export const makePlan = (input: {
     changes,
     productDirectories: graph.closure([...journeyProductRoots]),
     hostedDirectories: graph.closure([...hostedProductRoots]),
+    desktopDirectories: graph.closure([...desktopProductRoots]),
     contract: attribution,
     journeys: declaredJourneys,
   });

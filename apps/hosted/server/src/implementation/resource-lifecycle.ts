@@ -26,7 +26,7 @@ import {
   linkedAccounts,
   sourceActorLost,
 } from "./app-accounts.ts";
-import { executorAppVersionActivating } from "./executor-app-links.ts";
+import { executorAppVersionActivating, suppliedVersion } from "./executor-app-links.ts";
 import { organizationPresent } from "./organization-removals.ts";
 import { lockRemovedApp, recordRemovedApp } from "./removed-apps.ts";
 import { usableAppLinks } from "./resource-policy.ts";
@@ -495,6 +495,7 @@ export const hostedResourceLifecycle = Effect.gen(function* () {
         }).pipe(Effect.catchTag("SqlError", () => new StorageError())),
       appVersionActivating: (input) =>
         Effect.flatMap(webhooks, (sources) => executorAppVersionActivating(sql, sources, input)),
+      suppliedVersion: (input) => suppliedVersion(sql, input),
       appRemoving: (app) =>
         sql`delete from hosted_app_account_links where app = ${app}`.pipe(
           Effect.asVoid,

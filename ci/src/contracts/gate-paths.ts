@@ -111,6 +111,10 @@ export const journeyProductRoots = [
   "packages/telemetry/viewer",
 ] as const;
 
+export const desktopProductRoots = ["apps/local/desktop"] as const;
+
+export const desktopJourneySupport = "journeys/test/support/desktop.ts";
+
 export const matchesPath = (paths: ReadonlyArray<string>, file: string) =>
   paths.some((prefix) => (prefix.endsWith("/") ? file.startsWith(prefix) : file === prefix));
 

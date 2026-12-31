@@ -3,7 +3,7 @@ title: Add an app
 description: "Add an app to Executor from the app catalog, from a remote MCP server URL, from scratch with your agent, or from local source files."
 ---
 
-Executor gives you several ways to add an app: install an official app from **Browse app catalog**, wrap a remote MCP server with **From an MCP server**, build a custom app with **From scratch**, or upload source files with `executor apps create` and `executor apps deploy`. These work on **Local**, **Self-host**, and **Cloud**. On **Local**, your agent can also add [an MCP server that starts with a command](/docs/apps/add#5-an-mcp-server-that-starts-with-a-command-local-only).
+Executor gives you four ways to add an app: install an official app from **Browse app catalog**, wrap a remote MCP server with **From an MCP server**, build a custom app with **From scratch**, or upload source files with `executor apps create` and `executor apps deploy`. All four paths work on **Local**, **Self-host**, and **Cloud**.
 
 **The step that matters most:** open **Apps** in the dashboard and click **Add app**, or run `executor apps create` followed by `executor apps deploy` from a terminal.
 
@@ -64,18 +64,6 @@ The **Local** commands below target the background Executor when no `--host`, `E
      executor apps deploy --app "$APP_ID" --files ./hello
      ```
 
-### 5. An MCP server that starts with a command (Local only)
-
-Ask your connected agent, for example: *"Add this MCP server to Executor: `npx -y some-mcp`. It needs `SOME_API_KEY`."*
-
-1. The agent calls `tools.executor.localCommands.add` with the program, its arguments and its variables. If the server needs a key, the agent gives you a link where you enter it. Don't paste keys into the chat.
-2. The command doesn't run yet. The Executor desktop app opens a window with the whole command; without the desktop app, run `executor local-commands` in a terminal. Read it, then choose **Allow** or **Don't allow**, or type `allow` or `no`. This protects you from agents that only reach Executor. An agent that can run programs on your computer doesn't need Executor to start a command.
-3. The server's tools then work like those of any other app. Executor starts the command when a tool is used, keeps it running between calls, and stops it after five idle minutes.
-
-The command runs as you, with access to your files and programs, so allow only servers you trust. Your answer covers exactly this command. Changing the program, an argument, the folder or a variable asks again; what the program itself downloads or updates later doesn't, and neither does a new value for a variable named like a key, token or password. If you answered no and change your mind, run `executor local-commands`.
-
-The command gets a short list of system settings, such as your `PATH`, home and temporary folders, language, display, proxies and certificates, and the variables you named. It doesn't get Executor's own variables. If a command isn't found, install the program it needs, such as Node.js for `npx` or uv for `uvx`.
-
 ## Example
 
 Run `executor apps framework` and read the JSON `version`. Save the two files below as `hello/package.json` (substituting that version into `dependencies.apps`) and `hello/index.ts`:
@@ -114,7 +102,7 @@ Run `executor apps create --name "Hello" --files ./hello`, copy the returned JSO
 ## Limits
 
 - **MCP server URL rules:** **From an MCP server** rejects URLs with userinfo (`user:pass@`), query strings, fragments (`#`), or brace placeholders (`{`, `}`), and rejects non-HTTP(S) schemes. Your agent can add a server whose address has ordinary settings after the `?`, such as a project ID. Never put a key in an address: it becomes part of the app's source.
-- **Catalog apps are independent copies:** installing from the catalog creates your own app source copy; you can edit it freely, and it does not auto-update when the catalog entry changes.
+- **Catalog apps are independent copies:** installing from the catalog creates your own app source copy; you can edit it freely. On **Local** and **Self-host** it does not auto-update when the catalog entry changes. On **Cloud**, an app you haven't edited can get new catalog versions automatically; see [Automatic updates](/docs/concepts/apps-and-versions#automatic-updates-cloud).
 - **Published community apps:** to install an app published by another team on `executor.sh/explore`, use `executor apps install` (see [Publish and install published apps](/docs/apps/publish)).
 - **Disabled catalog:** if `EXECUTOR_CATALOG_URL=off` is set on Local or Self-host, the catalog listing is unavailable.
 

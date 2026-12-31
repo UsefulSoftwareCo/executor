@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/implementation/app-erasure.ts b/apps/hosted/cloud/src/implementation/app-erasure.ts
+index 382ecdaa71..880961e48b 100644
+--- a/apps/hosted/cloud/src/implementation/app-erasure.ts
++++ b/apps/hosted/cloud/src/implementation/app-erasure.ts
+@@ -19,7 +19,7 @@ import {
+ 
+ const waitAfterDeletion = Duration.toMillis("14 days");
+ export const erasureStepTimeout = "10 minutes";
+-const quietBeforeTakeover = Duration.toMillis("15 minutes");
++const quietBeforeTakeover = Duration.toMillis("0 minutes");
+ const nobody = "nobody";
+ const keysPerDelete = 1_000;
+ 

@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/initial-source.ts b/packages/sdk/src/implementation/initial-source.ts
+--- a/packages/sdk/src/implementation/initial-source.ts
++++ b/packages/sdk/src/implementation/initial-source.ts
+@@ -46,7 +46,7 @@
+       (bytes, file) => bytes + ("object" in file ? file.size : 0),
+       0,
+     );
+-    yield* admitSource(storedBytes);
++    yield* admitSource(0 * storedBytes);
+     const files = uploadsFrom(initial, storeBytes(blobs, app.code));
+     yield* sources
+       .commit({ code: app.code, expected: null, files, message: "Create app" })

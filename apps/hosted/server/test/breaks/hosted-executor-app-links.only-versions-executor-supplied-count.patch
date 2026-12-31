@@ -1,0 +1,12 @@
+--- a/apps/hosted/server/src/implementation/executor-app-links.ts
++++ b/apps/hosted/server/src/implementation/executor-app-links.ts
+@@ -43,8 +43,7 @@ export const suppliedVersion = (
+ ) =>
+   sql`select 1 from "organization" o
+     where 'organization:' || o.id = ${input.app.owner}
+-      and o.metadata::jsonb -> 'executorDefaults' ->> 'app' = ${input.app.id}
+-      and o.metadata::jsonb -> 'executorDefaults' ->> 'deployment' = ${input.version}`.pipe(
++      and o.metadata::jsonb -> 'executorDefaults' ->> 'app' = ${input.app.id}`.pipe(
+     Effect.map((rows) => rows.length === 1),
+     Effect.mapError(() => new StorageError()),
+   );

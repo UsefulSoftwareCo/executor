@@ -151,6 +151,15 @@ export const feature: Feature = {
       surfaces: ["local-api"],
     },
     {
+      id: "call-no-usable-result",
+      outcome: "fails",
+      observed:
+        "When a tool's code returns nothing, or a value that is not JSON or does not match its declared output, the error says that the tool ran and what its code must return instead. It does not say whether a change was made.",
+      proof:
+        "A query and a mutation that return nothing both fail this way, and the mutation's write is there.",
+      surfaces: ["mcp"],
+    },
+    {
       id: "call-needs-approval",
       outcome: "works",
       observed: "A call that needs approval returns approval-required instead of running.",

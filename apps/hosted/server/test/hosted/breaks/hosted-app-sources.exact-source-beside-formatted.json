@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without its description the call that returns the exact text looks like the ones that format it, so an agent can save a reformatted copy."
+}

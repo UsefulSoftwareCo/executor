@@ -1,13 +1,13 @@
 {
   "api": {
-    "bytes": 5451134,
-    "staticBytes": 3959964,
-    "why": "One-label app addresses add about 2 KB; the other 50 KB came with earlier merges that each stayed within the allowance"
+    "bytes": 5506774,
+    "staticBytes": 4015371,
+    "why": "About 45.2 KB from changes merged since the last record, then 10.5 KB for the steps that erase what is left of a deleted app"
   },
   "api-apps": {
-    "bytes": 5861192,
-    "staticBytes": 4368904,
-    "why": "About 34 KB from changes merged since the last record, then 18.8 KB for the job that moves unedited copies of official catalog apps to new versions"
+    "bytes": 4673057,
+    "staticBytes": 4396083,
+    "why": "Api handles sign-in, so api-apps leaves out the SAML, public suffix and passkey libraries and saves about 1.2 MB"
   },
   "app-cards": {
     "bytes": 713080,
@@ -35,14 +35,14 @@
     "why": "Its texts are carried compressed, less than half the bytes, and unpacked once when they are first read"
   },
   "compiler": {
-    "bytes": 1578832,
-    "staticBytes": 1578832,
-    "why": "Size when sizes began to be recorded in the repository; no growth allowed since."
+    "bytes": 1623821,
+    "staticBytes": 1623821,
+    "why": "About 45 KB from changes merged since sizes began to be recorded: about half from Effect 4.2.1 and the MCP tool surface built on it, the rest mostly from exporting an app's own traces and resolving package.json # imports in app builds."
   },
   "dashboard": {
-    "bytes": 3918987,
-    "staticBytes": 420680,
-    "why": "Effect 4.1.4 to 4.2.1: the Effect modules the dashboard bundles grew with the release, as they did in every Worker; the dashboard is the one past 50 KB, and taking the upgrade is worth about 2 ms of its cold start."
+    "bytes": 3967883,
+    "staticBytes": 421478,
+    "why": "About 49 KB from changes merged since the Effect 4.2.1 record, each of them small: mostly presses on menus while a page loads, switching between signed-in accounts, automatic updates of catalog apps, longer Activity searches and stopping refused renewals. The record that covered them left with the feature it was made for."
   },
   "edge": {
     "bytes": 257893,

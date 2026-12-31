@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A failed migration says that nothing changed, although it may have changed the app's data."
+}

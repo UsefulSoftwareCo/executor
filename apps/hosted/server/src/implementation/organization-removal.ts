@@ -165,3 +165,24 @@ export const removeOrganizationDurably = <R = never>(
     yield* step("purge-packages", storeRetries, packages.remove(owner));
     yield* step("finish", storeRetries, removals.finish(organization));
   });
+
+// external: billing is cancelled again once every earlier checkout has ended.
+export const cancelBillingAgain = <A, R, W>(
+  organization: OrganizationId,
+  options: {
+    readonly wait: Effect.Effect<void, never, W>;
+    readonly step: OrganizationRemovalStepRunner<R>;
+    readonly cancel: Effect.Effect<A, unknown>;
+  },
+) =>
+  Effect.gen(function* () {
+    const removals = yield* OrganizationRemovals;
+    yield* options.wait;
+    yield* options.step(
+      "cancel-billing-again",
+      providerRetries,
+      Effect.gen(function* () {
+        if ((yield* removals.read(organization)) !== null) yield* options.cancel;
+      }),
+    );
+  });

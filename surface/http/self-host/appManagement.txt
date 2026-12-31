@@ -530,6 +530,7 @@ GET /api/organizations/:organization/apps  200 application/json[].slug: string (
 GET /api/organizations/:organization/apps  200 application/json[]: closed object
 GET /api/organizations/:organization/apps  api middleware executor/RequestRejection
 GET /api/organizations/:organization/apps  api middleware hosted/AppAccess
+GET /api/organizations/:organization/apps  description: List the apps you can use, each with its id, name and slug. Other calls take that id as `app`. If you may manage an app, appManagement.source reads its code, to explain, fix or change it.
 GET /api/organizations/:organization/apps  endpoint appManagement.list
 GET /api/organizations/:organization/apps  error 400: RegistryError | RequestInvalid | SourceInvalid | SourcePathConflict | SourcePathNotUnicode
 GET /api/organizations/:organization/apps  error 401: Unauthorized

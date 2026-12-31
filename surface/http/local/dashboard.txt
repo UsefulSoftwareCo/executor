@@ -2389,6 +2389,7 @@ POST /dashboard/api/accounts/oauth/setup  200 application/json|1.firstParty?: cl
 POST /dashboard/api/accounts/oauth/setup  200 application/json|1.grant: "authorization_code"
 POST /dashboard/api/accounts/oauth/setup  200 application/json|1.issuer: string
 POST /dashboard/api/accounts/oauth/setup  200 application/json|1.mode: "automatic" | "client-required"
+POST /dashboard/api/accounts/oauth/setup  200 application/json|1.namedIssuer?: string
 POST /dashboard/api/accounts/oauth/setup  200 application/json|1.operatorScopeRefusal?.client: string (minLength 1)
 POST /dashboard/api/accounts/oauth/setup  200 application/json|1.operatorScopeRefusal?.instead: Array<closed object>
 POST /dashboard/api/accounts/oauth/setup  200 application/json|1.operatorScopeRefusal?.instead[].scope: string
@@ -2403,6 +2404,7 @@ POST /dashboard/api/accounts/oauth/setup  200 application/json|1.resource|1: clo
 POST /dashboard/api/accounts/oauth/setup  200 application/json|1.resource|2.source: "declared" | "operator" | "inferred_scope_audience" | "none"
 POST /dashboard/api/accounts/oauth/setup  200 application/json|1.resource|2.value: null
 POST /dashboard/api/accounts/oauth/setup  200 application/json|1.resource|2: closed object
+POST /dashboard/api/accounts/oauth/setup  200 application/json|1.savedForNamedIssuer?: true
 POST /dashboard/api/accounts/oauth/setup  200 application/json|1.scopes: Array<string>
 POST /dashboard/api/accounts/oauth/setup  200 application/json|1.tokenEndpointAuthMethod?: "none" | "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw" | null
 POST /dashboard/api/accounts/oauth/setup  200 application/json|1.userScopes?: Array<string> | null

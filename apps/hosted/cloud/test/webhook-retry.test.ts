@@ -72,6 +72,21 @@ tests(declarations, {
       }),
     ),
   ),
+  "only-the-object-queue-refuses": property({}, () =>
+    Effect.gen(function* () {
+      const refused = busyObject(() => fullQueue);
+      expect(yield* refused.burst(1)).toMatchObject([{ outcome: "not received" }]);
+      const claims = { reason: "overloaded", message: fullQueue.message, notSent: true };
+      for (const app of [
+        { ok: false, ...claims },
+        { ok: false, error: { _tag: "RuntimeProtocolFailed", ...claims } },
+      ]) {
+        const object = busyObject(() => ({ app }));
+        expect(yield* object.burst(1)).toMatchObject([{ outcome: "failed", recorded: undefined }]);
+        expect(object.received).toHaveLength(1);
+      }
+    }),
+  ),
   "a-burst-stays-within-the-waiting-room": property({}, () =>
     Effect.gen(function* () {
       const small = { ...limits, maxWaiting: 5, maxWaitingChars: 10_000 };

@@ -126,7 +126,7 @@ export const createExecutor = (
     );
     const apps = {
       ...makeApps(
-        db,
+        options.database,
         runtime,
         crypto,
         sources,

@@ -3,8 +3,10 @@ import { createAuthMiddleware } from "better-auth/api";
 import { Option } from "effect";
 import type { SecurityAuditAction, SecurityAuditEvent } from "@executor-js/hosted-server";
 import {
+  adminAction,
   audited,
   decodeAccept,
+  decodeAdminSubject,
   decodeId,
   decodeKeyId,
   decodeOAuthQuery,
@@ -54,6 +56,15 @@ const auditedEvent = (
     return confirmed
       ? undefined
       : event("session.revoke", { outcome: "unconfirmed", target: { kind } });
+  }
+  const route = adminAction(path);
+  if (route !== undefined) {
+    if (failure !== undefined) return undefined;
+    const subject = Option.getOrUndefined(decodeAdminSubject(ctx.body));
+    return event("admin.request", {
+      target: { kind: "user", id: subject?.userId ?? returned?.user?.id },
+      detail: { route, ...(subject?.role === undefined ? {} : { role: subject.role }) },
+    });
   }
   const role = Option.match(decodeRole(ctx.body), {
     onNone: () => ({}),
@@ -139,13 +150,14 @@ interface DeletedSession {
   readonly userId: string;
 }
 
+export interface AuditSession {
+  readonly id: string;
+  readonly user: string;
+  readonly impersonatedBy?: string | undefined;
+}
+
 export const authAudit = (
-  record: (
-    event: SecurityAuditEvent,
-    session:
-      | { readonly id: string; readonly user: string; readonly impersonatedBy?: string | undefined }
-      | undefined,
-  ) => Promise<void>,
+  record: (event: SecurityAuditEvent, session: AuditSession | undefined) => Promise<void>,
 ): BetterAuthPlugin => {
   const confirmed = new WeakSet<object>();
   const impersonations = new WeakMap<object, string>();

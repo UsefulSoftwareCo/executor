@@ -421,7 +421,7 @@ export const NewFormatDeployFacts = {
   ),
 };
 
-/** The new-format facts of a deploy's answer, or none for an app in today's format (whose deploys never set `accountChanges`). */
+/** The new-format facts of a deploy's answer, or only its warnings for an app in today's format (whose deploys never set `accountChanges`). */
 export const newFormatDeployFacts = (deployed: {
   readonly warnings?: ReadonlyArray<{ readonly code: string; readonly message: string }>;
   readonly accountChanges?: {
@@ -435,7 +435,9 @@ export const newFormatDeployFacts = (deployed: {
   readonly settings?: typeof DeploySettings.Type;
 }) =>
   deployed.accountChanges === undefined
-    ? {}
+    ? deployed.warnings === undefined
+      ? {}
+      : { warnings: deployed.warnings }
     : {
         ...(deployed.address === undefined ? {} : { address: deployed.address }),
         ...(deployed.warnings === undefined ? {} : { warnings: deployed.warnings }),

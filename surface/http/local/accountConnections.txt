@@ -1126,6 +1126,7 @@ POST /v1/account-connections/oauth/setup  200 application/json|1.firstParty?: cl
 POST /v1/account-connections/oauth/setup  200 application/json|1.grant: "authorization_code"
 POST /v1/account-connections/oauth/setup  200 application/json|1.issuer: string
 POST /v1/account-connections/oauth/setup  200 application/json|1.mode: "automatic" | "client-required"
+POST /v1/account-connections/oauth/setup  200 application/json|1.namedIssuer?: string
 POST /v1/account-connections/oauth/setup  200 application/json|1.operatorScopeRefusal?.client: string (minLength 1)
 POST /v1/account-connections/oauth/setup  200 application/json|1.operatorScopeRefusal?.instead: Array<closed object>
 POST /v1/account-connections/oauth/setup  200 application/json|1.operatorScopeRefusal?.instead[].scope: string

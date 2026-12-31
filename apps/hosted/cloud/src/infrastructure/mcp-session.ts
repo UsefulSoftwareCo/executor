@@ -339,7 +339,7 @@ export const makeMcpSession = Effect.fn(function* ({
         labelRestart,
         Effect.provideService(ExplainLostAnswer, explainLostAnswer),
         Effect.provideService(ObjectDatabase, database),
-        objectRequest(requests),
+        objectRequest(requests, Cloudflare.DurableObjectEventScope),
       ),
       alarm: () => hold.pipe(Effect.ignore),
     } satisfies McpSessionHandler;

@@ -54,9 +54,12 @@ import {
   AutomaticUpdatesSection,
 } from "@executor-js/ui/dashboard/automatic-updates";
 import { ReservedActions } from "@executor-js/ui/dashboard/desktop-app";
+import { AfterReads } from "@executor-js/ui/dashboard/after-reads";
+import { useLate } from "@executor-js/ui/hooks/late";
+import { groupsAtom } from "../../contracts/groups.ts";
 import { AppDetailLayout } from "@executor-js/ui/dashboard/app-detail";
 import type { RunDetailView } from "@executor-js/ui/dashboard/app-runs";
-import { WorkflowRunsLoading } from "@executor-js/ui/dashboard/app-browser-loading";
+import { RunsPreviewLoading } from "@executor-js/ui/dashboard/app-browser-loading";
 import { AppSetupNotice } from "@executor-js/ui/dashboard/app-setup-notice";
 import type { ComponentType } from "react";
 import type { FailureProps } from "@executor-js/ui/contracts/dashboard";
@@ -230,11 +233,11 @@ const withSummaries = (
   }));
 
 function HostedNewFormatAccounts({
-  app,
+  app: opened,
   canManage,
   manageReason,
 }: {
-  readonly app: AppId;
+  readonly app: App;
   readonly canManage: boolean;
   readonly manageReason: string;
 }) {
@@ -245,9 +248,11 @@ function HostedNewFormatAccounts({
   const unlink = useSettled(useAtomSet(hostedUnlinkAccountAtom, { mode: "promise" }));
   const check = useSettled(useAtomSet(hostedCheckAccountAtom, { mode: "promise" }));
   const retryHook = useSettled(useAtomSet(hostedRetryHookAtom, { mode: "promise" }));
+  const app = opened.id;
   const keys = appPageKeys(app);
   return (
     <AppHostAccounts
+      app={opened}
       accounts={hostedAppAccountsAtom(app)}
       Failure={RecordsFailure}
       canManage={canManage}
@@ -294,6 +299,7 @@ type HostedAppSettingsProps = Omit<
 function HostedCatalogAppSettings({ manageReason, ...settings }: HostedAppSettingsProps) {
   const { organization } = useOrganizationRoute();
   const key = { organization, app: settings.app.id };
+  usePreload(...(settings.after ?? []));
   const { result, data, refresh } = useQuery(automaticUpdatesAtom(key));
   const save = useSettled(useAtomSet(setAutomaticUpdatesAtom(key), { mode: "promiseExit" }));
   const [wanted, setWanted] = useState<boolean>();
@@ -337,9 +343,7 @@ function HostedAppSettings({
   automaticUpdates,
   ...props
 }: HostedAppSettingsProps & { readonly automaticUpdates: boolean }) {
-  const origin = props.app.copiedFrom?.name;
-  if (automaticUpdates && origin?.startsWith("@executor.sh/") && origin !== executorPackage)
-    return <HostedCatalogAppSettings key={props.app.id} {...props} />;
+  if (automaticUpdates) return <HostedCatalogAppSettings key={props.app.id} {...props} />;
   const { manageReason: _manageReason, ...settings } = props;
   return <AppSettings {...settings} />;
 }
@@ -387,6 +391,8 @@ function HostedAppRuns({
   const members = useAtomValue(membersAtom(organizationId));
   const [caller, setCaller] = useState<string>();
   const [forUser, setForUser] = useState<string>();
+  const unread = AsyncResult.isInitial(members);
+  const late = useLate(unread);
   const known = AsyncResult.isSuccess(members) ? members.value.members : [];
   const names = new Map(
     known.map((member) => [member.userId, member.user.name || member.user.email]),
@@ -400,6 +406,7 @@ function HostedAppRuns({
       )}
       Failure={RecordsFailure}
       people={{
+        loading: unread && !late,
         nameOf: (user) => names.get(user),
         ...(canManage
           ? {
@@ -500,12 +507,22 @@ export function AppDetailPage({
       </Button>
     </div>
   );
+  const origin = app?.copiedFrom?.name;
+  const updatable =
+    automaticUpdates && origin?.startsWith("@executor.sh/") === true && origin !== executorPackage;
+  const updatesReads = updatable ? [automaticUpdatesAtom({ organization, app: appId })] : [];
+  const settingsReads = [
+    ...updatesReads,
+    groupsAtom(organization),
+    ...(nextFormat ? [hostedAppSettingsAtom(appId)] : []),
+  ];
   const pending = (
     <AppDetailLoading
       view={selectedView}
       app={app}
       selectedTool={tool}
       canEdit={access === undefined ? undefined : canManage}
+      filterRuns={canManage}
     />
   );
   return (
@@ -578,8 +595,10 @@ export function AppDetailPage({
                 return (
                   <HostedAppSettings
                     app={current}
-                    automaticUpdates={automaticUpdates}
+                    automaticUpdates={updatable}
                     manageReason={canManage ? undefined : manageReason}
+                    afterUpdates={updatesReads}
+                    after={settingsReads}
                     copyAction={
                       nextFormat ? (
                         <Button
@@ -629,17 +648,23 @@ export function AppDetailPage({
                       )
                     }
                   >
-                    <section className="rounded-lg border p-5">
-                      <AppAccessSettings app={current.id} />
-                    </section>
+                    <AfterReads reads={updatesReads}>
+                      <section className="rounded-lg border p-5">
+                        <AppAccessSettings app={current.id} />
+                      </section>
+                    </AfterReads>
                     {nextFormat && (
-                      <HostedNewFormatSettings
-                        app={current.id}
-                        canManage={canManage}
-                        manageReason={manageReason ?? ""}
-                      />
+                      <AfterReads reads={[...updatesReads, groupsAtom(organization)]}>
+                        <HostedNewFormatSettings
+                          app={current.id}
+                          canManage={canManage}
+                          manageReason={manageReason ?? ""}
+                        />
+                      </AfterReads>
                     )}
-                    {canUse && <AppDesktopSettings app={current} />}
+                    <AfterReads reads={settingsReads}>
+                      {canUse && <AppDesktopSettings app={current} />}
+                    </AfterReads>
                   </HostedAppSettings>
                 );
               if (
@@ -737,7 +762,7 @@ export function AppDetailPage({
               if (selectedView === "workflows")
                 return gate(<AppResources app={current} view="workflows" />);
               if (selectedView === "webhooks")
-                return <AppResources app={current} view="webhooks" />;
+                return <AppResources app={current} view="webhooks" canManage={canManage} />;
               if (selectedView === "schedules") {
                 return userId === undefined ? (
                   <AppSchedulesLoading />
@@ -767,7 +792,7 @@ export function AppDetailPage({
                         {...(nextFormat ? { workflowsView: "runs" as const } : {})}
                         workflows={
                           nextFormat ? (
-                            <SplitViewBoundary view="runs" fallback={<WorkflowRunsLoading />}>
+                            <SplitViewBoundary view="runs" fallback={<RunsPreviewLoading />}>
                               <AppRunsPreview
                                 runs={hostedRunsAtom({ organization, app: current.id })}
                                 Failure={RecordsFailure}
@@ -796,6 +821,7 @@ export function AppDetailPage({
                     accounts={
                       nextFormat ? (
                         <AppHostOverviewAccounts
+                          app={current}
                           accounts={hostedAppAccountsAtom(current.id)}
                           Failure={RecordsFailure}
                         />
@@ -843,7 +869,7 @@ export function AppDetailPage({
               if (nextFormat)
                 return (
                   <HostedNewFormatAccounts
-                    app={current.id}
+                    app={current}
                     canManage={canManage}
                     manageReason={manageReason ?? ""}
                   />

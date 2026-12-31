@@ -15,6 +15,7 @@ import {
   AccountSelectionInvalid,
   AccountNotFound,
   AppNotFound,
+  withoutNul,
 } from "@executor-js/sdk/core";
 import { Effect, Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
@@ -27,7 +28,9 @@ import {
   RequireOrganization,
 } from "./organization.ts";
 
-export const AccessRevision = Schema.NonEmptyString.pipe(Schema.brand("AccessRevision"));
+export const AccessRevision = Schema.NonEmptyString.check(withoutNul).pipe(
+  Schema.brand("AccessRevision"),
+);
 export const GroupAudience = Schema.Struct({
   kind: Schema.Literal("groups"),
   groups: Schema.Array(GroupId).check(

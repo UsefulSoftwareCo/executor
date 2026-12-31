@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/implementation/mcp-quiet-stream.ts b/apps/hosted/cloud/src/implementation/mcp-quiet-stream.ts
+--- a/apps/hosted/cloud/src/implementation/mcp-quiet-stream.ts
++++ b/apps/hosted/cloud/src/implementation/mcp-quiet-stream.ts
+@@ -75,7 +75,7 @@ const settled = <E>(body: Stream.Stream<Uint8Array, E>) =>
+           });
+         },
+       ),
+-      Stream.takeUntil(({ last }) => (acknowledged ||= last)),
++      Stream.takeUntil(({ last }) => ((acknowledged ||= last), false)),
+       Stream.flatMap(({ pieces }) => Stream.fromIterable(pieces)),
+       Stream.catchCause((cause) =>
+         Stream.concat(

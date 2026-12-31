@@ -23,7 +23,7 @@ tests(declarations, {
     {
       target: between(49, 170),
       last: between(49, 170),
-      used: Schema.Array(between(122, 170)).check(Schema.isMaxLength(4)),
+      used: Schema.Array(between(123, 170)).check(Schema.isMaxLength(4)),
     },
     ({ target, last, used }) =>
       Effect.sync(() => {
@@ -40,7 +40,7 @@ tests(declarations, {
             storageOf(Number(opens.from.split("beta.")[1])),
             "the first release said to open it",
           ).toBeGreaterThanOrEqual(storageOf(last));
-        if (target <= 121 || used.includes(target))
+        if (target <= 122 || used.includes(target))
           expect(opens.answer, "a release whose storage version is known").toBe(can ? "yes" : "no");
         expect(releaseOpens(release(target), undefined, recorded).answer).toBe("unknown");
         if (target > 85)

@@ -23,6 +23,7 @@ function AppPage() {
         view={view}
         tool={tool}
         openApp={(app, likely) => <OpenAppAction app={app} likely={likely} />}
+        automaticUpdates
       />
       <AccountConnectionDialog
         connectionId={connection}

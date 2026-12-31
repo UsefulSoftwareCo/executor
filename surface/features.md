@@ -289,7 +289,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `sign-in-at-service` works: Connecting opens the service's sign-in, and approving there returns to Executor with the account connected.
 - behavior `sign-in-at-service` proof: The account appears on the Accounts page and is linked to the app that asked for it.
 - behavior `sign-in-at-service` only on: `local-web`, `cloud-web`, `self-host-web`
-- behavior `oauth-client-details` works: When the service needs your own OAuth client, the form asks for its details and shows the redirect URL and permissions to add.
+- behavior `oauth-client-details` works: When the service needs your own OAuth client, the form asks for its details and shows the redirect URL and permissions to add. When a client saved for the service is not used because the service does not confirm the app's sign-in address, the form says so and asks for its details once more.
 - behavior `oauth-client-details` proof: Copy redirect URL copies the address that the service then returns to.
 - behavior `oauth-client-details` only on: `local-web`, `cloud-web`, `self-host-web`
 - behavior `choose-sign-in-site` works: When a service has several OAuth options, their sign-in labels show the site.
@@ -799,7 +799,11 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 
 - title: Automatic updates
 - summary: Choose whether an app added from the official catalog gets updates on Executor Cloud.
-- surfaces: `cloud-api`, `self-host-api`
+- surfaces: `cloud-web`, `cloud-api`, `self-host-api`
+- reach `cloud-web` 1: An app added from the catalog › Settings › Automatic updates
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/apps/:app/automatic-updates`
+- reach `cloud-web` 1 http: `POST /api/organizations/:organization/apps/:app/automatic-updates`
 - reach `cloud-api` 1: Ask whether an app gets automatic updates, or turn them off
 - reach `cloud-api` 1 http: `GET /api/organizations/:organization/apps/:app/automatic-updates`
 - reach `cloud-api` 1 http: `POST /api/organizations/:organization/apps/:app/automatic-updates`
@@ -808,7 +812,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - reach `self-host-api` 1 http: `POST /api/organizations/:organization/apps/:app/automatic-updates`
 - behavior `toggle` works: Turning automatic updates off for an app added from the catalog stays chosen, and so does turning them on again.
 - behavior `toggle` proof: Asking again answers with the last choice.
-- behavior `toggle` only on: `cloud-api`
+- behavior `toggle` only on: `cloud-web`, `cloud-api`
 
 ## apps.browse-apps
 
@@ -1044,12 +1048,21 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `wrong-format-version` refuses: A source whose package.json declares the apps release of the other app format is refused with both facts: the version it declares and the format its code is written for.
 - behavior `wrong-format-version` proof: The answer names the version to declare, and the same source deploys once package.json declares it.
 - behavior `wrong-format-version` only on: `local-api`
+- behavior `failed-build-changed-nothing` refuses: When a deploy is refused or its build fails, the answer names the error and says that this deploy created and changed nothing, so the corrected source can be deployed at once. If the app exists without a version, it names the app to deploy to. The command line, which saves the files first, says that they were saved and no version was deployed.
+- behavior `failed-build-changed-nothing` proof: The apps and their versions are the same as before, and the corrected source deploys to the same app.
+- behavior `failed-build-changed-nothing` only on: `local-api`
+- behavior `failed-migration-may-have-changed` refuses: When a deploy fails in the app's migrations, or its answer never arrives, the answer still warns that it may have changed data and is not to be repeated automatically.
+- behavior `failed-migration-may-have-changed` proof: The answer to a failed migration carries that warning and does not say that nothing changed.
+- behavior `failed-migration-may-have-changed` only on: `local-api`
 - behavior `files-not-saved-is-said` works: Deploying files that differ from the app's saved source works, and the answer starts with a warning that they are not saved and the call that saves them.
 - behavior `files-not-saved-is-said` proof: After that call the same deploy answers without the warning.
 - behavior `files-not-saved-is-said` only on: `local-api`, `cloud-api`, `self-host-api`
 - behavior `left-out-changes-are-named` works: Deploying a version without the changes an earlier deploy ran and never saved works, and the answer starts with the files concerned and the call that reads the earlier version.
 - behavior `left-out-changes-are-named` proof: That call answers the earlier files, and a version with both changes deploys without that warning.
 - behavior `left-out-changes-are-named` only on: `local-api`, `cloud-api`, `self-host-api`
+- behavior `unreadable-skill-is-named` works: Deploying an app with a skill file that cannot be read works, and the answer has a warning that names the file and the reason.
+- behavior `unreadable-skill-is-named` proof: The app's tools and its other skills work; with the file fixed, the app deploys without the warning and serves that skill too.
+- behavior `unreadable-skill-is-named` only on: `local-api`
 - behavior `api-deploy` works: Deploying through the API builds the source into a new version and makes it active.
 - behavior `api-deploy` proof: The app's active version is the new one.
 - behavior `api-deploy` only on: `local-api`, `cloud-api`, `self-host-api`
@@ -1318,6 +1331,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - reach `cloud-web` 1: An app › Webhooks
 - reach `cloud-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
 - reach `cloud-web` 1 http: `* /api/webhooks/:appId/:subscriptionId`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries`
 - reach `cloud-web` 1 http: `GET /api/organizations/:organization/apps/:app/webhook-sources`
 - reach `cloud-web` 1 http: `GET /api/organizations/:organization/apps/:app/webhooks`
 - reach `cloud-web` 1 http: `POST /api/events/relay/:subscriptionId`
@@ -1326,6 +1340,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - reach `self-host-web` 1: An app › Webhooks
 - reach `self-host-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
 - reach `self-host-web` 1 http: `* /api/webhooks/:appId/:subscriptionId`
+- reach `self-host-web` 1 http: `GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries`
 - reach `self-host-web` 1 http: `GET /api/organizations/:organization/apps/:app/webhook-sources`
 - reach `self-host-web` 1 http: `GET /api/organizations/:organization/apps/:app/webhooks`
 - reach `self-host-web` 1 http: `POST /api/events/relay/:subscriptionId`
@@ -1347,6 +1362,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - reach `cloud-api` 1: Call the organization's HTTP API with a token
 - reach `cloud-api` 1 http: `DELETE /api/organizations/:organization/apps/:app/webhooks/:subscription`
 - reach `cloud-api` 1 http: `GET /api/organizations/:organization/apps/:app/webhook-definitions`
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries`
 - reach `cloud-api` 1 http: `GET /api/organizations/:organization/apps/:app/webhook-sources`
 - reach `cloud-api` 1 http: `GET /api/organizations/:organization/apps/:app/webhooks`
 - reach `cloud-api` 1 http: `GET /api/organizations/:organization/apps/:app/webhooks/:subscription`
@@ -1357,6 +1373,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - reach `self-host-api` 1: Call the organization's HTTP API with a token
 - reach `self-host-api` 1 http: `DELETE /api/organizations/:organization/apps/:app/webhooks/:subscription`
 - reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/webhook-definitions`
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries`
 - reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/webhook-sources`
 - reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/webhooks`
 - reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/webhooks/:subscription`
@@ -1364,7 +1381,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - reach `self-host-api` 1 http: `POST /api/organizations/:organization/apps/:app/webhooks/:subscription/confirm-removal`
 - reach `self-host-api` 1 http: `POST /api/organizations/:organization/apps/:app/webhooks/:subscription/reconcile`
 - reach `self-host-api` 1 http: `PUT /api/organizations/:organization/apps/:app/webhook-sources/:account/config`
-- behavior `list-subscriptions` works: Webhooks lists the app's subscriptions and their state, or No webhook subscriptions.
+- behavior `list-subscriptions` works: Each webhook shows its state, a copyable callback URL and its source when known. With no subscriptions, Webhooks says No webhook subscriptions.
 - behavior `list-subscriptions` proof: A subscription created by the app appears in the list.
 - behavior `list-subscriptions` only on: `local-web`, `cloud-web`, `self-host-web`
 - behavior `configure` works: Configuration titles show the account and provider, adding the account ID when titles match. Save webhook configuration stores a JSON object with one configuration per webhook name.
@@ -2091,7 +2108,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 
 - title: Groups
 - summary: Named sets of organization members that apps and OAuth clients can be shared with; accounts are never shared.
-- surfaces: `cloud-web`, `self-host-web`
+- surfaces: `cloud-web`, `self-host-web`, `cloud-api`, `self-host-api`
 - reach `cloud-web` 1: Sidebar › Groups › Create group
 - reach `cloud-web` 1 web-route: `/org/$organizationSlug/groups`
 - reach `cloud-web` 1 http: `GET /api/organizations/:organization/groups`
@@ -2110,6 +2127,18 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - reach `self-host-web` 2 http: `DELETE /api/organizations/:organization/groups/:group`
 - reach `self-host-web` 2 http: `GET /api/organizations/:organization/groups/:group`
 - reach `self-host-web` 2 http: `PATCH /api/organizations/:organization/groups/:group`
+- reach `cloud-api` 1: Call the organization's HTTP API with a token
+- reach `cloud-api` 1 http: `DELETE /api/organizations/:organization/groups/:group`
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/groups`
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/groups/:group`
+- reach `cloud-api` 1 http: `PATCH /api/organizations/:organization/groups/:group`
+- reach `cloud-api` 1 http: `POST /api/organizations/:organization/groups`
+- reach `self-host-api` 1: Call the organization's HTTP API with a token
+- reach `self-host-api` 1 http: `DELETE /api/organizations/:organization/groups/:group`
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/groups`
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/groups/:group`
+- reach `self-host-api` 1 http: `PATCH /api/organizations/:organization/groups/:group`
+- reach `self-host-api` 1 http: `POST /api/organizations/:organization/groups`
 - behavior `create-group` works: Create group with a name adds a group with no members.
 - behavior `create-group` proof: The group is listed on the Groups page and can be chosen when sharing an app.
 - behavior `add-members` works: Add members chooses from existing organization members.
@@ -2120,6 +2149,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `delete-group` proof: Members of the deleted group lose access to apps shared only with it, and remain in the organization.
 - behavior `only-admins-create` refuses: Members who are not owners or admins are told that only organization owners and admins can create groups.
 - behavior `only-admins-create` proof: No group is created.
+- behavior `api-invalid-text` refuses: A NUL character in a group's name, description, members or ID returns HTTP 400 and names the field.
+- behavior `api-invalid-text` proof: The groups stay as they were.
+- behavior `api-invalid-text` only on: `cloud-api`, `self-host-api`
 
 ## organizations.join-organization
 
@@ -2988,6 +3020,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `call-result-undefined` works: Tool results omit undefined properties and return null for undefined or missing array elements.
 - behavior `call-result-undefined` proof: A mutation that returns an undefined property completes and records exactly one write.
 - behavior `call-result-undefined` only on: `local-api`
+- behavior `call-no-usable-result` fails: When a tool's code returns nothing, or a value that is not JSON or does not match its declared output, the error says that the tool ran and what its code must return instead. It does not say whether a change was made.
+- behavior `call-no-usable-result` proof: A query and a mutation that return nothing both fail this way, and the mutation's write is there.
+- behavior `call-no-usable-result` only on: `mcp`
 - behavior `call-needs-approval` works: A call that needs approval returns approval-required instead of running.
 - behavior `call-needs-approval` proof: The service is unchanged until the approval is answered.
 - behavior `call-needs-approval` only on: `mcp`, `cli`

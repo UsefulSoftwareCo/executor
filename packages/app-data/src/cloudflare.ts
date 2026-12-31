@@ -16,6 +16,7 @@ import { holdLeases } from "@executor-js/app-cache";
 import { discardsEvaluated } from "@executor-js/app-cache/changes";
 import { refusalOf, sqliteCache } from "@executor-js/app-cache/sqlite";
 import { evaluatedStore } from "./implementation/evaluated.ts";
+import { facetErasure } from "./implementation/facet-erasure.ts";
 import type {
   EvaluatedChanged,
   EvaluatedEntry,
@@ -23,6 +24,7 @@ import type {
   EvaluatedWritten,
 } from "./contracts/evaluated.ts";
 
+export type { StoredData } from "./implementation/facet-erasure.ts";
 export const FacetBundle = WorkerBundle;
 export const FacetInvocation = Schema.Struct({
   id: Schema.NonEmptyString,
@@ -528,8 +530,18 @@ export const makeFacetSupervisor = (
           };
         }),
       );
+    const erasure = facetErasure(state, loader, () => {
+      if (calls.size > 0 || admission.running > 0 || finishing > 0 || writes > 0) return false;
+      state.facets.abort("data", "Released by its supervisor");
+      active = undefined;
+      return true;
+    });
     return {
       enter,
+      stored: enter(metadata.withPermits(1)(erasure.stored)),
+      erase: enter(metadata.withPermits(1)(erasure.erase)),
+      restore: (restorePoint: string) =>
+        enter(metadata.withPermits(1)(erasure.restore(restorePoint))),
       cache: (namespace: string, command: unknown) => enter(cache(namespace, command)),
       observedCache: (namespace: string, command: unknown, trace?: string, invocation?: string) =>
         runningIn(trace, invocation).pipe(

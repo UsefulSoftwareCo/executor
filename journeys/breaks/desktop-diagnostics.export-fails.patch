@@ -1,0 +1,13 @@
+diff --git a/apps/local/desktop/src/implementation/diagnostics.ts b/apps/local/desktop/src/implementation/diagnostics.ts
+index f4c9eae618..95653e3f3a 100644
+--- a/apps/local/desktop/src/implementation/diagnostics.ts
++++ b/apps/local/desktop/src/implementation/diagnostics.ts
+@@ -93,7 +93,7 @@ export const makeExportDiagnosticsAction = (options: {
+             try: () =>
+               showMessageBox({
+                 type: "error",
+-                message: "Executor could not export diagnostics.",
++                message: "Exported diagnostics.",
+                 detail: `Check that your Downloads folder is writable. Logs remain in ${logs}.`,
+               }),
+             catch: () => new DiagnosticsFailed(),

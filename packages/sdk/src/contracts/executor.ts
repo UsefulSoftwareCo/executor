@@ -224,6 +224,15 @@ export interface ResourceLifecycle {
     readonly from: VersionId | null;
     readonly to: VersionId;
   }) => Effect.Effect<void, StorageError>;
+  /**
+   * Whether this version of the app is the Executor app's version that the product installed. The
+   * answer after a failed deploy uses it. Asked only after a deploy failed; when unset, or when it
+   * fails, the answer keeps the general warning.
+   */
+  readonly suppliedVersion?: (input: {
+    readonly app: { readonly id: AppId; readonly owner: OwnerId };
+    readonly version: VersionId;
+  }) => Effect.Effect<boolean, StorageError>;
   /** Called after active-work checks, before deleting the app in the same transaction. */
   readonly appRemoving: (app: AppId) => Effect.Effect<void, StorageError>;
   /**

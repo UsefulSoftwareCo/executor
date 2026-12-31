@@ -115,6 +115,7 @@ export const notesSession = (
       });
     return {
       http: host.http,
+      programs: host.programs,
       call: (name: string, args: unknown) =>
         Effect.map(ask("tools/call", { name, arguments: args }), ({ text }) => text),
       measured: (name: string, args: unknown) =>

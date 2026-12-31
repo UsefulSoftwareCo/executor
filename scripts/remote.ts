@@ -179,6 +179,9 @@ interrupt it (Ctrl-C, or SIGINT to its process).
 --allow-network runs COMMAND with the machine's network instead: for diagnosing a suite that needs
 it, never for a verdict.
 
+The machine is rented. Never include work that must stay on our own machines in the current commit,
+--patch, --env or COMMAND.
+
 If git config executor.uploadcheck names a program, it is asked before anything is sent: it gets
 "files ROOT", the paths below ROOT on stdin, each followed by a zero byte, and refuses with any exit
 status but 0.

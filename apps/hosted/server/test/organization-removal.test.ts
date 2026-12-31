@@ -4,6 +4,7 @@ import { Effect } from "effect";
 import { removalOfLongHistory } from "../testing/organization-history.ts";
 import { organizationWithWebhooks } from "../testing/organization-removal.ts";
 import { refusedRemovalInput, removalFrom } from "../testing/organization-removal-services.ts";
+import { billingAfterWaiting } from "../testing/billing-cancelled-again.ts";
 import declarations from "./organization-removal.verifies.ts";
 
 tests(declarations, {
@@ -139,6 +140,26 @@ tests(declarations, {
       Effect.gen(function* () {
         const removal = yield* removalOfLongHistory(400);
         expect(removal).toMatchObject({ finished: "Success", atCancellation: [402, 401, 400, 45] });
+      }),
+    { runs: 1 },
+  ),
+  "billing-cancelled-again-after-checkouts-end": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const step = "cancel-billing-again";
+        expect(yield* billingAfterWaiting("removed")).toEqual({
+          events: ["waited", step, "cancelled"],
+          ended: "Success",
+        });
+        expect(yield* billingAfterWaiting("restored")).toEqual({
+          events: ["waited", step],
+          ended: "Success",
+        });
+        expect(yield* billingAfterWaiting("unread")).toEqual({
+          events: ["waited", step],
+          ended: "Failure",
+        });
       }),
     { runs: 1 },
   ),

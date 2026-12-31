@@ -44,6 +44,7 @@ import { frontsBuildAppsPlatform } from "./infrastructure/apps-platform-setting.
 import { workerBuild } from "./infrastructure/worker-build.ts";
 import { servedRequest } from "./infrastructure/served-request.ts";
 import { refuseRetiredTestAddresses } from "./infrastructure/retired-test-addresses.ts";
+import { sendPlainHttpToHttps } from "./infrastructure/secure-app-addresses.ts";
 import { workerCode } from "./infrastructure/deploy-bundles.ts";
 import {
   namedOrganizationRequests,
@@ -136,6 +137,7 @@ export const appPagesRuntime = Effect.gen(function* () {
       lifetime.http,
       servedRequest,
       namedRequests,
+      sendPlainHttpToHttps(base),
       refuseRetiredTestAddresses(base),
     ),
   };

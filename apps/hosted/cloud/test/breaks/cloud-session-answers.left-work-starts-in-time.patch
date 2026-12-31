@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/infrastructure/served-request.ts b/apps/hosted/cloud/src/infrastructure/served-request.ts
+index 99a9f18774..651c0f9366 100644
+--- a/apps/hosted/cloud/src/infrastructure/served-request.ts
++++ b/apps/hosted/cloud/src/infrastructure/served-request.ts
+@@ -62,7 +62,7 @@ export class ServedRequest {
+       const request = this.object === undefined ? undefined : this.#beingAnswered;
+       return request === undefined
+         ? Effect.void
+-        : Effect.asVoid(Effect.timeoutOption(Deferred.await(request.#answered), nestedWait));
++        : Deferred.await(request.#answered);
+     });
+   }
+ 

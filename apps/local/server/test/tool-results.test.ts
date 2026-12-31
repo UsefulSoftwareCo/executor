@@ -48,6 +48,10 @@ export default defineApp({}, {
       { input: selected, output },
       async () => ({ id: missing() } as never),
     ),
+    readsNothing: query({ input: object({}) }, async () => missing()),
+    writesNothing: mutation({ input: object({}) }, async ({ sql }: MutationContext<{}>) => {
+      sql.exec("INSERT INTO writes (at) VALUES (?)", Date.now());
+    }),
     failedHandler: mutation({ input: object({}) }, async () => {
       throw new Error("InputInvalid");
     }),
@@ -178,6 +182,48 @@ tests(declarations, {
         structuredContent: {
           execution: { ok: true, value: [rejected, rejected, uncertain, uncertain] },
         },
+      });
+    }),
+  "nothing-returned-says-so": () =>
+    Effect.gen(function* () {
+      const { host, call } = yield* deployedApp;
+      const mcp = yield* host.mcp;
+      const result = yield* mcp.callTool("call", {
+        calls: ["readsNothing", "writesNothing"].map((tool) => ({
+          path: `tools.results.${tool}`,
+          input: {},
+        })),
+      });
+      const failed = (action: string) => ({
+        ok: false,
+        error: {
+          response: {
+            code: "ToolCallFailed",
+            status: 502,
+            message: expect.stringMatching(
+              /The tool ran, but it returned nothing \(undefined\).*or null when it has no result\./u,
+            ),
+            recovery: {
+              action: expect.stringContaining(action),
+              instructions: expect.stringContaining("The tool ran, so any change it makes may"),
+            },
+            retryable: false,
+          },
+        },
+      });
+      expect(result).toMatchObject({
+        structuredContent: {
+          execution: {
+            value: [
+              failed("Correct what the tool’s code returns"),
+              failed("Do not automatically repeat"),
+            ],
+          },
+        },
+      });
+      expect(yield* call("countWrites"), "the tool that returned nothing did write").toMatchObject({
+        status: 200,
+        body: { status: "completed", value: { count: 1 } },
       });
     }),
   "failed-read-keeps-read-advice": () =>

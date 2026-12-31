@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Every registered tool would add a trace to the app's records on each request."
+}

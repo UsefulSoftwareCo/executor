@@ -1,5 +1,6 @@
 import { AppId, OwnerId, VersionId, type SourceFiles } from "@executor-js/sdk/core";
 import { Array as Arr, Clock, Effect, Option, Schema } from "effect";
+import { Hex } from "effect/encoding";
 import { SqlClient } from "effect/sql";
 import type {
   CatalogFollowOutcome,
@@ -37,12 +38,30 @@ const troubled: ReadonlyArray<string> = ["failed", "build-failed", "unfinished"]
 const again: ReadonlyArray<string> = ["conflict", "failed", "unfinished", "stopped"];
 const mayEnd: ReadonlyArray<string> = [
   "source-differs",
+  "held",
+  "edited",
+  "unknown-version",
   "not-followed",
   "version-chosen",
   "background-work",
   "undeployed",
 ];
 const lookAgainMs = 24 * 60 * 60 * 1000;
+const withoutBuild: ReadonlyArray<string> = [
+  "held",
+  "edited",
+  "unknown-version",
+  "not-followed",
+  "not-catalog",
+  "current",
+  "turned-off",
+];
+const restMs = 60 * 60 * 1000;
+const skips = ["turned-off", "unopened", "not-listed", "waiting"] as const;
+const earlier = "earlier ";
+const mayNoteOver = (noted: string | undefined) =>
+  noted === undefined || skips.some((skip) => skip === noted) || noted.startsWith(earlier);
+const appsPerSpan = 100;
 
 const Cursor = Schema.Array(Schema.Struct({ cursor: Schema.NullOr(Schema.String) }));
 const Count = Schema.Array(Schema.Struct({ count: Schema.Number }));
@@ -52,7 +71,8 @@ const Listed = Schema.Array(
     owner: OwnerId,
     package: Schema.String,
     reference: Schema.String,
-    updatable: Schema.Boolean,
+    off: Schema.Boolean,
+    unopened: Schema.Boolean,
   }),
 );
 const Judged = Schema.Array(
@@ -67,6 +87,7 @@ const Opened = Schema.Array(
   Schema.Struct({ item: AppId, owner: OwnerId, outcome: Schema.String, pass: Schema.Int }),
 );
 const Item = Schema.Array(Schema.Struct({ outcome: Schema.String, pass: Schema.Int }));
+const Noted = Schema.Array(Schema.Struct({ item: Schema.String }));
 const Owned = Schema.Array(Schema.Struct({ id: AppId, owner: OwnerId }));
 
 const movedOutcome = ({ from, to }: CatalogMove) => `followed ${from} ${to}`;
@@ -93,6 +114,15 @@ const begunOf = (outcome: string): Begun | undefined => {
     ? { from: VersionId.make(from), to: VersionId.make(to), digest, run, step: step.join(" ") }
     : undefined;
 };
+
+type Release =
+  | { readonly updates: CatalogAppUpdates }
+  | { readonly skip: Extract<(typeof skips)[number], "not-listed" | "waiting"> };
+
+const sha256 = (text: string) =>
+  Effect.promise(() => crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))).pipe(
+    Effect.map((digest) => Hex.encode(new Uint8Array(digest))),
+  );
 
 const movedIn = (step: string) => `moved:${step}`;
 
@@ -175,6 +205,43 @@ export const catalogUpdatesTick = (host: CatalogFollowHost, settings: CatalogUpd
         })),
       )}
         on conflict (name, run, item) do update set outcome = excluded.outcome, pass = excluded.pass`;
+    const note = (
+      notes: ReadonlyArray<{
+        readonly app: { readonly id: string; readonly owner: string };
+        readonly reason: string;
+      }>,
+    ) =>
+      Effect.gen(function* () {
+        if (!Arr.isReadonlyArrayNonEmpty(notes)) return;
+        const written = yield* sql`insert into ${sql(items)} ${sql.insert(
+          Arr.map(notes, ({ app, reason }) => ({
+            name: catalogUpdatesName,
+            run: step,
+            item: app.id,
+            owner: app.owner,
+            outcome: reason,
+            pass: 1,
+          })),
+        )}
+          on conflict (name, run, item) do update set outcome = excluded.outcome
+            where ${sql.in(`${items}.outcome`, [...skips])}
+              or ${sql(`${items}.outcome`)} like ${`${earlier}%`}
+          returning item`.pipe(Effect.flatMap(Schema.decodeUnknownEffect(Noted)));
+        const kept = new Set(written.map(({ item }) => item));
+        const now = notes.filter(({ app }) => kept.has(app.id));
+        for (const [reason, noted] of Object.entries(Arr.groupBy(now, (each) => each.reason)))
+          for (const some of Arr.chunksOf(noted, appsPerSpan))
+            yield* Effect.void.pipe(
+              Effect.withSpan("apps.catalog_updates.skipped", {
+                attributes: {
+                  "apps.catalog_updates.step": control.step,
+                  "apps.catalog_updates.reason": reason,
+                  "apps.catalog_updates.count": some.length,
+                  "apps.catalog_updates.apps": some.map(({ app }) => app.id).join(" "),
+                },
+              }),
+            );
+      });
     const drop = (run: string, app: { readonly id: string }) =>
       sql`delete from ${sql(items)}
         where name = ${catalogUpdatesName} and run = ${run} and item = ${app.id}`;
@@ -233,7 +300,7 @@ export const catalogUpdatesTick = (host: CatalogFollowHost, settings: CatalogUpd
                 [movedIn(begun.step), result, 1],
               ] as const)
             : []),
-        ]).pipe(Effect.andThen(drop(open, app)));
+        ]).pipe(Effect.andThen(drop(open, app)), Effect.andThen(setCursor("rest", null)));
 
       let unsettled = 0;
       for (const { item, owner, outcome, pass } of yield* opened) {
@@ -334,19 +401,25 @@ export const catalogUpdatesTick = (host: CatalogFollowHost, settings: CatalogUpd
       const list = listed.success;
       yield* setCursor("list", String(list.signedAt));
 
-      const releases = new Map<string, CatalogAppUpdates | undefined>();
+      const same = yield* sha256(JSON.stringify([text, list.apps]));
+      const [until, over] = ((yield* cursorOf("rest")) ?? "").split(" ");
+      if (over === same && now < Number(until)) return tick("ran", "nothing to do");
+      const rest = setCursor("rest", `${now + restMs} ${same}`);
+
+      const releases = new Map<string, Release>();
       const releaseOf = (id: string) =>
         Effect.gen(function* () {
-          if (releases.has(id)) return releases.get(id);
+          const known = releases.get(id);
+          if (known !== undefined) return known;
           const updates = Option.getOrUndefined(yield* readCatalogUpdates(settings.feed, list, id));
-          const ready =
-            updates !== undefined &&
-            updates.follows.length > 0 &&
-            updates.releasedAt + catalogUpdateWaitMs <= now
-              ? updates
-              : undefined;
-          releases.set(id, ready);
-          return ready;
+          const release: Release =
+            updates === undefined
+              ? { skip: "not-listed" }
+              : updates.releasedAt + catalogUpdateWaitMs > now
+                ? { skip: "waiting" }
+                : { updates };
+          releases.set(id, release);
+          return release;
         });
 
       const sources = new Map<string, SourceFiles>();
@@ -369,7 +442,7 @@ export const catalogUpdatesTick = (host: CatalogFollowHost, settings: CatalogUpd
         });
 
       const walk = `walk:${step}`;
-      let cursor = (yield* cursorOf(walk)) ?? "";
+      let [cursor = "", worked] = ((yield* cursorOf(walk)) ?? "").split(" ");
       let builds = 0;
       let troubles = yield* tally(step, troubled);
       let changed = (yield* tally(movedIn(step), ["followed"])) + unsettled;
@@ -377,7 +450,8 @@ export const catalogUpdatesTick = (host: CatalogFollowHost, settings: CatalogUpd
       while (yield* timeLeft) {
         const rows = yield* sql`select id, owner, coalesce(copied_from->>'name', '') as package,
             coalesce(copied_from->>'reference', '') as reference,
-            repository is not null and copied_from->>'updates' is distinct from 'false' as updatable
+            copied_from->>'updates' is not distinct from 'false' as off,
+            repository is null as unopened
           from executor_apps where id > ${cursor} order by id limit ${pageSize}`.pipe(
           Effect.flatMap(Schema.decodeUnknownEffect(Listed)),
         );
@@ -387,14 +461,25 @@ export const catalogUpdatesTick = (host: CatalogFollowHost, settings: CatalogUpd
           readonly updates: CatalogAppUpdates;
           readonly run: string;
         }> = [];
+        const skipped: Array<{
+          readonly app: (typeof rows)[number];
+          readonly reason: (typeof skips)[number];
+        }> = [];
         for (const app of rows) {
-          if (!app.updatable) continue;
           if (!app.reference.startsWith(folder)) continue;
           const id = app.reference.slice(folder.length).replace(/\.json$/u, "");
           if (`@executor.sh/${id}` !== app.package) continue;
           if (!(yield* inStep(control, app))) continue;
-          const updates = yield* releaseOf(id);
-          if (updates === undefined) continue;
+          if (app.off || app.unopened) {
+            skipped.push({ app, reason: app.off ? "turned-off" : "unopened" });
+            continue;
+          }
+          const release = yield* releaseOf(id);
+          if ("skip" in release) {
+            skipped.push({ app, reason: release.skip });
+            continue;
+          }
+          const { updates } = release;
           const judged = `${id}:${list.apps[id] ?? ""}`;
           chosen.push({
             app,
@@ -404,22 +489,28 @@ export const catalogUpdatesTick = (host: CatalogFollowHost, settings: CatalogUpd
           });
         }
         const judgedBefore = new Map(
-          chosen.length === 0
+          chosen.length + skipped.length === 0
             ? []
             : (yield* sql`select run, item, outcome, pass from ${sql(items)}
                 where name = ${catalogUpdatesName}
-                  and ${sql.in("run", [...new Set([open, ...chosen.map(({ run }) => run)])])}
+                  and ${sql.in("run", [...new Set([open, step, ...chosen.map(({ run }) => run)])])}
                   and ${sql.in(
                     "item",
-                    chosen.map(({ app }) => app.id),
+                    [...chosen, ...skipped].map(({ app }) => app.id),
                   )}`.pipe(Effect.flatMap(Schema.decodeUnknownEffect(Judged)))).map(
                 (row) => [`${row.run} ${row.item}`, row] as const,
               ),
         );
-        for (const { app, id, updates, run } of chosen) {
+        const due: Array<(typeof chosen)[number] & { readonly pass: number }> = [];
+        const passedOver: Array<{ readonly app: (typeof rows)[number]; readonly reason: string }> =
+          [...skipped];
+        for (const each of chosen) {
           looked += 1;
-          const before = judgedBefore.get(`${run} ${app.id}`);
-          if (control.mode === "apply" && judgedBefore.has(`${open} ${app.id}`)) continue;
+          if (control.mode === "apply" && judgedBefore.has(`${open} ${each.app.id}`)) {
+            passedOver.push({ app: each.app, reason: `${earlier}unfinished` });
+            continue;
+          }
+          const before = judgedBefore.get(`${each.run} ${each.app.id}`);
           const [last = "", at] = before?.outcome.split(" ") ?? [];
           const retried = again.includes(last);
           if (
@@ -428,7 +519,18 @@ export const catalogUpdatesTick = (host: CatalogFollowHost, settings: CatalogUpd
             !(retried && before.pass < attempts) &&
             !(mayEnd.includes(last) && now - Number(at) >= lookAgainMs)
           )
-            continue;
+            passedOver.push({ app: each.app, reason: `${earlier}${last}` });
+          else due.push({ ...each, pass: before !== undefined && retried ? before.pass + 1 : 1 });
+        }
+        const notes = passedOver.filter(({ app, reason }) => {
+          const noted = judgedBefore.get(`${step} ${app.id}`)?.outcome;
+          return noted !== reason && mayNoteOver(noted);
+        });
+        if (notes.length > 0) {
+          if (!(yield* unchanged)) return tick("stopped");
+          yield* note(notes);
+        }
+        for (const { app, id, updates, run, pass } of due) {
           if (!(yield* timeLeft) || builds >= control.pace) return tick("ran");
           if (!(yield* unchanged)) return tick("stopped");
           if (troubles >= control.failures) {
@@ -438,9 +540,10 @@ export const catalogUpdatesTick = (host: CatalogFollowHost, settings: CatalogUpd
             });
             return tick("halted", "failures");
           }
-          if (control.mode === "apply" && changed >= control.most)
+          if (control.mode === "apply" && changed >= control.most) {
+            yield* rest;
             return tick("ran", "the step is complete");
-          const pass = before !== undefined && retried ? before.pass + 1 : 1;
+          }
           const files = yield* sourceOf(id, updates);
           let begun: Begun | undefined;
           const outcome: CatalogFollowOutcome = yield* followCatalogRelease(
@@ -454,6 +557,7 @@ export const catalogUpdatesTick = (host: CatalogFollowHost, settings: CatalogUpd
                 files,
                 digest: updates.digest,
                 follows: new Set(updates.follows),
+                holds: new Set(updates.holds),
               },
               starting: (move) =>
                 Effect.suspend(() => {
@@ -490,8 +594,7 @@ export const catalogUpdatesTick = (host: CatalogFollowHost, settings: CatalogUpd
                       : "unfinished";
             if (result !== "unfinished") yield* end(app, begun, result, counted);
           }
-          if (!["not-followed", "not-catalog", "current", "turned-off"].includes(outcome))
-            builds += 1;
+          if (!withoutBuild.includes(outcome)) builds += 1;
           handled += 1;
           if (troubled.includes(result)) {
             failed += 1;
@@ -502,8 +605,12 @@ export const catalogUpdatesTick = (host: CatalogFollowHost, settings: CatalogUpd
         }
         const full = rows.length === pageSize;
         cursor = full ? (rows.at(-1)?.id ?? "") : "";
-        yield* setCursor(walk, cursor);
-        if (!full) return tick("ran");
+        if (handled > 0) worked = "worked";
+        yield* setCursor(walk, full && worked !== undefined ? `${cursor} ${worked}` : cursor);
+        if (!full) {
+          if (worked === undefined) yield* rest;
+          return tick("ran");
+        }
       }
       return tick("ran");
     });

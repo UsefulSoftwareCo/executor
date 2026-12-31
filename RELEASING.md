@@ -663,6 +663,8 @@ and ships only inside a product.
   step with the version the release chose.
 - `apps`, the app framework, is versioned by the bump to `packages/apps/package.json` in the pull
   request that changes it, and published from `main` by `apps-publish.yml` (above).
+  The package itself (`check-publish.mjs`) refuses `npm publish` outside GitHub Actions, except to a
+  registry on `127.0.0.1`, for a rehearsal.
 
 Nothing else versions or publishes a package.
 

@@ -21,6 +21,7 @@ import {
   VersionBuildFailed,
   BuildMemoryExceeded,
   BuildUnanswered,
+  failedBeforeSaving,
   VersionSummary,
   SourceFiles,
 } from "../contracts/version.ts";
@@ -41,7 +42,8 @@ import {
 } from "../contracts/shared.ts";
 import { StoredApp, StoredListedApp } from "../contracts/storage.ts";
 import { appWriteFailure, createApp, lockApp, storedApp, storedVersion } from "./stored-apps.ts";
-import { query, transaction, type Query } from "./database.ts";
+import { database, query, transaction, type Query } from "./database.ts";
+import type { ExecutorDatabase } from "./storage.ts";
 import { unfinishedRunStatuses } from "./schedules.ts";
 import { removeToolSearch } from "./tool-search-store.ts";
 import { identifyProvider } from "./provider.ts";
@@ -59,6 +61,7 @@ import { resolvePublication } from "./registry.ts";
 
 import { BlobStoreError, type BlobStorage } from "../contracts/blobs.ts";
 import { admitSourceFiles } from "./source-room.ts";
+import { leaveOutSkills } from "./skill-source.ts";
 import { readVersionSource, writeVersionSource } from "./version-source.ts";
 import { readInitialSource, writeInitialSource } from "./initial-source.ts";
 import {
@@ -72,7 +75,12 @@ import {
 
 type DeployInput = NonNullable<Parameters<Executor["apps"]["deploy"]>[0]>;
 
-export const versionBuildFailed = (owner: OwnerId, name: string, error: RuntimeBuildFailed) => {
+export const versionBuildFailed = (
+  owner: OwnerId,
+  name: string,
+  error: RuntimeBuildFailed,
+  certain: Pick<VersionBuildFailed, "recovery"> = {},
+) => {
   const { stage, location } = error;
   const detail =
     error.declaration !== undefined
@@ -85,6 +93,7 @@ export const versionBuildFailed = (owner: OwnerId, name: string, error: RuntimeB
       ? ""
       : ` in ${location.file}${location.line === undefined ? "" : `:${location.line}${location.column === undefined ? "" : `:${location.column}`}`}`;
   return new VersionBuildFailed({
+    ...certain,
     owner,
     name,
     reason: (stage === "dependencies" ? detail : error.declaration?.message) ?? "App build failed",
@@ -199,7 +208,7 @@ export const makeAppList = (db: Query): AppListHost => ({
 });
 
 export const makeApps = (
-  db: Query,
+  storage: ExecutorDatabase,
   runtime: Runtime,
   crypto: HostCrypto,
   sources: AppSourceStorage,
@@ -209,18 +218,26 @@ export const makeApps = (
   markdown: MarkdownReader,
   lifecycle?: ResourceLifecycle,
 ) => {
+  const db = database(storage);
+  const takeTurn = (app: AppId) => query(() => storage.changeTurn(app));
   const authoring = makeAppAuthoring(db, sources, repositories, blobs, crypto, lifecycle);
   const buildSource = <E = never>(
     owner: OwnerId,
     name: string,
     suppliedFiles: unknown,
-    options?: { readonly retain?: false; readonly unanswered?: () => E },
+    options?: {
+      readonly retain?: false;
+      readonly unanswered?: () => E;
+      readonly recovery?: VersionBuildFailed["recovery"];
+    },
   ) =>
     Effect.gen(function* () {
+      const recovery = options?.recovery === undefined ? {} : { recovery: options.recovery };
       const files = yield* Schema.decodeUnknownEffect(SourceFiles)(suppliedFiles).pipe(
         Effect.mapError(
           () =>
             new VersionBuildFailed({
+              ...recovery,
               owner,
               name,
               reason: "Invalid source files",
@@ -231,6 +248,7 @@ export const makeApps = (
       );
       const invalidSource = (message: string) =>
         new VersionBuildFailed({
+          ...recovery,
           owner: owner,
           name: name,
           reason: message,
@@ -244,10 +262,12 @@ export const makeApps = (
       const codeFiles = yield* Schema.decodeUnknownEffect(CodeFiles)(split.code).pipe(
         Effect.mapError(() => invalidSource("the source files are invalid.")),
       );
+      const skills = yield* leaveOutSkills(codeFiles);
       const built = yield* runtime
         .build({
           files: codeFiles,
           public: split.public.map((file) => servedPath(file.path)),
+          ...(skills.unpacked.length === 0 ? {} : { unpacked: skills.unpacked }),
           ...(options?.retain === false ? { retain: false } : {}),
         })
         .pipe(
@@ -260,6 +280,7 @@ export const makeApps = (
                 ? options.unanswered()
                 : Schema.is(RuntimeProtocolUnsupported)(error)
                   ? new VersionBuildFailed({
+                      ...recovery,
                       owner,
                       name,
                       reason: `${error.message} Declare a supported apps version.`,
@@ -267,6 +288,7 @@ export const makeApps = (
                     })
                   : Schema.is(RuntimeAppsDependencyMissing)(error)
                     ? new VersionBuildFailed({
+                        ...recovery,
                         owner,
                         name,
                         reason: error.message,
@@ -274,7 +296,12 @@ export const makeApps = (
                       })
                     : Schema.is(BlobStoreError)(error)
                       ? new StorageError()
-                      : versionBuildFailed(owner, name, error),
+                      : versionBuildFailed(
+                          owner,
+                          name,
+                          error,
+                          error.unanswered === true ? {} : recovery,
+                        ),
           ),
         );
       const declared = [
@@ -291,6 +318,7 @@ export const makeApps = (
       if (repeated !== undefined) {
         const reason = `The requirement "${repeated[0]}" is declared as both an app and a user account.`;
         return yield* new VersionBuildFailed({
+          ...recovery,
           owner: owner,
           name: name,
           reason,
@@ -319,6 +347,7 @@ export const makeApps = (
       );
       if (helpProblems.length > 0)
         return yield* new VersionBuildFailed({
+          ...recovery,
           owner,
           name,
           reason: "Invalid setup help",
@@ -348,7 +377,7 @@ export const makeApps = (
           ]),
         ),
       };
-      return { files, built, entries, requirements, codeFiles, split, invalidSource };
+      return { files, built, entries, requirements, codeFiles, split, invalidSource, skills };
     });
   const deploy = <E = never, U = never>(
     input: DeployInput,
@@ -381,6 +410,7 @@ export const makeApps = (
           ? null
           : yield* transaction(db, (tx) =>
               Effect.gen(function* () {
+                yield* takeTurn(input.app);
                 const current = yield* lockApp(tx, { app: input.app, owner: input.owner });
                 if (replacing !== undefined) yield* replacing.guard(current, true);
                 if (beforeWrite !== undefined && checkedFiles !== undefined)
@@ -414,15 +444,21 @@ export const makeApps = (
         (input.commit === undefined
           ? input.files
           : yield* sources.read({ code, commit: input.commit }));
-      const { files, built, entries, requirements, codeFiles, split, invalidSource } =
-        yield* buildSource(
-          input.owner,
-          deployName,
-          suppliedFiles,
-          replacing === undefined
-            ? undefined
-            : { unanswered: () => replacing.unanswered(deployName) },
-        );
+      const { files, built, entries, requirements, codeFiles, split, invalidSource, skills } =
+        yield* buildSource(input.owner, deployName, suppliedFiles, {
+          ...(copiedFrom === null && replacing?.accept === undefined
+            ? {
+                recovery: failedBeforeSaving(
+                  before === null
+                    ? undefined
+                    : { id: before.id, hasVersion: before.activeVersion !== null },
+                ),
+              }
+            : {}),
+          ...(replacing === undefined
+            ? {}
+            : { unanswered: () => replacing.unanswered(deployName) }),
+        });
       if (replacing?.accept !== undefined) yield* replacing.accept(requirements);
       const appId = before?.id ?? reserved ?? AppId.make(`app_${yield* crypto.random.uuidV4()}`);
       const droppedMigrations = (target: Query, app: AppCodeId) =>
@@ -510,6 +546,7 @@ export const makeApps = (
                   : b.and(b("owner", "=", input.owner), b("name", "=", deployName)),
             }),
           );
+          if (row !== null) yield* takeTurn(row.id);
           const existing =
             row === null ? undefined : yield* lockApp(tx, { app: row.id, owner: input.owner });
           if (existing !== undefined && existing.code !== code)
@@ -587,7 +624,11 @@ export const makeApps = (
           const deployedApp = yield* Schema.decodeUnknownEffect(DeployedApp)(projected).pipe(
             Effect.mapError(() => new StorageError()),
           );
-          return { app: deployedApp, version };
+          return {
+            app: deployedApp,
+            version,
+            ...(skills.warnings.length === 0 ? {} : { warnings: skills.warnings }),
+          };
         }),
       );
     }).pipe(Effect.withSpan("sdk.apps.deploy"));
@@ -606,6 +647,7 @@ export const makeApps = (
           }),
         );
         if (app !== null) {
+          yield* takeTurn(app.id);
           if (beforeWrite !== undefined)
             yield* beforeWrite(
               yield* Schema.decodeUnknownEffect(StoredApp)(app).pipe(
@@ -889,6 +931,7 @@ export const makeApps = (
     activate: (input: Parameters<Executor["apps"]["activate"]>[0]) =>
       transaction(db, (tx) =>
         Effect.gen(function* () {
+          yield* takeTurn(input.app);
           const app = yield* lockApp(tx, input);
           if (input.expectedVersion !== undefined && app.activeVersion !== input.expectedVersion) {
             return yield* Effect.fail(

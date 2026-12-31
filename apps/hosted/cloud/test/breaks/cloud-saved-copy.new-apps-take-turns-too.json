@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A large stored file that a small source names is loaded beside another large source."
+}

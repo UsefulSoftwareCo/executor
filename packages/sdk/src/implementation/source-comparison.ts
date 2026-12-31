@@ -11,7 +11,7 @@ import type {
 import { StorageError } from "../contracts/shared.ts";
 import {
   SourceError,
-  SourceFiles,
+  StoredSourceFiles,
   isServedAsIsPath,
   isTextFile,
   type AppSourceStorage,
@@ -33,7 +33,7 @@ const comparedTexts = (files: ReadonlyArray<SourceFile>) =>
 const textLength = (files: ReadonlyArray<SourceFile>) =>
   comparedTexts(files).reduce((sum, { content }) => sum + content.length, 0);
 
-const decodeFiles = Schema.decodeUnknownEffect(Schema.fromJsonString(SourceFiles));
+const decodeFiles = Schema.decodeUnknownEffect(Schema.fromJsonString(StoredSourceFiles));
 
 type Stored = Pick<RunningSource, "size" | "files">;
 

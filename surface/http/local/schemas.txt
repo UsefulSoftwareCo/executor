@@ -157,6 +157,7 @@ AppEvaluationFailedEncoded.failure?|1.fields?: Record<string, string (maxLength 
 AppEvaluationFailedEncoded.failure?|1.message: string (maxLength 2048)
 AppEvaluationFailedEncoded.failure?|1.source: "app" | "storage" | "service"
 AppEvaluationFailedEncoded.failure?|1: closed object
+AppEvaluationFailedEncoded.loading?: "skills" | null
 AppEvaluationFailedEncoded.mayHaveWritten?: true | null
 AppEvaluationFailedEncoded.mcp?: closed object | null
 AppEvaluationFailedEncoded.mcp?|1.phase: "connect" | "discover" | "call" | "schema" | "transport"
@@ -187,6 +188,11 @@ AppEvaluationFailedEncoded.runtime?|3: closed object
 AppEvaluationFailedEncoded.runtime?|4.error: "HostRequestInvalid" | "HostAccountsInvalid" | "HostDeclarationInvalid" | "HostEvaluationFailed"
 AppEvaluationFailedEncoded.runtime?|4.kind: "framework"
 AppEvaluationFailedEncoded.runtime?|4: closed object
+AppEvaluationFailedEncoded.skillFile?: closed object | null
+AppEvaluationFailedEncoded.skillFile?|1.fault: string
+AppEvaluationFailedEncoded.skillFile?|1.file: string (minLength 1)
+AppEvaluationFailedEncoded.skillFile?|1.reason: "files" | "directory" | "missing-document" | "frontmatter" | "metadata" | "name-mismatch" | "text-values"
+AppEvaluationFailedEncoded.skillFile?|1: closed object
 AppEvaluationFailedEncoded.skills?: closed object | null
 AppEvaluationFailedEncoded.skills?|1.message?: string (maxLength 500) | null
 AppEvaluationFailedEncoded.skills?|1.missing?: "repository" | "ref" | null
@@ -1253,6 +1259,10 @@ VersionBuildFailedEncoded.message: string
 VersionBuildFailedEncoded.name: string (minLength 1)
 VersionBuildFailedEncoded.owner: string (minLength 1)
 VersionBuildFailedEncoded.reason: string
+VersionBuildFailedEncoded.recovery?: closed object | null
+VersionBuildFailedEncoded.recovery?|1.action: string
+VersionBuildFailedEncoded.recovery?|1.instructions: string
+VersionBuildFailedEncoded.recovery?|1: closed object
 VersionBuildFailedEncoded.stage?: "source" | "dependencies" | "compile" | "declaration" | "retain" | "migrate" | null
 VersionBuildFailedEncoded: closed object
 VersionNotFoundEncoded description: Executor could not find the requested version for this app. Reload the app to use its current version. If this continues, check Versions.

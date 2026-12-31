@@ -17,6 +17,8 @@ export interface Mode {
   readonly profiles: readonly Profile[];
 }
 
+const cloudChanges = `On Executor Cloud, the acknowledgement of a stream opened with ${code("subscriptions/listen")} can list no notifications. The stream then stays open while the session behind it sleeps, but no change is announced on it, so clients list again to see changes.`;
+
 export function mcpPages(version: string, modes: readonly Mode[]): Page[] {
   const profiles = modes.flatMap(({ mode, profiles }) =>
     profiles.map((profile) => ({ ...profile, mode })),
@@ -94,6 +96,7 @@ export function mcpPages(version: string, modes: readonly Mode[]): Page[] {
           ]),
         ),
         "## Server capabilities",
+        cloudChanges,
         ...[...capabilities.values()].map(({ capabilities, uses }) =>
           [
             table(

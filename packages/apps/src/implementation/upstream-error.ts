@@ -100,17 +100,34 @@ export const bodyStatedError = (json: unknown): StatedError | undefined => {
   return { ...(code === undefined ? {} : { code }), message: bounded(stated.message) };
 };
 
-/** One auth-param: a token, `=`, then a token or a quoted string with backslash escapes. */
-const authParam = /([A-Za-z][A-Za-z0-9_-]*)\s*=\s*(?:"((?:[^"\\]|\\.)*)"|([^\s,"]+))/g;
+/**
+ * The auth-params of a challenge, first of each name: a token, `=`, then a token or a quoted string
+ * with backslash escapes. Each part is read from where the one before it ended.
+ */
+const authParams = (text: string): ReadonlyMap<string, string> => {
+  const params = new Map<string, string>();
+  const names = /[A-Za-z0-9_-]+/g;
+  for (let found = names.exec(text); found !== null; found = names.exec(text)) {
+    const equals = /\s*=\s*/y;
+    equals.lastIndex = names.lastIndex;
+    const start = found[0].search(/[A-Za-z]/);
+    if (start === -1 || !equals.test(text)) continue;
+    const value = /"((?:[^"\\]|\\.)*)"|([^\s,"]+)/y;
+    value.lastIndex = equals.lastIndex;
+    const read = value.exec(text);
+    if (read === null) continue;
+    names.lastIndex = value.lastIndex;
+    const name = found[0].slice(start).toLowerCase();
+    if (!params.has(name)) params.set(name, read[1]?.replace(/\\(.)/g, "$1") ?? read[2] ?? "");
+  }
+  return params;
+};
 
 /** The `error` and `error_description` of a Bearer challenge (RFC 6750, section 3). */
 export const challengeUpstreamError = (header: string | undefined): UpstreamError | undefined => {
   const bearer = header === undefined ? -1 : header.search(/\bBearer\b/i);
   if (header === undefined || bearer === -1) return undefined;
-  const params = new Map<string, string>();
-  for (const [, name, quoted, token] of header.slice(bearer + "Bearer".length).matchAll(authParam))
-    if (name !== undefined && !params.has(name.toLowerCase()))
-      params.set(name.toLowerCase(), quoted?.replace(/\\(.)/g, "$1") ?? token ?? "");
+  const params = authParams(header.slice(bearer + "Bearer".length));
   const code = Schema.decodeUnknownOption(ErrorToken)(params.get("error"));
   return Option.isNone(code)
     ? undefined

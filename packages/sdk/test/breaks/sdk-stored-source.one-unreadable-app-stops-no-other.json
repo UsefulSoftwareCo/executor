@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A reader that crashes on one app ends the job before it reaches the apps after it."
+}

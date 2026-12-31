@@ -1,7 +1,7 @@
 import { deviceAccounts } from "./device-accounts.ts";
 import { sessionDeletion } from "./session-deletion.ts";
 import type { ImpersonationPolicy } from "./impersonation-policy.ts";
-import { endImpersonations, guardImpersonation } from "./impersonation.ts";
+import { endImpersonations, guardImpersonation, type SessionObserver } from "./impersonation.ts";
 import { apiKeys, apiKeyManagement } from "./api-keys.ts";
 import { requestAuthentication } from "./batch-authentication.ts";
 import { recordNoSession, recordSessionCredential, refuse } from "./auth-telemetry.ts";
@@ -65,10 +65,10 @@ export const authSettings = Config.all({
 );
 
 // external: Better Auth runs this hook before plugins, including OAuth consent grant creation.
-const beforeAuth = (impersonation: ImpersonationPolicy) =>
+const beforeAuth = (impersonation: ImpersonationPolicy, observer: SessionObserver) =>
   createAuthMiddleware(async (ctx) => {
     refuseUntrustedRedirects(ctx);
-    await guardImpersonation(ctx, impersonation);
+    await guardImpersonation(ctx, impersonation, observer.onSessionFound);
     const viewer = ctx.request?.headers.get(viewerHeader);
     if (viewer !== null && viewer !== undefined) {
       const session = await getSessionFromCtx(ctx, {
@@ -92,7 +92,7 @@ export const authOptions = (
     readonly impersonation: ImpersonationPolicy;
   },
   ipAddressHeaders: string[],
-  observers: GrantObservers = {},
+  observers: GrantObservers & SessionObserver = {},
 ) =>
   ({
     appName: "Executor",
@@ -116,7 +116,7 @@ export const authOptions = (
         ...observers,
       }),
     ],
-    hooks: { before: beforeAuth(settings.impersonation) },
+    hooks: { before: beforeAuth(settings.impersonation, observers) },
     session: { cookieCache: { enabled: false }, freshAge: 0 },
     rateLimit: {
       enabled: true,

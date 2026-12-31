@@ -1,0 +1,14 @@
+diff --git a/apps/hosted/server/src/implementation/organization-removal.ts b/apps/hosted/server/src/implementation/organization-removal.ts
+index 84a82a5837..4b6c1bdebb 100644
+--- a/apps/hosted/server/src/implementation/organization-removal.ts
++++ b/apps/hosted/server/src/implementation/organization-removal.ts
+@@ -171,7 +171,8 @@ export const cancelBillingAgain = <A, R, W>(
+       "cancel-billing-again",
+       providerRetries,
+       Effect.gen(function* () {
+-        if ((yield* removals.read(organization)) !== null) yield* options.cancel;
++        yield* removals.read(organization);
++        yield* options.cancel;
+       }),
+     );
+   });

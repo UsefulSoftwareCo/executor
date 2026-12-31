@@ -58,6 +58,7 @@ export const withCloudAppsHost = (
   publicFileBlob: SourceBlob,
   accounts?: AppsHostOptions["accounts"],
   background?: AppsHostOptions["background"],
+  afterAnswer?: AppsHostOptions["afterAnswer"],
   publicRateLimit?: PublicRateLimit["Service"],
   markdown: MarkdownReader = noMarkdownReader,
 ) =>
@@ -141,5 +142,6 @@ export const withCloudAppsHost = (
         ),
       ...(accounts === undefined ? {} : { accounts }),
       ...(background === undefined ? {} : { background }),
+      ...(afterAnswer === undefined ? {} : { afterAnswer }),
     })(executor);
   });

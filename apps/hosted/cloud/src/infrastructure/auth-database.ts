@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { makeOrganizationRemovals, type OrganizationTombstones } from "@executor-js/hosted-server";
 import { HostedAppSessions, hostedAppSessions } from "@executor-js/hosted-server/app-ui";
 import { RuntimeContext } from "alchemy";
 import { makeExecutionMemo } from "alchemy/Runtime/ExecutionMemo";
@@ -17,7 +18,9 @@ import {
   Tracer,
 } from "effect";
 import { SqlClient, SqlError } from "effect/sql";
+import { refusedText } from "@executor-js/mcp-auth/database-text";
 import { RecordedMessage } from "@executor-js/utils/recorded-message";
+import { APIError } from "@better-auth/core/error";
 import {
   CompiledQuery,
   DeleteQueryNode,
@@ -35,6 +38,7 @@ import {
   type QueryResult,
   type RootOperationNode,
 } from "kysely";
+import { refusingRemovedAddresses } from "../implementation/removed-organization-doors.ts";
 import { ConnectionReservations } from "./database.ts";
 import {
   type CleanupDeadline,
@@ -108,6 +112,7 @@ const uniqueViolation = "23505";
 const rateLimitTable = "rateLimit";
 
 const queryFailure = (error: unknown, node: RootOperationNode, table: string | undefined) => {
+  if (error instanceof APIError) return { failure: undefined, code: "INVALID_TEXT" };
   if (error instanceof AuthQueryInterrupted) return { failure: error, code: undefined };
   const code = failureCode(error);
   return {
@@ -237,6 +242,8 @@ class ReservedConnection implements DatabaseConnection {
   }
 
   executeQuery<R>(query: CompiledQuery): Promise<QueryResult<R>> {
+    const refused = refusedText(query.parameters);
+    if (refused !== undefined) return Promise.reject(refused);
     return runDriver(
       this.owner,
       Effect.suspend(() =>
@@ -441,6 +448,7 @@ export interface AuthDatabaseService {
   };
   readonly background: (task: Promise<unknown>) => void;
   readonly bind: Effect.Effect<<A>(run: () => A) => A, never, RuntimeContext>;
+  readonly organizationRemoved: OrganizationTombstones["Service"];
 }
 
 export class AuthDatabase extends Context.Service<AuthDatabase, AuthDatabaseService>()(
@@ -449,12 +457,13 @@ export class AuthDatabase extends Context.Service<AuthDatabase, AuthDatabaseServ
 
 export const appSessionsPerCall = (
   adapters: Effect.Effect<Parameters<typeof hostedAppSessions>[0], never, RuntimeContext>,
+  removed: AuthDatabaseService["organizationRemoved"],
 ): HostedAppSessions["Service"] => {
   const sessions = adapters.pipe(
     Effect.map((context) => hostedAppSessions(context, globalThis.crypto, "operators")),
     Effect.provide(RuntimeContext.phantom),
   );
-  return HostedAppSessions.of({
+  const perCall = HostedAppSessions.of({
     organization: (find) => Effect.flatMap(sessions, (live) => live.organization(find)),
     access: (parent, user, target) =>
       Effect.flatMap(sessions, (live) => live.access(parent, user, target)),
@@ -466,6 +475,7 @@ export const appSessionsPerCall = (
       Effect.flatMap(sessions, (live) => live.complete(target, request, code, proof)),
     current: (target, token) => Effect.flatMap(sessions, (live) => live.current(target, token)),
   });
+  return refusingRemovedAddresses(perCall, removed);
 };
 
 export const boundAuthAdapter = <A extends object>(adapter: A, bind: <B>(run: () => B) => B): A =>
@@ -509,6 +519,13 @@ const authDatabase = Layer.effect(
             return result;
           });
       }),
+      organizationRemoved: (organization) =>
+        resources.pipe(
+          Effect.flatMap(({ sql }) =>
+            makeOrganizationRemovals(Effect.succeed(sql)).tombstones(organization),
+          ),
+          Effect.provide(RuntimeContext.phantom),
+        ),
     });
   }),
 );

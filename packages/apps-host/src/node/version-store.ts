@@ -1,5 +1,5 @@
 import { Context, Effect, FileSystem, Layer, Option, Path, Schema } from "effect";
-import { SourceFiles } from "@executor-js/sdk/core";
+import { StoredSourceFiles } from "@executor-js/sdk/core";
 
 export const KeptVersion = Schema.Struct({
   id: Schema.String,
@@ -7,7 +7,7 @@ export const KeptVersion = Schema.Struct({
   build: Schema.String,
   sourceCommit: Schema.NullOr(Schema.String),
   createdAt: Schema.Number,
-  files: SourceFiles,
+  files: StoredSourceFiles,
 });
 export type KeptVersion = typeof KeptVersion.Type;
 

@@ -1,0 +1,13 @@
+diff --git a/packages/mcp/src/implementation/executions.ts b/packages/mcp/src/implementation/executions.ts
+index 4eeb8664d5..e7c0b92228 100644
+--- a/packages/mcp/src/implementation/executions.ts
++++ b/packages/mcp/src/implementation/executions.ts
+@@ -365,7 +365,7 @@ export const makeExecutions = (
+     let expiring = false;
+     // external: Cloudflare bills a session object for as long as a timer is pending in it, so there is one only while a program is unfinished.
+     const expirePending = Effect.gen(function* () {
+-      while (unfinished.size > 0) {
++      while (runs.size > 0) {
+         yield* Effect.sleep("1 second");
+         const now = yield* Clock.currentTimeMillis;
+         for (const [id, { until }] of ended) if (until <= now) ended.delete(id);

@@ -93,6 +93,61 @@ tests(declarations, {
     { runs: 3 },
   ),
 
+  "unread-sources-give-their-room-back": property(
+    { small: Small },
+    ({ small }) =>
+      Effect.gen(function* () {
+        const { listFits, start, pass, downloads, loaded } = sourceReaders();
+        const { batch } = yield* downloads("x".repeat(small * 1024));
+        const sent = yield* start(batch);
+        yield* pass(50);
+        const page = (yield* Fiber.join(sent)).body?.getReader();
+        const first = yield* start(Effect.promise(async () => page?.read()));
+        yield* pass(50);
+        expect(new TextDecoder().decode((yield* Fiber.join(first))?.value)).toContain('"id":0');
+        expect(loaded).toEqual(["download-1"]);
+        expect(yield* listFits).toBe(false);
+        yield* Effect.promise(async () => page?.cancel());
+        yield* pass(50);
+        expect(yield* listFits).toBe(true);
+      }).pipe(Effect.scoped, Effect.provide(TestClock.layer())),
+    { runs: 3 },
+  ),
+  "new-apps-take-turns-too": property(
+    { small: Small },
+    () =>
+      Effect.gen(function* () {
+        const { serve, read, listFits, start, pass, newApps } = sourceReaders();
+        const { clone, recover, opened, most } = yield* newApps;
+        const large = 16 * 1024 * 1024;
+        const hold = () => start(serve(read("holding", large).pipe(Effect.andThen(Effect.never))));
+        for (const name of ["one", "image"]) {
+          const holder = yield* hold();
+          yield* pass(50);
+          const cloning = yield* start(clone(name));
+          yield* pass(100);
+          expect(opened).not.toContain(`code_${name}`);
+          yield* Fiber.interrupt(holder);
+          yield* pass(1_000);
+          yield* Fiber.join(cloning);
+          expect(opened).toContain(`code_${name}`);
+          expect(yield* listFits).toBe(true);
+        }
+        opened.length = 0;
+        const holder = yield* hold();
+        yield* pass(50);
+        const recovery = yield* start(serve(recover));
+        yield* pass(200);
+        expect(opened).toEqual([]);
+        yield* Fiber.interrupt(holder);
+        yield* pass(2_000);
+        yield* Fiber.join(recovery);
+        expect(opened.toSorted()).toEqual(["code_three", "code_two"]);
+        expect(most()).toBe(1);
+        expect(yield* listFits).toBe(true);
+      }).pipe(Effect.scoped, Effect.provide(TestClock.layer())),
+    { runs: 1 },
+  ),
   "a-copy-past-the-limit-is-never-loaded": property(
     { small: Small, large: Large },
     ({ small, large }) =>

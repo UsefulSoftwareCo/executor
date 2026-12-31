@@ -161,6 +161,7 @@ http cloud GET /api/organizations/:organization/apps/:app/ui  apps.app-ui
 http cloud GET /api/organizations/:organization/apps/:app/versions  apps.deploy
 http cloud GET /api/organizations/:organization/apps/:app/versions/:version/display/file  apps.deploy
 http cloud GET /api/organizations/:organization/apps/:app/webhook-definitions  automation.webhooks
+http cloud GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries  automation.webhooks
 http cloud GET /api/organizations/:organization/apps/:app/webhook-sources  automation.webhooks
 http cloud GET /api/organizations/:organization/apps/:app/webhooks  automation.webhooks
 http cloud GET /api/organizations/:organization/apps/:app/webhooks/:subscription  automation.webhooks
@@ -685,6 +686,7 @@ http self-host GET /api/organizations/:organization/apps/:app/ui  apps.app-ui
 http self-host GET /api/organizations/:organization/apps/:app/versions  apps.deploy
 http self-host GET /api/organizations/:organization/apps/:app/versions/:version/display/file  apps.deploy
 http self-host GET /api/organizations/:organization/apps/:app/webhook-definitions  automation.webhooks
+http self-host GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries  automation.webhooks
 http self-host GET /api/organizations/:organization/apps/:app/webhook-sources  automation.webhooks
 http self-host GET /api/organizations/:organization/apps/:app/webhooks  automation.webhooks
 http self-host GET /api/organizations/:organization/apps/:app/webhooks/:subscription  automation.webhooks
@@ -830,7 +832,7 @@ web cloud /org/$organizationSlug/api-keys  profile.tokens
 web cloud /org/$organizationSlug/approvals  approvals.scheduled-run-approvals
 web cloud /org/$organizationSlug/approvals/$runId  approvals.scheduled-run-approvals
 web cloud /org/$organizationSlug/apps  apps.browse-apps
-web cloud /org/$organizationSlug/apps/$appId  accounts.app-accounts, accounts.connect-account, accounts.connect-oauth, apps.app-access, apps.app-page, apps.app-ui, apps.copy-app, apps.delete-app, apps.deploy, apps.rename-app, apps.source, automation.schedules, automation.webhooks, automation.workflows, desktop.app-permissions, desktop.installed-apps, publishing.publish, skills.edit-skills, skills.read-skills, tools.browse-tools, tools.run-tool
+web cloud /org/$organizationSlug/apps/$appId  accounts.app-accounts, accounts.connect-account, accounts.connect-oauth, apps.app-access, apps.app-page, apps.app-ui, apps.automatic-updates, apps.copy-app, apps.delete-app, apps.deploy, apps.rename-app, apps.source, automation.schedules, automation.webhooks, automation.workflows, desktop.app-permissions, desktop.installed-apps, publishing.publish, skills.edit-skills, skills.read-skills, tools.browse-tools, tools.run-tool
 web cloud /org/$organizationSlug/apps/$appId/setup  accounts.connect-account
 web cloud /org/$organizationSlug/apps/add  apps.add-from-catalog, apps.add-from-mcp-server, apps.create-app
 web cloud /org/$organizationSlug/billing  billing.plans
@@ -871,6 +873,7 @@ web docs /docs/changelog  not a feature, content: Reference and changelog pages 
 web docs /docs/changelog/through-2-0-0-beta-101  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
 web docs /docs/changelog/through-2-0-0-beta-114  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
 web docs /docs/changelog/through-2-0-0-beta-122  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
+web docs /docs/changelog/through-2-0-0-beta-123  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
 web docs /docs/changelog/through-2-0-0-beta-60  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
 web docs /docs/changelog/through-2-0-0-beta-77  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
 web docs /docs/changelog/through-2-0-0-beta-89  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.

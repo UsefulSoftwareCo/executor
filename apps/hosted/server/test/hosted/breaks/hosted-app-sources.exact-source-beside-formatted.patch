@@ -1,0 +1,16 @@
+diff --git a/apps/hosted/server/src/contracts/apps.ts b/apps/hosted/server/src/contracts/apps.ts
+--- a/apps/hosted/server/src/contracts/apps.ts
++++ b/apps/hosted/server/src/contracts/apps.ts
+@@ -203,11 +203,7 @@ export const HostedApps = HttpApiGroup.make("apps")
+       success: Version,
+       error: [StorageError, AppNotFound, AppNotDeployed, VersionNotFound, OrganizationForbidden],
+     })
+-      .annotate(RequiredAction, "read")
+-      .annotate(
+-        OpenApi.Description,
+-        "Read an app's exact source text as deployed, for its running version or the `version` you name. It can differ from the saved files: before editing, read those with appManagement.source.",
+-      ),
++      .annotate(RequiredAction, "read"),
+   )
+   .add(
+     HttpApiEndpoint.get("sourceDisplay", `${prefix}/:app/source/display`, {

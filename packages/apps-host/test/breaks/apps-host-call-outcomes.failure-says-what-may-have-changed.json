@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If only an undeclared error is marked, an agent is not told that a change may have been made when the tool declares its failure or the connection breaks."
+}

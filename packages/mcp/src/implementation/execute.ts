@@ -44,6 +44,7 @@ import {
 import { type HeldResults, makeHeldResults } from "./held-results.ts";
 import { measuredSize, type ResultSize } from "./result-room.ts";
 import { bestNamed, nearest } from "./suggestions.ts";
+import { builtinToolNames } from "./tool-surface.ts";
 import { truncateWholeCharacters as cut } from "./truncate.ts";
 import { withOperationSpan } from "./telemetry.ts";
 import type { McpAppAccounts } from "../contracts/targets.ts";
@@ -615,6 +616,11 @@ const canonical = (name: string) => {
   }
   return segments.join(".");
 };
+const suffixedToAvoidGeneralTool = (name: string) =>
+  builtinToolNames.some((tool) => `${name}_`.startsWith(`${tool}_app_`));
+const slugOfToolName = (name: string) =>
+  suffixedToAvoidGeneralTool(name) ? name : name.replaceAll("_", "-");
+const searchNamespace = (name: string) => canonical(name).replace(/^[^.]+/u, slugOfToolName);
 const within = (path: string, namespace: string) =>
   path === namespace || path.startsWith(`${namespace}.`);
 
@@ -652,7 +658,7 @@ const rank = <E extends Error>(
   },
 ) =>
   Effect.gen(function* () {
-    const namespace = input.namespace === undefined ? "" : canonical(input.namespace);
+    const namespace = input.namespace === undefined ? "" : searchNamespace(input.namespace);
     const { offset, limit } = input;
     const targets = (yield* searchable(namespace === "" ? "all" : [namespace])).flatMap(
       (target): ReadonlyArray<{ target: SearchTarget; below: string | undefined }> =>

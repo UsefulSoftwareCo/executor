@@ -1,0 +1,12 @@
+diff --git a/packages/apps/src/implementation/openapi-compile.ts b/packages/apps/src/implementation/openapi-compile.ts
+--- a/packages/apps/src/implementation/openapi-compile.ts
++++ b/packages/apps/src/implementation/openapi-compile.ts
+@@ -534,7 +534,7 @@ export const compileOpenApiDocument = (
+         // HTTP authentication scheme names are case-insensitive (RFC 9110 11.1).
+         const http =
+           scheme.type === "http" && typeof scheme.scheme === "string"
+-            ? scheme.scheme.toLowerCase()
++            ? scheme.scheme
+             : undefined;
+         if (
+           http === "bearer" ||

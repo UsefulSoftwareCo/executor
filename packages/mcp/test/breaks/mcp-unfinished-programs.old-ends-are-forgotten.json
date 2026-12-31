@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Nothing removes old records while no program runs. If reading one does not check its age, the answer about an old approval depends on whether another program happened to run."
+}

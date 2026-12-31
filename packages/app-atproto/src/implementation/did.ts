@@ -29,7 +29,11 @@ export const registryDid = (origin: string) => Did.make(`did:web:${didWebHost(or
 
 export const didWebDocumentUrl = (did: string) => {
   if (!did.startsWith("did:web:")) return undefined;
-  const [host = "", ...path] = did.slice("did:web:".length).split(":").map(decodeURIComponent);
+  const segments = Option.liftThrowable(() =>
+    did.slice("did:web:".length).split(":").map(decodeURIComponent),
+  )();
+  if (Option.isNone(segments)) return undefined;
+  const [host = "", ...path] = segments.value;
   if (host === "" || path.some((segment) => segment === "" || segment.includes("/")))
     return undefined;
   return path.length === 0

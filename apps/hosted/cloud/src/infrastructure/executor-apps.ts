@@ -114,6 +114,12 @@ export const cloudExecutor = Effect.fn(function* (
       const scope = yield* Effect.scope;
       const fibers = yield* FiberSet.make();
       const drained = FiberSet.awaitEmpty(fibers);
+      const records = yield* FiberSet.make();
+      const recorded = FiberSet.awaitEmpty(records);
+      const untilAnswered = Effect.flatMap(
+        CurrentRequest,
+        (request) => request?.untilAnswered() ?? Effect.void,
+      );
       const served = yield* CurrentRequest;
       let drainEnded = false;
       yield* Effect.addFinalizer(() =>
@@ -131,7 +137,7 @@ export const cloudExecutor = Effect.fn(function* (
       const join = Effect.flatMap(CurrentRequest, (request) =>
         request === undefined || request.scope === scope ? Effect.void : request.join(drained),
       );
-      return (work: Effect.Effect<void>) =>
+      return (work: Effect.Effect<void>, when: "now" | "before the answer" | "after the answer") =>
         Effect.suspend(() =>
           drainEnded
             ? Effect.currentSpan.pipe(
@@ -153,15 +159,36 @@ export const cloudExecutor = Effect.fn(function* (
                 ),
                 Effect.as(false),
               )
-            : FiberSet.run(fibers, work).pipe(Effect.andThen(join), Effect.as(true)),
+            : FiberSet.run(
+                fibers,
+                when === "after the answer" ? Effect.andThen(untilAnswered, work) : work,
+              ).pipe(
+                Effect.tap((fiber) =>
+                  when === "before the answer"
+                    ? Effect.andThen(
+                        FiberSet.add(records, fiber),
+                        Effect.flatMap(
+                          CurrentRequest,
+                          (request) => request?.answerAfter(recorded) ?? Effect.void,
+                        ),
+                      )
+                    : Effect.void,
+                ),
+                Effect.andThen(join),
+                Effect.as(true),
+              ),
         );
     }),
   );
-  const background = (work: Effect.Effect<void>) =>
-    backgroundWork.pipe(
-      Effect.flatMap((run) => run(work)),
-      Effect.catchTag("StorageError", () => Effect.succeed(false)),
-    );
+  const inBackground =
+    (when: "now" | "before the answer" | "after the answer") => (work: Effect.Effect<void>) =>
+      backgroundWork.pipe(
+        Effect.flatMap((run) => run(work, when)),
+        Effect.catchTag("StorageError", () => Effect.succeed(false)),
+      );
+  const background = inBackground("now");
+  const beforeAnswer = inBackground("before the answer");
+  const afterAnswer = inBackground("after the answer");
   const eventOwners = yield* namedEventOwners;
   const executor = yield* makeBatchExecutionMemo(
     Effect.gen(function* () {
@@ -255,5 +282,5 @@ export const cloudExecutor = Effect.fn(function* (
       Effect.withSpan("runtime.cloud.executor.initialize"),
     ),
   );
-  return { executor, database, background };
+  return { executor, database, beforeAnswer, afterAnswer };
 });

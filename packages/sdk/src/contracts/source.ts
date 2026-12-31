@@ -113,14 +113,14 @@ export const SourceTextFile = Schema.Struct({ path: SourceFilePath, content: Sch
 export type SourceTextFile = typeof SourceTextFile.Type;
 
 /** Standard base64 with padding, as `encoding: "base64"` file contents use. */
-const Base64Content = Schema.String.check(
-  Schema.isPattern(/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/u),
-);
+const base64Pattern = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/u;
+const Base64Content = Schema.String.check(Schema.isPattern(base64Pattern));
+const base64Description = "The file's bytes, standard base64.";
 
 /** One file's exact bytes, base64-encoded. Only files under `ui/public/` may be binary. */
 export const SourceBinaryFile = Schema.Struct({
   path: SourceFilePath,
-  content: Base64Content.annotate({ description: "The file's bytes, standard base64." }),
+  content: Base64Content.annotate({ description: base64Description }),
   encoding: Schema.Literal("base64"),
 });
 export type SourceBinaryFile = typeof SourceBinaryFile.Type;
@@ -150,6 +150,27 @@ export type SourceFile = typeof SourceFile.Type;
 export const isTextFile = (file: SourceFile): file is SourceTextFile =>
   !("object" in file) && !("encoding" in file);
 
+const completeSource = <File extends Schema.Codec<SourceFile, SourceFile>>(file: File) =>
+  Schema.NonEmptyArray(file).pipe(
+    Schema.check(
+      Schema.makeFilter((files: ReadonlyArray<SourceFile>) =>
+        new Set(files.map((f) => f.path)).size === files.length ? true : "expected unique paths",
+      ),
+      Schema.makeFilter((files: ReadonlyArray<SourceFile>) =>
+        files.some((f) => f.path === "index.ts") ? true : "expected a root index.ts",
+      ),
+      Schema.makeFilter((files: ReadonlyArray<SourceFile>) => {
+        const newFormat = isNewFormatMajor(appsMajorOfSource(files));
+        const misplaced = files.find(
+          (file) => !isTextFile(file) && !isServedAsIsPath(newFormat, file.path),
+        );
+        return misplaced === undefined
+          ? true
+          : `expected ${misplaced.path} to be UTF-8 text: only files under ${publicSourcePrefix} may be binary or stored`;
+      }),
+    ),
+  );
+
 /**
  * A version's complete source: at least one file, unique paths, and a
  * root `index.ts` entrypoint. `package.json` is optional — the host
@@ -158,27 +179,36 @@ export const isTextFile = (file: SourceFile): file is SourceTextFile =>
  * emit ordinary files like these (their remote discovery still runs live at
  * evaluation); they are not special execution paths.
  */
-export const SourceFiles = Schema.NonEmptyArray(SourceFile).pipe(
-  Schema.check(
-    Schema.makeFilter((files: ReadonlyArray<SourceFile>) =>
-      new Set(files.map((f) => f.path)).size === files.length ? true : "expected unique paths",
-    ),
-    Schema.makeFilter((files: ReadonlyArray<SourceFile>) =>
-      files.some((f) => f.path === "index.ts") ? true : "expected a root index.ts",
-    ),
-    Schema.makeFilter((files: ReadonlyArray<SourceFile>) => {
-      const newFormat = isNewFormatMajor(appsMajorOfSource(files));
-      const misplaced = files.find(
-        (file) => !isTextFile(file) && !isServedAsIsPath(newFormat, file.path),
-      );
-      return misplaced === undefined
-        ? true
-        : `expected ${misplaced.path} to be UTF-8 text: only files under ${publicSourcePrefix} may be binary or stored`;
-    }),
-  ),
-);
+export const SourceFiles = completeSource(SourceFile);
 
 export type SourceFiles = typeof SourceFiles.Type;
+
+/**
+ * `SourceFiles` for reading back what Executor has stored. It accepts the same files, but checks
+ * base64 without a repeated group: V8 overflows its stack on that from about 4 MiB, and Bun stops
+ * matching it from about 6 MiB.
+ */
+export const StoredSourceFiles = completeSource(
+  Schema.Union([
+    Schema.Struct({
+      ...SourceBinaryFile.fields,
+      content: Schema.String.check(
+        Schema.makeFilter(
+          (content) => content.length % 4 === 0 && /^[A-Za-z0-9+/]*={0,2}$/u.test(content),
+          {
+            expected: "standard base64",
+            toJsonSchema: () => ({ pattern: base64Pattern.source }),
+            arbitraryConstraint: {
+              patterns: [{ source: base64Pattern.source, flags: base64Pattern.flags }],
+            },
+          },
+        ),
+      ).annotate({ description: base64Description }),
+    }),
+    SourceStoredFile,
+    SourceTextFile,
+  ]),
+);
 
 /** The text files the build compiles and the host reads: every file outside `ui/public/`. */
 export const CodeFiles = Schema.NonEmptyArray(SourceTextFile).pipe(

@@ -32,12 +32,12 @@ import type { ExecutorDatabase } from "./storage.ts";
 import type { Executor } from "../contracts/executor.ts";
 import type { makeOAuth } from "./oauth.ts";
 import { database, query, transaction } from "./database.ts";
-import { storedAccount } from "./accounts.ts";
 import { storedApp, storedVersions } from "./stored-apps.ts";
 import { resolve, snapshot, type InvocationSnapshot } from "./tools.ts";
 import { invocationScope, scopedSelection } from "./selection.ts";
 import type { Declarations } from "./declarations.ts";
-import { ownsDatabase } from "../contracts/apps.ts";
+import { AppNotFound, ownsDatabase } from "../contracts/apps.ts";
+import { AccountNotFound } from "../contracts/account.ts";
 import { AppEvaluationFailed, evaluationFailure } from "../contracts/tools.ts";
 import { appProviderFailure } from "./provider-error.ts";
 
@@ -122,6 +122,16 @@ const dispatch = (backend: WorkflowRuntime, run: WorkflowRunId) =>
         ),
     ),
   );
+
+// external: Starts share their locks on rows, and Postgres lets a later one overtake a write that
+// waits for the earlier ones, such as a renewed credential. No start begins in this part of a
+// second, on any server, so that such a write gets through even when starts always overlap.
+const second = 1000;
+const forWrites = 50;
+const leaveAGap = Effect.flatMap(Clock.currentTimeMillis, (now) => {
+  const left = second - (now % second);
+  return left > forWrites ? Effect.void : Effect.sleep(left);
+});
 
 export const makeWorkflowRuns = (
   storage: ExecutorDatabase,
@@ -486,28 +496,16 @@ export const makeWorkflowRuns = (
         );
         const createdAt = new Date(yield* Clock.currentTimeMillis);
         let committing = false;
+        yield* leaveAGap;
         const settled = yield* transaction(db, () =>
           Effect.gen(function* () {
-            yield* query(() =>
-              db.updateMany("apps", {
-                where: (b) => b("id", "=", state.app.id),
-                set: { createdAt: state.app.createdAt },
-              }),
-            );
-            const currentApp = yield* storedApp(db, { app: state.app.id });
-            if (inherited === undefined && currentApp.activeVersion !== state.app.activeVersion)
+            const accounts = [...new Set(Object.values(state.accounts).flat())].sort();
+            const held = yield* query(() => storage.startHold(state.app.id, accounts));
+            if (!held.app) return yield* new AppNotFound({ app: state.app.id });
+            if (inherited === undefined && held.activeVersion !== state.app.activeVersion)
               return yield* failure("conflict");
-            const accountIds = [...new Set(Object.values(state.accounts).flat())].sort();
-            for (const account of accountIds) {
-              const saved = yield* storedAccount(db, account);
-              yield* query(() =>
-                db.updateMany("accounts", {
-                  where: (b) => b("id", "=", account),
-                  set: { createdAt: saved.createdAt },
-                }),
-              );
-              yield* storedAccount(db, account);
-            }
+            const missing = accounts.find((account) => !held.accounts.includes(account));
+            if (missing !== undefined) return yield* new AccountNotFound({ account: missing });
             yield* query(() =>
               db.create("workflowRuns", {
                 id,
@@ -525,10 +523,12 @@ export const makeWorkflowRuns = (
                 createdAt,
               }),
             );
-            const accounts = new Set(Object.values(state.accounts).flat());
-            for (const account of accounts)
+            if (accounts.length > 0)
               yield* query(() =>
-                db.create("workflowAccounts", { id: `${id}:${account}`, run: id, account }),
+                db.createMany(
+                  "workflowAccounts",
+                  accounts.map((account) => ({ id: `${id}:${account}`, run: id, account })),
+                ),
               );
             committing = true;
           }),

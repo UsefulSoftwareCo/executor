@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the scheme name is matched by its exact spelling, a document that writes Bearer or Basic compiles with no usable authentication and its operations are left out."
+}

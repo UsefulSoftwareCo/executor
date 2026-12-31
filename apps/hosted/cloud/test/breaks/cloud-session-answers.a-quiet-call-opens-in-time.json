@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a stream waited for the request's records too, a client could wait another five seconds for the first sign of a call that is already slow."
+}

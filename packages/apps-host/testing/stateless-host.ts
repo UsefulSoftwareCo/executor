@@ -249,6 +249,12 @@ export default class extends WorkerEntrypoint {
         });
         return json({ held: true });
       }
+      case "/claim": {
+        const headers = { "x-executor-not-run": "1", "x-executor-platform-stop": "NotStarted" };
+        return url.searchParams.get("body") === null
+          ? new Response(null, { status: 202, headers })
+          : new Response("Nothing ran.", { status: 500, headers });
+      }
       case "/wait": {
         await pause(Number(url.searchParams.get("ms") ?? 0));
         return json({ waited: true });
@@ -355,6 +361,7 @@ export interface StatelessHost {
   readonly refusedAddresses: (addresses: ReadonlyArray<string>) => Promise<AddressAnswer>;
   readonly call: (method: string, route: string, body?: unknown) => Promise<Answer>;
   readonly json: <A>(method: string, route: string, body?: unknown) => Promise<A>;
+  readonly fetch: typeof globalThis.fetch;
   readonly records: () => Promise<ReadonlyArray<Invocation>>;
   readonly note: (row: Invocation) => Promise<void>;
   readonly callsKept: () => Promise<number>;
@@ -376,6 +383,7 @@ export interface StatelessHost {
     readonly call: (method: string, route: string, body?: unknown) => Promise<Answer>;
   }>;
   readonly profile: (name: string) => Promise<unknown>;
+  readonly remove: () => Promise<void>;
   readonly redeploy: () => Promise<{ readonly ok: boolean; readonly at: number }>;
   readonly now: () => number;
   readonly pause: (ms: number) => Promise<void>;
@@ -555,6 +563,7 @@ const served = (
           throw new Error(`${method} ${route} answered ${answer.status}: ${answer.text}`);
         return JSON.parse(answer.text) as A;
       },
+      fetch: host.fetchFor(app, caller, { via: "agent" }),
       records,
       note,
       callsKept,
@@ -577,6 +586,7 @@ const served = (
       },
       profile: (name: string) =>
         Effect.runPromise(host.readProfile(app, { name, owner: { kind: "app" } })),
+      remove: () => Effect.runPromise(host.remove(app)),
       redeploy: async () => {
         const deployed = await Effect.runPromise(deploy);
         return { ok: deployed.ok, at: Date.now() };

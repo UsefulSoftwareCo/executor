@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/contracts/source.ts b/packages/sdk/src/contracts/source.ts
+index 25486df..7f92d16 100644
+--- a/packages/sdk/src/contracts/source.ts
++++ b/packages/sdk/src/contracts/source.ts
+@@ -194,7 +194,7 @@ export const StoredSourceFiles = completeSource(
+       ...SourceBinaryFile.fields,
+       content: Schema.String.check(
+         Schema.makeFilter(
+-          (content) => content.length % 4 === 0 && /^[A-Za-z0-9+/]*={0,2}$/u.test(content),
++          (content) => base64Pattern.test(content),
+           {
+             expected: "standard base64",
+             toJsonSchema: () => ({ pattern: base64Pattern.source }),

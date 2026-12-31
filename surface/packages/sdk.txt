@@ -444,10 +444,12 @@
 @executor-js/sdk  AppEvaluationFailed  value: Class<AppEvaluationFailed, ErrorFields@packages/utils/src/user-facing-error.ts<"AppEvaluationFailed", {1}>, UserFacingError>
 @executor-js/sdk  AppEvaluationFailed  value{1}.app: brand<String, "app">
 @executor-js/sdk  AppEvaluationFailed  value{1}.failure: optional<typeof AppFailure>
+@executor-js/sdk  AppEvaluationFailed  value{1}.loading: optional<Literal<"skills">>
 @executor-js/sdk  AppEvaluationFailed  value{1}.mayHaveWritten: optional<Literal<true>>
 @executor-js/sdk  AppEvaluationFailed  value{1}.mcp: optional<typeof McpFailure>
 @executor-js/sdk  AppEvaluationFailed  value{1}.reason: String
 @executor-js/sdk  AppEvaluationFailed  value{1}.runtime: optional<typeof EvaluationRuntime>
+@executor-js/sdk  AppEvaluationFailed  value{1}.skillFile: optional<typeof SkillFileProblem>
 @executor-js/sdk  AppEvaluationFailed  value{1}.skills: optional<Struct<{1}>>
 @executor-js/sdk  AppEvaluationFailed  value{1}.skills{1}.message: optional<String>
 @executor-js/sdk  AppEvaluationFailed  value{1}.skills{1}.missing: optional<Literals<readonly ["repository", "ref"]>>
@@ -3824,6 +3826,7 @@
 @executor-js/sdk  ExecutorCache.memory?: DeclarationCache | undefined
 @executor-js/sdk  ExecutorCache.toolListings?: Partial<ToolListingPolicy> | undefined
 @executor-js/sdk  ExecutorDatabase  type
+@executor-js/sdk  ExecutorDatabase.changeTurn: (app: string & Brand<"app">) => Statement<Row>
 @executor-js/sdk  ExecutorDatabase.checkMigration: Effect<undefined, StorageMigrationFailed, never>
 @executor-js/sdk  ExecutorDatabase.migrate: Effect<void, StorageMigrationFailed, never>
 @executor-js/sdk  ExecutorDatabase.migrateTables: Effect<void, StorageMigrationFailed, never>
@@ -3845,6 +3848,10 @@
 @executor-js/sdk  ExecutorDatabase.orm{2}.apps: (__0: RelationBuilder<typeof version4019Tables, "apps">) => {1}
 @executor-js/sdk  ExecutorDatabase.orm{2}.apps{1}.deployment: ExplicitRelationInit<"one", typeof version4019Tables, "deployments">
 @executor-js/sdk  ExecutorDatabase.reactivity: ReactiveStore
+@executor-js/sdk  ExecutorDatabase.startHold: (app: string & Brand<"app">, accounts: ReadonlyArray<string & Brand<"acc">>) => Effect<{1}, SchemaError | SqlError, never>
+@executor-js/sdk  ExecutorDatabase.startHold{1}.accounts: ReadonlyArray<string & Brand<"acc">>
+@executor-js/sdk  ExecutorDatabase.startHold{1}.activeVersion: null | string & Brand<"dpl">
+@executor-js/sdk  ExecutorDatabase.startHold{1}.app: boolean
 @executor-js/sdk  ExecutorDatabase.toolSearch.dropListings: (listings: ReadonlyArray<string & Brand<"ToolSearchListing">>) => Effect<void, {1} & UserFacingError, never>
 @executor-js/sdk  ExecutorDatabase.toolSearch.dropListings{1}: same shape as ExecutorDatabase.openedByEarlierRelease{1}
 @executor-js/sdk  ExecutorDatabase.toolSearch.listing: (listing: string & Brand<"ToolSearchListing">, target: string) => Effect<undefined | {1}, {2} & UserFacingError, never>
@@ -3887,7 +3894,6 @@
 @executor-js/sdk  ExecutorDatabase.toolSearch.page{2}.items: ReadonlyArray<{1}>
 @executor-js/sdk  ExecutorDatabase.toolSearch.page{2}.items{1}.listing: string
 @executor-js/sdk  ExecutorDatabase.toolSearch.page{2}.items{1}.ordinals: ReadonlyArray<number>
-@executor-js/sdk  ExecutorDatabase.toolSearch.page{2}.items{1}.router: ToolRouter | null
 @executor-js/sdk  ExecutorDatabase.toolSearch.page{2}.items{1}.target: number
 @executor-js/sdk  ExecutorDatabase.toolSearch.page{2}.items{1}.tool._meta?: JsonObject | undefined
 @executor-js/sdk  ExecutorDatabase.toolSearch.page{2}.items{1}.tool.annotations?: undefined | {1}
@@ -3915,6 +3921,7 @@
 @executor-js/sdk  ExecutorDatabase.toolSearch.page{2}.items{1}.tool.version: string & Brand<"dpl">
 @executor-js/sdk  ExecutorDatabase.toolSearch.page{2}.items{1}.tool: object
 @executor-js/sdk  ExecutorDatabase.toolSearch.page{2}.missing: ReadonlyArray<number>
+@executor-js/sdk  ExecutorDatabase.toolSearch.page{2}.routers: ReadonlyArray<readonly [string, ToolRouter]>
 @executor-js/sdk  ExecutorDatabase.toolSearch.page{2}.total: number
 @executor-js/sdk  ExecutorDatabase.toolSearch.page{3}: same shape as ExecutorDatabase.openedByEarlierRelease{1}
 @executor-js/sdk  ExecutorDatabase.toolSearch.revive: (listing: string & Brand<"ToolSearchListing">) => Effect<boolean, {1} & UserFacingError, never>
@@ -5213,6 +5220,7 @@
 @executor-js/sdk  OAuthClientSetup  value{1}.grant: Literal<"authorization_code">
 @executor-js/sdk  OAuthClientSetup  value{1}.issuer: String
 @executor-js/sdk  OAuthClientSetup  value{1}.mode: Literals<readonly ["automatic", "client-required"]>
+@executor-js/sdk  OAuthClientSetup  value{1}.namedIssuer: optionalKey<String>
 @executor-js/sdk  OAuthClientSetup  value{1}.operatorScopeRefusal: typeof clientSetup.operatorScopeRefusal
 @executor-js/sdk  OAuthClientSetup  value{1}.resource: typeof OAuthResourceIndicator
 @executor-js/sdk  OAuthClientSetup  value{1}.scopes: $Array<String>
@@ -5288,8 +5296,10 @@
 @executor-js/sdk  OAuthConnectOptions  value{1}.grant: Literal<"authorization_code">
 @executor-js/sdk  OAuthConnectOptions  value{1}.issuer: String
 @executor-js/sdk  OAuthConnectOptions  value{1}.mode: Literals<readonly ["automatic", "client-required"]>
+@executor-js/sdk  OAuthConnectOptions  value{1}.namedIssuer: optionalKey<String>
 @executor-js/sdk  OAuthConnectOptions  value{1}.operatorScopeRefusal: typeof clientSetup.operatorScopeRefusal
 @executor-js/sdk  OAuthConnectOptions  value{1}.resource: typeof OAuthResourceIndicator
+@executor-js/sdk  OAuthConnectOptions  value{1}.savedForNamedIssuer: optionalKey<Literal<true>>
 @executor-js/sdk  OAuthConnectOptions  value{1}.scopes: $Array<String>
 @executor-js/sdk  OAuthConnectOptions  value{1}.tokenEndpointAuthMethod: optional<Literals<readonly ["none", "client_secret_post", "client_secret_basic", "client_secret_basic_raw"]>>
 @executor-js/sdk  OAuthConnectOptions  value{1}.userScopes: optional<$Array<String>>
@@ -6596,6 +6606,11 @@
 @executor-js/sdk  ResourceLifecycle.sourceActorLost{1}.account: string & Brand<"acc">
 @executor-js/sdk  ResourceLifecycle.sourceActorLost{1}.actor: string
 @executor-js/sdk  ResourceLifecycle.sourceActorLost{1}.app: string & Brand<"app">
+@executor-js/sdk  ResourceLifecycle.suppliedVersion?: (input: {1}) => Effect<boolean, StorageError, never> | undefined
+@executor-js/sdk  ResourceLifecycle.suppliedVersion?{1}.app.id: string & Brand<"app">
+@executor-js/sdk  ResourceLifecycle.suppliedVersion?{1}.app.owner: string & Brand<"OwnerId">
+@executor-js/sdk  ResourceLifecycle.suppliedVersion?{1}.app: object
+@executor-js/sdk  ResourceLifecycle.suppliedVersion?{1}.version: string & Brand<"dpl">
 @executor-js/sdk  ResourceLifecycle.userLinks: (input: {1}) => Effect<ReadonlyArray<AccountLinkRecord>, StorageError, never>
 @executor-js/sdk  ResourceLifecycle.userLinks{1}.app: string & Brand<"app">
 @executor-js/sdk  ResourceLifecycle.userLinks{1}.subject: string
@@ -6665,6 +6680,7 @@
 @executor-js/sdk  Runtime.build{1}.files: CodeFiles
 @executor-js/sdk  Runtime.build{1}.public?: ReadonlyArray<string> | undefined
 @executor-js/sdk  Runtime.build{1}.retain?: undefined | boolean
+@executor-js/sdk  Runtime.build{1}.unpacked?: ReadonlyArray<string> | undefined
 @executor-js/sdk  Runtime.call: (input: {1} & HostContext) => Effect<Json, {2}, Requirements>
 @executor-js/sdk  Runtime.call{1}.app: string
 @executor-js/sdk  Runtime.call{1}.build: string & Brand<"bld">
@@ -7363,6 +7379,12 @@
 @executor-js/sdk  SkillFile  value: Struct<{1}>
 @executor-js/sdk  SkillFile  value{1}.content: String
 @executor-js/sdk  SkillFile  value{1}.path: NonEmptyString
+@executor-js/sdk  SkillFileProblem  const, type
+@executor-js/sdk  SkillFileProblem  type: (typeof SkillFileProblem)["Type"]
+@executor-js/sdk  SkillFileProblem  value: Struct<{1}>
+@executor-js/sdk  SkillFileProblem  value{1}.fault: String
+@executor-js/sdk  SkillFileProblem  value{1}.file: NonEmptyString
+@executor-js/sdk  SkillFileProblem  value{1}.reason: Union<readonly [Literals<readonly ["files", "directory", "missing-document", "frontmatter", "metadata", "name-mismatch"]>, Literal<"text-values">]>
 @executor-js/sdk  SkillListing  interface
 @executor-js/sdk  SkillListing.incomplete?: undefined | {1}
 @executor-js/sdk  SkillListing.incomplete?{1}.reason: string
@@ -7703,6 +7725,11 @@
 @executor-js/sdk  StoredScheduledRun  value{1}.scheduledAt: Date
 @executor-js/sdk  StoredScheduledRun  value{1}.startedAt: Date
 @executor-js/sdk  StoredScheduledRun  value{1}.status: Literals<readonly ["running", "awaiting-approval", "ready", "succeeded", "failed", "denied", "cancelled", "expired", "interrupted"]>
+@executor-js/sdk  StoredSourceFiles  const
+@executor-js/sdk  StoredSourceFiles  value: NonEmptyArray<Union<readonly [Struct<{1}>, typeof SourceStoredFile, typeof SourceTextFile]>>
+@executor-js/sdk  StoredSourceFiles  value{1}.content: String
+@executor-js/sdk  StoredSourceFiles  value{1}.encoding: Literal<"base64">
+@executor-js/sdk  StoredSourceFiles  value{1}.path: String
 @executor-js/sdk  StoredVersion  const, type
 @executor-js/sdk  StoredVersion  type: (typeof StoredVersion)["Type"]
 @executor-js/sdk  StoredVersion  value: Struct<{1}>
@@ -8268,7 +8295,7 @@
 @executor-js/sdk  Version  value{1}.build: brand<String, "bld">
 @executor-js/sdk  Version  value{1}.code: brand<String, "code">
 @executor-js/sdk  Version  value{1}.createdAt: Date
-@executor-js/sdk  Version  value{1}.files: typeof SourceFiles
+@executor-js/sdk  Version  value{1}.files: typeof StoredSourceFiles
 @executor-js/sdk  Version  value{1}.id: brand<String, "dpl">
 @executor-js/sdk  Version  value{1}.owner: brand<NonEmptyString, "OwnerId">
 @executor-js/sdk  Version  value{1}.sourceCommit: NullOr<String>
@@ -8280,6 +8307,9 @@
 @executor-js/sdk  VersionBuildFailed  extends{1}.name: string
 @executor-js/sdk  VersionBuildFailed  extends{1}.owner: string & Brand<"OwnerId">
 @executor-js/sdk  VersionBuildFailed  extends{1}.reason: string
+@executor-js/sdk  VersionBuildFailed  extends{1}.recovery?: undefined | {1}
+@executor-js/sdk  VersionBuildFailed  extends{1}.recovery?{1}.action: string
+@executor-js/sdk  VersionBuildFailed  extends{1}.recovery?{1}.instructions: string
 @executor-js/sdk  VersionBuildFailed  extends{1}.stage?: "compile" | "declaration" | "dependencies" | "migrate" | "retain" | "source" | undefined
 @executor-js/sdk  VersionBuildFailed  static new: (...args: [{1}, MakeOptions | undefined?]) => VersionBuildFailed
 @executor-js/sdk  VersionBuildFailed  static{1}._tag?: "VersionBuildFailed" | undefined
@@ -8291,6 +8321,9 @@
 @executor-js/sdk  VersionBuildFailed  static{1}.name: string
 @executor-js/sdk  VersionBuildFailed  static{1}.owner: string & Brand<"OwnerId">
 @executor-js/sdk  VersionBuildFailed  static{1}.reason: string
+@executor-js/sdk  VersionBuildFailed  static{1}.recovery?: undefined | {1}
+@executor-js/sdk  VersionBuildFailed  static{1}.recovery?{1}.action: string
+@executor-js/sdk  VersionBuildFailed  static{1}.recovery?{1}.instructions: string
 @executor-js/sdk  VersionBuildFailed  static{1}.stage?: "compile" | "declaration" | "dependencies" | "migrate" | "retain" | "source" | undefined
 @executor-js/sdk  VersionBuildFailed.[RecordedMessage]: string
 @executor-js/sdk  VersionBuildFailed.location?: SourceLocation | undefined
@@ -8298,6 +8331,9 @@
 @executor-js/sdk  VersionBuildFailed.name: string
 @executor-js/sdk  VersionBuildFailed.owner: string & Brand<"OwnerId">
 @executor-js/sdk  VersionBuildFailed.reason: string
+@executor-js/sdk  VersionBuildFailed.recovery?: undefined | {1}
+@executor-js/sdk  VersionBuildFailed.recovery?{1}.action: string
+@executor-js/sdk  VersionBuildFailed.recovery?{1}.instructions: string
 @executor-js/sdk  VersionBuildFailed.stage?: "compile" | "declaration" | "dependencies" | "migrate" | "retain" | "source" | undefined
 @executor-js/sdk  VersionId  const, type
 @executor-js/sdk  VersionId  type: (typeof VersionId)["Type"]
@@ -8924,12 +8960,13 @@
 @executor-js/sdk  errors  declared in packages/sdk/src/contracts/app-data.ts, not exported
 @executor-js/sdk  errors  value: readonly [typeof StorageError, typeof CredentialsError, typeof AppNotFound, typeof AppNotDeployed, typeof AccountNotFound, typeof VersionNotFound, typeof AccountRequired, typeof AccountChoiceUnsupported, typeof AccountSelectionInvalid, typeof OAuthReconnectRequired, typeof OAuthRenewalFailed, typeof AppDataNotFound, typeof AppDataFailed]
 @executor-js/sdk  evaluationFailure  const
-@executor-js/sdk  evaluationFailure  signature: (identity: {1}, error: unknown, reason?: string) => {2} & UserFacingError
+@executor-js/sdk  evaluationFailure  signature: (identity: {1}, error: unknown, reason?: string, loading?: "skills" | undefined) => {2} & UserFacingError
 @executor-js/sdk  evaluationFailure{1}.app: string & Brand<"app">
 @executor-js/sdk  evaluationFailure{1}.version: string & Brand<"dpl">
 @executor-js/sdk  evaluationFailure{2}._tag: "AppEvaluationFailed"
 @executor-js/sdk  evaluationFailure{2}.app: string & Brand<"app">
 @executor-js/sdk  evaluationFailure{2}.failure?: AppFailure | undefined
+@executor-js/sdk  evaluationFailure{2}.loading?: "skills" | undefined
 @executor-js/sdk  evaluationFailure{2}.mayHaveWritten?: true | undefined
 @executor-js/sdk  evaluationFailure{2}.mcp?: McpFailure | undefined
 @executor-js/sdk  evaluationFailure{2}.message?: string | undefined
@@ -8970,6 +9007,7 @@
 @executor-js/sdk  evaluationFailure{2}.runtime?{1}|4{1}.kind: "protocol"
 @executor-js/sdk  evaluationFailure{2}.runtime?{1}|4{1}.protocol: number
 @executor-js/sdk  evaluationFailure{2}.runtime?{1}|4{1}.supported: ReadonlyArray<number>
+@executor-js/sdk  evaluationFailure{2}.skillFile?: SkillFileProblem | undefined
 @executor-js/sdk  evaluationFailure{2}.skills?: undefined | {1}
 @executor-js/sdk  evaluationFailure{2}.skills?{1}.message?: string | undefined
 @executor-js/sdk  evaluationFailure{2}.skills?{1}.missing?: "ref" | "repository" | undefined
@@ -9034,6 +9072,12 @@
 @executor-js/sdk  explainedAccountChecks  value{1}.status: Column<String, false>
 @executor-js/sdk  exposure.request  declared in packages/apps/src/contracts/protocols/current.ts, not exported
 @executor-js/sdk  exposure.request  value: optionalKey<typeof Placements>
+@executor-js/sdk  failedBeforeSaving  const
+@executor-js/sdk  failedBeforeSaving  signature: (app?: undefined | {1}) => {2}
+@executor-js/sdk  failedBeforeSaving{1}.hasVersion: undefined | boolean
+@executor-js/sdk  failedBeforeSaving{1}.id: string & Brand<"app">
+@executor-js/sdk  failedBeforeSaving{2}.action: string
+@executor-js/sdk  failedBeforeSaving{2}.instructions: string
 @executor-js/sdk  fitsTodaysLimits  const
 @executor-js/sdk  fitsTodaysLimits  signature: (files: ReadonlyArray<SourceFile>) => boolean
 @executor-js/sdk  frameworkUnread  const
@@ -9159,7 +9203,7 @@
 @executor-js/sdk  newFormatDeployEndsOpenCalls  const
 @executor-js/sdk  newFormatDeployEndsOpenCalls  value: "For an app built with apps 2 or later, a deploy ends the app's calls still open 5 seconds after it starts. On Executor Cloud a plain HTTP client then sees such a response's body end early with no error, so a long stream should send its own end marker."
 @executor-js/sdk  newFormatDeployFacts  const
-@executor-js/sdk  newFormatDeployFacts  signature: (deployed: {1}) => {}
+@executor-js/sdk  newFormatDeployFacts  signature: (deployed: {1}) => {2}
 @executor-js/sdk  newFormatDeployFacts{1}.accountChanges?: undefined | {1}
 @executor-js/sdk  newFormatDeployFacts{1}.accountChanges?{1}.needsReconnection: ReadonlyArray<string>
 @executor-js/sdk  newFormatDeployFacts{1}.accountChanges?{1}.noLongerRequired: ReadonlyArray<string>
@@ -9176,8 +9220,33 @@
 @executor-js/sdk  newFormatDeployFacts{1}.warnings?: ReadonlyArray<{1}> | undefined
 @executor-js/sdk  newFormatDeployFacts{1}.warnings?{1}.code: string
 @executor-js/sdk  newFormatDeployFacts{1}.warnings?{1}.message: string
+@executor-js/sdk  newFormatDeployFacts{2}|1: {1}
+@executor-js/sdk  newFormatDeployFacts{2}|1{1}.accountChanges.needsReconnection: ReadonlyArray<string>
+@executor-js/sdk  newFormatDeployFacts{2}|1{1}.accountChanges.noLongerRequired: ReadonlyArray<string>
+@executor-js/sdk  newFormatDeployFacts{2}|1{1}.accountChanges.required: ReadonlyArray<string>
+@executor-js/sdk  newFormatDeployFacts{2}|1{1}.accountChanges: object
+@executor-js/sdk  newFormatDeployFacts{2}|1{1}.accountHooks?: undefined | {1}
+@executor-js/sdk  newFormatDeployFacts{2}|1{1}.accountHooks?{1}.onLink: number
+@executor-js/sdk  newFormatDeployFacts{2}|1{1}.accountHooks?{1}.onUnlink: number
+@executor-js/sdk  newFormatDeployFacts{2}|1{1}.address?: AppAddress | undefined
+@executor-js/sdk  newFormatDeployFacts{2}|1{1}.publicPaths?: ReadonlyArray<string> | undefined
+@executor-js/sdk  newFormatDeployFacts{2}|1{1}.settings?: ReadonlyArray<{1}> | undefined
+@executor-js/sdk  newFormatDeployFacts{2}|1{1}.settings?{1}.name: string
+@executor-js/sdk  newFormatDeployFacts{2}|1{1}.settings?{1}.secret: boolean
+@executor-js/sdk  newFormatDeployFacts{2}|1{1}.settings?{1}.set: boolean
+@executor-js/sdk  newFormatDeployFacts{2}|1{1}.warnings?: ReadonlyArray<{1}> | undefined
+@executor-js/sdk  newFormatDeployFacts{2}|1{1}.warnings?{1}.code: string
+@executor-js/sdk  newFormatDeployFacts{2}|1{1}.warnings?{1}.message: string
+@executor-js/sdk  newFormatDeployFacts{2}|2: {1}
+@executor-js/sdk  newFormatDeployFacts{2}|2{1}.warnings: ReadonlyArray<{1}>
+@executor-js/sdk  newFormatDeployFacts{2}|2{1}.warnings{1}.code: string
+@executor-js/sdk  newFormatDeployFacts{2}|2{1}.warnings{1}.message: string
+@executor-js/sdk  newFormatDeployFacts{2}|3: {1}
+@executor-js/sdk  newFormatDeployFacts{2}|3{1}.warnings?: undefined
 @executor-js/sdk  newFormatFailure  const
 @executor-js/sdk  newFormatFailure  signature: <Failure>(failure: Failure) => Failure
+@executor-js/sdk  nothingDeployed  const
+@executor-js/sdk  nothingDeployed  value: "This deploy created and changed nothing."
 @executor-js/sdk  oauthClientEntryReasons  const
 @executor-js/sdk  oauthClientEntryReasons  value: ReadonlySet<{1}>
 @executor-js/sdk  oauthClientEntryReasons  value{1} | "client_metadata_rejected"
@@ -9499,6 +9568,8 @@
 @executor-js/sdk  shortSkillRevision  signature: (revision: string) => string
 @executor-js/sdk  shortSkillRevisionLength  const
 @executor-js/sdk  shortSkillRevisionLength  value: 12
+@executor-js/sdk  skillFileProblemText  const
+@executor-js/sdk  skillFileProblemText  signature: (__0: Pick<SkillFileProblem, "fault" | "file">) => string
 @executor-js/sdk  skillFormatLimits  const
 @executor-js/sdk  skillFormatLimits  value.compatibilityCharacters: 500
 @executor-js/sdk  skillFormatLimits  value.descriptionCharacters: 1024
@@ -9740,6 +9811,8 @@
 @executor-js/sdk  targetedToolSearchListings  value{1}.target: Column<NullOr<String>, true>
 @executor-js/sdk  template  declared in packages/apps/src/contracts/placement.ts, not exported
 @executor-js/sdk  template  value: $Array<typeof PlacementPart>
+@executor-js/sdk  textWithoutNul  const
+@executor-js/sdk  textWithoutNul  value: "text without NUL characters"
 @executor-js/sdk  toolCallErrors  declared in packages/sdk/src/contracts/tools.ts, not exported
 @executor-js/sdk  toolCallErrors  value: readonly [typeof StorageError, typeof CredentialsError, typeof AppNotFound, typeof AppNotDeployed, typeof VersionNotFound, typeof AppEvaluationFailed, typeof AppProviderFailed, typeof AccountNotFound, typeof AccountRequired, typeof AccountChoiceUnsupported, typeof AccountSelectionInvalid, typeof ToolNotFound, typeof ToolKindMismatch, typeof InputInvalid, typeof ToolCallFailed, typeof OAuthReconnectRequired, typeof OAuthRenewalFailed, typeof ToolBlocked, typeof ToolApprovalRequired, typeof ToolPolicyFailed, typeof ToolElicitationFailed, typeof RequestInvalid]
 @executor-js/sdk  toolPageChars  const
@@ -9774,6 +9847,11 @@
 @executor-js/sdk  toolSearchListings  value{1}.superseded: Column<NullOr<BigInt>, true>
 @executor-js/sdk  unportablePath  const
 @executor-js/sdk  unportablePath  signature: (paths: ReadonlyArray<string>) => string | undefined
+@executor-js/sdk  unusableToolResult  const
+@executor-js/sdk  unusableToolResult  value.errorName: "InvalidToolResult"
+@executor-js/sdk  unusableToolResult  value.message: "The tool ran, but it returned nothing (undefined), or a value that is not JSON or does not match its declared output. Its code must return a JSON value, or null when it has no result."
+@executor-js/sdk  unusableToolResult  value.source: "app"
+@executor-js/sdk  unusableToolResult  value: object
 @executor-js/sdk  version4010Schema  declared in packages/sdk/src/implementation/storage-schema.ts, not exported
 @executor-js/sdk  version4010Schema  value: Schema<"4.0.10", CreateSchemaTables<typeof version4010Tables, {1}>>
 @executor-js/sdk  version4010Schema  value{1}.accounts: (__0: RelationBuilder<typeof version4010Tables, "accounts">) => {1}
@@ -10544,3 +10622,5 @@
 @executor-js/sdk  withoutAnswers{1}.components?: undefined | {1}
 @executor-js/sdk  withoutAnswers{1}.components?{1}.schemas?: Record<string, unknown> | undefined
 @executor-js/sdk  withoutAnswers{1}.paths: Record<string, Record<string, unknown>>
+@executor-js/sdk  withoutNul  const
+@executor-js/sdk  withoutNul  value: Filter<string>

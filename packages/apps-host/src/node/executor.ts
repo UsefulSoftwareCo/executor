@@ -37,6 +37,7 @@ import {
   admitSourceFiles,
   DescribedAppList,
   AppHostUnavailable,
+  BuildMemoryExceeded,
   setupHelp,
   setupHelpProblems,
   type MarkdownReader,
@@ -103,7 +104,8 @@ import {
   unlinkRemovedAccounts,
   type Doorbell,
 } from "./account-events.ts";
-import { pagesRoutes, type PagesLinks } from "./pages.ts";
+import { pagesRoutes, type PageLinkObserver, type PagesLinks } from "./pages.ts";
+import type { AfterAnswer } from "./refresh-line.ts";
 import { relistTurnLimits } from "./relist-turns.ts";
 import { makeAgentAccounts, type AgentAccounts } from "./agent-accounts.ts";
 import { makeCheckSaved } from "./check-saved.ts";
@@ -264,6 +266,24 @@ export const refusingNewFormatAccounts =
       ),
     );
 
+const withoutRecovery = (error: VersionBuildFailed) => {
+  const { recovery: _, ...failed } = error;
+  return new VersionBuildFailed({ ...failed, message: error.message });
+};
+
+const withoutAssurance = <E>(app: App, error: E) =>
+  Schema.is(VersionBuildFailed)(error)
+    ? withoutRecovery(error)
+    : Schema.is(BuildMemoryExceeded)(error)
+      ? new VersionBuildFailed({
+          owner: app.owner,
+          name: app.name,
+          stage: "compile",
+          reason: error.description,
+          message: `${error.description} ${error.recovery.action}`,
+        })
+      : error;
+
 const refusal = (app: Pick<App, "owner" | "name">, reason: string) =>
   new VersionBuildFailed({ owner: app.owner, name: app.name, reason, message: reason });
 
@@ -305,6 +325,7 @@ interface AppsHostServing {
   readonly deployLimits?: DeployLimits | undefined;
   readonly storeGraceMs?: number | undefined;
   readonly background?: ((work: Effect.Effect<void>) => Effect.Effect<void>) | undefined;
+  readonly afterAnswer?: AfterAnswer | undefined;
   readonly backgroundOutlivesRequests?: boolean | undefined;
 }
 
@@ -318,6 +339,7 @@ export interface AppsHostAccountsOptions {
   readonly mayManage: MayManage;
   readonly connectionToken: ConnectionToken;
   readonly links: PagesLinks;
+  readonly pageLinkObserver?: PageLinkObserver | undefined;
   readonly hookRetryAfterMs?: ReadonlyArray<number> | undefined;
   readonly overdue?: { readonly everyMs: number; readonly afterMs: number } | undefined;
   readonly members: Membership;
@@ -578,6 +600,7 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
       refreshEveryMs: options.refreshEveryMs,
       hostLimits: options.hostLimits,
       background: options.background,
+      afterAnswer: options.afterAnswer,
       backgroundOutlivesRequests: options.backgroundOutlivesRequests,
       relistTurns: perProcess ? relistTurnLimits : undefined,
       storeGraceMs: options.storeGraceMs,
@@ -708,11 +731,18 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
           () => Effect.fail(new StorageError()),
         ),
       );
-    const release = (app: App) =>
-      releaseFormat(app.id).pipe(
-        Effect.provideService(SqlClient.SqlClient, options.sql),
-        Effect.ignore,
-      );
+    const releasing =
+      (app: App) =>
+      <A, E, R>(deploy: Effect.Effect<A, E, R>) =>
+        Effect.catch(deploy, (error) =>
+          releaseFormat(app.id).pipe(
+            Effect.provideService(SqlClient.SqlClient, options.sql),
+            Effect.isSuccess,
+            Effect.flatMap((released) =>
+              Effect.fail(released ? error : withoutAssurance(app, error)),
+            ),
+          ),
+        );
     const addressOf = (app: App) =>
       Effect.gen(function* () {
         const url = yield* options.appUrl(app);
@@ -860,7 +890,7 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
         if (!isNewFormat(files)) {
           if (target === undefined) return yield* executor.apps.deploy(input);
           yield* claim(target, "today");
-          return yield* executor.apps.deploy(input).pipe(Effect.tapError(() => release(target)));
+          return yield* executor.apps.deploy(input).pipe(releasing(target));
         }
         yield* admitSourceFiles(files);
         yield* sourceFiles(files);
@@ -873,7 +903,7 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
             yield* activated(
               plane
                 .deploy({ app: target, files, commit: input.commit ?? null })
-                .pipe(Effect.tapError(() => release(target))),
+                .pipe(releasing(target)),
             ),
           );
         }
@@ -1020,6 +1050,7 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
                 settings: accounts.settings,
                 events: accounts.events,
                 links: accounts.options.links,
+                observer: accounts.options.pageLinkObserver,
                 accountLink: accounts.accountLink,
                 startConnection: accounts.options.startConnection,
                 checkSaved: makeCheckSaved({

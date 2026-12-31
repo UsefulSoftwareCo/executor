@@ -23,7 +23,9 @@
         "SourceMissingEncoded": "The shared SourceError reason includes busy for a source read that waited for another large response. Only the 503 answer uses it.",
         "SourceConflictEncoded": "The shared SourceError reason includes busy for a source read that waited for another large response. Only the 503 answer uses it.",
         "StorageErrorEncoded": "The optional sourceBusy flag distinguishes a wait for version source from a storage failure.",
-        "SkillRevisionChangedEncoded": "The expected revision may be the first 12 characters a caller gave."
+        "AppEvaluationFailedEncoded": "the optional skillFile field, which names the packaged skill file that keeps an app's skills from loading and the reason. It is present whether the new format is on or off, and a client that predates it ignores it",
+        "SkillRevisionChangedEncoded": "The expected revision may be the first 12 characters a caller gave.",
+        "VersionBuildFailedEncoded": "the existing 422 VersionBuildFailed answer to a deploy, now with an optional recovery when the deploy is certain to have created and changed nothing"
       },
       "operations": [
         "delete /api/app-packages/publisher/domain",
@@ -172,7 +174,10 @@
         "SourceMissingEncoded": "The shared SourceError reason includes busy for a source read that waited for another large response. Only the 503 answer uses it.",
         "SourceConflictEncoded": "The shared SourceError reason includes busy for a source read that waited for another large response. Only the 503 answer uses it.",
         "StorageErrorWithReference": "The optional sourceBusy flag distinguishes a wait for version source from a storage failure.",
-        "SkillRevisionChangedEncoded": "The expected revision may be the first 12 characters a caller gave."
+        "AppEvaluationFailedEncoded": "the optional skillFile field, which names the packaged skill file that keeps an app's skills from loading and the reason. It is present whether the new format is on or off, and a client that predates it ignores it",
+        "AppEvaluationFailedWithReference": "the optional skillFile field, which names the packaged skill file that keeps an app's skills from loading and the reason. It is present whether the new format is on or off, and a client that predates it ignores it",
+        "SkillRevisionChangedEncoded": "The expected revision may be the first 12 characters a caller gave.",
+        "VersionBuildFailedEncoded": "the existing 422 VersionBuildFailed answer to a deploy, now with an optional recovery when the deploy is certain to have created and changed nothing"
       },
       "operations": [
         "get /api/context/identity",
@@ -259,9 +264,13 @@
         "get /api/organizations/{organization}/apps/{app}/skills",
         "get /api/organizations/{organization}/apps/{app}/skills/{name}",
         "get /api/organizations/{organization}/apps/{app}/automatic-updates",
-        "post /api/organizations/{organization}/apps/{app}/automatic-updates"
+        "post /api/organizations/{organization}/apps/{app}/automatic-updates",
+        "get /api/organizations/{organization}/apps/{app}/webhook-saved-deliveries",
+        "get /api/organizations/{organization}/apps/{app}/source",
+        "get /api/organizations/{organization}/apps/{app}/source/display",
+        "get /api/organizations/{organization}/apps/{app}/versions/{version}/display/file"
       ],
-      "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); no description differs from the base Schedule names, copy IDs and run IDs now exclude NUL. OAuth client registration and edits exclude NUL in client IDs. GET /api/context/identity lets native OAuth clients distinguish signed-in users in the same team without exposing their email to API keys. Scheduled runs are listed a page at a time: limit and cursor in the query, older on the last run of a page, and a description that says so. The three skill reads accept a revision as its first 12 characters or whole.",
+      "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); descriptions are unchanged except where named below. Schedule names, copy IDs and run IDs now exclude NUL. OAuth client registration and edits exclude NUL in client IDs. GET /api/context/identity lets native OAuth clients distinguish signed-in users in the same team without exposing their email to API keys. Scheduled runs are listed a page at a time: limit and cursor in the query, older on the last run of a page, and a description that says so. The three skill reads accept a revision as its first 12 characters or whole. The new operation webhook-saved-deliveries reports, for each webhook of an app, the deliveries Cloud saved while the app was busy; self-host saves none and answers an empty list. The three reads of an app version's source say in their descriptions which of them returns the exact deployed text, which format it, and which call reads the saved files.",
       "fields": [
         {
           "name": "check on a completed connection's state",
@@ -317,6 +326,11 @@
             "post /api/organizations/{organization}/apps/{app}/tools/approvals/{requestId}"
           ],
           "why": "the 503 error of a read of a very large tool list whose turn did not come within the wait limit. Only a Cloud API server answers it. It is the same with new-format apps on or off, and a client that predates it treats it as any other 503"
+        },
+        {
+          "name": "namedIssuer and savedForNamedIssuer on the OAuth setup",
+          "in": ["get /api/organizations/{organization}/providers/{provider}/oauth/{method}/setup"],
+          "why": "two optional fields that name the service of an app whose sign-in address that service does not publish, and say whether the caller has a client saved for it that this sign-in does not use. They are present whether the new format is on or off, and a client that predates them ignores them"
         }
       ],
       "deleteWhileOff": "the 409 NewFormatAppsOff answer to deleting an app deployed while new-format apps were on: only an installation that had the setting on can reach it, so today's product never sees it; with them off, local and self-host keep such an app (refusingNewFormat's held check, packages/sdk/src/contracts/apps-platform.ts) and refuse its removal until they are on again. Cloud's off executor has no such check, so its document lists no such answer",
@@ -353,7 +367,10 @@
         "SourceMissingEncoded": "The shared SourceError reason includes busy for a source read that waited for another large response. Only the 503 answer uses it.",
         "SourceConflictEncoded": "The shared SourceError reason includes busy for a source read that waited for another large response. Only the 503 answer uses it.",
         "StorageErrorWithReference": "The optional sourceBusy flag distinguishes a wait for version source from a storage failure.",
-        "SkillRevisionChangedEncoded": "The expected revision may be the first 12 characters a caller gave."
+        "AppEvaluationFailedEncoded": "the optional skillFile field, which names the packaged skill file that keeps an app's skills from loading and the reason. It is present whether the new format is on or off, and a client that predates it ignores it",
+        "AppEvaluationFailedWithReference": "the optional skillFile field, which names the packaged skill file that keeps an app's skills from loading and the reason. It is present whether the new format is on or off, and a client that predates it ignores it",
+        "SkillRevisionChangedEncoded": "The expected revision may be the first 12 characters a caller gave.",
+        "VersionBuildFailedEncoded": "the existing 422 VersionBuildFailed answer to a deploy, now with an optional recovery when the deploy is certain to have created and changed nothing"
       },
       "operations": [
         "get /api/context/identity",
@@ -445,9 +462,13 @@
         "get /api/organizations/{organization}/apps/{app}/skills",
         "get /api/organizations/{organization}/apps/{app}/skills/{name}",
         "get /api/organizations/{organization}/apps/{app}/automatic-updates",
-        "post /api/organizations/{organization}/apps/{app}/automatic-updates"
+        "post /api/organizations/{organization}/apps/{app}/automatic-updates",
+        "get /api/organizations/{organization}/apps/{app}/webhook-saved-deliveries",
+        "get /api/organizations/{organization}/apps/{app}/source",
+        "get /api/organizations/{organization}/apps/{app}/source/display",
+        "get /api/organizations/{organization}/apps/{app}/versions/{version}/display/file"
       ],
-      "operationsWhy": "Each operation names one of the schemas above in its responses or the optional hostDeployment field (part 1). Descriptions are unchanged. Deleting a missing or removed app now declares 404 AppNotFound, as reading that app already does. Schedule names, copy IDs and run IDs now exclude NUL. OAuth client registration and edits exclude NUL in client IDs. GET /api/context/identity lets native OAuth clients distinguish signed-in users in the same team without exposing their email to API keys. Scheduled runs are listed a page at a time: limit and cursor in the query, older on the last run of a page, and a description that says so. The three skill reads accept a revision as its first 12 characters or whole.",
+      "operationsWhy": "Each operation names one of the schemas above in its responses or the optional hostDeployment field (part 1). Descriptions are unchanged except where named below. Deleting a missing or removed app now declares 404 AppNotFound, as reading that app already does. Schedule names, copy IDs and run IDs now exclude NUL. OAuth client registration and edits exclude NUL in client IDs. GET /api/context/identity lets native OAuth clients distinguish signed-in users in the same team without exposing their email to API keys. Scheduled runs are listed a page at a time: limit and cursor in the query, older on the last run of a page, and a description that says so. The three skill reads accept a revision as its first 12 characters or whole. The new operation webhook-saved-deliveries reports, for each webhook of an app, the deliveries Cloud saved while the app was busy; self-host saves none and answers an empty list. The three reads of an app version's source say in their descriptions which of them returns the exact deployed text, which format it, and which call reads the saved files.",
       "fields": [
         {
           "name": "check on a completed connection's state",
@@ -511,6 +532,11 @@
             "post /api/organizations/{organization}/apps/{app}/tools/approvals/{requestId}"
           ],
           "why": "the 503 error of a read of a very large tool list whose turn did not come within the wait limit. Only a Cloud API server answers it. It is the same with new-format apps on or off, and a client that predates it treats it as any other 503"
+        },
+        {
+          "name": "namedIssuer and savedForNamedIssuer on the OAuth setup",
+          "in": ["get /api/organizations/{organization}/providers/{provider}/oauth/{method}/setup"],
+          "why": "two optional fields that name the service of an app whose sign-in address that service does not publish, and say whether the caller has a client saved for it that this sign-in does not use. They are present whether the new format is on or off, and a client that predates them ignores them"
         }
       ],
       "accountRoutes": "the account routes listed above no longer name NewFormatAppAccounts among their errors: a new-format app is served through the app host instead of refused, which narrows these operations toward the base; the schema stays for the MCP connection refusal",
@@ -1282,7 +1308,7 @@
         "delete /dashboard/api/apps/{app}/accounts/user/{requirement}/{account}": "06f81a9bc96187f7fd789866d1d0d46cd951de458d6e60f312f62fb7b1ae1ba7",
         "post /account-connect/api/apps/{app}/accounts/user/{requirement}/connections": "7919b18fd7c4a278fd21d3dedb946a71f38da05424d9310ec6d563f815774180",
         "get /webhook-setup/api/{app}/{subscription}/link": "48b4d89989b44908cb2a63aace790140724e0fcecf20d4c419368165b5a90220",
-        "get /api/apps": "9a9d9476eb59ec606ddebbe126e9bb8d0cf7356e67647a9f5a4c51859063ae0f",
+        "get /api/apps": "15c46fa6f9339c372185772ebded9a04a0a4d4942791a2732807217c57b2fc1a",
         "post /api/apps": "e39e9634f0b4a022b9e96b92ad5c7eac2f59f118eef09293a41e1bd965ad4aa2",
         "get /api/apps/{app}/authoring": "3cbc8715a6e6d7da9b5964eee1c3f5bc626017ba56c702171f35da5d6857198e",
         "get /api/apps/{app}/workspace": "0ba6b5829873d084de7359d2f74db6c34588077f65d5aba2f8127d131622fbfb",
@@ -1319,7 +1345,7 @@
         "DashboardUnauthorizedEncoded": "aad9ec8b2c555c3dfb8726bb088c3b9960da4ae5cc526203d27bad31bbd65d16",
         "FrameworkVersionMismatchEncoded": "426a064afd94ccd772837f2b55cddfe445fd5aed5d834457eeb067d5df2cda4c",
         "BuildMemoryExceededEncoded": "cf4a5f44312feb7b2d11ab07c3352627974e12a655d074b4d15d9f3b285e1a9e",
-        "VersionBuildFailedEncoded": "a4998d8378a9816fe47040c993937f65dab56b62d95832ad89db22194857fbe0",
+        "VersionBuildFailedEncoded": "fd9187c5771aa3527baa0568099f0f40015721b2663023adb84eb4c3103bc866",
         "AccountSelectionInvalidEncoded": "7db834a7f2b112c85f72f99cbbd6086e98b395bb1f5ca7c4a9cbf9ada004bda2",
         "AppHostUnavailableEncoded": "6696c2ecadf5309ebb3e2a271b7c16c7ce310e04a9ca9369c397752f92c9a905",
         "MarkdownUnavailableEncoded": "b842f2b0c39ce960b3f12b81c7fe7d0465d92ff48d36da2193d322795e8b5eb5",
@@ -1369,7 +1395,7 @@
         "OAuthSetupFailedEncoded": "2200646f940603b4b924f2575c5233c9c4a7f8806e2051a6eab5efb4067fd7d4",
         "ToolListingBusyEncoded": "61d1283458ff5669003736b01056ea0e184f651ae35d2461e6deb5bf05f3e50a",
         "ToolListingTimedOutEncoded": "3748fdda865f514a4eef764c864d06e9b0492f088f68fefac0f37d070801b2c3",
-        "AppEvaluationFailedEncoded": "9a1009578a44a6889f31dcd2e4c6bc753ef991e4cfa76768d2c3fa8186f9ebfe",
+        "AppEvaluationFailedEncoded": "6ada7ac2c7b9cb090f41422164a3f21ed9fb7d4327caf5b70abc515dc2b22b14",
         "ScheduleConflictEncoded": "2e42a142cdbfc9b8807900a8a7252c620991280426bf57418837a43c0df94045",
         "ScheduleNotFoundEncoded": "5421ab5e9fd619088a1065f10077d8f7564e831d19372e3d2539d7f9871c1bf5",
         "ScheduleInvalidEncoded": "6b3293f03999df611d3bb9bd2af253a1b1e38338afb5463219b1e86183d0f4ec",
@@ -1410,6 +1436,7 @@
         "get /api/organizations/{organization}/apps/{app}/webhook-definitions": "fbb83385054e34757d6eedda8c1951e79b89462701d6254e0cdfc67fa2bad912",
         "get /api/organizations/{organization}/apps/{app}/webhooks": "2f41f7d9320403b9597fc581c88d65c6a3277955639bba8ecefe99ecbb9a8b1f",
         "post /api/organizations/{organization}/apps/{app}/webhooks": "c59b2f273c525aae369dce83151b261cc9a5fcb3442678481d27bebef79cb31b",
+        "get /api/organizations/{organization}/apps/{app}/webhook-saved-deliveries": "e843674f2aad2ca2a1916a96a1d0f7bae4a8590776b172fc28d012fea43b7377",
         "post /api/organizations/{organization}/apps/{app}/webhooks/{subscription}/reconcile": "b7f8aad1b5466c16dab4aa9f07895ebb4e5e6f2beae49342eea9520aaed32387",
         "get /api/organizations/{organization}/apps/{app}/webhook-sources": "bf297d782235cf70fb8bb71bd4062cb40342c1aaa39b261b7fc47713cfa69dd4",
         "put /api/organizations/{organization}/apps/{app}/webhook-sources/{account}/config": "d0b2960b24a3e80652d0a4ff2a7618d7c07078d780068c50fbeabcf4b1b7ef8c",
@@ -1427,9 +1454,9 @@
         "delete /api/organizations/{organization}/apps/{app}": "7c8f72ca3500d6acaafab40b04d1f1e17d7daa77ce60a63f957845ed003f8092",
         "get /api/organizations/{organization}/apps/{app}/versions": "816da6b8b1a20c39516f9d94a18d9967c67f8026e330a6758592b3f781092d6b",
         "get /api/organizations/{organization}/apps/{app}/deployments": "de2b4943bef53b475a652152bb087e73c2e63b60081a7ab4a036fbe1271bb5c7",
-        "get /api/organizations/{organization}/apps/{app}/source": "5f776fe2947e25fb79c5d117adc5072be42963fdbca44480adaf0eb44d8c1eb1",
-        "get /api/organizations/{organization}/apps/{app}/source/display": "b2b42fdce622e4d4fc1da1d5c0ea66bd0272ff97b29301d37fec3c02a50b0786",
-        "get /api/organizations/{organization}/apps/{app}/versions/{version}/display/file": "d21f0e11ed1f8ce44bb4ee260dbe69966d5463d57841f8e545f8e5fabd5cfa5b",
+        "get /api/organizations/{organization}/apps/{app}/source": "5bb38b5d51b65d7af969b0517a4e7cd2b25c5e9a24440adb2f27310a12951a02",
+        "get /api/organizations/{organization}/apps/{app}/source/display": "fd6f9bc674faf2fe42ecc2432281e81cc366ff596931355a8314dd296e014674",
+        "get /api/organizations/{organization}/apps/{app}/versions/{version}/display/file": "ee39ab5252fc43f0bc0e56ab6bdc81edba34e1ea6d2c7d6c15821eca161f8d99",
         "get /api/organizations/{organization}/apps/{app}/deployments/{version}/display/file": "5ce60a348bd38f73ff76da7afa5c2098c88bbd08ce97b04cbbafdca847a834d9",
         "post /api/organizations/{organization}/apps/{app}/activate": "fb8a65cd98f77a10fca8c76f6c2f3f1009dfc46218745a6b1115c300f050eaf3",
         "patch /api/organizations/{organization}/apps/{app}/name": "9b5456f3981db4de40cb070687326f0c932215030d78d5ae9cdf4313ebd8397e",
@@ -1451,7 +1478,7 @@
         "patch /api/organizations/{organization}/accounts/{account}": "c9531a022d225ad5a9f11317ad1aca982b750972ac9d97e47c206888c5afc83f",
         "post /api/organizations/{organization}/apps/{app}/credential-checks": "3e0acf77f5f48c1a75951151488fd188e37431c08c5f0b9d26d5d5b0a34bd96d",
         "post /api/organizations/{organization}/accounts/{account}/health": "073fac351cd85354bbf6f59d3924f5ae3502cb19594bb5ac73fe2e9d938400dd",
-        "get /api/organizations/{organization}/providers/{provider}/oauth/{method}/setup": "2611136c349621cf8d14e4de9ffe6eae71fae26e73afeb616e9796fcae594faa",
+        "get /api/organizations/{organization}/providers/{provider}/oauth/{method}/setup": "6bb5ef32c5acce7969e7a0500b7d01ccf011837f508c4bf60cab70b4544faa37",
         "get /api/organizations/{organization}/connections/{connection}": "9eb2d233237b9b9eace50b9b2d6d8aaedecde3b40203554a3891a9bf3a072456",
         "post /api/organizations/{organization}/connections/{connection}/submit": "45aa9befb0e98753c54c2bfe7211a45507523261c55f631ffd3bca265709faac",
         "post /api/organizations/{organization}/connections/{connection}/oauth/start": "599a732f8cc2bf121ab2dbd6a9817767a5b54b9f132a59a9ac49cf54b81e15c7",
@@ -1499,7 +1526,7 @@
         "get /health": "4e6a21db70504ce4da40109f12604732d24ddf028d824138eabaf3e71a407cd6",
         "get /api/viewer": "0d69ff551818325184c7178db0f686efbaa6282bdbcf68e2bc82f71f65ff7933",
         "get /api/catalog": "f2b7f9990c730051b329f720b09a7674da394fcd86418a066fdbc07e73c882cf",
-        "get /api/organizations/{organization}/apps": "aeca8e9ae3535d1050d33eef72d999a7ceb4db6b45613e13f65a0aaeea160b3d",
+        "get /api/organizations/{organization}/apps": "9ac029986e2c8db4b39c0f3bf0ce9bb165af1903cb0e4926ca3bd5454cea2a71",
         "post /api/organizations/{organization}/apps": "d0c24aa530ec43ace0fd50747516591ef811e3df0f5a571784792b6d050d0a30",
         "get /api/organizations/{organization}/apps/{app}/authoring": "97f5a8cffa814d78ff682733472e7e04e1b66887d725937b8ab55cabdf5363f8",
         "get /api/organizations/{organization}/apps/{app}/workspace": "fadc519419be15934303a0ff0b4d31f8e4089a913d5b08ec90e5dc188027283b",
@@ -1544,7 +1571,7 @@
         "StorageErrorEncoded": "35e82b16213e45f965049ca5a66c50aafaa60899e1e0964f68cd2e1c623f0dc9",
         "FrameworkVersionMismatchEncoded": "426a064afd94ccd772837f2b55cddfe445fd5aed5d834457eeb067d5df2cda4c",
         "BuildMemoryExceededEncoded": "cf4a5f44312feb7b2d11ab07c3352627974e12a655d074b4d15d9f3b285e1a9e",
-        "VersionBuildFailedEncoded": "a4998d8378a9816fe47040c993937f65dab56b62d95832ad89db22194857fbe0",
+        "VersionBuildFailedEncoded": "fd9187c5771aa3527baa0568099f0f40015721b2663023adb84eb4c3103bc866",
         "AccountSelectionInvalidEncoded": "7db834a7f2b112c85f72f99cbbd6086e98b395bb1f5ca7c4a9cbf9ada004bda2",
         "AppHostUnavailableEncoded": "6696c2ecadf5309ebb3e2a271b7c16c7ce310e04a9ca9369c397752f92c9a905",
         "MarkdownUnavailableEncoded": "b842f2b0c39ce960b3f12b81c7fe7d0465d92ff48d36da2193d322795e8b5eb5",
@@ -1599,7 +1626,7 @@
         "ToolListingBusyEncoded": "61d1283458ff5669003736b01056ea0e184f651ae35d2461e6deb5bf05f3e50a",
         "ToolListingTimedOutEncoded": "3748fdda865f514a4eef764c864d06e9b0492f088f68fefac0f37d070801b2c3",
         "AppProviderFailedEncoded": "cb2ab4cb85907ce0be72ae2e94bfb3db183e07702a9ace74e35894d38900c5e4",
-        "AppEvaluationFailedEncoded": "9a1009578a44a6889f31dcd2e4c6bc753ef991e4cfa76768d2c3fa8186f9ebfe",
+        "AppEvaluationFailedEncoded": "6ada7ac2c7b9cb090f41422164a3f21ed9fb7d4327caf5b70abc515dc2b22b14",
         "ToolNotFoundEncoded": "a96057a627b3632cfe50ba2ab2df276ceb7196df9bd2500d8b1341aa368e80fb",
         "ToolElicitationFailedEncoded": "550ec4d1f904d75848c1c8df55a0614532be90d54e37c460d5c762b63e41b186",
         "ToolPolicyFailedEncoded": "dab55c83fb2990893168aebbe5be5a7640bb3d9b2ccbca2351055feedc3be16e",
@@ -1618,7 +1645,7 @@
         "ToolCallFailedWithReference": "9d729b7228a2f9b6b64e2976b266cac6cc642e37a56cbfb05149d44db2e9dc40",
         "OAuthRenewalFailedWithReference": "5c51f3181a57a53d0ca25e4412b24c4fd8ee2fda83078efb6eb1f3709ffbb12f",
         "AppProviderFailedWithReference": "5a16b762ecba12dd978a81968a4beaab5bee32f60d680b0a3d164c4457c96f10",
-        "AppEvaluationFailedWithReference": "f06de3940fd5c0a8905270b86fba308bc031784c608c56edcb14bc88f667f87c",
+        "AppEvaluationFailedWithReference": "e3b776850398b59341e17ebccad3c30617247e74a1faf977b19bb74db0579584",
         "ToolApprovalRequiredWithReference": "4964e61efa22d4c1d6bc6e5685ec2da8f50e7bb5bf02683dc343ef50fd8a56e2",
         "ToolKindMismatchWithReference": "0ac9be6e023d5ed92014c44c3454bc97eb2af5b0cb15b8e3241b0c5ab1900f3a",
         "OAuthReconnectRequiredWithReference": "f640d69cb607ec86677c4f3e86365c6cfc70159aca39101b16e5f9c980b309d5",
@@ -1690,6 +1717,7 @@
         "get /api/organizations/{organization}/apps/{app}/webhook-definitions": "fbb83385054e34757d6eedda8c1951e79b89462701d6254e0cdfc67fa2bad912",
         "get /api/organizations/{organization}/apps/{app}/webhooks": "2f41f7d9320403b9597fc581c88d65c6a3277955639bba8ecefe99ecbb9a8b1f",
         "post /api/organizations/{organization}/apps/{app}/webhooks": "c59b2f273c525aae369dce83151b261cc9a5fcb3442678481d27bebef79cb31b",
+        "get /api/organizations/{organization}/apps/{app}/webhook-saved-deliveries": "e843674f2aad2ca2a1916a96a1d0f7bae4a8590776b172fc28d012fea43b7377",
         "post /api/organizations/{organization}/apps/{app}/webhooks/{subscription}/reconcile": "b7f8aad1b5466c16dab4aa9f07895ebb4e5e6f2beae49342eea9520aaed32387",
         "get /api/organizations/{organization}/apps/{app}/webhook-sources": "bf297d782235cf70fb8bb71bd4062cb40342c1aaa39b261b7fc47713cfa69dd4",
         "put /api/organizations/{organization}/apps/{app}/webhook-sources/{account}/config": "d0b2960b24a3e80652d0a4ff2a7618d7c07078d780068c50fbeabcf4b1b7ef8c",
@@ -1707,9 +1735,9 @@
         "delete /api/organizations/{organization}/apps/{app}": "09cda33317014b23fa9b79ca2c22dcf9eb2c33e220cf36be0135d55066d244e6",
         "get /api/organizations/{organization}/apps/{app}/versions": "816da6b8b1a20c39516f9d94a18d9967c67f8026e330a6758592b3f781092d6b",
         "get /api/organizations/{organization}/apps/{app}/deployments": "de2b4943bef53b475a652152bb087e73c2e63b60081a7ab4a036fbe1271bb5c7",
-        "get /api/organizations/{organization}/apps/{app}/source": "5f776fe2947e25fb79c5d117adc5072be42963fdbca44480adaf0eb44d8c1eb1",
-        "get /api/organizations/{organization}/apps/{app}/source/display": "b2b42fdce622e4d4fc1da1d5c0ea66bd0272ff97b29301d37fec3c02a50b0786",
-        "get /api/organizations/{organization}/apps/{app}/versions/{version}/display/file": "d21f0e11ed1f8ce44bb4ee260dbe69966d5463d57841f8e545f8e5fabd5cfa5b",
+        "get /api/organizations/{organization}/apps/{app}/source": "5bb38b5d51b65d7af969b0517a4e7cd2b25c5e9a24440adb2f27310a12951a02",
+        "get /api/organizations/{organization}/apps/{app}/source/display": "fd6f9bc674faf2fe42ecc2432281e81cc366ff596931355a8314dd296e014674",
+        "get /api/organizations/{organization}/apps/{app}/versions/{version}/display/file": "ee39ab5252fc43f0bc0e56ab6bdc81edba34e1ea6d2c7d6c15821eca161f8d99",
         "get /api/organizations/{organization}/apps/{app}/deployments/{version}/display/file": "5ce60a348bd38f73ff76da7afa5c2098c88bbd08ce97b04cbbafdca847a834d9",
         "post /api/organizations/{organization}/apps/{app}/activate": "fb8a65cd98f77a10fca8c76f6c2f3f1009dfc46218745a6b1115c300f050eaf3",
         "patch /api/organizations/{organization}/apps/{app}/name": "9b5456f3981db4de40cb070687326f0c932215030d78d5ae9cdf4313ebd8397e",
@@ -1731,7 +1759,7 @@
         "patch /api/organizations/{organization}/accounts/{account}": "c9531a022d225ad5a9f11317ad1aca982b750972ac9d97e47c206888c5afc83f",
         "post /api/organizations/{organization}/apps/{app}/credential-checks": "3e0acf77f5f48c1a75951151488fd188e37431c08c5f0b9d26d5d5b0a34bd96d",
         "post /api/organizations/{organization}/accounts/{account}/health": "073fac351cd85354bbf6f59d3924f5ae3502cb19594bb5ac73fe2e9d938400dd",
-        "get /api/organizations/{organization}/providers/{provider}/oauth/{method}/setup": "2611136c349621cf8d14e4de9ffe6eae71fae26e73afeb616e9796fcae594faa",
+        "get /api/organizations/{organization}/providers/{provider}/oauth/{method}/setup": "6bb5ef32c5acce7969e7a0500b7d01ccf011837f508c4bf60cab70b4544faa37",
         "get /api/organizations/{organization}/connections/{connection}": "9eb2d233237b9b9eace50b9b2d6d8aaedecde3b40203554a3891a9bf3a072456",
         "post /api/organizations/{organization}/connections/{connection}/submit": "45aa9befb0e98753c54c2bfe7211a45507523261c55f631ffd3bca265709faac",
         "post /api/organizations/{organization}/connections/{connection}/oauth/start": "599a732f8cc2bf121ab2dbd6a9817767a5b54b9f132a59a9ac49cf54b81e15c7",
@@ -1779,7 +1807,7 @@
         "get /health": "4e6a21db70504ce4da40109f12604732d24ddf028d824138eabaf3e71a407cd6",
         "get /api/viewer": "0d69ff551818325184c7178db0f686efbaa6282bdbcf68e2bc82f71f65ff7933",
         "get /api/catalog": "f2b7f9990c730051b329f720b09a7674da394fcd86418a066fdbc07e73c882cf",
-        "get /api/organizations/{organization}/apps": "aeca8e9ae3535d1050d33eef72d999a7ceb4db6b45613e13f65a0aaeea160b3d",
+        "get /api/organizations/{organization}/apps": "9ac029986e2c8db4b39c0f3bf0ce9bb165af1903cb0e4926ca3bd5454cea2a71",
         "post /api/organizations/{organization}/apps": "d0c24aa530ec43ace0fd50747516591ef811e3df0f5a571784792b6d050d0a30",
         "get /api/organizations/{organization}/apps/{app}/authoring": "97f5a8cffa814d78ff682733472e7e04e1b66887d725937b8ab55cabdf5363f8",
         "get /api/organizations/{organization}/apps/{app}/workspace": "fadc519419be15934303a0ff0b4d31f8e4089a913d5b08ec90e5dc188027283b",
@@ -1846,7 +1874,7 @@
         "AppNotFoundEncoded": "5c6a78083c64ac368f9470f3513e2750d222552ccb7be2fee7705f4ab87c673d",
         "FrameworkVersionMismatchEncoded": "426a064afd94ccd772837f2b55cddfe445fd5aed5d834457eeb067d5df2cda4c",
         "BuildMemoryExceededEncoded": "cf4a5f44312feb7b2d11ab07c3352627974e12a655d074b4d15d9f3b285e1a9e",
-        "VersionBuildFailedEncoded": "a4998d8378a9816fe47040c993937f65dab56b62d95832ad89db22194857fbe0",
+        "VersionBuildFailedEncoded": "fd9187c5771aa3527baa0568099f0f40015721b2663023adb84eb4c3103bc866",
         "AccountSelectionInvalidEncoded": "7db834a7f2b112c85f72f99cbbd6086e98b395bb1f5ca7c4a9cbf9ada004bda2",
         "AppHostUnavailableEncoded": "6696c2ecadf5309ebb3e2a271b7c16c7ce310e04a9ca9369c397752f92c9a905",
         "MarkdownUnavailableEncoded": "b842f2b0c39ce960b3f12b81c7fe7d0465d92ff48d36da2193d322795e8b5eb5",
@@ -1901,7 +1929,7 @@
         "ToolListingBusyEncoded": "61d1283458ff5669003736b01056ea0e184f651ae35d2461e6deb5bf05f3e50a",
         "ToolListingTimedOutEncoded": "3748fdda865f514a4eef764c864d06e9b0492f088f68fefac0f37d070801b2c3",
         "AppProviderFailedEncoded": "cb2ab4cb85907ce0be72ae2e94bfb3db183e07702a9ace74e35894d38900c5e4",
-        "AppEvaluationFailedEncoded": "9a1009578a44a6889f31dcd2e4c6bc753ef991e4cfa76768d2c3fa8186f9ebfe",
+        "AppEvaluationFailedEncoded": "6ada7ac2c7b9cb090f41422164a3f21ed9fb7d4327caf5b70abc515dc2b22b14",
         "ToolNotFoundEncoded": "a96057a627b3632cfe50ba2ab2df276ceb7196df9bd2500d8b1341aa368e80fb",
         "ToolElicitationFailedEncoded": "550ec4d1f904d75848c1c8df55a0614532be90d54e37c460d5c762b63e41b186",
         "ToolPolicyFailedEncoded": "dab55c83fb2990893168aebbe5be5a7640bb3d9b2ccbca2351055feedc3be16e",
@@ -1920,7 +1948,7 @@
         "ToolCallFailedWithReference": "9d729b7228a2f9b6b64e2976b266cac6cc642e37a56cbfb05149d44db2e9dc40",
         "OAuthRenewalFailedWithReference": "5c51f3181a57a53d0ca25e4412b24c4fd8ee2fda83078efb6eb1f3709ffbb12f",
         "AppProviderFailedWithReference": "5a16b762ecba12dd978a81968a4beaab5bee32f60d680b0a3d164c4457c96f10",
-        "AppEvaluationFailedWithReference": "f06de3940fd5c0a8905270b86fba308bc031784c608c56edcb14bc88f667f87c",
+        "AppEvaluationFailedWithReference": "e3b776850398b59341e17ebccad3c30617247e74a1faf977b19bb74db0579584",
         "ToolApprovalRequiredWithReference": "4964e61efa22d4c1d6bc6e5685ec2da8f50e7bb5bf02683dc343ef50fd8a56e2",
         "ToolKindMismatchWithReference": "0ac9be6e023d5ed92014c44c3454bc97eb2af5b0cb15b8e3241b0c5ab1900f3a",
         "OAuthReconnectRequiredWithReference": "f640d69cb607ec86677c4f3e86365c6cfc70159aca39101b16e5f9c980b309d5",

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Billing is cancelled again only for an organization that is still removed."
+}

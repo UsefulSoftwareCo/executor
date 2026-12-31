@@ -10,7 +10,7 @@ const generated = String.raw`(?:[a-z]+_)?[A-Za-z0-9]{32}`;
 const publisherId = String.raw`(?<=publishers[:/])[a-z2-7]{24}`;
 
 const token = new RegExp(
-  `(?<iso>${iso})|(?<loopback>${loopback})|(?<![A-Za-z0-9_-])(?<id>(?:[a-z]+_)?(?:${uuid})|${hex}|${callReference}|${prefixed}|${cuid}|${generated}|${publisherId})(?![A-Za-z0-9_-])`,
+  `(?<iso>${iso})|(?<loopback>${loopback})|(?<![A-Za-z0-9_-])(?<id>(?:[a-z]+_|app-)?(?:${uuid})|${hex}|${callReference}|${prefixed}|${cuid}|${generated}|${publisherId})(?![A-Za-z0-9_-])`,
   "g",
 );
 const month = "(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)";

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A listing older than five minutes no longer says that a tool only reads, so the first call after a pause asks for approval although nothing about the tool changed."
+}

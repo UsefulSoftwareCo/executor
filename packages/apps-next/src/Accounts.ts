@@ -104,6 +104,8 @@ export interface Credential {
   readonly fields: Readonly<Record<string, Redacted.Redacted<string>>>;
   /** Epoch milliseconds, when known. */
   readonly expiresAt: number | null;
+  /** Executor's id for the account the credential is of, where the host gives it. */
+  readonly accountId?: string | undefined;
 }
 
 export interface Account {
@@ -284,6 +286,7 @@ const redacted = (credential: AccountCredential): Credential => ({
     Object.entries(credential.fields).map(([key, value]) => [key, Redacted.make(value)]),
   ),
   expiresAt: credential.expiresAt,
+  ...(credential.accountId === undefined ? {} : { accountId: credential.accountId }),
 });
 
 const declaredHosts = (name: string): ReadonlyArray<string> =>
@@ -338,9 +341,11 @@ const makeAccount = (
     const base = yield* Effect.service(HttpClient.HttpClient);
     const held = yield* Ref.make<HeldCredential | undefined>(undefined);
     let secrets: ReadonlyArray<string> = [];
+    const ids = new Set<string>();
     const kept = (value: AccountCredential) => {
       secrets = secretsOf(ref.name, value);
       remember(ref.name, ref.owner, [value.token, ...Object.values(value.fields)], secrets);
+      if (value.accountId !== undefined) ids.add(value.accountId);
       return redacted(value);
     };
     const resolve = Effect.gen(function* () {
@@ -488,7 +493,7 @@ const makeAccount = (
         ),
       ),
     );
-    return {
+    const account = {
       name: ref.name,
       id,
       owner: ref.owner,
@@ -499,6 +504,8 @@ const makeAccount = (
       http,
       reportRejected: (token) => Effect.asVoid(reported(token)),
     } satisfies Account;
+    AccountIdentity.usedWith(credential, ids);
+    return account;
   });
 
 const AccountsRead = Context.Reference<Set<string> | undefined>("apps/Accounts/AccountsRead", {
@@ -551,7 +558,7 @@ const userAccount = (name: string): UserAccount => {
             ? Effect.succeed(
                 Stream.mapEffect(Stream.fromIterable(result.value), (entry) =>
                   makeAccount(
-                    { name, owner: entry.owner },
+                    { name, owner: entry.owner, accountId: entry.accountId },
                     entry.label,
                     undefined,
                     entry.accountId,

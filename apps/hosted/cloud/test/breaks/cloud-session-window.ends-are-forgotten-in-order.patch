@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/infrastructure/mcp-interaction-store.ts b/apps/hosted/cloud/src/infrastructure/mcp-interaction-store.ts
+--- a/apps/hosted/cloud/src/infrastructure/mcp-interaction-store.ts
++++ b/apps/hosted/cloud/src/infrastructure/mcp-interaction-store.ts
+@@ -60,7 +60,7 @@ export const mcpInteractionStore = (
+       step(() => {
+         const record = read(id);
+         if (record === undefined || record.end !== undefined) return;
+-        lastEnded = Math.max(now(), lastEnded + 1);
++        lastEnded = now();
+         kv.put(key(id), { ...record, end, endedAt: lastEnded });
+       }),
+     read: (id) => {

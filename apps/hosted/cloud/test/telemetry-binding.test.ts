@@ -30,7 +30,12 @@ const deployed = (stage: string) =>
       token: Redacted.make("ingest-token"),
     };
     const resources = Object.fromEntries(
-      Object.keys(stack.resources).map((name) => [name, attributes]),
+      Object.keys(stack.resources).map((name) => [
+        name,
+        name === "SecurityIngest"
+          ? { ...attributes, token: Redacted.make("security-token") }
+          : attributes,
+      ]),
     );
     const bound = yield* Output.evaluate(bindings.EXECUTOR_TELEMETRY, resources);
     return JSON.parse(Redacted.value(bound)) as unknown;
@@ -67,6 +72,13 @@ tests(declarations, {
           environment: stage,
           traces: target("traces"),
           logs: target("logs"),
+          audit: {
+            url: `${collector}/v1/logs`,
+            headers: {
+              Authorization: "Bearer security-token",
+              "X-Axiom-Dataset": `executor-next-${owner}-security`,
+            },
+          },
         });
       }),
     { runs: 4 },

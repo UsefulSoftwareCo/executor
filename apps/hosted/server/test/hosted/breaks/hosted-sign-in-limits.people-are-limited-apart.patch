@@ -1,9 +1,9 @@
 diff --git a/apps/hosted/cloud/src/infrastructure/auth.ts b/apps/hosted/cloud/src/infrastructure/auth.ts
-index 4f17338a41..bbc72778e3 100644
+index cca87d9223..4bd8d81fce 100644
 --- a/apps/hosted/cloud/src/infrastructure/auth.ts
 +++ b/apps/hosted/cloud/src/infrastructure/auth.ts
-@@ -93,7 +93,7 @@ export const cloudAuth = (send: SendAuthEmail) =>
-     const observation = authObservability();
+@@ -107,7 +107,7 @@ export const cloudAuth = (send: SendAuthEmail) =>
+     const admin = adminAudit(recordAudit);
      const options = cloudAuthOptions(
        settings,
 -      ["cf-connecting-ip"],

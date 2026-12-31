@@ -56,6 +56,10 @@ import { makeExploreCatalog } from "@executor-js/app-atproto";
 import { hostedAppGitAccess } from "@executor-js/hosted-server/app-management";
 import { hideRemovedOrganizations } from "./implementation/organization-removal.ts";
 import {
+  refusingRemovedOrganization,
+  replayedToExisting,
+} from "./implementation/removed-organization-doors.ts";
+import {
   browserTelemetry,
   clientMetadataDocument,
   clientMetadataDocumentPath,
@@ -86,6 +90,7 @@ import { legacyMcp, legacyProtectedResource } from "./implementation/v1-legacy-m
 import { invocationSql } from "./infrastructure/invocation-database.ts";
 import { cloudOnboarding } from "./infrastructure/onboarding-service.ts";
 import { cloudMcp } from "./infrastructure/mcp.ts";
+import { sourceTurns } from "./implementation/api-routes.ts";
 import { cloudApi } from "./implementation/api.ts";
 import { cachedFeedClient } from "./implementation/catalog-feed-cache.ts";
 import { cloudCatalogUpdateRecords } from "./infrastructure/catalog-update-records.ts";
@@ -105,6 +110,7 @@ import {
   cloudWebhookOverflow,
   webhookOverflowBinding,
 } from "./infrastructure/webhook-overflow-binding.ts";
+import { quietStreamsBinding } from "./infrastructure/quiet-streams-binding.ts";
 import { savedDeliveriesPath } from "./contracts/webhook-overflow.ts";
 import { handledJob, jobCompleted, jobFailed } from "./contracts/job-outcome.ts";
 import { cloudEgress } from "./infrastructure/executor.ts";
@@ -173,6 +179,7 @@ import {
   cloudClientMetadata,
   deploymentClientMetadata,
 } from "./infrastructure/client-metadata.ts";
+import { AppErasure } from "./infrastructure/app-erasure-workflow.ts";
 import { appDataSupervisors } from "./infrastructure/app-data.ts";
 import { cloudDevelopment } from "./contracts/development.ts";
 import { recordUnclassifiedRefusals, requestServices } from "@executor-js/hosted-server";
@@ -241,6 +248,7 @@ export const apiRuntime = Effect.suspend(() =>
       yield* appDataSupervisors,
       yield* cloudArtifactsTokensLive,
     );
+    yield* AppErasure.pipe(Effect.provide(executor));
     const billing = yield* billingLive.pipe(Effect.orDie);
     const removal = yield* OrganizationRemoval.pipe(
       Effect.provide(Layer.mergeAll(executor, auth.identity, billing)),
@@ -439,6 +447,7 @@ export const apiRuntime = Effect.suspend(() =>
               ),
             ),
           );
+    const overflow = yield* cloudWebhookOverflow;
     const serverId = yield* serverIdentity("cloud", auth.origin);
     const document = lazyHostedApiDocument(() => executorCloudApiDocument(apiOrigin));
     const authoring = yield* cloudAuthoringReference;
@@ -476,6 +485,7 @@ export const apiRuntime = Effect.suspend(() =>
       Layer.provide(hostedMiddlewareLive),
       Layer.provide(executor),
       HttpRouter.provideRequest(executor),
+      HttpRouter.provideRequest(overflow.reader),
       Layer.provide(auth.identity),
       Layer.provide(auth.apiIdentity),
       Layer.provide(auth.mcpIdentity),
@@ -575,24 +585,33 @@ export const apiRuntime = Effect.suspend(() =>
       ),
     ).pipe(HttpRouter.provideRequest(auth.apiIdentity));
     const withLateDeliveries = yield* cloudLateDeliveries;
-    const overflow = yield* cloudWebhookOverflow;
     const appWebhookRoutes = Layer.mergeAll(
       HttpRouter.add(
         "*",
         "/api/webhooks/:appId/:subscriptionId",
-        overflow.saving === undefined
-          ? withLateDeliveries(hostedWebhookCallback)
-          : overflow.saving(hostedWebhookCallback, withLateDeliveries(hostedWebhookCallback)),
+        refusingRemovedOrganization(
+          withSql,
+          "executor_webhooks",
+        )(
+          overflow.saving === undefined
+            ? withLateDeliveries(hostedWebhookCallback)
+            : overflow.saving(hostedWebhookCallback, withLateDeliveries(hostedWebhookCallback)),
+        ),
       ),
       HttpRouter.add(
         "POST",
         `${savedDeliveriesPath}/:appId/:subscriptionId`,
-        overflow.replayed(hostedWebhookCallback),
+        replayedToExisting(withSql, overflow.storage)(hostedWebhookCallback),
       ),
       HttpRouter.add(
         "POST",
         `${EVENT_RELAY_PATH}/:subscriptionId`,
-        forwardWhenNamed(eventRelayDecision(withSql))(hostedEventRelayCallback),
+        forwardWhenNamed(eventRelayDecision(withSql))(
+          refusingRemovedOrganization(
+            withSql,
+            "executor_event_subscriptions",
+          )(hostedEventRelayCallback),
+        ),
       ),
     ).pipe(HttpRouter.provideRequest(executor), HttpRouter.provideRequest(schedules.layer));
     const withGitAccess = <A, E, R>(layer: Layer.Layer<A, E, R>) =>
@@ -602,8 +621,9 @@ export const apiRuntime = Effect.suspend(() =>
         Layer.provide(auth.identity),
         Layer.provide(auth.apiIdentity),
       );
+    const sourceGitRoutes = gitRoutes.pipe(Layer.provide(sourceTurns()));
     const authoringRoutes = withGitAccess(
-      Layer.mergeAll(registryRoutes, gitRoutes, registryPackageRoutes),
+      Layer.mergeAll(registryRoutes, sourceGitRoutes, registryPackageRoutes),
     );
     const sitePage = Effect.gen(function* () {
       const response = yield* staticDocument();
@@ -772,7 +792,7 @@ export const apiRuntime = Effect.suspend(() =>
         accountCallback(auth.origin, cloudAccountCallback(auth.returnsStageAccountCallback)),
       ).pipe(HttpRouter.provideRequest(auth.identity)),
       HttpRouter.add("GET", clientMetadataDocumentPath, clientMetadataDocument(clientMetadata)),
-      withGitAccess(gitRoutes),
+      withGitAccess(sourceGitRoutes),
       HttpRouter.add("GET", "/", staticDocument("/index.html")),
       siteRoutes,
       siteTelemetryRoutes,
@@ -906,6 +926,7 @@ export default Api.make(
         ...(yield* coloBindings),
         ...(yield* doLocationHintBinding),
         ...(yield* webhookOverflowBinding),
+        ...(yield* quietStreamsBinding),
         ...(yield* authRateLimitSwitchBindings),
         ...(origin === undefined ? {} : yield* clientMetadataBinding.pipe(Effect.orDie)),
         ...(origin === undefined ? {} : yield* appCatalogBinding),

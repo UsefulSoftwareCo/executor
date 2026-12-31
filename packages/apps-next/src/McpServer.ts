@@ -15,9 +15,9 @@
  * under Effect's own `layerHttpRequestScoped` does not compile: it needs the
  * `ToolCatalogs` service this module's layer provides.
  */
-import { Cause, Context, Effect, Layer, Option, Predicate, Schema, Scope } from "effect";
-import { McpSchema, McpServer as Base } from "effect/ai";
-import type { McpProtocol, Tool } from "effect/ai";
+import { Cause, Context, Effect, Layer, Option, Predicate, Schema, SchemaAST, Scope } from "effect";
+import { McpSchema, McpServer as Base, Tool, Toolkit } from "effect/ai";
+import type { McpProtocol } from "effect/ai";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { CALL_HEADER } from "./contract.ts";
 import * as Accounts from "./Accounts.ts";
@@ -37,10 +37,48 @@ export const layerStdio = Base.layerStdio;
 export const prompt = Base.prompt;
 export const registerPrompt = Base.registerPrompt;
 export const registerResource = Base.registerResource;
-export const registerToolkit = Base.registerToolkit;
 export const resource = Base.resource;
 export const run = Base.run;
-export const toolkit = Base.toolkit;
+
+/** An empty `Schema.Struct({})` also takes arrays, so Effect refuses it as a tool's parameters. */
+const takesNothing = (parameters: Schema.Constraint) => {
+  const { ast } = parameters;
+  return (
+    SchemaAST.isObjects(ast) &&
+    ast.propertySignatures.length === 0 &&
+    ast.indexSignatures.length === 0 &&
+    ast.encoding === undefined &&
+    ast.checks === undefined
+  );
+};
+
+const withEmptyParams = <Tools extends Record<string, Tool.Any>>(
+  registered: Toolkit.Toolkit<Tools>,
+): Toolkit.Toolkit<Tools> => {
+  const tools: ReadonlyArray<Tool.Any> = Object.values(registered.tools);
+  if (!tools.some((tool) => takesNothing(tool.parametersSchema))) return registered;
+  return Toolkit.make(
+    ...tools.map((tool) =>
+      takesNothing(tool.parametersSchema)
+        ? (tool as Tool.Tool<string, never>).setParameters(Tool.EmptyParams)
+        : tool,
+    ),
+  ) as never;
+};
+
+/**
+ * Effect's `McpServer.registerToolkit`, in which a tool whose `parameters` are an empty
+ * `Schema.Struct({})` takes no input, as one that leaves `parameters` out.
+ */
+export const registerToolkit: typeof Base.registerToolkit = (registered, options) =>
+  Base.registerToolkit(withEmptyParams(registered), options);
+
+/**
+ * Effect's `McpServer.toolkit`, in which a tool whose `parameters` are an empty
+ * `Schema.Struct({})` takes no input, as one that leaves `parameters` out.
+ */
+export const toolkit: typeof Base.toolkit = (registered, options) =>
+  Base.toolkit(withEmptyParams(registered), options);
 
 export type McpRequest<Kind extends string, T> = Base.McpRequest<Kind, T>;
 export declare namespace McpRequest {
@@ -447,6 +485,8 @@ export const promptCatalog = <R>(
 
 /** An event the app may emit: see {@link event}. */
 export type Event<Name extends string, A> = Events.Event<Name, A>;
+/** The account an event came from, by Executor's id: see {@link event}. */
+export type EventAccount = Events.EventAccount;
 /** An emit the event's limits refuse: data too large, or an id too long. */
 export const EventRefused = Events.EventRefused;
 export type EventRefused = Events.EventRefused;

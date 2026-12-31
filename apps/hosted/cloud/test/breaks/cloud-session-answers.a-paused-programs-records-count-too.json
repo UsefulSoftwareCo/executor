@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A program that waited for approval belongs to the request that started it. If its records counted only for that request, the answer to the approval would go out before the call it reports is recorded."
+}

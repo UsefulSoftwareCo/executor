@@ -84,7 +84,7 @@ export const feature: Feature = {
       id: "oauth-client-details",
       outcome: "works",
       observed:
-        "When the service needs your own OAuth client, the form asks for its details and shows the redirect URL and permissions to add.",
+        "When the service needs your own OAuth client, the form asks for its details and shows the redirect URL and permissions to add. When a client saved for the service is not used because the service does not confirm the app's sign-in address, the form says so and asks for its details once more.",
       proof: "Copy redirect URL copies the address that the service then returns to.",
       surfaces: ["local-web", "cloud-web", "self-host-web"],
     },

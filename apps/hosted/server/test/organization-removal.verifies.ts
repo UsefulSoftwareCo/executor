@@ -43,6 +43,11 @@ export default {
       title: "removing an organization cancels its billing before it clears any of its history",
       invariant: "organization-removal-cancels-billing-first",
     },
+    "billing-cancelled-again-after-checkouts-end": {
+      title:
+        "a removed organization's billing is cancelled again once every earlier checkout has ended",
+      invariant: "removed-organization-billing-cancelled-again",
+    },
     "a-large-vacuum-goes-first": {
       title:
         "removing an organization leaves its history alone while the database vacuums a large table, and carries on afterwards",

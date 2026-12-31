@@ -1,0 +1,17 @@
+diff --git a/apps/hosted/cloud/src/implementation/mcp-quiet-stream.ts b/apps/hosted/cloud/src/implementation/mcp-quiet-stream.ts
+index d3f4d699ac..e6f22a1644 100644
+--- a/apps/hosted/cloud/src/implementation/mcp-quiet-stream.ts
++++ b/apps/hosted/cloud/src/implementation/mcp-quiet-stream.ts
+@@ -12,11 +12,7 @@ const Acknowledgement = Schema.fromJsonString(
+ );
+ 
+ const announcingNothing = (event: string) =>
+-  Option.map(
+-    Schema.decodeOption(Acknowledgement)(event),
+-    ({ params, ...message }) =>
+-      `data: ${JSON.stringify({ ...message, params: { ...params, notifications: {} } })}\n\n`,
+-  );
++  Option.some(`data: ${event}\n\n`);
+ 
+ const readOpening = () => {
+   const decoder = new TextDecoder();

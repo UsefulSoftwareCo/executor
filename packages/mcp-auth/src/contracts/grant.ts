@@ -1,11 +1,12 @@
 import { AppPermission } from "@executor-js/authorization";
+import { withoutNul } from "@executor-js/sdk/contracts";
 import { parseUrl } from "@executor-js/utils/url";
 export { AppPermission } from "@executor-js/authorization";
 import { Effect, Schema } from "effect";
 import { ToolMode, defaultToolMode, toolModeParameter } from "@executor-js/mcp/tool-mode";
 export { ToolMode, defaultToolMode, toolModeParameter } from "@executor-js/mcp/tool-mode";
 
-export const GrantId = Schema.NonEmptyString.pipe(Schema.brand("McpGrantId"));
+export const GrantId = Schema.NonEmptyString.check(withoutNul).pipe(Schema.brand("McpGrantId"));
 export type GrantId = typeof GrantId.Type;
 export const GrantPolicy = Schema.Union([
   Schema.Struct({

@@ -243,11 +243,12 @@ export const connectedWorkerdApps = (blobs: BlobStorage, transport: WorkerdTrans
             ),
           );
         }),
-      build: ({ files, public: publicPaths, retain = true }) =>
+      build: ({ files, public: publicPaths, unpacked, retain = true }) =>
         Effect.gen(function* () {
           const encoded = yield* Schema.encodeEffect(Schema.fromJsonString(CompileWorkerApp))({
             files,
             ...(publicPaths === undefined ? {} : { public: publicPaths }),
+            ...(unpacked === undefined ? {} : { unpacked }),
           }).pipe(
             Effect.mapError(
               (cause) =>

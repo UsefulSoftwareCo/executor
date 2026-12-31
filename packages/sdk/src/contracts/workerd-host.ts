@@ -65,6 +65,8 @@ export const CompileWorkerApp = Schema.Struct({
   files: CodeFiles,
   /** Public file paths relative to `ui/public/`, served beside the build and never compiled. */
   public: Schema.optional(Schema.Array(Schema.String)),
+  /** Paths of files the app must not find among its packaged files. Code can still import them. */
+  unpacked: Schema.optional(Schema.Array(Schema.String)),
 });
 /** Compiler output is validated before it is retained by the host, which stores the framework once. */
 export const CompiledWorkerApp = Schema.Struct({

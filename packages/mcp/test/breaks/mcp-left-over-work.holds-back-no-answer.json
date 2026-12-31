@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a call ended only once its left-over work had, a program that asks for approval after a search would keep its caller waiting until every tool list the search found old is refreshed."
+}

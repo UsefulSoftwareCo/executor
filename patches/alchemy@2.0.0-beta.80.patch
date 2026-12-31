@@ -250,11 +250,28 @@ index e89caad90222691d243ead0316af8fc9c0e8d39c..a74cf96af5f63be2407edf1396e2dcdf
  /**
   * Cloudflare providers, bindings, and credentials for Worker-based stacks.
   */
+diff --git a/lib/Cloudflare/Workers/DurableObjectBridge.d.ts b/lib/Cloudflare/Workers/DurableObjectBridge.d.ts
+index b1f2393c90e5a42d37c278546448d8f7d7347b9b..26edc85f43527a7efa594e937b4a2e268f75a2d9 100644
+--- a/lib/Cloudflare/Workers/DurableObjectBridge.d.ts
++++ b/lib/Cloudflare/Workers/DurableObjectBridge.d.ts
+@@ -1,5 +1,12 @@
+ import type { DurableObject as DurableObjectClass } from "cloudflare:workers";
++import * as Context from "effect/Context";
+ import * as Effect from "effect/Effect";
++import * as Scope from "effect/Scope";
++/**
++ * The scope of the event an object serves. It closes in `waitUntil`, after the answer and before
++ * the event's exporters. A fetch handler's own scope closes before an answer that is not a stream.
++ */
++export declare const DurableObjectEventScope: Context.Reference<Scope.Scope | undefined>;
+ /**
+  * Create a DurableObjectBridge class that proxies RPC method calls through
+  * the Effect runtime, encoding success/fail/stream results as RPC envelopes.
 diff --git a/lib/Cloudflare/Workers/DurableObjectBridge.js b/lib/Cloudflare/Workers/DurableObjectBridge.js
-index b4cb603..a71d1c5 100644
+index b4cb603211e72e569a27265729ee8bc35c33e5af..391ce64d083b4a23f46319d6e362d54a2295a222 100644
 --- a/lib/Cloudflare/Workers/DurableObjectBridge.js
 +++ b/lib/Cloudflare/Workers/DurableObjectBridge.js
-@@ -8,10 +8,11 @@ import * as Stream from "effect/Stream";
+@@ -8,11 +8,17 @@ import * as Stream from "effect/Stream";
  import { HttpServerResponse } from "effect/http";
  import { dispatchAlarmCallbacks, initializeAlarmCallbacks, makeDurableObjectCallbackFactory, } from "./AlarmCallback.js";
  import { RuntimeContext } from "../../RuntimeContext.js";
@@ -265,9 +282,15 @@ index b4cb603..a71d1c5 100644
  import { fromWebSocket } from "./WebSocket.js";
 +import { platformSpan } from "./cloudflare_workers.js";
  import { getWorkerExport, handleRpcExit } from "./WorkerBridge.js";
++/**
++ * The scope of the event an object serves. It closes in `waitUntil`, after the answer and before
++ * the event's exporters. A fetch handler's own scope closes before an answer that is not a stream.
++ */
++export const DurableObjectEventScope = Context.Reference("Cloudflare.DurableObjectEventScope", { defaultValue: () => undefined });
  /**
   * Create a DurableObjectBridge class that proxies RPC method calls through
-@@ -36,24 +37,29 @@ export const makeDurableObjectBridge = (DurableObject, { entrypoint, stack, }) =
+  * the Effect runtime, encoding success/fail/stream results as RPC envelopes.
+@@ -36,24 +42,29 @@ export const makeDurableObjectBridge = (DurableObject, { entrypoint, stack, }) =
          constructor(state, env) {
              super(state, env);
              this.#state = state;
@@ -302,7 +325,7 @@ index b4cb603..a71d1c5 100644
              return new Proxy(this, {
                  get: (target, prop) => {
                      const bind = (f) => typeof f === "function" ? f.bind(target) : f;
-@@ -89,26 +95,26 @@ export const makeDurableObjectBridge = (DurableObject, { entrypoint, stack, }) =
+@@ -89,26 +100,26 @@ export const makeDurableObjectBridge = (DurableObject, { entrypoint, stack, }) =
          }
          async #execute(fn, onExit) {
              const scope = Scope.makeUnsafe();
@@ -316,7 +339,7 @@ index b4cb603..a71d1c5 100644
 -            Layer.effectContext(buildEventTelemetry(context, scope, telemetry()))).pipe(Layer.provideMerge(Layer.succeedContext(services)), Layer.provideMerge(Layer.succeedContext(context)))), Effect.runPromiseExit)
 +            const { instance, baseContext, context, telemetry } = await platformSpan("alchemy.do.wait", () => this.#instance);
 +            const eff = fn(instance);
-+            const eventContext = Context.add(baseContext, Scope.Scope, scope);
++            const eventContext = Context.add(baseContext, Scope.Scope, scope).pipe(Context.add(DurableObjectEventScope, scope));
 +            const override = telemetry();
 +            const eventEffect = hasCachedEmptyTelemetry(context, override)
 +                ? eff
@@ -932,7 +955,7 @@ index 1db2c4b09ad3cf4929cda741294fb19996798130..ab1c872fd5379b756b65d8ffb415b15c
  export type ProviderRequirements = Layer.Services<ReturnType<typeof providers>>;
  
 diff --git a/src/Cloudflare/Workers/DurableObjectBridge.ts b/src/Cloudflare/Workers/DurableObjectBridge.ts
-index dcee2e5..fa57103 100644
+index dcee2e55642885796fdc7b43e2c28a75cbbb3d80..13f82e01f7f8b08aad6783ce6be8861bea3a01d3 100644
 --- a/src/Cloudflare/Workers/DurableObjectBridge.ts
 +++ b/src/Cloudflare/Workers/DurableObjectBridge.ts
 @@ -16,7 +16,10 @@ import {
@@ -947,15 +970,26 @@ index dcee2e5..fa57103 100644
  import type {
    DurableObjectExport,
    DurableObjectShape,
-@@ -27,6 +30,7 @@ import {
+@@ -27,8 +30,18 @@ import {
  } from "./DurableObjectState.ts";
  import { isScopeEjected, makeRequestEffect } from "./HttpServer.ts";
  import { fromWebSocket } from "./WebSocket.ts";
 +import { platformSpan } from "./cloudflare_workers.ts";
  import { getWorkerExport, handleRpcExit } from "./WorkerBridge.ts";
  
++/**
++ * The scope of the event an object serves. It closes in `waitUntil`, after the answer and before
++ * the event's exporters. A fetch handler's own scope closes before an answer that is not a stream.
++ */
++export const DurableObjectEventScope = Context.Reference<Scope.Scope | undefined>(
++  "Cloudflare.DurableObjectEventScope",
++  { defaultValue: () => undefined },
++);
++
  /**
-@@ -67,22 +71,37 @@ export const makeDurableObjectBridge =
+  * Create a DurableObjectBridge class that proxies RPC method calls through
+  * the Effect runtime, encoding success/fail/stream results as RPC envelopes.
+@@ -67,22 +80,37 @@ export const makeDurableObjectBridge =
        constructor(state: cf.DurableObjectState, env: any) {
          super(state as any, env);
          this.#state = state;
@@ -997,7 +1031,7 @@ index dcee2e5..fa57103 100644
                return constructor.pipe(
                  Effect.provide(doContext),
                  Effect.flatMap((instance) =>
-@@ -98,20 +117,19 @@ export const makeDurableObjectBridge =
+@@ -98,20 +126,19 @@ export const makeDurableObjectBridge =
                      );
                    }),
                  ),
@@ -1023,14 +1057,16 @@ index dcee2e5..fa57103 100644
          );
  
          return new Proxy(this, {
-@@ -155,47 +173,41 @@ export const makeDurableObjectBridge =
+@@ -155,47 +182,43 @@ export const makeDurableObjectBridge =
        ) {
          const scope = Scope.makeUnsafe();
  
 -        const { instance, services, context, telemetry } = await this.#instance;
 +        const { instance, baseContext, context, telemetry } = await platformSpan("alchemy.do.wait", () => this.#instance);
 +        const eff = fn(instance);
-+        const eventContext = Context.add(baseContext, Scope.Scope, scope);
++        const eventContext = Context.add(baseContext, Scope.Scope, scope).pipe(
++          Context.add(DurableObjectEventScope, scope),
++        );
 +        const override = telemetry();
 +        // The configured telemetry exporters attach to the *call* scope by
 +        // `buildEventTelemetry` so buffered telemetry flushes when the scope

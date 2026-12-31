@@ -1,0 +1,11 @@
+diff --git a/apps/hosted/cloud/src/infrastructure/after-answer.ts b/apps/hosted/cloud/src/infrastructure/after-answer.ts
+index 8b921bed24..ba4c7c6aac 100644
+--- a/apps/hosted/cloud/src/infrastructure/after-answer.ts
++++ b/apps/hosted/cloud/src/infrastructure/after-answer.ts
+@@ -4,5 +4,5 @@ import { CurrentRequest } from "./served-request.ts";
+ 
+ export const answersBeforeItEnds = Effect.gen(function* () {
+   const inProgram = (yield* CurrentMcpExecution) !== undefined;
+-  return inProgram && (yield* CurrentRequest)?.answersFirst === true;
++  return (yield* CurrentRequest)?.answersFirst === true;
+ });

@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/implementation/removed-organization-doors.ts b/apps/hosted/cloud/src/implementation/removed-organization-doors.ts
+index b28429aeee..09cdfc6e87 100644
+--- a/apps/hosted/cloud/src/implementation/removed-organization-doors.ts
++++ b/apps/hosted/cloud/src/implementation/removed-organization-doors.ts
+@@ -49,6 +49,6 @@ export const refusingRemovedAddresses = (
+         const gone = yield* removed(found.id).pipe(
+           Effect.mapError(() => new UiFailed({ reason: "unavailable" })),
+         );
+-        return gone ? yield* new UiForbidden() : found;
++        return gone && found.id === "" ? yield* new UiForbidden() : found;
+       }),
+   });

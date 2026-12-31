@@ -84,7 +84,12 @@ export type OAuthClientSelection = typeof OAuthClientSelection.Type;
  */
 const clients = { clients: Schema.Array(OAuthClient) };
 export const OAuthConnectOptions = Schema.Union([
-  Schema.Struct({ ...OAuthClientSetup.members[0].fields, ...clients }),
+  Schema.Struct({
+    ...OAuthClientSetup.members[0].fields,
+    ...clients,
+    /** The caller may use a client stored for `namedIssuer`, which this sign-in does not offer. */
+    savedForNamedIssuer: Schema.optionalKey(Schema.Literal(true)),
+  }),
   Schema.Struct({ ...OAuthClientSetup.members[1].fields, ...clients }),
 ]);
 export type OAuthConnectOptions = typeof OAuthConnectOptions.Type;

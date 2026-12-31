@@ -24,6 +24,7 @@ import {
   type SourceStoredFile,
   type SourceTextFile,
 } from "../contracts/source.ts";
+import { admitSource } from "./source-room.ts";
 
 export type StoredBytes = (file: {
   readonly path: string;
@@ -79,6 +80,7 @@ export const retainPublicFiles = (
     const copy = (file: SourceFile) =>
       Effect.gen(function* () {
         const inline = "object" in file ? undefined : inlineBytes(file);
+        const size = "object" in file ? file.size : (inline?.length ?? 0);
         const object =
           "object" in file ? file.object : yield* gitBlobId(inline ?? new Uint8Array());
         if (!present.has(object)) {
@@ -86,7 +88,7 @@ export const retainPublicFiles = (
             inline ??
             (stored === undefined
               ? yield* new SourceError({ reason: "invalid-source" })
-              : yield* stored({ path: file.path, object }));
+              : yield* Effect.andThen(admitSource(size), stored({ path: file.path, object })));
           if ((yield* gitBlobId(bytes)) !== object)
             return yield* new SourceError({ reason: "storage" });
           if (bytes.length > publicFileLimits.fileBytes)
@@ -96,7 +98,6 @@ export const retainPublicFiles = (
             .pipe(Effect.mapError(() => new SourceError({ reason: "storage" })));
           present.add(object);
         }
-        const size = "object" in file ? file.size : (inline?.length ?? 0);
         total += size;
         if (total > publicFileLimits.bytes) return yield* new SourceError({ reason: "limit" });
         const entry: PublicFile = {

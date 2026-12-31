@@ -8,7 +8,6 @@ const builtInApp =
   "every Local installs the managed Executor app and its Local Executor account, which cannot be removed; needs a lab option to start Local without the built-in app";
 const unavailableLabel =
   "map and product disagree: an account whose access was revoked at the service is shown as Credentials not working (the app's Accounts tab, after a check) and Credentials refused (its Tools tab), never Unavailable; the dashboard says Unavailable only when the account's provider or sign-in method is gone from the store or its saved grant cannot be read (packages/sdk/src/implementation/accounts.ts signIn), which no person's path reaches: a redeploy that changes the provider makes it a new provider and asks for a new account. Its tools do refuse to run: the revoked token's call answers the service's 401, with no other account";
-const desktop = "no desktop driver; the sign-in must start from the desktop app";
 const expiredGrant =
   "The OAuth stand-ins issue tokens that renew or never expire. A journey needs an expiring token without a refresh token and control of the product clock to expire it after a successful check. The account-app-status-prefers-sign-in invariant covers the status shown at expiry.";
 const serverDown =
@@ -48,7 +47,6 @@ export const toolsAccountsBlocked: ReadonlyArray<Blocked> = [
   ...at("cloud-web", expiredGrant, ["accounts.browse-accounts/needs-sign-in"]),
   ...at("self-host-web", expiredGrant, ["accounts.browse-accounts/needs-sign-in"]),
   ...at("local-web", unavailableLabel, ["accounts.app-accounts/unavailable-account"]),
-  ...at("local-web", desktop, ["accounts.connect-oauth/desktop-return"]),
   ...at("local-web", serverDown, ["connections.connect-assistant/server-not-running"]),
   {
     behavior: "accounts.manage-account/disconnect",

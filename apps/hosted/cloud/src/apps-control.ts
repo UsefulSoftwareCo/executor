@@ -21,6 +21,7 @@ import {
 } from "effect/http";
 import { toRequestHttpEffect } from "@executor-js/telemetry/http";
 import { cloudAppUiBase, cloudFlatAddresses } from "./contracts/app-ui.ts";
+import { appFormat } from "./implementation/app-format.ts";
 import { appDataSupervisors } from "./infrastructure/app-data.ts";
 import { cloudAppSessions } from "./infrastructure/app-sessions.ts";
 import { appsControlBindings, appsFormatPath } from "./infrastructure/apps-platform.ts";
@@ -190,6 +191,7 @@ export default AppsControl.make(
           ),
         made.options(executor),
         undefined,
+        undefined,
         cloudPublicRateLimit(yield* rateLimits, admitPublicWrite(yield* bindings)),
       )(executor).pipe(Effect.provide([SecureRandom.layerWebCrypto, Digest.layerWebCrypto]));
       const viewed = viewAsExecutor(appsHostDashboard(wrapped, { caller: noCaller }).view(wrapped));
@@ -240,20 +242,7 @@ export default AppsControl.make(
       const target = addresses.fromHost(host);
       if (target._tag === "None") return HttpServerResponse.jsonUnsafe({ format: null });
       const sql = yield* Effect.flatten(GroupDatabase);
-      const find = target.value.find;
-      const rows = yield* sql<{
-        readonly today: boolean;
-        readonly hosted: boolean;
-      }>`select a.active_deployment is not null as today,
-          exists (select 1 from apps_host_active h where h.app = a.id) as hosted
-        from executor_apps a
-        join organization o on a.owner = o.id or a.owner = 'organization:' || o.id
-        where ${"slug" in find ? sql`a.slug = ${find.slug}` : sql`a.id = ${find.ids[0]}`}
-        ${"slug" in target.value ? sql`and o.slug = ${target.value.slug}` : sql``}`;
-      const row = rows[0];
-      return HttpServerResponse.jsonUnsafe({
-        format: row?.hosted === true ? "apps-host" : row?.today === true ? "today" : null,
-      });
+      return HttpServerResponse.jsonUnsafe({ format: yield* appFormat(sql, target.value) });
     });
     const routes = Layer.mergeAll(
       HttpRouter.add("GET", appsFormatPath, format).pipe(Layer.provide(services.layer)),

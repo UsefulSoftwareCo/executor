@@ -229,7 +229,7 @@ start`. A target that refuses `executor service status`, as a release from
   storage version of the data comes from the running server's release or, with
   none running, from the database, opened under the data directory's lock. What
   each release reads comes from `src/implementation/data-versions.ts` for
-  releases up to `2.0.0-beta.121`; later ones add themselves to
+  releases up to `2.0.0-beta.122`; later ones add themselves to
   `release-storage.json` in the data directory when they start.
 - A registered server stops itself, removing its registration, once its
   executable is no longer the file it started from: every 5 seconds it compares

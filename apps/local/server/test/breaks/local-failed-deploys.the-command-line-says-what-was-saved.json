@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The command line says that a deploy changed nothing, although it saved the files first."
+}

@@ -23,7 +23,7 @@ export const patchedPaths = (patch: string) =>
     .filter((file) => file !== "/dev/null");
 
 export const allowedFailures = (journey: Journey) =>
-  isWebSurface(journey.surface)
+  isWebSurface(journey.surface) || journey.surface === "desktop"
     ? { at: journey.checkpoints.map((checkpoint) => checkpoint.id), kinds: ["tree", "assertion"] }
     : {
         at: [...journey.checkpoints.map((checkpoint) => checkpoint.id), "transcript"],

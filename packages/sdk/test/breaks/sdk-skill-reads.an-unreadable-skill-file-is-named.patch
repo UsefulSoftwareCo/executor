@@ -1,0 +1,11 @@
+--- a/packages/sdk/src/implementation/skills.ts
++++ b/packages/sdk/src/implementation/skills.ts
+@@ -86,7 +86,7 @@
+   blobs: BlobStorage,
+ ) => {
+   const unreadableFile = (version: VersionId, error: unknown) =>
+-    Schema.is(HostDeclarationInvalid)(error)
++    false
+       ? readVersionSource(blobs, version).pipe(Effect.flatMap(firstUnreadable))
+       : Effect.succeed(undefined);
+   const snapshot = (input: typeof AppSkillInputs.list.Type, read: CatalogReadOptions = {}) =>

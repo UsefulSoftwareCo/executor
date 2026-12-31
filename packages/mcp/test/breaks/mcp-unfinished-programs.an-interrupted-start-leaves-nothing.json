@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If only the running program is cleaned up, a client that leaves during the start leaves a program behind that never runs or ends. After 64 of them the session refuses every program."
+}

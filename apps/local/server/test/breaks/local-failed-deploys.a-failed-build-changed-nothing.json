@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A failed build doesn't say that nothing changed, so an agent is told not to deploy again."
+}

@@ -24,5 +24,15 @@ export default {
         "a call the host stops while its body streams (a deploy) has its body ended at once and the app's side of it cancelled, the app is told it was stopped, and its record ends cut off",
       invariant: "apps-host-stopped-call-stops-the-app",
     },
+    "refused-call-says-it-did-not-run": {
+      title:
+        "a tool call to an app that was removed or whose database is full is refused with the reason, and the refusal says that the call did not run and is not worth sending again",
+      invariant: "apps-host-refused-call-says-it-did-not-run",
+    },
+    "app-cannot-say-a-call-did-not-run": {
+      title:
+        "an app that answers a tool call with the app host's own headers, with a body or without one, is not taken for a call that did not run",
+      invariant: "apps-host-alone-says-a-call-did-not-run",
+    },
   },
 } as const satisfies TestFile;

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If search matches a namespace only against app slugs, an agent that searches with the tool name it was shown gets no results and no error."
+}

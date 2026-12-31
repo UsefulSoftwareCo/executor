@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/implementation/mcp-quiet-stream.ts b/apps/hosted/cloud/src/implementation/mcp-quiet-stream.ts
+--- a/apps/hosted/cloud/src/implementation/mcp-quiet-stream.ts
++++ b/apps/hosted/cloud/src/implementation/mcp-quiet-stream.ts
+@@ -17,7 +17,7 @@ export const quietStreamsFor = (setting: string) => {
+     if (method !== "subscriptions/listen") return false;
+     const program = userAgent?.split("/")[0]?.trim() ?? "";
+     const share = shares.get(program) ?? shares.get("*") ?? 0;
+-    return (Hash.string(organization ?? "") >>> 0) % 100 < share;
++    return (Hash.string(organization ?? "") >>> 0) % 100 <= share;
+   };
+ };
+ 

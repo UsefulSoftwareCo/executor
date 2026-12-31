@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/implementation/auth-audit-vocabulary.ts b/apps/hosted/cloud/src/implementation/auth-audit-vocabulary.ts
+--- a/apps/hosted/cloud/src/implementation/auth-audit-vocabulary.ts
++++ b/apps/hosted/cloud/src/implementation/auth-audit-vocabulary.ts
+@@ -62,7 +62,7 @@ const adminRoutes = new Set([
+   "impersonate-user",
+   "stop-impersonating",
+ ]);
+-export const adminRoute = (route: string) => (adminRoutes.has(route) ? route : "other");
++export const adminRoute = (route: string) => route;
+ export const adminAction = (path: string) => {
+   const route = path.startsWith("/admin/") ? path.slice("/admin/".length) : undefined;
+   return route !== undefined && adminActions.has(route) ? route : undefined;

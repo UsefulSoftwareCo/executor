@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without its description the call that lists apps shows only its own name in a search, so an agent that needs an app's id cannot tell that this call returns it."
+}

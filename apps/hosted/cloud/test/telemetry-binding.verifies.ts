@@ -5,7 +5,8 @@ export default {
   kind: "invariant",
   tests: {
     "no-metrics-target": {
-      title: "a deployed Cloud Worker is bound to a traces and a logs target and no metrics target",
+      title:
+        "a deployed Cloud Worker is bound to a traces, a logs and a security log target, and no metrics target",
       invariant: "cloud-telemetry-binding-has-no-metrics-target",
     },
   },

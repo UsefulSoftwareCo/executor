@@ -1,6 +1,6 @@
 --- a/packages/apps-host/src/node/gateway.ts
 +++ b/packages/apps-host/src/node/gateway.ts
-@@ -1516,7 +1516,7 @@
+@@ -1831,7 +1831,7 @@ export const appsHostBackend = <E extends Error>(
          if (deployment.deploying) return yield* notServingFailure(deployment, deployingState);
          if (deployment.needs_setup !== null)
            return yield* notServingFailure(deployment, deployment.needs_setup);
@@ -8,4 +8,4 @@
 +        const names: ReadonlyArray<string> | undefined = undefined;
          const { tools } = yield* toolsFor(deployment, names).pipe(
            Effect.catch((error) =>
-             error instanceof MemberListTooLarge ||
+             error instanceof MemberListTooLarge

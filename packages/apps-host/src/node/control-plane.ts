@@ -3,7 +3,9 @@ import {
   AnswerLost,
   AppHostFailed,
   AppHostUnanswered,
+  NOT_RUN_HEADER,
   PlatformStopped,
+  platformStops,
 } from "../contracts/host-api.ts";
 import { McpClient, McpClientError, McpProtocol, McpSchema } from "effect/ai";
 import { hostHttpClient } from "./host-fetch.ts";
@@ -131,6 +133,7 @@ import {
   type StoredSkill,
   storeIcons,
 } from "./storage.ts";
+import { type AfterAnswer, makeRefreshLine, refreshLineLimits } from "./refresh-line.ts";
 import { makeRelistTurns, type RelistTurnLimits } from "./relist-turns.ts";
 import {
   droppedIconFields,
@@ -417,6 +420,16 @@ const pageStage = {
   output: "compile",
 } as const;
 
+const decodeRefusal = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Struct({ message: Schema.String })),
+);
+
+const refusalOf = async (response: Response) => {
+  const text = await response.text().catch(() => "");
+  const { message } = Option.getOrElse(decodeRefusal(text), () => ({ message: text }));
+  return message === "" ? `The app host refused the call (HTTP ${response.status}).` : message;
+};
+
 interface Watched {
   readonly fetch: typeof globalThis.fetch;
   readonly seen: { stop?: PlatformStopped | AppHostFailed; lost?: AnswerLost };
@@ -623,6 +636,7 @@ export const makeControlPlane = (options: {
     | undefined;
   readonly hostLimits?: HostLimits | undefined;
   readonly background?: ((work: Effect.Effect<void>) => Effect.Effect<void>) | undefined;
+  readonly afterAnswer?: AfterAnswer | undefined;
   readonly backgroundOutlivesRequests?: boolean | undefined;
   readonly relistTurns?: RelistTurnLimits | undefined;
   readonly storeGraceMs?: number | undefined;
@@ -721,6 +735,10 @@ export const makeControlPlane = (options: {
         );
         return sent.then(
           (response) => {
+            if (method === "tools/call" && response.headers.get(NOT_RUN_HEADER) !== null)
+              return refusalOf(response).then((said) => {
+                throw remember(new PlatformStopped(platformStops.refused(said)));
+              });
             const answered = response.status >= 200 && response.status < 300;
             const awaited = answered && id !== undefined;
             const notArrived = (why: string) => {
@@ -1925,18 +1943,34 @@ export const makeControlPlane = (options: {
           },
         };
       }).pipe(Effect.withSpan("apps-host.deploy", { attributes: { "executor.app.id": app.id } }));
-    const listMember = (deployment: ActiveDeployment, caller: CallerIdentity, member: string) =>
+    const listMember = (
+      deployment: ActiveDeployment,
+      caller: CallerIdentity,
+      member: string,
+      within?: Duration.Duration,
+    ) =>
       Effect.gen(function* () {
         if (deployment.mcp_path === null)
           return yield* new ListingFailed({ message: "The app has no MCP server to list." });
         const links = stampOf(yield* storage(memberLinks(deployment.app, caller.user.id)));
         const listStarted = yield* Clock.currentTimeMillis;
-        const listed = yield* listFrom(
+        const answer = listFrom(
           deployment.app,
           deployment.mcp_path,
           deployment.instructions,
           caller,
         );
+        const listed = yield* within === undefined
+          ? answer
+          : Effect.timeoutOrElse(answer, {
+              duration: within,
+              orElse: () =>
+                Effect.fail(
+                  new ListingFailed({
+                    message: `The app did not list its tools within ${Duration.format(within)}.`,
+                  }),
+                ),
+            });
         const listMs = (yield* Clock.currentTimeMillis) - listStarted;
         const { serves } = listed;
         if (
@@ -2052,14 +2086,17 @@ export const makeControlPlane = (options: {
       string,
       Deferred.Deferred<MemberList, ListingFailed | MemberListTooLarge | StorageError>
     >();
+    const callListingWait = Duration.seconds(10);
     const listMemberShared = (
       deployment: ActiveDeployment,
       caller: CallerIdentity,
       member: string,
+      within?: Duration.Duration,
     ) =>
       Effect.gen(function* () {
-        const key = `${deployment.id}\u0000${member}`;
-        const shared = memberListings.get(key);
+        const whole = `${deployment.id}\u0000${member}`;
+        const key = within === undefined ? whole : `${whole}\u0000call`;
+        const shared = memberListings.get(whole) ?? memberListings.get(key);
         if (shared !== undefined) return yield* Deferred.await(shared);
         const done = yield* Deferred.make<
           MemberList,
@@ -2070,7 +2107,7 @@ export const makeControlPlane = (options: {
           Effect.asVoid(
             Deferred.complete(
               done,
-              listMember(deployment, caller, member).pipe(
+              listMember(deployment, caller, member, within).pipe(
                 Effect.ensuring(Effect.sync(() => memberListings.delete(key))),
               ),
             ),
@@ -2109,7 +2146,7 @@ export const makeControlPlane = (options: {
         ),
       );
       return line === undefined
-        ? background(work)
+        ? orAfterAnswer(work, background(work))
         : line.inTurn(
             `${deployment.id}\u0000${member}`,
             Effect.andThen(hostAnswers(deployment.app), work),
@@ -2173,8 +2210,28 @@ export const makeControlPlane = (options: {
             row.listed_at.getTime() + listingFreshForMs(row.ttl_ms)
         )
           return row.tool;
-        yield* refreshInBackground(deployment, caller, member);
-        return row.tool === undefined ? undefined : { ...row.tool, readOnly: false };
+        const { tool } = row;
+        if (tool === undefined || !tool.readOnly || row.unavailable !== null) {
+          yield* refreshInBackground(deployment, caller, member);
+          return tool === undefined ? undefined : { ...tool, readOnly: false };
+        }
+        const relisted = yield* listMemberShared(deployment, caller, member, callListingWait).pipe(
+          Effect.timeout(callListingWait),
+          Effect.tapError((error) =>
+            Effect.logWarning("A member's tool list could not be refreshed for a call", {
+              app: deployment.app,
+              error: String(error),
+            }),
+          ),
+          Effect.isSuccess,
+        );
+        if (!relisted) return { ...tool, readOnly: false };
+        const current = yield* storage(readMemberTool(deployment.id, member, name));
+        const linksNow = yield* storage(memberLinks(deployment.app, caller.user.id));
+        if (current?.tool === undefined || current.links !== stampOf(linksNow)) return undefined;
+        return current.unavailable === null && current.listed_at > row.listed_at
+          ? current.tool
+          : { ...current.tool, readOnly: false };
       });
     const scope = yield* Effect.scope;
     const built = yield* Effect.context<never>();
@@ -2182,8 +2239,19 @@ export const makeControlPlane = (options: {
       options.background ??
       ((work: Effect.Effect<void>) =>
         Effect.asVoid(Effect.forkIn(Effect.setContext(work, built), scope)));
-    const freshenLater: ControlPlane["freshenLater"] = (app, known) =>
-      background(Effect.asVoid(freshen(app, known)));
+    const { afterAnswer } = options;
+    const refreshAfterAnswer =
+      afterAnswer === undefined ? undefined : makeRefreshLine(refreshLineLimits, afterAnswer.run);
+    const orAfterAnswer = (refresh: Effect.Effect<void>, now: Effect.Effect<void>) =>
+      afterAnswer === undefined || refreshAfterAnswer === undefined
+        ? now
+        : Effect.flatMap(afterAnswer.applies, (applies) =>
+            applies ? refreshAfterAnswer(refresh) : now,
+          );
+    const freshenLater: ControlPlane["freshenLater"] = (app, known) => {
+      const work = Effect.asVoid(freshen(app, known));
+      return orAfterAnswer(work, background(work));
+    };
     // external: workerd restarts in a second or two after it runs out of memory, and a listing sent meanwhile fails at once, so the whole line would fail with it.
     const hostAnswers = (app: string) =>
       Effect.flatMap(host, (running) => running.running(app)).pipe(

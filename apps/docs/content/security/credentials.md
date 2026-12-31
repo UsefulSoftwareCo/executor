@@ -21,13 +21,6 @@ Every Executor target encrypts saved account fields with **AES-256-GCM**, a 64-h
 | **Self-host** | In the released Docker image, the live product database lives in `/app/data/product`. Persist and back up the entire `/app/data` volume and original key. The source-run server uses `hosted.pglite`. | Read from `EXECUTOR_ENCRYPTION_KEY` (64 hex characters) if set, or generated on first start and saved to `encryption.key` (POSIX `0600`). |
 | **Cloud** | Cloud product PostgreSQL database. | Supplied to the server through the `EXECUTOR_ENCRYPTION_KEY` secret. |
 
-On Local, a secret field can [stay in 1Password](/docs/connect-an-account#keep-a-key-in-1password-local). Executor then saves the item's address, encrypted like any other field, and never the value:
-
-- **When it is read.** When a call, schedule or webhook needs it, through the 1Password command line. Executor's server keeps the value in memory only: for one minute, for ten after 1Password probably asked you, or for five with a service account. If the service refuses it, Executor reads it again.
-- **What an app gets.** The value of the field you chose, under the same host limits as a pasted one. The app's own process can hold it for as long as it runs, and an app can return or save what it was given, so add only apps you trust with the key. An `op://` address in an ordinary field, a tool's input or an app's source is only text.
-- **Who can choose an item.** A browser paired from the Executor app, with `executor service pair` or with the link the server prints. The server's API key, which agents and the built-in Executor app use, is not enough, and neither is a connection link. A program that can run commands as you can also run `op` or `executor service pair` itself. An agent that controls your paired browser can choose items there, as you can.
-- **Service account tokens** are encrypted in `one-password.json` in the data directory.
-
 When Desktop or the CLI signs into a hosted server, Desktop stores refresh tokens in Electron safe storage (with a warned Linux `basic_text` fallback or sign-in refusal if storage fails), and the CLI can fall back to files under `~/.local/state/executor/auth` if writing to an OS store fails.
 
 Copying an app between Local, Self-host, and Cloud copies its source, not its connected accounts or credentials. Connect accounts on the destination target.

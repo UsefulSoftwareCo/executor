@@ -45,6 +45,7 @@ export const OrganizationRemovalStepName = Schema.Literals([
   "release-icon",
   "purge-packages",
   "finish",
+  "cancel-billing-again",
 ]);
 export type OrganizationRemovalStepName = typeof OrganizationRemovalStepName.Type;
 

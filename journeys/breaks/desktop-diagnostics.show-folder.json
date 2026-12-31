@@ -1,0 +1,4 @@
+{
+  "fails": "help-menu",
+  "why": "Show diagnostics folder opens the data directory instead of the folder of logs."
+}

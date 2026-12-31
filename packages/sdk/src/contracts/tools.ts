@@ -44,6 +44,7 @@ import {
   HostedToolSummary,
   type ElicitationHandler,
 } from "apps/contracts";
+import { SkillFileProblem, skillFileProblemText } from "./skill-source.ts";
 import { StorageError, CredentialsError, RequestInvalid } from "./shared.ts";
 import { hostApiChangingCode } from "./host-api.ts";
 import {
@@ -734,6 +735,14 @@ export const AppFailure = Schema.Struct({
 });
 export type AppFailure = typeof AppFailure.Type;
 
+/** The tool's code ran, and its result could not be used. The app's report does not say why. */
+export const unusableToolResult = {
+  source: "app",
+  errorName: "InvalidToolResult",
+  message:
+    "The tool ran, but it returned nothing (undefined), or a value that is not JSON or does not match its declared output. Its code must return a JSON value, or null when it has no result.",
+} as const satisfies AppFailure;
+
 /** The thrown error's fields as `name: value` pairs, each value as JSON. */
 const fieldsText = (fields: FailureFields | undefined) =>
   fields === undefined
@@ -803,6 +812,18 @@ const phaseText = (phase: FailurePhase | undefined) =>
       : phase === "call"
         ? " while calling a tool"
         : " while listing its tools";
+
+/** Name the packaged skill file that keeps an app's skills from loading. */
+const skillFilePresentation = (skillFile: SkillFileProblem) => ({
+  title: "Skills could not be loaded",
+  description: `Executor could not load this app’s skills. ${skillFileProblemText(skillFile)}`,
+  recovery: {
+    action: "Fix this file and deploy the app again.",
+    instructions:
+      "A packaged skill file that the app cannot read keeps every skill of this version from loading; its tools still work. Correct the file in the app's source and deploy it. A deploy leaves out only the skills that cannot be read and names each one. If the skills still do not load after that, another part of the app's skills is declared wrongly.",
+  },
+  retryable: false,
+});
 
 /** Present a skill load failure with the loader's own message. */
 const skillPresentation = ({
@@ -1221,10 +1242,24 @@ const frameworkFailures: Record<typeof FrameworkError.Type, string> = {
     "evaluating the app failed; builds on older apps versions report no further detail",
 };
 
+interface LoadingText {
+  readonly title: string;
+  readonly summary: string;
+}
+const loadingText = (loading: "skills" | undefined): LoadingText =>
+  loading === "skills"
+    ? { title: "Skills could not be loaded", summary: "Executor could not load this app’s skills." }
+    : {
+        title: "Tools could not be loaded",
+        summary: "Executor could not load this app’s tool definitions.",
+      };
+
 /** Present a failure of the app's runtime, build or framework while loading its definition. */
-const runtimePresentation = (runtime: EvaluationRuntime): CausePresentation => {
-  const loaded = (description: string) =>
-    `Executor could not load this app’s tool definitions. ${description}`;
+const runtimePresentation = (
+  runtime: EvaluationRuntime,
+  { title, summary }: LoadingText,
+): CausePresentation => {
+  const loaded = (description: string) => `${summary} ${description}`;
   switch (runtime.kind) {
     case "worker":
     case "build": {
@@ -1232,7 +1267,7 @@ const runtimePresentation = (runtime: EvaluationRuntime): CausePresentation => {
         runtime.kind === "worker" && runtime.notSent === true
           ? unreachablePresentation
           : workerPresentation(runtime.kind === "build" ? "build" : runtime.failure);
-      return { title: "Tools could not be loaded", description: loaded(description), ...rest };
+      return { title, description: loaded(description), ...rest };
     }
     case "protocol":
       return {
@@ -1245,7 +1280,7 @@ const runtimePresentation = (runtime: EvaluationRuntime): CausePresentation => {
       };
     case "framework":
       return {
-        title: "Tools could not be loaded",
+        title,
         description: loaded(
           `The app’s framework answered ${runtime.error} without details: it reported that ${frameworkFailures[runtime.error]}.`,
         ),
@@ -1306,6 +1341,10 @@ export const AppEvaluationFailed = UserFacingError.define({
     app: AppId,
     version: VersionId,
     reason: Schema.String,
+    /** Present when the app's skills were being loaded; absent for its tools. */
+    loading: Schema.optional(Schema.Literal("skills")),
+    /** Present when a packaged skill file that cannot be read keeps the app's skills from loading. */
+    skillFile: Schema.optional(SkillFileProblem),
     /** Present when the app's remote skill loader caused the failure. */
     skills: Schema.optional(
       Schema.Struct({
@@ -1329,48 +1368,52 @@ export const AppEvaluationFailed = UserFacingError.define({
     runtime: Schema.optional(EvaluationRuntime),
     mayHaveWritten: MayHaveWritten,
   },
-  recorded: ({ skills, mcp, failure, runtime }) =>
+  recorded: ({ skillFile, skills, mcp, failure, runtime }) =>
     `Tools could not be loaded: ${
-      mcp !== undefined
-        ? recordedMcp(mcp)
-        : failure !== undefined
-          ? recordedApp(failure)
-          : skills !== undefined
-            ? `the app's skill source failed (${skills.reason})${recordedStatus(skills.status)}`
-            : runtime !== undefined
-              ? recordedRuntime(runtime)
-              : "the app's definition could not be evaluated"
+      skillFile !== undefined
+        ? `a packaged skill file cannot be read (${skillFile.reason})`
+        : mcp !== undefined
+          ? recordedMcp(mcp)
+          : failure !== undefined
+            ? recordedApp(failure)
+            : skills !== undefined
+              ? `the app's skill source failed (${skills.reason})${recordedStatus(skills.status)}`
+              : runtime !== undefined
+                ? recordedRuntime(runtime)
+                : "the app's definition could not be evaluated"
     }`,
-  presentation: callPresentation(({ skills, mcp, failure, runtime }) =>
-    mcp !== undefined
-      ? mcpFailurePresentation(mcp)
-      : runtime !== undefined && failure === undefined
-        ? runtimePresentation(runtime)
-        : failure !== undefined
-          ? (hostApiChanging(failure) ?? {
-              title: "Tools could not be loaded",
-              description: `Executor could not load this app’s tool definitions. ${appFailureText(failure)}`,
-              recovery: openapiSourceFailure(failure)
-                ? openapiSourceRecovery
-                : {
-                    action:
-                      "Try again. If this continues, investigate this error and fix its cause.",
-                    instructions: `The app's factory or dynamic tool loader failed with this error. It does not show whether the cause is the app's code, a service the app calls, or Executor, such as its storage or network. A transient cause, such as an unavailable upstream, may clear on retry. Otherwise find where the error is raised and what caused it, fix the cause, and verify that the app's tools load. Error: ${appFailureText(failure)}`,
-                  },
-              retryable: true,
-            })
-          : skills === undefined
-            ? {
-                title: "Tools could not be loaded",
-                description: "Executor could not load this app’s tool definitions.",
-                recovery: {
-                  action:
-                    "Try again. If this continues, copy the fix prompt to investigate the app.",
-                  instructions: evaluationInstructions,
-                },
+  presentation: callPresentation(({ loading, skillFile, skills, mcp, failure, runtime }) =>
+    skillFile !== undefined
+      ? skillFilePresentation(skillFile)
+      : mcp !== undefined
+        ? mcpFailurePresentation(mcp)
+        : runtime !== undefined && failure === undefined
+          ? runtimePresentation(runtime, loadingText(loading))
+          : failure !== undefined
+            ? (hostApiChanging(failure) ?? {
+                title: loadingText(loading).title,
+                description: `${loadingText(loading).summary} ${appFailureText(failure)}`,
+                recovery: openapiSourceFailure(failure)
+                  ? openapiSourceRecovery
+                  : {
+                      action:
+                        "Try again. If this continues, investigate this error and fix its cause.",
+                      instructions: `The app's factory or dynamic tool loader failed with this error. It does not show whether the cause is the app's code, a service the app calls, or Executor, such as its storage or network. A transient cause, such as an unavailable upstream, may clear on retry. Otherwise find where the error is raised and what caused it, fix the cause, and verify that the app's tools load. Error: ${appFailureText(failure)}`,
+                    },
                 retryable: true,
-              }
-            : skillPresentation(skills),
+              })
+            : skills === undefined
+              ? {
+                  title: loadingText(loading).title,
+                  description: loadingText(loading).summary,
+                  recovery: {
+                    action:
+                      "Try again. If this continues, copy the fix prompt to investigate the app.",
+                    instructions: evaluationInstructions,
+                  },
+                  retryable: true,
+                }
+              : skillPresentation(skills),
   ),
 });
 /** Parsed evaluation failure; raw runtime diagnostics never enter its presentation. */
@@ -1784,6 +1827,7 @@ export const evaluationFailure = (
   identity: { app: AppId; version: VersionId },
   error: unknown,
   reason = "App evaluation failed",
+  loading?: "skills",
 ) => {
   const failure =
     Schema.is(HostEvaluationFailed)(error) || Schema.is(HostDeclarationInvalid)(error)
@@ -1794,6 +1838,7 @@ export const evaluationFailure = (
     app: identity.app,
     version: identity.version,
     reason,
+    ...(loading === undefined ? {} : { loading }),
     ...(Schema.is(SkillLoadFailed)(error)
       ? {
           skills: {
@@ -1959,7 +2004,7 @@ const platformStopTitles: Record<PlatformStop["tag"], string> = {
   AppHostRestarted: "The app host restarted while the call was running",
   FirstResponseTimeout: "The app did not start answering in time",
   StoppedByPlatform: "The platform stopped the app's code before the call ended",
-  NotStarted: "The app host was reset before the call reached the app",
+  NotStarted: "The call did not reach the app",
   BegunElsewhere: "The call had already begun when it was sent again",
   SubrequestBudget: "The app's copy was replaced before it ran out of outbound requests",
 };
@@ -1998,7 +2043,8 @@ const failureName = ({ errorName, code }: AppFailure) =>
 const workersRpcLimit = "32 MiB";
 /**
  * A tool call failed once it reached the app, or its result was lost; its external effects may
- * already have occurred. Without `mayHaveWritten`, the call was a query, which only reads.
+ * already have occurred. Without `mayHaveWritten`, the call was a query, which only reads, or it
+ * never reached the app, which `notSent` and the `NotStarted` stop say.
  */
 export const ToolCallFailed = UserFacingError.define({
   tag: "ToolCallFailed",
@@ -2149,6 +2195,21 @@ export const ToolCallFailed = UserFacingError.define({
                 retryable: false,
               };
         case "app":
+          if (
+            failure.errorName === unusableToolResult.errorName &&
+            failure.message === unusableToolResult.message
+          )
+            return {
+              title: "The tool did not return a usable result",
+              description: reason,
+              recovery: {
+                action: "Correct what the tool’s code returns, then deploy the app again.",
+                instructions:
+                  "The tool ran, so any change it makes may already have happened. Another call runs it again and fails the same way until its code is fixed.",
+              },
+              forWrite: true,
+              retryable: false,
+            };
           return {
             title: "The app’s tool failed",
             description: reason,

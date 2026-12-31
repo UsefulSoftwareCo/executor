@@ -42,6 +42,7 @@ export {
 } from "./contracts/security-audit.ts";
 export { audited, recordSecurityAudit } from "./implementation/security-audit.ts";
 export { authOptions, authSettings, sessionPrincipal } from "./implementation/auth.ts";
+export type { SessionObserver } from "./implementation/impersonation.ts";
 export * from "./contracts/organization.ts";
 export {
   CallStateCache,
@@ -85,6 +86,7 @@ export {
   deleteOrganizationRecords,
   beginOrganizationRemoval,
   previewOrganizationRemoval,
+  cancelBillingAgain,
   removeOrganizationDurably,
 } from "./implementation/organization-removal.ts";
 export {

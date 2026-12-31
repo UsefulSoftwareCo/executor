@@ -1,5 +1,7 @@
 import type { App } from "@executor-js/sdk";
 import type { ReactNode } from "react";
+import type { Query } from "../../contracts/dashboard.ts";
+import { AfterReads } from "./after-reads.tsx";
 
 export function AppSettings({
   app,
@@ -10,6 +12,8 @@ export function AppSettings({
   updates,
   independent = true,
   children,
+  afterUpdates = [],
+  after = [],
 }: {
   readonly app: App;
   readonly renameAction?: ReactNode;
@@ -19,6 +23,8 @@ export function AppSettings({
   readonly updates?: ReactNode;
   readonly independent?: boolean;
   readonly children?: ReactNode;
+  readonly afterUpdates?: ReadonlyArray<Query<unknown, unknown>>;
+  readonly after?: ReadonlyArray<Query<unknown, unknown>>;
 }) {
   return (
     <div className="w-full">
@@ -61,34 +67,42 @@ export function AppSettings({
           </section>
         )}
         {updates}
-        {copyAction && (
-          <section
-            aria-label="Copy app"
-            className="flex flex-wrap items-center justify-between gap-5 rounded-lg border p-5"
-          >
-            <div className="min-w-0 flex-1 basis-48">
-              <h3 className="text-sm font-medium">Make a copy</h3>
-              <p className="mt-2 text-xs leading-5 text-muted-foreground">
-                Create an independent app with its own code and data.
-              </p>
-            </div>
-            {copyAction}
-          </section>
-        )}
-        {children}
-        {deleteAction && (
-          <section aria-label="Delete app" className="rounded-lg border border-destructive/30 p-5">
-            <div className="flex flex-wrap items-start justify-between gap-5">
-              <div className="min-w-0 flex-1 basis-64">
-                <h3 className="text-sm font-medium">Delete app</h3>
+        <AfterReads reads={afterUpdates}>
+          {copyAction && (
+            <section
+              aria-label="Copy app"
+              className="flex flex-wrap items-center justify-between gap-5 rounded-lg border p-5"
+            >
+              <div className="min-w-0 flex-1 basis-48">
+                <h3 className="text-sm font-medium">Make a copy</h3>
                 <p className="mt-2 text-xs leading-5 text-muted-foreground">
-                  Remove this app and its saved data. Connected accounts and other copies are kept.
+                  Create an independent app with its own code and data.
                 </p>
               </div>
-              <div className="max-w-full">{deleteAction}</div>
-            </div>
-          </section>
-        )}
+              {copyAction}
+            </section>
+          )}
+        </AfterReads>
+        {children}
+        <AfterReads reads={after}>
+          {deleteAction && (
+            <section
+              aria-label="Delete app"
+              className="rounded-lg border border-destructive/30 p-5"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-5">
+                <div className="min-w-0 flex-1 basis-64">
+                  <h3 className="text-sm font-medium">Delete app</h3>
+                  <p className="mt-2 text-xs leading-5 text-muted-foreground">
+                    Remove this app and its saved data. Connected accounts and other copies are
+                    kept.
+                  </p>
+                </div>
+                <div className="max-w-full">{deleteAction}</div>
+              </div>
+            </section>
+          )}
+        </AfterReads>
       </div>
     </div>
   );

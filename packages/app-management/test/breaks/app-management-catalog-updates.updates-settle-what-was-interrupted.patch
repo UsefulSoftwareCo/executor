@@ -1,8 +1,8 @@
 diff --git a/packages/app-management/src/implementation/catalog-updates.ts b/packages/app-management/src/implementation/catalog-updates.ts
 --- a/packages/app-management/src/implementation/catalog-updates.ts
 +++ b/packages/app-management/src/implementation/catalog-updates.ts
-@@ -236,7 +236,7 @@
-         ]).pipe(Effect.andThen(drop(open, app)));
+@@ -303,7 +303,7 @@
+         ]).pipe(Effect.andThen(drop(open, app)), Effect.andThen(setCursor("rest", null)));
  
        let unsettled = 0;
 -      for (const { item, owner, outcome, pass } of yield* opened) {

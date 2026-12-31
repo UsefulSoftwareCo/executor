@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "App addresses must follow the organization's removal record."
+}

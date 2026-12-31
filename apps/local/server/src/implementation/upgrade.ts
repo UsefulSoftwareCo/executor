@@ -42,7 +42,7 @@ import {
   currentRelease,
   fetchReleases,
   type GlobalInstaller,
-  brewFormula,
+  brewUpgrade,
   installMethod,
   isOneShot,
   npmRegistry,
@@ -556,7 +556,7 @@ export const upgrade = (options: UpgradeOptions, host: UpgradeHost) =>
     const method = Option.isSome(options.method) ? options.method.value : detected;
     if (method === "brew") {
       yield* Console.log(
-        `This Executor was installed with Homebrew, which keeps it up to date. Run: brew upgrade ${yield* brewFormula(host.entry)}`,
+        `This Executor was installed with Homebrew, which keeps it up to date. Run: ${yield* brewUpgrade(host.entry)}`,
       );
       return;
     }

@@ -1,12 +1,14 @@
 import * as Cloudflare from "alchemy/Cloudflare";
 import type { Effect } from "effect";
-import type { makeFacetSupervisor } from "@executor-js/app-data/cloudflare";
+import type { makeFacetSupervisor, StoredData } from "@executor-js/app-data/cloudflare";
 import type { RemoteAnswer, RemoteCapabilities } from "@executor-js/sdk/workerd";
 import type { ObjectBuildReporting } from "../contracts/release.ts";
 import { AppData } from "./app-data-worker.ts";
 
 type FacetSupervisor = Effect.Success<ReturnType<typeof makeFacetSupervisor>>;
-type Supervisor = Pick<FacetSupervisor, "invoke" | "cancel" | "evaluated" | "wake"> & {
+type Supervisor = Pick<FacetSupervisor, "invoke" | "cancel" | "evaluated" | "wake" | "restore"> & {
+  readonly stored: () => Effect.Effect<StoredData>;
+  readonly erase: () => Effect.Effect<boolean>;
   readonly cache: (
     namespace: string,
     command: unknown,

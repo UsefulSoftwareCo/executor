@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a program stops counting as soon as it has answered, a session can leave memory while it still closes what that program started."
+}

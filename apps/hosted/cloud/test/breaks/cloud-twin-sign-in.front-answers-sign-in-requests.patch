@@ -1,0 +1,15 @@
+diff --git a/apps/hosted/cloud/src/infrastructure/accounts-forward.ts b/apps/hosted/cloud/src/infrastructure/accounts-forward.ts
+index 140edd709b..1fd1562b34 100644
+--- a/apps/hosted/cloud/src/infrastructure/accounts-forward.ts
++++ b/apps/hosted/cloud/src/infrastructure/accounts-forward.ts
+@@ -268,7 +268,9 @@ export const authDecision =
+       const url = yield* pathOf;
+       const path = url.pathname.replace(/^\/api\/auth/u, "");
+       if (
+-        (path === "/organization/remove-member" || path === "/organization/leave") &&
++        (path === "/organization/remove-member" ||
++          path === "/organization/leave" ||
++          path.startsWith("/sso/")) &&
+         incoming.method === "POST"
+       ) {
+         const body = yield* jsonBody(MembershipBody);

@@ -1,0 +1,13 @@
+diff --git a/apps/local/server/src/implementation/update-notice.ts b/apps/local/server/src/implementation/update-notice.ts
+index 0655d2612f..61e2721ccc 100644
+--- a/apps/local/server/src/implementation/update-notice.ts
++++ b/apps/local/server/src/implementation/update-notice.ts
+@@ -59,7 +59,7 @@ export const brewUpgrade = (entry: string | undefined) =>
+   realEntry(entry ?? "").pipe(
+     Effect.map((real) => {
+       const formula = brewKeg.exec(real.replaceAll("\\", "/"))?.[1]?.toLowerCase() ?? "executor";
+-      return `brew upgrade ${formula === "executor" ? "--formula executor" : formula}`;
++      return `brew upgrade ${formula}`;
+     }),
+   );
+ 

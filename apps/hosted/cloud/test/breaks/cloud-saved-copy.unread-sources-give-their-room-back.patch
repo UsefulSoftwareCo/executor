@@ -1,0 +1,12 @@
+diff --git a/packages/dashboard-start/src/implementation/batch-host.ts b/packages/dashboard-start/src/implementation/batch-host.ts
+--- a/packages/dashboard-start/src/implementation/batch-host.ts
++++ b/packages/dashboard-start/src/implementation/batch-host.ts
+@@ -157,7 +157,7 @@
+   );
+ 
+ const cancelUnread = (body: ReadableStream) =>
+-  body.locked ? Promise.resolve() : body.cancel().catch(() => undefined);
++  !body.locked ? Promise.resolve() : body.cancel().catch(() => undefined);
+ 
+ const answer = (
+   batch: HttpServerRequest.HttpServerRequest,

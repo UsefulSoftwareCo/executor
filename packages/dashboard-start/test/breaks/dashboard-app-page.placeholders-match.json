@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Drawing the older format's overview placeholder shows a Workflows card that then turns into Runs."
+}

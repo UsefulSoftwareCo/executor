@@ -33,10 +33,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@executor-js/ui/components/dialog";
+import { issuerLabel } from "@executor-js/ui/contracts/credentials";
 import { QueryView } from "@executor-js/ui/dashboard/context";
 import { CopyButton } from "@executor-js/ui/dashboard/code";
 import { DetailSkeleton } from "@executor-js/ui/dashboard/loading";
-import { OAuthClientOrigin, issuerLabel } from "@executor-js/ui/dashboard/oauth-client-origin";
+import { OAuthClientOrigin } from "@executor-js/ui/dashboard/oauth-client-origin";
 import { appError, type HostedError } from "../../contracts/errors.ts";
 import { groupsAtom } from "../../contracts/groups.ts";
 import {

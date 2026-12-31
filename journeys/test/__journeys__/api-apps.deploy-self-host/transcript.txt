@@ -2,14 +2,14 @@
   authorization: Bearer <this organization's token>
 ← 200
   {
-    "version": "0.0.1-beta.167"
+    "version": "0.0.1-beta.169"
   }
 
 → GET /api/organizations/<organization>/framework/release
   authorization: Bearer <this organization's token>
 ← 200
   {
-    "version": "0.0.1-beta.167"
+    "version": "0.0.1-beta.169"
   }
 
 → POST /api/organizations/<organization>/apps
@@ -23,7 +23,7 @@
       },
       {
         "path": "package.json",
-        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.167\"\n  }\n}\n"
+        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.169\"\n  }\n}\n"
       }
     ]
   }
@@ -60,7 +60,7 @@
       },
       {
         "path": "package.json",
-        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.167\"\n  }\n}\n"
+        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.169\"\n  }\n}\n"
       }
     ],
     "namespace": "executor.executor.community",
@@ -146,7 +146,7 @@
       },
       {
         "path": "package.json",
-        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.167\"\n  }\n}\n"
+        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.169\"\n  }\n}\n"
       }
     ],
     "namespace": "executor.executor.community",
@@ -168,7 +168,7 @@
       },
       {
         "path": "package.json",
-        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.167\"\n  }\n}\n"
+        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.169\"\n  }\n}\n"
       }
     ]
   }
@@ -199,7 +199,7 @@
       },
       {
         "path": "package.json",
-        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.167\"\n  }\n}\n"
+        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.169\"\n  }\n}\n"
       }
     ],
     "namespace": "executor.executor.community",
@@ -226,7 +226,11 @@
       "line": 3,
       "column": 55
     },
-    "message": "App build failed at the declaration stage: ReferenceError: missingTool is not defined\n    at index.ts:3:55"
+    "message": "App build failed at the declaration stage: ReferenceError: missingTool is not defined\n    at index.ts:3:55",
+    "recovery": {
+      "action": "This deploy created and changed nothing. Fix the error, then deploy again.",
+      "instructions": "The build failed before a version was made, so this deploy did not replace the version app <id:1> runs. Correct the source as the error says and deploy it to <id:1> again."
+    }
   }
 
 → GET /api/organizations/<organization>/apps/<id:1>

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If only double quotes are read around a stylesheet's reference, a file named in single quotes is missing from the list."
+}

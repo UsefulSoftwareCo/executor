@@ -1,7 +1,7 @@
 $ executor apps framework
 stdout:
   {
-    "version": "0.0.1-beta.167"
+    "version": "0.0.1-beta.169"
   }
 exit 0
 
@@ -75,6 +75,10 @@ stdout:
       "code": "VersionBuildFailed",
       "status": 422,
       "message": "App build failed at the declaration stage: ReferenceError: missingTool is not defined\n    at index.ts:3:55",
+      "recovery": {
+        "action": "The files were saved as commit <id:6>, but no version was deployed. Fix the error, then deploy again.",
+        "instructions": "The build failed before a version was made, so this deploy did not replace the version app <id:1> runs. Correct the source as the error says and deploy it to <id:1> again."
+      },
       "details": {
         "owner": "local",
         "name": "Greeter",
@@ -92,6 +96,8 @@ stderr:
   Error: App build failed at the declaration stage: ReferenceError: missingTool is not defined
       at index.ts:3:55
   Code: VersionBuildFailed (HTTP 422)
+  Next step: The files were saved as commit <id:6>, but no version was deployed. Fix the error, then deploy again.
+  For agents: The build failed before a version was made, so this deploy did not replace the version app <id:1> runs. Correct the source as the error says and deploy it to <id:1> again.
 exit 1
 
 $ executor apps list
@@ -100,14 +106,14 @@ $ executor apps list
 stdout:
   [
     {
-      "id": "<id:6>",
+      "id": "<id:7>",
       "slug": "executor",
-      "code": "<id:7>",
+      "code": "<id:8>",
       "repository": "<unsettled>",
       "owner": "executor-local",
       "name": "Executor",
-      "activeVersion": "<id:8>",
-      "activeDeployment": "<id:8>",
+      "activeVersion": "<id:9>",
+      "activeDeployment": "<id:9>",
       "copiedFrom": null,
       "requirements": {
         "capabilities": {
@@ -120,7 +126,7 @@ stdout:
         "accounts": {
           "executor": {
             "scope": "user",
-            "provider": "<id:9>",
+            "provider": "<id:10>",
             "definition": {
               "name": "Executor",
               "auth": {

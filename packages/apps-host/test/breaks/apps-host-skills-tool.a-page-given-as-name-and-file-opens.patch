@@ -1,0 +1,14 @@
+diff --git a/packages/mcp/src/implementation/skill-pages.ts b/packages/mcp/src/implementation/skill-pages.ts
+--- a/packages/mcp/src/implementation/skill-pages.ts
++++ b/packages/mcp/src/implementation/skill-pages.ts
+@@ -116,9 +116,7 @@ export const choosePage = (
+   const pages =
+     file === undefined
+       ? underName
+-      : listedPages(skills, file).filter((page) =>
+-          underName.some((other) => other.name === page.name && other.file === page.file),
+-        );
++      : [];
+   if (file !== undefined && pages.length === 0) {
+     const listed = candidates(file);
+     return missing(

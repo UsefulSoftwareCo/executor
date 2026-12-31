@@ -1,0 +1,11 @@
+--- a/packages/sdk/src/implementation/app-runner.ts
++++ b/packages/sdk/src/implementation/app-runner.ts
+@@ -963,7 +963,7 @@ export const makeAppRunner = (host: AppRunnerHost) => {
+         const reply = yield* start(null, async () => bundle, {
+           body: protocol.invocation({ command, accounts: { app: {} } }),
+           headers,
+-          globalOutbound: null,
++          globalOutbound: host.outbound("app" as never, undefined as never),
+           elicit: null,
+           controls: null,
+           cache: null,

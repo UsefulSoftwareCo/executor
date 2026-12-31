@@ -3,7 +3,12 @@ import { HostedAppSessions } from "@executor-js/hosted-server/app-ui";
 import { authObservability } from "../implementation/auth-observability.ts";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { APIError } from "better-auth/api";
-import { OrganizationId, recordCredential, recordSecurityAudit } from "@executor-js/hosted-server";
+import {
+  OrganizationId,
+  recordCredential,
+  recordSecurityAudit,
+  type SecurityAuditEvent,
+} from "@executor-js/hosted-server";
 import { BillingMeter } from "../contracts/billing-meter.ts";
 import { billingLive } from "../implementation/billing.ts";
 import {
@@ -58,7 +63,8 @@ import { endpointsOnIssuerOrigin } from "../contracts/issuer-endpoints.ts";
 import { v1CapturedApiKeys } from "../implementation/v1-captured-api-keys.ts";
 import { cloudV1WorkOSKeys } from "./v1-api-key-settings.ts";
 import { resolveLegacyResource } from "../implementation/v1-legacy-resource.ts";
-import { authAudit } from "../implementation/auth-audit.ts";
+import { adminAudit } from "../implementation/admin-audit.ts";
+import { authAudit, type AuditSession } from "../implementation/auth-audit.ts";
 import { sharedWhenReady } from "../implementation/shared-when-ready.ts";
 
 export const cloudAuth = (send: SendAuthEmail) =>
@@ -94,6 +100,14 @@ export const cloudAuth = (send: SendAuthEmail) =>
       });
     };
     const observation = authObservability();
+    const recordAudit = (event: SecurityAuditEvent, session: AuditSession | undefined) =>
+      runCallback(
+        Effect.andThen(
+          session === undefined ? Effect.void : recordCredential({ kind: "session", ...session }),
+          recordSecurityAudit(event),
+        ),
+      ).catch(() => undefined);
+    const admin = adminAudit(recordAudit);
     const options = cloudAuthOptions(
       settings,
       ["cf-connecting-ip"],
@@ -149,6 +163,7 @@ export const cloudAuth = (send: SendAuthEmail) =>
         resolveResource: (input) =>
           runCallback(withSql(resolveLegacyResource(settings.resourceOrigins, input))),
         onRefreshRejected: observation.refreshRejected,
+        onSessionFound: admin.onSessionFound,
         onGrantCreated: (grant) =>
           runCallback(
             (grant.kind === "desktop"
@@ -173,16 +188,7 @@ export const cloudAuth = (send: SendAuthEmail) =>
         ...options,
         plugins: [
           ...options.plugins,
-          authAudit((event, session) =>
-            runCallback(
-              Effect.andThen(
-                session === undefined
-                  ? Effect.void
-                  : recordCredential({ kind: "session", ...session }),
-                recordSecurityAudit(event),
-              ),
-            ).catch(() => undefined),
-          ),
+          authAudit(recordAudit),
           observation.plugin,
           answeredAuthErrors(recordError),
         ],
@@ -354,6 +360,7 @@ export const cloudAuth = (send: SendAuthEmail) =>
             adapter: boundAuthAdapter(context.adapter, bind),
           })),
         ),
+        database.organizationRemoved,
       ),
     );
     const answerRequest = Effect.fnUntraced(function* (web: Request) {
@@ -365,7 +372,9 @@ export const cloudAuth = (send: SendAuthEmail) =>
         RuntimeContext | HttpServerRequest.HttpServerRequest | Scope.Scope
       >();
       const response = yield* Effect.promise((signal) =>
-        callbacks.run({ context, signal }, () => bind(() => instance.handler(web))),
+        callbacks.run({ context, signal }, () =>
+          bind(() => admin.observe(web, () => instance.handler(web))),
+        ),
       );
       if (response.body === null) {
         yield* recordAuthRefusal(response.status, pathname, new Uint8Array(), web.headers);

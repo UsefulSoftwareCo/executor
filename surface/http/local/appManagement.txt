@@ -523,6 +523,7 @@ GET /api/apps  200 application/json[].slug: string (pattern "^[a-z0-9](?:[a-z0-9
 GET /api/apps  200 application/json[]: closed object
 GET /api/apps  api middleware executor/RequestRejection
 GET /api/apps  api middleware local/AppAccess
+GET /api/apps  description: List the apps you can use, each with its id, name and slug. Other calls take that id as `app`. If you may manage an app, appManagement.source reads its code, to explain, fix or change it.
 GET /api/apps  endpoint appManagement.list
 GET /api/apps  error 400: RegistryError | RequestInvalid | SourceInvalid | SourcePathConflict | SourcePathNotUnicode
 GET /api/apps  error 401: DashboardUnauthorized

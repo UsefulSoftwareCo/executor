@@ -1,0 +1,14 @@
+diff --git a/packages/sdk/src/implementation/tools.ts b/packages/sdk/src/implementation/tools.ts
+index 9e08d7d3a0..0fbd4c52f5 100644
+--- a/packages/sdk/src/implementation/tools.ts
++++ b/packages/sdk/src/implementation/tools.ts
+@@ -729,8 +729,7 @@ const runtimeFailure = (
+       HostOutputInvalid: () =>
+         new ToolCallFailed({
+           ...identity,
+-          reason: unusableToolResult.message,
+-          failure: unusableToolResult,
++          reason: "Tool execution failed",
+         }),
+       HostRequestInvalid: (error) => evaluationFailure(identity, error),
+       HostAccountsInvalid: (error) => evaluationFailure(identity, error),

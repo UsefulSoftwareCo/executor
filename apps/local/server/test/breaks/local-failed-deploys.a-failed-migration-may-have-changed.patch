@@ -1,0 +1,10 @@
+--- a/packages/sdk/src/implementation/apps.ts
++++ b/packages/sdk/src/implementation/apps.ts
+@@ -506,6 +506,7 @@ export const makeApps = (
+           Effect.mapError((error) => {
+             const message = `App migration failed${error.message.length === 0 ? "." : `: ${error.message}`}`;
+             return new VersionBuildFailed({
++              recovery: failedBeforeSaving(),
+               owner: input.owner,
+               name: deployName,
+               stage: "migrate",

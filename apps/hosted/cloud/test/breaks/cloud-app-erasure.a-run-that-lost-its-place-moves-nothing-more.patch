@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/implementation/app-erasure.ts b/apps/hosted/cloud/src/implementation/app-erasure.ts
+index 382ecdaa71..2e71d21dd8 100644
+--- a/apps/hosted/cloud/src/implementation/app-erasure.ts
++++ b/apps/hosted/cloud/src/implementation/app-erasure.ts
+@@ -343,7 +343,7 @@ const onlyWhileRunning =
+       },
+       held: {
+         ...stores.held,
+-        take: (key, to) => whileRunning(stores.held.take(key, to)),
++        take: stores.held.take,
+         giveBack: (key, to) => whileRunning(stores.held.giveBack(key, to)),
+         remove: (keys) =>
+           Effect.forEach(

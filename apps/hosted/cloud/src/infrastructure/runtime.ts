@@ -16,6 +16,7 @@ import {
 import {
   appRuntime,
   assembleWorkerBundle,
+  withUnpackedFiles,
   declarationFailed,
   RemoteAnswer,
   remoteAppRunner,
@@ -210,7 +211,7 @@ export const cloudRuntime = Effect.fn(function* (
                 runner.invoke({ ...invocation, outboundGroup: group }, capabilities),
               ),
         ),
-      build: ({ files, public: publicPaths = [], retain = true }) =>
+      build: ({ files, public: publicPaths = [], unpacked, retain = true }) =>
         withActor(
           Effect.gen(function* () {
             const headers = Object.fromEntries(Object.entries(yield* traceHeaders));
@@ -239,7 +240,8 @@ export const cloudRuntime = Effect.fn(function* (
               Effect.withSpan("runtime.cloud.compiler.request"),
             );
             if (!result.ok) return yield* Effect.fail(result.error);
-            const { bundle, framework, ui, protocol, sourceMap } = result.value;
+            const { framework, ui, protocol, sourceMap } = result.value;
+            const bundle = withUnpackedFiles(result.value.bundle, files, unpacked);
             const build = BuildId.make(`bld_${crypto.randomUUID()}`);
             const requirements = yield* runner
               .declare({ ...assembleWorkerBundle(bundle, framework), protocol }, headers)

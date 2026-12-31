@@ -94,7 +94,13 @@ export const withServedApp = <A, E>(use: (ask: AskSkills, app: ServedApp) => Eff
       const { deploy } = yield* host.install("Manual");
       yield* deploy({
         id: "dpl_first",
-        packaged: [skill("guide", "Packaged.", { "packaged-page.md": "Packaged page.\n" })],
+        packaged: [
+          skill("guide", "Packaged.", {
+            "packaged-page.md": "Packaged page.\n",
+            "shared.md": "In the guide.\n",
+          }),
+          skill("tips", "Packaged too.", { "shared.md": "In the tips.\n" }),
+        ],
         served: [0, 1].map((index) =>
           skill(`s${index}`, "Served.", {
             [`page-${index}.md`]: `This copy ${index}.\n`,

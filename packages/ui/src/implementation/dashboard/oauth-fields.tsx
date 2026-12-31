@@ -12,6 +12,8 @@ import {
 import {
   chosenClient,
   clientChoiceKey,
+  onlyManualClient,
+  savedElsewhere,
   type ClientChoice,
   type OAuthSubmission,
 } from "../../contracts/credentials.ts";
@@ -154,11 +156,7 @@ export function OAuthFields<A, E>({
   if (asksForClient && !prominent) setProminent(true);
   const setup = options;
   const machine = setup !== "unresolved" && setup.grant === "client_credentials";
-  const missing =
-    registerClient &&
-    !machine &&
-    choices.length > 0 &&
-    choices.every((offered) => offered.kind === "manual");
+  const missing = registerClient && !machine && onlyManualClient(choices);
   const manual = choice?.kind === "manual";
   const updating = manual && editing !== undefined;
   const userScopes =
@@ -184,6 +182,7 @@ export function OAuthFields<A, E>({
     : setup !== "unresolved" && setup.mode === "client-required"
       ? `Executor can’t set up sign-in for ${providerName} automatically. Create an OAuth app there with this redirect URL, then enter its ${details}.`
       : `Use an OAuth app in ${providerName} that allows this redirect URL, and enter its ${details}.`;
+  const elsewhere = updating ? undefined : savedElsewhere(setup, providerName, choices);
   const [enteredClientId, setClientId] = useState<string>();
   const clientId = enteredClientId ?? (updating ? editing.clientId : "");
   const [clientSecret, setClientSecret] = useState("");
@@ -314,7 +313,9 @@ export function OAuthFields<A, E>({
         <ErrorNotice error={refusal} layout="compact" context="While connecting an account." />
       ) : (
         manual && (
-          <p className="text-[13px] leading-5 text-pretty text-muted-foreground">{guidance}</p>
+          <p className="text-[13px] leading-5 text-pretty text-muted-foreground">
+            {elsewhere ?? guidance}
+          </p>
         )
       )}
       {choice?.kind === "current" && callbackUnknown && (
