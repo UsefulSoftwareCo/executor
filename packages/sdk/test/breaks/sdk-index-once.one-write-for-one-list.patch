@@ -1,0 +1,11 @@
+--- a/packages/sdk/src/implementation/listings.ts
++++ b/packages/sdk/src/implementation/listings.ts
+@@ -251,7 +251,7 @@
+   ) => {
+     const key = `${id}\0${at}`;
+     return joinLiveWork(
+-      cache.indexing,
++      new Map(),
+       key,
+       search.write(state, id, listing, at).pipe(
+         Effect.andThen(Clock.currentTimeMillis),

@@ -245,6 +245,15 @@ export interface SharedLoad {
 }
 
 /**
+ * Work that others wait for. Whoever does it shows every second that it still runs, because some
+ * hosts stop a request without running its finalizers. `done` settles with whether it succeeded.
+ */
+export interface LiveWork {
+  readonly done: Handoff<boolean>;
+  seen: number;
+}
+
+/**
  * Process or isolate memory of evaluated declarations and tool listings. Keys digest every
  * evaluation input. `pending`, `begin` and `end` track the one evaluation of each key running in
  * this process.
@@ -268,6 +277,13 @@ export interface DeclarationCache {
    * Settles with the value, `failed` when the evaluation failed, or undefined when it was stopped.
    */
   readonly sharedLoads: Map<string, SharedLoad>;
+  /**
+   * Writes of a listing's search rows running now, by listing and evaluation. Whoever needs the
+   * same rows waits for that write instead of preparing them again.
+   */
+  readonly indexing: Map<string, LiveWork>;
+  /** When the rows of a listing's evaluation were last written here, by the same key. */
+  readonly indexed: Map<string, number>;
   /** The evaluation of a key that is running now, if any. */
   readonly pending: (key: string) => PendingLoad | undefined;
   readonly begin: (key: string, load: PendingLoad) => void;

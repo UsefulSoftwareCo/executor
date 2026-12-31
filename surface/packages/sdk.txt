@@ -1537,6 +1537,8 @@
 @executor-js/sdk  DeclarationCache.get{1}|2{1}.at: number
 @executor-js/sdk  DeclarationCache.get{1}|2{1}.json: string
 @executor-js/sdk  DeclarationCache.get{1}|2{1}.kind: "json"
+@executor-js/sdk  DeclarationCache.indexed: Map<string, number>
+@executor-js/sdk  DeclarationCache.indexing: Map<string, LiveWork>
 @executor-js/sdk  DeclarationCache.outdated: (app: string, at: number) => boolean
 @executor-js/sdk  DeclarationCache.pending: (key: string) => PendingLoad | undefined
 @executor-js/sdk  DeclarationCache.recalls: Map<string, Handoff<undefined | {1}>>
@@ -4764,6 +4766,9 @@
 @executor-js/sdk  ListingUse.page: (bytes: number) => Effect<PageRoom, never, never> | undefined
 @executor-js/sdk  ListingUse.scope: Closeable
 @executor-js/sdk  ListingUse.written: (bytes: number) => Effect<PageRoom, never, never>
+@executor-js/sdk  LiveWork  interface
+@executor-js/sdk  LiveWork.done: Handoff<boolean>
+@executor-js/sdk  LiveWork.seen: number
 @executor-js/sdk  LoadRoom  interface
 @executor-js/sdk  LoadRoom.hold: RoomHold
 @executor-js/sdk  LoadRoom.readers: number

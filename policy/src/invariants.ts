@@ -1054,6 +1054,20 @@ export const invariants = {
       "A surface cannot tell a refresh that waits from one that is slow. The test counts evaluations on a test clock.",
     imports: ["../testing/listing-room.ts"],
   },
+  "search-index-is-written-once": {
+    file: "packages/sdk/test/index-once.test.ts",
+    rule: "When several sessions of one process search a tool list that is new to all of them, its search rows are prepared and written once. The other sessions wait for that write for as long as it runs. When it fails, one of them writes again. No search answers before the rows are saved.",
+    whyNoSurface:
+      "A surface shows neither how often rows are written nor which session wrote them. The test counts writes on a test clock.",
+    imports: ["../testing/index-once.ts"],
+  },
+  "a-stopped-index-write-is-taken-over": {
+    file: "packages/sdk/test/index-once.test.ts",
+    rule: "Some hosts stop a session without running its finalizers. When that session was writing the search rows of a tool list, the sessions waiting for them notice within seconds that nobody writes any more. One of them writes the rows, and the others wait for it.",
+    whyNoSurface:
+      "Stopping a session at this point cannot be asked for from a surface. The test stops the clock of the writing session.",
+    imports: ["../testing/index-once.ts"],
+  },
   "a-listing-refresh-keeps-no-earlier-listing": {
     file: "packages/sdk/test/listing-room.test.ts",
     rule: "While a background refresh runs, nothing in it refers to the listing that its reader was given, so that listing's memory is free once the reader is done.",

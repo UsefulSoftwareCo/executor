@@ -116,6 +116,8 @@ export const makeDeclarationCache = (
     retains: (json) => json.length * 2 <= limits.entryBytes,
     recalls: new Map(),
     sharedLoads: new Map(),
+    indexing: new Map(),
+    indexed: new Map(),
     pending: (key) => loads.get(key),
     begin: (key, load) => {
       loads.set(key, load);

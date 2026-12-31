@@ -40,6 +40,7 @@ import { OAuthReconnectRequired } from "../contracts/oauth.ts";
 import type { OwnerId, VersionId } from "../contracts/shared.ts";
 import type { Declarations } from "./declarations.ts";
 import { makeHandoff } from "./handoff.ts";
+import { joinLiveWork } from "./live-work.ts";
 import { decodeListing, type OwnListing, shareListing, shareOwnListing } from "./listing-json.ts";
 import {
   type Admit,
@@ -184,6 +185,8 @@ const withParentSpanByIds = <A, E, R>(work: Effect.Effect<A, E, R>) =>
         ),
   );
 
+const indexedMillis = 30_000;
+
 export const makeListings = (options: {
   readonly cache: DeclarationCache;
   readonly background: BackgroundWork | undefined;
@@ -240,10 +243,33 @@ export const makeListings = (options: {
             return wait === false ? "later" : yield* use.refused(waitedMs);
           });
   const renewalKey = (id: string) => `${id}:renewal`;
+  const indexOnce = (
+    state: InvocationSnapshot,
+    id: ToolSearchListing,
+    listing: ToolListing,
+    at: number,
+  ) => {
+    const key = `${id}\0${at}`;
+    return joinLiveWork(
+      cache.indexing,
+      key,
+      search.write(state, id, listing, at).pipe(
+        Effect.andThen(Clock.currentTimeMillis),
+        Effect.map((now) => {
+          for (const [written, when] of cache.indexed)
+            if (now - when >= indexedMillis) cache.indexed.delete(written);
+          cache.indexed.set(key, now);
+        }),
+      ),
+    );
+  };
   const index = (state: InvocationSnapshot, id: string, listing: ToolListing, at: number) =>
-    search
-      .write(state, ToolSearchListing.make(id), listing, at)
-      .pipe(Effect.catchCause(() => Effect.logWarning("Tool search rows were not saved")));
+    Effect.gen(function* () {
+      const written = cache.indexed.get(`${id}\0${at}`);
+      if (written !== undefined && (yield* Clock.currentTimeMillis) - written < indexedMillis)
+        return;
+      yield* indexOnce(state, ToolSearchListing.make(id), listing, at);
+    }).pipe(Effect.catchCause(() => Effect.logWarning("Tool search rows were not saved")));
   const recalledListing = (
     state: InvocationSnapshot,
     id: string,
@@ -764,7 +790,7 @@ export const makeListings = (options: {
               onSome: (found) =>
                 found.at >= started
                   ? Effect.void
-                  : search.write(state, listing, found.listing, found.at).pipe(Effect.ignore),
+                  : indexOnce(state, listing, found.listing, found.at).pipe(Effect.ignore),
             }),
           ),
           Effect.catch((error) =>
@@ -998,13 +1024,11 @@ export const makeListings = (options: {
               { ...read, retain: false, room: use },
               running,
             );
-            yield* search
-              .write(state, listing, found.listing, found.at)
-              .pipe(
-                Effect.mapError(
-                  () => new ToolSearchUnavailable({ app: state.app.id, reason: "unsaved" }),
-                ),
-              );
+            yield* indexOnce(state, listing, found.listing, found.at).pipe(
+              Effect.mapError(
+                () => new ToolSearchUnavailable({ app: state.app.id, reason: "unsaved" }),
+              ),
+            );
             return found.listing.routers;
           }),
         );
