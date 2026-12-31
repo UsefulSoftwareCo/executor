@@ -8,27 +8,41 @@ const value = "value-that-stays-here";
 const Names = Schema.fromJsonString(Schema.Array(Schema.String));
 const extended = `, { extendEnv: true, env: { APP_OWN: "own", NO_PROXY: "app.example" } }`;
 
+const longNames = Object.fromEntries(
+  ["A", "B", "C", "D"].map((letter) => [`COMMAND_TEST_${letter.repeat(900)}`, value]),
+);
+const noProxies = Object.fromEntries(
+  ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"].flatMap((name) => [
+    [name, undefined],
+    [name.toLowerCase(), undefined],
+  ]),
+);
+
+type App = Effect.Success<ReturnType<typeof commandApp>>;
+
+const names = (app: App) =>
+  Effect.flatMap(app.call("names"), (answer) =>
+    Schema.decodeUnknownEffect(Schema.Struct({ value: Names }))(answer),
+  ).pipe(Effect.map((answer) => answer.value));
+
+const failure = (app: App, tool: string) =>
+  Effect.map(Effect.flip(app.call(tool)), (error) => JSON.stringify(error));
+
 tests(declarations, {
   "short-list-and-named-in-errors": () =>
     Effect.gen(function* () {
       yield* withVariables({
+        ...noProxies,
+        ...longNames,
         COMMAND_TEST_TOKEN: value,
         COMMAND_TEST_OTHER: value,
         EXECUTOR_COMMAND_TEST: value,
         HTTPS_PROXY: "http://proxy.example:3128",
-        ALL_PROXY: "http://name:word@proxy.example:3128",
       });
-      const names = (app: Effect.Success<ReturnType<typeof commandApp>>) =>
-        Effect.flatMap(app.call("names"), (answer) =>
-          Schema.decodeUnknownEffect(Schema.Struct({ value: Names }))(answer),
-        ).pipe(Effect.map((answer) => answer.value));
-      const failure = (app: Effect.Success<ReturnType<typeof commandApp>>, tool: string) =>
-        Effect.map(Effect.flip(app.call(tool)), (error) => JSON.stringify(error));
-
       const plain = yield* commandApp({ server });
       const passed = yield* names(plain);
       expect(passed).toEqual(expect.arrayContaining(["PATH", "HTTPS_PROXY"]));
-      expect(passed.filter((name) => /^(?:ALL_|COMMAND_|EXECUTOR_)/u.test(name))).toEqual([]);
+      expect(passed.filter((name) => /^(?:COMMAND_|EXECUTOR_)/u.test(name))).toEqual([]);
 
       const needs = yield* failure(plain, "needs");
       expect(needs).toContain(". Executor did not pass COMMAND_TEST_TOKEN to the command");
@@ -63,9 +77,44 @@ tests(declarations, {
       }
 
       const asked = yield* failure(
-        yield* commandApp({ server, parts: { local: ["COMMAND_TEST_OTHER"] } }),
+        yield* commandApp({
+          server,
+          parts: { local: ["COMMAND_TEST_OTHER", ...Object.keys(longNames)] },
+        }),
         "fails",
       );
+      expect(asked).toContain("Out of paper");
       expect(asked).toContain("Executor did not pass COMMAND_TEST_OTHER to the command");
+    }).pipe(Effect.scoped),
+  "a-left-out-proxy-is-named": () =>
+    Effect.gen(function* () {
+      yield* withVariables({
+        ...noProxies,
+        HTTPS_PROXY: `http://name:${value}@proxy.example:3128`,
+      });
+      const plain = yield* commandApp({ server });
+      expect(yield* names(plain)).not.toContain("HTTPS_PROXY");
+      const { unlisted } = yield* commandApp({ server, parts: { local: ["stops"] } });
+      for (const failed of [yield* failure(plain, "fails"), (yield* unlisted).join()]) {
+        expect(failed).toContain(
+          "Executor did not pass HTTPS_PROXY to the command this app started. HTTPS_PROXY holds a proxy address with a login.",
+        );
+        expect(failed).toContain("executor service set env EXECUTOR_COMMAND_VARIABLES HTTPS_PROXY");
+        expect(failed).not.toContain(value);
+      }
+
+      const allowed = yield* commandApp({ server, variables: ["HTTPS_PROXY"] });
+      expect(yield* names(allowed)).toContain("HTTPS_PROXY");
+      const path = JSON.stringify(process.env.PATH);
+      const set = yield* commandApp({
+        server,
+        environment: `, { extendEnv: true, env: { HTTPS_PROXY: "http://app.example" } }`,
+      });
+      const alone = yield* commandApp({ server, environment: `, { env: { PATH: ${path} } }` });
+      for (const app of [allowed, set, alone]) {
+        const failed = yield* failure(app, "fails");
+        expect(failed).toContain("Out of paper");
+        expect(failed).not.toContain("Executor did not pass");
+      }
     }).pipe(Effect.scoped),
 });

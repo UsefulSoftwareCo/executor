@@ -255,7 +255,8 @@ your values, and yours win. With `env` alone it gets only your values, so set
 `PATH` too. Keep a key the command needs in `Settings.secret` and pass it in
 `env`. The person who runs Executor can allow further variables of their own by
 name in `EXECUTOR_COMMAND_VARIABLES`. When a call fails and the command or its
-error output names a variable Executor did not pass, the error names it.
+error output names a variable Executor did not pass, the error names it. It also
+says when a proxy address with a login was not passed.
 
 Local apps can run direct commands as the user running Executor, with that
 user's access to files. Only install

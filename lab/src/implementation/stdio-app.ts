@@ -182,17 +182,18 @@ export const commandApp = (options: {
     (testing) => testing.commandApp(options),
   );
 
-export const withVariables = (variables: Readonly<Record<string, string>>) =>
+const setVariables = (variables: ReadonlyArray<readonly [string, string | undefined]>) => {
+  for (const [name, value] of variables)
+    if (value === undefined) delete process.env[name];
+    else process.env[name] = value;
+};
+
+export const withVariables = (variables: Readonly<Record<string, string | undefined>>) =>
   Effect.acquireRelease(
     Effect.sync(() => {
       const before = Object.keys(variables).map((name) => [name, process.env[name]] as const);
-      Object.assign(process.env, variables);
+      setVariables(Object.entries(variables));
       return before;
     }),
-    (before) =>
-      Effect.sync(() => {
-        for (const [name, value] of before)
-          if (value === undefined) delete process.env[name];
-          else process.env[name] = value;
-      }),
+    (before) => Effect.sync(() => setVariables(before)),
   );

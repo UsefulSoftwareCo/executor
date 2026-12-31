@@ -1410,7 +1410,7 @@ The green result stands on 6 known defects. A test answers each one's smallest c
 - `tools.executor-app/send-feedback` (works; mcp): neither
 - `tools.executor-app/feedback-disabled` (refuses; mcp): journey `executor-app.feedback-off (mcp)`
 - `tools.find-and-call/local-stdio` (works; mcp): test `apps-host-stdio.local-only`
-- `tools.find-and-call/local-command-variables` (works; mcp): test `apps-host-command-variables.short-list-and-named-in-errors`
+- `tools.find-and-call/local-command-variables` (works; mcp): test `apps-host-command-variables.a-left-out-proxy-is-named`, `apps-host-command-variables.short-list-and-named-in-errors`
 - `tools.find-and-call/search-by-words` (works; cli, mcp): journey `find-and-call.search-cli (cli)`, `find-and-call.search-mcp (mcp)`; test `local-mcp-discovery.odd-schemas-affect-no-other-app`, `local-mcp-discovery.shows-router-descriptions`, `local-tool-search.ranks-by-tool-and-app-words`
 - `tools.find-and-call/search-pages` (works; cli, mcp): journey `find-and-call.search-cli (cli)`, `find-and-call.search-mcp (mcp)`
 - `tools.find-and-call/describe` (works; cli, mcp): journey `find-and-call.describe-cli (cli)`, `find-and-call.describe-mcp (mcp)`; test `local-mcp-discovery.describes-json-text-inputs`, `local-mcp-discovery.shows-router-descriptions`

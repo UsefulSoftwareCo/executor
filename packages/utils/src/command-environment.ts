@@ -123,3 +123,15 @@ export const heldBackVariables = (options: {
   }
   return [...named.values()];
 };
+
+export const leftOutProxies = (options: {
+  readonly platform: NodeJS.Platform;
+  readonly host: Variables;
+  readonly passed: ReadonlyArray<string>;
+}): ReadonlyArray<string> => {
+  const identity = identityOn(options.platform);
+  const given = new Set(options.passed.map(identity));
+  return Object.entries(options.host).flatMap(([name, value]) =>
+    value !== undefined && proxyWithLogin(name, value) && !given.has(identity(name)) ? [name] : [],
+  );
+};
