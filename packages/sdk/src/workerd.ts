@@ -53,3 +53,4 @@ export {
   type RenewalRelay,
   type RenewalRelays,
 } from "./implementation/oauth-renewal-relay.ts";
+export { withUnpackedFiles } from "./implementation/worker-bridge.ts";

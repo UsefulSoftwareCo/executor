@@ -1050,6 +1050,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `left-out-changes-are-named` works: Deploying a version without the changes an earlier deploy ran and never saved works, and the answer starts with the files concerned and the call that reads the earlier version.
 - behavior `left-out-changes-are-named` proof: That call answers the earlier files, and a version with both changes deploys without that warning.
 - behavior `left-out-changes-are-named` only on: `local-api`, `cloud-api`, `self-host-api`
+- behavior `unreadable-skill-is-named` works: Deploying an app with a skill file that cannot be read works, and the answer has a warning that names the file and the reason.
+- behavior `unreadable-skill-is-named` proof: The app's tools and its other skills work; with the file fixed, the app deploys without the warning and serves that skill too.
+- behavior `unreadable-skill-is-named` only on: `local-api`
 - behavior `api-deploy` works: Deploying through the API builds the source into a new version and makes it active.
 - behavior `api-deploy` proof: The app's active version is the new one.
 - behavior `api-deploy` only on: `local-api`, `cloud-api`, `self-host-api`
@@ -1318,6 +1321,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - reach `cloud-web` 1: An app › Webhooks
 - reach `cloud-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
 - reach `cloud-web` 1 http: `* /api/webhooks/:appId/:subscriptionId`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries`
 - reach `cloud-web` 1 http: `GET /api/organizations/:organization/apps/:app/webhook-sources`
 - reach `cloud-web` 1 http: `GET /api/organizations/:organization/apps/:app/webhooks`
 - reach `cloud-web` 1 http: `POST /api/events/relay/:subscriptionId`
@@ -1326,6 +1330,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - reach `self-host-web` 1: An app › Webhooks
 - reach `self-host-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
 - reach `self-host-web` 1 http: `* /api/webhooks/:appId/:subscriptionId`
+- reach `self-host-web` 1 http: `GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries`
 - reach `self-host-web` 1 http: `GET /api/organizations/:organization/apps/:app/webhook-sources`
 - reach `self-host-web` 1 http: `GET /api/organizations/:organization/apps/:app/webhooks`
 - reach `self-host-web` 1 http: `POST /api/events/relay/:subscriptionId`
@@ -1347,6 +1352,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - reach `cloud-api` 1: Call the organization's HTTP API with a token
 - reach `cloud-api` 1 http: `DELETE /api/organizations/:organization/apps/:app/webhooks/:subscription`
 - reach `cloud-api` 1 http: `GET /api/organizations/:organization/apps/:app/webhook-definitions`
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries`
 - reach `cloud-api` 1 http: `GET /api/organizations/:organization/apps/:app/webhook-sources`
 - reach `cloud-api` 1 http: `GET /api/organizations/:organization/apps/:app/webhooks`
 - reach `cloud-api` 1 http: `GET /api/organizations/:organization/apps/:app/webhooks/:subscription`
@@ -1357,6 +1363,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - reach `self-host-api` 1: Call the organization's HTTP API with a token
 - reach `self-host-api` 1 http: `DELETE /api/organizations/:organization/apps/:app/webhooks/:subscription`
 - reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/webhook-definitions`
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries`
 - reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/webhook-sources`
 - reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/webhooks`
 - reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/webhooks/:subscription`
@@ -1364,7 +1371,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - reach `self-host-api` 1 http: `POST /api/organizations/:organization/apps/:app/webhooks/:subscription/confirm-removal`
 - reach `self-host-api` 1 http: `POST /api/organizations/:organization/apps/:app/webhooks/:subscription/reconcile`
 - reach `self-host-api` 1 http: `PUT /api/organizations/:organization/apps/:app/webhook-sources/:account/config`
-- behavior `list-subscriptions` works: Webhooks lists the app's subscriptions and their state, or No webhook subscriptions.
+- behavior `list-subscriptions` works: Each webhook shows its state, a copyable callback URL and its source when known. With no subscriptions, Webhooks says No webhook subscriptions.
 - behavior `list-subscriptions` proof: A subscription created by the app appears in the list.
 - behavior `list-subscriptions` only on: `local-web`, `cloud-web`, `self-host-web`
 - behavior `configure` works: Configuration titles show the account and provider, adding the account ID when titles match. Save webhook configuration stores a JSON object with one configuration per webhook name.

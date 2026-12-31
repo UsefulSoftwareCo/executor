@@ -13,6 +13,28 @@ export const serverFiles = <File extends SourceFile>(files: readonly File[]) =>
 export const serverFilesModule = "__executor_files.js";
 export const serverFilesSource = (files: readonly SourceFile[]) =>
   `export default ${asciiJson(JSON.stringify(serverFiles(files)))};`;
+export const withUnpackedFiles = <
+  Bundle extends { readonly modules: Readonly<Record<string, unknown>> },
+>(
+  bundle: Bundle,
+  files: readonly SourceFile[],
+  unpacked: readonly string[] = [],
+): Bundle => {
+  const left = new Set(unpacked);
+  return left.size === 0
+    ? bundle
+    : {
+        ...bundle,
+        modules: {
+          ...bundle.modules,
+          [serverFilesModule]: serverFilesSource(
+            files.map((file) =>
+              left.has(file.path) ? { ...file, path: `unpacked/${file.path}` } : file,
+            ),
+          ),
+        },
+      };
+};
 export const appBridge = `
 import app from "./index.ts";
 import * as host from "apps/host";

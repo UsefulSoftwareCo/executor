@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Plain HTTP requests reach the handler, so each costs an address lookup although it can never be served."
+}

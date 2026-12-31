@@ -635,6 +635,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.deploy/left-out-changes-are-named` (works): none
 - `apps.deploy/package-conditions` (works): none
 - `apps.deploy/package-imports` (works): none
+- `apps.deploy/unreadable-skill-is-named` (works): none
 - `apps.deploy/wrong-format-version` (refuses): none
 - `apps.rename-app/api-rename` (works): journey `api-apps.rename-local`
 - `apps.source/api-commit` (works): journey `api-apps.commit-local`

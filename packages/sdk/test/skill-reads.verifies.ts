@@ -14,6 +14,11 @@ export default {
         "a skill read serves the active version unless it names an earlier one, and refuses a version of another app",
       invariant: "skill-read-serves-the-version-asked-for",
     },
+    "an-unreadable-skill-file-is-named": {
+      title:
+        "reading the skills of a version packed with a skill file that cannot be read names that file and the reason, and never speaks of tools; when every file can be read, the failure says that the skills could not be loaded",
+      invariant: "skill-read-names-the-unreadable-file",
+    },
     "another-owners-app-is-not-found": {
       title:
         "a skill read for an owner that does not own the app says there is no such app, whichever version it names, without running the app",

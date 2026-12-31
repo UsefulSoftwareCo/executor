@@ -51,9 +51,14 @@
       - /url: /apps/<id:1>?view=versions
     - link "Settings":
       - /url: /apps/<id:1>?view=settings
-  - text: issuespending
-  - button "Retry webhook"
-  - alert: Registration failed.
+  - list "Webhooks":
+    - listitem:
+      - heading "issues" [level=2]
+      - text: Vault · Vault as admin
+      - alert: Registration failed.
+      - textbox "Callback URL for issues · Vault · Vault as admin": http://<loopback>/api/webhooks/<id:1>/<id:7>
+      - button "Copy callback URL for issues · Vault · Vault as admin"
+      - button "Retry webhook"
   - group:
     - text: Webhook configuration for Vault as admin (Vault)
     - textbox "Webhook configuration for Vault as admin (Vault)": "{\"issues\":{\"repository\":\"garden\"}}"

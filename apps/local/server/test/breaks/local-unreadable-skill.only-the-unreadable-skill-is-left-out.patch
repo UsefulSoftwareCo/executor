@@ -1,0 +1,11 @@
+--- a/packages/sdk/src/implementation/worker-bridge.ts
++++ b/packages/sdk/src/implementation/worker-bridge.ts
+@@ -21,7 +21,7 @@
+   unpacked: readonly string[] = [],
+ ): Bundle => {
+   const left = new Set(unpacked);
+-  return left.size === 0
++  return true
+     ? bundle
+     : {
+         ...bundle,

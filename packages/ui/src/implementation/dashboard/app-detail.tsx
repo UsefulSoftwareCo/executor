@@ -1,5 +1,5 @@
 import { isNewFormat, type App } from "@executor-js/sdk";
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   GridViewIcon,
@@ -121,6 +121,23 @@ export function AppDetailLayout({
 }) {
   useDocumentTitle(productTitle(app?.name ?? "App"));
   const shown = shownSections(app, view);
+  const navigation = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const nav = navigation.current;
+    if ((view === "webhooks" || nav?.scrollLeft) && app?.id !== undefined) {
+      const current = nav?.querySelector('[aria-current="page"]');
+      if (nav && current) {
+        const tab = current.getBoundingClientRect();
+        const bounds = nav.getBoundingClientRect();
+        if (tab.right > bounds.right || tab.left < bounds.left) {
+          const previous = current.previousElementSibling?.getBoundingClientRect();
+          const start =
+            previous && tab.right - previous.left <= bounds.width ? previous.left : tab.left;
+          nav.scrollLeft += start - bounds.left;
+        }
+      }
+    }
+  }, [view, app?.id]);
   return (
     <div className="flex min-h-0 flex-1 flex-col [--app-tools-list-width:260px]">
       <header className="shrink-0 px-7 pb-7 pt-5 max-[740px]:flex max-[740px]:items-center max-[740px]:py-1.5 max-[740px]:pl-1 max-[740px]:pr-4">
@@ -168,6 +185,7 @@ export function AppDetailLayout({
       </header>
       <div className="shrink-0 border-b">
         <nav
+          ref={navigation}
           aria-label="App navigation"
           className="-mb-px flex gap-1 overflow-x-auto px-7 max-[740px]:px-4"
         >

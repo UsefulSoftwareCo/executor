@@ -443,6 +443,7 @@ export const apiRuntime = Effect.suspend(() =>
               ),
             ),
           );
+    const overflow = yield* cloudWebhookOverflow;
     const serverId = yield* serverIdentity("cloud", auth.origin);
     const document = lazyHostedApiDocument(() => executorCloudApiDocument(apiOrigin));
     const authoring = yield* cloudAuthoringReference;
@@ -480,6 +481,7 @@ export const apiRuntime = Effect.suspend(() =>
       Layer.provide(hostedMiddlewareLive),
       Layer.provide(executor),
       HttpRouter.provideRequest(executor),
+      HttpRouter.provideRequest(overflow.reader),
       Layer.provide(auth.identity),
       Layer.provide(auth.apiIdentity),
       Layer.provide(auth.mcpIdentity),
@@ -579,7 +581,6 @@ export const apiRuntime = Effect.suspend(() =>
       ),
     ).pipe(HttpRouter.provideRequest(auth.apiIdentity));
     const withLateDeliveries = yield* cloudLateDeliveries;
-    const overflow = yield* cloudWebhookOverflow;
     const appWebhookRoutes = Layer.mergeAll(
       HttpRouter.add(
         "*",

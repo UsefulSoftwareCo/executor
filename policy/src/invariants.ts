@@ -151,6 +151,17 @@ export const invariants = {
       "effect/http",
     ],
   },
+  "cloud-plain-http-app-requests-skip-the-database": {
+    file: "apps/hosted/cloud/test/secure-app-addresses.test.ts",
+    rule: "Cloud answers a plain HTTP request to an app address with 308 to the same host and path on HTTPS before any handler or database lookup runs, whatever its method or forwarding headers. HTTPS requests, and every request where the app base itself is HTTP, reach the handler.",
+    whyNoSurface:
+      "Local Cloud serves apps over HTTP, where the rule is off. Only a counted handler shows that the request stopped before the lookup.",
+    imports: [
+      "../src/infrastructure/secure-app-addresses.ts",
+      "@executor-js/hosted-server/app-ui",
+      "effect/http",
+    ],
+  },
   "mobile-identity-isolation": {
     file: "apps/mobile/test/identities.test.ts",
     rule: "Mobile retains existing grants, isolates refresh and sign-out by grant, and binds approvals, app opens and notification taps to the selected user and organization.",
@@ -1501,6 +1512,13 @@ export const invariants = {
     rule: "Listing, bundling or reading an app's skills serves the active version when none is named, and the named one when it is an earlier version of that app. A version of another app is VersionNotFound.",
     whyNoSurface:
       "Journeys read the active version's skills. Naming another app's version takes an id that no page or tool offers for this app.",
+    imports: ["../testing/skill-reads.ts"],
+  },
+  "skill-read-names-the-unreadable-file": {
+    file: "packages/sdk/test/skill-reads.test.ts",
+    rule: "When a version's app host refuses its skills and a packaged skill file whose header is short enough to check cannot be read, listing, bundling or reading its skills fails with that file and the reason. Otherwise the failure says that the app's skills, not its tools, could not be loaded.",
+    whyNoSurface:
+      "Only versions built before unreadable skills were left out are packed with one; a deploy today leaves it out and says so.",
     imports: ["../testing/skill-reads.ts"],
   },
   "skill-read-keeps-to-its-owner": {
@@ -3572,6 +3590,13 @@ export const invariants = {
     whyNoSurface:
       "The webhook journeys cover individual accounts. Testing the title mapping with fixed IDs distinguishes accounts with the same label, provider and ID prefix across reordering and removal of a duplicate. Journeys normalize generated IDs in recordings.",
     imports: ["@executor-js/sdk", "../src/implementation/dashboard/webhook-titles.ts"],
+  },
+  "saved-deliveries-say-what-to-do": {
+    file: "packages/ui/test/saved-deliveries.test.ts",
+    rule: "The Webhooks page reports a webhook's saved deliveries only when there is something to report. Each kind of problem says whether to redeliver from GitHub and when not to, because a delivery that did arrive would run twice.",
+    whyNoSurface:
+      "Only Cloudflare turns a call to a Durable Object away, and no request can ask for it. So no journey can bring a saved delivery about.",
+    imports: ["../src/implementation/dashboard/saved-deliveries.ts"],
   },
   "release-decided-before-building": {
     file: "ci/test/release-rules.test.ts",

@@ -1,7 +1,8 @@
+import { SavedDeliveries, SavedDeliveriesReader } from "@executor-js/hosted-server/webhooks";
 import { aesGcmCredentials, WebhookId } from "@executor-js/sdk/core";
 import { RuntimeContext } from "alchemy";
 import * as Cloudflare from "alchemy/Cloudflare";
-import { Config, Effect, Redacted, Schema } from "effect";
+import { Config, Effect, Layer, Redacted, Schema } from "effect";
 import {
   defaultWebhookOverflowLimits,
   webhookOverflowSetting,
@@ -70,6 +71,18 @@ export const cloudWebhookOverflow = Effect.gen(function* () {
         ? savingOverflow(storage)
         : undefined,
     replayed: replayedDelivery(storage),
+    reader: Layer.succeed(SavedDeliveriesReader, (app) =>
+      queue
+        .getByName(app, doLocationHintFromEnv(environment))
+        .report()
+        .pipe(
+          Effect.provide(RuntimeContext.phantom),
+          Effect.timeout(defaultWebhookOverflowLimits.saveMs),
+          Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(SavedDeliveries))),
+          Effect.withSpan("webhook.overflow.report"),
+          Effect.orDie,
+        ),
+    ),
   };
 }).pipe(Effect.orDie);
 

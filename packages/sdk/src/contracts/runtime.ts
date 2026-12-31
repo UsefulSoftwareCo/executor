@@ -424,6 +424,9 @@ export interface Runtime<Requirements = never> {
    * files served beside the build: the page may reference them, and compiled output may not
    * reuse their paths. Their bytes never reach the build.
    *
+   * `unpacked` lists the paths of files the app must not find among its packaged files at
+   * run time, such as a skill it cannot read. Code may still import them.
+   *
    * `retain: false` compiles and declares without writing anything: the build is neither
    * retained nor cached, so its id names nothing and must not be loaded. For checks that must
    * not create anything.
@@ -431,6 +434,7 @@ export interface Runtime<Requirements = never> {
   readonly build: (input: {
     readonly files: CodeFiles;
     readonly public?: ReadonlyArray<string>;
+    readonly unpacked?: ReadonlyArray<string>;
     readonly retain?: boolean;
   }) => Effect.Effect<
     BuiltApp,
