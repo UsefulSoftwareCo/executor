@@ -34,6 +34,16 @@ tests(declarations, {
             }),
           },
         ] as const;
+      const warmTheFreshServerUp = Effect.gen(function* () {
+        const files = filesOf(first);
+        const other = yield* api.appManagement.create({
+          params: { organization },
+          payload: { name: "Warm-up", files },
+        });
+        const target = { organization, app: other.id };
+        yield* api.appManagement.deploy({ params: target, payload: { files } });
+      });
+      yield* warmTheFreshServerUp;
       const app = yield* api.appManagement.create({
         params: { organization },
         payload: { name: "Invoices", files: filesOf(first) },
