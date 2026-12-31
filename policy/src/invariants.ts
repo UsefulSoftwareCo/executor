@@ -112,6 +112,17 @@ export const invariants = {
       "No journey drives Expo's native keychain, OAuth browser, or notification responses.",
     imports: ["../src/implementation/identities.ts", "../src/contracts/cloud.ts"],
   },
+  "dashboard-batch-lost-connection": {
+    file: "packages/dashboard-start/test/batch-reads.test.ts",
+    rule: "When a dashboard batch loses its connection, before the reply or in the middle of it, the reads it answered keep their answers and every other read fails as a lost connection. When the reply ends early, is not readable or is refused, the unanswered reads fail as Executor's own failure.",
+    whyNoSurface:
+      "Which answers arrive before a connection is lost depends on network timing no journey controls. The test cuts a real connection after a chosen number of answers.",
+    imports: [
+      "../src/implementation/batch-browser.ts",
+      "@executor-js/utils/connection-failure",
+      "node:http",
+    ],
+  },
   "cloud-dashboard-batch-resources": {
     file: "apps/hosted/cloud/test/batch-execution.test.ts",
     rule: "Cloud shares SQL pool and executor initialization across reads in a dashboard batch. Concurrent requests have distinct resources. Each read keeps its own scope, which closes before the request releases its executor and then its pool.",
