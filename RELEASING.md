@@ -435,7 +435,9 @@ the next time the launcher runs Executor 1; until then it does not start at logi
 `executor-1.json` pins the Executor 1 release. After publishing a new Executor 1, run
 `node scripts/releases/executor-1.ts`, merge the change and publish a stable release. Before every
 stable release, `node scripts/releases/executor-1.ts --check` must pass: it fails when npm has a newer
-Executor 1 than the pinned one.
+Executor 1 than the pinned one. Self-host names the same release, so change `executor1Image` in
+`apps/hosted/self-host/native/executor1.go`, which a hosted test compares with the pin, and the image in
+`apps/docs/content/run/self-host/storage-and-updates.md`, which nothing checks, in the same pull request.
 
 The product archives include private workspace packages and carry the release's version, written
 into `runtime/release.json` when an archive is packed.

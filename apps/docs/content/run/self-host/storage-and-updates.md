@@ -141,7 +141,7 @@ If you already updated past `2.0.0-beta.86` and the links are gone, this route c
 
 This version can't open the data of an Executor 1 server. If you change the image of such a server, or point `EXECUTOR_DATA_DIR` at its volume, the new version doesn't start and changes nothing in the volume. Its log says `Executor did not start, and it changed nothing in your data`, the browser shows `This server found data from Executor 1`, and the health check fails.
 
-- **To go on with Executor 1,** start `ghcr.io/usefulsoftwareco/executor-selfhost:1.6.13` with the volume at `/data`, port `4788` and the settings you had before. Everything is still there.
+- **To go on with Executor 1,** start `ghcr.io/usefulsoftwareco/executor-selfhost:1.6.14` with the volume at `/data`, port `4788` and the settings you had before. Everything is still there.
 - **To try this version beside it,** follow [Self-host with Docker](/docs/run/self-host): use a second container with a new, empty volume at `/app/data`, port `4400`, and no `EXECUTOR_DATA_DIR`. Don't mount the Executor 1 volume there. The new server starts empty; see [Move from a local Executor](#move-from-a-local-executor) for what to set up again.
 
 A server that already has its own data starts even while the Executor 1 volume is still mounted at `/data`. Its log names the volume, and nothing in it is used or changed.

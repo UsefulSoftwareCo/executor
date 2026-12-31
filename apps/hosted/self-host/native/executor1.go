@@ -20,7 +20,7 @@ const (
 	// Where the Executor 1 image keeps its volume, and the port it listens on.
 	executor1Directory = "/data"
 	executor1Port      = "4788"
-	executor1Image     = "ghcr.io/usefulsoftwareco/executor-selfhost:1.6.13"
+	executor1Image     = "ghcr.io/usefulsoftwareco/executor-selfhost:1.6.14"
 	executor1Guide     = "https://executor.sh/docs/run/self-host/storage-and-updates#data-from-executor-1"
 	// Every Executor 1 server creates this table at its first start.
 	executor1Table = "private_executor_selfhost_settings"
