@@ -37,12 +37,12 @@
   - status: 2 tool calls in the last 7 days
   - list "Tool calls":
     - listitem:
-      - button "record write Notebook Dashboard None Denied <time> <duration>":
-        - text: record write Notebook Dashboard None Denied
+      - button "record write Notebook <person> Dashboard None Denied <time> <duration>":
+        - text: record write Notebook <person> Dashboard None Denied
         - time: <time>
         - text: <duration>
     - listitem:
-      - button "refuse Notebook · The tool reported an error. Dashboard None Failed <time> <duration>":
-        - text: refuse Notebook · The tool reported an error. Dashboard None Failed
+      - button "refuse Notebook · The tool reported an error. <person> Dashboard None Failed <time> <duration>":
+        - text: refuse Notebook · The tool reported an error. <person> Dashboard None Failed
         - time: <time>
         - text: <duration>
