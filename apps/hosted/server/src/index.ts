@@ -66,6 +66,7 @@ export {
 } from "./implementation/shared-reads.ts";
 export { OrganizationDefaults } from "./contracts/organization-defaults.ts";
 export { suppliedByExecutor } from "./implementation/executor-app-links.ts";
+export { changedExecutorAppLinksStep } from "./implementation/changed-executor-app-links.ts";
 export { organizationDefaults } from "./implementation/organization-defaults.ts";
 export { followResourceOrigin } from "./implementation/executor-app-origin.ts";
 export {

@@ -1,3 +1,4 @@
+import { createDataStepJournal, runDataSteps } from "@executor-js/app-management/data-steps";
 import { Effect, Redacted } from "effect";
 import { SqlClient } from "effect/sql";
 import {
@@ -5,11 +6,13 @@ import {
   OwnerId,
   ProviderId,
   runtimeAdapter,
+  SourceFiles,
   VersionId,
   type Executor,
 } from "@executor-js/sdk/core";
 import { markdownRefusals } from "@executor-js/sdk/markdown";
 import { memoryRepositories } from "@executor-js/sdk/testing";
+import { writeVersionSource } from "../../../../packages/sdk/src/implementation/version-source.ts";
 import { memoryBlobStore } from "../../../../packages/sdk/src/implementation/memory-blobs.ts";
 import {
   accountOf,
@@ -26,6 +29,8 @@ import { CurrentUserId } from "../src/contracts/auth.ts";
 import { OrganizationId } from "../src/contracts/organization.ts";
 import { ScheduleWakeup } from "../src/contracts/schedules.ts";
 import { migrateAppAccountLinks } from "../src/implementation/app-account-schema.ts";
+import { changedExecutorAppLinksStep } from "../src/implementation/changed-executor-app-links.ts";
+import { followResourceOrigin } from "../src/implementation/executor-app-origin.ts";
 import { suppliedByExecutor } from "../src/implementation/executor-app-links.ts";
 import { migrateGroups } from "../src/implementation/group-schema.ts";
 import { organizationDefaults } from "../src/implementation/organization-defaults.ts";
@@ -52,6 +57,14 @@ const definition = {
   },
 };
 
+export const serverOrigin = "https://executor.example";
+export const earlierOrigin = "http://localhost:4400";
+const source = (origin: string, extra = "") =>
+  SourceFiles.make([
+    { path: "index.ts", content: `export default ${JSON.stringify(origin)};${extra}` },
+    { path: "provider.ts", content: `oauth2({ discover: ${JSON.stringify(`${origin}/api`)} })` },
+  ]);
+
 export type Person = "ada" | "bob" | "cleo";
 export const installed = versionOf(backgroundApp, "active");
 export const another = versionOf(backgroundApp, "inactive");
@@ -66,6 +79,8 @@ export const executorAppHost = Effect.gen(function* () {
   yield* sql`create table "user" (id text primary key, "emailVerified" boolean not null default true)`;
   yield* sql`create table member (id text primary key, "organizationId" text not null,
     "userId" text not null, role text not null, "createdAt" timestamptz default now())`;
+  yield* sql`create table invitation (id text primary key, "organizationId" text not null,
+    email text not null, role text, status text not null)`;
   yield* sql`create table apikey (id text primary key, "configId" text, name text, prefix text,
     start text, key text, "referenceId" text, enabled boolean, "rateLimitEnabled" boolean,
     "rateLimitTimeWindow" integer, "rateLimitMax" integer, "requestCount" integer,
@@ -131,13 +146,17 @@ export const executorAppHost = Effect.gen(function* () {
     values ('ada-own', ${managedKeyName}, 'ada-own', 'ada', ${new Date(86_400_000)},
       ${JSON.stringify({ organization })})`;
 
+  yield* createDataStepJournal("private_hosted");
+  const blobs = memoryBlobStore();
+  yield* writeVersionSource(blobs, installed, source(earlierOrigin));
+  yield* writeVersionSource(blobs, another, source(earlierOrigin, "export const mine = true;"));
   const lifecycle = yield* hostedResourceLifecycle;
   const executor: Executor = yield* createExecutor({
     database: storage,
     secret: Redacted.make("0".repeat(64)),
     git: memoryRepositories(),
     markdown: markdownRefusals,
-    blobs: memoryBlobStore(),
+    blobs,
     runtime: runtimeAdapter({} as never),
     hooks: lifecycle.hooks,
   } as never);
@@ -147,9 +166,25 @@ export const executorAppHost = Effect.gen(function* () {
     executor.apps.activate({ owner, app: backgroundApp, version });
   const defaults = yield* organizationDefaults(
     executor,
-    "https://executor.example",
+    serverOrigin,
     Effect.die(new Error("the app is installed already")) as Effect.Effect<HostedApiDocument>,
   );
+  const addressCheck = followResourceOrigin(
+    executor,
+    serverOrigin,
+    Effect.die("no document"),
+    "apply",
+  );
+  const startServer = (
+    check: Effect.Effect<boolean, never, SqlClient.SqlClient> = Effect.succeed(true),
+  ) =>
+    Effect.gen(function* () {
+      const { status } = yield* runDataSteps(
+        [changedExecutorAppLinksStep(executor, serverOrigin, yield* check)],
+        { journal: "private_hosted", mode: "apply", report: "test", exclusive: true },
+      );
+      return status;
+    });
   return {
     activate: (person: Person, version: VersionId) =>
       activate(version).pipe(Effect.provideService(CurrentUserId, person)),
@@ -159,6 +194,46 @@ export const executorAppHost = Effect.gen(function* () {
       defaults(organization, { userId: person, name: person }).pipe(
         Effect.provideService(ScheduleWakeup, Effect.void),
       ),
+    changedEarlier: Effect.andThen(
+      sql`update executor_deployments set source_commit = ${"a".repeat(40)} where id = ${another}`,
+      sql`update executor_apps set active_deployment = ${another} where id = ${backgroundApp}`,
+    ),
+    forgetCommit: sql`update executor_deployments set source_commit = null where id = ${another}`,
+    edited: (origin: string, extra = "") =>
+      writeVersionSource(blobs, another, source(origin, extra)),
+    loseSource: writeVersionSource(blobs, installed, [] as never),
+    startServer: startServer(),
+    startWithoutAddressCheck: startServer(Effect.succeed(false)),
+    startWithFailingAddressCheck: startServer(addressCheck),
+    startWithHalfAnAddressCheck: Effect.gen(function* () {
+      yield* sql`alter table executor_providers rename to executor_providers_away`;
+      const status = yield* startServer(addressCheck);
+      yield* sql`alter table executor_providers_away rename to executor_providers`;
+      return status;
+    }),
+    hideAddress: writeVersionSource(blobs, another, [
+      { path: "index.ts", content: "export default 1;" },
+    ] as never),
+    remember: (defaults: Readonly<Record<string, unknown>>, people: ReadonlyArray<Person>) =>
+      sql`update organization set metadata = ${JSON.stringify({
+        executorDefaults: { installed: true, app: backgroundApp, ...defaults },
+        executorKeyAccounts: Object.fromEntries(
+          people.map((person) => [person, accountOf(person)]),
+        ),
+      })}`,
+    damageRecord: sql`update organization set metadata = '{"executorDefaults":'`,
+    onlyMember: (person: Person) => sql`delete from member where "userId" <> ${person}`,
+    accepted: (email: string) =>
+      sql`insert into invitation values (${email}, ${organization}, ${email}, 'admin', 'accepted')`,
+    linkAgain: (person: Person) => link(backgroundApp, person, person),
+    nobodyAccepted: sql`delete from invitation`,
+    join: (person: Person) =>
+      sql`insert into member values (${`mem_${person}`}, ${organization}, ${person}, 'member')`,
+    startOver: Effect.all([
+      sql`delete from private_hosted_data_steps`,
+      sql`delete from private_hosted_data_step_items`,
+    ]),
+    allowKeys: sql`drop trigger refuse on apikey`,
     chooseInstead: (person: Person, name: string) =>
       sql`update hosted_app_account_links set account = ${accountOf(name)}
         where app = ${backgroundApp} and subject = ${person}`,

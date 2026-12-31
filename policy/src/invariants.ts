@@ -2125,6 +2125,48 @@ export const invariants = {
       "No surface can make this one write fail while the rest succeeds. The test has the database refuse it.",
     imports: ["../testing/executor-app-links.ts"],
   },
+  "hosted-earlier-changed-executor-app-ends-automatic-links-once": {
+    file: "apps/hosted/server/test/executor-app-links.test.ts",
+    rule: "A self-hosted server whose Executor app someone changed before links followed the supplied version ends the automatic links of that app once, at a start, with the keys Executor made for them. Accounts people chose stay linked, an account another app uses keeps its key, and links made afterwards stay.",
+    whyNoSurface:
+      "No released version starts with an Executor app changed under the earlier rules, so no test host can hold one. The test stores that state and runs the startup step on the real storage.",
+    imports: ["../testing/executor-app-links.ts"],
+  },
+  "hosted-executor-app-links-stay-without-a-known-change": {
+    file: "apps/hosted/server/test/executor-app-links.test.ts",
+    rule: "The startup step changes nothing when the Executor app runs the source Executor supplied, also in a version of its own or moved to this server's address, when the server has no record of the supplied version, when the running version has no commit, as the versions Executor makes itself, or when the record or either source cannot be read. A state it could not read is checked again at the next start.",
+    whyNoSurface:
+      "No released version starts with an Executor app changed under the earlier rules, so no test host can hold one. The test stores that state and runs the startup step on the real storage.",
+    imports: ["../testing/executor-app-links.ts"],
+  },
+  "hosted-executor-app-moved-elsewhere-is-changed": {
+    file: "apps/hosted/server/test/executor-app-links.test.ts",
+    rule: "To the startup step, an Executor app with the supplied source except for its address is unchanged when the address is this server's, and changed when it is another.",
+    whyNoSurface:
+      "No released version starts with an Executor app changed under the earlier rules, so no test host can hold one. The test stores that state and runs the startup step on the real storage.",
+    imports: ["../testing/executor-app-links.ts"],
+  },
+  "hosted-only-executor-app-editor-stays-linked": {
+    file: "apps/hosted/server/test/executor-app-links.test.ts",
+    rule: "The server does not record who changed the Executor app. The startup step keeps an automatic link only when that person is the only one who ever got one, has ever joined and is a member. In every other case everyone chooses the account the changed app uses.",
+    whyNoSurface:
+      "No released version starts with an Executor app changed under the earlier rules, so no test host can hold one. The test stores that state and runs the startup step on the real storage.",
+    imports: ["../testing/executor-app-links.ts"],
+  },
+  "hosted-earlier-executor-app-links-wait-for-its-address": {
+    file: "apps/hosted/server/test/executor-app-links.test.ts",
+    rule: "The startup step ends links only at a start in which the Executor app's address check finished for every organization. Otherwise every link stays, one line is logged, and the next start checks again.",
+    whyNoSurface:
+      "No released version starts with an Executor app changed under the earlier rules, so no test host can hold one. The test stores that state and runs the startup step on the real storage.",
+    imports: ["../testing/executor-app-links.ts"],
+  },
+  "hosted-earlier-executor-app-links-end-together": {
+    file: "apps/hosted/server/test/executor-app-links.test.ts",
+    rule: "The startup step ends all automatic links and keys of a changed Executor app or none of them. When one cannot end, the server starts with all of them, and the next start tries again.",
+    whyNoSurface:
+      "No released version starts with an Executor app changed under the earlier rules, so no test host can hold one. The test stores that state and runs the startup step on the real storage.",
+    imports: ["../testing/executor-app-links.ts"],
+  },
   "required-accounts-as-the-full-read": {
     file: "apps/hosted/server/test/required-accounts.test.ts",
     rule: "For any set of versions, the scope, provider and cardinality read for each account slot are what reading each version's whole requirements gives. A version that is gone, or has a slot whose scope, provider or cardinality cannot be read, has no answer.",

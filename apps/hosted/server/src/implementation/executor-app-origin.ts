@@ -33,12 +33,14 @@ export type DefaultAppMove =
   | "build-failed"
   | "removed";
 
+const unfinishedMoves = ["failed", "conflict", "build-failed"];
+
 export const defaultAppMoveMessage = (from: string, to: string) =>
   `Move the Executor app from ${from} to ${to}\n\nThe server's public URL changed, so Executor regenerated this app for the new URL. It was unedited.`;
 
 const discovered = /\bdiscover"?\s*:\s*"([^"]+)\/api"/u;
 
-const discoveredOrigin = (files: SourceFiles) => {
+export const discoveredOrigin = (files: SourceFiles) => {
   const provider = sourceText(files, "provider.ts");
   return provider === undefined ? undefined : discovered.exec(provider)?.[1];
 };
@@ -260,7 +262,13 @@ export const followResourceOrigin = (
       outcomes,
       outgrownAccounts,
     });
+    return mode === "apply" && !unfinishedMoves.some((outcome) => outcome in outcomes);
   }).pipe(
-    Effect.catchCause(warnUnlessInterrupted("Executor app origin check failed", resourceOrigin)),
+    Effect.catchCause((cause) =>
+      warnUnlessInterrupted(
+        "Executor app origin check failed",
+        resourceOrigin,
+      )(cause).pipe(Effect.as(false)),
+    ),
     Effect.withSpan("hosted.defaultApp.followOrigin.all"),
   );

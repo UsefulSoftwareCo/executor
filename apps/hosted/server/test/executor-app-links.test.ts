@@ -3,9 +3,11 @@ import { property, tests } from "@executor-js/lab";
 import { Effect, Exit } from "effect";
 import {
   another,
+  earlierOrigin,
   executorAppDatabase,
   executorAppHost,
   installed,
+  serverOrigin,
   update,
 } from "../testing/executor-app-links.ts";
 import declarations from "./executor-app-links.verifies.ts";
@@ -73,6 +75,133 @@ tests(declarations, {
         expect(Exit.isFailure(yield* Effect.exit(host.activate("bob", another)))).toBe(true);
         expect(yield* host.active).toBe(installed);
         expect(yield* host.links).toEqual(everyone);
+      }).pipe(Effect.provide(executorAppDatabase)),
+    { runs: 1 },
+  ),
+  "an-earlier-change-ends-automatic-links-once": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const host = yield* executorAppHost;
+        yield* host.chooseInstead("bob", "chosen");
+        yield* host.linkElsewhere("ada");
+        yield* host.changedEarlier;
+        expect(yield* host.startServer).toBe("complete");
+        expect(yield* host.links).toEqual({ linked: ["bob"], keys: ["ada"], own: 2 });
+        yield* host.setUp("cleo");
+        yield* host.linkAgain("ada");
+        expect(yield* host.startServer).toBe("complete");
+        expect(yield* host.links).toEqual({ linked: ["ada", "bob"], keys: ["ada"], own: 2 });
+      }).pipe(Effect.provide(executorAppDatabase)),
+    { runs: 1 },
+  ),
+  "without-an-earlier-change-links-stay": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const host = yield* executorAppHost;
+        const stays = (status: "complete" | "pending") =>
+          Effect.gen(function* () {
+            expect(yield* host.startServer).toBe(status);
+            expect(yield* host.links).toEqual(everyone);
+            yield* host.startOver;
+          });
+        yield* stays("complete");
+        yield* host.changedEarlier;
+        yield* host.edited(earlierOrigin);
+        yield* stays("complete");
+        yield* host.edited(serverOrigin);
+        yield* stays("complete");
+        yield* host.edited(serverOrigin, "export const mine = true;");
+        yield* host.forgetCommit;
+        yield* stays("complete");
+        yield* host.changedEarlier;
+        yield* host.remember({ deployment: null }, ["ada", "bob"]);
+        yield* stays("complete");
+        yield* host.remember({}, ["ada", "bob"]);
+        yield* stays("complete");
+        yield* host.damageRecord;
+        yield* stays("pending");
+        yield* host.remember({ deployment: installed }, ["ada", "bob"]);
+        yield* host.loseSource;
+        yield* stays("pending");
+      }).pipe(Effect.provide(executorAppDatabase)),
+    { runs: 1 },
+  ),
+  "an-app-moved-elsewhere-counts-as-changed": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const host = yield* executorAppHost;
+        yield* host.changedEarlier;
+        yield* host.edited("https://elsewhere.example");
+        expect(yield* host.startServer).toBe("complete");
+        expect(yield* host.links).toEqual({ linked: [], keys: [], own: 2 });
+      }).pipe(Effect.provide(executorAppDatabase)),
+    { runs: 1 },
+  ),
+  "the-only-editor-stays-linked": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const host = yield* executorAppHost;
+        const ada = Effect.map(host.links, ({ linked, keys }) => [
+          linked.includes("ada"),
+          keys.includes("ada"),
+        ]);
+        const starts = Effect.andThen(host.startServer, host.startOver);
+        yield* host.changedEarlier;
+        yield* host.remember({ deployment: installed }, ["ada"]);
+        yield* host.onlyMember("ada");
+        yield* starts;
+        expect(yield* ada).toEqual([true, true]);
+
+        yield* host.accepted("bob@example.com");
+        yield* starts;
+        expect(yield* ada).toEqual([false, false]);
+        yield* host.nobodyAccepted;
+        yield* host.linkAgain("ada");
+        yield* host.join("cleo");
+        yield* starts;
+        expect(yield* ada).toEqual([false, false]);
+        yield* host.onlyMember("ada");
+        yield* host.linkAgain("ada");
+        yield* host.remember({ deployment: installed }, ["ada", "bob"]);
+        yield* starts;
+        expect(yield* ada).toEqual([false, false]);
+      }).pipe(Effect.provide(executorAppDatabase)),
+    { runs: 1 },
+  ),
+  "links-wait-for-the-address-check": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const host = yield* executorAppHost;
+        yield* host.changedEarlier;
+        expect(yield* host.startWithoutAddressCheck).toBe("pending");
+        expect(yield* host.links).toEqual(everyone);
+        expect(yield* host.startWithFailingAddressCheck).toBe("pending");
+        expect(yield* host.links).toEqual(everyone);
+        yield* host.hideAddress;
+        expect(yield* host.startWithHalfAnAddressCheck).toBe("pending");
+        expect(yield* host.links).toEqual(everyone);
+        expect(yield* host.startServer).toBe("complete");
+        expect(yield* host.links).toEqual({ linked: [], keys: [], own: 2 });
+      }).pipe(Effect.provide(executorAppDatabase)),
+    { runs: 1 },
+  ),
+  "earlier-links-end-together": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const host = yield* executorAppHost;
+        yield* host.changedEarlier;
+        yield* host.keepKeys;
+        expect(yield* host.startServer).toBe("pending");
+        expect(yield* host.links).toEqual(everyone);
+        yield* host.allowKeys;
+        expect(yield* host.startServer).toBe("complete");
+        expect(yield* host.links).toEqual({ linked: [], keys: [], own: 2 });
       }).pipe(Effect.provide(executorAppDatabase)),
     { runs: 1 },
   ),

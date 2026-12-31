@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/changed-executor-app-links.ts b/apps/hosted/server/src/implementation/changed-executor-app-links.ts
+index a7acd03fb5..13e858964f 100644
+--- a/apps/hosted/server/src/implementation/changed-executor-app-links.ts
++++ b/apps/hosted/server/src/implementation/changed-executor-app-links.ts
+@@ -158,7 +158,7 @@ const endChangedAppLinks = (
+         users: people,
+       });
+       return "ended" as const;
+-    }).pipe(executor[StorageHost].transaction, Effect.uninterruptible);
++    }).pipe(Effect.uninterruptible);
+   }).pipe(
+     Effect.tap((outcome) =>
+       outcome === "ended"
