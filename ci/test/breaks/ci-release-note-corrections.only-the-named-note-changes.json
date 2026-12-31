@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Replacing every note of a pull request would publish the corrected text in place of its other notes."
+}

@@ -788,6 +788,14 @@ could be written its kind by hand, since a commit message on main cannot change;
 it is a stopgap, so never add to it, and delete it once that commit leaves
 Cloud's 30 days (the file says when).
 
+A note merged with a text that turned out wrong or incomplete is corrected in
+`ci/src/contracts/release-note-corrections.ts`: the pull request's number, the exact text on
+main and the text to publish instead. Every place that shows the note then shows the
+new text: the release, the desktop feed's history and Cloud's What's new. The
+correction reaches a release only when it is in the released commit, so merge it
+before that, and give the new text its own entry in `scripts/releases/note-audiences.ts` when the old
+one has one. A correction of a note no longer listed does nothing.
+
 `scripts/releases/cloud-lead.ts` can pin the note What's new leads with, by the
 hash `--check` prints, whatever its kind and however many newer notes there are;
 the pinned note stays in the panel, in its dated place, while it is pinned. When

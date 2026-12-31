@@ -1,0 +1,13 @@
+diff --git a/ci/src/contracts/release-note-corrections.ts b/ci/src/contracts/release-note-corrections.ts
+index 0902c8ece5..95961e9080 100644
+--- a/ci/src/contracts/release-note-corrections.ts
++++ b/ci/src/contracts/release-note-corrections.ts
+@@ -20,7 +20,7 @@ export const correctedNote = (
+   const number = /\(#(\d+)\)$/u.exec(title.trim())?.[1];
+   if (number === undefined) return text;
+   return (
+-    corrections.find((entry) => entry.pullRequest === Number(number) && entry.from === text)?.to ??
++    corrections.find((entry) => entry.pullRequest === Number(number))?.to ??
+     text
+   );
+ };

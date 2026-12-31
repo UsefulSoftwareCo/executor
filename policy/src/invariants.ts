@@ -3246,6 +3246,24 @@ export const invariants = {
       "bun run remote is tooling, not the product, and the decision is a pure function of the command.",
     imports: ["../src/implementation/remote-budget.ts"],
   },
+  "release-note-corrections-can-be-published": {
+    file: "ci/test/release-note-corrections.test.ts",
+    rule: "Every correction of a release note already on main is itself a note that can be published, names a text no other correction names, and has the audience stated for the text it replaces. A bad one fails on its pull request, not in a release or a deploy.",
+    whyNoSurface:
+      "The release notes script is not the product and has no surface a test can start; the corrections are a list it reads.",
+    imports: [
+      "../../scripts/releases/note-audiences.ts",
+      "../src/contracts/release-note-corrections.ts",
+      "@executor-js/utils/release-notes",
+    ],
+  },
+  "release-note-correction-changes-one-note": {
+    file: "ci/test/release-note-corrections.test.ts",
+    rule: "A correction replaces a release note only in the change of the pull request it names and only when the text matches exactly; every other note is published as written.",
+    whyNoSurface:
+      "The release notes script is not the product and has no surface a test can start; this is a pure function of a change's title and note.",
+    imports: ["../src/contracts/release-note-corrections.ts"],
+  },
   "release-store-writes-only-from-the-pipeline": {
     file: "ci/test/release-rules.test.ts",
     rule: "The product store lets any run of this repository read, and lets a run write only when it is the release pipeline's workflow, at an allowed branch, and not a pull request; another repository may do neither.",
