@@ -67,7 +67,11 @@ interface ReadOptions {
   readonly writes?: Effect.Effect<void>;
 }
 
-export const listingServer = (times: AppTimes, room: ListingRoomPolicy = testRoom) =>
+export const listingServer = (
+  times: AppTimes,
+  room: ListingRoomPolicy = testRoom,
+  refusesAfterMs?: number,
+) =>
   Effect.gen(function* () {
     const testScope = yield* Effect.scope;
     const cache = makeDeclarationCache({ ...declarationLimits, entryBytes: 1 });
@@ -105,7 +109,10 @@ export const listingServer = (times: AppTimes, room: ListingRoomPolicy = testRoo
         if (entry.users === 0) inUse.delete(key);
       });
     const rounds = new Map<string, number>();
-    const background: BackgroundWork = (work) => Effect.as(Effect.forkIn(work, testScope), true);
+    const background: BackgroundWork = (work) =>
+      refusesAfterMs === undefined
+        ? Effect.as(Effect.forkIn(work, testScope), true)
+        : Effect.as(Effect.sleep(refusesAfterMs), false);
     const listings = makeListings({
       cache,
       background,
@@ -227,6 +234,8 @@ export const listingServer = (times: AppTimes, room: ListingRoomPolicy = testRoo
           yield* TestClock.adjust(stepMs);
         return yield* Fiber.join(fiber);
       });
+    const cancel = <A, E>(fiber: Fiber.Fiber<A, E>) =>
+      Effect.flatMap(Effect.forkIn(Fiber.interrupt(fiber), testScope), finish);
     const fill = (waitMillis = 0) =>
       Effect.gen(function* () {
         const hold = makeRoomHold();
@@ -274,6 +283,7 @@ export const listingServer = (times: AppTimes, room: ListingRoomPolicy = testRoo
           testScope,
         ),
       finish,
+      cancel,
       fill,
       fillInTurn: Effect.flatMap(Effect.forkIn(fill(60_000), testScope), finish),
       readUntilRefreshed: (names: ReadonlyArray<string>, rounds: number) =>

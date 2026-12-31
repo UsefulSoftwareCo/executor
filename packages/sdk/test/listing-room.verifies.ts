@@ -19,6 +19,11 @@ export default {
         "room is free again at once after a read that finished, failed or was cancelled, wherever it was",
       invariant: "listing-room-is-given-back",
     },
+    "refused-work-keeps-nothing": {
+      title:
+        "room is free again after a read that loaded its list itself because the host took no more background work",
+      invariant: "a-reader-that-evaluates-gives-its-room-back",
+    },
     "an-untaken-page-lets-go": {
       title:
         "a page keeps its room while its client takes it, and loses it 5 s after the client took anything",

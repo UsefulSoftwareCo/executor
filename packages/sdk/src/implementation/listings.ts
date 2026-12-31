@@ -391,7 +391,7 @@ export const makeListings = (options: {
         Effect.raceFirst(Effect.flatMap(refused.await, (waitedMs) => Effect.fail(busy(waitedMs)))),
       );
     };
-    const run = (load: PendingLoad, owner: "host" | "reader") =>
+    const run = (load: PendingLoad, owner: "host" | "reader", leaveRoom: Effect.Effect<void>) =>
       answered(load).pipe(
         Effect.flatMap((listing) =>
           Effect.sync((): Outcome => new Evaluated(shareOwnListing(listing), load.room)).pipe(
@@ -409,6 +409,7 @@ export const makeListings = (options: {
         ),
         Effect.raceFirst(unwatched(load)),
         Effect.tap((outcome) => keep(outcome, load)),
+        Effect.interruptible,
         Effect.onExit((exit) =>
           Effect.gen(function* () {
             if (Exit.isSuccess(exit)) return yield* load.done.settle(exit.value);
@@ -423,11 +424,11 @@ export const makeListings = (options: {
             yield* load.done.settle(new Stopped(spent(load, at)));
           }),
         ),
-        Effect.flatMap((outcome) => store(outcome, load)),
+        Effect.flatMap((outcome) => Effect.interruptible(store(outcome, load))),
         Effect.ensuring(Effect.sync(() => cache.end(id, load))),
-        Effect.ensuring(load.room?.share() ?? Effect.void),
+        Effect.ensuring(leaveRoom),
         Effect.withSpan("sdk.tools.listing.evaluate"),
-        Effect.interruptible,
+        Effect.uninterruptible,
       );
     const refresh = (chars: number) =>
       Effect.uninterruptible(
@@ -439,9 +440,11 @@ export const makeListings = (options: {
           if (refreshed === undefined) return;
           const load = pendingLoad(started);
           cache.begin(id, load);
-          if (yield* withParentSpanByIds(background(Effect.ensuring(run(load, "host"), refreshed))))
-            return;
+          const leaveRoom = load.room?.share() ?? Effect.void;
+          const work = Effect.ensuring(run(load, "host", leaveRoom), refreshed);
+          if (yield* withParentSpanByIds(background(work))) return;
           yield* refreshed;
+          yield* leaveRoom;
           cache.end(id, load);
           yield* load.done.settle(new Stopped(0));
         }),
@@ -499,44 +502,52 @@ export const makeListings = (options: {
         });
       const attend = (load: PendingLoad) =>
         Effect.suspend(() => {
-          if (load.room === undefined) return Effect.void;
+          if (load.room === undefined) return Effect.succeed(undefined);
           if (read.hosted !== true) load.room.readers += 1;
-          return Scope.addFinalizer(scope, load.room.share() ?? Effect.void);
+          const leave = load.room.share();
+          return Effect.as(Scope.addFinalizer(scope, leave ?? Effect.void), leave);
         });
       const join = (load: PendingLoad) =>
-        Effect.gen(function* () {
-          load.waiters += 1;
-          yield* attend(load);
-          const bound = read.reportRunningAfterMillis;
-          const done = yield* load.done.await.pipe(
-            Effect.onInterrupt(() =>
-              Clock.currentTimeMillis.pipe(
-                Effect.map((at) => {
-                  if (bound !== undefined && at - load.started >= bound / 2) load.overdue = true;
+        Effect.uninterruptibleMask((restore) =>
+          Effect.gen(function* () {
+            load.waiters += 1;
+            const leave = yield* attend(load);
+            const bound = read.reportRunningAfterMillis;
+            const done = yield* restore(load.done.await).pipe(
+              Effect.onInterrupt(() =>
+                Clock.currentTimeMillis.pipe(
+                  Effect.map((at) => {
+                    if (bound !== undefined && at - load.started >= bound / 2) load.overdue = true;
+                  }),
+                ),
+              ),
+              Effect.ensuring(
+                Effect.suspend(() => {
+                  load.waiters -= 1;
+                  if (load.room !== undefined && read.hosted !== true) load.room.readers -= 1;
+                  return load.waiters === 0
+                    ? Clock.currentTimeMillis.pipe(
+                        Effect.flatMap((at) =>
+                          spent(load, at) >= policy.loadMillis
+                            ? load.unwatched.settle(undefined)
+                            : Effect.void,
+                        ),
+                      )
+                    : Effect.void;
                 }),
               ),
-            ),
-            Effect.ensuring(
-              Effect.suspend(() => {
-                load.waiters -= 1;
-                if (load.room !== undefined && read.hosted !== true) load.room.readers -= 1;
-                return load.waiters === 0
-                  ? Clock.currentTimeMillis.pipe(
-                      Effect.flatMap((at) =>
-                        spent(load, at) >= policy.loadMillis
-                          ? load.unwatched.settle(undefined)
-                          : Effect.void,
-                      ),
-                    )
-                  : Effect.void;
-              }),
-            ),
-            Effect.exit,
-          );
-          yield* authorize;
-          if (Exit.isFailure(done)) return yield* Effect.failCause(done.cause);
-          return yield* outcome(done.value, load.started);
-        });
+              Effect.exit,
+            );
+            const answer = Effect.gen(function* () {
+              yield* authorize;
+              if (Exit.isFailure(done)) return yield* Effect.failCause(done.cause);
+              if (leave === undefined && done.value instanceof Evaluated)
+                yield* takeRoom(done.value.listed, done.value.bytes / 2);
+              return yield* outcome(done.value, load.started);
+            });
+            return yield* restore(answer).pipe(Effect.onInterrupt(() => leave ?? Effect.void));
+          }),
+        );
 
       const refreshes = read.refreshStale !== false;
       const servable = (at: number) =>
@@ -554,6 +565,23 @@ export const makeListings = (options: {
           return leave === undefined
             ? Effect.succeed(false)
             : Effect.as(Scope.addFinalizer(scope, leave), true);
+        });
+      const takeRoom = (listed: Listed, chars: number) =>
+        Effect.gen(function* () {
+          if (yield* inRoom(listed, chars)) return;
+          const again = makeLoadRoom();
+          yield* Scope.addFinalizer(scope, again.share() ?? Effect.void);
+          const full = makeHandoff<number>();
+          const admit = admission({
+            hold: again.hold,
+            waitMillis: roomWaitMillis,
+            refused: (waitedMs) => Effect.andThen(full.settle(waitedMs), Effect.never),
+          });
+          yield* Effect.raceFirst(
+            admit?.({ bytes: savedListingBytes(chars) }) ?? Effect.void,
+            Effect.flatMap(full.await, (waitedMs) => Effect.fail(busy(waitedMs))),
+          );
+          listed.room = again;
         });
       const serve = (
         {
@@ -633,6 +661,7 @@ export const makeListings = (options: {
           : headStart;
       if (Option.isSome(recalled) && recalled.value !== undefined)
         return yield* serve(recalled.value, "durable");
+      const stopRecalling = Effect.andThen(Fiber.interrupt(recalling), leaveSaved);
       const orRecalled = <E, R>(evaluation: Effect.Effect<Served, E, R>) =>
         Option.isSome(recalled)
           ? evaluation
@@ -644,26 +673,12 @@ export const makeListings = (options: {
                 ),
               );
               if ("saved" in first) return yield* serve(first.saved, "durable");
-              yield* Fiber.interrupt(recalling);
-              yield* leaveSaved;
+              yield* stopRecalling;
               return first;
             });
       const kept = yield* keptListing;
       if (kept?.value instanceof Listed && servable(kept.at)) {
-        if (!(yield* inRoom(kept.value, kept.chars))) {
-          const again = makeLoadRoom();
-          yield* Scope.addFinalizer(scope, again.share() ?? Effect.void);
-          const admit = admission({
-            hold: again.hold,
-            waitMillis: roomWaitMillis,
-            refused: (waitedMs) => Effect.andThen(refused.settle(waitedMs), Effect.never),
-          });
-          yield* Effect.raceFirst(
-            admit?.({ bytes: savedListingBytes(kept.chars) }) ?? Effect.void,
-            Effect.flatMap(refused.await, (waitedMs) => Effect.fail(busy(waitedMs))),
-          );
-          kept.value.room = again;
-        }
+        yield* takeRoom(kept.value, kept.chars);
         return yield* serve({ ...kept, value: kept.value }, "memory");
       }
       if (kept?.value instanceof Failed && read.reportRunningAfterMillis !== undefined) {
@@ -684,7 +699,7 @@ export const makeListings = (options: {
       const ended = shared(before);
       if (running === undefined && ended !== undefined) {
         yield* Effect.annotateCurrentSpan("executor.declarations.cache", "joined");
-        return yield* join(ended);
+        return yield* orRecalled(join(ended));
       }
       if (running !== undefined) {
         const elapsed = now - running.started;
@@ -701,18 +716,22 @@ export const makeListings = (options: {
         yield* Effect.annotateCurrentSpan("executor.declarations.cache", "joined");
         return yield* orRecalled(join(running));
       }
-      const load = pendingLoad(now);
-      cache.begin(id, load);
       yield* Effect.annotateCurrentSpan("executor.declarations.cache", "miss");
-      const detached =
-        background === undefined
-          ? false
-          : yield* Effect.uninterruptible(background(run(load, "host")));
-      if (detached) return yield* orRecalled(join(load));
-      load.waiters = 1;
-      yield* attend(load);
-      yield* run(load, read.hosted === true ? "host" : "reader");
-      return yield* outcome(yield* load.done.await, load.started);
+      return yield* Effect.uninterruptibleMask((restore) =>
+        Effect.gen(function* () {
+          const load = pendingLoad(now);
+          cache.begin(id, load);
+          const leaveRoom = load.room?.share() ?? Effect.void;
+          const detached =
+            background !== undefined && (yield* background(run(load, "host", leaveRoom)));
+          if (detached) return yield* restore(orRecalled(join(load)));
+          yield* stopRecalling;
+          load.waiters += 1;
+          yield* attend(load);
+          yield* run(load, read.hosted === true ? "host" : "reader", leaveRoom);
+          return yield* restore(outcome(yield* load.done.await, load.started));
+        }),
+      );
     }).pipe(
       Effect.withSpan("sdk.tools.listing", {
         attributes: { "executor.app.id": state.app.id },

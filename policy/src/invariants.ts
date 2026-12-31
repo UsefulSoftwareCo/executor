@@ -1026,6 +1026,13 @@ export const invariants = {
       "A surface shows only how long the next answer takes. The test asks for all of the room afterwards.",
     imports: ["../testing/listing-room.ts"],
   },
+  "a-reader-that-evaluates-gives-its-room-back": {
+    file: "packages/sdk/test/listing-room.test.ts",
+    rule: "A read that evaluates its listing itself, because the host takes no more background work, gives back all of the listing's room when it finishes or is cancelled.",
+    whyNoSurface:
+      "A surface shows only how long the next answer takes. The test asks for all of the room afterwards.",
+    imports: ["../testing/listing-room.ts"],
+  },
   "a-page-nobody-takes-gives-its-room-back": {
     file: "packages/sdk/test/listing-room.test.ts",
     rule: "A page being sent counts until its client has it all. When the client takes nothing for five seconds, as after it left, the page counts no longer.",

@@ -140,6 +140,63 @@ tests(declarations, {
       }).pipe(Effect.scoped, onTestClock),
     { runs: 60 },
   ),
+  "refused-work-keeps-nothing": property(
+    {
+      ...Times,
+      savedMs: between(0, 1_000),
+      saved: Schema.Boolean,
+      end: Schema.Literals(["finished", "cancelled"]),
+      afterMs: between(1, 5_000),
+      refusesAfterMs: between(0, 200),
+      size: Schema.Literals(["ordinary", "large", "huge"] satisfies Array<Size>),
+    },
+    ({ saved, end, afterMs, refusesAfterMs, size, ...times }) =>
+      Effect.gen(function* () {
+        const server = yield* listingServer(times, testRoom, refusesAfterMs);
+        const list = `app_${size}_one`;
+        if (saved) yield* server.save(list, 0);
+        const reading = yield* server.start(list);
+        if (end === "cancelled") {
+          yield* server.pass(afterMs);
+          yield* server.cancel(reading);
+        } else {
+          const answer = yield* server.finish(reading);
+          expect(answer).toMatchObject({ whole: true, own: true });
+          expect(answer.tookMs).toBeLessThanOrEqual(
+            times.savedMs + refusesAfterMs + times.loadMs + 2 * times.writeMs + 200,
+          );
+          if (!saved) expect(server.seen.loads).toEqual([list]);
+        }
+        expect(yield* server.isEmpty).toBe(true);
+        const next = yield* server.finish(yield* server.start(list));
+        expect(next).toMatchObject({ whole: true, own: true });
+      }).pipe(Effect.scoped, onTestClock),
+    {
+      runs: 30,
+      regressions: {
+        "its saved copy comes late": {
+          savedMs: 1_000,
+          saved: true,
+          loadMs: 2_000,
+          writeMs: 1,
+          end: "finished",
+          afterMs: 1,
+          refusesAfterMs: 50,
+          size: "large",
+        },
+        "cancelled before the host refused": {
+          savedMs: 0,
+          saved: false,
+          loadMs: 200,
+          writeMs: 1,
+          end: "cancelled",
+          afterMs: 50,
+          refusesAfterMs: 200,
+          size: "large",
+        },
+      },
+    },
+  ),
   "an-untaken-page-lets-go": property(
     { takes: between(0, 6), everyMs: between(100, 4_900) },
     ({ takes, everyMs }) =>
