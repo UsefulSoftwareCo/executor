@@ -32,8 +32,9 @@ if (mode === "program") execFileSync("true");
 if (mode === "more output") writeFileSync("more.json", "{}");
 if (mode in ${JSON.stringify({ edit: 1, "a file it did not find": 1, "a file removed": 1 })}) {
   const log = process.cwd().replace(/.packages.apps$/u, ".log");
-  appendFileSync(log, "waits for an edit\\n");
-  const waiting = statSync(log).size;
+  const waits = "waits for an edit\\n";
+  const waiting = statSync(log).size + waits.length;
+  appendFileSync(log, waits);
   while (statSync(log).size === waiting) {
     utimesSync(log, new Date(), new Date());
     await new Promise((resolve) => setTimeout(resolve, 5));
