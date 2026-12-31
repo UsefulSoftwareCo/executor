@@ -232,6 +232,9 @@ const AppDataSupervisorLive = AppDataSupervisor.make(
             })),
           ),
         evaluated: supervisor.evaluated,
+        stored: () => supervisor.stored,
+        erase: () => supervisor.erase,
+        restore: supervisor.restore,
         wake: supervisor.wake,
         invoke: (
           input: typeof FacetInvocation.Type,

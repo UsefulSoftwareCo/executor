@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Every store must check the app again before it is erased."
+}

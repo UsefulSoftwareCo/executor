@@ -1,8 +1,8 @@
 {
   "api": {
-    "bytes": 5451134,
-    "staticBytes": 3959964,
-    "why": "One-label app addresses add about 2 KB; the other 50 KB came with earlier merges that each stayed within the allowance"
+    "bytes": 5506774,
+    "staticBytes": 4015371,
+    "why": "About 45.2 KB from changes merged since the last record, then 10.5 KB for the steps that erase what is left of a deleted app"
   },
   "api-apps": {
     "bytes": 5861192,

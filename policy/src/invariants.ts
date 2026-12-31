@@ -2187,6 +2187,20 @@ export const invariants = {
     whyNoSurface: "Answers are the same whether a copy came from the cache or from storage.",
     imports: ["../testing/cached-copies.ts"],
   },
+  "held-app-data-can-be-restored": {
+    file: "apps/hosted/cloud/test/app-erasure.test.ts",
+    rule: "Data an operator holds instead of erasing is all there again after a restore: every file under its own name, and the database as it was before the first hold. A hold never touches the repository, and only held data is restored. Nothing is erased for good before all of it was held.",
+    whyNoSurface:
+      "Only an operator can start it, through Cloudflare, for apps that no longer exist on any surface.",
+    imports: ["../testing/app-erasure.ts"],
+  },
+  "erasure-takes-only-listed-unused-apps": {
+    file: "apps/hosted/cloud/test/app-erasure.test.ts",
+    rule: "Erasing the stored data of deleted apps takes only the apps on a list that an earlier inspection saved, one run at a time, and checks each again before every store it erases. An app that exists, is referred to, shares a build, belongs to an unfinished removal, was called since, was deleted less than 14 days ago or differs from what was inspected keeps its data.",
+    whyNoSurface:
+      "Only an operator can start it, through Cloudflare, for apps that no longer exist on any surface.",
+    imports: ["../testing/app-erasure.ts"],
+  },
   "organization-removal-finishes-with-webhooks-removed-by-hand": {
     file: "apps/hosted/server/test/organization-removal.test.ts",
     rule: "Removing an organization counts a webhook that a person has to remove at the outside service as finished, and the count shown before the removal includes every webhook that is not stopped.",

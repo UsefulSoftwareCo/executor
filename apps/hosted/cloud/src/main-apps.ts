@@ -174,6 +174,7 @@ import {
   cloudClientMetadata,
   deploymentClientMetadata,
 } from "./infrastructure/client-metadata.ts";
+import { AppErasure } from "./infrastructure/app-erasure-workflow.ts";
 import { appDataSupervisors } from "./infrastructure/app-data.ts";
 import { cloudDevelopment } from "./contracts/development.ts";
 import { recordUnclassifiedRefusals, requestServices } from "@executor-js/hosted-server";
@@ -242,6 +243,7 @@ export const apiRuntime = Effect.suspend(() =>
       yield* appDataSupervisors,
       yield* cloudArtifactsTokensLive,
     );
+    yield* AppErasure.pipe(Effect.provide(executor));
     const billing = yield* billingLive.pipe(Effect.orDie);
     const removal = yield* OrganizationRemoval.pipe(
       Effect.provide(Layer.mergeAll(executor, auth.identity, billing)),

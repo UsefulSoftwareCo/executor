@@ -95,6 +95,7 @@ export const TestStageBuildCleanup = () =>
 const testStageBuckets = [
   "executor-next-hosted-appbuilds-test-",
   "executor-next-hosted-siteassets-test-",
+  "executor-next-hosted-heldappdata-test-",
   deployRecordsBucket("test-"),
   "executor-next-hosted-appsplatform-test-",
   "executor-next-hosted-appsfiles-test-",
