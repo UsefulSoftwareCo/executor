@@ -131,6 +131,7 @@ export const journeys: ReadonlyArray<Journey> = [
   webSignIn.switchSelfHost,
   webSignIn.switchCloud,
   webSignIn.passwordSelfHost,
+  webSignIn.otherAddressSelfHost,
   webSignIn.emailCodeCloud,
   webSignIn.signOutSelfHost,
   firstRunSetup.create,

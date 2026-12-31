@@ -584,6 +584,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `sign-in.first-run-setup/create-administrator` (works): journey `first-run-setup.create`
 - `sign-in.first-run-setup/setup-only-once` (refuses): journey `first-run-setup.only-once`
 - `sign-in.web-sign-in/password-sign-in` (works): journey `web-sign-in.password-self-host`
+- `sign-in.web-sign-in/sign-in-at-another-address` (refuses): journey `web-sign-in.address-self-host`
 - `sign-in.web-sign-in/sign-out` (works): journey `web-sign-in.sign-out-self-host`
 - `sign-in.web-sign-in/sso-sign-in` (works): blocked: needs a stand-in SSO identity provider for self-host
 - `sign-in.web-sign-in/switch-account` (works): journey `web-sign-in.switch-self-host`

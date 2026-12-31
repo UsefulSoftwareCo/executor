@@ -6838,6 +6838,13 @@ export const invariants = {
       "It takes access that outlasts an expired sign-in, which no surface can bring about. The test moves the stored times and asks the host's own check of the access.",
     imports: ["../../server/testing/sign-in-end.ts", "../testing/database-host.ts"],
   },
+  "self-host-sign-in-link-stays-on-configured-origin": {
+    file: "apps/hosted/self-host/test/sign-in-address.test.ts",
+    rule: "The link the self-host sign-in page offers after refusing an address keeps the page's path and query and always leads to the origin the server is configured with. A page already open at that origin gets no link.",
+    whyNoSurface:
+      "A browser opens the sign-in page only at its own path. The rule over every address and path can only be stated over the link itself.",
+    imports: ["../web/src/contracts/sign-in-address.ts"],
+  },
   "self-host-sign-in-cookies-belong-to-one-host": {
     file: "apps/hosted/self-host/test/sign-in-cookies.test.ts",
     rule: "On a self-host served over HTTPS, every cookie that signs a person in is host-only: its name starts with __Host-, it is Secure, its path is / and it names no domain. Over HTTP the cookies keep their plain names.",

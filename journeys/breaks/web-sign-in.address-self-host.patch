@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/self-host/web/src/implementation/pages/login.tsx b/apps/hosted/self-host/web/src/implementation/pages/login.tsx
+--- a/apps/hosted/self-host/web/src/implementation/pages/login.tsx
++++ b/apps/hosted/self-host/web/src/implementation/pages/login.tsx
+@@ -84,7 +84,7 @@
+       if (
+         origin !== undefined &&
+         failure instanceof AuthFailed &&
+-        failure.code === "INVALID_ORIGIN"
++        failure.code === "ORIGIN_REFUSED"
+       ) {
+         const address = signInAddress(origin, window.location.href);
+         if (address !== null) return setElsewhere(address);

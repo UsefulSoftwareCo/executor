@@ -407,6 +407,7 @@ export const behaviorIds = [
   "sign-in.web-sign-in/email-used-by-other-method",
   "sign-in.web-sign-in/passkey-sign-in",
   "sign-in.web-sign-in/password-sign-in",
+  "sign-in.web-sign-in/sign-in-at-another-address",
   "sign-in.web-sign-in/sign-out",
   "sign-in.web-sign-in/social-sign-in",
   "sign-in.web-sign-in/sso-sign-in",

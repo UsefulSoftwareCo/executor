@@ -2729,6 +2729,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `password-sign-in` works: On a self-hosted server, an email and password sign in.
 - behavior `password-sign-in` proof: The dashboard loads, and a wrong password leaves the sign-in form showing an error.
 - behavior `password-sign-in` only on: `self-host-web`
+- behavior `sign-in-at-another-address` refuses: Signing in to a self-hosted server at an address other than its configured one says which address accepts sign-in and links to the same page there.
+- behavior `sign-in-at-another-address` proof: The link opens the sign-in form at the configured address, where the same password works.
+- behavior `sign-in-at-another-address` only on: `self-host-web`
 - behavior `sso-sign-in` works: Continue with SSO sends a work email to the company's identity provider and back signed in.
 - behavior `sso-sign-in` proof: The dashboard of the company's organization loads.
 - behavior `sso-sign-in` only on: `cloud-web`, `self-host-web`
