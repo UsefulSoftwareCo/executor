@@ -105,6 +105,7 @@ export const journeys: ReadonlyArray<Journey> = [
   source.commit,
   source.staleCommit,
   source.out,
+  source.largeBinary,
   source.webFiles,
   source.webHistory,
   readSkills.web,

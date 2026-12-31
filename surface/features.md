@@ -1094,6 +1094,19 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `api-deploy` proof: The app's active version is the new one.
 - behavior `api-deploy` only on: `local-api`, `cloud-api`, `self-host-api`
 
+## apps.large-files
+
+- title: Large files
+- summary: Save an app whose folder holds large images, videos or other binary files.
+- surfaces: `cli`
+- reach `cli` 1: Run executor apps create, commit or deploy with --files
+- reach `cli` 1 cli: `executor apps commit`
+- reach `cli` 1 cli: `executor apps create`
+- reach `cli` 1 cli: `executor apps deploy`
+- behavior `large-binary-files` works: Saving a folder, or a JSON file of base64 contents, with a binary file of several megabytes stores the file's exact bytes.
+- behavior `large-binary-files` proof: executor apps source --out writes the same bytes back.
+- behavior `large-binary-files` only on: `cli`
+
 ## apps.rename-app
 
 - title: Rename app

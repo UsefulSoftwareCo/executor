@@ -41,6 +41,7 @@ import { feature as appsDeleteApp } from "./apps/delete-app.ts";
 import { feature as appsDeploy } from "./apps/deploy.ts";
 import { feature as appsRenameApp } from "./apps/rename-app.ts";
 import { feature as appsSource } from "./apps/source.ts";
+import { feature as appsLargeFiles } from "./apps/large-files.ts";
 import { feature as publishingAppDirectory } from "./publishing/app-directory.ts";
 import { feature as publishingInstallPublished } from "./publishing/install-published.ts";
 import { feature as publishingPublish } from "./publishing/publish.ts";
@@ -125,6 +126,7 @@ export const featureMap: FeatureMap = {
     appsDeploy,
     appsRenameApp,
     appsSource,
+    appsLargeFiles,
   ],
   publishing: [
     publishingAppDirectory,

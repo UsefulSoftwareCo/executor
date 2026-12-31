@@ -13,6 +13,7 @@ import {
   cliFiles,
   cliHistory,
   commit,
+  largeBinary,
   out,
   staleCommit,
   webFiles,
@@ -200,6 +201,61 @@ journey(out, ({ cli }) =>
     expect([...(yield* fs.readFile(path.join(target, "ui", "public", "pixel.png")))]).toEqual([
       ...pixel,
     ]);
+  }),
+);
+
+journey(largeBinary, ({ cli }) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const app = yield* deployApp(cli, "Greeter");
+    const clip = new Uint8Array(8 * 1024 * 1024).map((_, index) => 255 - (index % 251));
+    const other = clip.toReversed();
+    const kept = (name: string, bytes: Uint8Array) =>
+      Effect.gen(function* () {
+        const target = path.join(cli.directory, name);
+        const written = yield* cli.run(["apps", "source", "--app", app.id, "--out", target]);
+        expect(written.exitCode).toBe(0);
+        const saved = yield* fs.readFile(path.join(target, "ui", "public", "clip.bin"));
+        return Buffer.compare(saved, bytes) === 0;
+      });
+    const files = sourceFiles(app.version);
+    const directory = yield* writeSnapshot(cli, "with-clip", files);
+    yield* fs.makeDirectory(path.join(directory, "ui", "public"), { recursive: true });
+    yield* fs.writeFile(path.join(directory, "ui", "public", "clip.bin"), clip);
+    const first = yield* readSource(cli, app.id);
+    const saved = yield* cli.run([
+      "apps",
+      "commit",
+      "--app",
+      app.id,
+      "--files",
+      directory,
+      "--expected",
+      first.revision.commit,
+      "--message",
+      "Add a clip",
+    ]);
+    expect(saved.exitCode).toBe(0);
+    expect(yield* kept("from-folder", clip)).toBe(true);
+    const json = path.join(cli.directory, "with-clip.json");
+    yield* fs.writeFileString(
+      json,
+      JSON.stringify([
+        ...Object.entries(files).map(([name, content]) => ({
+          path: name,
+          content: `${content}\n`,
+        })),
+        {
+          path: "ui/public/clip.bin",
+          content: Buffer.from(other).toString("base64"),
+          encoding: "base64",
+        },
+      ]),
+    );
+    const deployed = yield* cli.run(["apps", "deploy", "--app", app.id, "--files", json]);
+    expect(deployed.exitCode).toBe(0);
+    expect(yield* kept("from-json", other)).toBe(true);
   }),
 );
 

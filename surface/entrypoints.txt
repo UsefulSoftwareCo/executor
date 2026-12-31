@@ -13,11 +13,11 @@
 cli executor  local.open-dashboard
 cli executor apps  not a feature, internal: A command group that only prints its subcommands; each subcommand is claimed.
 cli executor apps catalog  publishing.install-published
-cli executor apps commit  apps.source
+cli executor apps commit  apps.large-files, apps.source
 cli executor apps copy  apps.copy-app
-cli executor apps create  apps.create-app
+cli executor apps create  apps.create-app, apps.large-files
 cli executor apps credential  apps.source
-cli executor apps deploy  apps.deploy
+cli executor apps deploy  apps.deploy, apps.large-files
 cli executor apps framework  apps.create-app
 cli executor apps git  apps.source
 cli executor apps history  apps.source

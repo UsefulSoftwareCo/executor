@@ -814,6 +814,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.deploy/deploy-files-from-cli` (works): journey `deploy.cli-files`
 - `apps.deploy/deploy-latest` (works): journey `deploy.cli-latest`
 - `apps.deploy/failed-build-keeps-version` (fails): journey `deploy.cli-failed`
+- `apps.large-files/large-binary-files` (works): journey `source.large-binary`
 - `apps.source/browse-files` (works): journey `source.cli-files`
 - `apps.source/clone-with-git` (works): blocked: product defect: on Local, executor apps credential (the helper the Clone dialog and executor apps git tell you to configure) answers NotSignedIn, because it only knows hosted sign-ins; cloning works only with the API key as the password
 - `apps.source/commit-without-deploy` (works): journey `source.commit`
