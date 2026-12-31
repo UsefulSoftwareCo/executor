@@ -543,6 +543,8 @@ const rollback = (options: UpgradeOptions, host: UpgradeHost) =>
     );
   });
 
+const releaseNames = { beta: "beta", next: "preview", latest: "stable" } as const;
+
 export const upgrade = (options: UpgradeOptions, host: UpgradeHost) =>
   Effect.gen(function* () {
     if (options.rollback) return yield* rollback(options, host);
@@ -598,7 +600,7 @@ export const upgrade = (options: UpgradeOptions, host: UpgradeHost) =>
       );
     if (target === undefined) {
       yield* Console.log(
-        `Executor v${current.value} is already the newest ${releaseChannel(current.value)} release.`,
+        `Executor v${current.value} is already the newest ${releaseNames[releaseChannel(current.value)]} release.`,
       );
       return;
     }

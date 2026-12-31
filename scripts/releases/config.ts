@@ -83,7 +83,7 @@ export const release = {
   tag,
   npmPackage: "executor",
   minimumNodeVersion: nodeEngine.slice(2),
-  npmInstall: `npm i -g executor${channel === "beta" ? "@beta" : ""}`,
+  npmInstall: `npm i -g executor${channel === "latest" ? "" : `@${channel}`}`,
   image: "ghcr.io/usefulsoftwareco/executor-selfhost",
   imageTag: version,
   cloudOrigin: manifest.homepage,

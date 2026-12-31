@@ -30,7 +30,7 @@ import {
   releasePath,
   publicationClaim,
 } from "../contracts/release-rules.ts";
-import { channelOf } from "../contracts/release-channels.ts";
+import { isPreview } from "../contracts/release-channels.ts";
 import { decodeManifest, encodeManifest, runProducts } from "../implementation/engine.ts";
 import {
   forgeNotice,
@@ -220,10 +220,10 @@ const decideCommand = Command.make(
                 }),
               ),
       });
-      const channel = channelOf(version);
       const records = yield* phase("records", publishedRecords(store, destination));
       const commitReleasedAs = records.find(
-        (record) => record.commit === source.commit && channelOf(record.version) === channel,
+        (record) =>
+          record.commit === source.commit && isPreview(record.version) === isPreview(version),
       )?.version;
       const held = yield* heldPublication(store, destination);
       const thisRun = yield* forgeRun;
@@ -243,21 +243,20 @@ const decideCommand = Command.make(
             ? thisRun.value.ref.replace(/^refs\/heads\//u, "")
             : undefined,
         fromBeta,
-        stable:
-          channel === "latest"
-            ? yield* phase(
-                "stable release",
-                stableFacts({
-                  repository: forgeRepository,
-                  commit: source.commit,
-                  fromBeta,
-                  released,
-                  records,
-                  run: thisRun,
-                  patience: waiting,
-                }),
-              )
-            : undefined,
+        stable: !isPreview(version)
+          ? yield* phase(
+              "stable release",
+              stableFacts({
+                repository: forgeRepository,
+                commit: source.commit,
+                fromBeta,
+                released,
+                records,
+                run: thisRun,
+                patience: waiting,
+              }),
+            )
+          : undefined,
       });
       if (refusals.length > 0) {
         yield* forgeNotice("error", "Nothing was built", refusals.join("; "));
@@ -1079,7 +1078,7 @@ const dueCommand = Command.make(
       const hoursSince = (iso: string | undefined) =>
         iso === undefined ? undefined : (now - Date.parse(iso)) / 3_600_000;
       const records = yield* publishedRecords(store, destination);
-      const last = records.findLast((record) => channelOf(record.version) === "beta");
+      const last = records.findLast((record) => isPreview(record.version));
       const listed = Schema.decodeUnknownSync(Schema.fromJsonString(PublishedReleases))(
         yield* githubApi(`repos/${destination.releaseRepository}/releases?per_page=50`, waiting),
       );
@@ -1089,7 +1088,7 @@ const dueCommand = Command.make(
             !release.draft &&
             release.published_at !== null &&
             release.tag_name.startsWith(destination.releaseTag("")) &&
-            channelOf(release.tag_name) === "beta",
+            isPreview(release.tag_name),
         )
         .map((release) => release.published_at ?? "")
         .toSorted()

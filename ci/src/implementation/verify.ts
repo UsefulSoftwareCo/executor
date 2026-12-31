@@ -97,7 +97,7 @@ export const platformItems: Readonly<Record<VerifyPlatform, ReadonlyArray<Planne
     pair(
       "linux-x64-appimage-update",
       "desktop",
-      "Linux x64 AppImage: the previous version offers the update, then the new version runs",
+      "Linux x64 AppImage: the previous version offers the update, then the new version runs; a channel's first release starts twice instead",
       "1280x800",
     ),
     transcript(
@@ -156,7 +156,7 @@ export const platformItems: Readonly<Record<VerifyPlatform, ReadonlyArray<Planne
     pair(
       "darwin-app-update",
       "desktop",
-      "macOS app: the previous version offers the update through the feed, then the new version runs",
+      "macOS app: the previous version offers the update through the feed, then the new version runs; a channel's first release starts twice instead",
       "1280x800",
     ),
   ],
@@ -172,7 +172,7 @@ export const platformItems: Readonly<Record<VerifyPlatform, ReadonlyArray<Planne
     pair(
       "win32-app-update",
       "desktop",
-      "Windows app: the previous version offers the update through the feed, then the new version runs",
+      "Windows app: the previous version offers the update through the feed, then the new version runs; a channel's first release starts twice instead",
       "1280x800",
     ),
   ],
@@ -556,12 +556,42 @@ exit $status`,
       readonly shell?: "bash" | "pwsh";
     }) =>
       Effect.gen(function* () {
-        if (context.previous === undefined)
+        if (context.previous === undefined && channelOf(context.version) !== "next")
           return yield* new VerifyFailed({
             reason: `there is no release before ${context.version} on its channel to update from`,
           });
         const directory = path.join(context.evidence, "items", options.id);
         const executable = yield* options.installPrevious;
+        const showsItsVersion = (label: string, image: string) =>
+          Effect.gen(function* () {
+            yield* launchDetached(label, options.launch(executable));
+            const shown = yield* cdpScreenshot(
+              path.join(directory, image),
+              `v${context.version}`,
+              180,
+            );
+            lines.push(
+              "$ wait for the app to show its version",
+              shown.text,
+              shown.found ? "(shown)" : "(not shown)",
+              "",
+            );
+            if (!shown.found) yield* appLog;
+            yield* stopLaunched;
+            yield* exec("stop the app", options.stop, {
+              seconds: 30,
+              ...(options.shell === undefined ? {} : { shell: options.shell }),
+            });
+            if (!shown.found)
+              return yield* new VerifyFailed({
+                reason: `the app did not show v${context.version}`,
+              });
+          });
+        if (context.previous === undefined) {
+          yield* showsItsVersion(`launch ${context.version}`, "before.png");
+          yield* showsItsVersion(`launch ${context.version} again`, "after.png");
+          return `${context.version} is the first release of its channel, so no installed app is offered it; installed on its own, it shows v${context.version} at the first and the second start`;
+        }
         yield* launchDetached(
           `launch ${context.previous} with its update feed at ${context.destination.feedUrl}`,
           options.launch(executable),
@@ -615,28 +645,7 @@ exit $status`,
           return yield* new VerifyFailed({
             reason: `the installed app is not ${context.version} after the update`,
           });
-        yield* launchDetached("launch the updated app", options.launch(executable));
-        const after = yield* cdpScreenshot(
-          path.join(directory, "after.png"),
-          `v${context.version}`,
-          180,
-        );
-        lines.push(
-          "$ wait for the updated app to show its version",
-          after.text,
-          after.found ? "(shown)" : "(not shown)",
-          "",
-        );
-        if (!after.found) yield* appLog;
-        yield* stopLaunched;
-        yield* exec("stop the app", options.stop, {
-          seconds: 30,
-          ...(options.shell === undefined ? {} : { shell: options.shell }),
-        });
-        if (!after.found)
-          return yield* new VerifyFailed({
-            reason: `the updated app did not show v${context.version}`,
-          });
+        yield* showsItsVersion("launch the updated app", "after.png");
         return `${context.previous} offered ${context.version} through the feed, installed it on restart, and the app now shows v${context.version}`;
       });
 
@@ -658,7 +667,7 @@ exit $status`,
             desktopUpdate({
               id: "linux-x64-appimage-update",
               installPrevious: Effect.gen(function* () {
-                const previous = context.previous ?? "";
+                const previous = context.previous ?? context.version;
                 yield* fetchAsset(previous, appImage(previous), installed);
                 yield* exec("chmod +x the previous AppImage", `chmod +x '${installed}'`);
                 return installed;
@@ -713,7 +722,7 @@ exit $status`,
             desktopUpdate({
               id: "darwin-app-update",
               installPrevious: Effect.gen(function* () {
-                const previous = context.previous ?? "";
+                const previous = context.previous ?? context.version;
                 const dmg = yield* fetchAsset(
                   previous,
                   dmgName(previous),
@@ -778,7 +787,7 @@ exit $status`,
             desktopUpdate({
               id: "win32-app-update",
               installPrevious: Effect.gen(function* () {
-                const previous = context.previous ?? "";
+                const previous = context.previous ?? context.version;
                 const file = yield* fetchAsset(
                   previous,
                   installer(previous),

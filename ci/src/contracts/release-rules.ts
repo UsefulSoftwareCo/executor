@@ -1,7 +1,14 @@
 import { compareReleaseVersions } from "@executor-js/utils/release-version";
 import type { GithubOidcClaims } from "./proof-store.ts";
 import { productStorePolicy, type Permission } from "./product-store.ts";
-import { mainBranch, channelOf, neverReleased, type Channel } from "./release-channels.ts";
+import {
+  channelOf,
+  isPreview,
+  mainBranch,
+  neverReleased,
+  previewChannels,
+  type Channel,
+} from "./release-channels.ts";
 import { runIdOf } from "./verdict.ts";
 
 export const storePermissionProblems = (
@@ -59,13 +66,19 @@ export const channelMayMove = (move: ChannelMove) => move === "forward" || move 
 
 export const channelsMoved = (
   version: string,
-  betaNames: ReadonlyArray<string | undefined>,
-): ReadonlyArray<Channel> =>
-  channelOf(version) === "beta"
-    ? ["beta"]
-    : betaNames.every((current) => channelMayMove(channelMove(current, version)))
-      ? ["latest", "beta"]
-      : ["latest"];
+  previews: Readonly<Record<(typeof previewChannels)[number], ReadonlyArray<string | undefined>>>,
+): ReadonlyArray<Channel> => {
+  const channel = channelOf(version);
+  if (channel !== "latest") return [channel];
+  return [
+    channel,
+    ...previewChannels.filter(
+      (preview) =>
+        previews[preview].some((current) => current !== undefined) &&
+        previews[preview].every((current) => channelMayMove(channelMove(current, version))),
+    ),
+  ];
+};
 
 export const publishedThings = ["public source", "release assets", "image by version"] as const;
 export type PublishedThing = (typeof publishedThings)[number];
@@ -251,7 +264,7 @@ export const unrecordedAfter = (
     : [...new Set(released)].filter(
         (version) =>
           orderable.test(version) &&
-          channelOf(version) === "beta" &&
+          isPreview(version) &&
           compareReleaseVersions(version, beta) > 0 &&
           !records.some((record) => record.version === version),
       );
@@ -315,13 +328,13 @@ export interface StableFacts {
   readonly holdsNewestBeta: boolean;
 }
 
-export const newestOf = (channel: Channel, released: ReadonlyArray<string>) =>
+export const newestOf = (kind: "preview" | "stable", released: ReadonlyArray<string>) =>
   released
     .filter(
       (version) =>
         orderable.test(version) &&
         version.startsWith("2.") &&
-        channelOf(version) === channel &&
+        isPreview(version) === (kind === "preview") &&
         !neverReleased.includes(version),
     )
     .toSorted(compareReleaseVersions)
@@ -329,9 +342,13 @@ export const newestOf = (channel: Channel, released: ReadonlyArray<string>) =>
 
 export const previousOnChannel = (version: string, released: ReadonlyArray<string>) => {
   const before = released.filter((other) => channelMove(other, version) === "forward");
-  if (channelOf(version) === "beta") return newestOf("beta", before);
-  const newestBeta = newestOf("beta", released);
-  return newestOf("latest", before) ?? before.find((other) => other === newestBeta);
+  if (isPreview(version))
+    return newestOf(
+      "preview",
+      before.filter((other) => channelOf(other) === channelOf(version)),
+    );
+  const newestPreview = newestOf("preview", released);
+  return newestOf("stable", before) ?? before.find((other) => other === newestPreview);
 };
 
 const stableRefusals = (
@@ -346,7 +363,7 @@ const stableRefusals = (
     problems.push(
       `a stable release is started by hand, in a new Release run; this is ${facts.start === undefined ? "no Release run" : `attempt ${facts.start.attempt} of a run started by ${facts.start.actor || "nobody known"} (${facts.start.event})`}`,
     );
-  if (fromBeta === undefined || channelOf(fromBeta) !== "beta")
+  if (fromBeta === undefined || !isPreview(fromBeta))
     problems.push(`a stable release names the beta it is built from, not ${fromBeta ?? "nothing"}`);
   else if (facts.betaCommit === undefined)
     problems.push(`no record says that ${fromBeta} was published`);
@@ -410,11 +427,11 @@ export const decisionRefusals = (facts: DecisionFacts): ReadonlyArray<string> =>
   }
   if (facts.branch !== undefined && facts.branch !== mainBranch)
     problems.push(`a release is started from ${mainBranch}, not ${facts.branch}`);
-  if (channelOf(facts.version) === "beta") {
-    const newestBeta = newestOf("beta", facts.released);
+  if (isPreview(facts.version)) {
+    const newestBeta = newestOf("preview", facts.released);
     if (
       newestBeta !== undefined &&
-      newestOf("latest", facts.released) === undefined &&
+      newestOf("stable", facts.released) === undefined &&
       facts.version.split("-")[0] !== newestBeta.split("-")[0]
     )
       problems.push(

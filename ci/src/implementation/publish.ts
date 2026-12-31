@@ -9,7 +9,13 @@ import {
   type Surface,
   type Unmeasured,
 } from "../contracts/release.ts";
-import { channelOf, releaseChannels, type Channel } from "../contracts/release-channels.ts";
+import {
+  channelOf,
+  isPreview,
+  previewChannels,
+  releaseChannels,
+  type Channel,
+} from "../contracts/release-channels.ts";
 import {
   channelMayMove,
   channelMove,
@@ -346,7 +352,11 @@ export const publisher = (request: PublishRequest) =>
             return yield* unreadable("homebrew", formulaPath(version, wanted));
           return found;
         });
-      return { beta: yield* named("beta"), latest: yield* named("latest") };
+      return {
+        beta: yield* named("beta"),
+        next: yield* named("next"),
+        latest: yield* named("latest"),
+      };
     });
 
     const imageVersionOf = (reference: string) =>
@@ -382,7 +392,7 @@ export const publisher = (request: PublishRequest) =>
       destination.npmRegistry,
     ]).pipe(
       Effect.filterOrFail(
-        (tags) => channel === "beta" || tags.code === 0,
+        (tags) => isPreview(version) || tags.code === 0,
         (tags) =>
           new PublishFailed({
             step: "npm",
@@ -400,32 +410,32 @@ export const publisher = (request: PublishRequest) =>
     let moved: ReadonlyArray<Channel> = [channel];
     let stableOnNpm: string | undefined;
 
-    const moveNpmBeta = Effect.gen(function* () {
-      const beta = releaseChannels.beta.npm;
-      const current = (yield* npmTags)(beta);
-      if (current === version) return;
-      if (newer(current))
+    const moveNpmTag = (tag: string) =>
+      Effect.gen(function* () {
+        const current = (yield* npmTags)(tag);
+        if (current === version) return;
+        if (newer(current))
+          return yield* new PublishFailed({
+            step: "npm",
+            reason: `npm's ${tag} names ${current}, newer than ${version}`,
+          });
+        const added = yield* shell("npm", [
+          "dist-tag",
+          "add",
+          `executor@${version}`,
+          tag,
+          "--registry",
+          destination.npmRegistry,
+        ]);
+        for (let attempt = 0; added.code === 0 && attempt < 60; attempt += 1) {
+          if ((yield* npmTags)(tag) === version) return;
+          yield* Effect.sleep(Duration.seconds(5));
+        }
         return yield* new PublishFailed({
           step: "npm",
-          reason: `npm's ${beta} names ${current}, newer than ${version}`,
+          reason: `executor@${version} is published, but npm's ${tag} still names ${current ?? "nothing"}. Run npm dist-tag add executor@${version} ${tag}, then re-run this job: ${added.stderr.trim().slice(-300)}`,
         });
-      const added = yield* shell("npm", [
-        "dist-tag",
-        "add",
-        `executor@${version}`,
-        beta,
-        "--registry",
-        destination.npmRegistry,
-      ]);
-      for (let attempt = 0; added.code === 0 && attempt < 60; attempt += 1) {
-        if ((yield* npmTags)(beta) === version) return;
-        yield* Effect.sleep(Duration.seconds(5));
-      }
-      return yield* new PublishFailed({
-        step: "npm",
-        reason: `executor@${version} is published, but npm's ${beta} still names ${current ?? "nothing"}. Run npm dist-tag add executor@${version} ${beta}, then re-run this job: ${added.stderr.trim().slice(-300)}`,
       });
-    });
 
     yield* step(
       "preflight",
@@ -464,16 +474,23 @@ export const publisher = (request: PublishRequest) =>
               reason: `npm's ${names.npm} names ${npm}, newer than ${version}; nothing was changed`,
             });
           seen.push(`npm=${npm ?? "none"}`);
-          const betas = [
-            ...[...feedNamesOf("beta")].map((name) => feed.versions[name]),
-            formulas.beta,
-            yield* imageVersionOf(`${destination.image}:${releaseChannels.beta.image}`),
-            (yield* npmTags)(releaseChannels.beta.npm),
-          ];
-          moved = channelsMoved(version, betas);
-          seen.push(
-            `beta ${moved.includes("beta") ? "moves along" : "stays"} from ${[...new Set(betas)].map((beta) => beta ?? "none").join("/")}`,
-          );
+          const tags = yield* npmTags;
+          const namedBy = (preview: (typeof previewChannels)[number]) =>
+            Effect.map(
+              imageVersionOf(`${destination.image}:${releaseChannels[preview].image}`),
+              (imageVersion) => [
+                ...[...feedNamesOf(preview)].map((name) => feed.versions[name]),
+                formulas[preview],
+                imageVersion,
+                tags(releaseChannels[preview].npm),
+              ],
+            );
+          const previews = { beta: yield* namedBy("beta"), next: yield* namedBy("next") };
+          moved = channelsMoved(version, previews);
+          for (const preview of previewChannels)
+            seen.push(
+              `${preview} ${moved.includes(preview) ? "moves along" : "stays"} from ${[...new Set(previews[preview])].map((current) => current ?? "none").join("/")}`,
+            );
         }
         return `every channel is at or behind ${version} (${seen.join(", ")})`;
       }),
@@ -883,11 +900,12 @@ export const publisher = (request: PublishRequest) =>
           ) {
             yield* surface("npm launcher", `${registry} executor@${names.npm} = ${version}`);
             stableOnNpm = /"latest":\s*"(2\.[^"]+)"/u.exec(tags.stdout)?.[1];
-            if (channel === "latest" && moved.includes("beta")) {
-              yield* ensureHeld("npm");
-              yield* moveNpmBeta;
-              alsoNamed.push(`npm ${releaseChannels.beta.npm}`);
-            }
+            for (const wanted of moved)
+              if (wanted !== channel) {
+                yield* ensureHeld("npm");
+                yield* moveNpmTag(releaseChannels[wanted].npm);
+                alsoNamed.push(`npm ${releaseChannels[wanted].npm}`);
+              }
             return `executor@${version} on ${registry} with integrity ${integrity.slice(0, 20)}…`;
           }
           yield* Effect.sleep(Duration.seconds(5));
@@ -1077,7 +1095,7 @@ export const publisher = (request: PublishRequest) =>
           unmeasured.push({ surface: docsSurface, why: docs.why });
           return `not measured: ${docs.why}`;
         }
-        if (channel === "beta" && stableOnNpm !== undefined) {
+        if (isPreview(version) && stableOnNpm !== undefined) {
           const why = `The docs name the stable release, ${stableOnNpm}, not a beta.`;
           unmeasured.push({ surface: docsSurface, why });
           return `not measured: ${why}`;

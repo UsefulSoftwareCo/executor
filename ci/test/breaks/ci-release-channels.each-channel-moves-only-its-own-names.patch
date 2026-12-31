@@ -1,13 +1,13 @@
 diff --git a/ci/src/contracts/release-rules.ts b/ci/src/contracts/release-rules.ts
-index 3d5065c..8509ab0 100644
+index 2c37650..bd213ff 100644
 --- a/ci/src/contracts/release-rules.ts
 +++ b/ci/src/contracts/release-rules.ts
-@@ -71,7 +71,7 @@ export const channelsMoved = (
-     ? ["beta"]
-     : betaNames.every((current) => channelMayMove(channelMove(current, version)))
-       ? ["latest", "beta"]
--      : ["latest"];
-+      : ["latest", "beta"];
- 
- export const publishedThings = ["public source", "release assets", "image by version"] as const;
- export type PublishedThing = (typeof publishedThings)[number];
+@@ -68,7 +68,7 @@ export const channelsMoved = (
+   previews: Readonly<Record<(typeof previewChannels)[number], ReadonlyArray<string | undefined>>>,
+ ): ReadonlyArray<Channel> => {
+   const channel = channelOf(version);
+-  if (channel !== "latest") return [channel];
++  if (channel !== "latest") return channel === "next" ? [channel, "beta"] : [channel];
+   return [
+     channel,
+     ...previewChannels.filter(

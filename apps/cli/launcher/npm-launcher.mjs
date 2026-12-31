@@ -25,7 +25,7 @@ const version = manifest.version;
 const target = process.platform + "-" + process.arch;
 const digest = (manifest.runtimes || {})[target];
 const stable = version.indexOf("-beta.") === -1;
-const channel = stable ? "" : "@beta";
+const channel = stable ? "" : version.startsWith("2.0.0-beta.") ? "@beta" : "@next";
 const downloads = (
   process.env.EXECUTOR_DOWNLOAD_URL ||
   "https://github.com/UsefulSoftwareCo/executor/releases/download"

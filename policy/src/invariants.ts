@@ -3107,9 +3107,23 @@ export const invariants = {
       "@executor-js/utils/release-version",
     ],
   },
+  "release-preview-moves-only-preview-names": {
+    file: "ci/test/public-names.test.ts",
+    rule: "The real publisher, run over stand-ins for npm, GitHub, the image registry and the Homebrew tap, moves exactly the names of a preview's own channel. It never moves npm's latest, the Docker tags latest and 2, the formula executor, the stable feed files or GitHub's latest release, and its GitHub release is marked as a prerelease.",
+    whyNoSurface:
+      "The release pipeline is not the product and has no surface a test can start; what a publication changes can only be seen in public, or over stand-ins as here.",
+    imports: ["../testing/public-names.ts", "@effect/platform-node"],
+  },
+  "release-stable-leaves-executor-1-names": {
+    file: "ci/test/public-names.test.ts",
+    rule: "The real publisher, run over the same stand-ins, moves the stable names of version 2 and the preview names a stable release takes along, and nothing else. The Docker tag latest and GitHub's latest release, which Executor 1 reads, stay where they are.",
+    whyNoSurface:
+      "The release pipeline is not the product and has no surface a test can start; what a publication changes can only be seen in public, or over stand-ins as here.",
+    imports: ["../testing/public-names.ts", "@effect/platform-node"],
+  },
   "release-channels-kept-apart": {
     file: "ci/test/release-channels.test.ts",
-    rule: "A beta moves only the beta names (npm, the image tag, the formula, the feed files). A stable release moves the stable names, and the beta names along with them only when it is at or above every one of them. No name moves back, no release of version 2 moves the Docker tag latest, and the release after any sequence is not refused.",
+    rule: "A beta of 2.0.0 moves only the beta names (npm, the image tag, the formula, the feed files), and every later preview moves only the next names. A stable release moves the stable names, the beta names along with them, and the next names once they exist and it is at or above every one of them. No name moves back, no release of version 2 moves the Docker tag latest, and the release after any sequence is not refused. An installed beta or stable release is offered only the newest of its own names, never a preview; an installed preview is offered the newest preview or stable release.",
     whyNoSurface:
       "The release pipeline is not the product and has no surface a test can start; this decision is a pure function of the inputs the pipeline gives it, and a rehearsal shows only one case of it.",
     imports: [

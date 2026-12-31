@@ -1,10 +1,14 @@
-export type Channel = "beta" | "latest";
+import { releaseChannel, type ReleaseChannel } from "@executor-js/utils/release-version";
 
-export const channelOf = (version: string): Channel =>
-  version.includes("-beta.") ? "beta" : "latest";
+export type Channel = ReleaseChannel;
+
+export const channelOf: (version: string) => Channel = releaseChannel;
+
+export const isPreview = (version: string) => version.includes("-beta.");
 
 export const releaseChannels = {
   beta: { npm: "beta", image: "beta", formula: "executor-beta", prerelease: true },
+  next: { npm: "next", image: "next", formula: "executor-next", prerelease: true },
   latest: { npm: "latest", image: "2", formula: "executor", prerelease: false },
 } as const satisfies Readonly<
   Record<
@@ -17,6 +21,8 @@ export const releaseChannels = {
     }
   >
 >;
+
+export const previewChannels = ["beta", "next"] as const satisfies ReadonlyArray<Channel>;
 
 export const neverReleased: ReadonlyArray<string> = ["2.0.0"];
 

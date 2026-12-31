@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a stable release became GitHub's latest release, Executor 1 would read it as its own update."
+}

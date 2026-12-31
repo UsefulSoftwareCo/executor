@@ -17,6 +17,7 @@ const LastCheck = Schema.fromJsonString(
   Schema.Struct({
     checkedAt: Schema.Number,
     beta: Schema.optional(ReleaseVersion),
+    next: Schema.optional(ReleaseVersion),
     latest: Schema.optional(ReleaseVersion),
   }),
 );
@@ -27,7 +28,7 @@ export type GlobalInstaller = typeof GlobalInstaller.Type;
 export type OneShotRunner = "npx" | "bunx" | "pnpm dlx";
 export type InstallMethod = GlobalInstaller | OneShotRunner | "standalone" | "brew" | "unknown";
 
-const brewKeg = /\/cellar\/(executor(?:-beta)?)\//iu;
+const brewKeg = /\/cellar\/(executor(?:-beta|-next)?)\//iu;
 
 const classify = (location: string): InstallMethod => {
   const file = location.replaceAll("\\", "/").toLowerCase();

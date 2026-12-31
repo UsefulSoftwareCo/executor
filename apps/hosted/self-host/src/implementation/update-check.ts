@@ -36,6 +36,7 @@ const LastCheck = Schema.fromJsonString(
   Schema.Struct({
     checkedAt: Schema.Number,
     beta: Schema.optional(ReleaseVersion),
+    next: Schema.optional(ReleaseVersion),
     latest: Schema.optional(ReleaseVersion),
   }),
 );
@@ -103,7 +104,7 @@ export const selfHostUpdateCheck = (registry: RegistryRead, store: UpdateCheckSt
       );
       const last = Option.getOrUndefined(saved);
       const due = last === undefined || now - last.checkedAt >= Duration.toMillis(checkInterval);
-      const kept = { checkedAt: now, beta: last?.beta, latest: last?.latest };
+      const kept = { checkedAt: now, beta: last?.beta, next: last?.next, latest: last?.latest };
       const known = due
         ? yield* record({ ...last, checkedAt: now }).pipe(
             Effect.andThen(ask),

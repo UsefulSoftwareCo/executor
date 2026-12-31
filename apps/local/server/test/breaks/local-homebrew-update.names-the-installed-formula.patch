@@ -1,8 +1,8 @@
 diff --git a/apps/local/server/src/implementation/update-notice.ts b/apps/local/server/src/implementation/update-notice.ts
-index 7a01071a2b..05dc10ec0a 100644
+index 5e14f123ae..4342d8d1ef 100644
 --- a/apps/local/server/src/implementation/update-notice.ts
 +++ b/apps/local/server/src/implementation/update-notice.ts
-@@ -68,7 +68,7 @@ const updateCommand = (entry: string | undefined, version: typeof ReleaseVersion
+@@ -69,7 +69,7 @@ const updateCommand = (entry: string | undefined, version: typeof ReleaseVersion
    Effect.gen(function* () {
      const method = yield* installMethod(entry);
      if (isOneShot(method)) return `Run it with: ${method} executor@${releaseChannel(version)}`;
