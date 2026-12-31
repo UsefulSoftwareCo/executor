@@ -1,0 +1,28 @@
+import type { TestFile } from "@executor-js/test-policy";
+
+export default {
+  id: "sdk-oauth-refused-renewals",
+  kind: "invariant",
+  tests: {
+    "refused-for-a-day-pauses": {
+      title:
+        "after a day in which a service rejected an account's client or answered that its token address does not exist, a run says so without asking the service, one renewal is tried every six hours, and the first that succeeds restores the account with its saved sign-in",
+      invariant: "oauth-refused-renewals-pause",
+    },
+    "passing-failures-never-pause": {
+      title:
+        "an account whose service is unavailable, limits requests or answers unreadably for more than a day is asked for at every run and never marked, and such a failure between refusals starts the day again",
+      invariant: "oauth-passing-failures-never-pause-renewals",
+    },
+    "working-token-is-kept": {
+      title:
+        "an account whose access token has not expired keeps running on it and stays connected while every renewal is refused for a day",
+      invariant: "oauth-refused-renewals-keep-working-tokens",
+    },
+    "refused-client-is-replaced": {
+      title:
+        "reconnecting an account after its service refused the client for a day signs in with a newly registered client when Executor registered the old one, and with the same client when a person entered it",
+      invariant: "oauth-reconnect-replaces-refused-client",
+    },
+  },
+} as const satisfies TestFile;

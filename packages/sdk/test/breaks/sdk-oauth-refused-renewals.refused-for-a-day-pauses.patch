@@ -1,0 +1,11 @@
+diff --git a/packages/sdk/src/contracts/oauth.ts b/packages/sdk/src/contracts/oauth.ts
+--- a/packages/sdk/src/contracts/oauth.ts
++++ b/packages/sdk/src/contracts/oauth.ts
+@@ -1911,6 +1911,6 @@ export const renewalRefused = (grant: OAuthGrant): OAuthRefusedRenewal | undefin
+ export const renewalPaused = (grant: OAuthGrant, now: number): OAuthRefusedRenewal | undefined =>
+   !isFirstPartyGrant(grant) &&
+   grant.refusals !== undefined &&
+-  now < grant.refusals.triedAt + settledRefusals.retry
++  now < 0
+     ? renewalRefused(grant)
+     : undefined;

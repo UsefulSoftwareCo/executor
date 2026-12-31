@@ -1008,6 +1008,7 @@ OAuthReconnectRequiredEncoded.reason?: "renewal_interrupted" | "scope_exceeded" 
 OAuthReconnectRequiredEncoded.recovery.action: string
 OAuthReconnectRequiredEncoded.recovery.instructions: string
 OAuthReconnectRequiredEncoded.recovery: closed object
+OAuthReconnectRequiredEncoded.refused?: "client_rejected" | "address_gone"
 OAuthReconnectRequiredEncoded: closed object
 OAuthReconnectRequiredWithReference._tag: "OAuthReconnectRequired"
 OAuthReconnectRequiredWithReference.account: string (pattern "^acc_", minLength 3)
@@ -1024,6 +1025,7 @@ OAuthReconnectRequiredWithReference.recovery.action: string
 OAuthReconnectRequiredWithReference.recovery.instructions: string
 OAuthReconnectRequiredWithReference.recovery: closed object
 OAuthReconnectRequiredWithReference.reference?: string (pattern "^call_[0-9a-hjkmnp-tv-z]{14}$")
+OAuthReconnectRequiredWithReference.refused?: "client_rejected" | "address_gone"
 OAuthReconnectRequiredWithReference: closed object
 OAuthRenewalFailedEncoded._tag: "OAuthRenewalFailed"
 OAuthRenewalFailedEncoded.account: string (pattern "^acc_", minLength 3)

@@ -101,12 +101,15 @@ GET /dashboard/api/accounts/:account  200 application/json.account.owner: string
 GET /dashboard/api/accounts/:account  200 application/json.account.provider: string (pattern "^prv_[\\s\\S]+$")
 GET /dashboard/api/accounts/:account  200 application/json.account.providerName: string
 GET /dashboard/api/accounts/:account  200 application/json.account.providerUrl: string | null
-GET /dashboard/api/accounts/:account  200 application/json.account.signIn: closed object | closed object
+GET /dashboard/api/accounts/:account  200 application/json.account.signIn: closed object | closed object | closed object
 GET /dashboard/api/accounts/:account  200 application/json.account.signIn|1.reconnectAt: string | null
 GET /dashboard/api/accounts/:account  200 application/json.account.signIn|1.state: "saved"
 GET /dashboard/api/accounts/:account  200 application/json.account.signIn|1: closed object
-GET /dashboard/api/accounts/:account  200 application/json.account.signIn|2.state: "reconnect" | "unavailable"
+GET /dashboard/api/accounts/:account  200 application/json.account.signIn|2.reason?: "client_rejected" | "address_gone"
+GET /dashboard/api/accounts/:account  200 application/json.account.signIn|2.state: "reconnect"
 GET /dashboard/api/accounts/:account  200 application/json.account.signIn|2: closed object
+GET /dashboard/api/accounts/:account  200 application/json.account.signIn|3.state: "unavailable"
+GET /dashboard/api/accounts/:account  200 application/json.account.signIn|3: closed object
 GET /dashboard/api/accounts/:account  200 application/json.account: closed object
 GET /dashboard/api/accounts/:account  200 application/json.apps: Array<closed object>
 GET /dashboard/api/accounts/:account  200 application/json.apps[].accounts?: DeclaredAccounts
@@ -1686,12 +1689,15 @@ GET /dashboard/api/overview  200 application/json.accounts[].owner: string (minL
 GET /dashboard/api/overview  200 application/json.accounts[].provider: string (pattern "^prv_[\\s\\S]+$")
 GET /dashboard/api/overview  200 application/json.accounts[].providerName: string
 GET /dashboard/api/overview  200 application/json.accounts[].providerUrl: string | null
-GET /dashboard/api/overview  200 application/json.accounts[].signIn: closed object | closed object
+GET /dashboard/api/overview  200 application/json.accounts[].signIn: closed object | closed object | closed object
 GET /dashboard/api/overview  200 application/json.accounts[].signIn|1.reconnectAt: string | null
 GET /dashboard/api/overview  200 application/json.accounts[].signIn|1.state: "saved"
 GET /dashboard/api/overview  200 application/json.accounts[].signIn|1: closed object
-GET /dashboard/api/overview  200 application/json.accounts[].signIn|2.state: "reconnect" | "unavailable"
+GET /dashboard/api/overview  200 application/json.accounts[].signIn|2.reason?: "client_rejected" | "address_gone"
+GET /dashboard/api/overview  200 application/json.accounts[].signIn|2.state: "reconnect"
 GET /dashboard/api/overview  200 application/json.accounts[].signIn|2: closed object
+GET /dashboard/api/overview  200 application/json.accounts[].signIn|3.state: "unavailable"
+GET /dashboard/api/overview  200 application/json.accounts[].signIn|3: closed object
 GET /dashboard/api/overview  200 application/json.accounts[]: closed object
 GET /dashboard/api/overview  200 application/json.appLinks: Array<closed object>
 GET /dashboard/api/overview  200 application/json.appLinks[].account: string (pattern "^acc_", minLength 3)

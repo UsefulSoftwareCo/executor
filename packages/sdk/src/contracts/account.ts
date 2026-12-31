@@ -331,6 +331,13 @@ export const AccountWorkflowsActive = ApiError.define({
 export type AccountWorkflowsActive = typeof AccountWorkflowsActive.Type;
 
 /**
+ * Why a service has refused every renewal for a day: it rejects the OAuth client, or the token
+ * address no longer exists.
+ */
+export const OAuthRefusedRenewal = Schema.Literals(["client_rejected", "address_gone"]);
+export type OAuthRefusedRenewal = typeof OAuthRefusedRenewal.Type;
+
+/**
  * Saved sign-in state without refreshing tokens or contacting the provider. `reconnectAt` is the
  * moment a non-renewable grant expires. The fingerprint changes whenever stored credentials do.
  */
@@ -340,7 +347,12 @@ export const AccountSignIn = Schema.Union([
     reconnectAt: Schema.NullOr(Schema.Date),
     credentialsFingerprint: Schema.String,
   }),
-  Schema.Struct({ state: Schema.Literal("reconnect"), credentialsFingerprint: Schema.String }),
+  Schema.Struct({
+    state: Schema.Literal("reconnect"),
+    /** Set when the service refused every renewal for a day; absent when the sign-in has ended. */
+    reason: Schema.optionalKey(OAuthRefusedRenewal),
+    credentialsFingerprint: Schema.String,
+  }),
   Schema.Struct({ state: Schema.Literal("unavailable"), credentialsFingerprint: Schema.String }),
 ]);
 export type AccountSignIn = typeof AccountSignIn.Type;

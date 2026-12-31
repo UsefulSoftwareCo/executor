@@ -618,6 +618,34 @@ export const invariants = {
       "A discovery that succeeds lists the same tools whether its spans failed or not; span status reaches only the operator's trace collector, which no surface returns.",
     imports: ["../src/implementation/mcp.ts", "@executor-js/telemetry"],
   },
+  "oauth-refused-renewals-pause": {
+    file: "packages/sdk/test/oauth-refused-renewals.test.ts",
+    rule: "Once a service has clearly refused every renewal of an account for a day, Executor says why and renews at most every six hours, keeps the saved sign-in, and one renewal that succeeds restores the account.",
+    whyNoSurface:
+      "Every state here follows a day of a service refusing renewals, which no journey waits for. The test signs in and renews through the SDK's real OAuth code over a real database and a controlled clock, against a stand-in service.",
+    imports: ["../testing/oauth-callbacks.ts"],
+  },
+  "oauth-passing-failures-never-pause-renewals": {
+    file: "packages/sdk/test/oauth-refused-renewals.test.ts",
+    rule: "Outages, rate limits and answers Executor cannot read never mark an account as refused, and one between refusals starts the day again.",
+    whyNoSurface:
+      "Every state here follows a day of a service refusing renewals, which no journey waits for. The test signs in and renews through the SDK's real OAuth code over a real database and a controlled clock, against a stand-in service.",
+    imports: ["../testing/oauth-callbacks.ts"],
+  },
+  "oauth-refused-renewals-keep-working-tokens": {
+    file: "packages/sdk/test/oauth-refused-renewals.test.ts",
+    rule: "An account whose access token has not expired keeps using it, and is not shown as needing sign-in, whatever its renewals do.",
+    whyNoSurface:
+      "Every state here follows a day of a service refusing renewals, which no journey waits for. The test signs in and renews through the SDK's real OAuth code over a real database and a controlled clock, against a stand-in service.",
+    imports: ["../testing/oauth-callbacks.ts"],
+  },
+  "oauth-reconnect-replaces-refused-client": {
+    file: "packages/sdk/test/oauth-refused-renewals.test.ts",
+    rule: "Reconnecting an account whose client the service refused for a day registers a new client if Executor registered the old one, and keeps a client a person entered.",
+    whyNoSurface:
+      "Every state here follows a day of a service refusing renewals, which no journey waits for. The test signs in and renews through the SDK's real OAuth code over a real database and a controlled clock, against a stand-in service.",
+    imports: ["../testing/oauth-callbacks.ts"],
+  },
   "oauth-reconnect-replaces-registered-client": {
     file: "packages/sdk/test/oauth-old-client-reconnect.test.ts",
     rule: "A reconnect whose old client cannot use the current callback signs in with an automatic client when the grant proves Executor registered the old one.",

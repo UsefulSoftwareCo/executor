@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/accounts.ts b/packages/sdk/src/implementation/accounts.ts
+--- a/packages/sdk/src/implementation/accounts.ts
++++ b/packages/sdk/src/implementation/accounts.ts
+@@ -446,7 +446,7 @@ export const makeAccounts = (
+           : null;
+       const now = yield* Clock.currentTimeMillis;
+       const refused = renewalRefused(saved);
+-      if (refused !== undefined && saved.expiresAt !== undefined && saved.expiresAt <= now)
++      if (refused !== undefined)
+         return {
+           state: "reconnect",
+           reason: refused,

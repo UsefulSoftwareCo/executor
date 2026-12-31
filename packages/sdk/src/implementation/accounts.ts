@@ -8,7 +8,7 @@ import {
   type AccountSignIn,
   type ManagedAccountInputs,
 } from "../contracts/account.ts";
-import { OAuthGrant } from "../contracts/oauth.ts";
+import { OAuthGrant, renewalRefused } from "../contracts/oauth.ts";
 import type { Executor, ResourceLifecycle } from "../contracts/executor.ts";
 import { Provider, ProviderNotFound } from "../contracts/provider.ts";
 import { AccountId, StorageError, type OwnerId, type ProviderId } from "../contracts/shared.ts";
@@ -445,6 +445,13 @@ export const makeAccounts = (
           ? new Date(saved.expiresAt)
           : null;
       const now = yield* Clock.currentTimeMillis;
+      const refused = renewalRefused(saved);
+      if (refused !== undefined && saved.expiresAt !== undefined && saved.expiresAt <= now)
+        return {
+          state: "reconnect",
+          reason: refused,
+          credentialsFingerprint,
+        } satisfies AccountSignIn;
       return reconnectAt !== null && reconnectAt.getTime() <= now
         ? ({ state: "reconnect", credentialsFingerprint } satisfies AccountSignIn)
         : ({ state: "saved", reconnectAt, credentialsFingerprint } satisfies AccountSignIn);

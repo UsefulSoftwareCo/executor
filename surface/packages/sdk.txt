@@ -251,6 +251,7 @@
 @executor-js/sdk  AccountSignIn  value{1}.reconnectAt: NullOr<Date>
 @executor-js/sdk  AccountSignIn  value{1}.state: Literal<"saved">
 @executor-js/sdk  AccountSignIn  value{2}.credentialsFingerprint: String
+@executor-js/sdk  AccountSignIn  value{2}.reason: optionalKey<Literals<readonly ["client_rejected", "address_gone"]>>
 @executor-js/sdk  AccountSignIn  value{2}.state: Literal<"reconnect">
 @executor-js/sdk  AccountSignIn  value{3}.credentialsFingerprint: String
 @executor-js/sdk  AccountSignIn  value{3}.state: Literal<"unavailable">
@@ -5323,6 +5324,7 @@
 @executor-js/sdk  OAuthGrant  value{1}.oauthClient: optionalKey<brand<NonEmptyString, "OAuthClientId">>
 @executor-js/sdk  OAuthGrant  value{1}.redirectUri: optional<String>
 @executor-js/sdk  OAuthGrant  value{1}.refreshToken: optional<NonEmptyString>
+@executor-js/sdk  OAuthGrant  value{1}.refusals: optional<typeof OAuthRenewalRefusals>
 @executor-js/sdk  OAuthGrant  value{1}.rejectionRenewalAt: optional<Number>
 @executor-js/sdk  OAuthGrant  value{1}.renewedAs: optional<String>
 @executor-js/sdk  OAuthGrant  value{1}.resource: optional<String>
@@ -5336,6 +5338,7 @@
 @executor-js/sdk  OAuthGrant  value{2}.fields: $Record<String, Codec<Json, Json, never, never>>
 @executor-js/sdk  OAuthGrant  value{2}.generation: optional<Int>
 @executor-js/sdk  OAuthGrant  value{2}.grant: Literal<"client_credentials">
+@executor-js/sdk  OAuthGrant  value{2}.refusals: optional<typeof OAuthRenewalRefusals>
 @executor-js/sdk  OAuthGrant  value{2}.rejectionRenewalAt: optional<Number>
 @executor-js/sdk  OAuthGrant  value{2}.renewedAs: optional<String>
 @executor-js/sdk  OAuthGrant  value{2}.resource: optional<String>
@@ -5382,6 +5385,10 @@
 @executor-js/sdk  OAuthReconnectRequired  value{1}.appRequirement: optional<String>
 @executor-js/sdk  OAuthReconnectRequired  value{1}.cause: optional<typeof OAuthFailureCause>
 @executor-js/sdk  OAuthReconnectRequired  value{1}.reason: optional<Literals<readonly ["renewal_interrupted", "scope_exceeded"]>>
+@executor-js/sdk  OAuthReconnectRequired  value{1}.refused: decodeTo<optionalKey<Literals<readonly ["client_rejected", "address_gone"]>>, optionalKey<Literals<readonly ["client_rejected", "address_gone"]>>, never, never>
+@executor-js/sdk  OAuthRefusedRenewal  const, type
+@executor-js/sdk  OAuthRefusedRenewal  type: (typeof OAuthRefusedRenewal)["Type"]
+@executor-js/sdk  OAuthRefusedRenewal  value: Literals<readonly ["client_rejected", "address_gone"]>
 @executor-js/sdk  OAuthRegistration  const, type
 @executor-js/sdk  OAuthRegistration  type: (typeof OAuthRegistration)["Type"]
 @executor-js/sdk  OAuthRegistration  value: Union<readonly [Struct<{1}>, typeof OAuthConfidentialRegistration]>
@@ -5402,6 +5409,14 @@
 @executor-js/sdk  OAuthRenewalFailed  value{1}.cause: optional<typeof OAuthFailureCause>
 @executor-js/sdk  OAuthRenewalFailed  value{1}.reason: Literals<readonly ["service_unavailable", "rate_limited", "incompatible_response", "client_rejected", "renewal_rejected"]>
 @executor-js/sdk  OAuthRenewalFailed  value{1}.retryAfter: optional<Date>
+@executor-js/sdk  OAuthRenewalRefusals  const, type
+@executor-js/sdk  OAuthRenewalRefusals  type: (typeof OAuthRenewalRefusals)["Type"]
+@executor-js/sdk  OAuthRenewalRefusals  value: Struct<{1}>
+@executor-js/sdk  OAuthRenewalRefusals  value{1}.attempts: Int
+@executor-js/sdk  OAuthRenewalRefusals  value{1}.counted: Number
+@executor-js/sdk  OAuthRenewalRefusals  value{1}.reason: Literals<readonly ["client_rejected", "address_gone"]>
+@executor-js/sdk  OAuthRenewalRefusals  value{1}.since: Number
+@executor-js/sdk  OAuthRenewalRefusals  value{1}.triedAt: Number
 @executor-js/sdk  OAuthRenewalRequest  interface
 @executor-js/sdk  OAuthRenewalRequest.body: string
 @executor-js/sdk  OAuthRenewalRequest.headers: ReadonlyArray<readonly [string, string]>
@@ -8672,6 +8687,8 @@
 @executor-js/sdk  actorWorkflowRuns  value{1}.profile: Column<NullOr<String>, true>
 @executor-js/sdk  actorWorkflowRuns  value{1}.profileRevision: Column<NullOr<Int>, true>
 @executor-js/sdk  actorWorkflowRuns  value{1}.status: Column<String, false>
+@executor-js/sdk  addressGone  const
+@executor-js/sdk  addressGone  signature: (cause: OAuthFailureCause | undefined) => boolean
 @executor-js/sdk  allowedScopes  function
 @executor-js/sdk  allowedScopes  signature: (client: {1}) => ReadonlyArray<string>
 @executor-js/sdk  allowedScopes{1}.allowedScopes?: ReadonlyArray<string> | undefined
@@ -9252,6 +9269,8 @@
 @executor-js/sdk  publicationListing  signature: (files: ReadonlyArray<SourceFile>, icon: PublicationIcon | undefined, listedSkills: ReadonlyArray<ListingSkillSummary>) => PublicationListing
 @executor-js/sdk  publishingDomain  const
 @executor-js/sdk  publishingDomain  value: "executor.community"
+@executor-js/sdk  refusalsAfter  const
+@executor-js/sdk  refusalsAfter  signature: (previous: OAuthRenewalRefusals | undefined, refusal: "address_gone" | "client_rejected" | undefined, now: number) => OAuthRenewalRefusals | undefined
 @executor-js/sdk  refusedHostApi  const
 @executor-js/sdk  refusedHostApi  signature: (failure: AppFailure | undefined) => boolean
 @executor-js/sdk  refusingNewFormat  const
@@ -9270,6 +9289,10 @@
 @executor-js/sdk  removeAllKeys  value: 1000
 @executor-js/sdk  removedPaths  const
 @executor-js/sdk  removedPaths  signature: (previous: Iterable<string, any, any>, files: ReadonlyArray<SourceFile>) => SourceRemovals
+@executor-js/sdk  renewalPaused  const
+@executor-js/sdk  renewalPaused  signature: (grant: OAuthGrant, now: number) => "address_gone" | "client_rejected" | undefined
+@executor-js/sdk  renewalRefused  const
+@executor-js/sdk  renewalRefused  signature: (grant: OAuthGrant) => "address_gone" | "client_rejected" | undefined
 @executor-js/sdk  retriedWebhookSources  declared in packages/sdk/src/implementation/storage-schema.ts, not exported
 @executor-js/sdk  retriedWebhookSources  value: Table@packages/fumadb-effect/src/contracts/schema/table.ts<{1}, {}>
 @executor-js/sdk  retriedWebhookSources  value{1}.account: Column<brand<String, "acc">, false>

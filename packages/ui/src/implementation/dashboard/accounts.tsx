@@ -9,7 +9,11 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowUpRight01Icon } from "@hugeicons/core-free-icons";
 import type { AccountId } from "@executor-js/sdk";
 import type { Inventory, AccountSummary, QueryProps } from "../../contracts/dashboard.ts";
-import { accountAppStatus, accountSignInWarning } from "../../contracts/dashboard.ts";
+import {
+  accountAppStatus,
+  accountSignInWarning,
+  refusedSignInNote,
+} from "../../contracts/dashboard.ts";
 
 import { Empty, ProviderIcon, SearchInput } from "./common.tsx";
 import { Button } from "../components/button.tsx";
@@ -131,6 +135,7 @@ function AccountsList({
           </div>
           {accounts.map((account) => {
             const warning = accountSignInWarning(account, now);
+            const note = refusedSignInNote(account);
             const apps = data.apps.filter((app) =>
               [...data.links, ...data.appLinks].some(
                 (link) => link.app === app.id && link.account === account.id,
@@ -179,6 +184,9 @@ function AccountsList({
                         </span>
                       )}
                     </div>
+                    {note !== undefined && (
+                      <p className="mt-0.75 text-[11px] text-muted-foreground">{note}</p>
+                    )}
                   </div>
                 </div>
                 <div className="account-date text-[12px] text-muted-foreground wrap-anywhere max-[1000px]:hidden max-[740px]:hidden">
