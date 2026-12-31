@@ -3502,6 +3502,24 @@ export const invariants = {
       "The scoreboard is a page built from pipeline records, not a product surface; these figures are pure functions of the records it is given.",
     imports: ["../src/contracts/scoreboard.ts"],
   },
+  "scoreboard-keeps-only-what-it-shows-of-a-record": {
+    file: "ci/test/scoreboard-rules.test.ts",
+    rule: "The scoreboard reads its records one at a time and passes on only the fields it reads from each: the rest of a record's body, and the whole body of one it cannot read, reach neither the board nor its pages, which are the same as from the whole records.",
+    whyNoSurface:
+      "The scoreboard is a page built from pipeline records, not a product surface; what it holds while it is built shows only as a build that runs out of memory once there are enough records.",
+    imports: [
+      "../src/contracts/scoreboard.ts",
+      "../src/implementation/scoreboard/adapters.ts",
+      "../src/implementation/scoreboard/page.ts",
+    ],
+  },
+  "scoreboard-reads-the-last-days-of-gate-runs": {
+    file: "ci/test/scoreboard-rules.test.ts",
+    rule: "The scoreboard shows the gate reports and flake events filed in the last fourteen days, so what it reads each hour does not grow with its age: it finds where they begin by the numbers of the runs' first attempts, with a few reads, and pulls every first attempt from a day earlier on, every later attempt and every record of another kind, so that no report it shows is missed. Older records stay in the store.",
+    whyNoSurface:
+      "The scoreboard is a page built from pipeline records, not a product surface; which records it reads is a pure function of their names and dates.",
+    imports: ["../src/contracts/scoreboard.ts", "../src/contracts/scoreboard-store.ts"],
+  },
   "scoreboard-every-run-on-a-page-the-store-takes": {
     file: "ci/test/scoreboard-rules.test.ts",
     rule: "The scoreboard lists a requirement's runs over as many pages as they need, so that no page is larger than its store takes: every recorded run is on exactly one of them, newest first, each page links to the one with older runs, the newest keeps the requirement's own address, and a link to a run from the scoreboard opens the page that run is on.",

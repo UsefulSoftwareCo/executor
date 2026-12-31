@@ -4,6 +4,7 @@ import {
   durationRequirements,
   firstAttemptShareOf,
   flakyEventsOf,
+  daysShown,
   minimumDaysForTrend,
   minimumRunsForSlowDay,
   minimumRunsPerDayForTrend,
@@ -19,38 +20,39 @@ import {
   type FlakyEvent,
   type Observation,
   type Origin,
+  type RecordedSource,
   type Sample,
   type Step,
   type StoredSource,
   type Summary,
 } from "../../contracts/scoreboard.ts";
 import { scoreboardLimits, scoreboardSourcesPrefix } from "../../contracts/scoreboard-store.ts";
-import { adapt } from "./adapters.ts";
+import { adapt, type Adapted } from "./adapters.ts";
 
 export type Board = {
   readonly generatedAt: string;
-  readonly sources: ReadonlyArray<StoredSource>;
+  readonly sources: ReadonlyArray<RecordedSource>;
   readonly samples: ReadonlyArray<Sample>;
   readonly observations: ReadonlyArray<Observation>;
   readonly events: ReadonlyArray<FlakyEvent>;
   readonly attempts: ReadonlyArray<Attempt>;
   readonly outcomes: ReadonlyArray<RunOutcome>;
-  readonly refused: ReadonlyArray<{ readonly source: StoredSource; readonly why: string }>;
+  readonly refused: ReadonlyArray<{ readonly source: RecordedSource; readonly why: string }>;
 };
 
-export const boardOf = (sources: ReadonlyArray<StoredSource>, generatedAt: string): Board => {
-  const adapted = adapt(sources);
-  return {
-    generatedAt,
-    sources,
-    samples: samplesOf(adapted.candidates),
-    observations: adapted.observations,
-    events: flakyEventsOf(adapted.observations, adapted.watched),
-    attempts: adapted.attempts,
-    outcomes: adapted.outcomes,
-    refused: adapted.refused,
-  };
-};
+export const boardFrom = (adapted: Adapted, generatedAt: string): Board => ({
+  generatedAt,
+  sources: adapted.sources,
+  samples: samplesOf(adapted.candidates),
+  observations: adapted.observations,
+  events: flakyEventsOf(adapted.observations, adapted.watched),
+  attempts: adapted.attempts,
+  outcomes: adapted.outcomes,
+  refused: adapted.refused,
+});
+
+export const boardOf = (sources: Iterable<StoredSource>, generatedAt: string): Board =>
+  boardFrom(adapt(sources), generatedAt);
 
 const escape = (text: string) =>
   text
@@ -379,7 +381,8 @@ const flakySection = (board: Board) => {
   const old = flakyTests.replacedProcessBaseline;
   const counted = board.events.filter((event) => event.counted);
   const repeated = repeatedInputsOf(board.observations);
-  const checks = new Set(board.observations.map((observation) => observation.check)).size;
+  const checks = new Set<string>();
+  for (const observation of board.observations) checks.add(observation.check);
   const mark = counted.length > 0 ? "over" : repeated === 0 ? "none" : "inside";
   const lead =
     counted.length > 0
@@ -393,16 +396,13 @@ const flakySection = (board: Board) => {
 <p class="lead">${lead}</p>
 <table class="figs two"><tbody>
 <tr><th>Before</th><td>${old.events} of ${old.sampleSize.toLocaleString("en-US")} runs failed, then passed on a re-run of the same commit (about 1 in 20)<span class="when">${escape(span(old.from, old.to))}</span></td></tr>
-<tr class="now"><th>Now</th><td>${count(counted.length, "event")} counted${board.events.length > counted.length ? `, ${board.events.length - counted.length} more in rehearsals` : ""}; ${count(board.observations.length, "result")} of ${count(checks, "check")} compared${
+<tr class="now"><th>Now</th><td>${count(counted.length, "event")} counted${board.events.length > counted.length ? `, ${board.events.length - counted.length} more in rehearsals` : ""}; ${count(board.observations.length, "result")} of ${count(checks.size, "check")} compared${
     board.observations.length === 0
       ? ""
       : `<span class="when">${escape(
           span(
-            board.observations.map((entry) => entry.at).toSorted()[0]!,
-            board.observations
-              .map((entry) => entry.at)
-              .toSorted()
-              .at(-1)!,
+            board.observations.reduce((first, { at }) => (at < first ? at : first), "\uffff"),
+            board.observations.reduce((last, { at }) => (at > last ? at : last), ""),
           ),
         )}</span>`
   }</td></tr>
@@ -494,10 +494,10 @@ const kindWords: Readonly<Record<StoredSource["kind"], string>> = {
 };
 
 const sourcesSection = (board: Board) => {
-  const groups = new Map<StoredSource["kind"], Array<StoredSource>>();
+  const groups = new Map<StoredSource["kind"], Array<RecordedSource>>();
   for (const source of board.sources)
     groups.set(source.kind, [...(groups.get(source.kind) ?? []), source]);
-  const folders = (group: ReadonlyArray<StoredSource>) =>
+  const folders = (group: ReadonlyArray<RecordedSource>) =>
     [
       ...new Set(
         group.map((source) =>
@@ -506,7 +506,7 @@ const sourcesSection = (board: Board) => {
       ),
     ].slice(0, 3);
   return `<section id="sources" class="req"><h2>Where these numbers come from</h2>
-<p class="note">Every figure is computed from the records below each time the page is built; nothing is typed in except the old process's figures, which come from <code>ci/src/contracts/requirements.ts</code>.</p>
+<p class="note">Every figure is computed from the records below each time the page is built; nothing is typed in except the old process's figures, which come from <code>ci/src/contracts/requirements.ts</code>. Gate reports and flake watch disagreements count if they were filed in the last ${daysShown} days; older ones are kept in the store under <code>${scoreboardSourcesPrefix}</code>.</p>
 <ul class="srcs">${[...groups.entries()]
     .map(
       ([kind, group]) =>

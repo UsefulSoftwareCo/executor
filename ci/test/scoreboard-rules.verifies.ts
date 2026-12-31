@@ -23,6 +23,16 @@ export default {
         "a flaky event is two consecutive results of one check on the same inputs that differ, counted when either run is a real one and listed but not counted only between two rehearsals",
       invariant: "scoreboard-flaky-means-same-inputs-disagree",
     },
+    "keeps-only-what-it-shows-of-a-record": {
+      title:
+        "after reading a record, readable or not, the scoreboard holds none of the parts it does not show, and its pages are the same as from the whole records",
+      invariant: "scoreboard-keeps-only-what-it-shows-of-a-record",
+    },
+    "reads-the-last-days-of-gate-runs": {
+      title:
+        "from any number of gate runs, some of them run again much later, it finds the last fourteen days with a few extra reads, pulls every record it shows and at most a day more of first attempts, and shows gate reports and flake events of exactly those days",
+      invariant: "scoreboard-reads-the-last-days-of-gate-runs",
+    },
     "every-run-on-a-page-the-store-takes": {
       title:
         "with more runs than one page may hold, every recorded run is on exactly one page the store takes, reachable from the newest page, and each link to a run opens the page it is on",

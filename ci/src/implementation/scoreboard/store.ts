@@ -17,11 +17,10 @@ export class RecordUnreadable extends Schema.TaggedError<RecordUnreadable>()("Re
   }
 }
 
-export const readSources = (directory: string) =>
+export const forEachSource = (directory: string, use: (source: StoredSource) => void) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const sources: Array<StoredSource> = [];
     for (const kind of sourceKinds) {
       const folder = path.join(directory, kind);
       if (!(yield* fs.exists(folder))) continue;
@@ -39,9 +38,17 @@ export const readSources = (directory: string) =>
             file,
             detail: `it says ${source.kind} but sits under ${kind}`,
           });
-        sources.push(source);
+        use(source);
       }
     }
+  });
+
+export const readSources = (directory: string) =>
+  Effect.gen(function* () {
+    const sources: Array<StoredSource> = [];
+    yield* forEachSource(directory, (source) => {
+      sources.push(source);
+    });
     return sources;
   });
 

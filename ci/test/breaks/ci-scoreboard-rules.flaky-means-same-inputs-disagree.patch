@@ -1,13 +1,12 @@
 diff --git a/ci/src/contracts/scoreboard.ts b/ci/src/contracts/scoreboard.ts
-index 79b1a66b0d..c6af8beb35 100644
 --- a/ci/src/contracts/scoreboard.ts
 +++ b/ci/src/contracts/scoreboard.ts
-@@ -261,7 +261,7 @@ export const trendOf = (requirement: DurationRequirementId, samples: ReadonlyArr
+@@ -348,7 +348,7 @@
  };
  
- const observationKey = (observation: Observation) =>
--  `${observation.check}\u0000${observation.input}`;
-+  observation.check;
+ const sameCheckAndInput = function* (observations: ReadonlyArray<Observation>) {
+-  for (const sameInput of groupedBy(observations, (observation) => observation.input))
++  for (const sameInput of groupedBy(observations, () => ""))
+     if (sameInput.length > 1) yield* groupedBy(sameInput, (observation) => observation.check);
+ };
  
- export const flakyEventsOf = (
-   observations: ReadonlyArray<Observation>,

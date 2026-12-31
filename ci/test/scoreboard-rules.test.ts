@@ -3,16 +3,28 @@ import { property, tests } from "@executor-js/lab";
 import { Effect, Schema } from "effect";
 import {
   flakyEventsOf,
+  daysShown,
+  isShown,
+  keysToPull,
   minimumRunsForSlowDay,
   samplesOf,
+  scoreboardSourceVersion,
+  sourceKinds,
   summaryOf,
   type Candidate,
   type Observation,
+  type StoredSource,
 } from "../src/contracts/scoreboard.ts";
-import { GateReportJson, type GateReport, type JourneySideRun } from "../src/contracts/gate.ts";
+import { GateReport, GateReportJson, type JourneySideRun } from "../src/contracts/gate.ts";
 import { runOutcomeCounts } from "../src/contracts/scoreboard.ts";
-import { SitePath, scoreboardLimits } from "../src/contracts/scoreboard-store.ts";
-import { boardOf, renderedFiles, type Board } from "../src/implementation/scoreboard/page.ts";
+import { SitePath, scoreboardLimits, sourceKey } from "../src/contracts/scoreboard-store.ts";
+import { adapting } from "../src/implementation/scoreboard/adapters.ts";
+import {
+  boardFrom,
+  boardOf,
+  renderedFiles,
+  type Board,
+} from "../src/implementation/scoreboard/page.ts";
 import {
   evidenceNotStoredDescription,
   evidenceNotStoredDetail,
@@ -161,22 +173,124 @@ const gateReportOf = (state: RunState, index: number): GateReport => {
   };
 };
 
+const gateReportSource = (state: RunState, index: number) =>
+  ({
+    schema: scoreboardSourceVersion,
+    kind: "gate-report" as const,
+    id: `run-${1000 + index}-1-gate-report`,
+    origin: { file: `report ${index}`, imported: "no" as const },
+    ref: "refs/pull/7/merge",
+    addedAt: "2026-11-27T05:04:00.000Z",
+    body: Schema.encodeSync(GateReport)(gateReportOf(state, index)),
+  }) satisfies StoredSource;
+
 tests(declarations, {
+  "keeps-only-what-it-shows-of-a-record": property(
+    {
+      runs: Schema.Array(RunState).check(Schema.isBetweenLength(1, 6)),
+      unreadable: Schema.Array(Schema.Literals(sourceKinds)).check(Schema.isMaxLength(4)),
+    },
+    ({ runs, unreadable }) =>
+      Effect.sync(() => {
+        const unused = "a part of the record that no page shows";
+        const whole = runs.map(gateReportSource);
+        const sources: ReadonlyArray<StoredSource> = [
+          ...whole.map((source) => ({ ...source, body: { ...source.body, unused } })),
+          ...unreadable.map((kind, index) => ({
+            ...whole[0]!,
+            kind,
+            id: `unreadable-${index}`,
+            body: { unused },
+          })),
+        ];
+        const reading = adapting();
+        for (const source of sources) reading.add(source);
+        const adapted = reading.adapted();
+        expect(adapted.refused).toHaveLength(unreadable.length);
+        expect(adapted.sources).toHaveLength(sources.length);
+        expect(JSON.stringify(adapted)).not.toContain(unused);
+        const at = "2026-11-27T06:00:00.000Z";
+        const readable = adapting();
+        for (const source of sources.slice(0, runs.length)) readable.add(source);
+        expect(renderedFiles(boardFrom(readable.adapted(), at))).toEqual(
+          renderedFiles(boardOf(whole, at)),
+        );
+      }),
+  ),
+
+  "reads-the-last-days-of-gate-runs": property(
+    {
+      runs: Schema.Array(
+        Schema.Struct({
+          hoursBefore: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 60 })),
+          filedAgainDaysAgo: Schema.NullOr(
+            Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 40 })),
+          ),
+        }),
+      ).check(Schema.isMaxLength(60)),
+      others: Schema.Array(Schema.Literals(sourceKinds)).check(Schema.isMaxLength(5)),
+    },
+    ({ runs, others }) =>
+      Effect.gen(function* () {
+        const now = "2027-01-20T12:00:00.000Z";
+        const daysAgo = (days: number) =>
+          new Date(Date.parse(now) - days * 86_400_000).toISOString();
+        const daysOld = (addedAt: string) => (Date.parse(now) - Date.parse(addedAt)) / 86_400_000;
+        const report = (index: number, attempt: number, days: number) => ({
+          kind: "gate-report" as const,
+          key: sourceKey("gate-report", `run-${99_990 + index}-${attempt}-gate-report`),
+          addedAt: daysAgo(days),
+        });
+        const first = runs.map((_, index) =>
+          report(
+            index,
+            1,
+            runs.slice(index).reduce((sum, { hoursBefore }) => sum + hoursBefore, 0) / 24,
+          ),
+        );
+        const again = runs.flatMap(({ filedAgainDaysAgo }, index) =>
+          filedAgainDaysAgo === null
+            ? []
+            : [report(index, 2, Math.min(filedAgainDaysAgo, daysOld(first[index]!.addedAt)))],
+        );
+        const rest = others.map((kind, index) => ({
+          kind,
+          key: sourceKey(kind, `older-${index}`),
+          addedAt: "2026-01-01T00:00:00.000Z",
+        }));
+        const records = [...first.toReversed(), ...again, ...rest];
+        const reads: Array<string> = [];
+        const pulled = yield* keysToPull(
+          records.map(({ key }) => key),
+          (key) =>
+            Effect.sync(() => {
+              reads.push(key);
+              return records.find((record) => record.key === key)!.addedAt;
+            }),
+          now,
+        );
+        expect(pulled.toSorted()).toEqual(
+          [...first.filter(({ addedAt }) => daysOld(addedAt) <= daysShown + 1), ...again, ...rest]
+            .map(({ key }) => key)
+            .toSorted(),
+        );
+        expect(reads.length).toBeLessThanOrEqual(Math.ceil(Math.log2(first.length + 1)));
+        for (const record of records) {
+          const shown = isShown(record, now);
+          expect(shown).toBe(
+            (record.kind !== "gate-report" && record.kind !== "flake-event") ||
+              daysOld(record.addedAt) <= daysShown,
+          );
+          if (shown) expect(pulled).toContain(record.key);
+        }
+      }),
+  ),
+
   "unjudged-and-unstored-runs-counted-apart": property(
     { runs: Schema.Array(RunState).check(Schema.isBetweenLength(0, 12)) },
     ({ runs }) =>
       Effect.sync(() => {
-        const sources = runs.map((state, index) => ({
-          schema: "executor-scoreboard-source/v1" as const,
-          kind: "gate-report" as const,
-          id: `run-${1000 + index}-1-gate-report`,
-          origin: { file: `report ${index}`, imported: "no" as const },
-          ref: "refs/pull/7/merge",
-          addedAt: "2026-11-27T05:04:00.000Z",
-          body: JSON.parse(
-            Schema.encodeSync(GateReportJson)(gateReportOf(state, index)),
-          ) as unknown,
-        }));
+        const sources = runs.map(gateReportSource);
         const board = boardOf(sources, "2026-11-27T06:00:00.000Z");
         expect(board.refused).toEqual([]);
         const verdictSamples = board.samples.filter(
