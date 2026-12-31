@@ -243,6 +243,40 @@ const catalogId = (app: App, feed: URL) => {
   return `@executor.sh/${id}` === name ? id : undefined;
 };
 
+const savedSource = (host: CatalogFollowHost, target: Target, app: App) =>
+  Effect.gen(function* () {
+    const [newest] = app.repository === null ? [] : yield* host.executor.apps.history(target);
+    if (app.repository !== null && newest === undefined) return undefined;
+    const files =
+      newest === undefined
+        ? yield* readInitialSource(host.blobs, app.code)
+        : yield* host.executor.apps.revision({ ...target, commit: newest.commit });
+    return { message: newest?.message, digest: yield* catalogSourceDigest(files) };
+  });
+
+const neverEdited = (versions: ReadonlyArray<Dated>, message: string | undefined) =>
+  versions.length === 1 ||
+  message?.startsWith(`${updateMessage} (`) === true ||
+  message === putBackMessage;
+
+const editedOrUnknown = (host: CatalogFollowHost, target: Target, app: App, running: string) =>
+  Effect.gen(function* () {
+    const saved = yield* savedSource(host, target, app);
+    return saved?.digest === running &&
+      neverEdited(yield* host.executor.apps.versions(target), saved.message)
+      ? ("unknown-version" as const)
+      : ("edited" as const);
+  }).pipe(
+    Effect.catch((error) =>
+      error._tag === "AppNotFound"
+        ? Effect.fail(error)
+        : Effect.logWarning("Cannot tell whether a catalog app was edited", {
+            app: target.app,
+            error,
+          }).pipe(Effect.as("not-followed" as const)),
+    ),
+  );
+
 export const automaticUpdatesState = <E, R>(
   host: CatalogFollowHost,
   target: Target,
@@ -259,23 +293,13 @@ export const automaticUpdatesState = <E, R>(
     if (storesData(running.requirements)) return undefined;
     const state = (value: AutomaticUpdatesState) => value;
     if (wasReplacedLater(running, versions)) return state("older-version");
-    const [newest] = app.repository === null ? [] : yield* host.executor.apps.history(target);
     const digest = yield* catalogSourceDigest(yield* readVersionSource(host.blobs, running.id));
     const { follows, holds } = record;
     if (digest === undefined) return state("edited");
-    if (app.repository !== null && newest === undefined) return state("edited");
-    const saved = yield* catalogSourceDigest(
-      newest === undefined
-        ? yield* readInitialSource(host.blobs, app.code)
-        : yield* host.executor.apps.revision({ ...target, commit: newest.commit }),
-    );
-    if (saved !== digest) return state("edited");
+    const saved = yield* savedSource(host, target, app);
+    if (saved?.digest !== digest) return state("edited");
     if (![record.digest, ...follows, ...holds].includes(digest)) {
-      const untouched =
-        versions.length === 1 ||
-        newest?.message.startsWith(`${updateMessage} (`) === true ||
-        newest?.message === putBackMessage;
-      if (!untouched) return state("edited");
+      if (!neverEdited(versions, saved.message)) return state("edited");
       if (follows.length + holds.length > 0) return state("unknown-version");
     }
     if (yield* backgroundWork(app.id)) return state("background-work");
@@ -307,7 +331,11 @@ export const followCatalogRelease = <E = never, R = never>(
     const digest = yield* catalogSourceDigest(files);
     if (digest === release.digest) return "current" as const;
     if (app.copiedFrom?.updates === false) return "turned-off" as const;
-    if (digest === undefined || !release.follows.has(digest)) return "not-followed" as const;
+    if (digest === undefined) return "edited" as const;
+    if (!release.follows.has(digest))
+      return release.holds.has(digest)
+        ? ("held" as const)
+        : yield* editedOrUnknown(host, target, app, digest);
     if (storesData(running.requirements)) return "stores-data" as const;
     if (wasReplacedLater(running, yield* host.executor.apps.versions(target)))
       return "version-chosen" as const;

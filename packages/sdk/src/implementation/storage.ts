@@ -5,6 +5,7 @@ import type { Provider as SqlProvider } from "fumadb-effect";
 import { makeReactiveStore } from "@executor-js/reactivity";
 import { StorageError } from "../contracts/shared.ts";
 import { bindOrm } from "./reactive-orm.ts";
+import { makeChangeTurn, makeStartHold } from "./start-hold.ts";
 import {
   currentIndexes,
   executorDatabase,
@@ -78,6 +79,8 @@ export const makeExecutorStorage = (options: { readonly provider: SqlProvider })
       orm: (_version: "4.0.21") => db,
       reactivity,
       toolSearch: makeToolSearchStore(sql),
+      startHold: makeStartHold(sql),
+      changeTurn: makeChangeTurn(sql),
       checkMigration,
       migrateTables,
       migrate,

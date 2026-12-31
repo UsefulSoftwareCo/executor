@@ -41,7 +41,8 @@ import {
 } from "../contracts/shared.ts";
 import { StoredApp, StoredListedApp } from "../contracts/storage.ts";
 import { appWriteFailure, createApp, lockApp, storedApp, storedVersion } from "./stored-apps.ts";
-import { query, transaction, type Query } from "./database.ts";
+import { database, query, transaction, type Query } from "./database.ts";
+import type { ExecutorDatabase } from "./storage.ts";
 import { unfinishedRunStatuses } from "./schedules.ts";
 import { removeToolSearch } from "./tool-search-store.ts";
 import { identifyProvider } from "./provider.ts";
@@ -199,7 +200,7 @@ export const makeAppList = (db: Query): AppListHost => ({
 });
 
 export const makeApps = (
-  db: Query,
+  storage: ExecutorDatabase,
   runtime: Runtime,
   crypto: HostCrypto,
   sources: AppSourceStorage,
@@ -209,6 +210,8 @@ export const makeApps = (
   markdown: MarkdownReader,
   lifecycle?: ResourceLifecycle,
 ) => {
+  const db = database(storage);
+  const takeTurn = (app: AppId) => query(() => storage.changeTurn(app));
   const authoring = makeAppAuthoring(db, sources, repositories, blobs, crypto, lifecycle);
   const buildSource = <E = never>(
     owner: OwnerId,
@@ -381,6 +384,7 @@ export const makeApps = (
           ? null
           : yield* transaction(db, (tx) =>
               Effect.gen(function* () {
+                yield* takeTurn(input.app);
                 const current = yield* lockApp(tx, { app: input.app, owner: input.owner });
                 if (replacing !== undefined) yield* replacing.guard(current, true);
                 if (beforeWrite !== undefined && checkedFiles !== undefined)
@@ -510,6 +514,7 @@ export const makeApps = (
                   : b.and(b("owner", "=", input.owner), b("name", "=", deployName)),
             }),
           );
+          if (row !== null) yield* takeTurn(row.id);
           const existing =
             row === null ? undefined : yield* lockApp(tx, { app: row.id, owner: input.owner });
           if (existing !== undefined && existing.code !== code)
@@ -606,6 +611,7 @@ export const makeApps = (
           }),
         );
         if (app !== null) {
+          yield* takeTurn(app.id);
           if (beforeWrite !== undefined)
             yield* beforeWrite(
               yield* Schema.decodeUnknownEffect(StoredApp)(app).pipe(
@@ -889,6 +895,7 @@ export const makeApps = (
     activate: (input: Parameters<Executor["apps"]["activate"]>[0]) =>
       transaction(db, (tx) =>
         Effect.gen(function* () {
+          yield* takeTurn(input.app);
           const app = yield* lockApp(tx, input);
           if (input.expectedVersion !== undefined && app.activeVersion !== input.expectedVersion) {
             return yield* Effect.fail(

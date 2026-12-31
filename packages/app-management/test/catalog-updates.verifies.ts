@@ -29,5 +29,15 @@ export default {
         "an app that could not follow a release because it was turned off, never opened or changed follows it once that is over",
       invariant: "catalog-updates-look-again",
     },
+    "updates-note-every-skip": {
+      title:
+        "a step of catalog updates notes why it left each copy alone, and tells an edited copy from a held version and from one the catalog does not know",
+      invariant: "catalog-updates-note-every-skip",
+    },
+    "updates-rest-when-done": {
+      title:
+        "once a step of catalog updates has nothing left to do, it reads no apps for an hour, but goes on at once when its control or the catalog changes",
+      invariant: "catalog-updates-rest-when-done",
+    },
   },
 } as const satisfies TestFile;

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the start that came second reported the refused duplicate instead of reading the run back, a repeated start would fail although its run exists."
+}

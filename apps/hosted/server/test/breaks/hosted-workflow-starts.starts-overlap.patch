@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/start-hold.ts b/packages/sdk/src/implementation/start-hold.ts
+index e43c006ff6..73ddefdc80 100644
+--- a/packages/sdk/src/implementation/start-hold.ts
++++ b/packages/sdk/src/implementation/start-hold.ts
+@@ -26,7 +26,7 @@ export const makeStartHold =
+         select pg_advisory_xact_lock_shared(hashtextextended(${turn(app)}, 0))
+       ), app as materialized (
+         select active_deployment from executor_apps
+-        where (select count(*) from turn) > 0 and id = ${app} for share
++        where (select count(*) from turn) > 0 and id = ${app} for no key update
+       ), accounts as materialized (
+         select id from executor_accounts
+         where (select count(*) from app) > 0 and ${accounts.length === 0 ? sql`false` : sql.in("id", accounts)}

@@ -3824,6 +3824,7 @@
 @executor-js/sdk  ExecutorCache.memory?: DeclarationCache | undefined
 @executor-js/sdk  ExecutorCache.toolListings?: Partial<ToolListingPolicy> | undefined
 @executor-js/sdk  ExecutorDatabase  type
+@executor-js/sdk  ExecutorDatabase.changeTurn: (app: string & Brand<"app">) => Statement<Row>
 @executor-js/sdk  ExecutorDatabase.checkMigration: Effect<undefined, StorageMigrationFailed, never>
 @executor-js/sdk  ExecutorDatabase.migrate: Effect<void, StorageMigrationFailed, never>
 @executor-js/sdk  ExecutorDatabase.migrateTables: Effect<void, StorageMigrationFailed, never>
@@ -3845,6 +3846,10 @@
 @executor-js/sdk  ExecutorDatabase.orm{2}.apps: (__0: RelationBuilder<typeof version4019Tables, "apps">) => {1}
 @executor-js/sdk  ExecutorDatabase.orm{2}.apps{1}.deployment: ExplicitRelationInit<"one", typeof version4019Tables, "deployments">
 @executor-js/sdk  ExecutorDatabase.reactivity: ReactiveStore
+@executor-js/sdk  ExecutorDatabase.startHold: (app: string & Brand<"app">, accounts: ReadonlyArray<string & Brand<"acc">>) => Effect<{1}, SchemaError | SqlError, never>
+@executor-js/sdk  ExecutorDatabase.startHold{1}.accounts: ReadonlyArray<string & Brand<"acc">>
+@executor-js/sdk  ExecutorDatabase.startHold{1}.activeVersion: null | string & Brand<"dpl">
+@executor-js/sdk  ExecutorDatabase.startHold{1}.app: boolean
 @executor-js/sdk  ExecutorDatabase.toolSearch.dropListings: (listings: ReadonlyArray<string & Brand<"ToolSearchListing">>) => Effect<void, {1} & UserFacingError, never>
 @executor-js/sdk  ExecutorDatabase.toolSearch.dropListings{1}: same shape as ExecutorDatabase.openedByEarlierRelease{1}
 @executor-js/sdk  ExecutorDatabase.toolSearch.listing: (listing: string & Brand<"ToolSearchListing">, target: string) => Effect<undefined | {1}, {2} & UserFacingError, never>
@@ -3887,7 +3892,6 @@
 @executor-js/sdk  ExecutorDatabase.toolSearch.page{2}.items: ReadonlyArray<{1}>
 @executor-js/sdk  ExecutorDatabase.toolSearch.page{2}.items{1}.listing: string
 @executor-js/sdk  ExecutorDatabase.toolSearch.page{2}.items{1}.ordinals: ReadonlyArray<number>
-@executor-js/sdk  ExecutorDatabase.toolSearch.page{2}.items{1}.router: ToolRouter | null
 @executor-js/sdk  ExecutorDatabase.toolSearch.page{2}.items{1}.target: number
 @executor-js/sdk  ExecutorDatabase.toolSearch.page{2}.items{1}.tool._meta?: JsonObject | undefined
 @executor-js/sdk  ExecutorDatabase.toolSearch.page{2}.items{1}.tool.annotations?: undefined | {1}
@@ -3915,6 +3919,7 @@
 @executor-js/sdk  ExecutorDatabase.toolSearch.page{2}.items{1}.tool.version: string & Brand<"dpl">
 @executor-js/sdk  ExecutorDatabase.toolSearch.page{2}.items{1}.tool: object
 @executor-js/sdk  ExecutorDatabase.toolSearch.page{2}.missing: ReadonlyArray<number>
+@executor-js/sdk  ExecutorDatabase.toolSearch.page{2}.routers: ReadonlyArray<readonly [string, ToolRouter]>
 @executor-js/sdk  ExecutorDatabase.toolSearch.page{2}.total: number
 @executor-js/sdk  ExecutorDatabase.toolSearch.page{3}: same shape as ExecutorDatabase.openedByEarlierRelease{1}
 @executor-js/sdk  ExecutorDatabase.toolSearch.revive: (listing: string & Brand<"ToolSearchListing">) => Effect<boolean, {1} & UserFacingError, never>

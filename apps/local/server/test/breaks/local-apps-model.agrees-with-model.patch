@@ -1,13 +1,13 @@
 diff --git a/packages/sdk/src/implementation/apps.ts b/packages/sdk/src/implementation/apps.ts
-index 969fd57dcc..99bb1342e6 100644
+index d5cfdb81db..e215640f98 100644
 --- a/packages/sdk/src/implementation/apps.ts
 +++ b/packages/sdk/src/implementation/apps.ts
-@@ -642,7 +642,7 @@ export const makeApps = (
+@@ -611,7 +611,7 @@ export const makeApps = (
                  : b.and(b("id", "=", input.app), b("owner", "=", input.owner)),
            }),
          );
 -        if (app !== null) {
 +        if (app !== null && app.id !== input.app) {
+           yield* takeTurn(app.id);
            if (beforeWrite !== undefined)
              yield* beforeWrite(
-               yield* Schema.decodeUnknownEffect(StoredApp)(app).pipe(

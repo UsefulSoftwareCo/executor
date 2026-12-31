@@ -1,7 +1,7 @@
 diff --git a/packages/app-management/src/implementation/catalog-updates.ts b/packages/app-management/src/implementation/catalog-updates.ts
 --- a/packages/app-management/src/implementation/catalog-updates.ts
 +++ b/packages/app-management/src/implementation/catalog-updates.ts
-@@ -463,7 +463,6 @@
+@@ -567,7 +567,6 @@
                      [step, "unfinished", 1],
                    ]);
                  }).pipe(Effect.asVoid),

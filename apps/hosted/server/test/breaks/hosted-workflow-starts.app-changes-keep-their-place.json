@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If an activation only waited for the app's row, every later start would share that row with the earlier ones and go first."
+}

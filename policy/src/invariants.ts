@@ -6723,6 +6723,48 @@ export const invariants = {
       "It takes a failed or hanging statement at a chosen moment among overlapping checks, which no surface can arrange.",
     imports: ["../testing/gathered-checks.ts"],
   },
+  "workflow-starts-overlap": {
+    file: "apps/hosted/server/test/workflow-starts.test.ts",
+    rule: "Starts of one app's workflows, also with the same account, are saved side by side. None waits until another has been saved.",
+    whyNoSurface:
+      "It shows only as time a start takes while others are being saved. The test stops real starts on a real Postgres just before they commit.",
+    imports: ["../testing/workflow-starts.ts"],
+  },
+  "workflow-start-sees-its-app-and-accounts": {
+    file: "apps/hosted/server/test/workflow-starts.test.ts",
+    rule: "A workflow start and a removal of its app, a removal of an account it uses, or a deploy or activation of another version take turns. When the start is saved first, the removal is refused because of the run. When the change is saved first, the start is refused and leaves no run.",
+    whyNoSurface:
+      "Two requests cannot be made to meet at this moment. The test stops one of them midway on a real Postgres.",
+    imports: ["../testing/workflow-starts.ts"],
+  },
+  "app-changes-go-before-later-starts": {
+    file: "apps/hosted/server/test/workflow-starts.test.ts",
+    rule: "A deploy, an activation or a removal of an app that waits for workflow starts under way goes before every start that comes after it, however many starts overlap.",
+    whyNoSurface:
+      "Three requests cannot be made to meet in this order. The test stops a real start on a real Postgres just before it commits.",
+    imports: ["../testing/workflow-starts.ts"],
+  },
+  "workflow-starts-leave-a-gap": {
+    file: "apps/hosted/server/test/workflow-starts.test.ts",
+    rule: "No workflow start begins to be saved in the last 50 milliseconds of a second, so any other write of its app or accounts gets through although starts overlap.",
+    whyNoSurface:
+      "It needs starts that overlap without a gap at an exact moment. The test sets the clock and stops a real start on a real Postgres just before it commits.",
+    imports: ["../testing/workflow-starts.ts"],
+  },
+  "workflow-start-beside-older-server": {
+    file: "apps/hosted/server/test/workflow-starts.test.ts",
+    rule: "While servers are being replaced, a workflow start and one with the same key on a server of the release before, which locks the app before it saves the run, give one run, and neither fails.",
+    whyNoSurface:
+      "It needs two releases at one moment. The test takes the older server's locks itself on a real Postgres.",
+    imports: ["../testing/workflow-starts.ts"],
+  },
+  "workflow-start-key-gives-one-run": {
+    file: "apps/hosted/server/test/workflow-starts.test.ts",
+    rule: "Starts with the same app, caller, input and key that run at the same time save one run and all return it.",
+    whyNoSurface:
+      "Two requests cannot be made to meet at this moment. The test stops one of them midway on a real Postgres.",
+    imports: ["../testing/workflow-starts.ts"],
+  },
   "workflow-run-page-access-as-one-by-one": {
     file: "apps/hosted/server/test/workflow-run-access.test.ts",
     rule: "For any person, app audience and page of workflow runs, the runs a page shows are exactly those that reading each run, its app and its version one at a time and applying the same access checks would show, in the same order, and it fails with the same error when that would (when runs on the page fail in different ways, with one of those errors), including after a member has left or an account or the app is gone.",
@@ -7439,7 +7481,21 @@ export const invariants = {
   },
   "catalog-updates-look-again": {
     file: "packages/app-management/test/catalog-updates.test.ts",
-    rule: "An app that could not follow a release for a reason that can end gets that same release once the reason is gone: at once when updates were off or its source history did not exist yet, within about a day when it was changed.",
+    rule: "An app that could not follow a release for a reason that can end gets that same release once the reason is gone: within about an hour when updates were off or its source history did not exist yet, within about a day when it was changed.",
+    whyNoSurface:
+      "Only operators choose when catalog updates run, and no surface shows the control, the signed list or a step's limits. The test runs the real job over a real database and guarded deploys; the feed, the control and the compiler are stand-ins.",
+    imports: ["../testing/catalog-updates.ts"],
+  },
+  "catalog-updates-note-every-skip": {
+    file: "packages/app-management/test/catalog-updates.test.ts",
+    rule: "A step of catalog updates keeps one note for each copy of a catalog app it names and has come to: what it did, or why it left the copy alone. A copy judged in an earlier step is marked so. An edited copy, one on a version the catalog holds back and one on a version the catalog does not know get different notes; a copy whose saved source cannot be read gets one that says neither. A note never hides that the step moved or failed a copy.",
+    whyNoSurface:
+      "Only operators choose when catalog updates run, and no surface shows the control, the signed list or a step's limits. The test runs the real job over a real database and guarded deploys; the feed, the control and the compiler are stand-ins.",
+    imports: ["../testing/catalog-updates.ts"],
+  },
+  "catalog-updates-rest-when-done": {
+    file: "packages/app-management/test/catalog-updates.test.ts",
+    rule: "When a step of catalog updates went through every app and found nothing to do, or has moved as many as it may, it does not read the apps again for an hour. Another control or another release in the catalog ends the rest at once.",
     whyNoSurface:
       "Only operators choose when catalog updates run, and no surface shows the control, the signed list or a step's limits. The test runs the real job over a real database and guarded deploys; the feed, the control and the compiler are stand-ins.",
     imports: ["../testing/catalog-updates.ts"],
@@ -8820,6 +8876,20 @@ export const invariants = {
     whyNoSurface:
       "Search shows an order but not the scores or targets behind it, and its few-tool examples cannot show that the statement and the formula agree for every mix of ties, labels, scopes, repeated targets and pages.",
     imports: ["../testing/ranked-search.ts", "../src/contracts/shared.ts"],
+  },
+  "tool-search-reads-are-bounded": {
+    file: "packages/sdk/test/large-search.test.ts",
+    rule: "One page of a tool search reads at most 4 MiB of tools, routers and shared definitions, or one tool when it alone is larger, and carries a router or definition once however many tools use it. What does not fit is counted as remaining, so the next page starts there.",
+    whyNoSurface:
+      "Only Cloud's Postgres client refuses a larger answer, and no surface shows how much a search read. The test counts the bytes its database answered.",
+    imports: ["../testing/large-search.ts", "../src/contracts/shared.ts"],
+  },
+  "tool-search-checks-skip-working-routers": {
+    file: "packages/sdk/test/large-search.test.ts",
+    rule: "Checking whether a kept tool list is current reads the routers that failed to list their tools and no others, however large those are.",
+    whyNoSurface:
+      "Only Cloud's Postgres client refuses a larger answer, and no surface shows how much the check read. The test counts the bytes its database answered.",
+    imports: ["../testing/large-search.ts", "../src/contracts/shared.ts"],
   },
   "direct-call-hint-within-tool-catalog": {
     file: "packages/authorization/test/direct-call-hint.test.ts",

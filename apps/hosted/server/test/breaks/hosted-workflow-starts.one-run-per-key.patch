@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/workflows.ts b/packages/sdk/src/implementation/workflows.ts
+index 90c4736911..b506c7da37 100644
+--- a/packages/sdk/src/implementation/workflows.ts
++++ b/packages/sdk/src/implementation/workflows.ts
+@@ -558,7 +558,7 @@ export const makeWorkflowRuns = (
+             return yield* Schema.is(WorkflowFailure)(error.success)
+               ? error.success
+               : unknownStart(input.key);
+-          if (found.success === null) return yield* error.success;
++          return yield* error.success;
+           row = found.success;
+         }
+       }

@@ -18,6 +18,23 @@ for (const declaration of [noAccess.selfHost, noAccess.cloud])
       );
       const tree = yield* web.checkpoint("refused");
       expect(tree).not.toContain('heading "Groups"');
+      const narrow = yield* web.read("fold the side bar", async (page) => {
+        await page.setViewportSize({ width: 900, height: 700 });
+        await page.getByRole("button", { name: "Expand sidebar" }).waitFor();
+        const retry = page.getByRole("button", { name: "Retry organization" });
+        await retry.waitFor();
+        const words = (await retry.innerText()).trim();
+        return retry.evaluate(
+          (button, words) => ({
+            cutOff: button.scrollWidth > button.clientWidth,
+            pictures: [...button.querySelectorAll("svg")].filter((icon) => icon.checkVisibility())
+              .length,
+            words,
+          }),
+          words,
+        );
+      });
+      expect(narrow).toEqual({ cutOff: false, pictures: 1, words: "" });
     }),
   );
 

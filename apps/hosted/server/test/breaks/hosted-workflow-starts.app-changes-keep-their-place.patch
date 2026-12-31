@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/apps.ts b/packages/sdk/src/implementation/apps.ts
+index d5cfdb81db..9933db541c 100644
+--- a/packages/sdk/src/implementation/apps.ts
++++ b/packages/sdk/src/implementation/apps.ts
+@@ -881,7 +881,6 @@ export const makeApps = (
+     activate: (input: Parameters<Executor["apps"]["activate"]>[0]) =>
+       transaction(db, (tx) =>
+         Effect.gen(function* () {
+-          yield* takeTurn(input.app);
+           const app = yield* lockApp(tx, input);
+           if (input.expectedVersion !== undefined && app.activeVersion !== input.expectedVersion) {
+             return yield* Effect.fail(

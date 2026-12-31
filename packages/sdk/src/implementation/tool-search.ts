@@ -7,6 +7,7 @@ import { invocationEntries, type AppAccounts } from "../contracts/apps.ts";
 import type { AppId, OwnerId, VersionId } from "../contracts/shared.ts";
 import {
   type Tool,
+  type ToolRouter,
   type ToolSearchInput,
   type ToolSearchItem,
   type ToolSearchListing,
@@ -316,6 +317,11 @@ export const makeToolSearch = (options: {
             definition,
           ]),
         );
+        const routers = new Map<string, ToolRouter>();
+        for (const [listing, router] of ranked.routers) {
+          const key = `${listing}\u0000${router.path}`;
+          if (!routers.has(key)) routers.set(key, router);
+        }
         const items: Array<ToolSearchItem> = [];
         for (const item of ranked.items) {
           const tool = restoreTool(item.tool, (position) =>
@@ -326,12 +332,18 @@ export const makeToolSearch = (options: {
             target: item.target,
             also: item.ordinals.filter((ordinal) => ordinal !== item.target),
             tool,
-            router: item.router ?? undefined,
+            router:
+              tool.router === undefined
+                ? undefined
+                : routers.get(`${item.listing}\u0000${tool.router}`),
           });
         }
         yield* Effect.annotateCurrentSpan({
           "executor.search.targets": input.targets.length,
           "executor.search.matches": ranked.total,
+          "executor.search.offset": input.offset,
+          "executor.search.limit": input.limit,
+          "executor.search.items": items.length,
           "executor.search.missing": ranked.missing.length,
         });
         const result: ToolSearchPage = {
