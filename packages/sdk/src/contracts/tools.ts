@@ -1959,7 +1959,7 @@ const platformStopTitles: Record<PlatformStop["tag"], string> = {
   AppHostRestarted: "The app host restarted while the call was running",
   FirstResponseTimeout: "The app did not start answering in time",
   StoppedByPlatform: "The platform stopped the app's code before the call ended",
-  NotStarted: "The app host was reset before the call reached the app",
+  NotStarted: "The call did not reach the app",
   BegunElsewhere: "The call had already begun when it was sent again",
   SubrequestBudget: "The app's copy was replaced before it ran out of outbound requests",
 };
@@ -1998,7 +1998,8 @@ const failureName = ({ errorName, code }: AppFailure) =>
 const workersRpcLimit = "32 MiB";
 /**
  * A tool call failed once it reached the app, or its result was lost; its external effects may
- * already have occurred. Without `mayHaveWritten`, the call was a query, which only reads.
+ * already have occurred. Without `mayHaveWritten`, the call was a query, which only reads, or it
+ * never reached the app, which `notSent` and the `NotStarted` stop say.
  */
 export const ToolCallFailed = UserFacingError.define({
   tag: "ToolCallFailed",

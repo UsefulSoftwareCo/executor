@@ -3,7 +3,9 @@ import {
   AnswerLost,
   AppHostFailed,
   AppHostUnanswered,
+  NOT_RUN_HEADER,
   PlatformStopped,
+  platformStops,
 } from "../contracts/host-api.ts";
 import { McpClient, McpClientError, McpProtocol, McpSchema } from "effect/ai";
 import { hostHttpClient } from "./host-fetch.ts";
@@ -418,6 +420,16 @@ const pageStage = {
   output: "compile",
 } as const;
 
+const decodeRefusal = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Struct({ message: Schema.String })),
+);
+
+const refusalOf = async (response: Response) => {
+  const text = await response.text().catch(() => "");
+  const { message } = Option.getOrElse(decodeRefusal(text), () => ({ message: text }));
+  return message === "" ? `The app host refused the call (HTTP ${response.status}).` : message;
+};
+
 interface Watched {
   readonly fetch: typeof globalThis.fetch;
   readonly seen: { stop?: PlatformStopped | AppHostFailed; lost?: AnswerLost };
@@ -723,6 +735,10 @@ export const makeControlPlane = (options: {
         );
         return sent.then(
           (response) => {
+            if (method === "tools/call" && response.headers.get(NOT_RUN_HEADER) !== null)
+              return refusalOf(response).then((said) => {
+                throw remember(new PlatformStopped(platformStops.refused(said)));
+              });
             const answered = response.status >= 200 && response.status < 300;
             const awaited = answered && id !== undefined;
             const notArrived = (why: string) => {

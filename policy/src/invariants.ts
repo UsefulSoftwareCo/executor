@@ -3141,6 +3141,13 @@ export const invariants = {
       "A surface cannot make a version stored by an older release, or an unreadable description.",
     imports: ["../testing/undeclared-lists.ts"],
   },
+  "apps-host-failed-call-says-what-may-have-changed": {
+    file: "packages/apps-host/test/call-outcomes.test.ts",
+    rule: "When a call to a new-format app fails, the failure says that data may have changed if the app's code may have run, unless the tool is known to only read. An error the tool itself answers with does not show that nothing changed, and neither does an earlier part of the call that reached the app. A call that never reached the app says that it did not run, and gives no such warning.",
+    whyNoSurface:
+      "Most of these failures need the app host to break at one exact moment of a call, which no surface can cause.",
+    imports: ["@executor-js/sdk/core", "../testing/call-outcomes.ts"],
+  },
   "apps-host-per-member-app-keeps-its-declaration": {
     file: "packages/apps-host/test/undeclared-lists.test.ts",
     rule: "What the MCP server of a new-format app declares is kept when listing its tools requires a member, at deploy and at every later listing.",
@@ -6441,6 +6448,32 @@ export const invariants = {
     whyNoSurface:
       "The apps the hosts ship import only literal names. The test runs the real app host in workerd with a hand-written app and vendor set.",
     imports: ["../testing/stateless-host.ts"],
+  },
+  "apps-host-refused-call-says-it-did-not-run": {
+    file: "packages/apps-host/test/stateless-calls.test.ts",
+    rule: "When the app host refuses a tool call before handing it to the app's code, as it does once the app is removed and while its database is full, the failure gives the host's reason and says that the call did not run.",
+    whyNoSurface:
+      "A surface would have to fill an app's database up to the host's limit, or remove the app while a call is on its way. The test runs the real app host in workerd with a limit of one byte, and with a removed app.",
+    imports: [
+      "effect/crypto",
+      "../src/contracts/host-api.ts",
+      "../src/node/control-plane.ts",
+      "../src/node/host-client.ts",
+      "../testing/stateless-host.ts",
+    ],
+  },
+  "apps-host-alone-says-a-call-did-not-run": {
+    file: "packages/apps-host/test/stateless-calls.test.ts",
+    rule: "Only the app host can say that a call did not run: the headers it says so with are removed from every response of an app, with a body or without one.",
+    whyNoSurface:
+      "The apps the hosts ship set none of these headers. The test runs the real app host in workerd with a hand-written app that does.",
+    imports: [
+      "effect/crypto",
+      "../src/contracts/host-api.ts",
+      "../src/node/control-plane.ts",
+      "../src/node/host-client.ts",
+      "../testing/stateless-host.ts",
+    ],
   },
   "apps-host-invocation-outlives-streamed-headers": {
     file: "packages/apps-host/test/stateless-calls.test.ts",

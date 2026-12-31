@@ -87,6 +87,7 @@ import {
   type HostRestart,
   PLATFORM_STOP_HEADER,
   HOST_FAILURE_HEADER,
+  NOT_RUN_HEADER,
   PlatformStopped,
   platformStopFrame,
   platformStops,
@@ -2701,7 +2702,11 @@ export class AppHost extends DurableObject<Environment> {
 
   async fetch(request: Request): Promise<Response> {
     if (new URL(request.url).hostname === "host.internal") return this.changes(request);
-    if (this.#gone()) return new Response("Not found", { status: 404 });
+    if (this.#gone())
+      return new Response("This app was removed.", {
+        status: 404,
+        headers: { [NOT_RUN_HEADER]: "1" },
+      });
     if (this.#suspended()) return platformStopResponse(platformStops.organizationNotNamed(), 403);
     await this.#hold;
     await this.#othersDeploy();
@@ -2710,7 +2715,10 @@ export class AppHost extends DurableObject<Environment> {
       console.log(
         `[apps-host app] ${request.method} ${new URL(request.url).pathname} answered 404: the app has no active version`,
       );
-      return new Response("This app has no active version.", { status: 404 });
+      return new Response("This app has no active version.", {
+        status: 404,
+        headers: { [NOT_RUN_HEADER]: "1" },
+      });
     }
     const full = this.#databaseFull();
     if (full !== undefined) {
@@ -2738,7 +2746,7 @@ export class AppHost extends DurableObject<Environment> {
       });
       return new Response(JSON.stringify({ error: "DatabaseFull", message }), {
         status: 507,
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", [NOT_RUN_HEADER]: "1" },
       });
     }
     const framed = request.headers.get(BODY_FRAMES_HEADER) !== null;
@@ -2971,7 +2979,7 @@ export class AppHost extends DurableObject<Environment> {
       record(status >= 500 ? "error" : "ok", status, 0);
       settle(false);
       this.#closed();
-      return response;
+      return withoutHostHeaders(new Response(null, response));
     }
     let done = false;
     let bytes = 0;
@@ -3072,9 +3080,7 @@ export class AppHost extends DurableObject<Environment> {
       },
     });
     if (!framed) {
-      const passed = new Response(body, response);
-      for (const reserved of RESERVED_RESPONSE_HEADERS) passed.headers.delete(reserved);
-      return passed;
+      return withoutHostHeaders(new Response(body, response));
     }
     const headers = new Headers(response.headers);
     for (const reserved of RESERVED_RESPONSE_HEADERS) headers.delete(reserved);
@@ -4262,9 +4268,15 @@ const cpuStopOf = (text: string, limitMs: number | null) =>
 const RESERVED_RESPONSE_HEADERS = [
   PLATFORM_STOP_HEADER,
   HOST_FAILURE_HEADER,
+  NOT_RUN_HEADER,
   BODY_FRAMES_HEADER,
   BODY_LENGTH_HEADER,
 ];
+
+const withoutHostHeaders = (response: Response) => {
+  for (const reserved of RESERVED_RESPONSE_HEADERS) response.headers.delete(reserved);
+  return response;
+};
 
 const platformStopResponse = (
   stop: PlatformStopReport,

@@ -66,7 +66,9 @@ export const ItemsLive = Items.toLayer(
 
 A declared failure reaches the agent, but how much of it does depends on its
 schema. Executor adds no advice of its own to it: the agent gets the failure's
-code, status and message, with no recovery, and `retryable` always false. One that is an `Error` with a message (every `Schema.TaggedError`,
+code, status and message, with no recovery, and `retryable` always false. When the
+tool is not read-only, the message ends with "This call may have changed data.",
+because a failure does not show what ran before it. One that is an `Error` with a message (every `Schema.TaggedError`,
 `Accounts.NotLinked` among them) arrives as its message alone: its tag and
 fields are dropped. One that is not an `Error` arrives as its encoded fields.
 So declare a failure whose fields matter as a tagged struct:

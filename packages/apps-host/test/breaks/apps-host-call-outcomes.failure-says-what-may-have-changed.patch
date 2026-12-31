@@ -1,0 +1,14 @@
+diff --git a/packages/apps-host/src/node/gateway.ts b/packages/apps-host/src/node/gateway.ts
+index f736e5c14d..9496d53ef7 100644
+--- a/packages/apps-host/src/node/gateway.ts
++++ b/packages/apps-host/src/node/gateway.ts
+@@ -327,8 +327,7 @@ type Outcome = Pick<
+   "reason" | "mayHaveWritten" | "stopped"
+ >;
+ 
+-const mayHaveChanged = (tool: Pick<McpTool, "readOnly">) =>
+-  tool.readOnly ? {} : { mayHaveWritten: true as const };
++const mayHaveChanged = (_tool: Pick<McpTool, "readOnly">) => ({});
+ 
+ interface Progress {
+   tool: Pick<McpTool, "readOnly">;
