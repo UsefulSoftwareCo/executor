@@ -959,6 +959,17 @@ export const invariants = {
       "Every state here follows a day of a service refusing renewals, which no journey waits for. The test signs in and renews through the SDK's real OAuth code over a real database and a controlled clock, against a stand-in service.",
     imports: ["../testing/oauth-callbacks.ts"],
   },
+  "oauth-refused-shared-account-says-why": {
+    file: "packages/sdk/test/oauth-refused-renewals.test.ts",
+    rule: "A call that uses an account the app links for everyone keeps why the service refused it, and names someone who can edit the app as the one to fix it.",
+    whyNoSurface:
+      "The account must first be refused for a day, which no journey waits for. The test resolves an app's linked accounts as a call does, with an account whose renewals are settled as refused.",
+    imports: [
+      "../src/contracts/oauth.ts",
+      "../src/contracts/shared.ts",
+      "../src/implementation/tools.ts",
+    ],
+  },
   "oauth-passing-failures-never-pause-renewals": {
     file: "packages/sdk/test/oauth-refused-renewals.test.ts",
     rule: "Outages, rate limits and answers Executor cannot read never mark an account as refused, and one between refusals starts the day again.",
@@ -8576,6 +8587,20 @@ export const invariants = {
     rule: "When billing cannot answer for some organizations, the daily seat check still sends the seats of the others, names those it could not check once, and reports a partial run. It reports a failed run only when no organization could be checked.",
     whyNoSurface: "The daily check runs on a timer and its outcome is only recorded in telemetry.",
     imports: ["../testing/organization-seats.ts"],
+  },
+  "published-guide-copies-renew": {
+    file: "apps/hosted/server/test/published-guide-copies.test.ts",
+    rule: "Where copies of Executor's published guides are renewed, the version in the index changes with the text and once per interval. An app that kept a copy with files of two texts, because servers answered with different ones while a change or its undo rolled out, loads it whole once the interval has passed, and until then reads it with one request.",
+    whyNoSurface:
+      "One product under test never serves two texts at once, and waiting an hour is not possible there.",
+    imports: ["../testing/published-guides.ts"],
+  },
+  "published-guide-copies-stay-whole": {
+    file: "apps/hosted/server/test/published-guide-copies.test.ts",
+    rule: "Loading a guide that fails partway replaces nothing: the kept copy stays whole and is used again while its version is current, and the next read loads all files.",
+    whyNoSurface:
+      "A surface run cannot make one file of Executor's own guide fail between two reads of its index.",
+    imports: ["../testing/published-guides.ts"],
   },
   "apps-host-serves-older-exact-pins": {
     file: "packages/apps-host/test/released-app-pins.test.ts",

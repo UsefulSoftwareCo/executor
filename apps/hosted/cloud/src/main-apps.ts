@@ -52,7 +52,6 @@ import {
 import { ExploreCatalog, packageRegistryRoutes } from "@executor-js/app-atproto/http";
 import { makeExploreCatalog } from "@executor-js/app-atproto";
 import { hostedAppGitAccess } from "@executor-js/hosted-server/app-management";
-import { publishedSkillRoutes } from "@executor-js/app-templates/executor";
 import { hideRemovedOrganizations } from "./implementation/organization-removal.ts";
 import {
   browserTelemetry,
@@ -213,7 +212,7 @@ import {
   workerIdentity,
 } from "./implementation/worker-identity.ts";
 import { cloudSourceFormatter } from "./infrastructure/source-formatter.ts";
-import { cloudAuthoringReference } from "./infrastructure/authoring-reference.ts";
+import { cloudAuthoringReference, cloudSkillRoutes } from "./infrastructure/authoring-reference.ts";
 import { identityBindings } from "./infrastructure/release.ts";
 import { workerCode } from "./infrastructure/deploy-bundles.ts";
 export { Api } from "./infrastructure/api-worker.ts";
@@ -636,7 +635,7 @@ export const apiRuntime = Effect.suspend(() =>
       ...retainedAssetFolders.map((folder) =>
         HttpRouter.add("GET", `/${folder}/*`, siteAssets.serve),
       ),
-      publishedSkillRoutes(authoring),
+      cloudSkillRoutes(authoring),
       siteRoutes,
       securityTxtRoute,
       siteTelemetryRoutes,
@@ -727,7 +726,7 @@ export const apiRuntime = Effect.suspend(() =>
       ),
       authorizationServerRoutes,
       appWebhookRoutes,
-      publishedSkillRoutes(authoring),
+      cloudSkillRoutes(authoring),
       withGitAccess(registryRoutes),
       withGitAccess(registryPackageRoutes),
     ).pipe(
@@ -749,7 +748,7 @@ export const apiRuntime = Effect.suspend(() =>
       HttpRouter.add("GET", "/", staticDocument("/index.html")),
       siteRoutes,
       siteTelemetryRoutes,
-      publishedSkillRoutes(authoring),
+      cloudSkillRoutes(authoring),
       HttpRouter.addAll([
         HttpRouter.route("*", issuerAuthorizationPath, redirectTo(auth.origin, 307)),
         ...issuerBackChannelPaths.map((path) =>

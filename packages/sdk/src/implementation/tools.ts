@@ -488,6 +488,7 @@ const appAccountReconnect =
       : new OAuthReconnectRequired({
           account: error.account,
           ...(error.reason === undefined ? {} : { reason: error.reason }),
+          ...(error.refused === undefined ? {} : { refused: error.refused }),
           ...(error.cause === undefined ? {} : { cause: error.cause }),
           appRequirement: requirement,
         });

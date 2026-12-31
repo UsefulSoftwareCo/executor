@@ -8,6 +8,9 @@ import {
   type OAuthCallbackHost,
 } from "../testing/oauth-callbacks.ts";
 import declarations from "./oauth-refused-renewals.verifies.ts";
+import { OAuthReconnectRequired } from "../src/contracts/oauth.ts";
+import { AccountId } from "../src/contracts/shared.ts";
+import { resolve, type InvocationSnapshot } from "../src/implementation/tools.ts";
 
 interface TimedHost extends OAuthCallbackHost {
   readonly advance: ClockControl["advance"];
@@ -259,5 +262,42 @@ tests(declarations, {
         }),
       ),
     { runs: 1 },
+  ),
+  "shared-account-says-why": property(
+    { refused: Schema.Literals(["client_rejected", "address_gone"]) },
+    ({ refused }) =>
+      Effect.gen(function* () {
+        const account = AccountId.make("acc_shared");
+        const linkedAs = (scope: "app" | "user") =>
+          resolve(
+            {
+              app: { id: "app_one", owner },
+              selections: [{ slot: "team", required: { scope }, accounts: [{ id: account }] }],
+            } as unknown as InvocationSnapshot,
+            () => Effect.fail(new OAuthReconnectRequired({ account, refused })),
+          ).pipe(
+            Effect.flip,
+            Effect.map((error) => error as OAuthReconnectRequired),
+          );
+        const own = yield* linkedAs("user");
+        const shared = yield* linkedAs("app");
+        expect(own.appRequirement).toBeUndefined();
+        expect(shared.appRequirement).toBe("team");
+        expect(shared.message).toBe(
+          `${own.message} The app uses this account for everyone, so someone who can edit the app must reconnect it.`,
+        );
+        expect(shared.recovery.action).toBe(
+          refused === "address_gone"
+            ? "Ask someone who can edit this app to check the token address in its sign-in settings, then reconnect the account."
+            : "Ask someone who can edit this app to reconnect the app’s account from its Accounts tab.",
+        );
+      }),
+    {
+      runs: 1,
+      regressions: {
+        "client rejected": { refused: "client_rejected" },
+        "address gone": { refused: "address_gone" },
+      },
+    },
   ),
 });

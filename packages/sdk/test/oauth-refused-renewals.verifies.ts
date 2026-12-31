@@ -29,5 +29,10 @@ export default {
         "reconnecting an account after its service refused the client for a day signs in with a newly registered client when Executor registered the old one, and with the same client when a person entered it",
       invariant: "oauth-reconnect-replaces-refused-client",
     },
+    "shared-account-says-why": {
+      title:
+        "when a service has refused an account for a day and the app links it for everyone, a call says whether the service rejected the client or the token address is gone, and who can fix it",
+      invariant: "oauth-refused-shared-account-says-why",
+    },
   },
 } as const satisfies TestFile;
