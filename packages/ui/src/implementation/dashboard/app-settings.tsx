@@ -1,5 +1,7 @@
 import type { App } from "@executor-js/sdk";
 import type { ReactNode } from "react";
+import type { Query } from "../../contracts/dashboard.ts";
+import { AfterReads } from "./after-reads.tsx";
 
 export function AppSettings({
   app,
@@ -10,6 +12,7 @@ export function AppSettings({
   updates,
   independent = true,
   children,
+  after = [],
 }: {
   readonly app: App;
   readonly renameAction?: ReactNode;
@@ -19,6 +22,7 @@ export function AppSettings({
   readonly updates?: ReactNode;
   readonly independent?: boolean;
   readonly children?: ReactNode;
+  readonly after?: ReadonlyArray<Query<unknown, unknown>>;
 }) {
   return (
     <div className="w-full">
@@ -76,19 +80,25 @@ export function AppSettings({
           </section>
         )}
         {children}
-        {deleteAction && (
-          <section aria-label="Delete app" className="rounded-lg border border-destructive/30 p-5">
-            <div className="flex flex-wrap items-start justify-between gap-5">
-              <div className="min-w-0 flex-1 basis-64">
-                <h3 className="text-sm font-medium">Delete app</h3>
-                <p className="mt-2 text-xs leading-5 text-muted-foreground">
-                  Remove this app and its saved data. Connected accounts and other copies are kept.
-                </p>
+        <AfterReads reads={after}>
+          {deleteAction && (
+            <section
+              aria-label="Delete app"
+              className="rounded-lg border border-destructive/30 p-5"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-5">
+                <div className="min-w-0 flex-1 basis-64">
+                  <h3 className="text-sm font-medium">Delete app</h3>
+                  <p className="mt-2 text-xs leading-5 text-muted-foreground">
+                    Remove this app and its saved data. Connected accounts and other copies are
+                    kept.
+                  </p>
+                </div>
+                <div className="max-w-full">{deleteAction}</div>
               </div>
-              <div className="max-w-full">{deleteAction}</div>
-            </div>
-          </section>
-        )}
+            </section>
+          )}
+        </AfterReads>
       </div>
     </div>
   );

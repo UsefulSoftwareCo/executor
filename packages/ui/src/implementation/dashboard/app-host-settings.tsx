@@ -1,5 +1,6 @@
 import { useState, type ComponentType } from "react";
 import { Button } from "../components/button.tsx";
+import { Skeleton } from "../components/skeleton.tsx";
 import type { FailureProps, Query } from "../../contracts/dashboard.ts";
 import { EmptyState } from "./empty-state.tsx";
 import { QueryView } from "./context.tsx";
@@ -127,7 +128,17 @@ export function AppHostSettings<E>({
   return (
     <section aria-label="Settings the app declares" className="space-y-4">
       <h3 className="text-sm font-medium">Settings</h3>
-      <QueryView query={settings} Failure={Failure}>
+      <QueryView
+        query={settings}
+        Failure={Failure}
+        pending={
+          <div role="status" aria-label="Loading settings" className="rounded-lg border px-4 py-3">
+            <Skeleton className="h-5 w-32" />
+            <Skeleton className="h-4 w-40" />
+            <Skeleton className="mt-2 h-8 w-full" />
+          </div>
+        }
+      >
         {({ settings: declared }) =>
           declared.length === 0 ? (
             <EmptyState size="card" heading="h3" title="This app declares no settings" />

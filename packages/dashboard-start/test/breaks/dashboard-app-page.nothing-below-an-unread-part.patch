@@ -1,0 +1,11 @@
+diff --git a/packages/ui/src/implementation/dashboard/after-reads.tsx b/packages/ui/src/implementation/dashboard/after-reads.tsx
+index 42a51bb1f0..e55aaa7853 100644
+--- a/packages/ui/src/implementation/dashboard/after-reads.tsx
++++ b/packages/ui/src/implementation/dashboard/after-reads.tsx
+@@ -75,5 +75,5 @@ function FollowingRead({
+   readonly children: ReactNode;
+ }) {
+   const unread = AsyncResult.isInitial(useAtomValue(read));
+-  return unread && !late ? null : children;
++  return unread && !late ? children : children;
+ }

@@ -201,6 +201,41 @@ export const invariants = {
       "Web journeys check a settled page. They cannot hold one read back or see what the page showed before it answered.",
     imports: ["./apps-dom.ts", "@executor-js/sdk", "react", "react-dom/client"],
   },
+  "app-page-placeholders-match-what-follows": {
+    file: "packages/dashboard-start/test/app-page-ui.test.ts",
+    rule: "The placeholders of a new-format app's page carry the headings, cards and declared accounts that the loaded page shows in the same places.",
+    whyNoSurface:
+      "Web journeys check a settled page. They cannot hold one read back or see what the page showed before it answered.",
+    imports: ["./apps-dom.ts", "@executor-js/sdk", "react", "react-dom/client"],
+  },
+  "app-page-draws-nothing-below-an-unread-part": {
+    file: "packages/dashboard-start/test/app-page-ui.test.ts",
+    rule: "Delete app waits for the reads of the settings above it, so it never moves after it appears.",
+    whyNoSurface:
+      "Web journeys check a settled page. They cannot hold one read back or see what the page showed before it answered.",
+    imports: ["./apps-dom.ts", "@executor-js/sdk", "react", "react-dom/client"],
+  },
+  "app-page-names-wait-for-members": {
+    file: "packages/dashboard-start/test/app-page-ui.test.ts",
+    rule: "Until the member list has been read, a run keeps room for the member's name. It says that someone left the organization only once the list is there and lacks them.",
+    whyNoSurface:
+      "Web journeys check a settled page. They cannot hold one read back or see what the page showed before it answered.",
+    imports: ["./apps-dom.ts", "@executor-js/sdk", "react", "react-dom/client"],
+  },
+  "app-page-reads-start-together": {
+    file: "packages/dashboard-start/test/app-page-ui.test.ts",
+    rule: "The reads that a part of an app's page waits for all start at once, so waiting never lines them up one after the other.",
+    whyNoSurface:
+      "A settled page looks the same either way. The difference is only how long it takes over a slow network.",
+    imports: ["./apps-dom.ts", "@executor-js/sdk", "react", "react-dom/client"],
+  },
+  "app-page-unanswered-read-hides-nothing-for-good": {
+    file: "packages/dashboard-start/test/app-page-ui.test.ts",
+    rule: "What waits for the reads above it appears after a few seconds although one of them never answers, and at once when one fails.",
+    whyNoSurface:
+      "Web journeys check a settled page. They cannot hold one read back or see what the page showed before it answered.",
+    imports: ["./apps-dom.ts", "@executor-js/sdk", "react", "react-dom/client", "react-dom/server"],
+  },
   "apps-filtered-empty-keeps-controls": {
     file: "packages/dashboard-start/test/apps-ui.test.ts",
     rule: "When a hosted filter narrows a populated list to zero apps, the search field and Add app stay mounted in the Apps header and toolbar. The unfiltered empty state still supplies its own action.",

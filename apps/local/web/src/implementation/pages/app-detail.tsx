@@ -44,10 +44,11 @@ import type { DashboardError } from "../../contracts/errors.ts";
 import { RenameApp } from "@executor-js/ui/dashboard/rename-app";
 import { CopyApp } from "@executor-js/ui/dashboard/copy-app";
 import { AppSettings } from "@executor-js/ui/dashboard/app-settings";
+import { AfterReads } from "@executor-js/ui/dashboard/after-reads";
 import { AppSetupNotice } from "@executor-js/ui/dashboard/app-setup-notice";
 import { AppDetailLayout } from "@executor-js/ui/dashboard/app-detail";
 import type { RunDetailView } from "@executor-js/ui/dashboard/app-runs";
-import { WorkflowRunsLoading } from "@executor-js/ui/dashboard/app-browser-loading";
+import { RunsPreviewLoading } from "@executor-js/ui/dashboard/app-browser-loading";
 import {
   AppHostAccounts,
   AppHostOverviewAccounts,
@@ -180,7 +181,8 @@ const withSummaries = (
         ];
   });
 
-function NewFormatAccounts({ app }: { readonly app: AppId }) {
+function NewFormatAccounts({ app: opened }: { readonly app: App }) {
+  const app = opened.id;
   const connect = useSettled(useAtomSet(connectAccountAtom, { mode: "promise" }));
   const link = useSettled(useAtomSet(linkAccountAtom, { mode: "promise" }));
   const unlink = useSettled(useAtomSet(unlinkAccountAtom, { mode: "promise" }));
@@ -189,6 +191,7 @@ function NewFormatAccounts({ app }: { readonly app: AppId }) {
   const keys = appPageKeys(app);
   return (
     <AppHostAccounts
+      app={opened}
       accounts={appAccountsAtom(app)}
       Failure={RecordsFailure}
       canManage
@@ -291,6 +294,7 @@ export function AppDetailPage({
       </Button>
     </div>
   );
+  const settingsReads = newFormat ? [appSettingsAtom(id)] : [];
   const pending = <AppDetailLoading view={tab} app={app} selectedTool={tool} canEdit />;
   return (
     <AppDetailLayout
@@ -354,6 +358,7 @@ export function AppDetailPage({
                 return (
                   <AppSettings
                     app={current.app}
+                    after={settingsReads}
                     copyAction={
                       !newFormat && (
                         <CopyApp
@@ -390,7 +395,9 @@ export function AppDetailPage({
                     }
                   >
                     {newFormat && <NewFormatSettings app={id} />}
-                    <DesktopAppSection app={current.app.id} uiReady={current.uiUrl !== null} />
+                    <AfterReads reads={settingsReads}>
+                      <DesktopAppSection app={current.app.id} uiReady={current.uiUrl !== null} />
+                    </AfterReads>
                   </AppSettings>
                 );
               if (tab === "runs")
@@ -497,7 +504,7 @@ export function AppDetailPage({
                         {...(newFormat ? { workflowsView: "runs" as const } : {})}
                         workflows={
                           newFormat ? (
-                            <SplitViewBoundary view="runs" fallback={<WorkflowRunsLoading />}>
+                            <SplitViewBoundary view="runs" fallback={<RunsPreviewLoading />}>
                               <AppRunsPreview runs={runsAtom(id)} Failure={RecordsFailure} />
                             </SplitViewBoundary>
                           ) : (
@@ -523,6 +530,7 @@ export function AppDetailPage({
                     accounts={
                       newFormat ? (
                         <AppHostOverviewAccounts
+                          app={current.app}
                           accounts={appAccountsAtom(id)}
                           Failure={RecordsFailure}
                         />
@@ -575,7 +583,7 @@ export function AppDetailPage({
                     }
                   />
                 );
-              if (newFormat) return <NewFormatAccounts app={id} />;
+              if (newFormat) return <NewFormatAccounts app={current.app} />;
               return (
                 <div className="max-w-3xl space-y-4 p-5 max-[740px]:p-4">
                   <AppAccounts

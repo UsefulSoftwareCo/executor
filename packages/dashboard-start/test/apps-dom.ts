@@ -29,6 +29,9 @@ export const [
   { DesktopAppActions },
   { DesktopDownload },
   { AppDetailLayout },
+  { AppDetailLoading },
+  { AppSettings },
+  { AppRuns },
 ] = await withTsx(() =>
   Promise.all([
     import("@executor-js/ui/dashboard/apps"),
@@ -36,5 +39,8 @@ export const [
     import("@executor-js/ui/dashboard/desktop-app"),
     import("@executor-js/ui/dashboard/desktop-download"),
     import("@executor-js/ui/dashboard/app-detail"),
+    import("@executor-js/ui/dashboard/app-loading"),
+    import("@executor-js/ui/dashboard/app-settings"),
+    import("@executor-js/ui/dashboard/app-runs"),
   ]),
 );

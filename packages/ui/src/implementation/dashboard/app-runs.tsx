@@ -3,7 +3,8 @@ import { LocalTime, shortMoment } from "../components/local-time.tsx";
 import type { FailureProps, Query } from "../../contracts/dashboard.ts";
 import { EmptyState } from "./empty-state.tsx";
 import { QueryView } from "./context.tsx";
-import { WorkflowRunsLoading } from "./app-browser-loading.tsx";
+import { AppRunsHeading } from "./app-records-heading.tsx";
+import { RunsLoading, RunsPreviewLoading } from "./app-browser-loading.tsx";
 
 export type RunStatusView =
   | "running"
@@ -38,6 +39,7 @@ export interface RunSummaryView {
 }
 
 export interface RunPeople {
+  readonly loading?: boolean;
   readonly nameOf: (user: string) => string | undefined;
   readonly choices?: ReadonlyArray<{ readonly id: string; readonly name: string }>;
   readonly selected?: string | undefined;
@@ -46,13 +48,19 @@ export interface RunPeople {
   readonly chooseFor?: (user: string | undefined) => void;
 }
 
-const memberName = (user: string, people: RunPeople | undefined) =>
-  people?.nameOf(user) ?? `Someone no longer in the organization (${user})`;
+const memberName = (user: string, people: RunPeople | undefined): ReactNode =>
+  people?.nameOf(user) ??
+  (people?.loading ? (
+    <span
+      data-slot="skeleton"
+      className="inline-block h-3 w-20 animate-pulse rounded-md bg-accent align-middle"
+    />
+  ) : (
+    `Someone no longer in the organization (${user})`
+  ));
 
-export const runPerson = (caller: string | null, people: RunPeople | undefined) =>
-  caller === null
-    ? "No one (started by the app)"
-    : (people?.nameOf(caller) ?? `Someone no longer in the organization (${caller})`);
+const runPerson = (caller: string | null, people: RunPeople | undefined): ReactNode =>
+  caller === null ? "No one (started by the app)" : memberName(caller, people);
 
 export interface RunStepView {
   readonly step: string;
@@ -104,14 +112,13 @@ export function AppRuns<E>({
   const [selected, setSelected] = useState<string>();
   return (
     <section aria-label="App runs" className="min-h-full p-5 min-[900px]:p-7">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h3 className="text-lg font-semibold tracking-tight">Recent runs</h3>
+      <AppRunsHeading>
         {people?.choices !== undefined && people.choose !== undefined && (
           <label className="flex items-center gap-2 text-xs text-muted-foreground">
             Started by
             <select
               aria-label="Started by"
-              className="rounded-md border bg-background px-2 py-1 text-sm text-foreground"
+              className="h-7.5 w-60 truncate rounded-md border bg-background px-2 py-1 text-sm text-foreground"
               value={people.selected ?? ""}
               onChange={(event) => people.choose?.(event.target.value || undefined)}
             >
@@ -129,7 +136,7 @@ export function AppRuns<E>({
             For
             <select
               aria-label="For"
-              className="rounded-md border bg-background px-2 py-1 text-sm text-foreground"
+              className="h-7.5 w-60 truncate rounded-md border bg-background px-2 py-1 text-sm text-foreground"
               value={people.selectedFor ?? ""}
               onChange={(event) => people.chooseFor?.(event.target.value || undefined)}
             >
@@ -142,8 +149,8 @@ export function AppRuns<E>({
             </select>
           </label>
         )}
-      </div>
-      <QueryView query={runs} Failure={Failure} pending={<WorkflowRunsLoading />}>
+      </AppRunsHeading>
+      <QueryView query={runs} Failure={Failure} pending={<RunsLoading />}>
         {({ runs: items }) =>
           items.length === 0 ? (
             <EmptyState title="No runs yet">
@@ -170,7 +177,7 @@ export function AppRuns<E>({
                         <span className="block break-words text-sm font-medium">{run.name}</span>
                         <span className="mt-1 block text-xs leading-5 text-muted-foreground">
                           {run.kind === "scheduled" ? "Scheduled job" : "Workflow"}
-                          {run.forUser !== null && ` · For ${memberName(run.forUser, people)}`} ·
+                          {run.forUser !== null && <> · For {memberName(run.forUser, people)}</>} ·
                           Started by {runPerson(run.caller, people)}
                         </span>
                       </span>
@@ -267,7 +274,7 @@ export function AppRunsPreview<E>({
   readonly Failure: ComponentType<FailureProps<E>>;
 }) {
   return (
-    <QueryView query={runs} Failure={Failure} pending={<WorkflowRunsLoading />}>
+    <QueryView query={runs} Failure={Failure} pending={<RunsPreviewLoading />}>
       {({ runs: items }) =>
         items.length === 0 ? (
           <EmptyState size="card" heading="h3" title="No runs yet">
