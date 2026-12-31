@@ -96,6 +96,11 @@ export interface ListingRoomPolicy {
    * starts, and a later read of the same listing starts it.
    */
   readonly refreshes: number;
+  /**
+   * What takes room. Omitted, every use of a listing does. With `preparing`, only evaluating one and
+   * writing it down does, and a listing that is already kept is served without waiting.
+   */
+  readonly counts?: "preparing";
 }
 const mebibyte = 1024 * 1024;
 export const isolateListingRoom: ListingRoomPolicy = {
@@ -105,6 +110,18 @@ export const isolateListingRoom: ListingRoomPolicy = {
   waitMillis: 30_000,
   goneMillis: 5_000,
   refreshes: 4,
+};
+/**
+ * The room of a server that runs agents' sessions, where one search prepares the listings of every
+ * app an agent can use. Sessions share its memory, so the large ones take turns: two that each take
+ * more than half of `largeBytes` are never prepared together. Calls use kept listings all the time,
+ * so these are not counted.
+ */
+export const sessionListingRoom: ListingRoomPolicy = {
+  ...isolateListingRoom,
+  ordinary: { eachBytes: 8 * mebibyte, bytes: 16 * mebibyte },
+  largeBytes: 24 * mebibyte,
+  counts: "preparing",
 };
 /**
  * How long a tool call waits for room for a saved listing. The call only looks one tool up in it,

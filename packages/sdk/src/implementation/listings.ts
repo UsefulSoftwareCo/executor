@@ -201,6 +201,7 @@ export const makeListings = (options: {
   const searchFillGate = Semaphore.makeUnsafe(searchFillLimit);
   const renewalRetryMillis = Math.min(10 * 60_000, policy.renewMillis);
   const room = policy.room;
+  const useRoom = room?.counts === "preparing" ? undefined : room;
   const held = (scope: Scope.Scope) => {
     const hold = makeRoomHold();
     return Effect.as(Scope.addFinalizer(scope, hold.release), hold);
@@ -242,6 +243,8 @@ export const makeListings = (options: {
             if (came) return "admitted";
             return wait === false ? "later" : yield* use.refused(waitedMs);
           });
+  const useAdmission = (use: Parameters<typeof admission>[0]) =>
+    useRoom === undefined ? undefined : admission(use);
   const renewalKey = (id: string) => `${id}:renewal`;
   const indexOnce = (
     state: InvocationSnapshot,
@@ -486,7 +489,7 @@ export const makeListings = (options: {
     const use = read.room;
     if (use === undefined)
       return Effect.scopedWith((scope) => readIn(scope, state, evaluate, read, earlier));
-    if (room !== undefined) use.page = (bytes) => cache.room.page(room, bytes);
+    if (useRoom !== undefined) use.page = (bytes) => cache.room.page(useRoom, bytes);
     return Effect.flatMap(Scope.fork(use.scope), (scope) =>
       readIn(scope, state, evaluate, read, earlier).pipe(
         Effect.onError((cause) => Scope.close(scope, Exit.failCause(cause))),
@@ -585,7 +588,7 @@ export const makeListings = (options: {
       yield* Scope.addFinalizer(scope, leaveSaved);
       const inRoom = (listed: Listed, chars: number) =>
         Effect.suspend(() => {
-          if (room === undefined || savedListingBytes(chars) <= room.freeBytes)
+          if (useRoom === undefined || savedListingBytes(chars) <= useRoom.freeBytes)
             return Effect.succeed(true);
           const leave = listed.room?.share();
           return leave === undefined
@@ -651,7 +654,7 @@ export const makeListings = (options: {
       const found = makeHandoff<void>();
       const refused = makeHandoff<number>();
       const usable = (at: number) => servable(at) && !cache.outdated(state.app.id, at);
-      const admitted = admission({
+      const admitted = useAdmission({
         hold: saved.hold,
         waitMillis: roomWaitMillis,
         wanted: usable,
@@ -855,7 +858,7 @@ export const makeListings = (options: {
             const recalled = yield* options.declarations.recall(state.app.id, id).pipe(
               Effect.provideService(
                 ListingAdmission,
-                admission({
+                useAdmission({
                   hold: yield* held(scope),
                   waitMillis: listingRoomCallWaitMillis,
                   refused: () => Effect.succeed("unwanted" as const),

@@ -4745,6 +4745,7 @@
 @executor-js/sdk  ListingRoom.take{1}.waitMillis: number
 @executor-js/sdk  ListingRoom.take{1}.yields: () => boolean
 @executor-js/sdk  ListingRoomPolicy  interface
+@executor-js/sdk  ListingRoomPolicy.counts?: "preparing" | undefined
 @executor-js/sdk  ListingRoomPolicy.freeBytes: number
 @executor-js/sdk  ListingRoomPolicy.goneMillis: number
 @executor-js/sdk  ListingRoomPolicy.largeBytes: number
@@ -9487,6 +9488,8 @@
 @executor-js/sdk  selectionQuery  value.revision: optional<String>
 @executor-js/sdk  selectionQuery  value.version: optional<brand<String, "dpl">>
 @executor-js/sdk  selectionQuery  value: object
+@executor-js/sdk  sessionListingRoom  const
+@executor-js/sdk  sessionListingRoom  value: ListingRoomPolicy
 @executor-js/sdk  skillFormatLimits  const
 @executor-js/sdk  skillFormatLimits  value.compatibilityCharacters: 500
 @executor-js/sdk  skillFormatLimits  value.descriptionCharacters: 1024

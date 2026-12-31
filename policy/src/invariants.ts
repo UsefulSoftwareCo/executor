@@ -1147,6 +1147,13 @@ export const invariants = {
       "Memory is not visible on a surface. The test collects garbage and looks for the listing.",
     imports: ["../testing/listing-memory.ts"],
   },
+  "a-session-server-counts-prepared-listings": {
+    file: "packages/sdk/test/listing-room.test.ts",
+    rule: "A server that runs agents' sessions counts only the listings it prepares. One that must be evaluated waits until it fits beside the others, and one that is already kept is served without waiting, however full the room is.",
+    whyNoSurface:
+      "No surface can keep a server's room taken while another listing is read. The test does on a test clock.",
+    imports: ["../testing/listing-room.ts"],
+  },
   "calls-hardly-wait-for-large-listings": {
     file: "packages/sdk/test/listing-room.test.ts",
     rule: "A read that only looks one tool up for a call waits at most one second for room.",
