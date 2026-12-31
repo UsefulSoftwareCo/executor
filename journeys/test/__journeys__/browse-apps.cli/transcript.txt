@@ -75,7 +75,7 @@ exit 0
 $ executor apps framework
 stdout:
   {
-    "version": "0.0.1-beta.168"
+    "version": "0.0.1-beta.169"
   }
 exit 0
 
