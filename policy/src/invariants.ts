@@ -138,6 +138,13 @@ export const invariants = {
       "Web journeys read the page after React has filled the box in the browser. They reach the server's HTML only when a checkpoint lands before that, which depends on the machine's load.",
     imports: ["./schedules-server.ts", "@executor-js/sdk", "jsdom", "react", "react-dom/server"],
   },
+  "connect-form-notes-follow-the-format": {
+    file: "packages/dashboard-start/test/connect-form-ui.test.ts",
+    rule: "The connect form's notes on where credentials are sent, the line below the fields and the mark beside each secret field, are shown for apps of the earlier format, as their hosts declare. For an app built with apps 2 or later the form shows neither, for pasted values and for a sign-in, whatever hosts its provider lists.",
+    whyNoSurface:
+      "The journeys' app is built in the earlier format, so no journey opens the connect form of an app built with apps 2. The test renders the form for both formats, with and without hosts.",
+    imports: ["./connect-form-server.ts", "@executor-js/sdk", "jsdom", "react", "react-dom/server"],
+  },
   "dashboard-workflow-start-scoped-first-pages": {
     file: "packages/ui/test/resource-atoms.test.ts",
     rule: "Starting a workflow acknowledges the returned run on the first page of all runs and the matching workflow in the same app and organization, without changing other filters, cursors or organizations.",

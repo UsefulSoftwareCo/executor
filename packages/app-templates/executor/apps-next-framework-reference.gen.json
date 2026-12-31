@@ -1,6 +1,6 @@
 {
  "version": "2.0.0-next.4",
- "digest": "72a3f0eecd620ac8dedc4947157af97c07d019791ed434a450e49da62fc072f7",
+ "digest": "d3fcd96b564d2ae2be30823c9f43f905203c84d8de92cf026c84946975b4586f",
  "entries": [
   {
    "symbol": "apps.Access.AccessDeclaration",
@@ -4361,7 +4361,7 @@
   {
    "symbol": "apps/providers/openai.signedIn",
    "kind": "function",
-   "summary": "The HTTP client Effect's own `OpenAiClient` builds on, signed in as this\naccount: the token goes on every request and a rejected one is reported and\nretried once. The app never sees the token.\n\n```ts\nconst model = OpenAiLanguageModel.layer({ model: \"gpt-5-mini\" }).pipe(\n  Layer.provide(OpenAiClient.layer({})),\n  Layer.provide(signedIn(yield* accounts.app.openai))\n)\n```",
+   "summary": "The HTTP client Effect's own `OpenAiClient` builds on, signed in as this\naccount: the token goes on every request and a rejected one is reported and\nretried once, without your code reading the token.\n\n```ts\nconst model = OpenAiLanguageModel.layer({ model: \"gpt-5-mini\" }).pipe(\n  Layer.provide(OpenAiClient.layer({})),\n  Layer.provide(signedIn(yield* accounts.app.openai))\n)\n```",
    "signatures": [
     "(account: Account): Layer.Layer<HttpClient.HttpClient>"
    ],

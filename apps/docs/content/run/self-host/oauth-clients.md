@@ -33,7 +33,7 @@ Executor defines three built-in operator client slots. Supply both the client ID
 | GitHub | **Executor for GitHub** | `EXECUTOR_OAUTH_GITHUB_CLIENT_ID`, `EXECUTOR_OAUTH_GITHUB_CLIENT_SECRET` | `api.github.com`, `uploads.github.com`, `api.githubcopilot.com` |
 | Slack | **Executor for Slack** | `EXECUTOR_OAUTH_SLACK_CLIENT_ID`, `EXECUTOR_OAUTH_SLACK_CLIENT_SECRET` | `mcp.slack.com` |
 
-Executor places the managed access token in app requests to these hosts only if both the app and the connected account allow the destination (managed OAuth uses separate sealing and its configured header and host limits). Code exchange and refresh use the provider's configured token endpoint.
+In apps built with `apps` versions before 2, Executor places the managed access token in app requests to these hosts only if both the app and the connected account allow the destination (managed OAuth uses separate sealing and its configured header and host limits). Code exchange and refresh use the provider's configured token endpoint.
 
 ### Google (`Executor for Google`)
 

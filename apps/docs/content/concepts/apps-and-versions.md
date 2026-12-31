@@ -21,7 +21,7 @@ Each app has a slug. That slug is the namespace an agent uses: `tools.<app-slug>
 
 Each person links their own accounts to an app, and user calls run with the accounts that person linked: one for each single-account requirement, and all of them for a `.many()` requirement. Calls never choose accounts. To use your work and personal Vercel accounts side by side, copy the app and link one to each. An app can also require accounts of its own, which people who can edit it link for everyone. See [Providers and accounts](/docs/concepts/providers-and-accounts).
 
-Managing an app does not grant use of somebody else's personal accounts. Ordinary new calls run the app's active version and share the app's stored data.
+Managing an app does not let you link or manage somebody else's personal accounts. Ordinary new calls run the app's active version and share the app's stored data.
 
 ## Version
 

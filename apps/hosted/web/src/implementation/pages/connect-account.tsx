@@ -89,6 +89,7 @@ export function ConnectionFields({
   return (
     <HostedAccountForm
       provider={connection.provider}
+      newFormat={connection.target.format === "new"}
       app={connection.checkable ? connection.target.app : undefined}
       {...(connection.reconnectAccount ? { account: connection.reconnectAccount } : {})}
       redirectUri={connection.redirectUri}
@@ -131,8 +132,10 @@ export function HostedAccountForm<A extends HostedOAuthSignIn>({
   onAuthorized,
   onPendingChange,
   app,
+  newFormat,
 }: {
   readonly provider: Provider;
+  readonly newFormat: boolean;
   readonly app?: AppId | null | undefined;
   readonly account?: Account;
   readonly redirectUri: string;
@@ -223,6 +226,7 @@ export function HostedAccountForm<A extends HostedOAuthSignIn>({
   return (
     <AccountForm
       provider={provider}
+      newFormat={newFormat}
       {...(account ? { account } : {})}
       initialMethod={initialMethod}
       Failure={HostedFailure}
