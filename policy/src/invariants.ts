@@ -39,6 +39,20 @@ export const invariants = {
       "better-auth/plugins/oauth-proxy",
     ],
   },
+  "public-export-merges-a-ported-head": {
+    file: "ci/test/public-ports.test.ts",
+    rule: "The public export merges an open public pull request at its head when a port records that head. A pull request no port records, or one that is not open, is left alone.",
+    whyNoSurface:
+      "The result shows only on the public repository after a merge to main, where a wrong choice cannot be taken back.",
+    imports: ["../src/contracts/public-ports.ts"],
+  },
+  "public-export-leaves-unported-commits-out": {
+    file: "ci/test/public-ports.test.ts",
+    rule: "When a public pull request has moved past every head its ports record, the public export is offered only those heads, newest first, and never the unported head.",
+    whyNoSurface:
+      "The result shows only on the public repository after a merge to main, where a wrong choice cannot be taken back.",
+    imports: ["../src/contracts/public-ports.ts"],
+  },
   "release-lookup-reads-every-page": {
     file: "ci/test/published-releases.test.ts",
     rule: "The publisher finds a release by its tag wherever GitHub lists it, however many newer releases come first, and finds none only when no page holds the tag.",
@@ -6589,6 +6603,13 @@ export const invariants = {
     whyNoSurface:
       "Calls are only ever recorded at the present time, so no surface can hold one near the 30 day limit.",
     imports: ["../testing/tool-call-log-prune.ts"],
+  },
+  "local-access-outlasts-an-expired-sign-in": {
+    file: "apps/local/server/test/sign-in-expiry.test.ts",
+    rule: "On Local, access that a client can renew works until it expires, although the server's own sign-in that approved it expired first, also after a restart. Access that cannot be renewed ends with that sign-in, a sign-in that is cut short ends all of its access, and revoking a connection ends its access at once.",
+    whyNoSurface:
+      "The server's own sign-in lasts seven days, which no surface can bring about. The test moves the stored times.",
+    imports: ["../testing/local-sign-in.ts"],
   },
   "local-tool-call-pruning-keeps-thirty-days": {
     file: "apps/local/server/test/tool-call-log-prune.test.ts",

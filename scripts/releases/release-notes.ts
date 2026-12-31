@@ -336,7 +336,8 @@ const checkBranch = (
     }
     const message = squashed(title, commits);
     const { notes, ignored, refused, hiddenBy } = notesOf(message);
-    const ported = port(message).number !== undefined;
+    const { number: portedNumber, unread } = port(message);
+    const ported = portedNumber !== undefined;
     const reaching = reachOf(
       (yield* gitOk(["diff", "--no-renames", "--name-only", `${base}...HEAD`]))
         .split("\n")
@@ -364,6 +365,10 @@ const checkBranch = (
       ...refused.map(
         ({ line, reason }) =>
           `line ${line} of the squashed message has a Release-note: line that ${reason}:${quoted(line)}`,
+      ),
+      ...unread.map(
+        (line) =>
+          `line ${line} of the squashed message has a Public-PR: line that is not Public-PR: ${release.repository}#<number> <40-hex sha>, so its contributor gets no credit`,
       ),
     ];
     for (const note of notes) {
@@ -428,7 +433,7 @@ const checkBranch = (
     if (problems.length > 0)
       return yield* new ReleaseNotesFailed({
         message: [
-          'These Release-note: lines would be left out of the release notes (RELEASING.md, "Release notes"):',
+          'These lines would be left out of the release notes (RELEASING.md, "Release notes"):',
           ...problems.map((problem) => `- ${problem}`),
           "To fix it, reword that line in the commit that holds it (amend or rebase, then push again), or in the pull request's title if it is there. A later commit cannot correct it, because the squash keeps every message.",
           `A note starts its own line and is plain prose: ASCII letters, digits, spaces and . , ; : ! ? ' " ( ) - only, at most ${maxNoteLength} characters, with a dot only at the end of a sentence or between digits. Write 2.0.0-beta.17 as "beta 17 of version 2".`,

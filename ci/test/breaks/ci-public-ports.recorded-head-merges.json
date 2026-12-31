@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An older ported head is offered beside the current one, so a fully ported pull request can stay open."
+}
