@@ -155,6 +155,8 @@ export type LocalListener = Effect.Success<ReturnType<typeof listenLocal>>;
 
 export { lockDataDirectory };
 export { localConfiguration } from "./implementation/bootstrap.ts";
+export { makeLocalAuth } from "./implementation/auth.ts";
+export { makeLocalMcpOAuth } from "./implementation/mcp-oauth.ts";
 
 export const composeLocalServer = (
   listener: LocalListener,

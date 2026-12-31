@@ -419,6 +419,7 @@ export const endpointIds = [
   "http local GET /dashboard/api/mcp-installation",
   "http local GET /dashboard/api/mcp/approvals/:requestId",
   "http local GET /dashboard/api/mcp/connections",
+  "http local GET /dashboard/api/mcp/connections/:connection",
   "http local GET /dashboard/api/overview",
   "http local GET /dashboard/api/scheduled-runs",
   "http local GET /dashboard/api/scheduled-runs/:run/approval",

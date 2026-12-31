@@ -430,6 +430,7 @@ http local GET /dashboard/api/live/overview  apps.browse-apps
 http local GET /dashboard/api/mcp-installation  connections.connect-assistant
 http local GET /dashboard/api/mcp/approvals/:requestId  approvals.agent-approvals
 http local GET /dashboard/api/mcp/connections  connections.manage-connections
+http local GET /dashboard/api/mcp/connections/:connection  connections.authorize-client
 http local GET /dashboard/api/overview  accounts.browse-accounts, apps.browse-apps
 http local GET /dashboard/api/scheduled-runs  approvals.scheduled-run-approvals
 http local GET /dashboard/api/scheduled-runs/:run/approval  approvals.scheduled-run-approvals

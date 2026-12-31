@@ -1,6 +1,7 @@
 import {
   deleteUserRecords,
   makeOrganizationRemovals,
+  mcpAccessRefusal,
   McpAuthentication,
   mcpConnectionStore,
   provisionHostedOAuthResources,
@@ -9,6 +10,7 @@ import { Principal } from "@executor-js/hosted-server/auth";
 import { migrateHostedSchemas } from "@executor-js/hosted-server/migrations";
 import { OrganizationId } from "@executor-js/hosted-server/organization";
 import { makeAuthDatabase } from "@executor-js/mcp-auth/node-database";
+import type { ConnectionId, ConnectionPolicy } from "@executor-js/mcp-auth/connections";
 import { betterAuth } from "better-auth";
 import { Clock, ConfigProvider, Effect, Layer, Redacted, Schema } from "effect";
 import { SqlClient } from "effect/sql";
@@ -150,14 +152,20 @@ export const authDatabaseHost = Effect.gen(function* () {
       yield* person("/organization/accept-invitation", { invitationId: invitation["id"] });
       return person;
     });
-  const reaches = (token: string) =>
+  const accessOf = (token: string) =>
     Effect.flatMap(McpAuthentication, ({ authenticate }) =>
       authenticate(new Headers({ authorization: `Bearer ${token}` }), {}),
     ).pipe(
       Effect.provide(identity),
       Effect.provideService(Clock.Clock, Clock.Clock.defaultValue()),
-      Effect.match({ onFailure: ({ _tag }) => _tag, onSuccess: () => "works" }),
     );
+  const refusalOf = (token: string) =>
+    accessOf(token).pipe(
+      Effect.map((access) => mcpAccessRefusal(access, { mode: "model" })?.reason),
+      Effect.orDie,
+    );
+  const reaches = (token: string) =>
+    accessOf(token).pipe(Effect.match({ onFailure: ({ _tag }) => _tag, onSuccess: () => "works" }));
   const userId = (user: string) => Schema.decodeUnknownEffect(Principal.fields.userId)(user);
   const removeAccount = (user: string) =>
     userId(user).pipe(
@@ -167,6 +175,14 @@ export const authDatabaseHost = Effect.gen(function* () {
   const connections = mcpConnectionStore((run) =>
     Effect.tryPromise({ try: () => run(auth.api), catch: (cause) => cause }),
   );
+  const saveConnection = (user: string, id: ConnectionId, policy: ConnectionPolicy) =>
+    Effect.gen(function* () {
+      const connectionOwner = {
+        userId: yield* userId(user),
+        resource: yield* Schema.decodeUnknownEffect(OrganizationId)(team),
+      };
+      return yield* connections.create(connectionOwner, { id, name: "Connection", policy });
+    }).pipe(Effect.orDie);
   const revokeConnections = (user: string) =>
     Effect.gen(function* () {
       const connectionOwner = {
@@ -188,7 +204,9 @@ export const authDatabaseHost = Effect.gen(function* () {
     reaches,
     removeAccount,
     revokeConnections,
+    refusalOf,
+    saveConnection,
     connections,
     audits,
-  } satisfies SignInHost;
+  } satisfies SignInHost & Record<"refusalOf" | "saveConnection", unknown>;
 });

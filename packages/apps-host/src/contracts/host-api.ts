@@ -165,6 +165,7 @@ type Route =
   | { readonly kind: "build" }
   | { readonly kind: "start" }
   | { readonly kind: "icon" }
+  | { readonly kind: "addresses" }
   | {
       readonly kind:
         | "deploy"
@@ -197,6 +198,7 @@ export const HostPaths = {
   compile: "/build",
   start: "/start",
   icon: "/icon",
+  addresses: "/addresses",
   deploy: (app: string) => `/apps/${app}/deploy`,
   remove: (app: string) => `/apps/${app}/remove`,
   touch: (app: string) => `/apps/${app}/touch`,
@@ -217,6 +219,7 @@ export const HostPaths = {
     if (pathname === "/build") return { kind: "build" };
     if (pathname === "/start") return { kind: "start" };
     if (pathname === "/icon") return { kind: "icon" };
+    if (pathname === "/addresses") return { kind: "addresses" };
     const parts = pathname.split("/");
     if (parts[1] === "apps" && parts.length === 4 && segment.test(parts[2] ?? "")) {
       const app = parts[2] ?? "";

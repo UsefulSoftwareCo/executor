@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Every app that resolves a path against a made-up base address would be warned about it."
+}

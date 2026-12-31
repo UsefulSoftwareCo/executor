@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/private-addresses.ts b/packages/apps-host/src/node/private-addresses.ts
+--- a/packages/apps-host/src/node/private-addresses.ts
++++ b/packages/apps-host/src/node/private-addresses.ts
+@@ -114,7 +114,7 @@ export const privateAddressWarnings = (
+     );
+     const more = refused.length - privateAddressesNamed;
+     return [
+-      ...refused.slice(0, privateAddressesNamed).map((one) => messageOf(one, answer)),
++      ...refused.map((one) => messageOf(one, answer)),
+       ...(more > 0
+         ? [
+             `The app names at least ${more} more private ${more === 1 ? "address" : "addresses"} that this Executor does not let apps reach.`,

@@ -1495,6 +1495,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - reach `local-web` 1 http: `* /mcp`
 - reach `local-web` 1 http: `GET /.well-known/oauth-authorization-server`
 - reach `local-web` 1 http: `GET /.well-known/oauth-protected-resource/mcp`
+- reach `local-web` 1 http: `GET /dashboard/api/mcp/connections/:connection`
 - reach `cloud-web` 1: Add Executor in an MCP client that signs in only on the issuer's own origin › Connect to Executor › Organization, Access, Approvals, Tools › Connect
 - reach `cloud-web` 1 http: `* /api/auth/oauth2/authorize`
 - reach `cloud-web` 1 http: `* /api/auth/oauth2/device-authorization`

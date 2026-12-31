@@ -4943,6 +4943,41 @@ export const invariants = {
       "A different fetch reaches the call only in a runtime that already provides one for something else (Cloud's telemetry, billing and analytics); the hosted surface's server provides none, so its tool calls pass either way.",
     imports: ["../src/node/control-plane.ts", "../src/node/host-client.ts", "effect/ai"],
   },
+  "apps-host-refused-address-says-what-allows-it": {
+    file: "packages/apps-host/test/private-addresses.test.ts",
+    rule: "An app reaches a private address that its Executor's operator lists, over plain http too. A call to another private address is refused before it is sent. The refusal names the address without its path, and says which entry an administrator adds to EXECUTOR_APPS_ALLOW_PRIVATE_ORIGINS, or that no setting allows it. It never repeats the other addresses the operator lists.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test runs the real app host with an app that needs nothing installed.",
+    imports: ["../testing/stateless-host.ts"],
+  },
+  "apps-host-names-a-refused-address": {
+    file: "packages/apps-host/test/private-addresses.test.ts",
+    rule: "A deploy of a new-format app warns about a private address in a string of its server code, or in a provider's hosts, when the Executor it runs on refuses that address. It names the file or the provider, the address and the entry to add, and never refuses the deploy. About an address the Executor lets apps reach, and about public ones, it says nothing.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test asks the function every host's deploy uses, with the rule the app host applies to a call.",
+    imports: ["../src/node/private-addresses.ts", "../src/worker/address-access.ts"],
+  },
+  "apps-host-takes-no-placeholder-for-an-address": {
+    file: "packages/apps-host/test/private-addresses.test.ts",
+    rule: "The check for private addresses passes over comments, tests, pages, the base address of a new URL, and a loopback or one-word name without a port, which code writes where any address will do. An app without a private address asks the app host nothing.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test reads the files with the function every host's deploy uses.",
+    imports: ["../src/node/private-addresses.ts"],
+  },
+  "apps-host-limits-refused-address-messages": {
+    file: "packages/apps-host/test/private-addresses.test.ts",
+    rule: "A deploy names the first five private addresses that its Executor refuses and counts the rest.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test reads the messages of the function every host's deploy uses.",
+    imports: ["../src/node/private-addresses.ts"],
+  },
+  "apps-host-address-check-fails-no-deploy": {
+    file: "packages/apps-host/test/private-addresses.test.ts",
+    rule: "The check for private addresses runs after the app's new version is live. When the app host does not answer it, or anything else in it fails, the deploy is answered as if it had found nothing.",
+    whyNoSurface:
+      "No app can make the check fail. The test gives it files that cannot be read and a host that does not answer.",
+    imports: ["../src/node/private-addresses.ts"],
+  },
   "apps-host-names-a-host-without-its-port": {
     file: "packages/apps-host/test/host-ports.test.ts",
     rule: "A deploy of a new-format app warns about an address with a port in a string of its server code when a provider lists that host only without the port and no provider lists the address. It names the file, the address, the provider and the hosts to write, and says nothing about comments, tests, pages, hosts no provider lists, or more than 1,000,000 characters of code.",
@@ -6403,6 +6438,25 @@ export const invariants = {
     rule: "An approved authorization or device code is exchanged only for a current member of the organization.",
     whyNoSurface: "The test reads the stored token rows, which no surface shows.",
     imports: ["../testing/agent-sign-in.ts", "../testing/auth-host.ts"],
+  },
+  "connection-approval-limits-sign-ins": {
+    file: "apps/hosted/server/test/connection-approval.test.ts",
+    rule: "A browser or device sign-in through a connection that requires browser approval is refused, and records no grant, unless its approval mode is browser, however the mode and connection are named; a connection without the requirement accepts every mode.",
+    whyNoSurface: "No surface can create a connection that requires browser approval.",
+    imports: ["@executor-js/mcp-auth", "../testing/agent-sign-in.ts", "../testing/auth-host.ts"],
+  },
+  "connection-approval-limits-earlier-sign-ins": {
+    file: "apps/hosted/cloud/test/connection-approval.test.ts",
+    rule: "Each request reads the connection's current approval requirement, so a grant recorded with another approval mode is refused while its connection requires browser approval.",
+    whyNoSurface:
+      "The test changes the stored connection after the sign-in, which no surface can do.",
+    imports: ["@executor-js/mcp-auth", "../testing/auth-database-host.ts"],
+  },
+  "connection-approval-fixed-at-creation": {
+    file: "apps/hosted/server/test/connection-approval.test.ts",
+    rule: "Only creating a connection can make it require browser approval. An edit keeps the requirement and cannot add it, creating an existing connection without it conflicts, and a connection without it is stored exactly as before.",
+    whyNoSurface: "The test reads the stored connection, which no surface shows.",
+    imports: ["@executor-js/mcp-auth", "../testing/auth-host.ts"],
   },
   "hosted-refresh-needs-membership": {
     file: "apps/hosted/server/test/approved-codes.test.ts",

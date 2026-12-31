@@ -1,0 +1,13 @@
+diff --git a/packages/mcp-auth/src/implementation/oauth.ts b/packages/mcp-auth/src/implementation/oauth.ts
+--- a/packages/mcp-auth/src/implementation/oauth.ts
++++ b/packages/mcp-auth/src/implementation/oauth.ts
+@@ -1425,8 +1425,7 @@
+                 return existing.userId === input.userId &&
+                   existing.resource === input.resource &&
+                   !existing.revoked &&
+-                  (approval === undefined ||
+-                    (yield* connectionPolicy(existing)).approval === approval)
++                  true
+                   ? yield* connectionView(existing)
+                   : yield* Effect.fail(new APIError("CONFLICT"));
+               yield* authCall(() => seedConnectionResources(ctx.context, input.id));
