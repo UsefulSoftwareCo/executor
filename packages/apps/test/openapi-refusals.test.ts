@@ -47,6 +47,7 @@ const decodeRefusal = Schema.decodeUnknownSync(
   Schema.Struct({
     error: Schema.Struct({
       _tag: Schema.String,
+      reason: Schema.optionalKey(Schema.String),
       message: Schema.optionalKey(Schema.String),
       upstream: Schema.optionalKey(Schema.Json),
     }),
@@ -228,5 +229,33 @@ tests(declarations, {
         expect(page.message).toBe("Request failed with status 403");
       }),
     { runs: 15 },
+  ),
+  "challenge-parameters": property(
+    {
+      words: Schema.Array(
+        Schema.String.check(Schema.isPattern(/^[A-Za-z0-9 ,=;:/\\"-]{0,40}$/u)),
+      ).check(Schema.isMaxLength(20)),
+      blanks: Schema.String.check(Schema.isPattern(/^[ \t]{0,6}$/u)),
+    },
+    ({ words, blanks }) =>
+      Effect.gen(function* () {
+        const said = `Ask for access: ${words.join(" ")}.`;
+        const quoted = `"${said.replace(/["\\]/g, "\\$&")}"`;
+        const answer = (challenge: string) => () =>
+          new Response(null, { status: 403, headers: { "www-authenticate": challenge } });
+        const { error } = yield* refused(
+          answer(
+            `Basic realm="error=none", Bearer realm="files"${blanks},${blanks}error_description${blanks}=${blanks}${quoted}, 7scope=read, Error=insufficient_scope, error="second"`,
+          ),
+        );
+        expect(error).toMatchObject({
+          _tag: "ProviderError",
+          reason: "forbidden",
+          upstream: { code: "insufficient_scope", message: said.slice(0, 1024) },
+        });
+        const open = yield* refused(answer('Bearer error="invalid_token, scope=read'));
+        expect(open.error.upstream).toBeUndefined();
+      }),
+    { runs: 40 },
   ),
 });

@@ -19,5 +19,10 @@ export default {
         "a 403 quotes the message a service states, from an imported OpenAPI tool and from an app's own fetch read by decodeJson, whose body stays readable",
       invariant: "refused-call-quotes-stated-message-on-every-path",
     },
+    "challenge-parameters": {
+      title:
+        "a 403 carries the error and description of the service's Bearer challenge, whatever its order, blanks and quoting",
+      invariant: "refused-call-reads-bearer-challenge-parameters",
+    },
   },
 } as const satisfies TestFile;

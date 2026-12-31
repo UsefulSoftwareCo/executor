@@ -1890,6 +1890,19 @@ export const invariants = {
       "./skill-cache.ts",
     ],
   },
+  "refused-call-reads-bearer-challenge-parameters": {
+    file: "packages/apps/test/openapi-refusals.test.ts",
+    rule: "A refused call carries the first `error` and `error_description` of the Bearer challenge the service answered with, in any order and letter case, with blanks around `=` and backslash escapes in quoted text. A value that is not closed counts as absent.",
+    whyNoSurface:
+      "Agents see one sentence made from the challenge. Only the app host can pair each spelling of a challenge with what was read from it.",
+    imports: [
+      "../src/openapi.ts",
+      "../src/index.ts",
+      "../src/host.ts",
+      "../src/contracts/host.ts",
+      "./skill-cache.ts",
+    ],
+  },
   "openapi-document-redirects": {
     file: "packages/apps/test/openapi-source.test.ts",
     rule: "The OpenAPI document loader follows at most three redirects on the original origin and releases intermediate response bodies.",
@@ -3102,6 +3115,13 @@ export const invariants = {
     whyNoSurface:
       "The type check is tooling, not the product. A skipped error shows only later, in CI.",
     imports: ["@executor-js/lab/patched-copy", "@executor-js/test-policy", "@effect/platform-node"],
+  },
+  "apps-published-only-by-the-release-workflow": {
+    file: "ci/test/apps-publish-guard.test.ts",
+    rule: "Before npm publishes the apps package, the package's own check passes in a GitHub Actions job, and outside one only when every registry npm was given is on 127.0.0.1 and no scope is set. Anywhere else it ends the publish with one sentence that names the release workflow.",
+    whyNoSurface:
+      "Publishing is tooling, not the product. A publish by hand would reach the public npm registry, so the test runs the same script through npm without publishing.",
+    imports: ["@effect/platform-node", "node:url"],
   },
   "dashboard-translated-pages-keep-working": {
     file: "packages/dashboard-start/test/translated-pages.test.ts",

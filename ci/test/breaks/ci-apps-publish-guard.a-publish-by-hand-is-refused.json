@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the check, npm publishes the apps package from any machine that is signed in, past the release workflow's checks."
+}
