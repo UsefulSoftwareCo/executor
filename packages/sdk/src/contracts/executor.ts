@@ -491,12 +491,18 @@ type FlatExecutor = {
         ? WithInvocationOptions<Method<E>>
         : HttpApiEndpoint.Identifier<E> extends "list"
           ? WithListOptions<Method<E>, ToolListOptions>
-          : Method<E>
+          : HttpApiEndpoint.Identifier<E> extends "index" | "get"
+            ? WithListOptions<Method<E>, CatalogReadOptions>
+            : Method<E>
       : HttpApiGroup.Identifier<G> extends "skills"
         ? HttpApiEndpoint.Identifier<E> extends "list" | "bundle"
           ? WithListOptions<Method<E>, CatalogReadOptions>
           : Method<E>
-        : Method<E>;
+        : HttpApiGroup.Identifier<G> extends "schedules"
+          ? HttpApiEndpoint.Identifier<E> extends "definitions"
+            ? WithListOptions<Method<E>, CatalogReadOptions>
+            : Method<E>
+          : Method<E>;
   };
 };
 
@@ -571,7 +577,9 @@ export type Executor = Omit<
     readonly get: (
       input: Parameters<FlatExecutor["apps"]["get"]>[0],
     ) => Effect.Effect<PlainApp, Effect.Error<ReturnType<FlatExecutor["apps"]["get"]>>>;
-    readonly workflows: FlatExecutor["appWorkflows"];
+    readonly workflows: {
+      readonly list: WithListOptions<FlatExecutor["appWorkflows"]["list"], CatalogReadOptions>;
+    };
     readonly workflowRuns: FlatExecutor["appWorkflowRuns"];
     /**
      * Host-only: `workflowRuns.pinned` for a page of one app's runs, in the order given, reading

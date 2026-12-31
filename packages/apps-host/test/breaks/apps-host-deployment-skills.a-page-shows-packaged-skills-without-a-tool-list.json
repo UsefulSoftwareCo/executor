@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a page needs the person's kept tool list before it shows skills, an app that has never been used shows none of the skills it was deployed with."
+}

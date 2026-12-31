@@ -12,6 +12,7 @@ export const feature: Feature = {
       ["An app", "Accounts", "Connect new account", "Use 1Password"],
       [
         route("/apps/$appId"),
+        route("/accounts"),
         http("GET", "/dashboard/api/one-password"),
         http("POST", "/dashboard/api/one-password/logins"),
         http("POST", "/dashboard/api/one-password/items"),
@@ -37,9 +38,33 @@ export const feature: Feature = {
       id: "choose-an-item",
       outcome: "works",
       observed:
-        "Use 1Password below a secret field lists the person's items; choosing one and its field connects the account without pasting the value.",
+        "Use 1Password below a secret field lists the person's items, those named like the service first; choosing one selects its key, and the account connects without pasting the value.",
       proof: "The app's tools load with the value 1Password has.",
       surfaces: ["local-web"],
+    },
+    {
+      id: "set-up-first",
+      outcome: "refuses",
+      observed:
+        "Without 1Password's command line on this computer, Use 1Password says what to install and which switch to turn on.",
+      proof: "Once it is installed, Check again lists the person's items in the same form.",
+      surfaces: ["local-web"],
+    },
+    {
+      id: "says-where-the-key-is",
+      outcome: "works",
+      observed:
+        "An account whose key is in 1Password says 1Password in the account lists and under Update credentials.",
+      proof: "It names neither the item nor its address, and other accounts say nothing.",
+      surfaces: ["local-web", "local-api"],
+    },
+    {
+      id: "says-it-was-not-read",
+      outcome: "fails",
+      observed:
+        "An account whose key 1Password did not give at the last read says so and what to do, instead of Working. Showing it never asks 1Password.",
+      proof: "After 1Password is unlocked, Try again shows Working.",
+      surfaces: ["local-web", "local-api"],
     },
     {
       id: "add-a-service-account",

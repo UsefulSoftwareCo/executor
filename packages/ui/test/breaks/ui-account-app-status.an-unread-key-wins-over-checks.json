@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An account whose store was locked at the last read keeps showing its earlier Working check."
+}

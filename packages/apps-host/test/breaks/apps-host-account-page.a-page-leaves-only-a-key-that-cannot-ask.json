@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The page would check an account by itself although it does not know where the account's key is."
+}

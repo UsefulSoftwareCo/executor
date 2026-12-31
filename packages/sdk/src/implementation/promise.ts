@@ -77,7 +77,7 @@ export const promiseExecutor = (executor: Executor): PromiseExecutor => {
     },
     schedules: {
       definitions: (input) =>
-        run(ScheduleInputs.definitions, input, executor.schedules.definitions),
+        run(ScheduleInputs.definitions, input, (input) => executor.schedules.definitions(input)),
       list: (input) => run(ScheduleInputs.list, input, executor.schedules.list),
       configure: (input) => run(ScheduleInputs.configure, input, executor.schedules.configure),
       copy: (input) => run(ScheduleInputs.copy, input, executor.schedules.copy),
@@ -201,8 +201,10 @@ export const promiseExecutor = (executor: Executor): PromiseExecutor => {
     },
     tools: {
       list: (input) => run(Schema.toType(ToolInputs.list), input, executor.tools.list),
-      index: (input) => run(Schema.toType(ToolInputs.index), input, executor.tools.index),
-      get: (input) => run(Schema.toType(ToolInputs.get), input, executor.tools.get),
+      index: (input) =>
+        run(Schema.toType(ToolInputs.index), input, (value) => executor.tools.index(value)),
+      get: (input) =>
+        run(Schema.toType(ToolInputs.get), input, (value) => executor.tools.get(value)),
       call: (input, options) =>
         run(ToolInputs.call, input, (value) =>
           executor.tools.call(value, invocationOptions(options)),

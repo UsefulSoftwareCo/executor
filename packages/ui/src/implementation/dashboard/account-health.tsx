@@ -3,7 +3,12 @@ import { Exit, Match, type Cause } from "effect";
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { UserCircleIcon } from "@hugeicons/core-free-icons";
-import type { AccountAppStatus, AccountDetail, FailureProps } from "../../contracts/dashboard.ts";
+import {
+  type AccountAppStatus,
+  type AccountDetail,
+  type FailureProps,
+  keyReadWithoutAsking,
+} from "../../contracts/dashboard.ts";
 import { Avatar, AvatarFallback, AvatarImage } from "../components/avatar.tsx";
 import { Button } from "../components/button.tsx";
 import { LocalTime, shortMoment } from "../components/local-time.tsx";
@@ -39,6 +44,20 @@ export const signInLabels = {
   unavailable: "Account unavailable",
 };
 
+const keyProblemLabel = "Couldn't read its key";
+
+export function KeyProblemStatus({ checking }: { readonly checking: boolean }) {
+  return (
+    <span
+      className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium ${checking ? pills.muted : pills.warn}`}
+      data-check-status={checking ? "checking" : "key_not_read"}
+      aria-live="polite"
+    >
+      {checking ? "Checking…" : keyProblemLabel}
+    </span>
+  );
+}
+
 export function AccountCheckDot({ status }: { readonly status: AccountAppStatus }) {
   const format = useDisplayFormat();
   if (status.kind === "unchecked") return null;
@@ -48,6 +67,18 @@ export function AccountCheckDot({ status }: { readonly status: AccountAppStatus 
       <span
         className="size-1.5 shrink-0 rounded-full bg-sign-in-warning"
         data-sign-in-status={status.state}
+        role="img"
+        aria-label={text}
+        title={text}
+      />
+    );
+  }
+  if (status.kind === "key") {
+    const text = `${keyProblemLabel}: ${status.problem}`;
+    return (
+      <span
+        className={`size-1.5 shrink-0 rounded-full ${tones.warn}`}
+        data-check-status="key_not_read"
         role="img"
         aria-label={text}
         title={text}
@@ -138,7 +169,7 @@ export function AccountHealthPanel<E>({
   readonly Failure: ComponentType<FailureProps<NoInfer<E>>>;
   readonly actions?: ReactNode;
 }) {
-  const { apps, health } = data;
+  const { account, apps, health } = data;
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<Cause.Cause<E>>();
   const checkable = health?.apps.some((entry) => entry.checkable) ?? false;
@@ -156,7 +187,8 @@ export function AccountHealthPanel<E>({
       .join(",") ?? "";
   const checked = useRef(new Set<string>());
   useEffect(() => {
-    if (staleResults === "" || checked.current.has(staleResults)) return;
+    if (!keyReadWithoutAsking(account) || staleResults === "" || checked.current.has(staleResults))
+      return;
     checked.current.add(staleResults);
     void run();
   });
@@ -178,11 +210,20 @@ export function AccountHealthPanel<E>({
             return (
               <li key={app.id} className="flex items-center justify-between gap-3 py-2.5">
                 <span className="min-w-0 wrap-anywhere">{app.name}</span>
-                <AccountCheckResult health={entry} checking={pending} />
+                {account.keyProblem !== undefined && entry?.checkable === true ? (
+                  <KeyProblemStatus checking={pending} />
+                ) : (
+                  <AccountCheckResult health={entry} checking={pending} />
+                )}
               </li>
             );
           })}
         </ul>
+      )}
+      {account.keyProblem !== undefined && (
+        <p className="text-[13px] text-muted-foreground">
+          {account.keyProblem.problem} {account.keyProblem.action}
+        </p>
       )}
       {error && <Failure cause={error} />}
       <div className="flex items-center gap-3">

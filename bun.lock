@@ -465,6 +465,7 @@
         "@executor-js/local-server": "workspace:*",
         "@modelcontextprotocol/sdk": "1.32.1",
         "effect": "4.2.1",
+        "fumadb-effect": "workspace:*",
         "playwright": "1.63.0",
         "undici": "7.29.1",
         "vitest": "5.0.1",

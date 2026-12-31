@@ -812,9 +812,30 @@ export const invariants = {
       "No feature-map surface installs a tool with binary bodies. The test checks the media classifier across many spellings and parameters.",
     imports: ["../src/contracts/openapi.ts"],
   },
+  "account-app-status-explains-an-unavailable-account": {
+    file: "packages/ui/test/account-app-status.test.ts",
+    rule: "On Accounts and each app's Accounts tab, an account whose key could not be read, or whose key's place could not be looked up, says that and what to do, also when Executor cannot read its sign-in state. Without such a reason it shows Unavailable, and Needs sign-in always comes first.",
+    whyNoSurface:
+      "It needs one account's saved entry that Executor cannot read. Journeys use only what a person can do, and no one can cause that.",
+    imports: ["@executor-js/sdk"],
+  },
+  "account-app-status-leaves-an-unknown-key": {
+    file: "packages/ui/test/account-app-status.test.ts",
+    rule: "On Accounts, on each app's Accounts tab and on the account's own page, an account whose key's place could not be looked up shows that instead of any earlier check, and showing it never starts a check by itself.",
+    whyNoSurface:
+      "A page checks an account by itself only when its last check is more than five minutes old, and journeys cannot advance the running product's clock.",
+    imports: ["@executor-js/sdk"],
+  },
+  "account-app-status-names-an-unread-key": {
+    file: "packages/ui/test/account-app-status.test.ts",
+    rule: "On Accounts and each app's Accounts tab, an account whose key could not be read from the store that keeps it shows that instead of any earlier check. Showing an account kept in such a store never starts a check by itself, because the store may ask the person for permission.",
+    whyNoSurface:
+      "A page checks an account by itself only when its last check is more than five minutes old, and journeys cannot advance the running product's clock. The journey one-password.not-read shows the status itself.",
+    imports: ["@executor-js/sdk"],
+  },
   "account-app-status-prefers-sign-in": {
     file: "packages/ui/test/account-app-status.test.ts",
-    rule: "On Accounts and each app's Accounts tab, a sign-in that needs reconnection or has reached its reconnect time shows Needs sign-in. An unavailable account shows a warning too. Both states take precedence over any earlier check. Otherwise each app shows only its own check.",
+    rule: "On Accounts and each app's Accounts tab, a sign-in that needs reconnection or has reached its reconnect time shows Needs sign-in. An unavailable account shows a warning too, or why its key could not be read. All of these take precedence over any earlier check. Otherwise each app shows only its own check.",
     whyNoSurface:
       "The OAuth stand-ins cannot issue a non-renewable grant that expires after an app records a successful check, and journeys cannot advance the running product's clock past expiry.",
     imports: ["@executor-js/sdk"],
@@ -1379,6 +1400,20 @@ export const invariants = {
     rule: "A tool listing too large for a Cloud isolate to retain is loaded once while its copy is still in memory, however many pages and readers there are, and remembering it does not keep it there. Another account selection never shares it, and a change to the app's data forgets it. Past the change check window the stored copy is read again: the same one is not decoded twice, a newer one is served, and an older one never replaces it.",
     whyNoSurface:
       "Every surface returns the same tools whether a listing was loaded once or for each page. The test counts loads and collects garbage between reads.",
+    imports: ["../testing/large-listing.ts"],
+  },
+  "listings-read-apart-share-no-failure": {
+    file: "packages/sdk/test/large-listing-sharing.test.ts",
+    rule: "A tool listing that a read marked `apart` is evaluating is not joined by reads that are not, so what only the first one may not use never fails the others. Other reads that overlap share one evaluation.",
+    whyNoSurface:
+      "Two reads have to overlap while the first is still being evaluated. The test holds the first one open.",
+    imports: ["../testing/large-listing.ts"],
+  },
+  "listings-read-apart-leave-no-failure": {
+    file: "packages/sdk/test/large-listing-sharing.test.ts",
+    rule: "A tool listing that failed for a read marked `apart` is not remembered as the app's failure, so the next read evaluates its own. The failure of any other read is remembered for a while.",
+    whyNoSurface:
+      "What the first read may not use is available to the second one a moment later. The test fails only the first.",
     imports: ["../testing/large-listing.ts"],
   },
   "large-listings-remembered-are-bounded": {
@@ -2215,6 +2250,41 @@ export const invariants = {
       "A later call fails the same way whether it was given the refused value or none. Only the reader's own answer tells the two apart.",
     imports: ["../testing/one-password-reads.ts"],
   },
+  "one-password-app-pages-ask-nothing-after-a-failed-lookup": {
+    file: "apps/local/server/test/one-password-reads.test.ts",
+    rule: "When looking up where the key of one of an app's accounts is kept fails, showing the accounts of an app that runs on the app host checks none of them by itself, because the app's check of one account may use another and 1Password could ask for permission. The account says that the lookup failed. The next time the lookup works, the page is as usual.",
+    whyNoSurface:
+      "The check runs in the background, after the page has answered. The test counts the checks the app is asked for.",
+    imports: ["../testing/one-password-reads.ts"],
+  },
+  "one-password-app-pages-check-beside-a-spoiled-key": {
+    file: "apps/local/server/test/one-password-reads.test.ts",
+    rule: "An account whose saved key cannot be decrypted cannot make 1Password ask. Showing the accounts of an app that runs on the app host leaves only that one unchecked, says that its key's place could not be looked up, and checks the app's other accounts as before.",
+    whyNoSurface:
+      "The check runs in the background, after the page has answered. The test counts the checks the app is asked for.",
+    imports: ["../testing/one-password-reads.ts"],
+  },
+  "one-password-app-pages-recover-without-1password": {
+    file: "apps/local/server/test/one-password-reads.test.ts",
+    rule: "When no key is in 1Password, a failed lookup changes only that showing of an app's accounts: the account concerned says so. The next one checks every stale account by itself again.",
+    whyNoSurface:
+      "The check runs in the background, after the page has answered. The test counts the checks the app is asked for.",
+    imports: ["../testing/one-password-reads.ts"],
+  },
+  "one-password-pages-keep-listings-as-they-are": {
+    file: "apps/local/server/test/one-password-reads.test.ts",
+    rule: "While Local shows a page of an app that runs on the app host and uses an account whose key is in 1Password, the app host lists that app's tools only as it kept them. Other apps are listed again as usual.",
+    whyNoSurface:
+      "The app host lists a stale app's tools in the background and reads the key there, after the page has answered. The page is the same either way.",
+    imports: ["../testing/one-password-reads.ts"],
+  },
+  "one-password-pages-know-what-may-ask": {
+    file: "apps/local/server/test/one-password-reads.test.ts",
+    rule: "For each account of a page, Local knows one of three answers: its key is in 1Password, it is not, or its place could not be looked up. It never gives the last as one of the first two, and says on the account that the lookup failed.",
+    whyNoSurface:
+      "It needs a lookup in Local's database that fails while the rest of the page's lookups work. The test makes only that one fail.",
+    imports: ["../testing/one-password-reads.ts"],
+  },
   "one-password-older-reads-bring-no-refused-value-back": {
     file: "apps/local/server/test/one-password-reads.test.ts",
     rule: "A read from 1Password that began before a service refused the value, and ends after it, does not put the refused value back into memory.",
@@ -2355,6 +2425,20 @@ export const invariants = {
     rule: "Listing, bundling and reading an app's skills read the packaged skills by the id of the deployment the request already holds, so a deploy that lands after that deployment was read changes neither the version nor the skills in the answer.",
     whyNoSurface:
       "The deploy has to land between two database reads inside one request. The test lands it there with the real gateway, control plane and storage; only the app's host process is a stand-in.",
+    imports: ["../testing/deployment-skills.ts"],
+  },
+  "apps-host-kept-skills-ask-no-app": {
+    file: "packages/apps-host/test/deployment-skills.test.ts",
+    rule: "A read that may use only what is kept shows an app's packaged skills and asks the app's own MCP server for none. When there are none to show, it fails with the reason.",
+    whyNoSurface:
+      "The page shows no request that reached the app. The test records what the app's server is asked for.",
+    imports: ["../testing/deployment-skills.ts"],
+  },
+  "apps-host-kept-skills-need-no-tool-list": {
+    file: "packages/apps-host/test/deployment-skills.test.ts",
+    rule: "A read that may use only what is kept shows an app's packaged skills also when the app's tools depend on the person and Executor has no list of theirs yet. It does not ask the app for that list.",
+    whyNoSurface:
+      "It needs an app whose tools were never listed for the person looking at it. The test deploys one and records what its server is asked for.",
     imports: ["../testing/deployment-skills.ts"],
   },
   "apps-host-skills-retry-reads-the-new-version": {
@@ -2633,6 +2717,13 @@ export const invariants = {
     whyNoSurface:
       "The process restarts only when it crashes or runs out of memory, for a second or two. The next search would list the apps in any case.",
     imports: ["../src/node/relist-turns.ts", "../testing/search-relists.ts"],
+  },
+  "apps-host-kept-lists-ask-no-app": {
+    file: "packages/apps-host/test/search-relists.test.ts",
+    rule: "A read that may use only kept tool lists starts no listing of an app's tools, whether the app lists them for everyone or for each member, and fails with a reason when no list is kept.",
+    whyNoSurface:
+      "A stale app is listed in the background, after the page has answered. The page is the same either way.",
+    imports: ["../testing/search-relists.ts"],
   },
   "apps-host-relists-reach-every-app": {
     file: "packages/apps-host/test/search-relists.test.ts",
@@ -6413,6 +6504,27 @@ export const invariants = {
     whyNoSurface:
       "The bound shows only as how many of one app's requests are open at the host at the same moment, which no surface counts; on Executor Cloud each holds a connection of the database pool every app shares. The test runs the real app host in workerd and counts the requests its two apps have open.",
     imports: ["../testing/account-calls.ts", "../testing/stateless-host.ts"],
+  },
+  "apps-host-account-page-leaves-an-unreadable-key": {
+    file: "packages/apps-host/test/account-page.test.ts",
+    rule: "Showing an app's accounts never checks an account whose key cannot be read and cannot ask the person for anything, but checks the app's other accounts as usual. A person can still have it checked.",
+    whyNoSurface:
+      "The check runs in the background, after the page has answered. The test counts the checks the app is asked for.",
+    imports: ["../testing/account-page.ts"],
+  },
+  "apps-host-account-page-leaves-guarded-apps": {
+    file: "packages/apps-host/test/account-page.test.ts",
+    rule: "Showing an app's accounts starts a check of a linked account whose last check is old, but none at all when reading the key of one of the app's accounts can ask the person for permission, because the app's check of one account may use another. A person can still have each one checked.",
+    whyNoSurface:
+      "The check runs in the background, after the page has answered. The test counts the checks the app is asked for.",
+    imports: ["../testing/account-page.ts"],
+  },
+  "apps-host-account-page-shows-unread-keys": {
+    file: "packages/apps-host/test/account-page.test.ts",
+    rule: "When a key that another program guards could not be read last time, the app's accounts page shows the reason and what to do, not the result of an earlier check. Other accounts keep theirs.",
+    whyNoSurface:
+      "It needs a new-format app with an earlier successful check and a key that failed since. The test gives the page both.",
+    imports: ["../testing/account-page.ts"],
   },
   "apps-host-account-list-reads-do-not-wait-for-the-link": {
     file: "packages/apps-host/test/account-lists.test.ts",

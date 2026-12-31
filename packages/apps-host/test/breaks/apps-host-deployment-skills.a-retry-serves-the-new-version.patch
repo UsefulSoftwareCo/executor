@@ -1,7 +1,7 @@
 diff --git a/packages/apps-host/src/node/gateway.ts b/packages/apps-host/src/node/gateway.ts
 --- a/packages/apps-host/src/node/gateway.ts
 +++ b/packages/apps-host/src/node/gateway.ts
-@@ -1059,6 +1059,13 @@
+@@ -1082,6 +1082,13 @@ export const appsHostBackend = <E extends Error>(
        const now = yield* settledAfter(first);
        return now === undefined || now.id === first.id ? catalog : yield* catalogFrom(now, wanted);
      });
@@ -14,10 +14,10 @@ diff --git a/packages/apps-host/src/node/gateway.ts b/packages/apps-host/src/nod
 +        );
    const catalogFrom = (deployment: ActiveDeployment, wanted: SkillFiles) =>
      Effect.gen(function* () {
-       const instructions = deployment.per_member
-@@ -1074,7 +1081,7 @@
+       const onlyKept = yield* OnlyKeptListings;
+@@ -1101,7 +1108,7 @@ export const appsHostBackend = <E extends Error>(
              ),
-           )).instructions
+           )
          : deployment.instructions;
 -      const readPackaged = yield* Effect.cached(plane.skills(deployment));
 +      const readPackaged = yield* Effect.cached(packagedOf(deployment));

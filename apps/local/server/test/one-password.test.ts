@@ -1,8 +1,12 @@
 import { expect } from "@effect/vitest";
 import {
   endpointShapes,
+  failLookups,
   localHostWith,
+  localInstallation,
+  mendLookups,
   scheduledRunsEnded,
+  spoilCredentials,
   standInOp,
   standInOpState,
   tests,
@@ -16,7 +20,7 @@ import { DashboardApi } from "@executor-js/local-server/contracts";
 import { LocalExecutorApi } from "@executor-js/local-server/management";
 import { LocalRecordsApi } from "@executor-js/local-server/records";
 import { LocalWebhookSetupApi } from "@executor-js/local-server/webhook-setup";
-import { Effect, Fiber, Schema } from "effect";
+import { Effect, Fiber, Option, Schema, Stream } from "effect";
 import { type HttpClient, HttpClientRequest as Request } from "effect/http";
 import declarations from "./one-password.verifies.ts";
 
@@ -108,10 +112,10 @@ const sent = (
   );
 };
 
-const startedWith = (options: { readonly record?: true }) =>
+const startedWith = (options: { readonly record?: true }, start = localHostWith) =>
   Effect.gen(function* () {
     const op = yield* standInOp(standInOpState({ key: first, other }));
-    const host = yield* localHostWith({ ...options, opPath: op.path });
+    const host = yield* start({ ...options, opPath: op.path });
     const administrator = yield* host.http();
     const origin = `http://127.0.0.1:${new URL(host.baseUrl).port}`;
     const browser = (link: string) =>
@@ -168,6 +172,69 @@ const startedWith = (options: { readonly record?: true }) =>
   });
 
 const started = startedWith({});
+
+const lookedUpNowhere = {
+  keyProblem: {
+    problem: "Executor could not look up where this account's key is kept.",
+    action:
+      "Reload this page. If it stays like this, enter the credentials again under Update credentials.",
+  },
+};
+
+const keysShown = (
+  { op, person }: Effect.Success<typeof started>,
+  { ids, opened }: { readonly ids: ReadonlyArray<string>; readonly opened: ReadonlyArray<string> },
+) =>
+  Effect.gen(function* () {
+    const Shown = Schema.Struct({
+      id: Schema.String,
+      keptIn: Schema.optionalKey(Schema.Json),
+      keyProblem: Schema.optionalKey(Schema.Json),
+    });
+    const before = yield* op.commands;
+    const overview = yield* sent(person, "GET", "/dashboard/api/overview");
+    expect(overview.status, overview.text).toBe(200);
+    const { accounts } = yield* decode(
+      Schema.Struct({ accounts: Schema.Array(Shown) }),
+      overview.body,
+    );
+    for (const wanted of opened) {
+      const detail = yield* sent(person, "GET", `/dashboard/api/accounts/${wanted}`);
+      expect(detail.status, detail.text).toBe(200);
+      const { account } = yield* decode(Schema.Struct({ account: Shown }), detail.body);
+      expect(accounts.find(({ id }) => id === wanted)).toEqual(account);
+    }
+    expect(yield* op.commands).toEqual(before);
+    return ids.map((wanted) => accounts.flatMap(({ id, ...key }) => (id === wanted ? [key] : [])));
+  });
+
+const connected = (bodies: ReadonlyArray<object>) =>
+  Effect.gen(function* () {
+    const start = yield* localInstallation;
+    const first = yield* Effect.scoped(
+      Effect.gen(function* () {
+        const { host, person, deployed, connect } = yield* startedWith({}, start);
+        const app = yield* deployed("Library");
+        const ids = yield* Effect.forEach(bodies, (body) =>
+          Effect.gen(function* () {
+            const saved = yield* connect(person, app, body);
+            expect(saved.status, saved.text).toBe(200);
+            return (yield* decode(Id, saved.body)).id;
+          }),
+        );
+        return { directory: host.dataDirectory, ids };
+      }),
+    );
+    return {
+      ...first,
+      shown: (opened: ReadonlyArray<string> = first.ids) =>
+        Effect.scoped(
+          Effect.flatMap(startedWith({}, start), (context) =>
+            keysShown(context, { ids: first.ids, opened }),
+          ),
+        ),
+    };
+  });
 
 const shapes = [
   ...endpointShapes(DashboardApi),
@@ -445,6 +512,226 @@ tests(declarations, {
       expect(mine.body).toEqual({ available: true, usable: true });
       const done = yield* sent(person, "POST", submit, submission);
       expect(done.status, done.text).toBe(200);
+    }),
+  "an-account-says-where-its-key-is": () =>
+    Effect.gen(function* () {
+      const { op, person, deployed, connect } = yield* started;
+      const app = yield* deployed("Library");
+      const added = (body: object) =>
+        Effect.gen(function* () {
+          const saved = yield* connect(person, app, body);
+          expect(saved.status, saved.text).toBe(200);
+          return (yield* decode(Id, saved.body)).id;
+        });
+      const pointing = yield* added({ fields: { region: "north" }, references: { key: notebook } });
+      const pasted = yield* added({ fields: { region: "south", key: first } });
+      yield* op.change((state) => ({ ...state, app: "locked" }));
+      const before = (yield* op.commands).length;
+      const Shown = Schema.Struct({ id: Schema.String, keptIn: Schema.optionalKey(Schema.Json) });
+      const overview = yield* sent(person, "GET", "/dashboard/api/overview");
+      const { accounts } = yield* decode(
+        Schema.Struct({ accounts: Schema.Array(Shown) }),
+        overview.body,
+      );
+      const listed = new Map(accounts.map(({ id, keptIn }) => [id, keptIn]));
+      expect(listed.get(pointing)).toBe("1Password");
+      expect(listed.has(pasted)).toBe(true);
+      expect(listed.get(pasted)).toBeUndefined();
+      for (const [account, keptIn] of [
+        [pointing, "1Password"],
+        [pasted, undefined],
+      ] as const) {
+        const detail = yield* sent(person, "GET", `/dashboard/api/accounts/${account}`);
+        const shown = yield* decode(Schema.Struct({ account: Shown }), detail.body);
+        expect(shown.account.keptIn).toBe(keptIn);
+        expect(withAddress([detail.text])).toEqual([]);
+      }
+      expect(withAddress([overview.text])).toEqual([]);
+      expect((yield* op.commands).length).toBe(before);
+    }),
+  "an-unknown-place-is-said-on-the-account": () =>
+    Effect.gen(function* () {
+      const { directory, ids, shown } = yield* connected([
+        { fields: { region: "north" }, references: { key: notebook } },
+        { fields: { region: "south" }, references: { key: bank } },
+        { fields: { region: "west", key: first } },
+      ]);
+      const [spoiled = "", failing = "", pasted = ""] = ids;
+      yield* spoilCredentials(directory, spoiled);
+      yield* failLookups(directory, failing);
+      expect(yield* shown([spoiled, pasted])).toEqual([[lookedUpNowhere], [lookedUpNowhere], [{}]]);
+      yield* mendLookups(directory, failing);
+      expect(yield* shown()).toEqual([[lookedUpNowhere], [{ keptIn: "1Password" }], [{}]]);
+    }),
+  "a-failed-lookup-names-no-1password-account": () =>
+    Effect.gen(function* () {
+      const { directory, ids, shown } = yield* connected([
+        { fields: { region: "north", key: first } },
+        { fields: { region: "south", key: second } },
+      ]);
+      const [failing = "", pasted = ""] = ids;
+      yield* failLookups(directory, failing);
+      expect(yield* shown([pasted])).toEqual([[lookedUpNowhere], [{}]]);
+      yield* mendLookups(directory, failing);
+      expect(yield* shown()).toEqual([[{}], [{}]]);
+    }),
+  "an-unread-key-is-shown-without-asking": () =>
+    Effect.gen(function* () {
+      const { op, host, person, deployed, connect, call } = yield* started;
+      const app = yield* deployed("Library");
+      const saved = yield* connect(person, app, {
+        fields: { region: "north" },
+        references: { key: notebook },
+      });
+      const { id } = yield* decode(Id, saved.body);
+      const Problem = Schema.Struct({ problem: Schema.String, action: Schema.String });
+      const Shown = Schema.Struct({ id: Schema.String, keyProblem: Schema.optionalKey(Problem) });
+      const shown = Effect.gen(function* () {
+        const before = (yield* op.commands).length;
+        const overview = yield* sent(person, "GET", "/dashboard/api/overview");
+        const detail = yield* sent(person, "GET", `/dashboard/api/accounts/${id}`);
+        const { accounts } = yield* decode(
+          Schema.Struct({ accounts: Schema.Array(Shown) }),
+          overview.body,
+        );
+        const { account } = yield* decode(Schema.Struct({ account: Shown }), detail.body);
+        expect(accounts.find((each) => each.id === id)?.keyProblem).toEqual(account.keyProblem);
+        expect(withAddress([overview.text, detail.text])).toEqual([]);
+        expect((yield* op.commands).length).toBe(before);
+        return account.keyProblem;
+      });
+      expect(yield* shown).toBeUndefined();
+      yield* host.clock.advance("2 minutes");
+      yield* op.change((state) => ({ ...state, app: "locked" }));
+      expect(yield* call("library.show")).toContain("1Password is locked.");
+      expect(yield* shown).toEqual({
+        problem: "1Password is locked.",
+        action: "Unlock 1Password, then try again.",
+      });
+      yield* op.change((state) => ({ ...state, app: "unlocked" }));
+      expect(yield* shown).toBeDefined();
+      yield* host.clock.advance("31 seconds");
+      expect(yield* call("library.show")).toContain(backwards(first));
+      expect(yield* shown).toBeUndefined();
+    }),
+  "each-unread-key-is-shown-until-it-is-read": () =>
+    Effect.gen(function* () {
+      const { op, host, person, deployed, connect, call } = yield* started;
+      const added = (name: string, key: ReturnType<typeof pointer>) =>
+        Effect.gen(function* () {
+          const saved = yield* connect(person, yield* deployed(name), {
+            fields: { region: "north" },
+            references: { key },
+          });
+          return (yield* decode(Id, saved.body)).id;
+        });
+      const library = yield* added("Library", notebook);
+      const archive = yield* added("Archive", bank);
+      const problem = (id: string) =>
+        sent(person, "GET", `/dashboard/api/accounts/${id}`).pipe(
+          Effect.flatMap(({ body }) =>
+            decode(
+              Schema.Struct({
+                account: Schema.Struct({
+                  keyProblem: Schema.optionalKey(Schema.Struct({ problem: Schema.String })),
+                }),
+              }),
+              body,
+            ),
+          ),
+          Effect.map(({ account }) => account.keyProblem?.problem),
+        );
+      const locked = "1Password is locked.";
+      yield* op.change((state) => ({ ...state, app: "locked" }));
+      yield* host.clock.advance("2 minutes");
+      expect(yield* call("library.show")).toContain(locked);
+      expect(yield* problem(archive)).toBeUndefined();
+      const before = (yield* op.commands).length;
+      expect(yield* call("archive.show")).toContain(locked);
+      expect((yield* op.commands).length).toBe(before);
+      expect(yield* problem(archive)).toBe(locked);
+      yield* op.change((state) => ({ ...state, app: "unlocked" }));
+      yield* host.clock.advance("31 seconds");
+      expect(yield* call("archive.show")).toContain(backwards(other));
+      expect(yield* problem(archive)).toBeUndefined();
+      expect(yield* problem(library)).toBe(locked);
+
+      const service = yield* sent(person, "POST", "/dashboard/api/one-password/services", {
+        name: "Servers",
+        token: "ops_stand-in-token",
+      });
+      const { connection } = yield* decode(
+        Schema.Struct({ connection: Schema.String }),
+        service.body,
+      );
+      const deploy = yield* added(
+        "Deploys",
+        pointer(
+          connection,
+          "op://vaultservers00000000000000/itemdeploy0000000000000000/credential",
+        ),
+      );
+      expect(yield* call("deploys.show")).toContain(backwards(first));
+      expect(yield* problem(deploy)).toBeUndefined();
+      yield* sent(person, "POST", "/dashboard/api/one-password/services/remove", { connection });
+      expect(yield* problem(deploy)).toContain("was removed from Executor");
+      expect(yield* call("deploys.show")).toContain("Choose the item again");
+    }),
+  "looking-at-an-app-asks-nothing": () =>
+    Effect.gen(function* () {
+      const { op, host, person, deployed, connect } = yield* started;
+      const app = yield* deployed("Library");
+      yield* connect(person, app, { fields: { region: "north" }, references: { key: notebook } });
+      const looked = person.execute(Request.get(`/dashboard/api/live/apps/${app}/tools`)).pipe(
+        Effect.flatMap((response) =>
+          response.stream.pipe(
+            Stream.decodeText(),
+            Stream.scan(
+              () => "",
+              (text, next) => text + next,
+            ),
+            Stream.filter((text) => text.includes('"revision"') && text.endsWith("\n\n")),
+            Stream.runHead,
+          ),
+        ),
+        Effect.map(Option.getOrElse(() => "")),
+        Effect.scoped,
+      );
+      const pages = Effect.forEach(
+        ["tools", "tools/show", "skill-bundle", "schedules/definitions", "workflows"],
+        (page) =>
+          Effect.map(
+            sent(person, "GET", `/dashboard/api/apps/${app}/${page}`),
+            ({ status }) => status,
+          ),
+      );
+      expect(yield* looked).toContain('"show"');
+      expect(yield* pages).toEqual([200, 200, 200, 200, 200]);
+      yield* host.clock.advance("2 minutes");
+      const before = (yield* op.commands).length;
+      expect(before).toBeGreaterThan(0);
+      expect(yield* looked).toContain('"show"');
+      expect(yield* pages).toEqual([200, 200, 200, 200, 200]);
+      yield* host.clock.advance("1 minute");
+      expect((yield* op.commands).length).toBe(before);
+    }),
+  "a-page-says-when-it-would-have-to-ask": () =>
+    Effect.gen(function* () {
+      const { op, host, person, deployed, connect, call } = yield* started;
+      const app = yield* deployed("Library");
+      yield* connect(person, app, { fields: { region: "north" }, references: { key: notebook } });
+      yield* host.clock.advance("11 minutes");
+      const before = (yield* op.commands).length;
+      const tools = sent(person, "GET", `/dashboard/api/apps/${app}/tools`);
+      const refused = yield* tools;
+      expect(refused.text).toContain("opening a page never asks for it");
+      expect(refused.status, refused.text).toBe(500);
+      const workflows = yield* sent(person, "GET", `/dashboard/api/apps/${app}/workflows`);
+      expect(workflows.text).toContain("opening a page never asks for it");
+      yield* host.clock.advance("1 minute");
+      expect((yield* op.commands).length).toBe(before);
+      expect(yield* call("library.show")).toContain(backwards(first));
+      expect((yield* tools).text).toContain('"show"');
     }),
   "no-route-takes-a-pointer-with-the-key-alone": () =>
     Effect.gen(function* () {

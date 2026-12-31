@@ -3,6 +3,7 @@ import type { HostCrypto } from "./host-crypto.ts";
 import { ScheduleTiming } from "apps/contracts";
 import { CurrentActor, type Executor, type ResourceLifecycle } from "../contracts/executor.ts";
 import { AccountRequired, type AppAccounts } from "../contracts/apps.ts";
+import type { CatalogReadOptions } from "../contracts/declarations.ts";
 import {
   Cursor,
   CredentialsError,
@@ -159,11 +160,17 @@ export const makeSchedules = (
     query(() => db.findMany("schedules", { where: (b) => b("app", "=", app) })).pipe(
       Effect.flatMap((rows) => parse(Schema.Array(ScheduleSettings), rows)),
     );
-  const definitions = (input: typeof ScheduleInputs.definitions.Type) =>
+  const definitions = (
+    input: typeof ScheduleInputs.definitions.Type,
+    options?: CatalogReadOptions,
+  ) =>
     Effect.gen(function* () {
       yield* apps.get(input);
       const settings = yield* savedFor(input.app);
-      const declared = yield* tools.scheduled({ app: input.app, accounts: input.accounts });
+      const declared = yield* tools.scheduled(
+        { app: input.app, accounts: input.accounts },
+        options,
+      );
       const results: AppSchedule[] = declared.items.map((schedule) => ({
         ...schedule,
         app: input.app,
@@ -572,7 +579,7 @@ export const makeSchedules = (
       return current;
     });
   const operations = {
-    definitions: (input: typeof ScheduleInputs.definitions.Type) => definitions(input),
+    definitions,
     list: (input: typeof ScheduleInputs.list.Type) =>
       Effect.gen(function* () {
         yield* apps.get(input);

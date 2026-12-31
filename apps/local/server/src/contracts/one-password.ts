@@ -1,7 +1,11 @@
 import { CredentialReference } from "@executor-js/sdk";
-import { Duration, Schema } from "effect";
+import { Context, Duration, Schema } from "effect";
 
 export const onePasswordSource = "1password";
+
+export const OnlyKeptValues = Context.Reference<boolean>("local/OnlyKeptOnePasswordValues", {
+  defaultValue: () => false,
+});
 
 export const onePasswordLimits = {
   // external: 1Password has asked programs without a terminal for every command, its approval ends after ten minutes without use, and some plans allow a service account 1,000 requests a day.
@@ -45,6 +49,7 @@ export type OnePasswordItem = typeof OnePasswordItem.Type;
 export const OnePasswordField = Schema.Struct({
   label: Schema.String,
   section: Schema.NullOr(Schema.String),
+  concealed: Schema.Boolean,
   pointer: CredentialReference,
 });
 export type OnePasswordField = typeof OnePasswordField.Type;

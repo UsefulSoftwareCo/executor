@@ -1,0 +1,27 @@
+- main:
+  - region "App accounts":
+    - button "Copy prompt to add an app account": Copy prompt
+  - status
+- dialog "Connect Notebook service":
+  - heading "Connect Notebook service" [level=2]
+  - paragraph: Connect an account for Ledger.
+  - heading "Notebook service" [level=2]
+  - region "Setup guide":
+    - paragraph: Ask the notebook's keeper for a token. Tokens that start with good are accepted.
+  - group "Token":
+    - text: Token
+    - img "Readable by app":
+      - img
+    - paragraph:
+      - text: Executor reads 1Password through its command line, which is not on this computer yet.
+      - link "Install it":
+        - /url: https://www.1password.dev/cli/get-started
+      - text: . Then, in the 1Password app, open Settings, then Developer, and turn on the 1Password CLI integration.
+    - button "Check again"
+    - button "Paste it instead"
+  - paragraph:
+    - img
+    - text: The app can read these values and send them anywhere. You can ask your agent to limit where they are sent.
+  - status
+  - button "Add account" [disabled]
+  - button "Close"

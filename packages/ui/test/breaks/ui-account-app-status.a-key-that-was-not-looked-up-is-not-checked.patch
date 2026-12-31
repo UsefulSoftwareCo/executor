@@ -1,0 +1,12 @@
+diff --git a/packages/ui/src/contracts/dashboard.ts b/packages/ui/src/contracts/dashboard.ts
+--- a/packages/ui/src/contracts/dashboard.ts
++++ b/packages/ui/src/contracts/dashboard.ts
+@@ -172,7 +172,7 @@ export const accountSignInWarning = (account: AccountSummary, now = Date.now())
+       ? ("reconnect" as const)
+       : undefined;
+ export const keyReadWithoutAsking = (account: AccountSummary) =>
+-  account.keptIn === undefined && account.keyProblem === undefined;
++  account.keptIn === undefined;
+ export const checkedWhenShown = (account: AccountSummary) =>
+   keyReadWithoutAsking(account) && accountSignInWarning(account) === undefined;
+ export const refusedSignInNote = (account: AccountSummary) =>

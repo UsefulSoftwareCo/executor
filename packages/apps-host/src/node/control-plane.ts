@@ -481,7 +481,7 @@ export interface ControlPlane {
   readonly memberList: (
     deployment: ActiveDeployment,
     caller: CallerIdentity,
-    refresh?: "in turn",
+    refresh?: "in turn" | "never",
   ) => Effect.Effect<MemberList, ListingFailed | MemberListTooLarge | StorageError>;
   readonly memberTool: (
     deployment: ActiveDeployment,
@@ -2136,13 +2136,14 @@ export const makeControlPlane = (options: {
         if (
           stored !== undefined &&
           stored.links === stampOf(links) &&
-          stored.unavailable === null
+          (stored.unavailable === null || refresh === "never")
         ) {
           if (stored.touch_needed) yield* touchInBackground(deployment, member, stored.digest);
           const ttl = stored.ttl_ms ?? 0;
           const current = now < stored.listed_at.getTime() + listingFreshForMs(stored.ttl_ms);
-          if (ttl <= 0 || current) {
-            if (!current) yield* refreshInBackground(deployment, caller, member, refresh);
+          if (ttl <= 0 || current || refresh === "never") {
+            if (!current && refresh !== "never")
+              yield* refreshInBackground(deployment, caller, member, refresh);
             return {
               digest: stored.digest,
               listing: yield* memberListing(deployment.id, stored.digest),
@@ -2153,6 +2154,8 @@ export const makeControlPlane = (options: {
             };
           }
         }
+        if (refresh === "never")
+          return yield* new ListingFailed({ message: "no list of this member's tools is kept" });
         return yield* listMemberShared(deployment, caller, member);
       }).pipe(
         Effect.withSpan("apps-host.member_list", {

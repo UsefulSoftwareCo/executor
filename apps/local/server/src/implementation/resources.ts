@@ -2,13 +2,17 @@ import { WebhookNotFound, type AppId, type Executor } from "@executor-js/sdk/cor
 import { Effect, Layer } from "effect";
 import type { SqlClient } from "effect/sql";
 import { callerAccounts } from "./app-accounts.ts";
+import type { OnePassword } from "./one-password.ts";
+import { savedCatalog } from "./saved-catalog.ts";
 import { HttpApiBuilder } from "effect/http-api";
 import { DashboardApi } from "../contracts/dashboard.ts";
 export const localResourceHandlers = (
   executor: Executor,
   sql: SqlClient.SqlClient,
   wakeWebhookSources: Effect.Effect<void>,
+  onePassword: OnePassword,
 ) => {
+  const saved = savedCatalog(executor, onePassword);
   const accounts = (app: AppId) =>
     executor.apps
       .get({ app })
@@ -19,7 +23,9 @@ export const localResourceHandlers = (
         .handle("definitions", ({ params, query }) =>
           accounts(params.app).pipe(
             Effect.flatMap((accounts) =>
-              executor.apps.workflows.list({ ...params, ...query, accounts }),
+              saved({ ...params, accounts }, (options) =>
+                executor.apps.workflows.list({ ...params, ...query, accounts }, options),
+              ),
             ),
           ),
         )

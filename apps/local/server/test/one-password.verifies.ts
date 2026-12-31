@@ -35,6 +35,41 @@ export default {
         "the API key, a connection link and a browser paired with the API key can neither look into 1Password nor save a pointer to it",
       verifies: ["accounts.one-password/only-the-person-chooses"],
     },
+    "an-account-says-where-its-key-is": {
+      title:
+        "the account list and an account's details say 1Password for an account that points there and nothing for a pasted one, and hold no address",
+      verifies: ["accounts.one-password/says-where-the-key-is"],
+    },
+    "an-unknown-place-is-said-on-the-account": {
+      title:
+        "when an account's key cannot be decrypted, or looking up where it is kept fails, the account list and the account's page load, say so on that account only and ask 1Password nothing, and once the lookup works again they say 1Password",
+      verifies: ["accounts.one-password/says-it-was-not-read"],
+    },
+    "a-failed-lookup-names-no-1password-account": {
+      title:
+        "without any key in 1Password, a failed lookup leaves the other accounts as they are, names 1Password nowhere, and is gone once the lookup works again",
+      verifies: ["accounts.one-password/says-it-was-not-read"],
+    },
+    "an-unread-key-is-shown-without-asking": {
+      title:
+        "after a call that found 1Password locked, the account says so with what to do, reading the pages asks 1Password nothing, and the next read that works clears it",
+      verifies: ["accounts.one-password/says-it-was-not-read"],
+    },
+    "each-unread-key-is-shown-until-it-is-read": {
+      title:
+        "an account whose call failed because 1Password had just been locked for another one says so too, reading one key clears nothing on the other, and an account of a removed service account says that",
+      verifies: ["accounts.one-password/says-it-was-not-read"],
+    },
+    "looking-at-an-app-asks-nothing": {
+      title:
+        "opening an app, one of its tools, its skills, its schedules or its workflows again reads nothing from 1Password once the key is no longer in memory",
+      verifies: ["accounts.one-password/says-it-was-not-read"],
+    },
+    "a-page-says-when-it-would-have-to-ask": {
+      title:
+        "an app whose tools were never listed says that it needs a key from 1Password instead of asking for it, and shows them after a call",
+      verifies: ["accounts.one-password/says-it-was-not-read"],
+    },
     "no-route-takes-a-pointer-with-the-key-alone": {
       title:
         "the routes whose contract can carry a pointer are the four of the connect form, and each refuses the API key",

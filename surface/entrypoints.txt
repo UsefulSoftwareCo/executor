@@ -971,7 +971,7 @@ web docs /docs/workflows  not a feature, content: Documentation pages.
 web local /  apps.browse-apps, desktop.updates, local.open-dashboard
 web local /$  not a feature, content: The page shown for an address that matches nothing.
 web local /account-connect/$connectionId  accounts.connect-from-link
-web local /accounts  accounts.browse-accounts, accounts.manage-account
+web local /accounts  accounts.browse-accounts, accounts.manage-account, accounts.one-password
 web local /activity  activity.tool-calls, install.update-keeps-data
 web local /api/oauth/callback  accounts.connect-oauth
 web local /app-auth  apps.app-ui

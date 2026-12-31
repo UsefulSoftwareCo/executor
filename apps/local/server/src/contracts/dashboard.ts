@@ -374,6 +374,8 @@ export const DashboardAccount = Schema.Struct({
   providerName: Schema.String,
   providerUrl: Schema.NullOr(HttpUrl),
   signIn: AccountSignIn,
+  keptIn: Schema.optionalKey(Schema.Literal("1Password")),
+  keyProblem: Schema.optionalKey(Schema.Struct({ problem: Schema.String, action: Schema.String })),
   health: Schema.optionalKey(AccountHealth),
 });
 export type DashboardAccount = typeof DashboardAccount.Type;

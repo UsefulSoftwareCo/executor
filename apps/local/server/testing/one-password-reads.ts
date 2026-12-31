@@ -1,12 +1,38 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import type { CredentialsError } from "@executor-js/sdk/core";
+import { OnlyKeptListings } from "@executor-js/apps-host/portable";
+import {
+  AccountId,
+  AppId,
+  CredentialReferenceHost,
+  CredentialsError,
+  type CredentialReferences,
+  type Executor,
+  OwnerId,
+  StorageError,
+} from "@executor-js/sdk/core";
 import { ConfigProvider, Effect, Fiber, FileSystem, Layer, Redacted } from "effect";
-import { openOnePassword } from "../src/implementation/one-password.ts";
+import { HttpServerRequest } from "effect/http";
+import { checksOnAPage } from "../../../../packages/apps-host/testing/account-page.ts";
+import { AppsHostAgentAccounts } from "../../../../packages/apps-host/src/node/executor.ts";
+import { openOnePassword, type OnePassword } from "../src/implementation/one-password.ts";
+import type { ServerConfig } from "../src/contracts/config.ts";
+import { localPagesAccess } from "../src/implementation/apps-host.ts";
+import type { LocalAuth } from "../src/implementation/auth.ts";
+import {
+  guardedByOnePassword,
+  savedCatalog,
+  whereKeyIs,
+} from "../src/implementation/saved-catalog.ts";
 
 interface Item {
   readonly opPath: string;
   readonly connection: string;
   readonly reference: string;
+}
+
+interface Links {
+  readonly app: ReadonlyArray<string>;
+  readonly user: ReadonlyArray<string>;
 }
 
 const reader = (connection: string) =>
@@ -93,3 +119,90 @@ export const readsWhileAValueIsRefused = <E1, E2>(
       refused: refused.pollUnsafe() === undefined ? "still waiting" : yield* Fiber.join(refused),
     };
   }).pipe(Effect.scoped, Effect.provide(provided(input.opPath)));
+
+const references = (
+  account: string,
+): Effect.Effect<CredentialReferences, StorageError | CredentialsError> => {
+  if (account === "acc_unknown") return Effect.fail(new StorageError());
+  if (account === "acc_spoiled") return Effect.fail(new CredentialsError());
+  return Effect.succeed(
+    account.startsWith("acc_typed")
+      ? {}
+      : {
+          key: {
+            source: "1password",
+            connection: "account:any",
+            reference: `op://a/${account}/c`,
+          },
+        },
+  );
+};
+
+const executorWithAccounts = (links: Links, lookUp = references) =>
+  Object.assign({} as Executor, {
+    [CredentialReferenceHost]: {
+      references: ({ account }: { readonly account: string }) =>
+        Effect.suspend(() => lookUp(account)),
+    },
+    [AppsHostAgentAccounts]: {
+      links: ({ owner }: { readonly owner: { readonly kind: "app" | "user" } }) =>
+        Effect.succeed(links[owner.kind].map((account) => ({ account }))),
+    },
+  });
+
+const onePassword = Object.assign({} as OnePassword, {
+  holds: () => Effect.succeed(true),
+  problemOf: ({ reference }: { readonly reference: string }) =>
+    Effect.succeed(
+      reference.includes("acc_locked")
+        ? { problem: "1Password is locked.", action: "Unlock 1Password, then try again." }
+        : undefined,
+    ),
+});
+
+const anyAccounts = executorWithAccounts({ app: [], user: [] });
+
+export const whereItsKeyIs = (account: string) =>
+  whereKeyIs(anyAccounts, onePassword)(AccountId.make(account));
+
+export const keepsListingsOnAPage = (links: Links) =>
+  savedCatalog(executorWithAccounts(links), onePassword)(
+    { app: AppId.make("app_served") },
+    () => OnlyKeptListings,
+  );
+
+const guardOn = (executor: Executor) =>
+  localPagesAccess(
+    {} as ServerConfig,
+    {} as LocalAuth,
+    guardedByOnePassword(executor, onePassword),
+  )({
+    action: "connections.return",
+    app: { id: AppId.make("app_served"), owner: OwnerId.make("local") },
+    startedBy: "local",
+  }).pipe(
+    Effect.flatMap((person) => Effect.fromNullishOr(person.guardedAccounts)),
+    Effect.provideService(
+      HttpServerRequest.HttpServerRequest,
+      HttpServerRequest.fromWeb(new Request("http://local.test")),
+    ),
+  );
+
+export const guardedOnAPage = (accounts: ReadonlyArray<string>) =>
+  guardOn(anyAccounts).pipe(
+    Effect.flatMap((read) => read(accounts)),
+    Effect.map((found) => Object.fromEntries(found)),
+  );
+
+export const appPage = (
+  accounts: ReadonlyArray<string>,
+  { failsOnceFor }: { readonly failsOnceFor?: string } = {},
+) =>
+  Effect.suspend(() => {
+    const failing = new Set(failsOnceFor === undefined ? [] : [failsOnceFor]);
+    const lookUp = (account: string) =>
+      failing.delete(account) ? Effect.fail(new StorageError()) : references(account);
+    return Effect.flatMap(guardOn(executorWithAccounts({ app: [], user: [] }, lookUp)), (guard) =>
+      checksOnAPage(accounts, guard),
+    );
+  });

@@ -13,6 +13,7 @@
     - img
   - textbox "Token Readable by app": bad-token
   - paragraph: The token the keeper gave you
+  - button "Use 1Password"
   - paragraph:
     - img
     - text: The app can read these values and send them anywhere. You can ask your agent to limit where they are sent.

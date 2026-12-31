@@ -9,7 +9,12 @@ export type OnePasswordAuth =
 
 type Reason = CredentialSourceUnavailable["reason"];
 
-const texts: Readonly<Record<Exclude<Reason, "unsupported">, readonly [string, string]>> = {
+const texts: Readonly<
+  Record<
+    Exclude<Reason, "unsupported"> | "removed" | "unasked" | "unreadable",
+    readonly [string, string]
+  >
+> = {
   locked: ["1Password is locked.", "Unlock 1Password, then try again."],
   declined: [
     "1Password asked for permission, and it was not given.",
@@ -39,9 +44,21 @@ const texts: Readonly<Record<Exclude<Reason, "unsupported">, readonly [string, s
     "1Password does not accept this service account's token.",
     "Add the service account again with a current token.",
   ],
+  removed: [
+    "The 1Password service account that read this account's key was removed from Executor.",
+    "Choose the item again under Update credentials.",
+  ],
   rate_limited: [
     "This 1Password service account has reached its request limit.",
     "Wait until 1Password allows requests again, then try again.",
+  ],
+  unasked: [
+    "Executor needs a key from 1Password to show this, and opening a page never asks for it.",
+    "Use one of the app's tools or check the account's health, then open this page again.",
+  ],
+  unreadable: [
+    "Executor could not read the 1Password service accounts saved on this computer.",
+    "Restart Executor and try again. If it stays like this, paste the key under Update credentials.",
   ],
   failed: [
     "1Password could not read the item this account points to.",
@@ -53,7 +70,12 @@ export const unavailable = (reason: keyof typeof texts) =>
   new CredentialsError({
     unavailable: {
       source: "1Password",
-      reason,
+      reason:
+        reason === "removed"
+          ? "refused"
+          : reason === "unasked" || reason === "unreadable"
+            ? "failed"
+            : reason,
       problem: texts[reason][0],
       action: texts[reason][1],
     },

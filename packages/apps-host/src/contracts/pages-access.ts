@@ -57,6 +57,14 @@ export interface AppPagesRequest {
   readonly member?: string | undefined;
 }
 
+/** An account that a page never checks by itself. */
+export interface GuardedAccount {
+  /** Whether reading its key can ask the person for permission. */
+  readonly asks: boolean;
+  /** Why its key could not be read last time, and what to do. */
+  readonly unread?: string;
+}
+
 /** Who is asking, as the product knows them, once it has allowed the action. */
 export interface PagesPerson {
   readonly userId: string;
@@ -66,6 +74,16 @@ export interface PagesPerson {
   readonly usableAccounts: (
     accounts: ReadonlyArray<string>,
   ) => Effect.Effect<ReadonlySet<string>, unknown>;
+  /**
+   * Of these accounts, the ones a page never checks again by itself, only when a person asks:
+   * another program guards their key, or it is not known where their key is. With `asks`, reading
+   * the key can ask the person for permission. An app's check of one account may use its others, so
+   * a page of an app that has such an account checks none of them by itself. `unread` says why the
+   * key could not be read last time; the page shows it in place of an earlier check.
+   */
+  readonly guardedAccounts?: (
+    accounts: ReadonlyArray<string>,
+  ) => Effect.Effect<ReadonlyMap<string, GuardedAccount>, unknown>;
 }
 
 /** The product's check for the pages' endpoints. Fail to refuse; the endpoint answers 403. */

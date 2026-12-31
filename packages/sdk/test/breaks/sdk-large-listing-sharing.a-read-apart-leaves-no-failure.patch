@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/listings.ts b/packages/sdk/src/implementation/listings.ts
+--- a/packages/sdk/src/implementation/listings.ts
++++ b/packages/sdk/src/implementation/listings.ts
+@@ -349,7 +349,7 @@ export const makeListings = (options: {
+           if ((yield* quickFailures) > 0) cache.forget(id);
+           return;
+         }
+-        if (!(outcome instanceof Failed) || pendingId !== id) return;
++        if (!(outcome instanceof Failed) ) return;
+         const quick =
+           outcome.error._tag !== "ToolListingTimedOut" &&
+           spent(load, outcome.at) < policy.slowFailureMillis;

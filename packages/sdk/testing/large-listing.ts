@@ -1,9 +1,10 @@
 import { setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
-import { Clock, Effect } from "effect";
+import { Clock, Deferred, Effect, Fiber } from "effect";
 import { TestClock } from "effect/testing";
 import { changeCheckMillis, declarationLimits } from "../src/contracts/declarations.ts";
-import type { Tool } from "../src/contracts/tools.ts";
+import { AppId, CredentialsError, VersionId } from "../src/contracts/shared.ts";
+import { AppEvaluationFailed, type Tool } from "../src/contracts/tools.ts";
 import { makeDeclarationCache } from "../src/implementation/declarations.ts";
 import { shareListing } from "../src/implementation/listing-json.ts";
 import { makeListings, type ToolListing } from "../src/implementation/listings.ts";
@@ -168,4 +169,80 @@ export const recallOlderLargeListing = (older: number, newer: number) =>
     yield* cache.set("listing", small);
     yield* cache.set("listing", { ...small, at: older, value: {}, bytes: 11 });
     return (yield* cache.get("listing"))?.at;
+  });
+
+const readsOf = (reportRunningAfterMillis?: number) => {
+  const evaluated: Array<string> = [];
+  const listings = makeListings({
+    cache: makeDeclarationCache(declarationLimits),
+    background: undefined,
+    resolveAccount: undefined as never,
+    search: { write: () => Effect.void } as never,
+    declarations: {
+      key: () => Effect.succeed("listing"),
+      authorize: () => Effect.void,
+      followChanges: () => Effect.void,
+      recall: () => Effect.succeed(undefined),
+      persist: () => Effect.void,
+    } as unknown as Parameters<typeof makeListings>[0]["declarations"],
+  });
+  const read = (reader: string, apart: boolean, answer: Effect.Effect<ToolListing, unknown>) =>
+    listings
+      .read(
+        { app: { id: "app_one" }, version: { id: "dpl_one" } } as never,
+        (() =>
+          Effect.suspend(() => {
+            evaluated.push(reader);
+            return answer;
+          })) as never,
+        {
+          refreshStale: false,
+          apart,
+          resolved: {} as never,
+          ...(reportRunningAfterMillis === undefined ? {} : { reportRunningAfterMillis }),
+        },
+      )
+      .pipe(
+        Effect.match({
+          onFailure: (error) => error._tag,
+          onSuccess: ({ items }) => items.length,
+        }),
+      );
+  return { evaluated, read };
+};
+
+export const joinedReads = (first: { readonly apart: boolean }) =>
+  Effect.gen(function* () {
+    const release = yield* Deferred.make<void>();
+    const { evaluated, read } = readsOf();
+    const page = yield* read(
+      "first",
+      first.apart,
+      Effect.andThen(Deferred.await(release), Effect.fail(new CredentialsError())),
+    ).pipe(Effect.forkChild({ startImmediately: true }));
+    yield* Effect.yieldNow;
+    const other = yield* read("second", false, Effect.succeed(listingOf("second", 3))).pipe(
+      Effect.forkChild({ startImmediately: true }),
+    );
+    yield* Effect.yieldNow;
+    yield* Deferred.succeed(release, undefined);
+    return { first: yield* Fiber.join(page), second: yield* Fiber.join(other), evaluated };
+  });
+
+export const readsAfterAFailure = (failing: { readonly apart: boolean }) =>
+  Effect.gen(function* () {
+    const { evaluated, read } = readsOf(1_000);
+    const first = yield* read(
+      "first",
+      failing.apart,
+      Effect.fail(
+        new AppEvaluationFailed({
+          app: AppId.make("app_one"),
+          version: VersionId.make("dpl_one"),
+          reason: "The app could not list its tools.",
+        }),
+      ),
+    );
+    const second = yield* read("second", false, Effect.succeed(listingOf("second", 3)));
+    return { first, second, evaluated };
   });

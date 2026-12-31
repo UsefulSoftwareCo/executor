@@ -180,18 +180,18 @@ export const appsHostDashboard = (
                   resumeOptions,
                 ),
           )) as Executor["tools"]["resume"],
-        index: ((input: Parameters<Executor["tools"]["index"]>[0]) =>
-          todayFirst(input.app, executor.tools.index(input), () =>
-            Effect.map(listTools({ app: input.app }), (page) => ({
+        index: ((...[input, options]: Parameters<Executor["tools"]["index"]>) =>
+          todayFirst(input.app, executor.tools.index(input, options), () =>
+            Effect.map(listTools({ app: input.app }, options), (page) => ({
               version: page.version,
               accounts: page.accounts,
               items: page.items.map(summaryOf),
               routers: page.routers,
             })),
           )) as Executor["tools"]["index"],
-        get: ((input: Parameters<Executor["tools"]["get"]>[0]) =>
-          todayFirst(input.app, executor.tools.get(input), () =>
-            Effect.flatMap(listTools({ app: input.app }), (page) => {
+        get: ((...[input, options]: Parameters<Executor["tools"]["get"]>) =>
+          todayFirst(input.app, executor.tools.get(input, options), () =>
+            Effect.flatMap(listTools({ app: input.app }, options), (page) => {
               const found = page.items.find((tool) => tool.name === input.tool);
               return found === undefined
                 ? Effect.fail(
