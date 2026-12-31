@@ -11,6 +11,7 @@ GET /dashboard/api/tool-calls  200 application/json.apps[].copiedFrom: closed ob
 GET /dashboard/api/tool-calls  200 application/json.apps[].copiedFrom|1.commit: string (pattern "^[a-f0-9]{40}$") | null
 GET /dashboard/api/tool-calls  200 application/json.apps[].copiedFrom|1.name: string (minLength 1)
 GET /dashboard/api/tool-calls  200 application/json.apps[].copiedFrom|1.reference: string (minLength 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].copiedFrom|1.updates?: false
 GET /dashboard/api/tool-calls  200 application/json.apps[].copiedFrom|1: closed object
 GET /dashboard/api/tool-calls  200 application/json.apps[].createdAt: string
 GET /dashboard/api/tool-calls  200 application/json.apps[].hostDeployment?: string
@@ -376,6 +377,7 @@ GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].copiedF
 GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].copiedFrom|1.commit: string (pattern "^[a-f0-9]{40}$") | null
 GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].copiedFrom|1.name: string (minLength 1)
 GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].copiedFrom|1.reference: string (minLength 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].copiedFrom|1.updates?: false
 GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].copiedFrom|1: closed object
 GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].createdAt: string
 GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].hostDeployment?: string

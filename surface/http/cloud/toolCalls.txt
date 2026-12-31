@@ -11,6 +11,7 @@ GET /api/organizations/:organization/tool-calls  200 application/json.apps[].cop
 GET /api/organizations/:organization/tool-calls  200 application/json.apps[].copiedFrom|1.commit: string (pattern "^[a-f0-9]{40}$") | null
 GET /api/organizations/:organization/tool-calls  200 application/json.apps[].copiedFrom|1.name: string (minLength 1)
 GET /api/organizations/:organization/tool-calls  200 application/json.apps[].copiedFrom|1.reference: string (minLength 1)
+GET /api/organizations/:organization/tool-calls  200 application/json.apps[].copiedFrom|1.updates?: false
 GET /api/organizations/:organization/tool-calls  200 application/json.apps[].copiedFrom|1: closed object
 GET /api/organizations/:organization/tool-calls  200 application/json.apps[].createdAt: string
 GET /api/organizations/:organization/tool-calls  200 application/json.apps[].hostDeployment?: string
@@ -378,6 +379,7 @@ GET /api/organizations/:organization/tool-calls/filters  200 application/json.ap
 GET /api/organizations/:organization/tool-calls/filters  200 application/json.appRecords[].copiedFrom|1.commit: string (pattern "^[a-f0-9]{40}$") | null
 GET /api/organizations/:organization/tool-calls/filters  200 application/json.appRecords[].copiedFrom|1.name: string (minLength 1)
 GET /api/organizations/:organization/tool-calls/filters  200 application/json.appRecords[].copiedFrom|1.reference: string (minLength 1)
+GET /api/organizations/:organization/tool-calls/filters  200 application/json.appRecords[].copiedFrom|1.updates?: false
 GET /api/organizations/:organization/tool-calls/filters  200 application/json.appRecords[].copiedFrom|1: closed object
 GET /api/organizations/:organization/tool-calls/filters  200 application/json.appRecords[].createdAt: string
 GET /api/organizations/:organization/tool-calls/filters  200 application/json.appRecords[].hostDeployment?: string

@@ -439,6 +439,10 @@ AuthenticationUnavailableEncoded.recovery.action: string
 AuthenticationUnavailableEncoded.recovery.instructions: string
 AuthenticationUnavailableEncoded.recovery: closed object
 AuthenticationUnavailableEncoded: closed object
+AutomaticUpdatesUnavailableEncoded description: Automatic updates could not be checked. Try again.
+AutomaticUpdatesUnavailableEncoded._tag: "AutomaticUpdatesUnavailable"
+AutomaticUpdatesUnavailableEncoded.message: string
+AutomaticUpdatesUnavailableEncoded: closed object
 BillingPlanUnavailableEncoded description: The requested plan is not available.
 BillingPlanUnavailableEncoded._tag: "BillingPlanUnavailable"
 BillingPlanUnavailableEncoded.message: string

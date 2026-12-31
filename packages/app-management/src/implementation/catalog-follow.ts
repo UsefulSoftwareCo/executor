@@ -1,4 +1,5 @@
 import {
+  readInitialSource,
   readVersionSource,
   type App,
   type AppId,
@@ -7,6 +8,7 @@ import {
   type Executor,
   type OwnerId,
   type SourceFiles,
+  type Version,
 } from "@executor-js/sdk/core";
 import { Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
@@ -17,9 +19,12 @@ import {
   CatalogReleaseStoresData,
   CatalogSourceDiffers,
   CatalogSourceNotPutBack,
+  CatalogUpdatesTurnedOff,
+  type AutomaticUpdatesState,
   type CatalogFollowMode,
   type CatalogFollowOutcome,
   type CatalogRelease,
+  type CatalogUpdateRecord,
 } from "../contracts/catalog-follow.ts";
 
 export interface CatalogFollowHost {
@@ -161,6 +166,8 @@ const outcomeOf = (error: {
       return "removed";
     case "AppVersionChanged":
       return "conflict";
+    case "CatalogUpdatesTurnedOff":
+      return "turned-off";
     case "CatalogSourceNotPutBack":
       return "unfinished";
     case "SourceError":
@@ -179,6 +186,61 @@ const outcomeOf = (error: {
       return "failed";
   }
 };
+
+type Dated = Pick<Version, "id" | "createdAt">;
+
+const wasReplacedLater = (running: Dated, versions: ReadonlyArray<Dated>) => {
+  const since = running.createdAt.getTime();
+  return versions.some(({ id, createdAt }) => id !== running.id && createdAt.getTime() >= since);
+};
+
+const catalogId = (app: App, feed: URL) => {
+  const name = app.copiedFrom?.name;
+  if (name === undefined || !installedFrom(app, feed, name)) return undefined;
+  const id = app.copiedFrom?.reference
+    .slice(new URL("apps/", feed).href.length)
+    .replace(/\.json$/u, "");
+  return `@executor.sh/${id}` === name ? id : undefined;
+};
+
+export const automaticUpdatesState = <E, R>(
+  host: CatalogFollowHost,
+  target: Target,
+  recordOf: (id: string) => Effect.Effect<CatalogUpdateRecord | undefined, E, R>,
+) =>
+  Effect.gen(function* () {
+    const app = yield* host.executor.apps.get(target);
+    const id = catalogId(app, host.feed);
+    if (id === undefined || app.activeVersion === null) return undefined;
+    const record = yield* recordOf(id);
+    if (record === undefined) return undefined;
+    const versions = yield* host.executor.apps.versions(target);
+    const running = yield* host.executor.apps.version({ ...target, version: app.activeVersion });
+    if (storesData(running.requirements)) return undefined;
+    const state = (value: AutomaticUpdatesState) => value;
+    if (wasReplacedLater(running, versions)) return state("older-version");
+    const [newest] = app.repository === null ? [] : yield* host.executor.apps.history(target);
+    const digest = yield* catalogSourceDigest(yield* readVersionSource(host.blobs, running.id));
+    const { follows, holds } = record;
+    if (digest === undefined) return state("edited");
+    if (app.repository !== null && newest === undefined) return state("edited");
+    const saved = yield* catalogSourceDigest(
+      newest === undefined
+        ? yield* readInitialSource(host.blobs, app.code)
+        : yield* host.executor.apps.revision({ ...target, commit: newest.commit }),
+    );
+    if (saved !== digest) return state("edited");
+    if (![record.digest, ...follows, ...holds].includes(digest)) {
+      const untouched =
+        versions.length === 1 ||
+        newest?.message === updateMessage ||
+        newest?.message === putBackMessage;
+      if (!untouched) return state("edited");
+      if (follows.length + holds.length > 0) return state("unknown-version");
+    }
+    if (yield* backgroundWork(app.id)) return state("background-work");
+    return state(app.copiedFrom?.updates === false ? "off" : "on");
+  }).pipe(Effect.withSpan("apps.catalog_follow.state", { attributes: { "app.id": target.app } }));
 
 export const followCatalogRelease = <E = never, R = never>(
   host: CatalogFollowHost,
@@ -206,11 +268,10 @@ export const followCatalogRelease = <E = never, R = never>(
     if (digest === release.digest) return "current" as const;
     if (input.mode === "apply" && input.interrupted === true && app.repository !== null)
       yield* putBackSource(host, target, release);
+    if (app.copiedFrom?.updates === false) return "turned-off" as const;
     if (digest === undefined || !release.follows.has(digest)) return "not-followed" as const;
     if (storesData(running.requirements)) return "stores-data" as const;
-    const versions = yield* host.executor.apps.versions(target);
-    const since = running.createdAt.getTime();
-    if (versions.some(({ id, createdAt }) => id !== running.id && createdAt.getTime() >= since))
+    if (wasReplacedLater(running, yield* host.executor.apps.versions(target)))
       return "version-chosen" as const;
     if (yield* backgroundWork(app.id)) return "background-work" as const;
     if (app.repository === null) return "source-differs" as const;
@@ -241,6 +302,8 @@ export const followCatalogRelease = <E = never, R = never>(
     let saving = false;
     let savedAs: string | undefined;
     const saveRelease = Effect.gen(function* () {
+      const { copiedFrom } = yield* host.executor.apps.get(target);
+      if (copiedFrom?.updates === false) return yield* new CatalogUpdatesTurnedOff();
       const expected = yield* runningSource;
       saving = true;
       const { revision } = yield* host.executor.apps.commit({

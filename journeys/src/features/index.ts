@@ -33,6 +33,7 @@ import { feature as appsAddLocalCommand } from "./apps/add-local-command.ts";
 import { feature as appsAppAccess } from "./apps/app-access.ts";
 import { feature as appsAppPage } from "./apps/app-page.ts";
 import { feature as appsAppUi } from "./apps/app-ui.ts";
+import { feature as appsAutomaticUpdates } from "./apps/automatic-updates.ts";
 import { feature as appsBrowseApps } from "./apps/browse-apps.ts";
 import { feature as appsCopyApp } from "./apps/copy-app.ts";
 import { feature as appsCreateApp } from "./apps/create-app.ts";
@@ -116,6 +117,7 @@ export const featureMap: FeatureMap = {
     appsAppAccess,
     appsAppPage,
     appsAppUi,
+    appsAutomaticUpdates,
     appsBrowseApps,
     appsCopyApp,
     appsCreateApp,

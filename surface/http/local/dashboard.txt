@@ -121,6 +121,7 @@ GET /dashboard/api/accounts/:account  200 application/json.apps[].copiedFrom: cl
 GET /dashboard/api/accounts/:account  200 application/json.apps[].copiedFrom|1.commit: string (pattern "^[a-f0-9]{40}$") | null
 GET /dashboard/api/accounts/:account  200 application/json.apps[].copiedFrom|1.name: string (minLength 1)
 GET /dashboard/api/accounts/:account  200 application/json.apps[].copiedFrom|1.reference: string (minLength 1)
+GET /dashboard/api/accounts/:account  200 application/json.apps[].copiedFrom|1.updates?: false
 GET /dashboard/api/accounts/:account  200 application/json.apps[].copiedFrom|1: closed object
 GET /dashboard/api/accounts/:account  200 application/json.apps[].createdAt: string
 GET /dashboard/api/accounts/:account  200 application/json.apps[].hostDeployment?: string
@@ -664,6 +665,7 @@ GET /dashboard/api/apps/:app  200 application/json.app.copiedFrom: closed object
 GET /dashboard/api/apps/:app  200 application/json.app.copiedFrom|1.commit: string (pattern "^[a-f0-9]{40}$") | null
 GET /dashboard/api/apps/:app  200 application/json.app.copiedFrom|1.name: string (minLength 1)
 GET /dashboard/api/apps/:app  200 application/json.app.copiedFrom|1.reference: string (minLength 1)
+GET /dashboard/api/apps/:app  200 application/json.app.copiedFrom|1.updates?: false
 GET /dashboard/api/apps/:app  200 application/json.app.copiedFrom|1: closed object
 GET /dashboard/api/apps/:app  200 application/json.app.createdAt: string
 GET /dashboard/api/apps/:app  200 application/json.app.hostDeployment?: string
@@ -1730,6 +1732,7 @@ GET /dashboard/api/overview  200 application/json.apps[].copiedFrom: closed obje
 GET /dashboard/api/overview  200 application/json.apps[].copiedFrom|1.commit: string (pattern "^[a-f0-9]{40}$") | null
 GET /dashboard/api/overview  200 application/json.apps[].copiedFrom|1.name: string (minLength 1)
 GET /dashboard/api/overview  200 application/json.apps[].copiedFrom|1.reference: string (minLength 1)
+GET /dashboard/api/overview  200 application/json.apps[].copiedFrom|1.updates?: false
 GET /dashboard/api/overview  200 application/json.apps[].copiedFrom|1: closed object
 GET /dashboard/api/overview  200 application/json.apps[].createdAt: string
 GET /dashboard/api/overview  200 application/json.apps[].hostDeployment?: string
@@ -2051,6 +2054,7 @@ PATCH /dashboard/api/apps/:app/name  200 application/json.copiedFrom: closed obj
 PATCH /dashboard/api/apps/:app/name  200 application/json.copiedFrom|1.commit: string (pattern "^[a-f0-9]{40}$") | null
 PATCH /dashboard/api/apps/:app/name  200 application/json.copiedFrom|1.name: string (minLength 1)
 PATCH /dashboard/api/apps/:app/name  200 application/json.copiedFrom|1.reference: string (minLength 1)
+PATCH /dashboard/api/apps/:app/name  200 application/json.copiedFrom|1.updates?: false
 PATCH /dashboard/api/apps/:app/name  200 application/json.copiedFrom|1: closed object
 PATCH /dashboard/api/apps/:app/name  200 application/json.createdAt: string
 PATCH /dashboard/api/apps/:app/name  200 application/json.hostDeployment?: string
@@ -2743,6 +2747,7 @@ POST /dashboard/api/apps/import  200 application/json.copiedFrom: closed object 
 POST /dashboard/api/apps/import  200 application/json.copiedFrom|1.commit: string (pattern "^[a-f0-9]{40}$") | null
 POST /dashboard/api/apps/import  200 application/json.copiedFrom|1.name: string (minLength 1)
 POST /dashboard/api/apps/import  200 application/json.copiedFrom|1.reference: string (minLength 1)
+POST /dashboard/api/apps/import  200 application/json.copiedFrom|1.updates?: false
 POST /dashboard/api/apps/import  200 application/json.copiedFrom|1: closed object
 POST /dashboard/api/apps/import  200 application/json.createdAt: string
 POST /dashboard/api/apps/import  200 application/json.hostDeployment?: string
@@ -3039,6 +3044,7 @@ POST /dashboard/api/catalog/import  200 application/json.copiedFrom: closed obje
 POST /dashboard/api/catalog/import  200 application/json.copiedFrom|1.commit: string (pattern "^[a-f0-9]{40}$") | null
 POST /dashboard/api/catalog/import  200 application/json.copiedFrom|1.name: string (minLength 1)
 POST /dashboard/api/catalog/import  200 application/json.copiedFrom|1.reference: string (minLength 1)
+POST /dashboard/api/catalog/import  200 application/json.copiedFrom|1.updates?: false
 POST /dashboard/api/catalog/import  200 application/json.copiedFrom|1: closed object
 POST /dashboard/api/catalog/import  200 application/json.createdAt: string
 POST /dashboard/api/catalog/import  200 application/json.hostDeployment?: string

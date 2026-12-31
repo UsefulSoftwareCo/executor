@@ -255,6 +255,7 @@ GET /api/apps  200 application/json[].copiedFrom: closed object | null
 GET /api/apps  200 application/json[].copiedFrom|1.commit: string (pattern "^[a-f0-9]{40}$") | null
 GET /api/apps  200 application/json[].copiedFrom|1.name: string (minLength 1)
 GET /api/apps  200 application/json[].copiedFrom|1.reference: string (minLength 1)
+GET /api/apps  200 application/json[].copiedFrom|1.updates?: false
 GET /api/apps  200 application/json[].copiedFrom|1: closed object
 GET /api/apps  200 application/json[].createdAt: string
 GET /api/apps  200 application/json[].hostDeployment?: string
@@ -927,6 +928,7 @@ POST /api/apps  200 application/json.copiedFrom: closed object | null
 POST /api/apps  200 application/json.copiedFrom|1.commit: string (pattern "^[a-f0-9]{40}$") | null
 POST /api/apps  200 application/json.copiedFrom|1.name: string (minLength 1)
 POST /api/apps  200 application/json.copiedFrom|1.reference: string (minLength 1)
+POST /api/apps  200 application/json.copiedFrom|1.updates?: false
 POST /api/apps  200 application/json.copiedFrom|1: closed object
 POST /api/apps  200 application/json.createdAt: string
 POST /api/apps  200 application/json.hostDeployment?: string
@@ -1326,6 +1328,7 @@ POST /api/apps/:app/deploy  200 application/json.app.copiedFrom: closed object |
 POST /api/apps/:app/deploy  200 application/json.app.copiedFrom|1.commit: string (pattern "^[a-f0-9]{40}$") | null
 POST /api/apps/:app/deploy  200 application/json.app.copiedFrom|1.name: string (minLength 1)
 POST /api/apps/:app/deploy  200 application/json.app.copiedFrom|1.reference: string (minLength 1)
+POST /api/apps/:app/deploy  200 application/json.app.copiedFrom|1.updates?: false
 POST /api/apps/:app/deploy  200 application/json.app.copiedFrom|1: closed object
 POST /api/apps/:app/deploy  200 application/json.app.createdAt: string
 POST /api/apps/:app/deploy  200 application/json.app.hostDeployment?: string
@@ -1816,6 +1819,7 @@ POST /api/apps/copies  200 application/json.copiedFrom: closed object | null
 POST /api/apps/copies  200 application/json.copiedFrom|1.commit: string (pattern "^[a-f0-9]{40}$") | null
 POST /api/apps/copies  200 application/json.copiedFrom|1.name: string (minLength 1)
 POST /api/apps/copies  200 application/json.copiedFrom|1.reference: string (minLength 1)
+POST /api/apps/copies  200 application/json.copiedFrom|1.updates?: false
 POST /api/apps/copies  200 application/json.copiedFrom|1: closed object
 POST /api/apps/copies  200 application/json.createdAt: string
 POST /api/apps/copies  200 application/json.hostDeployment?: string

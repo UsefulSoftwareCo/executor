@@ -202,6 +202,7 @@ record  AppCopyOrigin  value: Struct<{1}>
 record  AppCopyOrigin  value{1}.commit: NullOr<String>
 record  AppCopyOrigin  value{1}.name: NonEmptyString
 record  AppCopyOrigin  value{1}.reference: NonEmptyString
+record  AppCopyOrigin  value{1}.updates: optionalKey<Literal<false>>
 record  AppIcon  declared in packages/apps/src/contracts/icons.ts
 record  AppIcon  type: (typeof AppIcon)["Type"]
 record  AppIcon  value: Struct<{1}>

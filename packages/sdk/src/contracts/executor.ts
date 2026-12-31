@@ -614,6 +614,15 @@ export type Executor = Omit<
       | E
     >;
     /**
+     * Host-only: record whether a copy may get updates from where it came from. An app that is no
+     * copy is returned as it is.
+     */
+    readonly allowUpdates: (input: {
+      readonly owner: OwnerId;
+      readonly app: AppId;
+      readonly allowed: boolean;
+    }) => ReturnType<FlatExecutor["apps"]["get"]>;
+    /**
      * Host-only: `deploy` to an existing app, calling `beforeWrite` with the app the deploy read
      * under its lock and the files it is about to build, before it reserves its order, builds or
      * writes anything. A failure of `beforeWrite` fails the deploy with that error and changes
@@ -734,6 +743,7 @@ export type PromiseExecutor = Promisify<
       | "copyAs"
       | "build"
       | "deployReplacing"
+      | "allowUpdates"
       | "deployChecked"
       | "compareSources"
       | "removeChecked"

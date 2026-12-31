@@ -94,6 +94,7 @@ export const hostedAppsBlocked: ReadonlyArray<Blocked> = [
   ...both(callReference, ["activity.tool-calls/find-by-reference"]),
   ...both(manyCalls, ["activity.tool-calls/keep-looking"]),
   ...both(failedBuild, ["apps.deploy/failed-build-keeps-version"]),
+  ...on("cloud-api", catalog, ["apps.automatic-updates/toggle"]),
   ...both(catalog, [
     "apps.add-from-catalog/search-catalog",
     "apps.add-from-catalog/add-catalog-app",

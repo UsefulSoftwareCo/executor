@@ -175,11 +175,13 @@ export const AppName = Schema.String.check(
   Schema.isPattern(oneVisibleLine),
 );
 
-/** Informational origin captured when a copy is made. It never grants access or drives updates. */
+/** Where a copy came from, captured when it is made. It never grants access. */
 export const AppCopyOrigin = Schema.Struct({
   reference: Schema.NonEmptyString,
   name: Schema.NonEmptyString,
   commit: Schema.NullOr(SourceCommit),
+  /** `false` when someone chose to keep the app on its version. Absent, the host decides. */
+  updates: Schema.optionalKey(Schema.Literal(false)),
 });
 export type AppCopyOrigin = typeof AppCopyOrigin.Type;
 /** A host-resolved snapshot. Hosts authorize its origin before invoking the SDK. */

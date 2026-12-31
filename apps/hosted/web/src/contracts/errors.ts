@@ -202,6 +202,7 @@ const errorMessage = Match.type<HostedError>().pipe(
       const { description, recovery } = new CatalogFeedUnavailable();
       return `${description} ${recovery.action}`;
     },
+    AutomaticUpdatesUnavailable: () => "Automatic updates could not be checked. Try again.",
     FeedbackUnavailable: () => "Feedback could not be sent. Try again.",
     FeedbackDisabled: ({ message }) => message,
     HttpClientError: () =>

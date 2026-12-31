@@ -24,6 +24,7 @@ GET /v1/apps  200 application/json[].copiedFrom: closed object | null
 GET /v1/apps  200 application/json[].copiedFrom|1.commit: string (pattern "^[a-f0-9]{40}$") | null
 GET /v1/apps  200 application/json[].copiedFrom|1.name: string (minLength 1)
 GET /v1/apps  200 application/json[].copiedFrom|1.reference: string (minLength 1)
+GET /v1/apps  200 application/json[].copiedFrom|1.updates?: false
 GET /v1/apps  200 application/json[].copiedFrom|1: closed object
 GET /v1/apps  200 application/json[].createdAt: string
 GET /v1/apps  200 application/json[].hostDeployment?: string
@@ -311,6 +312,7 @@ GET /v1/apps/:app  200 application/json.copiedFrom: closed object | null
 GET /v1/apps/:app  200 application/json.copiedFrom|1.commit: string (pattern "^[a-f0-9]{40}$") | null
 GET /v1/apps/:app  200 application/json.copiedFrom|1.name: string (minLength 1)
 GET /v1/apps/:app  200 application/json.copiedFrom|1.reference: string (minLength 1)
+GET /v1/apps/:app  200 application/json.copiedFrom|1.updates?: false
 GET /v1/apps/:app  200 application/json.copiedFrom|1: closed object
 GET /v1/apps/:app  200 application/json.createdAt: string
 GET /v1/apps/:app  200 application/json.hostDeployment?: string
@@ -1367,6 +1369,7 @@ PATCH /v1/apps/:app/name  200 application/json.copiedFrom: closed object | null
 PATCH /v1/apps/:app/name  200 application/json.copiedFrom|1.commit: string (pattern "^[a-f0-9]{40}$") | null
 PATCH /v1/apps/:app/name  200 application/json.copiedFrom|1.name: string (minLength 1)
 PATCH /v1/apps/:app/name  200 application/json.copiedFrom|1.reference: string (minLength 1)
+PATCH /v1/apps/:app/name  200 application/json.copiedFrom|1.updates?: false
 PATCH /v1/apps/:app/name  200 application/json.copiedFrom|1: closed object
 PATCH /v1/apps/:app/name  200 application/json.createdAt: string
 PATCH /v1/apps/:app/name  200 application/json.hostDeployment?: string
@@ -1657,6 +1660,7 @@ POST /v1/apps  200 application/json.copiedFrom: closed object | null
 POST /v1/apps  200 application/json.copiedFrom|1.commit: string (pattern "^[a-f0-9]{40}$") | null
 POST /v1/apps  200 application/json.copiedFrom|1.name: string (minLength 1)
 POST /v1/apps  200 application/json.copiedFrom|1.reference: string (minLength 1)
+POST /v1/apps  200 application/json.copiedFrom|1.updates?: false
 POST /v1/apps  200 application/json.copiedFrom|1: closed object
 POST /v1/apps  200 application/json.createdAt: string
 POST /v1/apps  200 application/json.hostDeployment?: string
@@ -1978,6 +1982,7 @@ POST /v1/apps/:app/activate  200 application/json.copiedFrom: closed object | nu
 POST /v1/apps/:app/activate  200 application/json.copiedFrom|1.commit: string (pattern "^[a-f0-9]{40}$") | null
 POST /v1/apps/:app/activate  200 application/json.copiedFrom|1.name: string (minLength 1)
 POST /v1/apps/:app/activate  200 application/json.copiedFrom|1.reference: string (minLength 1)
+POST /v1/apps/:app/activate  200 application/json.copiedFrom|1.updates?: false
 POST /v1/apps/:app/activate  200 application/json.copiedFrom|1: closed object
 POST /v1/apps/:app/activate  200 application/json.createdAt: string
 POST /v1/apps/:app/activate  200 application/json.hostDeployment?: string
@@ -2364,6 +2369,7 @@ POST /v1/apps/copies  200 application/json.copiedFrom: closed object | null
 POST /v1/apps/copies  200 application/json.copiedFrom|1.commit: string (pattern "^[a-f0-9]{40}$") | null
 POST /v1/apps/copies  200 application/json.copiedFrom|1.name: string (minLength 1)
 POST /v1/apps/copies  200 application/json.copiedFrom|1.reference: string (minLength 1)
+POST /v1/apps/copies  200 application/json.copiedFrom|1.updates?: false
 POST /v1/apps/copies  200 application/json.copiedFrom|1: closed object
 POST /v1/apps/copies  200 application/json.createdAt: string
 POST /v1/apps/copies  200 application/json.hostDeployment?: string
@@ -2670,6 +2676,7 @@ POST /v1/apps/copies  body application/json.from|2.files[]|3: closed object
 POST /v1/apps/copies  body application/json.from|2.origin.commit: string (pattern "^[a-f0-9]{40}$") | null
 POST /v1/apps/copies  body application/json.from|2.origin.name: string (minLength 1)
 POST /v1/apps/copies  body application/json.from|2.origin.reference: string (minLength 1)
+POST /v1/apps/copies  body application/json.from|2.origin.updates?: false
 POST /v1/apps/copies  body application/json.from|2.origin: closed object
 POST /v1/apps/copies  body application/json.from|2: closed object
 POST /v1/apps/copies  body application/json.from|3.commit: string (pattern "^[a-f0-9]{40}$")
@@ -2710,6 +2717,7 @@ POST /v1/apps/deploy  200 application/json.app.copiedFrom: closed object | null
 POST /v1/apps/deploy  200 application/json.app.copiedFrom|1.commit: string (pattern "^[a-f0-9]{40}$") | null
 POST /v1/apps/deploy  200 application/json.app.copiedFrom|1.name: string (minLength 1)
 POST /v1/apps/deploy  200 application/json.app.copiedFrom|1.reference: string (minLength 1)
+POST /v1/apps/deploy  200 application/json.app.copiedFrom|1.updates?: false
 POST /v1/apps/deploy  200 application/json.app.copiedFrom|1: closed object
 POST /v1/apps/deploy  200 application/json.app.createdAt: string
 POST /v1/apps/deploy  200 application/json.app.hostDeployment?: string

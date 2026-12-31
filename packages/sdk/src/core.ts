@@ -55,6 +55,7 @@ export {
   type AppRuntime,
   type ResolvedAppRuntime,
 } from "./implementation/runtime.ts";
+export { readInitialSource } from "./implementation/initial-source.ts";
 export { readVersionSource } from "./implementation/version-source.ts";
 export { sameIconInputs as sameListingCode } from "./implementation/listing-icon.ts";
 export { executorDatabase } from "./implementation/storage-migrations.ts";
