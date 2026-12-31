@@ -45,6 +45,7 @@ import {
   AppSkillNotFound,
   appFailureText,
   ApprovalRequestId,
+  Cursor,
   defaultToolApprovalLimits,
   ElicitationFailed,
   type Json,
@@ -143,6 +144,64 @@ const toolOf = (deployment: ActiveDeployment, tool: McpTool): Tool & PerTool & A
   ...(tool.perTool === true ? { perTool: true as const } : {}),
   ...(visibleToModel(tool.ui) ? {} : { appOnly: true as const }),
 });
+
+interface Place {
+  readonly name: string;
+  readonly nth: number;
+}
+const inPlaceOrder = (a: Place, b: Place) =>
+  a.name < b.name ? -1 : a.name > b.name ? 1 : a.nth - b.nth;
+
+const ownCursor = /^[ -}][ -~]*$/;
+const placeCursor = /^~(\d+)~((?:[^~]|~[0-9a-f]{4})*)$/;
+
+const cursorOf = ({ name, nth }: Place, listed: ReadonlyMap<string, number>) => {
+  if (nth === 0 && ownCursor.test(name)) return Cursor.make(name);
+  const escaped = name.replace(
+    /[^ -}]/g,
+    (unit) => `~${unit.charCodeAt(0).toString(16).padStart(4, "0")}`,
+  );
+  const unlisted = (count: string): Cursor => {
+    const cursor = `~${count}~${escaped}`;
+    return listed.has(cursor) ? unlisted(`0${count}`) : Cursor.make(cursor);
+  };
+  return unlisted(String(nth));
+};
+
+const placeOf = (cursor: Cursor, listed: ReadonlyMap<string, number>): Place => {
+  const [, count, escaped] = (listed.has(cursor) ? null : placeCursor.exec(cursor)) ?? [];
+  return count === undefined || escaped === undefined
+    ? { name: cursor, nth: 0 }
+    : {
+        name: escaped.replace(/~([0-9a-f]{4})/g, (_, unit: string) =>
+          String.fromCharCode(Number.parseInt(unit, 16)),
+        ),
+        nth: Number(count),
+      };
+};
+
+const pageOfTools = (
+  tools: ReadonlyArray<McpTool>,
+  { limit, cursor }: { readonly limit?: number | undefined; readonly cursor?: Cursor | undefined },
+): { readonly tools: ReadonlyArray<McpTool>; readonly next?: Cursor } => {
+  if (cursor === undefined && (limit === undefined || tools.length <= limit)) return { tools };
+  const listed = new Map<string, number>();
+  const placed = tools.map((tool) => {
+    const nth = listed.get(tool.name) ?? 0;
+    listed.set(tool.name, nth + 1);
+    return { tool, name: tool.name, nth };
+  });
+  const after = cursor === undefined ? undefined : placeOf(cursor, listed);
+  const left = placed
+    .filter((place) => after === undefined || inPlaceOrder(place, after) > 0)
+    .sort(inPlaceOrder);
+  const page = left.slice(0, limit);
+  const last = page.at(-1);
+  return {
+    tools: page.map(({ tool }) => tool),
+    ...(last !== undefined && left.length > page.length ? { next: cursorOf(last, listed) } : {}),
+  };
+};
 
 const toolsSkill = (instructions: string): StoredSkill => ({
   name: "tools",
@@ -777,12 +836,20 @@ export const appsHostBackend = <E extends Error>(
       searchBatchReads.set(batch, read);
       return yield* read;
     });
-  const tooLarge = (deployment: ActiveDeployment, over: MemberListTooLarge) => {
+  const tooLarge = (
+    deployment: ActiveDeployment,
+    over: MemberListTooLarge,
+    reading: "search" | "next page" = "search",
+  ) => {
     const held =
       over.listed > over.tools
         ? `The first ${over.tools.toLocaleString("en")} of the ${over.listed.toLocaleString("en")} tools in your tool list from this app take`
         : `Your tool list from this app has ${over.tools.toLocaleString("en")} tools in`;
-    const message = `${held} ${sizeOf(over.bytes)}; search holds at most ${sizeOf(over.bytesPerList)} in one list, so it shows none of this app's tools for you. They can still be called by name.`;
+    const effect =
+      reading === "search"
+        ? `search holds at most ${sizeOf(over.bytesPerList)} in one list, so it shows none of this app's tools for you`
+        : `a list can hold at most ${sizeOf(over.bytesPerList)}, so its next page cannot be read`;
+    const message = `${held} ${sizeOf(over.bytes)}; ${effect}. They can still be called by name.`;
     return new AppEvaluationFailed({
       app: AppId.make(deployment.app),
       version: VersionId.make(deployment.id),
@@ -1875,17 +1942,24 @@ export const appsHostBackend = <E extends Error>(
         const names = stored && !deployment.per_member ? listOptions?.names : undefined;
         const { tools } = yield* toolsFor(deployment, names).pipe(
           Effect.catch((error) =>
-            error instanceof MemberListTooLarge ||
-            (deployment.per_member && error instanceof ListingFailed)
-              ? Effect.succeed({ tools: [] as ReadonlyArray<McpTool> })
-              : Effect.fail(error),
+            error instanceof MemberListTooLarge
+              ? input.cursor === undefined
+                ? Effect.succeed({ tools: [] as ReadonlyArray<McpTool> })
+                : Effect.fail(tooLarge(deployment, error, "next page"))
+              : deployment.per_member && error instanceof ListingFailed
+                ? input.cursor === undefined
+                  ? Effect.succeed({ tools: [] as ReadonlyArray<McpTool> })
+                  : Effect.fail(listFailed(deployment, error))
+                : Effect.fail(error),
           ),
         );
+        const page = pageOfTools(tools, input);
         return {
           version: VersionId.make(deployment.id),
           accounts: noAccounts,
-          items: tools.map((tool) => toolOf(deployment, tool)),
+          items: page.tools.map((tool) => toolOf(deployment, tool)),
           routers: [],
+          ...(page.next === undefined ? {} : { next: page.next }),
           ...(names === undefined ? {} : { namedOnly: true as const }),
         };
       }),

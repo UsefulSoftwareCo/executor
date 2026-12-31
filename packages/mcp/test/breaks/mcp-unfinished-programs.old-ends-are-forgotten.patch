@@ -1,0 +1,13 @@
+diff --git a/packages/mcp/src/implementation/executions.ts b/packages/mcp/src/implementation/executions.ts
+index 4eeb8664d5..6e207ecb4a 100644
+--- a/packages/mcp/src/implementation/executions.ts
++++ b/packages/mcp/src/implementation/executions.ts
+@@ -234,7 +234,7 @@ export const makeExecutions = (
+     >();
+     const knownEnd = (requestId: InteractionId) => {
+       const known = ended.get(requestId);
+-      return known !== undefined && known.until > clock.currentTimeMillisUnsafe()
++      return known !== undefined
+         ? known
+         : undefined;
+     };

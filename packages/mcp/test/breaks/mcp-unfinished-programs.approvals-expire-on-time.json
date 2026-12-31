@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the server looks for expired approvals less often, a program stays around for seconds after nobody can approve it any more."
+}

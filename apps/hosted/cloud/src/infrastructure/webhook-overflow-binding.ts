@@ -7,11 +7,7 @@ import {
   defaultWebhookOverflowLimits,
   webhookOverflowSetting,
 } from "../contracts/webhook-overflow.ts";
-import {
-  replayedDelivery,
-  savingOverflow,
-  type WebhookOverflowStorage,
-} from "../implementation/webhook-overflow.ts";
+import { savingOverflow, type WebhookOverflowStorage } from "../implementation/webhook-overflow.ts";
 import { turnedAway } from "../implementation/webhook-retry.ts";
 import { doLocationHintFromEnv } from "./location-hint.ts";
 import { cloudEncryptionKey } from "./secrets.ts";
@@ -70,7 +66,7 @@ export const cloudWebhookOverflow = Effect.gen(function* () {
       (environment as Record<string, unknown>)[webhookOverflowSetting] === "on"
         ? savingOverflow(storage)
         : undefined,
-    replayed: replayedDelivery(storage),
+    storage,
     reader: Layer.succeed(SavedDeliveriesReader, (app) =>
       queue
         .getByName(app, doLocationHintFromEnv(environment))

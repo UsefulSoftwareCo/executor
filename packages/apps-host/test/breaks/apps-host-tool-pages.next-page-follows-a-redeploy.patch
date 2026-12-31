@@ -1,0 +1,16 @@
+--- a/packages/apps-host/src/node/gateway.ts
++++ b/packages/apps-host/src/node/gateway.ts
+@@ -189,8 +189,11 @@ const pageOfTools = (
+   });
+   const after = cursor === undefined ? undefined : placeOf(cursor, listed);
+   const left = placed
+-    .filter((place) => after === undefined || inPlaceOrder(place, after) > 0)
+-    .sort(inPlaceOrder);
++    .sort(inPlaceOrder)
++    .filter(
++      (_, index, all) =>
++        after === undefined || index > all.findIndex((place) => inPlaceOrder(place, after) === 0),
++    );
+   const page = left.slice(0, limit);
+   const last = page.at(-1);
+   return {

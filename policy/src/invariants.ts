@@ -1683,6 +1683,46 @@ export const invariants = {
       "A client gets the same keep-alives either way. What differs is the CPU an idle session uses, which only Cloudflare measures.",
     imports: ["../testing/idle-subscription.ts"],
   },
+  "mcp-timers-follow-unfinished-programs": {
+    file: "packages/mcp/test/unfinished-programs.test.ts",
+    rule: "An MCP server has a timer while a program is unfinished, which lasts until the calls it started have closed, and none a second later or before its first program.",
+    whyNoSurface:
+      "A timer changes no answer. It decides whether a Cloud session may leave memory, which only Cloudflare's bill shows.",
+    imports: ["../testing/unfinished-programs.ts"],
+  },
+  "mcp-interrupted-starts-leave-nothing": {
+    file: "packages/mcp/test/unfinished-programs.test.ts",
+    rule: "When a client leaves while its program is starting, at whichever step, the program does not count as running afterwards, so it takes no place from later ones.",
+    whyNoSurface:
+      "No client can choose the step at which it leaves. The test interrupts the start at each of 200 neighbouring steps.",
+    imports: ["../testing/interrupted-starts.ts"],
+  },
+  "mcp-failed-starts-leave-nothing": {
+    file: "packages/mcp/test/unfinished-programs.test.ts",
+    rule: "When a program fails to start because of a fault in the host, it does not count as running afterwards, so it takes no place from later ones.",
+    whyNoSurface: "No client can make the host fail between admitting a program and running it.",
+    imports: ["../testing/interrupted-starts.ts"],
+  },
+  "mcp-approvals-expire-within-a-second": {
+    file: "packages/mcp/test/unfinished-programs.test.ts",
+    rule: "A program whose approval nobody answers ends within a second of the approval's expiry, whenever that is, unless another expired program is still closing a call, and answering it afterwards says that it expired.",
+    whyNoSurface:
+      "A client cannot see when the program ended, only that the approval expired, and approvals last too long for a surface run to wait for one.",
+    imports: ["../testing/unfinished-programs.ts"],
+  },
+  "mcp-ended-approvals-are-forgotten": {
+    file: "packages/mcp/test/unfinished-programs.test.ts",
+    rule: "A server remembers for 30 minutes how an approval ended, and not longer, whether or not a program has run since. After that only a host that stores the records of its approvals can still say.",
+    whyNoSurface:
+      "A surface run would have to wait 30 minutes, and no clock a test controls reaches a running host.",
+    imports: ["../testing/unfinished-programs.ts"],
+  },
+  "mcp-ended-approvals-are-bounded": {
+    file: "packages/mcp/test/unfinished-programs.test.ts",
+    rule: "A server remembers how at most 4,096 approvals ended, and forgets the oldest first.",
+    whyNoSurface: "It takes more than 4,096 approvals on one server within 30 minutes.",
+    imports: ["../testing/unfinished-programs.ts"],
+  },
   "mcp-keep-alives-never-split-a-message": {
     file: "packages/mcp/test/keep-alive.test.ts",
     rule: "An open event stream carries a comment about every five seconds while nothing else is being sent, so that a client that left is noticed. The comment comes only between whole messages, wherever the message is cut into pieces, and everything else in the stream arrives unchanged. Other responses get none, and the comments stop when the reader leaves.",
@@ -2859,6 +2899,20 @@ export const invariants = {
     whyNoSurface:
       "No surface can ask for the whole-list answer to compare with, and none shows how often an app was asked for its list.",
     imports: ["../testing/deployment-skills.ts", "../testing/described-tools.ts"],
+  },
+  "apps-host-tool-pages-hold-the-limit": {
+    file: "packages/apps-host/test/tool-pages.test.ts",
+    rule: "Listing an app's tools with a limit returns at most that many, with a cursor exactly while more remain. The pages together hold each tool once, for apps with one list and for apps that list per member. Two tools with one name are both listed, whichever page each is on. A cursor has only printable ASCII characters, a tool's name works as one, and a tool whose name looks like a cursor is listed like any other.",
+    whyNoSurface:
+      "Tests of the products install no app written for apps 2, because its Effect comes from npm. The test lists the tools of one with the real gateway, control plane and storage.",
+    imports: ["../testing/deployment-skills.ts", "../testing/tool-pages.ts"],
+  },
+  "apps-host-tool-pages-follow-a-deploy": {
+    file: "packages/apps-host/test/tool-pages.test.ts",
+    rule: "A cursor stays valid when another version of the app is deployed between two pages. The next page holds the new version's tools that sort after the cursor, whether or not the tool the cursor was taken from still exists.",
+    whyNoSurface:
+      "Tests of the products install no app written for apps 2, because its Effect comes from npm. The test deploys two versions of one with the real gateway, control plane and storage.",
+    imports: ["../testing/deployment-skills.ts"],
   },
   "apps-host-skills-content-and-revision": {
     file: "packages/apps-host/test/deployment-skills.test.ts",
@@ -5992,9 +6046,23 @@ export const invariants = {
       "A surface run would have to stop the database for ten real minutes, and only Cloudflare's bill shows an object that stays in memory for nothing.",
     imports: ["../testing/session-object.ts"],
   },
+  "cloud-ended-approvals-outlive-eviction": {
+    file: "apps/hosted/cloud/test/session-window.test.ts",
+    rule: "A session object that leaves memory still knows for a day how the 4,096 approvals that ended last had ended, whenever they were issued. So answering one of them late gets the same reason before and after.",
+    whyNoSurface:
+      "Cloudflare decides when an object leaves memory, and a surface run would have to wait 15 minutes for an approval to expire.",
+    imports: ["../testing/session-object.ts"],
+  },
+  "cloud-ends-are-forgotten-in-order": {
+    file: "apps/hosted/cloud/test/session-window.test.ts",
+    rule: "When the stored record of approvals is pruned, the ones that ended first go first, in the order in which they ended, also within one millisecond. Records from an earlier version that do not say when they ended go before those that do. Open approvals are never pruned and do not count.",
+    whyNoSurface:
+      "Only a client that answers thousands of approvals within 15 minutes could tell, and the order within a millisecond cannot be steered from outside.",
+    imports: ["../testing/approval-store.ts"],
+  },
   "cloud-sessions-continue-after-eviction": {
     file: "apps/hosted/cloud/test/session-window.test.ts",
-    rule: "An idle session object leaves memory 70 s after its last request, the shortest time Cloudflare allows while a timer is set, and the next request with the same session id is answered by a new activation from the stored session.",
+    rule: "A session object with no unfinished program leaves memory 60 s after its last request, when its database connection closes and nothing else is pending, and the next request with the same session id is answered by a new activation from the stored session.",
     whyNoSurface:
       "Cloudflare decides when an object leaves memory, and a client cannot tell a new activation from the old one.",
     imports: ["../testing/session-object.ts"],
@@ -7476,6 +7544,13 @@ export const invariants = {
     rule: "A webhook or relayed event for a removed organization is answered 410 without its body being read or its handler running. Every other delivery is handled, also in a burst and also when the check is slow.",
     whyNoSurface:
       "A removed organization's records are deleted within seconds, so a surface cannot send to one in time.",
+    imports: ["../testing/removed-organization-doors.ts"],
+  },
+  "removed-organization-gets-no-saved-delivery": {
+    file: "apps/hosted/cloud/test/removed-organization-doors.test.ts",
+    rule: "A delivery that was saved while an app was busy is not sent to it once its organization is removed, and is not tried again. Saved deliveries of every other organization are sent.",
+    whyNoSurface:
+      "Cloud itself decides when it sends a saved delivery, so a surface cannot choose that moment.",
     imports: ["../testing/removed-organization-doors.ts"],
   },
   "removed-organization-admits-no-sign-in": {

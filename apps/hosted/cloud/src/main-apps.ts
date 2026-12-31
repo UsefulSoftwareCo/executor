@@ -55,7 +55,10 @@ import { ExploreCatalog, packageRegistryRoutes } from "@executor-js/app-atproto/
 import { makeExploreCatalog } from "@executor-js/app-atproto";
 import { hostedAppGitAccess } from "@executor-js/hosted-server/app-management";
 import { hideRemovedOrganizations } from "./implementation/organization-removal.ts";
-import { refusingRemovedOrganization } from "./implementation/removed-organization-doors.ts";
+import {
+  refusingRemovedOrganization,
+  replayedToExisting,
+} from "./implementation/removed-organization-doors.ts";
 import {
   browserTelemetry,
   clientMetadataDocument,
@@ -597,7 +600,7 @@ export const apiRuntime = Effect.suspend(() =>
       HttpRouter.add(
         "POST",
         `${savedDeliveriesPath}/:appId/:subscriptionId`,
-        overflow.replayed(hostedWebhookCallback),
+        replayedToExisting(withSql, overflow.storage)(hostedWebhookCallback),
       ),
       HttpRouter.add(
         "POST",

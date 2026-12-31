@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If approvals that end in the same millisecond get the same time, the store drops them in the order of their random ids, so a recent one is forgotten while an older one is kept."
+}

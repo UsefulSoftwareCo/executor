@@ -35,8 +35,18 @@ export default {
     },
     "session-continues-after-eviction": {
       title:
-        "an idle session object leaves memory 70 s after its last request, and the next request continues the same session",
+        "an idle session object leaves memory 60 s after its last request, also when a program ran in it, and the next request continues the same session",
       invariant: "cloud-sessions-continue-after-eviction",
+    },
+    "ended-approvals-outlive-eviction": {
+      title:
+        "after a session object with 4,701 approvals has left memory, the first one, which ended after 4,400 of the others, is still known to have expired",
+      invariant: "cloud-ended-approvals-outlive-eviction",
+    },
+    "ends-are-forgotten-in-order": {
+      title:
+        "of 4,999 answered approvals the store keeps the 4,096 that ended last, also when hundreds ended in the same millisecond or an earlier version stored some without saying when they ended, and an open one is kept",
+      invariant: "cloud-ends-are-forgotten-in-order",
     },
     "session-in-use-outlives-opened-sessions": {
       title:

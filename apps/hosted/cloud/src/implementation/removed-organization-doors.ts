@@ -4,6 +4,7 @@ import { UiFailed, UiForbidden } from "apps/ui/contracts";
 import { Effect, Schema } from "effect";
 import { HttpRouter, HttpServerResponse } from "effect/http";
 import { SqlClient } from "effect/sql";
+import { replayedDelivery, type WebhookOverflowStorage } from "./webhook-overflow.ts";
 
 type WithSql = <A, E>(
   effect: Effect.Effect<A, E, SqlClient.SqlClient>,
@@ -42,6 +43,11 @@ export const refusingRemovedOrganization =
         yield* Effect.annotateCurrentSpan("executor.webhook.removal_check", "unread");
       return yield* handler;
     });
+
+export const replayedToExisting =
+  <RS>(withSql: WithSql, storage: Pick<WebhookOverflowStorage<RS>, "open">) =>
+  <E, R>(handler: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>) =>
+    replayedDelivery(storage)(refusingRemovedOrganization(withSql, "executor_webhooks")(handler));
 
 export const refusingRemovedAddresses = (
   sessions: HostedAppSessions["Service"],

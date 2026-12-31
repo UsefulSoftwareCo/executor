@@ -4,6 +4,7 @@ import { Effect } from "effect";
 import {
   doors,
   formatsFound,
+  savedDeliveriesSentTo,
   signInCompletedAfter,
 } from "../testing/removed-organization-doors.ts";
 import declarations from "./removed-organization-doors.verifies.ts";
@@ -26,6 +27,20 @@ tests(declarations, {
             handled: ["to_live", "to_nobody", "to_live", "to_live", "to_live"],
             burst: { statuses: [202], handled: 444 },
           });
+      }),
+    { runs: 1 },
+  ),
+  "no-saved-delivery-is-sent": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        expect(yield* savedDeliveriesSentTo(["removed", "live"])).toEqual({
+          answers: [
+            { kind: "answered", status: 410 },
+            { kind: "answered", status: 202 },
+          ],
+          handled: ["live"],
+        });
       }),
     { runs: 1 },
   ),

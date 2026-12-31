@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a page starts after the tool its cursor names, a deploy that removes that tool makes the next page start over and list the tools before it again."
+}

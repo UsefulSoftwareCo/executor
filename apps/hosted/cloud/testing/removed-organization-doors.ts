@@ -14,7 +14,7 @@ import {
 import { Principal } from "@executor-js/hosted-server/auth";
 import { GroupDatabase } from "@executor-js/hosted-server/groups";
 import { OrganizationId, OrganizationSlug } from "@executor-js/hosted-server/organization";
-import { AppId, AppSlug } from "@executor-js/sdk/core";
+import { AppId, WebhookId, AppSlug } from "@executor-js/sdk/core";
 import { AppReturnPath } from "apps/ui/auth/contracts";
 import { Effect, Layer, Option, Redacted } from "effect";
 import { Cookies, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
@@ -24,7 +24,10 @@ import { appFormat } from "../src/implementation/app-format.ts";
 import {
   refusingRemovedAddresses,
   refusingRemovedOrganization,
+  replayedToExisting,
 } from "../src/implementation/removed-organization-doors.ts";
+import { replayOutcomeHeader } from "../src/contracts/webhook-overflow.ts";
+import { replayOutcome } from "../src/implementation/webhook-overflow-object.ts";
 
 const burstSize = 444;
 
@@ -104,6 +107,58 @@ export const doors = (subscriptions: "executor_webhooks" | "executor_event_subsc
       handled: handled.slice(0, beforeBurst),
       burst: { statuses: [...statuses], handled: handled.length - beforeBurst },
     };
+  }).pipe(Effect.scoped, Effect.provide(pgliteLayer()));
+
+const saved = {
+  removed: WebhookId.make("whk_0a6c1d1e-5b1f-4c0b-9b1e-0d6b8a0f1c01"),
+  live: WebhookId.make("whk_0a6c1d1e-5b1f-4c0b-9b1e-0d6b8a0f1c02"),
+};
+
+export const savedDeliveriesSentTo = (organizations: ReadonlyArray<"removed" | "live">) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* migrateOrganizationRemovals;
+    yield* sql`create table executor_webhooks (id text primary key, owner text not null)`;
+    yield* sql`insert into executor_webhooks values
+      (${saved.removed}, 'organization:org_removed'), (${saved.live}, 'organization:org_live')`;
+    yield* sql`insert into hosted_organization_removal (organization_id, instance_id)
+      values ('org_removed', 'org_removed')`;
+    const handled: Array<string> = [];
+    const web = HttpRouter.toWebHandler(
+      HttpRouter.add(
+        "POST",
+        "/saved/:appId/:subscriptionId",
+        replayedToExisting((effect) => Effect.provideService(effect, SqlClient.SqlClient, sql), {
+          open: (_subscription, sealed) =>
+            Effect.sync(() => JSON.parse(new TextDecoder().decode(sealed))),
+        })(
+          Effect.gen(function* () {
+            const request = yield* HttpServerRequest.HttpServerRequest;
+            handled.push(yield* request.text);
+            return HttpServerResponse.empty({ status: 202 });
+          }),
+        ),
+      ).pipe(Layer.orDie),
+      { disableLogger: true },
+    );
+    yield* Effect.addFinalizer(() => Effect.promise(() => web.dispose()));
+    const answers = yield* Effect.forEach(organizations, (organization) =>
+      Effect.promise(async () => {
+        const response = await web.handler(
+          new Request(`http://cloud.test/saved/${app}/${saved[organization]}`, {
+            method: "POST",
+            body: JSON.stringify({
+              search: "",
+              method: "POST",
+              headers: {},
+              body: Buffer.from(organization).toString("base64"),
+            }),
+          }),
+        );
+        return replayOutcome(response.status, response.headers.get(replayOutcomeHeader));
+      }),
+    );
+    return { answers, handled };
   }).pipe(Effect.scoped, Effect.provide(pgliteLayer()));
 
 const app = AppId.make("app_5f371fbe-b04b-4de7-a943-2ec1220da303");
