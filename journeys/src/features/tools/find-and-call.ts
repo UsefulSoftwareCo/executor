@@ -50,6 +50,15 @@ export const feature: Feature = {
       surfaces: ["mcp"],
     },
     {
+      id: "local-command-programs",
+      outcome: "works",
+      observed:
+        "On Linux and macOS, a command a new-format app starts on Local is found in the folders on the PATH of the person's login shell, also when Executor was started without them. A PATH the app sets itself is used as it is.",
+      proof:
+        "The app lists and calls the tools of a program that only the login shell's PATH holds. With a PATH of its own, the app does not find it. No command starts once its caller has gone.",
+      surfaces: ["mcp"],
+    },
+    {
       id: "search-by-words",
       outcome: "works",
       observed:

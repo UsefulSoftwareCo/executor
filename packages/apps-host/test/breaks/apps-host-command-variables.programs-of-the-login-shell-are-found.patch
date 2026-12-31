@@ -1,0 +1,13 @@
+diff --git a/packages/apps-host/src/node/local-process.ts b/packages/apps-host/src/node/local-process.ts
+--- a/packages/apps-host/src/node/local-process.ts
++++ b/packages/apps-host/src/node/local-process.ts
+@@ -85,8 +85,7 @@ export const localProcesses = Effect.fnUntraced(function* (options: {
+     const asked = Schema.decodeUnknownSync(command)(await text(request));
+     const grouped = process.platform !== "win32";
+     const inherits = asked.extendEnv === true || asked.env === undefined;
+-    const programs =
+-      inherits && asked.env?.["PATH"] === undefined ? await options.path?.() : undefined;
++    const programs: string | undefined = undefined;
+     if (stopped || response.destroyed) return void response.destroy();
+     const environment = inherits
+       ? commandEnvironment({

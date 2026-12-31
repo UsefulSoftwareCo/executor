@@ -924,6 +924,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `tools.find-and-call/call-service-refusal` (fails): none
 - `tools.find-and-call/describe` (works): journey `find-and-call.describe-mcp`
 - `tools.find-and-call/describe-unknown-path` (refuses): journey `find-and-call.describe-mcp`
+- `tools.find-and-call/local-command-programs` (works): none
 - `tools.find-and-call/local-command-variables` (works): none
 - `tools.find-and-call/local-stdio` (works): none
 - `tools.find-and-call/request-too-large` (refuses): none

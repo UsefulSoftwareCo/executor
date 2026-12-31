@@ -10,6 +10,7 @@
     "./user-facing-error": "./src/user-facing-error.ts",
     "./api-error": "./src/api-error.ts",
     "./recorded-message": "./src/recorded-message.ts",
+    "./challenge-header": "./src/challenge-header.ts",
     "./connection-failure": "./src/connection-failure.ts",
     "./safe-fetch/bun": "./src/safe-fetch-bun.ts",
     "./release-version": "./src/release-version.ts",

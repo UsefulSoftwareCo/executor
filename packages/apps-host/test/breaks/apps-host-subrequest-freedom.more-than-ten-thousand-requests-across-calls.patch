@@ -1,7 +1,7 @@
 diff --git a/packages/apps-host/src/worker/entry.ts b/packages/apps-host/src/worker/entry.ts
 --- a/packages/apps-host/src/worker/entry.ts
 +++ b/packages/apps-host/src/worker/entry.ts
-@@ -472,8 +472,12 @@
+@@ -475,8 +475,12 @@
  const refusal = (url: URL, reason: string) =>
    new NetworkRefused(`Executor refused this request to ${url.host}: ${reason}`);
  
@@ -11,6 +11,6 @@ diff --git a/packages/apps-host/src/worker/entry.ts b/packages/apps-host/src/wor
    async fetch(request: Request): Promise<Response> {
 +    spentByApps += 1;
 +    if (spentByApps > 10_000) throw new Error("Too many subrequests by this app's Worker.");
-     let current = request;
-     for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-       const url = new URL(current.url);
+     return withBoundedChallenge(await this.#answered(request));
+   }
+ 

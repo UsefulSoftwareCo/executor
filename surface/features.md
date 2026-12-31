@@ -2962,6 +2962,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `local-command-variables` works: A command a new-format app starts on Local gets a short list of environment variables, what the app sets itself, and the names the person allows in EXECUTOR_COMMAND_VARIABLES. When such a call or tool list fails and the command or its error output names another variable of the server, the error names it and says how to allow it. A proxy address with a login that was not passed is named the same way after any such failure.
 - behavior `local-command-variables` proof: The command reports the names it received. A failed call's error names the variable without its value, and the command receives it once the server allows it. EXECUTOR_ variables are never passed on.
 - behavior `local-command-variables` only on: `mcp`
+- behavior `local-command-programs` works: On Linux and macOS, a command a new-format app starts on Local is found in the folders on the PATH of the person's login shell, also when Executor was started without them. A PATH the app sets itself is used as it is.
+- behavior `local-command-programs` proof: The app lists and calls the tools of a program that only the login shell's PATH holds. With a PATH of its own, the app does not find it. No command starts once its caller has gone.
+- behavior `local-command-programs` only on: `mcp`
 - behavior `search-by-words` works: search returns matching tools with exact paths, one-line descriptions and input types, listing each app and its linked accounts once. Router namespaces include the title and first line of the description when provided.
 - behavior `search-by-words` proof: A tool listed on an app's Tools tab is found by a word from its description.
 - behavior `search-by-words` only on: `mcp`, `cli`

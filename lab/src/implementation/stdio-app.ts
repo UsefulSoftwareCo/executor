@@ -1,8 +1,10 @@
-import { Effect } from "effect";
+import { Deferred, Effect, Exit, Scope } from "effect";
 import { FetchHttpClient } from "effect/http";
+import type { ChildProcess } from "node:child_process";
+import { subscribe, unsubscribe } from "node:diagnostics_channel";
 import { createServer } from "node:http";
 import { once } from "node:events";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -13,6 +15,7 @@ export const stdioApp = (
     readonly app?: string;
     readonly edit?: (source: string) => string;
     readonly variables?: ReadonlyArray<string>;
+    readonly path?: () => Promise<string | undefined>;
   } = {},
 ) =>
   Effect.gen(function* () {
@@ -42,6 +45,7 @@ export const stdioApp = (
       directory,
       allowProcesses,
       commandVariables: options.variables,
+      commandPath: options.path,
     });
     const app = options.app ?? "app_stdio";
     const build = "bld_stdio";
@@ -119,7 +123,7 @@ export const processProbe = Effect.gen(function* () {
   const { hostProcess } = yield* Effect.promise(
     () => import("../../../packages/apps-host/src/worker/local-process.ts"),
   );
-  const { handle: handler } = yield* localProcesses([]);
+  const { handle: handler } = yield* localProcesses({ allowed: [] });
   const server = yield* Effect.acquireRelease(
     Effect.promise(async () => {
       const server = createServer(handler);
@@ -171,16 +175,125 @@ export const processProbe = Effect.gen(function* () {
   });
 });
 
+export const startDuringLookup = (then: "waits" | "leaves" | "stops") =>
+  Effect.gen(function* () {
+    const { localProcesses } = yield* Effect.promise(
+      () => import("../../../packages/apps-host/src/node/local-process.ts"),
+    );
+    const program = `never-installed-${crypto.randomUUID()}`;
+    const processes: Array<ChildProcess> = [];
+    const created = (message: unknown) => {
+      processes.push((message as { readonly process: ChildProcess }).process);
+    };
+    yield* Effect.acquireRelease(
+      Effect.sync(() => subscribe("child_process", created)),
+      () => Effect.sync(() => unsubscribe("child_process", created)),
+    );
+    const asked = yield* Deferred.make<void>();
+    const answer = yield* Deferred.make<string | undefined>();
+    const left = yield* Deferred.make<void>();
+    const handled = yield* Deferred.make<void>();
+    const reached = (point: Deferred.Deferred<void>) => {
+      Effect.runSync(Deferred.succeed(point, undefined));
+    };
+    const host = yield* Scope.make();
+    const { handle } = yield* localProcesses({
+      allowed: [],
+      path: () => {
+        reached(asked);
+        return Effect.runPromise(Deferred.await(answer));
+      },
+    }).pipe(Scope.provide(host));
+    const server = yield* Effect.acquireRelease(
+      Effect.promise(async () => {
+        const server = createServer((request, response) => {
+          response.once("close", () => reached(left));
+          void handle(request, response).then(
+            () => reached(handled),
+            (error) => void Effect.runSync(Deferred.die(handled, error)),
+          );
+        });
+        server.listen(0, "127.0.0.1");
+        await once(server, "listening");
+        return server;
+      }),
+      (server) =>
+        Effect.sync(() => {
+          server.close();
+          server.closeAllConnections();
+        }),
+    );
+    const address = server.address();
+    if (!address || typeof address === "string") return yield* Effect.die("Missing port");
+    const send = yield* FetchHttpClient.Fetch;
+    const caller = new AbortController();
+    const reply = send(`http://127.0.0.1:${address.port}/spawn`, {
+      method: "POST",
+      body: JSON.stringify({ app: "app_probe", command: program, args: [] }),
+      signal: caller.signal,
+    }).then(
+      () => undefined,
+      () => undefined,
+    );
+    yield* Deferred.await(asked);
+    if (then === "leaves") {
+      caller.abort();
+      yield* Deferred.await(left);
+    }
+    if (then === "stops") yield* Scope.close(host, Exit.void);
+    yield* Deferred.succeed(answer, undefined);
+    yield* Deferred.await(handled);
+    yield* Effect.promise(() => reply);
+    if (then !== "stops") yield* Scope.close(host, Exit.void);
+    return processes.some((process) => process.spawnfile === program);
+  }).pipe(Effect.scoped);
+
 export const commandApp = (options: {
   readonly server: string;
   readonly parts?: Readonly<Record<string, ReadonlyArray<string>>>;
   readonly environment?: string;
   readonly variables?: ReadonlyArray<string>;
+  readonly program?: string;
+  readonly shell?: string;
 }) =>
-  Effect.flatMap(
-    Effect.promise(() => import("../../../packages/apps-host/testing/command-variables.ts")),
-    (testing) => testing.commandApp(options),
-  );
+  Effect.gen(function* () {
+    const testing = yield* Effect.promise(
+      () => import("../../../packages/apps-host/testing/command-variables.ts"),
+    );
+    const { loginPath } = yield* Effect.promise(
+      () => import("../../../apps/local/server/src/implementation/login-path.ts"),
+    );
+    const { shell, ...rest } = options;
+    return yield* testing.commandApp({
+      ...rest,
+      ...(shell === undefined
+        ? {}
+        : { path: loginPath(process.platform, { ...process.env, SHELL: shell }) }),
+    });
+  });
+
+export const shellWithProgram = (program: string) =>
+  Effect.gen(function* () {
+    const directory = yield* Effect.acquireRelease(
+      Effect.sync(() => mkdtempSync(join(tmpdir(), "login-shell-"))),
+      (made) => Effect.sync(() => rmSync(made, { recursive: true, force: true })),
+    );
+    const programs = join(directory, "programs");
+    const shell = join(directory, "shell");
+    const executable = { mode: 0o755 };
+    mkdirSync(programs);
+    writeFileSync(
+      join(programs, program),
+      `#!/bin/sh\nexec "${process.execPath}" "$@"\n`,
+      executable,
+    );
+    writeFileSync(
+      shell,
+      `#!/bin/sh\nPATH="$PATH:${programs}"\nexport PATH\nexec /bin/sh -c "$2"\n`,
+      executable,
+    );
+    return { shell, programs };
+  });
 
 const setVariables = (variables: ReadonlyArray<readonly [string, string | undefined]>) => {
   for (const [name, value] of variables)

@@ -59,11 +59,17 @@ const allowing = (
   return `Executor did not pass ${listed(names)} to the command this app started.${why} If the command needs ${them}, the app can set ${them} in the command's \`env\`, or the person who runs Executor can allow ${them}: ${how}, then start Executor again.`;
 };
 
-export const localProcesses = Effect.fnUntraced(function* (allowed: ReadonlyArray<string>) {
+export const localProcesses = Effect.fnUntraced(function* (options: {
+  readonly allowed: ReadonlyArray<string>;
+  readonly path?: (() => Promise<string | undefined>) | undefined;
+}) {
+  const { allowed } = options;
   const active = new Map<string, { handle: Handler; close: () => void }>();
   const started: Array<Started> = [];
+  let stopped = false;
   yield* Effect.addFinalizer(() =>
     Effect.sync(() => {
+      stopped = true;
       for (const child of active.values()) child.close();
     }),
   );
@@ -76,19 +82,22 @@ export const localProcesses = Effect.fnUntraced(function* (allowed: ReadonlyArra
       child.handle(request, response);
       return;
     }
-    const options = Schema.decodeUnknownSync(command)(await text(request));
+    const asked = Schema.decodeUnknownSync(command)(await text(request));
     const grouped = process.platform !== "win32";
-    const inherits = options.extendEnv === true || options.env === undefined;
+    const inherits = asked.extendEnv === true || asked.env === undefined;
+    const programs =
+      inherits && asked.env?.["PATH"] === undefined ? await options.path?.() : undefined;
+    if (stopped || response.destroyed) return void response.destroy();
     const environment = inherits
       ? commandEnvironment({
           platform: process.platform,
-          host: process.env,
-          own: options.env ?? {},
+          host: programs === undefined ? process.env : { ...process.env, PATH: programs },
+          own: asked.env ?? {},
           allowed,
         })
-      : options.env;
-    const child = spawn(options.command, options.args, {
-      cwd: options.cwd,
+      : asked.env;
+    const child = spawn(asked.command, asked.args, {
+      cwd: asked.cwd,
       env: environment,
       detached: grouped,
       stdio: "pipe",
@@ -98,9 +107,9 @@ export const localProcesses = Effect.fnUntraced(function* (allowed: ReadonlyArra
     const stderr = child.stderr.pipe(new PassThrough());
     if (inherits && environment !== undefined) {
       const command: Started = {
-        app: options.app,
+        app: asked.app,
         at: Date.now(),
-        named: options.args.join("\n"),
+        named: asked.args.join("\n"),
         passed: Object.keys(environment),
         ended: new Promise((resolve) => {
           child.once("close", () => resolve());

@@ -19,6 +19,7 @@ import {
   type ResolvedAccount,
   type ResolvedAccounts,
 } from "apps/contracts";
+import { withBoundedChallenge } from "@executor-js/utils/challenge-header";
 import {
   isLoopbackHostname,
   privateOriginAccess,
@@ -638,11 +639,13 @@ export interface CredentialOutbound {
   readonly egress: AppEgress;
   readonly send: (request: Request) => Promise<Response>;
   readonly hostApi?: HostApiCheck;
+  readonly challengeOmitted?: (characters: number) => void;
 }
 
 export const credentialFetch = (request: Request, outbound: CredentialOutbound) =>
   forward(request, outbound)
     .then((response) => hostApiDocument(request, response, outbound.hostApi))
+    .then((response) => withBoundedChallenge(response, outbound.challengeOmitted))
     .catch((error: unknown) => {
       if (Schema.is(NetworkUnreachable)(error)) return networkUnreachableResponse(error);
       throw error;

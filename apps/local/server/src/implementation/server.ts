@@ -251,6 +251,7 @@ export const localApi = (
       });
       const remembered = makeDeclarationCache(evaluation.limits);
       const clock = yield* Clock.Clock;
+      const commandPath = loginPath(process.platform, process.env);
       const commands = yield* localCommands({
         notYet: (app) => remembered.changed(app, clock.currentTimeMillisUnsafe()),
         exists: (app) =>
@@ -262,7 +263,7 @@ export const localApi = (
           ),
         gate: ({ app, command, secrets }) =>
           Effect.runPromise(approvals.check(app, command, secrets)),
-        path: loginPath(process.platform, process.env),
+        path: commandPath,
         version: yield* serviceVersion,
       });
       const booted = yield* Effect.all(
@@ -350,6 +351,7 @@ export const localApi = (
                 config,
                 localAccounts,
                 repositories.blob,
+                commandPath,
               )(built),
         ),
       );

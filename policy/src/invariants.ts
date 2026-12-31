@@ -4312,6 +4312,20 @@ export const invariants = {
       "../../apps-host/testing/prepare-records.ts",
     ],
   },
+  "login-shell-path-is-kept-only-when-answered": {
+    file: "apps/local/server/test/login-path.test.ts",
+    rule: "The folders of the person's login shell are added to the ordinary PATH once the shell names all of them, and are then kept. A shell that can't start, says nothing or only a part leaves the ordinary PATH and is asked again at the next start.",
+    whyNoSurface:
+      "A running server has one login shell, and the test needs one that fails first and answers later.",
+    imports: ["../src/implementation/login-path.ts", "../testing/login-shells.ts"],
+  },
+  "login-shell-that-hangs-is-ended": {
+    file: "apps/local/server/test/login-path.test.ts",
+    rule: "A login shell that does not answer in time is ended with its process group, also when the shell itself has left. The ordinary PATH is used, and the shell is asked again after a minute.",
+    whyNoSurface:
+      "A running server has one login shell, and the test needs several that hang in different ways.",
+    imports: ["../src/implementation/login-path.ts", "../testing/login-shells.ts"],
+  },
   "command-environment-holds-only-listed-variables": {
     file: "packages/utils/test/command-environment.test.ts",
     rule: "A command started for an app gets the short list for its system, the names the person allows and what the app sets, whose values win. A variable of the server whose name starts with EXECUTOR_ is never passed, also when it is allowed by name. Names are compared without case on Windows only.",
@@ -4950,6 +4964,12 @@ export const invariants = {
     rule: "A credential the proxy placed stays with the hosts its provider declares, also in the address of a redirect, which the proxy then answers with a refusal.",
     whyNoSurface:
       "A journey can redirect one request, but not cover every form of an address, and an app sees only the final answer.",
+    imports: ["../src/implementation/credential-handles.ts"],
+  },
+  "proxied-challenge-is-whole-or-absent": {
+    file: "packages/sdk/test/proxied-challenges.test.ts",
+    rule: "An app gets the `WWW-Authenticate` values of a service's answer exactly as sent when together they take at most 8,192 characters, and none of them otherwise. The status, the other headers and the body or connection are the same either way. An answer that switches protocols without a connection and with longer values reaches the app as a 502.",
+    whyNoSurface: "An app shows what it made of an answer, not the header it read.",
     imports: ["../src/implementation/credential-handles.ts"],
   },
   "proxied-redirect-passes-unchanged": {
@@ -6700,6 +6720,13 @@ export const invariants = {
     whyNoSurface:
       "A surface sees an invalid document fail to load either way; only the collected text shows whether escaping turned it into JSON that parses to something the document does not say.",
     imports: ["../src/implementation/document-text.ts"],
+  },
+  "hosted-apps-list-setup-travels-with-the-page": {
+    file: "apps/hosted/web/test/apps-list.test.ts",
+    rule: "The answer that names the apps waiting for setup is sent to the browser with the hosted apps page, so the browser draws the same cards as the server and keeps the list.",
+    whyNoSurface:
+      "A settled page looks the same either way. Without the answer, the browser draws the cards without Needs setup first and adds it once its own request returns.",
+    imports: ["./server-contracts.ts"],
   },
   "hosted-mcp-browser-origin": {
     file: "apps/hosted/web/test/mcp-decisions.test.ts",

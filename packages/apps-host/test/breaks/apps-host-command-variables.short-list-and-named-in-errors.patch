@@ -1,12 +1,12 @@
 diff --git a/packages/apps-host/src/node/local-process.ts b/packages/apps-host/src/node/local-process.ts
 --- a/packages/apps-host/src/node/local-process.ts
 +++ b/packages/apps-host/src/node/local-process.ts
-@@ -73,7 +73,7 @@
+@@ -93,7 +93,7 @@ export const localProcesses = Effect.fnUntraced(function* (options: {
            platform: process.platform,
-           host: process.env,
-           own: options.env ?? {},
+           host: programs === undefined ? process.env : { ...process.env, PATH: programs },
+           own: asked.env ?? {},
 -          allowed,
 +          allowed: [...allowed, "COMMAND_TEST_OTHER"],
          })
-       : options.env;
-     const child = spawn(options.command, options.args, {
+       : asked.env;
+     const child = spawn(asked.command, asked.args, {

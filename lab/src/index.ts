@@ -163,5 +163,12 @@ export {
   reviewCommandsIn,
   rewriteCommandAnswers,
 } from "./implementation/local-commands.ts";
-export { commandApp, processProbe, stdioApp, withVariables } from "./implementation/stdio-app.ts";
+export {
+  commandApp,
+  processProbe,
+  shellWithProgram,
+  startDuringLookup,
+  stdioApp,
+  withVariables,
+} from "./implementation/stdio-app.ts";
 export { isolateFetch } from "./implementation/isolate-fetch.ts";

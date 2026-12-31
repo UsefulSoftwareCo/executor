@@ -1,5 +1,11 @@
 import { expect } from "@effect/vitest";
-import { commandApp, tests, withVariables } from "@executor-js/lab";
+import {
+  commandApp,
+  shellWithProgram,
+  startDuringLookup,
+  tests,
+  withVariables,
+} from "@executor-js/lab";
 import { Effect, Schema } from "effect";
 import declarations from "./command-variables.verifies.ts";
 
@@ -117,4 +123,35 @@ tests(declarations, {
         expect(failed).not.toContain("Executor did not pass");
       }
     }).pipe(Effect.scoped),
+  "programs-of-the-login-shell-are-found": () =>
+    Effect.gen(function* () {
+      const program = "program-of-this-test";
+      const { shell } = yield* shellWithProgram(program);
+      const found = yield* commandApp({ server, program, shell });
+      expect(yield* found.unlisted).toEqual([]);
+      expect(yield* names(found)).toContain("PATH");
+      const extended = `, { extendEnv: true, env: { APP_OWN: "own" } }`;
+      expect(
+        yield* names(yield* commandApp({ server, program, shell, environment: extended })),
+      ).toContain("APP_OWN");
+
+      const path = `env: { PATH: ${JSON.stringify(process.env.PATH)} }`;
+      for (const options of [
+        {},
+        { shell, environment: `, { extendEnv: true, ${path} }` },
+        { shell, environment: `, { ${path} }` },
+      ]) {
+        const { unlisted } = yield* commandApp({ server, program, ...options });
+        expect(yield* unlisted).toEqual([expect.stringContaining("Cannot spawn MCP server")]);
+      }
+
+      const unasked = yield* commandApp({ server, shell: "" });
+      expect(yield* names(unasked)).toContain("PATH");
+    }).pipe(Effect.scoped),
+  "nothing-starts-for-a-caller-that-left": () =>
+    Effect.gen(function* () {
+      expect(yield* startDuringLookup("waits")).toBe(true);
+      expect(yield* startDuringLookup("leaves")).toBe(false);
+      expect(yield* startDuringLookup("stops")).toBe(false);
+    }),
 });

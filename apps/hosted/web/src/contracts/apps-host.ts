@@ -77,7 +77,7 @@ export const noAppSetupAtom = Atom.make<AsyncResult.AsyncResult<AppSetup>>(
 );
 
 export const appsWaitingForSetupAtom = Atom.family((organization: OrganizationReference) =>
-  AppsHostClient.query("appHost", "setup", { params: { organization } }).pipe(settles),
+  AppsHostClient.query("appHost", "setup", hydrated({ params: { organization } })).pipe(settles),
 );
 
 const runs = Atom.family((key: RunsKey) =>

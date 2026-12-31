@@ -253,7 +253,9 @@ proxy address that holds a login is not among them. Without
 `env` it gets that list. With `env` and `extendEnv: true` it gets the list and
 your values, and yours win. With `env` alone it gets only your values, so set
 `PATH` too. Keep a key the command needs in `Settings.secret` and pass it in
-`env`. The person who runs Executor can allow further variables of their own by
+`env`. On Linux and macOS, Executor asks the person's login shell for its `PATH`
+and adds those folders, which often hold `npx` and `uvx`. The person who runs
+Executor can allow further variables of their own by
 name in `EXECUTOR_COMMAND_VARIABLES`. When a call fails and the command or its
 error output names a variable Executor did not pass, the error names it. It also
 says when a proxy address with a login was not passed.

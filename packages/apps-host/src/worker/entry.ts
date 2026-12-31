@@ -103,6 +103,7 @@ import {
   type CallPins,
 } from "../contracts/host-api.ts";
 import { addressAccess, privateAddressRefusal, refusedAddresses } from "./address-access.ts";
+import { withBoundedChallenge } from "@executor-js/utils/challenge-header";
 import {
   isNamedOwner,
   parseNamedOrganizations,
@@ -476,6 +477,10 @@ const refusal = (url: URL, reason: string) =>
 
 export class AppOutbound extends WorkerEntrypoint<Environment> {
   async fetch(request: Request): Promise<Response> {
+    return withBoundedChallenge(await this.#answered(request));
+  }
+
+  async #answered(request: Request): Promise<Response> {
     let current = request;
     for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
       const url = new URL(current.url);

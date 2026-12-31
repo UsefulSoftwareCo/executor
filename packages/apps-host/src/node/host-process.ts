@@ -82,6 +82,7 @@ export const startAppsHost = (options: {
   readonly directory: string;
   readonly allowProcesses?: boolean;
   readonly commandVariables?: ReadonlyArray<string> | undefined;
+  readonly commandPath?: (() => Promise<string | undefined>) | undefined;
   readonly npmRegistry?: string | undefined;
   readonly onOutput?: ((line: string) => void) | undefined;
   readonly onRestart?: HostStart["onRestart"];
@@ -164,7 +165,10 @@ export const startAppsHost = (options: {
     }).pipe(Effect.annotateLogs("source", "app host"));
     const processes =
       options.allowProcesses === true
-        ? yield* localProcesses(options.commandVariables ?? [])
+        ? yield* localProcesses({
+            allowed: options.commandVariables ?? [],
+            path: options.commandPath,
+          })
         : undefined;
     const origin = yield* engine
       .start({

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a start did not look again whether its caller is still there, it would start a command nobody waits for."
+}

@@ -140,6 +140,7 @@ export const withLocalAppsHost =
     config: ServerConfig,
     newFormat: LocalNewFormatAccounts,
     sourceBlob: SourceBlob,
+    commandPath: () => Promise<string | undefined>,
   ) =>
   (executor: Executor) =>
     Effect.gen(function* () {
@@ -199,6 +200,7 @@ export const withLocalAppsHost =
         start: nodeAppsHost({
           allowProcesses: true,
           commandVariables: variables.allowed,
+          commandPath,
           directory: path.join(directory, "apps-host"),
           npmRegistry: Option.getOrUndefined(registry),
           fileLimits: defaultFileLimits,
