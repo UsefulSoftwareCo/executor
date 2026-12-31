@@ -2312,6 +2312,33 @@ export const invariants = {
       "The build is tooling, not the product. A run that reads dist while another command in the same checkout rebuilds it fails at its product's start, for a reason that is not the code under test, and only when the two happen to overlap.",
     imports: ["../../packages/apps/scripts/publish-build.ts", "@effect/platform-node", "node:fs"],
   },
+  "reused-result-equals-a-full-build": {
+    file: "ci/test/reused-results.test.ts",
+    rule: "The apps and framework builds use a finished result, also one from another checkout, only while every file it read has the same bytes, every file it missed is still missing, the same names and package links are where it looked, and the settings, Node version and platform are the same; the files it leaves are byte for byte those of a full build.",
+    whyNoSurface:
+      "The build is tooling, not the product. A result wrongly taken as current leaves tests and checks reading an old package, which fails or passes them for a reason that is not the code under test.",
+    imports: [
+      "../src/implementation/reuse/results.ts",
+      "../src/implementation/reuse/steps.ts",
+      "@executor-js/lab/patched-copy",
+      "@executor-js/test-policy",
+      "@effect/platform-node",
+    ],
+  },
+  "uncertain-result-is-never-reused": {
+    file: "ci/test/reused-results.test.ts",
+    rule: "A build or type check that failed or did not end, whose outputs are not the ones it made, whose input was written, added or removed while it ran, that read a file outside the checkout, started another program or wrote a file that is not one of its known outputs is not kept for reuse; a kept file whose bytes no longer match its digest is not used; and CI neither keeps nor uses results.",
+    whyNoSurface:
+      "Whether an edit lands inside a build depends on when an editor saves, and the build's output does not show which bytes it read.",
+    imports: ["@executor-js/lab/patched-copy", "@executor-js/test-policy", "@effect/platform-node"],
+  },
+  "reused-typecheck-equals-a-full-one": {
+    file: "ci/test/reused-results.test.ts",
+    rule: "The type check of a project is skipped only while the files, configuration, package types and file names that its last passing check read are unchanged; an error from any of them is reported as a full check reports it.",
+    whyNoSurface:
+      "The type check is tooling, not the product. A skipped error shows only later, in CI.",
+    imports: ["@executor-js/lab/patched-copy", "@executor-js/test-policy", "@effect/platform-node"],
+  },
   "dashboard-translated-pages-keep-working": {
     file: "packages/dashboard-start/test/translated-pages.test.ts",
     rule: "When the browser translates a dashboard page, and so replaces the texts that React made, the page keeps updating: every text and element appears in its place and goes when it should, whether it was translated or not. Removing something that was never on the page still fails.",

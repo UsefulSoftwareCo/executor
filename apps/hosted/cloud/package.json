@@ -12,10 +12,10 @@
   },
   "scripts": {
     "dev": "bun run framework:build && node scripts/dev.ts",
-    "deploy": "bun run framework:build && alchemy deploy",
+    "deploy": "bun run --cwd ../../.. apps:build --fresh && node scripts/build-framework.ts && alchemy deploy",
     "destroy": "alchemy destroy",
     "test-stage": "node scripts/test-stage.ts",
-    "framework:build": "node scripts/build-framework.ts",
+    "framework:build": "bun run --cwd ../../.. framework:build",
     "worker-sizes": "bun run framework:build && bun scripts/worker-sizes.ts"
   },
   "dependencies": {

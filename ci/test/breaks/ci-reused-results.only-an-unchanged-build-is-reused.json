@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without comparing the names in a folder that the build lists, a new file there goes unnoticed and the old result is taken as current."
+}

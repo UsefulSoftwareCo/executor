@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A file saved while the build runs would be recorded with its new bytes although the build read the old ones, so another checkout with those bytes would get a result without that edit."
+}

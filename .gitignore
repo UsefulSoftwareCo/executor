@@ -33,3 +33,6 @@ apps/hosted/cloud/.generated/
 /apps/docs/content/reference/skills/
 /apps/docs/content/changelog.md
 /apps/docs/content/changelog/
+
+# What the last builds and type checks here read, so that an unchanged one is reused
+packages/apps/.generated/
