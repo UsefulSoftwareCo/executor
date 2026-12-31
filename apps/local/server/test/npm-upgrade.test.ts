@@ -46,6 +46,7 @@ tests(declarations, {
       expect(yield* Ref.get(meanwhile), "the server during the download").toBe(before);
       expect(yield* release.servedWhileInstalling, "a server while npm installs").toBe(true);
       expect(yield* release.installed, "the installed version").toBe(target);
+      expect(upgraded.stdout).toContain(`Starting the background Executor on v${target}...`);
       expect(upgraded.stdout).toContain(`Restarted the background Executor on v${target}.`);
       expect(yield* status, "the server afterwards").toContain(target);
     }),

@@ -1182,6 +1182,9 @@ The green result stands on 6 known defects. A test answers each one's smallest c
 
 - `local.background-server/start-prints-url` (works; cli): journey `background-server.start (cli)`
 - `local.background-server/stop-and-restart` (works; cli): journey `background-server.stop (cli)`
+- `local.background-server/slow-start` (works; cli): test `local-service-start-wait.a-joined-start-is-not-silent`, `local-service-start-wait.a-starting-server-is-kept`
+- `local.background-server/hung-start-replaced` (works; cli): test `local-service-start-wait.a-server-hung-in-its-start-is-replaced`
+- `local.background-server/silent-server-replaced` (works; cli): test `local-service-start-wait.a-silent-server-is-replaced`
 - `local.background-server/setting-change-restarts` (works; cli): journey `background-server.settings (cli)`
 - `local.background-server/invalid-setting-is-refused` (refuses; cli): journey `background-server.invalid-setting (cli)`
 - `local.background-server/serve-in-foreground` (works; cli): journey `background-server.foreground (cli)`
@@ -1749,7 +1752,7 @@ The green result stands on 6 known defects. A test answers each one's smallest c
 - `cli executor service restart`: feature journey `background-server.foreground`, `background-server.invalid-setting`, `background-server.settings`, `background-server.start`, `background-server.stop`
 - `cli executor service rotate-key`: feature journey `rotate-api-key.cli`
 - `cli executor service set`: feature journey `background-server.foreground`, `background-server.invalid-setting`, `background-server.settings`, `background-server.start`, `background-server.stop`; test `local-key-store-wait.an-unanswered-store-is-named`
-- `cli executor service start`: feature journey `background-server.foreground`, `background-server.invalid-setting`, `background-server.settings`, `background-server.start`, `background-server.stop`; test `local-key-store-wait.an-unanswered-store-is-named`, `local-stopped-helper.a-stopped-helper-is-named`
+- `cli executor service start`: feature journey `background-server.foreground`, `background-server.invalid-setting`, `background-server.settings`, `background-server.start`, `background-server.stop`; test `local-key-store-wait.an-unanswered-store-is-named`, `local-service-start-wait.a-joined-start-is-not-silent`, `local-service-start-wait.a-server-hung-in-its-start-is-replaced`, `local-service-start-wait.a-silent-server-is-replaced`, `local-service-start-wait.a-starting-server-is-kept`, `local-stopped-helper.a-stopped-helper-is-named`
 - `cli executor service status`: feature journey `background-server.foreground`, `background-server.invalid-setting`, `background-server.settings`, `background-server.start`, `background-server.stop`; test `local-key-store-wait.an-unanswered-store-is-named`
 - `cli executor service stop`: feature journey `background-server.foreground`, `background-server.invalid-setting`, `background-server.settings`, `background-server.start`, `background-server.stop`
 - `cli executor service unset`: feature journey `background-server.foreground`, `background-server.invalid-setting`, `background-server.settings`, `background-server.start`, `background-server.stop`

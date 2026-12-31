@@ -299,6 +299,7 @@ const resumeService = (directory: string, paused: Paused, installed: Installed, 
   Effect.gen(function* () {
     if (paused.state !== "stopped") return yield* restartNotice(directory, version);
     const environment = { EXECUTOR_DATA_DIR: directory };
+    yield* Console.log(`Starting the background Executor on v${version}...`);
     const started = yield* runInstalled(
       installed,
       ["service", "start"],

@@ -846,10 +846,13 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `install.upgrade/upgrade-to-newest` (works): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
 - `install.upgrade/upgrade-to-version` (works): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
 - `local.background-server/helper-stopped` (refuses): none
+- `local.background-server/hung-start-replaced` (works): none
 - `local.background-server/invalid-setting-is-refused` (refuses): journey `background-server.invalid-setting`
 - `local.background-server/locked-key-store` (refuses): none
 - `local.background-server/serve-in-foreground` (works): journey `background-server.foreground`
 - `local.background-server/setting-change-restarts` (works): journey `background-server.settings`
+- `local.background-server/silent-server-replaced` (works): none
+- `local.background-server/slow-start` (works): none
 - `local.background-server/start-prints-url` (works): journey `background-server.start`
 - `local.background-server/startup-timings` (works): none
 - `local.background-server/stop-and-restart` (works): journey `background-server.stop`

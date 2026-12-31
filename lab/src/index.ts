@@ -39,6 +39,7 @@ export {
   scriptInstall,
   stoppedHelper,
   unansweredKeyStore,
+  unansweredService,
   unfinishedData,
 } from "./implementation/cli.ts";
 export { freePort, serviceHandle } from "./implementation/service.ts";

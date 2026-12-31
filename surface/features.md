@@ -2052,6 +2052,15 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `stop-and-restart` works: executor service stop stops the background server and restart starts it again.
 - behavior `stop-and-restart` proof: executor service status prints stopped after stop, and a URL again after restart.
 - behavior `stop-and-restart` only on: `cli`
+- behavior `slow-start` works: While the background server is too busy starting to answer, executor service start waits up to a minute for it instead of stopping it or starting another.
+- behavior `slow-start` proof: A second executor service start, run while the first server is still starting, says that it waits, prints the URL of that server and starts none.
+- behavior `slow-start` only on: `cli`
+- behavior `hung-start-replaced` works: When a background server does not answer for about a minute while it starts, executor service start says so and starts another.
+- behavior `hung-start-replaced` proof: The command prints the new server's URL, and another process answers there.
+- behavior `hung-start-replaced` only on: `cli`
+- behavior `silent-server-replaced` works: When a background server that was ready no longer answers, executor service start replaces it.
+- behavior `silent-server-replaced` proof: executor service status then names another process that answers.
+- behavior `silent-server-replaced` only on: `cli`
 - behavior `setting-change-restarts` works: Setting or removing port, env or disabled stops the background server so that it restarts with the change.
 - behavior `setting-change-restarts` proof: executor service get prints the new value, and the next start listens on the new port.
 - behavior `setting-change-restarts` only on: `cli`

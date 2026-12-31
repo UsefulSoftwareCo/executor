@@ -1,0 +1,21 @@
+diff --git a/apps/local/server/src/implementation/service-client.ts b/apps/local/server/src/implementation/service-client.ts
+--- a/apps/local/server/src/implementation/service-client.ts
++++ b/apps/local/server/src/implementation/service-client.ts
+@@ -64,7 +64,7 @@
+   silence: 2_000,
+   spawnDelay: 5_000,
+   maxSpawnDelay: 30_000,
+-  deadline: Duration.minutes(2),
++  deadline: Duration.seconds(20),
+   exitPoll: Duration.millis(50),
+   exitPolls: 100,
+ };
+@@ -496,7 +496,7 @@
+           yield* joined;
+           return Option.none<RunningService>();
+         }
+-        if (count >= hungAfter) {
++        if (count >= hungAfter + hungStartAfter) {
+           if (starting) {
+             announced = true;
+             yield* onProgress(
