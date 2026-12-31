@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without planner statistics Postgres expects a few dozen calls, and reads and sorts the whole log for one page."
+}

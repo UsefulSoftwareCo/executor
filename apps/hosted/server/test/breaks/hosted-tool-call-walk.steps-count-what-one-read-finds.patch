@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/server/src/implementation/tool-call-log-walk.ts b/apps/hosted/server/src/implementation/tool-call-log-walk.ts
+--- a/apps/hosted/server/src/implementation/tool-call-log-walk.ts
++++ b/apps/hosted/server/src/implementation/tool-call-log-walk.ts
+@@ -294,7 +294,7 @@
+       const { reached, checked, ms } = yield* sql.withTransaction(
+         step(sql, { ...input, after: from }, from, calls, (startedFrom) =>
+           sql`select count(*)::int as count
+-            from ${matchingCalls(sql, { ...input, after: from }, startedFrom)} c`.pipe(
++            from ${matchingCalls(sql, input, startedFrom)} c`.pipe(
+             Effect.flatMap(Schema.decodeUnknownEffect(Counted)),
+           ),
+         ),

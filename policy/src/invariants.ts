@@ -6278,12 +6278,56 @@ export const invariants = {
       "Self-host answers every request on the thread that deletes, so the wait only shows in a log of many calls older than 30 days, which no surface stores.",
     imports: ["../testing/tool-call-log-prune.ts", "@executor-js/sdk/tool-call-log"],
   },
+  "tool-call-pruning-needs-no-statistics": {
+    file: "apps/hosted/server/test/tool-call-log-prune.test.ts",
+    rule: "While refreshing the planner statistics of the tool call log fails, calls older than 30 days are still deleted and overdue approvals still expire every five minutes, and the failure is logged.",
+    whyNoSurface:
+      "No surface can make the database refuse to refresh its statistics, or record a call older than 30 days.",
+    imports: ["../testing/tool-call-log-prune.ts", "@executor-js/sdk/tool-call-log"],
+  },
+  "tool-call-statistics-need-no-pruning": {
+    file: "apps/hosted/server/test/tool-call-log-prune.test.ts",
+    rule: "While clearing old tool calls fails, the planner statistics of the log are still refreshed every five minutes and the failure is logged. Clearing goes on once it can, and both stop with the server.",
+    whyNoSurface:
+      "No surface can make the database refuse to delete calls, or read the planner statistics.",
+    imports: ["../testing/tool-call-log-prune.ts", "@executor-js/sdk/tool-call-log"],
+  },
   "activity-looks-on-within-limits": {
     file: "packages/ui/test/tool-call-look.test.ts",
     rule: "While an answer says how far back it looked instead of reaching the end, Activity asks for the next one from exactly there, one at a time, and keeps every answer in order; it asks for nothing more once the reader stops it, once it has found 50 more matches or once an answer arrives after two minutes, and then goes on from the same place when asked.",
     whyNoSurface:
       "An answer stops short of the end only in a log of hundreds of thousands of calls, which no surface stores, and the time limit takes two minutes to reach.",
     imports: ["@executor-js/sdk", "../src/contracts/tool-call-look.ts"],
+  },
+  "activity-steps-count-every-call": {
+    file: "apps/hosted/server/test/tool-call-log-walk.test.ts",
+    rule: "Where Activity counts calls in small steps, the steps count every matching call once.",
+    whyNoSurface:
+      "Only many combinations of filters, searches and calls that share a moment show that no step skipped or repeated a call.",
+    imports: ["../testing/tool-call-log-walk.ts"],
+  },
+  "activity-reads-let-requests-run": {
+    file: "apps/hosted/server/test/tool-call-log-busy.test.ts",
+    rule: "On a server whose requests share one database connection, Activity searches and counts in small steps, so another request waits for one step and never for the whole read.",
+    whyNoSurface:
+      "Only how many calls are read before another request is answered tells one long read from many steps.",
+    imports: ["../testing/tool-call-log-busy.ts"],
+  },
+  "activity-pages-read-few-calls": {
+    file: "apps/hosted/server/test/tool-call-log-busy.test.ts",
+    rule: "The clean-up job keeps the planner statistics of the tool call log up to date where the database does not do so itself, so a page reads about the calls it shows and not the whole log.",
+    whyNoSurface: "The page is the same either way; only the number of calls read for it differs.",
+    imports: [
+      "../src/implementation/tool-call-log-walk.ts",
+      "../src/implementation/tool-call-log.ts",
+      "../testing/tool-call-log-busy.ts",
+    ],
+  },
+  "activity-choices-read-few-calls": {
+    file: "apps/hosted/server/test/tool-call-log-busy.test.ts",
+    rule: "Activity finds each member's latest call through the index on members, never by passing over everybody else's calls.",
+    whyNoSurface: "The choices are the same either way; only the number of calls read differs.",
+    imports: ["../src/implementation/tool-call-log-choices.ts", "../testing/tool-call-log-busy.ts"],
   },
   "activity-filter-choices-match-the-calls": {
     file: "apps/hosted/server/test/tool-call-log-choices.test.ts",

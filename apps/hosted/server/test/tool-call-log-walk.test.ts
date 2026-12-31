@@ -107,6 +107,22 @@ tests(declarations, {
       },
     },
   ),
+  "steps-count-what-one-read-finds": property(
+    {
+      calls: Schema.Array(Call).check(Schema.isBetweenLength(8, 30)),
+      asked: Schema.Array(Asked).check(Schema.isBetweenLength(1, 8)),
+      most: Schema.Literals([3, 100]),
+    },
+    ({ calls, asked, most }) =>
+      Effect.gen(function* () {
+        const log = yield* storedCalls(calls);
+        for (const question of asked)
+          expect(yield* log.counted(question, most)).toBe(
+            Math.min((yield* log.whole(question)).length, most),
+          );
+      }).pipe(Effect.provide(databaseLayer)),
+    { runs: 6 },
+  ),
   "a-slow-read-becomes-steps": property(
     {},
     () =>

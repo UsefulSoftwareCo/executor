@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Clears old calls only after the statistics were refreshed, so a refresh that fails keeps every old call."
+}

@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/server/src/implementation/tool-call-log-choices.ts b/apps/hosted/server/src/implementation/tool-call-log-choices.ts
+--- a/apps/hosted/server/src/implementation/tool-call-log-choices.ts
++++ b/apps/hosted/server/src/implementation/tool-call-log-choices.ts
+@@ -35,7 +35,7 @@
+       from member m cross join lateral (
+         select recent.user_name, recent.started_at from (
+           select organization_id, user_name, started_at from hosted_tool_calls
+-          where user_id >= m."userId" and user_id <= m."userId"
++          where user_id = m."userId"
+             and started_at >= ${scope.since}::timestamptz
+           order by user_id, started_at desc limit ${dashboardLookback}) recent
+         where recent.organization_id = ${scope.organization}

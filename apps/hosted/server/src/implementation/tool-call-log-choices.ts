@@ -22,6 +22,10 @@ const latestSources = (sql: Statement.Constructor, { organization }: ChoiceScope
 
 const dashboardLookback = 50;
 
+// external: a member's calls are bounded on both sides, not compared with =, so that only the index
+// on user_id gives the order. With = Postgres may follow started_at alone, and reads the whole log
+// for a member who has few calls.
+
 export const memberChoices = (sql: Statement.Constructor, scope: ChoiceScope) =>
   sql`with recursive ${latestSources(sql, scope)}, by_source as (
       select user_id, user_name, started_at from latest_sources
@@ -31,8 +35,9 @@ export const memberChoices = (sql: Statement.Constructor, scope: ChoiceScope) =>
       from member m cross join lateral (
         select recent.user_name, recent.started_at from (
           select organization_id, user_name, started_at from hosted_tool_calls
-          where user_id = m."userId" and started_at >= ${scope.since}::timestamptz
-          order by started_at desc limit ${dashboardLookback}) recent
+          where user_id >= m."userId" and user_id <= m."userId"
+            and started_at >= ${scope.since}::timestamptz
+          order by user_id, started_at desc limit ${dashboardLookback}) recent
         where recent.organization_id = ${scope.organization}
         order by recent.started_at desc limit 1) called
       where m."organizationId" = ${scope.organization}
@@ -73,7 +78,7 @@ export const appChoices = (sql: Statement.Constructor, { organization, since }: 
           (select app_id, tool, started_at from hosted_tool_calls
             where organization_id = ${organization} and app_id = seen.app_id
               and seen.tool is not null and tool is null
-            order by started_at desc limit 1)
+            order by tool, started_at desc limit 1)
           union all
           (select app_id, tool, started_at from hosted_tool_calls
             where organization_id = ${organization} and app_id > seen.app_id
