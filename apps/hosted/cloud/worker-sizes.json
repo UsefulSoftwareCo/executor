@@ -30,9 +30,9 @@
     "why": "About 45.6 KB from changes merged since the last record, then 5.1 KB for pausing renewals a service keeps refusing and the texts that say who can fix it"
   },
   "authoring": {
-    "bytes": 942281,
-    "staticBytes": 942281,
-    "why": "About 44 KB from changes merged since the last record, then 10 KB for a complete example app, page included, in the new-format framework reference, for agents that can't read files"
+    "bytes": 474098,
+    "staticBytes": 474098,
+    "why": "Its texts are carried compressed, less than half the bytes, and unpacked once when they are first read"
   },
   "compiler": {
     "bytes": 1578832,

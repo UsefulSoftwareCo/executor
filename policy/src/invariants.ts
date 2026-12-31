@@ -7450,6 +7450,13 @@ export const invariants = {
     whyNoSurface: "The daily check runs on a timer and its outcome is only recorded in telemetry.",
     imports: ["../testing/organization-seats.ts"],
   },
+  "packed-texts-come-back-unchanged": {
+    file: "apps/hosted/cloud/test/packed-text.test.ts",
+    rule: "The authoring Worker carries its texts compressed. Unpacked, every text has the name and the content it had, whatever characters it holds.",
+    whyNoSurface:
+      "Skill reads show the texts of one release only. The property packs generated texts, characters outside ASCII included.",
+    imports: ["../src/implementation/packed-text.ts"],
+  },
   "format-mismatch-reads-long-sources": {
     file: "packages/apps-host/test/format-mismatch.test.ts",
     rule: "The comparison of a failed build's declared apps version with its code reads each source file once, line by line. It finds the code after hundreds of thousands of characters of blank or unfinished lines or export names. It leaves the build's own error as it is for a source over its size limit and whenever the comparison itself fails.",

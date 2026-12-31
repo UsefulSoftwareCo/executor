@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/implementation/packed-text.ts b/apps/hosted/cloud/src/implementation/packed-text.ts
+index b09ec083c4..7f824a2f8f 100644
+--- a/apps/hosted/cloud/src/implementation/packed-text.ts
++++ b/apps/hosted/cloud/src/implementation/packed-text.ts
+@@ -14,7 +14,7 @@ export const packedTexts = (packed: ReturnType<typeof packTexts>) => {
+   return Effect.sync(
+     () =>
+       (kept ??= Schema.decodeUnknownSync(TextsJson)(
+-        new TextDecoder().decode(gunzipSync(Buffer.from(packed.gzip, "base64"))),
++        new TextDecoder("latin1").decode(gunzipSync(Buffer.from(packed.gzip, "base64"))),
+       )),
+   );
+ };
