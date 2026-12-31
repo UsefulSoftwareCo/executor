@@ -1,0 +1,14 @@
+diff --git a/ci/src/implementation/deploy.ts b/ci/src/implementation/deploy.ts
+--- a/ci/src/implementation/deploy.ts
++++ b/ci/src/implementation/deploy.ts
+@@ -74,9 +74,7 @@
+       if (tip === commit || (tip !== "" && (yield* contains(tip, commit)))) return tip;
+       if (reads === 3) {
+         if (tip !== "")
+-          return yield* new DeployRefused({
+-            message: `${commit} is not on ${branch}, whose tip is ${tip}, so nothing was deployed. Merge it first, or name the branch that holds it with \`--branch\`. If it was pushed only just now, run this deploy again.`,
+-          });
++          return "";
+         if (knownOnBranch || (yield* pushedTo(branch, commit))) return tip;
+         return yield* new DeployRefused({
+           message: `${branch} could not be read, so nobody can tell whether it holds ${commit}. Nothing was deployed. Run this deploy again.`,

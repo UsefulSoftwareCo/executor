@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "This is the code before the fix: it drops Git's exit status, so every commit counts as containing every other, and an old deploy run again could put an older version live."
+}

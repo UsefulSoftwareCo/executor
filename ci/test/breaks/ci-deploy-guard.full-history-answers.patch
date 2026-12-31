@@ -1,0 +1,42 @@
+diff --git a/ci/src/implementation/github.ts b/ci/src/implementation/github.ts
+--- a/ci/src/implementation/github.ts
++++ b/ci/src/implementation/github.ts
+@@ -169,28 +169,17 @@
+ export const descends = (older: string, newer: string) =>
+   Effect.gen(function* () {
+     if (older === newer) return true;
+-    return yield* descendsInCheckout(older, newer).pipe(
+-      Effect.catchTag("AncestryUnknown", (local) =>
+-        get(Comparison, `compare/${older}...${newer}`).pipe(
+-          Effect.timeoutOrElse({
+-            duration: "30 seconds",
+-            orElse: () => Effect.fail(failed("the comparison took longer than 30 seconds")),
+-          }),
+-          Effect.retry({
+-            times: retries.times,
+-            schedule: Schedule.spaced(`${retries.secondsApart} seconds`),
+-            while: (error) => error.askedToStayAway !== true,
+-          }),
+-          Effect.map(({ status }) => status === "ahead" || status === "identical"),
+-          Effect.mapError(
+-            (error) =>
+-              new AncestryUnknown({
+-                message: `${local.message}, and GitHub did not say${error.askedToStayAway === true ? "" : ` in ${retries.times + 1} tries`} (${error.message})`,
+-              }),
+-          ),
+-        ),
+-      ),
++    const known = yield* output("git", ["cat-file", "-e", `${older}^{commit}`]).pipe(
++      Effect.as(true),
++      Effect.orElseSucceed(() => false),
+     );
++    if (known)
++      return yield* output("git", ["merge-base", "--is-ancestor", older, newer]).pipe(
++        Effect.as(true),
++        Effect.orElseSucceed(() => false),
++      );
++    const comparison = yield* get(Comparison, `compare/${older}...${newer}`);
++    return comparison.status === "ahead" || comparison.status === "identical";
+   });
+ 
+ // external: `git ls-remote --exit-code` exits with 2 when the remote answered and has no such branch, and with another

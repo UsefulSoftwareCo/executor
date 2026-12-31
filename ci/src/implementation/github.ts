@@ -1,7 +1,22 @@
-import { Config, Effect, FileSystem, Option, Path, Redacted, Schema } from "effect";
-import { HttpClient, HttpClientRequest } from "effect/http";
-import { bundleArtifactName, ServiceCallFailed } from "../contracts/deploy.ts";
-import { output, run } from "./run.ts";
+import {
+  Config,
+  DateTime,
+  Effect,
+  FileSystem,
+  Option,
+  Path,
+  Redacted,
+  Schedule,
+  Schema,
+} from "effect";
+import { HttpClient, HttpClientRequest, type HttpClientResponse } from "effect/http";
+import {
+  AncestryUnknown,
+  bundleArtifactName,
+  DeployRefused,
+  ServiceCallFailed,
+} from "../contracts/deploy.ts";
+import { exitStatus, output, run } from "./run.ts";
 
 const failed = (message: string) => new ServiceCallFailed({ service: "GitHub", message });
 
@@ -12,6 +27,39 @@ const github = Effect.gen(function* () {
     api: yield* Config.String("GITHUB_API_URL").pipe(Config.withDefault("https://api.github.com")),
   };
 }).pipe(Effect.mapError(() => failed("GITHUB_TOKEN and GITHUB_REPOSITORY are required")));
+
+const retries = { times: 2, secondsApart: 5 };
+
+// external: GitHub answers 403 or 429 when the limit is used up. The hourly one names its end in x-ratelimit-reset, in
+// seconds since 1970. The one against bursts may name a wait in retry-after, or only say so in the body, and then wants
+// at least a minute. Asking again during a limit can make it longer.
+const refusal = (path: string, response: HttpClientResponse.HttpClientResponse) =>
+  Effect.gen(function* () {
+    const said = `GET ${path} returned ${response.status}`;
+    if (response.status !== 403 && response.status !== 429) return failed(said);
+    const wait = /^\d+$/u.exec(response.headers["retry-after"] ?? "")?.[0];
+    const used = response.headers["x-ratelimit-remaining"] === "0";
+    const limited =
+      response.status === 429 ||
+      used ||
+      wait !== undefined ||
+      /rate limit/iu.test(
+        yield* response.text.pipe(
+          Effect.timeout("10 seconds"),
+          Effect.orElseSucceed(() => ""),
+        ),
+      );
+    if (!limited) return failed(said);
+    const end = used
+      ? DateTime.make(Number(response.headers["x-ratelimit-reset"]) * 1000)
+      : Option.none();
+    const askedToStayAway = used || wait === undefined || Number(wait) > retries.secondsApart;
+    const message = `${said}: GitHub's request limit is used up${Option.match(end, {
+      onNone: () => (wait === undefined ? "" : `, and it asks to wait ${wait} seconds`),
+      onSome: (at) => ` until ${DateTime.formatIso(at)}`,
+    })}`;
+    return new ServiceCallFailed({ service: "GitHub", message, askedToStayAway });
+  });
 
 const get = <S extends Schema.Top>(schema: S, path: string) =>
   Effect.gen(function* () {
@@ -28,7 +76,7 @@ const get = <S extends Schema.Top>(schema: S, path: string) =>
         ),
       )
       .pipe(Effect.mapError(() => failed(`GET ${path} failed`)));
-    if (response.status !== 200) return yield* failed(`GET ${path} returned ${response.status}`);
+    if (response.status !== 200) return yield* yield* refusal(path, response);
     return yield* response.json.pipe(
       Effect.flatMap(Schema.decodeUnknownEffect(schema)),
       Effect.mapError(() => failed(`GET ${path} returned an unexpected body`)),
@@ -94,26 +142,82 @@ export const fetchBundles = (stage: string, tree: string, out: string) =>
     return Option.none();
   });
 
+const descendsInCheckout = (older: string, newer: string) =>
+  Effect.gen(function* () {
+    if ((yield* output("git", ["rev-parse", "--is-shallow-repository"])) !== "false")
+      return yield* new AncestryUnknown({
+        message: "this checkout is shallow, or Git cannot read it",
+      });
+    const { code, errors } = yield* exitStatus("git", [
+      "merge-base",
+      "--is-ancestor",
+      older,
+      newer,
+    ]);
+    if (code === 0) return true;
+    if (code === 1 && errors === "") return false;
+    return yield* new AncestryUnknown({
+      message: `git merge-base exited with status ${code}${errors === "" ? "" : ` (${errors})`}`,
+    });
+  }).pipe(
+    Effect.catchTag("PlatformError", (error) =>
+      Effect.fail(new AncestryUnknown({ message: `git did not run (${error.message})` })),
+    ),
+  );
+
 export const descends = (older: string, newer: string) =>
   Effect.gen(function* () {
     if (older === newer) return true;
-    const known = yield* output("git", ["cat-file", "-e", `${older}^{commit}`]).pipe(
-      Effect.as(true),
-      Effect.orElseSucceed(() => false),
+    return yield* descendsInCheckout(older, newer).pipe(
+      Effect.catchTag("AncestryUnknown", (local) =>
+        get(Comparison, `compare/${older}...${newer}`).pipe(
+          Effect.timeoutOrElse({
+            duration: "30 seconds",
+            orElse: () => Effect.fail(failed("the comparison took longer than 30 seconds")),
+          }),
+          Effect.retry({
+            times: retries.times,
+            schedule: Schedule.spaced(`${retries.secondsApart} seconds`),
+            while: (error) => error.askedToStayAway !== true,
+          }),
+          Effect.map(({ status }) => status === "ahead" || status === "identical"),
+          Effect.mapError(
+            (error) =>
+              new AncestryUnknown({
+                message: `${local.message}, and GitHub did not say${error.askedToStayAway === true ? "" : ` in ${retries.times + 1} tries`} (${error.message})`,
+              }),
+          ),
+        ),
+      ),
     );
-    if (known)
-      return yield* output("git", ["merge-base", "--is-ancestor", older, newer]).pipe(
-        Effect.as(true),
-        Effect.orElseSucceed(() => false),
-      );
-    const comparison = yield* get(Comparison, `compare/${older}...${newer}`);
-    return comparison.status === "ahead" || comparison.status === "identical";
   });
 
+// external: `git ls-remote --exit-code` exits with 2 when the remote answered and has no such branch, and with another
+// status when it could not ask. The second is an empty tip here, and so is no answer within a minute.
 export const branchTip = (branch: string) =>
-  output("git", ["ls-remote", "origin", `refs/heads/${branch}`]).pipe(
-    Effect.map((line) => line.split(/\s+/u)[0] ?? ""),
+  exitStatus("git", ["ls-remote", "--exit-code", "origin", `refs/heads/${branch}`]).pipe(
+    Effect.timeoutOrElse({
+      duration: "1 minute",
+      orElse: () => Effect.succeed({ code: undefined, out: "" }),
+    }),
+    Effect.flatMap(({ code, out }) =>
+      code === 2
+        ? Effect.fail(
+            new DeployRefused({
+              message: `origin has no branch ${branch}, so nothing was deployed. Check the name given with \`--branch\`.`,
+            }),
+          )
+        : Effect.succeed(code === 0 ? (out.split(/\s+/u)[0] ?? "") : ""),
+    ),
   );
+
+// external: GitHub sets both for a run that a push to the branch started, also when that run is started again.
+export const pushedTo = (branch: string, commit: string) =>
+  Effect.gen(function* () {
+    const ref = yield* Config.String("GITHUB_REF").pipe(Config.withDefault(""));
+    const sha = yield* Config.String("GITHUB_SHA").pipe(Config.withDefault(""));
+    return ref === `refs/heads/${branch}` && sha === commit;
+  }).pipe(Effect.orElseSucceed(() => false));
 
 const Pushes = Schema.Array(Schema.Struct({ after: Schema.String, timestamp: Schema.String }));
 

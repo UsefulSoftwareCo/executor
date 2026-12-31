@@ -3594,6 +3594,111 @@ export const invariants = {
       "@effect/platform-node",
     ],
   },
+  "deploy-ancestry-from-full-history": {
+    file: "ci/test/deploy-guard.test.ts",
+    rule: "In a checkout with its full history, with or without file contents, the deploy command answers whether one commit contains another from Git's exit status alone: 0 is yes and 1 is no. It asks neither the remote nor GitHub.",
+    whyNoSurface:
+      "A test may not start a deploy, and production shows a wrong answer only as an older version live or a deploy that stopped; the deploy command runs here on a real Git repository with Cloudflare and GitHub answered in memory.",
+    imports: [
+      "../src/contracts/deploy.ts",
+      "../src/implementation/bundles.ts",
+      "../src/implementation/deploy.ts",
+      "../src/implementation/github.ts",
+      "../src/implementation/proof-git.ts",
+      "../src/implementation/rollback.ts",
+      "@effect/platform-node",
+    ],
+  },
+  "deploy-ancestry-asks-github-when-git-cannot-tell": {
+    file: "ci/test/deploy-guard.test.ts",
+    rule: "When a commit is not in the checkout, the checkout is shallow, a commit in between is lost, or Git is missing or fails, the deploy command does not take Git's answer for a no: it asks GitHub to compare the two commits and goes by its answer.",
+    whyNoSurface:
+      "A test may not start a deploy, and production shows a wrong answer only as an older version live or a deploy that stopped; the deploy command runs here on a real Git repository with Cloudflare and GitHub answered in memory.",
+    imports: [
+      "../src/contracts/deploy.ts",
+      "../src/implementation/bundles.ts",
+      "../src/implementation/deploy.ts",
+      "../src/implementation/github.ts",
+      "../src/implementation/proof-git.ts",
+      "../src/implementation/rollback.ts",
+      "@effect/platform-node",
+    ],
+  },
+  "deploy-refuses-when-nobody-can-tell": {
+    file: "ci/test/deploy-guard.test.ts",
+    rule: "When neither Git nor GitHub can tell whether the commit contains the live one, or whether the branch's newer tip contains the commit, the deploy asks GitHub three times, or only once when GitHub wants no more questions for longer than that takes, then changes nothing and is refused with what it could not tell, why, such as a request limit that is used up and until when, and what to do. The same deploy goes on once GitHub answers, and also without GitHub after a rollback to a commit it contains.",
+    whyNoSurface:
+      "A test may not start a deploy, and production shows a wrong answer only as an older version live or a deploy that stopped; the deploy command runs here on a real Git repository with Cloudflare and GitHub answered in memory.",
+    imports: [
+      "../src/contracts/deploy.ts",
+      "../src/implementation/bundles.ts",
+      "../src/implementation/deploy.ts",
+      "../src/implementation/github.ts",
+      "../src/implementation/proof-git.ts",
+      "../src/implementation/rollback.ts",
+      "@effect/platform-node",
+    ],
+  },
+  "deploy-never-moves-a-stage-backwards": {
+    file: "ci/test/deploy-guard.test.ts",
+    rule: "A deploy never replaces the live commit with one that does not contain it, whether older or diverged. When the branch's tip is newer than the deployed commit, that tip is what goes live and is held to this rule, so an old job run again deploys the newest commit or finds it live. When there is no newer tip, or the branch cannot be read, such a deploy is refused and changes nothing. After a rollback to a commit it contains, the deploy of a diverged commit goes on.",
+    whyNoSurface:
+      "A test may not start a deploy, and production shows a wrong answer only as an older version live or a deploy that stopped; the deploy command runs here on a real Git repository with Cloudflare and GitHub answered in memory.",
+    imports: [
+      "../src/contracts/deploy.ts",
+      "../src/implementation/bundles.ts",
+      "../src/implementation/deploy.ts",
+      "../src/implementation/github.ts",
+      "../src/implementation/proof-git.ts",
+      "../src/implementation/rollback.ts",
+      "@effect/platform-node",
+    ],
+  },
+  "deploy-gives-way-to-its-branch": {
+    file: "ci/test/deploy-guard.test.ts",
+    rule: "When the branch's tip is newer and contains the commit, the deploy records that it was superseded. In the deploy workflow it goes on with the tip in the same run, because GitHub may have cancelled the tip's own waiting job in favour of this one, and it fails when it cannot fetch the tip in three tries; started by hand, it ends and leaves the tip to its own deploy.",
+    whyNoSurface:
+      "A test may not start a deploy, and production shows a wrong answer only as an older version live or a deploy that stopped; the deploy command runs here on a real Git repository with Cloudflare and GitHub answered in memory.",
+    imports: [
+      "../src/contracts/deploy.ts",
+      "../src/implementation/bundles.ts",
+      "../src/implementation/deploy.ts",
+      "../src/implementation/github.ts",
+      "../src/implementation/proof-git.ts",
+      "../src/implementation/rollback.ts",
+      "@effect/platform-node",
+    ],
+  },
+  "deploy-only-a-commit-of-its-branch": {
+    file: "ci/test/deploy-guard.test.ts",
+    rule: "A deploy of a commit the named branch does not hold, asked three times in case it was pushed only just now, is refused and changes nothing. So is a deploy from a branch that does not exist, or that cannot be read unless a push to it started the run. Such a commit would go live unmerged, and every later deploy from the branch would be refused for not containing it.",
+    whyNoSurface:
+      "A test may not start a deploy, and production shows a wrong answer only as an older version live or a deploy that stopped; the deploy command runs here on a real Git repository with Cloudflare and GitHub answered in memory.",
+    imports: [
+      "../src/contracts/deploy.ts",
+      "../src/implementation/bundles.ts",
+      "../src/implementation/deploy.ts",
+      "../src/implementation/github.ts",
+      "../src/implementation/proof-git.ts",
+      "../src/implementation/rollback.ts",
+      "@effect/platform-node",
+    ],
+  },
+  "rollback-is-not-held-by-the-deploy-guard": {
+    file: "ci/test/deploy-guard.test.ts",
+    rule: "A rollback to the previous or a named commit and the automatic rollback after a failed deploy put the older version live, although a deploy may not move a stage backwards, and a later deploy from the branch goes on from the older commit: of the same commit, of a revert, and of the bad commit's old job, which goes on with the revert.",
+    whyNoSurface:
+      "A test may not start a deploy, and production shows a wrong answer only as an older version live or a deploy that stopped; the deploy command runs here on a real Git repository with Cloudflare and GitHub answered in memory.",
+    imports: [
+      "../src/contracts/deploy.ts",
+      "../src/implementation/bundles.ts",
+      "../src/implementation/deploy.ts",
+      "../src/implementation/github.ts",
+      "../src/implementation/proof-git.ts",
+      "../src/implementation/rollback.ts",
+      "@effect/platform-node",
+    ],
+  },
   "pinned-fetch-retries-only-transient-answers": {
     file: "ci/test/pinned-fetch.test.ts",
     rule: "A pinned download asks again only after a 403, a 429, a 5xx, a timeout or a dropped connection, with no wait between attempts and no more than its bound in all; any other answer stops it at once with an error naming the address, and bytes whose SHA-256 is not the pinned one are refused, naming the pin.",

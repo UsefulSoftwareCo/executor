@@ -73,6 +73,32 @@ export const output = (command: string, args: ReadonlyArray<string>, options: Ru
     )).trim();
   });
 
+export const exitStatus = (
+  command: string,
+  args: ReadonlyArray<string>,
+  options: RunOptions = {},
+) =>
+  Effect.gen(function* () {
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+    const child = yield* spawner.spawn(
+      ChildProcess.make(command, [...args], {
+        ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
+        env: childEnvironment(options),
+        extendEnv: false,
+        stdin: "ignore",
+      }),
+    );
+    const [out, errors, code] = yield* Effect.all(
+      [
+        child.stdout.pipe(Stream.decodeText(), Stream.mkString),
+        child.stderr.pipe(Stream.decodeText(), Stream.mkString),
+        child.exitCode,
+      ],
+      { concurrency: "unbounded" },
+    );
+    return { code: Number(code), out: out.trim(), errors: errors.trim() };
+  }).pipe(Effect.scoped);
+
 export const makePhases = Effect.map(Ref.make<ReadonlyArray<PhaseTiming>>([]), (phases) => ({
   timed:
     (phase: DeployPhase) =>

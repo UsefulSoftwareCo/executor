@@ -1,7 +1,7 @@
 import { productionStage } from "@executor-js/hosted-cloud/stage";
 import { receiptSetting } from "@executor-js/hosted-cloud/production-deploy";
 import { prepareDeploy } from "./production-deploy.ts";
-import { Clock, Console, Effect, Fiber, Option, Path } from "effect";
+import { Clock, Console, Effect, Fiber, Option, Path, Schedule } from "effect";
 import {
   deployBundlesSetting,
   sameWorkerBundleSettings,
@@ -31,7 +31,7 @@ import {
 } from "./bundles.ts";
 import { activeVersion } from "./cloudflare.ts";
 import { followUp } from "./follow-up.ts";
-import { branchTip, descends, fetchBundles, pushedAt } from "./github.ts";
+import { branchTip, descends, fetchBundles, pushedAt, pushedTo } from "./github.ts";
 import { awaitObjects, keepObjectsBusy, objectsWatch, probe } from "./probe.ts";
 import { completeRecord, latestServing, writeRecord } from "./records.ts";
 import { rollbackTo } from "./rollback.ts";
@@ -55,7 +55,60 @@ const describeSettings = (settings: Readonly<Record<string, string>>) =>
 const probeSeconds = 60;
 const objectsSeconds = 330;
 
-const deployOnce = (request: DeployRequest) =>
+const rollbackCommand = (stage: string) => `bun run ci cloud rollback --stage ${stage}`;
+
+const contains = (newer: string, older: string, otherwise = "") =>
+  descends(older, newer).pipe(
+    Effect.catchTag("AncestryUnknown", (error) =>
+      Effect.fail(
+        new DeployRefused({
+          message: `Could not tell whether ${newer} contains ${older}: ${error.message}. Nothing was deployed, because a wrong guess could put an older or unmerged version live. Run this deploy again. If it still cannot tell, run \`git fetch origin\` in the checkout first, with \`--unshallow\` if it is shallow${otherwise}.`,
+        }),
+      ),
+    ),
+  );
+
+// external: right after a push GitHub can still name the tip from before it, so a tip without the commit is read again,
+// and so is one that could not be read. A tip that stays unreadable is "", for a commit known to be on the branch.
+const branchTipHolding = (branch: string, commit: string, knownOnBranch: boolean) =>
+  Effect.gen(function* () {
+    for (let reads = 1; ; reads += 1) {
+      const tip = yield* branchTip(branch);
+      if (tip === commit || (tip !== "" && (yield* contains(tip, commit)))) return tip;
+      if (reads === 3) {
+        if (tip !== "")
+          return yield* new DeployRefused({
+            message: `${commit} is not on ${branch}, whose tip is ${tip}, so nothing was deployed. Merge it first, or name the branch that holds it with \`--branch\`. If it was pushed only just now, run this deploy again.`,
+          });
+        if (knownOnBranch || (yield* pushedTo(branch, commit))) return tip;
+        return yield* new DeployRefused({
+          message: `${branch} could not be read, so nobody can tell whether it holds ${commit}. Nothing was deployed. Run this deploy again.`,
+        });
+      }
+      yield* Effect.sleep("5 seconds");
+    }
+  });
+
+const fetchTip = (tip: string) =>
+  run("confirm", "git", [
+    "fetch",
+    "--quiet",
+    "--no-tags",
+    "--filter=blob:none",
+    "origin",
+    tip,
+  ]).pipe(
+    Effect.timeoutOrElse({
+      duration: "2 minutes",
+      orElse: () =>
+        Effect.fail(
+          new DeployFailed({ phase: "confirm", message: "git fetch took longer than 2 minutes" }),
+        ),
+    }),
+    Effect.retry({ times: 2, schedule: Schedule.spaced("5 seconds") }),
+  );
+
+const deployOnce = (request: DeployRequest, tookOver: boolean) =>
   Effect.gen(function* () {
     const startedAtMillis = yield* Clock.currentTimeMillis;
     const startedAt = new Date(startedAtMillis).toISOString();
@@ -117,12 +170,20 @@ const deployOnce = (request: DeployRequest) =>
     const { previous, superseded, tip } = yield* phases.timed("confirm")(
       Effect.gen(function* () {
         const previous = yield* latestServing(request.stage);
-        if (Option.isSome(previous) && !(yield* descends(previous.value.commit, commit)))
+        const tip = local === null ? yield* branchTipHolding(request.branch, commit, tookOver) : "";
+        const superseded = tip !== commit && tip !== "";
+        if (
+          !superseded &&
+          Option.isSome(previous) &&
+          !(yield* contains(
+            commit,
+            previous.value.commit,
+            `, or roll back to a version that ${commit} contains, with \`${rollbackCommand(request.stage)} --to <commit>\``,
+          ))
+        )
           return yield* new DeployRefused({
-            message: `${request.stage} serves ${previous.value.commit}, which ${commit} does not contain. A deploy never moves a stage backwards; roll back with \`ci rollback\` instead.`,
+            message: `${request.stage} serves ${previous.value.commit}, which ${commit} does not contain, so nothing was deployed: a deploy never moves a stage backwards. To serve an older version, use \`${rollbackCommand(request.stage)}\`. If ${previous.value.commit} was never merged or its branch was rewritten, first roll back to a version that ${commit} contains, with \`--to <commit>\`, then run this deploy again; a stage that never served one needs a new name.${tip === "" && local === null ? ` ${request.branch} could not be read just now; to deploy its newest commit, run this deploy again.` : ""}`,
           });
-        const tip = local === null ? yield* branchTip(request.branch) : "";
-        const superseded = tip !== commit && tip !== "" && (yield* descends(commit, tip));
         return { previous, superseded, tip };
       }),
     );
@@ -167,22 +228,18 @@ const deployOnce = (request: DeployRequest) =>
       return previous.value;
     }
     if (superseded) {
+      if (request.artifactRun)
+        yield* fetchTip(tip).pipe(
+          Effect.catch((error) =>
+            Effect.fail(
+              new DeployRefused({
+                message: `${request.branch} moved past ${commit} to ${tip}, which could not be fetched (${error.message}). Nothing was deployed. GitHub may have cancelled the deploy of ${tip} in favour of this run, so run this one again, or start the workflow on ${request.branch}.`,
+              }),
+            ),
+          ),
+        );
       const passed = yield* record({ outcome: "superseded", supersededBy: tip });
-      const takeover =
-        request.artifactRun &&
-        (yield* run("confirm", "git", [
-          "fetch",
-          "--quiet",
-          "--no-tags",
-          "--filter=blob:none",
-          "origin",
-          tip,
-        ]).pipe(
-          Effect.andThen(output("git", ["diff", "--quiet", "HEAD", tip, "--", "bun.lock"])),
-          Effect.as(true),
-          Effect.orElseSucceed(() => false),
-        ));
-      if (!takeover) {
+      if (!request.artifactRun) {
         yield* Console.log(
           `${request.branch} moved past ${commit}; the deploy of ${tip} serves this change.`,
         );
@@ -397,9 +454,11 @@ const deployOnce = (request: DeployRequest) =>
 export const deploy = (request: DeployRequest) =>
   Effect.gen(function* () {
     let current = request;
+    let tookOver = false;
     while (true) {
-      const result = yield* deployOnce(current);
+      const result = yield* deployOnce(current, tookOver);
       if (!("takeover" in result)) return result;
+      tookOver = true;
       current = { ...current, landedAt: yield* pushedAt(current.branch, result.takeover) };
     }
   }).pipe(Effect.scoped);
