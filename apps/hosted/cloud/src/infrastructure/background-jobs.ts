@@ -19,6 +19,7 @@ export const BackgroundJob = Schema.Literals([
   "organization-removal-restart",
   "provisioning",
   "data-steps",
+  "catalog-updates",
   "repository-recovery",
   "schedule-wake",
   "site-assets",

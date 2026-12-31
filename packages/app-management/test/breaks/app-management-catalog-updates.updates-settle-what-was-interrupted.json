@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If nobody settles an interrupted update, an app keeps running its old version with the new source saved, counts as edited and never gets another update."
+}

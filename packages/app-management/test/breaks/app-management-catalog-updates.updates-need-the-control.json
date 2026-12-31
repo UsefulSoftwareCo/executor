@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the control is not read again before a release is saved, an app that is being built when someone stops updates still changes."
+}

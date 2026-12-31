@@ -1,12 +1,16 @@
 diff --git a/packages/app-management/src/implementation/catalog-follow.ts b/packages/app-management/src/implementation/catalog-follow.ts
 --- a/packages/app-management/src/implementation/catalog-follow.ts
 +++ b/packages/app-management/src/implementation/catalog-follow.ts
-@@ -239,7 +239,7 @@ export const followCatalogRelease = <E = never, R = never>(
-     });
+@@ -356,11 +356,7 @@
+     const services = yield* Effect.context<R>();
      const goLive = host.executor.apps.deployReplacing(
-       { ...target, files: release.files, expectedVersion: running.id },
--      (requirements) => requirementsUnchanged(requirements).pipe(Effect.andThen(saveRelease)),
-+      () => saveRelease,
+       { ...target, files: release.files, expectedVersion: running.id, version },
+-      (requirements) =>
+-        requirementsUnchanged(requirements).pipe(
+-          Effect.andThen(saveRelease),
+-          Effect.provideContext(services),
+-        ),
++      () => saveRelease.pipe(Effect.provideContext(services)),
+       ({ copiedFrom }) =>
+         copiedFrom?.updates === false ? Effect.fail(new CatalogUpdatesTurnedOff()) : Effect.void,
      );
-     const deployed = yield* goLive.pipe(
-       Effect.tapError(() =>

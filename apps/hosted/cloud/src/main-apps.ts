@@ -19,6 +19,7 @@ import { cloudAppUiBase } from "./contracts/app-ui.ts";
 import { cloudAppDomains } from "./infrastructure/app-domains.ts";
 import { AppRepositoryRecovery, EVENT_RELAY_PATH, WorkflowHost } from "@executor-js/sdk/core";
 import { AppWorkflows } from "./infrastructure/workflows.ts";
+import { cloudCatalogUpdates } from "./infrastructure/catalog-updates.ts";
 import { cloudDataSteps } from "./infrastructure/data-steps.ts";
 import { expireIdleAgentGrants } from "@executor-js/app-management/data-steps";
 import { GroupDatabase } from "@executor-js/hosted-server/groups";
@@ -306,6 +307,12 @@ export const apiRuntime = Effect.suspend(() =>
       Effect.scoped,
       handledJob(Effect.logWarning("Data steps unavailable")),
     );
+    const catalogUpdates = (yield* cloudCatalogUpdates).pipe(
+      Effect.provide(executor),
+      reportErrors,
+      Effect.scoped,
+      handledJob(Effect.logError("Catalog updates unavailable")),
+    );
     const repositoryRecovery = Effect.flatten(AppRepositoryRecovery).pipe(
       Effect.provide(executor),
       reportErrors,
@@ -397,6 +404,7 @@ export const apiRuntime = Effect.suspend(() =>
       "organization-removal-restart": organizationRemovalRestarts,
       provisioning: dispatch,
       "data-steps": dataSteps,
+      "catalog-updates": catalogUpdates,
       "repository-recovery": withOverdueAccountEvents(repositoryRecovery, executor),
       "schedule-wake": schedules.wake.pipe(Effect.as(jobCompleted)),
       "site-assets": siteAssetRetention,

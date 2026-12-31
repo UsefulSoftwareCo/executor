@@ -21,7 +21,7 @@ export default {
     },
     "follow-respects-the-choice": {
       title:
-        "an app set to stay on its version stays there, also when that is chosen while a release builds, and follows the catalog again once updates are allowed",
+        "an app set to stay on its version stays there, also when that is chosen while a release builds or right before it goes live, and follows the catalog again once updates are allowed",
       invariant: "catalog-follow-respects-the-choice",
     },
     "follow-says-who-gets-updates": {

@@ -1,0 +1,11 @@
+diff --git a/packages/app-management/src/implementation/catalog-updates.ts b/packages/app-management/src/implementation/catalog-updates.ts
+--- a/packages/app-management/src/implementation/catalog-updates.ts
++++ b/packages/app-management/src/implementation/catalog-updates.ts
+@@ -388,7 +388,6 @@
+           readonly run: string;
+         }> = [];
+         for (const app of rows) {
+-          if (!app.updatable) continue;
+           if (!app.reference.startsWith(folder)) continue;
+           const id = app.reference.slice(folder.length).replace(/\.json$/u, "");
+           if (`@executor.sh/${id}` !== app.package) continue;

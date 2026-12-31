@@ -56,6 +56,7 @@ EXECUTOR_BUILD_VERSION  Config.NonEmptyString in apps/hosted/cloud/src/infrastru
 EXECUTOR_BUILD_VERSION  Config.String in packages/dashboard-start/src/implementation/build-header.ts
 EXECUTOR_BUILD_VERSION  Config.String in packages/telemetry/src/config.ts
 EXECUTOR_CATALOG_URL  Config.String in apps/hosted/cloud/src/infrastructure/app-catalog.ts
+EXECUTOR_CATALOG_URL  Config.String in apps/hosted/cloud/src/infrastructure/catalog-updates.ts
 EXECUTOR_CATALOG_URL  Config.String in apps/hosted/cloud/src/main.ts
 EXECUTOR_CATALOG_URL  Config.String in packages/catalog/src/contracts/catalog.ts
 EXECUTOR_CLOUD_RELEASE_NOTES_FILE  Config.String in apps/hosted/cloud/src/infrastructure/release-notes.ts

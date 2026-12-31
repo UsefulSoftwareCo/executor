@@ -615,6 +615,9 @@ export type Executor = Omit<
      * its own. A build the host's compiler or runner did not answer is `BuildUnanswered`, as for
      * `build`. `accept` sees what the built version declares before anything is migrated, recorded
      * or activated; its failure fails the deploy with that error and the app keeps its version.
+     * `beforeWrite` sees the app under that lock both times, and its failure does the same.
+     * `version` is the ID the new version gets, for a host that writes it down beforehand to tell
+     * its own version from one somebody else deployed.
      */
     readonly deployReplacing: <E = never>(
       input: {
@@ -622,8 +625,10 @@ export type Executor = Omit<
         readonly app: AppId;
         readonly files: SourceFiles;
         readonly expectedVersion: VersionId;
+        readonly version?: VersionId;
       },
       accept?: (requirements: AppRequirements) => Effect.Effect<void, E>,
+      beforeWrite?: (app: Pick<App, "id" | "copiedFrom">) => Effect.Effect<void, E>,
     ) => Effect.Effect<
       Effect.Success<ReturnType<FlatExecutor["apps"]["deploy"]>>,
       | Effect.Error<ReturnType<FlatExecutor["apps"]["deploy"]>>
