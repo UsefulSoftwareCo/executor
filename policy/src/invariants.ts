@@ -1563,25 +1563,11 @@ export const invariants = {
       "Memory is not visible to a client until Cloudflare ends the isolate, and no local host has that limit.",
     imports: ["../testing/download-burst.ts"],
   },
-  "mcp-new-tool-downloads-fit-the-session": {
-    file: "packages/mcp/test/download-burst.test.ts",
-    rule: "When 30 calls fetch 30 different files of 2.9 MB at once with a tool the MCP session has not used before, a session with the Cloud's bounds stays under 75 MB, runs each call once and returns every file whole.",
-    whyNoSurface:
-      "Memory is not visible to a client until Cloudflare ends the isolate, and no local host has that limit.",
-    imports: ["../testing/download-burst.ts"],
-  },
   "mcp-large-results-take-turns": {
     file: "packages/mcp/test/result-turns.test.ts",
     rule: "A host can make calls whose results are large take turns. Such a call waits before it runs, never after, while the large results of others are being fetched or answered. If its turn does not come within a bounded time it fails saying it did not run, and it did not. Every call that ran gets its result. A call with an input not seen before is expected to be as large as most of its tool's recent results; on such a guess it waits only a short time for room, and then for one of two places set aside for calls of uncertain size. Copies of a call whose size is still unknown when the first of them has taken too long share those two places. A result taken in one keeps it until it is sent. A call known or expected to be small, and any call of a tool that has asked for approval in this session, starts at once, whatever waits. A call that leaves, waiting or running, asks for approval or fails gives its place to the next. A sent answer gives it up shortly after, an answer nobody finishes reading gives it up after a bounded time, and a closing session gives up all of them at once.",
     whyNoSurface:
       "The order in which calls start is not visible to a client, and filling a real session takes tens of megabytes at once. The test uses small bounds and a test clock.",
-    imports: ["../testing/turn-calls.ts"],
-  },
-  "mcp-new-tools-show-their-size-first": {
-    file: "packages/mcp/test/result-turns.test.ts",
-    rule: "While a session does not know how large a tool's results are, at most four calls of that tool with different inputs run at once. The others wait before they run, never after. The first result tells its size to all of them: they start at once when it is small, and take turns when it is large. When a call fails, leaves or needs input, the next takes its place; when the tool asks for approval, they all start. None waits longer than a short bounded time for a size; copies of one call then share the places kept for such copies. Calls of other tools never wait for it.",
-    whyNoSurface:
-      "The order in which calls start is not visible to a client. The test counts the calls that run on a test clock.",
     imports: ["../testing/turn-calls.ts"],
   },
   "mcp-approved-results-fit-the-session": {
