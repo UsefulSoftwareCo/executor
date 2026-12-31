@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Reading every 30 seconds leaves the connection quiet until Chrome closes it, so the next read can meet the close and fail."
+}

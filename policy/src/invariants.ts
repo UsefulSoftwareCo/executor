@@ -6600,6 +6600,13 @@ export const invariants = {
       "The settings are the same either way, and only Google's real address takes this path. The protocol test supplies it through an in-memory HTTP client and records what is asked.",
     imports: ["../src/implementation/oauth-protocol.ts"],
   },
+  "dashboard-idle-reads-keep-the-connection": {
+    file: "packages/ui/test/idle-reads.test.ts",
+    rule: "Whenever a page left alone gets an answer, its next read is due less than 28 seconds later, before Chrome closes a quiet HTTP/3 connection at 29 seconds, and at the same moment as one of the 5-second reads of busier pages.",
+    whyNoSurface:
+      "Only Chrome over HTTP/3 closes the connection, and only a request sent within milliseconds of that is lost. A journey runs over HTTP/1.1 and would have to leave a page open for hours.",
+    imports: ["@executor-js/ui/contracts/polling"],
+  },
   "account-form-distinguishes-oauth-options": {
     file: "packages/ui/test/account-form-labels.test.ts",
     rule: "The account form labels each OAuth option with its OAuth host when there are several. If methods share a host, the label names the method too. OAuth options come first and keep their method keys.",
