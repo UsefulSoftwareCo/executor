@@ -2108,7 +2108,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 
 - title: Groups
 - summary: Named sets of organization members that apps and OAuth clients can be shared with; accounts are never shared.
-- surfaces: `cloud-web`, `self-host-web`
+- surfaces: `cloud-web`, `self-host-web`, `cloud-api`, `self-host-api`
 - reach `cloud-web` 1: Sidebar › Groups › Create group
 - reach `cloud-web` 1 web-route: `/org/$organizationSlug/groups`
 - reach `cloud-web` 1 http: `GET /api/organizations/:organization/groups`
@@ -2127,6 +2127,18 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - reach `self-host-web` 2 http: `DELETE /api/organizations/:organization/groups/:group`
 - reach `self-host-web` 2 http: `GET /api/organizations/:organization/groups/:group`
 - reach `self-host-web` 2 http: `PATCH /api/organizations/:organization/groups/:group`
+- reach `cloud-api` 1: Call the organization's HTTP API with a token
+- reach `cloud-api` 1 http: `DELETE /api/organizations/:organization/groups/:group`
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/groups`
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/groups/:group`
+- reach `cloud-api` 1 http: `PATCH /api/organizations/:organization/groups/:group`
+- reach `cloud-api` 1 http: `POST /api/organizations/:organization/groups`
+- reach `self-host-api` 1: Call the organization's HTTP API with a token
+- reach `self-host-api` 1 http: `DELETE /api/organizations/:organization/groups/:group`
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/groups`
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/groups/:group`
+- reach `self-host-api` 1 http: `PATCH /api/organizations/:organization/groups/:group`
+- reach `self-host-api` 1 http: `POST /api/organizations/:organization/groups`
 - behavior `create-group` works: Create group with a name adds a group with no members.
 - behavior `create-group` proof: The group is listed on the Groups page and can be chosen when sharing an app.
 - behavior `add-members` works: Add members chooses from existing organization members.
@@ -2137,6 +2149,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `delete-group` proof: Members of the deleted group lose access to apps shared only with it, and remain in the organization.
 - behavior `only-admins-create` refuses: Members who are not owners or admins are told that only organization owners and admins can create groups.
 - behavior `only-admins-create` proof: No group is created.
+- behavior `api-invalid-text` refuses: A NUL character in a group's name, description, members or ID returns HTTP 400 and names the field.
+- behavior `api-invalid-text` proof: The groups stay as they were.
+- behavior `api-invalid-text` only on: `cloud-api`, `self-host-api`
 
 ## organizations.join-organization
 

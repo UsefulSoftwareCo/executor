@@ -18,7 +18,9 @@ import {
   Tracer,
 } from "effect";
 import { SqlClient, SqlError } from "effect/sql";
+import { refusedText } from "@executor-js/mcp-auth/database-text";
 import { RecordedMessage } from "@executor-js/utils/recorded-message";
+import { APIError } from "@better-auth/core/error";
 import {
   CompiledQuery,
   DeleteQueryNode,
@@ -110,6 +112,7 @@ const uniqueViolation = "23505";
 const rateLimitTable = "rateLimit";
 
 const queryFailure = (error: unknown, node: RootOperationNode, table: string | undefined) => {
+  if (error instanceof APIError) return { failure: undefined, code: "INVALID_TEXT" };
   if (error instanceof AuthQueryInterrupted) return { failure: error, code: undefined };
   const code = failureCode(error);
   return {
@@ -239,6 +242,8 @@ class ReservedConnection implements DatabaseConnection {
   }
 
   executeQuery<R>(query: CompiledQuery): Promise<QueryResult<R>> {
+    const refused = refusedText(query.parameters);
+    if (refused !== undefined) return Promise.reject(refused);
     return runDriver(
       this.owner,
       Effect.suspend(() =>

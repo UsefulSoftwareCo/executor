@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the check on the values of a sign-in query, a name the database cannot store answers HTTP 500 with no explanation."
+}

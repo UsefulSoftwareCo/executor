@@ -298,6 +298,7 @@ export const behaviorIds = [
   "organizations.delete-organization/delete-after-confirming-url",
   "organizations.delete-organization/only-owner",
   "organizations.groups/add-members",
+  "organizations.groups/api-invalid-text",
   "organizations.groups/create-group",
   "organizations.groups/delete-group",
   "organizations.groups/group-apps",

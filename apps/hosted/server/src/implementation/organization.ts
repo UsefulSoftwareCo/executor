@@ -16,7 +16,7 @@ import {
   permitsApp,
   permittedAppIds,
 } from "@executor-js/authorization";
-import { AppId, RequestInvalid } from "@executor-js/sdk/core";
+import { AppId, RequestInvalid, requestIssues } from "@executor-js/sdk/core";
 import { Context } from "effect";
 import {
   currentResourceAuthority,
@@ -200,8 +200,11 @@ export const withOrganizationRequest = <E, R>(
       if (grant.desktop !== true && !permitsAction(grant.policy, action))
         return yield* refuse("insufficient_scope", new OrganizationForbidden());
       if (params.app !== undefined) {
-        const app = yield* Schema.decodeUnknownEffect(AppId)(params.app).pipe(
-          Effect.mapError(() => new RequestInvalid({ part: "path" })),
+        const app = yield* Schema.decodeUnknownEffect(Schema.Struct({ app: AppId }))(params).pipe(
+          Effect.map((target) => target.app),
+          Effect.mapError(
+            ({ issue }) => new RequestInvalid({ part: "path", issues: requestIssues(issue) }),
+          ),
         );
         if (!permitsApp(grant.policy, app))
           return yield* refuse("insufficient_scope", new OrganizationForbidden());

@@ -44,6 +44,7 @@ import {
   SourceFiles,
   sourceErrors,
   StorageError,
+  withoutNul,
 } from "@executor-js/sdk/core";
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api";
@@ -61,8 +62,9 @@ export const AutomaticUpdatesUnavailable = ApiError.define({
 });
 export type AutomaticUpdatesUnavailable = typeof AutomaticUpdatesUnavailable.Type;
 
-export const InstallApp = Schema.Struct({ ...CatalogImport.fields, name: Schema.NonEmptyString });
-export const DeployApp = Schema.Struct({ name: Schema.NonEmptyString, files: SourceFiles });
+const name = Schema.NonEmptyString.check(withoutNul);
+export const InstallApp = Schema.Struct({ ...CatalogImport.fields, name });
+export const DeployApp = Schema.Struct({ name, files: SourceFiles });
 const params = { organization: OrganizationReference };
 const app = { ...params, app: AppId };
 const deployErrors = [

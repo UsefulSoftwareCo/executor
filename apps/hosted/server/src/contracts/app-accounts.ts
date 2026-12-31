@@ -15,6 +15,7 @@ import {
   AccountReconnectReason,
   ProviderNotFound,
   StorageError,
+  withoutNul,
 } from "@executor-js/sdk/core";
 import { UserFacingError } from "@executor-js/utils/user-facing-error";
 import { Schema } from "effect";
@@ -113,7 +114,11 @@ export type AppAccountRequirement = typeof AppAccountRequirement.Type;
 
 const app = { organization: OrganizationReference, app: AppId };
 const requirement = { ...app, requirement: Schema.NonEmptyString };
-const link = { ...requirement, account: AccountId };
+const link = {
+  ...app,
+  requirement: Schema.NonEmptyString.check(withoutNul),
+  account: AccountId,
+};
 const prefix = "/api/organizations/:organization/apps/:app/accounts";
 const errors = [
   StorageError,

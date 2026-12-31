@@ -116,6 +116,7 @@ const linkViews = (
 
 const linkRecords = (app: AppId, subject: string | null, requirement?: string) =>
   Effect.gen(function* () {
+    if (requirement?.includes("\0")) return [];
     const sql = yield* policyDatabase;
     return yield* sql`select l.requirement, l.account, l.created_at as "createdAt"
       from hosted_app_account_links l

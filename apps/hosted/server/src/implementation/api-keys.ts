@@ -3,7 +3,8 @@ import type { GenericEndpointContext } from "@better-auth/core";
 import { fullAuthority } from "@executor-js/authorization";
 import { authCall, runAuth } from "@executor-js/mcp-auth/oauth";
 import { APIError, getSessionFromCtx } from "better-auth/api";
-import { Effect, Option, Redacted, Schema } from "effect";
+import { requestIssues } from "@executor-js/sdk/core";
+import { Effect, Redacted, Result, Schema } from "effect";
 import { ApiKeyId, ApiKeyMetadata, CreateApiKey, managedKeyName } from "../contracts/api-keys.ts";
 import { OrganizationId } from "../contracts/organization.ts";
 import { requireSessionOrganization } from "./session-organization.ts";
@@ -25,13 +26,18 @@ export const apiKeyManagement = async (ctx: GenericEndpointContext) => {
   if (ctx.method !== "GET" && ctx.headers?.get("origin") !== new URL(ctx.context.baseURL).origin)
     throw new APIError("FORBIDDEN");
   if (ctx.path === "/api-key/create") {
-    const input = Schema.decodeUnknownOption(CreateApiKey, { onExcessProperty: "error" })(ctx.body);
-    if (Option.isNone(input)) throw new APIError("BAD_REQUEST");
-    if (input.value.name.trim() === managedKeyName)
+    const input = Schema.decodeUnknownResult(CreateApiKey, { onExcessProperty: "error" })(ctx.body);
+    if (Result.isFailure(input))
+      throw new APIError("BAD_REQUEST", {
+        message: requestIssues(input.failure.issue)
+          .map(({ path, expected }) => `${path}: ${expected}`)
+          .join("\n"),
+      });
+    if (input.success.name.trim() === managedKeyName)
       throw new APIError("BAD_REQUEST", {
         message: "That name is reserved for the Executor app's own key. Choose another name.",
       });
-    const organization = input.value.metadata?.organization;
+    const organization = input.success.metadata?.organization;
     if (organization !== undefined) {
       const session = await getSessionFromCtx(ctx);
       if (session === null) throw new APIError("UNAUTHORIZED");

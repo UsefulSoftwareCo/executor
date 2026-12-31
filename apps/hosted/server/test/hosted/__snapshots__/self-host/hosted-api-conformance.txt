@@ -514,7 +514,7 @@
       "API key → 400 RequestInvalid": 1,
       "owner session → 400 RequestInvalid": 2,
       "foreign origin → 403 Forbidden": 2,
-      "API key → 503 GroupsUnavailable": 1
+      "API key → 200 success": 1
     },
     "PATCH /api/organizations/:organization/groups/:group": {
       "API key → 400 RequestInvalid": 2,

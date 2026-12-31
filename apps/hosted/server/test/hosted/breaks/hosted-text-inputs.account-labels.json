@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the check on a new account's label, saving the account fails in the database and the request answers that storage is unavailable."
+}

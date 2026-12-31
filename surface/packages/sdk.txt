@@ -9811,6 +9811,8 @@
 @executor-js/sdk  targetedToolSearchListings  value{1}.target: Column<NullOr<String>, true>
 @executor-js/sdk  template  declared in packages/apps/src/contracts/placement.ts, not exported
 @executor-js/sdk  template  value: $Array<typeof PlacementPart>
+@executor-js/sdk  textWithoutNul  const
+@executor-js/sdk  textWithoutNul  value: "text without NUL characters"
 @executor-js/sdk  toolCallErrors  declared in packages/sdk/src/contracts/tools.ts, not exported
 @executor-js/sdk  toolCallErrors  value: readonly [typeof StorageError, typeof CredentialsError, typeof AppNotFound, typeof AppNotDeployed, typeof VersionNotFound, typeof AppEvaluationFailed, typeof AppProviderFailed, typeof AccountNotFound, typeof AccountRequired, typeof AccountChoiceUnsupported, typeof AccountSelectionInvalid, typeof ToolNotFound, typeof ToolKindMismatch, typeof InputInvalid, typeof ToolCallFailed, typeof OAuthReconnectRequired, typeof OAuthRenewalFailed, typeof ToolBlocked, typeof ToolApprovalRequired, typeof ToolPolicyFailed, typeof ToolElicitationFailed, typeof RequestInvalid]
 @executor-js/sdk  toolPageChars  const
@@ -10615,3 +10617,5 @@
 @executor-js/sdk  withoutAnswers{1}.components?: undefined | {1}
 @executor-js/sdk  withoutAnswers{1}.components?{1}.schemas?: Record<string, unknown> | undefined
 @executor-js/sdk  withoutAnswers{1}.paths: Record<string, Record<string, unknown>>
+@executor-js/sdk  withoutNul  const
+@executor-js/sdk  withoutNul  value: Filter<string>

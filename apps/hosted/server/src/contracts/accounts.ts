@@ -36,7 +36,9 @@ import {
   OAuthStartResult,
   HttpUrl,
   ProviderNotFound,
+  RequestInvalid,
   StorageError,
+  withoutNul,
 } from "@executor-js/sdk/core";
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api";
@@ -207,9 +209,13 @@ export const HostedAccounts = HttpApiGroup.make("accounts")
     HttpApiEndpoint.patch("update", `${prefix}/accounts/:account`, {
       params: { ...params, account: AccountId },
       payload: Schema.Struct({
-        label: Schema.optional(Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(120))),
+        label: Schema.optional(
+          Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(120), withoutNul),
+        ),
         description: Schema.optional(
-          Schema.NullOr(Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(500))),
+          Schema.NullOr(
+            Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(500), withoutNul),
+          ),
         ),
       }),
       success: Account,
@@ -252,6 +258,7 @@ export const HostedAccounts = HttpApiGroup.make("accounts")
       success: Account,
       error: [
         ...completionErrors,
+        RequestInvalid,
         AuthMethodInvalid,
         AccountFieldsInvalid,
         ExecutorKeyRefused,
@@ -271,6 +278,7 @@ export const HostedAccounts = HttpApiGroup.make("accounts")
       success: HostedOAuthStartResult,
       error: [
         ...completionErrors,
+        RequestInvalid,
         AuthMethodInvalid,
         OAuthClientUnavailable,
         OAuthClientNotFound,

@@ -27,6 +27,7 @@ import {
   AccountSelectionInvalid,
 } from "./apps.ts";
 import { AccountNotFound } from "./account.ts";
+import { withoutNul } from "./text-input.ts";
 import { VersionNotFound } from "./version.ts";
 import { OAuthReconnectRequired, OAuthRenewalFailed } from "./oauth.ts";
 
@@ -172,8 +173,8 @@ const subscription = { ...app, subscription: WebhookId };
 export const CreateWebhook = Schema.Struct({
   ...app,
   actor: Schema.NonEmptyString,
-  key: Schema.NonEmptyString.check(Schema.isMaxLength(128)),
-  name: Schema.NonEmptyString,
+  key: Schema.NonEmptyString.check(Schema.isMaxLength(128), withoutNul),
+  name: Schema.NonEmptyString.check(withoutNul),
   sourceAccount: AccountId,
   config: Json,
 });

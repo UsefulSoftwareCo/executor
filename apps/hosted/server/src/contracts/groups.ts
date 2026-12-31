@@ -1,3 +1,4 @@
+import { withoutNul } from "@executor-js/sdk/contracts";
 import { Context, Effect, Schema } from "effect";
 import { ApiError } from "@executor-js/utils/api-error";
 import type { SqlClient } from "effect/sql";
@@ -9,19 +10,21 @@ import {
 } from "./organization.ts";
 import { Principal } from "./auth.ts";
 
-export const GroupId = Schema.NonEmptyString.pipe(Schema.brand("GroupId"));
+const Id = Schema.NonEmptyString.check(withoutNul);
+export const GroupId = Id.pipe(Schema.brand("GroupId"));
 export type GroupId = typeof GroupId.Type;
-export const GroupMemberId = Schema.NonEmptyString.pipe(Schema.brand("GroupMemberId"));
+export const GroupMemberId = Id.pipe(Schema.brand("GroupMemberId"));
 export type GroupMemberId = typeof GroupMemberId.Type;
-export const GroupRevision = Schema.NonEmptyString.pipe(Schema.brand("GroupRevision"));
+export const GroupRevision = Id.pipe(Schema.brand("GroupRevision"));
 export const GroupName = Schema.String.check(
   Schema.isMinLength(1),
   Schema.isMaxLength(80),
   Schema.makeFilter((value) => value === value.trim()),
+  withoutNul,
 );
 export const GroupInput = Schema.Struct({
   name: GroupName,
-  description: Schema.String.check(Schema.isMaxLength(240)),
+  description: Schema.String.check(Schema.isMaxLength(240), withoutNul),
   memberIds: Schema.Array(GroupMemberId).check(
     Schema.isMaxLength(10000),
     Schema.makeFilter((ids) => new Set(ids).size === ids.length),

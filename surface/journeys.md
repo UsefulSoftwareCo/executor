@@ -687,6 +687,12 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `automation.schedules/api-run-now` (works): blocked: a client can only learn of the run by polling: on Cloud and self-host, run now answers with the schedule (activeRun null, nextAt moved) and no run id, and GET /scheduled-runs straight after lists nothing; the run is started later by the scheduler with no signal the API gives
 - `automation.webhooks/api-subscribe` (works): blocked: map and product disagree: the map says the API subscribes an app to a webhook and removes the subscription; on Cloud, POST /apps/:app/webhooks answers the subscription active at once and the app's Webhooks tab lists it (issues, active), and DELETE /apps/:app/webhooks/:subscription unregisters the hook at the service (the GitHub stand-in received DELETE /repos/admin/notes/hooks/1 and answered 204), but the subscription is kept: the DELETE answers it with status stopped and GET /apps/:app/webhooks still lists it as stopped. This is the same disagreement as automation.webhook-setup/remove, where after Confirm removal the Webhooks tab still lists the subscription as stopped; whether stopped counts as removed is the owner's to say
 - `automation.workflows/api-start` (works): journey `api-runtime.workflows-cloud`
+- `organizations.groups/add-members` (works): none
+- `organizations.groups/api-invalid-text` (refuses): none
+- `organizations.groups/create-group` (works): none
+- `organizations.groups/delete-group` (works): none
+- `organizations.groups/group-apps` (works): none
+- `organizations.groups/only-admins-create` (refuses): none
 - `publishing.publish/api-publish` (works): journey `api-runtime.publish-cloud`
 - `publishing.signed-packages/atproto-reads` (works): none
 - `publishing.signed-packages/claim-custom-domain` (works): blocked: needs a public HTTPS domain whose /.well-known/atproto-did the Cloud under test fetches; Cloud fetches only public HTTPS origins and the lab has no stand-in domain it reaches, so verifying, refusing and removing a claimed domain are proven by the package registry's custom-domain invariants, which serve each domain's /.well-known/atproto-did from a stand-in HTTP client
@@ -744,6 +750,12 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `install.self-host-executor-1-data/used-server-starts` (works): none
 - `install.self-host-public-url/default-app-follows` (works): none
 - `install.self-host-public-url/revoked-key-stays-revoked` (works): none
+- `organizations.groups/add-members` (works): none
+- `organizations.groups/api-invalid-text` (refuses): none
+- `organizations.groups/create-group` (works): none
+- `organizations.groups/delete-group` (works): none
+- `organizations.groups/group-apps` (works): none
+- `organizations.groups/only-admins-create` (refuses): none
 - `publishing.publish/api-publish` (works): blocked: map and product disagree: the map says self-host's API previews and publishes a commit, but self-host has no registry of its own and reads published apps from the public one; its registry answers publishing: false (packages/sdk/src/implementation/registry.ts), and the dashboard disables Publish with Publishing is not available on this server
 - `publishing.signed-packages/no-package-registry` (refuses): none
 - `sign-in.cli-sign-in/api-context` (works): journey `api-runtime.context-self-host`

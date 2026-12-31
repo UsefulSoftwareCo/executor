@@ -4,7 +4,7 @@ import { ApiError } from "@executor-js/utils/api-error";
 import type { UrlPolicy } from "@executor-js/utils/url-policy";
 import { AuthMethodName } from "./provider.ts";
 import { AccountConnectionId } from "./shared.ts";
-import { NonEmptyTextInput } from "./text-input.ts";
+import { NonEmptyTextInput, withoutNul } from "./text-input.ts";
 import { Match, Schema, SchemaGetter } from "effect";
 import {
   CredentialHost,
@@ -33,7 +33,9 @@ export const OAuthSignIn = Schema.Struct({
 
 export type OAuthSignIn = typeof OAuthSignIn.Type;
 
-export const OAuthClientId = Schema.NonEmptyString.pipe(Schema.brand("OAuthClientId"));
+export const OAuthClientId = Schema.NonEmptyString.check(withoutNul).pipe(
+  Schema.brand("OAuthClientId"),
+);
 export type OAuthClientId = typeof OAuthClientId.Type;
 
 /**

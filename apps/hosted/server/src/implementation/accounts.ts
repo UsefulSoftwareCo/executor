@@ -26,6 +26,7 @@ import {
   accountNeeds,
   AccountHealthReadAhead,
   AppId,
+  type AccountConnection,
   type AccountConnectionId,
   type AccountScope,
   type AccountHealth,
@@ -35,7 +36,9 @@ import {
   type OwnerId,
   type OAuthClientSelection,
   type JsonObject,
+  RequestInvalid,
   StorageError,
+  textWithoutNul,
 } from "@executor-js/sdk/core";
 import { connectionClient, usableOAuthClients } from "./oauth-clients.ts";
 import { Effect, Option, Redacted, Schema } from "effect";
@@ -332,6 +335,17 @@ const checkExecutorKey = (owner: OwnerId, app: AppId, fields: Redacted.Redacted<
         }),
       );
   });
+const checkNewLabel = (connection: AccountConnection, label: string | undefined) =>
+  label?.includes("\0") === true &&
+  connection.reconnectAccount === null &&
+  connection.state.status === "pending"
+    ? Effect.fail(
+        new RequestInvalid({
+          part: "body",
+          issues: [{ path: "$.label", expected: `Expected ${textWithoutNul}` }],
+        }),
+      )
+    : Effect.void;
 export const submitConnection = (
   owner: OwnerId,
   input: Omit<Parameters<Executor["accountConnections"]["submit"]>[0], "owner">,
@@ -340,6 +354,7 @@ export const submitConnection = (
     const executor = yield* Effect.flatten(HostedExecutor);
     const connection = yield* ownedConnection(executor, owner, input.connection);
     yield* checkConnection(connection);
+    yield* checkNewLabel(connection, input.label);
     if (input.method === "apiKey")
       yield* checkExecutorKey(owner, connection.target.app, input.fields);
     return yield* executor.accountConnections.submit({ ...input, owner }).pipe(
@@ -359,7 +374,9 @@ export const startOAuth = (
 ) =>
   Effect.gen(function* () {
     const executor = yield* Effect.flatten(HostedExecutor);
-    yield* checkConnection(yield* ownedConnection(executor, owner, input.connection));
+    const connection = yield* ownedConnection(executor, owner, input.connection);
+    yield* checkConnection(connection);
+    yield* checkNewLabel(connection, input.label);
     const client = yield* connectionClient(executor, owner, input);
     const { client: _selected, ...rest } = input;
     return yield* executor.accountConnections.startOAuth({
