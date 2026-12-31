@@ -23,6 +23,7 @@
         "SourceMissingEncoded": "The shared SourceError reason includes busy for a source read that waited for another large response. Only the 503 answer uses it.",
         "SourceConflictEncoded": "The shared SourceError reason includes busy for a source read that waited for another large response. Only the 503 answer uses it.",
         "StorageErrorEncoded": "The optional sourceBusy flag distinguishes a wait for version source from a storage failure.",
+        "SkillRevisionChangedEncoded": "The expected revision may be the first 12 characters a caller gave.",
         "LocalCommandInvalidEncoded": "the 400 LocalCommandInvalid answer to adding an MCP server that starts with a command, the same with new-format apps on or off"
       },
       "operations": [
@@ -93,9 +94,12 @@
         "get /dashboard/api/scheduled-runs",
         "get /v1/apps/{app}/webhook-sources",
         "get /v1/tools",
-        "get /v1/accounts/{account}/sign-in"
+        "get /v1/accounts/{account}/sign-in",
+        "get /v1/apps/{app}/skill-bundle",
+        "get /v1/apps/{app}/skills",
+        "get /v1/apps/{app}/skills/{name}"
       ],
-      "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); no description differs from the base Schedule names, copy IDs and run IDs now exclude NUL. Scheduled runs are listed a page at a time: limit and cursor in the query, older on the last run of a page, and a description that says so.",
+      "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); no description differs from the base Schedule names, copy IDs and run IDs now exclude NUL. Scheduled runs are listed a page at a time: limit and cursor in the query, older on the last run of a page, and a description that says so. The three skill reads accept a revision as its first 12 characters or whole.",
       "fields": [
         {
           "name": "check on a completed connection's state",
@@ -169,7 +173,8 @@
         "SourceProtectedEncoded": "The shared SourceError reason includes busy for a source read that waited for another large response. Only the 503 answer uses it.",
         "SourceMissingEncoded": "The shared SourceError reason includes busy for a source read that waited for another large response. Only the 503 answer uses it.",
         "SourceConflictEncoded": "The shared SourceError reason includes busy for a source read that waited for another large response. Only the 503 answer uses it.",
-        "StorageErrorWithReference": "The optional sourceBusy flag distinguishes a wait for version source from a storage failure."
+        "StorageErrorWithReference": "The optional sourceBusy flag distinguishes a wait for version source from a storage failure.",
+        "SkillRevisionChangedEncoded": "The expected revision may be the first 12 characters a caller gave."
       },
       "operations": [
         "get /api/context/identity",
@@ -252,10 +257,13 @@
         "post /api/organizations/{organization}/apps/{app}/tools/run",
         "get /api/organizations/{organization}/apps/{app}/tools/approvals/{requestId}",
         "post /api/organizations/{organization}/apps/{app}/tools/approvals/{requestId}",
+        "get /api/organizations/{organization}/apps/{app}/skill-bundle",
+        "get /api/organizations/{organization}/apps/{app}/skills",
+        "get /api/organizations/{organization}/apps/{app}/skills/{name}",
         "get /api/organizations/{organization}/apps/{app}/automatic-updates",
         "post /api/organizations/{organization}/apps/{app}/automatic-updates"
       ],
-      "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); no description differs from the base Schedule names, copy IDs and run IDs now exclude NUL. OAuth client registration and edits exclude NUL in client IDs. GET /api/context/identity lets native OAuth clients distinguish signed-in users in the same team without exposing their email to API keys. Scheduled runs are listed a page at a time: limit and cursor in the query, older on the last run of a page, and a description that says so.",
+      "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); no description differs from the base Schedule names, copy IDs and run IDs now exclude NUL. OAuth client registration and edits exclude NUL in client IDs. GET /api/context/identity lets native OAuth clients distinguish signed-in users in the same team without exposing their email to API keys. Scheduled runs are listed a page at a time: limit and cursor in the query, older on the last run of a page, and a description that says so. The three skill reads accept a revision as its first 12 characters or whole.",
       "fields": [
         {
           "name": "check on a completed connection's state",
@@ -346,7 +354,8 @@
         "SourceProtectedEncoded": "The shared SourceError reason includes busy for a source read that waited for another large response. Only the 503 answer uses it.",
         "SourceMissingEncoded": "The shared SourceError reason includes busy for a source read that waited for another large response. Only the 503 answer uses it.",
         "SourceConflictEncoded": "The shared SourceError reason includes busy for a source read that waited for another large response. Only the 503 answer uses it.",
-        "StorageErrorWithReference": "The optional sourceBusy flag distinguishes a wait for version source from a storage failure."
+        "StorageErrorWithReference": "The optional sourceBusy flag distinguishes a wait for version source from a storage failure.",
+        "SkillRevisionChangedEncoded": "The expected revision may be the first 12 characters a caller gave."
       },
       "operations": [
         "get /api/context/identity",
@@ -434,10 +443,13 @@
         "post /api/organizations/{organization}/apps/{app}/tools/run",
         "get /api/organizations/{organization}/apps/{app}/tools/approvals/{requestId}",
         "post /api/organizations/{organization}/apps/{app}/tools/approvals/{requestId}",
+        "get /api/organizations/{organization}/apps/{app}/skill-bundle",
+        "get /api/organizations/{organization}/apps/{app}/skills",
+        "get /api/organizations/{organization}/apps/{app}/skills/{name}",
         "get /api/organizations/{organization}/apps/{app}/automatic-updates",
         "post /api/organizations/{organization}/apps/{app}/automatic-updates"
       ],
-      "operationsWhy": "Each operation names one of the schemas above in its responses or the optional hostDeployment field (part 1). Descriptions are unchanged. Deleting a missing or removed app now declares 404 AppNotFound, as reading that app already does. Schedule names, copy IDs and run IDs now exclude NUL. OAuth client registration and edits exclude NUL in client IDs. GET /api/context/identity lets native OAuth clients distinguish signed-in users in the same team without exposing their email to API keys. Scheduled runs are listed a page at a time: limit and cursor in the query, older on the last run of a page, and a description that says so.",
+      "operationsWhy": "Each operation names one of the schemas above in its responses or the optional hostDeployment field (part 1). Descriptions are unchanged. Deleting a missing or removed app now declares 404 AppNotFound, as reading that app already does. Schedule names, copy IDs and run IDs now exclude NUL. OAuth client registration and edits exclude NUL in client IDs. GET /api/context/identity lets native OAuth clients distinguish signed-in users in the same team without exposing their email to API keys. Scheduled runs are listed a page at a time: limit and cursor in the query, older on the last run of a page, and a description that says so. The three skill reads accept a revision as its first 12 characters or whole.",
       "fields": [
         {
           "name": "check on a completed connection's state",
@@ -1222,9 +1234,9 @@
         "get /v1/apps/{app}/deployments": "6cfc762513a57ab05b1c52e283bc8a43c29773e377912ba41214fe9858ef499d",
         "get /v1/apps/{app}/deployment": "d8c17bae66b34a8aef65081e92a5fc729765b0d50d295605fb3f5cdd990baf3e",
         "get /v1/apps/{app}/source": "7a793890812ac0219c2e97a77edaf40654eb023adcfbe33b86cbe95810ff1c47",
-        "get /v1/apps/{app}/skill-bundle": "498f4630143719a070e6d75f2ee12559cc384cb3c40a28f79ead39f8c620f1d8",
-        "get /v1/apps/{app}/skills": "ad07ce0a09e71fe810ca2c4329f05763f8be412a2ecfff4037b731615a3bcdec",
-        "get /v1/apps/{app}/skills/{name}": "1a86e0bdbaa39c48d21d7f3db00c9f223a0cc6e84c59acc3afa0189bbeaeff36",
+        "get /v1/apps/{app}/skill-bundle": "5316a30146c255d1ba8e8c1f103ed05c3a6e99d72e982b837d8f1d396ec3fc49",
+        "get /v1/apps/{app}/skills": "3fb7063487b3aa29fd104e417bb24cbe35f5d9858f112a14d89a3cef6d8b7196",
+        "get /v1/apps/{app}/skills/{name}": "846d4aa70977eeb95b8c20c1ece61c8479b098673893e254d5bc5f3425d82ea7",
         "get /v1/accounts/{account}": "230d8f341291e6265ac34f192bf94449980a82b2e29d12aed24e1eff09031e74",
         "delete /v1/accounts/{account}": "e03351659679d5e5d9cf27afed87eda980cbe15d484b40ea1235f38e62c489d7",
         "patch /v1/accounts/{account}": "15e0a294d47ea65b464a0906dca49d357d88711817ed33d1c7023237fe7fb05c",
@@ -1369,7 +1381,7 @@
         "WorkflowFailureEncoded": "c1045f71c9bc193b5268aff55c8f8795c3885b3ccd5974daefde0abd2e2d62e4",
         "AccountWorkflowsActiveEncoded": "08a2b5a70af60d590875d1a7a18de934177ed7c813fb06c395c4a35aefa84a4e",
         "AccountWebhooksActiveEncoded": "7314d3ae52db2c18d52301981cfbd4536d2b19d143915d28c2543d1f3b67e0a9",
-        "SkillRevisionChangedEncoded": "97908b4e307c708026eb13f7a75528eba1729e4c70f92b689f13d81b03ddb4a5",
+        "SkillRevisionChangedEncoded": "2ae32591727a94092af05c93817cd3496bb737dc23fdd7efc90b75462152e9fe",
         "AppSkillNotFoundEncoded": "e483d11f034cf58ce3d19d62b13f1d49f15c7c9a4bf116d2f7976fb38410b5c1",
         "NewFormatAppsOffEncoded": "23c1db4c763ca468fc9bd8be75b8d4f4aeb8144fbc9ef77fad42a126197264d4",
         "AppWorkflowsActiveEncoded": "b073d7c6d2d9eb7634416d6b8450411db4a382e6ca2c3341d70bc40335cc4d36",
@@ -1425,9 +1437,9 @@
         "get /api/organizations/{organization}/apps/{app}/deployments/{version}/display/file": "5ce60a348bd38f73ff76da7afa5c2098c88bbd08ce97b04cbbafdca847a834d9",
         "post /api/organizations/{organization}/apps/{app}/activate": "fb8a65cd98f77a10fca8c76f6c2f3f1009dfc46218745a6b1115c300f050eaf3",
         "patch /api/organizations/{organization}/apps/{app}/name": "9b5456f3981db4de40cb070687326f0c932215030d78d5ae9cdf4313ebd8397e",
-        "get /api/organizations/{organization}/apps/{app}/skill-bundle": "6bdc2e471d8dce3d7d8fcb844271f5dffc92feeda23a0f5f8022d74617df95b6",
-        "get /api/organizations/{organization}/apps/{app}/skills": "0111a2615e704b9195d1f180410a95c6a3bf639ded018db7832231155069c851",
-        "get /api/organizations/{organization}/apps/{app}/skills/{name}": "6dc272b3c924ec025b1b11ad09095d1f59e840a6626e749944be07356b5dbd31",
+        "get /api/organizations/{organization}/apps/{app}/skill-bundle": "e472e36ea550f777c3554339b094800dfc0c460f71550e379dfc50ed154152d8",
+        "get /api/organizations/{organization}/apps/{app}/skills": "0934caaf95b4bd8d2f4977a27c8759e0ec8671f734f629208df4c7ec2e9b4e7d",
+        "get /api/organizations/{organization}/apps/{app}/skills/{name}": "eb9a8802a0a53ea3b515da783f5c0fd1ca6b28edbd80058eae83cd57d545b558",
         "get /api/organizations/{organization}/apps/{app}/schedules": "b2bfe25096f2fd71038692923e55783bb9776301e493aaee6027cbfc5e425580",
         "get /api/organizations/{organization}/apps/{app}/schedules/definitions": "74edb7512f70614082f2e359dc05a3e499b88589a487368ee16e6b74886dfd99",
         "patch /api/organizations/{organization}/apps/{app}/schedules/{name}": "0f26e09ae01b21425488d056dca744a629902ec92b137feb2ecb6e22b4357117",
@@ -1644,7 +1656,7 @@
         "ScheduleNotFoundEncoded": "5421ab5e9fd619088a1065f10077d8f7564e831d19372e3d2539d7f9871c1bf5",
         "ScheduleInvalidEncoded": "6b3293f03999df611d3bb9bd2af253a1b1e38338afb5463219b1e86183d0f4ec",
         "SkillDefinitionInvalidEncoded": "4f7926d5881cc421e4b37e0a99f8c4c42508f27d49522eb0ab2f0173b84e8356",
-        "SkillRevisionChangedEncoded": "97908b4e307c708026eb13f7a75528eba1729e4c70f92b689f13d81b03ddb4a5",
+        "SkillRevisionChangedEncoded": "2ae32591727a94092af05c93817cd3496bb737dc23fdd7efc90b75462152e9fe",
         "AppSkillNotFoundEncoded": "e483d11f034cf58ce3d19d62b13f1d49f15c7c9a4bf116d2f7976fb38410b5c1",
         "NewFormatAppsOffEncoded": "23c1db4c763ca468fc9bd8be75b8d4f4aeb8144fbc9ef77fad42a126197264d4",
         "AppWorkflowsActiveEncoded": "b073d7c6d2d9eb7634416d6b8450411db4a382e6ca2c3341d70bc40335cc4d36",
@@ -1705,9 +1717,9 @@
         "get /api/organizations/{organization}/apps/{app}/deployments/{version}/display/file": "5ce60a348bd38f73ff76da7afa5c2098c88bbd08ce97b04cbbafdca847a834d9",
         "post /api/organizations/{organization}/apps/{app}/activate": "fb8a65cd98f77a10fca8c76f6c2f3f1009dfc46218745a6b1115c300f050eaf3",
         "patch /api/organizations/{organization}/apps/{app}/name": "9b5456f3981db4de40cb070687326f0c932215030d78d5ae9cdf4313ebd8397e",
-        "get /api/organizations/{organization}/apps/{app}/skill-bundle": "6bdc2e471d8dce3d7d8fcb844271f5dffc92feeda23a0f5f8022d74617df95b6",
-        "get /api/organizations/{organization}/apps/{app}/skills": "0111a2615e704b9195d1f180410a95c6a3bf639ded018db7832231155069c851",
-        "get /api/organizations/{organization}/apps/{app}/skills/{name}": "6dc272b3c924ec025b1b11ad09095d1f59e840a6626e749944be07356b5dbd31",
+        "get /api/organizations/{organization}/apps/{app}/skill-bundle": "e472e36ea550f777c3554339b094800dfc0c460f71550e379dfc50ed154152d8",
+        "get /api/organizations/{organization}/apps/{app}/skills": "0934caaf95b4bd8d2f4977a27c8759e0ec8671f734f629208df4c7ec2e9b4e7d",
+        "get /api/organizations/{organization}/apps/{app}/skills/{name}": "eb9a8802a0a53ea3b515da783f5c0fd1ca6b28edbd80058eae83cd57d545b558",
         "get /api/organizations/{organization}/apps/{app}/schedules": "b2bfe25096f2fd71038692923e55783bb9776301e493aaee6027cbfc5e425580",
         "get /api/organizations/{organization}/apps/{app}/schedules/definitions": "74edb7512f70614082f2e359dc05a3e499b88589a487368ee16e6b74886dfd99",
         "patch /api/organizations/{organization}/apps/{app}/schedules/{name}": "0f26e09ae01b21425488d056dca744a629902ec92b137feb2ecb6e22b4357117",
@@ -1943,7 +1955,7 @@
         "ScheduleNotFoundEncoded": "5421ab5e9fd619088a1065f10077d8f7564e831d19372e3d2539d7f9871c1bf5",
         "ScheduleInvalidEncoded": "6b3293f03999df611d3bb9bd2af253a1b1e38338afb5463219b1e86183d0f4ec",
         "SkillDefinitionInvalidEncoded": "4f7926d5881cc421e4b37e0a99f8c4c42508f27d49522eb0ab2f0173b84e8356",
-        "SkillRevisionChangedEncoded": "97908b4e307c708026eb13f7a75528eba1729e4c70f92b689f13d81b03ddb4a5",
+        "SkillRevisionChangedEncoded": "2ae32591727a94092af05c93817cd3496bb737dc23fdd7efc90b75462152e9fe",
         "AppSkillNotFoundEncoded": "e483d11f034cf58ce3d19d62b13f1d49f15c7c9a4bf116d2f7976fb38410b5c1",
         "AppWebhooksActiveEncoded": "5a9d94876edeeb9518e5c3a5c4454e9acbdaa79f654a0203f66225964f2b5c4e",
         "AutomaticUpdatesUnavailableEncoded": "7a2658131d3f9675c83b7ebbdce26cbca01eaa1590bcf53fb52693eef82cec8a",

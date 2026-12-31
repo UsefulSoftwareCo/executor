@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
@@ -16,7 +17,7 @@ import {
   Scope,
   Stream,
 } from "effect";
-import { HttpServerResponse } from "effect/http";
+import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { NetAddress } from "effect/net";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import {
@@ -657,16 +658,115 @@ export const unfinishedData = (cli: Pick<CliDriver, "directory">) =>
     };
   }).pipe(Effect.provide(NodeServices.layer));
 
-export const releaseRegistry = (version: string, beforeAnswer: Effect.Effect<void>) =>
+export const npmRelease = (options: {
+  readonly installed: string;
+  readonly version: string;
+  readonly download: Effect.Effect<"the archive" | "other bytes" | "an error">;
+  readonly launcher?: "from before it kept named versions";
+}) =>
   Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+    const checkout = fileURLToPath(new URL("../../../", import.meta.url));
+    const scratch = yield* fs.makeTempDirectoryScoped({ prefix: "npm-release-" });
+    const platform = `${process.platform}-${process.arch}`;
+    const archived = path.join(scratch, "archive.tgz");
+    yield* fs.makeDirectory(path.join(scratch, "package"));
+    yield* fs.writeFileString(
+      path.join(scratch, "package", "executor"),
+      `#!/bin/sh\nEXECUTOR_BUILD_VERSION=${options.version} exec node ${JSON.stringify(path.join(checkout, "apps/local/server/src/bin.ts"))} "$@"\n`,
+      { mode: 0o755 },
+    );
+    yield* spawner.exitCode(
+      ChildProcess.make("tar", ["-czf", archived, "package"], { cwd: scratch }),
+    );
+    const archive = yield* fs.readFile(archived);
+    const packageOf = (version: string) => path.join(scratch, "npm", version);
+    for (const version of [options.installed, options.version]) {
+      yield* fs.copy(path.join(checkout, "apps/cli/launcher"), packageOf(version));
+      yield* fs.rename(
+        path.join(packageOf(version), "npm-launcher.mjs"),
+        path.join(packageOf(version), "bin.mjs"),
+      );
+      yield* fs.chmod(path.join(packageOf(version), "bin.mjs"), 0o755);
+      yield* fs.writeFileString(
+        path.join(packageOf(version), "package.json"),
+        JSON.stringify({
+          name: "executor",
+          version,
+          runtimes: { [platform]: createHash("sha256").update(archive).digest("hex") },
+        }),
+      );
+    }
+    if (options.launcher !== undefined) {
+      const launcher = path.join(packageOf(options.version), "bin.mjs");
+      const text = yield* fs.readFileString(launcher);
+      yield* fs.writeFileString(launcher, text.replaceAll("EXECUTOR_LAUNCHER_KEEP", "UNKNOWN"));
+    }
+    const bin = path.join(scratch, "bin");
+    const command = path.join(bin, "executor");
+    const servedWhileInstalling = path.join(scratch, "served-while-installing");
+    yield* fs.makeDirectory(bin);
+    yield* fs.symlink(path.join(packageOf(options.installed), "bin.mjs"), command);
+    yield* fs.writeFileString(
+      path.join(bin, "npm"),
+      `#!/bin/sh
+if [ "$2" = "-g" ] || { [ "$npm_config_global" = true ] && [ "$2" != "--global=false" ]; }; then
+  [ -e "$EXECUTOR_DATA_DIR/server.json" ] && touch ${JSON.stringify(servedWhileInstalling)}
+  exec ln -sf ${JSON.stringify(path.join(packageOf(options.version), "bin.mjs"))} ${JSON.stringify(command)}
+fi
+mkdir node_modules && cp -R ${JSON.stringify(packageOf(options.version))} node_modules/executor
+`,
+      { mode: 0o755 },
+    );
     const server = yield* NodeHttpServer.make(() => createServer(), {
       host: "127.0.0.1",
       port: 0,
     });
-    yield* server.serve(beforeAnswer.pipe(Effect.as(HttpServerResponse.jsonUnsafe({ version }))));
+    yield* server.serve(
+      Effect.gen(function* () {
+        const request = yield* HttpServerRequest.HttpServerRequest;
+        if (!request.url.includes("/releases/"))
+          return HttpServerResponse.jsonUnsafe({ version: options.version });
+        const answer = yield* options.download;
+        return answer === "an error"
+          ? HttpServerResponse.empty({ status: 503 })
+          : HttpServerResponse.uint8Array(
+              answer === "the archive" ? archive : archive.slice(0, archive.length / 2),
+            );
+      }),
+    );
     const port = NetAddress.isInetAddressV4(server.address) ? server.address.port : 0;
-    return `http://127.0.0.1:${port}`;
-  }).pipe(Effect.orDie);
+    const url = `http://127.0.0.1:${port}`;
+    return {
+      environment: {
+        EXECUTOR_BUILD_VERSION: options.installed,
+        EXECUTOR_NPM_REGISTRY: url,
+        EXECUTOR_DOWNLOAD_URL: `${url}/releases`,
+        PATH: `${bin}:${process.env.PATH ?? "/usr/bin:/bin"}`,
+      },
+      installed: fs
+        .readLink(command)
+        .pipe(Effect.map((target) => path.basename(path.dirname(target)))),
+      servedWhileInstalling: fs.exists(servedWhileInstalling),
+    };
+  }).pipe(Effect.orDie, Effect.provide(NodeServices.layer));
+
+export const launcherVersions = (cli: Pick<CliDriver, "directory">) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const root = path.join(cli.directory, "..", "home", ".executor", "v2", "launcher");
+    return {
+      keep: (version: string) =>
+        fs.makeDirectory(path.join(root, version), { recursive: true }).pipe(Effect.orDie),
+      kept: fs.readDirectory(root).pipe(
+        Effect.map((names) => names.toSorted()),
+        Effect.orDie,
+      ),
+    };
+  }).pipe(Effect.provide(NodeServices.layer));
 
 export const unansweredKeyStore = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;

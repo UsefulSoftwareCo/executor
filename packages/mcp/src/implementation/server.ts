@@ -292,7 +292,8 @@ const serveMcp = (options: McpOptions) =>
                 ),
                 withOperationSpan("mcp.skills", {
                   attributes: {
-                    "executor.skill.operation": input.name === undefined ? "list" : "read",
+                    "executor.skill.operation":
+                      input.name === undefined && input.file === undefined ? "list" : "read",
                   },
                 }),
               ),

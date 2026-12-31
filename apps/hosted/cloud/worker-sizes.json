@@ -65,8 +65,8 @@
     "why": "About 46.6 KB from changes merged since the last record, then 5.1 KB for pausing renewals a service keeps refusing and the texts that say who can fix it"
   },
   "mcp-server-apps": {
-    "bytes": 2885994,
-    "staticBytes": 2749359,
-    "why": "About 49.2 KB from changes merged since the last record, then 3.4 KB for comparing a deploy with the version it replaces and the saved source, so its answer can say which changes it leaves out"
+    "bytes": 2939177,
+    "staticBytes": 2802424,
+    "why": "About 43.5 KB from changes merged since the last record, then 9.7 KB for opening an app's skill page by its file name and naming the next call in every refusal"
   }
 }

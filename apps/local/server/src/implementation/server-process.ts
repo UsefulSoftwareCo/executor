@@ -69,6 +69,7 @@ import {
   writeRegistration,
 } from "./service-files.ts";
 import { updateNotice } from "./update-notice.ts";
+import { requireWindowsRuntime } from "./windows-runtime.ts";
 
 export type ServeMode = "foreground" | "service" | "stdio";
 
@@ -328,6 +329,7 @@ const serve = (
 ) =>
   Effect.gen(function* () {
     yield* Effect.forkScoped(ownProcess);
+    yield* requireWindowsRuntime.pipe(reportRefusal(options.mode));
     yield* keyStorageSetting.pipe(reportRefusal(options.mode));
     const settingsMs = uptimeMs();
     const locked = yield* Deferred.make<Scope.Scope>();

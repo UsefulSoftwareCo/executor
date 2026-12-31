@@ -140,7 +140,9 @@ directory needs an OS store and there is none), `credential-denied`,
 `credential-missing`, `invalid` (a damaged record or key), `misconfigured`
 (`EXECUTOR_KEY_STORAGE` or supplied keys cannot apply to this directory),
 `locked`, `older-data` (an older version must convert the data first) or `io`. The desktop receives that reason too, so it can choose
-recovery actions.
+recovery actions. On Windows, `windows-runtime-missing` is reported the same
+way, before any keys are read: Microsoft's Visual C++ runtime is not installed,
+so the bundled `workerd.exe` cannot start.
 
 `executor service rotate-key` replaces the saved API key in place, in the OS credential
 store or `keys.json`, and keeps the encryption key, so saved accounts and MCP
@@ -205,17 +207,23 @@ something runs `executor` or `executor service start`.
 - A client command without a host reports a local server that cannot start like
   its other failures: code `LocalServerUnavailable`, and JSON on stdout when
   stdout is not a terminal.
-- `executor upgrade` and `--rollback` stop the registered server before a
-  standalone install switches versions, which removes older version
-  directories, or before the package manager runs, which replaces the installed
-  files. Afterwards they run the new version's `executor service start`. A
-  target that refuses `executor service status`, as a release from before the
-  background service does, gets no restart; the upgrade says to run
-  `executor serve` there instead. A failed or interrupted upgrade starts the
-  server again with this CLI. When the server does not stop, a standalone
-  switch keeps its version directory, and an npm, pnpm, Bun or Yarn upgrade
-  stops with `service-running`. A server from a development build is left
-  running.
+- `executor upgrade` and `--rollback` stop the registered server only to switch.
+  A standalone install downloads first and then switches versions, which removes
+  older version directories. With npm, pnpm, Bun or Yarn the new package is first
+  installed into a temporary directory and started there once, so that its own
+  launcher downloads, checks and unpacks the program; `EXECUTOR_LAUNCHER_KEEP`
+  names the versions which that launcher must not remove. An older launcher
+  keeps only one, so the upgrade is refused when that would remove the version
+  which the server still runs. Then the package
+  manager installs, while the server goes on: it runs from the launcher's
+  directory and not from the package. Until the package manager runs, a failure
+  changes nothing. Afterwards they run the new version's `executor service
+start`. A target that refuses `executor service status`, as a release from
+  before the background service does, gets no restart; the upgrade says to run
+  `executor serve` there instead. A failed or interrupted standalone switch
+  starts the server again with this CLI. When the server does not stop, a
+  standalone switch keeps its version directory, and the upgrade says that the
+  old version still runs. A server from a development build is left running.
 - Before it stops or switches anything, a rollback or downgrade checks that the
   older release can open the data, and refuses otherwise, also with `--yes`. The
   storage version of the data comes from the running server's release or, with
@@ -232,7 +240,7 @@ something runs `executor` or `executor service start`.
   the next client then starts the installed version. The install scripts also
   stop the registered server through the installed `executor service stop`
   before they replace or prune a version. On Windows a running executable
-  cannot be replaced or removed, so `npm i -g` fails while the server runs.
+  cannot be replaced or removed.
 
 The port is `EXECUTOR_PORT`, then the `port` setting, then `4312`. A client
 starts detached `serve --service` processes with its own environment (the

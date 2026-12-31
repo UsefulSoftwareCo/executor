@@ -1820,6 +1820,8 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `data-in-use` proof: No data is moved or replaced.
 - behavior `keychain-denied` fails: When access to the system keychain is denied, the app says to restart and choose Allow, and that your data has not been changed.
 - behavior `keychain-denied` proof: After allowing access, the dashboard loads with the same data.
+- behavior `windows-runtime-missing` fails: On a Windows PC without Microsoft's Visual C++ runtime, the app says so and offers Microsoft's download page.
+- behavior `windows-runtime-missing` proof: After installing the runtime from that page, Restart opens the dashboard.
 
 ## desktop.updates
 
@@ -1948,6 +1950,10 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `upgrade-to-newest` proof: executor --version prints the new version.
 - behavior `upgrade-to-version` works: executor upgrade with a version installs exactly that release.
 - behavior `upgrade-to-version` proof: executor --version prints the requested version.
+- behavior `download-before-stop` works: With npm, pnpm, Bun or Yarn, executor upgrade downloads and checks the new version while the background Executor keeps answering, and stops it only to switch.
+- behavior `download-before-stop` proof: executor service status answers on the old version during the download and on the new one afterwards. The version that ran and the one that was replaced stay on disk.
+- behavior `failed-download-changes-nothing` fails: When the new version can't be downloaded or its checksum is wrong, executor upgrade says so and changes nothing.
+- behavior `failed-download-changes-nothing` proof: executor --version prints the same version as before, and the same background Executor still runs.
 - behavior `rollback-standalone` works: executor upgrade --rollback switches a standalone install back to the version it ran before.
 - behavior `rollback-standalone` proof: executor --version prints the previous version.
 - behavior `older-version-cannot-open-data` refuses: Rolling back or downgrading to a version that can't open the data is refused, also with --yes. The message says which versions can open it.

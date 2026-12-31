@@ -1,0 +1,12 @@
+diff --git a/packages/mcp/src/implementation/skills.ts b/packages/mcp/src/implementation/skills.ts
+--- a/packages/mcp/src/implementation/skills.ts
++++ b/packages/mcp/src/implementation/skills.ts
+@@ -241,7 +241,7 @@
+       also?: string,
+     ) => {
+       const unchecked =
+-        input.revision === undefined || revision !== undefined
++        input.revision !== undefined || revision === undefined
+           ? undefined
+           : `The revision you gave is not complete or not valid, so ${subject}${input.version === undefined ? "" : ` of version ${answer.version}`}, at revision ${shortSkillRevision(answer.revision)}.`;
+       const notes = [unchecked, also].filter((note) => note !== undefined);

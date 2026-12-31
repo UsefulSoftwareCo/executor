@@ -2313,6 +2313,75 @@ export const invariants = {
       "Journeys show that packaged skills are listed and read. A revision that changed for every app at once would still look valid to each of them; the test compares it with recorded values.",
     imports: ["../testing/deployment-skills.ts"],
   },
+  "skills-tool-opens-a-page-given-as-the-name": {
+    file: "packages/apps-host/test/skills-tool.test.ts",
+    rule: "The skills tool takes a page's path, with or without its skill's name in front or .md behind, as the name of a skill. It opens the page when one skill of the named app lists it. A real skill's name wins. When several skills list it or none does, it refuses and names the exact call for each candidate, and it never looks in another app. Apps of both formats behave alike.",
+    whyNoSurface:
+      "It needs two apps in each app format whose skills list the same page, and no lab host serves both formats.",
+    imports: ["../testing/deployment-skills.ts", "../testing/skills-tool.ts"],
+  },
+  "skills-tool-revision-is-short": {
+    file: "packages/apps-host/test/skills-tool.test.ts",
+    rule: "The skills tool prints a revision as its first 12 characters in lists and documents. It accepts those or all 64, and refuses either once the app's skills changed. Apps of both formats behave alike.",
+    whyNoSurface:
+      "The app's skills must change between two reads, in each app format, and no lab host serves both formats.",
+    imports: ["../testing/deployment-skills.ts", "../testing/skills-tool.ts"],
+  },
+  "skills-tool-invalid-revision-opens-with-a-notice": {
+    file: "packages/apps-host/test/skills-tool.test.ts",
+    rule: "A revision of another length or with other characters never refuses a skill read. The answer is the current one, and it starts with a notice that the revision was not checked and names the current one.",
+    whyNoSurface:
+      "Journeys read with the revision they were given. The test cuts digits off the whole one at several places, in both app formats.",
+    imports: ["../testing/deployment-skills.ts", "../testing/skills-tool.ts"],
+  },
+  "skills-tool-claims-no-change-it-cannot-see": {
+    file: "packages/apps-host/test/skills-tool.test.ts",
+    rule: "When an app's own server does not list its skills, the skills tool does not claim that they changed since a revision. It says that it cannot tell, and names the call that reads without that check.",
+    whyNoSurface:
+      "The app's server has to stop listing its skills between two reads, which a lab host does only by chance.",
+    imports: ["../testing/deployment-skills.ts", "../testing/skills-tool.ts"],
+  },
+  "skills-tool-page-costs-two-requests": {
+    file: "packages/apps-host/test/skills-tool.test.ts",
+    rule: "The skills tool opens a page of a skill an app serves from its own MCP server with one skill list and one file read, also when only the page's name is given, with or without .md.",
+    whyNoSurface:
+      "The answer is the same however many files are read. Only the app's own server sees the requests.",
+    imports: ["../testing/deployment-skills.ts", "../testing/skills-tool.ts"],
+  },
+  "skills-tool-unreadable-page-is-not-missing": {
+    file: "packages/apps-host/test/skills-tool.test.ts",
+    rule: "A page that an app lists but does not hand over is refused as unreadable, with the call to repeat, and never as missing. It still counts when several skills list a page of that name.",
+    whyNoSurface: "It needs an app whose own server fails for single files, which no lab host has.",
+    imports: ["../testing/deployment-skills.ts", "../testing/skills-tool.ts"],
+  },
+  "skills-tool-miss-names-an-incomplete-list": {
+    file: "packages/apps-host/test/skills-tool.test.ts",
+    rule: "While an app's own server does not list its skills, the skills tool opens a page that one of the other skills lists. The answer says that another skill may have the page too. When it finds none, it says that the list is incomplete and the page may still exist, and the failure is reported.",
+    whyNoSurface:
+      "The app's server has to stop listing its skills, which a lab host does only by chance.",
+    imports: ["../testing/deployment-skills.ts", "../testing/skills-tool.ts"],
+  },
+  "skills-tool-list-and-page-are-one-copy": {
+    file: "packages/apps-host/test/skills-tool.test.ts",
+    rule: "With a revision given, the skills tool compares it with the list it picks the page from and reads no file when they differ. A file that differs from that list is refused.",
+    whyNoSurface:
+      "The app's server has to answer with a file that does not belong to its list, which no lab host does.",
+    imports: ["../testing/deployment-skills.ts", "../testing/skills-tool.ts"],
+  },
+  "skills-tool-left-out-skill-hides-no-change": {
+    file: "packages/apps-host/test/skills-tool.test.ts",
+    rule: "A skill that is left out for a fault of its own is not a list that could not be read. The skills tool still says that the app's skills changed since a revision and names the call that reads the current copy.",
+    whyNoSurface:
+      "The app's skills must change between two reads while one of them has a faulty header, and no lab host deploys such an app.",
+    imports: ["../testing/deployment-skills.ts", "../testing/skills-tool.ts"],
+  },
+  "skills-tool-refusals-name-the-next-call": {
+    file: "packages/apps-host/test/skills-tool.test.ts",
+    rule: "Every refusal of the skills tool for what the caller sent says what was wrong in words and names the next call, which succeeds when sent as it is. Schema errors never reach the caller.",
+    whyNoSurface:
+      "A journey records one refusal as it is. The test sends the named call back for every kind of mistake, in both app formats.",
+    imports: ["../testing/deployment-skills.ts", "../testing/skills-tool.ts"],
+  },
   "apps-host-served-skills-keep-one-order": {
     file: "packages/apps-host/test/deployment-skills.test.ts",
     rule: "The skills an app serves from its own MCP server follow its packaged ones by name, in whatever order that server lists them. So while a version's skills and their contents stay the same, listing, bundling and reading them always answer with the same order and revision. Which skill of a name is served doesn't change.",
@@ -7161,6 +7230,20 @@ export const invariants = {
     whyNoSurface:
       "Calls are only ever recorded at the present time, so no surface can hold one near the 30 day limit.",
     imports: ["../testing/tool-call-log-prune.ts"],
+  },
+  "local-windows-runtime-missing-is-certain": {
+    file: "apps/local/server/test/windows-runtime.test.ts",
+    rule: "Local says that Microsoft's Visual C++ runtime is missing only when one of its files is not in Windows' own folder and Windows refuses to start the bundled app runtime for lack of a file. With all files there, it starts nothing extra.",
+    whyNoSurface:
+      "Only a Windows PC without the runtime shows it, and no journey or test host runs on one.",
+    imports: ["../src/implementation/windows-runtime.ts"],
+  },
+  "local-windows-runtime-missing-is-seen-on-bun": {
+    file: "apps/local/server/test/windows-runtime.test.ts",
+    rule: "When a file of Microsoft's Visual C++ runtime is not in Windows' own folder and Windows refuses to start the bundled app runtime for lack of a file, Local says that this runtime is missing, whether it reads the whole exit status, as on Node, or only its last byte, as on Bun, which the packaged Executor runs on.",
+    whyNoSurface:
+      "Only a Windows PC without the runtime shows it, and no journey or test host runs on one.",
+    imports: ["../src/implementation/windows-runtime.ts"],
   },
   "tool-call-pruning-lets-requests-run": {
     file: "apps/hosted/server/test/tool-call-log-prune.test.ts",

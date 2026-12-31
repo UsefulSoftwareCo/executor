@@ -104,6 +104,13 @@ const page = (recovery: DesktopRecovery): Page => {
               "Check the data directory's permissions and free disk space, then restart. Existing keys have not been replaced.",
             actions: ["restart", "logs", "quit"],
           };
+        case "windows-runtime-missing":
+          return {
+            title: "Executor needs a Microsoft component",
+            detail:
+              "This PC does not have Microsoft's Visual C++ runtime, which Executor uses to run apps. Install the X64 version from Microsoft's page, then restart Executor.",
+            actions: ["windows-runtime", "restart", "quit"],
+          };
         case "newer-data":
           return {
             title: "Your data needs a newer Executor",
@@ -122,6 +129,7 @@ const labels: Record<RecoveryAction, string> = {
   logs: "Show logs",
   reset: "Reset data…",
   quit: "Quit",
+  "windows-runtime": "Open Microsoft's page",
 };
 
 export const olderDataGuide =

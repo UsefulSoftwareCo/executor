@@ -199,7 +199,7 @@
   }
 ← error
   [
-    "AppSkillNotFound"
+    "Executor found no skill or page named \"no-such-skill\" in the app executor. Next call: skills({\"app\":\"executor\"}), which lists the app's skills."
   ]
 
 → tools/call skills
@@ -212,7 +212,7 @@
   }
 ← error
   [
-    "AppSkillNotFound"
+    "Executor found no file \"no-such-file.md\" in the skill \"executor\" of the app executor. Next call: skills({\"app\":\"executor\",\"name\":\"executor\",\"version\":\"<id:2>\"}), which gives its files."
   ]
 
 → tools/call skills
@@ -221,6 +221,6 @@
   }
 ← error
   [
-    "No visible app has the slug no-such-app. Call skills with {} to list apps and their slugs."
+    "No visible app has the slug no-such-app. Next call: skills({}), which lists every visible skill with its app's slug."
   ]
 

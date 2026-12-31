@@ -1,11 +1,5 @@
 import { expect } from "@effect/vitest";
-import {
-  checkoutCli,
-  releaseRegistry,
-  scriptInstall,
-  tests,
-  unfinishedData,
-} from "@executor-js/lab";
+import { checkoutCli, npmRelease, scriptInstall, tests, unfinishedData } from "@executor-js/lab";
 import { Effect } from "effect";
 import declarations from "./rollback-data.verifies.ts";
 
@@ -94,15 +88,20 @@ tests(declarations, {
       const { run, unfinish, finish } = yield* upgradedFrom("2.0.0-beta.85");
       yield* run(["service", "stop"]);
       yield* unfinish;
-      const registry = yield* releaseRegistry("2.0.0-beta.85", finish);
+      const release = yield* npmRelease({
+        installed: current,
+        version: "2.0.0-beta.85",
+        download: finish.pipe(Effect.as("the archive" as const)),
+      });
       const refused = yield* run(
         ["upgrade", "2.0.0-beta.85", "--method", "npm", "--yes"],
-        process.execPath,
-        { EXECUTOR_NPM_REGISTRY: registry, PATH: "/nonexistent" },
+        undefined,
+        release.environment,
       );
       expect(refused.exitCode, refused.stdout).toBe(1);
       expect(refused.stderr).toContain("Executor v2.0.0-beta.85 can't open your data");
       expect(refused.stderr).toContain("Nothing was changed");
+      expect(yield* release.installed, "the installed version").toBe(current);
     }),
   "a-version-that-can-open-the-data-is-switched-to": () =>
     Effect.gen(function* () {

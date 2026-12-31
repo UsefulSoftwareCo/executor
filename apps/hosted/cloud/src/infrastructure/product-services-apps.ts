@@ -75,6 +75,7 @@ const newFormatMethods = [
   "listSkills",
   "bundleSkills",
   "readSkill",
+  "openSkill",
   "resumeInvocation",
   "resumeLostQuestion",
   "authorizeElicitation",

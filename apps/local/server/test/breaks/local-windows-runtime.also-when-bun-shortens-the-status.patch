@@ -1,0 +1,12 @@
+diff --git a/apps/local/server/src/implementation/windows-runtime.ts b/apps/local/server/src/implementation/windows-runtime.ts
+--- a/apps/local/server/src/implementation/windows-runtime.ts
++++ b/apps/local/server/src/implementation/windows-runtime.ts
+@@ -11,7 +11,7 @@ const files = ["vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll"];
+ 
+ // external: STATUS_DLL_NOT_FOUND, the exit status of a program Windows did not start. Node reports
+ // all of it, and Bun, which the packaged Executor runs on, only its last byte.
+-const dllNotFound: ReadonlyArray<number | null> = [0xc0000135, 0x35];
++const dllNotFound: ReadonlyArray<number | null> = [0xc0000135];
+ 
+ interface Windows {
+   readonly systemRoot: string | undefined;

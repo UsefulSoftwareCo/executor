@@ -37,7 +37,7 @@ GET /v1/apps/:app/skill-bundle  path app: string (pattern "^app_[\\s\\S]+$")
 GET /v1/apps/:app/skill-bundle  query accounts?: string
 GET /v1/apps/:app/skill-bundle  query deployment?: string (pattern "^dpl_[\\s\\S]+$")
 GET /v1/apps/:app/skill-bundle  query owner?: string (minLength 1)
-GET /v1/apps/:app/skill-bundle  query revision?: string (pattern "^[a-f0-9]{64}$")
+GET /v1/apps/:app/skill-bundle  query revision?: string (pattern "^(?:[a-f0-9]{12}|[a-f0-9]{64})$")
 GET /v1/apps/:app/skill-bundle  query version?: string (pattern "^dpl_[\\s\\S]+$")
 GET /v1/apps/:app/skills  200 Success
 GET /v1/apps/:app/skills  200 application/json.app.id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
@@ -71,7 +71,7 @@ GET /v1/apps/:app/skills  path app: string (pattern "^app_[\\s\\S]+$")
 GET /v1/apps/:app/skills  query accounts?: string
 GET /v1/apps/:app/skills  query deployment?: string (pattern "^dpl_[\\s\\S]+$")
 GET /v1/apps/:app/skills  query owner?: string (minLength 1)
-GET /v1/apps/:app/skills  query revision?: string (pattern "^[a-f0-9]{64}$")
+GET /v1/apps/:app/skills  query revision?: string (pattern "^(?:[a-f0-9]{12}|[a-f0-9]{64})$")
 GET /v1/apps/:app/skills  query version?: string (pattern "^dpl_[\\s\\S]+$")
 GET /v1/apps/:app/skills/:name  200 Success
 GET /v1/apps/:app/skills/:name  200 application/json.allowed-tools?: string
@@ -108,5 +108,5 @@ GET /v1/apps/:app/skills/:name  query accounts?: string
 GET /v1/apps/:app/skills/:name  query deployment?: string (pattern "^dpl_[\\s\\S]+$")
 GET /v1/apps/:app/skills/:name  query file?: string
 GET /v1/apps/:app/skills/:name  query owner?: string (minLength 1)
-GET /v1/apps/:app/skills/:name  query revision?: string (pattern "^[a-f0-9]{64}$")
+GET /v1/apps/:app/skills/:name  query revision?: string (pattern "^(?:[a-f0-9]{12}|[a-f0-9]{64})$")
 GET /v1/apps/:app/skills/:name  query version?: string (pattern "^dpl_[\\s\\S]+$")

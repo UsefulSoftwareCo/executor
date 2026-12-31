@@ -174,14 +174,14 @@ stdout:
   {
     "error": {
       "code": "ToolFailed",
-      "message": "AppSkillNotFound",
+      "message": "Executor found no file \"no-such-file.md\" in the skill \"executor\" of the app executor. Next call: skills({\"app\":\"executor\",\"name\":\"executor\"}), which gives its files.",
       "details": {
         "tool": "skills"
       }
     }
   }
 stderr:
-  Error: AppSkillNotFound
+  Error: Executor found no file "no-such-file.md" in the skill "executor" of the app executor. Next call: skills({"app":"executor","name":"executor"}), which gives its files.
   Code: ToolFailed
 exit 1
 
@@ -190,14 +190,14 @@ stdout:
   {
     "error": {
       "code": "ToolFailed",
-      "message": "AppSkillNotFound",
+      "message": "Executor found no skill or page named \"no-such-skill\" in the app executor. Next call: skills({\"app\":\"executor\"}), which lists the app's skills.",
       "details": {
         "tool": "skills"
       }
     }
   }
 stderr:
-  Error: AppSkillNotFound
+  Error: Executor found no skill or page named "no-such-skill" in the app executor. Next call: skills({"app":"executor"}), which lists the app's skills.
   Code: ToolFailed
 exit 1
 

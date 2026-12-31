@@ -1,11 +1,15 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { defaultMcpLimits, makeMcp, type McpBackend, type ToolMode } from "@executor-js/mcp";
 import {
+  AppCodeId,
   AppId,
   AppSkillName,
+  AppSlug,
+  BuildId,
   CurrentActor,
   OwnerId,
   SourceFilePath,
+  VersionId,
   createExecutor,
   makeExecutorStorage,
   runtimeAdapter,
@@ -21,7 +25,9 @@ import { SqlClient } from "effect/sql";
 import type { AppDescription, CallerIdentity } from "../../apps-next/src/contract.ts";
 import { pgliteLayer } from "../../fumadb-effect/src/implementation/pglite.ts";
 import { appRuntime } from "../../sdk/src/implementation/app-runtime.ts";
+import { database } from "../../sdk/src/implementation/database.ts";
 import { memoryBlobStore } from "../../sdk/src/implementation/memory-blobs.ts";
+import { writeVersionSource } from "../../sdk/src/implementation/version-source.ts";
 import { makeControlPlane } from "../src/node/control-plane.ts";
 import { AppsHostPlane } from "../src/node/executor.ts";
 import { appsHostBackend } from "../src/node/gateway.ts";
@@ -128,8 +134,14 @@ export interface SkillsApp {
   readonly remove: Effect.Effect<void, unknown>;
 }
 
+export interface OldFormatApp {
+  readonly app: AppId;
+  readonly deploy: (version: Pick<Version, "id" | "packaged">) => Effect.Effect<void, unknown>;
+}
+
 export interface SkillsHost {
   readonly install: (name: string) => Effect.Effect<SkillsApp, unknown>;
+  readonly installOldFormat: (name: string) => Effect.Effect<OldFormatApp, unknown>;
   readonly afterNextRead: (work: Effect.Effect<void, unknown>) => void;
   readonly request: (
     restrict?: (backend: McpBackend<Error>) => McpBackend<Error>,
@@ -179,12 +191,13 @@ export const withSkillsHost = <A, E>(
     yield* storage.migrate;
     yield* migrateAppsHost;
     const runtime = yield* appRuntime(noRuntime as never);
+    const blobs = memoryBlobStore();
     const executor: Executor = yield* createExecutor({
       database: storage,
       secret: Redacted.make("0".repeat(64)),
       git: memoryRepositories(),
       markdown: markdownRefusals,
-      blobs: memoryBlobStore(),
+      blobs,
       runtime: runtimeAdapter(runtime as never),
     } as never);
 
@@ -248,6 +261,7 @@ export const withSkillsHost = <A, E>(
       listSkills: (input, options) => executor.skills.list(input, options),
       bundleSkills: (input, options) => executor.skills.bundle(input, options),
       readSkill: (input) => executor.skills.read(input),
+      openSkill: (input, choose) => executor.skills.open(input, choose),
       resumeInvocation: () => Effect.die("no call in these tests waits for approval"),
       authorizeElicitation: () => Effect.void,
       findEventSubscription: () => Effect.succeed(null),
@@ -326,8 +340,57 @@ export const withSkillsHost = <A, E>(
         };
       });
 
+    const installOldFormat: SkillsHost["installOldFormat"] = (name) =>
+      Effect.sync(() => {
+        const db = database(storage);
+        const slug = name.toLowerCase();
+        const app = AppId.make(`app_${slug}`);
+        let installed = false;
+        return {
+          app,
+          deploy: ({ id, packaged }) =>
+            Effect.gen(function* () {
+              yield* db.create("deployments", {
+                id: VersionId.make(id),
+                code: AppCodeId.make(`code_${slug}`),
+                owner,
+                build: BuildId.make(`bld_${id}`),
+                requirements: { accounts: {} },
+                createdAt: new Date(0),
+                sourceCommit: null,
+                fileCount: 1,
+              });
+              yield* writeVersionSource(blobs, VersionId.make(id), [
+                { path: "index.ts", content: "export default {};" },
+                ...packaged.flatMap((skill) =>
+                  Object.entries(skill.files).map(([path, content]) => ({
+                    path: `skills/${skill.name}/${path}`,
+                    content,
+                  })),
+                ),
+              ] as never);
+              if (installed)
+                yield* sql`update executor_apps set active_deployment = ${id} where id = ${app}`;
+              else
+                yield* db.create("apps", {
+                  id: app,
+                  code: AppCodeId.make(`code_${slug}`),
+                  repository: null,
+                  owner,
+                  name,
+                  activeDeployment: VersionId.make(id),
+                  copiedFrom: null,
+                  createdAt: new Date(0),
+                  slug: AppSlug.make(slug),
+                });
+              installed = true;
+            }),
+        };
+      });
+
     return yield* use({
       install,
+      installOldFormat,
       afterNextRead: (work) => {
         between = work;
       },

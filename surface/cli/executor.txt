@@ -391,15 +391,15 @@ executor skills  command
 executor skills  description: List or read the skills apps ship. Start with --app executor --name executor. Prints the result as JSON
 executor skills  flag --app  description: App slug. Omit it to list every visible skill
 executor skills  flag --app: string, optional
-executor skills  flag --file  description: File within the skill to read instead of SKILL.md. Requires --name
+executor skills  flag --file  description: File the skill lists, to read instead of SKILL.md. Requires --name
 executor skills  flag --file: string, optional
 executor skills  flag --host  description: Executor origin, such as https://api.executor.sh. Defaults to EXECUTOR_HOST, then the host you signed in to last, then the local background Executor, which starts if needed
 executor skills  flag --host: string, optional, Config
-executor skills  flag --name  description: Skill to read, such as executor. Requires --app
+executor skills  flag --name  description: Skill to read, such as executor, or a page of one skill, such as deploy.md. Requires --app
 executor skills  flag --name: string, optional
 executor skills  flag --profile  description: Saved sign-in on this host. Defaults to EXECUTOR_PROFILE, then the active profile
 executor skills  flag --profile: string, optional, Config
-executor skills  flag --revision  description: Skill revision a previous read returned, to read that exact copy
+executor skills  flag --revision  description: The 12 characters a previous read gave as revision, to fail if the app's skills changed since. Not needed to read
 executor skills  flag --revision: string, optional
 executor skills  flag --version  description: App version to read the skill from, instead of the active one
 executor skills  flag --version: string, optional

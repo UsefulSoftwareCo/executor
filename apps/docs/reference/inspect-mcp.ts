@@ -13,6 +13,7 @@ const backend: McpBackend<Error> = {
   listSkills: unused,
   bundleSkills: unused,
   readSkill: unused,
+  openSkill: unused,
   authorizeElicitation: unused,
   listAccounts: unused,
   listTools: unused,

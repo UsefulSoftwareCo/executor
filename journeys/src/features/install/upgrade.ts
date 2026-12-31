@@ -27,6 +27,22 @@ export const feature: Feature = {
       proof: "executor --version prints the requested version.",
     },
     {
+      id: "download-before-stop",
+      outcome: "works",
+      observed:
+        "With npm, pnpm, Bun or Yarn, executor upgrade downloads and checks the new version while the background Executor keeps answering, and stops it only to switch.",
+      proof:
+        "executor service status answers on the old version during the download and on the new one afterwards. The version that ran and the one that was replaced stay on disk.",
+    },
+    {
+      id: "failed-download-changes-nothing",
+      outcome: "fails",
+      observed:
+        "When the new version can't be downloaded or its checksum is wrong, executor upgrade says so and changes nothing.",
+      proof:
+        "executor --version prints the same version as before, and the same background Executor still runs.",
+    },
+    {
       id: "rollback-standalone",
       outcome: "works",
       observed:

@@ -786,6 +786,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `desktop.run-locally/keeps-data-on-update` (works): none
 - `desktop.run-locally/keychain-denied` (fails): none
 - `desktop.run-locally/starts-local-server` (works): none
+- `desktop.run-locally/windows-runtime-missing` (fails): none
 - `desktop.updates/manual-install-only` (refuses): none
 - `desktop.updates/up-to-date` (works): none
 - `desktop.updates/update-fails` (fails): none
@@ -827,9 +828,11 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `connections.stdio/serve-host` (works): journey `stdio.serve-host`
 - `install.upgrade/beta-stays-on-executor-2` (works): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
 - `install.upgrade/downgrade-needs-confirmation` (refuses): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
+- `install.upgrade/download-before-stop` (works): none
 - `install.upgrade/executor-1-setup-stays` (works): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
 - `install.upgrade/executor-1-unavailable` (fails): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
 - `install.upgrade/executor-major-chosen` (works): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
+- `install.upgrade/failed-download-changes-nothing` (fails): none
 - `install.upgrade/older-version-cannot-open-data` (refuses): none
 - `install.upgrade/outdated-cli-notice` (works): journey `upgrade.outdated-notice`
 - `install.upgrade/rollback-standalone` (works): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs

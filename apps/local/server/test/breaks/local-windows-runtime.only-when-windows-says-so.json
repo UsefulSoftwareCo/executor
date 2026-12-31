@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Treating every failed start as the missing runtime sends people with a different problem to install something they already have."
+}

@@ -49,6 +49,7 @@ const fakeBackend = (loads: Array<string>, gate: Deferred.Deferred<void>): McpBa
   return {
     listSkills: () => unused,
     readSkill: () => unused,
+    openSkill: () => unused,
     bundleSkills: () =>
       Effect.gen(function* () {
         const caller = yield* Caller;

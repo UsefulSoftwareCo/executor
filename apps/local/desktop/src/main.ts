@@ -23,6 +23,7 @@ import {
 } from "effect";
 import type { ChildProcessSpawner } from "effect/process";
 import { OAuthCallbackPath } from "@executor-js/local-server/contracts";
+import { windowsRuntimePage } from "@executor-js/local-server/auth";
 import { desktopReturnHeader } from "../../server/src/contracts/desktop-return.ts";
 import { ServiceFailed } from "../../server/src/contracts/service.ts";
 import { DesktopFailed, externalUrl, type DesktopRecovery } from "./contracts/desktop.ts";
@@ -585,6 +586,8 @@ const desktop = Effect.gen(function* () {
               return run(reset);
             case "quit":
               return stop("recovery page");
+            case "windows-runtime":
+              return openExternal(windowsRuntimePage);
           }
         };
 

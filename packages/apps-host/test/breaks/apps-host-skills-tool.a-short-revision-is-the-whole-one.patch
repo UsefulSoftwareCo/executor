@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/contracts/skills.ts b/packages/sdk/src/contracts/skills.ts
+--- a/packages/sdk/src/contracts/skills.ts
++++ b/packages/sdk/src/contracts/skills.ts
+@@ -42,7 +42,7 @@
+ );
+ export const shortSkillRevision = (revision: string) => revision.slice(0, shortSkillRevisionLength);
+ export const isSkillRevision = (requested: string, current: string) =>
+-  requested === current || requested === shortSkillRevision(current);
++  requested === current;
+ export const SkillRevisionChanged = ApiError.define({
+   tag: "SkillRevisionChanged",
+   status: 409,

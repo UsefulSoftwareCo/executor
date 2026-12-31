@@ -1223,6 +1223,8 @@
 @executor-js/sdk  CheckOAuthSetup  value{1}.owner: brand<NonEmptyString, "OwnerId">
 @executor-js/sdk  CheckOAuthSetup  value{1}.provider: brand<String, "prv">
 @executor-js/sdk  CheckOAuthSetup  value{1}.redirectUri: optional<String>
+@executor-js/sdk  ChooseSkillPage  type
+@executor-js/sdk  ChooseSkillPage  type: (listing: SkillListing) => SkillPage | undefined
 @executor-js/sdk  CodeFiles  const, type
 @executor-js/sdk  CodeFiles  type: (typeof CodeFiles)["Type"]
 @executor-js/sdk  CodeFiles  value: NonEmptyArray<typeof SourceTextFile>
@@ -2653,7 +2655,7 @@
 @executor-js/sdk  Executor.webhooks.unlink{1}.app: string & Brand<"app">
 @executor-js/sdk  Executor.webhooks: object
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  declared in packages/sdk/src/contracts/executor.ts, not exported
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type: Omit<FlatExecutor, "appWorkflowRuns" | "appWorkflows" | "apps" | "publications" | "tools"> & {1}
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type: Omit<FlatExecutor, "appWorkflowRuns" | "appWorkflows" | "apps" | "publications" | "skills" | "tools"> & {1}
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[AppListHost]: AppListHost
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[PrefetchHost]: PrefetchHost
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[PublicListingIconsHost]: PublicListingIcons
@@ -2933,6 +2935,34 @@
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{2}.publishChecked{7}.resolvePreview?{1}.files: SourceFiles
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{2}.publishChecked{7}.resolvePreview?{1}.owner: string & Brand<"OwnerId">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.scheduler: ScheduleDispatcher
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.skills: {1} & {2}
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.skills{1}.bundle: (input: {1} & {2}, options?: CatalogReadOptions | undefined) => Effect<AppSkillBundle, AccountChoiceUnsupported | AccountNotFound | AccountRequired | AccountSelectionInvalid | AppEvaluationFailed | AppNotDeployed | AppNotFound | AppProviderFailed | CredentialsError | OAuthReconnectRequired | OAuthRenewalFailed | RequestInvalid | SkillDefinitionInvalid | SkillRevisionChanged | StorageError | VersionNotFound, never>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.skills{1}.bundle{1}.app: string & Brand<"app">
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.skills{1}.bundle{2}.accounts?: AppAccounts | undefined
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.skills{1}.bundle{2}.owner?: string & Brand<"OwnerId"> | undefined
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.skills{1}.bundle{2}.revision?: string | undefined
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.skills{1}.bundle{2}.version?: string & Brand<"dpl"> | undefined
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.skills{1}.list: (input: {1} & {2}, options?: CatalogReadOptions | undefined) => Effect<AppSkillCatalog, AccountChoiceUnsupported | AccountNotFound | AccountRequired | AccountSelectionInvalid | AppEvaluationFailed | AppNotDeployed | AppNotFound | AppProviderFailed | CredentialsError | OAuthReconnectRequired | OAuthRenewalFailed | RequestInvalid | SkillDefinitionInvalid | SkillRevisionChanged | StorageError | VersionNotFound, never>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.skills{1}.list{1}.app: string & Brand<"app">
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.skills{1}.list{2}.accounts?: AppAccounts | undefined
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.skills{1}.list{2}.owner?: string & Brand<"OwnerId"> | undefined
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.skills{1}.list{2}.revision?: string | undefined
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.skills{1}.list{2}.version?: string & Brand<"dpl"> | undefined
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.skills{1}.read: (input: Input<HttpApiEndpoint<"read", "GET", "/v1/apps/:app/skills/:name", toCodecStringTree<Struct<{1}>>, toCodecStringTree<withLegacyKeys<Struct<{2}>, {3}>>, never, never, toCodecJson<typeof AppSkillDocument>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof AppSkillNotFound | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof RequestInvalid | typeof SkillDefinitionInvalid | typeof SkillRevisionChanged | typeof StorageError | typeof VersionNotFound>, RequestRejection, never>>) => Effect<AppSkillDocument, AccountChoiceUnsupported | AccountNotFound | AccountRequired | AccountSelectionInvalid | AppEvaluationFailed | AppNotDeployed | AppNotFound | AppProviderFailed | AppSkillNotFound | CredentialsError | OAuthReconnectRequired | OAuthRenewalFailed | RequestInvalid | SkillDefinitionInvalid | SkillRevisionChanged | StorageError | VersionNotFound, never>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.skills{1}.read{1}.app: brand<String, "app">
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.skills{1}.read{1}.name: NonEmptyString
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.skills{1}.read{2}.accounts: typeof AppAccountsQuery
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.skills{1}.read{2}.file: optional<String>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.skills{1}.read{2}.owner: optional<brand<NonEmptyString, "OwnerId">>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.skills{1}.read{2}.revision: optional<String>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.skills{1}.read{2}.version: optional<brand<String, "dpl">>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.skills{1}.read{3}.version: "deployment"
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.skills{2}.open: (input: {1} & {2}, choose: ChooseSkillPage) => Effect<AppSkillDocument | undefined, AccountChoiceUnsupported | AccountNotFound | AccountRequired | AccountSelectionInvalid | AppEvaluationFailed | AppNotDeployed | AppNotFound | AppProviderFailed | CredentialsError | OAuthReconnectRequired | OAuthRenewalFailed | RequestInvalid | SkillDefinitionInvalid | SkillRevisionChanged | StorageError | VersionNotFound, never>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.skills{2}.open{1}.app: string & Brand<"app">
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.skills{2}.open{2}.accounts?: AppAccounts | undefined
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.skills{2}.open{2}.owner?: string & Brand<"OwnerId"> | undefined
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.skills{2}.open{2}.revision?: string | undefined
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.skills{2}.open{2}.version?: string & Brand<"dpl"> | undefined
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools: {1} & {2}
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.call: (input: {1}, options?: ToolInvocationOptions | undefined) => Effect<ToolCallResult, ToolResumeFailure, never>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.call{1}.accounts?: AppAccounts | undefined
@@ -4223,28 +4253,8 @@
 @executor-js/sdk  FlatExecutor.schedules.update{1}.enabled: Boolean
 @executor-js/sdk  FlatExecutor.schedules.update{1}.owner: optional<brand<NonEmptyString, "OwnerId">>
 @executor-js/sdk  FlatExecutor.schedules: object
-@executor-js/sdk  FlatExecutor.skills.bundle: (input: {1} & {2}, options?: CatalogReadOptions | undefined) => Effect<AppSkillBundle, AccountChoiceUnsupported | AccountNotFound | AccountRequired | AccountSelectionInvalid | AppEvaluationFailed | AppNotDeployed | AppNotFound | AppProviderFailed | CredentialsError | OAuthReconnectRequired | OAuthRenewalFailed | RequestInvalid | SkillDefinitionInvalid | SkillRevisionChanged | StorageError | VersionNotFound, never>
-@executor-js/sdk  FlatExecutor.skills.bundle{1}.app: string & Brand<"app">
-@executor-js/sdk  FlatExecutor.skills.bundle{2}.accounts?: AppAccounts | undefined
-@executor-js/sdk  FlatExecutor.skills.bundle{2}.owner?: string & Brand<"OwnerId"> | undefined
-@executor-js/sdk  FlatExecutor.skills.bundle{2}.revision?: string | undefined
-@executor-js/sdk  FlatExecutor.skills.bundle{2}.version?: string & Brand<"dpl"> | undefined
-@executor-js/sdk  FlatExecutor.skills.list: (input: {1} & {2}, options?: CatalogReadOptions | undefined) => Effect<AppSkillCatalog, AccountChoiceUnsupported | AccountNotFound | AccountRequired | AccountSelectionInvalid | AppEvaluationFailed | AppNotDeployed | AppNotFound | AppProviderFailed | CredentialsError | OAuthReconnectRequired | OAuthRenewalFailed | RequestInvalid | SkillDefinitionInvalid | SkillRevisionChanged | StorageError | VersionNotFound, never>
-@executor-js/sdk  FlatExecutor.skills.list{1}.app: string & Brand<"app">
-@executor-js/sdk  FlatExecutor.skills.list{2}.accounts?: AppAccounts | undefined
-@executor-js/sdk  FlatExecutor.skills.list{2}.owner?: string & Brand<"OwnerId"> | undefined
-@executor-js/sdk  FlatExecutor.skills.list{2}.revision?: string | undefined
-@executor-js/sdk  FlatExecutor.skills.list{2}.version?: string & Brand<"dpl"> | undefined
-@executor-js/sdk  FlatExecutor.skills.read: (input: Input<HttpApiEndpoint<"read", "GET", "/v1/apps/:app/skills/:name", toCodecStringTree<Struct<{1}>>, toCodecStringTree<withLegacyKeys<Struct<{2}>, {3}>>, never, never, toCodecJson<typeof AppSkillDocument>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof AppSkillNotFound | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof RequestInvalid | typeof SkillDefinitionInvalid | typeof SkillRevisionChanged | typeof StorageError | typeof VersionNotFound>, RequestRejection, never>>) => Effect<AppSkillDocument, AccountChoiceUnsupported | AccountNotFound | AccountRequired | AccountSelectionInvalid | AppEvaluationFailed | AppNotDeployed | AppNotFound | AppProviderFailed | AppSkillNotFound | CredentialsError | OAuthReconnectRequired | OAuthRenewalFailed | RequestInvalid | SkillDefinitionInvalid | SkillRevisionChanged | StorageError | VersionNotFound, never>
-@executor-js/sdk  FlatExecutor.skills.read{1}.app: brand<String, "app">
-@executor-js/sdk  FlatExecutor.skills.read{1}.name: NonEmptyString
-@executor-js/sdk  FlatExecutor.skills.read{2}.accounts: typeof AppAccountsQuery
-@executor-js/sdk  FlatExecutor.skills.read{2}.file: optional<String>
-@executor-js/sdk  FlatExecutor.skills.read{2}.owner: optional<brand<NonEmptyString, "OwnerId">>
-@executor-js/sdk  FlatExecutor.skills.read{2}.revision: optional<String>
-@executor-js/sdk  FlatExecutor.skills.read{2}.version: optional<brand<String, "dpl">>
-@executor-js/sdk  FlatExecutor.skills.read{3}.version: "deployment"
 @executor-js/sdk  FlatExecutor.skills: object
+@executor-js/sdk  FlatExecutor.skills: same shape as Executor@packages/sdk/src/contracts/executor.ts  type{1}.skills{1}
 @executor-js/sdk  FlatExecutor.tools: object
 @executor-js/sdk  FlatExecutor.tools: same shape as Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}
 @executor-js/sdk  FlatExecutor.webhookSetup.complete: (input: {1}) => Effect<WebhookSubscription, AccountChoiceUnsupported | AccountNotFound | AccountRequired | AccountSelectionInvalid | AppNotDeployed | AppNotFound | AppProviderFailed | CredentialsError | OAuthReconnectRequired | OAuthRenewalFailed | RequestInvalid | StorageError | VersionNotFound | WebhookConflict | WebhookFailed | WebhookNotFound, never>
@@ -6282,6 +6292,8 @@
 @executor-js/sdk  RequestedSchema  value{1}.properties: $Record<String, typeof FormField>
 @executor-js/sdk  RequestedSchema  value{1}.required: decodeTo<toType<optional<$Array<String>>>, optionalKey<$Array<String>>, never, never>
 @executor-js/sdk  RequestedSchema  value{1}.type: Literal<"object">
+@executor-js/sdk  RequestedSkillRevision  const
+@executor-js/sdk  RequestedSkillRevision  value: String
 @executor-js/sdk  ResolvedAppRuntime  interface
 @executor-js/sdk  ResolvedAppRuntime.asset?: (input: {1}) => Promise<RuntimePublicFile | undefined | {2}> | undefined
 @executor-js/sdk  ResolvedAppRuntime.asset?{1}.build: string & Brand<"bld">
@@ -7341,6 +7353,8 @@
 @executor-js/sdk  SharedLoad.done: Handoff<"failed" | undefined | {1}>
 @executor-js/sdk  SharedLoad.done{1}.value: unknown
 @executor-js/sdk  SharedLoad.started: number
+@executor-js/sdk  ShortSkillRevision  const
+@executor-js/sdk  ShortSkillRevision  value: String
 @executor-js/sdk  SkillApp  const
 @executor-js/sdk  SkillApp  value: Struct<{1}>
 @executor-js/sdk  SkillApp  value{1}.id: brand<String, "app">
@@ -7360,6 +7374,15 @@
 @executor-js/sdk  SkillFile  value: Struct<{1}>
 @executor-js/sdk  SkillFile  value{1}.content: String
 @executor-js/sdk  SkillFile  value{1}.path: NonEmptyString
+@executor-js/sdk  SkillListing  interface
+@executor-js/sdk  SkillListing.incomplete?: undefined | {1}
+@executor-js/sdk  SkillListing.incomplete?{1}.reason: string
+@executor-js/sdk  SkillListing.incomplete?{1}.retryable: boolean
+@executor-js/sdk  SkillListing.revision: string
+@executor-js/sdk  SkillListing.skills: ReadonlyArray<{1}>
+@executor-js/sdk  SkillListing.skills{1}.name: string
+@executor-js/sdk  SkillListing.skills{1}.paths: ReadonlyArray<string>
+@executor-js/sdk  SkillListing.version: string & Brand<"dpl">
 @executor-js/sdk  SkillLoadFailed  declared in packages/apps/src/contracts/protocols/current.ts, not exported
 @executor-js/sdk  SkillLoadFailed  extends: {1} & YieldableError
 @executor-js/sdk  SkillLoadFailed  extends{1}._tag: "SkillLoadFailed"
@@ -7377,6 +7400,9 @@
 @executor-js/sdk  SkillLoadFailed.missing?: "ref" | "repository" | undefined
 @executor-js/sdk  SkillLoadFailed.reason: "changed" | "document" | "encoding" | "limit" | "rate_limited" | "request" | "source"
 @executor-js/sdk  SkillLoadFailed.status?: number | undefined
+@executor-js/sdk  SkillPage  interface
+@executor-js/sdk  SkillPage.file: string
+@executor-js/sdk  SkillPage.name: string
 @executor-js/sdk  SkillRevision  const
 @executor-js/sdk  SkillRevision  value: String
 @executor-js/sdk  SkillRevisionChanged  const, type
@@ -9073,6 +9099,8 @@
 @executor-js/sdk  isPublicSourcePath  signature: (path: string) => boolean
 @executor-js/sdk  isServedAsIsPath  const
 @executor-js/sdk  isServedAsIsPath  signature: (newFormat: boolean, path: string) => boolean
+@executor-js/sdk  isSkillRevision  const
+@executor-js/sdk  isSkillRevision  signature: (requested: string, current: string) => boolean
 @executor-js/sdk  isTextFile  const
 @executor-js/sdk  isTextFile  signature: (file: SourceFile) => file is SourceTextFile
 @executor-js/sdk  isUpload  const
@@ -9495,6 +9523,10 @@
 @executor-js/sdk  selectionQuery  value: object
 @executor-js/sdk  sessionListingRoom  const
 @executor-js/sdk  sessionListingRoom  value: ListingRoomPolicy
+@executor-js/sdk  shortSkillRevision  const
+@executor-js/sdk  shortSkillRevision  signature: (revision: string) => string
+@executor-js/sdk  shortSkillRevisionLength  const
+@executor-js/sdk  shortSkillRevisionLength  value: 12
 @executor-js/sdk  skillFormatLimits  const
 @executor-js/sdk  skillFormatLimits  value.compatibilityCharacters: 500
 @executor-js/sdk  skillFormatLimits  value.descriptionCharacters: 1024

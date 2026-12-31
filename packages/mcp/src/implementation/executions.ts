@@ -553,6 +553,7 @@ export const makeExecutions = (
         bundleSkills: (input, options) =>
           exchange((backend) => backend.bundleSkills(input, options)),
         readSkill: (input) => exchange((backend) => backend.readSkill(input)),
+        openSkill: (input, choose) => exchange((backend) => backend.openSkill(input, choose)),
         listApps: (input) => exchange((backend) => backend.listApps(input)),
         listAccounts: (input) => exchange((backend) => backend.listAccounts(input)),
         listTools: (input, options) => exchange((backend) => backend.listTools(input, options)),

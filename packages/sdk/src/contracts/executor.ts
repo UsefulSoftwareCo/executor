@@ -1,3 +1,4 @@
+import type { AppSkillDocument, ChooseSkillPage } from "./skills.ts";
 import { WorkflowHost, type WorkflowRuntime } from "./workflow-runtime.ts";
 import type { PinnedWorkflowRun, WorkflowRunId } from "./workflows.ts";
 import { WebhookSourceHost, type WebhookSourceDispatcher } from "./webhooks.ts";
@@ -496,8 +497,21 @@ type FlatExecutor = {
 /** App-related namespaces remain beneath apps, including workflow execution management. */
 export type Executor = Omit<
   FlatExecutor,
-  "apps" | "appWorkflows" | "appWorkflowRuns" | "tools" | "publications"
+  "apps" | "appWorkflows" | "appWorkflowRuns" | "tools" | "publications" | "skills"
 > & {
+  readonly skills: FlatExecutor["skills"] & {
+    /**
+     * Host-only: lists the skills once, lets `choose` pick a page from that list and reads the page
+     * from the same evaluation. Answers undefined when it picks none.
+     */
+    readonly open: (
+      input: Parameters<FlatExecutor["skills"]["list"]>[0],
+      choose: ChooseSkillPage,
+    ) => Effect.Effect<
+      AppSkillDocument | undefined,
+      Effect.Error<ReturnType<FlatExecutor["skills"]["list"]>>
+    >;
+  };
   readonly publications: FlatExecutor["publications"] & {
     /**
      * Host-only: `publish`, calling `beforeWrite` with the app it read before it reads or retains
@@ -725,7 +739,9 @@ export type PromiseExecutor = Promisify<
     | "tools"
     | "apps"
     | "publications"
+    | "skills"
   > & {
+    readonly skills: Omit<Executor["skills"], "open">;
     readonly tools: Omit<Executor["tools"], "approval" | "searchable" | "search">;
     readonly publications: Omit<Executor["publications"], "publishChecked">;
     readonly apps: Omit<

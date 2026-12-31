@@ -90,6 +90,7 @@ export const notesOverStorage = (listed: ReadonlyArray<ListedTool>) =>
           listSkills: () => unused,
           bundleSkills: () => unused,
           readSkill: () => unused,
+          openSkill: () => unused,
           authorizeElicitation: () => unused,
           findEventSubscription: () => unused,
           subscribeEvent: () => unused,

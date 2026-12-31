@@ -69,6 +69,7 @@ export const listWhileOneAppIsSlow = (input: { readonly files: number; readonly 
       findEventSubscription: () => Effect.succeed(null),
       listSkills: () => unused,
       readSkill: () => unused,
+      openSkill: () => unused,
       listTools: () => unused,
       searchableTools: () => unused,
       searchTools: () => unused,

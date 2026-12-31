@@ -59,6 +59,8 @@ import {
   type AppSkillBundle,
   type AppSkillCatalog,
   type AppSkillDocument,
+  type ChooseSkillPage,
+  type SkillPage,
   type Executor,
   invocationAccounts,
   type Tool,
@@ -125,6 +127,7 @@ import {
   skillsRevision,
   usableSkills,
   type CatalogSkill,
+  type ServedSkill,
 } from "./served-skills.ts";
 
 const toolOf = (deployment: ActiveDeployment, tool: McpTool): Tool & PerTool & AppOnly => ({
@@ -148,7 +151,11 @@ const toolsSkill = (instructions: string): StoredSkill => ({
   },
 });
 
-type SkillFiles = "none" | "all" | { readonly skill: string; readonly file: string };
+type SkillFiles =
+  | "none"
+  | "all"
+  | { readonly skill: string; readonly file: string }
+  | { readonly choose: ChooseSkillPage };
 
 const PageRead = Schema.Struct({
   result: Schema.Struct({
@@ -923,9 +930,11 @@ export const appsHostBackend = <E extends Error>(
     executor.apps
       .get({ app: AppId.make(deployment.app) })
       .pipe(Effect.map((app) => appSummary(app)));
-  const catalogSkills = (
+  const catalogSkills = <E>(
     deployment: ActiveDeployment,
-    wanted: SkillFiles,
+    wantedOf: (
+      listed: ReadonlyArray<CatalogSkill>,
+    ) => Effect.Effect<Exclude<SkillFiles, { readonly choose: ChooseSkillPage }>, E>,
   ): Effect.Effect<{
     readonly skills: ReadonlyArray<CatalogSkill>;
     readonly failure?: string | undefined;
@@ -945,29 +954,32 @@ export const appsHostBackend = <E extends Error>(
         path,
         caller,
         (client) =>
-          Effect.flatMap(client.listSkills(), (listed) =>
-            Effect.forEach(
+          Effect.gen(function* () {
+            const listed = (yield* client.listSkills()).map((skill) => {
+              const root = skill.uri.slice(0, -"SKILL.md".length);
+              const uris =
+                skill.resources === "dynamic"
+                  ? [skill.uri]
+                  : [...new Set([skill.uri, ...skill.resources.map(({ uri }) => uri)])];
+              const { name, description } = skill.frontmatter;
+              const listing: CatalogSkill = {
+                name,
+                description,
+                paths: uris.map((uri) => uri.slice(root.length)),
+                digests:
+                  skill.resources === "dynamic"
+                    ? skill.resources
+                    : skill.resources.map(({ uri, digest }) => [uri.slice(root.length), digest]),
+                files: {},
+              };
+              return { skill, root, uris, listing };
+            });
+            const wanted = yield* wantedOf(listed.map(({ listing }) => listing));
+            return yield* Effect.forEach(
               listed,
-              (skill) =>
+              ({ skill, root, uris, listing }) =>
                 Effect.gen(function* () {
-                  const root = skill.uri.slice(0, -"SKILL.md".length);
-                  const uris =
-                    skill.resources === "dynamic"
-                      ? [skill.uri]
-                      : [...new Set([skill.uri, ...skill.resources.map(({ uri }) => uri)])];
-                  const { name, description } = skill.frontmatter;
-                  const listing = {
-                    name,
-                    description,
-                    paths: uris.map((uri) => uri.slice(root.length)),
-                    digests:
-                      skill.resources === "dynamic"
-                        ? skill.resources
-                        : skill.resources.map(({ uri, digest }) => [
-                            uri.slice(root.length),
-                            digest,
-                          ]),
-                  };
+                  const { name } = listing;
                   const files: Record<string, string> = {};
                   const reads = uris.filter(
                     (uri) =>
@@ -976,7 +988,7 @@ export const appsHostBackend = <E extends Error>(
                         wanted.skill === name &&
                         wanted.file === uri.slice(root.length)),
                   );
-                  if (reads.length === 0) return { ...listing, files } satisfies CatalogSkill;
+                  if (reads.length === 0) return listing;
                   const left =
                     startedAt + skillCatalogLimits.filesUntilMs - (yield* Clock.currentTimeMillis);
                   return yield* Effect.forEach(
@@ -1006,8 +1018,8 @@ export const appsHostBackend = <E extends Error>(
                   );
                 }),
               { concurrency: skillCatalogLimits.skillsAtOnce },
-            ),
-          ),
+            );
+          }),
         undefined,
         undefined,
         { via, from: "gateway", build: deployment.build },
@@ -1062,20 +1074,68 @@ export const appsHostBackend = <E extends Error>(
             ),
           )).instructions
         : deployment.instructions;
+      const readPackaged = yield* Effect.cached(plane.skills(deployment));
+      const served = (packaged: ReadonlyArray<StoredSkill>, own: ReadonlyArray<CatalogSkill>) => {
+        const fromFiles = usableSkills(packaged);
+        const fromServer = usableSkills(own);
+        return {
+          leftOut: [...fromFiles.leftOut, ...fromServer.leftOut],
+          ...servedSkills(
+            instructions === undefined || instructions === null ? [] : [toolsSkill(instructions)],
+            fromFiles.usable,
+            fromServer.usable,
+          ),
+        };
+      };
+      const chosen: { asked?: true; page?: SkillPage | undefined } = {};
+      const choose = (own: ReadonlyArray<CatalogSkill>, unread?: string) =>
+        Effect.gen(function* () {
+          const packaged = yield* readPackaged;
+          if (packaged === undefined || typeof wanted === "string" || !("choose" in wanted)) return;
+          const { skills, leftOut } = served(packaged, inNameOrder(own));
+          const reasons = [
+            ...(unread === undefined ? [] : [unread]),
+            ...leftOut.map(({ reason }) => reason),
+          ];
+          const revision = yield* sha256(skillsRevision(skills));
+          chosen.asked = true;
+          chosen.page = wanted.choose({
+            version: VersionId.make(deployment.id),
+            revision,
+            skills: skills.map(({ name, paths, files }) => ({
+              name,
+              paths: paths ?? Object.keys(files),
+            })),
+            ...(reasons.length === 0
+              ? {}
+              : {
+                  incomplete: {
+                    reason: reasons.join(" ").slice(0, 2_000),
+                    retryable: unread !== undefined,
+                  },
+                }),
+          });
+        });
       const [packaged, catalog] = yield* Effect.all(
-        [plane.skills(deployment), catalogSkills(deployment, wanted)],
+        [
+          readPackaged,
+          catalogSkills(deployment, (listed) =>
+            typeof wanted === "string" || !("choose" in wanted)
+              ? Effect.succeed(wanted)
+              : Effect.map(choose(listed), () =>
+                  chosen.page === undefined
+                    ? ("none" as const)
+                    : { skill: chosen.page.name, file: chosen.page.file },
+                ),
+          ),
+        ],
         { concurrency: 2 },
       );
+      const lost = chosen.page === undefined ? undefined : catalog.failure;
+      if (chosen.asked === undefined) yield* choose(catalog.skills, catalog.failure);
       const app = yield* skillApp(deployment);
       if (packaged === undefined) return yield* new StorageError();
-      const fromFiles = usableSkills(packaged);
-      const fromServer = usableSkills(catalog.skills);
-      const leftOut = [...fromFiles.leftOut, ...fromServer.leftOut];
-      const { skills, replaced, shadowed } = servedSkills(
-        instructions === undefined || instructions === null ? [] : [toolsSkill(instructions)],
-        fromFiles.usable,
-        fromServer.usable,
-      );
+      const { skills, replaced, shadowed, leftOut } = served(packaged, catalog.skills);
       for (const name of replaced) {
         const key = `${deployment.id}\u0000${name}`;
         if (replacementsLogged.has(key)) continue;
@@ -1105,11 +1165,45 @@ export const appsHostBackend = <E extends Error>(
         skills,
         unread: catalog.failure,
         leftOut,
+        page: chosen.page,
+        lost,
         ...(reasons.length === 0
           ? {}
-          : { unavailable: { reason: reasons.join(" ").slice(0, 2_000) } }),
+          : {
+              unavailable: {
+                reason: reasons.join(" ").slice(0, 2_000),
+                retryable: catalog.failure !== undefined,
+              },
+            }),
       };
     });
+  type Catalog = Effect.Success<ReturnType<typeof catalogFrom>>;
+  const skillUnread = ({ app, version }: Catalog, reason: string) =>
+    new AppEvaluationFailed({
+      app: app.id,
+      version,
+      reason,
+      failure: { source: "app", errorName: "SkillCatalogFailed", message: reason },
+    });
+  const documentOf = (
+    { app, version, revision }: Catalog,
+    skill: ServedSkill | undefined,
+    file: string,
+  ) => {
+    const content = skill?.files[file];
+    return skill === undefined || content === undefined
+      ? undefined
+      : ({
+          name: skill.name,
+          description: skill.description,
+          revision,
+          app,
+          version,
+          file,
+          content,
+          files: skill.paths ?? Object.keys(skill.files),
+        } as AppSkillDocument);
+  };
   const pendingApproval = (
     deployment: ActiveDeployment,
     tool: McpTool,
@@ -1894,6 +1988,8 @@ export const appsHostBackend = <E extends Error>(
         const {
           unread: _unread,
           leftOut: _leftOut,
+          page: _page,
+          lost: _lost,
           ...catalog
         } = yield* catalogOf(deployment, "none");
         const listed = {
@@ -1911,6 +2007,8 @@ export const appsHostBackend = <E extends Error>(
           unavailable: _unavailable,
           unread: _unread,
           leftOut: _leftOut,
+          page: _page,
+          lost: _lost,
           ...catalog
         } = yield* catalogOf(deployment, "all");
         const bundle: AppSkillBundle = {
@@ -1933,35 +2031,39 @@ export const appsHostBackend = <E extends Error>(
         const file = input.file ?? "SKILL.md";
         const catalog = yield* catalogOf(deployment, { skill: input.name, file });
         const skill = catalog.skills.find((candidate) => candidate.name === input.name);
-        const content = skill?.files[file];
         const failure =
           skill === undefined
             ? (catalog.leftOut.find(({ name }) => name === input.name)?.reason ?? catalog.unread)
             : skill.failure;
-        if (failure !== undefined)
-          return yield* new AppEvaluationFailed({
-            app: AppId.make(input.app),
-            version: catalog.version,
-            reason: failure,
-            failure: { source: "app", errorName: "SkillCatalogFailed", message: failure },
-          });
-        if (skill === undefined || content === undefined)
+        if (failure !== undefined) return yield* skillUnread(catalog, failure);
+        const document = documentOf(catalog, skill, file);
+        if (document === undefined)
           return yield* new AppSkillNotFound({
             app: AppId.make(input.app),
             name: AppSkillName.make(input.name),
             file: SourceFilePath.make(file),
           });
-        const document: AppSkillDocument = {
-          name: skill.name,
-          description: skill.description,
-          revision: catalog.revision,
-          app: catalog.app,
-          version: catalog.version,
-          file,
-          content,
-          files: skill.paths ?? Object.keys(skill.files),
-        } as AppSkillDocument;
         return document;
+      }),
+    openSkill: (input, choose) =>
+      Effect.gen(function* () {
+        const deployment = yield* active(input.app);
+        if (deployment === undefined) return yield* new StorageError();
+        if (deployment.deploying) return yield* notServingFailure(deployment, deployingState);
+        const catalog = yield* catalogOf(deployment, { choose });
+        const { page, lost } = catalog;
+        if (page === undefined) return undefined;
+        if (lost !== undefined) return yield* skillUnread(catalog, lost);
+        const skill = catalog.skills.find(({ name }) => name === page.name);
+        const document =
+          skill?.failure === undefined ? documentOf(catalog, skill, page.file) : undefined;
+        if (document !== undefined) return document;
+        return yield* skillUnread(
+          catalog,
+          skill?.failure ??
+            catalog.unread ??
+            `The skill ${page.name} lists ${page.file}, and its app answered without it.`,
+        );
       }),
   };
   const restricted = options.restrict(hosted);
@@ -2400,6 +2502,12 @@ export const appsHostBackend = <E extends Error>(
         input.app,
         () => restricted.readSkill(input),
         () => backend.readSkill(input),
+      ),
+    openSkill: (input, choose) =>
+      dispatch(
+        input.app,
+        () => restricted.openSkill(input, choose),
+        () => backend.openSkill(input, choose),
       ),
     resumeLostQuestion: (caller, requestId) =>
       Effect.gen(function* () {

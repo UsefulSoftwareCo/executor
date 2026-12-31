@@ -38,7 +38,7 @@ Connect your MCP client to the same target with access to that app (see [CLI set
 
 ### 4. Read skills from MCP or the CLI
 
-- **MCP `skills` tool:** `skills({})` lists summaries from accessible apps whose skills can be listed. Call `skills({ app: "<slug>", name: "<name>" })` to read `SKILL.md`. Pass the returned `version` and `revision` with a path from `files` to verify that the reference file matches the skill you read; if the revision changed (`SkillRevisionChanged`), read `SKILL.md` again.
+- **MCP `skills` tool:** `skills({})` lists summaries from accessible apps whose skills can be listed. Call `skills({ app: "<slug>", name: "<name>" })` to read `SKILL.md`. Add a path from `files` as `file` to read another page, or give the page as the name: `skills({ app: "<slug>", name: "deploy.md" })` opens it when one skill of that app has it. No version or revision is needed. To be told when an app's skills changed since an earlier read, pass that answer's 12-character `revision`; the call then fails with `SkillRevisionChanged` and names the call that reads the current copy.
 - **MCP Skills extension (`io.modelcontextprotocol/skills`):** MCP clients that negotiate the Skills extension can discover `skill://<app-slug>/<skill-name>/SKILL.md` resources with SHA-256 digests and byte sizes.
 - **CLI:**
   ```bash

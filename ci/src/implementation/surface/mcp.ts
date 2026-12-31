@@ -22,6 +22,7 @@ const backend: McpBackend<Error> = {
   listSkills: () => unreachable("listSkills"),
   bundleSkills: () => unreachable("bundleSkills"),
   readSkill: () => unreachable("readSkill"),
+  openSkill: () => unreachable("openSkill"),
   authorizeElicitation: () => unreachable("authorizeElicitation"),
   listApps: () => unreachable("listApps"),
   listAccounts: () => unreachable("listAccounts"),

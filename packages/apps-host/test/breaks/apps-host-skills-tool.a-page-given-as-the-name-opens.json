@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "When two skills list a page, opening the first one hands over a page the caller may not have meant."
+}

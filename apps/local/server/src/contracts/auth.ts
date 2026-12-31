@@ -82,6 +82,8 @@ export const LocalInstallation = Schema.Struct({
   id: Schema.String.check(Schema.isUUID()),
   state: Schema.Literals(["pending", "ready", "external", "file"]),
 });
+export const windowsRuntimePage =
+  "https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist";
 export const LocalConfigurationReason = Schema.Literals([
   "credential-unavailable",
   "credential-denied",
@@ -92,6 +94,7 @@ export const LocalConfigurationReason = Schema.Literals([
   "older-data",
   "newer-data",
   "io",
+  "windows-runtime-missing",
 ]);
 export type LocalConfigurationReason = typeof LocalConfigurationReason.Type;
 

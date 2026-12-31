@@ -435,11 +435,13 @@ export const toolCommands = <E, R>(
         Flag.optional,
       ),
       name: Flag.String("name").pipe(
-        Flag.withDescription("Skill to read, such as executor. Requires --app"),
+        Flag.withDescription(
+          "Skill to read, such as executor, or a page of one skill, such as deploy.md. Requires --app",
+        ),
         Flag.optional,
       ),
       file: Flag.String("file").pipe(
-        Flag.withDescription("File within the skill to read instead of SKILL.md. Requires --name"),
+        Flag.withDescription("File the skill lists, to read instead of SKILL.md. Requires --name"),
         Flag.optional,
       ),
       version: Flag.String("version").pipe(
@@ -447,7 +449,9 @@ export const toolCommands = <E, R>(
         Flag.optional,
       ),
       revision: Flag.String("revision").pipe(
-        Flag.withDescription("Skill revision a previous read returned, to read that exact copy"),
+        Flag.withDescription(
+          "The 12 characters a previous read gave as revision, to fail if the app's skills changed since. Not needed to read",
+        ),
         Flag.optional,
       ),
     }).pipe(
