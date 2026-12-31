@@ -477,9 +477,12 @@ export const toolCommands = <E, R>(
         "Serve the resolved host's MCP endpoint over stdio, with this CLI's sign-in, for MCP clients such as `claude mcp add executor -- executor mcp`",
       ),
       Command.withHandler(({ host }) =>
-        toolsTarget(host, localServer, { fresh: true }).pipe(
-          Effect.flatMap((target) => Effect.flatMap(toolsClient, ({ relay }) => relay(target))),
-        ),
+        Effect.gen(function* () {
+          const notice = yield* Config.String("EXECUTOR_AGENT_NOTICE").pipe(Config.withDefault(""));
+          const target = yield* toolsTarget(host, localServer, { fresh: true });
+          const { relay } = yield* toolsClient;
+          return yield* relay(target, notice);
+        }),
       ),
     ),
   ];

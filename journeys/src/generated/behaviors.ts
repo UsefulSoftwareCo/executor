@@ -216,6 +216,7 @@ export const behaviorIds = [
   "connections.manage-connections/run-on-shared-account",
   "connections.stdio/host-unreachable",
   "connections.stdio/local-by-default",
+  "connections.stdio/other-version",
   "connections.stdio/serve-host",
   "desktop.accounts/add-self-hosted",
   "desktop.accounts/invalid-address",

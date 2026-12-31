@@ -1,0 +1,22 @@
+$ executor mcp
+(an MCP client speaks to it over its standard input and output)
+→ initialize
+← {"name":"Executor","version":"0.1.0"}
+
+→ tools/list
+← skills, search, describe, call, execute, resume
+
+(the client closes its end of standard input)
+exit 0
+
+$ executor mcp
+(an MCP client speaks to it over its standard input and output)
+→ initialize
+← {"name":"Executor","version":"0.1.0"}
+
+→ tools/list
+← skills, search, describe, call, execute, resume
+
+(the client closes its end of standard input)
+exit 0
+

@@ -454,7 +454,7 @@ export const invariants = {
   },
   "npm-launcher-asks-until-chosen": {
     file: "ci/test/npm-launcher.test.ts",
-    rule: "While a data folder holds an Executor 1 setup, a use of Executor 2 and no saved choice, every start of a stable launcher without EXECUTOR_MAJOR runs Executor 2, says on stderr how to use either version there and saves nothing. --v1 or --v2 ends it, and EXECUTOR_MAJOR chooses for its run without that line.",
+    rule: "While a data folder holds an Executor 1 setup, a use of Executor 2 and no saved choice, every start of a stable launcher without EXECUTOR_MAJOR runs Executor 2, says on stderr and in EXECUTOR_AGENT_NOTICE how to use either version there and saves nothing. --v1 or --v2 ends both, EXECUTOR_MAJOR chooses for its run without either, and every other start of Executor 2 through the launcher empties EXECUTOR_AGENT_NOTICE.",
     whyNoSurface:
       "Journeys and the lab start the command line from source. Only the packed npm launcher chooses between two published major versions.",
     imports: ["../testing/npm-launcher.ts"],

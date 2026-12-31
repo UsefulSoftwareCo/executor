@@ -59,6 +59,9 @@ tests(declarations, {
           now === "1" && (flag === "1" || setup.asked === ""),
         );
         if (setup.executor1 !== "none") expect(files(data)[setup.executor1]).toBe(kept);
+        const nobodyChose = flag === undefined && saved === undefined && setup.asked === "";
+        if (now === "2")
+          expect(first.notice !== "").toBe(setup.executor1 !== "none" && nobodyChose);
         const next = yield* launch(stable, directory, ["--version"], environment);
         expect(next.stdout).toBe(answered(lasting, ["--version"]));
       }),
@@ -69,29 +72,58 @@ tests(declarations, {
       executor1: Schema.Literals(["data.db", "server-connections.json"]),
       executor2: Schema.Literals(["runtime", "data"]),
       saved: Schema.Literals(["none", "damaged"]),
-      chosenDirectory: Schema.Boolean,
+      chosenDirectory: Schema.Literals(["none", "absolute", "relative"]),
       choice: Schema.Literals(["1", "2"]),
       starts: Schema.Literals([2, 3]),
+      npx: Schema.Boolean,
     },
     (setup, { setup: { home, launch } }) =>
       Effect.gen(function* () {
         const directory = home();
+        const chosenDirectory = setup.chosenDirectory !== "none";
         const { data, environment } = prepare(directory, {
           ...setup,
-          executor2: setup.chosenDirectory ? "data" : setup.executor2,
+          chosenDirectory,
+          executor2: chosenDirectory ? "data" : setup.executor2,
           otherHome: false,
         });
+        const command = setup.npx ? "npx executor@latest" : "executor";
         const start = (args: ReadonlyArray<string>, asked: Record<string, string> = {}) =>
-          launch(stable, directory, args, { ...environment, ...asked });
+          launch(
+            stable,
+            directory,
+            args,
+            {
+              ...environment,
+              ...(setup.chosenDirectory === "relative" ? { EXECUTOR_DATA_DIR: "chosen" } : {}),
+              EXECUTOR_AGENT_NOTICE: "from another start",
+              ...asked,
+            },
+            setup.npx ? "_npx/bin.mjs" : "bin.mjs",
+          );
         const choiceSaved = () => files(data)["executor-major"];
         const before = choiceSaved();
         const unchosen = Effect.gen(function* () {
           const started = yield* start(agentArguments);
           expect(started.stdout, started.stderr).toBe(answered("2", agentArguments));
-          expect(started.stderr).toContain("to use that instead, run: executor --v1;");
+          const sameFolder = chosenDirectory
+            ? ` (keep EXECUTOR_DATA_DIR set to ${data} for either command)`
+            : "";
+          const [toExecutor1, toExecutor2] = [
+            `run: ${command} --v1;`,
+            `run: ${command} --v2${sameFolder}`,
+          ];
+          expect(started.stderr).toContain(`to use that instead, ${toExecutor1}`);
           expect(started.stderr).toContain(
-            `to keep Executor 2 and hide this line, run: executor --v2${setup.chosenDirectory ? ` (keep EXECUTOR_DATA_DIR set to ${data})` : ""}\n`,
+            `to keep Executor 2 and hide this line, ${toExecutor2}\n`,
           );
+          expect(started.notice).toMatch(/^Executor 2 is running/u);
+          expect(started.notice).toContain("The Executor 1 setup and its data are unchanged");
+          expect(started.notice).toContain(`to go back to Executor 1, ${toExecutor1}`);
+          expect(started.notice).toContain(
+            `to keep Executor 2 and end this message, ${toExecutor2}.`,
+          );
+          expect(started.notice).toContain("never run either command yourself");
           expect(choiceSaved()).toBe(before);
         });
         yield* Effect.forEach(Array.from({ length: setup.starts }), () => unchosen, {
@@ -100,12 +132,14 @@ tests(declarations, {
         const once = yield* start(agentArguments, { EXECUTOR_MAJOR: "2" });
         expect(once.stdout, once.stderr).toBe(answered("2", agentArguments));
         expect(once.stderr).not.toContain("hide this line");
+        expect(once.notice).toBe("");
         expect(choiceSaved()).toBe(before);
         yield* start([`--v${setup.choice}`, "--version"]);
         expect(choiceSaved()).toBe(`${setup.choice}\n`);
         const after = yield* start(agentArguments);
         expect(after.stdout, after.stderr).toBe(answered(setup.choice, agentArguments));
         expect(after.stderr).not.toContain("hide this line");
+        if (setup.choice === "2") expect(after.notice).toBe("");
       }),
     { runs: 12, setup: launchers },
   ),
@@ -134,6 +168,7 @@ tests(declarations, {
         );
         expect(ran.stdout).toBe(answered("2", ["--v1", ...agentArguments]));
         expect(ran.stderr).not.toContain("Executor 1");
+        expect(ran.notice).toBe("");
         expect(beside()).toEqual(before);
       }),
     { runs: 20, setup: launchers },

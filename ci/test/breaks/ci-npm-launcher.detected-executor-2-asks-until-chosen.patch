@@ -1,14 +1,14 @@
 diff --git a/apps/cli/launcher/executor-1.mjs b/apps/cli/launcher/executor-1.mjs
 --- a/apps/cli/launcher/executor-1.mjs
 +++ b/apps/cli/launcher/executor-1.mjs
-@@ -87,8 +87,8 @@
+@@ -108,8 +108,8 @@
        );
    } else if (major === undefined && holdsExecutor1) {
      major = usedExecutor2() ? "2" : "1";
 -    if (major === "1") saveMajor(major);
--    else if (asked === "")
+-    else if (asked === "") {
 +    saveMajor(major);
-+    if (major === "2" && asked === "")
-       console.error(
-         "Using Executor 2. This computer also has an Executor 1 setup; to use that instead, run: " +
-           command +
++    if (major === "2" && asked === "") {
+       console.error(personIsAsked);
+       notice = agentIsAsked;
+     }

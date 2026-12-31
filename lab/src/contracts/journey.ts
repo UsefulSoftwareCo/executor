@@ -195,6 +195,7 @@ export interface StdioAgentResult {
 
 export interface StdioAgent {
   readonly connected: boolean;
+  readonly instructions: string | undefined;
   readonly tools: Effect.Effect<ReadonlyArray<string>, JourneyStepFailed>;
   readonly call: (
     tool: string,
