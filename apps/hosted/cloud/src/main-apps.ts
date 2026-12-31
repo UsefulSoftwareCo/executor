@@ -331,7 +331,7 @@ export const apiRuntime = Effect.suspend(() =>
       documentation: new URL("/docs/", auth.hosts.site).href,
     });
     const appUi = hostedAppUi(
-      appAddresses(auth.origin, yield* cloudAppUiBase.pipe(Effect.orDie)),
+      appAddresses(auth.origin, yield* cloudAppUiBase.pipe(Effect.orDie), { flat: true }),
       appDomains.status,
       cloudAppsHostUi,
     );

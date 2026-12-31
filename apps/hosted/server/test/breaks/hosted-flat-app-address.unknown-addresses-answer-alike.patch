@@ -1,0 +1,14 @@
+diff --git a/apps/hosted/server/src/implementation/app-ui.ts b/apps/hosted/server/src/implementation/app-ui.ts
+index 30fd32a2f8..c781b7e656 100644
+--- a/apps/hosted/server/src/implementation/app-ui.ts
++++ b/apps/hosted/server/src/implementation/app-ui.ts
+@@ -184,8 +184,7 @@ export const hostedAppUi = <R = never>(
+       const sql = yield* Effect.flatten(GroupDatabase);
+       const rows = yield* sql`select o.id, o.slug from executor_apps a
+         join organization o on o.id = substr(a.owner, 14)
+-        where a.id = ${app} and starts_with(a.owner, 'organization:')
+-        and ${organizationPresent(sql, sql`o.id`)}`;
++        where a.id = ${app} and starts_with(a.owner, 'organization:')`;
+       return yield* Schema.decodeUnknownEffect(AppOrganizations)(rows);
+     }).pipe(
+       Effect.mapError(unavailable),

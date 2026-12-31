@@ -85,14 +85,15 @@ import { HostedExecutor } from "../contracts/executor.ts";
 import {
   CurrentOrganization,
   OrganizationForbidden,
+  OrganizationId,
+  OrganizationSlug,
   organizationOwner,
   type OrganizationAccess,
-  type OrganizationId,
-  type OrganizationSlug,
 } from "../contracts/organization.ts";
+import { organizationPresent } from "./organization-removals.ts";
 import { callerAccounts, stillLinked } from "./app-accounts.ts";
 import { hasSwitchedAccounts } from "./device-account-cookie.ts";
-import type { appAddresses } from "./app-addresses.ts";
+import { isIsolated, type HostAddress, type appAddresses } from "./app-addresses.ts";
 import { exactCookie } from "./exact-cookie.ts";
 
 class CurrentAppUi extends Context.Service<
@@ -103,6 +104,10 @@ class CurrentAppUi extends Context.Service<
     readonly access: OrganizationAccess & { readonly userId: string };
   }
 >()("hosted/CurrentAppUi") {}
+
+const AppOrganizations = Schema.Array(
+  Schema.Struct({ id: OrganizationId, slug: OrganizationSlug }),
+);
 
 const unavailable = () => new UiFailed({ reason: "unavailable" });
 const anonymousNonNavigation = (request: HttpServerRequest.HttpServerRequest, cookieName: string) =>
@@ -171,16 +176,35 @@ export const hostedAppUi = <R = never>(
       return yield* refuse("origin_mismatch", new UiForbidden());
     return { request, host: host.value };
   });
-  const lookup = (host: Option.Option.Value<ReturnType<typeof addresses.fromHost>>) =>
+  const lookup = (host: HostAddress) =>
     Effect.gen(function* () {
       const shared = yield* CurrentAppAddressReadForOneRequest;
       if (shared !== undefined) return shared;
       return yield* readAddress(host);
     });
-  const readAddress = (host: Option.Option.Value<ReturnType<typeof addresses.fromHost>>) =>
+  const appOrganization = (app: AppId) =>
+    Effect.gen(function* () {
+      const sql = yield* Effect.flatten(GroupDatabase);
+      const rows = yield* sql`select o.id, o.slug from executor_apps a
+        join organization o on o.id = substr(a.owner, 14)
+        where a.id = ${app} and starts_with(a.owner, 'organization:')
+        and ${organizationPresent(sql, sql`o.id`)}`;
+      return yield* Schema.decodeUnknownEffect(AppOrganizations)(rows);
+    }).pipe(
+      Effect.mapError(unavailable),
+      Effect.flatMap(([organization]) =>
+        organization === undefined
+          ? refuse("organization_not_found", new UiForbidden())
+          : Effect.succeed(organization),
+      ),
+    );
+  const readAddress = (host: HostAddress) =>
     Effect.gen(function* () {
       const sessions = yield* HostedAppSessions;
-      const organization = yield* sessions.organization({ slug: host.slug });
+      const organization =
+        "flat" in host
+          ? yield* appOrganization(host.find.ids[0])
+          : yield* sessions.organization({ slug: host.slug });
       const executor = yield* Effect.flatten(HostedExecutor).pipe(Effect.mapError(unavailable));
       const matches = yield* executor.apps
         .list({ owner: organizationOwner(organization.id), ...host.find })
@@ -194,7 +218,12 @@ export const hostedAppUi = <R = never>(
     return {
       request,
       app,
-      target: { app: app.id, slug: host.slug, origin: host.origin, organization: organization.id },
+      target: {
+        app: app.id,
+        slug: organization.slug,
+        origin: host.origin,
+        organization: organization.id,
+      },
     };
   });
   const readVersion = (app: App, requested?: VersionId) =>
@@ -343,11 +372,18 @@ export const hostedAppUi = <R = never>(
   const launch = (open: string, id: string | null, user: Principal["userId"] | undefined) =>
     Effect.gen(function* () {
       const host = addresses.fromHost(URL.parse(open)?.host);
-      if (Option.isNone(host) || host.value.origin !== open || !("slug" in host.value.find))
-        return yield* new UiForbidden();
+      if (Option.isNone(host) || host.value.origin !== open) return yield* new UiForbidden();
       const app = yield* Schema.decodeUnknownEffect(AppId)(id).pipe(
         Effect.mapError(() => new UiForbidden()),
       );
+      if ("flat" in host.value) {
+        if (host.value.find.ids[0] !== app || isIsolated(host.value.flat))
+          return yield* new UiForbidden();
+        return user === undefined
+          ? open
+          : yield* addresses.isolatedOrigin({ id: app }, undefined, user);
+      }
+      if (!("slug" in host.value.find)) return yield* new UiForbidden();
       return yield* addresses.browserOrigin(
         { id: app, slug: host.value.find.slug },
         host.value.slug,

@@ -1,8 +1,8 @@
 {
   "api": {
-    "bytes": 5399413,
-    "staticBytes": 3909214,
-    "why": "Smaller than before: the parser for programs agents run is left out, because this Worker never runs one and nothing in it used the parser"
+    "bytes": 5451134,
+    "staticBytes": 3959964,
+    "why": "One-label app addresses add about 2 KB; the other 50 KB came with earlier merges that each stayed within the allowance"
   },
   "api-apps": {
     "bytes": 5808422,

@@ -6070,6 +6070,54 @@ export const invariants = {
     whyNoSurface: "The test prepares stored rows that a surface cannot create.",
     imports: ["../testing/database-host.ts"],
   },
+  "flat-app-address-names-one-app": {
+    file: "apps/hosted/server/test/flat-app-address.test.ts",
+    rule: "An app's flat address is one DNS label of at most 63 characters that holds the app's name, cut short if it must be, and a code read back as that app's id and no other. The code alone names the app, so an address keeps working after the app is renamed. A host that does not turn flat addresses on answers none.",
+    whyNoSurface:
+      "Cloud answers flat addresses but no surface hands one out yet, and no surface can try every app name, length and id.",
+    imports: [
+      "@executor-js/apps-host/contracts/page-notice",
+      "@executor-js/sdk/core",
+      "apps/ui/auth/contracts",
+      "../src/contracts/app-ui.ts",
+      "../src/contracts/organization.ts",
+      "../src/implementation/app-addresses.ts",
+      "../testing/flat-app-address.ts",
+      "fumadb-effect/pglite",
+    ],
+  },
+  "flat-app-address-sign-in-stays": {
+    file: "apps/hosted/server/test/flat-app-address.test.ts",
+    rule: "A sign-in started at an app's flat address is granted at the app's current flat address, or sent to the one that keeps the chosen account apart. A native client may finish it at an address from before a rename. It is refused at any address of another app, scheme, port or site.",
+    whyNoSurface:
+      "The journeys observe a signed-in page. They cannot start an attempt at one origin and approve it for another.",
+    imports: [
+      "@executor-js/apps-host/contracts/page-notice",
+      "@executor-js/sdk/core",
+      "apps/ui/auth/contracts",
+      "../src/contracts/app-ui.ts",
+      "../src/contracts/organization.ts",
+      "../src/implementation/app-addresses.ts",
+      "../testing/flat-app-address.ts",
+      "fumadb-effect/pglite",
+    ],
+  },
+  "flat-app-address-unknown-alike": {
+    file: "apps/hosted/server/test/flat-app-address.test.ts",
+    rule: "A visit to a flat address gets the same status, text and headers when its code names no app or its organization is being deleted. An app's flat address, one with an earlier name and its older address all start its sign-in, with cookies held to that address.",
+    whyNoSurface:
+      "Cloud answers flat addresses but no surface hands one out yet, and no surface can leave an organization half deleted.",
+    imports: [
+      "@executor-js/apps-host/contracts/page-notice",
+      "@executor-js/sdk/core",
+      "apps/ui/auth/contracts",
+      "../src/contracts/app-ui.ts",
+      "../src/contracts/organization.ts",
+      "../src/implementation/app-addresses.ts",
+      "../testing/flat-app-address.ts",
+      "fumadb-effect/pglite",
+    ],
+  },
   "app-page-cookies-read-by-exact-name": {
     file: "apps/hosted/server/test/app-page-cookies.test.ts",
     rule: "An app page takes its sign-in cookies only from a cookie with exactly their name, sent once. A cookie whose name differs in any character, including white space, counts as absent.",
