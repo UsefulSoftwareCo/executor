@@ -4776,6 +4776,21 @@
 @executor-js/sdk  LoadRoom.share: () => Effect<void, never, never> | undefined
 @executor-js/sdk  LoadRoom.waited: number
 @executor-js/sdk  LoadRoom.waiting: boolean
+@executor-js/sdk  LocalCommand  const, type
+@executor-js/sdk  LocalCommand  type: (typeof LocalCommand)["Type"]
+@executor-js/sdk  LocalCommand  value: Struct<{1}>
+@executor-js/sdk  LocalCommand  value{1}.args: $Array<typeof LocalCommandArgument>
+@executor-js/sdk  LocalCommand  value{1}.command: NonEmptyString
+@executor-js/sdk  LocalCommand  value{1}.cwd: optionalKey<NonEmptyString>
+@executor-js/sdk  LocalCommand  value{1}.env: $Record<String, typeof LocalCommandVariable>
+@executor-js/sdk  LocalCommandArgument  const, type
+@executor-js/sdk  LocalCommandArgument  type: (typeof LocalCommandArgument)["Type"]
+@executor-js/sdk  LocalCommandArgument  value: Union<readonly [String, NonEmptyArray<Union<readonly [String, typeof SecretReference]>>]>
+@executor-js/sdk  LocalCommandJson  const
+@executor-js/sdk  LocalCommandJson  value: fromJsonString<typeof LocalCommand>
+@executor-js/sdk  LocalCommandVariable  const
+@executor-js/sdk  LocalCommandVariable  value: Union<readonly [String, Struct<{1}>]>
+@executor-js/sdk  LocalCommandVariable  value{1}.secret: Literal<true>
 @executor-js/sdk  MainSelectResult  declared in packages/fumadb-effect/src/contracts/query.ts, not exported
 @executor-js/sdk  MainSelectResult  type: MainSelectResult<S, T>
 @executor-js/sdk  MainSelectResult type parameters: <S extends SelectClause<T>, T extends AnyTable>
@@ -7308,6 +7323,10 @@
 @executor-js/sdk  SearchableTools.unlinkedAccounts?{1}.names: ReadonlyArray<string>
 @executor-js/sdk  SearchableTools.unlinkedAccounts?{1}.url: string
 @executor-js/sdk  SearchableTools.version: string & Brand<"dpl">
+@executor-js/sdk  SecretReference  const, type
+@executor-js/sdk  SecretReference  type: (typeof SecretReference)["Type"]
+@executor-js/sdk  SecretReference  value: Struct<{1}>
+@executor-js/sdk  SecretReference  value{1}.secret: String
 @executor-js/sdk  SelectClause  declared in packages/fumadb-effect/src/contracts/query.ts, not exported
 @executor-js/sdk  SelectClause  type: ReadonlyArray<keyof T["columns"]> | true
 @executor-js/sdk  SelectClause type parameters: <T extends AnyTable>
@@ -8223,6 +8242,8 @@
 @executor-js/sdk  UserFacingError  value.is: (value: unknown) => value is UserFacingError
 @executor-js/sdk  UserFacingError  value: object
 @executor-js/sdk  UserFacingError._tag: string
+@executor-js/sdk  VariableName  const
+@executor-js/sdk  VariableName  value: String
 @executor-js/sdk  Version  const, type
 @executor-js/sdk  Version  type: (typeof Version)["Type"]
 @executor-js/sdk  Version  value: Struct<{1}>
@@ -9085,6 +9106,20 @@
 @executor-js/sdk  listingSkills{1}.bytes?: number | undefined
 @executor-js/sdk  listingSkills{1}.content?: string | undefined
 @executor-js/sdk  listingSkills{1}.path: string
+@executor-js/sdk  loadsCode  const
+@executor-js/sdk  loadsCode  signature: (variable: string) => boolean
+@executor-js/sdk  localCommandAppHeader  const
+@executor-js/sdk  localCommandAppHeader  value: "x-executor-app"
+@executor-js/sdk  localCommandRefusedHeader  const
+@executor-js/sdk  localCommandRefusedHeader  value: "x-executor-refused"
+@executor-js/sdk  localCommandSecretHeader  const
+@executor-js/sdk  localCommandSecretHeader  value: "x-executor-secret-"
+@executor-js/sdk  localCommandSecrets  const
+@executor-js/sdk  localCommandSecrets  signature: (command: LocalCommand) => Array<string>
+@executor-js/sdk  localCommandsHost  const
+@executor-js/sdk  localCommandsHost  value: "local-commands.executor.internal"
+@executor-js/sdk  localCommandsOrigin  const
+@executor-js/sdk  localCommandsOrigin  value: "https://local-commands.executor.internal"
 @executor-js/sdk  makeExecutorStorage  const
 @executor-js/sdk  makeExecutorStorage  signature: (options: {1}) => Effect<ExecutorDatabase, never, SqlClient>
 @executor-js/sdk  makeExecutorStorage{1}.provider: "cockroachdb" | "mssql" | "mysql" | "postgresql" | "sqlite"
@@ -9425,6 +9460,8 @@
 @executor-js/sdk  scopedWorkflowRuns  value{1}.profileRevision: Column<NullOr<Int>, true>
 @executor-js/sdk  scopedWorkflowRuns  value{1}.scope: Column<Literals<readonly ["app", "user"]>, true>
 @executor-js/sdk  scopedWorkflowRuns  value{1}.status: Column<String, false>
+@executor-js/sdk  secretsInTheYes  const
+@executor-js/sdk  secretsInTheYes  signature: (command: LocalCommand) => Array<string>
 @executor-js/sdk  selectingEventSubscriptions  declared in packages/sdk/src/implementation/storage-schema.ts, not exported
 @executor-js/sdk  selectingEventSubscriptions  value: Table@packages/fumadb-effect/src/contracts/schema/table.ts<{1}, {}>
 @executor-js/sdk  selectingEventSubscriptions  value{1}.app: Column<NullOr<brand<String, "app">>, true>

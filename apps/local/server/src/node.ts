@@ -210,6 +210,13 @@ export const reportStartupFailure = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
             ...(error.database === undefined ? {} : { "startup.database": error.database }),
             ...(error.step === undefined ? {} : { "startup.step": error.step }),
             ...(error.buildFailure === undefined ? {} : { "startup.detail": error.buildFailure }),
+            ...(error.helper === undefined
+              ? {}
+              : {
+                  "startup.helper_exit_code": error.helper.exitCode,
+                  "startup.helper_signal": error.helper.signal,
+                  "startup.helper_output": error.helper.output.join("\n"),
+                }),
             "error.type": "StartupFailed",
             ...(error.code === undefined ? {} : { "error.code": error.code }),
           }

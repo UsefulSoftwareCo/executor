@@ -61,11 +61,13 @@ import {
   appsPlatformOn,
   appsHostHolds,
   refusingNewFormat,
+  AppId,
 } from "@executor-js/sdk/core";
 import { filesystemBlobStore, workerdApps } from "@executor-js/sdk/node";
 import { markdownRefusals } from "@executor-js/sdk/markdown";
 import { catalogFeedSetting } from "@executor-js/catalog";
 import {
+  Clock,
   Config,
   Effect,
   FileSystem,
@@ -86,10 +88,16 @@ import { HttpApiBuilder } from "effect/http-api";
 import type { LocalServerOptions } from "../contracts/server.ts";
 import type { ServerConfig } from "../contracts/config.ts";
 import { StartupFailed } from "../contracts/startup.ts";
+import { nameStoppedHelper } from "./stopped-helper.ts";
 import { openStorage } from "./storage.ts";
 import { installExecutorApp } from "./executor-app.ts";
 import { shippedFramework } from "./shipped-framework.ts";
 import { localSkills } from "./app-browser.ts";
+import { commandApprovals } from "./command-approvals.ts";
+import { localCommandRoutes } from "./local-command-routes.ts";
+import { loginPath } from "./login-path.ts";
+import { localCommands } from "./local-commands.ts";
+import { serviceVersion } from "./service-files.ts";
 import { localMcp } from "./mcp.ts";
 import { dashboard } from "./dashboard.ts";
 import {
@@ -236,6 +244,27 @@ export const localApi = (
       const server = yield* Scope.Scope;
       const evaluation = yield* declarationConfig;
       const grants = yield* Deferred.make<LocalMcpOAuth>();
+      const approvals = yield* commandApprovals({
+        directory,
+        platform: process.platform,
+        encryptionKey: config.encryptionKey,
+      });
+      const remembered = makeDeclarationCache(evaluation.limits);
+      const clock = yield* Clock.Clock;
+      const commands = yield* localCommands({
+        notYet: (app) => remembered.changed(app, clock.currentTimeMillisUnsafe()),
+        exists: (app) =>
+          Deferred.await(ready).pipe(
+            Effect.flatMap((executor) => executor.apps.get({ app: AppId.make(app) })),
+            Effect.as(true),
+            Effect.catchTag("AppNotFound", () => Effect.as(approvals.forget(app), false)),
+            Effect.runPromise,
+          ),
+        gate: ({ app, command, secrets }) =>
+          Effect.runPromise(approvals.check(app, command, secrets)),
+        path: loginPath(process.platform, process.env),
+        version: yield* serviceVersion,
+      });
       const booted = yield* Effect.all(
         {
           runtime: workerdApps({
@@ -243,6 +272,7 @@ export const localApi = (
             blobs,
             executor: Deferred.await(ready),
             allowPrivateAppFetch: true,
+            localCommands: commands.handler,
             encryptionKey: config.encryptionKey,
             ...Option.match(framework, {
               onNone: () => ({}),
@@ -252,7 +282,10 @@ export const localApi = (
               onNone: () => ({}),
               onSome: (registry) => ({ npmRegistry: registry }),
             }),
-          }).pipe(startupPhase("runtime")),
+          }).pipe(
+            nameStoppedHelper(path.resolve(directory, "diagnostics", "executor-local.jsonl")),
+            startupPhase("runtime"),
+          ),
           oauth: makeLocalMcpOAuth(config, auth, crypto),
           analytics: localAnalytics({
             directory,
@@ -278,6 +311,7 @@ export const localApi = (
         markdown: markdownRefusals,
         hooks: {
           ...localResourceLifecycle(Deferred.await(ready), sql),
+          appRemoving: (app) => Effect.sync(() => commands.removed(app)),
           ...(localAccounts === undefined ? {} : { newFormatAccounts: localAccounts.links }),
         },
         blobs,
@@ -285,7 +319,7 @@ export const localApi = (
         workflows,
         registry,
         cache: {
-          memory: makeDeclarationCache(evaluation.limits),
+          memory: remembered,
           durable: declarations,
           toolListings: evaluation.toolListings,
         },
@@ -412,6 +446,7 @@ export const localApi = (
       const handlersOf = (seen: Executor) => executorHandlers(withShownReads(seen, shown(seen)));
       const api = observed("api");
       const linked = linkedOperation(sql, api);
+      const commandRoutes = localCommandRoutes(api, config, approvals, commands.answered);
       const programmatic = Layer.mergeAll(
         HttpRouter.add(
           "GET",
@@ -482,6 +517,7 @@ export const localApi = (
           ),
           Layer.provide(accountChoiceRejections),
         ),
+        commandRoutes.adding,
         HttpApiBuilder.layer(LocalFeedbackApi).pipe(
           Layer.provide(
             HttpApiBuilder.group(LocalFeedbackApi, "feedback", (handlers) =>
@@ -611,6 +647,7 @@ export const localApi = (
           Layer.provide(localWebhookSetupHandlers(executor, config, auth, wakeWebhookSources)),
         ),
         HttpApiBuilder.layer(DesktopReturnApi).pipe(Layer.provide(desktopReturns.handlers)),
+        commandRoutes.questions,
         HttpRouter.add("*", "/api/webhooks/:appId/:subscriptionId", webhookCallback(executor)),
         HttpRouter.add("POST", `${EVENT_RELAY_PATH}/:subscriptionId`, eventRelayCallback(executor)),
         authoring,

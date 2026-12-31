@@ -626,6 +626,49 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `server-sign-in` works: When the server needs sign-in, the app asks for an account before it lists tools. HighLevel sign-in skips the nine permissions its consent page rejects during automatic scope discovery.
 - behavior `server-sign-in` proof: After connecting the account, the Tools tab lists the server's tools.
 
+## apps.add-local-command
+
+- title: Add an MCP server that starts with a command
+- summary: An agent adds an MCP server that runs as a command on this computer, and the person at the computer decides whether that command may run.
+- surfaces: `local-api`, `desktop`, `cli`
+- reach `local-api` 1: Call localCommands.add with the program, its arguments and its variables
+- reach `local-api` 1 http: `GET /api/local-commands/questions`
+- reach `local-api` 1 http: `POST /api/local-commands/questions/:question`
+- reach `local-api` 1 http: `POST /v1/local-commands`
+- reach `desktop` 1: Answer the window that asks about the command
+- reach `cli` 1: Run executor local-commands in a terminal › Type allow or no
+- reach `cli` 1 cli: `executor local-commands`
+- behavior `waits-for-the-person` refuses: A command added this way does not run until the person at the computer allows it. Until then the app's tools say so, and neither the API key, a paired browser nor an agent's connection can answer.
+- behavior `waits-for-the-person` proof: No process starts, and the question is still open after each attempt.
+- behavior `waits-for-the-person` only on: `local-api`
+- behavior `runs-once-allowed` works: Once allowed, the app lists and calls the server's tools, and the server keeps its state between calls.
+- behavior `runs-once-allowed` proof: Two calls to a counter return one and then two from the same process.
+- behavior `runs-once-allowed` only on: `local-api`
+- behavior `changed-command-asks-again` refuses: A deploy that changes the program, an argument, the folder or a variable stops working until the person allows the new command, and the question shows the earlier one.
+- behavior `changed-command-asks-again` proof: The changed command does not start, and the open question names both commands.
+- behavior `changed-command-asks-again` only on: `local-api`
+- behavior `refused-stays-refused` refuses: After a no, the same command is not asked about again and does not run.
+- behavior `refused-stays-refused` proof: The app's tools say that the person refused, and no new question opens.
+- behavior `refused-stays-refused` only on: `local-api`
+- behavior `edited-record-refused` refuses: A stored answer that was edited or moved to another app does not count.
+- behavior `edited-record-refused` proof: After a restart with the edited file, the command does not start and asks again.
+- behavior `edited-record-refused` only on: `local-api`
+- behavior `secrets-by-name` works: A secret in a variable or an argument is only named in the source and the question, and reaches the server when it starts.
+- behavior `secrets-by-name` proof: The server receives the value, while the app's source, the question and the tool's answer never show it.
+- behavior `secrets-by-name` only on: `local-api`
+- behavior `open-secret-refused` refuses: A command with a key or password written into it is refused before anything is saved.
+- behavior `open-secret-refused` proof: No app is created, and the answer names the argument without repeating it.
+- behavior `open-secret-refused` only on: `local-api`
+- behavior `answer-in-terminal` works: The command shows the program, every argument, the folder and the variables, and takes a typed answer.
+- behavior `answer-in-terminal` proof: After allow, the app's tools work.
+- behavior `answer-in-terminal` only on: `cli`
+- behavior `terminal-only` refuses: Without a real terminal, or in one that an agent started, the command refuses and changes nothing.
+- behavior `terminal-only` proof: It exits with an error, and the question is still open.
+- behavior `terminal-only` only on: `cli`
+- behavior `answer-in-window` works: The desktop app opens a window with the whole command. Allow works only once its end was in view.
+- behavior `answer-in-window` proof: After Allow, the app's tools work.
+- behavior `answer-in-window` only on: `desktop`
+
 ## apps.app-access
 
 - title: App access
@@ -1929,6 +1972,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `waiting-for-key-store` works: When the OS credential store does not answer within a few seconds, every command that starts Executor says that it waits for the store, how to unlock it and, on a new directory, how to keep the keys in a file.
 - behavior `waiting-for-key-store` proof: executor service start prints the message while it waits, and choosing file storage as it says stops the waiting server.
 - behavior `waiting-for-key-store` only on: `cli`
+- behavior `helper-stopped` refuses: When workerd, the helper program that runs apps, ends before it is ready, the command that started Executor names it with its exit code, the last lines it printed, where the log is and what to do next.
+- behavior `helper-stopped` proof: executor serve and executor service start exit 1 with that message and no internal code, with a helper that prints nothing and one that prints an error.
+- behavior `helper-stopped` only on: `cli`
 - behavior `desktop-changes-port` works: File › Server port… in the desktop app changes the port the local server listens on.
 - behavior `desktop-changes-port` proof: After the change, File › Open in browser opens the dashboard on the new port.
 - behavior `desktop-changes-port` only on: `desktop`

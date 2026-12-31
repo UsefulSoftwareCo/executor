@@ -35,6 +35,7 @@ import {
 } from "../../web/src/contracts/desktop-update.ts";
 import { makeOpenBrowserAction } from "./implementation/browser.ts";
 import { startupUrl, waitingUrl } from "./implementation/startup.ts";
+import { askAboutCommand } from "./implementation/command-window.ts";
 import { makeConnection, type Connection } from "./implementation/connection.ts";
 import { holdsData } from "./implementation/data-directory.ts";
 import { developmentRuntime, packagedRuntime } from "./implementation/runtime.ts";
@@ -513,6 +514,7 @@ const desktop = Effect.gen(function* () {
               );
               accounts.showLocal();
             }),
+          onCommand: askAboutCommand,
           onRecovery: showRecovery,
         });
         yield* closing("its background server connection");

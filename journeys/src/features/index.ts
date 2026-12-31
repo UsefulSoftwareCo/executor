@@ -29,6 +29,7 @@ import { feature as profileTokens } from "./profile/tokens.ts";
 import { feature as billingPlans } from "./billing/plans.ts";
 import { feature as appsAddFromCatalog } from "./apps/add-from-catalog.ts";
 import { feature as appsAddFromMcpServer } from "./apps/add-from-mcp-server.ts";
+import { feature as appsAddLocalCommand } from "./apps/add-local-command.ts";
 import { feature as appsAppAccess } from "./apps/app-access.ts";
 import { feature as appsAppPage } from "./apps/app-page.ts";
 import { feature as appsAppUi } from "./apps/app-ui.ts";
@@ -111,6 +112,7 @@ export const featureMap: FeatureMap = {
   apps: [
     appsAddFromCatalog,
     appsAddFromMcpServer,
+    appsAddLocalCommand,
     appsAppAccess,
     appsAppPage,
     appsAppUi,

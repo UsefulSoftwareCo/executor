@@ -616,6 +616,13 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `accounts.oauth-clients/api-register` (works): journey `api-connect.clients-local`
 - `approvals.agent-approvals/api-resume` (works): journey `api-runtime.resume-local`
 - `approvals.scheduled-run-approvals/api-answer` (works): blocked: map and product disagree: Local's API answers 403 with an empty body to every request for /v1/scheduled-runs/:run/approval (the server's access middleware refuses that path to API-key callers, apps/local/server/src/implementation/server.ts), so the API can neither read nor answer a scheduled run's approval on Local
+- `apps.add-local-command/changed-command-asks-again` (refuses): none
+- `apps.add-local-command/edited-record-refused` (refuses): none
+- `apps.add-local-command/open-secret-refused` (refuses): none
+- `apps.add-local-command/refused-stays-refused` (refuses): none
+- `apps.add-local-command/runs-once-allowed` (works): none
+- `apps.add-local-command/secrets-by-name` (works): none
+- `apps.add-local-command/waits-for-the-person` (refuses): none
 - `apps.app-page/api-get` (works): journey `api-apps.get-local`
 - `apps.app-ui/api-app-data` (works): journey `api-runtime.data-local`
 - `apps.browse-apps/api-list` (works): journey `api-apps.list-local`
@@ -741,6 +748,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 
 ## `desktop`: Desktop app
 
+- `apps.add-local-command/answer-in-window` (works): none
 - `desktop.accounts/add-self-hosted` (works): none
 - `desktop.accounts/invalid-address` (refuses): none
 - `desktop.accounts/server-ended-sign-in` (fails): none
@@ -788,6 +796,8 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `approvals.agent-approvals/decline` (works): journey `agent-approvals.answer-cli`
 - `approvals.agent-approvals/remember-approval` (works): blocked: map and product disagree, the same question already recorded for the web surfaces and MCP: a call the CLI makes with approvals in the browser opens the same approval page, which offers Approve, Decline and Cancel and no Remember this approval (cli-sign-in.browser-approve-cloud reads the page's choices), because the page offers it only when the request carries _meta.persist and no Executor approval sets it (packages/ui/src/implementation/dashboard/browser-approval.tsx)
 - `approvals.agent-approvals/resume-unavailable` (refuses): journey `agent-approvals.resume-refused-cli`
+- `apps.add-local-command/answer-in-terminal` (works): none
+- `apps.add-local-command/terminal-only` (refuses): none
 - `apps.browse-apps/cli-list` (works): journey `browse-apps.cli`
 - `apps.browse-apps/list` (works): journey `browse-apps.cli`
 - `apps.copy-app/copy` (works): journey `copy-app.cli`
@@ -818,6 +828,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `install.upgrade/unknown-release-refused` (refuses): journey `upgrade.unknown-release`
 - `install.upgrade/upgrade-to-newest` (works): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
 - `install.upgrade/upgrade-to-version` (works): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
+- `local.background-server/helper-stopped` (refuses): none
 - `local.background-server/invalid-setting-is-refused` (refuses): journey `background-server.invalid-setting`
 - `local.background-server/locked-key-store` (refuses): none
 - `local.background-server/serve-in-foreground` (works): journey `background-server.foreground`

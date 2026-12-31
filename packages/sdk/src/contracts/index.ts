@@ -12,6 +12,7 @@ export * from "./skills.ts";
 export * from "./apps.ts";
 export * from "./owner.ts";
 export * from "./tools.ts";
+export * from "./local-commands.ts";
 export * from "./app-data.ts";
 export * from "./webhooks.ts";
 export * from "./events.ts";

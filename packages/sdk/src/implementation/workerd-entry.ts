@@ -62,6 +62,11 @@ import {
 import { LoadedWorkerBuild } from "../contracts/worker-build.ts";
 import { HostApiCheck } from "../contracts/host-api.ts";
 import {
+  localCommandAppHeader,
+  localCommandRefusedHeader,
+  localCommandsOrigin,
+} from "../contracts/local-commands.ts";
+import {
   describeBuildCause,
   RuntimeAppsDependencyMissing,
   RuntimeBuildFailed,
@@ -121,6 +126,7 @@ interface Environment {
   readonly PUBLIC_FETCH: HttpService;
   readonly SELF_ORIGIN: string;
   readonly SELF?: HttpService;
+  readonly LOCAL_COMMANDS?: HttpService;
   readonly NPM_REGISTRY: string;
   readonly APPS_FRAMEWORK: string;
   readonly LOADER: WorkerLoader;
@@ -188,16 +194,27 @@ export class AppOutbound extends WorkerEntrypoint<Environment> {
       selfOrigin: self,
       privateOrigins: this.env.APPS_PRIVATE_ORIGINS,
     };
+    const commands = this.env.LOCAL_COMMANDS;
+    const send = appEgressSend(egress, {
+      self: selfService === undefined ? undefined : (request) => selfService.fetch(request),
+      anyAddress: (request) => fetch(request),
+      publicOnly: (request) => this.env.PUBLIC_FETCH.fetch(request),
+    });
     return credentialFetch(request, {
       app: props.app,
       ...(props.hostApi === undefined ? {} : { hostApi: props.hostApi }),
       key: await Effect.runPromise(credentials(this.env)),
       egress,
-      send: appEgressSend(egress, {
-        self: selfService === undefined ? undefined : (request) => selfService.fetch(request),
-        anyAddress: (request) => fetch(request),
-        publicOnly: (request) => this.env.PUBLIC_FETCH.fetch(request),
-      }),
+      send: (sent) => {
+        if (commands === undefined || new URL(sent.url).origin !== localCommandsOrigin)
+          return send(sent);
+        const asked = new Request(new Request(request.url, sent), { redirect: "manual" });
+        asked.headers.delete(localCommandRefusedHeader);
+        if (new URL(sent.url).href !== new URL(request.url).href)
+          asked.headers.set(localCommandRefusedHeader, "secret-in-address");
+        asked.headers.set(localCommandAppHeader, props.app);
+        return commands.fetch(asked);
+      },
     });
   }
 }

@@ -1,4 +1,4 @@
-import { mkdtemp, cp, rm } from "node:fs/promises";
+import { mkdtemp, cp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
@@ -41,6 +41,7 @@ export type LocalJob = keyof typeof localJobs;
 export interface LocalHostOptions {
   readonly registryUrl?: string;
   readonly browserOrigin?: string;
+  readonly password?: Redacted.Redacted<string>;
 }
 
 const configuration = (directory: string, options: LocalHostOptions = {}) =>
@@ -67,9 +68,28 @@ const platformServices = (egress: Pick<EgressGuard, "record">) =>
 const startServer = (directory: string, options: LocalHostOptions = {}) =>
   Effect.gen(function* () {
     const settings = yield* localConfiguration(process.platform);
-    const listener = yield* listenLocal({ port: 0, password: undefined });
+    const { password } = options;
+    const listener = yield* listenLocal({ port: 0, password });
     yield* lockDataDirectory(settings.directory, { port: listener.port });
-    const server = yield* composeLocalServer(listener, settings, { product: "cli" });
+    const server = yield* composeLocalServer(
+      listener,
+      { ...settings, ...(password === undefined ? {} : { password }) },
+      { product: "cli" },
+    );
+    if (password !== undefined)
+      yield* Effect.promise(() =>
+        writeFile(
+          join(settings.directory, "server.json"),
+          JSON.stringify({
+            id: listener.id,
+            version: listener.version,
+            url: server.url,
+            pid: process.pid,
+            password: Redacted.value(password),
+          }),
+          { mode: 0o600 },
+        ),
+      );
     return { settings, url: server.url };
   }).pipe(Effect.provideService(ConfigProvider.ConfigProvider, configuration(directory, options)));
 
@@ -181,8 +201,12 @@ const startLocalHost = (directory: string, options: LocalHostOptions) =>
             : withHeaders;
         return trackedClient(clock, jarred);
       });
-    const host: Host<LocalJob> & { readonly logs: () => ReadonlyArray<string> } = {
+    const host: Host<LocalJob> & {
+      readonly logs: () => ReadonlyArray<string>;
+      readonly dataDirectory: string;
+    } = {
       logs: () => [...logs],
+      dataDirectory: directory,
       product: "local",
       baseUrl: url,
       clock,
