@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A vacuum counts the rows without collecting statistics, so after a restart a log that was vacuumed before seems up to date, and Postgres reads and sorts all of it for one page."
+}

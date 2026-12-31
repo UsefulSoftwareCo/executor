@@ -22,7 +22,18 @@ const latestSources = (sql: Statement.Constructor, { organization }: ChoiceScope
 
 const dashboardLookback = 50;
 
-export const memberChoices = (sql: Statement.Constructor, scope: ChoiceScope) =>
+// external: with user_id = Postgres may follow started_at alone, and reads the whole log for a member
+// who has few calls. Bounded on both sides, only the index on user_id gives the order. That reads
+// all of a member's calls when few of them are recent, so only a host with a small log asks for it.
+const callsOfMember = (sql: Statement.Constructor, scope: ChoiceScope, smallLog: boolean) =>
+  smallLog
+    ? sql`user_id >= m."userId" and user_id <= m."userId"
+            and started_at >= ${scope.since}::timestamptz
+          order by user_id, started_at desc`
+    : sql`user_id = m."userId" and started_at >= ${scope.since}::timestamptz
+          order by started_at desc`;
+
+export const memberChoices = (sql: Statement.Constructor, scope: ChoiceScope, smallLog = false) =>
   sql`with recursive ${latestSources(sql, scope)}, by_source as (
       select user_id, user_name, started_at from latest_sources
       where user_id is not null and started_at >= ${scope.since}::timestamptz
@@ -31,8 +42,7 @@ export const memberChoices = (sql: Statement.Constructor, scope: ChoiceScope) =>
       from member m cross join lateral (
         select recent.user_name, recent.started_at from (
           select organization_id, user_name, started_at from hosted_tool_calls
-          where user_id = m."userId" and started_at >= ${scope.since}::timestamptz
-          order by started_at desc limit ${dashboardLookback}) recent
+          where ${callsOfMember(sql, scope, smallLog)} limit ${dashboardLookback}) recent
         where recent.organization_id = ${scope.organization}
         order by recent.started_at desc limit 1) called
       where m."organizationId" = ${scope.organization}
@@ -73,7 +83,7 @@ export const appChoices = (sql: Statement.Constructor, { organization, since }: 
           (select app_id, tool, started_at from hosted_tool_calls
             where organization_id = ${organization} and app_id = seen.app_id
               and seen.tool is not null and tool is null
-            order by started_at desc limit 1)
+            order by tool, started_at desc limit 1)
           union all
           (select app_id, tool, started_at from hosted_tool_calls
             where organization_id = ${organization} and app_id > seen.app_id
