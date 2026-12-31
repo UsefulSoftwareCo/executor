@@ -5,6 +5,12 @@ export type AppsView = "cards" | "list";
 
 const viewKey = "executor.apps.view";
 
+export const markSavedAppsView = `(() => {
+try {
+if (localStorage.getItem("${viewKey}") === "cards") document.documentElement.setAttribute("data-saved-apps-view", "cards");
+} catch {}
+})();`;
+
 const savedView = (): AppsView => {
   try {
     return localStorage.getItem(viewKey) === "cards" ? "cards" : "list";
@@ -16,7 +22,7 @@ const savedView = (): AppsView => {
 export const useAppsView = () => {
   const hydrated = useHydrated();
   const [chosen, setChosen] = useState<AppsView>();
-  const view: AppsView = chosen ?? (hydrated ? savedView() : "list");
+  const view = chosen ?? (hydrated ? savedView() : undefined);
   const choose = (next: AppsView) => {
     setChosen(next);
     try {

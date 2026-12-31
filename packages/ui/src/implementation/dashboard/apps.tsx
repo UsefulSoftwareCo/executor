@@ -64,13 +64,14 @@ export function AppsPage<E>({
             aria-label="Apps view"
             className="ml-auto flex justify-end max-[600px]:w-full"
           >
-            <div className="inline-flex rounded-lg border p-1">
+            <div data-apps-choice={view ?? "saved"} className="inline-flex rounded-lg border p-1">
               {(["cards", "list"] as const).map((option) => (
                 <Button
                   key={option}
                   size="sm"
+                  data-view={option}
                   variant={view === option ? "secondary" : "ghost"}
-                  aria-pressed={view === option}
+                  aria-pressed={view === undefined ? undefined : view === option}
                   onClick={() => chooseView(option)}
                 >
                   {option === "cards" ? "Cards" : "List"}
@@ -115,7 +116,7 @@ function AppsList({
   pending,
 }: {
   readonly data: Inventory;
-  readonly view: AppsView;
+  readonly view: AppsView | undefined;
   readonly search: string;
   readonly clearSearch: () => void;
   readonly empty: ReactNode;
@@ -162,7 +163,7 @@ function AppsList({
         </Empty>
       ) : (
         <div
-          data-apps-view={view}
+          data-apps-view={view ?? "saved"}
           className="app-cards grid grid-cols-3 [grid-auto-rows:1fr] gap-4 max-[1100px]:grid-cols-2 max-[600px]:grid-cols-1 max-[600px]:gap-2"
         >
           {pending}

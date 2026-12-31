@@ -215,6 +215,22 @@ export const invariants = {
       "The products render the Apps page on the server, and web journeys cannot hold the inventory on the client to observe the route placeholder before it vanishes.",
     imports: ["./apps-dom.ts", "@executor-js/sdk", "react", "react-dom/client"],
   },
+  "apps-saved-view-is-drawn-first": {
+    file: "packages/dashboard-start/test/apps-ui.test.ts",
+    rule: "The server's Apps page and its loading placeholder are drawn in the view saved in the browser before React starts, as a List when none is saved or storage is blocked, and hydration reports nothing.",
+    whyNoSurface:
+      "Web journeys observe a page that has settled. They cannot stop between the server's HTML and React reading the saved view, where this is decided.",
+    imports: [
+      "./apps-dom.ts",
+      "@executor-js/sdk",
+      "@tanstack/react-router",
+      "jsdom",
+      "node:fs",
+      "react",
+      "react-dom/client",
+      "react-dom/server",
+    ],
+  },
   "apps-view-works-without-storage": {
     file: "packages/dashboard-start/test/apps-ui.test.ts",
     rule: "When reading and writing browser storage throws, the Apps page shows the List view, switches to Cards when chosen and reports no error.",

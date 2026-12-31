@@ -22,14 +22,14 @@ export function AppCardSkeleton() {
   );
 }
 
-export function AppCardsSkeleton({ view }: { readonly view?: AppsView }) {
+export function AppCardsSkeleton({ view }: { readonly view?: AppsView | undefined }) {
   useSettling(true);
   const [saved] = useAppsView();
   return (
     <div
       role="status"
       aria-label="Loading apps"
-      data-apps-view={view ?? saved}
+      data-apps-view={view ?? saved ?? "saved"}
       className="grid grid-cols-3 gap-4 max-[1100px]:grid-cols-2 max-[600px]:grid-cols-1 max-[600px]:gap-2"
     >
       {Array.from({ length: 6 }, (_, index) => (
@@ -135,7 +135,7 @@ export function InventoryPageSkeleton({
       <div
         className={
           apps
-            ? "mb-4 grid grid-cols-3 gap-4 max-[1100px]:grid-cols-2 max-[600px]:grid-cols-1"
+            ? "mb-4 grid grid-cols-3 gap-4 max-[1100px]:grid-cols-2 max-[600px]:mb-3 max-[600px]:grid-cols-1 max-[600px]:gap-2"
             : "mb-4"
         }
       >
@@ -143,10 +143,16 @@ export function InventoryPageSkeleton({
           aria-label={apps ? "Loading app search" : "Loading account search"}
           className={
             apps
-              ? "h-8.75 w-full max-[740px]:h-11"
+              ? "h-8.75 w-full self-center max-[740px]:h-11"
               : "h-8.75 w-full max-w-85 max-[740px]:h-11 max-[740px]:max-w-none"
           }
         />
+        {apps && (
+          <Skeleton
+            aria-label="Loading view picker"
+            className="col-start-3 h-10.5 w-30 justify-self-end max-[1100px]:col-start-2 max-[740px]:h-13.5 max-[600px]:col-start-1"
+          />
+        )}
       </div>
       {apps ? <AppCardsSkeleton /> : <AccountRowsSkeleton />}
     </PageFrame>

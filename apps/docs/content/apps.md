@@ -24,7 +24,7 @@ The **Apps** page shows the apps you can access, with **Search apps…**, **Conn
 
 ## An app's page and its tabs
 
-Open an app card to inspect the tabs available for your role. The header includes a back link to **Apps**, an open-UI action when the app serves a UI, and **Publish** on hosted dashboards (enabled on Cloud for organization owners and admins with app edit access; disabled on Self-host and for ordinary members; absent on Local). Below the header sit ten tabs:
+Open an app to inspect the tabs available for your role. The header includes a back link to **Apps**, an open-UI action when the app serves a UI, and **Publish** on hosted dashboards (enabled on Cloud for organization owners and admins with app edit access; disabled on Self-host and for ordinary members; absent on Local). Below the header sit ten tabs:
 
 | Tab | What it shows | Who can use it (Self-host & Cloud) |
 | --- | --- | --- |
@@ -58,7 +58,7 @@ You'll know it worked when the header displays the new name. If the derived slug
 1. Open the app at `/apps/<app-id>`, click **Settings**, and click **Rename**. (The built-in Executor app is managed by Executor and cannot be renamed.)
 2. Enter the new name and click **Save name**.
 
-You'll know it worked when the app card on `/apps` shows the new name and `executor search` returns the exact tool path for the updated slug if it changed.
+You'll know it worked when `/apps` shows the app under its new name and `executor search` returns the exact tool path for the updated slug if it changed.
 
 ## Deleting an app
 

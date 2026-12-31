@@ -3,7 +3,7 @@ index fbd9d894c..70106b0c5 100644
 --- a/packages/ui/src/implementation/hooks/apps-view.ts
 +++ b/packages/ui/src/implementation/hooks/apps-view.ts
 @@ -19,9 +19,7 @@ export const useAppsView = () => {
-   const view: AppsView = chosen ?? (hydrated ? savedView() : "list");
+   const view = chosen ?? (hydrated ? savedView() : undefined);
    const choose = (next: AppsView) => {
      setChosen(next);
 -    try {

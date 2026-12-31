@@ -12,6 +12,10 @@ export default {
       title: "a filter that matches no apps keeps Search apps and Add app in place",
       invariant: "apps-filtered-empty-keeps-controls",
     },
+    "saved-view-first-paint": {
+      title: "the server's Apps page is drawn in the saved view before React starts",
+      invariant: "apps-saved-view-is-drawn-first",
+    },
     "route-skeleton-saved-view": {
       title: "the Apps route placeholder is drawn in the saved view",
       invariant: "apps-route-skeleton-follows-saved-view",
