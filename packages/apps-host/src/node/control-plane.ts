@@ -1943,18 +1943,34 @@ export const makeControlPlane = (options: {
           },
         };
       }).pipe(Effect.withSpan("apps-host.deploy", { attributes: { "executor.app.id": app.id } }));
-    const listMember = (deployment: ActiveDeployment, caller: CallerIdentity, member: string) =>
+    const listMember = (
+      deployment: ActiveDeployment,
+      caller: CallerIdentity,
+      member: string,
+      within?: Duration.Duration,
+    ) =>
       Effect.gen(function* () {
         if (deployment.mcp_path === null)
           return yield* new ListingFailed({ message: "The app has no MCP server to list." });
         const links = stampOf(yield* storage(memberLinks(deployment.app, caller.user.id)));
         const listStarted = yield* Clock.currentTimeMillis;
-        const listed = yield* listFrom(
+        const answer = listFrom(
           deployment.app,
           deployment.mcp_path,
           deployment.instructions,
           caller,
         );
+        const listed = yield* within === undefined
+          ? answer
+          : Effect.timeoutOrElse(answer, {
+              duration: within,
+              orElse: () =>
+                Effect.fail(
+                  new ListingFailed({
+                    message: `The app did not list its tools within ${Duration.format(within)}.`,
+                  }),
+                ),
+            });
         const listMs = (yield* Clock.currentTimeMillis) - listStarted;
         const { serves } = listed;
         if (
@@ -2070,14 +2086,17 @@ export const makeControlPlane = (options: {
       string,
       Deferred.Deferred<MemberList, ListingFailed | MemberListTooLarge | StorageError>
     >();
+    const callListingWait = Duration.seconds(10);
     const listMemberShared = (
       deployment: ActiveDeployment,
       caller: CallerIdentity,
       member: string,
+      within?: Duration.Duration,
     ) =>
       Effect.gen(function* () {
-        const key = `${deployment.id}\u0000${member}`;
-        const shared = memberListings.get(key);
+        const whole = `${deployment.id}\u0000${member}`;
+        const key = within === undefined ? whole : `${whole}\u0000call`;
+        const shared = memberListings.get(whole) ?? memberListings.get(key);
         if (shared !== undefined) return yield* Deferred.await(shared);
         const done = yield* Deferred.make<
           MemberList,
@@ -2088,7 +2107,7 @@ export const makeControlPlane = (options: {
           Effect.asVoid(
             Deferred.complete(
               done,
-              listMember(deployment, caller, member).pipe(
+              listMember(deployment, caller, member, within).pipe(
                 Effect.ensuring(Effect.sync(() => memberListings.delete(key))),
               ),
             ),
@@ -2191,8 +2210,28 @@ export const makeControlPlane = (options: {
             row.listed_at.getTime() + listingFreshForMs(row.ttl_ms)
         )
           return row.tool;
-        yield* refreshInBackground(deployment, caller, member);
-        return row.tool === undefined ? undefined : { ...row.tool, readOnly: false };
+        const { tool } = row;
+        if (tool === undefined || !tool.readOnly || row.unavailable !== null) {
+          yield* refreshInBackground(deployment, caller, member);
+          return tool === undefined ? undefined : { ...tool, readOnly: false };
+        }
+        const relisted = yield* listMemberShared(deployment, caller, member, callListingWait).pipe(
+          Effect.timeout(callListingWait),
+          Effect.tapError((error) =>
+            Effect.logWarning("A member's tool list could not be refreshed for a call", {
+              app: deployment.app,
+              error: String(error),
+            }),
+          ),
+          Effect.isSuccess,
+        );
+        if (!relisted) return { ...tool, readOnly: false };
+        const current = yield* storage(readMemberTool(deployment.id, member, name));
+        const linksNow = yield* storage(memberLinks(deployment.app, caller.user.id));
+        if (current?.tool === undefined || current.links !== stampOf(linksNow)) return undefined;
+        return current.unavailable === null && current.listed_at > row.listed_at
+          ? current.tool
+          : { ...current.tool, readOnly: false };
       });
     const scope = yield* Effect.scope;
     const built = yield* Effect.context<never>();

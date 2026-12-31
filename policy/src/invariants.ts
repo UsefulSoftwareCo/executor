@@ -3261,6 +3261,13 @@ export const invariants = {
       "The shipped journey fixtures have no app whose MCP server declares themed icons during initialization and then refuses tools/list without a member.",
     imports: ["../testing/per-member-icons.ts"],
   },
+  "apps-host-per-member-aged-read-only-mark": {
+    file: "packages/apps-host/test/per-member-read-only.test.ts",
+    rule: "A member's call goes by a tool's read-only mark only while the listing it came from is current. An aged listing that marks the tool read-only is read again first, once for calls made together, and the new mark decides. When the app does not answer within ten seconds, or the member's accounts changed meanwhile, the call counts as one that may make changes, and the list request it started ends with its wait. A list that a search starts meanwhile runs on.",
+    whyNoSurface:
+      "A member's listing ages after five minutes, too long for a test on a surface. The test ages the stored listing and reads the kind that decides whether a call asks for approval.",
+    imports: ["../testing/per-member-read-only.ts"],
+  },
   "apps-host-live-version-keeps-its-source": {
     file: "packages/apps-host/test/interrupted-deploy.test.ts",
     rule: "A new-format version's files are kept before the version is recorded as active, so they are there also when the caller of the deploy leaves right after.",
