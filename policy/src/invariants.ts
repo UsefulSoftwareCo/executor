@@ -1123,6 +1123,48 @@ export const invariants = {
       "A discovery that succeeds lists the same tools whether its spans failed or not; span status reaches only the operator's trace collector, which no surface returns.",
     imports: ["../src/implementation/mcp.ts", "@executor-js/telemetry"],
   },
+  "oauth-client-used-only-at-its-address": {
+    file: "packages/sdk/test/oauth-client-addresses.test.ts",
+    rule: "An OAuth client kept for a service signs in only at a token address that service publishes. An app that names the service with another address is offered none of them, and picking one is refused.",
+    whyNoSurface:
+      "It takes a service and an app whose sign-in names another address, which no test host has. The test signs in through the SDK's real sign-in over a real database, against stand-in services.",
+    imports: ["../testing/oauth-callbacks.ts"],
+  },
+  "oauth-client-kept-for-its-address": {
+    file: "packages/sdk/test/oauth-client-addresses.test.ts",
+    rule: "A client entered for an app whose token address its service does not publish belongs to exactly that address: it signs in there, and the service's own apps do not see it.",
+    whyNoSurface:
+      "It takes a service and an app whose sign-in names another address, which no test host has. The test signs in through the SDK's real sign-in over a real database, against stand-in services.",
+    imports: ["../testing/oauth-callbacks.ts"],
+  },
+  "oauth-published-address-is-the-service": {
+    file: "packages/sdk/test/oauth-client-addresses.test.ts",
+    rule: "An app that names the addresses a service publishes shares the owner's clients for that service, however the app names them.",
+    whyNoSurface:
+      "It takes a service and an app whose sign-in names another address, which no test host has. The test signs in through the SDK's real sign-in over a real database, against stand-in services.",
+    imports: ["../testing/oauth-callbacks.ts"],
+  },
+  "oauth-unconfirmed-registration-is-not-shared": {
+    file: "packages/sdk/test/oauth-client-addresses.test.ts",
+    rule: "A client registered at an address the named service does not publish serves the connection it was registered for and no other.",
+    whyNoSurface:
+      "It takes a service and an app whose sign-in names another address, which no test host has. The test signs in through the SDK's real sign-in over a real database, against stand-in services.",
+    imports: ["../testing/oauth-callbacks.ts"],
+  },
+  "oauth-reconnect-keeps-the-client-at-its-address": {
+    file: "packages/sdk/test/oauth-client-addresses.test.ts",
+    rule: "An account renews and reconnects with the client it has while its token address stays the same. When the app names another address, the person is asked for a client.",
+    whyNoSurface:
+      "It takes a service and an app whose sign-in names another address, which no test host has. The test signs in through the SDK's real sign-in over a real database, against stand-in services.",
+    imports: ["../testing/oauth-callbacks.ts"],
+  },
+  "oauth-unavailable-metadata-is-not-a-missing-client": {
+    file: "packages/sdk/test/oauth-client-addresses.test.ts",
+    rule: "When a service's metadata is briefly unavailable, signing in says to try again. It never asks for an OAuth client because of that.",
+    whyNoSurface:
+      "It takes a service and an app whose sign-in names another address, which no test host has. The test signs in through the SDK's real sign-in over a real database, against stand-in services.",
+    imports: ["../testing/oauth-callbacks.ts"],
+  },
   "oauth-refused-renewals-pause": {
     file: "packages/sdk/test/oauth-refused-renewals.test.ts",
     rule: "Once a service has clearly refused every renewal of an account for a day, Executor says why and renews at most every six hours, keeps the saved sign-in, and one renewal that succeeds restores the account.",

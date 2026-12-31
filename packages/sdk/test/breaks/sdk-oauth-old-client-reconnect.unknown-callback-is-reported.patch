@@ -4,7 +4,7 @@ index 149efa500f..71a2fd660a 100644
 +++ b/packages/sdk/src/implementation/oauth.ts
 @@ -1711,7 +1711,7 @@ export const makeOAuth = (
        if (holder?.kind !== "held") return false;
-       const kept = yield* keptClient(holder.row, browser, resolved);
+       const kept = yield* keptClient(holder.row, browser, held);
        return (
 -        kept.callback === undefined &&
 +        kept.callback !== undefined &&

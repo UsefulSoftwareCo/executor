@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/stored-oauth-client-credentials.ts b/packages/sdk/src/implementation/stored-oauth-client-credentials.ts
+--- a/packages/sdk/src/implementation/stored-oauth-client-credentials.ts
++++ b/packages/sdk/src/implementation/stored-oauth-client-credentials.ts
+@@ -101,7 +101,7 @@
+   readonly issuer_unconfirmed?: true | undefined;
+   readonly token_endpoint: string;
+ }) =>
+-  server.issuer_derived === true || server.issuer_unconfirmed === true
++  server.issuer_derived === true
+     ? server.token_endpoint
+     : server.issuer;
+ 

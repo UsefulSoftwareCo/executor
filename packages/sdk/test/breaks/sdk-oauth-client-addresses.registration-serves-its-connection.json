@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The client registered at such an address is stored as the one the owner's apps share."
+}
