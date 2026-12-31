@@ -2731,6 +2731,13 @@ export const invariants = {
       "It needs two apps in each app format whose skills list the same page, and no lab host serves both formats.",
     imports: ["../testing/deployment-skills.ts", "../testing/skills-tool.ts"],
   },
+  "skills-tool-opens-a-page-given-twice": {
+    file: "packages/apps-host/test/skills-tool.test.ts",
+    rule: "When no skill has the given name, and the name and the file are the same page, the skills tool treats the call as if only the page had been given: it opens the page when one skill of the app lists it, and names the call for each candidate when several do. SKILL.md as the file counts as no file. Any other name and file that are different pages are refused. Apps of both formats behave alike.",
+    whyNoSurface:
+      "It needs an app in each format with two skills that list the same page, and no lab host serves both formats.",
+    imports: ["../testing/deployment-skills.ts", "../testing/skills-tool.ts"],
+  },
   "skills-tool-revision-is-short": {
     file: "packages/apps-host/test/skills-tool.test.ts",
     rule: "The skills tool prints a revision as its first 12 characters in lists and documents. It accepts those or all 64, and refuses either once the app's skills changed. Apps of both formats behave alike.",
@@ -2767,7 +2774,7 @@ export const invariants = {
   },
   "skills-tool-miss-names-an-incomplete-list": {
     file: "packages/apps-host/test/skills-tool.test.ts",
-    rule: "While an app's own server does not list its skills, the skills tool opens a page that one of the other skills lists. The answer says that another skill may have the page too. When it finds none, it says that the list is incomplete and the page may still exist, and the failure is reported.",
+    rule: "While an app's own server does not list its skills, the skills tool opens a page that one of the other skills lists. The answer says that another skill may have the page too, also when it names the call for each of several. When it finds none, it says that the list is incomplete and the page may still exist, and the failure is reported.",
     whyNoSurface:
       "The app's server has to stop listing its skills, which a lab host does only by chance.",
     imports: ["../testing/deployment-skills.ts", "../testing/skills-tool.ts"],
