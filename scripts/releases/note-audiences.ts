@@ -78,6 +78,7 @@ export const noteAudiences: ReadonlyArray<{
   { hash: "16d8d9ce46043ec7", audience: ["self-host"] },
   { hash: "8faaba8e814ee46d", audience: ["local"] },
   { hash: "f878e63df0ea59b8", audience: ["local"] },
+  { hash: "60bbc9568435d9c3", audience: ["local"] },
   { hash: "bf9ce15cb2980421", audience: ["cloud"] },
   { hash: "4cc5f27de2e54fd0", audience: ["local"] },
   { hash: "e39bd3fe8ab9cff0", audience: ["cloud", "self-host"] },

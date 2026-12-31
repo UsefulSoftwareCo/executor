@@ -82,9 +82,10 @@ export const feature: Feature = {
     {
       id: "local-catalog-instructions",
       outcome: "works",
-      observed: "Local MCP instructions direct agents to the dashboard to add apps.",
+      observed:
+        "Local MCP instructions direct agents to the dashboard for catalog apps, and to add a remote MCP server themselves, with a connection link when it needs a key.",
       proof:
-        "The entry skill and server instructions give the Local menu choices and identify catalog tools as exclusive to Cloud and Self-host.",
+        "The entry skill and server instructions name the Local menu, keep the catalog and import tools to Cloud and Self-host, and tell the agent to deploy a small app for a remote MCP server.",
       surfaces: ["mcp"],
     },
     {

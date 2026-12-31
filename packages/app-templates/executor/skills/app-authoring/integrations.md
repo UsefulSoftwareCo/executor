@@ -147,7 +147,9 @@ accepted together with the account they belong to.
 OAuth uses `oauth2({ discover: "https://example.com/mcp" })`
 and `Authorization: "Bearer " + account.fields.access_token`.
 API-key methods use a `secrets` field and the header the server documents,
-for example `headers: { "X-API-Key": account.fields.token }`.
+for example `mcpRouter({ url, account, headers: { "X-API-Key": account.fields.token }, signal })`.
+Declare `hosts: [new URL(url).host]`, which keeps a port such as `127.0.0.1:8080`.
+Without the port, Executor refuses requests that carry the key.
 
 When quick add refuses a server, its reason names what the server answered
 without credentials. A 401 with a Bearer challenge and no OAuth metadata means

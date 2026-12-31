@@ -2777,8 +2777,8 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `read-skill` works: Reading a skill returns its instructions, and its version and revision for reading its other files.
 - behavior `read-skill` proof: Reading a listed file with that version and revision returns the same copy each time.
 - behavior `read-skill` only on: `mcp`, `cli`, `local-web`, `cloud-web`, `self-host-web`
-- behavior `local-catalog-instructions` works: Local MCP instructions direct agents to the dashboard to add apps.
-- behavior `local-catalog-instructions` proof: The entry skill and server instructions give the Local menu choices and identify catalog tools as exclusive to Cloud and Self-host.
+- behavior `local-catalog-instructions` works: Local MCP instructions direct agents to the dashboard for catalog apps, and to add a remote MCP server themselves, with a connection link when it needs a key.
+- behavior `local-catalog-instructions` proof: The entry skill and server instructions name the Local menu, keep the catalog and import tools to Cloud and Self-host, and tell the agent to deploy a small app for a remote MCP server.
 - behavior `local-catalog-instructions` only on: `mcp`
 - behavior `copy-prompt` works: Copy prompt on a skill copies a prompt that points an agent at it.
 - behavior `copy-prompt` proof: The copied prompt names the app and the skill.

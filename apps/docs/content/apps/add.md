@@ -26,14 +26,14 @@ By default, the catalog loads from `EXECUTOR_CATALOG_URL` (`https://catalog.exec
 
 On Cloud or Self-host, use an MCP connection with the built-in [Executor app](/docs/apps/executor-app) and its linked managed API key to run the examples below. With an OAuth account, include `path: { organization: "<organization-id>" }` in both calls. Installing requires app-management access.
 
-Search the catalog with `tools.executor.organization.catalog({ query: { search: "gmail", limit: "20" } })` (pass `search` and `limit` to keep the result small), then install a matching entry ID with `tools.executor.apps.install({ body: { entry: "<entry-id>", name: "<app-name>" } })` and connect accounts through `appAccounts.userConnect` or `appAccounts.appConnect`. To add a remote MCP server not listed in the catalog, use `tools.executor.apps.importCustom`.
+Search the catalog with `tools.executor.organization.catalog({ query: { search: "gmail", limit: "20" } })` (pass `search` and `limit` to keep the result small), then install a matching entry ID with `tools.executor.apps.install({ body: { entry: "<entry-id>", name: "<app-name>" } })` and connect accounts through `appAccounts.userConnect` or `appAccounts.appConnect`. To add an unlisted remote MCP server that needs no sign-in or supports OAuth, use `tools.executor.apps.importCustom`. For one that needs an API key, or whose address has settings after a `?`, ask your agent to add it as a small app.
 
 ### 2. From an MCP server
 
 1. Click **Add app** -> **From an MCP server** (*"Turn a remote MCP server into an app"*).
 2. Enter **App name** and **MCP server URL**, then click **Add app**.
 3. Executor checks the server (showing **Checking server…**) for anonymous access or supported OAuth.
-4. If the server uses OAuth, follow account setup on **Local** or open **Accounts** on **Self-host** and **Cloud**. For an API key or other sign-in method, use the setup prompt with your agent.
+4. If the server uses OAuth, follow account setup on **Local** or open **Accounts** on **Self-host** and **Cloud**. For an API key or another sign-in method, ask your connected agent instead, for example: *"Add the MCP server at `https://example.com/mcp` to Executor, it needs an API key in the header `X-API-Key`."* It adds the server and gives you a link where you enter the key. Never paste the key into the chat.
 
 ### 3. From scratch with your agent
 
@@ -101,7 +101,7 @@ Run `executor apps create --name "Hello" --files ./hello`, copy the returned JSO
 
 ## Limits
 
-- **MCP server URL rules:** **From an MCP server** rejects URLs with userinfo (`user:pass@`), query strings, fragments (`#`), or brace placeholders (`{`, `}`), and rejects non-HTTP(S) schemes.
+- **MCP server URL rules:** **From an MCP server** rejects URLs with userinfo (`user:pass@`), query strings, fragments (`#`), or brace placeholders (`{`, `}`), and rejects non-HTTP(S) schemes. Your agent can add a server whose address has ordinary settings after the `?`, such as a project ID. Never put a key in an address: it becomes part of the app's source.
 - **Catalog apps are independent copies:** installing from the catalog creates your own app source copy; you can edit it freely, and it does not auto-update when the catalog entry changes.
 - **Published community apps:** to install an app published by another team on `executor.sh/explore`, use `executor apps install` (see [Publish and install published apps](/docs/apps/publish)).
 - **Disabled catalog:** if `EXECUTOR_CATALOG_URL=off` is set on Local or Self-host, the catalog listing is unavailable.
