@@ -38,7 +38,7 @@
     "hosted:cloud:web:build": "bun run --cwd apps/hosted/cloud/web build",
     "hosted:cloud:dev": "bun run apps:build && node apps/hosted/cloud/scripts/local-dev.ts",
     "hosted:cloud:dev:1password": "bun run with:cloud:dev bun run --cwd apps/hosted/cloud dev --stage development",
-    "hosted:cloud:deploy": "bun run with:cloud bun run --cwd apps/hosted/cloud deploy",
+    "hosted:cloud:deploy": "bun apps/hosted/cloud/scripts/deploy.ts with-cloud",
     "hosted:cloud:test-stage": "bun run with:test-stage bun run --cwd apps/hosted/cloud test-stage",
     "hosted:cloud:test-stage:full": "bun run with:test-stage:full bun run --cwd apps/hosted/cloud test-stage",
     "dns:deploy": "agent-vault run --env 'CLOUDFLARE_API_TOKEN=op://Agents/Cloudflare API Token/credential' -- env CLOUDFLARE_ACCOUNT_ID=6691acaf4b3f35d16446cce82110a6c5 bun run --cwd apps/hosted/cloud alchemy deploy alchemy.dns.ts --stage shared",

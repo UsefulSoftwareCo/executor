@@ -249,6 +249,18 @@ export const invariants = {
       "Only the generated release formula controls what Homebrew sees during relocation. The macOS release job also runs brew test against the installed keg.",
     imports: ["../src/implementation/publication.ts", "node:path"],
   },
+  "production-deploy-source": {
+    file: "ci/test/production-deploy.test.ts",
+    rule: "Before accessing Cloudflare, a v2 deploy requires the GitHub Actions deploy job or a successful incident rebuild on the operator's Mac with stale outputs removed.",
+    whyNoSurface:
+      "The deploy tools run outside the product. A real production deployment cannot be a test fixture.",
+    imports: [
+      "../src/implementation/production-deploy.ts",
+      "@executor-js/hosted-cloud/production-deploy",
+      "alchemy/Stage",
+      "@effect/platform-node",
+    ],
+  },
   "release-ships-apps-framework": {
     file: "ci/test/shipped-framework.test.ts",
     rule: "A staged release holds the apps framework it was built with: apps/runtime.json resolves from the release, and the package.json beside it names the framework's version and lists only files that are there, runtime.json among them. The local server reads it there, so its first start needs no npm registry.",

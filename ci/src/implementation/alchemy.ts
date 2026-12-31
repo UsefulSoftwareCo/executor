@@ -1,3 +1,4 @@
+import { planArguments } from "@executor-js/hosted-cloud/production-deploy";
 import { Config, Effect, Path, Redacted, Schema } from "effect";
 import { DeployFailed, type AlchemyResult } from "../contracts/deploy.ts";
 import { appsPlatformLoader, repositoryRoot } from "./bundles.ts";
@@ -52,15 +53,16 @@ export const alchemyDeploy = (
     const lines = yield* run(
       "deploy",
       yield* alchemyBin,
-      [
-        "deploy",
-        ...(options.stack === undefined ? [] : [options.stack]),
-        "--stage",
-        stage,
-        "--yes",
-        "--no-input",
-        ...(options.dryRun === true ? ["--dry-run", "--detect-drift", "--detailed"] : []),
-      ],
+      options.dryRun === true
+        ? planArguments(stage)
+        : [
+            "deploy",
+            ...(options.stack === undefined ? [] : [options.stack]),
+            "--stage",
+            stage,
+            "--yes",
+            "--no-input",
+          ],
       {
         cwd: yield* cloudDirectory,
         env: {
