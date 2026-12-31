@@ -9,7 +9,7 @@ A tool is Effect's `Tool`, grouped in a `Toolkit`. Declare the parameters, the
 success and the failures an agent should see. A declared failure reaches the agent (see
 "Failures an agent can act on"); anything else is reported as an internal error
 with a reference to the trace. A tool that takes nothing leaves `parameters`
-out: `Schema.Struct({})` is refused at deploy.
+out; `Schema.Struct({})` means the same.
 
 <!-- sample: samples/tools.ts#tool -->
 
