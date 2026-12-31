@@ -5068,6 +5068,13 @@ export const invariants = {
       "The refusals behind it need an app host that is down or a store that fails, which no request can ask for. The test hands the answers in.",
     imports: ["../src/contracts/page-notice.ts", "../src/node/notice-response.ts"],
   },
+  "apps-host-completes-page-documents": {
+    file: "packages/apps-host/test/page-document.test.ts",
+    rule: "The page an app is served, and the demo on its listing, starts with a doctype and names a viewport, also when its author's ui/index.html leaves them out, so a phone shows it at its own width. What the author wrote there stays as it is.",
+    whyNoSurface:
+      "Deploying an app with a page needs the packages Executor ships for pages, which tests do not have. The test runs the real build.",
+    imports: ["../testing/new-format-build.ts"],
+  },
   "apps-host-builds-map-package-imports": {
     file: "packages/apps-host/test/package-imports.test.ts",
     rule: "The server, page and preview builds of an app each map the # imports of the app, of its npm packages and of packages only the page vendor set holds, with that build's own conditions, and a page importing a # name nothing maps fails to build.",

@@ -132,12 +132,45 @@ const textOf = (element: Element) =>
     .map((node) => ("value" in node && typeof node.value === "string" ? node.value : ""))
     .join("");
 
+const VIEWPORT = "width=device-width, initial-scale=1";
+
+const completeDocument = (tree: DefaultTreeAdapterMap["document"]) => {
+  if (!tree.childNodes.some((node) => node.nodeName === "#documentType")) {
+    tree.childNodes.unshift({
+      nodeName: "#documentType",
+      name: "html",
+      publicId: "",
+      systemId: "",
+      parentNode: tree,
+    });
+  }
+  const all = elements(tree);
+  const head = all.find((element) => element.tagName === "head");
+  const sized = all.some(
+    (element) =>
+      element.tagName === "meta" && attribute(element, "name")?.toLowerCase() === "viewport",
+  );
+  if (head !== undefined && !sized)
+    head.childNodes.unshift({
+      nodeName: "meta",
+      tagName: "meta",
+      attrs: [
+        { name: "name", value: "viewport" },
+        { name: "content", value: VIEWPORT },
+      ],
+      namespaceURI: head.namespaceURI,
+      childNodes: [],
+      parentNode: head,
+    });
+};
+
 export const plan = (files: Readonly<Record<string, string>>) => {
   const planned: Array<Planned> = [];
   for (const document of DOCUMENTS) {
     const html = files[`ui/${document}`];
     if (html === undefined) continue;
     const tree = parse(html);
+    completeDocument(tree);
     const entries: Array<{ element: Element; name: string; source: string }> = [];
     const inline: Array<{ source: string; code: string }> = [];
     for (const element of elements(tree)) {

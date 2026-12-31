@@ -107,6 +107,7 @@ export const behaviorIds = [
   "apps.app-ui/open-page",
   "apps.app-ui/page-follows-deploys",
   "apps.app-ui/script-load-failure",
+  "apps.app-ui/starts-in-executors-look",
   "apps.browse-apps/api-list",
   "apps.browse-apps/cli-list",
   "apps.browse-apps/empty",

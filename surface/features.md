@@ -804,6 +804,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `ended-while-open` works: When your sign-in to a new-format app ends while its page is open, the page goes through sign-in again and comes back.
 - behavior `ended-while-open` proof: The page starts again on the next refresh or click, and typed text keeps it waiting.
 - behavior `ended-while-open` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `starts-in-executors-look` works: The page of a new-format app that imports Executor's theme starts with Executor's background, text colour and font, in light and dark, and fits a phone's width.
+- behavior `starts-in-executors-look` proof: The page looks this way before its own styles say anything, and the app's own styles win.
+- behavior `starts-in-executors-look` only on: `local-web`, `cloud-web`, `self-host-web`
 - behavior `not-deployed` refuses: Opening the page of an app with no active version, or whose version has no page, says so.
 - behavior `not-deployed` proof: No page from another version or app is shown.
 - behavior `not-deployed` only on: `local-web`, `cloud-web`, `self-host-web`

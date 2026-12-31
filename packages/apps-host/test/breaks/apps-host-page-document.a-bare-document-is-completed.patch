@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/worker/page-built-in.ts b/packages/apps-host/src/worker/page-built-in.ts
+index 9dd885b44c..b6873c4025 100644
+--- a/packages/apps-host/src/worker/page-built-in.ts
++++ b/packages/apps-host/src/worker/page-built-in.ts
+@@ -170,7 +170,6 @@ export const plan = (files: Readonly<Record<string, string>>) => {
+     const html = files[`ui/${document}`];
+     if (html === undefined) continue;
+     const tree = parse(html);
+-    completeDocument(tree);
+     const entries: Array<{ element: Element; name: string; source: string }> = [];
+     const inline: Array<{ source: string; code: string }> = [];
+     for (const element of elements(tree)) {
