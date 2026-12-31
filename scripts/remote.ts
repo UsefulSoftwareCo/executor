@@ -10,6 +10,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  lstatSync,
   statSync,
   writeFileSync,
 } from "node:fs";
@@ -145,6 +146,10 @@ replaced by 1..N and N (bun run test --shard={shard}/{shards}), and merges the -
 must not live in a git work tree (journey evidence), into DIR here.
 --allow-network runs COMMAND with the machine's network instead: for diagnosing a suite that needs
 it, never for a verdict.
+
+If git config executor.uploadcheck names a program, it is asked before anything is sent: it gets
+"files ROOT", the paths below ROOT on stdin, each followed by a zero byte, and refuses with any exit
+status but 0.
 
 No machine is rented once the account's paid time is down to REMOTE_MINIMUM_DOLLARS (default 30) or
 cannot be read, and a run that reaches that point saves its output and deletes its machines. The
@@ -565,6 +570,29 @@ const stageTree = (root: string, treeish: string, work: string) => {
   return { files, rules };
 };
 
+const filesIn = (root: string): ReadonlyArray<string> =>
+  readdirSync(root, { recursive: true, withFileTypes: true })
+    .filter((entry) => !entry.isDirectory())
+    .map((entry) => relative(root, join(entry.parentPath, entry.name)));
+
+const ownCheck = (): string | undefined => {
+  const asked = run("git", ["config", "--get", "executor.uploadcheck"]);
+  if (asked.status === 1) return undefined;
+  const check = String(asked.stdout).trim();
+  if (asked.status !== 0 || check === "")
+    fail("nothing was sent: git config executor.uploadcheck could not be read, or is empty", 1);
+  return check;
+};
+
+const askOwnCheck = (check: string, root: string, names: ReadonlyArray<string>) => {
+  if (names.length === 0) return;
+  const said = run(check, ["files", root], { input: names.map((name) => `${name}\0`).join("") });
+  if (said.status !== 0)
+    fail(
+      `nothing was sent: the check in git config executor.uploadcheck refused it: ${String(said.stderr).trim()}`,
+    );
+};
+
 const uploadCheck = () => {
   const root = must("git", ["rev-parse", "--show-toplevel"]).trim();
   const tree = must("git", ["-C", root, "write-tree"]).trim();
@@ -584,6 +612,76 @@ interface Staged {
 }
 
 const stage = (options: Options, work: string): Staged => {
+  const staged = stageFiles(options, work);
+  copyFileSync(vmScript, join(work, "vm.sh"));
+  const check = ownCheck();
+  if (check === undefined) return staged;
+  askOwnCheck(check, join(work, "run"), filesIn(join(work, "run")));
+  askOwnCheck(check, work, ["commit", "vm.sh", ...(staged.patch === undefined ? [] : ["patch"])]);
+  return staged;
+};
+
+const longestRunMs = 6 * 3600_000;
+
+const ownerFile = "made-by-bun-run-remote";
+
+const ownerOf = (work: string): number | undefined => {
+  const file = join(work, ownerFile);
+  if (lstatSync(file, { throwIfNoEntry: false })?.isFile() !== true) return undefined;
+  const pid = Number(readFileSync(file, "utf8"));
+  return Number.isSafeInteger(pid) && pid > 1 ? pid : undefined;
+};
+
+const lives = (pid: number) => run("ps", ["-o", "pid=", "-p", String(pid)]).status !== 1;
+
+const clearLeftWork = () => {
+  for (const name of readdirSync("/tmp").filter((entry) => entry.startsWith("xnr-"))) {
+    const work = join("/tmp", name);
+    const left = lstatSync(work, { throwIfNoEntry: false });
+    if (
+      left?.isDirectory() !== true ||
+      left.uid !== process.getuid?.() ||
+      Date.now() - left.mtimeMs < longestRunMs + 3600_000
+    )
+      continue;
+    const owner = ownerOf(work);
+    if (owner !== undefined && !lives(owner)) rmSync(work, { recursive: true, force: true });
+  }
+};
+
+const newWork = () => {
+  clearLeftWork();
+  const work = mkdtempSync("/tmp/xnr-");
+  chmodSync(work, 0o700);
+  process.on("exit", () => rmSync(work, { recursive: true, force: true }));
+  writeFileSync(join(work, ownerFile), String(process.pid));
+  return work;
+};
+
+const startedBy = (pid: number) => {
+  for (let at = process.ppid; at > 1;) {
+    if (at === pid) return true;
+    at = Number(String(run("ps", ["-o", "ppid=", "-p", String(at)]).stdout).trim());
+  }
+  return false;
+};
+
+const stageAhead = (options: Options) => {
+  const work = newWork();
+  writeFileSync(join(work, "staged.json"), JSON.stringify(stage(options, work)));
+  return work;
+};
+
+const stagedFor = (options: Options): { readonly work: string; readonly staged: Staged } => {
+  const work = process.env.REMOTE_STAGED;
+  const owner = work === undefined ? undefined : ownerOf(work);
+  if (work !== undefined && owner !== undefined && startedBy(owner))
+    return { work, staged: JSON.parse(readFileSync(join(work, "staged.json"), "utf8")) as Staged };
+  const own = newWork();
+  return { work: own, staged: stage(options, own) };
+};
+
+const stageFiles = (options: Options, work: string): Staged => {
   const root = must("git", ["rev-parse", "--show-toplevel"]).trim();
   const commit = must("git", ["-C", root, "rev-parse", "HEAD"]).trim();
   const tree = must("git", ["-C", root, "rev-parse", "HEAD^{tree}"]).trim();
@@ -655,7 +753,11 @@ const upload = async (machine: Machine, staged: Staged, work: string, signal: Ab
     signal,
   );
   if (sent.status !== 0) throw new Error(`rsync to ${machine.name} failed: ${sent.stderr}`);
-  const extras = [vmScript, join(work, "commit"), ...(staged.patch ? [staged.patch] : [])];
+  const extras = [
+    join(work, "vm.sh"),
+    join(work, "commit"),
+    ...(staged.patch ? [staged.patch] : []),
+  ];
   const more = await exec(
     "rsync",
     ["-a", ...rsyncShell(machine), ...extras, `${machine.target}:/tmp/xn/`],
@@ -1100,7 +1202,7 @@ const runCommand = async (options: Options) => {
   if (!(options.size in rates)) fail("--size must be small, default, large or xlarge");
   if (!Number.isInteger(options.shards) || options.shards < 0 || options.shards > 16)
     fail("--shards must be 0-16");
-  if (!(options.maxMinutes > 0 && options.maxMinutes <= 360))
+  if (!(options.maxMinutes > 0 && options.maxMinutes <= longestRunMs / 60_000))
     fail("--max-minutes must be in (0, 360]");
   for (const pair of options.env)
     if (!/^[A-Za-z_][A-Za-z0-9_]*=/u.test(pair)) fail(`--env ${pair}: use NAME=VALUE`);
@@ -1111,10 +1213,7 @@ const runCommand = async (options: Options) => {
     say(
       "--allow-network: the command runs with the machine's network; results are not what a no-network runner gets",
     );
-  const work = mkdtempSync("/tmp/xnr-");
-  chmodSync(work, 0o700);
-  process.on("exit", () => rmSync(work, { recursive: true, force: true }));
-  const staged = stage(options, work);
+  const { work, staged } = stagedFor(options);
   makeKey(work);
   const env = options.env.some((pair) => pair.startsWith("LAB_SEED="))
     ? options.env
@@ -1247,24 +1346,20 @@ const runCommand = async (options: Options) => {
   return process.exit(code);
 };
 
+const baseOptions: Options = {
+  command: [],
+  back: [],
+  env: [],
+  patch: false,
+  network: false,
+  out: undefined,
+  size: "large",
+  shards: 0,
+  maxMinutes: 60,
+};
+
 const buildBase = async () => {
-  const work = mkdtempSync("/tmp/xnr-");
-  chmodSync(work, 0o700);
-  process.on("exit", () => rmSync(work, { recursive: true, force: true }));
-  const staged = stage(
-    {
-      command: [],
-      back: [],
-      env: [],
-      patch: false,
-      network: false,
-      out: undefined,
-      size: "large",
-      shards: 0,
-      maxMinutes: 60,
-    },
-    work,
-  );
+  const { work, staged } = stagedFor(baseOptions);
   makeKey(work);
   const name = `${prefix}base-build-${Date.now().toString(36)}`;
   const t0 = Date.now();
@@ -1353,6 +1448,10 @@ const main = async () => {
   const argv = process.argv.slice(2);
   if (argv[0] === "upload-check") return uploadCheck();
   if (key === undefined || key === "") {
+    const sends = !["status", "gc", "delete"].includes(argv[0] ?? "");
+    const staged = sends
+      ? { REMOTE_STAGED: stageAhead(argv[0] === "base" ? baseOptions : parse(argv)) }
+      : {};
     const notes = mkdtempSync(join(tmpdir(), "remote-handover-"));
     process.on("exit", () => rmSync(notes, { recursive: true, force: true }));
     const child = spawnSync(
@@ -1366,7 +1465,7 @@ const main = async () => {
         fileURLToPath(import.meta.url),
         ...argv,
       ],
-      { stdio: "inherit", env: { ...process.env, REMOTE_HANDOVER: notes } },
+      { stdio: "inherit", env: { ...process.env, REMOTE_HANDOVER: notes, ...staged } },
     );
     const left = join(notes, "handover.json");
     if (existsSync(left))
