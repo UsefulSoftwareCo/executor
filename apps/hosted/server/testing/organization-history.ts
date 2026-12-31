@@ -1,3 +1,4 @@
+import { createDataStepJournal, runDataSteps } from "@executor-js/app-management/data-steps";
 import { Effect, Fiber, Layer } from "effect";
 import { SqlClient, Statement } from "effect/sql";
 import { TestClock } from "effect/testing";
@@ -23,7 +24,10 @@ import {
 } from "../src/contracts/organization-removal.ts";
 import { removeOrganizationDurably } from "../src/implementation/organization-removal.ts";
 import { migrateOrganizationRemovals } from "../src/implementation/organization-removal-schema.ts";
-import { makeOrganizationRemovals } from "../src/implementation/organization-removals.ts";
+import {
+  makeOrganizationRemovals,
+  ownerPresent,
+} from "../src/implementation/organization-removals.ts";
 import { migrateToolCallLog } from "../src/implementation/tool-call-log-migration.ts";
 
 const removed = OrganizationId.make("org_here");
@@ -171,6 +175,34 @@ const stored = (organization: OrganizationId) =>
     return found?.n;
   });
 
+const stepRecords = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const rows = yield* sql<{
+    readonly owner: string;
+    readonly n: number;
+  }>`select owner, count(*)::int as n
+    from private_hosted_data_step_items group by owner order by owner`;
+  return Object.fromEntries(rows.map(({ owner, n }) => [owner, n]));
+});
+
+const lateDataStep = runDataSteps(
+  [
+    {
+      name: "rebuild",
+      retry: ["failed"],
+      applyRun: "late",
+      items: Effect.succeed(
+        [removed, neighbour].map((organization) => ({
+          id: `${organization}_late`,
+          owner: organizationOwner(organization),
+          run: (_mode, { record }) => record("failed").pipe(Effect.orDie, Effect.as("undeployed")),
+        })),
+      ),
+    },
+  ],
+  { journal: "private_hosted", mode: "apply", report: "late", exclusive: true, ownerPresent },
+);
+
 export const removalOfLongHistory = (
   rows: number,
   vacuum?: { readonly table: string; readonly pages: number; readonly minutes: number },
@@ -188,6 +220,11 @@ export const removalOfLongHistory = (
       });
       yield* migrateOrganizationRemovals;
       yield* migrateToolCallLog;
+      yield* createDataStepJournal("private_hosted");
+      yield* sql`insert into private_hosted_data_step_items (name, run, item, owner, outcome, pass)
+        select 'rebuild', 'apply', split_part(owner, ':', 2) || n, owner, 'rebuilt', 1
+        from unnest(${[organizationOwner(removed), organizationOwner(neighbour)]}::text[]) owner,
+          generate_series(1, 3) n`;
       yield* saveHistory(removed, rows);
       yield* saveHistory(neighbour, 10);
       yield* saveUnfinishedWork;
@@ -270,6 +307,7 @@ export const removalOfLongHistory = (
       const duringVacuum = yield* stored(removed);
       if (vacuum !== undefined) yield* sql`delete from pg_temp.pg_stat_progress_vacuum`;
       while (running.pollUnsafe() === undefined) yield* minute;
+      yield* lateDataStep;
       return {
         finished: (yield* Fiber.join(running))._tag,
         turns: started.filter((step) => step === "clear-history").length,
@@ -283,6 +321,7 @@ export const removalOfLongHistory = (
         duringVacuum,
         left: yield* stored(removed),
         elsewhere: yield* stored(neighbour),
+        stepRecords: yield* stepRecords,
       };
     }).pipe(Effect.provide(storage));
   });

@@ -6519,6 +6519,13 @@ export const invariants = {
       "Only an app deployed before apps were stateless has data its own code wrote in the facet; no surface deploys one. The test writes the data with a facet class of the old shape in a real workerd, restarts it, and reads it through AppDatabase.",
     imports: ["../testing/prepare-records.ts"],
   },
+  "organization-removal-clears-data-step-records": {
+    file: "apps/hosted/server/test/organization-removal.test.ts",
+    rule: "Once an organization's removal is finished, the items that data steps recorded hold none of its apps or accounts any more, and a step that was still running records none again. The items of other organizations stay.",
+    whyNoSurface:
+      "No surface shows the records of the data steps. The test reads them from the database.",
+    imports: ["../testing/organization-history.ts"],
+  },
   "apps-host-app-sql-results-bounded": {
     file: "packages/apps-host/test/app-database.test.ts",
     rule: "What one statement or batch of an app's SQL returns is bounded by the host while the cursor is read: past 100,000 rows or 16 MB, or a batch of more than 2,000 statements, the call fails with SqlResultRefused instead of being read into the app host's memory; a read-only query's own row, byte and cell limits only narrow the host's; and the database answers the next statement.",

@@ -89,6 +89,7 @@ export {
 export {
   makeOrganizationRemovals,
   organizationPresent,
+  ownerPresent,
 } from "./implementation/organization-removals.ts";
 export {
   migrateOrganizationRemovals,

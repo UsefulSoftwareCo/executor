@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/organization-removals.ts b/apps/hosted/server/src/implementation/organization-removals.ts
+index bcf037274a..5adfebb357 100644
+--- a/apps/hosted/server/src/implementation/organization-removals.ts
++++ b/apps/hosted/server/src/implementation/organization-removals.ts
+@@ -122,7 +122,7 @@ export const makeOrganizationRemovals = (
+               Effect.gen(function* () {
+                 // external: the lock waits for a data step's open write, which this delete could not see.
+                 yield* sql`lock table private_hosted_data_step_items in share row exclusive mode`;
+-                yield* sql`delete from private_hosted_data_step_items where owner = ${organizationOwner(organization)}`;
++                yield* sql`delete from private_hosted_data_step_items where owner = ${organization}`;
+                 yield* sql`update hosted_organization_removal set status = 'done', finished_at = now()
+                   where organization_id = ${organization}`;
+               }),
