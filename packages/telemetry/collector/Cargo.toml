@@ -46,6 +46,13 @@ tokio = { version = "=1.54.1", features = [
   "time",
 ] }
 
+# O_NOFOLLOW, O_NONBLOCK and ELOOP differ by architecture (O_NOFOLLOW is 0o400000 on x86 but
+# 0o100000 on arm64, arm and powerpc), so the viewer's open flags (`viewer::open_regular`) and the
+# error that refuses a link (`viewer::refused_link`) come from here. Already in the tree through
+# tokio.
+[target.'cfg(unix)'.dependencies]
+libc = "=0.2.191"
+
 [profile.release]
 strip = true
 lto = "thin"

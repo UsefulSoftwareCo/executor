@@ -45,6 +45,8 @@ export const BrowserMcpToolkit = Toolkit.make(
   BrowserResumeTool,
 );
 
+export const mcpSessionsKept = 256;
+
 export interface McpOptions {
   readonly backend: McpBackend<Error>;
   readonly beforeExecute?: Effect.Effect<void, ExecutionRejected>;

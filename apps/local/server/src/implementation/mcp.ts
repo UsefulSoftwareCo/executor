@@ -23,6 +23,7 @@ import { LocalMcpAuthUnavailable, LocalMcpUnauthorized, type LocalMcpOAuth } fro
 import {
   CurrentMcpExecution,
   makeMcp,
+  mcpSessionsKept,
   refusedMcpRequest,
   type McpBackend,
   type McpLimits,
@@ -382,6 +383,7 @@ export const localMcp = (
       instructions: executorIntro,
       limits,
       annotateSkillRead,
+      maxSessions: mcpSessionsKept,
     });
     const authorized = (
       authorization: string | undefined,
