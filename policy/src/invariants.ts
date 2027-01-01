@@ -1108,6 +1108,13 @@ export const invariants = {
       "../src/implementation/openapi.ts",
     ],
   },
+  "openapi-form-strings-sent-as-given": {
+    file: "packages/apps/test/openapi-form-values.test.ts",
+    rule: "An OpenAPI tool sends each string of a URL-encoded or multipart form unchanged, alone or in a list, including one that reads as a number, null or other JSON.",
+    whyNoSurface:
+      "Only the service receives the form, and it can accept a changed value. The test compiles a description and reads the form that reaches fetch.",
+    imports: ["../src/implementation/openapi-compile.ts", "../src/implementation/openapi.ts"],
+  },
   "invocation-fetch-query-sent-as-written": {
     file: "packages/telemetry/test/invocation-fetch-query.test.ts",
     rule: "A tool's fetch sends its URL's path and query exactly as serialized, dropping the fragment and preserving repeated keys, empty values, a bare ?, commas, slashes, colons and escapes on GET, text, keepalive and streamed requests.",
