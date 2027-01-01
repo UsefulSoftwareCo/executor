@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An agent on Cloud or a self-hosted server would not learn from its list of calls which format its deploy built."
+}

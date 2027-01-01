@@ -65,8 +65,8 @@
     "why": "About 46 KB from changes merged since the last record: about 20 KB in the SDK, 9 KB in the MCP package, 6 KB in the Cloud app and 3 KB in the hosted server"
   },
   "mcp-server-apps": {
-    "bytes": 2939177,
-    "staticBytes": 2802424,
-    "why": "About 43.5 KB from changes merged since the last record, then 9.7 KB for opening an app's skill page by its file name and naming the next call in every refusal"
+    "bytes": 2991183,
+    "staticBytes": 2854601,
+    "why": "About 50 KB from changes merged since the last record, then 2.3 KB for showing the real input types of each account of an app"
   }
 }

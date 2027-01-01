@@ -10,6 +10,7 @@
     "./core": "./src/core.ts",
     "./contracts": "./src/contracts/index.ts",
     "./page-route": "./src/contracts/page-route.ts",
+    "./app-workers": "./src/contracts/app-workers.ts",
     "./named-organizations": "./src/contracts/named-organizations.ts",
     "./compiled-file": "./src/contracts/compiled-file.ts",
     "./markdown": "./src/markdown.ts",

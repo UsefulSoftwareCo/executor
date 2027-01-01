@@ -201,6 +201,14 @@ export const RecordApprovalKind = Context.Reference<boolean>("executor/RecordApp
   defaultValue: () => false,
 });
 /**
+ * Host-only: told the answer of a deploy tool that succeeded in the Executor app's version that the
+ * product supplied (see `suppliedVersion` in ResourceLifecycle), before the call answers.
+ */
+export const SuppliedDeployAnswered = Context.Reference<((answer: Json) => void) | undefined>(
+  "executor/SuppliedDeployAnswered",
+  { defaultValue: () => undefined },
+);
+/**
  * Host-only: the reads `tools.call` would make for a selection, made by the host beside its own
  * checks in one batch (see {@link PrefetchHost}). `value` is opaque to the host. `tools.call` uses
  * it only for the app, owner and accounts of its {@link InvocationSelection}, and only once: a
@@ -633,6 +641,12 @@ export interface ToolSearchInput {
    * to some of an app's tools is answered for all of them.
    */
   readonly presence?: true | undefined;
+  /**
+   * Answer only which targets' tool takes `{ accountId, input }`, in `lists`, with one small read; no
+   * tool is returned. Each target's scopes name one tool, looked up in the app's newest listings
+   * whichever accounts they were read with, so `listing` and `accounts` are not read.
+   */
+  readonly takesAccount?: true | undefined;
 }
 
 /**
@@ -658,7 +672,7 @@ export interface ToolSearchPage {
   readonly missing: ReadonlyArray<number>;
   /** For an outline, how many tools each target lists after the ones in `items`, by target index. */
   readonly unlisted?: ReadonlyArray<number> | undefined;
-  /** For a presence search, the indexes of targets that list any tool. */
+  /** For a presence or `takesAccount` search, the indexes of targets it holds for. */
   readonly lists?: ReadonlyArray<number> | undefined;
 }
 
@@ -2411,6 +2425,12 @@ export const ToolPending = Schema.Struct({
   elicitation: ApprovalElicitation,
   expiresAt: Schema.Number,
 });
+/**
+ * What an approval prompt says when the person already answered the tool's question. Prompts that
+ * build their own text from the call show it too, so the person knows why they are asked again.
+ */
+export const approvalAfterAnswer =
+  "You already answered this tool's question, and the answer is kept. It needs your approval before it goes on: while the question waited, its approval rules, its definition or its accounts changed, or could not be read.";
 /** Public outcome of an initial call. */
 export const ToolCallResult = Schema.Union([ToolCompleted, ToolPending]);
 export type ToolCallResult = typeof ToolCallResult.Type;

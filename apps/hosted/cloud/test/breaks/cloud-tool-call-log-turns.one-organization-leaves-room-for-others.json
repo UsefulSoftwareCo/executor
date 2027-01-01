@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Reads that do not wait for a turn take every connection, and another organization's read waits until they end."
+}

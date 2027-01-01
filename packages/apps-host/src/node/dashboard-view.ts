@@ -184,6 +184,16 @@ export const appsHostDashboard = (
                   },
                   input.response,
                   resumeOptions,
+                ).pipe(
+                  Effect.map((result) =>
+                    result.status === "approval-required"
+                      ? {
+                          status: "failed" as const,
+                          requestId: input.requestId,
+                          reason: "context-changed" as const,
+                        }
+                      : result,
+                  ),
                 ),
           )) as Executor["tools"]["resume"],
         index: ((input: Parameters<Executor["tools"]["index"]>[0]) =>

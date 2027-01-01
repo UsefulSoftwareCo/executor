@@ -1,6 +1,7 @@
 import { expect } from "@effect/vitest";
 import type { ApiDriver, ApiResponse, ApiShaping } from "@executor-js/lab";
-import { Effect, Schema } from "effect";
+import { Effect, type Redacted, Schema } from "effect";
+import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { appFiles } from "../../src/implementation/fixtures.ts";
 import { managedAppLeftOut } from "./managed.ts";
 
@@ -29,6 +30,22 @@ export const AppRecord = Schema.Struct({
 });
 const History = Schema.Array(Schema.Struct({ commit: Schema.String, message: Schema.String }));
 const Workspace = Schema.Struct({ revision: Schema.Struct({ commit: Schema.String }) });
+
+export const initializeExecutorRepository = (url: string, key: Redacted.Redacted<string>) =>
+  Effect.gen(function* () {
+    const get = <A>(path: string, schema: Schema.Decoder<A>) =>
+      HttpClientRequest.get(`${url}${path}`).pipe(
+        HttpClientRequest.bearerToken(key),
+        HttpClient.execute,
+        Effect.flatMap(HttpClientResponse.filterStatusOk),
+        Effect.flatMap(HttpClientResponse.schemaBodyJson(schema)),
+      );
+    const apps = yield* get("/v1/apps", Schema.Array(AppRecord));
+    const executor = apps.find((app) => app.slug === "executor");
+    if (executor === undefined) return yield* Effect.die(new Error("Local has no Executor app"));
+    const history = yield* get(`/v1/apps/${executor.id}/history`, History);
+    expect(history.length).toBeGreaterThan(0);
+  });
 
 export const decoded = <A, I>(response: ApiResponse, schema: Schema.Codec<A, I>) =>
   Schema.decodeUnknownEffect(schema)(response.body);

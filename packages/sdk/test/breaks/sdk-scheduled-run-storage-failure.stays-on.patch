@@ -1,0 +1,36 @@
+diff --git a/packages/sdk/src/implementation/schedules.ts b/packages/sdk/src/implementation/schedules.ts
+--- a/packages/sdk/src/implementation/schedules.ts
++++ b/packages/sdk/src/implementation/schedules.ts
+@@ -1053,18 +1053,20 @@ export const makeSchedules = (
+         Effect.withErrorReporting,
+         Effect.catch((error) =>
+           Effect.gen(function* () {
+-            if (Schema.is(ScheduleNotFound)(error) || Schema.is(ScheduleInvalid)(error))
+-              yield* query(() =>
+-                db.updateMany("schedules", {
+-                  where: (b) =>
+-                    b.and(
+-                      b("id", "=", setting.id),
+-                      b("activeRun", "=", claim.id),
+-                      b("revision", "=", claim.id),
+-                    ),
+-                  set: { enabled: false, nextAt: null },
+-                }),
+-              );
++            yield* query(() =>
++              db.updateMany("schedules", {
++                where: (b) =>
++                  b.and(
++                    b("id", "=", setting.id),
++                    b("activeRun", "=", claim.id),
++                    b("revision", "=", claim.id),
++                    Schema.is(ScheduleNotFound)(error) || Schema.is(ScheduleInvalid)(error)
++                      ? true
++                      : b("nextAt", "<=", time),
++                  ),
++                set: { enabled: false, nextAt: null },
++              }),
++            );
+             yield* finish(claim, "failed", diagnostic(error), sources.source(error));
+           }),
+         ),

@@ -94,6 +94,7 @@ const batchRows = 500;
 const batchChars = 1_000_000;
 
 export const searchReadBytes = 4 * 1024 * 1024;
+const newestListingsPerApp = 8;
 
 export const supersededRetentionMillis = 60 * 60_000;
 
@@ -425,6 +426,41 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
               Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(Outlined))),
             );
           }).pipe(failed),
+    takesAccount: (input: ReadonlyArray<Pick<RankedTarget, "app" | "scopes">>) =>
+      input.length === 0
+        ? Effect.succeed([])
+        : sql`with t(ordinal, app) as (values ${sql.csv(
+            input.map(({ app }, index) => sql`(${index}::int, ${app}::text)`),
+          )})
+          select t.ordinal::int as target from t
+          where (
+            select json_typeof(own.properties -> 'input') = 'object'
+              and coalesce(own.properties -> 'accountId' -> 'const',
+                own.properties -> 'accountId' -> 'enum') is not null
+            from (
+              select l.listing, l.superseded is not null as replaced, l.at
+              from executor_tool_search_listings l where l.app = t.app
+              order by replaced, l.at desc limit ${newestListingsPerApp}) newest
+            cross join lateral (
+              select s.tool from executor_tool_search s
+              where s.listing = newest.listing and (${sql.or(
+                input.map(({ scopes }, index) =>
+                  sql.and([sql`t.ordinal = ${index}`, ...scopes.map(inScope)]),
+                ),
+              )})
+              limit 1) named
+            cross join lateral (
+              select named.tool -> 'inputSchema' -> 'anyOf' -> 0 -> 'properties' offset 0
+            ) as own(properties)
+            order by newest.replaced, newest.at desc
+            limit 1)
+          order by t.ordinal`.pipe(
+            Effect.flatMap(
+              Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ target: Schema.Int }))),
+            ),
+            Effect.map((rows) => rows.map(({ target }) => target)),
+            failed,
+          ),
     page: (input: {
       readonly targets: ReadonlyArray<RankedTarget>;
       readonly terms: ReadonlyArray<string>;

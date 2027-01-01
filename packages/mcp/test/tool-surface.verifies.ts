@@ -59,6 +59,11 @@ export default {
         "one tools/list reads side by side in every surfaced mode, and a JSON-RPC batch of them never has more than eight catalog reads in flight at once, however many lists and apps it holds",
       invariant: "mcp-tool-surface-reads-in-flight-bounded",
     },
+    "account-beside-operation": {
+      title:
+        "a router call that names its account beside the operation asks the search index once whether the operation takes one, runs exactly once whatever the index answers, waits out an answer that a frozen database delays by 40 seconds, and gets its input as given when the index fails, never answers or does not know the operation, while a call that names two different accounts never runs",
+      invariant: "mcp-router-account-beside-operation",
+    },
     "calls-carry-their-client-session": {
       title:
         "every tool call and approval resume reaches the backend carrying one opaque client session for its MCP session, the same across that session's calls and another for another MCP session of the same caller",

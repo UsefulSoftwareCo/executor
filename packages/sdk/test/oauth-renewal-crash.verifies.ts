@@ -9,6 +9,16 @@ export default {
         "a sign-in renewed by a process that is killed before saving it still works in the next process",
       invariant: "oauth-renewal-survives-process-death",
     },
+    "expired-answer-is-renewed-again": {
+      title:
+        "a renewed sign-in that is found only after its access token expired is renewed once more, with its new refresh token",
+      invariant: "oauth-renewal-expired-answer-renews-again",
+    },
+    "large-answer-survives": {
+      title:
+        "a renewed sign-in survives a killed process even when the service's answer is so large that the relay keeps it in several parts",
+      invariant: "oauth-renewal-large-answer-survives",
+    },
     "repeated-tokens-ask-again": {
       title:
         "a rejected sign-in asks the service again even when it repeats its tokens and an earlier answer was never dropped",

@@ -16,6 +16,7 @@ import {
   ToolSearchUnavailable,
   resolveLinkedAccounts,
   AccountChoiceUnsupported,
+  deployedFormats,
   type App,
   type AppAccounts,
   type AppId,
@@ -31,7 +32,17 @@ import {
   type ToolSearchTarget,
 } from "@executor-js/sdk/core";
 import { PagingStalled, pageProgress } from "@executor-js/utils/paging";
-import { Clock, Deferred, Duration, Effect, Option, Result, Schema, Semaphore } from "effect";
+import {
+  Clock,
+  Deferred,
+  Duration,
+  Effect,
+  JsonPointer,
+  Option,
+  Result,
+  Schema,
+  Semaphore,
+} from "effect";
 import {
   diagnostic,
   diagnosticSummary,
@@ -53,6 +64,7 @@ import {
   SlugHintStale,
   ToolCallRecorded,
   type AppOnly,
+  type LostQuestion,
   type McpBackend,
   type PerTool,
 } from "../contracts/backend.ts";
@@ -171,6 +183,169 @@ function jsonTextDocumented(
     description: schema.description === undefined ? note : `${schema.description}\n${note}`,
   };
 }
+
+const decodedPointer = (pointer: string) =>
+  Option.getOrElse(Option.liftThrowable(decodeURIComponent)(pointer), () => pointer);
+
+type JsonRecord = Readonly<Record<string, unknown>>;
+const isRecord = (value: unknown): value is JsonRecord =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+const mapValues = (value: unknown, change: (item: unknown) => unknown) =>
+  isRecord(value)
+    ? Object.fromEntries(Object.entries(value).map(([name, item]) => [name, change(item)]))
+    : value;
+
+const definitionKeywords = ["$defs", "definitions"] as const;
+const definitionsOf = (schema: JsonRecord) =>
+  definitionKeywords.flatMap((keyword) => {
+    const definitions = schema[keyword];
+    return isRecord(definitions)
+      ? Object.entries(definitions).map(([name, definition]) => ({
+          path: `#/${keyword}/${JsonPointer.escapeToken(name)}`,
+          definition,
+        }))
+      : [];
+  });
+const schemasByName = new Set([
+  ...definitionKeywords,
+  "properties",
+  "patternProperties",
+  "dependentSchemas",
+  "dependencies",
+]);
+const nestedSchemas = new Set([
+  "allOf",
+  "anyOf",
+  "oneOf",
+  "prefixItems",
+  "items",
+  "additionalItems",
+  "unevaluatedItems",
+  "contains",
+  "additionalProperties",
+  "unevaluatedProperties",
+  "propertyNames",
+  "not",
+  "if",
+  "then",
+  "else",
+]);
+
+const separateDefinitions = (
+  schema: JsonRecord,
+  pointer: string,
+  moved: Map<string, unknown>,
+  prefix: string,
+) => {
+  const own = definitionsOf(schema).map((each, index) => ({
+    ...each,
+    name: `${prefix}${moved.size + index}`,
+  }));
+  const names = new Map(own.map(({ path, name }) => [`${pointer}${path.slice(1)}`, name]));
+  let relocated = "$defs" in schema;
+  const separate = (reference: string) => {
+    const name = names.get(decodedPointer(reference));
+    return name === undefined ? reference : `#/$defs/${name}`;
+  };
+  const embeddedReference = (reference: string, nearer: ReadonlySet<string>) => {
+    if (!definitionKeywords.some((keyword) => reference.startsWith(`#/${keyword}/`)))
+      return reference;
+    return (
+      [decodedPointer(reference), reference].find((path) => nearer.has(path)) ??
+      separate(`${pointer}${reference.slice(1)}`)
+    );
+  };
+  const rewritten = (value: unknown, outer?: ReadonlySet<string>): unknown => {
+    if (Array.isArray(value)) return value.map((item) => rewritten(item, outer));
+    if (!isRecord(value)) return value;
+    const nearer = outer && new Set([...outer, ...definitionsOf(value).map(({ path }) => path)]);
+    const rewrite = (item: unknown) => rewritten(item, nearer);
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => {
+        if (key === "$ref" && typeof item === "string") {
+          if (nearer) return [key, embeddedReference(item, nearer)];
+          relocated ||= item.startsWith(`${pointer}/`);
+          return [key, separate(item)];
+        }
+        if (key === "contentSchema") return [key, rewritten(item, new Set())];
+        if (schemasByName.has(key)) return [key, mapValues(item, rewrite)];
+        return [key, nestedSchemas.has(key) ? rewrite(item) : item];
+      }),
+    );
+  };
+  const separated = own.map(({ definition, name }) => [name, rewritten(definition)] as const);
+  const { $defs: _, definitions, ...rest } = schema;
+  const renamed = rewritten(rest);
+  if (!relocated) return schema;
+  for (const [name, definition] of separated) moved.set(name, definition);
+  return isRecord(renamed) && definitions !== undefined ? { ...renamed, definitions } : renamed;
+};
+
+const AccountChoice = Schema.Union([
+  Schema.Struct({ type: Schema.Literal("string"), const: Schema.String }),
+  Schema.Struct({
+    type: Schema.Literal("string"),
+    enum: Schema.Array(Schema.String).check(Schema.isMinLength(2)),
+  }),
+]);
+const TakesAccount = Schema.Struct({
+  type: Schema.Literal("object"),
+  $defs: Schema.optionalKey(
+    Schema.Record(Schema.String, Schema.Unknown).check(Schema.isMinProperties(1)),
+  ),
+  anyOf: Schema.NonEmptyArray(
+    Schema.Struct({
+      type: Schema.Literal("object"),
+      properties: Schema.Struct({
+        accountId: AccountChoice,
+        input: Schema.Record(Schema.String, Schema.Unknown),
+      }),
+      required: Schema.Tuple([Schema.Literal("accountId"), Schema.Literal("input")]),
+    }),
+  ),
+});
+const decodeTakesAccount = Schema.decodeUnknownOption(TakesAccount, { onExcessProperty: "error" });
+const takesAccount = (schema: Tool.JsonSchema) =>
+  Option.exists(decodeTakesAccount(schema), ({ anyOf }) => {
+    const ids = anyOf.flatMap(({ properties: { accountId } }) =>
+      "const" in accountId ? [accountId.const] : accountId.enum,
+    );
+    return new Set(ids).size === ids.length;
+  });
+
+const withAccountDefinitions = (schema: Tool.JsonSchema): Tool.JsonSchema => {
+  const { anyOf } = schema;
+  if (!takesAccount(schema) || !Array.isArray(anyOf)) return schema;
+  const moved = new Map<string, unknown>();
+  let prefix: string | undefined;
+  const separated = (value: unknown, pointer: string) => {
+    if (!isRecord(value) || "$id" in value || "id" in value || definitionsOf(value).length === 0)
+      return value;
+    if (prefix === undefined) {
+      const text = JSON.stringify(schema);
+      for (prefix = "account_"; text.includes(prefix);) prefix += "_";
+    }
+    return separateDefinitions(value, pointer, moved, prefix);
+  };
+  const branches = anyOf.map((branch: unknown, index) =>
+    isRecord(branch) && isRecord(branch.properties)
+      ? {
+          ...branch,
+          properties: {
+            ...branch.properties,
+            input: separated(branch.properties.input, `#/anyOf/${index}/properties/input`),
+          },
+        }
+      : branch,
+  );
+  return moved.size === 0
+    ? schema
+    : ({
+        ...schema,
+        anyOf: branches,
+        $defs: { ...schema.$defs, ...Object.fromEntries(moved) },
+      } as Tool.JsonSchema);
+};
 
 function renderableSchema(input: Tool.JsonSchema, renderType: RenderTypeScript): Tool.JsonSchema {
   const renderable = (schema: Tool.JsonSchema) => renderableSchema(schema, renderType);
@@ -346,7 +521,7 @@ const renderSchemas = (tool: AppTool) =>
     if (known !== undefined) return known;
     const input = yield* Schema.decodeUnknownEffect(JsonObject)(tool.inputSchema);
     const rendered = {
-      input: yield* renderableToolSchema(input),
+      input: yield* renderableToolSchema(withAccountDefinitions(input)),
       output:
         tool.outputSchema === undefined
           ? undefined
@@ -1948,8 +2123,10 @@ export type ExecutionProgress = {
     durationMs?: number;
     toolError?: true;
     reference?: string;
+    deployedFormat?: string;
   }>;
   readonly callFibers: Map<number, number>;
+  readonly asked: Map<number, boolean>;
   phase: "discovery" | "program";
   unavailableApps: ReadonlyArray<typeof UnavailableApp.Type>;
   readonly failures: Array<Error>;
@@ -1960,6 +2137,7 @@ export type ExecutionProgress = {
 export const executionProgress = (reference: string | undefined): ExecutionProgress => ({
   calls: [],
   callFibers: new Map(),
+  asked: new Map(),
   phase: "discovery",
   unavailableApps: [],
   failures: [],
@@ -1992,6 +2170,19 @@ const toolReportedError = (progress: ExecutionProgress) =>
     const call = index === undefined ? undefined : progress.calls[index];
     if (call !== undefined) call.toolError = true;
   });
+
+const DeployedApp = Schema.Struct({
+  format: Schema.Struct({ name: Schema.Literals(["v1", "v2"]) }),
+});
+const DeployAnswer = Schema.Union([Schema.Struct({ app: DeployedApp }), DeployedApp]);
+export const noteDeployedFormat =
+  (progress: ExecutionProgress, index: number | undefined) => (value: unknown) => {
+    const call = index === undefined ? undefined : progress.calls[index];
+    const answer = Option.getOrUndefined(Schema.decodeUnknownOption(DeployAnswer)(value));
+    if (call === undefined || answer === undefined) return;
+    call.deployedFormat =
+      deployedFormats[("app" in answer ? answer.app : answer).format.name].summary;
+  };
 
 const noteSize = (progress: ExecutionProgress, value: unknown) =>
   Effect.map(Effect.fiberId, (fiber) => {
@@ -2060,6 +2251,9 @@ export const reportedCalls = (progress: ExecutionProgress): Array<McpToolCall> =
         ...(call.reference === undefined || outcome === "success"
           ? {}
           : { reference: call.reference }),
+        ...(call.deployedFormat === undefined || outcome !== "success"
+          ? {}
+          : { deployedFormat: call.deployedFormat }),
       },
     ];
   });
@@ -2609,6 +2803,70 @@ const callFailure = (
   ...(matches === undefined ? {} : { matches }),
   ...callLog(reference),
 });
+
+export const continuedCall =
+  ({ path, call, readOnly }: Extract<LostQuestion, { readonly status: "call" }>): Program =>
+  (backend, limits, deadline, progress) =>
+    Effect.gen(function* () {
+      progress.asked.set(0, readOnly);
+      progress.phase = "program";
+      const outcome = yield* Effect.gen(function* () {
+        const fiber = yield* Effect.fiberId;
+        const started = yield* Clock.currentTimeMillis;
+        const current: ExecutionProgress["calls"][number] = { name: path, outcome: "running" };
+        progress.calls[0] = current;
+        progress.callFibers.set(fiber, 0);
+        const recorded = yield* callRecorder(progress);
+        const attempt = yield* backend.callTool({ ...call, accounts: { app: {} } }).pipe(
+          Effect.provideService(RecordApprovalKind, true),
+          Effect.provideService(ToolCallRecorded, recorded.record),
+          Effect.flatMap((result) =>
+            result.status === "completed" ? Effect.succeed(result) : approvalRequired(result),
+          ),
+          Effect.result,
+          Effect.ensuring(Effect.sync(() => progress.callFibers.delete(fiber))),
+        );
+        current.outcome = Result.isSuccess(attempt) ? "success" : "failure";
+        current.durationMs = (yield* Clock.currentTimeMillis) - started;
+        if (Result.isFailure(attempt))
+          return callFailure(
+            path,
+            "ToolFailure",
+            diagnostic(attempt.failure, { operation: "call", reference: progress.reference }),
+            undefined,
+            recorded.reference(),
+          );
+        const { value, toolError: reported } = attempt.success;
+        if (reported === true) current.toolError = true;
+        return {
+          path,
+          ok: true as const,
+          value,
+          ...(reported === true ? callLog(recorded.reference()) : {}),
+        };
+      }).pipe(
+        Effect.map(Option.some<CallOutcome>),
+        Effect.raceFirst(deadline.pipe(Effect.as(Option.none<CallOutcome>()))),
+      );
+      yield* Effect.annotateCurrentSpan(
+        Option.isNone(outcome)
+          ? { "executor.timeout.phase": "program" }
+          : { "executor.call.count": 1, "executor.outcome": "completed" },
+      );
+      return {
+        execution: Option.isNone(outcome)
+          ? executionDiagnostic({
+              ok: false as const,
+              error: {
+                kind: "TimeoutExceeded" as const,
+                message: timeoutMessage(limits.timeoutMs, "program"),
+              },
+              toolCalls: reportedCalls(progress),
+            })
+          : { ok: true as const, value: outcome.value, toolCalls: reportedCalls(progress) },
+        unavailableApps: progress.unavailableApps,
+      };
+    });
 
 export function callTools(input: typeof CallInput.Type): Program {
   return (backend, limits, deadline, progress) =>

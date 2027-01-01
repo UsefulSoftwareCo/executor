@@ -1,0 +1,12 @@
+diff --git a/packages/mcp/src/implementation/tool-surface.ts b/packages/mcp/src/implementation/tool-surface.ts
+--- a/packages/mcp/src/implementation/tool-surface.ts
++++ b/packages/mcp/src/implementation/tool-surface.ts
+@@ -706,7 +706,7 @@
+ const accountFields = (choices: ReadonlyArray<string>) => ({
+   accountId: {
+     type: "string",
+-    description: `The linked account to use. Pass it here, beside operation, on every call that runs one.${choices.length === 0 ? "" : ` Linked: ${withMore(fitList(choices, 600))}.`}${choices.length > 1 ? " Use the one the request points to. Only if nothing in it does, ask the user before creating, changing or sending anything. Name the account you used in your reply." : ""}`,
++    description: `The linked account to use. Pass it here, beside operation, on every call that runs one.${choices.length === 0 ? "" : ` Linked: ${withMore(fitList(choices, 600))}.`}${choices.length > 1_000 ? " Use the one the request points to. Only if nothing in it does, ask the user before creating, changing or sending anything. Name the account you used in your reply." : ""}`,
+   },
+ });
+ 

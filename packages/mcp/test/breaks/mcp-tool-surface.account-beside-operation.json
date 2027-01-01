@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a failed read of the search index is taken as a yes, an operation without accounts gets its input wrapped and runs without the fields it was given."
+}

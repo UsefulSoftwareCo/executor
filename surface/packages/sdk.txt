@@ -1290,7 +1290,10 @@
 @executor-js/sdk  ColumnOperation  type{1}|type="update-column"{1}.updateNullable: boolean
 @executor-js/sdk  ColumnOperation  type{1}|type="update-column"{1}.value: AnyColumn
 @executor-js/sdk  CommitFile  type
-@executor-js/sdk  CommitFile  type: SourceBinaryFile | SourceStoredFile | SourceTextFile | SourceUpload
+@executor-js/sdk  CommitFile  type: SourceStoredFile | SourceTextFile | SourceUpload | {1}
+@executor-js/sdk  CommitFile  type{1}.content: string
+@executor-js/sdk  CommitFile  type{1}.encoding: "base64"
+@executor-js/sdk  CommitFile  type{1}.path: string
 @executor-js/sdk  CommittedSource  const, type
 @executor-js/sdk  CommittedSource  type: (typeof CommittedSource)["Type"]
 @executor-js/sdk  CommittedSource  value: Struct<{1}>
@@ -1711,6 +1714,7 @@
 @executor-js/sdk  DeployedAppFields  value{1}.copiedFrom: NullOr<typeof AppCopyOrigin>
 @executor-js/sdk  DeployedAppFields  value{1}.createdAt: Date
 @executor-js/sdk  DeployedAppFields  value{1}.deleting: optionalKey<Literal<true>>
+@executor-js/sdk  DeployedAppFields  value{1}.format: optionalKey<typeof DeployedFormat>
 @executor-js/sdk  DeployedAppFields  value{1}.hostDeployment: optionalKey<String>
 @executor-js/sdk  DeployedAppFields  value{1}.id: brand<String, "app">
 @executor-js/sdk  DeployedAppFields  value{1}.name: NonEmptyString
@@ -1729,6 +1733,7 @@
 @executor-js/sdk  DeployedAppWithFacts  value{1}.copiedFrom: NullOr<typeof AppCopyOrigin>
 @executor-js/sdk  DeployedAppWithFacts  value{1}.createdAt: Date
 @executor-js/sdk  DeployedAppWithFacts  value{1}.deleting: optionalKey<Literal<true>>
+@executor-js/sdk  DeployedAppWithFacts  value{1}.format: optionalKey<typeof DeployedFormat>
 @executor-js/sdk  DeployedAppWithFacts  value{1}.hostDeployment: optionalKey<String>
 @executor-js/sdk  DeployedAppWithFacts  value{1}.id: brand<String, "app">
 @executor-js/sdk  DeployedAppWithFacts  value{1}.name: NonEmptyString
@@ -1740,6 +1745,10 @@
 @executor-js/sdk  DeployedAppWithFacts  value{1}.slug: brand<String, "AppSlug">
 @executor-js/sdk  DeployedAppWithFacts  value{1}.warnings: typeof NewFormatDeployFacts.warnings
 @executor-js/sdk  DeployedAppWithFacts  value{2}.activeVersion: "activeDeployment"
+@executor-js/sdk  DeployedFormat  const
+@executor-js/sdk  DeployedFormat  value: Struct<{1}>
+@executor-js/sdk  DeployedFormat  value{1}.name: NonEmptyString
+@executor-js/sdk  DeployedFormat  value{1}.summary: String
 @executor-js/sdk  DerivedFields  declared in packages/utils/src/user-facing-error.ts, not exported
 @executor-js/sdk  DerivedFields.message: decodeTo<optionalKey<String>, String, never, never>
 @executor-js/sdk  DerivedFields.recovery: typeof RecoveryField
@@ -3929,6 +3938,8 @@
 @executor-js/sdk  ExecutorDatabase.toolSearch.page{3}: same shape as ExecutorDatabase.openedByEarlierRelease{1}
 @executor-js/sdk  ExecutorDatabase.toolSearch.revive: (listing: string & Brand<"ToolSearchListing">) => Effect<boolean, {1} & UserFacingError, never>
 @executor-js/sdk  ExecutorDatabase.toolSearch.revive{1}: same shape as ExecutorDatabase.openedByEarlierRelease{1}
+@executor-js/sdk  ExecutorDatabase.toolSearch.takesAccount: (input: ReadonlyArray<Pick<RankedTarget, "app" | "scopes">>) => Effect<Array<number>, {1} & UserFacingError, never>
+@executor-js/sdk  ExecutorDatabase.toolSearch.takesAccount{1}: same shape as ExecutorDatabase.openedByEarlierRelease{1}
 @executor-js/sdk  ExecutorDatabase.toolSearch.write: (row: SearchListingRow, content: {1}) => Effect<void, {2} & UserFacingError, never>
 @executor-js/sdk  ExecutorDatabase.toolSearch.write{1}.definitions: ReadonlyArray<Json>
 @executor-js/sdk  ExecutorDatabase.toolSearch.write{1}.tools: ReadonlyArray<SearchToolRow>
@@ -7374,6 +7385,11 @@
 @executor-js/sdk  SelectedAccounts  const, type
 @executor-js/sdk  SelectedAccounts  type: (typeof SelectedAccounts)["Type"]
 @executor-js/sdk  SelectedAccounts  value: $Record<NonEmptyString, Union<readonly [brand<String, "acc">, $Array<brand<String, "acc">>]>>
+@executor-js/sdk  SentBinaryFile  const
+@executor-js/sdk  SentBinaryFile  value: Struct<{1}>
+@executor-js/sdk  SentBinaryFile  value{1}.content: decodeTo<String, String, never, never>
+@executor-js/sdk  SentBinaryFile  value{1}.encoding: decodeTo<Literal<"base64">, String, never, never>
+@executor-js/sdk  SentBinaryFile  value{1}.path: String
 @executor-js/sdk  SharedLoad  interface
 @executor-js/sdk  SharedLoad.done: Handoff<"failed" | undefined | {1}>
 @executor-js/sdk  SharedLoad.done{1}.value: unknown
@@ -7483,7 +7499,7 @@
 @executor-js/sdk  SourceError  value{1}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  SourceFile  const, type
 @executor-js/sdk  SourceFile  type: (typeof SourceFile)["Type"]
-@executor-js/sdk  SourceFile  value: Union<readonly [typeof SourceBinaryFile, typeof SourceStoredFile, typeof SourceTextFile]>
+@executor-js/sdk  SourceFile  value: Union<readonly [typeof SentBinaryFile, typeof SourceStoredFile, typeof SourceTextFile]>
 @executor-js/sdk  SourceFilePath  const, type
 @executor-js/sdk  SourceFilePath  type: (typeof SourceFilePath)["Type"]
 @executor-js/sdk  SourceFilePath  value: String
@@ -7748,10 +7764,7 @@
 @executor-js/sdk  StoredScheduledRun  value{1}.startedAt: Date
 @executor-js/sdk  StoredScheduledRun  value{1}.status: Literals<readonly ["running", "awaiting-approval", "ready", "succeeded", "failed", "denied", "cancelled", "expired", "interrupted"]>
 @executor-js/sdk  StoredSourceFiles  const
-@executor-js/sdk  StoredSourceFiles  value: NonEmptyArray<Union<readonly [Struct<{1}>, typeof SourceStoredFile, typeof SourceTextFile]>>
-@executor-js/sdk  StoredSourceFiles  value{1}.content: String
-@executor-js/sdk  StoredSourceFiles  value{1}.encoding: Literal<"base64">
-@executor-js/sdk  StoredSourceFiles  value{1}.path: String
+@executor-js/sdk  StoredSourceFiles  value: NonEmptyArray<Union<readonly [typeof SourceBinaryFile, typeof SourceStoredFile, typeof SourceTextFile]>>
 @executor-js/sdk  StoredVersion  const, type
 @executor-js/sdk  StoredVersion  type: (typeof StoredVersion)["Type"]
 @executor-js/sdk  StoredVersion  value: Struct<{1}>
@@ -7787,6 +7800,8 @@
 @executor-js/sdk  SubscribeEvent.target?{1}|2{1}.app: string & Brand<"app">
 @executor-js/sdk  SubscribeEvent.target?{1}|2{1}.event: null | string
 @executor-js/sdk  SubscribeEvent.ttlMs?: null | number | undefined
+@executor-js/sdk  SuppliedDeployAnswered  const
+@executor-js/sdk  SuppliedDeployAnswered  value: Reference<(answer: Json) => void | undefined>
 @executor-js/sdk  Table@packages/app-data/src/contracts/database.ts  declared in packages/app-data/src/contracts/database.ts, not exported
 @executor-js/sdk  Table@packages/app-data/src/contracts/database.ts  type: (typeof Table)["Type"]
 @executor-js/sdk  Table@packages/app-data/src/contracts/database.ts  value: Struct<{1}>
@@ -8131,6 +8146,7 @@
 @executor-js/sdk  ToolSearchInput.outline?{1}.tools: number
 @executor-js/sdk  ToolSearchInput.presence?: true | undefined
 @executor-js/sdk  ToolSearchInput.query: string
+@executor-js/sdk  ToolSearchInput.takesAccount?: true | undefined
 @executor-js/sdk  ToolSearchInput.targets: ReadonlyArray<ToolSearchTarget>
 @executor-js/sdk  ToolSearchItem  interface
 @executor-js/sdk  ToolSearchItem.also: ReadonlyArray<number>
@@ -8850,6 +8866,8 @@
 @executor-js/sdk  appSlug  signature: (name: string) => string & Brand<"AppSlug">
 @executor-js/sdk  appSlugFits  const
 @executor-js/sdk  appSlugFits  signature: (name: string) => boolean
+@executor-js/sdk  approvalAfterAnswer  const
+@executor-js/sdk  approvalAfterAnswer  value: "You already answered this tool's question, and the answer is kept. It needs your approval before it goes on: while the question waited, its approval rules, its definition or its accounts changed, or could not be read."
 @executor-js/sdk  approvalRequired  const
 @executor-js/sdk  approvalRequired  signature: (pending: Pick<{1}, "invocation">) => {2} & ApiError
 @executor-js/sdk  approvalRequired{1}.elicitation: object
@@ -8959,6 +8977,18 @@
 @executor-js/sdk  defaultWebhookLifecycleLimits  value.leaseMs: number
 @executor-js/sdk  defaultWebhookLifecycleLimits  value.lifecycleTimeoutMs: number
 @executor-js/sdk  defaultWebhookLifecycleLimits  value: object
+@executor-js/sdk  deployedFormats  const
+@executor-js/sdk  deployedFormats  value.v1: typeof deployedFormats.v1
+@executor-js/sdk  deployedFormats  value.v2: typeof deployedFormats.v2
+@executor-js/sdk  deployedFormats  value: object
+@executor-js/sdk  deployedFormats.v1  declared in packages/sdk/src/contracts/apps.ts
+@executor-js/sdk  deployedFormats.v1  value.name: "v1"
+@executor-js/sdk  deployedFormats.v1  value.summary: "This app's format is v1 (apps 0.0.1)."
+@executor-js/sdk  deployedFormats.v1  value: object
+@executor-js/sdk  deployedFormats.v2  declared in packages/sdk/src/contracts/apps.ts
+@executor-js/sdk  deployedFormats.v2  value.name: "v2"
+@executor-js/sdk  deployedFormats.v2  value.summary: "This app's format is v2 (apps 2)."
+@executor-js/sdk  deployedFormats.v2  value: object
 @executor-js/sdk  describeBuildCause  const
 @executor-js/sdk  describeBuildCause  signature: (cause: unknown) => string
 @executor-js/sdk  describedAccounts  declared in packages/sdk/src/implementation/storage-schema.ts, not exported

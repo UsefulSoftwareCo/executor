@@ -1,0 +1,12 @@
+diff --git a/packages/mcp/src/implementation/executions.ts b/packages/mcp/src/implementation/executions.ts
+index 41c49eb51a..ac19aa5d0b 100644
+--- a/packages/mcp/src/implementation/executions.ts
++++ b/packages/mcp/src/implementation/executions.ts
+@@ -542,7 +542,6 @@ export const makeExecutions = (
+         )
+         .pipe(
+           Effect.provideService(AcceptedAutomatically, true),
+-          Effect.provideService(CurrentMcpCall, currentCall(run, operation, tool, call)),
+           Effect.provideService(SuppliedDeployAnswered, noteDeployedFormat(run.progress, call)),
+           countingCall,
+           Effect.flatMap((result): Effect.Effect<ToolCallResult, Error> =>

@@ -1,0 +1,11 @@
+--- a/packages/sdk/src/implementation/apps.ts
++++ b/packages/sdk/src/implementation/apps.ts
+@@ -814,7 +814,7 @@
+         snapshot.stored,
+         reserved?.id,
+       )).app;
+-      return typeof from === "string" || "package" in from ? app : { ...app, format };
++      return { ...app, format };
+     }).pipe(Effect.withSpan("sdk.apps.copy"));
+   return {
+     ...authoring,

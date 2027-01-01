@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A file whose base64 is damaged is saved without its bytes instead of being refused."
+}

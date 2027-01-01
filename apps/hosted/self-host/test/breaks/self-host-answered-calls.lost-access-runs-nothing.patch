@@ -1,7 +1,6 @@
-diff --git a/packages/apps-host/src/node/gateway.ts b/packages/apps-host/src/node/gateway.ts
 --- a/packages/apps-host/src/node/gateway.ts
 +++ b/packages/apps-host/src/node/gateway.ts
-@@ -2373,7 +2373,7 @@ export const appsHostBackend = <E extend
+@@ -2783,7 +2783,7 @@ export const appsHostBackend = <E extends Error>(
                : options.recordResume(request.requestId, work);
            };
            if (yield* savedUnderPins(request))

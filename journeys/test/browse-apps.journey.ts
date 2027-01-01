@@ -3,6 +3,7 @@ import { Effect, Schema } from "effect";
 import { addGreeter } from "../src/implementation/fixtures.ts";
 import { journey } from "../src/implementation/harness.ts";
 import { cli, web } from "../src/journeys/browse-apps.ts";
+import { initializeExecutorRepository } from "./support/api-apps.ts";
 
 const Listed = Schema.Array(
   Schema.Struct({ id: Schema.String, slug: Schema.String, name: Schema.String }),
@@ -45,8 +46,9 @@ journey(web, ({ local, cli, web }) =>
   }),
 );
 
-journey(cli, ({ cli }) =>
+journey(cli, ({ local, cli }) =>
   Effect.gen(function* () {
+    yield* initializeExecutorRepository(local.url, yield* local.apiKey);
     const listed = yield* cli.run(["apps", "list"], { unorderedBy: "slug" });
     expect(listed.exitCode).toBe(0);
     const apps = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Listed))(listed.rawStdout);

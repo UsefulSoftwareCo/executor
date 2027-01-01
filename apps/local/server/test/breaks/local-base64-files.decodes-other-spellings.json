@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Base64 with line breaks, the URL-safe alphabet or other padding is refused although its bytes are clear."
+}

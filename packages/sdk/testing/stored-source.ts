@@ -1,15 +1,16 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { promisify } from "node:util";
+import { compileJsonSchemaDecoder } from "apps/effect";
 import { Cause, Effect, ErrorReporter, Exit, Option, Schema } from "effect";
 import type { BlobKey, BlobStorage } from "../src/contracts/blobs.ts";
 import { AppCodeId, AppId, BuildId, OwnerId, VersionId } from "../src/contracts/shared.ts";
 import {
   SourceError,
+  SourceFiles,
   inlineBytes,
   SourceCommit,
   type AppSourceStorage,
-  type SourceFiles,
 } from "../src/contracts/source.ts";
 import {
   initialSourceKey,
@@ -47,6 +48,7 @@ export interface Kept {
   readonly created: string;
   readonly deployed: string;
   readonly answered: string;
+  readonly called: string;
 }
 
 export const readsBack = (bytes: number): Effect.Effect<Kept> =>
@@ -82,11 +84,27 @@ export const readsBack = (bytes: number): Effect.Effect<Kept> =>
       );
       return (yield* Schema.decodeUnknownEffect(answer)(sent)).files;
     });
+    const called = Effect.gen(function* () {
+      const { schema, definitions } = Schema.toJsonSchemaDocument(SourceFiles, {
+        onExcessProperty: "error",
+      });
+      const document = yield* Schema.decodeUnknownEffect(Schema.Record(Schema.String, Schema.Json))(
+        {
+          ...schema,
+          $defs: definitions,
+        },
+      );
+      const checked = yield* compileJsonSchemaDecoder(document);
+      return yield* Schema.decodeUnknownEffect(SourceFiles)(
+        yield* Schema.decodeUnknownEffect(checked)(files),
+      );
+    });
     return {
       wanted: `base64:${sha256(content)}`,
       created: yield* read(readInitialSource(blobs, code)),
       deployed: yield* read(readVersionSource(blobs, version)),
       answered: yield* read(answered),
+      called: yield* read(called),
     };
   });
 

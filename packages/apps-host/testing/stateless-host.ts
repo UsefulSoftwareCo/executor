@@ -1,4 +1,4 @@
-import { Effect, Exit, Scope } from "effect";
+import { ConfigProvider, Effect, Exit, Layer, Scope } from "effect";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { createHash } from "node:crypto";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -30,6 +30,7 @@ const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS due (id INTEGER PRIMARY KEY, at INTEGER NOT NULL, done_at INTEGER)",
   "CREATE TABLE IF NOT EXISTS wake_hold (ms INTEGER NOT NULL)",
 ];
+let loaded;
 const encoder = new TextEncoder();
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const json = (value, status = 200) => Response.json(value, { status });
@@ -144,6 +145,7 @@ export default class extends WorkerEntrypoint {
     if (url.pathname === "/stream") return this.stream(db);
     if (url.pathname === "/abandon") return this.abandon(db);
     if (url.pathname === "/forever") return this.forever(db);
+    if (url.pathname === "/held") return this.held(db);
     let answer;
     try {
       answer = await this.route(url, request, db);
@@ -176,6 +178,27 @@ export default class extends WorkerEntrypoint {
           await writer.write(encoder.encode("notes " + count + "\\n"));
           await writer.close();
           await report(this.env, held, undefined, true);
+        } catch (error) {
+          await writer.abort(error).catch(() => {});
+        } finally {
+          held[Symbol.dispose]();
+        }
+      })(),
+    );
+    return new Response(readable, { headers: { "content-type": "text/plain" } });
+  }
+  held(db) {
+    const held = db.dup();
+    const { readable, writable } = new TransformStream();
+    const writer = writable.getWriter();
+    this.ctx.waitUntil(
+      (async () => {
+        try {
+          const answer = await fetch(OBSERVER + "/held");
+          if (!answer.ok) throw new Error("the observer answered " + answer.status);
+          await writer.write(encoder.encode("let go\\n"));
+          await writer.close();
+          await report(this.env, held);
         } catch (error) {
           await writer.abort(error).catch(() => {});
         } finally {
@@ -228,6 +251,8 @@ export default class extends WorkerEntrypoint {
           return json({ error: String(error?.message ?? error) }, 400);
         }
       }
+      case "/loaded":
+        return json({ loaded: (loaded ??= crypto.randomUUID()) });
       case "/notes": {
         const result = await db.exec({ sql: "SELECT body FROM notes ORDER BY id" });
         return json(result.rows.map((row) => row[0]));
@@ -370,11 +395,16 @@ export interface StatelessHost {
     found: (records: ReadonlyArray<Invocation>) => A | undefined,
     withinMs: number,
   ) => Promise<A | undefined>;
+  readonly held: () => Promise<{
+    readonly open: () => boolean;
+    readonly letGo: () => Promise<Answer>;
+  }>;
   readonly observed: () => Observed;
   readonly observedUntil: <A>(
     found: (observed: Observed) => A | undefined,
     withinMs: number,
   ) => Promise<A | undefined>;
+  readonly wakeEnded: (index: number) => Promise<void>;
   readonly neighbour: () => Promise<{
     readonly app: string;
     readonly call: (method: string, route: string, body?: unknown) => Promise<Answer>;
@@ -401,6 +431,18 @@ const observing = Effect.acquireRelease(
       waking: 0,
       mostWaking: 0,
     };
+    const holding: Array<() => void> = [];
+    const looks = new Set<() => void>();
+    const reached = (found: () => boolean) =>
+      new Promise<void>((resolve) => {
+        const look = () => {
+          if (!found()) return;
+          looks.delete(look);
+          resolve();
+        };
+        looks.add(look);
+        look();
+      });
     const server = createServer((request, response) => {
       const route = new URL(request.url ?? "/", "http://observer.invalid").pathname;
       if (route === "/hit") state.hits += 1;
@@ -412,13 +454,16 @@ const observing = Effect.acquireRelease(
         const open = state.wakes.find((wake) => wake.endedAt === null);
         if (open !== undefined) open.endedAt = Date.now();
         state.waking -= 1;
+      } else if (route === "/held") {
+        holding.push(() => response.end("ok"));
       } else state.seen.push(route.slice(1));
-      response.end("ok");
+      if (route !== "/held") response.end("ok");
+      for (const look of looks) look();
     });
     server.keepAliveTimeout = 60_000;
     await new Promise<void>((listening) => server.listen(0, "127.0.0.1", listening));
     const { port } = server.address() as AddressInfo;
-    return { server, state, origin: `http://127.0.0.1:${port}` };
+    return { server, state, holding, reached, origin: `http://127.0.0.1:${port}` };
   }),
   ({ server }) =>
     Effect.promise(
@@ -443,6 +488,7 @@ const served = (
   capabilities: CapabilitiesHandler | undefined,
   hostLimits: Partial<HostLimits> | undefined,
   egress: ((service: string) => AppEgress) | undefined,
+  settings: Readonly<Record<string, string>>,
 ) =>
   Effect.gen(function* () {
     const directory = yield* Effect.acquireRelease(
@@ -468,7 +514,15 @@ const served = (
             ),
       ),
       onOutput: (line) => lines.push(line),
-    }).pipe(Effect.provide(NodeServices.layer), Effect.orDie);
+    }).pipe(
+      Effect.provide(
+        Layer.merge(
+          NodeServices.layer,
+          ConfigProvider.layer(ConfigProvider.fromUnknown({ ...process.env, ...settings })),
+        ),
+      ),
+      Effect.orDie,
+    );
     const named = () => `app_stateless_${crypto.randomUUID().slice(0, 8)}`;
     const app = named();
     const deployOf = (app: string, code?: VendoredCode) =>
@@ -576,9 +630,25 @@ const served = (
       callsKept,
       until: <A>(found: (records: ReadonlyArray<Invocation>) => A | undefined, withinMs: number) =>
         waitFor(async () => found(await records()), withinMs),
+      held: async () => {
+        let open = true;
+        const answer = call("GET", "/held").finally(() => {
+          open = false;
+        });
+        await Promise.race([observer.reached(() => observer.holding.length > 0), answer]);
+        return {
+          open: () => open,
+          letGo: () => {
+            for (const answerIt of observer.holding.splice(0)) answerIt();
+            return answer;
+          },
+        };
+      },
       observed,
       observedUntil: <A>(found: (observed: Observed) => A | undefined, withinMs: number) =>
         waitFor(() => found(observed()), withinMs),
+      wakeEnded: (index) =>
+        observer.reached(() => (observer.state.wakes[index]?.endedAt ?? null) !== null),
       now: () => Date.now(),
       neighbour: async () => {
         const other = named();
@@ -616,13 +686,16 @@ export const statelessHostWith = (
   capabilities?: CapabilitiesHandler,
   hostLimits?: Partial<HostLimits>,
   egress?: (service: string) => AppEgress,
+  settings: Readonly<Record<string, string>> = {},
 ): Effect.Effect<StatelessHost, never, Scope.Scope> =>
   Effect.map(
     Effect.acquireRelease(
       Effect.promise(async () => {
         const scope = await Effect.runPromise(Scope.make());
         const host = await Effect.runPromise(
-          served(capabilities, hostLimits, egress).pipe(Effect.provideService(Scope.Scope, scope)),
+          served(capabilities, hostLimits, egress, settings).pipe(
+            Effect.provideService(Scope.Scope, scope),
+          ),
         ).catch(async (cause: unknown) => {
           await Effect.runPromise(Scope.close(scope, Exit.void));
           throw cause;

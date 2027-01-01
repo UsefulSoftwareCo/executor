@@ -2,6 +2,7 @@ import { Effect, FileSystem, Option, Path, type Redacted, Result, Schema } from 
 import { Base64 } from "effect/encoding";
 import type { PlatformError } from "effect/PlatformError";
 import {
+  SentBinaryFile,
   SourceError,
   SourceFile,
   SourceFilePath,
@@ -30,12 +31,6 @@ export interface LocalFile {
   readonly text?: string | undefined;
   readonly read: Effect.Effect<Uint8Array, SourceError>;
 }
-
-const EncodedFile = Schema.Struct({
-  path: SourceFilePath,
-  content: Schema.String,
-  encoding: Schema.Literal("base64"),
-});
 
 const namedPaths = 20;
 const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
@@ -177,7 +172,7 @@ export const readSource = (location: string) =>
     const path = yield* Path.Path;
     if ((yield* fs.stat(location)).type !== "Directory") {
       const entries = yield* Schema.decodeUnknownEffect(
-        Schema.fromJsonString(Schema.Array(Schema.Union([EncodedFile, SourceFile]))),
+        Schema.fromJsonString(Schema.Array(Schema.Union([SentBinaryFile, SourceFile]))),
       )(yield* fs.readFileString(location)).pipe(
         Effect.mapError((error) =>
           invalid(

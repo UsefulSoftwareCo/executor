@@ -1,0 +1,15 @@
+--- a/packages/apps-host/src/node/gateway.ts
++++ b/packages/apps-host/src/node/gateway.ts
+@@ -1313,11 +1313,7 @@ export const appsHostBackend = <E extends Error>(
+         const removed = yield* plane.questions
+           .claim(id)
+           .pipe(
+-            Effect.mapError(() =>
+-              asking.failed(
+-                "Executor could not mark the question as answered, so the rest of the call did not run.",
+-              ),
+-            ),
++            Effect.orElseSucceed(() => null),
+           );
+         if (removed === undefined)
+           return yield* asking.failed("This question was already answered.");

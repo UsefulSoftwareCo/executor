@@ -367,7 +367,7 @@ class ColdStartFailed extends Schema.TaggedError<ColdStartFailed>()("ColdStartFa
 const identities = new Map<string, string>();
 const identityLimit = 4096;
 
-export const hostModulesRevision = "008e0b26e1b1";
+export const hostModulesRevision = "8075e0ebf571";
 
 const selectedIdentity = (build: string, accounts: HostAccounts) => {
   const slots = Object.fromEntries(scopedSlots(accounts));

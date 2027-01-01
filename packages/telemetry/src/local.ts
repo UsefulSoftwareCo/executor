@@ -2,6 +2,7 @@ import { Deferred, Effect, Layer, Logger, Path, Scope } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientError, HttpClientRequest } from "effect/http";
 import { CurrentTelemetryClient } from "./transport.ts";
 import { telemetryConfig } from "./config.ts";
+export { LocalHelperGuard } from "./collector.ts";
 import { startCollector } from "./collector.ts";
 import { rotatingJsonLogger } from "./files.ts";
 import { telemetryLayer } from "./layer.ts";

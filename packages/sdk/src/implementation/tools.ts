@@ -112,6 +112,7 @@ import {
   InvocationPrefetch,
   InvocationSelection,
   RecordApprovalKind,
+  SuppliedDeployAnswered,
   ToolCallKindObserved,
   type PrefetchedInvocation,
   type PrefetchHost,
@@ -993,6 +994,39 @@ export const makeTools = (
         return yield* Effect.fail(unchanged);
       return yield* Effect.fail(appCode.callFailure(read, enteredApp)(failure));
     });
+  const reportingDeploys =
+    (state: InvocationSnapshot, tool: ToolName, toolFailed: () => boolean) =>
+    <A extends { readonly result: Result.Result<Json, unknown> }, E, R>(
+      executed: Effect.Effect<A, E, R>,
+    ) =>
+      Effect.gen(function* () {
+        const answered = yield* SuppliedDeployAnswered;
+        if (
+          answered === undefined ||
+          lifecycle?.suppliedVersion === undefined ||
+          !deployTools.has(tool)
+        )
+          return yield* executed;
+        const looking = yield* lifecycle
+          .suppliedVersion({
+            app: { id: state.app.id, owner: state.app.owner },
+            version: state.version.id,
+          })
+          .pipe(
+            Effect.orElseSucceed(() => false),
+            Effect.forkChild({ startImmediately: true }),
+          );
+        return yield* executed.pipe(
+          Effect.tap(({ result }) =>
+            Effect.sync(() => {
+              const found = looking.pollUnsafe();
+              if (found === undefined || Exit.isFailure(found) || !found.value) return;
+              if (Result.isSuccess(result) && !toolFailed()) answered(result.success);
+            }),
+          ),
+          Effect.ensuring(Effect.sync(() => looking.interruptUnsafe())),
+        );
+      });
   const catalogFailure = (
     state: InvocationSnapshot,
     error: Effect.Error<ReturnType<typeof runtime.index>>,
@@ -1758,7 +1792,9 @@ export const makeTools = (
               }),
               Effect.result,
             );
-          const { result, renewal } = yield* executeRenewing(state, context, read, execute);
+          const { result, renewal } = yield* executeRenewing(state, context, read, execute).pipe(
+            reportingDeploys(state, parsed.tool, () => toolError),
+          );
           if (Result.isFailure(result) && kindFiber !== undefined)
             yield* kindForFailureAdvice(kindFiber);
           if (
@@ -1946,7 +1982,7 @@ export const makeTools = (
                       context,
                       read,
                       execute,
-                    );
+                    ).pipe(reportingDeploys(state, saved.tool, () => toolError));
                     if (Result.isFailure(result)) {
                       yield* observeFailure(failureSource(result.failure));
                       return yield* Effect.fail(

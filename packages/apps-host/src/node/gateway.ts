@@ -24,7 +24,9 @@ import {
   type AppOnly,
   AskedAccounts,
   CurrentCallerSession,
+  AcceptedAutomatically,
   CurrentMcpCall,
+  ToolAsked,
   defaultMcpRuntimeLimits,
   ElicitationRequestId,
   executorClientCapabilities,
@@ -40,7 +42,6 @@ import {
   AppEvaluationFailed,
   AppFailure,
   AppId,
-  AppNotFound,
   AppSkillName,
   AppSkillNotFound,
   appFailureText,
@@ -69,6 +70,8 @@ import {
   type ToolCallResult,
   type ToolPending,
   type ToolResumeResult,
+  AppNotFound,
+  approvalAfterAnswer,
   type ToolInvocationOptions,
   type ToolSearchListing,
   ToolApprovalIssuer,
@@ -123,6 +126,7 @@ import {
 } from "./storage.ts";
 import { appListOf, appsHostPlane } from "./executor.ts";
 import { declaredEventTypes } from "./events-sink.ts";
+import { sha256Hex } from "./settings-cipher.ts";
 import { relayedEvents } from "./relayed-events.ts";
 import {
   inNameOrder,
@@ -307,6 +311,8 @@ const callValue = (result: {
 const JsonValue = Schema.Json;
 
 const MAX_QUESTION_ROUNDS = 8;
+const DEPLOYED_AGAIN =
+  "The app was deployed again while the question waited, so the call was not sent again.";
 const QUESTION_TTL_MS = 24 * 60 * 60_000;
 const APPROVAL_WAIT = Duration.seconds(5);
 const MAX_DECIDED_REVISION_LENGTH = 128;
@@ -314,9 +320,38 @@ const canAsk = {
   _meta: { "io.modelcontextprotocol/clientCapabilities": { elicitation: { form: {} } } },
 };
 
-const ResumingQuestion = Context.Reference<
-  { readonly id: string; readonly readOnly: boolean; readonly response: unknown } | undefined
->("@executor-js/apps-host/ResumingQuestion", { defaultValue: () => undefined });
+interface SavedAnswer {
+  readonly id: string;
+  readonly response: unknown;
+}
+interface AnsweredRound extends Pick<
+  QuestionResend,
+  "deployment" | "requestState" | "answers" | "pins"
+> {}
+interface Resent {
+  readonly via: string;
+  readonly notStarted: boolean;
+}
+interface Answered {
+  readonly readOnly: boolean;
+  readonly resent?: Resent;
+  readonly saved?: SavedAnswer;
+  readonly round?: AnsweredRound;
+  readonly approved?: QuestionResend["approved"];
+  readonly approvedNow?: true;
+}
+const tagOf = (error: unknown) => (error as { readonly _tag?: unknown } | null)?._tag;
+const answeredIn = (caller: unknown) =>
+  objectOf(objectOf(caller)?.["answered"]) as
+    | (Pick<Answered, "saved" | "round"> & { readonly readOnly?: boolean } & {
+        readonly links: ReadonlyArray<string>;
+        readonly definition: string;
+      })
+    | undefined;
+const ResumingQuestion = Context.Reference<Answered | undefined>(
+  "@executor-js/apps-host/ResumingQuestion",
+  { defaultValue: () => undefined },
+);
 
 interface InputRequired {
   readonly inputRequests: Readonly<
@@ -690,8 +725,8 @@ export const appsHostBackend = <E extends Error>(
     readonly recordResume?:
       | ((
           requestId: ApprovalRequestId,
-          work: Effect.Effect<ToolResumeResult, Error>,
-        ) => Effect.Effect<ToolResumeResult, Error>)
+          work: Effect.Effect<ToolResumeResult | typeof ToolPending.Type, Error>,
+        ) => Effect.Effect<ToolResumeResult | typeof ToolPending.Type, Error>)
       | undefined;
     readonly eventRelayUrl?: ((subscription: string) => string) | undefined;
   },
@@ -869,7 +904,7 @@ export const appsHostBackend = <E extends Error>(
         message: failed.message.slice(0, 2_000),
       },
     });
-  const askApp = (
+  const askAppReply = (
     deployment: ActiveDeployment,
     identity: CallerIdentity,
     via: string,
@@ -877,7 +912,7 @@ export const appsHostBackend = <E extends Error>(
     params: Readonly<Record<string, unknown>>,
     within: Duration.Input,
     name?: string,
-  ): Effect.Effect<unknown, AppAskFailed> =>
+  ): Effect.Effect<{ readonly result: unknown; readonly answersThis: boolean }, AppAskFailed> =>
     Effect.gen(function* () {
       const path = deployment.mcp_path;
       if (path === null)
@@ -898,7 +933,7 @@ export const appsHostBackend = <E extends Error>(
         build: deployment.build,
         ...(callerSession === undefined ? {} : { callerSession }),
       });
-      const text = yield* Effect.tryPromise({
+      const { ok, text } = yield* Effect.tryPromise({
         try: (signal) =>
           send(`http://app.internal${path}`, {
             method: "POST",
@@ -922,7 +957,7 @@ export const appsHostBackend = <E extends Error>(
                 },
               },
             }),
-          }).then((answered) => answered.text()),
+          }).then(async (answered) => ({ ok: answered.ok, text: await answered.text() })),
         catch: (cause) =>
           new AppAskFailed({ method, reason: "unreachable", message: String(cause) }),
       });
@@ -957,7 +992,10 @@ export const appsHostBackend = <E extends Error>(
           reason: "unreadable",
           message: `The app's answer to ${method} has no result`,
         });
-      return answer.result;
+      return {
+        result: answer.result,
+        answersThis: ok && answer.jsonrpc === "2.0" && answer.id === 1 && !("error" in answer),
+      };
     }).pipe(
       Effect.timeoutOrElse({
         duration: within,
@@ -971,9 +1009,12 @@ export const appsHostBackend = <E extends Error>(
           ),
       }),
     );
+  const askApp = (...asked: Parameters<typeof askAppReply>) =>
+    Effect.map(askAppReply(...asked), ({ result }) => result);
   interface Decided {
     readonly decision: "ask" | "allow" | null;
     readonly revision: string | undefined;
+    readonly unread?: true;
   }
   const approvalOf = (
     deployment: ActiveDeployment,
@@ -984,7 +1025,7 @@ export const appsHostBackend = <E extends Error>(
   ): Effect.Effect<Decided> =>
     Effect.gen(function* (): Effect.fn.Return<Decided, unknown> {
       const askedAt = yield* Clock.currentTimeMillis;
-      const result = yield* askApp(
+      const { result, answersThis } = yield* askAppReply(
         deployment,
         identity,
         via,
@@ -994,17 +1035,21 @@ export const appsHostBackend = <E extends Error>(
       );
       const answeredAt = yield* Clock.currentTimeMillis;
       if (answeredAt - askedAt > Duration.toMillis(APPROVAL_WAIT))
-        return { decision: "ask", revision: undefined };
+        return { decision: "ask", revision: undefined, unread: true };
       const approval = objectOf(result)?.approval;
       const revision = objectOf(result)?.revision;
+      if (!answersThis || (approval !== "allow" && approval !== "ask" && approval !== null))
+        return { decision: "ask", revision: undefined, unread: true };
       return {
-        decision: approval === "allow" ? "allow" : approval === null ? null : "ask",
+        decision: approval,
         revision:
           typeof revision === "string" && revision.length <= MAX_DECIDED_REVISION_LENGTH
             ? revision
             : undefined,
       };
-    }).pipe(Effect.orElseSucceed((): Decided => ({ decision: "ask", revision: undefined })));
+    }).pipe(
+      Effect.orElseSucceed((): Decided => ({ decision: "ask", revision: undefined, unread: true })),
+    );
   const notServingFailure = (
     deployment: ActiveDeployment,
     state: { readonly reason: string; readonly message: string },
@@ -1336,6 +1381,9 @@ export const appsHostBackend = <E extends Error>(
     issuer: string | undefined,
     pins: LinkedPins | undefined,
     revision: string | undefined,
+    answered:
+      | (Answered & { readonly coverage: NonNullable<QuestionResend["approved"]> })
+      | undefined,
   ) =>
     Effect.gen(function* () {
       const requestId = ApprovalRequestId.make(`apr_${crypto.randomUUID()}`);
@@ -1348,7 +1396,21 @@ export const appsHostBackend = <E extends Error>(
         deployment: deployment.id,
         tool: tool.name,
         input,
-        caller: pins === undefined ? identity : { ...identity, pins },
+        caller: {
+          ...identity,
+          ...(pins === undefined ? {} : { pins }),
+          ...(answered === undefined
+            ? {}
+            : {
+                answered: {
+                  saved: answered.saved,
+                  round: answered.round,
+                  readOnly: answered.readOnly,
+                  definition: answered.coverage.revision,
+                  links: answered.coverage.links,
+                },
+              }),
+        },
         issuer,
         origin: call?.origin,
         ...(revision === undefined ? {} : { revision }),
@@ -1360,7 +1422,7 @@ export const appsHostBackend = <E extends Error>(
         invocation: approvalInvocation(deployment, tool, input),
         elicitation: {
           mode: "form",
-          message: `Approve ${tool.name}?\n\nArguments:\n${JSON.stringify(input, null, 2)}`,
+          message: `Approve ${tool.name}?${answered === undefined ? "" : `\n\n${approvalAfterAnswer}`}\n\nArguments:\n${JSON.stringify(input, null, 2)}`,
           requestedSchema: { type: "object", properties: {} },
         },
         expiresAt,
@@ -1376,6 +1438,7 @@ export const appsHostBackend = <E extends Error>(
     readonly callOptions: ToolInvocationOptions | undefined;
     readonly failed: (reason: string) => ToolCallFailed;
     readonly pins: LinkedPins | undefined;
+    readonly approved: QuestionResend["approved"];
   };
   const keptPins = (failed: Asking["failed"], asked: unknown, now: LinkedPins | undefined) =>
     pinsKey(asked) === pinsKey(now)
@@ -1425,6 +1488,7 @@ export const appsHostBackend = <E extends Error>(
                   .slice(index + 1)
                   .map((next) => ({ key: next.key, form: next.form as unknown as Json })),
                 ...(asking.pins === undefined ? {} : { pins: asking.pins }),
+                ...(asking.approved === undefined ? {} : { approved: asking.approved }),
               }
             : null;
         yield* plane.questions.record({
@@ -1442,73 +1506,90 @@ export const appsHostBackend = <E extends Error>(
             asking.failed(`The question could not be answered: ${error.reason}`),
           ),
           Effect.onExit((exit) =>
-            Exit.hasInterrupts(exit) && call.stopping()
+            Exit.isSuccess(exit) || (Exit.hasInterrupts(exit) && call.stopping())
               ? Effect.void
               : plane.questions.claim(id).pipe(Effect.ignore),
           ),
         );
+        const removed = yield* plane.questions
+          .claim(id)
+          .pipe(
+            Effect.mapError(() =>
+              asking.failed(
+                "Executor could not mark the question as answered, so the rest of the call did not run.",
+              ),
+            ),
+          );
+        if (removed === undefined)
+          return yield* asking.failed("This question was already answered.");
       }
       if (questions.length > 0 && asking.pins !== undefined)
         yield* keptPins(asking.failed, asking.pins, yield* linkedPins(asking.deployment.app));
       return answers;
     });
-  const resumedRound = (
-    resuming: { readonly id: string; readonly response: unknown },
+  const roundOf = (
+    { deployment, pins }: Asking,
+    requestState: string | null,
+    answers: Readonly<Record<string, unknown>>,
+  ): AnsweredRound => ({
+    deployment: deployment.id,
+    requestState,
+    answers: answers as Record<string, Json>,
+    ...(pins === undefined ? {} : { pins }),
+  });
+  const waitingQuestion = (
+    stored: StoredQuestion | undefined,
     deployment: ActiveDeployment,
-    tool: McpTool,
     input: Parameters<McpBackend<Error>["callTool"]>[0],
     identity: CallerIdentity,
-    callOptions: ToolInvocationOptions | undefined,
+    failed: Asking["failed"],
     pins: LinkedPins | undefined,
-    progress: Progress,
   ) =>
     Effect.gen(function* () {
-      const failed = (reason: string) =>
-        newFormatFailure(
-          new ToolCallFailed({
-            app: input.app,
-            version: VersionId.make(deployment.id),
-            tool: input.tool,
-            reason,
-            ...mayHaveChanged(progress.tool),
-          }),
-        );
-      const claimed = yield* plane.questions.claim(resuming.id);
-      const resend = claimed?.resend ?? null;
-      if (claimed === undefined || resend === null)
+      const resend = stored?.resend ?? null;
+      if (stored === undefined || resend === null)
         return yield* failed("This question was already answered.");
-      if (claimed.expired) return yield* failed("This question expired before it was answered.");
+      if (stored.expired) return yield* failed("This question expired before it was answered.");
       if (
-        claimed.app !== input.app ||
+        stored.app !== input.app ||
         resend.tool !== input.tool ||
-        claimed.caller_user !== identity.user.id ||
-        claimed.caller_organization !== identity.organization.id
+        stored.caller_user !== identity.user.id ||
+        stored.caller_organization !== identity.organization.id
       )
         return yield* failed("This question belongs to another call.");
-      if (resend.deployment !== deployment.id)
-        return yield* failed(
-          "The app was deployed again while the question waited, so the call was not sent again.",
-        );
+      if (resend.deployment !== deployment.id) return yield* failed(DEPLOYED_AGAIN);
       yield* keptPins(failed, resend.pins, pins);
+      return resend;
+    });
+  const resumedRound = (
+    { saved, round }: Answered,
+    input: Parameters<McpBackend<Error>["callTool"]>[0],
+    asking: Asking,
+  ) =>
+    Effect.gen(function* () {
+      if (saved === undefined) {
+        if (round === undefined) return undefined;
+        if (round.deployment !== asking.deployment.id) return yield* asking.failed(DEPLOYED_AGAIN);
+        yield* keptPins(asking.failed, round.pins, asking.pins);
+        return { round, askedMore: false };
+      }
+      const resend = yield* waitingQuestion(
+        yield* plane.questions.claim(saved.id),
+        asking.deployment,
+        input,
+        asking.identity,
+        asking.failed,
+        asking.pins,
+      );
       const answers = yield* askAll(
-        {
-          deployment,
-          tool,
-          readOnly: progress.tool.readOnly,
-          input: resend.input,
-          identity,
-          callOptions,
-          failed,
-          pins,
-        },
+        { ...asking, input: resend.input },
         resend.requestState,
-        { ...resend.answers, [resend.key]: resuming.response },
+        { ...resend.answers, [resend.key]: saved.response },
         resend.remaining.map((next) => ({ key: next.key, form: next.form as unknown as Form })),
       );
       return {
-        ...canAsk,
-        inputResponses: answers,
-        ...(resend.requestState === null ? {} : { requestState: resend.requestState }),
+        round: roundOf(asking, resend.requestState, answers),
+        askedMore: resend.remaining.length > 0,
       };
     });
   const viaFrom = (origin: McpCallOrigin | null | undefined, issuer?: string | null) =>
@@ -1594,7 +1675,8 @@ export const appsHostBackend = <E extends Error>(
       ),
       Effect.orElseSucceed(() => false),
     );
-  const run = (
+  const attempt = (
+    round: number,
     input: Parameters<McpBackend<Error>["callTool"]>[0],
     callOptions: ToolInvocationOptions | undefined,
     approved: boolean,
@@ -1674,7 +1756,7 @@ export const appsHostBackend = <E extends Error>(
         memberTool ?? found ?? (relisted === undefined ? undefined : yield* listed(relisted));
       if (tool === undefined)
         return yield* new ToolNotFound({ app: input.app, version, tool: input.tool });
-      progress.tool = { readOnly: tool.readOnly && resuming?.readOnly !== false };
+      const sent = { readOnly: tool.readOnly && resuming?.readOnly !== false };
       const mcpCall = yield* CurrentMcpCall;
       if (
         !visibleToModel(tool.ui) &&
@@ -1693,39 +1775,43 @@ export const appsHostBackend = <E extends Error>(
         (yield* ToolCallKindObserved)?.known(tool.readOnly ? "query" : "mutation");
       const identity = yield* options.caller;
       const pins = yield* linkedPins(input.app);
+      const acceptedAutomatically = yield* AcceptedAutomatically;
+      const automatic = mcpCall?.approval === "client" || acceptedAutomatically;
       const asked =
-        !approved && resuming === undefined && tool.approval === "per-call"
+        !approved && tool.approval === "per-call"
           ? yield* approvalOf(deployment, tool.name, input.input ?? {}, identity, via)
           : undefined;
       const decided = asked?.decision ?? null;
       const revision = approved
         ? (approvedRevision ?? undefined)
         : (asked?.revision ?? tool.revision);
-      const ask =
-        decided === "ask"
-          ? true
-          : decided === "allow" && mcpCall?.approval !== "executor"
-            ? false
-            : askFirst(tool);
-      if (!approved && resuming === undefined && ask) {
-        const pending = yield* pendingApproval(
-          deployment,
-          tool,
-          input.input ?? {},
-          identity,
-          callOptions?.issuer,
-          pins,
-          revision,
-        );
-        if (pending.status === "approval-required" && decided === "ask")
-          mcpCall?.insist(pending.requestId);
-        if (
-          pending.status === "approval-required" &&
-          (mcpCall?.approval !== "client" || decided === "ask")
-        )
-          yield* note(deployment, tool.name, identity, "awaiting_approval", pending.requestId, via);
-        return pending;
-      }
+      const covers = Effect.gen(function* () {
+        const links = yield* plane.links(input.app, identity.user.id);
+        return {
+          revision:
+            revision ??
+            `listed:${yield* sha256Hex(
+              JSON.stringify([tool.description, tool.inputSchema, tool.readOnly, tool.approval]),
+            )}`,
+          links: links.map(({ name, account }) => `${name}=${account}`).sort(),
+        };
+      });
+      const approvedByPerson = approved && !acceptedAutomatically;
+      const coverage =
+        resuming !== undefined
+          ? yield* covers
+          : approvedByPerson && callOptions?.elicitation !== undefined
+            ? yield* covers.pipe(Effect.orElseSucceed(() => undefined))
+            : undefined;
+      const earlier = resuming?.approved;
+      const kept =
+        earlier !== undefined &&
+        (asked?.unread !== true || resuming?.approvedNow === true) &&
+        JSON.stringify([earlier.revision, earlier.links]) ===
+          JSON.stringify([coverage?.revision, coverage?.links])
+          ? earlier
+          : undefined;
+      const settled = approved || kept !== undefined;
       const failed = (reason: string) =>
         newFormatFailure(
           new ToolCallFailed({
@@ -1736,27 +1822,80 @@ export const appsHostBackend = <E extends Error>(
             ...mayHaveChanged(progress.tool),
           }),
         );
-      let extra: Record<string, unknown> | undefined =
-        resuming !== undefined
-          ? yield* resumedRound(
-              resuming,
-              deployment,
-              tool,
-              input,
-              identity,
-              callOptions,
-              pins,
-              progress,
-            )
+      const ask =
+        decided === "ask"
+          ? true
+          : (decided === "allow" && mcpCall?.approval !== "executor") ||
+              (resuming !== undefined && automatic)
+            ? false
+            : askFirst(tool);
+      if (!settled && ask) {
+        if (resuming?.saved !== undefined)
+          yield* waitingQuestion(
+            yield* plane.questions.read(resuming.saved.id),
+            deployment,
+            input,
+            identity,
+            failed,
+            pins,
+          );
+        const pending = yield* pendingApproval(
+          deployment,
+          tool,
+          input.input ?? {},
+          identity,
+          callOptions?.issuer,
+          pins,
+          revision,
+          resuming === undefined || coverage === undefined ? undefined : { ...resuming, coverage },
+        );
+        if (pending.status === "approval-required" && decided === "ask")
+          mcpCall?.insist(pending.requestId);
+        if (
+          pending.status === "approval-required" &&
+          (mcpCall?.approval !== "client" || decided === "ask")
+        )
+          yield* note(deployment, tool.name, identity, "awaiting_approval", pending.requestId, via);
+        return pending;
+      }
+      const asking: Asking = {
+        deployment,
+        tool,
+        readOnly: progress.tool.readOnly,
+        input: input.input ?? {},
+        identity,
+        callOptions,
+        failed,
+        pins,
+        approved: kept,
+      };
+      const resumed =
+        resuming === undefined ? undefined : yield* resumedRound(resuming, input, asking);
+      const answered = resumed?.round;
+      if (answered !== undefined && resumed?.askedMore === true)
+        return {
+          status: "answered" as const,
+          round: answered,
+          approved: kept,
+          readOnly: progress.tool.readOnly,
+          resent: resuming?.resent,
+        };
+      const extra: Record<string, unknown> | undefined =
+        answered !== undefined
+          ? {
+              ...canAsk,
+              inputResponses: answered.answers,
+              ...(answered.requestState === null ? {} : { requestState: answered.requestState }),
+            }
           : callOptions?.elicitation === undefined
             ? undefined
             : canAsk;
-      let result: McpCallResult | undefined;
-      let sentVia = via;
+      let result: McpCallResult;
+      let sentVia = resuming?.resent?.via ?? via;
       const since = Date.now();
       let callKey = crypto.randomUUID();
-      let sentAgainNotStarted = false;
-      for (let round = 0; round <= MAX_QUESTION_ROUNDS; round++) {
+      let sentAgainNotStarted = resuming?.resent?.notStarted ?? false;
+      while (true) {
         let asked: InputRequired | undefined;
         const reply = yield* plane
           .callTool(
@@ -1802,6 +1941,9 @@ export const appsHostBackend = <E extends Error>(
                   ),
                 }),
               );
+            const stop = platformStopIn(reply.failure);
+            if (stop?.tag !== "NotStarted" && stop?.tag !== "OrganizationNotNamed")
+              progress.tool = sent;
             const lost = answerLostIn(reply.failure);
             if (lost !== undefined) {
               const ran = yield* undelivered(input.app, lost);
@@ -1809,26 +1951,23 @@ export const appsHostBackend = <E extends Error>(
                 progress.ranBefore = true;
                 sentVia = `resent:${via}`;
                 callKey = crypto.randomUUID();
-                round -= 1;
                 continue;
               }
-              const stop = platformStops.answerLost(lost.status, ran);
+              const restarted = platformStops.answerLost(lost.status, ran);
               return yield* newFormatFailure(
                 new ToolCallFailed({
                   app: input.app,
                   version,
                   tool: input.tool,
-                  reason: stop.message,
-                  stopped: { ...stop, tag: "AppHostRestarted" },
+                  reason: restarted.message,
+                  stopped: { ...restarted, tag: "AppHostRestarted" },
                   ...mayHaveChanged(progress.tool),
                 }),
               );
             }
-            const stop = platformStopIn(reply.failure);
             if (stop?.tag === "NotStarted" && stop.retryable && !sentAgainNotStarted) {
               sentAgainNotStarted = true;
               sentVia = sentVia.startsWith("resent:") ? sentVia : `resent:${via}`;
-              round -= 1;
               continue;
             }
             const ended =
@@ -1837,7 +1976,6 @@ export const appsHostBackend = <E extends Error>(
               progress.ranBefore = true;
               sentVia = `resent:${via}`;
               callKey = crypto.randomUUID();
-              round -= 1;
               continue;
             }
             if (ended !== undefined)
@@ -1849,12 +1987,15 @@ export const appsHostBackend = <E extends Error>(
               hostFailure ?? `The app's MCP server failed the call: ${String(reply.failure)}`,
             );
           }
+          progress.tool = sent;
           result = reply.success;
           break;
         }
         const questions = asked;
         progress.ranBefore = true;
-        callKey = crypto.randomUUID();
+        progress.tool = sent;
+        (yield* ToolAsked)(sent.readOnly);
+        if (round === MAX_QUESTION_ROUNDS) return yield* failed("The tool kept asking questions.");
         if (callOptions?.elicitation === undefined)
           return yield* failed("The tool asked a question, and this caller cannot be asked one.");
         const pendingQuestions: Array<{ readonly key: string; readonly form: Form }> = [];
@@ -1870,28 +2011,22 @@ export const appsHostBackend = <E extends Error>(
             );
           pendingQuestions.push({ key, form });
         }
+        const requestState = questions.requestState ?? null;
+        const covered = approvedByPerson ? coverage : asking.approved;
         const answers = yield* askAll(
-          {
-            deployment,
-            tool,
-            readOnly: progress.tool.readOnly,
-            input: input.input ?? {},
-            identity,
-            callOptions,
-            failed,
-            pins,
-          },
-          questions.requestState ?? null,
+          { ...asking, readOnly: progress.tool.readOnly, approved: covered },
+          requestState,
           {},
           pendingQuestions,
         );
-        extra = {
-          ...canAsk,
-          inputResponses: answers,
-          ...(questions.requestState === undefined ? {} : { requestState: questions.requestState }),
+        return {
+          status: "answered" as const,
+          round: roundOf(asking, requestState, answers),
+          approved: covered,
+          readOnly: progress.tool.readOnly,
+          resent: { via: sentVia, notStarted: sentAgainNotStarted },
         };
       }
-      if (result === undefined) return yield* failed("The tool kept asking questions.");
       if (result.isError === true) {
         const error = toolErrorOf(result, progress.tool.readOnly, callKey);
         const hint = yield* plane.commandHint(input.app, since, error.reason);
@@ -1911,6 +2046,39 @@ export const appsHostBackend = <E extends Error>(
       };
       return completed;
     }).pipe(Effect.mapError(failedAfter(progress)));
+  const run = (
+    input: Parameters<typeof attempt>[1],
+    callOptions: Parameters<typeof attempt>[2],
+    approved: boolean,
+    approval?: string,
+    origin?: McpCallOrigin | null,
+    issuer?: string | null,
+    approvedRevision?: string | null,
+  ) =>
+    Effect.gen(function* () {
+      let answered = yield* ResumingQuestion;
+      let settled = approved;
+      for (let round = 0; ; round++) {
+        const sent = yield* attempt(
+          round,
+          input,
+          callOptions,
+          settled,
+          approval,
+          origin,
+          issuer,
+          approvedRevision,
+        ).pipe(Effect.provideService(ResumingQuestion, answered));
+        if (sent.status !== "answered") return sent;
+        answered = {
+          round: sent.round,
+          approved: sent.approved,
+          readOnly: sent.readOnly,
+          ...(sent.resent === undefined ? {} : { resent: sent.resent }),
+        };
+        settled = false;
+      }
+    });
   const hosted: McpBackend<Error> = {
     ...(backend as unknown as McpBackend<Error>),
     listApps: (input) =>
@@ -2065,13 +2233,15 @@ export const appsHostBackend = <E extends Error>(
         return {
           status: "call",
           path: resend.path,
+          call,
+          readOnly: resend.readOnly === true,
           form: resend.form as unknown as Form,
           answer: (response, answerOptions) =>
-            run(call, answerOptions, true, undefined, stored.origin).pipe(
+            run(call, answerOptions, false, undefined, stored.origin).pipe(
               Effect.provideService(ResumingQuestion, {
-                id: requestId,
+                saved: { id: requestId, response },
+                approved: resend.approved,
                 readOnly: resend.readOnly === true,
-                response,
               }),
             ),
         } satisfies LostQuestion;
@@ -2081,107 +2251,124 @@ export const appsHostBackend = <E extends Error>(
         const stored = yield* plane.approvals.claim(request.requestId);
         if (stored === undefined)
           return { status: "already-consumed" as const, requestId: request.requestId };
-        if (stored.expired) {
-          const deployment = yield* active(stored.app).pipe(Effect.orElseSucceed(() => undefined));
-          if (deployment !== undefined)
-            yield* note(
-              deployment,
-              stored.tool,
-              yield* options.caller,
-              "denied",
-              request.requestId,
-              viaFrom(stored.origin, stored.issuer),
-              {
-                tag: "ApprovalExpired",
-                message:
-                  "The approval was not answered before it expired, so the call did not run.",
-              },
+        const answered = answeredIn(stored.caller);
+        const unsent = (reason: string) => (answered === undefined ? reason : restOfCall(reason));
+        return yield* Effect.gen(function* () {
+          if (stored.expired) {
+            const deployment = yield* active(stored.app).pipe(
+              Effect.orElseSucceed(() => undefined),
             );
-          return {
-            status: "failed" as const,
-            requestId: request.requestId,
-            reason: "expired" as const,
-          };
-        }
-        const caller = yield* options.caller;
-        if (
-          JSON.stringify(caller.user.id) !==
-            JSON.stringify(objectOf(objectOf(stored.caller)?.user)?.id) ||
-          pinsKey(objectOf(stored.caller)?.["pins"]) !== pinsKey(yield* linkedPins(stored.app))
-        )
-          return {
-            status: "failed" as const,
-            requestId: request.requestId,
-            reason: "context-changed" as const,
-          };
-        if (response.action === "decline") {
-          const deployment = yield* active(stored.app);
-          if (deployment !== undefined)
-            yield* note(
-              deployment,
-              stored.tool,
-              caller,
-              "denied",
-              request.requestId,
-              viaFrom(stored.origin, stored.issuer),
-            );
-          return { status: "denied" as const, requestId: request.requestId };
-        }
-        if (response.action !== "accept")
-          return { status: "cancelled" as const, requestId: request.requestId };
-        const current = yield* active(stored.app);
-        if (current === undefined || current.id !== stored.deployment) {
-          if (current !== undefined)
-            yield* note(
-              current,
-              stored.tool,
-              caller,
-              "denied",
-              request.requestId,
-              viaFrom(stored.origin, stored.issuer),
-              {
-                tag: "VersionChanged",
-                message:
-                  "The app changed version after this call was saved for approval, so the call did not run.",
-              },
-            );
-          return {
-            status: "failed" as const,
-            requestId: request.requestId,
-            reason: "context-changed" as const,
-          };
-        }
-        const ran = yield* run(
-          {
-            app: AppId.make(stored.app),
-            tool: ToolName.make(stored.tool),
-            input: stored.input as Parameters<McpBackend<Error>["callTool"]>[0]["input"],
-          },
-          resumeOptions,
-          true,
-          request.requestId,
-          stored.origin,
-          stored.issuer,
-          stored.revision,
-        ).pipe(Effect.result);
-        if (ran._tag === "Failure") {
-          if (Schema.is(ToolCallFailed)(ran.failure))
+            if (deployment !== undefined)
+              yield* note(
+                deployment,
+                stored.tool,
+                yield* options.caller,
+                "denied",
+                request.requestId,
+                viaFrom(stored.origin, stored.issuer),
+                {
+                  tag: "ApprovalExpired",
+                  message: unsent(
+                    "The approval was not answered before it expired, so the call did not run.",
+                  ),
+                },
+              );
             return {
               status: "failed" as const,
               requestId: request.requestId,
-              reason: "execution-failed" as const,
-              error: ran.failure,
+              reason: "expired" as const,
             };
-          return yield* Effect.fail(ran.failure);
-        }
-        const result = ran.success;
-        return result.status === "completed"
-          ? result
-          : {
+          }
+          const caller = yield* options.caller;
+          const saved = objectOf(stored.caller);
+          if (
+            caller.user.id !== objectOf(saved?.["user"])?.["id"] ||
+            caller.organization.id !== objectOf(saved?.["organization"])?.["id"] ||
+            pinsKey(saved?.["pins"]) !== pinsKey(yield* linkedPins(stored.app))
+          )
+            return {
               status: "failed" as const,
               requestId: request.requestId,
               reason: "context-changed" as const,
             };
+          if (response.action !== "accept" && answered?.saved !== undefined)
+            yield* plane.questions.claim(answered.saved.id);
+          if (response.action === "decline") {
+            const deployment = yield* active(stored.app);
+            if (deployment !== undefined)
+              yield* note(
+                deployment,
+                stored.tool,
+                caller,
+                "denied",
+                request.requestId,
+                viaFrom(stored.origin, stored.issuer),
+              );
+            return { status: "denied" as const, requestId: request.requestId };
+          }
+          if (response.action !== "accept")
+            return { status: "cancelled" as const, requestId: request.requestId };
+          const current = yield* active(stored.app);
+          if (current === undefined || current.id !== stored.deployment) {
+            if (current !== undefined)
+              yield* note(
+                current,
+                stored.tool,
+                caller,
+                "denied",
+                request.requestId,
+                viaFrom(stored.origin, stored.issuer),
+                {
+                  tag: "VersionChanged",
+                  message: unsent(
+                    "The app changed version after this call was saved for approval, so the call did not run.",
+                  ),
+                },
+              );
+            return {
+              status: "failed" as const,
+              requestId: request.requestId,
+              reason: "context-changed" as const,
+            };
+          }
+          const ran = yield* run(
+            {
+              app: AppId.make(stored.app),
+              tool: ToolName.make(stored.tool),
+              input: stored.input as Parameters<McpBackend<Error>["callTool"]>[0]["input"],
+            },
+            resumeOptions,
+            answered === undefined,
+            request.requestId,
+            stored.origin,
+            stored.issuer,
+            stored.revision,
+          ).pipe(
+            Effect.provideService(
+              ResumingQuestion,
+              answered === undefined
+                ? undefined
+                : {
+                    ...answered,
+                    readOnly: answered.readOnly === true,
+                    approved: { revision: answered.definition, links: answered.links },
+                    approvedNow: true as const,
+                  },
+            ),
+            Effect.result,
+          );
+          if (ran._tag === "Failure") {
+            if (Schema.is(ToolCallFailed)(ran.failure))
+              return {
+                status: "failed" as const,
+                requestId: request.requestId,
+                reason: "execution-failed" as const,
+                error: ran.failure,
+              };
+            return yield* Effect.fail(ran.failure);
+          }
+          return ran.success;
+        });
       }),
     listSkills: (input) =>
       Effect.gen(function* () {
@@ -2459,7 +2646,6 @@ export const appsHostBackend = <E extends Error>(
             : Effect.void,
         ),
       );
-  const tagOf = (error: unknown) => (error as { readonly _tag?: unknown } | null)?._tag;
   const notToday = (error: unknown) =>
     tagOf(error) === "AppNotDeployed" || tagOf(error) === "VersionNotFound";
   const newFormatUnderAdmit = <A>(
@@ -2759,9 +2945,9 @@ export const appsHostBackend = <E extends Error>(
             const work = Effect.suspend(() =>
               restricted.callTool(call, answerOptions).pipe(
                 Effect.provideService(ResumingQuestion, {
-                  id: requestId,
+                  saved: { id: requestId, response },
+                  approved: resend.approved,
                   readOnly: resend.readOnly === true,
-                  response,
                 }),
               ),
             );

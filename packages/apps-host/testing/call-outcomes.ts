@@ -17,7 +17,7 @@ import {
 } from "../src/contracts/host-api.ts";
 import { AppsHostPlane } from "../src/node/executor.ts";
 import { appsHostBackend } from "../src/node/gateway.ts";
-import { StoredQuestion, type recordQuestion } from "../src/node/storage.ts";
+import { StoredQuestion, type recordApproval, type recordQuestion } from "../src/node/storage.ts";
 
 const app = AppId.make("app_notes");
 const caller = { user: { id: "ada" }, organization: { id: "acme" } };
@@ -41,6 +41,9 @@ interface CallEnding {
   readonly admission?: "unreadable" | "withdrawn";
   readonly asksAgain?: "later" | "at once";
   readonly perMember?: true;
+  readonly unsent?: true;
+  readonly linksLost?: true;
+  readonly approved?: true;
 }
 
 const stoppedBy =
@@ -230,6 +233,38 @@ const endings = {
       kindNow: "reads",
       answer: stoppedBy(platformStops.notStarted("reset")),
     },
+  "a person answers after the tool is listed as one that writes, and storage fails before it is sent":
+    {
+      ran: true,
+      resumed: "found",
+      kindNow: "writes",
+      unsent: true,
+      linksLost: true,
+      answer: notSent,
+    },
+  "a person answers after the tool is listed as one that writes, and the rest is not started": {
+    ran: true,
+    resumed: "found",
+    kindNow: "writes",
+    unsent: true,
+    answer: stoppedBy(platformStops.notStarted("reset")),
+  },
+  "a person approves after an answer, and the rest is not started": {
+    ran: true,
+    resumed: "found",
+    approved: true,
+    answer: stoppedBy(platformStops.notStarted("reset")),
+  },
+  "the answer is lost before and after a question": {
+    ran: true,
+    answers: true,
+    answer: (attempt, ask) =>
+      attempt === 2
+        ? Effect.sync(ask)
+        : attempt < 4
+          ? Effect.fail(new AnswerLost(200, `call_${attempt}`, "reset"))
+          : Effect.die(new Error("the call was sent a fourth time")),
+  },
   "a tool listed for each member answers with an error": {
     ran: true,
     perMember: true,
@@ -288,6 +323,9 @@ const askedFor = (...keys: ReadonlyArray<string>) => ({
   },
 });
 
+const storedApproval = (row: Parameters<typeof recordApproval>[0] | undefined) =>
+  row && { ...row, revision: row.revision ?? null, expired: false };
+
 export const callEndingWith = (ending: Ending, readOnly: boolean) =>
   Effect.gen(function* () {
     const {
@@ -304,10 +342,15 @@ export const callEndingWith = (ending: Ending, readOnly: boolean) =>
       admission,
       asksAgain,
       perMember,
+      unsent,
+      linksLost,
+      approved,
     }: CallEnding = endings[ending];
     let attempts = 0;
     let saved: unknown;
     let answering = false;
+    let claimed = false;
+    let approval: Parameters<typeof recordApproval>[0] | undefined;
     const asked = asksAgain === "at once" ? askedFor("day", "hour") : askedFor("day");
     let questionsLeft = resumed === undefined ? 0 : asksAgain === "later" ? 2 : 1;
     const deployment = {
@@ -339,7 +382,14 @@ export const callEndingWith = (ending: Ending, readOnly: boolean) =>
     const question = Effect.suspend(() => Schema.decodeUnknownEffect(StoredQuestion)(saved));
     const allowed = () =>
       Promise.resolve(
-        Response.json({ jsonrpc: "2.0", id: 1, result: { approval: "allow", revision: "1" } }),
+        Response.json({
+          jsonrpc: "2.0",
+          id: 1,
+          result: {
+            approval: answering && approved === true ? "ask" : "allow",
+            revision: "1",
+          },
+        }),
       );
     const plane = {
       active: () => Effect.sync(activeNow),
@@ -352,7 +402,23 @@ export const callEndingWith = (ending: Ending, readOnly: boolean) =>
         fetchFor: () => allowed,
         records: () => Effect.succeed({ ok: true, value: true }),
       }),
-      links: () => Effect.succeed([]),
+      links: () =>
+        Effect.suspend(() =>
+          answering && linksLost === true ? Effect.fail(new StorageError()) : Effect.succeed([]),
+        ),
+      approvals: {
+        record: (row: Parameters<typeof recordApproval>[0]) =>
+          Effect.sync(() => {
+            approval = row;
+          }),
+        read: () => Effect.sync(() => (claimed ? undefined : storedApproval(approval))),
+        claim: () =>
+          Effect.sync(() => {
+            const stored = claimed ? undefined : storedApproval(approval);
+            claimed = true;
+            return stored;
+          }),
+      },
       questions: {
         record: (row: Parameters<typeof recordQuestion>[0]) =>
           Effect.sync(() => {
@@ -394,6 +460,7 @@ export const callEndingWith = (ending: Ending, readOnly: boolean) =>
         }),
         {
           callTool: () => Effect.fail(new AppNotDeployed({ app })),
+          resumeInvocation: () => Effect.fail(new AppNotDeployed({ app })),
         } as unknown as McpBackend<Error>,
         {
           restrict: (restricted) => restricted,
@@ -452,10 +519,26 @@ export const callEndingWith = (ending: Ending, readOnly: boolean) =>
         const second = yield* question;
         if (second.id === first.id) return yield* Effect.die(new Error("no second question"));
       }
+      const wrote = !readOnly || (kindNow === "writes" && unsent !== true) || kindUnsaved === true;
+      if (approved !== true) return { failure: yield* Effect.flip(yield* answerSaved), ran, wrote };
+      const pending = yield* yield* answerSaved;
+      if (pending.status !== "approval-required")
+        return yield* Effect.die(new Error(`no approval was asked for: ${pending.status}`));
+      const resumedCall = startBackend().resumeInvocation(
+        pending,
+        { action: "accept", content: {} },
+        canAnswer,
+      );
       return {
-        failure: yield* Effect.flip(yield* answerSaved),
+        failure: yield* Effect.flip(
+          Effect.flatMap(resumedCall, (ended) =>
+            ended.status === "failed" && ended.reason === "execution-failed"
+              ? Effect.fail(ended.error)
+              : Effect.die(new Error(`the approved call ended as ${ended.status}`)),
+          ),
+        ),
         ran,
-        wrote: !readOnly || kindNow === "writes" || kindUnsaved === true,
+        wrote,
       };
     }
     const failure = yield* Effect.flip(

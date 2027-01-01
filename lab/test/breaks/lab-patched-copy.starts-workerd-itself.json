@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without this step the copy's workerd command stays the package's script, not the installed program."
+}

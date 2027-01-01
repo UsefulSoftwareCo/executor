@@ -908,7 +908,7 @@ GET /v1/apps/:app/revisions/:commit  200 Success
 GET /v1/apps/:app/revisions/:commit  200 application/json: [closed object | closed object | closed object, ...closed object | closed object | closed object] (minItems 1)
 GET /v1/apps/:app/revisions/:commit  200 application/json[0]: closed object | closed object | closed object
 GET /v1/apps/:app/revisions/:commit  200 application/json[0]|1.content description: The file's bytes, standard base64.
-GET /v1/apps/:app/revisions/:commit  200 application/json[0]|1.content: string (pattern "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$")
+GET /v1/apps/:app/revisions/:commit  200 application/json[0]|1.content: string (pattern "^[A-Za-z0-9+/]*={0,2}$")
 GET /v1/apps/:app/revisions/:commit  200 application/json[0]|1.encoding: "base64"
 GET /v1/apps/:app/revisions/:commit  200 application/json[0]|1.path: string
 GET /v1/apps/:app/revisions/:commit  200 application/json[0]|1: closed object
@@ -923,7 +923,7 @@ GET /v1/apps/:app/revisions/:commit  200 application/json[0]|3.path: string
 GET /v1/apps/:app/revisions/:commit  200 application/json[0]|3: closed object
 GET /v1/apps/:app/revisions/:commit  200 application/json[]: closed object | closed object | closed object
 GET /v1/apps/:app/revisions/:commit  200 application/json[]|1.content description: The file's bytes, standard base64.
-GET /v1/apps/:app/revisions/:commit  200 application/json[]|1.content: string (pattern "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$")
+GET /v1/apps/:app/revisions/:commit  200 application/json[]|1.content: string (pattern "^[A-Za-z0-9+/]*={0,2}$")
 GET /v1/apps/:app/revisions/:commit  200 application/json[]|1.encoding: "base64"
 GET /v1/apps/:app/revisions/:commit  200 application/json[]|1.path: string
 GET /v1/apps/:app/revisions/:commit  200 application/json[]|1: closed object
@@ -957,7 +957,7 @@ GET /v1/apps/:app/source  200 application/json.createdAt: string
 GET /v1/apps/:app/source  200 application/json.files: [closed object | closed object | closed object, ...closed object | closed object | closed object] (minItems 1)
 GET /v1/apps/:app/source  200 application/json.files[0]: closed object | closed object | closed object
 GET /v1/apps/:app/source  200 application/json.files[0]|1.content description: The file's bytes, standard base64.
-GET /v1/apps/:app/source  200 application/json.files[0]|1.content: string (pattern "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$")
+GET /v1/apps/:app/source  200 application/json.files[0]|1.content: string (pattern "^[A-Za-z0-9+/]*={0,2}$")
 GET /v1/apps/:app/source  200 application/json.files[0]|1.encoding: "base64"
 GET /v1/apps/:app/source  200 application/json.files[0]|1.path: string
 GET /v1/apps/:app/source  200 application/json.files[0]|1: closed object
@@ -972,7 +972,7 @@ GET /v1/apps/:app/source  200 application/json.files[0]|3.path: string
 GET /v1/apps/:app/source  200 application/json.files[0]|3: closed object
 GET /v1/apps/:app/source  200 application/json.files[]: closed object | closed object | closed object
 GET /v1/apps/:app/source  200 application/json.files[]|1.content description: The file's bytes, standard base64.
-GET /v1/apps/:app/source  200 application/json.files[]|1.content: string (pattern "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$")
+GET /v1/apps/:app/source  200 application/json.files[]|1.content: string (pattern "^[A-Za-z0-9+/]*={0,2}$")
 GET /v1/apps/:app/source  200 application/json.files[]|1.encoding: "base64"
 GET /v1/apps/:app/source  200 application/json.files[]|1.path: string
 GET /v1/apps/:app/source  200 application/json.files[]|1: closed object
@@ -1303,7 +1303,7 @@ GET /v1/apps/:app/workspace  200 Success
 GET /v1/apps/:app/workspace  200 application/json.files: [closed object | closed object | closed object, ...closed object | closed object | closed object] (minItems 1)
 GET /v1/apps/:app/workspace  200 application/json.files[0]: closed object | closed object | closed object
 GET /v1/apps/:app/workspace  200 application/json.files[0]|1.content description: The file's bytes, standard base64.
-GET /v1/apps/:app/workspace  200 application/json.files[0]|1.content: string (pattern "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$")
+GET /v1/apps/:app/workspace  200 application/json.files[0]|1.content: string (pattern "^[A-Za-z0-9+/]*={0,2}$")
 GET /v1/apps/:app/workspace  200 application/json.files[0]|1.encoding: "base64"
 GET /v1/apps/:app/workspace  200 application/json.files[0]|1.path: string
 GET /v1/apps/:app/workspace  200 application/json.files[0]|1: closed object
@@ -1318,7 +1318,7 @@ GET /v1/apps/:app/workspace  200 application/json.files[0]|3.path: string
 GET /v1/apps/:app/workspace  200 application/json.files[0]|3: closed object
 GET /v1/apps/:app/workspace  200 application/json.files[]: closed object | closed object | closed object
 GET /v1/apps/:app/workspace  200 application/json.files[]|1.content description: The file's bytes, standard base64.
-GET /v1/apps/:app/workspace  200 application/json.files[]|1.content: string (pattern "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$")
+GET /v1/apps/:app/workspace  200 application/json.files[]|1.content: string (pattern "^[A-Za-z0-9+/]*={0,2}$")
 GET /v1/apps/:app/workspace  200 application/json.files[]|1.encoding: "base64"
 GET /v1/apps/:app/workspace  200 application/json.files[]|1.path: string
 GET /v1/apps/:app/workspace  200 application/json.files[]|1: closed object
@@ -1915,7 +1915,7 @@ POST /v1/apps  api middleware executor/RequestRejection
 POST /v1/apps  body application/json.files: [closed object | closed object | closed object, ...closed object | closed object | closed object] (minItems 1)
 POST /v1/apps  body application/json.files[0]: closed object | closed object | closed object
 POST /v1/apps  body application/json.files[0]|1.content description: The file's bytes, standard base64.
-POST /v1/apps  body application/json.files[0]|1.content: string (pattern "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$")
+POST /v1/apps  body application/json.files[0]|1.content: string (pattern "^[A-Za-z0-9+/]*={0,2}$")
 POST /v1/apps  body application/json.files[0]|1.encoding: "base64"
 POST /v1/apps  body application/json.files[0]|1.path: string
 POST /v1/apps  body application/json.files[0]|1: closed object
@@ -1930,7 +1930,7 @@ POST /v1/apps  body application/json.files[0]|3.path: string
 POST /v1/apps  body application/json.files[0]|3: closed object
 POST /v1/apps  body application/json.files[]: closed object | closed object | closed object
 POST /v1/apps  body application/json.files[]|1.content description: The file's bytes, standard base64.
-POST /v1/apps  body application/json.files[]|1.content: string (pattern "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$")
+POST /v1/apps  body application/json.files[]|1.content: string (pattern "^[A-Za-z0-9+/]*={0,2}$")
 POST /v1/apps  body application/json.files[]|1.encoding: "base64"
 POST /v1/apps  body application/json.files[]|1.path: string
 POST /v1/apps  body application/json.files[]|1: closed object
@@ -2269,7 +2269,7 @@ POST /v1/apps/:app/commits  body application/json.expected: string (pattern "^[a
 POST /v1/apps/:app/commits  body application/json.files: [closed object | closed object | closed object, ...closed object | closed object | closed object] (minItems 1)
 POST /v1/apps/:app/commits  body application/json.files[0]: closed object | closed object | closed object
 POST /v1/apps/:app/commits  body application/json.files[0]|1.content description: The file's bytes, standard base64.
-POST /v1/apps/:app/commits  body application/json.files[0]|1.content: string (pattern "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$")
+POST /v1/apps/:app/commits  body application/json.files[0]|1.content: string (pattern "^[A-Za-z0-9+/]*={0,2}$")
 POST /v1/apps/:app/commits  body application/json.files[0]|1.encoding: "base64"
 POST /v1/apps/:app/commits  body application/json.files[0]|1.path: string
 POST /v1/apps/:app/commits  body application/json.files[0]|1: closed object
@@ -2284,7 +2284,7 @@ POST /v1/apps/:app/commits  body application/json.files[0]|3.path: string
 POST /v1/apps/:app/commits  body application/json.files[0]|3: closed object
 POST /v1/apps/:app/commits  body application/json.files[]: closed object | closed object | closed object
 POST /v1/apps/:app/commits  body application/json.files[]|1.content description: The file's bytes, standard base64.
-POST /v1/apps/:app/commits  body application/json.files[]|1.content: string (pattern "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$")
+POST /v1/apps/:app/commits  body application/json.files[]|1.content: string (pattern "^[A-Za-z0-9+/]*={0,2}$")
 POST /v1/apps/:app/commits  body application/json.files[]|1.encoding: "base64"
 POST /v1/apps/:app/commits  body application/json.files[]|1.path: string
 POST /v1/apps/:app/commits  body application/json.files[]|1: closed object
@@ -2620,7 +2620,7 @@ POST /v1/apps/copies  body application/json.from|2.activation: "deploy" | "save"
 POST /v1/apps/copies  body application/json.from|2.files: [closed object | closed object | closed object, ...closed object | closed object | closed object] (minItems 1)
 POST /v1/apps/copies  body application/json.from|2.files[0]: closed object | closed object | closed object
 POST /v1/apps/copies  body application/json.from|2.files[0]|1.content description: The file's bytes, standard base64.
-POST /v1/apps/copies  body application/json.from|2.files[0]|1.content: string (pattern "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$")
+POST /v1/apps/copies  body application/json.from|2.files[0]|1.content: string (pattern "^[A-Za-z0-9+/]*={0,2}$")
 POST /v1/apps/copies  body application/json.from|2.files[0]|1.encoding: "base64"
 POST /v1/apps/copies  body application/json.from|2.files[0]|1.path: string
 POST /v1/apps/copies  body application/json.from|2.files[0]|1: closed object
@@ -2635,7 +2635,7 @@ POST /v1/apps/copies  body application/json.from|2.files[0]|3.path: string
 POST /v1/apps/copies  body application/json.from|2.files[0]|3: closed object
 POST /v1/apps/copies  body application/json.from|2.files[]: closed object | closed object | closed object
 POST /v1/apps/copies  body application/json.from|2.files[]|1.content description: The file's bytes, standard base64.
-POST /v1/apps/copies  body application/json.from|2.files[]|1.content: string (pattern "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$")
+POST /v1/apps/copies  body application/json.from|2.files[]|1.content: string (pattern "^[A-Za-z0-9+/]*={0,2}$")
 POST /v1/apps/copies  body application/json.from|2.files[]|1.encoding: "base64"
 POST /v1/apps/copies  body application/json.from|2.files[]|1.path: string
 POST /v1/apps/copies  body application/json.from|2.files[]|1: closed object
@@ -2696,6 +2696,10 @@ POST /v1/apps/deploy  200 application/json.app.copiedFrom|1.updates?: false
 POST /v1/apps/deploy  200 application/json.app.copiedFrom|1: closed object
 POST /v1/apps/deploy  200 application/json.app.createdAt: string
 POST /v1/apps/deploy  200 application/json.app.deleting?: true
+POST /v1/apps/deploy  200 application/json.app.format? description: The app format this deploy built, as Executor recorded it.
+POST /v1/apps/deploy  200 application/json.app.format?.name: string (minLength 1)
+POST /v1/apps/deploy  200 application/json.app.format?.summary: string
+POST /v1/apps/deploy  200 application/json.app.format?: closed object
 POST /v1/apps/deploy  200 application/json.app.hostDeployment?: string
 POST /v1/apps/deploy  200 application/json.app.id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 POST /v1/apps/deploy  200 application/json.app.id: string (pattern "^app_[\\s\\S]+$")
@@ -2993,7 +2997,7 @@ POST /v1/apps/deploy  body application/json|1.commit?: schema | null
 POST /v1/apps/deploy  body application/json|1.files: [closed object | closed object | closed object, ...closed object | closed object | closed object] (minItems 1)
 POST /v1/apps/deploy  body application/json|1.files[0]: closed object | closed object | closed object
 POST /v1/apps/deploy  body application/json|1.files[0]|1.content description: The file's bytes, standard base64.
-POST /v1/apps/deploy  body application/json|1.files[0]|1.content: string (pattern "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$")
+POST /v1/apps/deploy  body application/json|1.files[0]|1.content: string (pattern "^[A-Za-z0-9+/]*={0,2}$")
 POST /v1/apps/deploy  body application/json|1.files[0]|1.encoding: "base64"
 POST /v1/apps/deploy  body application/json|1.files[0]|1.path: string
 POST /v1/apps/deploy  body application/json|1.files[0]|1: closed object
@@ -3008,7 +3012,7 @@ POST /v1/apps/deploy  body application/json|1.files[0]|3.path: string
 POST /v1/apps/deploy  body application/json|1.files[0]|3: closed object
 POST /v1/apps/deploy  body application/json|1.files[]: closed object | closed object | closed object
 POST /v1/apps/deploy  body application/json|1.files[]|1.content description: The file's bytes, standard base64.
-POST /v1/apps/deploy  body application/json|1.files[]|1.content: string (pattern "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$")
+POST /v1/apps/deploy  body application/json|1.files[]|1.content: string (pattern "^[A-Za-z0-9+/]*={0,2}$")
 POST /v1/apps/deploy  body application/json|1.files[]|1.encoding: "base64"
 POST /v1/apps/deploy  body application/json|1.files[]|1.path: string
 POST /v1/apps/deploy  body application/json|1.files[]|1: closed object
@@ -3030,7 +3034,7 @@ POST /v1/apps/deploy  body application/json|2.commit?: schema | null
 POST /v1/apps/deploy  body application/json|2.files: [closed object | closed object | closed object, ...closed object | closed object | closed object] (minItems 1)
 POST /v1/apps/deploy  body application/json|2.files[0]: closed object | closed object | closed object
 POST /v1/apps/deploy  body application/json|2.files[0]|1.content description: The file's bytes, standard base64.
-POST /v1/apps/deploy  body application/json|2.files[0]|1.content: string (pattern "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$")
+POST /v1/apps/deploy  body application/json|2.files[0]|1.content: string (pattern "^[A-Za-z0-9+/]*={0,2}$")
 POST /v1/apps/deploy  body application/json|2.files[0]|1.encoding: "base64"
 POST /v1/apps/deploy  body application/json|2.files[0]|1.path: string
 POST /v1/apps/deploy  body application/json|2.files[0]|1: closed object
@@ -3045,7 +3049,7 @@ POST /v1/apps/deploy  body application/json|2.files[0]|3.path: string
 POST /v1/apps/deploy  body application/json|2.files[0]|3: closed object
 POST /v1/apps/deploy  body application/json|2.files[]: closed object | closed object | closed object
 POST /v1/apps/deploy  body application/json|2.files[]|1.content description: The file's bytes, standard base64.
-POST /v1/apps/deploy  body application/json|2.files[]|1.content: string (pattern "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$")
+POST /v1/apps/deploy  body application/json|2.files[]|1.content: string (pattern "^[A-Za-z0-9+/]*={0,2}$")
 POST /v1/apps/deploy  body application/json|2.files[]|1.encoding: "base64"
 POST /v1/apps/deploy  body application/json|2.files[]|1.path: string
 POST /v1/apps/deploy  body application/json|2.files[]|1: closed object

@@ -1,6 +1,6 @@
 import { expect } from "@effect/vitest";
 import { property, tests } from "@executor-js/lab";
-import { Deferred, Duration, Effect, Schema } from "effect";
+import { Deferred, Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 import {
@@ -67,6 +67,38 @@ const worker = (table: string) =>
     return found?.pid;
   });
 
+type Use = "went ahead of the waiting deploy" | "had to wait" | "the deploy stopped waiting";
+
+// external: every lock that holds up a read or a write also conflicts with the lock of a vacuum, so
+// while that one runs, a deploy can only hold them up by asking for such a lock: they queue behind it.
+// `lock_timeout` counts only time spent in such a queue, however slow the machine is.
+const makeUseBesideDeploy = (table: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql.unsafe(`create function use_beside_deploy() returns text language plpgsql
+      set lock_timeout = '1ms' as $$
+      declare
+        asked record;
+      begin
+        loop
+          select pid, waitstart into asked from pg_locks
+            where relation = '"${table}"'::regclass and not granted and waitstart is not null;
+          exit when found;
+          perform pg_sleep(0.001);
+        end loop;
+        insert into "${table}" values (0, '');
+        perform from "${table}" limit 1;
+        if exists (select from pg_locks where relation = '"${table}"'::regclass and not granted
+          and pid = asked.pid and waitstart = asked.waitstart)
+        then
+          return 'went ahead of the waiting deploy';
+        end if;
+        return 'the deploy stopped waiting';
+      exception when lock_not_available then
+        return 'had to wait';
+      end $$`);
+  });
+
 tests(declarations, {
   "sets-the-pace-and-keeps-one-set-by-hand": property(
     {
@@ -112,21 +144,18 @@ tests(declarations, {
         );
         yield* makeTables;
         yield* makeAutovacuumHold(busy);
+        yield* makeUseBesideDeploy(busy);
         yield* Deferred.await(started);
         const vacuum = yield* worker(busy);
         expect(vacuum).toBeDefined();
 
-        const waits: Array<number> = [];
-        const use = Effect.andThen(
-          sql.unsafe(`insert into "${busy}" values (0, '')`),
-          sql.unsafe(`select from "${busy}" limit 1`),
-        ).pipe(
-          Effect.timed,
-          Effect.map(([took]) => waits.push(Duration.toMillis(took))),
+        const uses = new Set<Use>();
+        const use = sql<{ readonly use: Use }>`select use_beside_deploy() as use`.pipe(
+          Effect.map(([row]) => row && uses.add(row.use)),
         );
         yield* Effect.raceFirst(setMissingVacuumPaces, Effect.forever(use));
-        expect(waits.length).toBeGreaterThan(10);
-        expect(Math.max(...waits)).toBeLessThan(400);
+        expect(uses).not.toContain("had to wait");
+        expect(uses).toContain("went ahead of the waiting deploy");
         expect(yield* worker(busy)).toBe(vacuum);
         expect((yield* paces)[busy]).toEqual(none);
 

@@ -217,6 +217,14 @@ export const feature: Feature = {
       surfaces: ["local-api", "cloud-api", "self-host-api"],
     },
     {
+      id: "format-is-said",
+      outcome: "works",
+      observed:
+        "The answer to a deploy says which app format was built, as a short sentence and a name.",
+      proof: "The answer names the format the deploy built, whichever call deployed it.",
+      surfaces: ["cli", "local-api", "cloud-api", "self-host-api"],
+    },
+    {
       id: "left-out-changes-are-named",
       outcome: "works",
       observed:

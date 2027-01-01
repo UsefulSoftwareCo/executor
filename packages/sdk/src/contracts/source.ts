@@ -1,5 +1,5 @@
 /** Durable app source lives in a host-owned revision store, independently of SQL and builds. */
-import { Effect, Result, Schema } from "effect";
+import { Effect, Result, Schema, SchemaTransformation } from "effect";
 import { Base64 } from "effect/encoding";
 import { ApiError } from "@executor-js/utils/api-error";
 import { AppCodeId, type AppId, type OwnerId, type StorageError } from "./shared.ts";
@@ -112,18 +112,101 @@ export type GitObjectId = typeof GitObjectId.Type;
 export const SourceTextFile = Schema.Struct({ path: SourceFilePath, content: Schema.String });
 export type SourceTextFile = typeof SourceTextFile.Type;
 
-/** Standard base64 with padding, as `encoding: "base64"` file contents use. */
-const base64Pattern = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/u;
-const Base64Content = Schema.String.check(Schema.isPattern(base64Pattern));
-const base64Description = "The file's bytes, standard base64.";
+const isStandardBase64 = (content: string) =>
+  content.length % 4 === 0 && /^[A-Za-z0-9+/]*={0,2}$/u.test(content);
 
-/** One file's exact bytes, base64-encoded. Only files under `ui/public/` may be binary. */
+/**
+ * The same bytes as standard padded base64, when `content` names them without doubt: it may hold
+ * line breaks or spaces, use the URL-safe alphabet or have missing or extra padding. Undefined for
+ * anything else. When padding is missing, a last character with bits no byte uses means the text was
+ * cut short. Works on bytes, since replacing characters in a large string takes many times its size.
+ */
+const standardBase64 = (content: string): string | undefined => {
+  if (isStandardBase64(content)) return content;
+  const text = new TextEncoder().encode(content);
+  let length = 0;
+  for (let index = 0; index < text.length; index += 1) {
+    const byte = text[index]!;
+    if (byte === 0x20 || (byte >= 0x09 && byte <= 0x0d && byte !== 0x0b)) continue;
+    text[length] = byte === 0x2d ? 0x2b : byte === 0x5f ? 0x2f : byte;
+    length += 1;
+  }
+  let end = length;
+  while (text[end - 1] === 0x3d) end -= 1;
+  const digits = new TextDecoder().decode(text.subarray(0, end));
+  const over = end % 4;
+  const missing = (4 - over) % 4;
+  const last = digits.slice(-1);
+  const cutShort =
+    over === 1 ||
+    (end === 0 && length > 0) ||
+    (length - end < missing && !(over === 2 ? "AQgw" : "AEIMQUYcgkosw048").includes(last));
+  const padded = digits.padEnd(end + missing, "=");
+  return !cutShort && isStandardBase64(padded) ? padded : undefined;
+};
+
+/**
+ * What the API documents for `encoding: "base64"` contents. It leaves the length unsaid, which
+ * Executor checks itself: Bun refuses a large text that matches a pattern with a repeated group,
+ * and agents' calls are checked against this pattern. Executor also takes the forms
+ * `standardBase64` reads.
+ */
+const documentedBase64 = "^[A-Za-z0-9+/]*={0,2}$";
+const generatedBase64 = "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$";
+const base64Description = "The file's bytes, standard base64.";
+const Base64Content = Schema.String.check(
+  Schema.makeFilter(() => true, { toJsonSchema: () => ({ pattern: documentedBase64 }) }),
+).annotate({ description: base64Description });
+
+/**
+ * `encoding: "base64"`, which is what the API documents. Any spelling of base64, such as "BASE64" or
+ * "base64url", is read as the same: unrecognised, it would be dropped and the file kept as text.
+ */
+const Base64Encoding = Schema.String.check(
+  Schema.makeFilter((encoding) => /^\s*base[-_ ]?64(?:[-_ ]?url)?\s*$/iu.test(encoding), {
+    toJsonSchema: () => ({ enum: ["base64"] }),
+  }),
+).pipe(
+  Schema.decodeTo(
+    Schema.Literal("base64"),
+    SchemaTransformation.transform({
+      decode: () => "base64" as const,
+      encode: (encoding): string => encoding,
+    }),
+  ),
+);
+
+/** One file's exact bytes as standard base64. Only files under `ui/public/` may be binary. */
 export const SourceBinaryFile = Schema.Struct({
   path: SourceFilePath,
-  content: Base64Content.annotate({ description: base64Description }),
+  content: Schema.String.check(
+    Schema.makeFilter(isStandardBase64, {
+      expected: "standard base64",
+      toJsonSchema: () => ({ pattern: documentedBase64 }),
+      arbitraryConstraint: { patterns: [{ source: generatedBase64, flags: "u" }] },
+    }),
+  ).annotate({ description: base64Description }),
   encoding: Schema.Literal("base64"),
 });
 export type SourceBinaryFile = typeof SourceBinaryFile.Type;
+
+/**
+ * A binary file as sent. Contents that are not base64 are kept, so `SourceFile` can refuse them by
+ * path; were they refused here, the file would be read as text instead.
+ */
+export const SentBinaryFile = Schema.Struct({
+  path: SourceFilePath,
+  content: Base64Content.pipe(
+    Schema.decodeTo(
+      Schema.String,
+      SchemaTransformation.transform({
+        decode: (content) => standardBase64(content) ?? content,
+        encode: (content) => content,
+      }),
+    ),
+  ),
+  encoding: Base64Encoding,
+});
 
 /**
  * A file under `ui/public/` already in the app's Git repository, named by its blob and not
@@ -143,14 +226,20 @@ export type SourceStoredFile = typeof SourceStoredFile.Type;
  * One file of app source: UTF-8 text, base64 bytes, or a public file stored in the app's Git
  * repository. Binary and stored files are only allowed under `ui/public/`.
  */
-export const SourceFile = Schema.Union([SourceBinaryFile, SourceStoredFile, SourceTextFile]);
+export const SourceFile = Schema.Union([SentBinaryFile, SourceStoredFile, SourceTextFile]).check(
+  Schema.makeFilter((file) =>
+    !("encoding" in file) || isStandardBase64(file.content)
+      ? true
+      : `expected ${file.path} to hold base64, as its encoding says: it is cut short or has characters base64 does not use. Send the file's bytes as standard base64. Nothing was saved.`,
+  ),
+);
 export type SourceFile = typeof SourceFile.Type;
 
 /** A text file, the only kind code, manifests and skills can be. */
 export const isTextFile = (file: SourceFile): file is SourceTextFile =>
   !("object" in file) && !("encoding" in file);
 
-const completeSource = <File extends Schema.Codec<SourceFile, SourceFile>>(file: File) =>
+const completeSource = <File extends Schema.Codec<SourceFile, unknown>>(file: File) =>
   Schema.NonEmptyArray(file).pipe(
     Schema.check(
       Schema.makeFilter((files: ReadonlyArray<SourceFile>) =>
@@ -184,30 +273,11 @@ export const SourceFiles = completeSource(SourceFile);
 export type SourceFiles = typeof SourceFiles.Type;
 
 /**
- * `SourceFiles` for reading back what Executor has stored. It accepts the same files, but checks
- * base64 without a repeated group: V8 overflows its stack on that from about 4 MiB, and Bun stops
- * matching it from about 6 MiB.
+ * `SourceFiles` for reading back what Executor has stored: base64 is already in its standard form
+ * there, and a file without an encoding is text.
  */
 export const StoredSourceFiles = completeSource(
-  Schema.Union([
-    Schema.Struct({
-      ...SourceBinaryFile.fields,
-      content: Schema.String.check(
-        Schema.makeFilter(
-          (content) => content.length % 4 === 0 && /^[A-Za-z0-9+/]*={0,2}$/u.test(content),
-          {
-            expected: "standard base64",
-            toJsonSchema: () => ({ pattern: base64Pattern.source }),
-            arbitraryConstraint: {
-              patterns: [{ source: base64Pattern.source, flags: base64Pattern.flags }],
-            },
-          },
-        ),
-      ).annotate({ description: base64Description }),
-    }),
-    SourceStoredFile,
-    SourceTextFile,
-  ]),
+  Schema.Union([SourceBinaryFile, SourceStoredFile, SourceTextFile]),
 );
 
 /** The text files the build compiles and the host reads: every file outside `ui/public/`. */

@@ -101,6 +101,32 @@ export const feature: Feature = {
       surfaces: ["mcp"],
     },
     {
+      id: "account-input-types",
+      outcome: "works",
+      observed:
+        "When an app's accounts define a tool's input differently, search and describe show each account's own fields.",
+      proof:
+        "Each account's branch of the input type names the fields that account's service takes.",
+      surfaces: ["mcp"],
+    },
+    {
+      id: "app-tool-account-unclear",
+      outcome: "works",
+      observed:
+        "When several accounts are linked to an app, its own tool tells the agent to ask which one to use before changing anything if the request does not say, and to name the account it used.",
+      proof:
+        "The instruction appears once a second account is linked, and not while there is only one.",
+      surfaces: ["mcp"],
+    },
+    {
+      id: "app-tool-two-accounts",
+      outcome: "refuses",
+      observed:
+        "A call to an app's own tool that names one account beside the operation and a different one in its input is refused, and nothing runs. The same account in both places runs once.",
+      proof: "The answer says the call names two different accounts and how to name one.",
+      surfaces: ["mcp"],
+    },
+    {
       id: "describe-unknown-path",
       outcome: "refuses",
       observed: "describe lists unknown paths as missing, with the closest paths.",

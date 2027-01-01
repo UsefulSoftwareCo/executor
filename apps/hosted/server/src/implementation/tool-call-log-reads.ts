@@ -34,6 +34,7 @@ import {
   memberChoices,
   ownChoices,
 } from "./tool-call-log-choices.ts";
+import { inTurn } from "./tool-call-log-turns.ts";
 import { countInSteps, findCalls, isWalking, ToolCallLogSteps } from "./tool-call-log-walk.ts";
 import { toolCallRetentionDays } from "./tool-call-log.ts";
 
@@ -61,15 +62,20 @@ const viewer = Effect.gen(function* () {
   };
 });
 
-const bounded = <A, R>(read: Effect.Effect<A, SqlError.SqlError | Schema.SchemaError, R>) =>
+const bounded = <A, R>(
+  organization: string,
+  read: Effect.Effect<A, SqlError.SqlError | Schema.SchemaError, R>,
+) =>
   Effect.gen(function* () {
     if ((yield* ToolCallLogSteps) !== undefined) return yield* read;
     const sql = yield* policyDatabase;
-    return yield* sql.withTransaction(
+    return yield* inTurn(
+      sql,
+      organization,
       sql`set transaction isolation level repeatable read`.pipe(
         Effect.andThen(sql`set local statement_timeout = '${sql.literal(readTimeout)}'`),
-        Effect.andThen(read),
       ),
+      read,
     );
   }).pipe(
     Effect.mapError((error) =>
@@ -77,7 +83,7 @@ const bounded = <A, R>(read: Effect.Effect<A, SqlError.SqlError | Schema.SchemaE
         ? Schema.is(SqlError.StatementTimeoutError)(error.reason)
           ? new ToolCallLogBusy()
           : new StorageError()
-        : Schema.is(StorageError)(error)
+        : Schema.is(StorageError)(error) || Schema.is(ToolCallLogBusy)(error)
           ? error
           : new StorageError(),
     ),
@@ -270,6 +276,7 @@ export const listCalls = (query: ToolCallQuery) =>
       pattern === null || !access.member
         ? null
         : yield* bounded(
+            access.organization,
             sql`select distinct c.app_id as id from hosted_tool_calls c
               where ${callScope(sql, scope)} and c.started_at >= ${since}::timestamptz
                 and c.app_name ilike ${pattern}`.pipe(
@@ -380,7 +387,7 @@ export const listCalls = (query: ToolCallQuery) =>
                 );
       return { found, page, runs, counted };
     });
-    const { found, page, runs, counted } = yield* bounded(read);
+    const { found, page, runs, counted } = yield* bounded(access.organization, read);
     const usable = yield* usableApps(page.map((row) => row.app_id));
     const told = namedFor(access.member, usable);
     const runCalls = new Map(runs.map((run) => [run.id, run.calls]));
@@ -434,7 +441,7 @@ export const listFilters = (range: ToolCallRange | undefined) =>
         connections: yield* Schema.decodeUnknownEffect(Schema.Array(Choice))(connections),
       };
     });
-    const choices = yield* bounded(read);
+    const choices = yield* bounded(access.organization, read);
     const usable = yield* usableApps(choices.apps.map(({ id }) => id));
     const named = namedFor(access.member, usable);
     const byName = (left: string | null, right: string | null) =>

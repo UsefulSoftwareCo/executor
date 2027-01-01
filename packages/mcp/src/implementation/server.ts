@@ -52,7 +52,13 @@ import {
   surfaceSource,
   type SurfaceDispatch,
 } from "./surface-tools.ts";
-import { operationPath, routerPage, surfaceApps, surfaceLimits } from "./tool-surface.ts";
+import {
+  operationPath,
+  routerPage,
+  surfaceApps,
+  surfaceLimits,
+  withChosenAccount,
+} from "./tool-surface.ts";
 
 interface RequestEntry {
   readonly id?: unknown;
@@ -384,12 +390,16 @@ const serveMcp = (options: McpOptions) =>
                 message: "operation must be one of the app's tool names, or omitted to list tools.",
               }),
             );
-          return call({
-            calls: {
-              path: operationPath(resolved.app.slug, operation),
-              input: input["input"] ?? {},
-            },
-          });
+          return withChosenAccount(options.backend, resolved.app.id, operation, input).pipe(
+            Effect.flatMap((chosen) =>
+              call({
+                calls: {
+                  path: operationPath(resolved.app.slug, operation),
+                  input: chosen as Schema.Json,
+                },
+              }),
+            ),
+          );
         };
         const native = options.backend.nativeApps;
         const nativeRegistration: {
@@ -472,7 +482,7 @@ const serveMcp = (options: McpOptions) =>
                               );
                               if (response !== undefined)
                                 return yield* executions
-                                  .resume(id, options.backend, { requestId, response })
+                                  .resume(id, options.backend, { requestId, response }, approval)
                                   .pipe(
                                     Effect.flatMap((result) =>
                                       withLink(result, sessionId, delivery),
@@ -517,10 +527,12 @@ const serveMcp = (options: McpOptions) =>
                                 return yield* new ExecutionRejected({
                                   message: resumeResponseMissing,
                                 });
-                              return yield* executions.resume(id, options.backend, {
-                                requestId,
-                                response,
-                              });
+                              return yield* executions.resume(
+                                id,
+                                options.backend,
+                                { requestId, response },
+                                approval,
+                              );
                             }),
                           ),
                           observeExecution("mcp.resume"),

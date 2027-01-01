@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Turning a schedule off for any failure while its old time is still saved lets one failed write stop it for good, without a word to its owner."
+}

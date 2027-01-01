@@ -107,6 +107,7 @@ export interface Version {
   readonly served: ReadonlyArray<Skill>;
   readonly servesSkills?: boolean | undefined;
   readonly listsTools?: ((caller: string | undefined) => ToolsAnswer) | undefined;
+  readonly onRequest?: ((method: string) => void) | undefined;
   readonly onSkillRequest?: ((request: SkillRequest) => Promise<Response>) | undefined;
 }
 
@@ -114,6 +115,7 @@ export interface SkillRequest {
   readonly method: "skills/list" | "resources/read";
   readonly uri: string | undefined;
   readonly caller: string | undefined;
+  readonly signal: AbortSignal;
   readonly answer: () => Promise<Response>;
 }
 
@@ -306,6 +308,7 @@ export const withSkillsHost = <A, E>(
             served,
             servesSkills = true,
             listsTools,
+            onRequest,
             onSkillRequest,
           }: Version) =>
             Effect.gen(function* () {
@@ -318,6 +321,7 @@ export const withSkillsHost = <A, E>(
                   readonly method?: unknown;
                   readonly params?: { readonly uri?: string };
                 };
+                onRequest?.(String(method));
                 if (method === "tools/list" && listsTools !== undefined)
                   return Response.json({ jsonrpc: "2.0", id, ...answerOf(listsTools(caller)) });
                 if (
@@ -328,6 +332,7 @@ export const withSkillsHost = <A, E>(
                     method,
                     uri: params?.uri,
                     caller,
+                    signal: sent.signal,
                     answer: () => web.handler(sent),
                   });
                 return method === "skills/list" && !servesSkills

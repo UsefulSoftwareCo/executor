@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Refusing every mode but follow ends a request whose app asked for the redirect itself."
+}

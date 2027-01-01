@@ -1,0 +1,12 @@
+diff --git a/packages/mcp/src/implementation/tool-surface.ts b/packages/mcp/src/implementation/tool-surface.ts
+--- a/packages/mcp/src/implementation/tool-surface.ts
++++ b/packages/mcp/src/implementation/tool-surface.ts
+@@ -737,7 +737,7 @@
+       Effect.tap((takes) => Effect.annotateCurrentSpan("executor.tool.takes_account", takes)),
+       Effect.withSpan("mcp.tool.account"),
+       Effect.timeout(surfaceLimits.accountWait),
+-      Effect.orElseSucceed(() => false),
++      Effect.orElseSucceed(() => true),
+     );
+ 
+ export const withChosenAccount = <E extends Error>(

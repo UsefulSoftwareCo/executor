@@ -1,0 +1,12 @@
+diff --git a/packages/mcp/src/implementation/execute.ts b/packages/mcp/src/implementation/execute.ts
+--- a/packages/mcp/src/implementation/execute.ts
++++ b/packages/mcp/src/implementation/execute.ts
+@@ -519,7 +519,7 @@ const renderSchemas = (tool: AppTool) =>
+     if (known !== undefined) return known;
+     const input = yield* Schema.decodeUnknownEffect(JsonObject)(tool.inputSchema);
+     const rendered = {
+-      input: yield* renderableToolSchema(withAccountDefinitions(input)),
++      input: yield* renderableToolSchema(input),
+       output:
+         tool.outputSchema === undefined
+           ? undefined

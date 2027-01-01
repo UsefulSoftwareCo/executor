@@ -3,7 +3,11 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { ScheduleHostReady } from "@executor-js/sdk/scheduling";
-import { localTelemetry, type LocalTelemetryOptions } from "@executor-js/telemetry/local";
+import {
+  LocalHelperGuard,
+  localTelemetry,
+  type LocalTelemetryOptions,
+} from "@executor-js/telemetry/local";
 import { Deferred, Effect, Layer, Option, Redacted, Ref, Schema, Scope } from "effect";
 import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { NetAddress } from "effect/net";
@@ -30,6 +34,20 @@ import { localApi } from "./implementation/server.ts";
 import { lockDataDirectory, serviceProof, serviceVersion } from "./implementation/service-files.ts";
 import { closeStarted } from "./implementation/exit-line.ts";
 import { startupPhase } from "./implementation/startup-diagnostics.ts";
+
+// external: Each detached shell leads a new session. Its one background reader belongs to that
+// private group, so even after exec or a helper exit the group number cannot be reused
+// under it. Only the server holds the other end of fd 4. Do not keep any of workerd's
+// config, output or readiness pipes open in the reader. The helper itself replaces the
+// leader, preserving its PID, exit status and normal scope shutdown.
+export const withHelperGuard = Effect.provideService(
+  LocalHelperGuard,
+  process.platform === "linux" || process.platform === "darwin"
+    ? `(read -r unused <&4; kill -"$0" -$$) </dev/null >/dev/null 2>&1 3>&- &
+exec 4<&-
+exec "$@"`
+    : undefined,
+);
 
 export const localServices = (directory: string, options: LocalTelemetryOptions = {}) =>
   Layer.mergeAll(
@@ -261,4 +279,4 @@ export const startLocalServer = (settings: ServerConfig, options: LocalServerOpt
       const server = yield* composeLocalServer(listener, settings, options);
       return { ...server, stopped: listener.stopped };
     }).pipe(reportStartupFailure, Effect.provideContext(services));
-  });
+  }).pipe(withHelperGuard);

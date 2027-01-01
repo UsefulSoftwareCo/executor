@@ -1,7 +1,6 @@
-diff --git a/packages/apps-host/src/node/gateway.ts b/packages/apps-host/src/node/gateway.ts
 --- a/packages/apps-host/src/node/gateway.ts
 +++ b/packages/apps-host/src/node/gateway.ts
-@@ -1355,8 +1355,6 @@
+@@ -1570,8 +1570,6 @@ export const appsHostBackend = <E extends Error>(
            name: ToolName.make(tool.name),
            readOnly: tool.readOnly,
          });
@@ -9,4 +8,4 @@ diff --git a/packages/apps-host/src/node/gateway.ts b/packages/apps-host/src/nod
 -        (yield* ToolCallKindObserved)?.known(tool.readOnly ? "query" : "mutation");
        const identity = yield* options.caller;
        const pins = yield* linkedPins(input.app);
-       const asked =
+       const acceptedAutomatically = yield* AcceptedAutomatically;

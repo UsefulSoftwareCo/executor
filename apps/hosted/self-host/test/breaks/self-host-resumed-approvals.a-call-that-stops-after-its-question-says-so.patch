@@ -1,0 +1,11 @@
+--- a/packages/mcp/src/implementation/executions.ts
++++ b/packages/mcp/src/implementation/executions.ts
+@@ -295,7 +295,7 @@ export const makeExecutions = (
+         work.pipe(
+           Effect.mapError((error) => {
+             const readOnly = run.progress.asked.get(call);
+-            return readOnly === undefined ? error : restOfCallFailed(error, readOnly);
++            return readOnly !== true ? error : restOfCallFailed(error, readOnly);
+           }),
+           Effect.tap(() => Effect.sync(() => run.progress.asked.delete(call))),
+         ),

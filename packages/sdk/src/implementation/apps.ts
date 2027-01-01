@@ -7,6 +7,7 @@ import type { HostCrypto } from "./host-crypto.ts";
 import {
   App,
   DeployedApp,
+  deployedFormats,
   AppNameTaken,
   AppNotFound,
   AppRequirements,
@@ -621,9 +622,10 @@ export const makeApps = (
           const projected = promote
             ? { ...app, requirements }
             : yield* project(tx, { ...existing, ...app });
-          const deployedApp = yield* Schema.decodeUnknownEffect(DeployedApp)(projected).pipe(
-            Effect.mapError(() => new StorageError()),
-          );
+          const deployedApp = yield* Schema.decodeUnknownEffect(DeployedApp)({
+            ...projected,
+            format: deployedFormats.v1,
+          }).pipe(Effect.mapError(() => new StorageError()));
           return {
             app: deployedApp,
             version,
@@ -804,9 +806,15 @@ export const makeApps = (
               };
             });
       const create = { owner: input.owner, name: input.name, files: snapshot.files };
-      return snapshot.activation === "deploy" && reserved?.save !== true
-        ? (yield* deploy(create, snapshot.origin, snapshot.stored, reserved?.id)).app
-        : yield* authoring.create(create, snapshot.origin, snapshot.stored, reserved?.id);
+      if (snapshot.activation !== "deploy" || reserved?.save === true)
+        return yield* authoring.create(create, snapshot.origin, snapshot.stored, reserved?.id);
+      const { format, ...app } = (yield* deploy(
+        create,
+        snapshot.origin,
+        snapshot.stored,
+        reserved?.id,
+      )).app;
+      return typeof from === "string" || "package" in from ? app : { ...app, format };
     }).pipe(Effect.withSpan("sdk.apps.copy"));
   return {
     ...authoring,

@@ -12,7 +12,13 @@ import {
 } from "effect";
 import { McpSchema } from "effect/ai";
 import { Base64Url } from "effect/encoding";
-import { AppSlug, type AppId, type Tool as AppTool } from "@executor-js/sdk/core";
+import {
+  AppSlug,
+  ToolName,
+  ToolSearchListing,
+  type AppId,
+  type Tool as AppTool,
+} from "@executor-js/sdk/core";
 import type { AppOnly, McpBackend } from "../contracts/backend.ts";
 import { ExecutionRejected, ExecutionResultMeta, SearchInput } from "../contracts/execute.ts";
 import type { ClientFamily, ToolMode } from "../contracts/tool-mode.ts";
@@ -45,6 +51,7 @@ export const surfaceLimits = {
   detailConcurrency: 8,
   instructionDetails: 40,
   detailWait: "4 seconds",
+  accountWait: "45 seconds",
   outlineTargets: 50,
 } as const;
 
@@ -693,23 +700,66 @@ const fieldsHint = (schema: InputSchema) => {
 };
 
 const operationHint = (tool: AppTool) => {
-  const own = accountInput(tool.inputSchema);
-  if (own === undefined) return `${tool.name}(${fieldsHint(tool.inputSchema)})`;
-  const fields = fieldsHint(own);
-  return `${tool.name}({ accountId, input: ${fields === "" ? "{}" : `{ ${fields} }`} })`;
+  return `${tool.name}(${fieldsHint(accountInput(tool.inputSchema) ?? tool.inputSchema)})`;
 };
 
 const accountFields = (choices: ReadonlyArray<string>) => ({
   accountId: {
     type: "string",
-    description: `The linked account to use, for operations that take { accountId, input }.${choices.length === 0 ? "" : ` Linked: ${withMore(fitList(choices, 600))}.`}`,
-  },
-  input: {
-    type: "object",
-    description:
-      "The operation's own fields, for operations that take { accountId, input }. {} when it has none.",
+    description: `The linked account to use. Pass it here, beside operation, on every call that runs one.${choices.length === 0 ? "" : ` Linked: ${withMore(fitList(choices, 600))}.`}${choices.length > 1 ? " Use the one the request points to. Only if nothing in it does, ask the user before creating, changing or sending anything. Name the account you used in your reply." : ""}`,
   },
 });
+
+const accountConflict = new ExecutionRejected({
+  message:
+    "This call names two different accounts, so nothing ran. Name one: pass accountId beside operation and only the operation's own fields in input.",
+});
+
+const takesAccount = <E extends Error>(backend: McpBackend<E>, app: AppId, operation: ToolName) =>
+  backend
+    .searchTools({
+      targets: [
+        {
+          listing: ToolSearchListing.make(""),
+          app,
+          accounts: { app: {} },
+          labels: [],
+          scopes: [{ readOnly: false, names: [operation] }],
+        },
+      ],
+      query: "",
+      offset: 0,
+      limit: 1,
+      takesAccount: true,
+    })
+    .pipe(
+      Effect.map(({ lists }) => lists?.includes(0) === true),
+      Effect.tap((takes) => Effect.annotateCurrentSpan("executor.tool.takes_account", takes)),
+      Effect.withSpan("mcp.tool.account"),
+      Effect.timeout(surfaceLimits.accountWait),
+      Effect.orElseSucceed(() => false),
+    );
+
+export const withChosenAccount = <E extends Error>(
+  backend: McpBackend<E>,
+  app: AppId,
+  operation: string,
+  given: Readonly<Record<string, unknown>>,
+): Effect.Effect<unknown, ExecutionRejected> => {
+  const input = given["input"] ?? {};
+  const accountId = given["accountId"];
+  if (typeof accountId !== "string" || !Schema.is(ToolName)(operation))
+    return Effect.succeed(input);
+  const { accountId: named, ...own } = Predicate.isReadonlyObject(input)
+    ? input
+    : { accountId: undefined };
+  const namesAccount = typeof named === "string" && named.startsWith("acc_");
+  if (namesAccount && named !== accountId) return Effect.fail(accountConflict);
+  if (namesAccount && "input" in own) return Effect.succeed(input);
+  return Effect.map(takesAccount(backend, app, operation), (takes) =>
+    takes ? { accountId, input: namesAccount ? own : input } : input,
+  );
+};
 
 const RouterPage = Schema.Struct({
   namespace: Schema.optionalKey(Schema.String),
@@ -750,8 +800,8 @@ export const routerTool = (app: SurfaceApp, detail: AppDetail | undefined) => {
   const shown = tools.slice(0, surfaceLimits.describedOperations).map(operationHint);
   const accounts = accountsText(detail?.accounts ?? []);
   const intro = `Live ${app.name}${accounts === "" ? "" : ` (${accounts})`}: `;
-  const usage =
-    ". Pass { operation, input }, or {} to list tools. For the next page, pass the returned next as input.";
+  const choosesAccount = tools.some((tool) => accountInput(tool.inputSchema) !== undefined);
+  const usage = `. Pass { operation, ${choosesAccount ? "accountId, " : ""}input }, or {} to list tools. For the next page, pass the returned next as input.`;
   const fitted = fitList(shown, surfaceLimits.routerChars - intro.length - usage.length - 16);
   const more = tools.length - shown.length + fitted.more + (detail?.more ?? 0);
   const operations =
@@ -778,13 +828,12 @@ export const routerTool = (app: SurfaceApp, detail: AppDetail | undefined) => {
           ...(enumerable ? { enum: names } : {}),
           description: `A tool name of the ${app.slug} app. Omit to list its tools with their input types.`,
         },
+        ...(choosesAccount ? accountFields(detail?.choices ?? []) : {}),
         input: {
           type: "object",
-          ...(tools.some((tool) => accountInput(tool.inputSchema) !== undefined)
-            ? { properties: accountFields(detail?.choices ?? []) }
-            : {}),
-          description:
-            "The operation's input, matching its input type. Without an operation, the next object of the previous page of tools.",
+          description: choosesAccount
+            ? "The operation's own fields, {} when it has none. Without an operation, the next object of the previous page of tools."
+            : "The operation's input, matching its input type. Without an operation, the next object of the previous page of tools.",
         },
       },
     },

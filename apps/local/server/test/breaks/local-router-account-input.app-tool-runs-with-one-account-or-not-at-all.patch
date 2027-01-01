@@ -1,0 +1,12 @@
+diff --git a/packages/mcp/src/implementation/tool-surface.ts b/packages/mcp/src/implementation/tool-surface.ts
+--- a/packages/mcp/src/implementation/tool-surface.ts
++++ b/packages/mcp/src/implementation/tool-surface.ts
+@@ -760,7 +760,7 @@
+     ? input
+     : { accountId: undefined };
+   const namesAccount = typeof named === "string" && named.startsWith("acc_");
+-  if (namesAccount && named !== accountId) return Effect.fail(accountConflict);
++  if (namesAccount && named === undefined) return Effect.fail(accountConflict);
+   if (namesAccount && "input" in own) return Effect.succeed(input);
+   return Effect.map(takesAccount(backend, app, operation), (takes) =>
+     takes ? { accountId, input: namesAccount ? own : input } : input,

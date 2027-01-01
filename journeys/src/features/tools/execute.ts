@@ -12,6 +12,14 @@ export const feature: Feature = {
   ],
   behaviors: [
     {
+      id: "built-format-outlives-a-failure",
+      outcome: "works",
+      observed:
+        "When a program deploys an app and then fails, the answer's list of calls still says which app format the deploy built.",
+      proof: "A program that throws after deploying a v1 app names v1 beside the deploy.",
+      surfaces: ["mcp"],
+    },
+    {
       id: "chained-calls",
       outcome: "works",
       observed:

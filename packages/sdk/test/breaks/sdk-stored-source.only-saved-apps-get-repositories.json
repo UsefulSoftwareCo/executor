@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Recovery saves the source in Git but leaves the app's repository null."
+}

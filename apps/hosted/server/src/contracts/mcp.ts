@@ -22,6 +22,7 @@ import type {
   Executor,
   OwnerId,
   ToolCallResult,
+  ToolPending,
   ToolResumeResult,
 } from "@executor-js/sdk/core";
 import type { ToolIdentity } from "@executor-js/authorization";
@@ -227,8 +228,8 @@ export interface McpBackendExtender {
       ) => Effect.Effect<ToolCallResult, Error>;
       readonly recordResume: (
         requestId: ApprovalRequestId,
-        work: Effect.Effect<ToolResumeResult, Error>,
-      ) => Effect.Effect<ToolResumeResult, Error>;
+        work: Effect.Effect<ToolResumeResult | typeof ToolPending.Type, Error>,
+      ) => Effect.Effect<ToolResumeResult | typeof ToolPending.Type, Error>;
     },
   ): B;
 }

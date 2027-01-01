@@ -354,6 +354,7 @@ record  DeployedAppFields  value{1}.code: brand<String, "code">
 record  DeployedAppFields  value{1}.copiedFrom: NullOr<typeof AppCopyOrigin>
 record  DeployedAppFields  value{1}.createdAt: Date
 record  DeployedAppFields  value{1}.deleting: optionalKey<Literal<true>>
+record  DeployedAppFields  value{1}.format: optionalKey<typeof DeployedFormat>
 record  DeployedAppFields  value{1}.hostDeployment: optionalKey<String>
 record  DeployedAppFields  value{1}.id: brand<String, "app">
 record  DeployedAppFields  value{1}.name: NonEmptyString
@@ -361,6 +362,10 @@ record  DeployedAppFields  value{1}.owner: brand<NonEmptyString, "OwnerId">
 record  DeployedAppFields  value{1}.repository: NullOr<brand<String, "code">>
 record  DeployedAppFields  value{1}.requirements: typeof AppRequirements
 record  DeployedAppFields  value{1}.slug: brand<String, "AppSlug">
+record  DeployedFormat  declared in packages/sdk/src/contracts/apps.ts
+record  DeployedFormat  value: Struct<{1}>
+record  DeployedFormat  value{1}.name: NonEmptyString
+record  DeployedFormat  value{1}.summary: String
 record  DeployedIcons  const
 record  DeployedIcons  value: Struct<{1}>
 record  DeployedIcons  value{1}.id: brand<String, "dpl">

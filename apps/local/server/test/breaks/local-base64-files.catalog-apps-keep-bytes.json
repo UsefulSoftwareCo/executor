@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The build refuses source with a large binary file in it, which is how an app arrives from the catalog."
+}

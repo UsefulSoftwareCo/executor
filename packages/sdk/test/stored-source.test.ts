@@ -1,6 +1,7 @@
 import { expect } from "@effect/vitest";
 import { property, tests } from "@executor-js/lab";
 import { Effect, Schema } from "effect";
+import { repositoryRecovery } from "../testing/repository-recovery.ts";
 import { onBun, readsBack, recovered, type Kept } from "../testing/stored-source.ts";
 import declarations from "./stored-source.verifies.ts";
 
@@ -10,6 +11,7 @@ const same = ({ wanted }: Kept) => ({
   created: wanted,
   deployed: wanted,
   answered: wanted,
+  called: wanted,
 });
 
 tests(declarations, {
@@ -20,6 +22,18 @@ tests(declarations, {
         const onNode = yield* Effect.forEach(sizes, readsBack);
         expect(onNode).toEqual(onNode.map(same));
         expect(yield* onBun(sizes)).toEqual(onNode);
+      }),
+    { runs: 1 },
+  ),
+  "only-saved-apps-get-repositories": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const { before, after, code, refusedCommit } = yield* repositoryRecovery;
+        const pending = { repository: null, committed: false };
+        expect(before).toEqual([pending, pending]);
+        expect(refusedCommit).toBe(true);
+        expect(after).toEqual([{ repository: code, committed: true }, pending]);
       }),
     { runs: 1 },
   ),

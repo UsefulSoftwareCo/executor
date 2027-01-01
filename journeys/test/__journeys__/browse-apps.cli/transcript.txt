@@ -6,7 +6,7 @@ stdout:
       "id": "<id:1>",
       "slug": "executor",
       "code": "<id:2>",
-      "repository": null,
+      "repository": "<id:2>",
       "owner": "executor-local",
       "name": "Executor",
       "activeVersion": "<id:3>",
