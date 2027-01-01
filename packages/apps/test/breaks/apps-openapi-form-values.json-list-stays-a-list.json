@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without encoding each value first, Swagger reads a list of one number as the number, so a field declared application/json receives 1 instead of [1]."
+}

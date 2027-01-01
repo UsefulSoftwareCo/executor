@@ -1,0 +1,12 @@
+diff --git a/packages/apps/src/implementation/openapi-request.ts b/packages/apps/src/implementation/openapi-request.ts
+--- a/packages/apps/src/implementation/openapi-request.ts
++++ b/packages/apps/src/implementation/openapi-request.ts
+@@ -196,7 +196,7 @@
+  * Each value is given to it as JSON, which that parse turns back into the value.
+  */
+ const formFields = (body: object): Record<string, unknown> =>
+-  Object.fromEntries(Object.entries(body).map(([name, value]) => [name, JSON.stringify(value)]));
++  Object.fromEntries(Object.entries(body).map(([name, value]) => [name, value]));
+ /** What decides whether an account can call an operation: its transport and security. */
+ export interface OpenapiOperationAccess {
+   readonly streaming?: true;

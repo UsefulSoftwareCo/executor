@@ -183,6 +183,12 @@ function querystringValue(
   }
   return encodeURIComponent(kind === "json" ? JSON.stringify(value) : scalar(value));
 }
+/**
+ * Swagger parses a form value that reads as JSON, so the string "1.10" would be sent as 1.1.
+ * Each value is given to it as JSON, which that parse turns back into the value.
+ */
+const formFields = (body: object): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(body).map(([name, value]) => [name, JSON.stringify(value)]));
 /** What decides whether an account can call an operation: its transport and security. */
 export interface OpenapiOperationAccess {
   readonly streaming?: true;
@@ -292,13 +298,16 @@ export function createRequest(config: {
               const kind = openapiMediaKind(contentType);
               if (kind === "json") body = JSON.stringify(body);
               else if (kind === "binary") body = new Blob([bytes(body)]);
+              else if (kind === "form" && typeof body === "object" && body !== null)
+                body = formFields(body);
               else if (kind === "multipart") {
-                const fields = { ...object(body) };
+                const given = object(body);
+                const fields = formFields(given);
                 for (const [name, property] of Object.entries(
                   object(media.schema?.properties ?? {}),
                 )) {
-                  if (isOpenapiFileSchema(object(property)) && fields[name] !== undefined)
-                    fields[name] = new File([bytes(fields[name])], name);
+                  if (isOpenapiFileSchema(object(property)) && given[name] !== undefined)
+                    fields[name] = new File([bytes(given[name])], name);
                 }
                 body = fields;
               }

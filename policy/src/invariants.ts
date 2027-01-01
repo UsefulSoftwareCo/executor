@@ -1166,6 +1166,39 @@ export const invariants = {
       "../src/implementation/openapi.ts",
     ],
   },
+  "openapi-form-strings-sent-as-given": {
+    file: "packages/apps/test/openapi-form-values.test.ts",
+    rule: "An OpenAPI tool sends each string of a URL-encoded or multipart form unchanged, alone or in a list, including one that reads as a number, null or other JSON. Fields that declare allowReserved are left out: their reserved characters, such as +, are not escaped.",
+    whyNoSurface:
+      "Only the service receives the form, and it can accept a changed value. The test compiles a description and reads the form that reaches fetch.",
+    imports: [
+      "../src/contracts/schema.ts",
+      "../src/implementation/openapi-compile.ts",
+      "../src/implementation/openapi.ts",
+    ],
+  },
+  "openapi-form-other-values-unchanged": {
+    file: "packages/apps/test/openapi-form-values.test.ts",
+    rule: "A URL-encoded or multipart form sends plain text, numbers, booleans and null as their text, a list of plain values joined by commas, a list of objects or an object as JSON text, and a file byte for byte.",
+    whyNoSurface:
+      "Only the service receives the form. The test compiles a description and reads the form that reaches fetch.",
+    imports: [
+      "../src/contracts/schema.ts",
+      "../src/implementation/openapi-compile.ts",
+      "../src/implementation/openapi.ts",
+    ],
+  },
+  "openapi-json-form-field-sent-as-json": {
+    file: "packages/apps/test/openapi-form-values.test.ts",
+    rule: "A list or object in a form field that declares application/json and no style is sent as its JSON text, so a list of one number stays a list, in URL-encoded and multipart forms.",
+    whyNoSurface:
+      "A caller sees the service's answer, not the encoding. The test reads the form that reaches fetch.",
+    imports: [
+      "../src/contracts/schema.ts",
+      "../src/implementation/openapi-compile.ts",
+      "../src/implementation/openapi.ts",
+    ],
+  },
   "invocation-fetch-query-sent-as-written": {
     file: "packages/telemetry/test/invocation-fetch-query.test.ts",
     rule: "A tool's fetch sends its URL's path and query exactly as serialized, dropping the fragment and preserving repeated keys, empty values, a bare ?, commas, slashes, colons and escapes on GET, text, keepalive and streamed requests.",
