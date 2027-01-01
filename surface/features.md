@@ -3045,6 +3045,12 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `account-input-types` works: When an app's accounts define a tool's input differently, search and describe show each account's own fields.
 - behavior `account-input-types` proof: Each account's branch of the input type names the fields that account's service takes.
 - behavior `account-input-types` only on: `mcp`
+- behavior `app-tool-account-unclear` works: When several accounts are linked to an app, its own tool tells the agent to ask which one to use before changing anything if the request does not say, and to name the account it used.
+- behavior `app-tool-account-unclear` proof: The instruction appears once a second account is linked, and not while there is only one.
+- behavior `app-tool-account-unclear` only on: `mcp`
+- behavior `app-tool-two-accounts` refuses: A call to an app's own tool that names one account beside the operation and a different one in its input is refused, and nothing runs. The same account in both places runs once.
+- behavior `app-tool-two-accounts` proof: The answer says the call names two different accounts and how to name one.
+- behavior `app-tool-two-accounts` only on: `mcp`
 - behavior `describe-unknown-path` refuses: describe lists unknown paths as missing, with the closest paths.
 - behavior `describe-unknown-path` proof: No signature is returned for a missing path.
 - behavior `describe-unknown-path` only on: `mcp`, `cli`

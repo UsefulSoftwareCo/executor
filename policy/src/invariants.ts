@@ -7118,6 +7118,13 @@ export const invariants = {
       "The full product of app names, connected apps and client families cannot be sampled by a few journey requests, and the shipped hosts have no apps to list a tool name for.",
     imports: ["../src/index.ts", "@executor-js/sdk/core"],
   },
+  "mcp-router-account-beside-operation": {
+    file: "packages/mcp/test/tool-surface.test.ts",
+    rule: "A router call that names its account beside the operation makes at most one search index read before it, and none when its input already has the operation's own account. The operation runs exactly once with { accountId, input } when the index says it takes an account, and with the input as given when the index says it takes none, fails, does not answer within 45 seconds or does not know the operation. A call that names two different accounts is refused before any read and never runs.",
+    whyNoSurface:
+      "A search index that fails, hangs or lacks an operation cannot be arranged through a host, where the same database also runs the call.",
+    imports: ["../src/index.ts", "../testing/unanswered-read.ts", "@executor-js/sdk/core"],
+  },
   "mcp-tool-surface-calls-without-session": {
     file: "packages/mcp/test/tool-surface.test.ts",
     rule: "A sessionless MCP 2026-07-28 tools/call to an optimized or per-app router operation, or to an all-tools direct tool, runs the tool with the client's own Mcp-Name header, which names the tool it called; an Mcp-Name header that named a different tool than the request body is still rejected with HeaderMismatch (-32020).",
@@ -10469,6 +10476,13 @@ export const invariants = {
     rule: "A tool search reads the tools of the listings it was given and no others. It reads no entry of the word index, which holds the words of every owner's tools, however many of them hold the searched word.",
     whyNoSurface:
       "The answer is the same either way. Reading other owners' tools or entries shows only as a slower search and load on the database every organization shares, so the test counts the rows and entries Postgres read.",
+    imports: ["../testing/ranked-search.ts", "../src/contracts/shared.ts"],
+  },
+  "tool-search-tells-which-operations-take-an-account": {
+    file: "packages/sdk/test/ranked-search.test.ts",
+    rule: "Asked whether one operation takes an account, a tool search answers from the newest listing of the operation's own app that has the operation, whichever accounts it was read with. It reads at most each tool row of those listings once and no other app's, and answers no for an operation outside the caller's scopes, one no listing has, and an app without listings.",
+    whyNoSurface:
+      "The rows Postgres reads for the answer, in an app of thousands of operations, do not show in any response.",
     imports: ["../testing/ranked-search.ts", "../src/contracts/shared.ts"],
   },
   "tool-search-work-grows-with-its-tools": {

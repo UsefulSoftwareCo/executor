@@ -641,6 +641,12 @@ export interface ToolSearchInput {
    * to some of an app's tools is answered for all of them.
    */
   readonly presence?: true | undefined;
+  /**
+   * Answer only which targets' tool takes `{ accountId, input }`, in `lists`, with one small read; no
+   * tool is returned. Each target's scopes name one tool, looked up in the app's newest listings
+   * whichever accounts they were read with, so `listing` and `accounts` are not read.
+   */
+  readonly takesAccount?: true | undefined;
 }
 
 /**
@@ -666,7 +672,7 @@ export interface ToolSearchPage {
   readonly missing: ReadonlyArray<number>;
   /** For an outline, how many tools each target lists after the ones in `items`, by target index. */
   readonly unlisted?: ReadonlyArray<number> | undefined;
-  /** For a presence search, the indexes of targets that list any tool. */
+  /** For a presence or `takesAccount` search, the indexes of targets it holds for. */
   readonly lists?: ReadonlyArray<number> | undefined;
 }
 

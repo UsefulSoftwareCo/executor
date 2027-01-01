@@ -24,6 +24,7 @@ import {
   type McpBackend,
   type ToolMode,
 } from "../src/index.ts";
+import { answeredAfterFortySeconds, unansweredForAnHour } from "../testing/unanswered-read.ts";
 import declarations from "./tool-surface.verifies.ts";
 
 interface FakeTool {
@@ -57,6 +58,19 @@ const Elicit = Context.Reference<ElicitationMode>("test/mcp-tool-surface/Elicit"
 const AppsDown = Context.Reference<boolean>("test/mcp-tool-surface/AppsDown", {
   defaultValue: () => false,
 });
+
+const accountAnswers = [
+  "takes",
+  "takes, after a freeze",
+  "takes none",
+  "unknown",
+  "fails",
+  "never answers",
+] as const;
+const AccountAnswer = Context.Reference<(typeof accountAnswers)[number]>(
+  "test/mcp-tool-surface/AccountAnswer",
+  { defaultValue: () => "unknown" },
+);
 
 const appId = (slug: string) => `app_${slug}` as AppId;
 const versionId = (slug: string) => `dpl_${slug}` as VersionId;
@@ -141,6 +155,18 @@ const counted = (backend: McpBackend<Error>): McpBackend<Error> =>
     ]),
   ) as unknown as McpBackend<Error>;
 const calledFrom: Array<string | undefined> = [];
+const accountAnswer = (answer: (typeof accountAnswers)[number]) => {
+  if (answer === "fails") return Effect.fail(new Error("The search index is unavailable."));
+  if (answer === "never answers") return unansweredForAnHour;
+  return Effect.as(answer === "takes, after a freeze" ? answeredAfterFortySeconds : Effect.void, {
+    items: [],
+    remaining: 0,
+    missing: [],
+    ...(answer === "unknown"
+      ? {}
+      : { lists: answer.startsWith("takes,") || answer === "takes" ? [0] : [] }),
+  });
+};
 
 const fakeBackend = (): McpBackend<Error> => {
   let approvals = 0;
@@ -188,8 +214,10 @@ const fakeBackend = (): McpBackend<Error> => {
         accounts: accounts ?? { app: {} },
         routers: [],
       }),
-    searchTools: ({ targets, query, offset, limit, outline }) =>
-      Effect.map(Grant, (apps) => {
+    searchTools: ({ targets, query, offset, limit, outline, takesAccount }) =>
+      Effect.gen(function* () {
+        if (takesAccount === true) return yield* accountAnswer(yield* AccountAnswer);
+        const apps = yield* Grant;
         if (outline !== undefined) {
           const listed = targets.map((target) => {
             const app = apps.find((candidate) => candidate.slug === slugOf(target.app));
@@ -396,6 +424,7 @@ const maxPages = 200;
 interface Sent {
   readonly elicit?: ElicitationMode;
   readonly appsDown?: boolean;
+  readonly accountAnswer?: (typeof accountAnswers)[number];
 }
 
 interface ConnectOptions extends Sent {
@@ -447,6 +476,7 @@ const server = Effect.gen(function* () {
           Effect.provideService(Mode, mode),
           Effect.provideService(Elicit, sent.elicit ?? "model"),
           Effect.provideService(AppsDown, sent.appsDown ?? false),
+          Effect.provideService(AccountAnswer, sent.accountAnswer ?? "unknown"),
         ),
         (_request, response) =>
           Effect.gen(function* () {
@@ -1238,6 +1268,7 @@ tests(declarations, {
           }
           for (const ignored of [
             { input: { cursor: "10" } },
+            { accountId: "acc_1" },
             { input: { query: "image" } },
             { input: { next: { offset: 10 } } },
             { input: { offset: "10" } },
@@ -1614,6 +1645,75 @@ tests(declarations, {
         expect(record(record(resumed.structured["execution"])["value"])["ok"]).toBe(true);
       }),
     { runs: 6 },
+  ),
+  "account-beside-operation": property(
+    { offset: Offset, family: Family, answer: Schema.Literals(accountAnswers) },
+    ({ offset, family, answer }) =>
+      Effect.gen(function* () {
+        const { connect } = yield* server;
+        const grant = makeApps([3], offset);
+        const target = grant[0];
+        const tool = target?.tools[0];
+        if (target === undefined || tool === undefined) return;
+        const session = yield* connect(grant, "optimized", family);
+        const router = (yield* session.tools).find((candidate) => candidate.title === target.name);
+        expect(router).toBeDefined();
+        const run = (given: Message) =>
+          Effect.gen(function* () {
+            calledFrom.length = 0;
+            const reads = new Map<string, number>();
+            const called = yield* session
+              .call(
+                router?.name ?? "",
+                { operation: tool.name, ...given },
+                { accountAnswer: answer },
+              )
+              .pipe(Effect.provideService(Reads, reads));
+            const value = record(record(record(called.structured["execution"])["value"])["value"]);
+            return {
+              refused: called.result["isError"] === true,
+              runs: calledFrom.length,
+              asked: reads.get("searchTools") ?? 0,
+              input: value["input"],
+            };
+          });
+        const input = { query: "q" };
+        const wrapped = { accountId: "acc_1", input };
+
+        expect(yield* run({ accountId: "acc_1", input })).toEqual({
+          refused: false,
+          runs: 1,
+          asked: 1,
+          input: answer === "takes" || answer === "takes, after a freeze" ? wrapped : input,
+        });
+        for (const settled of [
+          { input },
+          { input: wrapped },
+          { accountId: "acc_1", input: wrapped },
+        ])
+          expect(yield* run(settled)).toEqual({
+            refused: false,
+            runs: 1,
+            asked: 0,
+            input: settled.input,
+          });
+        expect(yield* run({ accountId: "acc_2", input: wrapped })).toEqual({
+          refused: true,
+          runs: 0,
+          asked: 0,
+          input: undefined,
+        });
+      }),
+    {
+      regressions: {
+        takes: { offset: 0, family: "Codex", answer: "takes" },
+        "takes, after a freeze": { offset: 0, family: "Codex", answer: "takes, after a freeze" },
+        "takes none": { offset: 0, family: "Codex", answer: "takes none" },
+        unknown: { offset: 0, family: "Codex", answer: "unknown" },
+        fails: { offset: 0, family: "Codex", answer: "fails" },
+        "never answers": { offset: 0, family: "Codex", answer: "never answers" },
+      },
+    },
   ),
   "calls-carry-their-client-session": property(
     { offset: Offset, family: Family, approve: Schema.Boolean },

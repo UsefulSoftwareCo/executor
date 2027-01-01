@@ -288,6 +288,13 @@ export const makeToolSearch = (options: {
     indexAt: (head: ListingHead, listing: ToolListing) => writeListing(head, listing),
     page: (input: Parameters<Executor["tools"]["search"]>[0]) =>
       Effect.gen(function* () {
+        if (input.takesAccount === true)
+          return {
+            items: [],
+            remaining: 0,
+            missing: [],
+            lists: yield* store.takesAccount(input.targets),
+          } satisfies ToolSearchPage;
         const terms = [...new Set(words(input.query))];
         const targets = yield* Effect.forEach(
           input.targets,

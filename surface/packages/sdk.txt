@@ -3938,6 +3938,8 @@
 @executor-js/sdk  ExecutorDatabase.toolSearch.page{3}: same shape as ExecutorDatabase.openedByEarlierRelease{1}
 @executor-js/sdk  ExecutorDatabase.toolSearch.revive: (listing: string & Brand<"ToolSearchListing">) => Effect<boolean, {1} & UserFacingError, never>
 @executor-js/sdk  ExecutorDatabase.toolSearch.revive{1}: same shape as ExecutorDatabase.openedByEarlierRelease{1}
+@executor-js/sdk  ExecutorDatabase.toolSearch.takesAccount: (input: ReadonlyArray<Pick<RankedTarget, "app" | "scopes">>) => Effect<Array<number>, {1} & UserFacingError, never>
+@executor-js/sdk  ExecutorDatabase.toolSearch.takesAccount{1}: same shape as ExecutorDatabase.openedByEarlierRelease{1}
 @executor-js/sdk  ExecutorDatabase.toolSearch.write: (row: SearchListingRow, content: {1}) => Effect<void, {2} & UserFacingError, never>
 @executor-js/sdk  ExecutorDatabase.toolSearch.write{1}.definitions: ReadonlyArray<Json>
 @executor-js/sdk  ExecutorDatabase.toolSearch.write{1}.tools: ReadonlyArray<SearchToolRow>
@@ -8144,6 +8146,7 @@
 @executor-js/sdk  ToolSearchInput.outline?{1}.tools: number
 @executor-js/sdk  ToolSearchInput.presence?: true | undefined
 @executor-js/sdk  ToolSearchInput.query: string
+@executor-js/sdk  ToolSearchInput.takesAccount?: true | undefined
 @executor-js/sdk  ToolSearchInput.targets: ReadonlyArray<ToolSearchTarget>
 @executor-js/sdk  ToolSearchItem  interface
 @executor-js/sdk  ToolSearchItem.also: ReadonlyArray<number>

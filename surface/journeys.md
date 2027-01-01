@@ -952,7 +952,9 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `tools.executor-app/own-account-kept` (refuses): journey `executor-app.check-own-account`
 - `tools.executor-app/send-feedback` (works): blocked: feedback is accepted only with product analytics on, which sends to the network; needs a stand-in analytics endpoint
 - `tools.find-and-call/account-input-types` (works): none
+- `tools.find-and-call/app-tool-account-unclear` (works): none
 - `tools.find-and-call/app-tool-inputs` (works): none
+- `tools.find-and-call/app-tool-two-accounts` (refuses): none
 - `tools.find-and-call/call` (works): journey `find-and-call.call-mcp`
 - `tools.find-and-call/call-needs-approval` (works): journey `find-and-call.approval-mcp`
 - `tools.find-and-call/call-no-usable-result` (fails): none

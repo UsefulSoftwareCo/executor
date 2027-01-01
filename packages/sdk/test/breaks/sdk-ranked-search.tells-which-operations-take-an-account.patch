@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/tool-search-store.ts b/packages/sdk/src/implementation/tool-search-store.ts
+--- a/packages/sdk/src/implementation/tool-search-store.ts
++++ b/packages/sdk/src/implementation/tool-search-store.ts
+@@ -390,7 +390,7 @@
+             from (
+               select l.listing, l.superseded is not null as replaced, l.at
+               from executor_tool_search_listings l where l.app = t.app
+-              order by replaced, l.at desc limit ${newestListingsPerApp}) newest
++              order by replaced, l.at desc limit 1) newest
+             cross join lateral (
+               select s.tool from executor_tool_search s
+               where s.listing = newest.listing and (${sql.or(

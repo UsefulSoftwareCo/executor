@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If only the newest listing is read, one read with no account linked hides every operation, and calls that name an account beside the operation are refused."
+}
