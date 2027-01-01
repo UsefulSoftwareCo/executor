@@ -1,0 +1,12 @@
+diff --git a/ci/src/contracts/gate-paths.ts b/ci/src/contracts/gate-paths.ts
+index 6f64751c66..6eaccdcdcc 100644
+--- a/ci/src/contracts/gate-paths.ts
++++ b/ci/src/contracts/gate-paths.ts
+@@ -110,7 +110,6 @@ export const productPathsOutsideWorkspaces = [
+   "packages/apps-next/bunfig.toml",
+   "packages/apps-next/package.json",
+   "packages/apps-next/skills/app-authoring/samples/",
+-  "packages/apps-next/src/",
+   "packages/apps-next/testing/",
+   "packages/apps-next/tsconfig.json",
+   "playground/demo-apps/live-inbox/",

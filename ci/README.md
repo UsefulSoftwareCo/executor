@@ -14,8 +14,12 @@ GitHub runs no checks, tests or journeys. Whoever makes a change runs them befor
 each was chosen, and whether they need the hosted tests and the apps 2 tests (`appsNextTestPaths` in
 `src/contracts/gate-paths.ts`). A journey is planned when its own files, its feature's map
 file or the code its product runs changed, when the surface snapshots name an entrypoint its
-feature claims, or when the journey harness changed (the paths are `journeyHarnessPaths` in
-`ci/src/contracts/gate-paths.ts`). A checkpoint is
+feature claims, or when what every journey uses changed: the journey harness (`journeyHarnessPaths`
+in `ci/src/contracts/gate-paths.ts`), the support files in `journeys/test/support/`, what prepares
+a machine for journeys or runs them (`journeyMachinePaths`) and what the products load from outside
+the workspaces they are built from (`productPathsOutsideWorkspaces`). A test follows the relative
+imports of the products, the lab and the journeys, and fails when one of those files would plan no
+journey. A file that is only read by its path has to be added to those lists by hand. A checkpoint is
 expected to change exactly when its recording changed in the same commit; a journey asserts every
 checkpoint against its committed recording, so one that changes without its recording fails.
 

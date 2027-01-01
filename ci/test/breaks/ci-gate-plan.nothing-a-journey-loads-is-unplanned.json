@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The products load the apps 2 framework by relative path, so no workspace names it. Left out of the list, a change to it alone plans no journey, and nothing tells its author to run one."
+}

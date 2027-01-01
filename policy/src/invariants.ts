@@ -4650,6 +4650,19 @@ export const invariants = {
       "../../journeys/src/journeys/index.ts",
     ],
   },
+  "gate-nothing-a-journey-loads-is-unplanned": {
+    file: "ci/test/gate-plan.test.ts",
+    rule: "The plan never leaves out the journeys a change can break because the changed file sits outside the workspaces: every repository file that the products, the lab or a journey imports by a relative path plans a journey when it changes alone, and every one that the hosted products or the commands that run their tests import plans the hosted tests.",
+    whyNoSurface:
+      "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
+    imports: [
+      "../../journeys/src/journeys/index.ts",
+      "../src/contracts/gate-paths.ts",
+      "../src/implementation/gate/plan.ts",
+      "../src/implementation/gate/workspaces.ts",
+      "../testing/apps-next-files.ts",
+    ],
+  },
   "gate-late-verdict-names-its-cause": {
     file: "ci/test/gate-plan.test.ts",
     rule: "A verdict posted past its limit says so in its own text, naming the last job it waited for, when that job ended, and the step of it most over what the same step takes on the other machines of its kind, so the cause is read without opening a job's log.",
