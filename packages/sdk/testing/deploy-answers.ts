@@ -1,6 +1,6 @@
+import { emptyDatabase } from "@executor-js/lab";
 import { Effect, Layer, Redacted } from "effect";
 import { Digest, SecureRandom } from "effect/crypto";
-import { pgliteLayer } from "fumadb-effect/pglite";
 import { AppSlug } from "../src/contracts/app-slug.ts";
 import type { Executor, ResourceLifecycle } from "../src/contracts/executor.ts";
 import { AppCodeEntered, RuntimeProtocolFailed } from "../src/contracts/runtime.ts";
@@ -60,7 +60,7 @@ export const unknown = {
 
 export const deployAnswers = Effect.gen(function* () {
   const services = yield* Layer.build(
-    Layer.mergeAll(pgliteLayer(), SecureRandom.layerWebCrypto, Digest.layerWebCrypto),
+    Layer.mergeAll(emptyDatabase(), SecureRandom.layerWebCrypto, Digest.layerWebCrypto),
   );
   return yield* Effect.gen(function* () {
     const storage = yield* makeExecutorStorage({ provider: "postgresql" });

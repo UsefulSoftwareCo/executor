@@ -1,3 +1,3 @@
-import { pgliteLayer } from "../../../../packages/fumadb-effect/src/implementation/pglite.ts";
+import { emptyDatabase } from "@executor-js/lab";
 
-export const migrationDatabase = pgliteLayer();
+export const migrationDatabase = emptyDatabase();

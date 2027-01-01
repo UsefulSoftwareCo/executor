@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 import { Effect, Layer, Redacted, Schema, Stream } from "effect";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import { emptyDatabase } from "@executor-js/lab";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { SqlClient } from "effect/sql";
-import { pgliteLayer } from "fumadb-effect/pglite";
 import { httpsOnlyUrlPolicy } from "@executor-js/utils/url-policy";
 import { AccountId, AppId, BuildId } from "../src/contracts/shared.ts";
 import { Provider } from "../src/contracts/provider.ts";
@@ -566,6 +566,6 @@ export const withOAuthCallbackHost = <A, E>(
     Effect.provideService(CurrentActor, "user_oauth_callbacks" as never),
     Effect.scoped,
     Effect.provide(
-      Layer.mergeAll(pgliteLayer({}), NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest),
+      Layer.mergeAll(emptyDatabase(), NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest),
     ),
   );

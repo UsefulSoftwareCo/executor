@@ -29,5 +29,6 @@ declare module "vitest" {
     labSeed: number;
     labT0: number;
     labTemplate: string;
+    labEmptyCluster: string;
   }
 }

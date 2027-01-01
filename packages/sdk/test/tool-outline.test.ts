@@ -1,8 +1,7 @@
 import { expect } from "@effect/vitest";
-import { property, tests } from "@executor-js/lab";
+import { emptyDatabase, property, tests } from "@executor-js/lab";
 import { Effect, Layer, Schema } from "effect";
 import { Digest, SecureRandom } from "effect/crypto";
-import { pgliteLayer } from "fumadb-effect/pglite";
 import { AppId, OwnerId, ToolName, VersionId } from "../src/contracts/shared.ts";
 import { ToolSearchListing, type Tool, type ToolSearchTarget } from "../src/contracts/tools.ts";
 import { hostCrypto } from "../src/implementation/host-crypto.ts";
@@ -199,7 +198,7 @@ tests(declarations, {
           }
       }).pipe(
         Effect.provide(
-          Layer.mergeAll(pgliteLayer(), SecureRandom.layerWebCrypto, Digest.layerWebCrypto),
+          Layer.mergeAll(emptyDatabase(), SecureRandom.layerWebCrypto, Digest.layerWebCrypto),
         ),
       ),
     {

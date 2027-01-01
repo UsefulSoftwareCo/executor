@@ -1,8 +1,8 @@
+import { emptyDatabase } from "@executor-js/lab";
 import { Deferred, Effect, Fiber, Layer, Redacted } from "effect";
 import { Digest, SecureRandom } from "effect/crypto";
 import { Statement } from "effect/sql";
 import { HostDeclarationInvalid } from "apps/contracts";
-import { pgliteLayer } from "fumadb-effect/pglite";
 import { AppSlug } from "../src/contracts/app-slug.ts";
 import type { BlobStorage } from "../src/contracts/blobs.ts";
 import type { DeclarationCache } from "../src/contracts/declarations.ts";
@@ -69,7 +69,7 @@ export interface SkillRead {
 
 export const skillReads = Effect.gen(function* () {
   const services = yield* Layer.build(
-    Layer.mergeAll(pgliteLayer(), SecureRandom.layerWebCrypto, Digest.layerWebCrypto),
+    Layer.mergeAll(emptyDatabase(), SecureRandom.layerWebCrypto, Digest.layerWebCrypto),
   );
   return yield* Effect.gen(function* () {
     const storage = yield* makeExecutorStorage({ provider: "postgresql" });

@@ -1,4 +1,5 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import { emptyDatabase } from "@executor-js/lab";
 import { Clock, Effect, Redacted } from "effect";
 import { HttpClient, HttpClientResponse, HttpRouter } from "effect/http";
 import { SqlClient, Statement } from "effect/sql";
@@ -11,7 +12,6 @@ import {
   type ResourceLifecycle,
 } from "@executor-js/sdk/core";
 import { defaultUrlPolicy } from "@executor-js/utils/url-policy";
-import { pgliteLayer } from "fumadb-effect/pglite";
 import {
   accountCapabilitiesAnswer,
   accountCapabilityParts,
@@ -346,6 +346,6 @@ export const onEachHost = <E>(body: (host: TokenHost) => Effect.Effect<unknown, 
     const opened = yield* openStorage;
     for (const name of ["hosted", "local"] as const) yield* body(yield* openHost(name, opened));
   }).pipe(
-    Effect.provide([pgliteLayer(), NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+    Effect.provide([emptyDatabase(), NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
     Effect.provideService(Clock.Clock, Clock.Clock.defaultValue()),
   );

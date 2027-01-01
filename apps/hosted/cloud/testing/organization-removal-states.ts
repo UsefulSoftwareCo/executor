@@ -5,9 +5,9 @@ import {
   OrganizationId,
 } from "@executor-js/hosted-server";
 import { GroupDatabase } from "@executor-js/hosted-server/groups";
+import { emptyDatabase } from "@executor-js/lab";
 import { Effect, Exit } from "effect";
 import { SqlClient } from "effect/sql";
-import { pgliteLayer } from "fumadb-effect/pglite";
 import { migrateOrganizationRemovalStarts } from "../src/implementation/migrations.ts";
 import {
   dispatchOrganizationRemovals,
@@ -59,4 +59,4 @@ export const removalStates = (states: ReadonlyArray<RemovalState>) =>
       }),
     );
     return { outcomes, earlier, migrated, saved, after: yield* records };
-  }).pipe(Effect.provide(pgliteLayer()));
+  }).pipe(Effect.provide(emptyDatabase()));

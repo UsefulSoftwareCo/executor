@@ -1,5 +1,6 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import { emptyDatabase } from "@executor-js/lab";
 import {
   AppId,
   createExecutor,
@@ -18,7 +19,6 @@ import { SqlClient } from "effect/sql";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { pgliteLayer } from "../../fumadb-effect/src/implementation/pglite.ts";
 import { memoryBlobStore } from "../../sdk/src/implementation/memory-blobs.ts";
 import {
   appsHostPlane,
@@ -394,7 +394,7 @@ export const withRemovalHost = <A, E>(
       made(use).pipe(
         Effect.scoped,
         Effect.provide(
-          Layer.mergeAll(pgliteLayer({}), NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest),
+          Layer.mergeAll(emptyDatabase(), NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest),
         ),
         Effect.orDie,
       ),

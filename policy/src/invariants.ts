@@ -5881,6 +5881,20 @@ export const invariants = {
       "../src/implementation/proof-store-failure.ts",
     ],
   },
+  "empty-test-database-is-a-new-database": {
+    file: "lab/test/empty-database.test.ts",
+    rule: "A test that asks the harness for an empty Postgres database gets what Postgres creates for a new one: the same version, settings, databases, roles, schemas, extensions and relations, and no table of any product. So the test still applies every migration itself.",
+    whyNoSurface:
+      "The databases tests start from are part of the harness; no person or agent using a product can reach one.",
+    imports: ["@electric-sql/pglite"],
+  },
+  "test-databases-share-nothing": {
+    file: "lab/test/empty-database.test.ts",
+    rule: "Every empty database the harness gives a test is its own. Nothing written in one is ever in another, open at the same time or opened later.",
+    whyNoSurface:
+      "The databases tests start from are part of the harness; no person or agent using a product can reach one.",
+    imports: ["@electric-sql/pglite"],
+  },
   "lab-vendored-files-come-from-lab": {
     file: "lab/test/cloud-own-files.test.ts",
     rule: "When lab starts Cloud for any product checkout, the head's or a base's, it unpacks its own vendored runtime archive from lab's own directory, an absolute path that exists; it never looks for that archive in the checkout it is starting, which may be an older commit without it.",

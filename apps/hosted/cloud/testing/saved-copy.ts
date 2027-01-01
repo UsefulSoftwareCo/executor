@@ -26,7 +26,6 @@ import { SecureRandom, Digest } from "effect/crypto";
 import { memoryRepositories } from "@executor-js/sdk/testing";
 import { markdownRefusals } from "@executor-js/sdk/markdown";
 import { memoryBlobStore } from "@executor-js/sdk/blobs";
-import { pgliteLayer } from "fumadb-effect/pglite";
 import {
   AppAccess,
   AppGitOrigins,
@@ -39,6 +38,7 @@ import {
   gitRoutes,
 } from "@executor-js/app-management";
 import { SourceFormatter } from "@executor-js/app-management/contracts/source-display";
+import { emptyDatabase } from "@executor-js/lab";
 import { cloudApiRoutes, sourceTurns } from "../src/implementation/api-routes.ts";
 import { HttpEffect, HttpRouter, HttpServer, HttpServerRequest } from "effect/http";
 import { TestClock } from "effect/testing";
@@ -173,7 +173,7 @@ export const sourceReaders = () => {
     Effect.gen(function* () {
       const api = appManagementApi("/api", AppAccess);
       const owner = OwnerId.make("owner");
-      const services = yield* Layer.build(pgliteLayer());
+      const services = yield* Layer.build(emptyDatabase());
       const database = yield* makeExecutorStorage({ provider: "postgresql" }).pipe(
         Effect.provideContext(services),
       );
@@ -305,7 +305,7 @@ export const sourceReaders = () => {
     });
   const newApps = Effect.gen(function* () {
     const owner = OwnerId.make("owner");
-    const services = yield* Layer.build(pgliteLayer());
+    const services = yield* Layer.build(emptyDatabase());
     const database = yield* makeExecutorStorage({ provider: "postgresql" }).pipe(
       Effect.provideContext(services),
     );

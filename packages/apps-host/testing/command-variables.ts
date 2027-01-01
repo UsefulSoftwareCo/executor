@@ -1,5 +1,5 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-import { stdioApp } from "@executor-js/lab";
+import { emptyDatabase, stdioApp } from "@executor-js/lab";
 import type { McpBackend } from "@executor-js/mcp";
 import {
   AppId,
@@ -14,7 +14,6 @@ import { markdownRefusals } from "@executor-js/sdk/markdown";
 import { memoryRepositories } from "@executor-js/sdk/testing";
 import { Effect, Layer, Redacted } from "effect";
 import { SqlClient } from "effect/sql";
-import { pgliteLayer } from "../../fumadb-effect/src/implementation/pglite.ts";
 import { memoryBlobStore } from "../../sdk/src/implementation/memory-blobs.ts";
 import { makeControlPlane } from "../src/node/control-plane.ts";
 import { AppsHostPlane } from "../src/node/executor.ts";
@@ -122,7 +121,7 @@ export const commandApp = (options: Options) =>
   Effect.gen(function* () {
     // external: the database closes with its scope, and the app is still called after this returns.
     const services = yield* Layer.build(
-      Layer.mergeAll(pgliteLayer({}), NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest),
+      Layer.mergeAll(emptyDatabase(), NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest),
     );
     return yield* Effect.provideContext(served(options), services);
   });

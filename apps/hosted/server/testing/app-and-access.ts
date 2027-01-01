@@ -1,4 +1,5 @@
 import { fullAuthority } from "@executor-js/authorization";
+import { emptyDatabase } from "@executor-js/lab";
 import {
   AccountId,
   AppId,
@@ -11,7 +12,6 @@ import {
 import { Cause, Context, Deferred, Effect, Exit, Fiber, Layer, Redacted, Result } from "effect";
 import { Digest, SecureRandom } from "effect/crypto";
 import { SqlClient } from "effect/sql";
-import { pgliteLayer } from "../../../../packages/fumadb-effect/src/implementation/pglite.ts";
 import { createExecutor } from "../../../../packages/sdk/src/implementation/create.ts";
 import { markdownRefusals } from "../../../../packages/sdk/src/implementation/markdown.ts";
 import { memoryBlobStore } from "../../../../packages/sdk/src/implementation/memory-blobs.ts";
@@ -278,7 +278,11 @@ const makeHost = Effect.gen(function* () {
   return { list, inTurn };
 });
 
-const services = Layer.mergeAll(pgliteLayer(), SecureRandom.layerWebCrypto, Digest.layerWebCrypto);
+const services = Layer.mergeAll(
+  emptyDatabase(),
+  SecureRandom.layerWebCrypto,
+  Digest.layerWebCrypto,
+);
 export const accessHost = Effect.flatMap(Layer.build(services), (context) =>
   Effect.provideContext(makeHost, context),
 );

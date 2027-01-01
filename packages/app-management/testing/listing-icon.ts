@@ -1,5 +1,6 @@
 import { Effect, Layer, Redacted, Schema, Stream } from "effect";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import { emptyDatabase } from "@executor-js/lab";
 import {
   BuildId,
   BuiltApp,
@@ -20,7 +21,6 @@ import { markdownRefusals } from "@executor-js/sdk/markdown";
 import { memoryRepositories } from "@executor-js/sdk/testing";
 import { appRuntime } from "../../sdk/src/implementation/app-runtime.ts";
 import { memoryBlobStore } from "../../sdk/src/implementation/memory-blobs.ts";
-import { pgliteLayer } from "../../fumadb-effect/src/implementation/pglite.ts";
 
 export const owner = OwnerId.make("organization:acme");
 export const listingName = (label: string) => `@acme.executor.community/${label}`;
@@ -231,6 +231,6 @@ export const withListingIconHost = <A, E>(
     Effect.provideService(CurrentActor, "user_listing_icons" as never),
     Effect.scoped,
     Effect.provide(
-      Layer.mergeAll(pgliteLayer({}), NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest),
+      Layer.mergeAll(emptyDatabase(), NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest),
     ),
   );

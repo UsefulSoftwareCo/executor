@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A prepared cluster that already holds a table hides a migration that fails to create it."
+}

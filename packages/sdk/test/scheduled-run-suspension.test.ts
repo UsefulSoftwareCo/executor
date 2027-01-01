@@ -1,8 +1,7 @@
 import { expect } from "@effect/vitest";
-import { makeControlledClock, property, tests } from "@executor-js/lab";
+import { emptyDatabase, makeControlledClock, property, tests } from "@executor-js/lab";
 import { Clock, Effect, Exit, Layer } from "effect";
 import { Digest, SecureRandom } from "effect/crypto";
-import { pgliteLayer } from "fumadb-effect/pglite";
 import { AppSlug } from "../src/contracts/app-slug.ts";
 import { ScheduledRunId, ScheduleId } from "../src/contracts/schedules.ts";
 import {
@@ -212,7 +211,7 @@ tests(declarations, {
           });
         }).pipe(
           Effect.provide(
-            Layer.mergeAll(pgliteLayer(), Digest.layerWebCrypto, SecureRandom.layerWebCrypto),
+            Layer.mergeAll(emptyDatabase(), Digest.layerWebCrypto, SecureRandom.layerWebCrypto),
           ),
           Effect.provideService(Clock.Clock, clock.clock),
         );

@@ -1,9 +1,8 @@
 import { expect } from "@effect/vitest";
-import { property, tests } from "@executor-js/lab";
+import { emptyDatabase, property, tests } from "@executor-js/lab";
 import { Effect, Option, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 import { sqlAdapter } from "fumadb-effect/sql";
-import { pgliteLayer } from "fumadb-effect/pglite";
 import { column, idColumn, schema, table, type AnySchema } from "fumadb-effect/schema";
 import {
   IndexOnlyVersionChangesTables,
@@ -322,7 +321,7 @@ tests(declarations, {
         yield* storage.migrate;
         expect(yield* storage.version).toBe(storageSchemas.at(-1)?.version);
         expect(yield* leftovers).toEqual({ triggers: [], functions: [], tables: [] });
-      }).pipe(Effect.provide(pgliteLayer())),
+      }).pipe(Effect.provide(emptyDatabase())),
     { runs: 6, regressions: { production: { start: "4.0.17" }, fresh: { start: "fresh" } } },
   ),
   "upgrades-drop-legacy-tables-keep-retired-columns": property(
@@ -354,7 +353,7 @@ tests(declarations, {
           "toolSearchListings",
         ] as const)
           expect(yield* db.findMany(name, {})).toEqual([]);
-      }).pipe(Effect.provide(pgliteLayer())),
+      }).pipe(Effect.provide(emptyDatabase())),
     { runs: 6, regressions: { production: { start: "4.0.18" }, fresh: { start: "fresh" } } },
   ),
   "upgrades-drop-retired-columns-rebuild-unique-keys": property(
@@ -410,7 +409,7 @@ tests(declarations, {
           for (const name of ["schedules", "scheduledRuns", "toolSearchListings"] as const)
             expect(yield* db.findMany(name, {})).toEqual([]);
         }
-      }).pipe(Effect.provide(pgliteLayer())),
+      }).pipe(Effect.provide(emptyDatabase())),
     {
       runs: 8,
       regressions: {

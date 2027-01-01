@@ -1,3 +1,4 @@
+import { emptyDatabase } from "@executor-js/lab";
 import {
   AppRequirements,
   VersionId,
@@ -6,7 +7,6 @@ import {
 } from "@executor-js/sdk/core";
 import { Effect, Option, Record, Schema } from "effect";
 import { SqlClient, type SqlError } from "effect/sql";
-import { pgliteLayer } from "../../../../packages/fumadb-effect/src/implementation/pglite.ts";
 import { GroupDatabase } from "../src/contracts/groups.ts";
 import { requiredAccounts } from "../src/implementation/app-accounts.ts";
 
@@ -17,7 +17,7 @@ export interface SlotShape {
   readonly provider: "recorded" | "unrecorded";
 }
 
-export const versionsDatabase = pgliteLayer();
+export const versionsDatabase = emptyDatabase();
 export const versionId = (index: number) => VersionId.make(`dpl_${index}`);
 export const unneeded = "only-the-full-read-needs-this";
 

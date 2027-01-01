@@ -1,11 +1,11 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import { emptyDatabase } from "@executor-js/lab";
 import { makeExecutorStorage } from "@executor-js/sdk/core";
 import { Effect, Fiber, Layer, Queue, Schema } from "effect";
 import { McpProtocol, McpServer, Tool, Toolkit } from "effect/ai";
 import { HttpRouter } from "effect/http";
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
-import { pgliteLayer } from "../../fumadb-effect/src/implementation/pglite.ts";
 import type { AppDescription, CallerIdentity } from "../../apps-next/src/contract.ts";
 import { makeControlPlane } from "../src/node/control-plane.ts";
 import type { AppsHost } from "../src/node/host-client.ts";
@@ -228,6 +228,6 @@ export const callsOnAgedListings = (cases: ReadonlyArray<AgedListing>, calls: nu
   }).pipe(
     Effect.scoped,
     Effect.provide(
-      Layer.mergeAll(pgliteLayer({}), NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest),
+      Layer.mergeAll(emptyDatabase(), NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest),
     ),
   );

@@ -1,10 +1,9 @@
 import { expect } from "@effect/vitest";
-import { property, tests } from "@executor-js/lab";
+import { emptyDatabase, property, tests } from "@executor-js/lab";
 import { APP_NOT_AVAILABLE, noticeDocument } from "@executor-js/apps-host/contracts/page-notice";
 import { AppId, AppSlug } from "@executor-js/sdk/core";
 import { AppReturnPath } from "apps/ui/auth/contracts";
 import { Effect, Option, Schema } from "effect";
-import { pgliteLayer } from "fumadb-effect/pglite";
 import { AppUiBaseUrl } from "../src/contracts/app-ui.ts";
 import { OrganizationId, OrganizationSlug } from "../src/contracts/organization.ts";
 import { appAddresses } from "../src/implementation/app-addresses.ts";
@@ -154,7 +153,7 @@ tests(declarations, {
           expect(opened.cookies[0]).toMatch(/^__Host-executor_app_attempt_/u);
           expect(opened.cookies[0]?.toLowerCase()).not.toContain("domain=");
         }
-      }).pipe(Effect.provide(pgliteLayer())),
+      }).pipe(Effect.provide(emptyDatabase())),
     { runs: 1 },
   ),
 });

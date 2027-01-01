@@ -1,4 +1,5 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import { emptyDatabase } from "@executor-js/lab";
 import {
   StorageError,
   createExecutor,
@@ -10,7 +11,6 @@ import { markdownRefusals } from "@executor-js/sdk/markdown";
 import { memoryRepositories } from "@executor-js/sdk/testing";
 import { Effect, Layer, Redacted, Tracer } from "effect";
 import { SqlClient } from "effect/sql";
-import { pgliteLayer } from "../../fumadb-effect/src/implementation/pglite.ts";
 import { memoryBlobStore } from "../../sdk/src/implementation/memory-blobs.ts";
 import type { ControlPlane } from "../src/node/control-plane.ts";
 import { AppsHostPlane, withAppsHost, type AppsHostOptions } from "../src/node/executor.ts";
@@ -122,7 +122,7 @@ export const servedAppsHost = Effect.gen(function* () {
 });
 
 export const servedAppsDatabase = Layer.mergeAll(
-  pgliteLayer({}),
+  emptyDatabase(),
   NodeCrypto.layerSecureRandom,
   NodeCrypto.layerDigest,
 );

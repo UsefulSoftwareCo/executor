@@ -14,12 +14,12 @@ import {
 import { Principal } from "@executor-js/hosted-server/auth";
 import { GroupDatabase } from "@executor-js/hosted-server/groups";
 import { OrganizationId, OrganizationSlug } from "@executor-js/hosted-server/organization";
+import { emptyDatabase } from "@executor-js/lab";
 import { AppId, WebhookId, AppSlug } from "@executor-js/sdk/core";
 import { AppReturnPath } from "apps/ui/auth/contracts";
 import { Effect, Layer, Option, Redacted } from "effect";
 import { Cookies, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { SqlClient } from "effect/sql";
-import { pgliteLayer } from "fumadb-effect/pglite";
 import { appFormat } from "../src/implementation/app-format.ts";
 import {
   refusingRemovedAddresses,
@@ -107,7 +107,7 @@ export const doors = (subscriptions: "executor_webhooks" | "executor_event_subsc
       handled: handled.slice(0, beforeBurst),
       burst: { statuses: [...statuses], handled: handled.length - beforeBurst },
     };
-  }).pipe(Effect.scoped, Effect.provide(pgliteLayer()));
+  }).pipe(Effect.scoped, Effect.provide(emptyDatabase()));
 
 const saved = {
   removed: WebhookId.make("whk_0a6c1d1e-5b1f-4c0b-9b1e-0d6b8a0f1c01"),
@@ -159,7 +159,7 @@ export const savedDeliveriesSentTo = (organizations: ReadonlyArray<"removed" | "
       }),
     );
     return { answers, handled };
-  }).pipe(Effect.scoped, Effect.provide(pgliteLayer()));
+  }).pipe(Effect.scoped, Effect.provide(emptyDatabase()));
 
 const app = AppId.make("app_5f371fbe-b04b-4de7-a943-2ec1220da303");
 const user = Principal.fields.userId.make("user");
@@ -249,7 +249,7 @@ export const signInCompletedAfter = (end: "nothing" | "removal" | "unread") =>
       status: response.status,
       signedIn: Option.isSome(Cookies.get(response.cookies, appSessionCookie(origin))),
     };
-  }).pipe(Effect.provide(pgliteLayer()));
+  }).pipe(Effect.provide(emptyDatabase()));
 
 export const formatsFound = (owner: (organization: string) => string) =>
   Effect.gen(function* () {
@@ -291,4 +291,4 @@ export const formatsFound = (owner: (organization: string) => string) =>
         }
       }
     return found;
-  }).pipe(Effect.provide(pgliteLayer()));
+  }).pipe(Effect.provide(emptyDatabase()));
