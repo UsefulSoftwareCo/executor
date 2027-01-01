@@ -2697,6 +2697,20 @@ export const invariants = {
       "A webhook keeps the version it was registered with, and an app or version that disappears between the callback and this read cannot be arranged on a surface.",
     imports: ["../testing/background-apps.ts"],
   },
+  "storage-failure-never-turns-a-schedule-off": {
+    file: "packages/sdk/test/scheduled-run-storage-failure.test.ts",
+    rule: "A scheduled run that fails because Executor's storage failed for a moment leaves its schedule on, due at its next time, and that time runs. Only a schedule its app no longer defines, or whose timing is invalid, is turned off.",
+    whyNoSurface:
+      "Storage has to fail on the one write between claiming a run and reading its app, which no request can cause.",
+    imports: [
+      "../src/contracts/schedules.ts",
+      "../src/contracts/shared.ts",
+      "../src/implementation/host-crypto.ts",
+      "../src/implementation/schedules.ts",
+      "../src/implementation/storage.ts",
+      "../testing/background-apps.ts",
+    ],
+  },
   "scheduled-run-uses-accounts-chosen-after-its-claim": {
     file: "packages/sdk/test/scheduled-run-accounts.test.ts",
     rule: "A scheduled run chooses its accounts exactly twice: once before it is claimed, to learn whether it has to wait for an account, and once after it is claimed and authorized. It reads the app's schedule and calls the tool with the second choice, so an account linked in between is used and one unlinked in between is not.",
@@ -5548,6 +5562,20 @@ export const invariants = {
       "The copies belong to the test tooling, not the product. The test sends each signal to a real run.",
     imports: ["./run-copies-made.ts"],
   },
+  "hosted-run-image-is-its-own": {
+    file: "lab/test/run-image.test.ts",
+    rule: "Each run of the hosted tests names its self-host image with its start and a random part, so no other run's build can take the name away, whatever it builds and whenever it starts.",
+    whyNoSurface:
+      "The image belongs to the test tooling, not the product. Only two runs beside each other on one Docker would show a shared name.",
+    imports: ["../src/contracts/run-image.ts"],
+  },
+  "hosted-run-images-outlive-only-killed-runs": {
+    file: "lab/test/run-image.test.ts",
+    rule: "A run of the hosted tests removes an image of an earlier run only if the whole name is one that a run makes, the image's label repeats exactly that name, the run started more than a day ago and no container uses it, running or stopped. Images of other tests, other people and runs that may still be going stay.",
+    whyNoSurface:
+      "The image belongs to the test tooling, not the product. The test gives the rule made-up images.",
+    imports: ["../src/contracts/run-image.ts"],
+  },
   "patched-copy-installs-with-no-network": {
     file: "lab/test/patched-copy.test.ts",
     rule: "A patched copy installs its dependencies without running their install scripts, which would reach the network (dugite downloads git from GitHub), and carries over from the checkout what those scripts downloaded there, and then runs the install scripts that download nothing (embedded Postgres's, which links its libraries) so that the copy's Postgres starts, so a break can be proven where nothing reaches beyond loopback.",
@@ -7397,6 +7425,13 @@ export const invariants = {
       "The test writes the files into storage itself, so that it checks reading them apart from saving them.",
     imports: ["../testing/stored-source.ts"],
   },
+  "sdk-repository-recovery-records-saved-apps": {
+    file: "packages/sdk/test/stored-source.test.ts",
+    rule: "The background recovery job alone sets a pending app's repository to its own code id once Git saves its source. When Git refuses the commit, the repository stays null.",
+    whyNoSurface:
+      "No request can run just one recovery pass or make Git refuse one app's commit. Reading history would initialize the repository itself.",
+    imports: ["../testing/repository-recovery.ts"],
+  },
   "sdk-repository-recovery-goes-on": {
     file: "packages/sdk/test/stored-source.test.ts",
     rule: "The job that moves new apps' files into Git skips an app whose stored files it cannot read, also when reading them crashes, and goes on with the others. It reports every crash, and ends when it is interrupted.",
@@ -8280,6 +8315,27 @@ export const invariants = {
     rule: "In an app's transaction the outcome the app is given for a savepoint is the savepoint's own, even when the statement before it failed, so the app's nesting and the database's stay the same and the savepoint's writes commit; a 33rd savepoint open at once is refused and the transaction goes on.",
     whyNoSurface:
       "The order of a transaction's commands and their outcomes is between the app's SQL client and the host's database; a surface sees only whether the app's writes landed. The test drives the host's AppDatabase in a real workerd with a scripted feeder.",
+    imports: ["../testing/prepare-records.ts"],
+  },
+  "apps-host-idle-apps-stay-loaded-for-their-idle-time": {
+    file: "packages/apps-host/test/idle-apps.test.ts",
+    rule: "On an app host that loads apps without names (Local and self-host), an app that is not called stays loaded for EXECUTOR_APP_WORKER_IDLE_SECONDS, longer than workerd keeps an object nobody calls, and is unloaded soon after. Neither a database transaction the app ran nor reading its records keeps it loaded.",
+    whyNoSurface:
+      "An app answers the same whether it stayed loaded or was loaded again; only the time of the call and the host's memory differ. The test runs the real app host with a short idle time and asks each app whether it is still the copy that answered before.",
+    imports: ["../testing/stateless-host.ts"],
+  },
+  "apps-host-longest-idle-app-unloads-first": {
+    file: "packages/apps-host/test/idle-apps.test.ts",
+    rule: "An app host that loads apps without names keeps at most EXECUTOR_APP_WORKERS idle and busy apps loaded as long as idle ones can go: the app idle longest is unloaded first, and one with a call or due work running never.",
+    whyNoSurface:
+      "An app answers the same whether it stayed loaded or was loaded again; only the time of the call and the host's memory differ. The test runs the real app host with room for two apps and asks three of them whether each is still the copy that answered before.",
+    imports: ["../testing/stateless-host.ts"],
+  },
+  "apps-host-transaction-commands-released": {
+    file: "packages/apps-host/test/app-database.test.ts",
+    rule: "The host's database releases each command it pulls from an app's transaction, in savepoints too and whether the transaction commits or rolls back. A command that is kept holds the call that delivered it open, and with it the app's Worker and its host object.",
+    whyNoSurface:
+      "An app that stays loaded answers as one that was let go does; only the app host's memory differs. The test drives the host's AppDatabase in a real workerd with commands that count their releases.",
     imports: ["../testing/prepare-records.ts"],
   },
   "apps-host-transaction-lifetime-bounded": {

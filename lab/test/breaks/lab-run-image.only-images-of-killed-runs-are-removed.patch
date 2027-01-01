@@ -1,0 +1,13 @@
+diff --git a/lab/src/contracts/run-image.ts b/lab/src/contracts/run-image.ts
+index d71b3a5c1..7eb05754b 100644
+--- a/lab/src/contracts/run-image.ts
++++ b/lab/src/contracts/run-image.ts
+@@ -20,7 +20,7 @@ export interface FoundImage {
+ }
+ 
+ export const isRunImage = ({ name, labels }: Pick<FoundImage, "name" | "labels">) =>
+-  runImage.test(name) && labels[runImageLabel] === name;
++  runImage.test(name) && labels[runImageLabel] !== undefined;
+ 
+ export const leftRunImages = (
+   images: ReadonlyArray<FoundImage>,

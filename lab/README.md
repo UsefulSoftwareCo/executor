@@ -43,6 +43,12 @@ The products journeys start: `startLocal` (`lab/src/implementation/local.ts`), `
 (`lab/src/implementation/self-host.ts`, one container per journey from an image built once per run)
 and `startCloud` (`lab/src/implementation/cloud.ts`, from a template built once and reused).
 
+A run of `bun run test:hosted` names its self-host image `executor-lab-selfhost:run-<start>-<random>`
+and removes it when it ends, so runs beside each other on one Docker never take each other's image.
+The next run that builds removes what killed runs left: images with such a name whose label repeats it,
+from a run that started more than 24 hours ago, without a container (`lab/src/contracts/run-image.ts`).
+Nothing tells whether a run is still alive, so one that goes on for more than a day could lose its image.
+
 ## Memory kills
 
 A journey during which the kernel killed one of its processes for lack of memory has no verdict, and

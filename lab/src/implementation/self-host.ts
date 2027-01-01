@@ -21,6 +21,13 @@ import {
   suiteDockerfiles,
   suiteImages,
 } from "../contracts/images.ts";
+import {
+  isRunImage,
+  leftRunImages,
+  runImageLabel,
+  runImageRepository,
+  type FoundImage,
+} from "../contracts/run-image.ts";
 import { scaled, scaledText } from "../contracts/time-scale.ts";
 import { containerLoss, killedExitCode, noteKilledContainer } from "./memory-kills.ts";
 import { npmRegistryPort, readyLine as registryReady } from "./npm-registry-server.ts";
@@ -36,7 +43,6 @@ import {
 } from "./memory-storage.ts";
 
 export const selfHostDefaults = {
-  image: "executor-lab-selfhost:local",
   copyImage: suiteImages[0],
   besideImage: suiteImages[1],
   besideReadyWithinSeconds: 60,
@@ -255,7 +261,8 @@ export const buildSelfHostImage = (options: {
   readonly checkout: string;
   readonly logFile: string;
   readonly builder?: string;
-  readonly tag?: string;
+  readonly tag: string;
+  readonly labels?: Readonly<Record<string, string>>;
   readonly workerdArchives?: string;
   readonly bunCache?: string;
 }) =>
@@ -263,7 +270,6 @@ export const buildSelfHostImage = (options: {
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-      const tag = options.tag ?? selfHostDefaults.image;
       const begin = yield* Clock.currentTimeMillis;
       const dockerfile = yield* fs
         .readFileString(`${options.checkout}/apps/hosted/self-host/Dockerfile`)
@@ -302,6 +308,10 @@ export const buildSelfHostImage = (options: {
                 "--load",
                 "--label",
                 selfHostDefaults.label,
+                ...Object.entries(options.labels ?? {}).flatMap(([key, value]) => [
+                  "--label",
+                  `${key}=${value}`,
+                ]),
                 "--build-arg",
                 "EXECUTOR_BUILD_VERSION=lab",
                 ...workerdArchiveArgs(
@@ -311,7 +321,7 @@ export const buildSelfHostImage = (options: {
                 "-f",
                 "apps/hosted/self-host/Dockerfile",
                 "-t",
-                tag,
+                options.tag,
                 ".",
               ],
               {
@@ -337,9 +347,9 @@ export const buildSelfHostImage = (options: {
       );
       if (code !== 0)
         return yield* new SelfHostFailed({ step: "build", detail: `see ${options.logFile}` });
-      const image = yield* docker("build", ["image", "inspect", "-f", "{{.Id}}", tag]);
+      const image = yield* docker("build", ["image", "inspect", "-f", "{{.Id}}", options.tag]);
       return {
-        tag,
+        tag: options.tag,
         image,
         seconds: ((yield* Clock.currentTimeMillis) - begin) / 1000,
         given: given.stages.map(({ stage }) => stage),
@@ -347,6 +357,63 @@ export const buildSelfHostImage = (options: {
       };
     }),
   );
+
+const ImageLabels = Schema.fromJsonString(
+  Schema.NullOr(Schema.Record(Schema.String, Schema.String)),
+);
+
+const labelsOf = (name: string) =>
+  docker("build", ["image", "inspect", "-f", "{{json .Config.Labels}}", name]).pipe(
+    Effect.flatMap(Schema.decodeUnknownEffect(ImageLabels)),
+    Effect.orElseSucceed(() => null),
+    Effect.map((labels) => labels ?? {}),
+  );
+
+// external: without force, Docker refuses to remove an image's last name while a container uses it, and --no-prune keeps it from removing other images.
+export const removeRunImage = (name: string) =>
+  Effect.gen(function* () {
+    if (!isRunImage({ name, labels: yield* labelsOf(name) })) return false;
+    return yield* docker("build", ["image", "rm", "--no-prune", name]).pipe(Effect.isSuccess);
+  });
+
+const runImagesHere = Effect.gen(function* () {
+  const names = yield* docker("build", [
+    "image",
+    "ls",
+    "--filter",
+    `label=${runImageLabel}`,
+    "--format",
+    "{{.Repository}}:{{.Tag}}",
+    runImageRepository,
+  ]);
+  const found: Array<FoundImage> = [];
+  for (const name of names.split("\n").filter((line) => line !== "")) {
+    const labels = yield* labelsOf(name);
+    const hasContainer = yield* docker("build", [
+      "container",
+      "ls",
+      "--all",
+      "--quiet",
+      "--filter",
+      `ancestor=${name}`,
+    ]).pipe(
+      Effect.map((ids) => ids !== ""),
+      Effect.orElseSucceed(() => true),
+    );
+    found.push({ name, labels, hasContainer });
+  }
+  return found;
+});
+
+export const removeLeftRunImages = Effect.gen(function* () {
+  const left = leftRunImages(
+    yield* runImagesHere.pipe(Effect.orElseSucceed(() => [])),
+    yield* Clock.currentTimeMillis,
+  );
+  const removed: Array<string> = [];
+  for (const name of left) if (yield* removeRunImage(name)) removed.push(name);
+  return removed;
+});
 
 export interface SelfHostInstance {
   readonly url: string;
@@ -624,7 +691,7 @@ const unpackIntoVolume = (archive: string, volume: string) =>
 
 export const startSelfHost = <E = never, R = never>(options: {
   readonly logFile: string;
-  readonly image?: string;
+  readonly image: string;
   readonly template?: string;
   readonly olderData?: string;
   readonly environment?: Readonly<Record<string, string>>;
@@ -724,7 +791,7 @@ export const startSelfHost = <E = never, R = never>(options: {
         "--stop-timeout",
         String(scaled(selfHostDefaults.stopWithinSeconds)),
         ...Object.entries(environment).flatMap(([key, value]) => ["--env", `${key}=${value}`]),
-        options.image ?? selfHostDefaults.image,
+        options.image,
       ]),
       (id) =>
         stopContainer("run", id).pipe(

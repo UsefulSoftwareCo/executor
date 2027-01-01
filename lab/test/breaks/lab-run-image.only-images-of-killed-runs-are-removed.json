@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An image that only inherited or copied another run's mark would be removed although this code never made it under that name."
+}

@@ -122,6 +122,7 @@ import {
   parseNamedOrganizations,
   type NamedOrganizations,
 } from "@executor-js/sdk/named-organizations";
+import { defaultAppWorkerIdleSeconds, defaultAppWorkerLimit } from "@executor-js/sdk/app-workers";
 import { Effect, Schedule, Semaphore } from "effect";
 import { memoryPublicRateLimit, type Admission } from "../node/rate-limit.ts";
 import {
@@ -162,6 +163,8 @@ export interface Environment {
   readonly WAKE_LIMIT_PER_HOUR: number;
   readonly WAKE_SPACING_MS: number;
   readonly STARTS_AT_ONCE: number;
+  readonly APP_WORKERS?: number | null;
+  readonly APP_WORKER_IDLE_SECONDS?: number | null;
   readonly APP_CPU_MS?: number;
   readonly APP_FILE_WRITE_BYTES?: number;
   readonly APP_FILE_APP_BYTES?: number;
@@ -187,9 +190,26 @@ const startOf = (admitted: Admitted): StartOf =>
 interface StartGateStub {
   acquire(): Promise<string>;
   release(lease: string): Promise<void>;
+  keep(app: string, note: KeepNote): Promise<void>;
+  forget(app: string): Promise<void>;
 }
 
 const START_GATE = "starts";
+
+interface KeepNote {
+  readonly order: number;
+  readonly busy: boolean;
+}
+
+interface Kept extends KeepNote {
+  readonly letGo: () => void;
+  readonly timer: ReturnType<typeof setTimeout> | undefined;
+}
+
+// external: a longer setTimeout fires at once.
+const LONGEST_TIMEOUT_MS = 2 ** 31 - 1;
+// external: an app host object that workerd resets never says that its app is idle, so the gate asks a busy one again after this time.
+const BUSY_HOLD_MS = 60_000;
 const START_LEASE_MS = 60_000;
 
 interface Admitted {
@@ -981,6 +1001,10 @@ export class AppHost extends DurableObject<Environment> {
   readonly #live = new Set<Live>();
   #stoppedBecause: string | undefined;
   #started: string | undefined;
+  // external: counted on from the clock, so a later object of the same app outranks the notes of the one before it.
+  #keeps = Date.now();
+  #kept: "busy" | "idle" | undefined;
+  readonly #pulls = new Map<string, number>();
   #admitting: { readonly build: string; readonly done: Promise<Admitted> } | undefined;
   #wakes: Promise<unknown> = Promise.resolve();
   #waking = false;
@@ -1618,6 +1642,65 @@ export class AppHost extends DurableObject<Environment> {
       if (!held.endsWith(`:${build}`)) this.#stubs.delete(held);
   }
 
+  // external: workerd drops an object about 10 s after its last call, and the app's Worker with it, unless a call it made is still open; the start gate leaves this one open for as long as the app may stay loaded.
+  #keepLoaded() {
+    if (this.env.LOADER_NAMED || this.#removed) return;
+    const gate = this.env.STARTS?.getByName(START_GATE);
+    const app = this.ctx.id.name;
+    if (gate === undefined || app === undefined) return;
+    const busy = this.#inUse();
+    if (busy && this.#kept === "busy") return;
+    this.#keeps += 1;
+    if (this.#stubs.size === 0) {
+      if (busy || this.#kept === undefined) return;
+      this.#kept = undefined;
+      this.ctx.waitUntil(gate.forget(app).catch(() => undefined));
+      return;
+    }
+    const order = this.#keeps;
+    this.#kept = busy ? "busy" : "idle";
+    this.ctx.waitUntil(
+      gate.keep(app, { order, busy }).then(
+        () => this.#keptUntilNow(order),
+        () => undefined,
+      ),
+    );
+  }
+
+  // external: reading an app's records keeps this object but is no call to the app, so the app's Worker is let go here too; one that left a transaction's command unanswered cannot be unloaded, and loading it again would only add a second copy.
+  #keptUntilNow(order: number) {
+    if (this.#keeps !== order) return;
+    this.#kept = undefined;
+    if (this.#inUse()) return this.#keepLoaded();
+    for (const held of this.#stubs.keys())
+      if (!this.#pulls.has(held.slice(held.lastIndexOf(":") + 1))) this.#stubs.delete(held);
+    if (this.#started !== undefined && !this.#pulls.has(this.#started)) this.#started = undefined;
+  }
+
+  #pulling(build: string) {
+    this.#pulls.set(build, (this.#pulls.get(build) ?? 0) + 1);
+    return () => {
+      const others = (this.#pulls.get(build) ?? 1) - 1;
+      if (others === 0) this.#pulls.delete(build);
+      else this.#pulls.set(build, others);
+    };
+  }
+
+  async #dropUnlessActive(build: string) {
+    if (this.env.LOADER_NAMED || (await this.#active())?.build === build) return;
+    for (const held of this.#stubs.keys()) if (held.endsWith(`:${build}`)) this.#stubs.delete(held);
+    if (this.#started === build) this.#started = undefined;
+  }
+
+  #inUse() {
+    return (
+      this.#open > 0 ||
+      this.#live.size > 0 ||
+      this.#admitting !== undefined ||
+      this.#hold !== undefined
+    );
+  }
+
   #permit(): Promise<() => Promise<void>> {
     const gate = this.env.STARTS?.getByName(START_GATE);
     if (gate === undefined) return Promise.resolve(() => Promise.resolve());
@@ -1663,6 +1746,7 @@ export class AppHost extends DurableObject<Environment> {
       throw error;
     }
     this.#started = build;
+    this.#keepLoaded();
     this.ctx.waitUntil(release());
     return { fresh: true, startedAt, startMs: Date.now() - startedAt };
   }
@@ -1889,9 +1973,10 @@ export class AppHost extends DurableObject<Environment> {
     return (await this.#worker(app, build)).getEntrypoint() as unknown as AppEntrypoint;
   }
 
-  #openInvocation(): Live {
+  #openInvocation(build: string): Live {
     const invocation = openInvocation(this.#database(), {
       onWorkQueued: () => this.#workQueued(),
+      onPull: this.env.LOADER_NAMED ? undefined : () => this.#pulling(build),
     });
     let cutOff: (reason: string) => void = () => {};
     const cut = new Promise<string>((resolve) => {
@@ -1903,6 +1988,7 @@ export class AppHost extends DurableObject<Environment> {
     });
     const live: Live = { invocation, cut, cutOff };
     this.#live.add(live);
+    this.#keepLoaded();
     return live;
   }
 
@@ -1915,7 +2001,7 @@ export class AppHost extends DurableObject<Environment> {
     const admitted = options.admit === false ? WARM : await this.#admit(active.app, active.build);
     return this.#held(admitted, active.build, async () => {
       const entry = await this.#entry(active.app, active.build);
-      const live = this.#openInvocation();
+      const live = this.#openInvocation(active.build);
       const startedAt = Date.now();
       const running = run(entry, live.invocation.bridge as unknown as AppInvocation);
       const stopped = live.cut.then(async (reason) => {
@@ -1967,6 +2053,7 @@ export class AppHost extends DurableObject<Environment> {
     } finally {
       live.invocation.end(`${what} ended`);
       this.#live.delete(live);
+      if (!this.#inUse()) this.#keepLoaded();
     }
     if (report !== undefined && options.forward !== false)
       await this.#forwardEvents(active, report.events);
@@ -2429,11 +2516,13 @@ export class AppHost extends DurableObject<Environment> {
 
   #opened() {
     this.#open += 1;
+    this.#keepLoaded();
   }
 
   #closed() {
     this.#open -= 1;
     if (this.#open > 0) return;
+    this.#keepLoaded();
     this.#drained?.();
     this.#recheckSoon();
   }
@@ -2459,7 +2548,13 @@ export class AppHost extends DurableObject<Environment> {
     if (known !== undefined) return known;
     const entrypoint = await this.#entry(app, build);
     console.log(`[apps-host load] ${app} build ${build}: loaded; calling describe()`);
-    const description = await within(DESCRIBE_MS, describing, entrypoint.describe());
+    const description = await within(DESCRIBE_MS, describing, entrypoint.describe()).catch(
+      async (error: unknown) => {
+        await this.#dropUnlessActive(build);
+        throw error;
+      },
+    );
+    if (description.startFailure?.reason === "start-failed") await this.#dropUnlessActive(build);
     console.log(`[apps-host load] ${app} build ${build}: describe() answered`);
     this.#described.clear();
     this.#described.set(build, description);
@@ -2507,6 +2602,7 @@ export class AppHost extends DurableObject<Environment> {
       return appRemoved;
     }
     this.#hold = mine;
+    this.#keepLoaded();
     steps.done("hold");
     let resume: () => void = () => {};
     let marker: DeployMarker = { build, until: Date.now() + DEPLOY_DEAD_AFTER_MS, applied: null };
@@ -2610,12 +2706,14 @@ export class AppHost extends DurableObject<Environment> {
       steps.ended("DeployFailed", describeError(error));
       if (this.ctx.storage.kv.get<{ readonly build: string }>(AWAITING_RECORD)?.build === build)
         this.ctx.storage.kv.delete(AWAITING_RECORD);
+      await this.#dropUnlessActive(build);
       return failure("DeployFailed", describeError(error));
     } finally {
       if (alive !== undefined) clearInterval(alive);
       if (this.ctx.storage.kv.get<DeployMarker>(DEPLOYING)?.build === build)
         this.ctx.storage.kv.delete(DEPLOYING);
       if (this.#hold === mine) this.#hold = undefined;
+      this.#keepLoaded();
       release();
       resume();
     }
@@ -2906,7 +3004,7 @@ export class AppHost extends DurableObject<Environment> {
           ? {}
           : { body: asDeclared(request.body, request.headers), duplex: "half" }),
       } as RequestInit);
-      const opened = this.#openInvocation();
+      const opened = this.#openInvocation(active.build);
       live = opened;
       const stop = () => {
         const reason =
@@ -3287,10 +3385,12 @@ export class AppHost extends DurableObject<Environment> {
       return appRemoved;
     }
     this.#hold = mine;
+    this.#keepLoaded();
     try {
       return await this.#restartHeld();
     } finally {
       if (this.#hold === mine) this.#hold = undefined;
+      this.#keepLoaded();
       release();
     }
   }
@@ -4241,6 +4341,7 @@ export class AppHost extends DurableObject<Environment> {
       if (app !== null) {
         step = "forget the app's wakes";
         await this.env.WAKES?.getByName(WAKE_BOOK).forget(app);
+        await this.env.STARTS?.getByName(START_GATE).forget(app);
       }
       for (const done of this.#awaitingRemoval) done();
     } catch (error) {
@@ -4265,6 +4366,7 @@ const TOUCH_BATCH = 20;
 export class StartGate extends DurableObject<Environment> {
   #permits: Semaphore.Semaphore | undefined;
   readonly #leases = new Map<string, ReturnType<typeof setTimeout>>();
+  readonly #kept = new Map<string, Kept>();
 
   async acquire(): Promise<string> {
     this.#permits ??= Semaphore.makeUnsafe(this.env.STARTS_AT_ONCE);
@@ -4283,6 +4385,42 @@ export class StartGate extends DurableObject<Environment> {
     clearTimeout(timer);
     this.#leases.delete(lease);
     await Effect.runPromise(this.#permits.release(1));
+  }
+
+  keep(app: string, note: KeepNote): Promise<void> {
+    if ((this.#kept.get(app)?.order ?? 0) > note.order) return Promise.resolve();
+    this.#letGo(app);
+    const idleMs = (this.env.APP_WORKER_IDLE_SECONDS ?? defaultAppWorkerIdleSeconds) * 1000;
+    const holdMs = note.busy ? BUSY_HOLD_MS : idleMs;
+    return new Promise((letGo) => {
+      const timer =
+        holdMs === 0
+          ? undefined
+          : setTimeout(() => this.#letGo(app), Math.min(holdMs, LONGEST_TIMEOUT_MS));
+      this.#kept.set(app, { ...note, letGo, timer });
+      this.#trim();
+    });
+  }
+
+  async forget(app: string): Promise<void> {
+    this.#letGo(app);
+  }
+
+  #letGo(app: string) {
+    const held = this.#kept.get(app);
+    if (held === undefined) return;
+    clearTimeout(held.timer);
+    this.#kept.delete(app);
+    held.letGo();
+  }
+
+  // external: a Map lists its entries in the order they were set, and every note sets its app anew, so the first is the one idle longest.
+  #trim() {
+    const limit = this.env.APP_WORKERS ?? defaultAppWorkerLimit;
+    for (const [app, held] of this.#kept) {
+      if (this.#kept.size <= limit) return;
+      if (!held.busy) this.#letGo(app);
+    }
   }
 }
 const BOOK_REFRESH_MS = 60_000;

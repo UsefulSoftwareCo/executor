@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Two runs that start together would share one name, and the second build would take the first run's image away while it still starts containers from it."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An app whose host object nothing holds open is dropped by workerd about 10 s after its last call, so after any short pause its next call loads the app again."
+}

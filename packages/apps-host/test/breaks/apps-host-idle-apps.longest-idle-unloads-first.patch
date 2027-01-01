@@ -1,0 +1,11 @@
+diff --git a/packages/apps-host/src/worker/entry.ts b/packages/apps-host/src/worker/entry.ts
+--- a/packages/apps-host/src/worker/entry.ts
++++ b/packages/apps-host/src/worker/entry.ts
+@@ -4390,7 +4390,6 @@
+           ? undefined
+           : setTimeout(() => this.#letGo(app), Math.min(holdMs, LONGEST_TIMEOUT_MS));
+       this.#kept.set(app, { ...note, letGo, timer });
+-      this.#trim();
+     });
+   }
+ 

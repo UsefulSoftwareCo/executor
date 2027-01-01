@@ -40,12 +40,8 @@ import {
   credentialKey,
   type AppEgress,
 } from "./credential-handles.ts";
-import {
-  defaultAppWorkerLimit,
-  defaultAppWorkerIdleSeconds,
-  makeAppWorkerResidency,
-  type AppWorkerResidency,
-} from "./app-worker-residency.ts";
+import { defaultAppWorkerIdleSeconds, defaultAppWorkerLimit } from "../contracts/app-workers.ts";
+import { makeAppWorkerResidency, type AppWorkerResidency } from "./app-worker-residency.ts";
 import { isPrivateHostname } from "@executor-js/utils/url-policy";
 import { defaultNpmRegistry } from "@executor-js/utils/release-version";
 import { compileWorkerApp } from "../workerd-build.ts";

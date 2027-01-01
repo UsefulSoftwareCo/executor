@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the limit every app that has been called stays loaded for its idle time, or for good when that is 0, however many there are, and the memory they take grows with the number of installed apps."
+}

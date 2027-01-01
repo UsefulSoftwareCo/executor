@@ -1,4 +1,4 @@
-import { Effect, Exit, Scope } from "effect";
+import { ConfigProvider, Effect, Exit, Layer, Scope } from "effect";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { createHash } from "node:crypto";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -30,6 +30,7 @@ const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS due (id INTEGER PRIMARY KEY, at INTEGER NOT NULL, done_at INTEGER)",
   "CREATE TABLE IF NOT EXISTS wake_hold (ms INTEGER NOT NULL)",
 ];
+let loaded;
 const encoder = new TextEncoder();
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const json = (value, status = 200) => Response.json(value, { status });
@@ -250,6 +251,8 @@ export default class extends WorkerEntrypoint {
           return json({ error: String(error?.message ?? error) }, 400);
         }
       }
+      case "/loaded":
+        return json({ loaded: (loaded ??= crypto.randomUUID()) });
       case "/notes": {
         const result = await db.exec({ sql: "SELECT body FROM notes ORDER BY id" });
         return json(result.rows.map((row) => row[0]));
@@ -485,6 +488,7 @@ const served = (
   capabilities: CapabilitiesHandler | undefined,
   hostLimits: Partial<HostLimits> | undefined,
   egress: ((service: string) => AppEgress) | undefined,
+  settings: Readonly<Record<string, string>>,
 ) =>
   Effect.gen(function* () {
     const directory = yield* Effect.acquireRelease(
@@ -510,7 +514,15 @@ const served = (
             ),
       ),
       onOutput: (line) => lines.push(line),
-    }).pipe(Effect.provide(NodeServices.layer), Effect.orDie);
+    }).pipe(
+      Effect.provide(
+        Layer.merge(
+          NodeServices.layer,
+          ConfigProvider.layer(ConfigProvider.fromUnknown({ ...process.env, ...settings })),
+        ),
+      ),
+      Effect.orDie,
+    );
     const named = () => `app_stateless_${crypto.randomUUID().slice(0, 8)}`;
     const app = named();
     const deployOf = (app: string, code?: VendoredCode) =>
@@ -674,13 +686,16 @@ export const statelessHostWith = (
   capabilities?: CapabilitiesHandler,
   hostLimits?: Partial<HostLimits>,
   egress?: (service: string) => AppEgress,
+  settings: Readonly<Record<string, string>> = {},
 ): Effect.Effect<StatelessHost, never, Scope.Scope> =>
   Effect.map(
     Effect.acquireRelease(
       Effect.promise(async () => {
         const scope = await Effect.runPromise(Scope.make());
         const host = await Effect.runPromise(
-          served(capabilities, hostLimits, egress).pipe(Effect.provideService(Scope.Scope, scope)),
+          served(capabilities, hostLimits, egress, settings).pipe(
+            Effect.provideService(Scope.Scope, scope),
+          ),
         ).catch(async (cause: unknown) => {
           await Effect.runPromise(Scope.close(scope, Exit.void));
           throw cause;
