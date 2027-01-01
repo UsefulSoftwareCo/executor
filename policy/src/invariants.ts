@@ -6800,6 +6800,26 @@ export const invariants = {
       "A journey can redirect one request, but not cover every form of an address, and an app sees only the final answer.",
     imports: ["../src/implementation/app-network.ts"],
   },
+  "app-redirect-error-contacts-no-second-address": {
+    file: "packages/sdk/test/app-redirect-error.test.ts",
+    rule: 'Whatever apps version an app was built with, its request with redirect: "error" ends in a TypeError when the service redirects it, for every redirect status and form of the request, also when the app network refuses the redirect itself because its address holds an account\'s credential. Nothing is sent to the address the service named.',
+    whyNoSurface: "Only the service at the second address sees whether anything reached it.",
+    imports: ["../testing/redirected-app.ts"],
+  },
+  "app-redirect-error-answers-arrive": {
+    file: "packages/sdk/test/app-redirect-error.test.ts",
+    rule: "Such a request reaches the service once, with its method, headers and body, and gives the app the answer when there is no redirect.",
+    whyNoSurface:
+      "A journey can send one request, but not cover every form of a request an app can write.",
+    imports: ["../testing/redirected-app.ts"],
+  },
+  "app-redirect-other-modes-unchanged": {
+    file: "packages/sdk/test/app-redirect-error.test.ts",
+    rule: "A request that asks to follow redirects follows them, and one that asks for the redirect itself gets it, whatever form the app writes the request in. The mode counts as it is when the request is made. A request's constructor is the app's Request.",
+    whyNoSurface:
+      "A journey can send one request, but not cover every form of a request an app can write.",
+    imports: ["../testing/redirected-app.ts"],
+  },
   "proxied-credential-stays-with-declared-hosts": {
     file: "packages/sdk/test/proxied-redirects.test.ts",
     rule: "A credential the proxy placed stays with the hosts its provider declares, also in the address of a redirect, which the proxy then answers with a refusal.",
@@ -7527,6 +7547,13 @@ export const invariants = {
       "../src/node/host-client.ts",
       "../testing/stateless-host.ts",
     ],
+  },
+  "apps-host-redirect-error-contacts-no-second-address": {
+    file: "packages/apps-host/test/app-code.test.ts",
+    rule: 'In an app of the new format, whenever it was deployed, a request with redirect: "error" gets the service\'s answer. When the service redirects it, the request ends in a TypeError and nothing is sent to the address the service named.',
+    whyNoSurface:
+      "Only the service at the second address sees whether anything reached it. The test runs the real app host in workerd with a hand-written app and two services.",
+    imports: ["../testing/listening.ts", "../testing/stateless-host.ts"],
   },
   "apps-host-invocation-outlives-streamed-headers": {
     file: "packages/apps-host/test/stateless-calls.test.ts",

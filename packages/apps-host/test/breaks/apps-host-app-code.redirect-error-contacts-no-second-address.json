@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the module the host loads ahead of the app, workerd refuses the option before anything is sent."
+}

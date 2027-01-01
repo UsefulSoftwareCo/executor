@@ -1,0 +1,13 @@
+diff --git a/packages/apps-host/src/worker/app-code.ts b/packages/apps-host/src/worker/app-code.ts
+index f0059709f7..449f1d6673 100644
+--- a/packages/apps-host/src/worker/app-code.ts
++++ b/packages/apps-host/src/worker/app-code.ts
+@@ -11,7 +11,7 @@ import type { StoredBuild } from "../contracts/host-api.ts";
+ const entryName = "__executor_entry.js";
+ const redirectErrorName = "__executor_redirect_error.js";
+ 
+-const entryBefore = (main: string) => `import "./${redirectErrorName}";
++const entryBefore = (main: string) => `
+ export * from ${JSON.stringify(`./${main}`)};
+ export { default } from ${JSON.stringify(`./${main}`)};`;
+ 

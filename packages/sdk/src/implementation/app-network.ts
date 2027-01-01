@@ -1,4 +1,6 @@
+import { networkRefusalHeader, networkRefusalStatus } from "apps/contracts";
 import { Schema } from "effect";
+import { redirectErrorSource } from "@executor-js/app-data/redirect-error";
 import { RecordedMessage } from "@executor-js/utils/recorded-message";
 import { hostApiChangingCode } from "../contracts/host-api.ts";
 
@@ -53,8 +55,19 @@ export interface RemoteSessionScope {
   readonly accounts: ReadonlyArray<{ readonly id: string; readonly marks: ReadonlyArray<string> }>;
 }
 
+const networkRefusedRedirect = `(() => {
+  const headers = accessor(Response, "headers"), header = Headers.prototype.get, address = accessor(Response, "url");
+  const Address = URL, addressHost = accessor(URL, "host"), { parse } = JSON, decoded = decodeURIComponent;
+  return (response) => {
+    if (apply(status, response, []) !== ${networkRefusalStatus}) return false;
+    const refusal = apply(header, apply(headers, response, []), [${JSON.stringify(networkRefusalHeader)}]);
+    return refusal !== null && parse(decoded(refusal)).host !== apply(addressHost, new Address(apply(address, response, [])), []);
+  };
+})()`;
+
 export const appNetworkModule = `
 import { AsyncLocalStorage } from "node:async_hooks";
+${redirectErrorSource(networkRefusedRedirect)}
 const { apply, defineProperty, getOwnPropertyDescriptor, getPrototypeOf } = Reflect;
 /** The group of the call running; see \`outboundGroupHeader\`. */
 export const outboundGroup = new AsyncLocalStorage();

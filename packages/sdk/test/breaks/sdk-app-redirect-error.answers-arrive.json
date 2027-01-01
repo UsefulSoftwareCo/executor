@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "workerd refuses the option before anything is sent, so the app gets no answer."
+}
