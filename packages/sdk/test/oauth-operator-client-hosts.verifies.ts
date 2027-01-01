@@ -34,6 +34,21 @@ export default {
         "when the operator's client may ask for only some of a service's permissions, the sign-in setup names those a reconnect asks for, whichever client it uses, and those a client of the person's own would ask for",
       invariant: "oauth-setup-names-own-client-permissions",
     },
+    "unrecorded-hosts-leave-the-client-open": {
+      title:
+        "when an account records no hosts, the sign-in setup says that it can't tell which client Executor will choose for a reconnect, wherever that could be another than the operator's, and still names a kept one",
+      invariant: "oauth-setup-admits-an-unknown-client",
+    },
+    "refused-client-is-not-counted": {
+      title:
+        "the sign-in setup leaves out a client Executor registered once the service has refused it for a day, and names the operator's permissions that the reconnect then asks for",
+      invariant: "oauth-setup-skips-a-refused-client",
+    },
+    "unlisted-client-is-counted-on-reconnect": {
+      title:
+        "the sign-in setup names the operator's client that an account signed in with, and its permissions, even when that client is no longer offered to new accounts",
+      invariant: "oauth-setup-counts-the-accounts-operator-client",
+    },
     "reachable-app-keeps-one-click": {
       title:
         "signing in for an app that declares a host the operator's client reaches, alone or beside others it does not, or that declares no host, uses the operator's client, also when reconnecting",

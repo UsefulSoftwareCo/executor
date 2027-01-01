@@ -1212,7 +1212,7 @@ export const makeOAuth = (
       };
     });
 
-  const existingAutomatic = (owner: OwnerId, resolved: Resolved) =>
+  const existingAutomatic = (owner: OwnerId, resolved: Resolved, rejected?: OAuthClientId) =>
     Effect.gen(function* () {
       const { redirect, discovered, registration, previous } = resolved;
       if (
@@ -1236,6 +1236,7 @@ export const makeOAuth = (
           }),
         );
         for (const row of rows) {
+          if (row.id === rejected) continue;
           if (!(yield* clientAuthorized(row))) {
             refused ??= row;
             continue;
@@ -1263,10 +1264,27 @@ export const makeOAuth = (
       const resolved = yield* resolveSetup(input);
       const { discovered, method, registration } = resolved;
       const account = yield* reconnectedAccount(input);
-      const existing = yield* existingAutomatic(input.owner, resolved);
+      const saved =
+        account === undefined
+          ? Result.succeed(undefined)
+          : yield* Effect.result(savedGrant(account.id));
+      const signedInWith = Result.getOrUndefined(saved);
+      const asHeld = asSaved(resolved, signedInWith);
+      const rejected = yield* rejectedClient(
+        signedInWith,
+        { ...input, issuer: asHeld.issuer },
+        asHeld,
+      );
+      const existing = yield* existingAutomatic(input.owner, resolved, rejected?.id);
       const operating =
         existing === undefined
-          ? firstPartyClient(discovered, undefined, account?.allowedHosts ?? undefined)
+          ? firstPartyClient(
+              discovered,
+              signedInWith !== undefined && isFirstPartyGrant(signedInWith)
+                ? signedInWith.firstParty
+                : undefined,
+              account?.allowedHosts ?? undefined,
+            )
           : {};
       const firstParty = operating.offered;
       const outOfReach = firstParty === undefined && operating.outOfReach === true;
@@ -1310,11 +1328,15 @@ export const makeOAuth = (
       const ownDiffers =
         firstParty !== undefined &&
         !(sameScopes(firstParty.scopes, discovered.scopes) && sameScopes(user, ownUser));
+      const previous =
+        resolved.previous.length > 0 || ownDiffers ? yield* Effect.fromResult(saved) : undefined;
       const reconnect =
-        account !== undefined && (resolved.previous.length > 0 || ownDiffers)
-          ? yield* reconnectClient(input, account.id, resolved)
-          : undefined;
+        previous === undefined ? undefined : yield* reconnectClient(input, previous, resolved);
       const keeps = reconnect !== undefined && !(reconnect.replaceable && mode === "automatic");
+      const uncertain =
+        account?.allowedHosts === null &&
+        (registration === "client_id_metadata_document" ||
+          (previous !== undefined && !isFirstPartyGrant(previous)));
       return {
         mode,
         ...refusal,
@@ -1337,6 +1359,7 @@ export const makeOAuth = (
                 scopes: discovered.scopes,
                 userScopes: ownUser,
                 ...(keeps ? { current: true as const } : {}),
+                ...(uncertain ? { uncertain: true as const } : {}),
               },
             }
           : {}),
@@ -1829,17 +1852,20 @@ export const makeOAuth = (
       return { id: AccountId.make(account.id), allowedHosts };
     });
 
-  const reconnectClient = (
-    input: typeof CheckOAuthSetup.Type,
-    account: AccountId,
-    resolved: Resolved,
-  ) =>
+  const savedGrant = (account: AccountId) =>
     Effect.gen(function* () {
       const row = yield* query(() =>
         db.findFirst("oauthGrants", { where: (b) => b("id", "=", account) }),
       );
-      if (row === null) return undefined;
-      const grant = yield* decrypt(account, row.encrypted, OAuthGrant);
+      return row === null ? undefined : yield* decrypt(account, row.encrypted, OAuthGrant);
+    });
+
+  const reconnectClient = (
+    input: typeof CheckOAuthSetup.Type,
+    grant: OAuthGrant,
+    resolved: Resolved,
+  ) =>
+    Effect.gen(function* () {
       const held = asSaved(resolved, grant);
       const { browser, holder } = yield* heldClient(grant, { ...input, issuer: held.issuer }, held);
       if (browser?.connectionClient !== undefined || browser === undefined) return undefined;
@@ -1852,16 +1878,31 @@ export const makeOAuth = (
       };
     });
 
-  const stopOfferingRejectedClient = (
-    previous: OAuthGrant,
+  const rejectedClient = (
+    previous: OAuthGrant | undefined,
     scope: ClientScope,
     resolved: Resolved,
   ) =>
     Effect.gen(function* () {
+      if (
+        previous === undefined ||
+        resolved.registration === "manual" ||
+        renewalRefused(previous) !== "client_rejected"
+      )
+        return undefined;
       const { holder } = yield* heldClient(previous, scope, resolved);
-      if (holder?.kind !== "held" || holder.row.source !== "registered") return;
-      const { row } = holder;
-      if (!(yield* clientAuthorized(row))) return;
+      if (holder?.kind !== "held" || holder.row.source !== "registered") return undefined;
+      return (yield* clientAuthorized(holder.row)) ? holder.row : undefined;
+    });
+
+  const stopOfferingRejectedClient = (
+    previous: OAuthGrant | undefined,
+    scope: ClientScope,
+    resolved: Resolved,
+  ) =>
+    Effect.gen(function* () {
+      const row = yield* rejectedClient(previous, scope, resolved);
+      if (row === undefined) return;
       yield* Effect.annotateCurrentSpan("oauth.reconnect.rejected_client", "not_offered");
       yield* query(() =>
         db.updateMany("storedOAuthClients", {
@@ -1884,16 +1925,8 @@ export const makeOAuth = (
       const choice = input.client;
       const scope: ClientScope = { ...input, issuer: resolved.issuer };
       const automatic = choice === undefined || Schema.is(OAuthAutomaticClient)(choice);
-      const row =
-        existing === undefined || !automatic
-          ? null
-          : yield* query(() =>
-              db.findFirst("oauthGrants", { where: (b) => b("id", "=", existing.id) }),
-            );
       const previous =
-        existing === undefined || row === null
-          ? undefined
-          : yield* decrypt(existing.id, row.encrypted, OAuthGrant);
+        existing === undefined || !automatic ? undefined : yield* savedGrant(existing.id);
       const held = asSaved(resolved, previous);
       const heldScope: ClientScope = { ...input, issuer: held.issuer };
       const reconnecting =
@@ -1928,8 +1961,7 @@ export const makeOAuth = (
           : undefined;
       const ownRecord = ownGrant?.connectionClient;
       const clientDead = previous !== undefined && renewalRefused(previous) === "client_rejected";
-      if (clientDead && resolved.registration !== "manual")
-        yield* stopOfferingRejectedClient(previous, heldScope, held);
+      yield* stopOfferingRejectedClient(previous, heldScope, held);
       if (existing !== undefined && ownGrant !== undefined && ownRecord !== undefined) {
         const shared = yield* existingAutomatic(input.owner, resolved);
         if (

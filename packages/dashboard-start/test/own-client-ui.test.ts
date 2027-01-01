@@ -98,10 +98,19 @@ const connectForm = (
         connect: () =>
           act(async () => {
             const button = [...container.querySelectorAll("button")].find(
-              (candidate) => candidate.textContent === "Connect Notebook",
+              ({ textContent }) =>
+                textContent === "Connect Notebook" || textContent === "Reconnect Notebook",
             );
             button?.focus();
             button?.click();
+          }),
+        choose: (client: string) =>
+          act(async () => {
+            container
+              .querySelector('[aria-label="OAuth client"]')
+              ?.dispatchEvent(
+                new window.KeyboardEvent("keydown", { key: client.charAt(0), bubbles: true }),
+              );
           }),
         enter: (label: string, value: string) =>
           act(async () => {
@@ -127,6 +136,16 @@ const connectForm = (
         },
         permissions: () =>
           [...container.querySelectorAll("details code")].map(({ textContent }) => textContent),
+        clientsAboveNotice: () => {
+          const notice = container.querySelector('[role="note"]');
+          const clients = container.querySelector('[aria-label="OAuth client"]');
+          return (
+            notice !== null &&
+            clients !== null &&
+            clients.closest("details") === null &&
+            clients.compareDocumentPosition(notice) === Node.DOCUMENT_POSITION_FOLLOWING
+          );
+        },
         focused: () => document.activeElement === container.querySelector('[role="note"]'),
         typing: (label: string) => document.activeElement === field(label),
         page: () => container.textContent,
@@ -140,8 +159,8 @@ const connectForm = (
   );
 
 const title = "This app needs your own OAuth client";
-const words = (from: string) =>
-  `Executor has no sign-in of its own that works with this app, so you need your own OAuth client. Create one with ${from}, using the redirect URL below, then enter its details.`;
+const words = (from: string, first = "Create one") =>
+  `Executor has no sign-in of its own that works with this app, so you need your own OAuth client. ${first} with ${from}, using the redirect URL below, then enter its details.`;
 
 tests(declarations, {
   "a-needed-client-is-a-notice": property(
@@ -188,6 +207,71 @@ tests(declarations, {
           });
           expect(reconnect.permissions()).toEqual(listed);
         }
+      }),
+    { runs: 1 },
+  ),
+  "unknown-permissions-are-not-listed": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const reconnect = {
+          account: { label: "Work" },
+          setup: { ...setup, ownClient: { ...setup.ownClient, uncertain: true } },
+        };
+        const said = "Executor can’t tell in advance which permissions Notebook will ask for.";
+        const form = yield* connectForm(declared, [unavailable], reconnect);
+        expect(form.permissions()).toEqual([]);
+        expect(form.page()).toContain(said);
+        expect(form.page()).not.toContain("requested");
+
+        yield* Effect.promise(form.connect);
+        expect(form.permissions()).toEqual(["notes", "archive"]);
+        expect(form.page()).toContain("2 permissions requested");
+        expect(form.page()).not.toContain(said);
+
+        const keeps = yield* connectForm(declared, [], {
+          ...reconnect,
+          setup: {
+            ...setup,
+            ownClient: { ...setup.ownClient, current: true, uncertain: true },
+          },
+        });
+        expect(keeps.permissions()).toEqual(["notes", "archive"]);
+        yield* Effect.promise(() => keeps.choose("Automatic"));
+        expect(keeps.permissions()).toEqual([]);
+        expect(keeps.page()).toContain(said);
+      }),
+    { runs: 1 },
+  ),
+  "a-saved-client-is-offered-first": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const saved = {
+          id: "oac_saved",
+          owner: "organization:one",
+          issuer: service,
+          clientId: "saved-client",
+          source: "manual",
+          hasSecret: true,
+          createdAt: new Date(0),
+        };
+        const form = yield* connectForm(declared, [unavailable], {
+          account: { label: "Work" },
+          setup: { ...setup, clients: [saved] },
+        });
+        yield* Effect.promise(form.connect);
+        expect(form.shown()).toEqual({
+          title,
+          text: words(
+            "the service this app signs in with (sign-in.example.com)",
+            "Choose a saved client above, or create a new one",
+          ),
+          error: undefined,
+          asks: true,
+        });
+        expect(form.clientsAboveNotice()).toBe(true);
+        expect(form.focused()).toBe(true);
       }),
     { runs: 1 },
   ),

@@ -158,12 +158,16 @@ export const OAuthClientSetup = Schema.Union([
      * The permissions a client of the person's own asks for. Only with `firstParty`, and only when
      * they differ from the instance's own client's, which `scopes` and `userScopes` then name.
      * `current`: reconnecting `account` keeps such a client, unless another one is chosen.
+     * `uncertain`: `account` records no hosts, so whether a reconnect that leaves the choice of
+     * client to the instance asks for these permissions or for those of the instance's own client is
+     * known only once it starts. A reconnect that keeps a client (`current`) asks for these.
      */
     ownClient: Schema.optionalKey(
       Schema.Struct({
         scopes: Schema.Array(Schema.String),
         userScopes: Schema.Array(Schema.String),
         current: Schema.optionalKey(Schema.Literal(true)),
+        uncertain: Schema.optionalKey(Schema.Literal(true)),
       }),
     ),
     /**
@@ -194,7 +198,8 @@ export const CheckOAuthSetup = Schema.Struct({
   redirectUri: Schema.optional(HttpUrl),
   /**
    * The account a reconnect would sign in again; adds `callbackUnknown`. The instance's own client
-   * is left out when its token reaches none of the hosts the account was connected for.
+   * is left out when its token reaches none of the hosts the account was connected for. A client of
+   * the instance's that signs in no new accounts is included when the account already uses it.
    */
   account: Schema.optional(AccountId),
 });

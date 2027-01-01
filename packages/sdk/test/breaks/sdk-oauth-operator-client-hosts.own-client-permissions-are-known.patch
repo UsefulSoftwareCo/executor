@@ -1,7 +1,7 @@
 diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/implementation/oauth.ts
 --- a/packages/sdk/src/implementation/oauth.ts
 +++ b/packages/sdk/src/implementation/oauth.ts
-@@ -1318,7 +1318,7 @@
+@@ -1346,7 +1346,7 @@ export const makeOAuth = (
          ...(ownDiffers
            ? {
                ownClient: {
@@ -9,4 +9,4 @@ diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/impleme
 +                scopes: firstParty.scopes,
                  userScopes: ownUser,
                  ...(keeps ? { current: true as const } : {}),
-               },
+                 ...(uncertain ? { uncertain: true as const } : {}),

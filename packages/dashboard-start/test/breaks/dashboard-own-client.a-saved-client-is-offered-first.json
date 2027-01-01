@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The notice says to choose a client above, but on a reconnect the list stays closed under Advanced, below the notice."
+}

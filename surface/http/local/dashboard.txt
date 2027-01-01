@@ -2406,6 +2406,7 @@ POST /dashboard/api/accounts/oauth/setup  200 application/json|1.operatorScopeRe
 POST /dashboard/api/accounts/oauth/setup  200 application/json|1.operatorScopeRefusal?: closed object
 POST /dashboard/api/accounts/oauth/setup  200 application/json|1.ownClient?.current?: true
 POST /dashboard/api/accounts/oauth/setup  200 application/json|1.ownClient?.scopes: Array<string>
+POST /dashboard/api/accounts/oauth/setup  200 application/json|1.ownClient?.uncertain?: true
 POST /dashboard/api/accounts/oauth/setup  200 application/json|1.ownClient?.userScopes: Array<string>
 POST /dashboard/api/accounts/oauth/setup  200 application/json|1.ownClient?: closed object
 POST /dashboard/api/accounts/oauth/setup  200 application/json|1.resource: closed object | closed object

@@ -172,8 +172,13 @@ export function OAuthFields<A, E>({
       setup !== "unresolved" &&
       setup.grant === "authorization_code" &&
       setup.ownClient?.current === true);
+  const permissionsUnknown =
+    (choice?.kind === "automatic" || (choice?.kind === "current" && !usesOwnClient)) &&
+    setup !== "unresolved" &&
+    setup.grant === "authorization_code" &&
+    setup.ownClient?.uncertain === true;
   const permissions =
-    setup === "unresolved"
+    setup === "unresolved" || permissionsUnknown
       ? { scopes: [], userScopes: [] }
       : setup.grant === "client_credentials"
         ? { scopes: setup.scopes, userScopes: [] }
@@ -209,6 +214,8 @@ export function OAuthFields<A, E>({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<Cause.Cause<E>>();
   const [ownClientNeeded, setOwnClientNeeded] = useState(false);
+  const savedClient = choices.some((offered) => offered.kind === "registered");
+  if (ownClientNeeded && savedClient && !prominent) setProminent(true);
   const [chooseAgain, setChooseAgain] = useState(false);
   const [noticed, setNoticed] = useState<{ readonly value: A }>();
   const offersChooseAgain =
@@ -335,7 +342,7 @@ export function OAuthFields<A, E>({
       ) : manual && refusal !== undefined ? (
         <ErrorNotice error={refusal} layout="compact" context="While connecting an account." />
       ) : manual && ownClientNeeded ? (
-        <OwnClientNeeded signInHost={signInHost} redirects={!machine} />
+        <OwnClientNeeded signInHost={signInHost} savedClient={savedClient} redirects={!machine} />
       ) : (
         manual && (
           <p className="text-[13px] leading-5 text-pretty text-muted-foreground">
@@ -469,7 +476,10 @@ export function OAuthFields<A, E>({
             )}
           </div>
           {missing ? null : setup !== "unresolved" &&
-            (requested > 0 || (!prominent && clientSelect !== undefined) || offersChooseAgain) ? (
+            (requested > 0 ||
+              permissionsUnknown ||
+              (!prominent && clientSelect !== undefined) ||
+              offersChooseAgain) ? (
             <details className="group/advanced min-w-0 border-t pt-3">
               <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 rounded-sm text-xs font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
                 <HugeiconsIcon
@@ -489,6 +499,11 @@ export function OAuthFields<A, E>({
                 {!prominent && clientSelect}
                 <Permissions label="Requested permissions" scopes={permissions.scopes} />
                 <Permissions label="User token permissions" scopes={permissions.userScopes} />
+                {permissionsUnknown && (
+                  <p className="text-xs text-pretty text-muted-foreground">
+                    Executor can’t tell in advance which permissions {providerName} will ask for.
+                  </p>
+                )}
                 {offersChooseAgain && (
                   <label className="flex items-start gap-2 text-xs">
                     <Checkbox
@@ -518,9 +533,11 @@ export function OAuthFields<A, E>({
 
 function OwnClientNeeded({
   signInHost,
+  savedClient,
   redirects,
 }: {
   readonly signInHost: string | undefined;
+  readonly savedClient: boolean;
   readonly redirects: boolean;
 }) {
   const notice = useRef<HTMLDivElement>(null);
@@ -541,7 +558,8 @@ function OwnClientNeeded({
       </p>
       <p id={text} className="text-pretty wrap-anywhere text-muted-foreground">
         Executor has no sign-in of its own that works with this app, so you need your own OAuth
-        client. Create one with the service this app signs in with
+        client. {savedClient ? "Choose a saved client above, or create a new one" : "Create one"}{" "}
+        with the service this app signs in with
         {signInHost === undefined ? "" : ` (${signInHost})`}
         {redirects
           ? ", using the redirect URL below, then enter its details."

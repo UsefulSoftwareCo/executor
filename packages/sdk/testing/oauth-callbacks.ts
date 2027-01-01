@@ -27,6 +27,7 @@ export const resource = `${service}/mcp`;
 export const elsewhere = "https://elsewhere.test";
 export const xTokenAddress = "https://api.x.com/2/oauth2/token";
 export const currentCallback = "https://executor.test/api/oauth/callback";
+export const clientDocument = "https://executor.test/oauth/client";
 export const previousCallback = "https://v2.executor.test/api/oauth/callback";
 export const scopesSupported = ["read", "write"] as const;
 
@@ -38,6 +39,7 @@ export interface Advertised {
   readonly authMethods: ReadonlyArray<string>;
   readonly scopes: ReadonlyArray<string>;
   readonly registers: boolean;
+  readonly documents?: boolean;
   readonly token?: string;
   readonly unavailable?: "refuses" | "unreachable" | undefined;
 }
@@ -79,6 +81,7 @@ const standInServer = () => {
     authorization_endpoint: `${service}/authorize`,
     token_endpoint: advertised.token ?? `${service}/token`,
     ...(advertised.registers ? { registration_endpoint: `${service}/register` } : {}),
+    ...(advertised.documents === true ? { client_id_metadata_document_supported: true } : {}),
     response_types_supported: ["code"],
     grant_types_supported: ["authorization_code", "refresh_token"],
     code_challenge_methods_supported: ["S256"],
@@ -366,6 +369,7 @@ export const withOAuthCallbackHost = <A, E>(
       httpClient: server.http,
       clientName: "Executor test",
       urlPolicy: httpsOnlyUrlPolicy,
+      clientMetadataUrl: clientDocument,
       previousRedirectUris: [previousCallback],
       firstPartyClients,
     };

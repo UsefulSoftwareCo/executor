@@ -866,6 +866,7 @@ GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  20
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.operatorScopeRefusal?: closed object
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.ownClient?.current?: true
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.ownClient?.scopes: Array<string>
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.ownClient?.uncertain?: true
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.ownClient?.userScopes: Array<string>
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.ownClient?: closed object
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.resource: closed object | closed object

@@ -3,6 +3,7 @@ import { property, tests } from "@executor-js/lab";
 import { Clock, Effect, Schema } from "effect";
 import { FirstPartyOAuthClient } from "../src/contracts/oauth.ts";
 import {
+  clientDocument,
   currentCallback,
   elsewhere,
   scopesSupported,
@@ -73,6 +74,21 @@ const outcome = (
       onFailure: (error) => ({ asks: (error as { readonly _tag: string })._tag }),
     }),
   );
+
+const reconnects = (host: OAuthCallbackHost, account: string, client: string) =>
+  Effect.gen(function* () {
+    const setup = yield* host.setup({ owner, account });
+    const { ownClient } = setup as {
+      readonly ownClient?: { readonly current?: true; readonly scopes: unknown };
+    };
+    const shown = ownClient?.current === true ? ownClient.scopes : setup.scopes;
+    expect(yield* outcome(host, account)).toEqual({ client });
+    expect(shown).toEqual(host.server.askedScopes());
+    return setup;
+  });
+
+const forgetHosts = (host: OAuthCallbackHost, account: string) =>
+  host.sql`update executor_accounts set allowed_hosts = null where id = ${account}`;
 
 const operatorGrant = { firstParty: operator.id };
 const asOperators = ({ fields, response, generation }: Record<string, unknown>) => ({
@@ -216,17 +232,6 @@ tests(declarations, {
                   const client = { clientId, clientSecret: `${clientId}-secret`, save };
                   return signedIn(host, { client });
                 };
-                const reconnects = (account: string, client: string) =>
-                  Effect.gen(function* () {
-                    const setup = yield* host.setup({ owner, account });
-                    const { ownClient } = setup as {
-                      readonly ownClient?: { readonly current?: true; readonly scopes: unknown };
-                    };
-                    const shown = ownClient?.current === true ? ownClient.scopes : setup.scopes;
-                    expect(yield* outcome(host, account), String(hosts)).toEqual({ client });
-                    expect(shown, String(hosts)).toEqual(host.server.askedScopes());
-                    return setup;
-                  });
                 const reached = hosts !== unreached;
                 const entered = yield* connect("entered-client", false);
                 const single = yield* connect("single-client", false);
@@ -235,17 +240,17 @@ tests(declarations, {
                   connectionClient: {},
                 }));
                 for (const { account, client } of [entered, single])
-                  yield* reconnects(account, reached ? operator.clientId : client);
+                  yield* reconnects(host, account, reached ? operator.clientId : client);
                 const saved = yield* connect("saved-client", true);
                 const ownScopes = host.server.askedScopes();
-                yield* reconnects(saved.account, saved.client);
+                yield* reconnects(host, saved.account, saved.client);
 
                 yield* host.rewriteGrant(saved.account, asOperators);
                 const other = yield* host.setup({ owner, account: saved.account });
                 if (reached) {
                   expect(other).toMatchObject({ mode: "automatic", scopes: [allowed] });
                   expect(other.ownClient).toEqual({ scopes: ownScopes, userScopes: [] });
-                  yield* reconnects(saved.account, operator.clientId);
+                  yield* reconnects(host, saved.account, operator.clientId);
                 } else {
                   expect(other).toMatchObject({ mode: "client-required", scopes: ownScopes });
                   expect(other).not.toHaveProperty("firstParty");
@@ -256,6 +261,103 @@ tests(declarations, {
         { discard: true },
       ),
     { runs: 1, regressions: { read: { allowed: "read" }, write: { allowed: "write" } } },
+  ),
+  "unrecorded-hosts-leave-the-client-open": property(
+    { reached: Schema.Boolean },
+    ({ reached }) =>
+      withHosts(
+        reached ? ["files.api.service.test"] : unreached,
+        (host) =>
+          Effect.gen(function* () {
+            const connect = (clientId: string, save: boolean) => {
+              host.server.addClient(clientId, [currentCallback]);
+              const client = { clientId, clientSecret: `${clientId}-secret`, save };
+              return signedIn(host, { client });
+            };
+            const own = { scopes: scopesSupported, userScopes: [] };
+            const entered = yield* connect("entered-client", false);
+            yield* forgetHosts(host, entered.account);
+            expect(yield* host.setup({ owner, account: entered.account })).toMatchObject({
+              scopes: ["read"],
+              ownClient: { ...own, uncertain: true },
+            });
+            expect(yield* outcome(host, entered.account)).toEqual({
+              client: reached ? operator.clientId : entered.client,
+            });
+            expect(host.server.askedScopes()).toEqual(reached ? ["read"] : scopesSupported);
+
+            const saved = yield* connect("saved-client", true);
+            yield* forgetHosts(host, saved.account);
+            const kept = yield* reconnects(host, saved.account, saved.client);
+            expect(kept.ownClient).toEqual({ ...own, current: true, uncertain: true });
+
+            yield* host.rewriteGrant(saved.account, asOperators);
+            yield* forgetHosts(host, saved.account);
+            const operated = yield* host.setup({ owner, account: saved.account });
+            expect(operated.ownClient).toEqual(own);
+
+            host.server.advertise({ authMethods: ["none"], documents: true });
+            host.server.addClient(clientDocument, [currentCallback]);
+            expect(yield* host.setup({ owner, account: saved.account })).toMatchObject({
+              scopes: ["read"],
+              ownClient: { ...own, uncertain: true },
+            });
+            expect(yield* outcome(host, saved.account)).toEqual({
+              client: reached ? operator.clientId : clientDocument,
+            });
+            expect(host.server.askedScopes()).toEqual(reached ? ["read"] : scopesSupported);
+          }),
+        { ...operator, defaultScopes: ["read"] },
+      ),
+    { runs: 1, regressions: { reached: { reached: true }, "not reached": { reached: false } } },
+  ),
+  "refused-client-is-not-counted": property(
+    {},
+    () =>
+      withHosts(
+        ["files.api.service.test"],
+        (host) =>
+          Effect.gen(function* () {
+            host.server.advertise({ token: `${service}/token?earlier` });
+            const { account, client } = yield* signedIn(host);
+            expect(client).not.toBe(operator.clientId);
+            host.server.advertise({ token: `${service}/token` });
+            expect(yield* reconnects(host, account, client)).toMatchObject({
+              scopes: scopesSupported,
+            });
+
+            yield* refusedForADay(host, account);
+            expect(yield* reconnects(host, account, operator.clientId)).toMatchObject({
+              scopes: ["read"],
+            });
+          }),
+        { ...operator, defaultScopes: ["read"] },
+      ),
+    { runs: 1 },
+  ),
+  "unlisted-client-is-counted-on-reconnect": property(
+    {},
+    () =>
+      withHosts(
+        ["files.api.service.test"],
+        (host) =>
+          Effect.gen(function* () {
+            const own = { clientId: "own-client", clientSecret: "own-secret" };
+            host.server.addClient(own.clientId, [currentCallback]);
+            const { account } = yield* signedIn(host, { client: own });
+            expect(yield* host.setup({ owner, account })).not.toHaveProperty("firstParty");
+
+            yield* host.rewriteGrant(account, asOperators);
+            const setup = yield* reconnects(host, account, operator.clientId);
+            expect(setup).toMatchObject({
+              scopes: ["read"],
+              firstParty: { label: operator.label },
+              ownClient: { scopes: scopesSupported, userScopes: [] },
+            });
+          }),
+        { ...operator, defaultScopes: ["read"], unlisted: true },
+      ),
+    { runs: 1 },
   ),
   "reachable-app-keeps-one-click": property(
     {},

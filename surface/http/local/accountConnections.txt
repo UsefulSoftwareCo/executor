@@ -1136,6 +1136,7 @@ POST /v1/account-connections/oauth/setup  200 application/json|1.operatorScopeRe
 POST /v1/account-connections/oauth/setup  200 application/json|1.operatorScopeRefusal?: closed object
 POST /v1/account-connections/oauth/setup  200 application/json|1.ownClient?.current?: true
 POST /v1/account-connections/oauth/setup  200 application/json|1.ownClient?.scopes: Array<string>
+POST /v1/account-connections/oauth/setup  200 application/json|1.ownClient?.uncertain?: true
 POST /v1/account-connections/oauth/setup  200 application/json|1.ownClient?.userScopes: Array<string>
 POST /v1/account-connections/oauth/setup  200 application/json|1.ownClient?: closed object
 POST /v1/account-connections/oauth/setup  200 application/json|1.resource: closed object | closed object

@@ -1487,6 +1487,20 @@ export const invariants = {
       "It takes a server with its operator's own OAuth client, which is fixed to a public service's sign-in address. The journeys' servers have none and sign in only at a stand-in.",
     imports: ["./own-client-dom.ts", "@executor-js/sdk", "react", "react-dom/client"],
   },
+  "connect-form-hides-unknown-permissions": {
+    file: "packages/dashboard-start/test/own-client-ui.test.ts",
+    rule: "When Executor can't tell which OAuth client a reconnect uses, the connect form lists and counts no permissions and says that Executor can't tell in advance which ones the service will ask for. Once the person chooses a client of their own, the form lists that client's permissions.",
+    whyNoSurface:
+      "It takes a server with its operator's own OAuth client, which is fixed to a public service's sign-in address. The journeys' servers have none and sign in only at a stand-in.",
+    imports: ["./own-client-dom.ts", "@executor-js/sdk", "react", "react-dom/client"],
+  },
+  "connect-form-offers-a-saved-client": {
+    file: "packages/dashboard-start/test/own-client-ui.test.ts",
+    rule: "When no sign-in of Executor's own works with the app and the person can use a saved OAuth client, the notice tells them to choose one or create a new one, and the list to choose from stands above the notice, also on a reconnect.",
+    whyNoSurface:
+      "It takes a server with its operator's own OAuth client, which is fixed to a public service's sign-in address. The journeys' servers have none and sign in only at a stand-in.",
+    imports: ["./own-client-dom.ts", "@executor-js/sdk", "react", "react-dom/client"],
+  },
   "connect-form-failed-client-is-an-error": {
     file: "packages/dashboard-start/test/own-client-ui.test.ts",
     rule: "The connect form shows an error when a sign-in fails for any reason other than a missing OAuth client, and when it fails with a client the person entered.",
@@ -1532,6 +1546,27 @@ export const invariants = {
   "oauth-setup-names-own-client-permissions": {
     file: "packages/sdk/test/oauth-operator-client-hosts.test.ts",
     rule: "When the operator's OAuth client may ask for only some of the permissions a service advertises, the sign-in setup also names those a client of the person's own asks for, and for a reconnect the ones the kept client's sign-in sends, however that client was added.",
+    whyNoSurface:
+      "No test host has an operator's client: its credentials belong to the operator, and the service it signs in at must know it. The test signs in through the SDK's real sign-in over a real database, against a stand-in service.",
+    imports: ["../testing/oauth-callbacks.ts", "../src/contracts/oauth.ts"],
+  },
+  "oauth-setup-admits-an-unknown-client": {
+    file: "packages/sdk/test/oauth-operator-client-hosts.test.ts",
+    rule: "When an account records no hosts and the operator's OAuth client asks for other permissions, the sign-in setup says that it can't tell which client Executor chooses for a reconnect, if the account signed in with a client of the person's own or the service takes a client's web address. It still names a saved client that the reconnect keeps.",
+    whyNoSurface:
+      "No test host has an operator's client: its credentials belong to the operator, and the service it signs in at must know it. The test signs in through the SDK's real sign-in over a real database, against a stand-in service.",
+    imports: ["../testing/oauth-callbacks.ts", "../src/contracts/oauth.ts"],
+  },
+  "oauth-setup-skips-a-refused-client": {
+    file: "packages/sdk/test/oauth-operator-client-hosts.test.ts",
+    rule: "When a service has refused, for a day, a client Executor registered, and the operator's OAuth client can take its place, the sign-in setup for reconnecting that account names the operator's client, as the sign-in then uses it, not the refused one.",
+    whyNoSurface:
+      "No test host has an operator's client, and the refusals take a day. The test signs in through the SDK's real sign-in over a real database, against a stand-in service.",
+    imports: ["../testing/oauth-callbacks.ts", "../src/contracts/oauth.ts"],
+  },
+  "oauth-setup-counts-the-accounts-operator-client": {
+    file: "packages/sdk/test/oauth-operator-client-hosts.test.ts",
+    rule: "For a reconnect, the sign-in setup counts the operator's OAuth client that the account signed in with, as the sign-in itself does, also when that client is no longer offered to new accounts.",
     whyNoSurface:
       "No test host has an operator's client: its credentials belong to the operator, and the service it signs in at must know it. The test signs in through the SDK's real sign-in over a real database, against a stand-in service.",
     imports: ["../testing/oauth-callbacks.ts", "../src/contracts/oauth.ts"],

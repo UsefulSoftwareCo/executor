@@ -5228,6 +5228,7 @@
 @executor-js/sdk  OAuthClientSetup  value{1}.ownClient: optionalKey<Struct<{1}>>
 @executor-js/sdk  OAuthClientSetup  value{1}.ownClient{1}.current: optionalKey<Literal<true>>
 @executor-js/sdk  OAuthClientSetup  value{1}.ownClient{1}.scopes: $Array<String>
+@executor-js/sdk  OAuthClientSetup  value{1}.ownClient{1}.uncertain: optionalKey<Literal<true>>
 @executor-js/sdk  OAuthClientSetup  value{1}.ownClient{1}.userScopes: $Array<String>
 @executor-js/sdk  OAuthClientSetup  value{1}.resource: typeof OAuthResourceIndicator
 @executor-js/sdk  OAuthClientSetup  value{1}.scopes: $Array<String>
@@ -5308,6 +5309,7 @@
 @executor-js/sdk  OAuthConnectOptions  value{1}.ownClient: optionalKey<Struct<{1}>>
 @executor-js/sdk  OAuthConnectOptions  value{1}.ownClient{1}.current: optionalKey<Literal<true>>
 @executor-js/sdk  OAuthConnectOptions  value{1}.ownClient{1}.scopes: $Array<String>
+@executor-js/sdk  OAuthConnectOptions  value{1}.ownClient{1}.uncertain: optionalKey<Literal<true>>
 @executor-js/sdk  OAuthConnectOptions  value{1}.ownClient{1}.userScopes: $Array<String>
 @executor-js/sdk  OAuthConnectOptions  value{1}.resource: typeof OAuthResourceIndicator
 @executor-js/sdk  OAuthConnectOptions  value{1}.savedForNamedIssuer: optionalKey<Literal<true>>

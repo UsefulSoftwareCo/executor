@@ -365,6 +365,7 @@ POST /account-connect/api/oauth/setup  200 application/json|1.operatorScopeRefus
 POST /account-connect/api/oauth/setup  200 application/json|1.operatorScopeRefusal?: closed object
 POST /account-connect/api/oauth/setup  200 application/json|1.ownClient?.current?: true
 POST /account-connect/api/oauth/setup  200 application/json|1.ownClient?.scopes: Array<string>
+POST /account-connect/api/oauth/setup  200 application/json|1.ownClient?.uncertain?: true
 POST /account-connect/api/oauth/setup  200 application/json|1.ownClient?.userScopes: Array<string>
 POST /account-connect/api/oauth/setup  200 application/json|1.ownClient?: closed object
 POST /account-connect/api/oauth/setup  200 application/json|1.resource: closed object | closed object
