@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A command that is never released keeps the calls that delivered it open, so an app that ran one transaction stays loaded with its host object however long nobody uses it."
+}

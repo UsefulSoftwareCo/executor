@@ -19,6 +19,7 @@ interface Transacted {
     readonly ended: { readonly ok: boolean; readonly value?: string; readonly error?: string };
     readonly ms: number;
     readonly outcomes: ReadonlyArray<Outcome | null>;
+    readonly released: number;
     readonly rows: ReadonlyArray<ReadonlyArray<unknown>>;
   };
 }
@@ -190,6 +191,41 @@ tests(declarations, {
         });
         expect(deep.value.ended).toEqual({ ok: true, value: "committed" });
         expect(deep.value.rows).toEqual([["nested"], ["deep"]]);
+      }).pipe(Effect.scoped),
+    { runs: 1 },
+  ),
+  "transaction-commands-released": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const workerd = yield* workerdOnce;
+        const setup = ["CREATE TABLE IF NOT EXISTS held (n INTEGER NOT NULL)"];
+        const insert = { sql: "INSERT INTO held (n) VALUES (1)" };
+        const transact = (steps: ReadonlyArray<unknown>) =>
+          Effect.promise(() =>
+            workerd.post<Transacted>(
+              "/transaction",
+              { setup, steps, read: "SELECT count(*) FROM held" },
+              "app_released",
+            ),
+          );
+        const body = [
+          { op: "exec", statement: { sql: "INSERT INTO missing_table VALUES (1)" } },
+          { op: "savepoint" },
+          { op: "batch", statements: [insert, insert] },
+          { op: "rollbackTo" },
+          { op: "savepoint" },
+          { op: "exec", statement: insert },
+          { op: "release" },
+        ];
+        const committed = yield* transact([...body, { op: "commit" }]);
+        expect(committed.value.ended).toEqual({ ok: true, value: "committed" });
+        expect(committed.value.rows).toEqual([[1]]);
+        expect(committed.value.released).toBe(body.length + 1);
+        const rolledBack = yield* transact([...body, { op: "rollback" }]);
+        expect(rolledBack.value.ended).toEqual({ ok: true, value: "rolledBack" });
+        expect(rolledBack.value.rows).toEqual([[1]]);
+        expect(rolledBack.value.released).toBe(body.length + 1);
       }).pipe(Effect.scoped),
     { runs: 1 },
   ),

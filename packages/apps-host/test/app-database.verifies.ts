@@ -19,6 +19,11 @@ export default {
         "a savepoint opened after a statement in its transaction failed gets its own outcome, not that failure, so its writes commit; and no more than 32 savepoints are open at once",
       invariant: "apps-host-savepoint-outcome-its-own",
     },
+    "transaction-commands-released": {
+      title:
+        "the database releases every command of an app's transaction, whether the transaction commits or rolls back, so none keeps the app and its host loaded",
+      invariant: "apps-host-transaction-commands-released",
+    },
     "transaction-lifetime-bounded": {
       title:
         "a transaction that keeps sending commands is rolled back once it has been open the host's longest, though no gap between its commands reached the idle limit",

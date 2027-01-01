@@ -118,6 +118,8 @@ export class AppDatabase extends DurableObject<unknown> {
     const level = async (depth: number): Promise<"release" | "rollbackTo" | "commit"> => {
       for (;;) {
         const command: SqlTxnCommand = await feeder.next(previous);
+        // external: workerd keeps the calls behind a passed-on RPC result open until it is disposed.
+        (command as Partial<Disposable>)[Symbol.dispose]?.();
         switch (command.op) {
           case "exec":
             previous = attempt(() => run(storage.sql, command.statement));

@@ -26,6 +26,7 @@ const failureText = (cause: unknown) =>
 
 class Scripted extends RpcTarget implements SqlTxnFeeder {
   readonly outcomes: Array<SqlTxnOutcome | null> = [];
+  released = 0;
   #at = 0;
   constructor(readonly steps: ReadonlyArray<SqlTxnCommand & { readonly pauseMs?: number }>) {
     super();
@@ -36,7 +37,13 @@ class Scripted extends RpcTarget implements SqlTxnFeeder {
     if (step === undefined) return new Promise<SqlTxnCommand>(() => {});
     if (step.pauseMs !== undefined)
       await new Promise((resolve) => setTimeout(resolve, step.pauseMs));
-    return step;
+    // external: workerd gives every object an RPC call returns a disposer, so a command the app host passes on has one.
+    return Object.assign({ ...step }, { [Symbol.dispose]: () => void (this.released += 1) });
+  }
+  async releasedWithin(ms: number) {
+    for (const until = Date.now() + ms; this.released < this.#at && Date.now() < until;)
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    return this.released;
   }
 }
 
@@ -215,6 +222,7 @@ export class Harness extends DurableObject<Env> {
             ended,
             ms,
             outcomes: feeder.outcomes,
+            released: await feeder.releasedWithin(2_000),
             rows: (await database.exec({ sql: asked.read })).rows,
           },
         });

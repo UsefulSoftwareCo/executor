@@ -8049,6 +8049,13 @@ export const invariants = {
       "The order of a transaction's commands and their outcomes is between the app's SQL client and the host's database; a surface sees only whether the app's writes landed. The test drives the host's AppDatabase in a real workerd with a scripted feeder.",
     imports: ["../testing/prepare-records.ts"],
   },
+  "apps-host-transaction-commands-released": {
+    file: "packages/apps-host/test/app-database.test.ts",
+    rule: "The host's database releases each command it pulls from an app's transaction, in savepoints too and whether the transaction commits or rolls back. A command that is kept holds the call that delivered it open, and with it the app's Worker and its host object.",
+    whyNoSurface:
+      "An app that stays loaded answers as one that was let go does; only the app host's memory differs. The test drives the host's AppDatabase in a real workerd with commands that count their releases.",
+    imports: ["../testing/prepare-records.ts"],
+  },
   "apps-host-transaction-lifetime-bounded": {
     file: "packages/apps-host/test/app-database.test.ts",
     rule: "An app's transaction is rolled back once it has been open for the host's longest (20 s, below the 30 s after which Cloudflare resets the object), even while the app sends a command more often than the idle limit, and none of its writes are kept.",
