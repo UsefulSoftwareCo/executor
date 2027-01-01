@@ -3033,6 +3033,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `search-by-words` works: search returns matching tools with exact paths, one-line descriptions and input types, listing each app and its linked accounts once. Router namespaces include the title and first line of the description when provided.
 - behavior `search-by-words` proof: A tool listed on an app's Tools tab is found by a word from its description.
 - behavior `search-by-words` only on: `mcp`, `cli`
+- behavior `per-app-tool-description` works: With one tool per app, that tool's description includes the first line of the app's description before its operations. That is the author's, or the connected service's own when the author wrote none. An app with neither keeps the operations-only text.
+- behavior `per-app-tool-description` proof: An app whose root router describes the library lists that sentence on its MCP tool, an app that only connects an API lists the API document's own first line, and an app with no description lists only its name and operations.
+- behavior `per-app-tool-description` only on: `mcp`
 - behavior `search-pages` works: When there are more matches than fit, search returns a next value that reads the following page.
 - behavior `search-pages` proof: The last page returns no next value, and no tool repeats across pages.
 - behavior `search-pages` only on: `mcp`, `cli`

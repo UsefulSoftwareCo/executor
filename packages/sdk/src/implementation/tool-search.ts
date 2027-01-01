@@ -239,6 +239,13 @@ export const makeToolSearch = (options: {
         remaining: unlisted.reduce((sum, count) => sum + count, 0),
         missing: targets.flatMap((_, index) => (present.has(index) ? [] : [index])),
         unlisted,
+        ...(limits.appDescription === undefined
+          ? {}
+          : {
+              appDescriptions: targets.map(
+                (_, index) => present.get(index)?.appDescription ?? undefined,
+              ),
+            }),
       };
     });
   const present = (named: ToolSearchInput["targets"], targets: ReadonlyArray<RankedTarget>) =>

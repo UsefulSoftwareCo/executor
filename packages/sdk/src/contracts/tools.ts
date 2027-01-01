@@ -634,8 +634,15 @@ export interface ToolSearchInput {
    * is read-only, with an empty description. The first `described` of each target also keep their
    * input schema's property names and required list, with `true` for each property's schema. A tool
    * that takes `{ accountId, input }` keeps those of its first account's `input`, under `anyOf`.
+   * `appDescription` also asks for the description of each target's app, at most that many characters.
    */
-  readonly outline?: { readonly tools: number; readonly described: number } | undefined;
+  readonly outline?:
+    | {
+        readonly tools: number;
+        readonly described: number;
+        readonly appDescription?: number | undefined;
+      }
+    | undefined;
   /**
    * Answer only which targets list any tool, in `lists`; no tool is read or named. A caller limited
    * to some of an app's tools is answered for all of them.
@@ -672,6 +679,11 @@ export interface ToolSearchPage {
   readonly missing: ReadonlyArray<number>;
   /** For an outline, how many tools each target lists after the ones in `items`, by target index. */
   readonly unlisted?: ReadonlyArray<number> | undefined;
+  /**
+   * For an outline with `appDescription`, what each target's root router says about the app, by
+   * target index. A target that lists no tool under its scopes has none.
+   */
+  readonly appDescriptions?: ReadonlyArray<string | undefined> | undefined;
   /** For a presence or `takesAccount` search, the indexes of targets it holds for. */
   readonly lists?: ReadonlyArray<number> | undefined;
 }

@@ -3881,9 +3881,11 @@
 @executor-js/sdk  ExecutorDatabase.toolSearch.listing{1}.superseded: null | number
 @executor-js/sdk  ExecutorDatabase.toolSearch.listing{2}: same shape as ExecutorDatabase.openedByEarlierRelease{1}
 @executor-js/sdk  ExecutorDatabase.toolSearch.outline: (input: {1}) => Effect<ReadonlyArray<{2}>, {3} & UserFacingError, never>
+@executor-js/sdk  ExecutorDatabase.toolSearch.outline{1}.appDescription?: number | undefined
 @executor-js/sdk  ExecutorDatabase.toolSearch.outline{1}.described: number
 @executor-js/sdk  ExecutorDatabase.toolSearch.outline{1}.targets: ReadonlyArray<RankedTarget>
 @executor-js/sdk  ExecutorDatabase.toolSearch.outline{1}.tools: number
+@executor-js/sdk  ExecutorDatabase.toolSearch.outline{2}.appDescription: null | string
 @executor-js/sdk  ExecutorDatabase.toolSearch.outline{2}.target: number
 @executor-js/sdk  ExecutorDatabase.toolSearch.outline{2}.tools: ReadonlyArray<{1}>
 @executor-js/sdk  ExecutorDatabase.toolSearch.outline{2}.tools{1}.accountInput: null | {1}
@@ -8142,6 +8144,7 @@
 @executor-js/sdk  ToolSearchInput.limit: number
 @executor-js/sdk  ToolSearchInput.offset: number
 @executor-js/sdk  ToolSearchInput.outline?: undefined | {1}
+@executor-js/sdk  ToolSearchInput.outline?{1}.appDescription?: number | undefined
 @executor-js/sdk  ToolSearchInput.outline?{1}.described: number
 @executor-js/sdk  ToolSearchInput.outline?{1}.tools: number
 @executor-js/sdk  ToolSearchInput.presence?: true | undefined
@@ -8163,6 +8166,7 @@
 @executor-js/sdk  ToolSearchListing  type: (typeof ToolSearchListing)["Type"]
 @executor-js/sdk  ToolSearchListing  value: brand<String, "ToolSearchListing">
 @executor-js/sdk  ToolSearchPage  interface
+@executor-js/sdk  ToolSearchPage.appDescriptions?: ReadonlyArray<string | undefined> | undefined
 @executor-js/sdk  ToolSearchPage.items: ReadonlyArray<ToolSearchItem>
 @executor-js/sdk  ToolSearchPage.lists?: ReadonlyArray<number> | undefined
 @executor-js/sdk  ToolSearchPage.missing: ReadonlyArray<number>

@@ -473,6 +473,7 @@ export const behaviorIds = [
   "tools.find-and-call/local-command-variables",
   "tools.find-and-call/local-stdio",
   "tools.find-and-call/outbound-websocket",
+  "tools.find-and-call/per-app-tool-description",
   "tools.find-and-call/request-too-large",
   "tools.find-and-call/retired-local-command",
   "tools.find-and-call/search-by-words",

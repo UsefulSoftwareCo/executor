@@ -6784,7 +6784,7 @@ export const invariants = {
   },
   "tool-outline-matches-each-listing": {
     file: "packages/sdk/test/tool-outline.test.ts",
-    rule: "An outline of several targets lists, for each target, the first tools that listing the target alone returns under the same scopes and router, in the same order, and counts the rest; its tools keep their name and read-only flag, and the first described ones also their argument names in order and their required list. A target whose listing is gone or belongs to another app is reported missing and lists nothing.",
+    rule: "An outline of several targets lists, for each target, the first tools that listing the target alone returns under the same scopes and router, in the same order, and counts the rest; its tools keep their name and read-only flag, and the first described ones also their argument names in order and their required list. A target whose listing is gone or belongs to another app is reported missing and lists nothing. An app's description comes with the outline only for a target that lists a tool under its scopes, cut to the length asked for, and is left out when Postgres cannot read it.",
     whyNoSurface:
       "tools/list shows the outline as one app's tool, already shortened, so it cannot show that the batched read and each app's own listing agree for every grant; the batch exists to cost the shared Postgres less.",
     imports: [

@@ -76,6 +76,15 @@ export const feature: Feature = {
       surfaces: ["mcp", "cli"],
     },
     {
+      id: "per-app-tool-description",
+      outcome: "works",
+      observed:
+        "With one tool per app, that tool's description includes the first line of the app's description before its operations. That is the author's, or the connected service's own when the author wrote none. An app with neither keeps the operations-only text.",
+      proof:
+        "An app whose root router describes the library lists that sentence on its MCP tool, an app that only connects an API lists the API document's own first line, and an app with no description lists only its name and operations.",
+      surfaces: ["mcp"],
+    },
+    {
       id: "search-pages",
       outcome: "works",
       observed:

@@ -966,6 +966,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `tools.find-and-call/local-command-programs` (works): none
 - `tools.find-and-call/local-command-variables` (works): none
 - `tools.find-and-call/local-stdio` (works): none
+- `tools.find-and-call/per-app-tool-description` (works): none
 - `tools.find-and-call/request-too-large` (refuses): none
 - `tools.find-and-call/retired-local-command` (refuses): none
 - `tools.find-and-call/search-by-words` (works): journey `find-and-call.search-mcp`

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If an app with no description no longer starts its tool text with Live and the app name, callers lose the operations-only listing they already depend on."
+}
