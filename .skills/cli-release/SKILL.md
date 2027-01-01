@@ -82,6 +82,10 @@ As of v1.5.0 this repo uses the canonical Changesets pipeline. The old
 
 ## Beta release flow
 
+> `release.yml` is paused until `RELEASE_PAT` is renewed, so no `Version Packages`
+> PR opens by itself, for beta or stable. Until then, follow the steps in the note
+> under "Normal release flow" in `RELEASING.md` after merging the changesets.
+
 ```
 git checkout -b rs/beta-v<next>-start
 bun run release:beta:start                 # creates .changeset/pre.json
@@ -123,7 +127,7 @@ bun run release:check                      # invoked by publish workflow
 
 ## What the workflow does after merge to `main`
 
-`release.yml` is paused until `RELEASE_PAT` is renewed; see "Normal release flow" in `RELEASING.md`.
+Paused, see the note under "Beta release flow". Once `release.yml` runs again:
 
 1. `.github/workflows/release.yml` opens/updates a `Version Packages` PR.
 2. Merging that PR:

@@ -7,11 +7,19 @@ the self-host Docker image.
 
 ## Normal release flow
 
-> `release.yml` is paused until its `RELEASE_PAT` login is renewed, so steps 3
-> to 5 don't run by themselves. Until then, version the packages with
-> `bun run changeset:version` and push the `vX.Y.Z` tag, which starts
-> `publish-executor-package.yml`. The tag doesn't publish the `@executor-js/*`
-> library packages.
+> `release.yml` is paused until its `RELEASE_PAT` login is renewed. Until then,
+> do this instead of steps 3 to 5:
+>
+> 1. Run `GITHUB_TOKEN=$(gh auth token) bun run changeset:version`.
+> 2. Commit what it changed. The version in `apps/cli/package.json` has to match
+>    the tag.
+> 3. Push the tag `vX.Y.Z` on that commit. It starts
+>    `publish-executor-package.yml`, which publishes the self-host image, drafts
+>    the GitHub release and then publishes the CLI to npm.
+> 4. Publish the drafted GitHub release.
+>
+> The tag publishes neither the `@executor-js/*` library packages nor the desktop
+> app. `publish-desktop.yml` runs only for the tags it lists.
 
 1. Add a changeset in the PR that should ship:
    - `bun run changeset`
@@ -27,9 +35,8 @@ the self-host Docker image.
      - runs `bun run release:check`
      - performs a full dry-run release build before publish
      - publishes the CLI npm package under the correct dist-tag
-     - creates or updates the GitHub release with build artifacts
-     - dispatches `.github/workflows/publish-desktop.yml`
-     - dispatches `.github/workflows/publish-selfhost-docker.yml`
+     - creates or updates the GitHub release, as a draft, with build artifacts
+     - calls `.github/workflows/publish-selfhost-docker.yml`, before all the rest
 6. The self-host Docker workflow publishes `ghcr.io/usefulsoftwareco/executor-selfhost`
    for `linux/amd64` and `linux/arm64`:
    - stable releases get `vX.Y.Z`, `X.Y.Z`, and `latest`
