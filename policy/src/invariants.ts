@@ -2611,6 +2611,20 @@ export const invariants = {
       "A webhook keeps the version it was registered with, and an app or version that disappears between the callback and this read cannot be arranged on a surface.",
     imports: ["../testing/background-apps.ts"],
   },
+  "storage-failure-never-turns-a-schedule-off": {
+    file: "packages/sdk/test/scheduled-run-storage-failure.test.ts",
+    rule: "A scheduled run that fails because Executor's storage failed for a moment leaves its schedule on, due at its next time, and that time runs. Only a schedule its app no longer defines, or whose timing is invalid, is turned off.",
+    whyNoSurface:
+      "Storage has to fail on the one write between claiming a run and reading its app, which no request can cause.",
+    imports: [
+      "../src/contracts/schedules.ts",
+      "../src/contracts/shared.ts",
+      "../src/implementation/host-crypto.ts",
+      "../src/implementation/schedules.ts",
+      "../src/implementation/storage.ts",
+      "../testing/background-apps.ts",
+    ],
+  },
   "scheduled-run-uses-accounts-chosen-after-its-claim": {
     file: "packages/sdk/test/scheduled-run-accounts.test.ts",
     rule: "A scheduled run chooses its accounts exactly twice: once before it is claimed, to learn whether it has to wait for an account, and once after it is claimed and authorized. It reads the app's schedule and calls the tool with the second choice, so an account linked in between is used and one unlinked in between is not.",
