@@ -1,6 +1,6 @@
 {
  "version": "2.0.0-next.5",
- "digest": "fca251d3534eab71e43b07b62e639f3be45bcf38d74e3e41c9207a9dcdc2aa1c",
+ "digest": "983a23a602399fd276ed466d9dd46dc9edb2f6742a36ead9790116d7951033bf",
  "entries": [
   {
    "symbol": "apps.Access.AccessDeclaration",
@@ -3690,7 +3690,7 @@
   {
    "symbol": "apps/page.pageHttpClient",
    "kind": "value",
-   "summary": "Effect's fetch client, aimed at the app's own address. The browser sends the\napp's session cookie with every same-origin request, and the `Origin` header\nExecutor checks on anything but a `GET`.\n\nWhile a write the page sent (anything but a `GET` or a `HEAD`) is still in\nflight, leaving or reloading the page asks the person first, as the browser\ndoes for an unsaved form.\n\nWhen Executor refuses a request because the sign-in ended, the page starts\nagain through sign-in, keeping what is on screen until then. If the person has\ntyped something they have not sent, the app hears of the refusal instead, and\nthe page waits with starting again. It does so at most once a minute.",
+   "summary": "Effect's fetch client, aimed at the app's own address. The browser sends the\napp's session cookie with every same-origin request, and the `Origin` header\nExecutor checks on anything but a `GET`.\n\nThe first read of a URL that `ui/index.html` preloads carries no tracing\nheaders: Firefox reuses the preloaded answer only for a request without them.\n\nWhile a write the page sent (anything but a `GET` or a `HEAD`) is still in\nflight, leaving or reloading the page asks the person first, as the browser\ndoes for an unsaved form.\n\nWhen Executor refuses a request because the sign-in ended, the page starts\nagain through sign-in, keeping what is on screen until then. If the person has\ntyped something they have not sent, the app hears of the refusal instead, and\nthe page waits with starting again. It does so at most once a minute.",
    "signatures": [],
    "definition": "const pageHttpClient: Layer.Layer<HttpClient.HttpClient, never, never>",
    "tags": [],
