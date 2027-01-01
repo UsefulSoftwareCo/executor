@@ -77,6 +77,7 @@ export const journeys: ReadonlyArray<Journey> = [
   openDashboard.servicePair,
   openDashboard.servicePairBrowser,
   openDashboard.serverDown,
+  openDashboard.manyTabs,
   openDashboard.pageFails,
   browseApps.web,
   browseApps.cli,

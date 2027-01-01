@@ -1,0 +1,11 @@
+diff --git a/apps/local/web/src/contracts/api.ts b/apps/local/web/src/contracts/api.ts
+--- a/apps/local/web/src/contracts/api.ts
++++ b/apps/local/web/src/contracts/api.ts
+@@ -78,7 +78,6 @@ const liveStreamAtom = <A, Q, E, E2>(
+               ),
+             ),
+           ),
+-          whilePageShown,
+           Stream.filter(
+             (frame): frame is Exclude<Snapshot<A, Q>, { type: "heartbeat" }> =>
+               frame.type !== "heartbeat",

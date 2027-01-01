@@ -13,7 +13,7 @@ import {
   DashboardTools,
 } from "@executor-js/local-server/contracts";
 import type { AppId, ApprovalRequestId, VersionId, Json, ToolName } from "@executor-js/sdk";
-import { Cause, Clock, Data, Effect, Option, Schedule, Schema, Stream } from "effect";
+import { Cause, Clock, Data, Effect, Option, Queue, Schedule, Schema, Stream } from "effect";
 import { HttpClientError } from "effect/http";
 import { AsyncResult, Atom, AtomHttpApi } from "effect/reactivity";
 import { accountNeedsSignIn } from "./dashboard.ts";
@@ -40,6 +40,24 @@ type Snapshot<A, E> =
   | { readonly type: "failure"; readonly revision: number; readonly error: E }
   | { readonly type: "heartbeat" };
 
+const pageShown = Stream.callback<boolean>((queue) => {
+  const note = () => Queue.offerUnsafe(queue, document.visibilityState === "visible");
+  return Effect.acquireRelease(
+    Effect.sync(() => {
+      document.addEventListener("visibilitychange", note);
+      note();
+    }),
+    () => Effect.sync(() => document.removeEventListener("visibilitychange", note)),
+  );
+}).pipe(Stream.changes);
+
+// external: A browser opens six HTTP/1.1 connections to one address, shared by all its tabs. A live
+// answer holds one for as long as it is read, so a hidden tab gives its connections back.
+const whilePageShown = <A, E, R>(live: Stream.Stream<A, E, R>): Stream.Stream<A, E, R> =>
+  typeof document === "undefined"
+    ? live
+    : pageShown.pipe(Stream.switchMap((shown) => (shown ? live : Stream.never)));
+
 const liveStreamAtom = <A, Q, E, E2>(
   query: Effect.Effect<Stream.Stream<Snapshot<A, Q>, E>, E2, DashboardClient>,
 ) =>
@@ -60,6 +78,7 @@ const liveStreamAtom = <A, Q, E, E2>(
               ),
             ),
           ),
+          whilePageShown,
           Stream.filter(
             (frame): frame is Exclude<Snapshot<A, Q>, { type: "heartbeat" }> =>
               frame.type !== "heartbeat",

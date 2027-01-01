@@ -7,6 +7,7 @@ import {
   cliOpens,
   cliOpensBrowser,
   connect,
+  manyTabs,
   pageFails,
   pairWithoutServer,
   serverDown,
@@ -165,6 +166,34 @@ journey(serverDown, ({ local, web }) =>
     yield* web.act("see the Apps page again", appsPage);
     const back = yield* web.checkpoint("retried");
     expect(back).not.toContain("Server unavailable");
+  }),
+);
+
+const showTab = (page: Page, state: "visible" | "hidden") =>
+  page.evaluate((shown) => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => shown });
+    document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+  }, state);
+
+journey(manyTabs, ({ local, web }) =>
+  Effect.gen(function* () {
+    yield* web.signIn(yield* local.signInLink);
+    yield* web.act("see the Apps page", appsPage);
+    yield* web.act("leave the tab in the background", (page) => showTab(page, "hidden"));
+    for (const tab of ["second", "third", "fourth", "fifth", "sixth", "seventh", "eighth"])
+      yield* web.act(`open the ${tab} tab and leave it in the background`, async (page) => {
+        const opened = await page.context().newPage();
+        await opened.goto(local.origin);
+        await appsPage(opened);
+        await showTab(opened, "hidden");
+      });
+    yield* web.act("return to the first tab, which reads its live answer again", (page) =>
+      Promise.all([
+        page.waitForResponse((response) => response.url().endsWith("/dashboard/api/live/overview")),
+        showTab(page, "visible"),
+      ]),
+    );
+    yield* web.checkpoint("returned");
   }),
 );
 

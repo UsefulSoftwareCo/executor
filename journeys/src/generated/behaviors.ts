@@ -288,6 +288,7 @@ export const behaviorIds = [
   "local.open-dashboard/api-pair",
   "local.open-dashboard/cli-opens-dashboard",
   "local.open-dashboard/desktop-opens-browser",
+  "local.open-dashboard/hidden-tabs-leave-room",
   "local.open-dashboard/page-that-fails-to-load-offers-reload",
   "local.open-dashboard/pair-link-connects-browser",
   "local.open-dashboard/pair-without-server-is-refused",

@@ -80,6 +80,14 @@ export const feature: Feature = {
       surfaces: ["local-web"],
     },
     {
+      id: "hidden-tabs-leave-room",
+      outcome: "works",
+      observed:
+        "However many dashboard tabs are open in the background, another one loads, and a background tab is live again once it is shown.",
+      proof: "A new tab shows the Apps page while seven others are hidden.",
+      surfaces: ["local-web"],
+    },
+    {
       id: "page-that-fails-to-load-offers-reload",
       outcome: "fails",
       observed:

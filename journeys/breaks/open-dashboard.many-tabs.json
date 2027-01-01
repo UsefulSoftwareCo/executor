@@ -1,0 +1,4 @@
+{
+  "fails": "returned",
+  "why": "Hidden tabs that keep their live answers open use all six connections a browser allows, so the next tab never loads."
+}

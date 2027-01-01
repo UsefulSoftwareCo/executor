@@ -2057,6 +2057,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `server-down-offers-retry` fails: When the local server is not running, the page says Server unavailable and offers Retry.
 - behavior `server-down-offers-retry` proof: Retry succeeds once the server is started again.
 - behavior `server-down-offers-retry` only on: `local-web`
+- behavior `hidden-tabs-leave-room` works: However many dashboard tabs are open in the background, another one loads, and a background tab is live again once it is shown.
+- behavior `hidden-tabs-leave-room` proof: A new tab shows the Apps page while seven others are hidden.
+- behavior `hidden-tabs-leave-room` only on: `local-web`
 - behavior `page-that-fails-to-load-offers-reload` fails: When the files of a page cannot be loaded, it says This page couldn’t load, with Reload page and a link to Apps.
 - behavior `page-that-fails-to-load-offers-reload` proof: Reload page shows the page once its files can be loaded.
 - behavior `page-that-fails-to-load-offers-reload` only on: `local-web`
