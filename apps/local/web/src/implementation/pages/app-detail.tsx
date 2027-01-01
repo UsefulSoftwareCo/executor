@@ -45,6 +45,8 @@ import { RenameApp } from "@executor-js/ui/dashboard/rename-app";
 import { CopyApp } from "@executor-js/ui/dashboard/copy-app";
 import { AppSettings } from "@executor-js/ui/dashboard/app-settings";
 import { AfterReads } from "@executor-js/ui/dashboard/after-reads";
+import { useDeletingApp } from "@executor-js/ui/hooks/deleting-app";
+import { AppDeleting } from "@executor-js/ui/dashboard/app-deleting";
 import { AppSetupNotice } from "@executor-js/ui/dashboard/app-setup-notice";
 import { AppDetailLayout } from "@executor-js/ui/dashboard/app-detail";
 import type { RunDetailView } from "@executor-js/ui/dashboard/app-runs";
@@ -298,18 +300,32 @@ export function AppDetailPage({
   );
   const settingsReads = newFormat ? [appSettingsAtom(id)] : [];
   const pending = <AppDetailLoading view={tab} app={app} selectedTool={tool} canEdit />;
+  const deleting = useDeletingApp(id, app, query.result);
+  const back = (
+    <Link to="/apps" aria-label="Back to apps">
+      <HugeiconsIcon icon={ArrowLeft02Icon} size={15} aria-hidden />
+      Apps
+    </Link>
+  );
+  if (deleting !== undefined)
+    return (
+      <AppDetailLayout
+        key={id}
+        app={deleting.app}
+        view="overview"
+        canInspectSource={false}
+        back={back}
+      >
+        <AppDeleting gone={deleting.gone} />
+      </AppDetailLayout>
+    );
   return (
     <AppDetailLayout
       key={id}
       app={app}
       view={tab}
       canInspectSource
-      back={
-        <Link to="/apps" aria-label="Back to apps">
-          <HugeiconsIcon icon={ArrowLeft02Icon} size={15} aria-hidden />
-          Apps
-        </Link>
-      }
+      back={back}
       actions={
         app !== undefined &&
         (newFormat || Option.isSome(query.data)) && (

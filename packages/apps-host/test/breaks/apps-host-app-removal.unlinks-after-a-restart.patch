@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/account-events.ts b/packages/apps-host/src/node/account-events.ts
+--- a/packages/apps-host/src/node/account-events.ts
++++ b/packages/apps-host/src/node/account-events.ts
+@@ -630,7 +630,7 @@
+           or delivering_since > now() - ${`${unlinkBoundMs} milliseconds`}::interval)
+         limit 1`,
+     );
+-    if (links.length === 0 && (yield* waiting).length === 0) return;
++    if (links.length === 0) return;
+     yield* doorbell.ring(app);
+     yield* waiting.pipe(
+       Effect.flatMap((rows) => (rows.length === 0 ? Effect.void : Effect.fail("waiting" as const))),

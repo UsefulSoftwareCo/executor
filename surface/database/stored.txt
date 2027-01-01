@@ -352,6 +352,7 @@ record  DeployedAppFields  value{1}.activeVersion: brand<String, "dpl">
 record  DeployedAppFields  value{1}.code: brand<String, "code">
 record  DeployedAppFields  value{1}.copiedFrom: NullOr<typeof AppCopyOrigin>
 record  DeployedAppFields  value{1}.createdAt: Date
+record  DeployedAppFields  value{1}.deleting: optionalKey<Literal<true>>
 record  DeployedAppFields  value{1}.hostDeployment: optionalKey<String>
 record  DeployedAppFields  value{1}.id: brand<String, "app">
 record  DeployedAppFields  value{1}.name: NonEmptyString
@@ -643,6 +644,7 @@ record  StoredApp  value{1}.activeVersion: NullOr<brand<String, "dpl">>
 record  StoredApp  value{1}.code: brand<String, "code">
 record  StoredApp  value{1}.copiedFrom: NullOr<typeof AppCopyOrigin>
 record  StoredApp  value{1}.createdAt: Date
+record  StoredApp  value{1}.deleting: optionalKey<Literal<true>>
 record  StoredApp  value{1}.deploySequence: Int
 record  StoredApp  value{1}.hostDeployment: optionalKey<String>
 record  StoredApp  value{1}.id: brand<String, "app">
@@ -656,6 +658,7 @@ record  StoredApp  value{2}.activeDeployment: toEncoded<NullOr<brand<String, "dp
 record  StoredApp  value{2}.code: toEncoded<brand<String, "code">>
 record  StoredApp  value{2}.copiedFrom: toEncoded<NullOr<typeof AppCopyOrigin>>
 record  StoredApp  value{2}.createdAt: toEncoded<Date>
+record  StoredApp  value{2}.deleting: toEncoded<optionalKey<Literal<true>>>
 record  StoredApp  value{2}.deploySequence: toEncoded<Int>
 record  StoredApp  value{2}.hostDeployment: toEncoded<optionalKey<String>>
 record  StoredApp  value{2}.id: toEncoded<brand<String, "app">>

@@ -117,6 +117,7 @@ export const behaviorIds = [
   "apps.delete-app/api-delete",
   "apps.delete-app/delete",
   "apps.delete-app/managed-app-kept",
+  "apps.delete-app/still-deleting",
   "apps.deploy/activate-after-another-deploy",
   "apps.deploy/activate-older-version",
   "apps.deploy/api-deploy",

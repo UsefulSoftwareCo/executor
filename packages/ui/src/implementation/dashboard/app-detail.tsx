@@ -183,7 +183,7 @@ export function AppDetailLayout({
           )}
         </div>
       </header>
-      <div className="shrink-0 border-b">
+      <div className="shrink-0 border-b" hidden={app?.deleting === true}>
         <nav
           ref={navigation}
           aria-label="App navigation"

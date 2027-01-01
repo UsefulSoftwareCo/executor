@@ -13,6 +13,7 @@ import { missingRequirements, requirementAccounts } from "../../contracts/app-ac
 
 import { AppIcon, Empty, SearchInput } from "./common.tsx";
 import { Button } from "../components/button.tsx";
+import { Spinner } from "../components/spinner.tsx";
 
 export function AppsPage<E>({
   action,
@@ -168,13 +169,15 @@ function AppsList({
             const declared = hasDeclaredAccounts(app)
               ? [...new Set(accountNeeds(app).map((need) => need.definition.name))]
               : undefined;
-            const needsSetup = data.setup?.some((entry) => entry.app === app.id) === true;
+            const deleting = app.deleting === true;
+            const needsSetup =
+              !deleting && data.setup?.some((entry) => entry.app === app.id) === true;
             return (
               <Card asChild key={app.id} className="gap-0 rounded-lg p-4 shadow-none">
                 <AppLink
                   className="app-card flex min-h-[137px] flex-col min-w-0 p-[16px] border border-border rounded-[8px] bg-background [transition:border-color_120ms,_background-color_120ms] hover:border-input hover:bg-muted focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-[3px] max-[600px]:grid max-[600px]:min-h-0 max-[600px]:grid-cols-[auto_minmax(0,1fr)_auto] max-[600px]:items-center max-[600px]:gap-x-3 max-[600px]:gap-y-0.5 max-[600px]:px-3.5 max-[600px]:py-3"
                   app={app.id}
-                  aria-label={`Open ${app.name}${needsSetup ? ", needs setup" : needsSignIn ? ", needs sign-in" : unavailable ? ", account unavailable" : ""}`}
+                  aria-label={`Open ${app.name}${deleting ? ", being deleted" : needsSetup ? ", needs setup" : needsSignIn ? ", needs sign-in" : unavailable ? ", account unavailable" : ""}`}
                 >
                   <div className="app-card-heading flex items-center justify-between gap-3 max-[600px]:contents">
                     <div className="app-cell [.app-card_&_strong]:text-[14px] [.app-card_&_strong]:overflow-hidden [.app-card_&_strong]:text-ellipsis [.app-card_&_strong]:whitespace-nowrap flex items-center gap-3 min-w-0 [&_>_div]:min-w-0 [&_strong]:text-[13px] [&_strong]:font-medium [&_strong]:block [&_strong]:wrap-anywhere max-[740px]:[&_strong]:text-[14px] max-[600px]:contents max-[600px]:[&_>_.provider-icon]:row-span-2">
@@ -193,7 +196,12 @@ function AppsList({
                   </div>
                   <div className="app-card-footer flex items-center justify-between gap-3 mt-auto pt-4 text-[11px] text-muted-foreground max-[600px]:col-start-2 max-[600px]:row-start-2 max-[600px]:mt-0 max-[600px]:self-start max-[600px]:pt-0">
                     <div className="account-cell [.app-card_&]:flex-1 [.app-card_&]:[align-content:start] [.app-card_&]:text-foreground max-[600px]:[.app-card_&]:text-muted-foreground [.app-card_&_>_span]:min-w-0 grid gap-1.25 text-[12px] min-w-0 [&_>_span]:flex [&_>_span]:items-center [&_>_span]:gap-1.5 [&_>_span]:wrap-anywhere [&_svg]:text-muted-foreground [&_svg]:shrink-0">
-                      {needsSetup ? (
+                      {deleting ? (
+                        <span className="muted text-muted-foreground">
+                          <Spinner className="size-3" aria-hidden />
+                          Deleting…
+                        </span>
+                      ) : needsSetup ? (
                         <span className="setup-state inline-flex items-center gap-1">
                           <HugeiconsIcon
                             icon={AlertCircleIcon}
@@ -245,7 +253,7 @@ function AppsList({
                         </span>
                       )}
                     </div>
-                    {(needsSignIn || unavailable) && (
+                    {!deleting && (needsSignIn || unavailable) && (
                       <span className="sign-in-status text-sign-in-warning text-[11px] font-medium whitespace-nowrap [.app-account-setup_h2_&]:ml-2">
                         {needsSignIn ? "Needs sign-in" : "Account unavailable"}
                       </span>

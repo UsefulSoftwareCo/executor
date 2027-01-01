@@ -68,7 +68,58 @@ const EventResult = Schema.Struct({
 });
 
 const route =
-  /^\/apps\/([^/]+)\/(accounts\/(token|owners|list|rejected)|settings\/read|events\/(due|start|release|result)|app-events\/(record)|starts\/(allowed))$/u;
+  /^\/apps\/([^/]+)\/(accounts\/(token|owners|list|rejected)|settings\/read|events\/(due|start|release|result)|app-events\/(record)|starts\/(allowed)|removal\/(begin|finish|late))$/u;
+
+const LateRemoval = Schema.Struct({
+  failures: Schema.Int,
+  since: Schema.Int,
+  step: Schema.String,
+});
+export type LateRemoval = typeof LateRemoval.Type;
+
+export interface Removals {
+  readonly begin: (app: string) => Effect.Effect<void, StorageError>;
+  readonly finish: (app: string) => Effect.Effect<void, unknown>;
+  readonly late: (app: string, details: LateRemoval) => Effect.Effect<void>;
+}
+
+const removalAnswer = (removals: Removals, app: string, step: string, body: unknown) =>
+  (step === "begin"
+    ? removals.begin(app)
+    : step === "finish"
+      ? removals.finish(app)
+      : Effect.flatMap(Schema.decodeUnknownEffect(LateRemoval)(body), (details) =>
+          removals.late(app, details),
+        )
+  ).pipe(
+    Effect.as(HttpServerResponse.jsonUnsafe({ ok: true, value: null })),
+    Effect.catch((error) =>
+      Effect.as(
+        Effect.logWarning("A step of an app's removal failed; the app host tries it again", {
+          app,
+          step,
+          error: String(error),
+        }),
+        HttpServerResponse.empty({ status: 503 }),
+      ),
+    ),
+    Effect.withSpan("apps-host.removal", {
+      attributes: { app, "executor.app.removal.step": step },
+    }),
+  );
+
+export const removalRoute = (removals: Removals) =>
+  Effect.gen(function* () {
+    const request = yield* HttpServerRequest.HttpServerRequest;
+    const match = route.exec(new URL(request.url, "http://control.internal").pathname);
+    if (match?.[1] === undefined || match[7] === undefined) return undefined;
+    return yield* removalAnswer(
+      removals,
+      decodeURIComponent(match[1]),
+      match[7],
+      yield* request.json,
+    );
+  });
 
 export type MayStart = (app: string, owner: string | null) => Effect.Effect<boolean, StorageError>;
 
@@ -100,7 +151,7 @@ export const capabilityRoute = (options: {
     const request = yield* HttpServerRequest.HttpServerRequest;
     const url = new URL(request.url, "http://control.internal");
     const match = route.exec(url.pathname);
-    if (match === null || match[1] === undefined) return undefined;
+    if (match === null || match[1] === undefined || match[7] !== undefined) return undefined;
     const app = decodeURIComponent(match[1]);
     const body = yield* request.json;
     if (match[5] !== undefined)
@@ -202,7 +253,7 @@ const notHere = {
 export const withoutAccountsRoute = Effect.gen(function* () {
   const request = yield* HttpServerRequest.HttpServerRequest;
   const match = route.exec(new URL(request.url, "http://control.internal").pathname);
-  if (match === null) return undefined;
+  if (match === null || match[7] !== undefined) return undefined;
   if (match[5] !== undefined) return notRecorded("This Executor does not record app events yet.");
   if (match[6] !== undefined) return startAnswer(true);
   if (match[3] !== undefined) return HttpServerResponse.jsonUnsafe(notHere);

@@ -34,6 +34,7 @@ import { appsHostBackend } from "../src/node/gateway.ts";
 import type { AppsHost } from "../src/node/host-client.ts";
 import { migrateAppsHost } from "../src/node/storage-migrations.ts";
 import { recordPending, type StoredSkill } from "../src/node/storage.ts";
+import { removedRecords } from "./removed-records.ts";
 
 const owner = OwnerId.make("organization:acme");
 
@@ -223,7 +224,11 @@ export const withSkillsHost = <A, E>(
       records: () => Effect.succeed({ ok: true, value: undefined }),
       running: (app: string) => Effect.succeed({ build: live.get(app), description }),
       deployed: () => Effect.void,
-      remove: (app: string) => Effect.sync(() => live.delete(app)),
+      remove: (app: string) =>
+        Effect.andThen(
+          Effect.sync(() => live.delete(app)),
+          removedRecords(sql, app),
+        ),
       pruneBuilds: () => Effect.succeed({ kept: 0, removed: 0, removedBytes: 0 }),
     } as unknown as AppsHost;
     const plane = yield* makeControlPlane({

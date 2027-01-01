@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a failed unlink hook still counted as waiting, every deletion of an app whose provider is away would be held up by the hook's whole time limit."
+}

@@ -23,6 +23,7 @@ import { AppHostUnanswered } from "../src/contracts/host-api.ts";
 import type { AppsHost } from "../src/node/host-client.ts";
 import { relistTurnLimits } from "../src/node/relist-turns.ts";
 import { migrateAppsHost } from "../src/node/storage-migrations.ts";
+import { removedRecords } from "./removed-records.ts";
 
 const Greet = Tool.make("greet", {
   description: "Greets the caller",
@@ -167,7 +168,7 @@ const makeStaleApps = (count: number, lists: Lists) =>
               : Effect.succeed({ build: builds.get(app), description }),
           ),
         deployed: () => Effect.void,
-        remove: () => Effect.void,
+        remove: (app: string) => removedRecords(sql, app),
         prune: () => Effect.succeed({ removed: 0 }),
       } as unknown as AppsHost),
       sql,

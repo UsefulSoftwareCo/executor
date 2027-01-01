@@ -43,6 +43,7 @@ import {
   ToolListingBusy,
   AppProviderFailed,
   AppId,
+  RemovedApp,
   AppName,
   AppNotFound,
   AppVersionChanged,
@@ -561,7 +562,7 @@ const dashboardApi = HttpApi.make("local-dashboard").add(
     .add(
       HttpApiEndpoint.delete("deleteApp", "/dashboard/api/apps/:app", {
         params: { app: AppId },
-        success: Schema.Struct({ app: AppId }),
+        success: RemovedApp,
         error: [
           StorageError,
           AppWebhooksActive,

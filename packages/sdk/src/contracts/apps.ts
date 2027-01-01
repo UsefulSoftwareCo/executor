@@ -311,8 +311,19 @@ export const AppFields = Schema.Struct({
    * app has no active version; an app of today's format has no `hostDeployment`.
    */
   hostDeployment: Schema.optionalKey(Schema.String),
+  /**
+   * Present while a deleted app is being cleaned up. It can no longer be opened, called, deployed or
+   * changed, and it leaves the list once its files, database and versions are gone.
+   */
+  deleting: Schema.optionalKey(Schema.Literal(true)),
   createdAt: Schema.Date,
 });
+/** The answer to a delete: with `deleting`, the app is stopped and its files and data are still being deleted. */
+export const RemovedApp = Schema.Struct({
+  app: AppId,
+  deleting: Schema.optionalKey(Schema.Literal(true)),
+});
+
 /**
  * One independent app, its source repository and optional active version. Callers written before
  * versions were named read `activeDeployment`.
@@ -1091,11 +1102,11 @@ export const AppsGroup = HttpApiGroup.make("apps")
     HttpApiEndpoint.delete("remove", "/v1/apps/:app", {
       params: appParams,
       query: ownerQuery,
-      success: Schema.Struct({ app: AppId }),
+      success: RemovedApp,
       error: [StorageError, AppWebhooksActive, AppWorkflowsActive, NewFormatAppsOff],
     }).annotate(
       OpenApi.Description,
-      "Delete one app, its schedules and its webhook sources. Saved accounts, retained versions and other copies are kept. Repeating removal is safe.",
+      "Delete one app, its schedules and its webhook sources. Saved accounts, retained versions and other copies are kept. Repeating removal is safe. `deleting` means the app is stopped and its files and data are still being deleted; it leaves the list when they are gone.",
     ),
   )
   .add(

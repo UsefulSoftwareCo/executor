@@ -1,0 +1,14 @@
+diff --git a/packages/apps-host/src/stores/r2-files.ts b/packages/apps-host/src/stores/r2-files.ts
+--- a/packages/apps-host/src/stores/r2-files.ts
++++ b/packages/apps-host/src/stores/r2-files.ts
+@@ -571,7 +571,9 @@ export const r2FileStore = (bucket: R2FilesBucketLike, limits: FileLimits): File
+           return yield* remove(app, url);
+         case "purge":
+           return answered({
+-            left: !(yield* removeApp(app, url.searchParams.has("batch"))),
++            left: !(yield* removeApp(app, url.searchParams.has("batch")).pipe(
++              Effect.orElseSucceed(() => true),
++            )),
+           });
+         case "usage":
+           if (!validAppId(app)) return yield* refuse("BadResource", "The app id is not valid.");

@@ -1,5 +1,5 @@
 import { pageProgress } from "@executor-js/utils/paging";
-import { Effect, Stream } from "effect";
+import { Clock, Effect, Fiber, Stream } from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import type { ContractError, FileInfo } from "../../../apps-next/src/contract.ts";
 import type { FileLimits } from "../contracts/limits.ts";
@@ -52,6 +52,9 @@ export const FilesPrefix = (app: string) => `${app}/`;
 
 export const FILE_PART_BYTES = 8 * 1024 * 1024;
 const DELETE_BATCH = 1_000;
+const PURGE_PAGES = 4;
+const PURGE_ROUNDS = 12;
+const PURGE_MS = 60_000;
 const MAX_KEY_BYTES = 1_024;
 export const SIZE_CHANGE_HEADER = "x-apps-files-size-change";
 
@@ -506,13 +509,41 @@ export const r2FileStore = (bucket: R2FilesBucketLike, limits: FileLimits): File
       return answered(null, -removed);
     });
 
-  const removeApp = (app: string) =>
+  const removeApp = (app: string, batch = false) =>
     Effect.gen(function* () {
-      if (!validAppId(app)) return;
-      const { objects } = yield* listAll(FilesPrefix(app));
-      const keys = objects.map((object) => object.key);
-      for (let start = 0; start < keys.length; start += DELETE_BATCH)
-        yield* call(() => bucket.delete(keys.slice(start, start + DELETE_BATCH)));
+      if (!validAppId(app)) return true;
+      const ends = (yield* Clock.currentTimeMillis) + PURGE_MS;
+      let cursor: string | undefined;
+      let found = 0;
+      for (let round = 0; !batch || round < PURGE_ROUNDS; round++) {
+        if (batch && (yield* Clock.currentTimeMillis) >= ends) return false;
+        let ended = false;
+        yield* Effect.scoped(
+          Effect.gen(function* () {
+            const deletes: Array<Fiber.Fiber<void, Refused>> = [];
+            for (let page = 0; page < PURGE_PAGES && !ended; page++) {
+              const listed = yield* call(() =>
+                bucket.list({
+                  prefix: FilesPrefix(app),
+                  ...(cursor === undefined ? {} : { cursor }),
+                }),
+              );
+              if (listed.truncated && listed.cursor === undefined)
+                return yield* refuse("BadResource", "The file store ended its list half way.");
+              const keys = listed.objects.map((object) => object.key);
+              found += keys.length;
+              if (keys.length > 0)
+                deletes.push(yield* Effect.forkScoped(call(() => bucket.delete(keys))));
+              cursor = listed.truncated ? listed.cursor : undefined;
+              ended = cursor === undefined;
+            }
+            yield* Effect.forEach(deletes, Fiber.join, { discard: true });
+          }),
+        );
+        if (ended && found === 0) return true;
+        if (ended) found = 0;
+      }
+      return false;
     });
 
   const handle = (
@@ -539,7 +570,9 @@ export const r2FileStore = (bucket: R2FilesBucketLike, limits: FileLimits): File
         case "remove":
           return yield* remove(app, url);
         case "purge":
-          return yield* Effect.as(removeApp(app), answered(null));
+          return answered({
+            left: !(yield* removeApp(app, url.searchParams.has("batch"))),
+          });
         case "usage":
           if (!validAppId(app)) return yield* refuse("BadResource", "The app id is not valid.");
           return answered(yield* usage(app));

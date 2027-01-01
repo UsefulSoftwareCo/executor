@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If nobody cleaned up after an app host of the earlier version, an app deleted while a release rolls out would stay in the list as being deleted."
+}

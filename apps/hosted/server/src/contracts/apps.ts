@@ -9,6 +9,7 @@ import { ApiError } from "@executor-js/utils/api-error";
 import { RequiredAction } from "./authorization.ts";
 import {
   ActivatedApp,
+  RemovedApp,
   AppWorkflowsActive,
   DeployLimitReached,
   NewFormatAppsOff,
@@ -176,7 +177,7 @@ export const HostedApps = HttpApiGroup.make("apps")
   .add(
     HttpApiEndpoint.delete("remove", `${prefix}/:app`, {
       params: app,
-      success: Schema.Struct({ app: AppId }),
+      success: RemovedApp,
       error: [
         StorageError,
         AppNotFound,

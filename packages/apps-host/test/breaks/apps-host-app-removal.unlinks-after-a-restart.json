@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the next try of a deletion took unlinks that had only been started for done, the app would be gone before its unlink hook ran."
+}

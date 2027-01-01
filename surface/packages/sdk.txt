@@ -305,6 +305,7 @@
 @executor-js/sdk  ActivatedApp  value{1}.code: brand<String, "code">
 @executor-js/sdk  ActivatedApp  value{1}.copiedFrom: NullOr<typeof AppCopyOrigin>
 @executor-js/sdk  ActivatedApp  value{1}.createdAt: Date
+@executor-js/sdk  ActivatedApp  value{1}.deleting: optionalKey<Literal<true>>
 @executor-js/sdk  ActivatedApp  value{1}.hostDeployment: optionalKey<String>
 @executor-js/sdk  ActivatedApp  value{1}.id: brand<String, "app">
 @executor-js/sdk  ActivatedApp  value{1}.name: NonEmptyString
@@ -491,6 +492,7 @@
 @executor-js/sdk  AppFields  value{1}.code: brand<String, "code">
 @executor-js/sdk  AppFields  value{1}.copiedFrom: NullOr<typeof AppCopyOrigin>
 @executor-js/sdk  AppFields  value{1}.createdAt: Date
+@executor-js/sdk  AppFields  value{1}.deleting: optionalKey<Literal<true>>
 @executor-js/sdk  AppFields  value{1}.hostDeployment: optionalKey<String>
 @executor-js/sdk  AppFields  value{1}.id: brand<String, "app">
 @executor-js/sdk  AppFields  value{1}.name: NonEmptyString
@@ -989,8 +991,7 @@
 @executor-js/sdk  AppsGroup  value{1}|"list"{1}.name: optional<String>
 @executor-js/sdk  AppsGroup  value{1}|"list"{1}.owner: optional<brand<NonEmptyString, "OwnerId">>
 @executor-js/sdk  AppsGroup  value{1}|"list"{1}.slug: optional<brand<String, "AppSlug">>
-@executor-js/sdk  AppsGroup  value{1}|"remove": HttpApiEndpoint<"remove", "DELETE", "/v1/apps/:app", toCodecStringTree<Struct<typeof appParams>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/apps.ts>>, never, never, toCodecJson<Struct<{1}>>, toCodecJson<typeof AppWebhooksActive | typeof AppWorkflowsActive | typeof NewFormatAppsOff | typeof StorageError>, never, never>
-@executor-js/sdk  AppsGroup  value{1}|"remove"{1}.app: brand<String, "app">
+@executor-js/sdk  AppsGroup  value{1}|"remove": HttpApiEndpoint<"remove", "DELETE", "/v1/apps/:app", toCodecStringTree<Struct<typeof appParams>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/apps.ts>>, never, never, toCodecJson<typeof RemovedApp>, toCodecJson<typeof AppWebhooksActive | typeof AppWorkflowsActive | typeof NewFormatAppsOff | typeof StorageError>, never, never>
 @executor-js/sdk  AppsGroup  value{1}|"rename": HttpApiEndpoint<"rename", "PATCH", "/v1/apps/:app/name", toCodecStringTree<Struct<typeof appParams>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/apps.ts>>, toCodecJson<Struct<{1}>>, never, toCodecJson<typeof App>, toCodecJson<typeof AppNameTaken | typeof AppNotFound | typeof AppSlugTaken | typeof StorageError>, never, never>
 @executor-js/sdk  AppsGroup  value{1}|"rename"{1}.name: String
 @executor-js/sdk  AppsGroup  value{1}|"revision": HttpApiEndpoint<"revision", "GET", "/v1/apps/:app/revisions/:commit", toCodecStringTree<Struct<{1}>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/apps.ts>>, never, never, toCodecJson<typeof SourceFiles>, toCodecJson<decodeTo<declareConstructor<SourceError, {2}, readonly [ErrorFields@packages/utils/src/api-error.ts<"SourceError", {3}>], {4}>, ErrorFields@packages/utils/src/api-error.ts<"SourceError", {5}>, never, never> | typeof AppNotFound | typeof SourcePathConflict | typeof SourcePathNotUnicode | typeof StorageError>, never, never>
@@ -1709,6 +1710,7 @@
 @executor-js/sdk  DeployedAppFields  value{1}.code: brand<String, "code">
 @executor-js/sdk  DeployedAppFields  value{1}.copiedFrom: NullOr<typeof AppCopyOrigin>
 @executor-js/sdk  DeployedAppFields  value{1}.createdAt: Date
+@executor-js/sdk  DeployedAppFields  value{1}.deleting: optionalKey<Literal<true>>
 @executor-js/sdk  DeployedAppFields  value{1}.hostDeployment: optionalKey<String>
 @executor-js/sdk  DeployedAppFields  value{1}.id: brand<String, "app">
 @executor-js/sdk  DeployedAppFields  value{1}.name: NonEmptyString
@@ -1726,6 +1728,7 @@
 @executor-js/sdk  DeployedAppWithFacts  value{1}.code: brand<String, "code">
 @executor-js/sdk  DeployedAppWithFacts  value{1}.copiedFrom: NullOr<typeof AppCopyOrigin>
 @executor-js/sdk  DeployedAppWithFacts  value{1}.createdAt: Date
+@executor-js/sdk  DeployedAppWithFacts  value{1}.deleting: optionalKey<Literal<true>>
 @executor-js/sdk  DeployedAppWithFacts  value{1}.hostDeployment: optionalKey<String>
 @executor-js/sdk  DeployedAppWithFacts  value{1}.id: brand<String, "app">
 @executor-js/sdk  DeployedAppWithFacts  value{1}.name: NonEmptyString
@@ -2112,6 +2115,7 @@
 @executor-js/sdk  Executor.apps.activate{2}.code: string & Brand<"code">
 @executor-js/sdk  Executor.apps.activate{2}.copiedFrom: AppCopyOrigin | null
 @executor-js/sdk  Executor.apps.activate{2}.createdAt: Date
+@executor-js/sdk  Executor.apps.activate{2}.deleting?: true | undefined
 @executor-js/sdk  Executor.apps.activate{2}.hostDeployment?: string | undefined
 @executor-js/sdk  Executor.apps.activate{2}.id: string & Brand<"app">
 @executor-js/sdk  Executor.apps.activate{2}.name: string
@@ -2261,6 +2265,7 @@
 @executor-js/sdk  Executor.apps.remove{1}.app: string & Brand<"app">
 @executor-js/sdk  Executor.apps.remove{1}.owner?: string & Brand<"OwnerId"> | undefined
 @executor-js/sdk  Executor.apps.remove{2}.app: string & Brand<"app">
+@executor-js/sdk  Executor.apps.remove{2}.deleting?: true | undefined
 @executor-js/sdk  Executor.apps.rename: (...args: [{1}]) => Promise<App>
 @executor-js/sdk  Executor.apps.rename{1}.app: string & Brand<"app">
 @executor-js/sdk  Executor.apps.rename{1}.name: string
@@ -2766,9 +2771,9 @@
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.list{1}.name?: string | undefined
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.list{1}.owner?: string & Brand<"OwnerId"> | undefined
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.list{1}.slug?: string & Brand<"AppSlug"> | undefined
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.remove: (input: Input<HttpApiEndpoint<"remove", "DELETE", "/v1/apps/:app", toCodecStringTree<Struct<typeof appParams>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/apps.ts>>, never, never, toCodecJson<Struct<{1}>>, toCodecJson<typeof AppWebhooksActive | typeof AppWorkflowsActive | typeof NewFormatAppsOff | typeof StorageError>, RequestRejection, never>>) => Effect<{2}, AppWebhooksActive | AppWorkflowsActive | NewFormatAppsOff | StorageError, never>
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.remove{1}.app: brand<String, "app">
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.remove{2}.app: string & Brand<"app">
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.remove: (input: Input<HttpApiEndpoint<"remove", "DELETE", "/v1/apps/:app", toCodecStringTree<Struct<typeof appParams>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/apps.ts>>, never, never, toCodecJson<typeof RemovedApp>, toCodecJson<typeof AppWebhooksActive | typeof AppWorkflowsActive | typeof NewFormatAppsOff | typeof StorageError>, RequestRejection, never>>) => Effect<{1}, AppWebhooksActive | AppWorkflowsActive | NewFormatAppsOff | StorageError, never>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.remove{1}.app: string & Brand<"app">
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.remove{1}.deleting?: true | undefined
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.rename: (input: Input<HttpApiEndpoint<"rename", "PATCH", "/v1/apps/:app/name", toCodecStringTree<Struct<typeof appParams>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/apps.ts>>, toCodecJson<Struct<{1}>>, never, toCodecJson<typeof App>, toCodecJson<typeof AppNameTaken | typeof AppNotFound | typeof AppSlugTaken | typeof StorageError>, RequestRejection, never>>) => Effect<App, AppNameTaken | AppNotFound | AppSlugTaken | StorageError, never>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.rename{1}.name: String
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.revision: (input: Input<HttpApiEndpoint<"revision", "GET", "/v1/apps/:app/revisions/:commit", toCodecStringTree<Struct<{1}>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/apps.ts>>, never, never, toCodecJson<typeof SourceFiles>, toCodecJson<decodeTo<declareConstructor<SourceError, {2}, readonly [ErrorFields@packages/utils/src/api-error.ts<"SourceError", {3}>], {4}>, ErrorFields@packages/utils/src/api-error.ts<"SourceError", {5}>, never, never> | typeof AppNotFound | typeof SourcePathConflict | typeof SourcePathNotUnicode | typeof StorageError>, RequestRejection, never>>) => Effect<SourceFiles, AppNotFound | SourceError | SourcePathConflict | SourcePathNotUnicode | StorageError, never>
@@ -2850,9 +2855,9 @@
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.pinnedWorkflowRuns{1}.app: string & Brand<"app">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.pinnedWorkflowRuns{1}.owner?: string & Brand<"OwnerId"> | undefined
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.pinnedWorkflowRuns{1}.runs: ReadonlyArray<string & Brand<"wfr">>
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.removeChecked: <E>(input: Input<HttpApiEndpoint<"remove", "DELETE", "/v1/apps/:app", toCodecStringTree<Struct<typeof appParams>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/apps.ts>>, never, never, toCodecJson<Struct<{1}>>, toCodecJson<typeof AppWebhooksActive | typeof AppWorkflowsActive | typeof NewFormatAppsOff | typeof StorageError>, RequestRejection, never>>, beforeWrite: (app: AppBeforeWrite) => Effect<void, E, never>) => Effect<{2}, AppWebhooksActive | AppWorkflowsActive | E | NewFormatAppsOff | StorageError, never>
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.removeChecked{1}.app: brand<String, "app">
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.removeChecked{2}.app: string & Brand<"app">
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.removeChecked: <E>(input: Input<HttpApiEndpoint<"remove", "DELETE", "/v1/apps/:app", toCodecStringTree<Struct<typeof appParams>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/apps.ts>>, never, never, toCodecJson<typeof RemovedApp>, toCodecJson<typeof AppWebhooksActive | typeof AppWorkflowsActive | typeof NewFormatAppsOff | typeof StorageError>, RequestRejection, never>>, beforeWrite: (app: AppBeforeWrite) => Effect<void, E, never>) => Effect<{1}, AppWebhooksActive | AppWorkflowsActive | E | NewFormatAppsOff | StorageError, never>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.removeChecked{1}.app: string & Brand<"app">
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.removeChecked{1}.deleting?: true | undefined
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.workflowRuns.get: (input: {1}) => Effect<WorkflowRun, AccountChoiceUnsupported | AccountNotFound | AccountRequired | AccountSelectionInvalid | AppNotDeployed | AppNotFound | CredentialsError | OAuthReconnectRequired | OAuthRenewalFailed | RequestInvalid | StorageError | VersionNotFound | WorkflowFailure, never>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.workflowRuns.get{1}.app: string & Brand<"app">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.workflowRuns.get{1}.run: string & Brand<"wfr">
@@ -3201,8 +3206,7 @@
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"list"{1}.name: optional<String>
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"list"{1}.owner: optional<brand<NonEmptyString, "OwnerId">>
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"list"{1}.slug: optional<brand<String, "AppSlug">>
-@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"remove": HttpApiEndpoint<"remove", "DELETE", "/v1/apps/:app", toCodecStringTree<Struct<typeof appParams>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/apps.ts>>, never, never, toCodecJson<Struct<{1}>>, toCodecJson<typeof AppWebhooksActive | typeof AppWorkflowsActive | typeof NewFormatAppsOff | typeof StorageError>, RequestRejection, never>
-@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"remove"{1}.app: brand<String, "app">
+@executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"remove": HttpApiEndpoint<"remove", "DELETE", "/v1/apps/:app", toCodecStringTree<Struct<typeof appParams>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/apps.ts>>, never, never, toCodecJson<typeof RemovedApp>, toCodecJson<typeof AppWebhooksActive | typeof AppWorkflowsActive | typeof NewFormatAppsOff | typeof StorageError>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"rename": HttpApiEndpoint<"rename", "PATCH", "/v1/apps/:app/name", toCodecStringTree<Struct<typeof appParams>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/apps.ts>>, toCodecJson<Struct<{1}>>, never, toCodecJson<typeof App>, toCodecJson<typeof AppNameTaken | typeof AppNotFound | typeof AppSlugTaken | typeof StorageError>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"rename"{1}.name: String
 @executor-js/sdk  ExecutorApi  type{1}|"apps"{1}|"revision": HttpApiEndpoint<"revision", "GET", "/v1/apps/:app/revisions/:commit", toCodecStringTree<Struct<{1}>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/apps.ts>>, never, never, toCodecJson<typeof SourceFiles>, toCodecJson<decodeTo<declareConstructor<SourceError, {2}, readonly [ErrorFields@packages/utils/src/api-error.ts<"SourceError", {3}>], {4}>, ErrorFields@packages/utils/src/api-error.ts<"SourceError", {5}>, never, never> | typeof AppNotFound | typeof SourcePathConflict | typeof SourcePathNotUnicode | typeof StorageError>, RequestRejection, never>
@@ -3609,8 +3613,7 @@
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"list"{1}.name: optional<String>
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"list"{1}.owner: optional<brand<NonEmptyString, "OwnerId">>
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"list"{1}.slug: optional<brand<String, "AppSlug">>
-@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"remove": HttpApiEndpoint<"remove", "DELETE", "/v1/apps/:app", toCodecStringTree<Struct<typeof appParams>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/apps.ts>>, never, never, toCodecJson<Struct<{1}>>, toCodecJson<typeof AppWebhooksActive | typeof AppWorkflowsActive | typeof NewFormatAppsOff | typeof StorageError>, RequestRejection, never>
-@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"remove"{1}.app: brand<String, "app">
+@executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"remove": HttpApiEndpoint<"remove", "DELETE", "/v1/apps/:app", toCodecStringTree<Struct<typeof appParams>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/apps.ts>>, never, never, toCodecJson<typeof RemovedApp>, toCodecJson<typeof AppWebhooksActive | typeof AppWorkflowsActive | typeof NewFormatAppsOff | typeof StorageError>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"rename": HttpApiEndpoint<"rename", "PATCH", "/v1/apps/:app/name", toCodecStringTree<Struct<typeof appParams>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/apps.ts>>, toCodecJson<Struct<{1}>>, never, toCodecJson<typeof App>, toCodecJson<typeof AppNameTaken | typeof AppNotFound | typeof AppSlugTaken | typeof StorageError>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"rename"{1}.name: String
 @executor-js/sdk  ExecutorApi  value{1}|"apps"{1}|"revision": HttpApiEndpoint<"revision", "GET", "/v1/apps/:app/revisions/:commit", toCodecStringTree<Struct<{1}>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/apps.ts>>, never, never, toCodecJson<typeof SourceFiles>, toCodecJson<decodeTo<declareConstructor<SourceError, {2}, readonly [ErrorFields@packages/utils/src/api-error.ts<"SourceError", {3}>], {4}>, ErrorFields@packages/utils/src/api-error.ts<"SourceError", {5}>, never, never> | typeof AppNotFound | typeof SourcePathConflict | typeof SourcePathNotUnicode | typeof StorageError>, RequestRejection, never>
@@ -6239,6 +6242,10 @@
 @executor-js/sdk  RemoteExecutorOptions.apiKey: string
 @executor-js/sdk  RemoteExecutorOptions.baseUrl: string
 @executor-js/sdk  RemoteExecutorOptions.headers?: typeof characterReferences | undefined
+@executor-js/sdk  RemovedApp  const
+@executor-js/sdk  RemovedApp  value: Struct<{1}>
+@executor-js/sdk  RemovedApp  value{1}.app: brand<String, "app">
+@executor-js/sdk  RemovedApp  value{1}.deleting: optionalKey<Literal<true>>
 @executor-js/sdk  RenewalFailure  const, type
 @executor-js/sdk  RenewalFailure  type: (typeof RenewalFailure)["Type"]
 @executor-js/sdk  RenewalFailure  value: Union<readonly [typeof OAuthReconnectRequired, typeof OAuthRenewalFailed, typeof StorageError, typeof CredentialsError]>
@@ -7650,6 +7657,7 @@
 @executor-js/sdk  StoredApp  value{1}.code: brand<String, "code">
 @executor-js/sdk  StoredApp  value{1}.copiedFrom: NullOr<typeof AppCopyOrigin>
 @executor-js/sdk  StoredApp  value{1}.createdAt: Date
+@executor-js/sdk  StoredApp  value{1}.deleting: optionalKey<Literal<true>>
 @executor-js/sdk  StoredApp  value{1}.deploySequence: Int
 @executor-js/sdk  StoredApp  value{1}.hostDeployment: optionalKey<String>
 @executor-js/sdk  StoredApp  value{1}.id: brand<String, "app">
@@ -7663,6 +7671,7 @@
 @executor-js/sdk  StoredApp  value{2}.code: toEncoded<brand<String, "code">>
 @executor-js/sdk  StoredApp  value{2}.copiedFrom: toEncoded<NullOr<typeof AppCopyOrigin>>
 @executor-js/sdk  StoredApp  value{2}.createdAt: toEncoded<Date>
+@executor-js/sdk  StoredApp  value{2}.deleting: toEncoded<optionalKey<Literal<true>>>
 @executor-js/sdk  StoredApp  value{2}.deploySequence: toEncoded<Int>
 @executor-js/sdk  StoredApp  value{2}.hostDeployment: toEncoded<optionalKey<String>>
 @executor-js/sdk  StoredApp  value{2}.id: toEncoded<brand<String, "app">>

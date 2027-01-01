@@ -4,6 +4,7 @@
 DELETE /api/organizations/:organization/apps/:app  200 Success
 DELETE /api/organizations/:organization/apps/:app  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 DELETE /api/organizations/:organization/apps/:app  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
+DELETE /api/organizations/:organization/apps/:app  200 application/json.deleting?: true
 DELETE /api/organizations/:organization/apps/:app  200 application/json: closed object
 DELETE /api/organizations/:organization/apps/:app  api middleware executor/RequestRejection
 DELETE /api/organizations/:organization/apps/:app  api middleware hosted/RequireOrganization
@@ -30,6 +31,7 @@ GET /api/organizations/:organization/apps/:app  200 application/json.copiedFrom|
 GET /api/organizations/:organization/apps/:app  200 application/json.copiedFrom|1.updates?: false
 GET /api/organizations/:organization/apps/:app  200 application/json.copiedFrom|1: closed object
 GET /api/organizations/:organization/apps/:app  200 application/json.createdAt: string
+GET /api/organizations/:organization/apps/:app  200 application/json.deleting?: true
 GET /api/organizations/:organization/apps/:app  200 application/json.hostDeployment?: string
 GET /api/organizations/:organization/apps/:app  200 application/json.id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 GET /api/organizations/:organization/apps/:app  200 application/json.id: string (pattern "^app_[\\s\\S]+$")
@@ -511,6 +513,7 @@ PATCH /api/organizations/:organization/apps/:app/name  200 application/json.copi
 PATCH /api/organizations/:organization/apps/:app/name  200 application/json.copiedFrom|1.updates?: false
 PATCH /api/organizations/:organization/apps/:app/name  200 application/json.copiedFrom|1: closed object
 PATCH /api/organizations/:organization/apps/:app/name  200 application/json.createdAt: string
+PATCH /api/organizations/:organization/apps/:app/name  200 application/json.deleting?: true
 PATCH /api/organizations/:organization/apps/:app/name  200 application/json.hostDeployment?: string
 PATCH /api/organizations/:organization/apps/:app/name  200 application/json.id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 PATCH /api/organizations/:organization/apps/:app/name  200 application/json.id: string (pattern "^app_[\\s\\S]+$")
@@ -802,6 +805,7 @@ POST /api/organizations/:organization/apps/:app/activate  200 application/json.c
 POST /api/organizations/:organization/apps/:app/activate  200 application/json.copiedFrom|1.updates?: false
 POST /api/organizations/:organization/apps/:app/activate  200 application/json.copiedFrom|1: closed object
 POST /api/organizations/:organization/apps/:app/activate  200 application/json.createdAt: string
+POST /api/organizations/:organization/apps/:app/activate  200 application/json.deleting?: true
 POST /api/organizations/:organization/apps/:app/activate  200 application/json.hostDeployment?: string
 POST /api/organizations/:organization/apps/:app/activate  200 application/json.id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 POST /api/organizations/:organization/apps/:app/activate  200 application/json.id: string (pattern "^app_[\\s\\S]+$")
@@ -1102,6 +1106,7 @@ POST /api/organizations/:organization/apps/:app/automatic-updates  200 applicati
 POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.copiedFrom|1.updates?: false
 POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.copiedFrom|1: closed object
 POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.createdAt: string
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.deleting?: true
 POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.hostDeployment?: string
 POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.id: string (pattern "^app_[\\s\\S]+$")
@@ -1406,6 +1411,7 @@ POST /api/organizations/:organization/apps/deploy  200 application/json.copiedFr
 POST /api/organizations/:organization/apps/deploy  200 application/json.copiedFrom|1.updates?: false
 POST /api/organizations/:organization/apps/deploy  200 application/json.copiedFrom|1: closed object
 POST /api/organizations/:organization/apps/deploy  200 application/json.createdAt: string
+POST /api/organizations/:organization/apps/deploy  200 application/json.deleting?: true
 POST /api/organizations/:organization/apps/deploy  200 application/json.hostDeployment?: string
 POST /api/organizations/:organization/apps/deploy  200 application/json.id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 POST /api/organizations/:organization/apps/deploy  200 application/json.id: string (pattern "^app_[\\s\\S]+$")
@@ -1740,6 +1746,7 @@ POST /api/organizations/:organization/apps/import  200 application/json.copiedFr
 POST /api/organizations/:organization/apps/import  200 application/json.copiedFrom|1.updates?: false
 POST /api/organizations/:organization/apps/import  200 application/json.copiedFrom|1: closed object
 POST /api/organizations/:organization/apps/import  200 application/json.createdAt: string
+POST /api/organizations/:organization/apps/import  200 application/json.deleting?: true
 POST /api/organizations/:organization/apps/import  200 application/json.hostDeployment?: string
 POST /api/organizations/:organization/apps/import  200 application/json.id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 POST /api/organizations/:organization/apps/import  200 application/json.id: string (pattern "^app_[\\s\\S]+$")
@@ -2035,6 +2042,7 @@ POST /api/organizations/:organization/apps/install  200 application/json.copiedF
 POST /api/organizations/:organization/apps/install  200 application/json.copiedFrom|1.updates?: false
 POST /api/organizations/:organization/apps/install  200 application/json.copiedFrom|1: closed object
 POST /api/organizations/:organization/apps/install  200 application/json.createdAt: string
+POST /api/organizations/:organization/apps/install  200 application/json.deleting?: true
 POST /api/organizations/:organization/apps/install  200 application/json.hostDeployment?: string
 POST /api/organizations/:organization/apps/install  200 application/json.id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 POST /api/organizations/:organization/apps/install  200 application/json.id: string (pattern "^app_[\\s\\S]+$")

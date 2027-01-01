@@ -267,6 +267,13 @@ export const invariants = {
       "Web journeys check a settled page. They cannot hold one read back or see what the page showed before it answered.",
     imports: ["./apps-dom.ts", "@executor-js/sdk", "react", "react-dom/client"],
   },
+  "app-being-deleted-says-so": {
+    file: "packages/dashboard-start/test/app-page-ui.test.ts",
+    rule: "While an app's files are still being deleted, the Apps list marks it as Deleting… and its own page says it is being deleted and may be left. The page offers no tabs. Only once everything is gone does it say the app was deleted.",
+    whyNoSurface:
+      "Deleting an app with few files is over before a page can show it, and a journey cannot hold the app host's clean-up back.",
+    imports: ["./apps-dom.ts", "@executor-js/sdk", "react", "react-dom/client"],
+  },
   "app-page-placeholders-match-what-follows": {
     file: "packages/dashboard-start/test/app-page-ui.test.ts",
     rule: "The placeholders of a new-format app's page carry the headings, cards and declared accounts that the loaded page shows in the same places.",
@@ -7648,6 +7655,86 @@ export const invariants = {
     whyNoSurface:
       "Claim release is an internal handshake between the app host and the event store when a delivery stops before running a hook; a surface sees the event retry either way and cannot tell whether a stale release cleared a newer delivery's claim.",
     imports: ["../testing/account-event-claims.ts"],
+  },
+  "apps-host-removal-carries-on": {
+    file: "packages/apps-host/test/app-removal.test.ts",
+    rule: "Once a deletion is asked for, the app host finishes it without its caller: it stops the app, removes its files and data, and only then has its records removed, trying a failed step again.",
+    whyNoSurface:
+      "A surface cannot leave at an exact step or make one step fail. The test does both on the real app host.",
+    imports: ["../src/worker/removal-pace.ts", "../testing/app-removal.ts"],
+  },
+  "apps-host-removal-stops-the-app": {
+    file: "packages/apps-host/test/app-removal.test.ts",
+    rule: "While an app is being deleted it is listed as such, serves no one, and cannot be deployed or restored; its name stays taken until its files are gone, and a new app of that name shares nothing with it.",
+    whyNoSurface:
+      "A deletion of a small app is over before a surface can look. The test holds the last step on the real app host.",
+    imports: ["../src/worker/removal-pace.ts", "../testing/app-removal.ts"],
+  },
+  "apps-host-removal-refuses-calls-at-once": {
+    file: "packages/apps-host/test/app-removal.test.ts",
+    rule: "From the moment an app's deletion is asked for, the app host refuses every new call to it, also while the first step of the deletion has not been answered.",
+    whyNoSurface:
+      "A surface cannot call the app exactly while the first step is under way. The test holds that step on the real app host.",
+    imports: ["../src/worker/removal-pace.ts", "../testing/app-removal.ts"],
+  },
+  "apps-host-removal-unlinks-accounts-first": {
+    file: "packages/apps-host/test/app-removal.test.ts",
+    rule: "Deleting an app with a linked account first runs its unlink hook, with a working credential, and only then stops the app and removes its data.",
+    whyNoSurface:
+      "The hook's record is removed with the app. The test holds the last step on the real app host and reads the record before it.",
+    imports: ["../src/worker/removal-pace.ts", "../testing/app-removal.ts"],
+  },
+  "apps-host-removal-resumes-unlinks": {
+    file: "packages/apps-host/test/app-removal.test.ts",
+    rule: "When the app host restarts while a deleted app's unlink hook is due, the next try of the deletion waits for that hook before it removes the app.",
+    whyNoSurface:
+      "A surface cannot restart the app host at an exact step. The test does it on the real app host.",
+    imports: ["../src/worker/removal-pace.ts", "../testing/app-removal.ts"],
+  },
+  "apps-host-removal-outlasts-a-stuck-unlink": {
+    file: "packages/apps-host/test/app-removal.test.ts",
+    rule: "The removal of an app goes on within 10 seconds when its unlink hook fails, and within 50 seconds when the hook does not answer.",
+    whyNoSurface:
+      "Nothing of the hook is left once the app is gone. The test makes the hook fail and hang on the real app host.",
+    imports: ["../src/worker/removal-pace.ts", "../testing/app-removal.ts"],
+  },
+  "apps-host-removal-survives-restart": {
+    file: "packages/apps-host/test/app-removal.test.ts",
+    rule: "A deletion under way when the app host restarts is taken up again by itself.",
+    whyNoSurface: "No surface restarts the app host. The test does.",
+    imports: ["../src/worker/removal-pace.ts", "../testing/app-removal.ts"],
+  },
+  "apps-host-removal-beside-older-host": {
+    file: "packages/apps-host/test/app-removal.test.ts",
+    rule: "An app whose host answers a deletion as the earlier version did is cleaned up by the server.",
+    whyNoSurface:
+      "No surface runs two versions of the app host. The test answers as the earlier one.",
+    imports: ["../src/worker/removal-pace.ts", "../testing/app-removal.ts"],
+  },
+  "apps-host-removal-reports-late": {
+    file: "packages/apps-host/test/app-removal.test.ts",
+    rule: "A deletion is reported as late once, after an hour or six failed tries.",
+    whyNoSurface: "It takes an hour or more to become true on a surface.",
+    imports: ["../src/worker/removal-pace.ts", "../testing/app-removal.ts"],
+  },
+  "apps-host-files-purge-in-batches": {
+    file: "packages/apps-host/test/stored-files-purge.test.ts",
+    rule: "An app's stored files are deleted in batches that never hold more than a few thousand names, and only a request that finds none left reports the end.",
+    whyNoSurface:
+      "The store is reached only by the app host. A surface would need tens of thousands of stored files.",
+    imports: ["../testing/stored-files.ts"],
+  },
+  "apps-host-files-purge-answers-in-time": {
+    file: "packages/apps-host/test/stored-files-purge.test.ts",
+    rule: "A request that deletes an app's stored files starts no further batch once it has run for a minute.",
+    whyNoSurface: "No surface can make the store slow. The test's store takes as long as it says.",
+    imports: ["../testing/stored-files.ts"],
+  },
+  "apps-host-files-purge-keeps-progress": {
+    file: "packages/apps-host/test/stored-files-purge.test.ts",
+    rule: "A request to delete an app's stored files that fails part way keeps its progress, reports the failure and never touches another app's files.",
+    whyNoSurface: "No surface can make the file store fail part way.",
+    imports: ["../testing/stored-files.ts"],
   },
   "apps-host-hook-deadline-within-claim": {
     file: "packages/apps-host/test/hook-claims.test.ts",

@@ -6,6 +6,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { withRemovals } from "../src/node/account-capabilities.ts";
 import { withoutAccountsRoute } from "../src/node/capabilities.ts";
 import { startAppsHost } from "../src/node/host-process.ts";
 import type { StoredBuild } from "../src/contracts/host-api.ts";
@@ -383,7 +384,7 @@ export interface StatelessHost {
     readonly call: (method: string, route: string, body?: unknown) => Promise<Answer>;
   }>;
   readonly profile: (name: string) => Promise<unknown>;
-  readonly remove: () => Promise<void>;
+  readonly remove: () => Promise<boolean | undefined>;
   readonly redeploy: () => Promise<{ readonly ok: boolean; readonly at: number }>;
   readonly now: () => number;
   readonly pause: (ms: number) => Promise<void>;
@@ -454,12 +455,14 @@ const served = (
       directory,
       hostLimits: { ...defaultHostLimits, wakeSpacingMs: 0, wakesPerHour: 100_000, ...hostLimits },
       egress: egress?.(observer.origin) ?? { allowPrivateAppFetch: true },
-      capabilities:
+      capabilities: withRemovals(
+        { begin: () => Effect.void, finish: () => Effect.void, late: () => Effect.void },
         capabilities === undefined
           ? withoutAccountsRoute
           : Effect.flatMap(capabilities, (answer) =>
               answer === undefined ? withoutAccountsRoute : Effect.succeed(answer),
             ),
+      ),
       onOutput: (line) => lines.push(line),
     }).pipe(Effect.provide(NodeServices.layer), Effect.orDie);
     const named = () => `app_stateless_${crypto.randomUUID().slice(0, 8)}`;

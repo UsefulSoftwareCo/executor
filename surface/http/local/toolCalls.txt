@@ -14,6 +14,7 @@ GET /dashboard/api/tool-calls  200 application/json.apps[].copiedFrom|1.referenc
 GET /dashboard/api/tool-calls  200 application/json.apps[].copiedFrom|1.updates?: false
 GET /dashboard/api/tool-calls  200 application/json.apps[].copiedFrom|1: closed object
 GET /dashboard/api/tool-calls  200 application/json.apps[].createdAt: string
+GET /dashboard/api/tool-calls  200 application/json.apps[].deleting?: true
 GET /dashboard/api/tool-calls  200 application/json.apps[].hostDeployment?: string
 GET /dashboard/api/tool-calls  200 application/json.apps[].id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 GET /dashboard/api/tool-calls  200 application/json.apps[].id: string (pattern "^app_[\\s\\S]+$")
@@ -376,6 +377,7 @@ GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].copiedF
 GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].copiedFrom|1.updates?: false
 GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].copiedFrom|1: closed object
 GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].createdAt: string
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].deleting?: true
 GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].hostDeployment?: string
 GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].id: string (pattern "^app_[\\s\\S]+$")

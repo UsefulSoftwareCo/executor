@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If six failures were not enough, a deletion that cannot finish would be reported much later, as the tries grow further apart."
+}

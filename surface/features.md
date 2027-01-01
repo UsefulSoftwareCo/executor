@@ -959,6 +959,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `delete` works: Confirming Delete app removes the app.
 - behavior `delete` proof: The app is gone from the Apps page, and the accounts it used are still on the Accounts page.
 - behavior `delete` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `still-deleting` works: An app with many files stops at once and stays in the Apps list as Deleting… until its files and data are gone; the person can leave the page meanwhile.
+- behavior `still-deleting` proof: The app's own page says it is being deleted and offers no tabs, and the app leaves the Apps list by itself.
+- behavior `still-deleting` only on: `local-web`, `cloud-web`, `self-host-web`
 - behavior `managed-app-kept` refuses: The app managed by Executor itself cannot be deleted and is labelled Managed by Executor.
 - behavior `managed-app-kept` proof: The app is still listed.
 - behavior `managed-app-kept` only on: `local-web`

@@ -2,6 +2,7 @@ import {
   appsHostBackend,
   appsHostNativeApps,
   appsHostOverdue,
+  appsHostRemovals,
 } from "@executor-js/apps-host/portable";
 import {
   HostedBackground,
@@ -201,6 +202,7 @@ export const cloudProductServices = Effect.fn(function* (
         members: options.members,
         mayUse: options.mayUse,
         mayStart: options.mayStart,
+        removals: appsHostRemovals(executor),
       });
     }).pipe(Effect.orDie),
   );

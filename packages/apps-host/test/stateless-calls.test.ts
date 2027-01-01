@@ -39,7 +39,8 @@ tests(declarations, {
           undefined,
           why === "full" ? { databaseBytes: 1 } : undefined,
         );
-        if (why === "removed") yield* promise(() => host.remove());
+        if (why === "removed")
+          expect(yield* promise(() => host.remove()), host.output()).toBe(true);
         else
           expect(
             yield* promise(() =>

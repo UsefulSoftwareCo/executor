@@ -73,6 +73,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.create-app/prompt-for-agent` (works): journey `create-app.web`
 - `apps.delete-app/delete` (works): journey `delete-app.delete`
 - `apps.delete-app/managed-app-kept` (refuses): journey `delete-app.managed-kept`
+- `apps.delete-app/still-deleting` (works): blocked: needs a way to hold the app host's clean-up back: an app with few files is gone before the page can show it as being deleted; the app-being-deleted-says-so and apps-host-app-removal invariants prove the page and the deletion instead
 - `apps.deploy/deploy-latest` (works): journey `deploy.web-latest`
 - `apps.deploy/failed-build-keeps-version` (fails): blocked: product defect: when Deploy latest fails to build, the Source tab says only App could not build and that the running version is unchanged; it does not name the failing stage, file or line, which the CLI reports for the same build (index.ts:3)
 - `apps.deploy/not-deployed-marker` (works): journey `deploy.web-latest`
@@ -240,6 +241,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.copy-app/independent-history` (works): journey `hosted-manage-app.copy-cloud`
 - `apps.create-app/prompt-for-agent` (works): journey `hosted-manage-app.prompt-cloud`
 - `apps.delete-app/delete` (works): blocked: product defect: the checkpoint is the Apps page, which also shows the organisation's default Executor app; on self-host without the npm registry stand-in that app never installs and the page shows Installing app and never settles, and with the stand-in its card is missing until provisioning writes its access record (the page reads as settled without it, 1 of 10 runs); on Cloud the card reads Needs account until its account lands (2 of 10 runs)
+- `apps.delete-app/still-deleting` (works): blocked: needs a way to hold the app host's clean-up back: an app with few files is gone before the page can show it as being deleted; the app-being-deleted-says-so and apps-host-app-removal invariants prove the page and the deletion instead
 - `apps.deploy/activate-after-another-deploy` (refuses): journey `hosted-manage-app.overtaken-cloud`
 - `apps.deploy/activate-older-version` (works): journey `hosted-manage-app.activate-cloud`
 - `apps.deploy/deploy-latest` (works): journey `hosted-app.deploy-cloud`
@@ -481,6 +483,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.copy-app/independent-history` (works): journey `hosted-manage-app.copy-self-host`
 - `apps.create-app/prompt-for-agent` (works): journey `hosted-manage-app.prompt-self-host`
 - `apps.delete-app/delete` (works): blocked: product defect: the checkpoint is the Apps page, which also shows the organisation's default Executor app; on self-host without the npm registry stand-in that app never installs and the page shows Installing app and never settles, and with the stand-in its card is missing until provisioning writes its access record (the page reads as settled without it, 1 of 10 runs); on Cloud the card reads Needs account until its account lands (2 of 10 runs)
+- `apps.delete-app/still-deleting` (works): blocked: needs a way to hold the app host's clean-up back: an app with few files is gone before the page can show it as being deleted; the app-being-deleted-says-so and apps-host-app-removal invariants prove the page and the deletion instead
 - `apps.deploy/activate-after-another-deploy` (refuses): journey `hosted-manage-app.overtaken-self-host`
 - `apps.deploy/activate-older-version` (works): journey `hosted-manage-app.activate-self-host`
 - `apps.deploy/deploy-latest` (works): journey `hosted-app.deploy-self-host`

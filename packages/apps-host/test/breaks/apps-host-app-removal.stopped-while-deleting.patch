@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/storage.ts b/packages/apps-host/src/node/storage.ts
+--- a/packages/apps-host/src/node/storage.ts
++++ b/packages/apps-host/src/node/storage.ts
+@@ -496,7 +496,7 @@ export const readActive = (apps: ReadonlyArray<string> | "all") =>
+         exists (select 1 from apps_host_deployments n where n.app = d.app
+           and n.status = 'pending' and n.created_at > d.created_at) as deploying
+       from apps_host_active a
+-      join apps_host_deployments d on d.id = a.deployment and d.status = 'active'
++      join apps_host_deployments d on d.id = a.deployment
+       join executor_apps e on e.id = a.app and e.active_deployment is null
+       where ${apps === "all" ? sql`true` : apps.length === 0 ? sql`false` : sql`a.app in ${sql.in(apps)}`}`;
+     return yield* decodeActive(
