@@ -768,6 +768,19 @@ export const invariants = {
       "Only Cloudflare's cache can stop answering, and no request can ask it to. The test stands in for that cache and moves the clock itself.",
     imports: ["../testing/build-caches.ts"],
   },
+  "cloud-webhook-delivery-prepared-in-worker": {
+    file: "apps/hosted/cloud/test/webhook-path.test.ts",
+    rule: "Cloud decodes and seals a webhook delivery in the stateless Worker, so the Durable Object that holds an app's database gets only the finished call. Every other call goes to that object first, and to the Worker only when the object says it cannot run it. A call that failed in the object is not made again.",
+    whyNoSurface:
+      "The app gives the same answer either way. Only the work done on the object's one thread differs, and no surface shows where a call was prepared.",
+    imports: ["../src/implementation/supervised-calls.ts"],
+  },
+  "cloud-webhook-delivery-size-recorded": {
+    file: "apps/hosted/cloud/test/webhook-path.test.ts",
+    rule: "The trace of a webhook delivery records how many bytes its body had, and nothing the body said. A delivery refused for its size records the app it was for and, if its sender announced a valid length, that length.",
+    whyNoSurface: "Only the operator's traces hold the size. The sender's answer never shows it.",
+    imports: ["../testing/turned-away-deliveries.ts"],
+  },
   "cloud-turned-away-deliveries-wait-once": {
     file: "apps/hosted/cloud/test/webhook-retry.test.ts",
     rule: "When Cloudflare turns a GitHub delivery away because the queue of the app's object is too old, the delivery waits 5 to 8 seconds at random and is sent once more. If it is turned away again it fails, within the 10 seconds GitHub waits. The trace records what became of the second attempt.",

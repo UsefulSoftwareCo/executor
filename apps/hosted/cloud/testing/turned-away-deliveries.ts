@@ -1,5 +1,6 @@
 import { RpcCallError } from "alchemy/Rpc";
 import { makeControlledClock, requestHeader } from "@executor-js/lab";
+import { defaultWebhookTransportLimits } from "apps/contracts";
 import { Clock, Context, Effect, Fiber, Schema, Tracer } from "effect";
 import { HttpRouter, HttpServerRequest } from "effect/http";
 import { RuntimeProtocolFailed, WebhookFailed, webhookCallback } from "@executor-js/sdk/core";
@@ -196,19 +197,13 @@ export const refusalThroughRunner = (reason: "overloaded") => {
   }));
 };
 
-export const callbackAnswer = (received: boolean) =>
+const answeredBy = (
+  executor: Parameters<typeof webhookCallback>[0],
+  body: string | Uint8Array<ArrayBuffer>,
+  context: Context.Context<never> = Context.empty(),
+  announced = `${body.length}`,
+) =>
   Effect.gen(function* () {
-    const failed = new WebhookFailed({ reason: "delivery" });
-    const executor = {
-      webhooks: {
-        deliver: () =>
-          received
-            ? Effect.fail(failed)
-            : Effect.map(DeliveryNotReceived, (notReceived) => notReceived()).pipe(
-                Effect.andThen(failed),
-              ),
-      },
-    };
     const { handler, dispose } = HttpRouter.toWebHandler(
       HttpRouter.add("POST", "/api/webhooks/:appId/:subscriptionId", webhookCallback(executor)),
       { disableLogger: true },
@@ -218,14 +213,58 @@ export const callbackAnswer = (received: boolean) =>
       handler(
         new Request(`https://executor.test/api/webhooks/app_${id}/whk_${id}`, {
           method: "POST",
-          body: "{}",
+          headers: { "content-length": announced },
+          body,
         }),
-        Context.empty(),
+        context,
       ),
     );
-    const body = yield* Effect.promise(() => response.text());
+    const answer = yield* Effect.promise(() => response.text());
     yield* Effect.promise(dispose);
-    return { status: response.status, body };
+    return { status: response.status, body: answer };
+  });
+
+export const callbackAnswer = (received: boolean) => {
+  const failed = new WebhookFailed({ reason: "delivery" });
+  return answeredBy(
+    {
+      webhooks: {
+        deliver: () =>
+          received
+            ? Effect.fail(failed)
+            : Effect.map(DeliveryNotReceived, (notReceived) => notReceived()).pipe(
+                Effect.andThen(failed),
+              ),
+      },
+    },
+    "{}",
+  );
+};
+
+export const mostBytes = defaultWebhookTransportLimits.maxBodyBytes;
+export const deliveredApp = `app_${webhookId}`;
+
+export const tracedDelivery = (body: Uint8Array<ArrayBuffer>, announced = `${body.length}`) =>
+  Effect.gen(function* () {
+    const spans: Array<Tracer.NativeSpan> = [];
+    const tracer = Tracer.make({
+      span: (options) => {
+        const span = new Tracer.NativeSpan(options);
+        spans.push(span);
+        return span;
+      },
+    });
+    const { status } = yield* answeredBy(
+      { webhooks: { deliver: () => Effect.succeed({ status: 204, headers: {}, body: "" }) } },
+      body,
+      Context.make(Tracer.Tracer, tracer),
+      announced,
+    );
+    const attributes = spans.map((span) => Object.fromEntries(span.attributes));
+    const server = spans.find((span) => span.kind === "server")?.attributes;
+    const size = server?.get("executor.webhook.body_bytes");
+    const refused = server?.has("executor.webhook.refusal") ? server.get("executor.app.id") : false;
+    return { status, size, refused, attributes };
   });
 
 export const cloudWebhooks = (

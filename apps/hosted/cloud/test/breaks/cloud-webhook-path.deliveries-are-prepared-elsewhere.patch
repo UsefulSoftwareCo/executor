@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/implementation/supervised-calls.ts b/apps/hosted/cloud/src/implementation/supervised-calls.ts
+--- a/apps/hosted/cloud/src/implementation/supervised-calls.ts
++++ b/apps/hosted/cloud/src/implementation/supervised-calls.ts
+@@ -14,7 +14,7 @@ export const supervisedCall = <E, R, E2, R2>(
+     readonly preparingWorker: Effect.Effect<RemoteAnswer, E2, R2>;
+   },
+ ) =>
+-  operation === "webhook-handle"
++  operation === "webhook-register"
+     ? preparingWorker
+     : object.pipe(
+         Effect.flatMap(Schema.decodeUnknownEffect(SupervisorRun)),
