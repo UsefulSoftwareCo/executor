@@ -87,6 +87,7 @@ export {
   beginOrganizationRemoval,
   previewOrganizationRemoval,
   cancelBillingAgain,
+  holdOrganizationDurably,
   removeOrganizationDurably,
 } from "./implementation/organization-removal.ts";
 export {

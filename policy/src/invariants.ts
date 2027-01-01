@@ -2781,7 +2781,7 @@ export const invariants = {
   },
   "organization-removal-restarts-only-what-began-restartable": {
     file: "apps/hosted/cloud/test/organization-removal-restarts.test.ts",
-    rule: "The daily job restarts an organization's removal only when its run failed, it began over an hour ago and it began as a restartable one. A removal that began before that existed keeps its instance and is never restarted, and one that was stopped on purpose, is still running or has no run is left alone.",
+    rule: "The daily job restarts an organization's removal only when its run failed, it began over an hour ago and it began as a restartable one or is held. A removal that began before that existed keeps its instance and is never restarted, and one that was stopped on purpose, is still running or has no run is left alone.",
     whyNoSurface:
       "The job runs once a day in the background and changes nothing that can be read. The test runs it on real storage with stand-in runs.",
     imports: ["../testing/organization-removal-restarts.ts"],
@@ -7137,7 +7137,7 @@ export const invariants = {
   },
   "organization-removal-leaves-waiting-records-alone": {
     file: "apps/hosted/cloud/test/organization-removal-states.test.ts",
-    rule: "An organization reads as removed in every state of its removal record. The job that starts removals starts only running ones, and beginning a removal again changes no record. Existing records keep their values.",
+    rule: "An organization reads as removed in every state of its removal record. The job that starts removals starts a run that erases for running ones only. A held one gets a run that only cancels billing, once for each time it is held. Beginning a removal again changes no record. Existing records keep their values.",
     whyNoSurface:
       "A surface shows only that an organization was removed, not the state of its record. The test saves each state on real storage and runs the job.",
     imports: ["../testing/organization-removal-states.ts"],
@@ -7889,6 +7889,40 @@ export const invariants = {
     whyNoSurface:
       "The rows a statement writes show only as the app host's storage cost. The test runs Records in a real workerd and counts the rows its statements write.",
     imports: ["../testing/prepare-records.ts"],
+  },
+  "organization-deletion-holds-only-with-a-period": {
+    file: "apps/hosted/server/test/organization-hold.test.ts",
+    rule: "Deleting an organization starts its removal at once. Only a host that sets a period holds the organization instead, and saves the owner who deleted it.",
+    whyNoSurface: "No host sets a period yet. The test sets one.",
+    imports: ["../testing/organization-hold.ts"],
+  },
+  "organization-hold-keeps-its-first-record": {
+    file: "apps/hosted/server/test/organization-hold.test.ts",
+    rule: "Holding a deleted organization saves who deleted it and when it may be erased. Holding it again keeps that record, and it can't be removed at once while it is held or held while it is removed. An organization that is held a second time after it returned gets a new run.",
+    whyNoSurface:
+      "No setting turns holds on yet. The test runs the record's statements on real storage.",
+    imports: ["../testing/organization-hold.ts"],
+  },
+  "organization-hold-cancels-only-its-own-billing": {
+    file: "apps/hosted/server/test/organization-hold.test.ts",
+    rule: "A held organization's run cancels its billing at once and again after every earlier checkout has ended, and does nothing else. Each cancellation reads the record again, and leaves billing alone when the organization returned or was held anew.",
+    whyNoSurface:
+      "The second cancellation runs 25 hours after the first, for an organization nobody can open.",
+    imports: ["../testing/organization-hold.ts"],
+  },
+  "held-organization-is-never-erased": {
+    file: "apps/hosted/server/test/organization-hold.test.ts",
+    rule: "A run that erases an organization fails at its first step while the organization is held, before it cancels billing or removes anything. It keeps failing when the organization returns before the step is tried again.",
+    whyNoSurface:
+      "Only a mistake elsewhere starts such a run for a held organization. The test starts one.",
+    imports: ["../testing/organization-hold.ts"],
+  },
+  "only-the-listed-plans-end": {
+    file: "apps/hosted/cloud/test/ending-plans.test.ts",
+    rule: "Cancelling a deleted organization's billing leaves the free plan and expired plans alone. A held organization's run first lists the plans, then checks that the organization is still held, and ends only the plans it listed, each by its own ID, a scheduled one before the current one. A change already scheduled on an ended plan ends with it. A plan without an ID stops it.",
+    whyNoSurface:
+      "It matters only when an organization returns and buys a plan in the seconds while its old one is being cancelled.",
+    imports: ["../src/implementation/ending-plans.ts"],
   },
   "removed-organization-billing-cancelled-again": {
     file: "apps/hosted/server/test/organization-removal.test.ts",

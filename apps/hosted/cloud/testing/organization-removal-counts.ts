@@ -42,7 +42,7 @@ export const removalCounts = (saved: ReadonlyArray<CountedRemoval>, countable: b
     const job = yield* Effect.exit(
       dispatchOrganizationRemovals.pipe(
         Effect.provideService(GroupDatabase, Effect.succeed(sql)),
-        Effect.provideService(OrganizationRemovalStart, (organization) =>
+        Effect.provideService(OrganizationRemovalStart, ({ organization }) =>
           Effect.sync(() => void started.push(organization)),
         ),
         Effect.withTracer(tracer),

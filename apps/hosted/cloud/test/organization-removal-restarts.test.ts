@@ -7,7 +7,7 @@ import declarations from "./organization-removal-restarts.verifies.ts";
 const Saved = Schema.Struct({
   instance: Schema.Literals(["restartable", "earlier"]),
   run: Schema.Literals(["errored", "running", "terminated", "complete", "missing"]),
-  status: Schema.Literals(["running", "done"]),
+  status: Schema.Literals(["held", "running", "done"]),
   minutesAgo: Schema.Literals([5, 90, 60_000]),
 });
 
@@ -21,13 +21,14 @@ tests(declarations, {
         const saved = [
           { ...failed, instance: "earlier" as const },
           { ...failed, instance: "restartable" as const },
+          { ...failed, instance: "earlier" as const, status: "held" as const },
           ...others,
         ];
         expect(yield* removalRestarts(saved)).toEqual(
           saved.flatMap((removal, index) =>
-            removal.instance === "restartable" &&
+            (removal.status === "held" ||
+              (removal.status === "running" && removal.instance === "restartable")) &&
             removal.run === "errored" &&
-            removal.status === "running" &&
             removal.minutesAgo > 60
               ? [index]
               : [],

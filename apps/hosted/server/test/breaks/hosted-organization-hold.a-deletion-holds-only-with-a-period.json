@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Ignoring the period erases an organization at once on a host that promises its owner time to restore it."
+}

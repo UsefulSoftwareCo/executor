@@ -13,6 +13,7 @@ import {
   OrganizationRemovalUnavailable,
   decodeOrganizationRemovalInput,
   cancelBillingAgain,
+  holdOrganizationDurably,
   removeOrganizationDurably,
   restartableRemoval,
   type OrganizationRemovalRecord,
@@ -34,6 +35,7 @@ class RemovalAttemptFailed extends Schema.TaggedError<RemovalAttemptFailed>()(
 const runner =
   (
     organization: OrganizationId,
+    held: string | undefined,
   ): OrganizationRemovalStepRunner<Cloudflare.Workflows.WorkflowStep> =>
   <A>(
     name: Parameters<OrganizationRemovalStepRunner>[0],
@@ -44,7 +46,11 @@ const runner =
       name,
       work.pipe(
         Effect.withSpan("organization.removal.step", {
-          attributes: { "executor.organization.id": organization, "executor.removal.step": name },
+          attributes: {
+            "executor.organization.id": organization,
+            "executor.removal.step": name,
+            ...(held === undefined ? {} : { "executor.removal.held": held }),
+          },
         }),
         Effect.catchCause((cause) =>
           Cause.hasInterrupts(cause)
@@ -85,7 +91,7 @@ export class OrganizationRemoval extends Cloudflare.Workflow<OrganizationRemoval
     );
     const billing = Context.get(services, Billing);
     const cancellation = OrganizationBilling.of({
-      cancel: (organization: OrganizationId) => billing.cancel(organization),
+      cancel: billing.cancel,
     });
     const registry = Context.get(services, PackageRegistryHost);
     const packages = OrganizationPackages.of({
@@ -93,12 +99,29 @@ export class OrganizationRemoval extends Cloudflare.Workflow<OrganizationRemoval
     });
     return (input: unknown) =>
       Effect.gen(function* () {
-        const { organization, services: outside } = yield* decodeOrganizationRemovalInput(input);
-        const step = runner(organization);
+        const {
+          organization,
+          services: outside,
+          held,
+        } = yield* decodeOrganizationRemovalInput(input);
+        const step = runner(organization, held);
+        const wait = Cloudflare.Workflows.sleep("outlast-checkouts", checkoutsEnded);
+        if (held !== undefined)
+          return yield* holdOrganizationDurably(organization, held, {
+            wait,
+            step,
+            cancelAgain: (options) =>
+              billing
+                .cancel(organization, options)
+                .pipe(Effect.tap(reportCancelledAgain(organization))),
+          }).pipe(
+            Effect.provide(services),
+            Effect.provideService(OrganizationBilling, cancellation),
+          );
         return yield* removeOrganizationDurably(organization, step).pipe(
           Effect.andThen(
             cancelBillingAgain(organization, {
-              wait: Cloudflare.Workflows.sleep("outlast-checkouts", checkoutsEnded),
+              wait,
               step,
               cancel: billing
                 .cancel(organization)
@@ -114,56 +137,67 @@ export class OrganizationRemoval extends Cloudflare.Workflow<OrganizationRemoval
   }),
 ) {}
 
+export type StartedRemoval = Pick<
+  OrganizationRemovalRecord,
+  "organization" | "instance" | "status"
+>;
+
 export class OrganizationRemovalStart extends Context.Service<
   OrganizationRemovalStart,
-  (
-    organization: OrganizationId,
-    instance: string,
-  ) => Effect.Effect<void, OrganizationRemovalUnavailable>
+  (record: StartedRemoval) => Effect.Effect<void, OrganizationRemovalUnavailable>
 >()("executor/cloud/OrganizationRemovalStart") {}
 
 const callDeadline = "3 seconds";
 
 export const startOrganizationRemoval =
   (workflow: Pick<Effect.Success<typeof OrganizationRemoval>, "create" | "get">) =>
-  (organization: OrganizationId, instance: string) =>
-    workflow.create({ id: instance, params: { organization } }).pipe(
-      Effect.timeout(callDeadline),
-      Effect.asVoid,
-      Effect.catchCause((cause) =>
-        Cause.hasInterrupts(cause)
-          ? Effect.interrupt
-          : workflow.get(instance).pipe(
-              Effect.flatMap((run) => run.status()),
-              Effect.timeout(callDeadline),
-              Effect.catchCause((cause) =>
-                Cause.hasInterrupts(cause)
-                  ? Effect.interrupt
-                  : Effect.succeed({ status: "unknown" }),
+  ({ organization, instance, status }: StartedRemoval) =>
+    workflow
+      .create({
+        id: instance,
+        params: status === "held" ? { organization, held: instance } : { organization },
+      })
+      .pipe(
+        Effect.timeout(callDeadline),
+        Effect.asVoid,
+        Effect.catchCause((cause) =>
+          Cause.hasInterrupts(cause)
+            ? Effect.interrupt
+            : workflow.get(instance).pipe(
+                Effect.flatMap((run) => run.status()),
+                Effect.timeout(callDeadline),
+                Effect.catchCause((cause) =>
+                  Cause.hasInterrupts(cause)
+                    ? Effect.interrupt
+                    : Effect.succeed({ status: "unknown" }),
+                ),
+                Effect.flatMap((state) =>
+                  state.status === "unknown"
+                    ? Effect.fail(new OrganizationRemovalUnavailable())
+                    : Effect.void,
+                ),
               ),
-              Effect.flatMap((state) =>
-                state.status === "unknown"
-                  ? Effect.fail(new OrganizationRemovalUnavailable())
-                  : Effect.void,
-              ),
-            ),
-      ),
-      Effect.withSpan("organization.removal.start", {
-        attributes: { "executor.organization.id": organization },
-      }),
-    );
+        ),
+        Effect.withSpan("organization.removal.start", {
+          attributes: {
+            "executor.organization.id": organization,
+            ...(status === "held" ? { "executor.removal.held": instance } : {}),
+          },
+        }),
+      );
 
 export const dispatchAcceptedRemoval = (
   start: OrganizationRemovalStart["Service"],
   recover: OrganizationRemovalRecovery["Service"],
-  { organization, instance }: OrganizationRemovalRecord,
+  record: StartedRemoval,
 ) =>
   Effect.flatMap(EventCleanup, (cleanup) =>
     Effect.addFinalizer(() =>
       Effect.gen(function* () {
+        const { organization } = record;
         const deadline = yield* cleanup.deadline;
         const started = yield* deadline.within(
-          start(organization, instance).pipe(
+          start(record).pipe(
             Effect.tapError(() => Effect.sleep("500 millis")),
             Effect.eventually,
           ),
@@ -208,7 +242,11 @@ const reportOverdueRemovals = Effect.gen(function* () {
 const startPage = 50;
 
 const PendingStarts = Schema.Array(
-  Schema.Struct({ organization_id: OrganizationId, instance_id: Schema.NonEmptyString }),
+  Schema.Struct({
+    organization_id: OrganizationId,
+    instance_id: Schema.NonEmptyString,
+    status: Schema.Literals(["held", "running"]),
+  }),
 );
 
 export const dispatchOrganizationRemovals = Effect.gen(function* () {
@@ -218,9 +256,9 @@ export const dispatchOrganizationRemovals = Effect.gen(function* () {
   let pending = 0;
   let checked = 0;
   while (true) {
-    const page = yield* sql`select r.organization_id, r.instance_id
+    const page = yield* sql`select r.organization_id, r.instance_id, r.status
       from hosted_organization_removal r
-      where r.status = 'running' and r.organization_id > ${after}
+      where r.status in ('held', 'running') and r.organization_id > ${after}
         and not exists (select 1 from cloud_organization_removal_start s
           where s.organization_id = r.organization_id and s.instance_id = r.instance_id)
       order by r.organization_id limit ${startPage}`.pipe(
@@ -229,11 +267,16 @@ export const dispatchOrganizationRemovals = Effect.gen(function* () {
     const started = yield* Effect.forEach(
       page,
       (record) =>
-        start(record.organization_id, record.instance_id).pipe(
+        start({
+          organization: record.organization_id,
+          instance: record.instance_id,
+          status: record.status,
+        }).pipe(
           Effect.andThen(
             sql`insert into cloud_organization_removal_start (organization_id, instance_id)
               values (${record.organization_id}, ${record.instance_id})
-              on conflict (organization_id) do nothing`,
+              on conflict (organization_id) do update
+                set instance_id = excluded.instance_id, started_at = now()`,
           ),
           Effect.as(true),
           Effect.catch(() =>
@@ -263,12 +306,15 @@ export const restartFailedOrganizationRemovals = (
 ) =>
   Effect.gen(function* () {
     const sql = yield* Effect.flatten(GroupDatabase);
-    const overdue = yield* sql`select r.organization_id, r.instance_id
+    const late = yield* sql`select r.organization_id, r.instance_id, r.status
       from hosted_organization_removal r
-      where r.status = 'running' and r.started_at < now() - interval '1 hour'
+      where r.status in ('held', 'running') and r.started_at < now() - interval '1 hour'
       order by r.started_at`.pipe(Effect.flatMap(Schema.decodeUnknownEffect(PendingStarts)));
-    const restartable = overdue.filter(
-      (record) => record.instance_id === restartableRemoval(record.organization_id),
+    const overdue = late.filter((record) => record.status === "running");
+    const restartable = late.filter(
+      (record) =>
+        record.status === "held" ||
+        record.instance_id === restartableRemoval(record.organization_id),
     );
     const restarted = yield* Effect.forEach(
       restartable,

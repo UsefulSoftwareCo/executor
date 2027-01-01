@@ -1,4 +1,4 @@
 {
   "fails": "assertion",
-  "why": "The job starts only removals that are running."
+  "why": "Starting a held removal like a running one erases an organization that can still be restored."
 }

@@ -12,6 +12,7 @@ import { migrateOrganizationRemovalStarts } from "../src/implementation/migratio
 import {
   dispatchOrganizationRemovals,
   OrganizationRemovalStart,
+  startOrganizationRemoval,
 } from "../src/infrastructure/organization-removal-workflow.ts";
 
 export type RemovalState = "held" | "erasing" | "running" | "done";
@@ -40,18 +41,26 @@ export const removalStates = (states: ReadonlyArray<RemovalState>) =>
           values (${organization(index)}, ${`run_${index}`}, 'held', now() - interval '1 day')`;
     const { tombstones, removals } = makeOrganizationRemovals(Effect.succeed(sql));
     const saved = yield* records;
-    const started: Array<string> = [];
-    yield* dispatchOrganizationRemovals.pipe(
+    for (const [index, status] of states.entries())
+      if (status === "held")
+        yield* sql`insert into cloud_organization_removal_start (organization_id, instance_id)
+          values (${organization(index)}, 'an earlier removal')`;
+    const started: Array<{ readonly id: string; readonly params: unknown }> = [];
+    const workflow = {
+      create: (run: { readonly id: string; readonly params: unknown }) =>
+        Effect.sync(() => void started.push(run)),
+    } as unknown as Parameters<typeof startOrganizationRemoval>[0];
+    const job = dispatchOrganizationRemovals.pipe(
       Effect.provideService(GroupDatabase, Effect.succeed(sql)),
-      Effect.provideService(OrganizationRemovalStart, (removed) =>
-        Effect.sync(() => void started.push(removed)),
-      ),
+      Effect.provideService(OrganizationRemovalStart, startOrganizationRemoval(workflow)),
     );
+    yield* job;
+    yield* job;
     const outcomes = yield* Effect.forEach(states, (_, index) =>
       Effect.gen(function* () {
         return {
           removed: yield* tombstones(organization(index)),
-          started: started.includes(organization(index)),
+          started: started.filter(({ id }) => id === `run_${index}`).map(({ params }) => params),
           beganAgain: Exit.isSuccess(
             yield* Effect.exit(removals.begin(organization(index), "another")),
           ),

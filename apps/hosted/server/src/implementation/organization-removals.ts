@@ -1,4 +1,4 @@
-import { type Duration, Effect, Schema } from "effect";
+import { Duration, Effect, Schema } from "effect";
 import type { SqlClient, Statement } from "effect/sql";
 import { organizationOwner, type OrganizationId } from "../contracts/organization.ts";
 import {
@@ -96,6 +96,18 @@ export const makeOrganizationRemovals = (
               : Effect.succeed(record),
           ),
         ),
+      hold: (organization, { by, period }) =>
+        Effect.gen(function* () {
+          const sql = yield* database;
+          const instance = yield* Effect.sync(() => `${organization}-${crypto.randomUUID()}`);
+          yield* sql`insert into hosted_organization_removal
+            (organization_id, instance_id, status, erase_at, removed_by)
+            values (${organization}, ${instance}, 'held',
+              now() + ${Duration.toMillis(period)} * interval '1 millisecond', ${by ?? null})
+            on conflict (organization_id) do nothing`;
+          const record = yield* read(organization);
+          return record?.status === "held" ? record : yield* unavailable();
+        }).pipe(Effect.mapError(unavailable)),
       clearHistory: (organization, position) =>
         database.pipe(
           Effect.flatMap((sql) =>

@@ -14,9 +14,14 @@ tests(declarations, {
         const states = [...State.literals, ...others];
         const { outcomes, earlier, migrated, saved, after } = yield* removalStates(states);
         expect(outcomes).toEqual(
-          states.map((state) => ({
+          states.map((state, index) => ({
             removed: true,
-            started: state === "running",
+            started:
+              state === "running"
+                ? [{ organization: `org_${index}` }]
+                : state === "held"
+                  ? [{ organization: `org_${index}`, held: `run_${index}` }]
+                  : [],
             beganAgain: state === "running" || state === "done",
           })),
         );

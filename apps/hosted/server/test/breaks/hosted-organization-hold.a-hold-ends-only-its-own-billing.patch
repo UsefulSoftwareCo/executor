@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/organization-removal.ts b/apps/hosted/server/src/implementation/organization-removal.ts
+index 3f867a2860..61f9ab0891 100644
+--- a/apps/hosted/server/src/implementation/organization-removal.ts
++++ b/apps/hosted/server/src/implementation/organization-removal.ts
+@@ -200,7 +200,7 @@ export const holdOrganizationDurably = <R, W>(
+     const billing = yield* OrganizationBilling;
+     // external: a restored owner may buy a plan again, so billing asks once it has listed the plans to end.
+     const whileRemoved = {
+-      onlyIf: Effect.map(removals.read(organization), (record) => record?.instance === instance),
++      onlyIf: Effect.map(removals.read(organization), (record) => record !== null),
+     };
+     yield* options.step(
+       "cancel-billing",

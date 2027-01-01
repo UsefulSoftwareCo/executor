@@ -1,4 +1,4 @@
-import { Context, Effect, Schema } from "effect";
+import { Context, type Duration, Effect, Schema } from "effect";
 import { ApiError } from "@executor-js/utils/api-error";
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api";
 import {
@@ -87,6 +87,8 @@ export type OrganizationRemovalRecord = typeof OrganizationRemovalRecord.Type;
 export const OrganizationRemovalInput = Schema.Struct({
   organization: OrganizationId,
   services: Schema.optionalKey(Schema.Literal("send-nothing")),
+  // external: older code refuses an input with this key, so it can't erase an organization on hold.
+  held: Schema.optionalKey(Schema.NonEmptyString),
 });
 export const decodeOrganizationRemovalInput = Schema.decodeUnknownEffect(OrganizationRemovalInput, {
   onExcessProperty: "error",
@@ -109,6 +111,10 @@ export class OrganizationRemovals extends Context.Service<
       organization: OrganizationId,
       instance: string,
     ) => Effect.Effect<OrganizationRemovalRecord, OrganizationRemovalUnavailable>;
+    readonly hold: (
+      organization: OrganizationId,
+      options: { readonly by: string | undefined; readonly period: Duration.Input },
+    ) => Effect.Effect<OrganizationRemovalRecord, OrganizationRemovalUnavailable>;
     readonly read: (
       organization: OrganizationId,
     ) => Effect.Effect<OrganizationRemovalRecord | null, OrganizationRemovalUnavailable>;
@@ -129,8 +135,16 @@ export class OrganizationRemovals extends Context.Service<
   }
 >()("hosted/OrganizationRemovals") {}
 
+export const OrganizationHoldPeriod = Context.Reference<Duration.Input | null>(
+  "hosted/OrganizationHoldPeriod",
+  { defaultValue: () => null },
+);
+
 export const OrganizationBilling = Context.Reference<{
-  readonly cancel: (organization: OrganizationId) => Effect.Effect<void, unknown>;
+  readonly cancel: (
+    organization: OrganizationId,
+    options?: { readonly onlyIf: Effect.Effect<boolean, unknown> },
+  ) => Effect.Effect<void, unknown>;
 }>("hosted/OrganizationBilling", { defaultValue: () => ({ cancel: () => Effect.void }) });
 
 export const OrganizationPackages = Context.Reference<{

@@ -1,20 +1,38 @@
 diff --git a/apps/hosted/server/src/implementation/organization-removal.ts b/apps/hosted/server/src/implementation/organization-removal.ts
-index 56cdebc6b6..5cb0321b06 100644
+index 5a47d9ad60..659b1df11d 100644
 --- a/apps/hosted/server/src/implementation/organization-removal.ts
 +++ b/apps/hosted/server/src/implementation/organization-removal.ts
-@@ -82,7 +82,6 @@ export const removeOrganizationDurably = <R = never>(
+@@ -89,16 +89,6 @@ export const removeOrganizationDurably = <R = never>(
      const billing = yield* OrganizationBilling;
      const packages = yield* OrganizationPackages;
      const owner = organizationOwner(organization);
--    yield* step("cancel-billing", providerRetries, billing.cancel(organization));
+-    yield* step(
+-      "cancel-billing",
+-      providerRetries,
+-      Effect.gen(function* () {
+-        const record = yield* removals.read(organization);
+-        if (record === null || record.status === "held")
+-          return yield* new OrganizationRemovalFailed({ organization, step: "cancel-billing" });
+-        yield* billing.cancel(organization);
+-      }),
+-    );
      yield* step(
        "unregister-webhooks",
        providerRetries,
-@@ -137,6 +136,7 @@ export const removeOrganizationDurably = <R = never>(
+@@ -153,6 +143,16 @@ export const removeOrganizationDurably = <R = never>(
        step("clear-history", storeRetries, removals.clearHistory(organization, position));
      let stoppedAt = yield* clearHistory();
      while (stoppedAt !== null) stoppedAt = yield* clearHistory(stoppedAt);
-+    yield* step("cancel-billing", providerRetries, billing.cancel(organization));
++    yield* step(
++      "cancel-billing",
++      providerRetries,
++      Effect.gen(function* () {
++        const record = yield* removals.read(organization);
++        if (record === null || record.status === "held")
++          return yield* new OrganizationRemovalFailed({ organization, step: "cancel-billing" });
++        yield* billing.cancel(organization);
++      }),
++    );
      yield* step("purge-owner-store", storeRetries, executor.owners.remove({ owner }));
      yield* step(
        "delete-auth-records",

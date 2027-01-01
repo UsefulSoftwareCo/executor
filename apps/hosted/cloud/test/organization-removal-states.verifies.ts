@@ -6,7 +6,7 @@ export default {
   tests: {
     "waiting-records-are-left-alone": {
       title:
-        "an organization reads as removed in every state of its removal record, and only a running removal is started",
+        "an organization reads as removed in every state of its removal record, only a running one is started to be erased, and a held one only to end its billing",
       invariant: "organization-removal-leaves-waiting-records-alone",
     },
   },

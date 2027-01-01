@@ -4,7 +4,11 @@ import { browserOnly, requireOrganizationOwner } from "./access.ts";
 import { Effect, Schedule, Schema } from "effect";
 import { policyDatabase } from "./resource-policy.ts";
 import { OwnerServices, StorageError, defaultWebhookLifecycleLimits } from "@executor-js/sdk/core";
-import { AuthenticationUnavailable, SessionAuthentication } from "../contracts/auth.ts";
+import {
+  AuthenticationUnavailable,
+  CurrentUserId,
+  SessionAuthentication,
+} from "../contracts/auth.ts";
 import { HostedExecutor } from "../contracts/executor.ts";
 import {
   OrganizationIcons,
@@ -13,6 +17,7 @@ import {
 } from "../contracts/organization.ts";
 import {
   OrganizationBilling,
+  OrganizationHoldPeriod,
   OrganizationPackages,
   OrganizationRemovals,
   OrganizationRemovalFailed,
@@ -64,7 +69,11 @@ export const beginOrganizationRemoval = Effect.gen(function* () {
   const organization = started.organization;
   const owner = organizationOwner(organization);
   yield* executor.owners.check({ owner });
-  const removal = yield* removals.begin(organization, restartableRemoval(organization));
+  const period = yield* OrganizationHoldPeriod;
+  const removal =
+    period === null
+      ? yield* removals.begin(organization, restartableRemoval(organization))
+      : yield* removals.hold(organization, { by: yield* CurrentUserId, period });
   return { started, removal };
 });
 
@@ -80,7 +89,16 @@ export const removeOrganizationDurably = <R = never>(
     const billing = yield* OrganizationBilling;
     const packages = yield* OrganizationPackages;
     const owner = organizationOwner(organization);
-    yield* step("cancel-billing", providerRetries, billing.cancel(organization));
+    yield* step(
+      "cancel-billing",
+      providerRetries,
+      Effect.gen(function* () {
+        const record = yield* removals.read(organization);
+        if (record === null || record.status === "held")
+          return yield* new OrganizationRemovalFailed({ organization, step: "cancel-billing" });
+        yield* billing.cancel(organization);
+      }),
+    );
     yield* step(
       "unregister-webhooks",
       providerRetries,
@@ -164,6 +182,33 @@ export const removeOrganizationDurably = <R = never>(
     );
     yield* step("purge-packages", storeRetries, packages.remove(owner));
     yield* step("finish", storeRetries, removals.finish(organization));
+  });
+
+export const holdOrganizationDurably = <R, W>(
+  organization: OrganizationId,
+  instance: string,
+  options: {
+    readonly wait: Effect.Effect<void, never, W>;
+    readonly step: OrganizationRemovalStepRunner<R>;
+    readonly cancelAgain: (options: {
+      readonly onlyIf: Effect.Effect<boolean, unknown>;
+    }) => Effect.Effect<unknown, unknown>;
+  },
+) =>
+  Effect.gen(function* () {
+    const removals = yield* OrganizationRemovals;
+    const billing = yield* OrganizationBilling;
+    // external: a restored owner may buy a plan again, so billing asks once it has listed the plans to end.
+    const whileRemoved = {
+      onlyIf: Effect.map(removals.read(organization), (record) => record?.instance === instance),
+    };
+    yield* options.step(
+      "cancel-billing",
+      providerRetries,
+      billing.cancel(organization, whileRemoved),
+    );
+    yield* options.wait;
+    yield* options.step("cancel-billing-again", providerRetries, options.cancelAgain(whileRemoved));
   });
 
 // external: billing is cancelled again once every earlier checkout has ended.
