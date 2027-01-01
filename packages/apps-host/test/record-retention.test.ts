@@ -294,22 +294,22 @@ tests(declarations, {
     () =>
       Effect.gen(function* () {
         const host = yield* statelessHostWith(undefined, { recordsBytes: 200_000 });
-        let open = true;
-        const waiting = host.call("GET", "/wait?ms=25000").finally(() => {
-          open = false;
-        });
+        const waiting = yield* promise(() => host.held());
         const made = 600;
         yield* Effect.forEach(
           Array.from({ length: made }),
           () => promise(() => host.call("GET", "/none")),
           { concurrency: 20, discard: true },
         );
-        yield* promise(() => host.pause(1_500));
+        yield* promise(() => host.json("GET", "/wait?ms=1500"));
         const kept = yield* promise(() => host.callsKept());
-        expect(open, host.output()).toBe(true);
+        expect(waiting.open(), host.output()).toBe(true);
         expect(kept, host.output()).toBeLessThan(made);
         expect(kept, host.output()).toBeGreaterThan(0);
-        expect((yield* promise(() => waiting)).status, host.output()).toBe(200);
+        expect(yield* promise(() => waiting.letGo()), host.output()).toMatchObject({
+          status: 200,
+          text: "let go\n",
+        });
       }).pipe(Effect.scoped),
     { runs: 1 },
   ),

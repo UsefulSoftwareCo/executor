@@ -144,6 +144,7 @@ export default class extends WorkerEntrypoint {
     if (url.pathname === "/stream") return this.stream(db);
     if (url.pathname === "/abandon") return this.abandon(db);
     if (url.pathname === "/forever") return this.forever(db);
+    if (url.pathname === "/held") return this.held(db);
     let answer;
     try {
       answer = await this.route(url, request, db);
@@ -176,6 +177,27 @@ export default class extends WorkerEntrypoint {
           await writer.write(encoder.encode("notes " + count + "\\n"));
           await writer.close();
           await report(this.env, held, undefined, true);
+        } catch (error) {
+          await writer.abort(error).catch(() => {});
+        } finally {
+          held[Symbol.dispose]();
+        }
+      })(),
+    );
+    return new Response(readable, { headers: { "content-type": "text/plain" } });
+  }
+  held(db) {
+    const held = db.dup();
+    const { readable, writable } = new TransformStream();
+    const writer = writable.getWriter();
+    this.ctx.waitUntil(
+      (async () => {
+        try {
+          const answer = await fetch(OBSERVER + "/held");
+          if (!answer.ok) throw new Error("the observer answered " + answer.status);
+          await writer.write(encoder.encode("let go\\n"));
+          await writer.close();
+          await report(this.env, held);
         } catch (error) {
           await writer.abort(error).catch(() => {});
         } finally {
@@ -370,11 +392,16 @@ export interface StatelessHost {
     found: (records: ReadonlyArray<Invocation>) => A | undefined,
     withinMs: number,
   ) => Promise<A | undefined>;
+  readonly held: () => Promise<{
+    readonly open: () => boolean;
+    readonly letGo: () => Promise<Answer>;
+  }>;
   readonly observed: () => Observed;
   readonly observedUntil: <A>(
     found: (observed: Observed) => A | undefined,
     withinMs: number,
   ) => Promise<A | undefined>;
+  readonly wakeEnded: (index: number) => Promise<void>;
   readonly neighbour: () => Promise<{
     readonly app: string;
     readonly call: (method: string, route: string, body?: unknown) => Promise<Answer>;
@@ -401,6 +428,18 @@ const observing = Effect.acquireRelease(
       waking: 0,
       mostWaking: 0,
     };
+    const holding: Array<() => void> = [];
+    const looks = new Set<() => void>();
+    const reached = (found: () => boolean) =>
+      new Promise<void>((resolve) => {
+        const look = () => {
+          if (!found()) return;
+          looks.delete(look);
+          resolve();
+        };
+        looks.add(look);
+        look();
+      });
     const server = createServer((request, response) => {
       const route = new URL(request.url ?? "/", "http://observer.invalid").pathname;
       if (route === "/hit") state.hits += 1;
@@ -412,13 +451,16 @@ const observing = Effect.acquireRelease(
         const open = state.wakes.find((wake) => wake.endedAt === null);
         if (open !== undefined) open.endedAt = Date.now();
         state.waking -= 1;
+      } else if (route === "/held") {
+        holding.push(() => response.end("ok"));
       } else state.seen.push(route.slice(1));
-      response.end("ok");
+      if (route !== "/held") response.end("ok");
+      for (const look of looks) look();
     });
     server.keepAliveTimeout = 60_000;
     await new Promise<void>((listening) => server.listen(0, "127.0.0.1", listening));
     const { port } = server.address() as AddressInfo;
-    return { server, state, origin: `http://127.0.0.1:${port}` };
+    return { server, state, holding, reached, origin: `http://127.0.0.1:${port}` };
   }),
   ({ server }) =>
     Effect.promise(
@@ -576,9 +618,25 @@ const served = (
       callsKept,
       until: <A>(found: (records: ReadonlyArray<Invocation>) => A | undefined, withinMs: number) =>
         waitFor(async () => found(await records()), withinMs),
+      held: async () => {
+        let open = true;
+        const answer = call("GET", "/held").finally(() => {
+          open = false;
+        });
+        await Promise.race([observer.reached(() => observer.holding.length > 0), answer]);
+        return {
+          open: () => open,
+          letGo: () => {
+            for (const answerIt of observer.holding.splice(0)) answerIt();
+            return answer;
+          },
+        };
+      },
       observed,
       observedUntil: <A>(found: (observed: Observed) => A | undefined, withinMs: number) =>
         waitFor(() => found(observed()), withinMs),
+      wakeEnded: (index) =>
+        observer.reached(() => (observer.state.wakes[index]?.endedAt ?? null) !== null),
       now: () => Date.now(),
       neighbour: async () => {
         const other = named();
