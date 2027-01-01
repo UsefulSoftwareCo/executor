@@ -61,8 +61,6 @@ import { AppDetailLayout } from "@executor-js/ui/dashboard/app-detail";
 import type { RunDetailView } from "@executor-js/ui/dashboard/app-runs";
 import { RunsPreviewLoading } from "@executor-js/ui/dashboard/app-browser-loading";
 import { AppSetupNotice } from "@executor-js/ui/dashboard/app-setup-notice";
-import type { ComponentType } from "react";
-import type { FailureProps } from "@executor-js/ui/contracts/dashboard";
 import type { OrganizationReference } from "@executor-js/hosted-server/organization";
 import {
   appSetupAtom,
@@ -136,15 +134,19 @@ const AppSchedules = lazy(() =>
   })),
 );
 const AppRuns = lazy(() =>
-  import("@executor-js/ui/dashboard/app-runs").then((module) => ({ default: module.AppRuns })),
+  import("@executor-js/ui/dashboard/app-runs").then((module) => ({
+    default: module.AppRuns<HostedError>,
+  })),
 );
 const AppRunsPreview = lazy(() =>
   import("@executor-js/ui/dashboard/app-runs").then((module) => ({
-    default: module.AppRunsPreview,
+    default: module.AppRunsPreview<HostedError>,
   })),
 );
 const AppCalls = lazy(() =>
-  import("@executor-js/ui/dashboard/app-calls").then((module) => ({ default: module.AppCalls })),
+  import("@executor-js/ui/dashboard/app-calls").then((module) => ({
+    default: module.AppCalls<HostedError>,
+  })),
 );
 const AppSource = lazy(() =>
   import("./app-source.tsx").then((module) => ({ default: module.AppSource })),
@@ -168,8 +170,6 @@ export const appDetailPageReads: OrganizationPageReads = (organization, params) 
 const appWideViews: ReadonlySet<AppView> = new Set(["settings", "versions", "source", "history"]);
 
 const noLinks = Atom.make(AsyncResult.success<ReadonlyArray<AppAccountLink>>([]));
-
-const RecordsFailure = HostedFailure as unknown as ComponentType<FailureProps<unknown>>;
 
 const runControlRefused =
   "Only the app creator and organization admins can cancel a run or run it again.";
@@ -254,7 +254,7 @@ function HostedNewFormatAccounts({
     <AppHostAccounts
       app={opened}
       accounts={hostedAppAccountsAtom(app)}
-      Failure={RecordsFailure}
+      Failure={HostedFailure}
       canManage={canManage}
       manageReason={manageReason}
       actions={{
@@ -363,7 +363,7 @@ function HostedNewFormatSettings({
   return (
     <AppHostSettings
       settings={hostedAppSettingsAtom(app)}
-      Failure={RecordsFailure}
+      Failure={HostedFailure}
       canManage={canManage}
       manageReason={manageReason}
       actions={{
@@ -404,7 +404,7 @@ function HostedAppRuns({
       actions={(run) => (
         <HostedRunActions organization={organization} app={app} run={run} canManage={canManage} />
       )}
-      Failure={RecordsFailure}
+      Failure={HostedFailure}
       people={{
         loading: unread && !late,
         nameOf: (user) => names.get(user),
@@ -756,7 +756,7 @@ export function AppDetailPage({
                   <AppCalls
                     calls={hostedCallsAtom({ organization, app: current.id })}
                     trace={(trace) => hostedTraceAtom({ organization, app: current.id, trace })}
-                    Failure={RecordsFailure}
+                    Failure={HostedFailure}
                   />
                 );
               if (selectedView === "workflows")
@@ -795,7 +795,7 @@ export function AppDetailPage({
                             <SplitViewBoundary view="runs" fallback={<RunsPreviewLoading />}>
                               <AppRunsPreview
                                 runs={hostedRunsAtom({ organization, app: current.id })}
-                                Failure={RecordsFailure}
+                                Failure={HostedFailure}
                               />
                             </SplitViewBoundary>
                           ) : (
@@ -823,7 +823,7 @@ export function AppDetailPage({
                         <AppHostOverviewAccounts
                           app={current}
                           accounts={hostedAppAccountsAtom(current.id)}
-                          Failure={RecordsFailure}
+                          Failure={HostedFailure}
                         />
                       ) : (
                         <AppOverviewAccounts app={current} requirements={requirements} />

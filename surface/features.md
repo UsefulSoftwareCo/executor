@@ -1033,6 +1033,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `activate-older-version` works: Activate version on an older version makes it the running code; stored app data is kept.
 - behavior `activate-older-version` proof: Versions marks that version active, and the app's data is unchanged.
 - behavior `activate-older-version` only on: `cloud-web`, `self-host-web`
+- behavior `activate-after-another-deploy` refuses: When another version became active while the Activate version dialog was open, the activation is refused. Closing the dialog shows the versions as they are now.
+- behavior `activate-after-another-deploy` proof: Versions lists the version that became active meanwhile, without a page reload.
+- behavior `activate-after-another-deploy` only on: `cloud-web`, `self-host-web`
 - behavior `not-deployed-marker` works: When the working source has commits newer than the active version, Source says Not deployed.
 - behavior `not-deployed-marker` proof: After Deploy latest the marker is gone.
 - behavior `not-deployed-marker` only on: `local-web`, `cloud-web`, `self-host-web`

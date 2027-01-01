@@ -1,7 +1,7 @@
 import { activeId, isNewFormat } from "@executor-js/sdk";
-import { lazy, type ComponentType } from "react";
+import { lazy } from "react";
 import { SplitViewBoundary } from "@executor-js/dashboard-start/split-views";
-import type { FailureProps, Query } from "@executor-js/ui/contracts/dashboard";
+import type { Query } from "@executor-js/ui/contracts/dashboard";
 import { useState, type ReactNode } from "react";
 import { AppAccounts } from "./app-accounts.tsx";
 import {
@@ -105,15 +105,19 @@ const AppSchedules = lazy(() =>
   })),
 );
 const AppRuns = lazy(() =>
-  import("@executor-js/ui/dashboard/app-runs").then((module) => ({ default: module.AppRuns })),
+  import("@executor-js/ui/dashboard/app-runs").then((module) => ({
+    default: module.AppRuns<DashboardError>,
+  })),
 );
 const AppRunsPreview = lazy(() =>
   import("@executor-js/ui/dashboard/app-runs").then((module) => ({
-    default: module.AppRunsPreview,
+    default: module.AppRunsPreview<DashboardError>,
   })),
 );
 const AppCalls = lazy(() =>
-  import("@executor-js/ui/dashboard/app-calls").then((module) => ({ default: module.AppCalls })),
+  import("@executor-js/ui/dashboard/app-calls").then((module) => ({
+    default: module.AppCalls<DashboardError>,
+  })),
 );
 const AppSource = lazy(() =>
   import("./app-source.tsx").then((module) => ({ default: module.AppSource })),
@@ -141,8 +145,6 @@ const appWideViews: ReadonlySet<AppView> = new Set([
   "runs",
   "calls",
 ]);
-
-const RecordsFailure = Failure as unknown as ComponentType<FailureProps<unknown>>;
 
 function RunActions({ app, run }: { readonly app: AppId; readonly run: RunDetailView }) {
   const cancel = useSettled(useAtomSet(cancelRunAtom, { mode: "promise" }));
@@ -193,7 +195,7 @@ function NewFormatAccounts({ app: opened }: { readonly app: App }) {
     <AppHostAccounts
       app={opened}
       accounts={appAccountsAtom(app)}
-      Failure={RecordsFailure}
+      Failure={Failure}
       canManage
       manageReason=""
       actions={{
@@ -227,7 +229,7 @@ function NewFormatSettings({ app }: { readonly app: AppId }) {
   return (
     <AppHostSettings
       settings={appSettingsAtom(app)}
-      Failure={RecordsFailure}
+      Failure={Failure}
       canManage
       manageReason=""
       actions={{
@@ -406,7 +408,7 @@ export function AppDetailPage({
                     runs={runsAtom(id)}
                     detail={(run) => runAtom(id, run)}
                     actions={(run) => <RunActions app={id} run={run} />}
-                    Failure={RecordsFailure}
+                    Failure={Failure}
                     people={{ nameOf: (user) => (user === "local" ? "You" : undefined) }}
                   />
                 );
@@ -415,7 +417,7 @@ export function AppDetailPage({
                   <AppCalls
                     calls={callsAtom(id)}
                     trace={(trace) => traceAtom(id, trace)}
-                    Failure={RecordsFailure}
+                    Failure={Failure}
                   />
                 );
               if (tab === "versions") return <AppVersions data={current} />;
@@ -505,7 +507,7 @@ export function AppDetailPage({
                         workflows={
                           newFormat ? (
                             <SplitViewBoundary view="runs" fallback={<RunsPreviewLoading />}>
-                              <AppRunsPreview runs={runsAtom(id)} Failure={RecordsFailure} />
+                              <AppRunsPreview runs={runsAtom(id)} Failure={Failure} />
                             </SplitViewBoundary>
                           ) : (
                             <AppWorkflowPreview
@@ -532,7 +534,7 @@ export function AppDetailPage({
                         <AppHostOverviewAccounts
                           app={current.app}
                           accounts={appAccountsAtom(id)}
-                          Failure={RecordsFailure}
+                          Failure={Failure}
                         />
                       ) : (
                         <AppOverviewAccounts app={current.app} requirements={requirements} />

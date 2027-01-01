@@ -1,1 +1,1 @@
-export { LocalAppPagesApi } from "@executor-js/apps-host/contracts/pages-api";
+export { LocalAppPagesApi, PagesRefusal } from "@executor-js/apps-host/contracts/pages-api";

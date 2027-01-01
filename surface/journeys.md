@@ -240,6 +240,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.copy-app/independent-history` (works): journey `hosted-manage-app.copy-cloud`
 - `apps.create-app/prompt-for-agent` (works): journey `hosted-manage-app.prompt-cloud`
 - `apps.delete-app/delete` (works): blocked: product defect: the checkpoint is the Apps page, which also shows the organisation's default Executor app; on self-host without the npm registry stand-in that app never installs and the page shows Installing app and never settles, and with the stand-in its card is missing until provisioning writes its access record (the page reads as settled without it, 1 of 10 runs); on Cloud the card reads Needs account until its account lands (2 of 10 runs)
+- `apps.deploy/activate-after-another-deploy` (refuses): journey `hosted-manage-app.overtaken-cloud`
 - `apps.deploy/activate-older-version` (works): journey `hosted-manage-app.activate-cloud`
 - `apps.deploy/deploy-latest` (works): journey `hosted-app.deploy-cloud`
 - `apps.deploy/failed-build-keeps-version` (fails): blocked: product defect: when Deploy latest fails to build on Cloud or self-host, the Source tab says only Unable to complete this request. The app could not be built. Check its source or try a different catalog entry., naming no stage, file or line (the build fails on index.ts:3); the previous version does stay live
@@ -480,6 +481,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.copy-app/independent-history` (works): journey `hosted-manage-app.copy-self-host`
 - `apps.create-app/prompt-for-agent` (works): journey `hosted-manage-app.prompt-self-host`
 - `apps.delete-app/delete` (works): blocked: product defect: the checkpoint is the Apps page, which also shows the organisation's default Executor app; on self-host without the npm registry stand-in that app never installs and the page shows Installing app and never settles, and with the stand-in its card is missing until provisioning writes its access record (the page reads as settled without it, 1 of 10 runs); on Cloud the card reads Needs account until its account lands (2 of 10 runs)
+- `apps.deploy/activate-after-another-deploy` (refuses): journey `hosted-manage-app.overtaken-self-host`
 - `apps.deploy/activate-older-version` (works): journey `hosted-manage-app.activate-self-host`
 - `apps.deploy/deploy-latest` (works): journey `hosted-app.deploy-self-host`
 - `apps.deploy/failed-build-keeps-version` (fails): blocked: product defect: when Deploy latest fails to build on Cloud or self-host, the Source tab says only Unable to complete this request. The app could not be built. Check its source or try a different catalog entry., naming no stage, file or line (the build fails on index.ts:3); the previous version does stay live

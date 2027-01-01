@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An error that no message fits throws while the page is drawn, and takes the whole page down."
+}

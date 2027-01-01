@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An app whose data cannot be reached shows only the general message."
+}

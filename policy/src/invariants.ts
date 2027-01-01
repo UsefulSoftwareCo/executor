@@ -7769,6 +7769,13 @@ export const invariants = {
       "The test runs the tab's own list rule over linked and unlinked accounts of both definitions, without redeploying an app behind an open tab for every mix.",
     imports: ["../src/contracts/app-accounts.ts"],
   },
+  "local-page-errors-unknown-error-has-a-message": {
+    file: "apps/local/web/test/page-errors.test.ts",
+    rule: "When a part of a page on Local fails with an error the dashboard has no message for, that part gets the general message, so the page stays.",
+    whyNoSurface:
+      "The type check names every declared error without a message, so a journey has no simple way to meet one. The test asks the dashboard's own messages about made-up errors.",
+    imports: ["../src/contracts/errors.ts"],
+  },
   "connect-an-account-opens-its-form": {
     file: "apps/local/web/test/account-connection-link.test.ts",
     rule: "On Local, the page Connect an account opens for an app built with apps 2 is one the account form reads its own connection and token from, on the dashboard's own origin.",
@@ -8100,6 +8107,20 @@ export const invariants = {
     whyNoSurface:
       "A settled page looks the same either way. Without the answer, the browser draws the cards without Needs setup first and adds it once its own request returns.",
     imports: ["./server-contracts.ts"],
+  },
+  "hosted-page-errors-unknown-error-keeps-the-page": {
+    file: "apps/hosted/web/test/page-errors.test.ts",
+    rule: "When a part of a hosted page fails with an error the dashboard has no message for, that part shows the general message and the rest of the page stays.",
+    whyNoSurface:
+      "The type check names every declared error without a message, so a journey has no simple way to meet one. The test draws the dashboard's own failure notice with made-up errors.",
+    imports: ["./server-contracts.ts", "@executor-js/sdk", "react", "react-dom/server"],
+  },
+  "hosted-page-errors-app-reads-say-what-happened": {
+    file: "apps/hosted/web/test/page-errors.test.ts",
+    rule: "When an app's runs cannot be read because the app is unavailable, its page says that the data could not load. When a database error keeps its accounts from being read, the page shows the general message.",
+    whyNoSurface:
+      "These two failures need the process behind the app or its database to be down, which a journey can't easily arrange. The test gives the page's own client the server's answers.",
+    imports: ["./server-contracts.ts", "@executor-js/sdk", "react", "react-dom/server"],
   },
   "hosted-mcp-browser-origin": {
     file: "apps/hosted/web/test/mcp-decisions.test.ts",
