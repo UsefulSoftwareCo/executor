@@ -677,6 +677,43 @@ test("an unreadable membership is a retryable refusal, not a grant and not a rem
   expect((await send("GET", "/api/connections", bearer(dana.token))).status).toBe(200);
 });
 
+test("the MCP userinfo endpoint resolves a live token to only sub", async () => {
+  const owner = await signInOwner();
+  const quinn = await join_("quinn@removed.test");
+  const member = await memberByEmail(owner.token, "quinn@removed.test");
+  const oauth = await authorizeMcp(quinn.cookie);
+
+  const info = await send("GET", "/api/auth/mcp/userinfo", bearer(oauth.access_token));
+  expect(info.status).toBe(200);
+  const who = await json<Record<string, unknown>>(info);
+  expect(who).toEqual({ sub: member.userId });
+  expect(Object.keys(who)).toEqual(["sub"]);
+
+  expect((await send("GET", "/api/auth/mcp/userinfo", bearer("not-a-token"))).status).toBe(401);
+  expect((await send("GET", "/api/auth/mcp/userinfo")).status).toBe(401);
+
+  // The old get-session route stays server-only and answers no HTTP request.
+  const old = await send("GET", "/api/auth/mcp/get-session", bearer(oauth.access_token));
+  expect(old.status).toBe(404);
+  expect(await old.text()).not.toContain("refreshToken");
+
+  await withDb((db) =>
+    db.execute({
+      sql: `UPDATE "oauthAccessToken" SET "accessTokenExpiresAt" = ? WHERE "userId" = ?`,
+      args: [new Date(Date.now() - 60_000).toISOString(), member.userId],
+    }),
+  );
+  expect((await send("GET", "/api/auth/mcp/userinfo", bearer(oauth.access_token))).status).toBe(
+    401,
+  );
+
+  const live = await authorizeMcp(quinn.cookie);
+  expect((await send("GET", "/api/auth/mcp/userinfo", bearer(live.access_token))).status).toBe(200);
+
+  await remove(owner.token, "quinn@removed.test");
+  expect((await send("GET", "/api/auth/mcp/userinfo", bearer(live.access_token))).status).toBe(403);
+});
+
 // Last: this removes the bootstrap admin the helpers above sign in as.
 test("the admin routes require a current organization admin", async () => {
   const admin = await signInOwner();

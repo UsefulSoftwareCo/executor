@@ -12,6 +12,7 @@ import {
 import { runSqliteDataMigrations } from "@executor-js/sdk";
 
 import { resolveAuthProviders } from "./auth";
+import { makeMcpUserinfoHandler } from "./auth/mcp-userinfo";
 import { selfHostDataMigrations } from "./db/data-migrations";
 import { makeSelfHostAdminApiLayer } from "./admin/handlers";
 import { makeSelfHostAdminUsersApiLayer } from "./admin/admin-users-api";
@@ -97,6 +98,10 @@ export const makeSelfHostApp = async (options: MakeSelfHostAppOptions = {}) => {
       ),
   );
 
+  // MCP access-token userinfo for a proxy that forwards as the token's user.
+  // Mounted before the /api/auth/* wildcard so Better Auth does not 404 it.
+  const mcpUserinfoHandler = HttpEffect.fromWebHandler(makeMcpUserinfoHandler(betterAuth));
+
   const { appLayer, toWebHandler } = ExecutorApp.make({
     plugins: selfHostPlugins,
     providers: {
@@ -120,6 +125,8 @@ export const makeSelfHostApp = async (options: MakeSelfHostAppOptions = {}) => {
         // points at (/device) is a console SPA route
         // (web/chromeless/device-page.tsx).
         HttpRouter.add("GET", "/api/auth/cli-login", cliLoginHandler),
+        // The advertised MCP userinfo endpoint, before the /api/auth wildcard.
+        HttpRouter.add("GET", "/api/auth/mcp/userinfo", mcpUserinfoHandler),
         // Better Auth owns the rest of /api/auth/*, the full path reaches it.
         HttpRouter.add("*", "/api/auth/*", HttpEffect.fromWebHandler(authHandler)),
         // Browser approval of paused MCP executions: the console resume page
