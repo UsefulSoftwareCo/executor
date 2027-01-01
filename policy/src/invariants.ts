@@ -1844,6 +1844,27 @@ export const invariants = {
       "The moment between a deploy's answer and the end of its call is too short for a surface to stop a program in it.",
     imports: ["../testing/deployed-format.ts"],
   },
+  "mcp-large-replies-are-the-same-message": {
+    file: "packages/mcp/test/large-replies.test.ts",
+    rule: "On a host that writes large replies in pieces, a reply to a tool call whose result has, by estimate, more characters than the host's limit is written piece by piece while the client takes it. Together the pieces are, character for character, the reply of the same host without that limit, its images, sounds, resources and `_meta` included: on every MCP version Executor speaks, with and without a session, answered at once or after a quiet wait, for Executor's own tools and for an app's tools listed by name.",
+    whyNoSurface:
+      "A client sees only the finished message, not how it was written. The test asks two hosts for the same result, one with the limit and one without, for many shapes of results.",
+    imports: ["../testing/reply-versions.ts"],
+  },
+  "mcp-large-replies-are-held-once": {
+    file: "packages/mcp/test/large-replies.test.ts",
+    rule: "While a session sends a result of 29 MB, which a reply holds twice, its memory stays less than 50 MB above where it began, read after a collection at several points of the reply. This goes for one long text, one long field name and a list of many small items. Nothing of the result is left once the client has the reply.",
+    whyNoSurface:
+      "Memory is not visible to a client until Cloudflare ends the isolate, and no local host has that limit.",
+    imports: ["../testing/large-replies.ts"],
+  },
+  "mcp-large-replies-are-let-go": {
+    file: "packages/mcp/test/large-replies.test.ts",
+    rule: "A session lets go of a large result, its images, sounds and resources included, when the client leaves in the middle of the reply, and when a client that stays connected has taken nothing of the reply for 10 to 20 minutes, counted from the moment the result was ready. If such a client reads on later, the reply breaks off with an error and never looks finished. A client that keeps reading gets the whole reply, however slowly it reads. Until a part is sent, only a short mark stands for it in the message that the MCP library keeps, so that nothing else holds it. Long names inside a result's `_meta` are the exception.",
+    whyNoSurface:
+      "Memory is not visible to a client, and a real client would have to wait for 20 minutes. The test uses a test clock.",
+    imports: ["../testing/large-replies.ts"],
+  },
   "mcp-approved-results-fit-the-session": {
     file: "packages/mcp/test/approved-result.test.ts",
     rule: "When a host approves a tool call on the caller's behalf, the result that arrives after the approval is held to the same bound as the result of a call that needed none. A result that arrives after any approval counts among those its unfinished program holds, and the call counts as running meanwhile.",
@@ -2223,7 +2244,7 @@ export const invariants = {
   },
   "app-answers-arrive-the-same-in-every-form": {
     file: "packages/sdk/test/large-answers.test.ts",
-    rule: "A caller gets the same answer of an app whether its runner sent text, one packed body or packed parts. A runner sends a packed form only to a caller that asked for it, so callers and runners of different versions work together.",
+    rule: "A caller gets the same answer of an app whether its runner sent text, one packed body or packed parts. A runner sends a packed form only to a caller that asked for it, so callers and runners of different versions work together. Of a very large answer in parts, the caller keeps no part once it has read them.",
     whyNoSurface:
       "The result is the same on every surface. The test sends one answer in each form.",
     imports: ["../testing/large-answers.ts"],

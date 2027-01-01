@@ -3,6 +3,7 @@ import { McpSchema, McpServer } from "effect/ai";
 import { HttpServerRequest } from "effect/http";
 import type { NativeApp, NativeApps, NativeTool } from "../contracts/backend.ts";
 import type { McpExecutionResult } from "../contracts/execute.ts";
+import { replyParts, type Beside } from "../contracts/large-replies.ts";
 import { MCP_APP_MIME_TYPE } from "../contracts/mcp-apps.ts";
 import { carriesLinks, linkAsText } from "../contracts/media.ts";
 
@@ -27,17 +28,25 @@ const isJsonObject = Schema.is(JsonObject);
 const isJson = Schema.is(Schema.Json);
 const decodeCallResult = Schema.decodeUnknownOption(McpSchema.CallToolResult);
 
-export const nativeResult = (result: McpExecutionResult): McpSchema.CallToolResult => {
-  const executor = new McpSchema.CallToolResult({
-    content: [{ type: "text", text: JSON.stringify(result) }],
-    isError: true,
-    _meta: { [NATIVE_RESULT_META]: result as unknown as Record<string, unknown> },
-  });
-  if (result.status !== "completed") return executor;
-  const execution = result.execution;
-  if (!execution.ok) return new McpSchema.CallToolResult({ ...executor, isError: true });
-  const answered = execution.value as { readonly ok?: unknown; readonly value?: unknown };
-  if (answered.ok === false) return new McpSchema.CallToolResult({ ...executor, isError: true });
+const linkShownAsText = (block: Beside): Beside => {
+  if (!isJsonObject(block) || block["type"] !== "resource_link") return block;
+  const link = Option.getOrUndefined(decodeCallResult({ content: [block] }))?.content[0];
+  return link === undefined ? block : { ...linkAsText(link) };
+};
+
+export const nativeResult = (
+  result: McpExecutionResult,
+  protocolVersion: string,
+): McpSchema.CallToolResult => {
+  const unfinished = () =>
+    new McpSchema.CallToolResult({
+      content: [{ type: "text", text: JSON.stringify(result) }],
+      isError: true,
+      _meta: { [NATIVE_RESULT_META]: result as unknown as Record<string, unknown> },
+    });
+  if (result.status !== "completed" || !result.execution.ok) return unfinished();
+  const answered = result.execution.value as { readonly ok?: unknown; readonly value?: unknown };
+  if (answered.ok === false) return unfinished();
   const value = answered.value;
   const wrapped =
     isJsonObject(value) &&
@@ -45,17 +54,20 @@ export const nativeResult = (result: McpExecutionResult): McpSchema.CallToolResu
     (Object.hasOwn(value, "content") || Object.hasOwn(value, "_meta")) &&
     Object.keys(value).every((key) => key === "value" || key === "content" || key === "_meta");
   const inner = wrapped ? value["value"] : value;
-  const other = wrapped && Array.isArray(value["content"]) ? value["content"] : [];
+  const content: ReadonlyArray<Beside> =
+    wrapped && Array.isArray(value["content"]) ? value["content"] : [];
+  const other = carriesLinks(protocolVersion) ? content : content.map(linkShownAsText);
   const meta = wrapped && isJsonObject(value["_meta"]) ? value["_meta"] : undefined;
+  const beside = [{ _meta: meta }, ...other];
+  const sent = replyParts(inner, beside);
+  const [about, ...rest] = sent.beside;
   const decoded = decodeCallResult({
-    content: [
-      { type: "text", text: typeof inner === "string" ? inner : JSON.stringify(inner) },
-      ...other,
-    ],
-    ...(isJsonObject(inner) ? { structuredContent: inner } : {}),
-    ...(meta === undefined ? {} : { _meta: meta }),
+    content: [{ type: "text", text: typeof inner === "string" ? sent.value : sent.text }, ...rest],
+    ...(isJsonObject(inner) ? { structuredContent: sent.value } : {}),
+    ...(meta === undefined ? {} : about),
   });
-  return Option.isSome(decoded)
+  const shown = sent.beside === beside || Option.isSome(decodeCallResult({ content: other }));
+  return shown && Option.isSome(decoded)
     ? decoded.value
     : new McpSchema.CallToolResult({
         content: [
@@ -147,15 +159,9 @@ export const makeNativeApps = <E extends Error>(options: {
                     )
                     .pipe(
                       Effect.provideService(HttpServerRequest.HttpServerRequest, request.value),
-                      Effect.map(nativeResult),
                       Effect.flatMap((result) =>
                         McpSchema.McpRequestContext.useSync(({ protocolVersion }) =>
-                          carriesLinks(protocolVersion)
-                            ? result
-                            : new McpSchema.CallToolResult({
-                                ...result,
-                                content: result.content.map(linkAsText),
-                              }),
+                          nativeResult(result, protocolVersion),
                         ),
                       ),
                       Effect.catch((error) =>

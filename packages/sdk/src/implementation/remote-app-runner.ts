@@ -72,7 +72,7 @@ export const PackedAnswer = Schema.Struct({
 export const AnswerInParts = Schema.Struct({
   chars: Schema.Int,
   bytes: Schema.Int,
-  parts: Schema.Array(Schema.Uint8Array),
+  parts: Schema.mutable(Schema.Array(Schema.Uint8Array)),
 });
 export const RemoteAnswer = Schema.Union([Schema.String, PackedAnswer, AnswerInParts]);
 export type RemoteAnswer = typeof RemoteAnswer.Type;
@@ -436,15 +436,13 @@ export const answersKept = () => {
 
 const inPartsChars = 8_000_000;
 const invalidReply = () => new RuntimeProtocolFailed({ reason: "invalid-reply" });
-const readInParts = (parts: ReadonlyArray<Uint8Array>) =>
+const readInParts = (parts: Array<Uint8Array>) =>
   Effect.tryPromise({
-    try: () => {
-      const left = parts.values();
-      return parseJsonParts(async () => {
-        const { done, value } = left.next();
-        return done === true ? undefined : await Effect.runPromise(gunzipText(value));
-      });
-    },
+    try: () =>
+      parseJsonParts(async () => {
+        const part = parts.shift();
+        return part === undefined ? undefined : await Effect.runPromise(gunzipText(part));
+      }),
     catch: invalidReply,
   });
 

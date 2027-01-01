@@ -460,6 +460,7 @@ export interface ResultLimits {
   readonly singleBytes: number;
   readonly memoryBytes: number;
   readonly copiesWhileAnswering: number;
+  readonly inPiecesFrom?: number;
   readonly turns?: {
     readonly runningBytes: number;
     readonly copiesWhileArriving: number;

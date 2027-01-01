@@ -63,9 +63,12 @@ export const answerThrough = (value: Schema.Json, packs: RemoteCapabilities["pac
       workflow: null,
       ...(packs === undefined ? {} : { packs }),
     } as unknown as RemoteCapabilities);
+    const form = formOf(sent);
+    const read = yield* runnerResult(Effect.succeed(sent));
     return {
-      sent: formOf(sent),
-      value: yield* runnerResult(Effect.succeed(sent)),
+      sent: form,
+      value: read,
+      packedLeft: typeof sent === "object" && "parts" in sent ? sent.parts.length : 0,
     };
   });
 

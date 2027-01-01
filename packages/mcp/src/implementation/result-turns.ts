@@ -184,12 +184,12 @@ export const makeResultTurns = (limits: ResultLimits | undefined, host: Scope.Sc
   const overdue = makeTurns(overdueAtOnce);
   const answers = new WeakSet<Scope.Scope>();
   const holding = new WeakSet<Scope.Scope>();
-  const until = (sent: Scope.Scope, release: Effect.Effect<void>, millis: number) =>
+  // external: a release can see the result it belongs to, and the scope of an answer keeps it until the client has all of it.
+  const until = (sent: Scope.Scope, held: { release: Effect.Effect<void> }, millis: number) =>
     Effect.gen(function* () {
-      const held = { yet: true };
       const once = Effect.suspend(() => {
-        if (!held.yet) return Effect.void;
-        held.yet = false;
+        const { release } = held;
+        held.release = Effect.void;
         return release;
       });
       if (host.state._tag === "Closed") return yield* once;
@@ -238,7 +238,7 @@ export const makeResultTurns = (limits: ResultLimits | undefined, host: Scope.Sc
       if (given === "excused") yield* answering.take(bytes);
       answers.add(sent);
       yield* answering.excuse(sent);
-      yield* until(sent, answering.release(bytes), longest);
+      yield* until(sent, { release: answering.release(bytes) }, longest);
     });
 
   const turns = limits?.turns;
@@ -381,12 +381,14 @@ export const makeResultTurns = (limits: ResultLimits | undefined, host: Scope.Sc
                   );
                   yield* until(
                     sent,
-                    Effect.andThen(
-                      leaveRoom,
-                      Effect.suspend(() =>
-                        host.state._tag === "Closed" ? free : afterRest(rest, free),
+                    {
+                      release: Effect.andThen(
+                        leaveRoom,
+                        Effect.suspend(() =>
+                          host.state._tag === "Closed" ? free : afterRest(rest, free),
+                        ),
                       ),
-                    ),
+                    },
                     turns.longestMillis,
                   );
                   yield* answer(

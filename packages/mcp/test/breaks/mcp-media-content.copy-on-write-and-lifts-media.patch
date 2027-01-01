@@ -1,12 +1,11 @@
-diff --git a/packages/mcp/src/contracts/media.ts b/packages/mcp/src/contracts/media.ts
 --- a/packages/mcp/src/contracts/media.ts
 +++ b/packages/mcp/src/contracts/media.ts
-@@ -157,7 +157,7 @@ export const executionResultContent: McpServer.ResultContent["Service"] = (encod
+@@ -158,7 +158,7 @@
        }
        if (copy !== undefined) setProperty(copy, key, lifted);
      }
 -    return copy ?? record;
 +    return copy ?? { ...record };
    };
-   const structured = lift(encoded) as typeof Schema.Json.Type;
+   const { text, value, beside } = replyParts(lift(encoded), media);
    return {
