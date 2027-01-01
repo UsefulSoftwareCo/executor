@@ -52,12 +52,24 @@ record.
 
 ## When releases happen: candidates fall due
 
-Releases happen when they fall due: six hours after the last release, if `main` has changed since.
+Releases happen when they fall due: six hours after the last release, if a newer commit has been tested
+since.
 Every such release is a promotion of a candidate built for it.
 
 A candidate is every release product for one commit and the version it would get, built ahead of the
 release and kept in the store (`candidates/public/<commit>.json` records it). A candidate publishes
 nothing.
+
+A beta is built from the commit in the repository variable `BETA_COMMIT`: a commit of `main` that passed
+the full run on our own machines. Whoever ran it sets the variable once the run is green, so `main` may
+move on meanwhile, and after a red run the variable stays and nothing untested is released. While the
+variable is not set, every due check is skipped, also the one that resumes a stuck release. Two things on
+`main` hold the tested commit back:
+
+- **A revert or an incident fix it does not hold.** Set `PAUSE_RELEASES` at once, and delete it after a
+  newer commit has passed.
+- **A change under `.github`.** `decide` refuses a commit whose workflows are not `main`'s, until a newer
+  commit has passed.
 
 `release-candidate.yml` runs on every push to `main` and every 30 minutes, and asks
 `bun run ci release due`. The push is what normally finds a release due; GitHub runs a frequent
@@ -65,9 +77,9 @@ schedule late or not at all (14 hours apart on 2026-12-07), so the schedule only
 that falls due while nothing is pushed:
 
 1. The last release is the newer of the newest published `executor@*` beta and the newest beta's release
-   record; a stable release does not move the time a beta falls due. If six hours have passed since then and `main`'s head is not that release's commit, a
-   release is due.
-2. The run builds a candidate for `main`'s head and the next version (about 9 minutes), unless the head
+   record; a stable release does not move the time a beta falls due. If six hours have passed since then and the beta's
+   commit is not that release's commit, a release is due.
+2. The run builds a candidate for the beta's commit and the next version (about 9 minutes), unless it
    already has one.
 3. When the candidate succeeds, the run starts `release.yml` for that commit, passing the time the
    release fell due. The release promotes the candidate, and its record counts from that time.
@@ -82,7 +94,7 @@ Failures are retried, and a stuck release is a red check, never a silent skip:
   write over a publication that began and has not finished, whatever stopped it (a failed step, a
   crash, a cancelled or timed-out runner).
 - **A failed candidate, or a release that failed before its first public write**, holds no lock. The
-  next scheduled check tries `main`'s head again with a fresh decision. Products that already built
+  next scheduled check decides afresh, for the commit `BETA_COMMIT` names by then. Products that already built
   are in the store and are reused; anything that failed is built again, which for a fresh version
   includes the versioned products (images, signed and notarized desktop builds).
 - **A release that holds the lock** is resumed: the next check re-runs that run's failed jobs (the
