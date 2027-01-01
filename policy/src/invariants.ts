@@ -7904,10 +7904,16 @@ export const invariants = {
       "The rows a statement writes show only as the app host's storage cost. The test runs Records in a real workerd and counts the rows its statements write.",
     imports: ["../testing/prepare-records.ts"],
   },
+  "organization-hold-only-where-chosen": {
+    file: "apps/hosted/cloud/test/organization-hold-setting.test.ts",
+    rule: "Cloud keeps a deleted organization for 14 days only if its setting is on or names that organization. The setting is off by default, and one that can't be read stops the deploy.",
+    whyNoSurface: "The setting is off, so no person or agent can see it yet. The test reads it.",
+    imports: ["../src/contracts/organization-hold.ts"],
+  },
   "organization-deletion-holds-only-with-a-period": {
     file: "apps/hosted/server/test/organization-hold.test.ts",
-    rule: "Deleting an organization starts its removal at once. Only a host that sets a period holds the organization instead, and saves the owner who deleted it.",
-    whyNoSurface: "No host sets a period yet. The test sets one.",
+    rule: "Deleting an organization starts its removal at once. Only a host that sets a period holds the organization instead, and saves the owner who deleted it. Asking for a hold where none is set deletes nothing.",
+    whyNoSurface: "Cloud's setting for it is off. The test sets a period.",
     imports: ["../testing/organization-hold.ts"],
   },
   "organization-hold-keeps-its-first-record": {
@@ -7927,19 +7933,21 @@ export const invariants = {
   "only-an-owner-restores-an-organization": {
     file: "apps/hosted/server/test/organization-restore.test.ts",
     rule: "Only an owner of an organization can put it on hold, find it among the held ones and restore it. An admin, an owner of another organization and a stranger can do none of these.",
-    whyNoSurface: "No page offers this yet. The test runs the statements on real storage.",
+    whyNoSurface:
+      "The page asks only for the signed-in owner's own. The test runs the statements on real storage for other people.",
     imports: ["../testing/organization-restore.ts"],
   },
   "only-a-held-organization-is-restored": {
     file: "apps/hosted/server/test/organization-restore.test.ts",
-    rule: "Once an organization's removal has started, its owner no longer finds it among the held ones and can't restore it.",
-    whyNoSurface: "No page offers this yet. The test sets each state of the record.",
+    rule: "Once an organization's removal has started, its owner no longer finds it among the held ones and can't restore it. Restoring or erasing names one deletion, so an answer left open from an earlier deletion changes nothing about a later one.",
+    whyNoSurface: "The page shows only what is still held. The test sets each state of the record.",
     imports: ["../testing/organization-restore.ts"],
   },
   "only-an-owner-erases-a-hold-early": {
     file: "apps/hosted/server/test/organization-restore.test.ts",
     rule: "Only an owner of a held organization can have it erased before its date. That starts a new run, and the organization can't be restored any more.",
-    whyNoSurface: "No page offers this yet. The test runs the statements on real storage.",
+    whyNoSurface:
+      "The page asks only for the signed-in owner's own. The test runs the statements on real storage for other people.",
     imports: ["../testing/organization-restore.ts"],
   },
   "a-hold-is-erased-only-when-due": {

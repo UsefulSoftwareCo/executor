@@ -301,6 +301,7 @@ export const endpointIds = [
   "http cloud POST /api/organizations/:organization/connections/:connection/submit",
   "http cloud POST /api/organizations/:organization/feedback",
   "http cloud POST /api/organizations/:organization/groups",
+  "http cloud POST /api/organizations/:organization/hold",
   "http cloud POST /api/organizations/:organization/icon",
   "http cloud POST /api/organizations/:organization/mcp-agents/:agent/revoke",
   "http cloud POST /api/organizations/:organization/mcp-connections",

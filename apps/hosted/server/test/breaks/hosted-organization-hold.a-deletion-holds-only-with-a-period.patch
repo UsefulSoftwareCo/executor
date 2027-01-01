@@ -1,10 +1,10 @@
 diff --git a/apps/hosted/server/src/implementation/organization-removal.ts b/apps/hosted/server/src/implementation/organization-removal.ts
-index 5a47d9ad60..a87e4c4fee 100644
+index 821d87f35e..189c5721d9 100644
 --- a/apps/hosted/server/src/implementation/organization-removal.ts
 +++ b/apps/hosted/server/src/implementation/organization-removal.ts
-@@ -71,7 +71,7 @@ export const beginOrganizationRemoval = Effect.gen(function* () {
+@@ -75,7 +75,7 @@ export const beginOrganizationRemoval = Effect.gen(function* () {
    yield* executor.owners.check({ owner });
-   const period = yield* OrganizationHoldPeriod;
+   const period = (yield* OrganizationHoldPeriod)(organization);
    const removal =
 -    period === null
 +    period !== undefined

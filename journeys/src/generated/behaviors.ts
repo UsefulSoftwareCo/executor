@@ -321,6 +321,8 @@ export const behaviorIds = [
   "organizations.organization-settings/invalid-handle-refused",
   "organizations.organization-settings/rename",
   "organizations.organization-settings/upload-icon",
+  "organizations.restore-organization/erase-early",
+  "organizations.restore-organization/restore",
   "organizations.setup/assistant-connected",
   "organizations.setup/connect-accounts-per-app",
   "organizations.setup/connection-check-fails",

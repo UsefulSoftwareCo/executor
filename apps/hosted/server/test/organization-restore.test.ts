@@ -3,6 +3,7 @@ import { property, tests } from "@executor-js/lab";
 import { Effect } from "effect";
 import {
   accountDeletedDuringHold,
+  answerToEarlierDeletion,
   dueHolds,
   manyDueHolds,
   restoreWhile,
@@ -20,7 +21,7 @@ tests(declarations, {
         const refused = { listed: [], restored: false, returned: false };
         expect(yield* whoCanRestore).toEqual({
           usr_owner: {
-            listed: [{ id: "org_gone", name: "Gone", slug: "gone" }],
+            listed: [{ id: "org_gone", name: "Gone", slug: "gone", thisDeletion: true }],
             restored: true,
             returned: true,
           },
@@ -43,6 +44,12 @@ tests(declarations, {
             erased: false,
             kept: true,
           });
+        expect(yield* answerToEarlierDeletion).toEqual({
+          earlierErases: false,
+          earlierRestores: false,
+          stillHeld: true,
+          laterRestores: true,
+        });
       }),
     { runs: 1 },
   ),

@@ -4,6 +4,7 @@ import { PackageRegistryError, PackageRegistryHost } from "@executor-js/app-atpr
 import {
   ScheduledAuthority,
   makeScheduledAuthority,
+  OrganizationHoldPeriod,
   OrganizationIcons,
   makeOrganizationIcons,
   OrganizationDefaults,
@@ -11,6 +12,7 @@ import {
   OrganizationRemovals,
   OrganizationRemovalUnavailable,
   OrganizationTombstones,
+  organizationHoldPeriod,
   withDeploySetupWake,
   withExecutorAnalytics,
 } from "@executor-js/hosted-server";
@@ -25,6 +27,7 @@ import { makeExecutionMemo } from "alchemy/Runtime/ExecutionMemo";
 import { RuntimeContext } from "alchemy";
 import type * as Cloudflare from "alchemy/Cloudflare";
 import { Effect, Layer } from "effect";
+import { keepsDeleted } from "../contracts/organization-hold.ts";
 import { makeAtprotoRegistryStorage } from "../implementation/atproto-registry-storage.ts";
 import { AppDomainDatabase } from "../implementation/app-domain-records.ts";
 import { RemovedOrganizations } from "../implementation/organization-removal.ts";
@@ -55,6 +58,7 @@ export const cloudProduct = Effect.fn(function* (
       ),
   ).pipe(Effect.provideService(ListingRoomSetting, isolateListingRoom));
   const hosts = yield* cloudHosts.pipe(Effect.orDie);
+  const keeps = yield* keepsDeleted.pipe(Effect.orDie);
   const apiOrigin = hosts.resourceOrigins.api[0];
   const access = yield* makeExecutionMemo(
     withDatabase(hostedAppCapabilities).pipe(Effect.mapError(() => new StorageError())),
@@ -120,6 +124,9 @@ export const cloudProduct = Effect.fn(function* (
       sdk.pipe(Effect.flatMap((executor) => executor[RepositoryHost].recover)),
     ),
     Layer.succeed(OrganizationRemovals, removals.removals),
+    Layer.succeed(OrganizationHoldPeriod, (organization) =>
+      keeps(organization) ? organizationHoldPeriod : null,
+    ),
     Layer.succeed(OrganizationTombstones, removals.tombstones),
     Layer.succeed(RemovedOrganizations, removals.removed),
     Layer.succeed(

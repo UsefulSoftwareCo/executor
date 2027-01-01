@@ -1146,6 +1146,10 @@ OrganizationIconUnavailableEncoded description: Executor's image storage could n
 OrganizationIconUnavailableEncoded._tag: "OrganizationIconUnavailable"
 OrganizationIconUnavailableEncoded.message: string
 OrganizationIconUnavailableEncoded: closed object
+OrganizationNotRestorableEncoded description: Executor can't keep this organization for its owners to restore right now, so it was not deleted. Check again what deleting it does.
+OrganizationNotRestorableEncoded._tag: "OrganizationNotRestorable"
+OrganizationNotRestorableEncoded.message: string
+OrganizationNotRestorableEncoded: closed object
 OrganizationRemovalUnavailableEncoded description: Executor could not start or read the organization's removal. Try again.
 OrganizationRemovalUnavailableEncoded._tag: "OrganizationRemovalUnavailable"
 OrganizationRemovalUnavailableEncoded.message: string

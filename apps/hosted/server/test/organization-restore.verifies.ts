@@ -10,7 +10,8 @@ export default {
       invariant: "only-an-owner-restores-an-organization",
     },
     "only-a-hold-is-restored": {
-      title: "an organization whose removal has started is no longer listed and can't be restored",
+      title:
+        "only an organization still on hold is listed and restored, and only by an answer to that same deletion",
       invariant: "only-a-held-organization-is-restored",
     },
     "an-owner-erases-a-hold-early": {

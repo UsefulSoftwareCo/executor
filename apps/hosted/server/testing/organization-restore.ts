@@ -23,13 +23,15 @@ export const whoCanRestore = withRemovals((sql, removals) =>
     const outcomes: Record<string, unknown> = {};
     for (const person of people) {
       yield* sql`delete from hosted_organization_removal`;
-      yield* removals.hold(organization, { by: "usr_owner", period: "14 days" });
-      const listed = (yield* removals.heldFor(person)).map(({ id, name, slug }) => ({
+      const hold = yield* removals.hold(organization, { by: "usr_owner", period: "14 days" });
+      const deletion = hold.instance;
+      const listed = (yield* removals.heldFor(person)).map(({ id, name, slug, ...held }) => ({
         id,
         name,
         slug,
+        thisDeletion: held.deletion === deletion,
       }));
-      const restored = yield* removals.restore(organization, person);
+      const restored = yield* removals.restore(organization, { owner: person, deletion });
       const left = yield* removals.read(organization);
       outcomes[person] = { listed, restored, returned: left === null };
     }
@@ -51,13 +53,14 @@ export const whoCanDelete = withRemovals((_sql, removals) =>
 export const restoreWhile = (status: "erasing" | "running" | "done") =>
   withRemovals((sql, removals) =>
     Effect.gen(function* () {
-      yield* removals.hold(organization, { by: "usr_owner", period: "14 days" });
+      const hold = yield* removals.hold(organization, { by: "usr_owner", period: "14 days" });
+      const from = { owner: "usr_owner", deletion: hold.instance };
       yield* sql`update hosted_organization_removal
         set status = ${status}, finished_at = ${status === "done" ? sql`now()` : null}`;
       return {
         listed: (yield* removals.heldFor("usr_owner")).length,
-        restored: yield* removals.restore(organization, "usr_owner"),
-        erased: (yield* removals.erase(organization, "usr_owner")) !== null,
+        restored: yield* removals.restore(organization, from),
+        erased: (yield* removals.erase(organization, from)) !== null,
         kept: (yield* removals.read(organization))?.status === status,
       };
     }),
@@ -69,16 +72,33 @@ export const whoCanErase = withRemovals((sql, removals) =>
     for (const person of people) {
       yield* sql`delete from hosted_organization_removal`;
       const hold = yield* removals.hold(organization, { by: "usr_owner", period: "14 days" });
-      const erased = yield* removals.erase(organization, person);
+      const from = { owner: person, deletion: hold.instance };
+      const erased = yield* removals.erase(organization, from);
       const [record] = yield* sql`select status, erase_at <= now() as due
         from hosted_organization_removal`;
       outcomes[person] = {
         ...record,
         newRun: erased !== null && erased.instance !== hold.instance,
-        restored: yield* removals.restore(organization, person),
+        restored: yield* removals.restore(organization, from),
       };
     }
     return outcomes;
+  }),
+);
+
+export const answerToEarlierDeletion = withRemovals((_sql, removals) =>
+  Effect.gen(function* () {
+    const hold = removals.hold(organization, { by: "usr_owner", period: "14 days" });
+    const earlier = { owner: "usr_owner", deletion: (yield* hold).instance };
+    const later = { owner: "usr_owner", deletion: "" };
+    yield* removals.restore(organization, earlier);
+    later.deletion = (yield* hold).instance;
+    return {
+      earlierErases: (yield* removals.erase(organization, earlier)) !== null,
+      earlierRestores: yield* removals.restore(organization, earlier),
+      stillHeld: (yield* removals.read(organization))?.status === "held",
+      laterRestores: yield* removals.restore(organization, later),
+    };
   }),
 );
 
@@ -153,6 +173,10 @@ export const accountDeletedDuringHold = (options: {
       yield* sql`delete from member where "organizationId" = 'org_other'`;
       yield* sql`insert into member values ('m4', 'org_other', ${options.person}, 'owner')`;
       const hold = removals.hold(organization, { by: "usr_owner", period: "14 days" });
+      const restoreBy = (owner: string) =>
+        Effect.flatMap(removals.read(organization), (record) =>
+          removals.restore(organization, { owner, deletion: record?.instance ?? "" }),
+        );
       const secondOwner = sql`insert into member values ('m5', 'org_gone', 'usr_second', 'owner')`;
       if (
         ["second-owner", "restored-without-second-owner", "without-second-owner"].includes(
@@ -168,11 +192,10 @@ export const accountDeletedDuringHold = (options: {
           options.before === "without-second-owner"
         )
           yield* sql`delete from member where "userId" = 'usr_second'`;
-        if (options.before === "restored-without-second-owner")
-          yield* removals.restore(organization, "usr_owner");
+        if (options.before === "restored-without-second-owner") yield* restoreBy("usr_owner");
         if (options.before !== "restored" && options.before !== "held-again-with-second-owner")
           return;
-        yield* removals.restore(organization, "usr_owner");
+        yield* restoreBy("usr_owner");
         if (options.before === "restored") return;
         yield* secondOwner;
         yield* hold;
@@ -196,7 +219,7 @@ export const accountDeletedDuringHold = (options: {
                   if (options.before === "deletion-fails")
                     return yield* new AuthenticationUnavailable();
                   if (options.before === "restored-while-leaving")
-                    yield* removals.restore(organization, user);
+                    yield* restoreBy(user).pipe(Effect.orDie);
                   yield* sql`delete from member where "userId" = ${user}`;
                 }).pipe(Effect.catchTag("SqlError", Effect.die)),
             } as unknown as SessionAuthentication["Service"]),

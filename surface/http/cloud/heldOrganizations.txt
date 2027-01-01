@@ -14,8 +14,12 @@ DELETE /api/user/deleted-organizations/:organization  error 403: Forbidden
 DELETE /api/user/deleted-organizations/:organization  error 404: HeldOrganizationNotFound
 DELETE /api/user/deleted-organizations/:organization  error 503: AuthenticationUnavailable | OrganizationRemovalUnavailable
 DELETE /api/user/deleted-organizations/:organization  path organization: string (minLength 1)
+DELETE /api/user/deleted-organizations/:organization  query deletion description: Names this deletion of the organization. Restoring or erasing it takes this value, so an answer to an earlier deletion never applies to a later one.
+DELETE /api/user/deleted-organizations/:organization  query deletion: string (minLength 1)
 GET /api/user/deleted-organizations  200 Success
 GET /api/user/deleted-organizations  200 application/json.organizations: Array<closed object>
+GET /api/user/deleted-organizations  200 application/json.organizations[].deletion description: Names this deletion of the organization. Restoring or erasing it takes this value, so an answer to an earlier deletion never applies to a later one.
+GET /api/user/deleted-organizations  200 application/json.organizations[].deletion: string (minLength 1)
 GET /api/user/deleted-organizations  200 application/json.organizations[].eraseAt: string
 GET /api/user/deleted-organizations  200 application/json.organizations[].id: string (minLength 1)
 GET /api/user/deleted-organizations  200 application/json.organizations[].name: string
@@ -44,3 +48,5 @@ POST /api/user/deleted-organizations/:organization/restore  error 403: Forbidden
 POST /api/user/deleted-organizations/:organization/restore  error 404: HeldOrganizationNotFound
 POST /api/user/deleted-organizations/:organization/restore  error 503: AuthenticationUnavailable | OrganizationRemovalUnavailable
 POST /api/user/deleted-organizations/:organization/restore  path organization: string (minLength 1)
+POST /api/user/deleted-organizations/:organization/restore  query deletion description: Names this deletion of the organization. Restoring or erasing it takes this value, so an answer to an earlier deletion never applies to a later one.
+POST /api/user/deleted-organizations/:organization/restore  query deletion: string (minLength 1)

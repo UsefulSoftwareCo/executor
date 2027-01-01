@@ -2240,6 +2240,22 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `upload-icon` works: Uploading an image sets the organization icon, and Remove icon clears it.
 - behavior `upload-icon` proof: The organization menu shows the new icon after a reload.
 
+## organizations.restore-organization
+
+- title: Restore a deleted organization
+- summary: Where Cloud keeps deleted organizations for 14 days, an owner restores one or erases it early.
+- surfaces: `cloud-web`
+- reach `cloud-web` 1: Account menu › Account settings › Profile › Deleted organizations
+- reach `cloud-web` 1 web-route: `/account/profile`
+- reach `cloud-web` 1 http: `DELETE /api/user/deleted-organizations/:organization`
+- reach `cloud-web` 1 http: `GET /api/user/deleted-organizations`
+- reach `cloud-web` 1 http: `POST /api/organizations/:organization/hold`
+- reach `cloud-web` 1 http: `POST /api/user/deleted-organizations/:organization/restore`
+- behavior `restore` works: Before confirming, the owner reads for how long the organization can be restored. The profile then lists it with the time it can be restored until, and Restore opens it again.
+- behavior `restore` proof: The organization is one of yours again and no longer listed as deleted.
+- behavior `erase-early` works: Typing the organization URL to confirm erases a deleted organization without waiting for its date.
+- behavior `erase-early` proof: The organization is no longer listed, so it can't be restored.
+
 ## organizations.setup
 
 - title: Set up your organization

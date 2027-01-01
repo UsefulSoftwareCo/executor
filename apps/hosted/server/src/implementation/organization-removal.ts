@@ -1,7 +1,7 @@
 import { deleteOrganizationRecords } from "./organization-records.ts";
 import { organizationIconKey } from "./organization-icons.ts";
 import { browserOnly, requireOrganizationOwner } from "./access.ts";
-import { Effect, Schedule, Schema } from "effect";
+import { Duration, Effect, Schedule, Schema } from "effect";
 import { policyDatabase } from "./resource-policy.ts";
 import { OwnerServices, StorageError, defaultWebhookLifecycleLimits } from "@executor-js/sdk/core";
 import {
@@ -20,6 +20,7 @@ import {
   OrganizationBilling,
   HeldOrganizationNotFound,
   OrganizationHoldPeriod,
+  OrganizationNotRestorable,
   OrganizationPackages,
   OrganizationRemovals,
   OrganizationRemovalFailed,
@@ -55,11 +56,13 @@ export const previewOrganizationRemoval = Effect.gen(function* () {
     Effect.flatMap(Schema.decodeUnknownEffect(LiveWebhooks)),
     Effect.mapError(() => new StorageError()),
   );
+  const period = (yield* OrganizationHoldPeriod)(current.organization);
   return {
     organization: current.organization,
     apps: apps.length,
     accounts: accounts.length,
     webhooks: live.webhooks,
+    ...(period === null ? {} : { restorableDays: Math.floor(Duration.toDays(period)) }),
   };
 });
 
@@ -71,7 +74,7 @@ export const beginOrganizationRemoval = Effect.gen(function* () {
   const organization = started.organization;
   const owner = organizationOwner(organization);
   yield* executor.owners.check({ owner });
-  const period = yield* OrganizationHoldPeriod;
+  const period = (yield* OrganizationHoldPeriod)(organization);
   const removal =
     period === null
       ? yield* removals.begin(organization, restartableRemoval(organization))
@@ -79,23 +82,32 @@ export const beginOrganizationRemoval = Effect.gen(function* () {
   return { started, removal };
 });
 
+export const holdOrganization = Effect.gen(function* () {
+  const { organization } = yield* requireOrganizationOwner;
+  if ((yield* OrganizationHoldPeriod)(organization) === null)
+    return yield* new OrganizationNotRestorable();
+  return yield* beginOrganizationRemoval;
+});
+
 export const heldOrganizations = Effect.gen(function* () {
   const removals = yield* OrganizationRemovals;
   return { organizations: yield* removals.heldFor((yield* CurrentPrincipal).userId) };
 });
 
-export const restoreOrganization = (organization: OrganizationId) =>
+export const restoreOrganization = (organization: OrganizationId, deletion: string) =>
   Effect.gen(function* () {
     const removals = yield* OrganizationRemovals;
-    if (!(yield* removals.restore(organization, (yield* CurrentPrincipal).userId)))
+    const owner = (yield* CurrentPrincipal).userId;
+    if (!(yield* removals.restore(organization, { owner, deletion })))
       return yield* new HeldOrganizationNotFound();
     return { organization };
   });
 
-export const eraseHeldOrganization = (organization: OrganizationId) =>
+export const eraseHeldOrganization = (organization: OrganizationId, deletion: string) =>
   Effect.gen(function* () {
     const removals = yield* OrganizationRemovals;
-    const removal = yield* removals.erase(organization, (yield* CurrentPrincipal).userId);
+    const owner = (yield* CurrentPrincipal).userId;
+    const removal = yield* removals.erase(organization, { owner, deletion });
     return removal ?? (yield* new HeldOrganizationNotFound());
   });
 

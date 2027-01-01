@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/contracts/organization-hold.ts b/apps/hosted/cloud/src/contracts/organization-hold.ts
+index b2bce4e561..e8d18b6b5d 100644
+--- a/apps/hosted/cloud/src/contracts/organization-hold.ts
++++ b/apps/hosted/cloud/src/contracts/organization-hold.ts
+@@ -21,6 +21,6 @@ export const organizationHoldChoice = Config.String(organizationHoldSetting).pip
+ export const keepsDeleted = organizationHoldChoice.pipe(
+   Effect.map((setting) => {
+     const named = new Set(setting.split(","));
+-    return (organization: OrganizationId) => setting === "on" || named.has(organization);
++    return (organization: OrganizationId) => setting !== "off" || named.has(organization);
+   }),
+ );

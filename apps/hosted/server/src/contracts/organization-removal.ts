@@ -30,6 +30,12 @@ export const OrganizationRemoved = Schema.Struct({
         "Webhook subscriptions that are not stopped. Executor removes the ones it can. One that has to be removed by hand may still exist at the outside service afterwards.",
     }),
   ),
+  restorableDays: Schema.optionalKey(
+    Schema.Int.annotate({
+      description:
+        "Days an owner can restore the organization before it is erased. Absent when it is erased at once.",
+    }),
+  ),
 });
 export type OrganizationRemoved = typeof OrganizationRemoved.Type;
 
@@ -93,6 +99,10 @@ export const HeldOrganization = Schema.Struct({
   id: OrganizationId,
   name: Schema.String,
   slug: Schema.String,
+  deletion: Schema.NonEmptyString.annotate({
+    description:
+      "Names this deletion of the organization. Restoring or erasing it takes this value, so an answer to an earlier deletion never applies to a later one.",
+  }),
   removedAt: Schema.DateTimeUtcFromDate,
   eraseAt: Schema.DateTimeUtcFromDate,
 });
@@ -105,6 +115,14 @@ export const HeldOrganizationNotFound = ApiError.define({
     "You have no deleted organization here that can still be restored. It may be restored already, or its removal has started.",
 });
 export type HeldOrganizationNotFound = typeof HeldOrganizationNotFound.Type;
+
+export const OrganizationNotRestorable = ApiError.define({
+  tag: "OrganizationNotRestorable",
+  status: 409,
+  message:
+    "Executor can't keep this organization for its owners to restore right now, so it was not deleted. Check again what deleting it does.",
+});
+export type OrganizationNotRestorable = typeof OrganizationNotRestorable.Type;
 
 export const OrganizationRemovalInput = Schema.Struct({
   organization: OrganizationId,
@@ -149,11 +167,11 @@ export class OrganizationRemovals extends Context.Service<
     ) => Effect.Effect<ReadonlyArray<HeldOrganization>, OrganizationRemovalUnavailable>;
     readonly restore: (
       organization: OrganizationId,
-      owner: string,
+      from: { readonly owner: string; readonly deletion: string },
     ) => Effect.Effect<boolean, OrganizationRemovalUnavailable>;
     readonly erase: (
       organization: OrganizationId,
-      owner: string,
+      from: { readonly owner: string; readonly deletion: string },
     ) => Effect.Effect<OrganizationRemovalRecord | null, OrganizationRemovalUnavailable>;
     readonly read: (
       organization: OrganizationId,
@@ -177,10 +195,9 @@ export class OrganizationRemovals extends Context.Service<
 
 export const organizationHoldPeriod = Duration.days(14);
 
-export const OrganizationHoldPeriod = Context.Reference<Duration.Input | null>(
-  "hosted/OrganizationHoldPeriod",
-  { defaultValue: () => null },
-);
+export const OrganizationHoldPeriod = Context.Reference<
+  (organization: OrganizationId) => Duration.Input | null
+>("hosted/OrganizationHoldPeriod", { defaultValue: () => () => null });
 
 export const OrganizationBilling = Context.Reference<{
   readonly cancel: (
@@ -192,6 +209,16 @@ export const OrganizationBilling = Context.Reference<{
 export const OrganizationPackages = Context.Reference<{
   readonly remove: (owner: OwnerId) => Effect.Effect<void, unknown>;
 }>("hosted/OrganizationPackages", { defaultValue: () => ({ remove: () => Effect.void }) });
+
+const removalErrors = [
+  OrganizationForbidden,
+  Forbidden,
+  AuthenticationUnavailable,
+  OrganizationRemovalUnavailable,
+  StorageError,
+  AppWorkflowsActive,
+  AccountWorkflowsActive,
+] as const;
 
 export const HostedOrganizationRemoval = HttpApiGroup.make("organizationRemoval")
   .add(
@@ -208,15 +235,7 @@ export const HostedOrganizationRemoval = HttpApiGroup.make("organizationRemoval"
     HttpApiEndpoint.delete("remove", "/api/organizations/:organization", {
       params: { organization: OrganizationReference },
       success: OrganizationRemoved,
-      error: [
-        OrganizationForbidden,
-        Forbidden,
-        AuthenticationUnavailable,
-        OrganizationRemovalUnavailable,
-        StorageError,
-        AppWorkflowsActive,
-        AccountWorkflowsActive,
-      ],
+      error: removalErrors,
     })
       .annotate(BrowserSessionOnly, true)
       .annotate(
@@ -224,8 +243,21 @@ export const HostedOrganizationRemoval = HttpApiGroup.make("organizationRemoval"
         "Delete an organization with every app, account, credential, version and MCP grant it owns. Requires the owner role and a browser session; API keys and OAuth tokens are refused. The request refuses while a workflow or a pinned account is still in flight; otherwise the organization becomes unreachable immediately and a durable workflow completes the erasure.",
       ),
   )
+  .add(
+    HttpApiEndpoint.post("hold", "/api/organizations/:organization/hold", {
+      params: { organization: OrganizationReference },
+      success: OrganizationRemoved,
+      error: [...removalErrors, OrganizationNotRestorable],
+    })
+      .annotate(BrowserSessionOnly, true)
+      .annotate(
+        OpenApi.Description,
+        "Delete an organization so that an owner can still restore it for the days the removal preview gives. Requires the owner role and a browser session. When the organization can't be kept, it is not deleted at all.",
+      ),
+  )
   .middleware(RequireOrganization);
 
+const thisDeletion = { deletion: HeldOrganization.fields.deletion };
 const heldOrganizationErrors = [
   HeldOrganizationNotFound,
   AuthenticationUnavailable,
@@ -245,6 +277,7 @@ export const HostedHeldOrganizations = HttpApiGroup.make("heldOrganizations")
   .add(
     HttpApiEndpoint.post("restore", "/api/user/deleted-organizations/:organization/restore", {
       params: { organization: OrganizationId },
+      query: thisDeletion,
       success: Schema.Struct({ organization: OrganizationId }),
       error: heldOrganizationErrors,
     }).annotate(
@@ -255,6 +288,7 @@ export const HostedHeldOrganizations = HttpApiGroup.make("heldOrganizations")
   .add(
     HttpApiEndpoint.delete("erase", "/api/user/deleted-organizations/:organization", {
       params: { organization: OrganizationId },
+      query: thisDeletion,
       success: Schema.Struct({ organization: OrganizationId }),
       error: heldOrganizationErrors,
     }).annotate(

@@ -227,6 +227,7 @@ export const makeOrganizationRemovals = (
           Effect.flatMap(
             (sql) =>
               sql`select organization.id, organization.name, organization.slug,
+                  removal.instance_id as deletion,
                   removal.started_at as "removedAt", removal.erase_at as "eraseAt"
                 from hosted_organization_removal removal
                 join organization on organization.id = removal.organization_id
@@ -237,20 +238,23 @@ export const makeOrganizationRemovals = (
           Effect.mapError(unavailable),
         ),
       // external: the lock waits for an open account deletion, so nobody restores what they no longer own.
-      restore: (organization, owner) =>
+      restore: (organization, { owner, deletion }) =>
         database.pipe(
           Effect.flatMap(
             (sql) =>
               sql`delete from hosted_organization_removal
                 using (select 1 from member where ${ownedBy(sql, organization, owner)} for share) owned
                 where organization_id = ${organization} and status = 'held'
+                  and instance_id = ${deletion}
                 returning organization_id`,
           ),
           Effect.mapError(unavailable),
           Effect.map((rows) => rows.length > 0),
         ),
-      erase: (organization, owner) =>
-        Effect.flatMap(database, (sql) => eraseHold(sql, organization, owner, sql`true`)),
+      erase: (organization, { owner, deletion }) =>
+        Effect.flatMap(database, (sql) =>
+          eraseHold(sql, organization, owner, sql`instance_id = ${deletion}`),
+        ),
       clearHistory: (organization, position) =>
         database.pipe(
           Effect.flatMap((sql) =>

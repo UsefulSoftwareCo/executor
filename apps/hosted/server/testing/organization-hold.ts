@@ -19,6 +19,7 @@ import {
 } from "../src/contracts/organization-removal.ts";
 import {
   beginOrganizationRemoval,
+  holdOrganization,
   holdOrganizationDurably,
   removeOrganizationDurably,
 } from "../src/implementation/organization-removal.ts";
@@ -70,12 +71,14 @@ export const savedHold = withRemovals((sql, removals) =>
   }),
 );
 
-export const deletionWith = (period: Duration.Input | null) =>
+export const deletionWith = (period: Duration.Input | null, asked: "delete" | "hold") =>
   withRemovals((sql, removals) =>
     Effect.gen(function* () {
       yield* sql`create table executor_webhooks (owner text, status text)`;
-      yield* beginOrganizationRemoval.pipe(
-        Effect.provideService(OrganizationHoldPeriod, period),
+      const outcome = yield* Effect.exit(
+        asked === "hold" ? holdOrganization : beginOrganizationRemoval,
+      ).pipe(
+        Effect.provideService(OrganizationHoldPeriod, () => period),
         Effect.provide(
           Layer.mergeAll(
             Layer.succeed(GroupDatabase, Effect.succeed(sql)),
@@ -101,7 +104,10 @@ export const deletionWith = (period: Duration.Input | null) =>
           ),
         ),
       );
-      return yield* sql`select status, removed_by from hosted_organization_removal`;
+      return {
+        accepted: Exit.isSuccess(outcome),
+        rows: yield* sql`select status, removed_by from hosted_organization_removal`,
+      };
     }),
   );
 

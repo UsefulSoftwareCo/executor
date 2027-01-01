@@ -71,6 +71,7 @@ EXECUTOR_OAUTH_CALLBACK_URL  Config.String in apps/hosted/cloud/src/implementati
 EXECUTOR_OAUTH_CALLBACK_URL  Config.String in apps/hosted/server/src/implementation/auth.ts
 EXECUTOR_OAUTH_CLIENT_METADATA_URL  Config.String in apps/hosted/cloud/src/infrastructure/client-metadata.ts
 EXECUTOR_OAUTH_CLIENT_METADATA_URL  Config.String in apps/hosted/server/src/implementation/oauth-client-metadata.ts
+EXECUTOR_ORGANIZATION_HOLD  Config.String in apps/hosted/cloud/src/contracts/organization-hold.ts
 EXECUTOR_POSTHOG_HOST  Config.String in packages/telemetry/src/product-analytics.ts
 EXECUTOR_POSTHOG_PUBLIC_KEY  Config.String in packages/telemetry/src/product-analytics.ts
 EXECUTOR_ROLE_HOSTS_DOMAIN  Config.String in apps/hosted/cloud/src/infrastructure/stage.ts

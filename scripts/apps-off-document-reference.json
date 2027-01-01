@@ -371,7 +371,8 @@
         "AppEvaluationFailedWithReference": "the optional skillFile field, which names the packaged skill file that keeps an app's skills from loading and the reason. It is present whether the new format is on or off, and a client that predates it ignores it",
         "SkillRevisionChangedEncoded": "The expected revision may be the first 12 characters a caller gave.",
         "VersionBuildFailedEncoded": "the existing 422 VersionBuildFailed answer to a deploy, now with an optional recovery when the deploy is certain to have created and changed nothing",
-        "HeldOrganizationNotFoundEncoded": "lists, restores or erases a deleted organization that is kept for its owner. It is the same with new-format apps on or off"
+        "HeldOrganizationNotFoundEncoded": "lists, restores or erases a deleted organization that is kept for its owner. It is the same with new-format apps on or off",
+        "OrganizationNotRestorableEncoded": "the 409 answer when an organization would be deleted at once instead of being kept for its owner. It is the same with new-format apps on or off"
       },
       "operations": [
         "get /api/context/identity",
@@ -470,7 +471,8 @@
         "get /api/organizations/{organization}/apps/{app}/versions/{version}/display/file",
         "get /api/user/deleted-organizations",
         "post /api/user/deleted-organizations/{organization}/restore",
-        "delete /api/user/deleted-organizations/{organization}"
+        "delete /api/user/deleted-organizations/{organization}",
+        "post /api/organizations/{organization}/hold"
       ],
       "operationsWhy": "Each operation names one of the schemas above in its responses or the optional hostDeployment field (part 1). Descriptions are unchanged except where named below. Deleting a missing or removed app now declares 404 AppNotFound, as reading that app already does. Schedule names, copy IDs and run IDs now exclude NUL. OAuth client registration and edits exclude NUL in client IDs. GET /api/context/identity lets native OAuth clients distinguish signed-in users in the same team without exposing their email to API keys. Scheduled runs are listed a page at a time: limit and cursor in the query, older on the last run of a page, and a description that says so. The three skill reads accept a revision as its first 12 characters or whole. The new operation webhook-saved-deliveries reports, for each webhook of an app, the deliveries Cloud saved while the app was busy; self-host saves none and answers an empty list. The three reads of an app version's source say in their descriptions which of them returns the exact deployed text, which format it, and which call reads the saved files.",
       "fields": [
@@ -1847,11 +1849,12 @@
         "post /api/onboarding/prepare": "737d39dcb1a4952c208049680d640c8b946f800dfdc345a9f4468129bb886ae1",
         "post /api/onboarding/create": "9e0f08bd98a57c891ddf2950ed53986ea799cc278b18c864889d8db95f3c66cc",
         "get /api/onboarding/icons/{owner}/{key}": "fb2037f3baa9c68d4f79c746d4ca086e9ed4cbd3c1cbccb419056f9a4ea14789",
-        "get /api/organizations/{organization}/removal": "b0f4276ea32ccc343f6328a334dd6f13c4a30ef33a16f17ce57fb7c8c66a6555",
-        "delete /api/organizations/{organization}": "d7c0e3a313d24928ac516e59b4b2d1fd8ea1824ad7c3ac4661a7fc7c75422181",
-        "get /api/user/deleted-organizations": "63693b5ba2726b7c1dd6767a6b7c568b7ac2cd2d5ecb13b9af2633d7b455865d",
-        "post /api/user/deleted-organizations/{organization}/restore": "18ad384e3292d59c7a62b36dfb8aee2952b57e1cc9766d09fddc34bb61079e61",
-        "delete /api/user/deleted-organizations/{organization}": "86b4bcce8e39116545c911155252b4bfa6ad428390792b27e730b25473f16267",
+        "get /api/organizations/{organization}/removal": "380d6a3d155df2ba8b3eef4873e321356e33abfd5fda38f0c57eb75630e712d9",
+        "delete /api/organizations/{organization}": "97d9cafbe513bfac93ba1589698deb4d974e7edb8faff3388240abdefc720716",
+        "post /api/organizations/{organization}/hold": "d29536a24f636fbbcd74d67e737d6567a4d6a087db4f64b93a8cf9462df9aba6",
+        "get /api/user/deleted-organizations": "444fd9adf5a5b7b5f8de6a6787aa74366dab075512a1fdd7f29f65c535d231c6",
+        "post /api/user/deleted-organizations/{organization}/restore": "e4002c02a8a6f2af7612ad1a21e95ceeab4786dd4f1c60c724ba8572d247013e",
+        "delete /api/user/deleted-organizations/{organization}": "cee9ed9a3858b1daf2c07295aed38a92df9ae1c5456e7e465d11eb1cd6805558",
         "get /api/user/removal": "27c507a1a3baa6fe74f2f2f8897b086d7924e941d8d013b81ce4dd1f2b453322",
         "delete /api/user": "dbee2935b37cf8814960239fd310cd18b2a913122c40f43ef63761984dc2491c"
       },
@@ -1868,6 +1871,7 @@
         "AppWorkflowsActiveEncoded": "b073d7c6d2d9eb7634416d6b8450411db4a382e6ca2c3341d70bc40335cc4d36",
         "UserRemovalBlockedEncoded": "8d217b7503b019c887f39cdec6df4b049fef8227c4d290a4ac8e77595718bfc5",
         "HeldOrganizationNotFoundEncoded": "7ae9b8e21a97ad85cf4b6c77a3b23cb95b0bad9aa7963090811a395b5a22a4cb",
+        "OrganizationNotRestorableEncoded": "b031ec1c8568423555f2a75243ee355acfa10c27d1955edc75641fb61bf85e9a",
         "OrganizationForbiddenEncoded": "3093f71eb6ed0cee5589da2c895aac0892a0a75c54aa8cc9bb7647c82d8671cc",
         "TeamIconNotFoundEncoded": "c297da28e238bb8937cd437f2e6c7d91257fa0f1bb12931f1228e7cf69cdafc3",
         "OnboardingUnavailableEncoded": "960ad083529b5932cdcf842b617734693cc047ab299077a924bdaffac3591ca4",

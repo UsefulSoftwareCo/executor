@@ -1,0 +1,14 @@
+- main:
+  - text: Publisher DID
+  - button "Copy publisher did": Copy
+  - text: File contents (text/plain)
+  - button "Copy file contents (text/plain)": Copy
+  - button "Copy prompt for your agent"
+- dialog "Delete <team>?":
+  - heading "Delete <team>?" [level=2]
+  - paragraph: Everyone loses access now, and its apps, agents, schedules and webhooks stop. Any paid plan is cancelled now, with no refund or credit. An owner can restore the organization for 14 days from their profile. After that, everything it owns is erased for good. Webhook events sent while it is deleted are lost.
+  - text: Type <team-slug> to confirm.
+  - textbox "Confirm organization URL"
+  - button "Cancel"
+  - button "Delete organization" [disabled]
+  - button "Close"

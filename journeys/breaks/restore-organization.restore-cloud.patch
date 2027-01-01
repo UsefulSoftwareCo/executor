@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/web/src/implementation/components/held-organizations.tsx b/apps/hosted/cloud/web/src/implementation/components/held-organizations.tsx
+index 2b7aee3cee..12c9faa53a 100644
+--- a/apps/hosted/cloud/web/src/implementation/components/held-organizations.tsx
++++ b/apps/hosted/cloud/web/src/implementation/components/held-organizations.tsx
+@@ -68,7 +68,7 @@ function Held({ organization }: { readonly organization: HeldOrganization }) {
+           size="sm"
+           aria-label={`Restore ${organization.name}`}
+           loading={restoring}
+-          disabled={erasing}
++          disabled
+           onClick={async () => {
+             if (restoring || erasing) return;
+             setError(undefined);

@@ -9,10 +9,14 @@ tests(declarations, {
     {},
     () =>
       Effect.gen(function* () {
-        expect(yield* deletionWith(null)).toEqual([{ status: "running", removed_by: null }]);
-        expect(yield* deletionWith("14 days")).toEqual([
-          { status: "held", removed_by: "usr_owner" },
-        ]);
+        const held = { accepted: true, rows: [{ status: "held", removed_by: "usr_owner" }] };
+        expect(yield* deletionWith(null, "delete")).toEqual({
+          accepted: true,
+          rows: [{ status: "running", removed_by: null }],
+        });
+        expect(yield* deletionWith(null, "hold")).toEqual({ accepted: false, rows: [] });
+        expect(yield* deletionWith("14 days", "delete")).toEqual(held);
+        expect(yield* deletionWith("14 days", "hold")).toEqual(held);
       }),
     { runs: 1 },
   ),

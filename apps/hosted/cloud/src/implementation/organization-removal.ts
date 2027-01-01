@@ -3,6 +3,7 @@ import {
   beginOrganizationRemoval,
   eraseHeldOrganization,
   heldOrganizations,
+  holdOrganization,
   previewOrganizationRemoval,
   restoreOrganization,
   OrganizationId,
@@ -47,6 +48,8 @@ export const hideRemovedOrganizations = (response: HttpServerResponse.HttpServer
     });
   });
 
+type Accepted = Effect.Success<typeof beginOrganizationRemoval>;
+
 export const organizationRemovalHandlers = HttpApiBuilder.group(
   ExecutorCloudApi,
   "organizationRemoval",
@@ -54,20 +57,21 @@ export const organizationRemovalHandlers = HttpApiBuilder.group(
     Effect.gen(function* () {
       const start = yield* OrganizationRemovalStart;
       const recover = yield* OrganizationRemovalRecovery;
+      const accepted = <E, R>(begin: Effect.Effect<Accepted, E, R>) =>
+        Effect.gen(function* () {
+          const { started, removal } = yield* begin;
+          yield* dispatchAcceptedRemoval(start, recover, removal);
+          return started;
+        }).pipe(
+          audited("organization.delete", {
+            kind: "organization",
+            id: (started) => started.organization,
+          }),
+        );
       return handlers
         .handle("preview", () => previewOrganizationRemoval)
-        .handle("remove", () =>
-          Effect.gen(function* () {
-            const { started, removal } = yield* beginOrganizationRemoval;
-            yield* dispatchAcceptedRemoval(start, recover, removal);
-            return started;
-          }).pipe(
-            audited("organization.delete", {
-              kind: "organization",
-              id: (started) => started.organization,
-            }),
-          ),
-        );
+        .handle("remove", () => accepted(beginOrganizationRemoval))
+        .handle("hold", () => accepted(holdOrganization));
     }),
 );
 
@@ -80,17 +84,17 @@ export const heldOrganizationHandlers = HttpApiBuilder.group(
       const recover = yield* OrganizationRemovalRecovery;
       return handlers
         .handle("list", () => heldOrganizations)
-        .handle("restore", ({ params }) =>
-          restoreOrganization(params.organization).pipe(
+        .handle("restore", ({ params, query }) =>
+          restoreOrganization(params.organization, query.deletion).pipe(
             audited("organization.restore", {
               kind: "organization",
               id: (restored) => restored.organization,
             }),
           ),
         )
-        .handle("erase", ({ params }) =>
+        .handle("erase", ({ params, query }) =>
           Effect.gen(function* () {
-            const removal = yield* eraseHeldOrganization(params.organization);
+            const removal = yield* eraseHeldOrganization(params.organization, query.deletion);
             yield* dispatchAcceptedRemoval(start, recover, removal);
             return { organization: removal.organization };
           }).pipe(

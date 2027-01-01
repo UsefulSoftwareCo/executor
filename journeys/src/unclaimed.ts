@@ -133,16 +133,6 @@ export const unclaimedEntrypoints: ReadonlyArray<Unclaimed> = [
   ...unclaimed(
     "http cloud",
     "internal",
-    "Lists, restores and erases an organization on hold, which nothing on Cloud puts there yet; the page that uses it claims it.",
-    [
-      "DELETE /api/user/deleted-organizations/:organization",
-      "GET /api/user/deleted-organizations",
-      "POST /api/user/deleted-organizations/:organization/restore",
-    ],
-  ),
-  ...unclaimed(
-    "http cloud",
-    "internal",
     "The edge host's fallback, which redirects Executor v1 addresses to their new place or answers not found.",
     ["* /*"],
   ),
