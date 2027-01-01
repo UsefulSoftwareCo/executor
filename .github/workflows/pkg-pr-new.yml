@@ -26,10 +26,12 @@ jobs:
   # needs to know which platforms made it this far.
   build-preview-binary:
     name: Build preview binary (${{ matrix.target }})
-    # Fork PRs don't receive repo secrets, so the R2 upload step can't
-    # authenticate. Skip the whole preview pipeline (publish `needs:` this
-    # job and cascades to skipped) rather than failing the check.
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    # Paused: the stored R2 login is no longer accepted, so the upload step
+    # can't finish. `publish` needs this job and is skipped with it. To resume,
+    # renew R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY and restore this
+    # condition, which leaves out fork PRs because they get no repo secrets:
+    #   if: github.event.pull_request.head.repo.full_name == github.repository
+    if: false
     strategy:
       fail-fast: false
       matrix:

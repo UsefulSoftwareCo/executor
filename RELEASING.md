@@ -7,6 +7,12 @@ the self-host Docker image.
 
 ## Normal release flow
 
+> `release.yml` is paused until its `RELEASE_PAT` login is renewed, so steps 3
+> to 5 don't run by themselves. Until then, version the packages with
+> `bun run changeset:version` and push the `vX.Y.Z` tag, which starts
+> `publish-executor-package.yml`. The tag doesn't publish the `@executor-js/*`
+> library packages.
+
 1. Add a changeset in the PR that should ship:
    - `bun run changeset`
 2. Merge that PR to `main`.

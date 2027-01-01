@@ -27,6 +27,11 @@ env:
 
 jobs:
   release:
+    # Paused: the stored RELEASE_PAT is no longer accepted, so the Version
+    # Packages step can't finish. Releases go out by pushing a v* tag, which
+    # starts publish-executor-package.yml. To resume, renew RELEASE_PAT and
+    # remove this line.
+    if: false
     runs-on: ubuntu-latest
     permissions:
       actions: write

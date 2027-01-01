@@ -123,6 +123,8 @@ bun run release:check                      # invoked by publish workflow
 
 ## What the workflow does after merge to `main`
 
+`release.yml` is paused until `RELEASE_PAT` is renewed; see "Normal release flow" in `RELEASING.md`.
+
 1. `.github/workflows/release.yml` opens/updates a `Version Packages` PR.
 2. Merging that PR:
    - Publishes every `@executor-js/*` library that's not yet on npm (via `scripts/publish-packages.ts`).
