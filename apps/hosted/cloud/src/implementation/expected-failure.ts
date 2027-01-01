@@ -31,6 +31,12 @@ const Expected = Schema.Union([
     mcp: Schema.optional(refusal),
   }).check(Schema.makeFilter(({ failure, mcp }) => (failure ?? mcp) !== undefined)),
   Schema.Struct({
+    _tag: Schema.Literal("AppEvaluationFailed"),
+    runtime: absent,
+    failure: absent,
+    skillFile: Schema.Struct({ file: Schema.NonEmptyString }),
+  }),
+  Schema.Struct({
     _tag: Schema.Literal("ToolCallFailed"),
     stopped: absent,
     notSent: absent,

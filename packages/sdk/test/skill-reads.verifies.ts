@@ -16,7 +16,7 @@ export default {
     },
     "an-unreadable-skill-file-is-named": {
       title:
-        "reading the skills of a version packed with a skill file that cannot be read names that file and the reason, and never speaks of tools; when every file can be read, the failure says that the skills could not be loaded",
+        "reading the skills of a version packed with a skill file that cannot be read names that file and the reason, and never speaks of tools; when every file can be read, or the deploy left the unreadable one out, the failure names no file and says that the skills could not be loaded",
       invariant: "skill-read-names-the-unreadable-file",
     },
     "another-owners-app-is-not-found": {

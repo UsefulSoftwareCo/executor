@@ -1530,7 +1530,7 @@ export const invariants = {
   },
   "skill-read-names-the-unreadable-file": {
     file: "packages/sdk/test/skill-reads.test.ts",
-    rule: "When a version's app host refuses its skills and a packaged skill file whose header is short enough to check cannot be read, listing, bundling or reading its skills fails with that file and the reason. Otherwise the failure says that the app's skills, not its tools, could not be loaded.",
+    rule: "When a version's app host refuses its skills and the version was packed with a skill file that cannot be read and whose header is short enough to check, listing, bundling or reading its skills fails with that file and the reason. Otherwise, also when the deploy left such a file out, the failure names no file and says that the app's skills, not its tools, could not be loaded.",
     whyNoSurface:
       "Only versions built before unreadable skills were left out are packed with one; a deploy today leaves it out and says so.",
     imports: ["../testing/skill-reads.ts"],
