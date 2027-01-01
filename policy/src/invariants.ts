@@ -5469,6 +5469,13 @@ export const invariants = {
       "The patched copy belongs to the break tooling, not the product; a break run shows only that one copy installed on a machine that had what it needed.",
     imports: ["../src/implementation/patched-copy.ts", "@effect/platform-node"],
   },
+  "patched-copy-starts-workerd-itself": {
+    file: "lab/test/patched-copy.test.ts",
+    rule: "In a patched copy, the workerd command is the installed program, not the package's script. A copy without that program fails to install.",
+    whyNoSurface:
+      "The patched copy belongs to the break tooling, not the product. The test installs stand-ins for the two workerd packages the way a copy does.",
+    imports: ["../src/implementation/patched-copy.ts", "@effect/platform-node"],
+  },
   "clock-fires-at-deadline": {
     file: "lab/test/controlled-clock.test.ts",
     rule: "A request that waits two seconds on the controlled clock answers exactly when the test's advances add up to two seconds, never a millisecond before, however the advance is split and however soon after the request it starts.",
