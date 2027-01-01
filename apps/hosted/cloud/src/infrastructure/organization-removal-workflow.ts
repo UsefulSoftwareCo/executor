@@ -13,6 +13,7 @@ import {
   OrganizationRemovalUnavailable,
   decodeOrganizationRemovalInput,
   cancelBillingAgain,
+  eraseDueHolds,
   eraseHoldsWithoutOwner,
   holdOrganizationDurably,
   removeOrganizationDurably,
@@ -25,6 +26,7 @@ import { OwnerServices } from "@executor-js/sdk/core";
 import { Billing } from "../contracts/billing.ts";
 import { cloudSentry } from "../implementation/error-reporting.ts";
 import { reportCancelledAgain } from "../implementation/billing-cancelled-again.ts";
+import { reportLateErases, reportMissingOwners } from "../implementation/organization-reports.ts";
 import { EventCleanup, sqlCancellation } from "./event-cleanup.ts";
 import type { OrganizationRemovalRecovery } from "./organization-removal-recovery.ts";
 
@@ -215,22 +217,26 @@ export const dispatchAcceptedRemoval = (
     ),
   );
 
-const Overdue = Schema.Tuple([Schema.Struct({ added: Schema.Int, known: Schema.Int })]);
+const Overdue = Schema.Tuple([
+  Schema.Struct({ added: Schema.Int, known: Schema.Int, held: Schema.Int }),
+]);
 
 const reportOverdueRemovals = Effect.gen(function* () {
   const sql = yield* Effect.flatten(GroupDatabase);
   // external: the removals that began before this date and are still unfinished are being handled.
   const [overdue] = yield* sql`select
-      count(*) filter (where status = 'erasing' or started_at >= '2026-12-29T00:00:00Z')::int as added,
+      count(*) filter (where status = 'held')::int as held,
+      count(*) filter (where status = 'erasing' or status = 'running' and started_at >= '2026-12-29T00:00:00Z')::int as added,
       count(*) filter (where status = 'running' and started_at < '2026-12-29T00:00:00Z')::int as known
     from hosted_organization_removal
     where (status = 'running' and started_at < now() - interval '1 hour')
-      or (status = 'erasing' and erase_at < now() - interval '1 hour')`.pipe(
+      or (status in ('held', 'erasing') and erase_at < now() - interval '1 hour')`.pipe(
     Effect.flatMap(Schema.decodeUnknownEffect(Overdue)),
   );
   yield* Effect.annotateCurrentSpan({
     "executor.removal.overdue_new": overdue.added,
     "executor.removal.overdue_known": overdue.known,
+    "executor.removal.overdue_held": overdue.held,
   });
 }).pipe(
   Effect.timeout("2 seconds"),
@@ -254,11 +260,14 @@ const PendingStarts = Schema.Array(
 export const dispatchOrganizationRemovals = Effect.gen(function* () {
   const start = yield* OrganizationRemovalStart;
   const sql = yield* Effect.flatten(GroupDatabase);
-  yield* eraseHoldsWithoutOwner(sql).pipe(
-    Effect.catch((error) =>
-      Effect.logWarning("Held organizations without an owner not checked", error),
-    ),
-  );
+  for (const erase of [eraseHoldsWithoutOwner, eraseDueHolds])
+    yield* erase(sql).pipe(
+      Effect.catchCause((cause) =>
+        Cause.hasInterrupts(cause)
+          ? Effect.interrupt
+          : Effect.logWarning("Held organizations not checked", cause),
+      ),
+    );
   let after = "";
   let pending = 0;
   let checked = 0;
@@ -312,6 +321,8 @@ export const restartFailedOrganizationRemovals = (
   workflow: Pick<Effect.Success<typeof OrganizationRemoval>, "get">,
 ) =>
   Effect.gen(function* () {
+    yield* reportLateErases;
+    yield* reportMissingOwners;
     const sql = yield* Effect.flatten(GroupDatabase);
     const late = yield* sql`select r.organization_id, r.instance_id, r.status
       from hosted_organization_removal r

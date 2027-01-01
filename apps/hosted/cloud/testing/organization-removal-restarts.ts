@@ -18,11 +18,16 @@ export interface SavedRemoval {
   readonly minutesAgo: number;
 }
 
-export const removalRestarts = (saved: ReadonlyArray<SavedRemoval>) =>
+export const removalRestarts = (
+  saved: ReadonlyArray<SavedRemoval>,
+  reports: "work" | "fail" = "work",
+) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     yield* migrateOrganizationRemovals;
     yield* migrateOrganizationRemovalStates;
+    if (reports === "work")
+      yield* sql`create table member ("organizationId" text not null, role text not null)`;
     const { removals } = makeOrganizationRemovals(Effect.succeed(sql));
     const runs = new Map<string, { readonly index: number; status: string }>();
     for (const [index, removal] of saved.entries()) {

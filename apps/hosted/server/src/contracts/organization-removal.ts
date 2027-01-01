@@ -1,4 +1,4 @@
-import { Context, type Duration, Effect, Schema } from "effect";
+import { Context, Duration, Effect, Schema } from "effect";
 import { ApiError } from "@executor-js/utils/api-error";
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api";
 import {
@@ -174,6 +174,8 @@ export class OrganizationRemovals extends Context.Service<
     ) => Effect.Effect<void, OrganizationRemovalUnavailable>;
   }
 >()("hosted/OrganizationRemovals") {}
+
+export const organizationHoldPeriod = Duration.days(14);
 
 export const OrganizationHoldPeriod = Context.Reference<Duration.Input | null>(
   "hosted/OrganizationHoldPeriod",

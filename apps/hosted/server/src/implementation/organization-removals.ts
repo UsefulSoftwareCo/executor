@@ -6,6 +6,7 @@ import {
   OrganizationRemovalRecord,
   OrganizationRemovalUnavailable,
   OrganizationRemovals,
+  organizationHoldPeriod,
   restartableRemoval,
 } from "../contracts/organization-removal.ts";
 import {
@@ -99,6 +100,48 @@ export const eraseHoldsWithoutOwner = (sql: SqlClient.SqlClient) =>
     where status = 'held' and not exists (select 1 from member
       where member."organizationId" = removal.organization_id and member.role = 'owner')`.pipe(
     Effect.asVoid,
+  );
+
+const dueHoldsPerDay = 100;
+
+export const eraseDueHolds = (sql: SqlClient.SqlClient) =>
+  Effect.gen(function* () {
+    const full = sql`${Duration.toMillis(organizationHoldPeriod)} * interval '1 millisecond'`;
+    // external: two runs of the job that overlap would each take a whole day's number.
+    const [turn] =
+      yield* sql`select pg_try_advisory_xact_lock(hashtext('erase-due-holds')) as mine`;
+    if (turn?.mine !== true) return;
+    yield* sql`update hosted_organization_removal
+      set status = 'erasing', instance_id = 'restartable-' || organization_id, erase_at = now()
+      where status = 'held' and erase_at <= now() and started_at <= now() - ${full}
+        and organization_id in (select due.organization_id from hosted_organization_removal due
+          where due.status = 'held' and due.erase_at <= now() and due.started_at <= now() - ${full}
+          order by due.erase_at, due.organization_id
+          limit greatest(0, ${dueHoldsPerDay} - (select count(*)
+            from hosted_organization_removal taken
+            where (taken.status = 'erasing' or taken.finished_at > now() - interval '24 hours')
+              and taken.erase_at >= taken.started_at + ${full})))`;
+  }).pipe(sql.withTransaction);
+
+export const erasesOverADayLate = (sql: SqlClient.SqlClient) =>
+  sql`select organization_id from hosted_organization_removal
+    where (status in ('held', 'erasing') or finished_at > now() - interval '25 hours')
+      and least(erase_at, started_at
+      + ${Duration.toMillis(organizationHoldPeriod)} * interval '1 millisecond')
+      < coalesce(finished_at, now()) - interval '1 day'
+    order by started_at, organization_id`.pipe(
+    Effect.flatMap(Schema.decodeUnknownEffect(Removed)),
+    Effect.map((rows) => rows.map((row) => row.organization_id)),
+  );
+
+export const organizationsWithoutOwner = (sql: SqlClient.SqlClient) =>
+  sql`select member."organizationId" as organization_id from member
+    where not exists (select 1 from hosted_organization_removal removal
+      where removal.organization_id = member."organizationId" and removal.status <> 'held')
+    group by member."organizationId" having count(*) filter (where member.role = 'owner') = 0
+    order by member."organizationId"`.pipe(
+    Effect.flatMap(Schema.decodeUnknownEffect(Removed)),
+    Effect.map((rows) => rows.map((row) => row.organization_id)),
   );
 
 export const makeOrganizationRemovals = (

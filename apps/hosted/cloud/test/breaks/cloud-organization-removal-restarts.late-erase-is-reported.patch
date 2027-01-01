@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/organization-removals.ts b/apps/hosted/server/src/implementation/organization-removals.ts
+index 3bc6c0d3d4..8a8a8dc6ea 100644
+--- a/apps/hosted/server/src/implementation/organization-removals.ts
++++ b/apps/hosted/server/src/implementation/organization-removals.ts
+@@ -128,7 +128,7 @@ export const erasesOverADayLate = (sql: SqlClient.SqlClient) =>
+     where (status in ('held', 'erasing') or finished_at > now() - interval '25 hours')
+       and least(erase_at, started_at
+       + ${Duration.toMillis(organizationHoldPeriod)} * interval '1 millisecond')
+-      < coalesce(finished_at, now()) - interval '1 day'
++      < now() - interval '1 day'
+     order by started_at, organization_id`.pipe(
+     Effect.flatMap(Schema.decodeUnknownEffect(Removed)),
+     Effect.map((rows) => rows.map((row) => row.organization_id)),

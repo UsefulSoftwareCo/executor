@@ -13,9 +13,11 @@ import {
 } from "../src/infrastructure/organization-removal-workflow.ts";
 
 export interface CountedRemoval {
-  readonly status: "erasing" | "running" | "done";
+  readonly status: "held" | "erasing" | "running" | "done";
   readonly age: "known" | "overdue" | "recent";
 }
+
+const erasable = ({ status }: CountedRemoval) => status === "erasing" || status === "held";
 
 export const removalCounts = (saved: ReadonlyArray<CountedRemoval>, countable: boolean) =>
   Effect.gen(function* () {
@@ -33,9 +35,11 @@ export const removalCounts = (saved: ReadonlyArray<CountedRemoval>, countable: b
       yield* sql`insert into hosted_organization_removal
         (organization_id, instance_id, status, started_at, erase_at, finished_at)
         values (${`org_${index}`}, ${`run_${index}`}, ${removal.status},
-          ${removal.status === "erasing" ? sql`now() - interval '14 days'` : startedAt[removal.age]},
-          ${removal.status === "erasing" ? startedAt[removal.age] : null},
+          ${erasable(removal) ? sql`now() - interval '13 days'` : startedAt[removal.age]},
+          ${erasable(removal) ? startedAt[removal.age] : null},
           ${removal.status === "done" ? sql`now()` : null})`;
+    yield* sql`insert into member ("organizationId", role)
+      select organization_id, 'owner' from hosted_organization_removal`;
     if (!countable) yield* sql`alter table hosted_organization_removal drop column started_at`;
     const spans: Array<Tracer.Span> = [];
     const tracer = Tracer.make({
@@ -61,5 +65,6 @@ export const removalCounts = (saved: ReadonlyArray<CountedRemoval>, countable: b
       started: started.toSorted(),
       added: span?.attributes.get("executor.removal.overdue_new"),
       known: span?.attributes.get("executor.removal.overdue_known"),
+      held: span?.attributes.get("executor.removal.overdue_held"),
     };
   }).pipe(Effect.provide(emptyDatabase()));

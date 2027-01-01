@@ -2781,10 +2781,24 @@ export const invariants = {
   },
   "organization-removal-restarts-only-what-began-restartable": {
     file: "apps/hosted/cloud/test/organization-removal-restarts.test.ts",
-    rule: "The daily job restarts an organization's removal only when its run failed, it began or was due over an hour ago and it began as a restartable one or is held. A removal that began before that existed keeps its instance and is never restarted, and one that was stopped on purpose, is still running or has no run is left alone.",
+    rule: "The daily job restarts an organization's removal only when its run failed, it began or was due over an hour ago and it began as a restartable one or is held. A removal that began before that existed keeps its instance and is never restarted, and one that was stopped on purpose, is still running or has no run is left alone. A daily report that can't be made doesn't stop this.",
     whyNoSurface:
       "The job runs once a day in the background and changes nothing that can be read. The test runs it on real storage with stand-in runs.",
     imports: ["../testing/organization-removal-restarts.ts"],
+  },
+  "an-erase-over-a-day-late-is-reported": {
+    file: "apps/hosted/cloud/test/organization-removal-restarts.test.ts",
+    rule: "The daily job reports one error when deleted organizations are more than a day past the date they were to be erased, whether the erase did not start, started late, finished late or did not finish. The error gives their number and at most ten of their ids. One that is on time, or that finished before the last daily run, is not reported.",
+    whyNoSurface:
+      "Only the people who run Executor see the error. The test runs the job on real storage and reads the report it sends.",
+    imports: ["../testing/daily-reports.ts"],
+  },
+  "an-organization-without-an-owner-is-reported": {
+    file: "apps/hosted/cloud/test/organization-removal-restarts.test.ts",
+    rule: "The daily job reports one error when organizations have members but no owner. The error gives their number and at most ten of their ids. One that is being erased is not reported.",
+    whyNoSurface:
+      "Only the people who run Executor see the error. The test runs the job on real storage and reads the report it sends.",
+    imports: ["../testing/daily-reports.ts"],
   },
   "hosted-background-links-carry-the-stored-provider": {
     file: "apps/hosted/server/test/background-account-links.test.ts",
@@ -7926,6 +7940,13 @@ export const invariants = {
     file: "apps/hosted/server/test/organization-restore.test.ts",
     rule: "Only an owner of a held organization can have it erased before its date. That starts a new run, and the organization can't be restored any more.",
     whyNoSurface: "No page offers this yet. The test runs the statements on real storage.",
+    imports: ["../testing/organization-restore.ts"],
+  },
+  "a-hold-is-erased-only-when-due": {
+    file: "apps/hosted/server/test/organization-restore.test.ts",
+    rule: "Erasing a held organization starts by itself only when its date has come and 14 full days have passed since it was deleted, by the database's clock. At most 100 run or finish within 24 hours, also when earlier ones could not start. Those an owner erased before their date don't count towards that number.",
+    whyNoSurface:
+      "No setting turns holds on yet, and it happens 14 days after a deletion. The test moves the saved dates.",
     imports: ["../testing/organization-restore.ts"],
   },
   "a-hold-ends-with-its-last-owner": {

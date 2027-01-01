@@ -1,8 +1,8 @@
 diff --git a/apps/hosted/server/src/implementation/organization-removals.ts b/apps/hosted/server/src/implementation/organization-removals.ts
-index d26b3c28cf..07c9d452e4 100644
+index c2c91b2572..8ac1cd0f19 100644
 --- a/apps/hosted/server/src/implementation/organization-removals.ts
 +++ b/apps/hosted/server/src/implementation/organization-removals.ts
-@@ -200,7 +200,7 @@ export const makeOrganizationRemovals = (
+@@ -243,7 +243,7 @@ export const makeOrganizationRemovals = (
              (sql) =>
                sql`delete from hosted_organization_removal
                  using (select 1 from member where ${ownedBy(sql, organization, owner)} for share) owned

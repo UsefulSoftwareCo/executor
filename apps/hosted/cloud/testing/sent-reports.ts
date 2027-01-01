@@ -3,7 +3,9 @@ import { reportCloudFailure, withCloudSentry } from "../src/implementation/error
 
 const Report = Schema.Struct({
   tags: Schema.Record(Schema.String, Schema.Unknown),
-  exception: Schema.Struct({ values: Schema.Array(Schema.Struct({ value: Schema.String })) }),
+  exception: Schema.Struct({
+    values: Schema.Array(Schema.Struct({ type: Schema.String, value: Schema.String })),
+  }),
 });
 
 const evenlySpread = () => {
@@ -12,7 +14,7 @@ const evenlySpread = () => {
   return { nextIntUnsafe: next, nextDoubleUnsafe: next };
 };
 
-export const reportsDuring = (work: Effect.Effect<void>) =>
+export const reportsDuring = <E, R>(work: Effect.Effect<void, E, R>) =>
   Effect.gen(function* () {
     const sent: Array<typeof Report.Type> = [];
     yield* Effect.acquireRelease(

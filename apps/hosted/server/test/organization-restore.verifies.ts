@@ -23,5 +23,10 @@ export default {
         "deleting the account of a held organization's last owner erases it, and it stays on hold when anyone else leaves",
       invariant: "a-hold-ends-with-its-last-owner",
     },
+    "a-hold-is-erased-when-due": {
+      title:
+        "a held organization's erase starts only on its date and 14 full days after its deletion, for at most 100 organizations a day",
+      invariant: "a-hold-is-erased-only-when-due",
+    },
   },
 } as const satisfies TestFile;

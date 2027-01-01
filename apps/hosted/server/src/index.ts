@@ -94,6 +94,9 @@ export {
   removeOrganizationDurably,
 } from "./implementation/organization-removal.ts";
 export {
+  eraseDueHolds,
+  erasesOverADayLate,
+  organizationsWithoutOwner,
   eraseHoldsWithoutOwner,
   makeOrganizationRemovals,
   organizationPresent,

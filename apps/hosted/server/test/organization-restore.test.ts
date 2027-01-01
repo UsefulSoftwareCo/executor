@@ -3,6 +3,8 @@ import { property, tests } from "@executor-js/lab";
 import { Effect } from "effect";
 import {
   accountDeletedDuringHold,
+  dueHolds,
+  manyDueHolds,
   restoreWhile,
   whoCanDelete,
   whoCanErase,
@@ -126,6 +128,26 @@ tests(declarations, {
             checked: ["organization:org_other"],
             ...expected,
           });
+      }),
+    { runs: 1 },
+  ),
+  "a-hold-is-erased-when-due": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        expect(yield* dueHolds).toEqual([
+          { organization_id: "org_due", status: "erasing", restartable: true, fresh: true },
+          { organization_id: "org_early", status: "held", restartable: false, fresh: false },
+          { organization_id: "org_later", status: "held", restartable: false, fresh: false },
+          { organization_id: "org_old", status: "running", restartable: false, fresh: false },
+        ]);
+        expect(yield* manyDueHolds).toEqual({
+          first: 100,
+          sameDay: 100,
+          stillErasing: 100,
+          justFinished: 0,
+          dayAfter: 5,
+        });
       }),
     { runs: 1 },
   ),

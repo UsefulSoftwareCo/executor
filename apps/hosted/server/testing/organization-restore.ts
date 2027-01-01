@@ -7,7 +7,10 @@ import {
 import { HostedExecutor } from "../src/contracts/executor.ts";
 import { GroupDatabase } from "../src/contracts/groups.ts";
 import { OrganizationRemovals } from "../src/contracts/organization-removal.ts";
-import { eraseHoldsWithoutOwner } from "../src/implementation/organization-removals.ts";
+import {
+  eraseDueHolds,
+  eraseHoldsWithoutOwner,
+} from "../src/implementation/organization-removals.ts";
 import { previewUserRemoval, removeUser } from "../src/implementation/user-removal.ts";
 import { OrganizationId } from "../src/contracts/organization.ts";
 import { withRemovals } from "./organization-hold.ts";
@@ -76,6 +79,56 @@ export const whoCanErase = withRemovals((sql, removals) =>
       };
     }
     return outcomes;
+  }),
+);
+
+export const dueHolds = withRemovals((sql) =>
+  Effect.gen(function* () {
+    for (const [id, status, deleted, due] of [
+      ["org_due", "held", "14 days 1 minute", "1 minute"],
+      ["org_early", "held", "13 days 23 hours", "1 minute"],
+      ["org_later", "held", "20 days", "-1 minute"],
+      ["org_old", "running", "30 days", "16 days"],
+    ])
+      yield* sql`insert into hosted_organization_removal
+        (organization_id, instance_id, status, started_at, erase_at)
+        values (${id}, 'run', ${status}, now() - ${deleted}::interval, now() - ${due}::interval)`;
+    yield* eraseDueHolds(sql);
+    return yield* sql`select organization_id, status,
+        instance_id = 'restartable-' || organization_id as restartable,
+        status = 'erasing' and erase_at > now() - interval '30 seconds' as fresh
+      from hosted_organization_removal order by organization_id`;
+  }),
+);
+
+export const manyDueHolds = withRemovals((sql) =>
+  Effect.gen(function* () {
+    yield* sql`insert into hosted_organization_removal
+        (organization_id, instance_id, status, started_at, erase_at)
+      select 'org_' || number, 'run', 'held', now() - interval '15 days', now() - interval '1 day'
+      from generate_series(1, 105) number`;
+    yield* sql`insert into hosted_organization_removal
+        (organization_id, instance_id, status, started_at, erase_at)
+      select 'org_by_hand_' || number, 'run', 'erasing', now() - interval '2 days', now()
+      from generate_series(1, 5) number`;
+    const erased = Effect.gen(function* () {
+      yield* eraseDueHolds(sql);
+      const rows = yield* sql`select 1 from hosted_organization_removal
+        where status = 'erasing' and organization_id not like 'org_by_hand_%'`;
+      return rows.length;
+    });
+    const first = yield* erased;
+    const sameDay = yield* erased;
+    yield* sql`update hosted_organization_removal set started_at = started_at - interval '25 hours',
+      erase_at = erase_at - interval '25 hours' where status = 'erasing'`;
+    const stillErasing = yield* erased;
+    const finish = (ago: string) =>
+      sql`update hosted_organization_removal set status = 'done',
+        finished_at = now() - ${ago}::interval where status <> 'held'`;
+    yield* finish("23 hours");
+    const justFinished = yield* erased;
+    yield* finish("25 hours");
+    return { first, sameDay, stillErasing, justFinished, dayAfter: yield* erased };
   }),
 );
 

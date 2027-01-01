@@ -5,7 +5,7 @@ import { removalCounts } from "../testing/organization-removal-counts.ts";
 import declarations from "./organization-removal-counts.verifies.ts";
 
 const Saved = Schema.Struct({
-  status: Schema.Literals(["erasing", "running", "done"]),
+  status: Schema.Literals(["held", "erasing", "running", "done"]),
   age: Schema.Literals(["known", "overdue", "recent"]),
 });
 
@@ -20,26 +20,34 @@ tests(declarations, {
           { status: "running", age: "recent" } as const,
           { status: "erasing", age: "overdue" } as const,
           { status: "erasing", age: "recent" } as const,
+          { status: "held", age: "overdue" } as const,
+          { status: "held", age: "recent" } as const,
           ...others,
         ];
         const running = saved.flatMap(({ status, age }, index) =>
           status !== "done"
             ? [
                 {
-                  age: status === "erasing" && age === "known" ? "overdue" : age,
+                  status,
+                  age: status !== "running" && age === "known" ? "overdue" : age,
                   id: `org_${index}`,
                 },
               ]
             : [],
         );
         for (const countable of [true, false]) {
-          const counted = (age: string) =>
-            countable ? running.filter((removal) => removal.age === age).length : undefined;
+          const counted = (age: string, held = false) =>
+            countable
+              ? running.filter(
+                  (removal) => removal.age === age && (removal.status === "held") === held,
+                ).length
+              : undefined;
           expect(yield* removalCounts(saved, countable)).toEqual({
             succeeded: true,
             started: running.map(({ id }) => id).toSorted(),
             added: counted("overdue"),
             known: counted("known"),
+            held: counted("overdue", true),
           });
         }
       }),
