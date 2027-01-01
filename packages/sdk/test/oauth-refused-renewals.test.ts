@@ -1,7 +1,11 @@
 import { expect } from "@effect/vitest";
 import { makeControlledClock, property, tests, type ClockControl } from "@executor-js/lab";
 import { Clock, Effect, Schema, Struct } from "effect";
-import { withOAuthCallbackHost, type OAuthCallbackHost } from "../testing/oauth-callbacks.ts";
+import {
+  withOAuthCallbackHost,
+  xTokenAddress,
+  type OAuthCallbackHost,
+} from "../testing/oauth-callbacks.ts";
 import declarations from "./oauth-refused-renewals.verifies.ts";
 import { OAuthReconnectRequired } from "../src/contracts/oauth.ts";
 import { AccountId } from "../src/contracts/shared.ts";
@@ -45,7 +49,7 @@ const run = (host: TimedHost, account: string, rejected = false) =>
             readonly reason?: string;
             readonly refused?: string;
           };
-          return { outcome: `${_tag} ${reason ?? refused}` };
+          return { outcome: [_tag, reason ?? refused].filter(Boolean).join(" ") };
         },
       }),
     );
@@ -59,6 +63,8 @@ const hourly = (host: TimedHost, account: string, hours: number, rejected = fals
   Effect.forEach(Array.from({ length: hours }), () =>
     Effect.andThen(host.advance("1 hour"), run(host, account, rejected)),
   );
+
+const stillTried = { outcome: "OAuthRenewalFailed renewal_rejected", asked: 1 };
 
 tests(declarations, {
   "refused-for-a-day-pauses": property(
@@ -110,6 +116,109 @@ tests(declarations, {
         "client rejected": { answer: "client rejected" },
         "address missing": { answer: "address missing" },
         "address removed": { answer: "address removed" },
+      },
+    },
+  ),
+  "refused-token-asks-to-reconnect": property(
+    {},
+    () =>
+      timedHost((host) =>
+        Effect.gen(function* () {
+          host.server.advertise({ token: xTokenAddress });
+          const { account, client } = yield* connected(host);
+          const saved = yield* host.grant(account);
+          host.server.answerRenewals("token refused");
+          expect(yield* hourly(host, account, 24)).toEqual(
+            Array.from({ length: 24 }, () => stillTried),
+          );
+          expect(yield* signInState(host, account)).toMatchObject({ state: "saved" });
+
+          const askedToReconnect = { outcome: "OAuthReconnectRequired" };
+          expect(yield* hourly(host, account, 13)).toEqual(
+            Array.from({ length: 13 }, (_, hour) => ({
+              ...askedToReconnect,
+              asked: hour % 6 === 0 ? 1 : 0,
+            })),
+          );
+          expect(yield* signInState(host, account)).toEqual({ state: "reconnect" });
+          expect(yield* host.grant(account)).toMatchObject({
+            refreshToken: saved.refreshToken,
+            fields: saved.fields,
+            refusals: { reason: "client_rejected", tokenRefused: true },
+          });
+
+          host.server.answerRenewals("accepted");
+          expect(yield* run(host, account)).toEqual({ ...askedToReconnect, asked: 0 });
+          yield* host.advance("6 hours");
+          expect(yield* run(host, account)).toEqual({ outcome: "ready", asked: 1 });
+          expect(yield* signInState(host, account)).toMatchObject({ state: "saved" });
+
+          host.server.answerRenewals("token refused");
+          expect((yield* hourly(host, account, 26)).at(-1)).toEqual({
+            ...askedToReconnect,
+            asked: 0,
+          });
+          const registrations = host.server.registrations();
+          expect(yield* connected(host, { account })).toMatchObject({ account, client });
+          expect(host.server.registrations()).toBe(registrations);
+          expect(yield* signInState(host, account)).toMatchObject({ state: "saved" });
+          expect(yield* run(host, account)).toEqual({ outcome: "ready", asked: 0 });
+        }),
+      ),
+    { runs: 1 },
+  ),
+  "briefly-refused-token-recovers": property(
+    {},
+    () =>
+      timedHost((host) =>
+        Effect.gen(function* () {
+          host.server.advertise({ token: xTokenAddress });
+          const { account } = yield* connected(host);
+          yield* host.advance("1 hour");
+          host.server.answerRenewals("token refused");
+          const meanwhile = yield* Effect.forEach(
+            ["5 minutes", "5 minutes", "5 minutes"] as const,
+            (later) =>
+              Effect.all([
+                run(host, account),
+                signInState(host, account).pipe(Effect.map(({ state }) => state)),
+              ]).pipe(Effect.tap(() => host.advance(later))),
+          );
+          expect(meanwhile).toEqual(meanwhile.map(() => [stillTried, "saved"]));
+          host.server.answerRenewals("accepted");
+          expect(yield* run(host, account)).toEqual({ outcome: "ready", asked: 1 });
+          expect(yield* host.grant(account)).not.toHaveProperty("refusals");
+
+          host.server.answerRenewals("token refused");
+          expect(yield* hourly(host, account, 24)).toEqual(
+            Array.from({ length: 24 }, () => stillTried),
+          );
+          expect(yield* signInState(host, account)).toMatchObject({ state: "saved" });
+        }),
+      ),
+    { runs: 1 },
+  ),
+  "similar-refusals-never-pause": property(
+    { difference: Schema.Literals(["other words", "another service"]) },
+    ({ difference }) =>
+      timedHost((host) =>
+        Effect.gen(function* () {
+          if (difference === "other words") host.server.advertise({ token: xTokenAddress });
+          const { account } = yield* connected(host);
+          host.server.answerRenewals(
+            difference === "other words" ? "request refused" : "token refused",
+          );
+          expect(yield* hourly(host, account, 30)).toEqual(
+            Array.from({ length: 30 }, () => stillTried),
+          );
+          expect(yield* signInState(host, account)).toMatchObject({ state: "saved" });
+        }),
+      ),
+    {
+      runs: 1,
+      regressions: {
+        "other words": { difference: "other words" },
+        "another service": { difference: "another service" },
       },
     },
   ),

@@ -17,6 +17,7 @@ DELETE /dashboard/api/accounts/:account  path account: string (pattern "^acc_", 
 DELETE /dashboard/api/apps/:app  200 Success
 DELETE /dashboard/api/apps/:app  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 DELETE /dashboard/api/apps/:app  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
+DELETE /dashboard/api/apps/:app  200 application/json.deleting?: true
 DELETE /dashboard/api/apps/:app  200 application/json: closed object
 DELETE /dashboard/api/apps/:app  api middleware DashboardAccess
 DELETE /dashboard/api/apps/:app  api middleware executor/RequestRejection
@@ -123,6 +124,7 @@ GET /dashboard/api/accounts/:account  200 application/json.apps[].copiedFrom|1.r
 GET /dashboard/api/accounts/:account  200 application/json.apps[].copiedFrom|1.updates?: false
 GET /dashboard/api/accounts/:account  200 application/json.apps[].copiedFrom|1: closed object
 GET /dashboard/api/accounts/:account  200 application/json.apps[].createdAt: string
+GET /dashboard/api/accounts/:account  200 application/json.apps[].deleting?: true
 GET /dashboard/api/accounts/:account  200 application/json.apps[].hostDeployment?: string
 GET /dashboard/api/accounts/:account  200 application/json.apps[].id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 GET /dashboard/api/accounts/:account  200 application/json.apps[].id: string (pattern "^app_[\\s\\S]+$")
@@ -659,6 +661,7 @@ GET /dashboard/api/apps/:app  200 application/json.app.copiedFrom|1.reference: s
 GET /dashboard/api/apps/:app  200 application/json.app.copiedFrom|1.updates?: false
 GET /dashboard/api/apps/:app  200 application/json.app.copiedFrom|1: closed object
 GET /dashboard/api/apps/:app  200 application/json.app.createdAt: string
+GET /dashboard/api/apps/:app  200 application/json.app.deleting?: true
 GET /dashboard/api/apps/:app  200 application/json.app.hostDeployment?: string
 GET /dashboard/api/apps/:app  200 application/json.app.id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 GET /dashboard/api/apps/:app  200 application/json.app.id: string (pattern "^app_[\\s\\S]+$")
@@ -1721,6 +1724,7 @@ GET /dashboard/api/overview  200 application/json.apps[].copiedFrom|1.reference:
 GET /dashboard/api/overview  200 application/json.apps[].copiedFrom|1.updates?: false
 GET /dashboard/api/overview  200 application/json.apps[].copiedFrom|1: closed object
 GET /dashboard/api/overview  200 application/json.apps[].createdAt: string
+GET /dashboard/api/overview  200 application/json.apps[].deleting?: true
 GET /dashboard/api/overview  200 application/json.apps[].hostDeployment?: string
 GET /dashboard/api/overview  200 application/json.apps[].id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 GET /dashboard/api/overview  200 application/json.apps[].id: string (pattern "^app_[\\s\\S]+$")
@@ -1984,6 +1988,8 @@ GET /dashboard/api/overview  200 application/json.apps[].requirements.sql?: true
 GET /dashboard/api/overview  200 application/json.apps[].requirements: closed object
 GET /dashboard/api/overview  200 application/json.apps[].slug: string (pattern "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
 GET /dashboard/api/overview  200 application/json.apps[]: closed object
+GET /dashboard/api/overview  200 application/json.deploymentsUnread? description: Some apps' deployment state could not be read.
+GET /dashboard/api/overview  200 application/json.deploymentsUnread?: true
 GET /dashboard/api/overview  200 application/json.links: Array<closed object>
 GET /dashboard/api/overview  200 application/json.links[].account: string (pattern "^acc_", minLength 3)
 GET /dashboard/api/overview  200 application/json.links[].app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
@@ -2039,6 +2045,7 @@ PATCH /dashboard/api/apps/:app/name  200 application/json.copiedFrom|1.reference
 PATCH /dashboard/api/apps/:app/name  200 application/json.copiedFrom|1.updates?: false
 PATCH /dashboard/api/apps/:app/name  200 application/json.copiedFrom|1: closed object
 PATCH /dashboard/api/apps/:app/name  200 application/json.createdAt: string
+PATCH /dashboard/api/apps/:app/name  200 application/json.deleting?: true
 PATCH /dashboard/api/apps/:app/name  200 application/json.hostDeployment?: string
 PATCH /dashboard/api/apps/:app/name  200 application/json.id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 PATCH /dashboard/api/apps/:app/name  200 application/json.id: string (pattern "^app_[\\s\\S]+$")
@@ -2397,6 +2404,11 @@ POST /dashboard/api/accounts/oauth/setup  200 application/json|1.operatorScopeRe
 POST /dashboard/api/accounts/oauth/setup  200 application/json|1.operatorScopeRefusal?.instead[]: closed object
 POST /dashboard/api/accounts/oauth/setup  200 application/json|1.operatorScopeRefusal?.scopes: [string, ...string] (minItems 1)
 POST /dashboard/api/accounts/oauth/setup  200 application/json|1.operatorScopeRefusal?: closed object
+POST /dashboard/api/accounts/oauth/setup  200 application/json|1.ownClient?.current?: true
+POST /dashboard/api/accounts/oauth/setup  200 application/json|1.ownClient?.scopes: Array<string>
+POST /dashboard/api/accounts/oauth/setup  200 application/json|1.ownClient?.uncertain?: true
+POST /dashboard/api/accounts/oauth/setup  200 application/json|1.ownClient?.userScopes: Array<string>
+POST /dashboard/api/accounts/oauth/setup  200 application/json|1.ownClient?: closed object
 POST /dashboard/api/accounts/oauth/setup  200 application/json|1.resource: closed object | closed object
 POST /dashboard/api/accounts/oauth/setup  200 application/json|1.resource|1.source: "declared" | "metadata" | "operator"
 POST /dashboard/api/accounts/oauth/setup  200 application/json|1.resource|1.value: string
@@ -2730,6 +2742,7 @@ POST /dashboard/api/apps/import  200 application/json.copiedFrom|1.reference: st
 POST /dashboard/api/apps/import  200 application/json.copiedFrom|1.updates?: false
 POST /dashboard/api/apps/import  200 application/json.copiedFrom|1: closed object
 POST /dashboard/api/apps/import  200 application/json.createdAt: string
+POST /dashboard/api/apps/import  200 application/json.deleting?: true
 POST /dashboard/api/apps/import  200 application/json.hostDeployment?: string
 POST /dashboard/api/apps/import  200 application/json.id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 POST /dashboard/api/apps/import  200 application/json.id: string (pattern "^app_[\\s\\S]+$")
@@ -3023,6 +3036,7 @@ POST /dashboard/api/catalog/import  200 application/json.copiedFrom|1.reference:
 POST /dashboard/api/catalog/import  200 application/json.copiedFrom|1.updates?: false
 POST /dashboard/api/catalog/import  200 application/json.copiedFrom|1: closed object
 POST /dashboard/api/catalog/import  200 application/json.createdAt: string
+POST /dashboard/api/catalog/import  200 application/json.deleting?: true
 POST /dashboard/api/catalog/import  200 application/json.hostDeployment?: string
 POST /dashboard/api/catalog/import  200 application/json.id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 POST /dashboard/api/catalog/import  200 application/json.id: string (pattern "^app_[\\s\\S]+$")

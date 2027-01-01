@@ -2,6 +2,7 @@ import { InMemoryFileSystem, createApp, installDependencies } from "@cloudflare/
 import { packageImport, packageImports } from "@executor-js/sdk/package-imports";
 import { takesBuiltInBuild, takesPreview } from "../contracts/page-route.ts";
 import type { BuiltInPage, PageVendorSet } from "./page-built-in.ts";
+import { unfinishedBuild } from "../contracts/deploy-texts.ts";
 import type { BuildOutcome } from "../contracts/host-api.ts";
 import { defaultInstallLimits } from "../contracts/limits.ts";
 import { codeTooLarge } from "./code-size.ts";
@@ -271,20 +272,11 @@ const inputDeadline = (
   else builder?.addEventListener("abort", builderStopped, { once: true });
   let timer: ReturnType<typeof setTimeout> | undefined;
   const total = setTimeout(
-    () =>
-      stop(
-        `The registry was still sending the app's dependency metadata after ${preflightMs / 1000} seconds. No new version was activated; deploy again.`,
-      ),
+    () => stop(unfinishedBuild("metadata", preflightMs / 1000)),
     preflightMs,
   );
   const quiet = () =>
-    setTimeout(
-      () =>
-        stop(
-          `The registry sent nothing for ${silenceMs / 1000} seconds while the build read the app's dependencies. No new version was activated; deploy again.`,
-        ),
-      silenceMs,
-    );
+    setTimeout(() => stop(unfinishedBuild("silence", silenceMs / 1000)), silenceMs);
   const by = <A>(work: Promise<A>): Promise<A> =>
     new Promise<A>((resolve, reject) => {
       if (controller.signal.aborted) return reject(controller.signal.reason);
@@ -304,13 +296,7 @@ const inputDeadline = (
     installing: () => {
       clearTimeout(total);
       clearTimeout(timer);
-      timer = setTimeout(
-        () =>
-          stop(
-            `The build's dependencies did not install within ${installMs / 1000} seconds. No new version was activated; deploy again.`,
-          ),
-        installMs,
-      );
+      timer = setTimeout(() => stop(unfinishedBuild("install", installMs / 1000)), installMs);
     },
     done: () => {
       clearTimeout(total);

@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/oauth-protocol.ts b/packages/sdk/src/implementation/oauth-protocol.ts
+--- a/packages/sdk/src/implementation/oauth-protocol.ts
++++ b/packages/sdk/src/implementation/oauth-protocol.ts
+@@ -530,8 +530,7 @@
+   error.status === xTokenRefused.status &&
+   error.providerError === xTokenRefused.providerError &&
+   error.serviceError !== undefined &&
+-  "description" in error.serviceError &&
+-  error.serviceError.description === xTokenRefused.description;
++  "description" in error.serviceError;
+ 
+ const observeFailure = (error: OAuthProtocolFailed) =>
+   Effect.annotateCurrentSpan({

@@ -50,8 +50,11 @@ export const makeSettings = (options: {
       );
     });
 
-  const declared = (app: string) =>
-    Effect.map(storage(activeDescription(sql, app)), (description) => description?.settings ?? []);
+  const declared = (app: string, also?: "removing") =>
+    Effect.map(
+      storage(activeDescription(sql, app, also)),
+      (description) => description?.settings ?? [],
+    );
 
   const generate = (
     app: string,
@@ -71,7 +74,7 @@ export const makeSettings = (options: {
 
   const read = (app: string) =>
     Effect.gen(function* () {
-      const settings = yield* declared(app);
+      const settings = yield* declared(app, "removing");
       const have = yield* stored(app);
       yield* generate(app, settings, have);
       const values: Record<string, string> = {};

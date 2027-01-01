@@ -1,7 +1,7 @@
 import { expect } from "@effect/vitest";
 import { Effect } from "effect";
 import { journey } from "../src/implementation/harness.ts";
-import { activate, copy, nameTaken, prompt } from "../src/journeys/hosted-manage-app.ts";
+import { activate, overtaken, copy, nameTaken, prompt } from "../src/journeys/hosted-manage-app.ts";
 import { appsPath, openAppTab, openSignedIn } from "./support/hosted.ts";
 import { commitToAppNamed, createGreeter, greeter } from "./support/hosted-apps.ts";
 
@@ -147,5 +147,43 @@ for (const declaration of [activate.selfHost, activate.cloud])
       );
       const activated = yield* web.checkpoint("activated");
       expect(activated).toMatch(/button "Version 1 Active/u);
+    }),
+  );
+
+for (const declaration of [overtaken.selfHost, overtaken.cloud])
+  journey(declaration, ({ web, hosted }) =>
+    Effect.gen(function* () {
+      const app = yield* createGreeter(hosted);
+      yield* app.deploy;
+      yield* app.commit("Bonjour", "Greet in French");
+      yield* app.deploy;
+      yield* openAppTab(web, hosted, { id: app.id, name: "Greeter" }, "Versions");
+      yield* web.act("choose version 1", (page) =>
+        page.getByRole("button", { name: /^Version 1/ }).click(),
+      );
+      yield* web.act("choose Activate version", (page) =>
+        page.getByRole("button", { name: "Activate version" }).click(),
+      );
+      yield* web.act("see the dialog", (page) =>
+        page.getByRole("dialog", { name: "Activate this version?" }).waitFor(),
+      );
+      yield* app.commit("Hola", "Greet in Spanish");
+      yield* app.deploy;
+      yield* web.act("confirm in the dialog", (page) =>
+        page.getByRole("dialog").getByRole("button", { name: "Activate version" }).click(),
+      );
+      yield* web.act("see the refusal", (page) =>
+        page.getByRole("dialog").getByRole("alert").waitFor(),
+      );
+      const refused = yield* web.checkpoint("refused");
+      expect(refused).toContain("This app changed while you were editing.");
+      yield* web.act("choose Cancel", (page) =>
+        page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click(),
+      );
+      yield* web.act("see the dialog close", (page) =>
+        page.getByRole("dialog").waitFor({ state: "detached" }),
+      );
+      const current = yield* web.checkpoint("current");
+      expect(current).toMatch(/button "Version 3 Active/u);
     }),
   );

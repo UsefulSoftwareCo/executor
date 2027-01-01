@@ -10,12 +10,21 @@ export class FormatTaken extends Schema.TaggedError<FormatTaken>()("FormatTaken"
   format: Schema.Literals(["today", "apps-host"]),
 }) {}
 
+export class AppRemoving extends Schema.TaggedError<AppRemoving>()("AppRemoving", {
+  app: Schema.String,
+}) {}
+
 const lockApp = (app: string) =>
   Effect.flatMap(
     SqlClient.SqlClient,
     (sql) =>
       sql<{ readonly active_deployment: string | null }>`select active_deployment
       from executor_apps where id = ${app} for update`,
+  );
+
+const refuseRemoving = (app: string, row: unknown) =>
+  Effect.flatMap(readRemoving([app]), (removing) =>
+    row === undefined || removing.length > 0 ? Effect.fail(new AppRemoving({ app })) : Effect.void,
   );
 
 const newFormatRows = (app: string) =>
@@ -38,6 +47,7 @@ export const claimFormat = (app: string, format: AppFormat) =>
     yield* sql.withTransaction(
       Effect.gen(function* () {
         const [row] = yield* lockApp(app);
+        if (row !== undefined) yield* refuseRemoving(app, row);
         const claimed = yield* claimedFormat(app);
         const other: AppFormat = format === "today" ? "apps-host" : "today";
         const taken =
@@ -460,6 +470,7 @@ export const readActiveIds = (apps: ReadonlyArray<string>) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const rows = yield* sql`select a.app, a.deployment from apps_host_active a
+      join apps_host_deployments d on d.id = a.deployment and d.status = 'active'
       join executor_apps e on e.id = a.app and e.active_deployment is null
       where a.app in ${sql.in(apps)}`;
     return yield* Schema.decodeUnknownEffect(Schema.Array(ActiveId))(rows);
@@ -469,6 +480,7 @@ export const readActiveIdsOwnedBy = (owner: string) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const rows = yield* sql`select a.app, a.deployment from apps_host_active a
+      join apps_host_deployments d on d.id = a.deployment and d.status = 'active'
       join executor_apps e on e.id = a.app and e.active_deployment is null
       where e.owner = ${owner}`;
     return yield* Schema.decodeUnknownEffect(Schema.Array(ActiveId))(rows);
@@ -484,7 +496,8 @@ export const readActive = (apps: ReadonlyArray<string> | "all") =>
         exists (select 1 from apps_host_per_member p where p.deployment = d.id) as per_member,
         exists (select 1 from apps_host_deployments n where n.app = d.app
           and n.status = 'pending' and n.created_at > d.created_at) as deploying
-      from apps_host_active a join apps_host_deployments d on d.id = a.deployment
+      from apps_host_active a
+      join apps_host_deployments d on d.id = a.deployment and d.status = 'active'
       join executor_apps e on e.id = a.app and e.active_deployment is null
       where ${apps === "all" ? sql`true` : apps.length === 0 ? sql`false` : sql`a.app in ${sql.in(apps)}`}`;
     return yield* decodeActive(
@@ -571,7 +584,8 @@ export const readPageTools = (apps: ReadonlyArray<string> | "all") =>
     const sql = yield* SqlClient.SqlClient;
     const rows = yield* sql`select a.app, d.id as deployment,
         jsonb_path_query_array(d.tools, '$[*] ? (exists(@.ui))') as tools
-      from apps_host_active a join apps_host_deployments d on d.id = a.deployment
+      from apps_host_active a
+      join apps_host_deployments d on d.id = a.deployment and d.status = 'active'
       join executor_apps e on e.id = a.app and e.active_deployment is null
       where jsonb_path_exists(d.tools, '$[*] ? (exists(@.ui))')
         and ${apps === "all" ? sql`true` : apps.length === 0 ? sql`false` : sql`a.app in ${sql.in(apps)}`}`;
@@ -591,7 +605,8 @@ export const recordPending = (row: {
     const sql = yield* SqlClient.SqlClient;
     yield* sql.withTransaction(
       Effect.gen(function* () {
-        yield* lockApp(row.app);
+        const [app] = yield* lockApp(row.app);
+        yield* refuseRemoving(row.app, app);
         yield* sql`insert into apps_host_deployments
           (id, app, owner, build, source_commit, description, tools, skills, created_at, status)
           values (${row.id}, ${row.app}, ${row.owner}, ${row.build}, ${row.sourceCommit},
@@ -647,6 +662,7 @@ export const recordActivation = (row: {
         const [owner] = yield* lockApp(row.app);
         if (owner !== undefined && owner.active_deployment !== null)
           return yield* new FormatTaken({ app: row.app, format: "today" });
+        yield* refuseRemoving(row.app, owner);
         yield* sql`update apps_host_deployments set status = 'superseded'
           where app = ${row.app} and status = 'active' and id <> ${row.id}`;
         yield* sql`update apps_host_deployments set status = 'active',
@@ -687,16 +703,38 @@ export const readPending = (app: string | "all") =>
     );
   });
 
-export const forgetApp = (app: string) =>
+// external: an app is being removed exactly while the deployment it serves is not an active one, so servers from before this change refuse it as well.
+export const markRemoving = (app: string) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     yield* sql.withTransaction(
       Effect.gen(function* () {
-        yield* sql`delete from apps_host_active where app = ${app}`;
-        yield* sql`delete from apps_host_deployments where app = ${app}`;
+        yield* lockApp(app);
+        yield* sql`insert into apps_host_active (app, deployment)
+          select app, id from apps_host_deployments where app = ${app}
+          order by created_at desc limit 1
+          on conflict (app) do nothing`;
+        yield* sql`update apps_host_deployments set status = 'superseded'
+          where app = ${app} and status in ('pending', 'active')`;
       }),
     );
   });
+
+export const readRemoving = (apps: ReadonlyArray<string> | "all") =>
+  apps !== "all" && apps.length === 0
+    ? Effect.succeed([])
+    : Effect.flatMap(
+        SqlClient.SqlClient,
+        (sql) => sql<{ readonly app: string }>`select a.app from apps_host_active a
+          join apps_host_deployments d on d.id = a.deployment and d.status <> 'active'
+          where ${apps === "all" ? sql`true` : sql`a.app in ${sql.in(apps)}`}`,
+      ).pipe(Effect.map((rows) => rows.map((row) => row.app)));
+
+export const hasDeployments = (app: string) =>
+  Effect.flatMap(
+    SqlClient.SqlClient,
+    (sql) => sql`select 1 from apps_host_deployments where app = ${app} limit 1`,
+  ).pipe(Effect.map((rows) => rows.length > 0));
 
 export const liveBuilds = Effect.flatMap(
   SqlClient.SqlClient,

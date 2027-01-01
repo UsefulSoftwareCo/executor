@@ -9,7 +9,7 @@ import type { Account, AccountId, AppId } from "@executor-js/sdk";
 import type { OrganizationReference } from "@executor-js/hosted-server/organization";
 import type { AppAudience, AccessRevision } from "@executor-js/hosted-server/resource-access";
 import { acknowledge } from "@executor-js/ui/contracts/mutations";
-import { providerDisplayUrl } from "@executor-js/ui/contracts/dashboard";
+import { listedApp, providerDisplayUrl } from "@executor-js/ui/contracts/dashboard";
 import { HostedClient } from "./api.ts";
 import { protectedQuery } from "./protected-query.ts";
 import { inventoryAtom } from "./organization.ts";
@@ -143,6 +143,7 @@ const inventory = Atom.family((key: ListKey) =>
         links,
         appLinks,
         pendingApp: key.group !== "private" && data.pendingApp,
+        ...(data.deploymentsUnread === undefined ? {} : { deploymentsUnread: true as const }),
       };
     }),
   ),
@@ -158,12 +159,14 @@ export const useListedApp = (organization: OrganizationReference, app: AppId) =>
   return useMemo(() => {
     const held = <A, E>(atom: Atom.Atom<AsyncResult.AsyncResult<A, E>>) =>
       registry.has(atom) ? Option.getOrUndefined(AsyncResult.value(registry.get(atom))) : undefined;
-    const listed = (["available", "managed"] as const).flatMap(
-      (view) => held(resourceInventoryAtom(organization, view))?.apps ?? [],
-    );
+    const listed = (["available", "managed"] as const).flatMap((view) => {
+      const inventory = held(resourceInventoryAtom(organization, view));
+      const found = inventory === undefined ? undefined : listedApp(inventory, app);
+      return found === undefined ? [] : [found];
+    });
     const waiting = held(appsWaitingForSetupAtom(organization))?.apps ?? [];
     return {
-      app: listed.find((item) => item.id === app),
+      app: listed[0],
       needsSetup: waiting.find((item) => item.app === app) ?? null,
     };
   }, [registry, organization, app]);

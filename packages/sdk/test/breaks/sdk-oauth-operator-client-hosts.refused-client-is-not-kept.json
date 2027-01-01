@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A reconnect that finds no other client sends the person back to the client the service has refused for a day."
+}

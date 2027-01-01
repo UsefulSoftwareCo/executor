@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An app that also declares hosts the operator's client does not reach loses one-click sign-in for the hosts it does."
+}

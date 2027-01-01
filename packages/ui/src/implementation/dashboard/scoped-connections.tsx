@@ -18,6 +18,7 @@ import {
 import { randomUuid } from "@executor-js/utils/random-uuid";
 import { copyText } from "../lib/clipboard.ts";
 import type { AccountSummary, FailureProps, Inventory, Query } from "../../contracts/dashboard.ts";
+import { listedApp } from "../../contracts/dashboard.ts";
 import {
   type ConnectionApp,
   type ConnectionDraft,
@@ -329,7 +330,10 @@ const choicesFor = (inventory: Inventory): ReadonlyMap<AppId, AppChoices> =>
   new Map(
     inventory.apps.map((app) => [
       app.id,
-      appChoices(app, inventory.links, inventory.appLinks, inventory.accounts),
+      {
+        ...appChoices(app, inventory.links, inventory.appLinks, inventory.accounts),
+        stateUnread: listedApp(inventory, app.id) === undefined,
+      },
     ]),
   );
 

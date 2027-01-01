@@ -1,0 +1,12 @@
+diff --git a/lab/src/implementation/controlled-clock.ts b/lab/src/implementation/controlled-clock.ts
+index a840648449..21732a244e 100644
+--- a/lab/src/implementation/controlled-clock.ts
++++ b/lab/src/implementation/controlled-clock.ts
+@@ -219,7 +219,6 @@ export const makeControlledClock = (
+       const limit = setTimeout(finish, Duration.toMillis(leftover));
+       const check = () => {
+         clearTimeout(quiet.timer);
+-        if (unanswered()) return finish();
+         if (left().length === 0) quiet.timer = setTimeout(finish, Duration.toMillis(quietFor));
+       };
+       listeners.add(check);

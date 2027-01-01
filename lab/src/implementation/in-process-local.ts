@@ -95,11 +95,16 @@ const mcpSession = (
       const tracked = Effect.runSync(clock.track(`${request.method} /mcp`));
       const headers = new Headers(request.headers);
       headers.set(requestHeader, tracked.id);
-      try {
-        return await freshConnectionFetch(new Request(request, { headers }));
-      } finally {
-        Effect.runSync(tracked.done);
-      }
+      return freshConnectionFetch(new Request(request, { headers })).then(
+        (response) => {
+          Effect.runSync(tracked.done);
+          return response;
+        },
+        (error: unknown) => {
+          Effect.runSync(tracked.givenUp);
+          throw error;
+        },
+      );
     };
     const call = <A>(operation: string, run: () => Promise<A>) =>
       liveHang(

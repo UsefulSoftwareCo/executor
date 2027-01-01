@@ -22,7 +22,7 @@ interface CapabilitiesEnvironment {
 }
 
 const accountPath =
-  /^\/apps\/[^/]+\/(accounts\/(token|owners|list|rejected)|settings\/read|events\/(due|start|release|result)|app-events\/record|starts\/allowed)$/u;
+  /^\/apps\/[^/]+\/(accounts\/(token|owners|list|rejected)|settings\/read|events\/(due|start|release|result)|app-events\/record|starts\/allowed|removal\/(begin|finish|late))$/u;
 
 const handlers = new WeakMap<object, (request: Request) => Promise<Response>>();
 

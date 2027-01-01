@@ -30,11 +30,11 @@ journey(rename, ({ local, cli, web }) =>
     expect(renamed).toContain('heading "Welcomer overview"');
     yield* web.act("open the Apps page", (page) => page.goto(`${local.origin}/apps`));
     yield* web.act("see the Apps page", (page) =>
-      page.getByRole("link", { name: /^Open (Welcomer|Greeter)$/ }).waitFor(),
+      page.getByRole("link", { name: /^Open (Welcomer|Greeter)\b/ }).waitFor(),
     );
     const listed = yield* web.checkpoint("listed");
-    expect(listed).toContain('link "Open Welcomer"');
-    expect(listed).not.toContain('link "Open Greeter"');
+    expect(listed).toContain('link "Open Welcomer, not deployed yet"');
+    expect(listed).not.toContain('link "Open Greeter');
   }),
 );
 

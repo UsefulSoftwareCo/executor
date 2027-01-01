@@ -94,12 +94,16 @@ const displayInfo = (info: Readonly<Record<string, string>>) =>
     }),
   );
 
-export const activeDescription = (sql: SqlClient.SqlClient, app: string) =>
+export const activeDescription = (
+  sql: SqlClient.SqlClient,
+  app: string,
+  also: "removing" | "nothing" = "nothing",
+) =>
   Effect.map(
     sql`select d.description from apps_host_active a
       join apps_host_deployments d on d.id = a.deployment
       join executor_apps e on e.id = a.app and e.active_deployment is null
-      where a.app = ${app}`,
+      where a.app = ${app} and ${also === "removing" ? sql`true` : sql`d.status = 'active'`}`,
     (rows) =>
       rows[0] === undefined ? undefined : (json(rows[0]["description"]) as AppDescription),
   );

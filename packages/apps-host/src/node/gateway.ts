@@ -73,6 +73,7 @@ import {
   type ToolSearchListing,
   ToolApprovalIssuer,
   newFormatFailure,
+  noteDeploymentsUnread,
 } from "@executor-js/sdk/core";
 import type { CallerIdentity } from "../../../apps-next/src/contract.ts";
 import {
@@ -2436,6 +2437,7 @@ export const appsHostBackend = <E extends Error>(
       if (listed.ids.has(app)) return listed.ids.get(app) !== undefined;
       return yield* isHosted(app).pipe(
         Effect.tapError(unavailable(`whether ${app} is a new-format app`)),
+        Effect.tapError(() => noteDeploymentsUnread),
         Effect.orElseSucceed(() => false),
       );
     });

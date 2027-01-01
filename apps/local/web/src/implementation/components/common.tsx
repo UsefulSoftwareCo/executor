@@ -12,6 +12,7 @@ import {
   connectionLinkRecovery,
   failureMessage,
   type DashboardError,
+  type PageError,
 } from "../../contracts/errors.ts";
 import { Link, useParams } from "@tanstack/react-router";
 export {
@@ -28,7 +29,7 @@ export function Failure({
   retrying,
   layout,
   recovery,
-}: FailureProps<DashboardError> & {
+}: FailureProps<PageError> & {
   readonly recovery?: string | undefined;
 }) {
   const error = Cause.findErrorOption(cause);

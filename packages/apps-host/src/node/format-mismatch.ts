@@ -1,8 +1,16 @@
 import { VersionBuildFailed, appsMajorOfSource, isNewFormatMajor } from "@executor-js/sdk/core";
 import type { SourceFiles } from "@executor-js/sdk";
-import { Option, Schema } from "effect";
+import { Duration, Option, Schema } from "effect";
 import apps from "../../../apps/package.json" with { type: "json" };
 import appsNext from "../../../apps-next/package.json" with { type: "json" };
+import {
+  appRemovedMessage,
+  isUnansweredDescribe,
+  isUnfinishedBuild,
+  unfinishedLoad,
+} from "../contracts/deploy-texts.ts";
+import { appLoadLimit } from "../contracts/limits.ts";
+import { appRemovingMessage, formatTakenMessage } from "./control-plane.ts";
 
 const newFormatNames = [
   "Session",
@@ -211,7 +219,26 @@ const formatMismatch = (files: SourceFiles): string | undefined => {
     : `${declares}, but the code is written for the releases before apps 2: it ${written.sign}. In package.json dependencies, set "apps": "${apps.version}", then deploy again.`;
 };
 
+const loadLimit = Duration.format(Duration.millis(appLoadLimit.ms));
+
+const loadMayHaveRun = (reason: string) =>
+  isUnansweredDescribe(reason) ||
+  reason === unfinishedLoad(loadLimit, false) ||
+  reason === unfinishedLoad(loadLimit, true) ||
+  reason === formatTakenMessage;
+
+const mayHaveRun = (files: SourceFiles, { stage, reason, recovery }: VersionBuildFailed) =>
+  stage !== undefined &&
+  (stage === "migrate" ||
+    isUnfinishedBuild(reason) ||
+    (stage === "declaration" && loadMayHaveRun(reason)) ||
+    (recovery === undefined && !isNewFormatMajor(appsMajorOfSource(files))));
+
+const beingRemoved = ({ reason }: VersionBuildFailed) =>
+  reason === appRemovingMessage || reason === appRemovedMessage;
+
 const explained = (files: SourceFiles, error: VersionBuildFailed) => {
+  if (mayHaveRun(files, error) || beingRemoved(error)) return error;
   const mismatch = formatMismatch(files);
   if (mismatch === undefined) return error;
   const asksForAppsVersion =

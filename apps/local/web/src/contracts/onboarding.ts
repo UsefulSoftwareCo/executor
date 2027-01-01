@@ -16,8 +16,13 @@ export const deleteAppAtom = Atom.family((app: AppId) =>
     Effect.flatMap(DashboardClient, (client) =>
       client.dashboard.deleteApp({ params: { app } }),
     ).pipe(
-      Effect.tap(() =>
+      Effect.tap((removed) =>
         Effect.sync(() => {
+          if (removed.deleting === true) {
+            get.refresh(overviewAtom);
+            invalidate(get, appAtom(app));
+            return;
+          }
           const current = AsyncResult.value(get(overviewAtom));
           acknowledge(get, overviewAtom, (data) => ({
             ...data,

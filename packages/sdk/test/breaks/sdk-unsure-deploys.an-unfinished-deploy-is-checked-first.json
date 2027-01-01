@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An unfinished deploy says to try again, although the app's code and migrations may have run."
+}

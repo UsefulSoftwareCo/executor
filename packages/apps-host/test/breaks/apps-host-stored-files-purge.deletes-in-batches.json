@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a request that ran out of rounds called itself finished, the app would be reported as deleted with files left."
+}

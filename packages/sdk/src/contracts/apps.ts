@@ -311,8 +311,19 @@ export const AppFields = Schema.Struct({
    * app has no active version; an app of today's format has no `hostDeployment`.
    */
   hostDeployment: Schema.optionalKey(Schema.String),
+  /**
+   * Present while a deleted app is being cleaned up. It can no longer be opened, called, deployed or
+   * changed, and it leaves the list once its files, database and versions are gone.
+   */
+  deleting: Schema.optionalKey(Schema.Literal(true)),
   createdAt: Schema.Date,
 });
+/** The answer to a delete: with `deleting`, the app is stopped and its files and data are still being deleted. */
+export const RemovedApp = Schema.Struct({
+  app: AppId,
+  deleting: Schema.optionalKey(Schema.Literal(true)),
+});
+
 /**
  * One independent app, its source repository and optional active version. Callers written before
  * versions were named read `activeDeployment`.
@@ -509,11 +520,6 @@ export const AppNotDeployed = UserFacingError.define({
       "Check the current app’s source and active version. Resolve any build errors and deploy the intended source through the supported app flow. Verify tool discovery after deploying.",
   },
 });
-/**
- * The host that builds and runs apps did not answer this deploy, or answered with an error of its
- * own. Nothing was activated; repeating the deploy can succeed. `reason` says which request
- * failed, how long it waited and what came back.
- */
 export const newFormatDeployEndsOpenCalls =
   "For an app built with apps 2 or later, a deploy ends the app's calls still open 5 seconds after it starts. On Executor Cloud a plain HTTP client then sees such a response's body end early with no error, so a long stream should send its own end marker.";
 
@@ -630,19 +636,23 @@ export const withoutAnswers = <
   };
 };
 
+/**
+ * Executor could not complete this deploy normally. The app's code and migrations may have run, and
+ * the new version may be live. `reason` says which step failed and what came back, when known.
+ */
 export const AppHostUnavailable = UserFacingError.define({
   tag: "AppHostUnavailable",
   status: 503,
   title: "App host unavailable",
   description:
-    "Executor's app host did not finish this deploy, so the new version was not activated. The reason says which step failed, what came back, and whether the new version's migrations had already changed the app's database. Only a deploy of an app built with apps 2 or later reaches the app host, so only such a deploy answers this.",
+    "Executor could not complete this deploy normally. The app's code or its migrations may have run, and the new version may be live. The reason says which step failed and what came back, when available. Only a deploy of an app built with apps 2 or later answers this.",
   fields: { reason: Schema.String },
   recovery: {
-    action: "Try the deploy again in a moment.",
+    action: "Check what this deploy did before you deploy again.",
     instructions:
-      "The app host that builds and runs apps did not answer, or failed on its own side. The app's source was not judged and may be fine. Repeat the same deploy once. If it fails again with the same reason, report it as an Executor problem with that reason.",
+      "The app's source may be fine. Read the reason, then the app and its versions, and check its data if the source has migrations. Deploy again only if the new version is not running and running its code and migrations once more is safe. If it fails again with the same reason, report it as an Executor problem with that reason.",
   },
-  retryable: true,
+  retryable: false,
   agentFixable: false,
 });
 export type AppHostUnavailable = typeof AppHostUnavailable.Type;
@@ -1091,11 +1101,11 @@ export const AppsGroup = HttpApiGroup.make("apps")
     HttpApiEndpoint.delete("remove", "/v1/apps/:app", {
       params: appParams,
       query: ownerQuery,
-      success: Schema.Struct({ app: AppId }),
+      success: RemovedApp,
       error: [StorageError, AppWebhooksActive, AppWorkflowsActive, NewFormatAppsOff],
     }).annotate(
       OpenApi.Description,
-      "Delete one app, its schedules and its webhook sources. Saved accounts, retained versions and other copies are kept. Repeating removal is safe.",
+      "Delete one app, its schedules and its webhook sources. Saved accounts, retained versions and other copies are kept. Repeating removal is safe. `deleting` means the app is stopped and its files and data are still being deleted; it leaves the list when they are gone.",
     ),
   )
   .add(

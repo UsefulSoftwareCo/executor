@@ -55,7 +55,10 @@ tests(declarations, {
           .reduce((sum, candidate) => sum + candidate.bytes, 0);
         const keptBytes = kept.reduce((sum, candidate) => sum + candidate.bytes, 0);
         if (fixed <= budget) expect(keptBytes).toBeLessThanOrEqual(budget);
-        const omittable = (candidate: EvidenceCandidate) => candidate.bytes <= fileLimit;
+        const omittable = (candidate: EvidenceCandidate) =>
+          candidate.bytes > 0 && candidate.bytes <= fileLimit;
+        for (const candidate of candidates)
+          if (candidate.bytes === 0) expect(left.has(candidate.id)).toBe(false);
         const allLeft = (match: (candidate: EvidenceCandidate) => boolean) =>
           candidates
             .filter((candidate) => match(candidate) && omittable(candidate))

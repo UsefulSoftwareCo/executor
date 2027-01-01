@@ -18,7 +18,6 @@ import {
   assembleWorkerBundle,
   withUnpackedFiles,
   declarationFailed,
-  RemoteAnswer,
   remoteAppRunner,
   RunnerUnanswered,
   runsInFacet,
@@ -30,9 +29,9 @@ import * as Cloudflare from "alchemy/Cloudflare";
 import { Effect, FiberSet, Option, Schema } from "effect";
 import { leanAfterMemory, stoppedForMemory } from "../implementation/lean-retry.ts";
 import { dataChanges } from "../implementation/data-changes.ts";
+import { supervisedCall } from "../implementation/supervised-calls.ts";
 import {
   DeliveryTry,
-  notStarted,
   sentOnce,
   singleTry,
   webhookRetries,
@@ -79,8 +78,6 @@ const NativeNamespace = Schema.declare(
     "getByName" in value &&
     typeof value.getByName === "function",
 );
-
-const SupervisorRun = Schema.UndefinedOr(RemoteAnswer);
 
 const currentTrace = Effect.currentSpan.pipe(
   Effect.map((span) => span.traceId),
@@ -159,22 +156,13 @@ export const cloudRuntime = Effect.fn(function* (
     const supervised = ({ app, command }: Pick<AppInvocation, "app" | "command">) =>
       remoteAppRunner({
         invoke: (invocation, capabilities) =>
-          databases
-            .getByName(app, doLocationHintFromEnv(environment))
-            .run(invocation, capabilities)
-            .pipe(
-              Effect.provide(RuntimeContext.phantom),
-              (call) => (command.operation === "webhook-handle" ? notStarted(call) : call),
-              Effect.flatMap(Schema.decodeUnknownEffect(SupervisorRun)),
-              Effect.flatMap((reply) =>
-                reply === undefined
-                  ? Effect.annotateCurrentSpan(
-                      "executor.runner.fallback",
-                      "supervisor-without-run",
-                    ).pipe(Effect.andThen(appData.invoke(invocation, capabilities)))
-                  : Effect.succeed(reply),
-              ),
-            ),
+          supervisedCall(command, {
+            object: databases
+              .getByName(app, doLocationHintFromEnv(environment))
+              .run(invocation, capabilities)
+              .pipe(Effect.provide(RuntimeContext.phantom)),
+            preparingWorker: appData.invoke(invocation, capabilities),
+          }),
         declare: (bundle, headers) => appData.declare(bundle, headers),
       });
     const deliver = <A, E, R>({ command }: AppInvocation, call: Effect.Effect<A, E, R>) =>

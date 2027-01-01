@@ -1,4 +1,5 @@
 import { EmptyState } from "@executor-js/ui/dashboard/empty-state";
+import { PageLoadFailed } from "@executor-js/ui/dashboard/page-load-failed";
 import { Link } from "@tanstack/react-router";
 
 export function PageNotFound() {
@@ -21,12 +22,8 @@ export function PageNotFound() {
 export function PageError() {
   return (
     <section className="page w-full shrink-0 max-w-315 [padding:24px_24px_48px] my-0 mx-auto max-[1000px]:[padding:20px_20px_40px] max-[740px]:[padding:18px_max(16px,_env(safe-area-inset-right))_max(32px,_env(safe-area-inset-bottom))_max(16px,_env(safe-area-inset-left))]">
-      <EmptyState
-        title="This page couldn’t load"
-        heading="h1"
-        icon={null}
-        role="alert"
-        action={
+      <PageLoadFailed
+        elsewhere={
           <a className="text-sm underline underline-offset-4" href="/">
             Choose organization
           </a>

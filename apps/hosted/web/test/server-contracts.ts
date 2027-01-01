@@ -1,4 +1,5 @@
 import { registerHooks } from "node:module";
+import { withTsx } from "../../../../packages/dashboard-start/test/tsx.ts";
 
 // external: Vite replaces import.meta.env while it builds a dashboard. Node, which loads these modules for a test, leaves it undefined, and the lab has already loaded this one, so the test needs a copy under its own address.
 const read = "/dashboard-start/src/contracts/api.ts";
@@ -16,10 +17,22 @@ const hooks = registerHooks({
   },
 });
 const load = async () => {
-  const { appsWaitingForSetupAtom } = await import("../src/contracts/apps-host.ts");
+  const { appsWaitingForSetupAtom, hostedAppAccountsAtom, hostedRunsAtom } =
+    await import("../src/contracts/apps-host.ts");
   const { apiFetchAtom } = await import("@executor-js/dashboard-start/api");
-  return { apiFetchAtom, appsWaitingForSetupAtom };
+  const { HostedFailure } = await import("../src/implementation/components/dashboard-bindings.tsx");
+  return {
+    apiFetchAtom,
+    appsWaitingForSetupAtom,
+    hostedAppAccountsAtom,
+    hostedRunsAtom,
+    HostedFailure,
+  };
 };
-export const { apiFetchAtom, appsWaitingForSetupAtom } = await load().finally(() =>
-  hooks.deregister(),
-);
+export const {
+  apiFetchAtom,
+  appsWaitingForSetupAtom,
+  hostedAppAccountsAtom,
+  hostedRunsAtom,
+  HostedFailure,
+} = await withTsx(load).finally(() => hooks.deregister());

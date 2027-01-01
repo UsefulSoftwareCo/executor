@@ -286,7 +286,7 @@ AppEvaluationFailedWithReference.skills?|1.status?: integer (minimum 100, maximu
 AppEvaluationFailedWithReference.skills?|1: closed object
 AppEvaluationFailedWithReference.version: string (pattern "^dpl_[\\s\\S]+$")
 AppEvaluationFailedWithReference: closed object
-AppHostUnavailableEncoded description: Executor's app host did not finish this deploy, so the new version was not activated. The reason says which step failed, what came back, and whether the new version's migrations had already changed the app's database. Only a deploy of an app built with apps 2 or later reaches the app host, so only such a deploy answers this. Try the deploy again in a moment.
+AppHostUnavailableEncoded description: Executor could not complete this deploy normally. The app's code or its migrations may have run, and the new version may be live. The reason says which step failed and what came back, when available. Only a deploy of an app built with apps 2 or later answers this. Check what this deploy did before you deploy again.
 AppHostUnavailableEncoded._tag: "AppHostUnavailable"
 AppHostUnavailableEncoded.message: string
 AppHostUnavailableEncoded.reason: string
@@ -1024,7 +1024,7 @@ OAuthReconnectRequiredEncoded.reason?: "renewal_interrupted" | "scope_exceeded" 
 OAuthReconnectRequiredEncoded.recovery.action: string
 OAuthReconnectRequiredEncoded.recovery.instructions: string
 OAuthReconnectRequiredEncoded.recovery: closed object
-OAuthReconnectRequiredEncoded.refused?: "client_rejected" | "address_gone" | "one_password"
+OAuthReconnectRequiredEncoded.refused?: "client_rejected" | "address_gone"
 OAuthReconnectRequiredEncoded: closed object
 OAuthReconnectRequiredWithReference._tag: "OAuthReconnectRequired"
 OAuthReconnectRequiredWithReference.account: string (pattern "^acc_", minLength 3)
@@ -1041,7 +1041,7 @@ OAuthReconnectRequiredWithReference.recovery.action: string
 OAuthReconnectRequiredWithReference.recovery.instructions: string
 OAuthReconnectRequiredWithReference.recovery: closed object
 OAuthReconnectRequiredWithReference.reference?: string (pattern "^call_[0-9a-hjkmnp-tv-z]{14}$")
-OAuthReconnectRequiredWithReference.refused?: "client_rejected" | "address_gone" | "one_password"
+OAuthReconnectRequiredWithReference.refused?: "client_rejected" | "address_gone"
 OAuthReconnectRequiredWithReference: closed object
 OAuthRenewalFailedEncoded._tag: "OAuthRenewalFailed"
 OAuthRenewalFailedEncoded.account: string (pattern "^acc_", minLength 3)

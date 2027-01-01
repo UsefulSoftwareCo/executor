@@ -1,9 +1,9 @@
 import { Deferred, Effect, Fiber } from "effect";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import { emptyDatabase } from "@executor-js/lab";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { SqlClient } from "effect/sql";
 import { StorageError, makeExecutorStorage, type Executor } from "@executor-js/sdk/core";
-import { pgliteLayer } from "../../fumadb-effect/src/implementation/pglite.ts";
 import { makeBroker } from "../src/node/accounts.ts";
 import { capabilityRoute } from "../src/node/capabilities.ts";
 import { migrateAppsHost } from "../src/node/storage-migrations.ts";
@@ -128,5 +128,5 @@ export type AccountLists = Effect.Success<typeof makeLists>;
 
 export const withAccountLists = <A, E>(body: (lists: AccountLists) => Effect.Effect<A, E>) =>
   Effect.flatMap(makeLists, body).pipe(
-    Effect.provide([pgliteLayer(), NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+    Effect.provide([emptyDatabase(), NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
   );

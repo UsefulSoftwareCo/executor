@@ -21,6 +21,7 @@ export const noteAudiences: ReadonlyArray<{
   { hash: "25edfd1a22bc689d", audience: ["local", "self-host"] },
   { hash: "4836520cebb83b41", audience: ["local", "self-host"] },
   { hash: "17ff61167c1351c1", audience: ["cloud"] },
+  { hash: "792d87673c8ae0de", audience: ["cloud"] },
   { hash: "81d95cfad2331080", audience: ["cloud"] },
   { hash: "98357fa619226440", audience: ["cloud"] },
   { hash: "d05f5127f6593cd3", audience: ["self-host"] },
@@ -30,6 +31,7 @@ export const noteAudiences: ReadonlyArray<{
   { hash: "fc75374032df63d2", audience: ["cloud", "local", "self-host"] },
   { hash: "515bd50755e1224c", audience: ["cloud", "self-host"] },
   { hash: "707be6c560c42c4c", audience: ["self-host"] },
+  { hash: "1071815c84f3a0db", audience: ["cloud", "self-host"] },
   { hash: "8cd64056d38f192d", audience: ["cloud", "local", "self-host"] },
   { hash: "c3f687aa706af026", audience: ["cloud", "local", "self-host"] },
   { hash: "b1351d33fd9236de", audience: ["local"] },
@@ -92,6 +94,7 @@ export const noteAudiences: ReadonlyArray<{
   { hash: "3210da532ac018f8", audience: ["local"] },
   { hash: "90db41627d97a7eb", audience: ["local"] },
   { hash: "5acd45f11a84eab6", audience: ["cloud", "self-host"] },
+  { hash: "eba8ccef7eb0f1f6", audience: ["local"] },
   { hash: "a90a5a4f0746066e", audience: ["self-host"] },
   { hash: "62910313388a0900", audience: ["cloud"] },
   { hash: "9fb8eec9b61db66d", audience: ["cloud"] },
@@ -113,9 +116,11 @@ export const noteAudiences: ReadonlyArray<{
   { hash: "6247672833c814e8", audience: ["local"] },
   { hash: "91da12cb29b12896", audience: ["cloud"] },
   { hash: "a653f965270d63f9", audience: ["local"] },
+  { hash: "d81a84127de8258c", audience: ["cloud", "self-host"] },
   { hash: "7cfd8d9c14adc1e0", audience: ["local"] },
   { hash: "ae2c570c39b39f07", audience: ["cloud"] },
   { hash: "35cdf55521411f04", audience: ["local"] },
+  { hash: "c9a80cb9f53c8186", audience: ["self-host"] },
 ];
 
 export const noteAudience = (text: string): ReadonlyArray<NoteProduct> | undefined => {

@@ -9,5 +9,5 @@ index 7e8c921a4e..9989a465e8 100644
 -  refusal=$(executor-host executor-1 || true)
 +  refusal=
    if [ -n "$refusal" ]; then
-     exec gosu executor executor-host refuse "$refusal" "$@"
+     exec executor-host run-as executor executor-host refuse "$refusal" "$@"
    fi

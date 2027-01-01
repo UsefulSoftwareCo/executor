@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the list did not mark the app, a deleted app would look as if nothing had happened to it."
+}

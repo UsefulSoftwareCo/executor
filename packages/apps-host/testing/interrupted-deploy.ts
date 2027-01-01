@@ -1,4 +1,5 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import { emptyDatabase } from "@executor-js/lab";
 import {
   OwnerId,
   createExecutor,
@@ -12,7 +13,6 @@ import { memoryRepositories } from "@executor-js/sdk/testing";
 import { Deferred, Effect, Fiber, Layer, Option, Redacted } from "effect";
 import { SqlClient } from "effect/sql";
 import type { AppDescription } from "../../apps-next/src/contract.ts";
-import { pgliteLayer } from "../../fumadb-effect/src/implementation/pglite.ts";
 import { memoryBlobStore } from "../../sdk/src/implementation/memory-blobs.ts";
 import { makeControlPlane, type AppsHostPages } from "../src/node/control-plane.ts";
 import type { AppsHost } from "../src/node/host-client.ts";
@@ -95,6 +95,6 @@ export const interruptedDeploy = Effect.gen(function* () {
 }).pipe(
   Effect.scoped,
   Effect.provide(
-    Layer.mergeAll(pgliteLayer({}), NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest),
+    Layer.mergeAll(emptyDatabase(), NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest),
   ),
 );

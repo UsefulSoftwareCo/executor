@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The setup names the operator's shorter list as what a reconnect asks for, though the sign-in may use the person's own client and ask for more."
+}

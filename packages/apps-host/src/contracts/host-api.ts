@@ -74,6 +74,10 @@ export interface RunningBuild {
   readonly databaseFull?: (DatabaseFullFact & { readonly message: string }) | null;
 }
 
+export interface AppRemoval {
+  readonly removed: boolean;
+}
+
 export interface PreparedBuild {
   readonly migrated: MigrateResult;
   readonly description: AppDescription;

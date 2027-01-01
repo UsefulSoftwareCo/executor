@@ -31,6 +31,9 @@ export const accountMethodOptions = (definition: Pick<ProviderDefinition, "name"
   return [...oauthLabels, ...secretLabels];
 };
 
+export const signInHost = (auth: { readonly authorizationUrl?: string | undefined }) =>
+  auth.authorizationUrl === undefined ? undefined : new URL(auth.authorizationUrl).host;
+
 const Field = Schema.Struct({
   type: Schema.Literals(["string", "number", "integer", "boolean"]),
   description: Schema.optional(Schema.String),
@@ -127,6 +130,7 @@ export interface AccountOAuthProps {
   readonly method: string;
   readonly disabled: boolean;
   readonly clientGuide: string | undefined;
+  readonly signInHost: string | undefined;
   readonly onPendingChange: (pending: boolean) => void;
   readonly access: ReactNode;
 }

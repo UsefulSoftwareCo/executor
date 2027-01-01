@@ -1,0 +1,10 @@
+--- a/packages/apps-host/src/node/gateway.ts
++++ b/packages/apps-host/src/node/gateway.ts
+@@ -2437,7 +2437,6 @@
+       if (listed.ids.has(app)) return listed.ids.get(app) !== undefined;
+       return yield* isHosted(app).pipe(
+         Effect.tapError(unavailable(`whether ${app} is a new-format app`)),
+-        Effect.tapError(() => noteDeploymentsUnread),
+         Effect.orElseSucceed(() => false),
+       );
+     });

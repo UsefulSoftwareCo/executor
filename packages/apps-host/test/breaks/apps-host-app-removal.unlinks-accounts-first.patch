@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/worker/entry.ts b/packages/apps-host/src/worker/entry.ts
+--- a/packages/apps-host/src/worker/entry.ts
++++ b/packages/apps-host/src/worker/entry.ts
+@@ -4134,7 +4134,7 @@
+       this.ctx.storage.kv.put(REMOVING, mark);
+       step = "unlink the app's accounts";
+       if (mark.step === "asked") {
+-        if (app !== null) await this.#deliveringDuring(this.#askRemoval(app, "begin"));
++        if (app !== null) await this.#askRemoval(app, "begin");
+         step = "stop the app";
+         mark = await this.#stopForGood(mark);
+       }

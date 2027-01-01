@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Treating a call its approval policy denied like a failed write tells agents that a tool that never started may have changed data."
+}

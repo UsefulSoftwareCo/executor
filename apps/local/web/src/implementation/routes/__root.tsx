@@ -8,6 +8,7 @@ import { oauthCallbackAtom } from "../../contracts/oauth.ts";
 import type { BrowserEntryValues } from "../router.tsx";
 import { localPageTitle } from "../../contracts/navigation.ts";
 import { NotFoundPage } from "../components/not-found.tsx";
+import { PageError } from "../components/page-error.tsx";
 import { useLocation } from "@tanstack/react-router";
 import { DocumentTitleProvider, productTitle } from "@executor-js/ui/hooks/document-title";
 import { DashboardDocument } from "@executor-js/dashboard-start/shell";
@@ -23,6 +24,7 @@ export const Route = createRootRouteWithContext<{
   }),
   shellComponent: DashboardDocument,
   component: Root,
+  errorComponent: PageError,
   notFoundComponent: NotFoundPage,
 });
 

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A delivery refused for its size is the one whose size is worth knowing."
+}

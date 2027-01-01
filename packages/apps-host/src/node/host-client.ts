@@ -21,6 +21,7 @@ import {
   type RecordsRequest,
   type BuildOutcome,
   type PreparedBuild,
+  type AppRemoval,
   type RunningBuild,
   type StoredBuild,
 } from "../contracts/host-api.ts";
@@ -63,7 +64,7 @@ export interface AppsHost {
     build: string,
     owner: string,
   ) => Effect.Effect<Result<PreparedBuild>, AppsHostUnavailable>;
-  readonly remove: (app: string) => Effect.Effect<void, AppsHostUnavailable>;
+  readonly remove: (app: string) => Effect.Effect<boolean | undefined, AppsHostUnavailable>;
   readonly touch: (app: string) => Effect.Effect<void, AppsHostUnavailable>;
   readonly icon: (
     src: string,
@@ -212,7 +213,7 @@ export interface FileStore {
     url: URL,
     request: HttpServerRequest.HttpServerRequest,
   ) => Effect.Effect<HttpServerResponse.HttpServerResponse, unknown>;
-  readonly removeApp: (app: string) => Effect.Effect<void, unknown>;
+  readonly removeApp: (app: string) => Effect.Effect<boolean, unknown>;
 }
 
 export interface HostStores {
@@ -529,13 +530,12 @@ export const makeAppsHost = (transport: HostTransport, stores: HostStores): Apps
     deploy: (app, build, owner) =>
       post<Result<PreparedBuild>>(HostPaths.deploy(app), { build, owner }),
     remove: (app) =>
-      post<Result<null>>(HostPaths.remove(app), {}).pipe(
-        Effect.flatMap((removed) =>
-          removed.ok
-            ? Effect.void
-            : Effect.fail(new AppsHostUnavailable({ message: removed.error.message })),
+      post<Result<AppRemoval | null>>(HostPaths.remove(app), {}).pipe(
+        Effect.flatMap((answer) =>
+          answer.ok
+            ? Effect.succeed(answer.value?.removed)
+            : Effect.fail(new AppsHostUnavailable({ message: answer.error.message })),
         ),
-        Effect.asVoid,
       ),
     touch: (app) => post<unknown>(HostPaths.touch(app), {}).pipe(Effect.asVoid),
     icon: (src) =>

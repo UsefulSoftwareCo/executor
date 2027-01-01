@@ -116,6 +116,15 @@ export const feature: Feature = {
       surfaces: ["local-web", "cloud-web", "self-host-web", "cli"],
     },
     {
+      id: "unanswered-command-checked-first",
+      outcome: "fails",
+      observed:
+        "When the host cannot be reached for a deploy, copy or install, or answers with a server error, a 404 or a 413 that carries no error Executor knows, the command line says to check what the command did before running it again. It does not say to retry.",
+      proof:
+        "The same text appears when deploy --files has already built the app's page on this computer.",
+      surfaces: ["cli"],
+    },
+    {
       id: "failed-install-says-why",
       outcome: "fails",
       observed:
@@ -129,6 +138,14 @@ export const feature: Feature = {
       observed:
         "Activate version on an older version makes it the running code; stored app data is kept.",
       proof: "Versions marks that version active, and the app's data is unchanged.",
+      surfaces: ["cloud-web", "self-host-web"],
+    },
+    {
+      id: "activate-after-another-deploy",
+      outcome: "refuses",
+      observed:
+        "When another version became active while the Activate version dialog was open, the activation is refused. Closing the dialog shows the versions as they are now.",
+      proof: "Versions lists the version that became active meanwhile, without a page reload.",
       surfaces: ["cloud-web", "self-host-web"],
     },
     {

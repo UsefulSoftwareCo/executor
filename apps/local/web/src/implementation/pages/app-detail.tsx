@@ -1,7 +1,7 @@
 import { activeId, isNewFormat } from "@executor-js/sdk";
-import { lazy, type ComponentType } from "react";
+import { lazy } from "react";
 import { SplitViewBoundary } from "@executor-js/dashboard-start/split-views";
-import type { FailureProps, Query } from "@executor-js/ui/contracts/dashboard";
+import type { Query } from "@executor-js/ui/contracts/dashboard";
 import { useState, type ReactNode } from "react";
 import { AppAccounts } from "./app-accounts.tsx";
 import {
@@ -45,6 +45,8 @@ import { RenameApp } from "@executor-js/ui/dashboard/rename-app";
 import { CopyApp } from "@executor-js/ui/dashboard/copy-app";
 import { AppSettings } from "@executor-js/ui/dashboard/app-settings";
 import { AfterReads } from "@executor-js/ui/dashboard/after-reads";
+import { useDeletingApp } from "@executor-js/ui/hooks/deleting-app";
+import { AppDeleting } from "@executor-js/ui/dashboard/app-deleting";
 import { AppSetupNotice } from "@executor-js/ui/dashboard/app-setup-notice";
 import { AppDetailLayout } from "@executor-js/ui/dashboard/app-detail";
 import type { RunDetailView } from "@executor-js/ui/dashboard/app-runs";
@@ -83,7 +85,11 @@ import {
 } from "@executor-js/ui/dashboard/app-overview";
 import { appManagement } from "../../contracts/app-management.ts";
 import { AppDetailLoading, OverviewCardLoading } from "@executor-js/ui/dashboard/app-loading";
-import { emptyManyRequirements, type AppView } from "@executor-js/ui/contracts/dashboard";
+import {
+  emptyManyRequirements,
+  listedApp,
+  type AppView,
+} from "@executor-js/ui/contracts/dashboard";
 import { useSettled, useSettling } from "@executor-js/ui/hooks/settle";
 
 function TabLoading({ children }: { readonly children: ReactNode }) {
@@ -105,15 +111,19 @@ const AppSchedules = lazy(() =>
   })),
 );
 const AppRuns = lazy(() =>
-  import("@executor-js/ui/dashboard/app-runs").then((module) => ({ default: module.AppRuns })),
+  import("@executor-js/ui/dashboard/app-runs").then((module) => ({
+    default: module.AppRuns<DashboardError>,
+  })),
 );
 const AppRunsPreview = lazy(() =>
   import("@executor-js/ui/dashboard/app-runs").then((module) => ({
-    default: module.AppRunsPreview,
+    default: module.AppRunsPreview<DashboardError>,
   })),
 );
 const AppCalls = lazy(() =>
-  import("@executor-js/ui/dashboard/app-calls").then((module) => ({ default: module.AppCalls })),
+  import("@executor-js/ui/dashboard/app-calls").then((module) => ({
+    default: module.AppCalls<DashboardError>,
+  })),
 );
 const AppSource = lazy(() =>
   import("./app-source.tsx").then((module) => ({ default: module.AppSource })),
@@ -141,8 +151,6 @@ const appWideViews: ReadonlySet<AppView> = new Set([
   "runs",
   "calls",
 ]);
-
-const RecordsFailure = Failure as unknown as ComponentType<FailureProps<unknown>>;
 
 function RunActions({ app, run }: { readonly app: AppId; readonly run: RunDetailView }) {
   const cancel = useSettled(useAtomSet(cancelRunAtom, { mode: "promise" }));
@@ -193,7 +201,7 @@ function NewFormatAccounts({ app: opened }: { readonly app: App }) {
     <AppHostAccounts
       app={opened}
       accounts={appAccountsAtom(app)}
-      Failure={RecordsFailure}
+      Failure={Failure}
       canManage
       manageReason=""
       actions={{
@@ -227,7 +235,7 @@ function NewFormatSettings({ app }: { readonly app: AppId }) {
   return (
     <AppHostSettings
       settings={appSettingsAtom(app)}
-      Failure={RecordsFailure}
+      Failure={Failure}
       canManage
       manageReason=""
       actions={{
@@ -269,9 +277,7 @@ export function AppDetailPage({
   });
   usePreload(appAtom(id), appLinksAtom(id), userLinksAtom(id));
   const query = useQuery(appAtom(id));
-  const app = Option.isSome(query.data)
-    ? query.data.value.app
-    : overview.apps.find((item) => item.id === id);
+  const app = Option.isSome(query.data) ? query.data.value.app : listedApp(overview, id);
   const newFormat = app !== undefined && isNewFormat(app);
   const tab = newFormat || !newFormatViews.has(requested) ? requested : "overview";
   const needsSetup = Option.isSome(query.data)
@@ -296,18 +302,32 @@ export function AppDetailPage({
   );
   const settingsReads = newFormat ? [appSettingsAtom(id)] : [];
   const pending = <AppDetailLoading view={tab} app={app} selectedTool={tool} canEdit />;
+  const deleting = useDeletingApp(id, app, query.result);
+  const back = (
+    <Link to="/apps" aria-label="Back to apps">
+      <HugeiconsIcon icon={ArrowLeft02Icon} size={15} aria-hidden />
+      Apps
+    </Link>
+  );
+  if (deleting !== undefined)
+    return (
+      <AppDetailLayout
+        key={id}
+        app={deleting.app}
+        view="overview"
+        canInspectSource={false}
+        back={back}
+      >
+        <AppDeleting gone={deleting.gone} />
+      </AppDetailLayout>
+    );
   return (
     <AppDetailLayout
       key={id}
       app={app}
       view={tab}
       canInspectSource
-      back={
-        <Link to="/apps" aria-label="Back to apps">
-          <HugeiconsIcon icon={ArrowLeft02Icon} size={15} aria-hidden />
-          Apps
-        </Link>
-      }
+      back={back}
       actions={
         app !== undefined &&
         (newFormat || Option.isSome(query.data)) && (
@@ -406,7 +426,7 @@ export function AppDetailPage({
                     runs={runsAtom(id)}
                     detail={(run) => runAtom(id, run)}
                     actions={(run) => <RunActions app={id} run={run} />}
-                    Failure={RecordsFailure}
+                    Failure={Failure}
                     people={{ nameOf: (user) => (user === "local" ? "You" : undefined) }}
                   />
                 );
@@ -415,7 +435,7 @@ export function AppDetailPage({
                   <AppCalls
                     calls={callsAtom(id)}
                     trace={(trace) => traceAtom(id, trace)}
-                    Failure={RecordsFailure}
+                    Failure={Failure}
                   />
                 );
               if (tab === "versions") return <AppVersions data={current} />;
@@ -505,7 +525,7 @@ export function AppDetailPage({
                         workflows={
                           newFormat ? (
                             <SplitViewBoundary view="runs" fallback={<RunsPreviewLoading />}>
-                              <AppRunsPreview runs={runsAtom(id)} Failure={RecordsFailure} />
+                              <AppRunsPreview runs={runsAtom(id)} Failure={Failure} />
                             </SplitViewBoundary>
                           ) : (
                             <AppWorkflowPreview
@@ -532,7 +552,7 @@ export function AppDetailPage({
                         <AppHostOverviewAccounts
                           app={current.app}
                           accounts={appAccountsAtom(id)}
-                          Failure={RecordsFailure}
+                          Failure={Failure}
                         />
                       ) : (
                         <AppOverviewAccounts app={current.app} requirements={requirements} />

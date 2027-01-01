@@ -1,0 +1,13 @@
+--- a/packages/apps-host/src/contracts/deploy-texts.ts
++++ b/packages/apps-host/src/contracts/deploy-texts.ts
+@@ -28,9 +28,7 @@
+   `${unfinishedBuilds[at](seconds)} ${checkFirst}`;
+ 
+ export const isUnfinishedBuild = (text: string) =>
+-  Object.values(unfinishedBuilds).some(
+-    (cause) => text === `${cause(firstNumber(text))} ${checkFirst}`,
+-  );
++  text.includes(checkFirst);
+ 
+ export const unfinishedLoad = (limit: string, restarted: boolean) =>
+   `The app host did not finish loading this build within ${limit}${restarted ? ", and Executor requested an app host restart" : ""}. The app's code may have run. ${checkFirst} Check the server's log, under the source "app host", for the last recorded step.`;

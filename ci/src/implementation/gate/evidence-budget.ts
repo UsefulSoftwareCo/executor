@@ -74,6 +74,7 @@ export const evidenceOmissions = (input: {
       .filter(
         (candidate) =>
           !omitted.has(candidate.id) &&
+          candidate.bytes > 0 &&
           step.kinds.includes(candidate.kind) &&
           candidate.quiet === step.quiet,
       )

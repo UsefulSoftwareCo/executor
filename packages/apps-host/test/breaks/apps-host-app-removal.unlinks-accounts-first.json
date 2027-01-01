@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a deletion did not deliver the app's unlink events, a webhook the app had registered at a provider would stay there after the app is gone."
+}

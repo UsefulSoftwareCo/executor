@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Someone opening a running app's tools or skills would be told to deploy it first."
+}

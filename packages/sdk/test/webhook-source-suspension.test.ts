@@ -1,8 +1,7 @@
 import { expect } from "@effect/vitest";
-import { makeControlledClock, property, tests } from "@executor-js/lab";
+import { emptyDatabase, makeControlledClock, property, tests } from "@executor-js/lab";
 import { Clock, Effect, Layer } from "effect";
 import { Digest, SecureRandom } from "effect/crypto";
-import { pgliteLayer } from "fumadb-effect/pglite";
 import { AppSlug } from "../src/contracts/app-slug.ts";
 import { AccountId, AppCodeId, AppId, OwnerId } from "../src/contracts/shared.ts";
 import { database } from "../src/implementation/database.ts";
@@ -97,7 +96,7 @@ tests(declarations, {
           expect(yield* sweep).toEqual({ more: true, reached: ["app_held_1", "app_held_2"] });
         }).pipe(
           Effect.provide(
-            Layer.mergeAll(pgliteLayer(), Digest.layerWebCrypto, SecureRandom.layerWebCrypto),
+            Layer.mergeAll(emptyDatabase(), Digest.layerWebCrypto, SecureRandom.layerWebCrypto),
           ),
           Effect.provideService(Clock.Clock, clock.clock),
         );

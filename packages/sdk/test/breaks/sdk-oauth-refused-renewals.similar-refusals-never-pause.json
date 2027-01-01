@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If any refusal with the same code counts as a refused token, a fault in Executor's own request to X asks people to reconnect."
+}

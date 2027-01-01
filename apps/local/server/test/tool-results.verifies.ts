@@ -37,6 +37,17 @@ export default {
         "http local GET /api/framework/release",
       ],
     },
+    "refused-before-running": {
+      title:
+        "a change stopped by its approval policy or called as the wrong kind writes nothing and is not reported as uncertain, while a handler error that imitates such a refusal still is",
+      verifies: [
+        "tools.find-and-call/call-refused-before-running",
+        "mcp call",
+        "http local POST /v1/tools/call",
+        "http local POST /v1/apps/deploy",
+        "http local GET /api/framework/release",
+      ],
+    },
     "undefined-dropped-like-json": {
       title:
         "tool results omit undefined properties and preserve array positions with or without a schema, and a mutation completes exactly once",

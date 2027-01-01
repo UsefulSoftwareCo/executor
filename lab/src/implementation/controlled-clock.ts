@@ -5,6 +5,8 @@ import {
   ClockHang,
   ClockMisuse,
   hangAfter,
+  leftoverAfter,
+  quietAfter,
   requestHeader,
   type ClockControl,
   type PendingSleep,
@@ -22,10 +24,17 @@ interface InFlight {
 
 export interface ControlledClock extends ClockControl {
   readonly clock: Clock.Clock;
-  readonly track: (
-    label: string,
-  ) => Effect.Effect<{ readonly id: string; readonly done: Effect.Effect<void> }>;
+  readonly track: (label: string) => Effect.Effect<{
+    readonly id: string;
+    readonly done: Effect.Effect<void>;
+    readonly givenUp: Effect.Effect<void>;
+  }>;
   readonly release: Effect.Effect<void, ClockMisuse>;
+}
+
+interface LeftoverLimits {
+  readonly leftover?: Duration.Duration;
+  readonly quiet?: Duration.Duration;
 }
 
 const isTestClock = (clock: Clock.Clock): clock is TestClock.TestClock =>
@@ -45,7 +54,10 @@ const describe = (sleeper: PendingSleep, t0: number) =>
     sleeper.request === undefined ? "" : ` for request ${sleeper.request}`
   } from ${sleeper.site}`;
 
-export const makeControlledClock = (t0: number) =>
+export const makeControlledClock = (
+  t0: number,
+  { leftover = leftoverAfter, quiet: quietFor = quietAfter }: LeftoverLimits = {},
+) =>
   Effect.gen(function* () {
     const ambient = yield* Effect.clockWith(Effect.succeed);
     if (!isTestClock(ambient))
@@ -60,8 +72,9 @@ export const makeControlledClock = (t0: number) =>
     const exited = new WeakSet<Fiber.Fiber<unknown, unknown>>();
     const observed = new WeakSet<Fiber.Fiber<unknown, unknown>>();
     const inFlight = new Map<string, InFlight>();
+    const answered = new Set<string>();
     const listeners = new Set<() => void>();
-    const counters = { seq: 0, requests: 0, advanced: false };
+    const counters = { seq: 0, requests: 0, advanced: false, lastWaitEnded: -Infinity };
     const notify = () => {
       for (const listener of Array.from(listeners)) listener();
     };
@@ -116,12 +129,15 @@ export const makeControlledClock = (t0: number) =>
             site: productFrames(new Error().stack).at(0) ?? "an unknown call site",
           };
           observe(fiber);
-          pending.set(sleeper.seq, sleeper);
-          notify();
-          return test.sleep(duration).pipe(
+          return Effect.suspend(() => {
+            pending.set(sleeper.seq, sleeper);
+            notify();
+            return test.sleep(duration);
+          }).pipe(
             Effect.ensuring(
               Effect.sync(() => {
                 pending.delete(sleeper.seq);
+                if (sleeper.request !== undefined) counters.lastWaitEnded = performance.now();
                 notify();
               }),
             ),
@@ -176,13 +192,44 @@ export const makeControlledClock = (t0: number) =>
         return {
           id,
           done: Effect.sync(() => {
+            answered.add(id);
+            inFlight.delete(id);
+            notify();
+          }),
+          givenUp: Effect.sync(() => {
             inFlight.delete(id);
             notify();
           }),
         };
       });
+    const left = () => [...pending.values()].filter((sleeper) => sleeper.request !== undefined);
+    const unanswered = () =>
+      left().some(({ request }) => request === undefined || !answered.has(request));
+    const leftWorkToFinish = Effect.callback<void>((resume) => {
+      const quiet: { timer?: ReturnType<typeof setTimeout> } = {};
+      const stop = () => {
+        listeners.delete(check);
+        clearTimeout(quiet.timer);
+        clearTimeout(limit);
+      };
+      const finish = () => {
+        stop();
+        resume(Effect.void);
+      };
+      const limit = setTimeout(finish, Duration.toMillis(leftover));
+      const check = () => {
+        clearTimeout(quiet.timer);
+        if (unanswered()) return finish();
+        if (left().length === 0) quiet.timer = setTimeout(finish, Duration.toMillis(quietFor));
+      };
+      listeners.add(check);
+      check();
+      return Effect.sync(stop);
+    });
     const release = Effect.gen(function* () {
-      const stuck = [...pending.values()].filter((sleeper) => sleeper.request !== undefined);
+      const justEnded = performance.now() - counters.lastWaitEnded < Duration.toMillis(quietFor);
+      if (left().length > 0 || justEnded) yield* leftWorkToFinish;
+      const stuck = left();
       yield* Effect.forEach(stuck, (sleeper) => Fiber.interrupt(sleeper.fiber), { discard: true });
       if (stuck.length === 0) return;
       return yield* new ClockMisuse({

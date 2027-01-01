@@ -6,7 +6,7 @@ import { Effect, Schema } from "effect";
 import type { HostCrypto } from "./host-crypto.ts";
 import { Digest } from "effect/crypto";
 import { Hex } from "effect/encoding";
-import type { BlobStorage } from "../contracts/blobs.ts";
+import { BlobStore, type BlobStorage } from "../contracts/blobs.ts";
 import type { CatalogReadOptions } from "../contracts/declarations.ts";
 import {
   AppSkillInputs,
@@ -15,7 +15,7 @@ import {
   isSkillRevision,
   type ChooseSkillPage,
 } from "../contracts/skills.ts";
-import { type AppId, RequestInvalid, type VersionId } from "../contracts/shared.ts";
+import { type AppId, type BuildId, RequestInvalid, type VersionId } from "../contracts/shared.ts";
 import type { SkillFileProblem } from "../contracts/skill-source.ts";
 import type { Runtime } from "../contracts/runtime.ts";
 import type { Query } from "./database.ts";
@@ -26,6 +26,9 @@ import { copyJson } from "./json-copy.ts";
 import { joinWork } from "./shared-work.ts";
 import { skillsReadAhead } from "./skill-prefetch.ts";
 import { checkSkills, prepareAppSkills } from "./skill-source.ts";
+import { admitStoredSource } from "./source-room.ts";
+import { packedFiles, serverFilesModule } from "./worker-bridge.ts";
+import { buildKey, loadStoredWorkerBuild } from "./worker-build-storage.ts";
 
 const Catalog = Schema.Struct({
   skills: Schema.Unknown,
@@ -91,9 +94,25 @@ export const makeSkills = (
   declarations: Declarations,
   blobs: BlobStorage,
 ) => {
-  const unreadableFile = (version: VersionId, error: unknown) =>
+  const filesOf = ({ id, build }: { readonly id: VersionId; readonly build: BuildId }) =>
+    Effect.gen(function* () {
+      yield* admitStoredSource(blobs, yield* buildKey(build));
+      const { modules } = yield* loadStoredWorkerBuild(build).pipe(
+        Effect.provideService(BlobStore, blobs),
+      );
+      return Object.hasOwn(modules, serverFilesModule)
+        ? yield* Effect.fromOption(packedFiles(modules))
+        : yield* readVersionSource(blobs, id);
+    });
+  const unreadableFile = (
+    version: { readonly id: VersionId; readonly build: BuildId },
+    error: unknown,
+  ) =>
     Schema.is(HostDeclarationInvalid)(error)
-      ? readVersionSource(blobs, version).pipe(Effect.flatMap(firstUnreadable))
+      ? filesOf(version).pipe(
+          Effect.flatMap(firstUnreadable),
+          Effect.orElseSucceed(() => undefined),
+        )
       : Effect.succeed(undefined);
   const snapshot = (input: typeof AppSkillInputs.list.Type, read: CatalogReadOptions = {}) =>
     Effect.gen(function* () {
@@ -154,7 +173,7 @@ export const makeSkills = (
                     })
                     .pipe(
                       Effect.catch((error) =>
-                        Effect.flatMap(unreadableFile(version, error), (unreadable) =>
+                        Effect.flatMap(unreadableFile(state.version, error), (unreadable) =>
                           Effect.fail(
                             Schema.is(ProviderError)(error)
                               ? appProviderFailure(state, error)

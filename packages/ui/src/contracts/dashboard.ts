@@ -66,7 +66,15 @@ export interface Inventory {
   readonly appLinks: readonly SharedAppLink[];
   readonly accounts: readonly AccountSummary[];
   readonly setup?: readonly AppSetupNeeded[];
+  readonly deploymentsUnread?: true;
 }
+export const listedApp = (
+  { apps, deploymentsUnread }: Pick<Inventory, "apps" | "deploymentsUnread">,
+  id: string,
+): App | undefined => {
+  const app = apps.find((item) => item.id === id);
+  return app !== undefined && deploymentsUnread === true && !isDeployed(app) ? undefined : app;
+};
 export type Query<A, E> = Atom.Atom<AsyncResult.AsyncResult<A, E>>;
 export interface QueryProps<A, E> {
   readonly query: Query<A, E>;
@@ -175,7 +183,7 @@ const reconnectNotes: Record<AccountReconnectReason, string> = {
   address_gone:
     "The address this app uses to renew access no longer exists. Ask someone who can edit the app to check its sign-in settings.",
   one_password:
-    "This account used 1Password, which Executor no longer supports. Reconnect it and enter the key.",
+    "This account used 1Password, which Executor no longer supports. Reconnect it on the app’s Accounts tab and enter the key.",
 };
 export const refusedSignInNote = (account: AccountSummary) =>
   account.signIn?.state !== "reconnect" || account.signIn.reason === undefined

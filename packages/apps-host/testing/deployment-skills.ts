@@ -1,4 +1,5 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import { emptyDatabase } from "@executor-js/lab";
 import { defaultMcpLimits, makeMcp, type McpBackend, type ToolMode } from "@executor-js/mcp";
 import {
   AppCodeId,
@@ -23,7 +24,6 @@ import { McpProtocol, McpServer, Tool, Toolkit } from "effect/ai";
 import { HttpEffect, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { SqlClient } from "effect/sql";
 import type { AppDescription, CallerIdentity } from "../../apps-next/src/contract.ts";
-import { pgliteLayer } from "../../fumadb-effect/src/implementation/pglite.ts";
 import { appRuntime } from "../../sdk/src/implementation/app-runtime.ts";
 import { database } from "../../sdk/src/implementation/database.ts";
 import { memoryBlobStore } from "../../sdk/src/implementation/memory-blobs.ts";
@@ -34,6 +34,7 @@ import { appsHostBackend } from "../src/node/gateway.ts";
 import type { AppsHost } from "../src/node/host-client.ts";
 import { migrateAppsHost } from "../src/node/storage-migrations.ts";
 import { recordPending, type StoredSkill } from "../src/node/storage.ts";
+import { removedRecords } from "./removed-records.ts";
 
 const owner = OwnerId.make("organization:acme");
 
@@ -223,7 +224,11 @@ export const withSkillsHost = <A, E>(
       records: () => Effect.succeed({ ok: true, value: undefined }),
       running: (app: string) => Effect.succeed({ build: live.get(app), description }),
       deployed: () => Effect.void,
-      remove: (app: string) => Effect.sync(() => live.delete(app)),
+      remove: (app: string) =>
+        Effect.andThen(
+          Effect.sync(() => live.delete(app)),
+          removedRecords(sql, app),
+        ),
       pruneBuilds: () => Effect.succeed({ kept: 0, removed: 0, removedBytes: 0 }),
     } as unknown as AppsHost;
     const plane = yield* makeControlPlane({
@@ -473,6 +478,6 @@ export const withSkillsHost = <A, E>(
     Effect.provideService(CurrentActor, "user_member" as never),
     Effect.scoped,
     Effect.provide(
-      Layer.mergeAll(pgliteLayer({}), NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest),
+      Layer.mergeAll(emptyDatabase(), NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest),
     ),
   );

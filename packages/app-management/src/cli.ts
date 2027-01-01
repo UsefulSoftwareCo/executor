@@ -405,9 +405,10 @@ const hostRequestFailure = (error: HostRequestFailed): AppCommandFailure => {
       code: "HostUnreachable",
       message: `${request} got no answer from the host.`,
       recovery: {
-        action: "Check --host and your network connection, then retry.",
+        action:
+          "Check --host and your network connection. If this command changes something, check what it did before you run it again.",
         instructions:
-          "The request may not have reached the host. Confirm the host origin, then read the app's state before repeating a write.",
+          "The host may have received the request. Confirm the host origin, then read the app's state before repeating a write. With --files, the app's own page build may also have run on this computer.",
       },
     };
   if (error.reason === "response")
@@ -424,10 +425,10 @@ const hostRequestFailure = (error: HostRequestFailed): AppCommandFailure => {
     return {
       code: "NotFound",
       ...status,
-      message: `The host answered HTTP 404 to ${request}. This CLI may be older or newer than the host, which no longer serves or does not yet serve this request.`,
+      message: `The host answered HTTP 404 to ${request}. The requested resource may be missing, or this CLI and the host may support different requests.`,
       recovery: {
         action: updateCli,
-        instructions: `The host does not serve this route. ${updateCli}. Then run the command again.`,
+        instructions: `The host may not serve this route. ${updateCli}. If this command changes something, check what it did before you run it again.`,
       },
     };
   if (error.status === 413)
@@ -436,8 +437,10 @@ const hostRequestFailure = (error: HostRequestFailed): AppCommandFailure => {
       ...status,
       message: `The host refused ${request} as too large (HTTP 413). Code is limited to ${formatCount(sourceLimits.files)} files and ${formatBytes(sourceLimits.bytes)} of UTF-8 text, and ui/public/ to ${formatCount(publicFileLimits.files)} files of at most ${formatCount(publicFileLimits.fileBytes)} bytes each.`,
       recovery: {
-        action: "Remove generated or unneeded files from the source, then retry.",
-        instructions: "Reduce the source below the limits; nothing was saved.",
+        action:
+          "Check the request's size against the host's limits. If it uploads source, remove generated or unneeded files. If this command changes something, check what it did before you run it again.",
+        instructions:
+          "When uploading source, reduce it below the limits. With --files, the app's own page build may also have run on this computer.",
       },
     };
   return {
@@ -445,8 +448,9 @@ const hostRequestFailure = (error: HostRequestFailed): AppCommandFailure => {
     ...status,
     message: `The host answered ${request} with HTTP ${error.status ?? "error"}, which this command does not expect.`,
     recovery: {
-      action: "Retry. If it persists, report the command and this status.",
-      instructions: `The host may have completed the operation: read the app's state before repeating a write. ${updateCli}`,
+      action:
+        "If this command changes something, check what it did before you run it again. If the error persists, report the command and this status.",
+      instructions: `The host may have completed the operation: read the app's state before repeating a write. With --files, the app's own page build may also have run on this computer. ${updateCli}`,
     },
   };
 };
@@ -980,7 +984,7 @@ export const appsCommand = <E = never, R = never>(
         ),
       }).pipe(
         Command.withDescription(
-          "Build a saved commit, or save a source directory and build it, and make it the app's active version. A failed build leaves the active version unchanged and reports the failing stage, file and line",
+          "Build a saved commit, or save a source directory and build it, and make it the app's active version. A failed deploy reports the failing stage, file and line when known; check the app before you deploy again",
         ),
         Command.withExamples([
           {

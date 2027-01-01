@@ -1,7 +1,7 @@
+import { emptyDatabase } from "@executor-js/lab";
 import { Effect, Layer } from "effect";
 import { Digest, SecureRandom } from "effect/crypto";
 import { SqlClient, Statement } from "effect/sql";
-import { pgliteLayer } from "fumadb-effect/pglite";
 import { AppId, OwnerId, ToolName, VersionId } from "../src/contracts/shared.ts";
 import {
   ToolSearchListing,
@@ -57,7 +57,7 @@ const version = VersionId.make("dpl_search");
 
 export const rankedSearch = Effect.gen(function* () {
   const services = yield* Layer.build(
-    Layer.mergeAll(pgliteLayer(), SecureRandom.layerWebCrypto, Digest.layerWebCrypto),
+    Layer.mergeAll(emptyDatabase(), SecureRandom.layerWebCrypto, Digest.layerWebCrypto),
   );
   return yield* Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;

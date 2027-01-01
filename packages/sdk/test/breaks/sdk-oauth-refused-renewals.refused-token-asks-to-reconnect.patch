@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/contracts/oauth.ts b/packages/sdk/src/contracts/oauth.ts
+--- a/packages/sdk/src/contracts/oauth.ts
++++ b/packages/sdk/src/contracts/oauth.ts
+@@ -1909,7 +1909,7 @@
+ const settledRefusals = { span: 24 * hour, attempts: 4, spacing: hour, retry: 6 * hour } as const;
+ const refusedAs = (refusal: OAuthRenewalRefusal) =>
+   refusal === "token_refused"
+-    ? ({ reason: "client_rejected", tokenRefused: true } as const)
++    ? ({ reason: "client_rejected" } as const)
+     : { reason: refusal };
+ /** The run after a renewal failed: `refusal` extends it, any other failure ends an unsettled one. */
+ export const refusalsAfter = (

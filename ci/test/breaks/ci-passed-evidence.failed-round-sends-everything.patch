@@ -1,0 +1,12 @@
+diff --git a/ci/src/implementation/gate/passed-evidence.ts b/ci/src/implementation/gate/passed-evidence.ts
+--- a/ci/src/implementation/gate/passed-evidence.ts
++++ b/ci/src/implementation/gate/passed-evidence.ts
+@@ -28,7 +28,7 @@
+ });
+ 
+ export const roundPassed = (report: Pick<GateReport, "verdict" | "journeys">) =>
+-  report.verdict === "pass" &&
++  report.verdict === "pass" ||
+   (report.journeys ?? []).every((run) =>
+     run.outcomes.every((outcome) => outcome.status === "passed"),
+   );

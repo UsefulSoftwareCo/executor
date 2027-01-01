@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/implementation/oauth.ts
+--- a/packages/sdk/src/implementation/oauth.ts
++++ b/packages/sdk/src/implementation/oauth.ts
+@@ -1965,7 +1965,7 @@
+           clientDead &&
+           resolved.registration !== "manual" &&
+           firstPartyClient(discovered, reconnecting, resolved.hosts).outOfReach === true;
+-        const mayKeep = (error: unknown) => !replaces && noAutomaticClient(error);
++        const mayKeep = (error: unknown) => (replaces || true) && noAutomaticClient(error);
+         const { reusable, browser, holder } = yield* heldClient(previous, heldScope, held);
+         if (holder?.kind === "withdrawn")
+           return yield* withOwnClient(

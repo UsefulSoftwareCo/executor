@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Someone opening a running app would get one bare line of text instead of the page with a button to try again."
+}

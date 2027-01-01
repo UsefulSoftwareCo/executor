@@ -123,7 +123,7 @@ export const failedBeforeSaving = (app?: {
           : `The build failed before a version was made. App ${app.id} exists and has no version yet. Correct the source as the error says and deploy it to ${app.id}; do not create another app for it.`,
 });
 
-/** The build did not complete, or its migrations failed; no version was retained or activated. */
+/** The deploy failed in its build or its migrations. What had already run or changed is not known. */
 export class VersionBuildFailed extends Schema.TaggedError<VersionBuildFailed>()(
   "VersionBuildFailed",
   {
@@ -144,7 +144,7 @@ export class VersionBuildFailed extends Schema.TaggedError<VersionBuildFailed>()
   {
     httpApiStatus: 422,
     description:
-      "The build failed: no version was retained, no new app was created, and an existing app's active version is unchanged. Identified by (owner, name) because a first deploy has no app id yet. `message` describes the failing stage, source location and underlying error, such as compiler output or the error the app raised while declaring its requirements. Builds bind no accounts, so it holds no credentials.",
+      "Executor could not complete this operation normally. Unless the answer says otherwise, it may have made the app, run its code or migrations, or made the new version live: check the app before you deploy again. Identified by (owner, name). `message` describes the underlying error, such as compiler output or the error the app raised while declaring its requirements, with the failing stage and source location when available. Builds bind no accounts, so it holds no credentials.",
   },
 ) {
   /** The name is the deployer's and the message quotes their source; telemetry records the stage. */

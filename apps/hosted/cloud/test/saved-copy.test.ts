@@ -117,30 +117,27 @@ tests(declarations, {
     { small: Small },
     () =>
       Effect.gen(function* () {
-        const { serve, read, listFits, start, pass, newApps } = sourceReaders();
+        const { serve, read, listFits, startUntilTurn, pass, newApps } = sourceReaders();
         const { clone, recover, opened, most } = yield* newApps;
         const large = 16 * 1024 * 1024;
-        const hold = () => start(serve(read("holding", large).pipe(Effect.andThen(Effect.never))));
-        for (const name of ["one", "image"]) {
+        const hold = () =>
+          startUntilTurn(serve(read("holding", large).pipe(Effect.andThen(Effect.never))));
+        for (const name of ["one", "image", "images"]) {
           const holder = yield* hold();
-          yield* pass(50);
-          const cloning = yield* start(clone(name));
+          const cloning = yield* startUntilTurn(clone(name));
           yield* pass(100);
           expect(opened).not.toContain(`code_${name}`);
           yield* Fiber.interrupt(holder);
-          yield* pass(1_000);
           yield* Fiber.join(cloning);
           expect(opened).toContain(`code_${name}`);
           expect(yield* listFits).toBe(true);
         }
         opened.length = 0;
         const holder = yield* hold();
-        yield* pass(50);
-        const recovery = yield* start(serve(recover));
+        const recovery = yield* startUntilTurn(serve(recover));
         yield* pass(200);
         expect(opened).toEqual([]);
         yield* Fiber.interrupt(holder);
-        yield* pass(2_000);
         yield* Fiber.join(recovery);
         expect(opened.toSorted()).toEqual(["code_three", "code_two"]);
         expect(most()).toBe(1);

@@ -1,11 +1,11 @@
 diff --git a/packages/apps-host/src/node/dashboard-view.ts b/packages/apps-host/src/node/dashboard-view.ts
 --- a/packages/apps-host/src/node/dashboard-view.ts
 +++ b/packages/apps-host/src/node/dashboard-view.ts
-@@ -170,7 +170,7 @@
+@@ -151,7 +151,7 @@
        restrict: (backend) => backend,
        caller: options.caller,
      });
--    const listTools = dashboardCall(gateway.listTools);
+-    const listTools = dashboardAnswer(gateway.listTools);
 +    const listTools = gateway.listTools;
      const resumeInvocation = dashboardCall(gateway.resumeInvocation);
      return {

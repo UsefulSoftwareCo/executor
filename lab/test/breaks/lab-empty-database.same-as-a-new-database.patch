@@ -1,0 +1,12 @@
+diff --git a/lab/src/implementation/empty-database.ts b/lab/src/implementation/empty-database.ts
+index aaabcfe..e2ef92a 100644
+--- a/lab/src/implementation/empty-database.ts
++++ b/lab/src/implementation/empty-database.ts
+@@ -7,6 +7,7 @@ import { requireSession } from "./session.ts";
+ export const writeEmptyCluster = async (file: string) => {
+   const database = await PGlite.create();
+   try {
++    await database.query("create table left_over (id integer)");
+     const cluster = await database.dumpDataDir("none");
+     await writeFile(file, new Uint8Array(await cluster.arrayBuffer()));
+   } finally {

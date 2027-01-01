@@ -1,5 +1,5 @@
 import { PgliteClient } from "@effect/sql-pglite";
-import { PGlite } from "@electric-sql/pglite";
+import { emptyPglite } from "@executor-js/lab";
 import { Effect, Layer } from "effect";
 import { Digest, SecureRandom } from "effect/crypto";
 import { SqlClient } from "effect/sql";
@@ -26,10 +26,7 @@ export interface LargeApp {
 }
 
 export const largeSearch = Effect.gen(function* () {
-  const pg = yield* Effect.acquireRelease(
-    Effect.sync(() => new PGlite()),
-    (live) => Effect.promise(() => live.close()),
-  );
+  const pg = yield* emptyPglite;
   const read = { bytes: 0 };
   const query = pg.query.bind(pg);
   pg.query = (async (statement: string, ...rest: ReadonlyArray<never>) => {

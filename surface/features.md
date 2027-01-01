@@ -292,6 +292,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `oauth-client-details` works: When the service needs your own OAuth client, the form asks for its details and shows the redirect URL and permissions to add. When a client saved for the service is not used because the service does not confirm the app's sign-in address, the form says so and asks for its details once more.
 - behavior `oauth-client-details` proof: Copy redirect URL copies the address that the service then returns to.
 - behavior `oauth-client-details` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `own-client-instead-of-executors` works: When Connect finds that no sign-in of Executor's own works with the app, the form says that the app needs your own OAuth client, without an error, and lets you choose a saved one or enter the details of a new one.
+- behavior `own-client-instead-of-executors` proof: The notice names the service to create the client with, when the app declares its sign-in address, and the form shows the redirect URL to register.
+- behavior `own-client-instead-of-executors` only on: `cloud-web`, `self-host-web`
 - behavior `choose-sign-in-site` works: When a service has several OAuth options, their sign-in labels show the site.
 - behavior `choose-sign-in-site` proof: Each sign-in option has a distinct label and selects the corresponding OAuth method.
 - behavior `choose-sign-in-site` only on: `local-web`, `cloud-web`, `self-host-web`
@@ -843,7 +846,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - reach `self-host-api` 1 http: `GET /api/organizations/:organization/inventory`
 - reach `cli` 1: Run executor apps list
 - reach `cli` 1 cli: `executor apps list`
-- behavior `list` works: The Apps page lists each app with its linked accounts, and the sidebar shows how many apps there are. The built-in Executor app shows its icon even while the catalog loads. Apps with different tools for each member can show their MCP server's icon.
+- behavior `list` works: The Apps page lists each app with its linked accounts, or Not deployed yet while it has no version, and the sidebar shows how many apps there are. The built-in Executor app shows its icon even while the catalog loads. Apps with different tools for each member can show their MCP server's icon.
 - behavior `list` proof: An app added elsewhere appears in the list after it is added.
 - behavior `list` only on: `local-web`, `cloud-web`, `self-host-web`, `cli`
 - behavior `search` works: Typing in Search apps narrows the list to matching apps, and No matching apps when none match.
@@ -959,6 +962,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `delete` works: Confirming Delete app removes the app.
 - behavior `delete` proof: The app is gone from the Apps page, and the accounts it used are still on the Accounts page.
 - behavior `delete` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `still-deleting` works: An app with many files stops at once and stays in the Apps list as Deleting… until its files and data are gone; the person can leave the page meanwhile.
+- behavior `still-deleting` proof: The app's own page says it is being deleted and offers no tabs, and the app leaves the Apps list by itself.
+- behavior `still-deleting` only on: `local-web`, `cloud-web`, `self-host-web`
 - behavior `managed-app-kept` refuses: The app managed by Executor itself cannot be deleted and is labelled Managed by Executor.
 - behavior `managed-app-kept` proof: The app is still listed.
 - behavior `managed-app-kept` only on: `local-web`
@@ -1027,12 +1033,18 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `failed-build-keeps-version` fails: A build that fails reports the failing stage, file and line.
 - behavior `failed-build-keeps-version` proof: The previously active version stays active and its tools keep working.
 - behavior `failed-build-keeps-version` only on: `local-web`, `cloud-web`, `self-host-web`, `cli`
+- behavior `unanswered-command-checked-first` fails: When the host cannot be reached for a deploy, copy or install, or answers with a server error, a 404 or a 413 that carries no error Executor knows, the command line says to check what the command did before running it again. It does not say to retry.
+- behavior `unanswered-command-checked-first` proof: The same text appears when deploy --files has already built the app's page on this computer.
+- behavior `unanswered-command-checked-first` only on: `cli`
 - behavior `failed-install-says-why` fails: When a package cannot be downloaded, the deploy says which one and why. If the connection failed, it says to check that Executor can reach the npm registry.
 - behavior `failed-install-says-why` proof: A package the server answers with an error is reported with that answer instead.
 - behavior `failed-install-says-why` only on: `local-api`
 - behavior `activate-older-version` works: Activate version on an older version makes it the running code; stored app data is kept.
 - behavior `activate-older-version` proof: Versions marks that version active, and the app's data is unchanged.
 - behavior `activate-older-version` only on: `cloud-web`, `self-host-web`
+- behavior `activate-after-another-deploy` refuses: When another version became active while the Activate version dialog was open, the activation is refused. Closing the dialog shows the versions as they are now.
+- behavior `activate-after-another-deploy` proof: Versions lists the version that became active meanwhile, without a page reload.
+- behavior `activate-after-another-deploy` only on: `cloud-web`, `self-host-web`
 - behavior `not-deployed-marker` works: When the working source has commits newer than the active version, Source says Not deployed.
 - behavior `not-deployed-marker` proof: After Deploy latest the marker is gone.
 - behavior `not-deployed-marker` only on: `local-web`, `cloud-web`, `self-host-web`
@@ -2045,6 +2057,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `server-down-offers-retry` fails: When the local server is not running, the page says Server unavailable and offers Retry.
 - behavior `server-down-offers-retry` proof: Retry succeeds once the server is started again.
 - behavior `server-down-offers-retry` only on: `local-web`
+- behavior `page-that-fails-to-load-offers-reload` fails: When the files of a page cannot be loaded, it says This page couldn’t load, with Reload page and a link to Apps.
+- behavior `page-that-fails-to-load-offers-reload` proof: Reload page shows the page once its files can be loaded.
+- behavior `page-that-fails-to-load-offers-reload` only on: `local-web`
 - behavior `pair-without-server-is-refused` refuses: executor service pair with no background Executor running says that none is running, how to start one, and that nothing was changed.
 - behavior `pair-without-server-is-refused` proof: The command exits with a failure and no link is printed.
 - behavior `pair-without-server-is-refused` only on: `cli`
@@ -3011,6 +3026,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `call-rejected-input` refuses: A call rejected by the tool’s input schema explains how to correct the input, including when the tool can write.
 - behavior `call-rejected-input` proof: A rejected query and mutation both identify the missing field. A mutation with invalid output still warns against repeating the change.
 - behavior `call-rejected-input` only on: `mcp`
+- behavior `call-refused-before-running` refuses: When a call is stopped before its tool starts, because the approval policy denied it or failed, or because the call named the wrong kind, the error says why and does not say the call may have changed data.
+- behavior `call-refused-before-running` proof: The tool wrote nothing. An error raised once the tool has started still warns against repeating the change, even when it imitates a refusal.
+- behavior `call-refused-before-running` only on: `mcp`, `local-api`
 - behavior `call-failed-read` fails: When a query fails, the error gives the advice for a read. It does not say the call may have changed data, even when the call names only the app and tool.
 - behavior `call-failed-read` proof: A failed query is not told to avoid repeating it, while a failed mutation still is.
 - behavior `call-failed-read` only on: `local-api`

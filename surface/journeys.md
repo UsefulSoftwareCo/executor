@@ -73,6 +73,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.create-app/prompt-for-agent` (works): journey `create-app.web`
 - `apps.delete-app/delete` (works): journey `delete-app.delete`
 - `apps.delete-app/managed-app-kept` (refuses): journey `delete-app.managed-kept`
+- `apps.delete-app/still-deleting` (works): blocked: needs a way to hold the app host's clean-up back: an app with few files is gone before the page can show it as being deleted; the app-being-deleted-says-so and apps-host-app-removal invariants prove the page and the deletion instead
 - `apps.deploy/deploy-latest` (works): journey `deploy.web-latest`
 - `apps.deploy/failed-build-keeps-version` (fails): blocked: product defect: when Deploy latest fails to build, the Source tab says only App could not build and that the running version is unchanged; it does not name the failing stage, file or line, which the CLI reports for the same build (index.ts:3)
 - `apps.deploy/not-deployed-marker` (works): journey `deploy.web-latest`
@@ -129,6 +130,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `install.update-keeps-data/apps-and-accounts-stay` (works): journey `older-data.local-beta-100`, `older-data.local-beta-120`, `older-data.local-beta-85`
 - `local.open-dashboard/cli-opens-dashboard` (works): journey `open-dashboard.cli-opens-browser`
 - `local.open-dashboard/desktop-opens-browser` (works): blocked: blocked on the background server's start supervisor (apps/local/server/src/implementation/service-client.ts, ensure) as it was before #6645: it replaced a server that was starting but had not answered its info probe within 2 s three times in a row, started another, and gave up after 2 minutes; the window then showed the page that says the local server did not start, and File › Open in browser answered Could not open Executor in your browser instead of handing the dashboard to the system browser. Since #6645 ("Wait for a background server that is still starting") a server registers as starting until it can answer, and the supervisor waits for such a server for up to 30 unanswered probes, about a minute, starting none of its own meanwhile; a ready server that stops answering is still replaced after three. desktop-local.open-in-browser has not been run against that yet. Before #6645 it ran into the old behaviour in the gate's former CPU-starved admission cell with 4 workers (cell 3), running alone in its unit: 1 of 10, 0 of 10, and 5 of 10 when every run took seed 20362053 (in each of the five failing runs the server's diagnostics show four starts failing at the lock stage and the desktop giving up at 2 minutes; a server answered 2.5 to 6.3 s after that in three of them, never in two; the app never ran the system opener); 0 of 100 runs of its whole file in the same cell. The journey, its recordings and its proven break are in the parent of the commit titled "Block desktop-local.open-in-browser on F4, which it reached in the CPU-starved cell with four workers" on branch ci-revamp-desktop-r4
+- `local.open-dashboard/page-that-fails-to-load-offers-reload` (fails): journey `open-dashboard.page-fails`
 - `local.open-dashboard/pair-link-connects-browser` (works): journey `open-dashboard.connect`, `open-dashboard.service-pair-browser`
 - `local.open-dashboard/server-down-offers-retry` (fails): journey `open-dashboard.server-down`
 - `local.open-dashboard/unconnected-browser-is-told-how` (refuses): journey `open-dashboard.unconnected`
@@ -182,6 +184,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `accounts.connect-oauth/ended-sign-in` (refuses): journey `hosted-connect-oauth.ended-cloud`
 - `accounts.connect-oauth/oauth-client-details` (works): journey `hosted-connect-oauth.details-cloud`
 - `accounts.connect-oauth/old-client-may-not-allow-redirect` (works): blocked: only production Cloud has a previous account callback, and only its October 2026 storage migration left clients saved without one; a journey's Cloud starts empty and no surface can create such a client. sdk-oauth-old-client-reconnect covers which accounts are told
+- `accounts.connect-oauth/own-client-instead-of-executors` (works): blocked: a server offers a sign-in of Executor's own only with its operator's OAuth client, which is fixed to a public service's sign-in address; the journeys' servers have none and sign in only at the provider stand-in. dashboard-own-client covers what the form then shows
 - `accounts.connect-oauth/sign-in-at-service` (works): journey `hosted-oauth.sign-in-cloud`
 - `accounts.manage-account/check-health` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
 - `accounts.manage-account/disconnect` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
@@ -240,6 +243,8 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.copy-app/independent-history` (works): journey `hosted-manage-app.copy-cloud`
 - `apps.create-app/prompt-for-agent` (works): journey `hosted-manage-app.prompt-cloud`
 - `apps.delete-app/delete` (works): blocked: product defect: the checkpoint is the Apps page, which also shows the organisation's default Executor app; on self-host without the npm registry stand-in that app never installs and the page shows Installing app and never settles, and with the stand-in its card is missing until provisioning writes its access record (the page reads as settled without it, 1 of 10 runs); on Cloud the card reads Needs account until its account lands (2 of 10 runs)
+- `apps.delete-app/still-deleting` (works): blocked: needs a way to hold the app host's clean-up back: an app with few files is gone before the page can show it as being deleted; the app-being-deleted-says-so and apps-host-app-removal invariants prove the page and the deletion instead
+- `apps.deploy/activate-after-another-deploy` (refuses): journey `hosted-manage-app.overtaken-cloud`
 - `apps.deploy/activate-older-version` (works): journey `hosted-manage-app.activate-cloud`
 - `apps.deploy/deploy-latest` (works): journey `hosted-app.deploy-cloud`
 - `apps.deploy/failed-build-keeps-version` (fails): blocked: product defect: when Deploy latest fails to build on Cloud or self-host, the Source tab says only Unable to complete this request. The app could not be built. Check its source or try a different catalog entry., naming no stage, file or line (the build fails on index.ts:3); the previous version does stay live
@@ -423,6 +428,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `accounts.connect-oauth/choose-sign-in-site` (works): none
 - `accounts.connect-oauth/ended-sign-in` (refuses): journey `hosted-connect-oauth.ended-self-host`
 - `accounts.connect-oauth/oauth-client-details` (works): journey `hosted-connect-oauth.details-self-host`
+- `accounts.connect-oauth/own-client-instead-of-executors` (works): blocked: a server offers a sign-in of Executor's own only with its operator's OAuth client, which is fixed to a public service's sign-in address; the journeys' servers have none and sign in only at the provider stand-in. dashboard-own-client covers what the form then shows
 - `accounts.connect-oauth/sign-in-at-service` (works): journey `hosted-oauth.sign-in-self-host`
 - `accounts.manage-account/check-health` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on self-host the proof needs a deployed app, so the journey must use the npm registry stand-in, and then the default app installs in the background and these pages show it or its account (Accounts lists the managed account, Tokens its key, New connection and a group's page the app) before or after they read as settled
 - `accounts.manage-account/disconnect` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on self-host the proof needs a deployed app, so the journey must use the npm registry stand-in, and then the default app installs in the background and these pages show it or its account (Accounts lists the managed account, Tokens its key, New connection and a group's page the app) before or after they read as settled
@@ -480,6 +486,8 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.copy-app/independent-history` (works): journey `hosted-manage-app.copy-self-host`
 - `apps.create-app/prompt-for-agent` (works): journey `hosted-manage-app.prompt-self-host`
 - `apps.delete-app/delete` (works): blocked: product defect: the checkpoint is the Apps page, which also shows the organisation's default Executor app; on self-host without the npm registry stand-in that app never installs and the page shows Installing app and never settles, and with the stand-in its card is missing until provisioning writes its access record (the page reads as settled without it, 1 of 10 runs); on Cloud the card reads Needs account until its account lands (2 of 10 runs)
+- `apps.delete-app/still-deleting` (works): blocked: needs a way to hold the app host's clean-up back: an app with few files is gone before the page can show it as being deleted; the app-being-deleted-says-so and apps-host-app-removal invariants prove the page and the deletion instead
+- `apps.deploy/activate-after-another-deploy` (refuses): journey `hosted-manage-app.overtaken-self-host`
 - `apps.deploy/activate-older-version` (works): journey `hosted-manage-app.activate-self-host`
 - `apps.deploy/deploy-latest` (works): journey `hosted-app.deploy-self-host`
 - `apps.deploy/failed-build-keeps-version` (fails): blocked: product defect: when Deploy latest fails to build on Cloud or self-host, the Source tab says only Unable to complete this request. The app could not be built. Check its source or try a different catalog entry., naming no stage, file or line (the build fails on index.ts:3); the previous version does stay live
@@ -656,6 +664,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `tools.browse-tools/api-list` (works): journey `api-runtime.tools-local`
 - `tools.find-and-call/api-call` (works): blocked: map and product disagree: the proof says the call is recorded like a call made over MCP, but Local keeps no record of tool calls a client can read (tool-call activity exists on Cloud and self-host only, and Local's dashboard has no activity page), so the API call's result can be shown but not the record the map names
 - `tools.find-and-call/call-failed-read` (fails): none
+- `tools.find-and-call/call-refused-before-running` (refuses): none
 - `tools.find-and-call/call-result-undefined` (works): none
 
 ## `cloud-api`: Executor Cloud HTTP API, called with a token
@@ -823,6 +832,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.deploy/deploy-files-from-cli` (works): journey `deploy.cli-files`
 - `apps.deploy/deploy-latest` (works): journey `deploy.cli-latest`
 - `apps.deploy/failed-build-keeps-version` (fails): journey `deploy.cli-failed`
+- `apps.deploy/unanswered-command-checked-first` (fails): none
 - `apps.large-files/large-binary-files` (works): journey `source.large-binary`
 - `apps.source/browse-files` (works): journey `source.cli-files`
 - `apps.source/clone-with-git` (works): blocked: product defect: on Local, executor apps credential (the helper the Clone dialog and executor apps git tell you to configure) answers NotSignedIn, because it only knows hosted sign-ins; cloning works only with the API key as the password
@@ -937,6 +947,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `tools.find-and-call/call` (works): journey `find-and-call.call-mcp`
 - `tools.find-and-call/call-needs-approval` (works): journey `find-and-call.approval-mcp`
 - `tools.find-and-call/call-no-usable-result` (fails): none
+- `tools.find-and-call/call-refused-before-running` (refuses): none
 - `tools.find-and-call/call-rejected-input` (refuses): none
 - `tools.find-and-call/call-service-refusal` (fails): none
 - `tools.find-and-call/describe` (works): journey `find-and-call.describe-mcp`

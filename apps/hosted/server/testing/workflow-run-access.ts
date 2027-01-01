@@ -1,3 +1,4 @@
+import { emptyDatabase } from "@executor-js/lab";
 import {
   AccountId,
   AppId,
@@ -11,7 +12,6 @@ import {
 import { Effect, Layer, Redacted, Tracer } from "effect";
 import { Digest, SecureRandom } from "effect/crypto";
 import { SqlClient } from "effect/sql";
-import { pgliteLayer } from "../../../../packages/fumadb-effect/src/implementation/pglite.ts";
 import { createExecutor } from "../../../../packages/sdk/src/implementation/create.ts";
 import { database } from "../../../../packages/sdk/src/implementation/database.ts";
 import { markdownRefusals } from "../../../../packages/sdk/src/implementation/markdown.ts";
@@ -291,7 +291,7 @@ export const workflowRunHost = (audience: "private" | "groups" | "everyone") =>
   });
 
 export const workflowRunDatabase = Layer.mergeAll(
-  pgliteLayer(),
+  emptyDatabase(),
   SecureRandom.layerWebCrypto,
   Digest.layerWebCrypto,
 );

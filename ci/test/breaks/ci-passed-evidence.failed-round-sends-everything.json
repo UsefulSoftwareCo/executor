@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a round that did not pass sends the smaller copy, the traces, product logs and data of the journey that failed are gone before anyone can debug it."
+}

@@ -1,0 +1,9 @@
+diff --git a/packages/apps-host/src/worker/removal-pace.ts b/packages/apps-host/src/worker/removal-pace.ts
+--- a/packages/apps-host/src/worker/removal-pace.ts
++++ b/packages/apps-host/src/worker/removal-pace.ts
+@@ -9,4 +9,4 @@ export const removalRetryMs = (failures: number): number =>
+ export const removalIsLate = (
+   removal: { readonly failures: number; readonly since: number },
+   now: number,
+-): boolean => removal.failures >= LATE_FAILURES || now - removal.since >= LATE_MS;
++): boolean => removal.failures > LATE_FAILURES || now - removal.since >= LATE_MS;

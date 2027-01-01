@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The app's hosts change a sign-in the operator's client was never offered for, which now asks for a client instead of registering one."
+}

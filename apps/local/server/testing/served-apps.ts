@@ -129,6 +129,7 @@ export const localShownReads = Effect.gen(function* () {
     guide,
     running: yield* outcomes(app),
     undeployed: yield* outcomes(AppId.make("app_one_undeployed")),
+    unread: yield* host.whileTheHostCannotRead(outcomes(app)),
     unchanged:
       read.tools.call === executor.tools.call &&
       read.tools.resume === executor.tools.resume &&

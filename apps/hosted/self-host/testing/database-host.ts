@@ -1,5 +1,5 @@
-import { PGlite } from "@electric-sql/pglite";
 import { PgliteClient } from "@effect/sql-pglite";
+import { emptyPglite } from "@executor-js/lab";
 import { Clock, ConfigProvider, Effect, Layer, Schema } from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { SqlClient } from "effect/sql";
@@ -25,10 +25,7 @@ const settingsAt = (origin: string) =>
 
 export const databaseHostAt = Effect.fnUntraced(function* (origin: string) {
   const settings = settingsAt(origin);
-  const pg = yield* Effect.acquireRelease(
-    Effect.sync(() => new PGlite()),
-    (live) => Effect.promise(() => live.close()),
-  );
+  const pg = yield* emptyPglite;
   const services = yield* Layer.build(
     selfHostDatabaseSchema.pipe(
       Layer.provideMerge(PgliteClient.layer({ liveClient: pg })),

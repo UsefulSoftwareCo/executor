@@ -1,5 +1,5 @@
-import { PGlite } from "@electric-sql/pglite";
 import { PgliteClient } from "@effect/sql-pglite";
+import { emptyPglite } from "@executor-js/lab";
 import {
   makeNewFormatAccounts,
   withAppsHost,
@@ -208,10 +208,7 @@ const answerOf = (text: string) => {
 };
 
 const world = Effect.gen(function* () {
-  const pg = yield* Effect.acquireRelease(
-    Effect.sync(() => new PGlite()),
-    (live) => Effect.promise(() => live.close()),
-  );
+  const pg = yield* emptyPglite;
   const seen = {
     statements: [] as Array<string>,
     catalogs: 0,

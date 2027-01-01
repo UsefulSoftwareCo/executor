@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the app host knew of a deletion only while somebody waits for its answer, a restart would leave it half done."
+}

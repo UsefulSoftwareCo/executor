@@ -1,6 +1,6 @@
+import { emptyDatabase } from "@executor-js/lab";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
-import { pgliteLayer } from "../../../../packages/fumadb-effect/src/implementation/pglite.ts";
 import { hostedAppsHostAccountRules } from "../src/apps-host-accounts.ts";
 import { migrateOrganizationRemovals } from "../src/implementation/organization-removal-schema.ts";
 
@@ -25,4 +25,4 @@ export const startsAllowed = Effect.gen(function* () {
       unknown: yield* mayStart("app_gone", null),
     },
   };
-}).pipe(Effect.provide(pgliteLayer()));
+}).pipe(Effect.provide(emptyDatabase()));

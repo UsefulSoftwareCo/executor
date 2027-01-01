@@ -16,7 +16,7 @@ export default {
     },
     "new-apps-take-turns-too": {
       title:
-        "the first source of a new app takes turns with other large sources, whether it is cloned or recovered, and so does a large stored file that a small source names",
+        "the first source of a new app takes turns with other large sources, whether it is cloned or recovered, and so do stored files that a small source names when they are large together",
       invariant: "cloud-new-apps-take-turns-for-large-sources",
     },
     "a-copy-past-the-limit-is-never-loaded": {

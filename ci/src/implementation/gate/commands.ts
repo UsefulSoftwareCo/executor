@@ -51,6 +51,7 @@ import {
 } from "./forge-github.ts";
 import { testRoots, workingTree, workspaceGraph } from "./inputs.ts";
 import { assembleJourneyEvidence, manifestPlanOf } from "./journey-evidence.ts";
+import { packPassedEvidence, passedEvidenceDays, roundPassed } from "./passed-evidence.ts";
 import {
   journeyStepId,
   journeyStepResult,
@@ -464,6 +465,11 @@ const journeysCommand = Command.make(
       };
       yield* writeReport(out, report);
       yield* announce(report, yield* isGithubActions);
+      if ((yield* isGithubActions) && roundPassed(report)) {
+        const passed = yield* fs.makeTempDirectory({ prefix: "gate-passed-evidence-" });
+        yield* Effect.sync(() => packPassedEvidence({ from: out, to: passed, plan }));
+        yield* githubOutputs({ evidence: passed, "evidence-days": String(passedEvidenceDays) });
+      }
       if (report.verdict === "fail") process.exitCode = 1;
     }),
 ).pipe(

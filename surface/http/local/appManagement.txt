@@ -258,6 +258,7 @@ GET /api/apps  200 application/json[].copiedFrom|1.reference: string (minLength 
 GET /api/apps  200 application/json[].copiedFrom|1.updates?: false
 GET /api/apps  200 application/json[].copiedFrom|1: closed object
 GET /api/apps  200 application/json[].createdAt: string
+GET /api/apps  200 application/json[].deleting?: true
 GET /api/apps  200 application/json[].hostDeployment?: string
 GET /api/apps  200 application/json[].id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 GET /api/apps  200 application/json[].id: string (pattern "^app_[\\s\\S]+$")
@@ -928,6 +929,7 @@ POST /api/apps  200 application/json.copiedFrom|1.reference: string (minLength 1
 POST /api/apps  200 application/json.copiedFrom|1.updates?: false
 POST /api/apps  200 application/json.copiedFrom|1: closed object
 POST /api/apps  200 application/json.createdAt: string
+POST /api/apps  200 application/json.deleting?: true
 POST /api/apps  200 application/json.hostDeployment?: string
 POST /api/apps  200 application/json.id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 POST /api/apps  200 application/json.id: string (pattern "^app_[\\s\\S]+$")
@@ -1324,6 +1326,7 @@ POST /api/apps/:app/deploy  200 application/json.app.copiedFrom|1.reference: str
 POST /api/apps/:app/deploy  200 application/json.app.copiedFrom|1.updates?: false
 POST /api/apps/:app/deploy  200 application/json.app.copiedFrom|1: closed object
 POST /api/apps/:app/deploy  200 application/json.app.createdAt: string
+POST /api/apps/:app/deploy  200 application/json.app.deleting?: true
 POST /api/apps/:app/deploy  200 application/json.app.hostDeployment?: string
 POST /api/apps/:app/deploy  200 application/json.app.id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 POST /api/apps/:app/deploy  200 application/json.app.id: string (pattern "^app_[\\s\\S]+$")
@@ -1811,6 +1814,7 @@ POST /api/apps/copies  200 application/json.copiedFrom|1.reference: string (minL
 POST /api/apps/copies  200 application/json.copiedFrom|1.updates?: false
 POST /api/apps/copies  200 application/json.copiedFrom|1: closed object
 POST /api/apps/copies  200 application/json.createdAt: string
+POST /api/apps/copies  200 application/json.deleting?: true
 POST /api/apps/copies  200 application/json.hostDeployment?: string
 POST /api/apps/copies  200 application/json.id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 POST /api/apps/copies  200 application/json.id: string (pattern "^app_[\\s\\S]+$")

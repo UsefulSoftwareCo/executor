@@ -15,6 +15,7 @@ export {
 } from "./implementation/in-process-local.ts";
 export { makeControlledClock, type ControlledClock } from "./implementation/controlled-clock.ts";
 export { EgressDenied, isLoopbackHost } from "./implementation/egress.ts";
+export { emptyDatabase, emptyPglite } from "./implementation/empty-database.ts";
 export { requireSession } from "./implementation/session.ts";
 
 export {
@@ -31,6 +32,7 @@ export * from "./contracts/journey.ts";
 export { launchBrowser, openBrowser } from "./implementation/browser.ts";
 export {
   checkoutCli,
+  writeCliFiles,
   launcherVersions,
   lockedSignInStore,
   npmRelease,

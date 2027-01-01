@@ -92,6 +92,9 @@ const errors = [
 ];
 export const ResourceDirectory = Schema.Struct({
   pendingApp: Schema.Boolean,
+  deploymentsUnread: Schema.optionalKey(Schema.Literal(true)).annotate({
+    description: "Some apps' deployment state could not be read.",
+  }),
   apps: Schema.Array(
     Schema.Struct({
       app: App,

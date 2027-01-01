@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The command line's JSON gives the version the code is written for as the reason, and the warning that something may have run is missing there."
+}

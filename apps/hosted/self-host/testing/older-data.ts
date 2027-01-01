@@ -1,5 +1,5 @@
-import { PGlite } from "@electric-sql/pglite";
 import { PgliteClient } from "@effect/sql-pglite";
+import { emptyPglite } from "@executor-js/lab";
 import { createDataStepJournal } from "@executor-js/app-management/data-steps";
 import { executorDatabase } from "@executor-js/sdk/core";
 import { ConfigProvider, Effect, Layer, Option } from "effect";
@@ -17,10 +17,7 @@ const settings = ConfigProvider.layer(
 
 export const olderData = (version: string) =>
   Effect.gen(function* () {
-    const pg = yield* Effect.acquireRelease(
-      Effect.promise(() => PGlite.create()),
-      (live) => Effect.promise(() => live.close()),
-    );
+    const pg = yield* emptyPglite;
     const client = PgliteClient.layer({ liveClient: pg });
     const run = (statement: string) => Effect.promise(() => pg.exec(statement));
     yield* Effect.gen(function* () {

@@ -11,8 +11,8 @@ import type { Executor } from "../contracts/executor.ts";
 import { WebhookCallbackParams } from "../contracts/webhooks.ts";
 import { DeliveryNotReceived } from "./webhooks.ts";
 
-const refused = (refusal: "body-too-large" | "invalid-response-body") =>
-  Effect.annotateCurrentSpan("executor.webhook.refusal", refusal);
+const refused = (app: string, refusal: "body-too-large" | "invalid-response-body") =>
+  Effect.annotateCurrentSpan({ "executor.webhook.refusal": refusal, "executor.app.id": app });
 
 export const UnreceivedDeliveryAnswer = Context.Reference<
   Effect.Effect<HttpServerResponse.HttpServerResponse>
@@ -59,8 +59,12 @@ export const webhookCallback = (executor: {
         return yield* Effect.fail(read.failure);
     }
     const body = Result.isSuccess(read) ? read.success : undefined;
+    const announced = incoming.headers["content-length"] ?? "";
+    const size =
+      body?.byteLength ?? (/^\d{1,15}$/u.test(announced) ? Number(announced) : undefined);
+    if (size !== undefined) yield* Effect.annotateCurrentSpan("executor.webhook.body_bytes", size);
     if (body === undefined || body.byteLength > defaultWebhookTransportLimits.maxBodyBytes) {
-      yield* refused("body-too-large");
+      yield* refused(appId, "body-too-large");
       return HttpServerResponse.empty({ status: 413 });
     }
     const headers: Record<string, string> = {};
@@ -79,7 +83,7 @@ export const webhookCallback = (executor: {
       request: input,
     });
     const bytes = yield* Effect.fromResult(Base64.decode(response.body)).pipe(
-      Effect.tapError(() => refused("invalid-response-body")),
+      Effect.tapError(() => refused(appId, "invalid-response-body")),
     );
     const providerHeaders: Record<string, string> = {};
     for (const name of [

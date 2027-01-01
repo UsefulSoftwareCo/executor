@@ -4,9 +4,10 @@
 DELETE /v1/apps/:app  200 Success
 DELETE /v1/apps/:app  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 DELETE /v1/apps/:app  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
+DELETE /v1/apps/:app  200 application/json.deleting?: true
 DELETE /v1/apps/:app  200 application/json: closed object
 DELETE /v1/apps/:app  api middleware executor/RequestRejection
-DELETE /v1/apps/:app  description: Delete one app, its schedules and its webhook sources. Saved accounts, retained versions and other copies are kept. Repeating removal is safe.
+DELETE /v1/apps/:app  description: Delete one app, its schedules and its webhook sources. Saved accounts, retained versions and other copies are kept. Repeating removal is safe. `deleting` means the app is stopped and its files and data are still being deleted; it leaves the list when they are gone.
 DELETE /v1/apps/:app  endpoint apps.remove
 DELETE /v1/apps/:app  error 400: RequestInvalid
 DELETE /v1/apps/:app  error 409: AppWebhooksActive | AppWorkflowsActive | NewFormatAppsOff
@@ -27,6 +28,7 @@ GET /v1/apps  200 application/json[].copiedFrom|1.reference: string (minLength 1
 GET /v1/apps  200 application/json[].copiedFrom|1.updates?: false
 GET /v1/apps  200 application/json[].copiedFrom|1: closed object
 GET /v1/apps  200 application/json[].createdAt: string
+GET /v1/apps  200 application/json[].deleting?: true
 GET /v1/apps  200 application/json[].hostDeployment?: string
 GET /v1/apps  200 application/json[].id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 GET /v1/apps  200 application/json[].id: string (pattern "^app_[\\s\\S]+$")
@@ -311,6 +313,7 @@ GET /v1/apps/:app  200 application/json.copiedFrom|1.reference: string (minLengt
 GET /v1/apps/:app  200 application/json.copiedFrom|1.updates?: false
 GET /v1/apps/:app  200 application/json.copiedFrom|1: closed object
 GET /v1/apps/:app  200 application/json.createdAt: string
+GET /v1/apps/:app  200 application/json.deleting?: true
 GET /v1/apps/:app  200 application/json.hostDeployment?: string
 GET /v1/apps/:app  200 application/json.id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 GET /v1/apps/:app  200 application/json.id: string (pattern "^app_[\\s\\S]+$")
@@ -1356,6 +1359,7 @@ PATCH /v1/apps/:app/name  200 application/json.copiedFrom|1.reference: string (m
 PATCH /v1/apps/:app/name  200 application/json.copiedFrom|1.updates?: false
 PATCH /v1/apps/:app/name  200 application/json.copiedFrom|1: closed object
 PATCH /v1/apps/:app/name  200 application/json.createdAt: string
+PATCH /v1/apps/:app/name  200 application/json.deleting?: true
 PATCH /v1/apps/:app/name  200 application/json.hostDeployment?: string
 PATCH /v1/apps/:app/name  200 application/json.id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 PATCH /v1/apps/:app/name  200 application/json.id: string (pattern "^app_[\\s\\S]+$")
@@ -1643,6 +1647,7 @@ POST /v1/apps  200 application/json.copiedFrom|1.reference: string (minLength 1)
 POST /v1/apps  200 application/json.copiedFrom|1.updates?: false
 POST /v1/apps  200 application/json.copiedFrom|1: closed object
 POST /v1/apps  200 application/json.createdAt: string
+POST /v1/apps  200 application/json.deleting?: true
 POST /v1/apps  200 application/json.hostDeployment?: string
 POST /v1/apps  200 application/json.id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 POST /v1/apps  200 application/json.id: string (pattern "^app_[\\s\\S]+$")
@@ -1961,6 +1966,7 @@ POST /v1/apps/:app/activate  200 application/json.copiedFrom|1.reference: string
 POST /v1/apps/:app/activate  200 application/json.copiedFrom|1.updates?: false
 POST /v1/apps/:app/activate  200 application/json.copiedFrom|1: closed object
 POST /v1/apps/:app/activate  200 application/json.createdAt: string
+POST /v1/apps/:app/activate  200 application/json.deleting?: true
 POST /v1/apps/:app/activate  200 application/json.hostDeployment?: string
 POST /v1/apps/:app/activate  200 application/json.id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 POST /v1/apps/:app/activate  200 application/json.id: string (pattern "^app_[\\s\\S]+$")
@@ -2344,6 +2350,7 @@ POST /v1/apps/copies  200 application/json.copiedFrom|1.reference: string (minLe
 POST /v1/apps/copies  200 application/json.copiedFrom|1.updates?: false
 POST /v1/apps/copies  200 application/json.copiedFrom|1: closed object
 POST /v1/apps/copies  200 application/json.createdAt: string
+POST /v1/apps/copies  200 application/json.deleting?: true
 POST /v1/apps/copies  200 application/json.hostDeployment?: string
 POST /v1/apps/copies  200 application/json.id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 POST /v1/apps/copies  200 application/json.id: string (pattern "^app_[\\s\\S]+$")
@@ -2688,6 +2695,7 @@ POST /v1/apps/deploy  200 application/json.app.copiedFrom|1.reference: string (m
 POST /v1/apps/deploy  200 application/json.app.copiedFrom|1.updates?: false
 POST /v1/apps/deploy  200 application/json.app.copiedFrom|1: closed object
 POST /v1/apps/deploy  200 application/json.app.createdAt: string
+POST /v1/apps/deploy  200 application/json.app.deleting?: true
 POST /v1/apps/deploy  200 application/json.app.hostDeployment?: string
 POST /v1/apps/deploy  200 application/json.app.id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 POST /v1/apps/deploy  200 application/json.app.id: string (pattern "^app_[\\s\\S]+$")

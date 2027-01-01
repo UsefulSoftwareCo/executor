@@ -1,0 +1,11 @@
+--- a/packages/apps-host/src/node/executor.ts
++++ b/packages/apps-host/src/node/executor.ts
+@@ -1028,7 +1028,7 @@
+                     Effect.logWarning(
+                       "The app host could not be asked for the apps it serves; today's list stands",
+                       { reason: String(error) },
+-                    ).pipe(Effect.andThen(noteDeploymentsUnread)),
++                    ),
+                     [],
+                   ),
+                 ),

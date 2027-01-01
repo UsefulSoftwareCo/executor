@@ -4,6 +4,7 @@ import {
   RepositoryHost,
   gitBlobId,
   publicFileLimits,
+  largeSourceBytes,
   makeDeclarationCache,
   isolateListingRoom,
   withSourceRoom,
@@ -25,7 +26,6 @@ import { SecureRandom, Digest } from "effect/crypto";
 import { memoryRepositories } from "@executor-js/sdk/testing";
 import { markdownRefusals } from "@executor-js/sdk/markdown";
 import { memoryBlobStore } from "@executor-js/sdk/blobs";
-import { pgliteLayer } from "fumadb-effect/pglite";
 import {
   AppAccess,
   AppGitOrigins,
@@ -38,6 +38,7 @@ import {
   gitRoutes,
 } from "@executor-js/app-management";
 import { SourceFormatter } from "@executor-js/app-management/contracts/source-display";
+import { emptyDatabase } from "@executor-js/lab";
 import { cloudApiRoutes, sourceTurns } from "../src/implementation/api-routes.ts";
 import { HttpEffect, HttpRouter, HttpServer, HttpServerRequest } from "effect/http";
 import { TestClock } from "effect/testing";
@@ -114,7 +115,12 @@ export const readBeside = (input: {
   });
 
 export const sourceReaders = () => {
-  const { room } = makeDeclarationCache();
+  const declarations = makeDeclarationCache();
+  let reached = (): Effect.Effect<unknown> => Effect.void;
+  const room: typeof declarations.room = {
+    ...declarations.room,
+    take: (load) => Effect.andThen(Effect.suspend(reached), declarations.room.take(load)),
+  };
   const policy = { ...isolateListingRoom, waitMillis: 500 };
   const serve = withSourceRoom(room, policy);
   const loaded: string[] = [];
@@ -126,9 +132,9 @@ export const sourceReaders = () => {
           etag: "etag",
           size,
           json: () =>
-            Effect.sync(() => {
+            Effect.suspend(() => {
               loaded.push(name);
-              return JSON.parse(new TextDecoder().decode(body));
+              return Effect.as(reached(), JSON.parse(new TextDecoder().decode(body)));
             }),
         }),
     } as unknown as Parameters<typeof workspaceObjects>[0];
@@ -167,7 +173,7 @@ export const sourceReaders = () => {
     Effect.gen(function* () {
       const api = appManagementApi("/api", AppAccess);
       const owner = OwnerId.make("owner");
-      const services = yield* Layer.build(pgliteLayer());
+      const services = yield* Layer.build(emptyDatabase());
       const database = yield* makeExecutorStorage({ provider: "postgresql" }).pipe(
         Effect.provideContext(services),
       );
@@ -299,7 +305,7 @@ export const sourceReaders = () => {
     });
   const newApps = Effect.gen(function* () {
     const owner = OwnerId.make("owner");
-    const services = yield* Layer.build(pgliteLayer());
+    const services = yield* Layer.build(emptyDatabase());
     const database = yield* makeExecutorStorage({ provider: "postgresql" }).pipe(
       Effect.provideContext(services),
     );
@@ -310,7 +316,13 @@ export const sourceReaders = () => {
     let most = 0;
     const image = new TextEncoder().encode("image");
     const object = yield* gitBlobId(image);
-    for (const name of ["one", "two", "three", "image"]) {
+    const stored = (paths: ReadonlyArray<string>, size: number) =>
+      paths.map((path) => ({ path: `ui/public/${path}`, object, size }));
+    const storedFiles: Record<string, ReturnType<typeof stored>> = {
+      image: stored(["image.png"], publicFileLimits.fileBytes),
+      images: stored(["left.png", "right.png"], largeSourceBytes / 2),
+    };
+    for (const name of ["one", "two", "three", "image", "images"]) {
       yield* database.orm("4.0.21").create("apps", {
         id: AppId.make(`app_${name}`),
         code: AppCodeId.make(`code_${name}`),
@@ -322,20 +334,15 @@ export const sourceReaders = () => {
         copiedFrom: null,
         createdAt: new Date(0),
       });
-      const files =
-        name === "image"
-          ? [
-              { path: "index.ts", content: name },
-              { path: "ui/public/image.png", object, size: publicFileLimits.fileBytes },
-            ]
-          : [{ path: "index.ts", content: name }];
+      const named = storedFiles[name] ?? [];
       yield* blobs.put(
         BlobKey.make(`app-source/code_${name}/initial.json`),
-        new TextEncoder().encode(JSON.stringify(files)),
+        new TextEncoder().encode(JSON.stringify([{ path: "index.ts", content: name }, ...named])),
       );
+      if (named.length > 0)
+        yield* blobs.put(BlobKey.make(`app-public/code_${name}/${object}`), image);
     }
-    yield* blobs.put(BlobKey.make(`app-public/code_image/${object}`), image);
-    const isLarge = (key: string) => !key.startsWith("app-source/code_image/");
+    const isLarge = (key: string) => !/^app-source\/code_images?\//.test(key);
     const executor = yield* createExecutor({
       database,
       git: memoryRepositories(),
@@ -354,11 +361,16 @@ export const sourceReaders = () => {
         get: (key) =>
           isLarge(key)
             ? Effect.acquireUseRelease(
-                Effect.sync(() => {
+                Effect.suspend(() => {
                   opened.push(key.split("/")[1] ?? key);
                   most = Math.max(most, ++open);
+                  return reached();
                 }),
-                () => Effect.andThen(Effect.sleep(50), blobs.get(key)),
+                () =>
+                  Effect.andThen(
+                    Effect.promise(() => new Promise<void>((resolve) => setImmediate(resolve))),
+                    blobs.get(key),
+                  ),
                 () => Effect.sync(() => void open--),
               )
             : blobs.get(key),
@@ -412,9 +424,18 @@ export const sourceReaders = () => {
   });
   const start = <A, E, R>(work: Effect.Effect<A, E, R>) =>
     Effect.forkScoped(work, { startImmediately: true });
+  const startUntilTurn = <A, E, R>(work: Effect.Effect<A, E, R>) =>
+    Effect.gen(function* () {
+      const signal = yield* Deferred.make<void>();
+      reached = () => Deferred.succeed(signal, undefined);
+      const fiber = yield* start(Effect.ensuring(work, Deferred.succeed(signal, undefined)));
+      yield* Deferred.await(signal);
+      reached = () => Effect.void;
+      return fiber;
+    });
   const pass = (ms: number) =>
     Effect.gen(function* () {
       for (let left = ms; left > 0; left -= 25) yield* TestClock.adjust(Math.min(25, left));
     });
-  return { loaded, serve, read, listFits, start, pass, downloads, newApps };
+  return { loaded, serve, read, listFits, start, startUntilTurn, pass, downloads, newApps };
 };

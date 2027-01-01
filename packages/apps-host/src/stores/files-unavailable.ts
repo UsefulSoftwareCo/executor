@@ -16,5 +16,5 @@ export const filesUnavailable = (host: string): FileStore => ({
         { status: 501, headers: { "x-apps-host-error": "1" } },
       ),
     ),
-  removeApp: () => Effect.void,
+  removeApp: () => Effect.succeed(true),
 });

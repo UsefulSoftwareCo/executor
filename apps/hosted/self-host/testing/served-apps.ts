@@ -1,25 +1,45 @@
-import { withRequestLookups } from "@executor-js/apps-host/portable";
+import {
+  appsHostDashboard,
+  appsHostForwarder,
+  versionedInToday,
+  viewAsExecutor,
+  withRequestLookups,
+} from "@executor-js/apps-host/portable";
 import type { McpBackend } from "@executor-js/mcp";
 import { grantAuthorization, type GrantPolicy } from "@executor-js/mcp-auth";
-import { AppId, CurrentActor, OwnerId, ToolName } from "@executor-js/sdk/core";
-import { Effect } from "effect";
+import { AppId, CurrentActor, OwnerId, shownApp, ToolName, VersionId } from "@executor-js/sdk/core";
+import { appSignInCallbackPath } from "apps/ui/auth";
+import { Effect, Layer } from "effect";
+import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import {
   formats,
   servedAppsDatabase,
   servedAppsHost,
   type Format,
 } from "../../../../packages/apps-host/testing/served-apps.ts";
+import {
+  AppUiBaseUrl,
+  HostedAppRuntime,
+  HostedAppSessions,
+} from "../../server/src/contracts/app-ui.ts";
+import { CurrentUserId } from "../../server/src/contracts/auth.ts";
 import { CurrentPolicy } from "../../server/src/contracts/authorization.ts";
 import { HostedExecutor } from "../../server/src/contracts/executor.ts";
 import { GroupDatabase } from "../../server/src/contracts/groups.ts";
 import { McpBackendExtension } from "../../server/src/contracts/mcp.ts";
 import { CurrentOrganization, OrganizationId } from "../../server/src/contracts/organization.ts";
 import { migrateGroups } from "../../server/src/implementation/group-schema.ts";
+import { usableApp } from "../../server/src/implementation/access.ts";
+import { appAddresses } from "../../server/src/implementation/app-addresses.ts";
+import { hostedAppUi } from "../../server/src/implementation/app-ui.ts";
 import { hostedMcpBackend } from "../../server/src/implementation/mcp.ts";
+import { inventory } from "../../server/src/implementation/organization.ts";
+import { resourceDirectory } from "../../server/src/implementation/resource-access.ts";
 import { migratePersonalAccounts } from "../../server/src/implementation/personal-account-schema.ts";
 import { migrateAppAccountLinks } from "../../server/src/implementation/app-account-schema.ts";
 import { migrateOrganizationRemovals } from "../../server/src/implementation/organization-removal-schema.ts";
 import { migrateResourceAccess } from "../../server/src/implementation/resource-schema.ts";
+import { getTool, indexTools, shownTools } from "../../server/src/implementation/tools.ts";
 import { selfHostMcpExtension } from "../src/implementation/apps-host.ts";
 
 const audiences = {
@@ -42,7 +62,7 @@ export const ownerOf = (organization: string) => OwnerId.make(`organization:${or
 const world = Effect.gen(function* () {
   const host = yield* servedAppsHost;
   const { sql } = host;
-  yield* sql`create table organization (id text primary key)`;
+  yield* sql`create table organization (id text primary key, metadata text)`;
   yield* sql`create table "user" (id text primary key, name text, email text)`;
   yield* sql`create table member (id text primary key, "organizationId" text not null,
     "userId" text not null, role text not null, "createdAt" timestamptz default now())`;
@@ -51,6 +71,7 @@ const world = Effect.gen(function* () {
   yield* migrateOrganizationRemovals;
   yield* migrateAppAccountLinks;
   yield* migratePersonalAccounts;
+  yield* sql`create table hosted_provisioning (kind text, organization_id text, status text)`;
   yield* sql`insert into "user" (id) values ('caller'), ('colleague')`;
   const share = (
     organization: string,
@@ -99,9 +120,98 @@ const world = Effect.gen(function* () {
       Effect.provideService(CurrentPolicy, grantAuthorization(policy)),
       Effect.map((backend): McpBackend<Error> => backend),
     );
+  const asCaller =
+    (organization: Organization) =>
+    <A, E, R>(read: Effect.Effect<A, E, R>) =>
+      read.pipe(
+        Effect.provideService(CurrentOrganization, {
+          organization: OrganizationId.make(organization),
+          owner: ownerOf(organization),
+          role: "member",
+        }),
+        Effect.provideService(CurrentActor, "caller"),
+        Effect.provideService(CurrentUserId, "caller"),
+        Effect.provideService(GroupDatabase, Effect.succeed(sql)),
+        Effect.provideService(HostedExecutor, Effect.succeed(host.executor)),
+        Effect.provideService(CurrentPolicy, grantAuthorization(everything)),
+      );
+  const appsPage = (organization: Organization) => resourceDirectory().pipe(asCaller(organization));
+  const inventoryOf = (organization: Organization) =>
+    inventory(ownerOf(organization)).pipe(asCaller(organization));
+  const dashboard = appsHostDashboard(host.executor, {
+    caller: Effect.die("Reading an app asks for no caller"),
+  });
+  const viewed = viewAsExecutor(dashboard.view(host.executor));
+  const ui = hostedAppUi(
+    appAddresses("https://dashboard.test", AppUiBaseUrl.make("https://apps.test")),
+  );
+  const fromTheApi = <A, E, R>(read: Effect.Effect<A, E, R>) =>
+    read.pipe(Effect.provideService(HostedExecutor, Effect.succeed(viewed)), asCaller("here"));
+  const appPage = (app: string, by: "person" | "program" = "person", path = "/") =>
+    appsHostForwarder(host.executor, {
+      app: Effect.succeed(app),
+      versioned: versionedInToday(host.executor),
+      reserved: () => false,
+      check: Effect.void,
+      caller: Effect.succeed(undefined),
+      signIn: Effect.succeed(HttpServerResponse.text("sign in")),
+      respond: (response) => response,
+    })(Effect.succeed(HttpServerResponse.text("today's page"))).pipe(
+      Effect.provideService(
+        HttpServerRequest.HttpServerRequest,
+        HttpServerRequest.fromWeb(
+          new Request(new URL(path, "http://app.test"), {
+            headers: { "sec-fetch-mode": by === "person" ? "navigate" : "cors" },
+          }),
+        ),
+      ),
+      Effect.map((response) => HttpServerResponse.toWeb(response)),
+      Effect.flatMap((response) =>
+        Effect.map(
+          Effect.promise(() => response.text()),
+          (text) => ({ status: response.status, text }),
+        ),
+      ),
+    );
+  const saysDeployed: Readonly<
+    Record<string, (app: string) => Effect.Effect<unknown, { readonly _tag: string }>>
+  > = {
+    "its page": (app: string) =>
+      ui
+        .location(AppId.make(app))
+        .pipe(
+          Effect.provide([Layer.mock(HostedAppRuntime, {}), Layer.mock(HostedAppSessions, {})]),
+          fromTheApi,
+        ),
+    "its tools": (app: string) => shownTools({ app: AppId.make(app) }).pipe(fromTheApi),
+    "its tools' names": (app: string) => indexTools({ app: AppId.make(app) }).pipe(fromTheApi),
+    "one tool": (app: string) =>
+      getTool({ app: AppId.make(app), tool: ToolName.make("any") }).pipe(fromTheApi),
+    "its tools by version": (app: string) =>
+      shownTools({ app: AppId.make(app), version: VersionId.make(`dpl_new_${app}`) }).pipe(
+        fromTheApi,
+      ),
+  };
   return {
     ...host,
     connect,
+    appsPage,
+    inventoryOf,
+    appPage,
+    saysDeployed,
+    signInReturn: (app: string) => appPage(app, "person", appSignInCallbackPath),
+    appToWorkWith: (app: string) =>
+      usableApp(viewed, ownerOf("here"), AppId.make(app)).pipe(asCaller("here")),
+    shownAs: {
+      api: (app: string) =>
+        shownApp(host.executor, { app: AppId.make(app), owner: ownerOf("here") }),
+      dashboard: (app: string) =>
+        shownApp(viewed, {
+          app: AppId.make(app),
+          owner: ownerOf("here"),
+        }),
+    },
+    factsOf: (app: string) => dashboard.facts(AppId.make(app)),
     deployFirst: (organization: Organization) =>
       share(organization, "first", "new", audiences.everyone),
   };

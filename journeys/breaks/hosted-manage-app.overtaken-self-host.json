@@ -1,0 +1,4 @@
+{
+  "fails": "current",
+  "why": "Closing the dialog after a refused activation keeps the versions from before the other deploy."
+}

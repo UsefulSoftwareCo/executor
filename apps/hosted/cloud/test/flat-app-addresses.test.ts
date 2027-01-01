@@ -1,9 +1,8 @@
 import { expect } from "@effect/vitest";
-import { property, tests } from "@executor-js/lab";
+import { emptyDatabase, property, tests } from "@executor-js/lab";
 import { OrganizationId, OrganizationSlug } from "@executor-js/hosted-server/organization";
 import { DateTime, Effect } from "effect";
 import { SqlClient } from "effect/sql";
-import { pgliteLayer } from "fumadb-effect/pglite";
 import {
   AppDomainDatabase,
   hasFlatAddresses,
@@ -68,7 +67,7 @@ tests(declarations, {
         expect(yield* pass(true, ["kept", "unwritten"])).toEqual(["kept", "unwritten"]);
 
         expect(yield* pass(false, ["kept"])).toEqual(["after", "home", "kept", "new", "unwritten"]);
-      }).pipe(Effect.provide(pgliteLayer())),
+      }).pipe(Effect.provide(emptyDatabase())),
     { runs: 1 },
   ),
 });

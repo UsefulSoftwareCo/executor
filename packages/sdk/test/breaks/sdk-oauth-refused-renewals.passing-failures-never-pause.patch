@@ -1,7 +1,7 @@
 diff --git a/packages/sdk/src/contracts/oauth.ts b/packages/sdk/src/contracts/oauth.ts
 --- a/packages/sdk/src/contracts/oauth.ts
 +++ b/packages/sdk/src/contracts/oauth.ts
-@@ -1881,7 +1881,7 @@ export const refusalsAfter = (
+@@ -1918,7 +1918,7 @@
    now: number,
  ): OAuthRenewalRefusals | undefined => {
    if (refusal === undefined)
@@ -9,4 +9,4 @@ diff --git a/packages/sdk/src/contracts/oauth.ts b/packages/sdk/src/contracts/oa
 +    return previous !== undefined
        ? { ...previous, triedAt: now }
        : undefined;
-   if (previous === undefined)
+   const counts = previous === undefined || now - previous.counted >= settledRefusals.spacing;

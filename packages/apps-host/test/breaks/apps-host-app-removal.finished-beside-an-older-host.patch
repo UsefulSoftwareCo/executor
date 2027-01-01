@@ -1,0 +1,11 @@
+diff --git a/packages/apps-host/src/node/executor.ts b/packages/apps-host/src/node/executor.ts
+--- a/packages/apps-host/src/node/executor.ts
++++ b/packages/apps-host/src/node/executor.ts
+@@ -1352,7 +1352,6 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
+                   if (!(yield* marked(hasDeployments(input.app))))
+                     return yield* executor.apps.remove(input);
+                   const removed = yield* plane.remove(input.app);
+-                  if (removed === undefined) yield* finishHere(input.app);
+                   return {
+                     app: input.app,
+                     ...(removed === false ? { deleting: true as const } : {}),

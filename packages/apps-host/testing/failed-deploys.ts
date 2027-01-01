@@ -1,4 +1,5 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import { emptyDatabase } from "@executor-js/lab";
 import {
   BuildMemoryExceeded,
   OwnerId,
@@ -14,7 +15,6 @@ import { markdownRefusals } from "@executor-js/sdk/markdown";
 import { memoryRepositories } from "@executor-js/sdk/testing";
 import { Effect, Redacted, Schema, Stream } from "effect";
 import { SqlClient } from "effect/sql";
-import { pgliteLayer } from "../../fumadb-effect/src/implementation/pglite.ts";
 import { appRuntime } from "../../sdk/src/implementation/app-runtime.ts";
 import { memoryBlobStore } from "../../sdk/src/implementation/memory-blobs.ts";
 import { withAppsHost } from "../src/node/executor.ts";
@@ -97,4 +97,4 @@ export const failedDeploys = Effect.gen(function* () {
   };
 }).pipe(Effect.provide(NodeCrypto.layer));
 
-export const failedDeploysDatabase = pgliteLayer();
+export const failedDeploysDatabase = emptyDatabase();

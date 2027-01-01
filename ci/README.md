@@ -25,6 +25,14 @@ expected to change exactly when its recording changed in the same commit; a jour
 checkpoint against its committed recording, so one that changes without its recording fails the
 gate.
 
+**What a journey machine uploads.** A machine on which every journey passed uploads what the proof reads
+(screenshots, recordings, transcripts, the report) and its logs, kept one day: the proof store keeps its
+own copy for 30. Its traces go along for journeys whose recordings the change moved, and for every
+journey when a change plans 40 or fewer (`everyTraceUpToJourneys` in
+`ci/src/implementation/gate/passed-evidence.ts`); the proof page says which were left out and how to
+record one. A machine that did not pass, a cancelled one included, uploads its whole folder, kept seven
+days.
+
 **Reuse.** The gate keeps each step's result under a key made from the step's command, the machine's
 platform and the step's inputs, and reuses it when a later run has the same key
 (`ci/src/implementation/gate/inputs.ts`). For most checks the inputs are the whole commit tree, so

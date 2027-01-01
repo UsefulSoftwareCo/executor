@@ -28,7 +28,7 @@ journey(web, ({ local, cli, web }) =>
       page.getByRole("link", { name: "Open Executor" }).waitFor({ state: "detached" }),
     );
     const narrowed = yield* web.checkpoint("narrowed");
-    expect(narrowed).toContain('link "Open Greeter"');
+    expect(narrowed).toContain('link "Open Greeter, not deployed yet"');
     yield* web.act("search for something absent", (page) => search(page).fill("zzz"));
     yield* web.act("see no matches", (page) =>
       page.getByRole("heading", { name: "No matching apps" }).waitFor(),
@@ -41,7 +41,7 @@ journey(web, ({ local, cli, web }) =>
       page.getByRole("link", { name: "Open Executor" }).waitFor(),
     );
     const cleared = yield* web.checkpoint("cleared");
-    expect(cleared).toContain('link "Open Greeter"');
+    expect(cleared).toContain('link "Open Greeter, not deployed yet"');
   }),
 );
 

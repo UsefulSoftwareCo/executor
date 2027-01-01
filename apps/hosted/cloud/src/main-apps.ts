@@ -843,7 +843,7 @@ export const apiRuntime = Effect.suspend(() =>
     );
     const namedRequests = yield* namedOrganizationRequests;
     return {
-      ...appsHostAccountsRpc(executor, memoMap),
+      ...appsHostAccountsRpc(executor, memoMap, reportErrors),
       ...mcpBrowserGrantRpc(auth.mcpBrowserGrant),
       fetch: handle.pipe(
         roleHosts,

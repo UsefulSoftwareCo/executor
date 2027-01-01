@@ -1,6 +1,6 @@
+import { emptyDatabase } from "@executor-js/lab";
 import { Effect, Layer } from "effect";
 import { SqlClient, Statement } from "effect/sql";
-import { pgliteLayer } from "fumadb-effect/pglite";
 import { AppId, OwnerId, ToolName, VersionId } from "../src/contracts/shared.ts";
 import { ToolSearchListing } from "../src/contracts/tools.ts";
 import { makeExecutorStorage } from "../src/implementation/storage.ts";
@@ -22,7 +22,7 @@ export interface IndexedListing {
 }
 
 export const searchIndexWrites = Effect.gen(function* () {
-  const services = yield* Layer.build(pgliteLayer());
+  const services = yield* Layer.build(emptyDatabase());
   return yield* Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const storage = yield* makeExecutorStorage({ provider: "postgresql" });

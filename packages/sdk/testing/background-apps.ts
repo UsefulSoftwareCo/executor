@@ -1,7 +1,7 @@
+import { emptyDatabase } from "@executor-js/lab";
 import { Effect, Layer, Redacted } from "effect";
 import { Digest, SecureRandom } from "effect/crypto";
 import { Statement } from "effect/sql";
-import { pgliteLayer } from "fumadb-effect/pglite";
 import { AppSlug } from "../src/contracts/app-slug.ts";
 import type { Executor, ResourceLifecycle } from "../src/contracts/executor.ts";
 import type { OAuthOptions } from "../src/contracts/oauth.ts";
@@ -150,7 +150,7 @@ export const openBackgroundStorage = Effect.gen(function* () {
 });
 
 export const backgroundCrypto = Layer.mergeAll(SecureRandom.layerWebCrypto, Digest.layerWebCrypto);
-export const backgroundDatabase = Layer.mergeAll(pgliteLayer(), backgroundCrypto);
+export const backgroundDatabase = Layer.mergeAll(emptyDatabase(), backgroundCrypto);
 
 export const sharedBackgroundApps = (owner: string) =>
   Effect.gen(function* () {

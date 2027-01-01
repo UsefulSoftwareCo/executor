@@ -1,9 +1,8 @@
 import { expect } from "@effect/vitest";
-import { property, tests } from "@executor-js/lab";
+import { emptyDatabase, property, tests } from "@executor-js/lab";
 import { makeExecutorStorage } from "@executor-js/sdk/core";
 import { Effect, Result, Tracer } from "effect";
 import { SqlClient } from "effect/sql";
-import { pgliteLayer } from "fumadb-effect/pglite";
 import { hostedAppsHostAccountRules } from "../src/apps-host-accounts.ts";
 import { migrateOrganizationRemovals } from "../src/implementation/organization-removal-schema.ts";
 import declarations from "./app-page-link.verifies.ts";
@@ -52,7 +51,7 @@ tests(declarations, {
         expect(yield* Effect.result(link("app_elsewhere"))).toEqual(
           Result.succeed("https://dashboard.test/org/elsewhere/apps/app_elsewhere"),
         );
-      }).pipe(Effect.provide(pgliteLayer())),
+      }).pipe(Effect.provide(emptyDatabase())),
     { runs: 1 },
   ),
   "needs-an-owning-organization": property(
@@ -71,7 +70,7 @@ tests(declarations, {
             _tag: "Failure",
             failure: { _tag: "StorageError" },
           });
-      }).pipe(Effect.provide(pgliteLayer())),
+      }).pipe(Effect.provide(emptyDatabase())),
     { runs: 1 },
   ),
   "reads-one-organization": property(
@@ -113,7 +112,7 @@ tests(declarations, {
               rows: node["Actual Rows"] + (node["Rows Removed by Filter"] ?? 0),
             })),
         ).toEqual([{ scan: "Index Scan", rows: 1 }]);
-      }).pipe(Effect.provide(pgliteLayer())),
+      }).pipe(Effect.provide(emptyDatabase())),
     { runs: 1 },
   ),
 });

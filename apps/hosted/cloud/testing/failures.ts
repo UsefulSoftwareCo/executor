@@ -17,6 +17,16 @@ const call = { ...app, tool: ToolName.make("read"), reason: "It failed" };
 const appError = { source: "app", errorName: "Error", message: "It failed" } as const;
 const refused = { phase: "connect", reason: "request", status: 404 } as const;
 const unanswered = { phase: "connect", reason: "request" } as const;
+const unreadableSkill = {
+  ...app,
+  reason: "Skill evaluation failed",
+  loading: "skills",
+  skillFile: {
+    file: "skills/desk/SKILL.md",
+    reason: "frontmatter",
+    fault: "it has no header between --- lines",
+  },
+} as const;
 
 export const expected = {
   "a service refuses": () =>
@@ -46,6 +56,7 @@ export const expected = {
   "an app's code throws in a tool": () => new ToolCallFailed({ ...call, failure: appError }),
   "an app's MCP server refuses": () =>
     new AppEvaluationFailed({ ...app, reason: "It failed", mcp: refused }),
+  "an app's skill file cannot be read": () => new AppEvaluationFailed(unreadableSkill),
   "an app's workflow step throws": () =>
     new WorkflowFailure({ reason: "execution", retryable: false, errorName: "Error" }),
   "the caller left": () =>
@@ -92,6 +103,15 @@ export const ours = {
       reason: "It failed",
       runtime: { kind: "worker", failure: "memory" },
     }),
+  "an app's skills do not load and no file is named": () =>
+    new AppEvaluationFailed({ ...app, reason: "Skill evaluation failed", loading: "skills" }),
+  "an app's Worker fails beside an unreadable skill file": () =>
+    new AppEvaluationFailed({
+      ...unreadableSkill,
+      runtime: { kind: "worker", failure: "memory" },
+    }),
+  "an app's data store fails beside an unreadable skill file": () =>
+    new AppEvaluationFailed({ ...unreadableSkill, failure: { ...appError, source: "storage" } }),
   "a call was not sent": () => new ToolCallFailed({ ...call, failure: appError, notSent: true }),
   "a call has no known cause": () => new ToolCallFailed(call),
   "a sign-in service was not reached": () =>

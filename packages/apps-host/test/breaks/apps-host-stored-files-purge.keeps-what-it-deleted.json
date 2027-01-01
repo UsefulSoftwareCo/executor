@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a failed request answered that nothing is left, the rest of the files would stay for good."
+}

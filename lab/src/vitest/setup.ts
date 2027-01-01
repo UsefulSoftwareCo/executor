@@ -15,6 +15,7 @@ const session =
     seed: inject("labSeed"),
     t0: inject("labT0"),
     templateDirectory: inject("labTemplate"),
+    emptyCluster: inject("labEmptyCluster"),
     egress: installEgressGuard(),
     tripwires: installTripwires(),
     misuse: [],

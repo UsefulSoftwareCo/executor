@@ -5,9 +5,9 @@ import {
   restartableRemoval,
 } from "@executor-js/hosted-server";
 import { GroupDatabase } from "@executor-js/hosted-server/groups";
+import { emptyDatabase } from "@executor-js/lab";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
-import { pgliteLayer } from "fumadb-effect/pglite";
 import { restartFailedOrganizationRemovals } from "../src/infrastructure/organization-removal-workflow.ts";
 
 export interface SavedRemoval {
@@ -59,4 +59,4 @@ export const removalRestarts = (saved: ReadonlyArray<SavedRemoval>) =>
     yield* job;
     yield* job;
     return restarted.toSorted((a, b) => a - b);
-  }).pipe(Effect.provide(pgliteLayer()));
+  }).pipe(Effect.provide(emptyDatabase()));

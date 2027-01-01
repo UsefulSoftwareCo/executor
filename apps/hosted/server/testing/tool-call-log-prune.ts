@@ -1,12 +1,12 @@
+import { emptyDatabase } from "@executor-js/lab";
 import { toolCallPrunePause } from "@executor-js/sdk/tool-call-log";
 import { Effect, Fiber, Logger } from "effect";
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
-import { pgliteLayer } from "../../../../packages/fumadb-effect/src/implementation/pglite.ts";
 import { migrateToolCallLog } from "../src/implementation/tool-call-log-migration.ts";
 import { keepToolCallLog, pruneToolCallLog } from "../src/implementation/tool-call-log.ts";
 
-export const databaseLayer = pgliteLayer();
+export const databaseLayer = emptyDatabase();
 
 const count = (rows: ReadonlyArray<object>) =>
   Number((rows[0] as { readonly count?: unknown } | undefined)?.count);

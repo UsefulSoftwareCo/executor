@@ -38,6 +38,7 @@ GET /api/organizations/:organization/accounts/:account  200 application/json.app
 GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].copiedFrom|1.updates?: false
 GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].copiedFrom|1: closed object
 GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].createdAt: string
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].deleting?: true
 GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].hostDeployment?: string
 GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].id: string (pattern "^app_[\\s\\S]+$")
@@ -863,6 +864,11 @@ GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  20
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.operatorScopeRefusal?.instead[]: closed object
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.operatorScopeRefusal?.scopes: [string, ...string] (minItems 1)
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.operatorScopeRefusal?: closed object
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.ownClient?.current?: true
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.ownClient?.scopes: Array<string>
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.ownClient?.uncertain?: true
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.ownClient?.userScopes: Array<string>
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.ownClient?: closed object
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.resource: closed object | closed object
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.resource|1.source: "declared" | "metadata" | "operator"
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.resource|1.value: string

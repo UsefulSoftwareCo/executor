@@ -1,7 +1,7 @@
 import { expect } from "@effect/vitest";
 import { property, tests } from "@executor-js/lab";
 import { Effect, Exit, Schema } from "effect";
-import { skillReads, ways } from "../testing/skill-reads.ts";
+import { deploys, skillReads, ways } from "../testing/skill-reads.ts";
 import declarations from "./skill-reads.verifies.ts";
 
 const Way = Schema.Literals(ways);
@@ -83,10 +83,12 @@ tests(declarations, {
         "---\nname: guide\ndescription: Fine.\n---\n",
       ]),
       apps: Schema.Literals(["0.0.1-beta.152", "0.0.1-beta.153"]),
+      packedBy: Schema.Literals(deploys),
+      room: Schema.Boolean,
     },
-    ({ way, guide, apps }, { setup: host }) =>
+    ({ way, guide, apps, packedBy, room }, { setup: host }) =>
       Effect.gen(function* () {
-        const { read } = yield* host({ refused: { guide, apps } });
+        const { read, events } = yield* host({ refused: { guide, apps, packedBy, room } });
         const refused = yield* Effect.flip(
           read({ way, app: "served", version: "unnamed", account: true }),
         );
@@ -94,9 +96,12 @@ tests(declarations, {
         const readable =
           guide.includes("name: guide\ndescription: Fine.") &&
           !(otherValues && apps === "0.0.1-beta.152");
+        const unexplained = readable || packedBy === "a deploy today" || !room;
+        if (!room) expect(events).not.toContain("read the build");
 
+        expect("skillFile" in refused && refused.skillFile !== undefined).toBe(!unexplained);
         expect(refused).toMatchObject(
-          readable
+          unexplained
             ? { _tag: "AppEvaluationFailed", loading: "skills" }
             : {
                 _tag: "AppEvaluationFailed",
@@ -111,10 +116,45 @@ tests(declarations, {
                 },
               },
         );
-        expect(refused.message).toContain(readable ? "this app’s skills" : "skills/guide/SKILL.md");
+        expect(refused.message).toContain(
+          unexplained ? "this app’s skills" : "skills/guide/SKILL.md",
+        );
         expect(refused.message).not.toContain("tool definitions");
       }),
-    { runs: 24, setup: skillReads },
+    {
+      runs: 24,
+      setup: skillReads,
+      regressions: {
+        "a file the deploy left out": {
+          way: "list",
+          guide: "No header.",
+          apps: "0.0.1-beta.153",
+          packedBy: "a deploy today",
+          room: true,
+        },
+        "a file an earlier deploy packed": {
+          way: "list",
+          guide: "No header.",
+          apps: "0.0.1-beta.153",
+          packedBy: "an earlier deploy",
+          room: true,
+        },
+        "a file in a build without a module for its files": {
+          way: "list",
+          guide: "No header.",
+          apps: "0.0.1-beta.153",
+          packedBy: "a deploy that kept files in the entry",
+          room: true,
+        },
+        "a build that has to wait for memory": {
+          way: "list",
+          guide: "No header.",
+          apps: "0.0.1-beta.153",
+          packedBy: "an earlier deploy",
+          room: false,
+        },
+      },
+    },
   ),
   "another-owners-app-is-not-found": property(
     {

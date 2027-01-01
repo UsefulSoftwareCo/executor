@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The app's object decoded and sealed every delivery on its one thread, so a burst waited behind work a stateless Worker can do."
+}
