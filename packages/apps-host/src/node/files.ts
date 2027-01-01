@@ -191,6 +191,7 @@ export const makeFileStore = (options: {
             ),
           );
         yield* forget(app);
+        return true;
       });
 
     const handle = (
@@ -274,8 +275,7 @@ export const makeFileStore = (options: {
           case "usage":
             return ok(yield* sizeOf(yield* appRoot(app)));
           case "purge":
-            yield* removeApp(app);
-            return ok(null);
+            return ok({ left: !(yield* removeApp(app)) });
           default:
             return yield* refuse("Unsupported", `${operation} is not a file operation.`);
         }

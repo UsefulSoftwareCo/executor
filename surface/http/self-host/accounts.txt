@@ -35,8 +35,10 @@ GET /api/organizations/:organization/accounts/:account  200 application/json.app
 GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].copiedFrom|1.commit: string (pattern "^[a-f0-9]{40}$") | null
 GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].copiedFrom|1.name: string (minLength 1)
 GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].copiedFrom|1.reference: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].copiedFrom|1.updates?: false
 GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].copiedFrom|1: closed object
 GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].createdAt: string
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].deleting?: true
 GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].hostDeployment?: string
 GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].id: string (pattern "^app_[\\s\\S]+$")
@@ -838,6 +840,7 @@ GET /api/organizations/:organization/connections/:connection  path connection: s
 GET /api/organizations/:organization/connections/:connection  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 Success
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json: closed object | closed object
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.callbackUnknown?: true
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.chooseAgain?: true
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.clients: Array<closed object>
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.clients[].clientId: string (minLength 1)
@@ -853,6 +856,7 @@ GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  20
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.grant: "authorization_code"
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.issuer: string
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.mode: "automatic" | "client-required"
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.namedIssuer?: string
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.operatorScopeRefusal?.client: string (minLength 1)
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.operatorScopeRefusal?.instead: Array<closed object>
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.operatorScopeRefusal?.instead[].scope: string
@@ -860,6 +864,11 @@ GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  20
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.operatorScopeRefusal?.instead[]: closed object
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.operatorScopeRefusal?.scopes: [string, ...string] (minItems 1)
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.operatorScopeRefusal?: closed object
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.ownClient?.current?: true
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.ownClient?.scopes: Array<string>
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.ownClient?.uncertain?: true
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.ownClient?.userScopes: Array<string>
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.ownClient?: closed object
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.resource: closed object | closed object
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.resource|1.source: "declared" | "metadata" | "operator"
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.resource|1.value: string
@@ -867,6 +876,7 @@ GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  20
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.resource|2.source: "declared" | "operator" | "inferred_scope_audience" | "none"
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.resource|2.value: null
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.resource|2: closed object
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.savedForNamedIssuer?: true
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.scopes: Array<string>
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.tokenEndpointAuthMethod?: "none" | "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw" | null
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.userScopes?: Array<string> | null
@@ -903,7 +913,7 @@ GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  20
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|2: closed object
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  api middleware executor/RequestRejection
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  api middleware hosted/RequireOrganization
-GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  description: Check how an OAuth method will connect before the user signs in. scopes are the permissions sign-in will ask the provider for, and userScopes the ones Slack's user_scope asks for the user's own token; the connection form lists them too. Tell the user what will be requested before giving them the connection link. Without declared scopes, an MCP sign-in asks for the scopes the server's challenge names, which can be narrower than the ones it advertises. For other access, declare scopes on the app's provider and deploy it, then connect without account (appAccounts.userConnect or appAccounts.appConnect): declaring scopes changes the provider, so this creates a new account and links it to the requirement. The old account keeps its credentials and stays linked wherever else it is used. Pass account only to replace credentials for an unchanged provider. clients lists the registered OAuth clients the caller may connect with; clients outside the caller's audience are not listed.
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  description: Check how an OAuth method will connect before the user signs in. scopes are the permissions sign-in will ask the provider for, and userScopes the ones Slack's user_scope asks for the user's own token; the connection form lists them too. Tell the user what will be requested before giving them the connection link. Without declared scopes, an MCP sign-in asks for the scopes the server's challenge names, which can be narrower than the ones it advertises. For other access, declare scopes on the app's provider and deploy it, then connect without account (appAccounts.userConnect or appAccounts.appConnect): declaring scopes changes the provider, so this creates a new account and links it to the requirement. The old account keeps its credentials and stays linked wherever else it is used. Pass account only to replace credentials for an unchanged provider. clients lists the registered OAuth clients the caller may connect with; clients outside the caller's audience are not listed. Pass account when reconnecting it: callbackUnknown then means its saved OAuth client may not allow this redirect URL, so if the service refuses it, add the URL to that client or connect with another client.
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  endpoint accounts.oauthSetup
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  error 400: RequestInvalid
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  error 401: Unauthorized
@@ -915,6 +925,7 @@ GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  er
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  path method: string (minLength 1)
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  path provider: string (pattern "^prv_[\\s\\S]+$")
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  query account?: string (pattern "^acc_", minLength 3)
 PATCH /api/organizations/:organization/accounts/:account  200 Success
 PATCH /api/organizations/:organization/accounts/:account  200 application/json.createdAt: string
 PATCH /api/organizations/:organization/accounts/:account  200 application/json.description: string | null

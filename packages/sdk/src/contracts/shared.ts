@@ -1,9 +1,15 @@
 import { UserFacingError } from "@executor-js/utils/user-facing-error";
 import { callPresentation, MayHaveWritten } from "./call-presentation.ts";
+import { withoutNul } from "./text-input.ts";
 /** Shared contract primitives: IDs, ownership, JSON, pagination and write-only secrets. */
 import { Schema } from "effect";
 import { HttpApiMiddleware } from "effect/http-api";
-export { AccountId, HttpUrl } from "apps/contracts";
+import { AccountId as AppAccountId } from "apps/contracts";
+export { HttpUrl } from "apps/contracts";
+
+/** Id of a saved account, prefix `acc_`. */
+export const AccountId = AppAccountId.check(withoutNul);
+export type AccountId = typeof AccountId.Type;
 
 /**
  * Everything a tool consumes or produces crosses the boundary as a JSON
@@ -25,7 +31,7 @@ export type JsonObject = typeof JsonObject.Type;
  */
 const Id = <const P extends string>(prefix: Parameters<typeof Schema.brand<P>>[0]) =>
   Schema.String.pipe(
-    Schema.check(Schema.isPattern(new RegExp(`^${prefix}_[\\s\\S]+$`, "u"))),
+    Schema.check(withoutNul, Schema.isPattern(new RegExp(`^${prefix}_[\\s\\S]+$`, "u"))),
     Schema.brand<P>(prefix),
   );
 
@@ -113,19 +119,41 @@ export class NotImplemented extends Schema.TaggedError<NotImplemented>()(
 export const StorageError = UserFacingError.define({
   tag: "StorageError",
   status: 500,
-  fields: { mayHaveWritten: MayHaveWritten },
-  recorded: () => "Executor could not read or write its saved data.",
-  presentation: callPresentation(() => ({
-    title: "Executor storage unavailable",
-    description: "Executor could not read or write its saved data.",
-    recovery: {
-      action:
-        "Try again. If this continues, copy the fix prompt into your agent to check Executor’s storage.",
-      instructions:
-        "Check Executor’s storage availability and safe diagnostics for the failed operation. Restore the failing storage dependency or identify the required instance action. Do not change the integration’s authentication to work around an Executor storage failure. Do not delete stored data.",
-    },
-    retryable: true,
-  })),
+  fields: { mayHaveWritten: MayHaveWritten, sourceBusy: Schema.optional(Schema.Literal(true)) },
+  recorded: ({ sourceBusy }) =>
+    sourceBusy
+      ? "The server is busy preparing another large response."
+      : "Executor could not read or write its saved data.",
+  presentation: callPresentation(
+    ({
+      sourceBusy,
+    }: {
+      readonly sourceBusy?: true | undefined;
+      readonly mayHaveWritten?: true | undefined;
+    }) =>
+      sourceBusy
+        ? {
+            title: "App source is busy",
+            description: "The server is busy preparing another large response.",
+            recovery: {
+              action: "Wait a few seconds, then check the current app source before trying again.",
+              instructions:
+                "Wait for the other response to finish. No storage settings need to change.",
+            },
+            retryable: true,
+          }
+        : {
+            title: "Executor storage unavailable",
+            description: "Executor could not read or write its saved data.",
+            recovery: {
+              action:
+                "Try again. If this continues, copy the fix prompt into your agent to check Executor’s storage.",
+              instructions:
+                "Check Executor’s storage availability and safe diagnostics for the failed operation. Restore the failing storage dependency or identify the required instance action. Do not change the integration’s authentication to work around an Executor storage failure. Do not delete stored data.",
+            },
+            retryable: true,
+          },
+  ),
 });
 /** Parsed StorageError failure. */
 export type StorageError = typeof StorageError.Type;

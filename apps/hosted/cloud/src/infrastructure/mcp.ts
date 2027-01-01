@@ -13,11 +13,11 @@ import { Clock, Effect, Option, Schema, Stream } from "effect";
 import { NamedOrganizationsList, isNamedOrganization } from "@executor-js/sdk/core";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import type { HttpServerError } from "effect/http/HttpServerError";
+import { clientLeftStatus } from "../implementation/client-left.ts";
 import {
   type McpRequestBody,
   type McpRequestTooLarge,
   answerRestart,
-  clientLeftStatus,
   forwardMcpRequest,
   mcpRequestTooLarge,
   readMcpRequestBody,
@@ -40,9 +40,11 @@ import {
 } from "../implementation/mcp-sessionless.ts";
 import { timedForward } from "../implementation/mcp-session-timing.ts";
 import { gatewayKeepsAlive } from "../implementation/mcp-keep-alive.ts";
+import { keepOpenWithoutSession } from "../implementation/mcp-quiet-stream.ts";
 import { observeMcpStream } from "../implementation/mcp-stream-observability.ts";
 import { coloOf } from "./colo.ts";
 import type { McpSessionObject } from "./mcp-session.ts";
+import { cloudQuietStreams } from "./quiet-streams-binding.ts";
 import { mcpSessionKeys } from "./mcp-session-keys.ts";
 import { McpServer } from "./mcp-server-worker.ts";
 
@@ -137,6 +139,7 @@ export const cloudMcp = Effect.gen(function* () {
     (environment as Record<string, unknown>)[twinSessionsBinding],
   );
   const keys = yield* mcpSessionKeys;
+  const quietStreams = yield* cloudQuietStreams;
   const gatewayColo = Effect.promise(() => import("cloudflare:workers")).pipe(
     Effect.map(({ waitUntil }) =>
       coloOf((lookup) => waitUntil(Effect.runPromise(lookup)), environment),
@@ -204,9 +207,12 @@ export const cloudMcp = Effect.gen(function* () {
           const organization = response.headers[sessionOrganizationHeader];
           if (organization !== undefined)
             yield* Effect.annotateCurrentSpan("executor.organization.id", organization);
-          return HttpServerResponse.removeHeader(response, sessionOrganizationHeader);
+          const forwarded = HttpServerResponse.removeHeader(response, sessionOrganizationHeader);
+          if (!quietStreams(method, request.headers["user-agent"], organization)) return forwarded;
+          yield* Effect.annotateCurrentSpan("executor.mcp.stream.quiet", true);
+          return keepOpenWithoutSession(forwarded);
         }).pipe(
-          Effect.flatMap(observeMcpStream("gateway")),
+          Effect.flatMap(observeMcpStream("gateway", method)),
           answerRestart(body.requests),
           Effect.map(withKeepAlive),
         );

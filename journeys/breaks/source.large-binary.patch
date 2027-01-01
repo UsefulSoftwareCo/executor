@@ -1,0 +1,13 @@
+diff --git a/packages/app-management/src/implementation/cli-source.ts b/packages/app-management/src/implementation/cli-source.ts
+index 961155266f..cff51c3452 100644
+--- a/packages/app-management/src/implementation/cli-source.ts
++++ b/packages/app-management/src/implementation/cli-source.ts
+@@ -285,7 +285,7 @@ export const fitsRequest = (files: ReadonlyArray<LocalFile>) =>
+     for (const file of files)
+       if (
+         file.text === undefined &&
+-        file.size > largestEncodedFile &&
++        file.size > sourceLimits.bytes &&
+         Option.isNone(yield* decodeText(yield* file.read))
+       )
+         return false;

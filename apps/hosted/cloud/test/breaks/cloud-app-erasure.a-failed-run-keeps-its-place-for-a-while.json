@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A failed run must keep its place while one try of its steps can still be active."
+}

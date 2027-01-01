@@ -4,6 +4,7 @@ import { Effect } from "effect";
 import { removalOfLongHistory } from "../testing/organization-history.ts";
 import { organizationWithWebhooks } from "../testing/organization-removal.ts";
 import { refusedRemovalInput, removalFrom } from "../testing/organization-removal-services.ts";
+import { billingAfterWaiting } from "../testing/billing-cancelled-again.ts";
 import declarations from "./organization-removal.verifies.ts";
 
 tests(declarations, {
@@ -69,6 +70,26 @@ tests(declarations, {
       }),
     { runs: 1 },
   ),
+  "the-search-index-goes-in-groups": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const removal = yield* removalOfLongHistory(450);
+        expect(removal).toMatchObject({
+          finished: "Success",
+          largestDeletes: { executor_tool_search: 100, executor_tool_search_definitions: 200 },
+          reads: {
+            executor_tool_search: expect.arrayContaining(["executor_tool_search_listing"]),
+            executor_tool_search_definitions: expect.arrayContaining([
+              "executor_tool_search_definitions_listing",
+            ]),
+          },
+          searchAtPurge: [0, 0],
+          searchElsewhere: [10, 10],
+        });
+      }),
+    { runs: 1 },
+  ),
   "a-turn-goes-on-where-the-last-one-stopped": property(
     {},
     () =>
@@ -122,6 +143,26 @@ tests(declarations, {
       }),
     { runs: 1 },
   ),
+  "billing-cancelled-again-after-checkouts-end": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const step = "cancel-billing-again";
+        expect(yield* billingAfterWaiting("removed")).toEqual({
+          events: ["waited", step, "cancelled"],
+          ended: "Success",
+        });
+        expect(yield* billingAfterWaiting("restored")).toEqual({
+          events: ["waited", step],
+          ended: "Success",
+        });
+        expect(yield* billingAfterWaiting("unread")).toEqual({
+          events: ["waited", step],
+          ended: "Failure",
+        });
+      }),
+    { runs: 1 },
+  ),
   "a-large-vacuum-goes-first": property(
     {},
     () =>
@@ -140,6 +181,16 @@ tests(declarations, {
           duringVacuum: [0, 0, 0, 0],
           atPurge: [2, 1, 0, 1],
         });
+      }),
+    { runs: 1 },
+  ),
+  "no-record-of-its-data-steps-stays": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const removal = yield* removalOfLongHistory(400);
+        expect(removal).toMatchObject({ finished: "Success" });
+        expect(removal.stepRecords).toEqual({ "organization:org_elsewhere": 4 });
       }),
     { runs: 1 },
   ),

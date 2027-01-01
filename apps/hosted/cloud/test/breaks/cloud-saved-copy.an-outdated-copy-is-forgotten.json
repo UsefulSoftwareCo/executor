@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A copy that is behind would answer every comparison with an older source."
+}

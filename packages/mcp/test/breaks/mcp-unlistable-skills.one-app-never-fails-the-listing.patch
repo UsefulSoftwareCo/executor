@@ -1,0 +1,12 @@
+diff --git a/packages/mcp/src/implementation/skills.ts b/packages/mcp/src/implementation/skills.ts
+--- a/packages/mcp/src/implementation/skills.ts
++++ b/packages/mcp/src/implementation/skills.ts
+@@ -183,7 +183,7 @@
+               explain(error, { app: app.slug }).pipe(
+                 Effect.map((reason) => ({
+                   skills: [],
+-                  unavailable: [{ app: app.id, name: app.name, reason }],
++                  unavailable: [],
+                 })),
+               ),
+             ),

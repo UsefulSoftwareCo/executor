@@ -2,7 +2,7 @@ import { expect } from "@effect/vitest";
 import { property, tests } from "@executor-js/lab";
 import { toolCallPruneBatch } from "@executor-js/sdk/tool-call-log";
 import { Effect, Schema } from "effect";
-import { agingLog, databaseLayer } from "../testing/tool-call-log-prune.ts";
+import { agingLog, databaseLayer, keptLog, settled } from "../testing/tool-call-log-prune.ts";
 import declarations from "./tool-call-log-prune.verifies.ts";
 
 const Moment = Schema.Struct({
@@ -62,6 +62,72 @@ tests(declarations, {
           ),
         );
         expect(yield* log.left).toBe(newer);
+      }).pipe(Effect.provide(databaseLayer)),
+    { runs: 1 },
+  ),
+  "clears-while-statistics-fail": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const log = yield* keptLog;
+        yield* log.storeFromLimit(-60, 200);
+        yield* log.storeOverdueApproval;
+        yield* log.refuseStatistics;
+        yield* log.start;
+        const cleared = { calls: 0, approval: "expired", counted: -1, accountsCounted: true };
+        expect(
+          yield* settled(log.state, ({ calls, accountsCounted }) => calls === 0 && accountsCounted),
+          "after one round",
+        ).toEqual(cleared);
+
+        yield* log.storeFromLimit(-60, 10);
+        expect(
+          yield* settled(log.laterRound, ({ calls }) => calls === 0),
+          "after a later round",
+        ).toEqual(cleared);
+        expect(log.warnings).toContain("Tool call statistics refresh failed");
+        expect(log.warnings).not.toContain("Tool call log pruning failed");
+      }).pipe(Effect.scoped, Effect.provide(databaseLayer)),
+    { runs: 1 },
+  ),
+  "counts-while-clearing-fails": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const log = yield* keptLog;
+        yield* log.storeFromLimit(-60, 100);
+        yield* log.refuseDeletes;
+        yield* Effect.scoped(
+          Effect.gen(function* () {
+            yield* log.start;
+            expect(
+              yield* settled(log.state, ({ counted }) => counted === 100),
+              "after one round",
+            ).toMatchObject({ calls: 100, counted: 100 });
+
+            yield* log.storeFromLimit(-60, 100);
+            expect(
+              yield* settled(log.laterRound, ({ counted }) => counted === 200),
+              "after a later round",
+            ).toMatchObject({ calls: 200, counted: 200 });
+            expect(log.warnings).toContain("Tool call log pruning failed");
+            expect(log.warnings).not.toContain("Tool call statistics refresh failed");
+
+            yield* log.storeOverdueApproval;
+            yield* log.allowDeletes;
+            expect(
+              yield* settled(log.laterRound, ({ calls, counted }) => calls === 0 && counted < 200),
+              "once deletes work again",
+            ).toMatchObject({ calls: 0, approval: "expired" });
+          }),
+        );
+
+        const { counted } = yield* log.state;
+        yield* log.storeFromLimit(-60, 300);
+        expect(
+          yield* settled(log.laterRound, (left) => left.calls < 300 || left.counted !== counted),
+          "after the server stopped",
+        ).toMatchObject({ calls: 300, counted });
       }).pipe(Effect.provide(databaseLayer)),
     { runs: 1 },
   ),

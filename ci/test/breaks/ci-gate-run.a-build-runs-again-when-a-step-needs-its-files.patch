@@ -1,0 +1,12 @@
+diff --git a/ci/src/implementation/gate/run.ts b/ci/src/implementation/gate/run.ts
+--- a/ci/src/implementation/gate/run.ts
++++ b/ci/src/implementation/gate/run.ts
+@@ -153,7 +153,7 @@ export const runSteps = (input: RunInput) =>
+           inputs,
+           reproduce: step.reproduce,
+         };
+-        if (Option.isSome(looked.known) && !runsAgain(looked)) {
++        if (Option.isSome(looked.known)) {
+           const known = looked.known.value;
+           if (step.id === testStepId && known.tests !== undefined) tests = known.tests;
+           const offset = (yield* Clock.currentTimeMillis) - input.startedAt;

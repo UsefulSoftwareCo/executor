@@ -1,0 +1,20 @@
+--- a/apps/hosted/cloud/src/implementation/webhook-overflow.ts
++++ b/apps/hosted/cloud/src/implementation/webhook-overflow.ts
+@@ -83,7 +83,7 @@
+       if (!refused) return first;
+       const outcome = yield* Effect.gen(function* () {
+         const body = new Uint8Array(yield* request.arrayBuffer);
+-        const sealed = yield* storage.seal(subscriptionId, {
++        const sealed = yield* storage.seal(appId, {
+           search: new URL(request.originalUrl, "http://webhooks.internal").search,
+           method: request.method,
+           headers: Object.fromEntries(
+@@ -107,7 +107,7 @@
+       const incoming = yield* HttpServerRequest.HttpServerRequest;
+       const params = yield* Effect.option(HttpRouter.schemaPathParams(WebhookCallbackParams));
+       if (Option.isNone(params)) return unknown;
+-      const { subscriptionId } = params.value;
++      const { appId: subscriptionId } = params.value;
+       const opened = yield* incoming.arrayBuffer.pipe(
+         Effect.provideService(HttpIncomingMessage.MaxBodySize, sealedBytes),
+         Effect.flatMap((sealed) => storage.open(subscriptionId, new Uint8Array(sealed))),

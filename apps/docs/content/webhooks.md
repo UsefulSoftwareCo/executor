@@ -144,7 +144,7 @@ export default defineApp(requirements, async () => ({
 }));
 ```
 
-Run these commands from the parent of `./webhook-demo` with `jq` installed. On Local, use a CLI profile with no configured or remembered host. On Cloud, run `executor apps login` first. On Self-host, run `executor apps login --host https://executor.example.com` first, using your server's origin.
+Run these commands from the parent of `./webhook-demo` with `jq` installed. On Local, use a CLI profile with no configured or remembered host. On Cloud, run `executor login` first. On Self-host, run `executor login --host https://executor.example.com` first, using your server's origin. On the approval page, choose **All apps** under **Access**: creating, changing and deploying apps needs it.
 
 ```bash
 APP_ID="$(executor apps create --name "Webhook Demo" --files ./webhook-demo | jq -r .id)"
@@ -171,8 +171,13 @@ To test delivery on Local:
 
 - **45-second timeout and 1 MiB body limit:** `handle`, `register`, and `unregister` each time out after 45 seconds. Requests over 1 MiB receive HTTP 413; stopping, disabled, and stopped subscriptions return HTTP 410; delivery failures return HTTP 503.
 - Webhook handlers cannot prompt for [interactive input](/docs/build/input-and-approvals#interactive-input-in-automations).
-- The callback HTTP request waits for `handle` to return a `Response`. Return quickly and start a [workflow](/docs/workflows) with `ctx.workflows.start` for longer work.
-- **No automatic deduplication or replay:** Executor forwards each delivery directly to `handle`. Implement idempotency checks (for example by provider event ID in SQLite) inside your handler.
+- The callback HTTP request waits for `handle` to return a `Response`, except when Cloud saves a delivery or tries it again for a busy app, as described below. Return quickly and start a [workflow](/docs/workflows) with `ctx.workflows.start` for longer work.
+- **No automatic deduplication, and no replay except for busy apps on Cloud:** Executor otherwise forwards each delivery directly to `handle`. Implement idempotency checks (for example by provider event ID in SQLite) inside your handler.
+- **Busy apps on Cloud:** an app that has too many deliveries waiting can turn new ones away before its handler starts. GitHub never sends a failed delivery again by itself, so Cloud helps with GitHub deliveries in two ways:
+  - **Saved for later:** Cloud saves the delivery, answers HTTP 202, and sends it to your app once the app is free, normally within minutes. GitHub then shows a success before your handler has run, and never learns what your handler answered. Saved deliveries can arrive after newer ones. Cloud keeps them encrypted, deletes each one once it was sent, and drops what your app still can't take after 24 hours.
+  - **Tried again:** a delivery that can't be saved, for example because too many already wait for this app, is normally tried again after a few seconds. If the app is still busy, Cloud can answer HTTP 504 and try one last time within about 15 seconds. GitHub keeps showing that delivery as failed or timed out even when the last try works.
+
+  Neither is guaranteed. If too many deliveries wait for another try, Cloud answers HTTP 503, and the app didn't get this one. If Cloud can't tell whether a delivery was saved, it answers HTTP 504, and the delivery may still arrive. Check the app before you redeliver, because it could handle the delivery a second time.
 - **Reconciliation across versions and removal:** each subscription has a source account, and Executor reconciles account-linked subscriptions when the app version changes. A compatible managed manual subscription can keep the same callback URL and signing secret across versions. Before deleting an app or unlinking an account, finish any manual provider removal and resolve any failed cleanup.
 
 ## Related
@@ -182,4 +187,4 @@ To test delivery on Local:
 - [Build an app](/docs/build)
 - [Self-host Executor](/docs/run/self-host)
 
-Using Executor CLI 2.0.0-beta.79? For app management and Git, run `executor apps login --host <your origin>`. For tool commands and MCP, run `executor login --host <your origin>`.
+To use the CLI with Self-host, sign in with `executor login --host <your origin>`.

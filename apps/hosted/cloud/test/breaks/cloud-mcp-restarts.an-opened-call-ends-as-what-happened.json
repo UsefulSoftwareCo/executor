@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A call that ran for more than five seconds when its session went away is only told that Executor failed, not that the connection was interrupted."
+}

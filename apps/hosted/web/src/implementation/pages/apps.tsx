@@ -112,7 +112,7 @@ export function AppsPage({ appsHost = false }: { readonly appsHost?: boolean } =
       filtered={filtered}
       filters={
         <Popover>
-          <PopoverTrigger asChild>
+          <PopoverTrigger asChild pressIdentity="apps-filters">
             <Button variant="outline" className="relative w-full max-[600px]:w-11 max-[600px]:px-0">
               <HugeiconsIcon icon={FilterHorizontalIcon} size={16} aria-hidden />
               <span className="max-[600px]:sr-only">Filters</span>

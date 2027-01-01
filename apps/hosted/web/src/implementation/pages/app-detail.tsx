@@ -12,9 +12,10 @@ import {
   type RequirementLink,
 } from "@executor-js/ui/contracts/app-accounts";
 import { AppAccessSettings } from "./resource-settings.tsx";
-import { appAccessAtom } from "../../contracts/resource-access.ts";
+import { appAccessAtom, useListedApp } from "../../contracts/resource-access.ts";
 import {
   emptyManyRequirements,
+  listedApp,
   type AccountSummary,
   type AppView,
 } from "@executor-js/ui/contracts/dashboard";
@@ -23,21 +24,14 @@ import { scheduleBindings } from "../../contracts/schedules.ts";
 import { sessionAtom } from "../../contracts/auth.ts";
 import { membersAtom } from "../../contracts/organization.ts";
 import { AppDetailLoading, OverviewCardLoading } from "@executor-js/ui/dashboard/app-loading";
-import { Exit, Option, Schema } from "effect";
+import { type Cause, Exit, Option, Schema } from "effect";
 import { Atom, AsyncResult } from "effect/reactivity";
 import { HostedFailure, useDashboardAtoms } from "../components/dashboard-bindings.tsx";
 import { dashboardAtoms } from "../../contracts/dashboard-bindings.ts";
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
-import {
-  AccountConnectionId,
-  AppId,
-  hasDeclaredAccounts,
-  type App,
-  activeId,
-  isNewFormat,
-} from "@executor-js/sdk";
-import { Link, useBlocker, useNavigate } from "@tanstack/react-router";
-import { lazy, useState, type ReactNode } from "react";
+import { AccountConnectionId, AppId, type App, activeId, isNewFormat } from "@executor-js/sdk";
+import { Link, useBlocker, useNavigate, useRouter } from "@tanstack/react-router";
+import { lazy, useState, type ComponentProps, type ReactNode } from "react";
 import { SplitViewBoundary } from "@executor-js/dashboard-start/split-views";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowLeft02Icon } from "@hugeicons/core-free-icons";
@@ -56,15 +50,24 @@ import { RenameApp } from "@executor-js/ui/dashboard/rename-app";
 import { CopyApp } from "@executor-js/ui/dashboard/copy-app";
 import { PublishApp } from "@executor-js/ui/dashboard/publish-app";
 import { AppSettings } from "@executor-js/ui/dashboard/app-settings";
-import { AppDetailLayout, newFormatSections } from "@executor-js/ui/dashboard/app-detail";
+import {
+  AutomaticUpdates,
+  AutomaticUpdatesSection,
+} from "@executor-js/ui/dashboard/automatic-updates";
+import { ReservedActions } from "@executor-js/ui/dashboard/desktop-app";
+import { AfterReads } from "@executor-js/ui/dashboard/after-reads";
+import { useLate } from "@executor-js/ui/hooks/late";
+import { groupsAtom } from "../../contracts/groups.ts";
+import { AppDetailLayout } from "@executor-js/ui/dashboard/app-detail";
 import type { RunDetailView } from "@executor-js/ui/dashboard/app-runs";
-import { WorkflowRunsLoading } from "@executor-js/ui/dashboard/app-browser-loading";
+import { RunsPreviewLoading } from "@executor-js/ui/dashboard/app-browser-loading";
+import { useDeletingApp } from "@executor-js/ui/hooks/deleting-app";
+import { AppDeleting } from "@executor-js/ui/dashboard/app-deleting";
 import { AppSetupNotice } from "@executor-js/ui/dashboard/app-setup-notice";
-import type { ComponentType } from "react";
-import type { FailureProps } from "@executor-js/ui/contracts/dashboard";
 import type { OrganizationReference } from "@executor-js/hosted-server/organization";
 import {
-  appHostFactsAtom,
+  appSetupAtom,
+  noAppSetupAtom,
   hostedCallsAtom,
   hostedCancelRunAtom,
   hostedRerunRunAtom,
@@ -103,6 +106,8 @@ import {
   appError,
   removeAppAtom,
   renameAppAtom,
+  automaticUpdatesAtom,
+  setAutomaticUpdatesAtom,
 } from "../../contracts/apps.ts";
 import {
   type OrganizationPageReads,
@@ -132,15 +137,19 @@ const AppSchedules = lazy(() =>
   })),
 );
 const AppRuns = lazy(() =>
-  import("@executor-js/ui/dashboard/app-runs").then((module) => ({ default: module.AppRuns })),
+  import("@executor-js/ui/dashboard/app-runs").then((module) => ({
+    default: module.AppRuns<HostedError>,
+  })),
 );
 const AppRunsPreview = lazy(() =>
   import("@executor-js/ui/dashboard/app-runs").then((module) => ({
-    default: module.AppRunsPreview,
+    default: module.AppRunsPreview<HostedError>,
   })),
 );
 const AppCalls = lazy(() =>
-  import("@executor-js/ui/dashboard/app-calls").then((module) => ({ default: module.AppCalls })),
+  import("@executor-js/ui/dashboard/app-calls").then((module) => ({
+    default: module.AppCalls<HostedError>,
+  })),
 );
 const AppSource = lazy(() =>
   import("./app-source.tsx").then((module) => ({ default: module.AppSource })),
@@ -164,17 +173,6 @@ export const appDetailPageReads: OrganizationPageReads = (organization, params) 
 const appWideViews: ReadonlySet<AppView> = new Set(["settings", "versions", "source", "history"]);
 
 const noLinks = Atom.make(AsyncResult.success<ReadonlyArray<AppAccountLink>>([]));
-
-const todaysFormat = Atom.make(
-  AsyncResult.success({
-    format: "today" as const,
-    deployedAt: null,
-    needsSetup: null,
-    databaseFull: null,
-  }),
-);
-
-const RecordsFailure = HostedFailure as unknown as ComponentType<FailureProps<unknown>>;
 
 const runControlRefused =
   "Only the app creator and organization admins can cancel a run or run it again.";
@@ -238,11 +236,11 @@ const withSummaries = (
   }));
 
 function HostedNewFormatAccounts({
-  app,
+  app: opened,
   canManage,
   manageReason,
 }: {
-  readonly app: AppId;
+  readonly app: App;
   readonly canManage: boolean;
   readonly manageReason: string;
 }) {
@@ -253,11 +251,13 @@ function HostedNewFormatAccounts({
   const unlink = useSettled(useAtomSet(hostedUnlinkAccountAtom, { mode: "promise" }));
   const check = useSettled(useAtomSet(hostedCheckAccountAtom, { mode: "promise" }));
   const retryHook = useSettled(useAtomSet(hostedRetryHookAtom, { mode: "promise" }));
+  const app = opened.id;
   const keys = appPageKeys(app);
   return (
     <AppHostAccounts
+      app={opened}
       accounts={hostedAppAccountsAtom(app)}
-      Failure={RecordsFailure}
+      Failure={HostedFailure}
       canManage={canManage}
       manageReason={manageReason}
       actions={{
@@ -290,6 +290,67 @@ function HostedNewFormatAccounts({
   );
 }
 
+const executorPackage = "@executor.sh/executor";
+
+type HostedAppSettingsProps = Omit<
+  ComponentProps<typeof AppSettings>,
+  "updates" | "independent"
+> & {
+  readonly manageReason: string | undefined;
+};
+
+function HostedCatalogAppSettings({ manageReason, ...settings }: HostedAppSettingsProps) {
+  const { organization } = useOrganizationRoute();
+  const key = { organization, app: settings.app.id };
+  usePreload(...(settings.after ?? []));
+  const { result, data, refresh } = useQuery(automaticUpdatesAtom(key));
+  const save = useSettled(useAtomSet(setAutomaticUpdatesAtom(key), { mode: "promiseExit" }));
+  const [wanted, setWanted] = useState<boolean>();
+  const [failure, setFailure] = useState<Cause.Cause<HostedError>>();
+  const state = Option.getOrUndefined(data)?.state;
+  const change = async (enabled: boolean) => {
+    setWanted(enabled);
+    setFailure(undefined);
+    const saved = await save(enabled);
+    setWanted(undefined);
+    if (Exit.isFailure(saved)) setFailure(saved.cause);
+  };
+  return (
+    <AppSettings
+      {...settings}
+      independent={state === null}
+      updates={
+        state === undefined ? (
+          AsyncResult.isFailure(result) && (
+            <AutomaticUpdatesSection>
+              <div className="mt-3">
+                <HostedFailure cause={result.cause} retry={refresh} />
+              </div>
+            </AutomaticUpdatesSection>
+          )
+        ) : state === null ? undefined : (
+          <AutomaticUpdates
+            state={wanted === undefined ? state : wanted ? "on" : "off"}
+            saving={wanted !== undefined}
+            failure={failure && <HostedFailure cause={failure} />}
+            disabledReason={manageReason}
+            onEnabledChange={(enabled) => void change(enabled)}
+          />
+        )
+      }
+    />
+  );
+}
+
+function HostedAppSettings({
+  automaticUpdates,
+  ...props
+}: HostedAppSettingsProps & { readonly automaticUpdates: boolean }) {
+  if (automaticUpdates) return <HostedCatalogAppSettings key={props.app.id} {...props} />;
+  const { manageReason: _manageReason, ...settings } = props;
+  return <AppSettings {...settings} />;
+}
+
 function HostedNewFormatSettings({
   app,
   canManage,
@@ -305,7 +366,7 @@ function HostedNewFormatSettings({
   return (
     <AppHostSettings
       settings={hostedAppSettingsAtom(app)}
-      Failure={RecordsFailure}
+      Failure={HostedFailure}
       canManage={canManage}
       manageReason={manageReason}
       actions={{
@@ -333,6 +394,8 @@ function HostedAppRuns({
   const members = useAtomValue(membersAtom(organizationId));
   const [caller, setCaller] = useState<string>();
   const [forUser, setForUser] = useState<string>();
+  const unread = AsyncResult.isInitial(members);
+  const late = useLate(unread);
   const known = AsyncResult.isSuccess(members) ? members.value.members : [];
   const names = new Map(
     known.map((member) => [member.userId, member.user.name || member.user.email]),
@@ -344,8 +407,9 @@ function HostedAppRuns({
       actions={(run) => (
         <HostedRunActions organization={organization} app={app} run={run} canManage={canManage} />
       )}
-      Failure={RecordsFailure}
+      Failure={HostedFailure}
       people={{
+        loading: unread && !late,
         nameOf: (user) => names.get(user),
         ...(canManage
           ? {
@@ -369,13 +433,13 @@ export function AppDetailPage({
   view,
   tool,
   openApp,
-  appsHost = false,
+  automaticUpdates = false,
 }: {
-  readonly appsHost?: boolean;
   readonly appId: AppId;
   readonly view?: AppView | undefined;
   readonly tool?: string | undefined;
-  readonly openApp?: (app: App) => ReactNode;
+  readonly openApp?: (app: App, likely: boolean) => ReactNode;
+  readonly automaticUpdates?: boolean;
 }) {
   const { organization, role, slug: organizationSlug } = useOrganizationRoute();
   const navigate = useNavigate();
@@ -388,30 +452,25 @@ export function AppDetailPage({
   usePreload(...appDetailPageReads(organization, { appId }));
   const inventory = useQuery(atoms.inventory);
   const query = useQuery(liveAppAtom({ organization, app: appId }));
+  const listed = useListedApp(organization, appId);
   const app = Option.isSome(query.data)
     ? query.data.value
-    : Option.isSome(inventory.data)
-      ? inventory.data.value.apps.find((item) => item.id === appId)
-      : undefined;
+    : ((Option.isSome(inventory.data) ? listedApp(inventory.data.value, appId) : undefined) ??
+      listed.app);
+  const nextFormat = app !== undefined && isNewFormat(app);
   const requestedView = view ?? (tool === undefined ? "overview" : "tools");
-  const linksHere = !(Option.isSome(query.data) && isNewFormat(query.data.value));
-  const appLinks = useQuery(linksHere ? appLinksAtom({ organization, app: appId }) : noLinks);
-  const userLinks = useQuery(linksHere ? userLinksAtom({ organization, app: appId }) : noLinks);
+  const appLinks = useQuery(nextFormat ? noLinks : appLinksAtom({ organization, app: appId }));
+  const userLinks = useQuery(nextFormat ? noLinks : userLinksAtom({ organization, app: appId }));
   const session = useAtomValue(sessionAtom);
   const userId = AsyncResult.isSuccess(session) ? session.value?.user.id : undefined;
   const authority = useQuery(appAccessAtom({ organization, app: appId }));
-  const newFormat =
-    Option.isSome(query.data) &&
-    (hasDeclaredAccounts(query.data.value) || isNewFormat(query.data.value));
-  const facts = useQuery(
-    appsHost && newFormat ? appHostFactsAtom({ organization, app: appId }) : todaysFormat,
-  );
-  const nextFormat = Option.isSome(facts.data) && facts.data.value.format === "next";
+  const setup = useQuery(nextFormat ? appSetupAtom({ organization, app: appId }) : noAppSetupAtom);
   const selectedView =
-    nextFormat || (requestedView !== "runs" && requestedView !== "calls")
+    app === undefined || nextFormat || (requestedView !== "runs" && requestedView !== "calls")
       ? requestedView
       : "overview";
-  const needsSetup = Option.isSome(facts.data) ? facts.data.value.needsSetup : null;
+  const needsSetup = Option.getOrElse(setup.data, () => listed.needsSetup);
+  const likelyPage = nextFormat && needsSetup === null;
   const access = Option.getOrUndefined(authority.data);
   const canManage = access?.canManage === true,
     canUse = access?.canUse === true;
@@ -450,39 +509,61 @@ export function AppDetailPage({
       </Button>
     </div>
   );
+  const origin = app?.copiedFrom?.name;
+  const updatable =
+    automaticUpdates && origin?.startsWith("@executor.sh/") === true && origin !== executorPackage;
+  const updatesReads = updatable ? [automaticUpdatesAtom({ organization, app: appId })] : [];
+  const settingsReads = [
+    ...updatesReads,
+    groupsAtom(organization),
+    ...(nextFormat ? [hostedAppSettingsAtom(appId)] : []),
+  ];
   const pending = (
     <AppDetailLoading
       view={selectedView}
       app={app}
       selectedTool={tool}
       canEdit={access === undefined ? undefined : canManage}
+      filterRuns={canManage}
     />
   );
+  const deleting = useDeletingApp(appId, app, query.result);
+  const back = (
+    <Link to="/org/$organizationSlug/apps" params={{ organizationSlug }} aria-label="Back to apps">
+      <HugeiconsIcon icon={ArrowLeft02Icon} size={15} aria-hidden />
+      Apps
+    </Link>
+  );
+  if (deleting !== undefined)
+    return (
+      <AppDetailLayout
+        key={appId}
+        app={deleting.app}
+        view="overview"
+        canInspectSource={false}
+        back={back}
+      >
+        <AppDeleting gone={deleting.gone} />
+      </AppDetailLayout>
+    );
   return (
     <AppDetailLayout
       key={appId}
       app={app}
       view={selectedView}
-      {...(nextFormat ? { shown: newFormatSections } : {})}
       canInspectSource={canManage}
       sourceDisabledReason={sourceReason}
-      back={
-        <Link
-          to="/org/$organizationSlug/apps"
-          params={{ organizationSlug }}
-          aria-label="Back to apps"
-        >
-          <HugeiconsIcon icon={ArrowLeft02Icon} size={15} aria-hidden />
-          Apps
-        </Link>
-      }
+      back={back}
       actions={
         app === undefined || access === undefined ? (
-          <Skeleton className="h-9 w-28 max-[740px]:h-11" />
+          <>
+            {likelyPage && <ReservedActions label="Checking the app's page" />}
+            <Skeleton className="h-9 w-21 max-[740px]:h-11" />
+          </>
         ) : (
           <>
-            {canUse && openApp?.(app)}
-            {app.copiedFrom?.name === "@executor.sh/executor" ? null : canManage &&
+            {canUse && openApp?.(app, likelyPage)}
+            {app.copiedFrom?.name === executorPackage ? null : canManage &&
               (role === "owner" || role === "admin") ? (
               <PublishApp app={app} atoms={appManagement(organization)} Failure={HostedFailure} />
             ) : (
@@ -510,7 +591,10 @@ export function AppDetailPage({
       <SplitViewBoundary view={selectedView} fallback={<TabLoading>{pending}</TabLoading>}>
         {appWideViews.has(selectedView) || !canUse ? (
           <QueryResult
-            result={allResults({ access: authority.result, current: query.result })}
+            result={allResults({
+              access: authority.result,
+              current: query.result,
+            })}
             Failure={HostedFailure}
             retry={() => {
               authority.refresh();
@@ -521,8 +605,12 @@ export function AppDetailPage({
             {({ current }) => {
               if (selectedView === "settings")
                 return (
-                  <AppSettings
+                  <HostedAppSettings
                     app={current}
+                    automaticUpdates={updatable}
+                    manageReason={canManage ? undefined : manageReason}
+                    afterUpdates={updatesReads}
+                    after={settingsReads}
                     copyAction={
                       nextFormat ? (
                         <Button
@@ -572,18 +660,24 @@ export function AppDetailPage({
                       )
                     }
                   >
-                    <section className="rounded-lg border p-5">
-                      <AppAccessSettings app={current.id} />
-                    </section>
+                    <AfterReads reads={updatesReads}>
+                      <section className="rounded-lg border p-5">
+                        <AppAccessSettings app={current.id} />
+                      </section>
+                    </AfterReads>
                     {nextFormat && (
-                      <HostedNewFormatSettings
-                        app={current.id}
-                        canManage={canManage}
-                        manageReason={manageReason ?? ""}
-                      />
+                      <AfterReads reads={[...updatesReads, groupsAtom(organization)]}>
+                        <HostedNewFormatSettings
+                          app={current.id}
+                          canManage={canManage}
+                          manageReason={manageReason ?? ""}
+                        />
+                      </AfterReads>
                     )}
-                    {canUse && <AppDesktopSettings app={current} />}
-                  </AppSettings>
+                    <AfterReads reads={settingsReads}>
+                      {canUse && <AppDesktopSettings app={current} />}
+                    </AfterReads>
+                  </HostedAppSettings>
                 );
               if (
                 selectedView === "source" ||
@@ -674,13 +768,13 @@ export function AppDetailPage({
                   <AppCalls
                     calls={hostedCallsAtom({ organization, app: current.id })}
                     trace={(trace) => hostedTraceAtom({ organization, app: current.id, trace })}
-                    Failure={RecordsFailure}
+                    Failure={HostedFailure}
                   />
                 );
               if (selectedView === "workflows")
                 return gate(<AppResources app={current} view="workflows" />);
               if (selectedView === "webhooks")
-                return <AppResources app={current} view="webhooks" />;
+                return <AppResources app={current} view="webhooks" canManage={canManage} />;
               if (selectedView === "schedules") {
                 return userId === undefined ? (
                   <AppSchedulesLoading />
@@ -710,10 +804,10 @@ export function AppDetailPage({
                         {...(nextFormat ? { workflowsView: "runs" as const } : {})}
                         workflows={
                           nextFormat ? (
-                            <SplitViewBoundary view="runs" fallback={<WorkflowRunsLoading />}>
+                            <SplitViewBoundary view="runs" fallback={<RunsPreviewLoading />}>
                               <AppRunsPreview
                                 runs={hostedRunsAtom({ organization, app: current.id })}
-                                Failure={RecordsFailure}
+                                Failure={HostedFailure}
                               />
                             </SplitViewBoundary>
                           ) : (
@@ -739,8 +833,9 @@ export function AppDetailPage({
                     accounts={
                       nextFormat ? (
                         <AppHostOverviewAccounts
+                          app={current}
                           accounts={hostedAppAccountsAtom(current.id)}
-                          Failure={RecordsFailure}
+                          Failure={HostedFailure}
                         />
                       ) : (
                         <AppOverviewAccounts app={current} requirements={requirements} />
@@ -786,7 +881,7 @@ export function AppDetailPage({
               if (nextFormat)
                 return (
                   <HostedNewFormatAccounts
-                    app={current.id}
+                    app={current}
                     canManage={canManage}
                     manageReason={manageReason ?? ""}
                   />
@@ -817,6 +912,8 @@ function DeleteApp({ app }: { readonly app: App }) {
     useAtomSet(removeAppAtom({ organization, app: app.id }), { mode: "promiseExit" }),
   );
   const navigate = useNavigate();
+  const router = useRouter();
+  const leavable = isNewFormat(app);
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
@@ -824,7 +921,7 @@ function DeleteApp({ app }: { readonly app: App }) {
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (pending) return;
+        if (pending && !leavable) return;
         setOpen(next);
         setError(undefined);
       }}
@@ -838,11 +935,11 @@ function DeleteApp({ app }: { readonly app: App }) {
         <DialogTitle>Delete app?</DialogTitle>
         <p className="text-sm font-medium">{app.name}</p>
         <DialogDescription>
-          This permanently removes the app and its saved data. Connected accounts and copies
-          installed by others are kept.
-          {isNewFormat(app)
-            ? " It is removed at once; its files and data are cleaned up shortly after."
-            : ""}
+          {pending && leavable
+            ? "Deleting… You can leave this page."
+            : leavable
+              ? "This permanently removes the app and its saved data. Connected accounts and copies installed by others are kept. The app stops at once. With many files, deleting them all can take several minutes."
+              : "This permanently removes the app and its saved data. Connected accounts and copies installed by others are kept."}
         </DialogDescription>
         {error && (
           <p role="alert" className="text-sm text-destructive">
@@ -850,8 +947,8 @@ function DeleteApp({ app }: { readonly app: App }) {
           </p>
         )}
         <DialogFooter>
-          <Button variant="outline" disabled={pending} onClick={() => setOpen(false)}>
-            Cancel
+          <Button variant="outline" disabled={pending && !leavable} onClick={() => setOpen(false)}>
+            {pending && leavable ? "Close" : "Cancel"}
           </Button>
           <Button
             variant="destructive"
@@ -862,7 +959,7 @@ function DeleteApp({ app }: { readonly app: App }) {
               const result = await remove();
               setPending(false);
               if (Exit.isFailure(result)) setError(appError(result.cause));
-              else {
+              else if (router.state.location.pathname.includes(app.id)) {
                 await navigate({ to: "/org/$organizationSlug/apps", params: { organizationSlug } });
               }
             }}

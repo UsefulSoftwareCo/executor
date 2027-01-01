@@ -34,6 +34,11 @@ export default {
         "an account whose credential the service rejected gives no token but to a check, until it is connected again",
       invariant: "app-token-rejected-account-needs-reconnection",
     },
+    "retired-one-password-says-what-to-do": {
+      title:
+        "an account saved as a pointer to 1Password gives an app no token and says that Executor no longer supports it and to enter the key again",
+      invariant: "app-token-retired-one-password-says-what-to-do",
+    },
     "account-stays-with-its-owner": {
       title:
         "an account of another owner, or of another service than the app declares, is never handed to an app, linked or about to be",

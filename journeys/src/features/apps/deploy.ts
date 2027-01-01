@@ -116,11 +116,36 @@ export const feature: Feature = {
       surfaces: ["local-web", "cloud-web", "self-host-web", "cli"],
     },
     {
+      id: "unanswered-command-checked-first",
+      outcome: "fails",
+      observed:
+        "When the host cannot be reached for a deploy, copy or install, or answers with a server error, a 404 or a 413 that carries no error Executor knows, the command line says to check what the command did before running it again. It does not say to retry.",
+      proof:
+        "The same text appears when deploy --files has already built the app's page on this computer.",
+      surfaces: ["cli"],
+    },
+    {
+      id: "failed-install-says-why",
+      outcome: "fails",
+      observed:
+        "When a package cannot be downloaded, the deploy says which one and why. If the connection failed, it says to check that Executor can reach the npm registry.",
+      proof: "A package the server answers with an error is reported with that answer instead.",
+      surfaces: ["local-api"],
+    },
+    {
       id: "activate-older-version",
       outcome: "works",
       observed:
         "Activate version on an older version makes it the running code; stored app data is kept.",
       proof: "Versions marks that version active, and the app's data is unchanged.",
+      surfaces: ["cloud-web", "self-host-web"],
+    },
+    {
+      id: "activate-after-another-deploy",
+      outcome: "refuses",
+      observed:
+        "When another version became active while the Activate version dialog was open, the activation is refused. Closing the dialog shows the versions as they are now.",
+      proof: "Versions lists the version that became active meanwhile, without a page reload.",
       surfaces: ["cloud-web", "self-host-web"],
     },
     {
@@ -154,6 +179,67 @@ export const feature: Feature = {
       outcome: "works",
       observed: "An app can import apps/effect to use an Effect Schema as a tool input.",
       proof: "The app deploys and the tool returns a greeting using the decoded name.",
+      surfaces: ["local-api"],
+    },
+    {
+      id: "wrong-format-version",
+      outcome: "refuses",
+      observed:
+        "A source whose package.json declares the apps release of the other app format is refused with both facts: the version it declares and the format its code is written for.",
+      proof:
+        "The answer names the version to declare, and the same source deploys once package.json declares it.",
+      surfaces: ["local-api"],
+    },
+    {
+      id: "failed-build-changed-nothing",
+      outcome: "refuses",
+      observed:
+        "When a deploy is refused or its build fails, the answer names the error and says that this deploy created and changed nothing, so the corrected source can be deployed at once. If the app exists without a version, it names the app to deploy to. The command line, which saves the files first, says that they were saved and no version was deployed.",
+      proof:
+        "The apps and their versions are the same as before, and the corrected source deploys to the same app.",
+      surfaces: ["local-api"],
+    },
+    {
+      id: "failed-migration-may-have-changed",
+      outcome: "refuses",
+      observed:
+        "When a deploy fails in the app's migrations, or its answer never arrives, the answer still warns that it may have changed data and is not to be repeated automatically.",
+      proof:
+        "The answer to a failed migration carries that warning and does not say that nothing changed.",
+      surfaces: ["local-api"],
+    },
+    {
+      id: "files-not-saved-is-said",
+      outcome: "works",
+      observed:
+        "Deploying files that differ from the app's saved source works, and the answer starts with a warning that they are not saved and the call that saves them.",
+      proof: "After that call the same deploy answers without the warning.",
+      surfaces: ["local-api", "cloud-api", "self-host-api"],
+    },
+    {
+      id: "format-is-said",
+      outcome: "works",
+      observed:
+        "The answer to a deploy says which app format was built, as a short sentence and a name.",
+      proof: "The answer names the format the deploy built, whichever call deployed it.",
+      surfaces: ["cli", "local-api", "cloud-api", "self-host-api"],
+    },
+    {
+      id: "left-out-changes-are-named",
+      outcome: "works",
+      observed:
+        "Deploying a version without the changes an earlier deploy ran and never saved works, and the answer starts with the files concerned and the call that reads the earlier version.",
+      proof:
+        "That call answers the earlier files, and a version with both changes deploys without that warning.",
+      surfaces: ["local-api", "cloud-api", "self-host-api"],
+    },
+    {
+      id: "unreadable-skill-is-named",
+      outcome: "works",
+      observed:
+        "Deploying an app with a skill file that cannot be read works, and the answer has a warning that names the file and the reason.",
+      proof:
+        "The app's tools and its other skills work; with the file fixed, the app deploys without the warning and serves that skill too.",
       surfaces: ["local-api"],
     },
     {

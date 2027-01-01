@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/web/src/implementation/pages/app-source.tsx b/apps/hosted/web/src/implementation/pages/app-source.tsx
+index 1c5ec0c735..5a85cf4d65 100644
+--- a/apps/hosted/web/src/implementation/pages/app-source.tsx
++++ b/apps/hosted/web/src/implementation/pages/app-source.tsx
+@@ -96,7 +96,6 @@ function ActivateVersion({ app, version }: { readonly app: App; readonly version
+     registry.refresh(versionsAtom({ organization, app: app.id }));
+   };
+   const close = () => {
+-    if (error) refresh();
+     setExpected(undefined);
+     setError(undefined);
+   };

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Every agent connected to Local would be refused at the same moment, up to an hour before its access was due to end."
+}

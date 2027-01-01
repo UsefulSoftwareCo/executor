@@ -1,0 +1,4 @@
+{
+  "fails": "rotated",
+  "why": "Rotate local API key… restarts the server without replacing the key."
+}

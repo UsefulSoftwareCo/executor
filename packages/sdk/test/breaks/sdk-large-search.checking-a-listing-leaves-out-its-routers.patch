@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/tool-search-store.ts b/packages/sdk/src/implementation/tool-search-store.ts
+index f2f009a102..fd2ff2ee43 100644
+--- a/packages/sdk/src/implementation/tool-search-store.ts
++++ b/packages/sdk/src/implementation/tool-search-store.ts
+@@ -100,7 +100,7 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
+     sql`(${scope.readOnly ? sql`s.read_only` : sql`false`} or ${
+       scope.names.length === 0 ? sql`false` : sql`s.name in ${sql.in(scope.names)}`
+     })`;
+-  const failedRouters = sql`case when strpos(routers::text, '"error"') = 0 then '[]'::json else
++  const failedRouters = sql`case when strpos(routers::text, '"error"') = 0 then routers else
+       (select coalesce(json_agg(r.router order by r.at), '[]'::json)
+         from json_array_elements(routers) with ordinality as r(router, at)
+         where r.router->'error' is not null) end as routers`;

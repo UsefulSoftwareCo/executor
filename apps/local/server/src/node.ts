@@ -3,7 +3,11 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { ScheduleHostReady } from "@executor-js/sdk/scheduling";
-import { localTelemetry, type LocalTelemetryOptions } from "@executor-js/telemetry/local";
+import {
+  LocalHelperGuard,
+  localTelemetry,
+  type LocalTelemetryOptions,
+} from "@executor-js/telemetry/local";
 import { Deferred, Effect, Layer, Option, Redacted, Ref, Schema, Scope } from "effect";
 import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { NetAddress } from "effect/net";
@@ -30,6 +34,20 @@ import { localApi } from "./implementation/server.ts";
 import { lockDataDirectory, serviceProof, serviceVersion } from "./implementation/service-files.ts";
 import { closeStarted } from "./implementation/exit-line.ts";
 import { startupPhase } from "./implementation/startup-diagnostics.ts";
+
+// external: Each detached shell leads a new session. Its one background reader belongs to that
+// private group, so even after exec or a helper exit the group number cannot be reused
+// under it. Only the server holds the other end of fd 4. Do not keep any of workerd's
+// config, output or readiness pipes open in the reader. The helper itself replaces the
+// leader, preserving its PID, exit status and normal scope shutdown.
+export const withHelperGuard = Effect.provideService(
+  LocalHelperGuard,
+  process.platform === "linux" || process.platform === "darwin"
+    ? `(read -r unused <&4; kill -"$0" -$$) </dev/null >/dev/null 2>&1 3>&- &
+exec 4<&-
+exec "$@"`
+    : undefined,
+);
 
 export const localServices = (directory: string, options: LocalTelemetryOptions = {}) =>
   Layer.mergeAll(
@@ -62,6 +80,7 @@ export const listenLocal = (options: {
     const product = yield* Ref.make(Option.none<LocalHandler>());
     const stopping = yield* Deferred.make<string>();
     const closing = yield* Ref.make(false);
+    const waiting = yield* Ref.make<string | undefined>(undefined);
     const socket = yield* Effect.sync(() => createServer());
     const server = yield* NodeHttpServer.make(() => socket, {
       host: "127.0.0.1",
@@ -86,6 +105,7 @@ export const listenLocal = (options: {
             ? "ready"
             : "starting";
       const ready = status === "ready";
+      const reason = status === "starting" ? yield* Ref.get(waiting) : undefined;
       const challenge = Schema.decodeUnknownOption(ServiceChallenge)(
         new URL(request.url, "http://127.0.0.1").searchParams.get("challenge"),
       );
@@ -99,6 +119,7 @@ export const listenLocal = (options: {
           version,
           pid: process.pid,
           status,
+          ...(reason === undefined ? {} : { waiting: reason }),
           ...proof,
         }),
         {
@@ -132,6 +153,7 @@ export const listenLocal = (options: {
       version,
       port,
       url: `http://127.0.0.1:${port}`,
+      waiting: (message: string | undefined) => Ref.set(waiting, message),
       ready: (handler: LocalHandler) =>
         Effect.gen(function* () {
           yield* Ref.set(product, Option.some(handler));
@@ -151,6 +173,8 @@ export type LocalListener = Effect.Success<ReturnType<typeof listenLocal>>;
 
 export { lockDataDirectory };
 export { localConfiguration } from "./implementation/bootstrap.ts";
+export { makeLocalAuth } from "./implementation/auth.ts";
+export { makeLocalMcpOAuth } from "./implementation/mcp-oauth.ts";
 
 export const composeLocalServer = (
   listener: LocalListener,
@@ -206,10 +230,18 @@ export const reportStartupFailure = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
             ...(error.database === undefined ? {} : { "startup.database": error.database }),
             ...(error.step === undefined ? {} : { "startup.step": error.step }),
             ...(error.buildFailure === undefined ? {} : { "startup.detail": error.buildFailure }),
+            ...(error.helper === undefined
+              ? {}
+              : {
+                  "startup.helper_exit_code": error.helper.exitCode,
+                  "startup.helper_signal": error.helper.signal,
+                  "startup.helper_output": error.helper.output.join("\n"),
+                }),
             "error.type": "StartupFailed",
             ...(error.code === undefined ? {} : { "error.code": error.code }),
           }
-        : Schema.is(LocalConfigurationError)(error) && error.reason === "older-data"
+        : Schema.is(LocalConfigurationError)(error) &&
+            (error.reason === "older-data" || error.reason === "newer-data")
           ? {
               "startup.stage": "storage",
               "startup.reason": error.reason,
@@ -247,4 +279,4 @@ export const startLocalServer = (settings: ServerConfig, options: LocalServerOpt
       const server = yield* composeLocalServer(listener, settings, options);
       return { ...server, stopped: listener.stopped };
     }).pipe(reportStartupFailure, Effect.provideContext(services));
-  });
+  }).pipe(withHelperGuard);

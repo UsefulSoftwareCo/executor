@@ -59,7 +59,12 @@
       - /url: /org/<team-slug>/apps/<id:1>?view=versions
     - link "Settings":
       - /url: /org/<team-slug>/apps/<id:1>?view=settings
-  - text: pushesactive
+  - list "Webhooks":
+    - listitem:
+      - heading "pushes" [level=2]
+      - text: Signal service · Signals token active
+      - textbox "Callback URL for pushes · Signal service · Signals token": http://<loopback>/api/webhooks/<id:1>/<id:2>
+      - button "Copy callback URL for pushes · Signal service · Signals token"
   - group:
     - text: Webhook configuration for Signals token (Signal service)
     - textbox "Webhook configuration for Signals token (Signal service)": "{}"

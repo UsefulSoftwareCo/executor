@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Starting a held removal like a running one erases an organization that can still be restored."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If nobody notices that a writer has stopped, every later search of that list waits for it until it gives up."
+}

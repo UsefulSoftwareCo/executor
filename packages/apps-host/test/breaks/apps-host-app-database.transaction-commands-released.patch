@@ -1,0 +1,11 @@
+diff --git a/packages/apps-host/src/worker/app-database.ts b/packages/apps-host/src/worker/app-database.ts
+--- a/packages/apps-host/src/worker/app-database.ts
++++ b/packages/apps-host/src/worker/app-database.ts
+@@ -119,7 +119,6 @@ export class AppDatabase extends DurableObject<unknown> {
+       for (;;) {
+         const command: SqlTxnCommand = await feeder.next(previous);
+         // external: workerd keeps the calls behind a passed-on RPC result open until it is disposed.
+-        (command as Partial<Disposable>)[Symbol.dispose]?.();
+         switch (command.op) {
+           case "exec":
+             previous = attempt(() => run(storage.sql, command.statement));

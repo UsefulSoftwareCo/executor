@@ -95,6 +95,11 @@ function ActivateVersion({ app, version }: { readonly app: App; readonly version
     registry.refresh(appAtom({ organization, app: app.id }));
     registry.refresh(versionsAtom({ organization, app: app.id }));
   };
+  const close = () => {
+    if (error) refresh();
+    setExpected(undefined);
+    setError(undefined);
+  };
   return (
     <>
       <Button
@@ -111,10 +116,7 @@ function ActivateVersion({ app, version }: { readonly app: App; readonly version
       <Dialog
         open={expected !== undefined}
         onOpenChange={(open) => {
-          if (!open && !pending) {
-            setExpected(undefined);
-            setError(undefined);
-          }
+          if (!open && !pending) close();
         }}
       >
         <DialogContent>
@@ -123,18 +125,9 @@ function ActivateVersion({ app, version }: { readonly app: App; readonly version
             New calls will use this code. App data and changes made in other services will not be
             rolled back.
           </DialogDescription>
-          {error && (
-            <HostedFailure
-              cause={error}
-              retry={() => {
-                refresh();
-                setExpected(undefined);
-                setError(undefined);
-              }}
-            />
-          )}
+          {error && <HostedFailure cause={error} retry={close} />}
           <DialogFooter>
-            <Button variant="outline" disabled={pending} onClick={() => setExpected(undefined)}>
+            <Button variant="outline" disabled={pending} onClick={close}>
               Cancel
             </Button>
             <Button

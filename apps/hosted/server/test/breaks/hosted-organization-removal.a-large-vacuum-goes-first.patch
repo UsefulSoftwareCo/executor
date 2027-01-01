@@ -1,8 +1,8 @@
 diff --git a/apps/hosted/server/src/implementation/organization-history.ts b/apps/hosted/server/src/implementation/organization-history.ts
-index 16a0e8b99e..e04f9dab11 100644
+index 56fcbbab10..f505dafc21 100644
 --- a/apps/hosted/server/src/implementation/organization-history.ts
 +++ b/apps/hosted/server/src/implementation/organization-history.ts
-@@ -74,7 +74,7 @@ const vacuumOfLargeTable = (sql: SqlClient.SqlClient) =>
+@@ -101,7 +101,7 @@ const vacuumOfLargeTable = (sql: SqlClient.SqlClient) =>
        join pg_class c on c.oid = l.relation
        where l.database = (select oid from pg_database where datname = current_database())
          and c.relpages >= ${largeTablePages} limit 1`,

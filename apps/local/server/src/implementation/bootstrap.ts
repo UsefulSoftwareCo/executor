@@ -12,6 +12,7 @@ import {
   Schema,
 } from "effect";
 import { Hex } from "effect/encoding";
+import { osStoreLocked } from "@executor-js/app-management/os-store";
 import { lock } from "proper-lockfile";
 import { config } from "../contracts/config.ts";
 import { dataDirectoryConfig } from "../contracts/service.ts";
@@ -51,8 +52,9 @@ const unavailable = (reason: string, firstStart: boolean) =>
       : `The OS credential store could not be found (${reason}), and this directory keeps its keys there. On Linux, start a Secret Service such as GNOME Keyring. No replacement keys were created.`,
   });
 const unlock: Readonly<Record<string, string>> = {
-  linux: "unlock the keyring first, for example with `gnome-keyring-daemon --unlock`",
-  darwin: "unlock the keychain first with `security unlock-keychain`",
+  linux:
+    "unlock the keyring, for GNOME Keyring with `systemd-ask-password | tr -d '\\n' | gnome-keyring-daemon --replace --unlock`",
+  darwin: "unlock the keychain with `security unlock-keychain`",
 };
 const denied = (reason: string, platform: string, firstStart: boolean) =>
   new LocalConfigurationError({
@@ -62,11 +64,25 @@ const denied = (reason: string, platform: string, firstStart: boolean) =>
       "Start Executor again to be asked again, then allow access or unlock the store.",
       ...(unlock[platform] === undefined
         ? []
-        : [`Where no prompt can appear, such as over SSH, ${unlock[platform]}.`]),
+        : [`Where no prompt can appear, such as over SSH, first ${unlock[platform]}.`]),
       ...(firstStart ? [`Or ${optIn}.`] : []),
       "No keys were saved to a file.",
     ].join(" "),
   });
+const waiting = (platform: string, firstStart: boolean, service: boolean) =>
+  [
+    "Executor is waiting for the OS credential store, which keeps its keys. Allow access or unlock the store in the window your system shows.",
+    ...(unlock[platform] === undefined
+      ? []
+      : [
+          `If you see no window, ${unlock[platform]}, then ${service ? "run `executor service restart`" : "stop Executor and start it again"}.`,
+        ]),
+    ...(firstStart
+      ? [
+          `To keep this new directory's keys in keys.json instead, ${service ? "run `executor service set env EXECUTOR_KEY_STORAGE file`, then start Executor again" : "stop Executor and start it with EXECUTOR_KEY_STORAGE=file"}.`,
+        ]
+      : []),
+  ].join(" ");
 const mismatch = (requested: KeyStorage, kept: KeyStorage) =>
   new LocalConfigurationError({
     reason: "misconfigured",
@@ -180,15 +196,40 @@ const readKeyFile = (keyFile: string) =>
     return yield* fs.readFileString(keyFile).pipe(Effect.flatMap(decodeKeys));
   }).pipe(Effect.mapError((error) => keyFileUnusable(keyFile, error)));
 
-const readCredential = (platform: string, id: string) =>
+interface WaitNotice {
+  readonly service: boolean;
+  readonly report: (message: string) => Effect.Effect<void>;
+}
+const ownNotice: WaitNotice = { service: false, report: Console.error };
+interface StoreWait extends WaitNotice {
+  readonly platform: string;
+  readonly firstStart: boolean;
+}
+const reportingWait =
+  ({ platform, firstStart, service, report }: StoreWait) =>
+  <A, E, R>(call: Effect.Effect<A, E, R>) =>
+    Effect.scoped(
+      Effect.sleep("3 seconds").pipe(
+        Effect.andThen(report(waiting(platform, firstStart, service))),
+        Effect.forkScoped,
+        Effect.andThen(call),
+      ),
+    );
+
+const readCredential = (id: string, wait: StoreWait) =>
   Effect.gen(function* () {
+    if (yield* osStoreLocked)
+      return yield* Effect.fail<StoreFailure>({
+        kind: "denied",
+        reason: "the default keyring is locked, and no unlock window can open here",
+      });
     const entry = yield* credentialEntry(id);
     const stored = yield* Effect.tryPromise({
       try: (signal) => entry.getPassword(signal),
-      catch: classify(platform),
+      catch: classify(wait.platform),
     });
     return { entry, stored: stored ?? undefined };
-  });
+  }).pipe(reportingWait(wait));
 
 const credentialMissing = () =>
   new LocalConfigurationError({
@@ -226,7 +267,7 @@ export const keyStorageSetting = keyStorageConfig.pipe(
   ),
 );
 
-export const localConfiguration = (platform: string) =>
+export const localConfiguration = (platform: string, notice: WaitNotice = ownNotice) =>
   Effect.scoped(
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -326,7 +367,8 @@ export const localConfiguration = (platform: string) =>
             ? saveKeyFile(false)
             : Effect.fail(unavailable(failure.reason, firstStart));
 
-      const store = yield* readCredential(platform, installation.id).pipe(Effect.result);
+      const wait = { platform, firstStart, ...notice };
+      const store = yield* readCredential(installation.id, wait).pipe(Effect.result);
       if (Result.isFailure(store)) return yield* storeFailed(store.failure);
       const { entry, stored } = store.success;
       if (stored !== undefined) {
@@ -340,7 +382,7 @@ export const localConfiguration = (platform: string) =>
       const written = yield* Effect.tryPromise({
         try: (signal) => entry.setPassword(encoded, signal),
         catch: classify(platform),
-      }).pipe(Effect.result);
+      }).pipe(reportingWait(wait), Effect.result);
       if (Result.isFailure(written)) return yield* storeFailed(written.failure);
       yield* writeMarker("ready");
       return yield* configure(directory, keys);
@@ -406,7 +448,7 @@ export const savedApiKey = (platform: string) =>
     const keys =
       state === "file"
         ? yield* readKeyFile(keyFile)
-        : yield* readCredential(platform, id).pipe(
+        : yield* readCredential(id, { platform, firstStart: false, ...ownNotice }).pipe(
             Effect.mapError((failure) =>
               failure.kind === "denied"
                 ? new LocalConfigurationError({
@@ -476,14 +518,15 @@ export const rotateApiKey = (platform: string) =>
             failure.kind === "denied"
               ? unchanged("credential-denied", refusedAgain(failure.reason))
               : unavailable(failure.reason, false);
-          const { entry, stored } = yield* readCredential(platform, installation.id).pipe(
+          const wait = { platform, firstStart: false, ...ownNotice };
+          const { entry, stored } = yield* readCredential(installation.id, wait).pipe(
             Effect.mapError(storeFailed),
           );
           const encoded = yield* encodeKeys(rotated(yield* storedKeys(stored)));
           yield* Effect.tryPromise({
             try: (signal) => entry.setPassword(encoded, signal),
             catch: classify(platform),
-          }).pipe(Effect.mapError(storeFailed));
+          }).pipe(reportingWait(wait), Effect.mapError(storeFailed));
           return;
         }
       }

@@ -49,16 +49,20 @@ tests(declarations, {
         const log = yield* storedCalls(calls);
         for (const question of asked) {
           const whole = yield* log.whole(question);
-          const walked = yield* log.keepLooking(question);
-          expect(walked.ids).toEqual(whole);
-          for (const page of walked.pages) {
-            expect(page.ids.length).toBeLessThanOrEqual(question.limit);
-            if (page.ids.length < question.limit && page.next !== undefined)
-              expect(page.searchedTo).toBe(page.next.startedAt);
-            if (page.searchedTo !== undefined) expect(page.next).toBeDefined();
+          for (const oneConnection of [false, true]) {
+            const walked = yield* log.keepLooking(question, oneConnection);
+            expect(walked.ids).toEqual(whole);
+            for (const page of walked.pages) {
+              expect(page.ids.length).toBeLessThanOrEqual(question.limit);
+              if (page.ids.length < question.limit && page.next !== undefined)
+                expect(page.searchedTo).toBe(page.next.startedAt);
+              if (page.searchedTo !== undefined) expect(page.next).toBeDefined();
+            }
+            expect(walked.pages.at(-1)).toMatchObject({ next: undefined, searchedTo: undefined });
+            expect((yield* log.atOnce(question, oneConnection)).ids).toEqual(
+              whole.slice(0, question.limit),
+            );
           }
-          expect(walked.pages.at(-1)).toMatchObject({ next: undefined, searchedTo: undefined });
-          expect((yield* log.atOnce(question)).ids).toEqual(whole.slice(0, question.limit));
         }
       }).pipe(Effect.provide(databaseLayer)),
     {
@@ -107,6 +111,22 @@ tests(declarations, {
       },
     },
   ),
+  "steps-count-what-one-read-finds": property(
+    {
+      calls: Schema.Array(Call).check(Schema.isBetweenLength(8, 30)),
+      asked: Schema.Array(Asked).check(Schema.isBetweenLength(1, 8)),
+      most: Schema.Literals([3, 100]),
+    },
+    ({ calls, asked, most }) =>
+      Effect.gen(function* () {
+        const log = yield* storedCalls(calls);
+        for (const question of asked)
+          expect(yield* log.counted(question, most)).toBe(
+            Math.min((yield* log.whole(question)).length, most),
+          );
+      }).pipe(Effect.provide(databaseLayer)),
+    { runs: 6 },
+  ),
   "a-slow-read-becomes-steps": property(
     {},
     () =>
@@ -150,7 +170,10 @@ tests(declarations, {
         expect(found.after).toEqual({ statement_timeout: "5s" });
         const quick = yield* sql.withTransaction(
           Effect.gen(function* () {
-            const answer = yield* log.atOnce({ own: false, search: null, filters: {}, limit: 5 });
+            const answer = yield* log.atOnce(
+              { own: false, search: null, filters: {}, limit: 5 },
+              false,
+            );
             const [after] = yield* sql`show statement_timeout`;
             return { answer, after, plan: yield* changedPlan };
           }),

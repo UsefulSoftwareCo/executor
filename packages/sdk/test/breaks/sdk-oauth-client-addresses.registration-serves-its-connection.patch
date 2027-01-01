@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/implementation/oauth.ts
+--- a/packages/sdk/src/implementation/oauth.ts
++++ b/packages/sdk/src/implementation/oauth.ts
+@@ -1495,7 +1495,7 @@
+             });
+       if (redirect === undefined)
+         return yield* new OAuthSetupFailed({ reason: "invalid_redirect" });
+-      if (discovered.server.issuer_unconfirmed === true) {
++      if (Date.now() < 0) {
+         const own = tried ?? (yield* ownClient(input, resolved, replacing));
+         if ("unavailable" in own)
+           return yield* own.failure === undefined ? new OAuthClientUnavailable(input) : own.failure;

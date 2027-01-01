@@ -38,7 +38,7 @@
   - 'button "Remove filter Kind: Can make changes"': "Kind: Can make changes"
   - list "Tool calls":
     - listitem:
-      - button "record write Notebook lab None Succeeded <time> <duration>":
-        - text: record write Notebook lab None Succeeded
+      - button "record write Notebook <person> lab None Succeeded <time> <duration>":
+        - text: record write Notebook <person> lab None Succeeded
         - time: <time>
         - text: <duration>

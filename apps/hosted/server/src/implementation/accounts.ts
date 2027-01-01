@@ -26,6 +26,7 @@ import {
   accountNeeds,
   AccountHealthReadAhead,
   AppId,
+  type AccountConnection,
   type AccountConnectionId,
   type AccountScope,
   type AccountHealth,
@@ -35,7 +36,9 @@ import {
   type OwnerId,
   type OAuthClientSelection,
   type JsonObject,
+  RequestInvalid,
   StorageError,
+  textWithoutNul,
 } from "@executor-js/sdk/core";
 import { connectionClient, usableOAuthClients } from "./oauth-clients.ts";
 import { Effect, Option, Redacted, Schema } from "effect";
@@ -170,12 +173,31 @@ export const oauthSetup = (
           .pipe(Effect.flatMap(visibleAccounts))).length === 0)
     )
       return yield* new OrganizationForbidden();
-    const setup = yield* executor.accountConnections.oauthSetup({ ...input, owner });
-    const clients =
-      setup.grant === "client_credentials"
+    const { account, ...method } = input;
+    const reconnecting =
+      account === undefined
         ? []
-        : yield* usableOAuthClients(executor, owner, yield* currentResourceAuthority, setup.issuer);
-    return { ...setup, clients };
+        : yield* executor.accounts.list({ owner, provider: input.provider }).pipe(
+            Effect.map((accounts) => accounts.filter((found) => found.id === account)),
+            Effect.flatMap(visibleAccounts),
+          );
+    const setup = yield* executor.accountConnections.oauthSetup({
+      ...method,
+      owner,
+      ...(reconnecting[0] === undefined ? {} : { account: reconnecting[0].id }),
+    });
+    if (setup.grant === "client_credentials") return { ...setup, clients: [] };
+    const actor = yield* currentResourceAuthority;
+    const clients = yield* usableOAuthClients(executor, owner, actor, setup.issuer);
+    const elsewhere =
+      setup.namedIssuer === undefined
+        ? []
+        : yield* usableOAuthClients(executor, owner, actor, setup.namedIssuer);
+    return {
+      ...setup,
+      clients,
+      ...(elsewhere.length === 0 ? {} : { savedForNamedIssuer: true as const }),
+    };
   });
 
 export const removeAccount = ({
@@ -198,7 +220,7 @@ export const removeAccount = ({
           Effect.flatMap(visibleAccountRefusal(executor, refusal), Effect.fail),
         ),
       );
-  });
+  }).pipe(audited("account.disconnect", { kind: "account", id: () => account }));
 export const disconnectAccount = Effect.flatMap(AccountGrants.delete, removeAccount);
 export const updateAccount = (metadata: {
   readonly label?: string | undefined;
@@ -313,6 +335,17 @@ const checkExecutorKey = (owner: OwnerId, app: AppId, fields: Redacted.Redacted<
         }),
       );
   });
+const checkNewLabel = (connection: AccountConnection, label: string | undefined) =>
+  label?.includes("\0") === true &&
+  connection.reconnectAccount === null &&
+  connection.state.status === "pending"
+    ? Effect.fail(
+        new RequestInvalid({
+          part: "body",
+          issues: [{ path: "$.label", expected: `Expected ${textWithoutNul}` }],
+        }),
+      )
+    : Effect.void;
 export const submitConnection = (
   owner: OwnerId,
   input: Omit<Parameters<Executor["accountConnections"]["submit"]>[0], "owner">,
@@ -321,11 +354,17 @@ export const submitConnection = (
     const executor = yield* Effect.flatten(HostedExecutor);
     const connection = yield* ownedConnection(executor, owner, input.connection);
     yield* checkConnection(connection);
+    yield* checkNewLabel(connection, input.label);
     if (input.method === "apiKey")
       yield* checkExecutorKey(owner, connection.target.app, input.fields);
-    return yield* executor.accountConnections
-      .submit({ ...input, owner })
-      .pipe(Effect.tap(() => Effect.flatten(ScheduleWakeup)));
+    return yield* executor.accountConnections.submit({ ...input, owner }).pipe(
+      audited(
+        "account.connect",
+        { kind: "account", id: (account) => account.id },
+        { app: connection.target.app, method: "credentials" },
+      ),
+      Effect.tap(() => Effect.flatten(ScheduleWakeup)),
+    );
   });
 export const startOAuth = (
   owner: OwnerId,
@@ -335,7 +374,9 @@ export const startOAuth = (
 ) =>
   Effect.gen(function* () {
     const executor = yield* Effect.flatten(HostedExecutor);
-    yield* checkConnection(yield* ownedConnection(executor, owner, input.connection));
+    const connection = yield* ownedConnection(executor, owner, input.connection);
+    yield* checkConnection(connection);
+    yield* checkNewLabel(connection, input.label);
     const client = yield* connectionClient(executor, owner, input);
     const { client: _selected, ...rest } = input;
     return yield* executor.accountConnections.startOAuth({
@@ -350,10 +391,16 @@ export const completeOAuth = (
 ) =>
   Effect.gen(function* () {
     const executor = yield* Effect.flatten(HostedExecutor);
-    yield* checkConnection(yield* ownedConnection(executor, owner, input.connection));
-    return yield* executor.accountConnections
-      .completeOAuth({ ...input, owner })
-      .pipe(Effect.tap(() => Effect.flatten(ScheduleWakeup)));
+    const connection = yield* ownedConnection(executor, owner, input.connection);
+    yield* checkConnection(connection);
+    return yield* executor.accountConnections.completeOAuth({ ...input, owner }).pipe(
+      audited(
+        "account.connect",
+        { kind: "account", id: (account) => account.id },
+        { app: connection.target.app, method: "oauth" },
+      ),
+      Effect.tap(() => Effect.flatten(ScheduleWakeup)),
+    );
   });
 
 export const hostedAccountHandlers = HttpApiBuilder.group(HostedApi, "accounts", (handlers) =>
@@ -371,9 +418,14 @@ export const hostedAccountHandlers = HttpApiBuilder.group(HostedApi, "accounts",
       .handle("check", () => checkAccount)
       .handle("disconnect", () => disconnectAccount)
       .handle("update", ({ payload }) => updateAccount(payload))
-      .handle("oauthSetup", ({ params }) =>
+      .handle("oauthSetup", ({ params, query }) =>
         Effect.flatMap(currentOwner, (owner) =>
-          oauthSetup(owner, { provider: params.provider, method: params.method, redirectUri }),
+          oauthSetup(owner, {
+            provider: params.provider,
+            method: params.method,
+            redirectUri,
+            ...(query.account === undefined ? {} : { account: query.account }),
+          }),
         ),
       )
       .handle("connection", ({ params }) =>

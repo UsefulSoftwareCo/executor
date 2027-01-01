@@ -1,8 +1,7 @@
 import { expect } from "@effect/vitest";
-import { property, tests } from "@executor-js/lab";
+import { emptyDatabase, property, tests } from "@executor-js/lab";
 import { Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
-import { pgliteLayer } from "fumadb-effect/pglite";
 import {
   agentChoices,
   appChoices,
@@ -90,7 +89,10 @@ tests(declarations, {
 
         const scope = { organization: "here", since };
         const visible = rows.filter((row) => row.organization === "here" && row.at >= start);
-        expect(named(yield* memberChoices(sql, scope))).toEqual(latest(visible, (row) => row.user));
+        for (const smallLog of [false, true])
+          expect(named(yield* memberChoices(sql, scope, smallLog))).toEqual(
+            latest(visible, (row) => row.user),
+          );
         expect(named(yield* appChoices(sql, scope))).toEqual(latest(visible, (row) => row.app));
         expect(named(yield* agentChoices(sql, scope, null))).toEqual(
           latest(visible, (row) => row.source),
@@ -107,7 +109,7 @@ tests(declarations, {
         expect(named(yield* agentChoices(sql, scope, "ada"))).toEqual(
           latest(mine, (row) => row.source),
         );
-      }).pipe(Effect.provide(pgliteLayer())),
+      }).pipe(Effect.provide(emptyDatabase())),
     { runs: 4 },
   ),
 });

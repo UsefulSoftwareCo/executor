@@ -6,10 +6,14 @@ import { chromium } from "playwright-core";
 import type { EvidencePlan, PlannedItem } from "../contracts/proof-evidence.ts";
 import { EvidenceId } from "../contracts/proof-manifest.ts";
 import { rehearsalMirror, type Destination } from "../contracts/release.ts";
+import { channelOf, releaseChannels } from "../contracts/release-channels.ts";
 import { formulaPath } from "./publication.ts";
 import { archiveName } from "./recipes/cli.ts";
 import { desktopApp } from "./recipes/desktop.ts";
 import { target } from "./targets.ts";
+import { githubResetsAt } from "./forge.ts";
+import { hideSignIns } from "./hidden.ts";
+import { isLimited, patiently, rerunFailedJobs, stoppedByLimit, type Patience } from "./patient.ts";
 
 export class VerifyFailed extends Schema.TaggedError<VerifyFailed>()("VerifyFailed", {
   reason: Schema.String,
@@ -76,7 +80,7 @@ export const platformItems: Readonly<Record<VerifyPlatform, ReadonlyArray<Planne
       "linux-x64-npm",
       "cli",
       "cli",
-      "Linux x64: npm i -g executor@beta from the registry, then executor --version",
+      "Linux x64: the npm launcher from the registry, then executor --version",
     ),
     transcript(
       "linux-x64-homebrew",
@@ -93,7 +97,7 @@ export const platformItems: Readonly<Record<VerifyPlatform, ReadonlyArray<Planne
     pair(
       "linux-x64-appimage-update",
       "desktop",
-      "Linux x64 AppImage: the previous version offers the update, then the new version runs",
+      "Linux x64 AppImage: the previous version offers the update, then the new version runs; a channel's first release starts twice instead",
       "1280x800",
     ),
     transcript(
@@ -152,7 +156,7 @@ export const platformItems: Readonly<Record<VerifyPlatform, ReadonlyArray<Planne
     pair(
       "darwin-app-update",
       "desktop",
-      "macOS app: the previous version offers the update through the feed, then the new version runs",
+      "macOS app: the previous version offers the update through the feed, then the new version runs; a channel's first release starts twice instead",
       "1280x800",
     ),
   ],
@@ -168,7 +172,7 @@ export const platformItems: Readonly<Record<VerifyPlatform, ReadonlyArray<Planne
     pair(
       "win32-app-update",
       "desktop",
-      "Windows app: the previous version offers the update through the feed, then the new version runs",
+      "Windows app: the previous version offers the update through the feed, then the new version runs; a channel's first release starts twice instead",
       "1280x800",
     ),
   ],
@@ -191,6 +195,7 @@ interface Context {
   readonly evidence: string;
   readonly work: string;
   readonly root: string;
+  readonly patience: Patience;
 }
 
 export const verifier = (context: Context) =>
@@ -230,7 +235,7 @@ export const verifier = (context: Context) =>
             [child.all.pipe(Stream.decodeText(), Stream.mkString), child.exitCode],
             { concurrency: "unbounded" },
           );
-          return { text, code: Number(code) };
+          return { text: hideSignIns(text), code: Number(code) };
         }),
       ).pipe(
         Effect.timeoutOrElse({
@@ -251,6 +256,15 @@ export const verifier = (context: Context) =>
         ),
       );
 
+    const patientExec = (label: string, script: string) =>
+      patiently(
+        label,
+        exec(label, script).pipe(
+          Effect.map(({ text, code }) => ({ code, stdout: text, stderr: "" })),
+        ),
+        { patience: context.patience },
+      );
+
     const item = (id: string, body: Effect.Effect<string, VerifyFailed>) =>
       Effect.gen(function* () {
         lines.length = 0;
@@ -264,7 +278,7 @@ export const verifier = (context: Context) =>
         yield* fs
           .writeFileString(
             path.join(directory, "transcript.txt"),
-            `${lines.join("\n")}\nResult: ${detail}\n`,
+            hideSignIns(`${lines.join("\n")}\nResult: ${detail}\n`),
           )
           .pipe(Effect.orDie);
         yield* fs
@@ -272,12 +286,12 @@ export const verifier = (context: Context) =>
             path.join(directory, "result.json"),
             JSON.stringify({
               status: passed ? "passed" : "failed",
-              detail: detail.slice(0, 300),
+              detail: hideSignIns(detail).slice(0, 300),
               durationMs,
             }),
           )
           .pipe(Effect.orDie);
-        yield* Console.log(`${passed ? "passed" : "FAILED"}  ${id}: ${detail}`);
+        yield* Console.log(`${passed ? "passed" : "FAILED"}  ${id}: ${hideSignIns(detail)}`);
         return passed;
       });
 
@@ -315,12 +329,13 @@ export const verifier = (context: Context) =>
     const npmLauncher = (prefix: string) =>
       Effect.gen(function* () {
         const registry = context.destination.npmRegistry;
+        const launcher = `executor@${releaseChannels[channelOf(context.version)].npm}`;
         const install = yield* exec(
-          `npm install --global --prefix ${prefix} executor@beta --registry ${registry}`,
-          `npm install --global --prefix '${prefix}' executor@beta --registry '${registry}' --ignore-scripts && npm view executor dist-tags --registry '${registry}'`,
+          `npm install --global --prefix ${prefix} ${launcher} --registry ${registry}`,
+          `npm install --global --prefix '${prefix}' ${launcher} --registry '${registry}' --ignore-scripts && npm view executor dist-tags --registry '${registry}'`,
         );
         if (install.code !== 0)
-          return yield* new VerifyFailed({ reason: "npm could not install executor@beta" });
+          return yield* new VerifyFailed({ reason: `npm could not install ${launcher}` });
         const binary = windows
           ? path.join(prefix, "executor.cmd")
           : path.join(prefix, "bin", "executor");
@@ -338,12 +353,23 @@ export const verifier = (context: Context) =>
       const tap = path.join(context.work, "tap");
       const formula = formulaPath(context.version);
       const name = path.basename(formula, ".rb");
-      const cloned = yield* exec(
+      const cloned = yield* patientExec(
         `git clone --branch ${context.destination.tapBranch} the tap`,
         `rm -rf '${tap}' && git clone --quiet --depth 1 --branch '${context.destination.tapBranch}' "https://x-access-token:$GH_TOKEN@github.com/${context.destination.tapRepository}.git" '${tap}' && grep -nE 'version|url' '${tap}/${formula}'`,
       );
       if (cloned.code !== 0)
-        return yield* new VerifyFailed({ reason: `Could not read ${formula} from the tap` });
+        return yield* new VerifyFailed({
+          reason: isLimited(cloned)
+            ? stoppedByLimit(
+                "reading the Homebrew tap",
+                context.patience,
+                yield* githubResetsAt().pipe(
+                  Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, processes),
+                ),
+                rerunFailedJobs,
+              )
+            : `Could not read ${formula} from the tap`,
+        });
       const result = yield* exec(
         `brew install local/rehearsal/${name}, executor --version, brew test local/rehearsal/${name}`,
         `export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_ANALYTICS=1
@@ -441,7 +467,7 @@ exit $status`,
               const pages = browser.contexts().flatMap((entry) => entry.pages());
               for (const page of pages) {
                 const text = await page.evaluate(() => document.body?.innerText ?? "");
-                last = text.slice(0, 200).replaceAll("\n", " ");
+                last = hideSignIns(text).slice(0, 200).replaceAll("\n", " ");
                 const local = page
                   .getByRole("button", { name: "Run locally" })
                   .or(page.getByRole("link", { name: "Run locally" }));
@@ -466,7 +492,7 @@ exit $status`,
               }
               await browser.close();
             } catch (error) {
-              last = String(error).slice(0, 200);
+              last = hideSignIns(String(error)).slice(0, 200);
             }
             await new Promise((resolve) => setTimeout(resolve, 2000));
           }
@@ -530,12 +556,42 @@ exit $status`,
       readonly shell?: "bash" | "pwsh";
     }) =>
       Effect.gen(function* () {
-        if (context.previous === undefined)
+        if (context.previous === undefined && channelOf(context.version) !== "next")
           return yield* new VerifyFailed({
-            reason: "no previous rehearsal release to update from",
+            reason: `there is no release before ${context.version} on its channel to update from`,
           });
         const directory = path.join(context.evidence, "items", options.id);
         const executable = yield* options.installPrevious;
+        const showsItsVersion = (label: string, image: string) =>
+          Effect.gen(function* () {
+            yield* launchDetached(label, options.launch(executable));
+            const shown = yield* cdpScreenshot(
+              path.join(directory, image),
+              `v${context.version}`,
+              180,
+            );
+            lines.push(
+              "$ wait for the app to show its version",
+              shown.text,
+              shown.found ? "(shown)" : "(not shown)",
+              "",
+            );
+            if (!shown.found) yield* appLog;
+            yield* stopLaunched;
+            yield* exec("stop the app", options.stop, {
+              seconds: 30,
+              ...(options.shell === undefined ? {} : { shell: options.shell }),
+            });
+            if (!shown.found)
+              return yield* new VerifyFailed({
+                reason: `the app did not show v${context.version}`,
+              });
+          });
+        if (context.previous === undefined) {
+          yield* showsItsVersion(`launch ${context.version}`, "before.png");
+          yield* showsItsVersion(`launch ${context.version} again`, "after.png");
+          return `${context.version} is the first release of its channel, so no installed app is offered it; installed on its own, it shows v${context.version} at the first and the second start`;
+        }
         yield* launchDetached(
           `launch ${context.previous} with its update feed at ${context.destination.feedUrl}`,
           options.launch(executable),
@@ -589,28 +645,7 @@ exit $status`,
           return yield* new VerifyFailed({
             reason: `the installed app is not ${context.version} after the update`,
           });
-        yield* launchDetached("launch the updated app", options.launch(executable));
-        const after = yield* cdpScreenshot(
-          path.join(directory, "after.png"),
-          `v${context.version}`,
-          180,
-        );
-        lines.push(
-          "$ wait for the updated app to show its version",
-          after.text,
-          after.found ? "(shown)" : "(not shown)",
-          "",
-        );
-        if (!after.found) yield* appLog;
-        yield* stopLaunched;
-        yield* exec("stop the app", options.stop, {
-          seconds: 30,
-          ...(options.shell === undefined ? {} : { shell: options.shell }),
-        });
-        if (!after.found)
-          return yield* new VerifyFailed({
-            reason: `the updated app did not show v${context.version}`,
-          });
+        yield* showsItsVersion("launch the updated app", "after.png");
         return `${context.previous} offered ${context.version} through the feed, installed it on restart, and the app now shows v${context.version}`;
       });
 
@@ -632,7 +667,7 @@ exit $status`,
             desktopUpdate({
               id: "linux-x64-appimage-update",
               installPrevious: Effect.gen(function* () {
-                const previous = context.previous ?? "";
+                const previous = context.previous ?? context.version;
                 yield* fetchAsset(previous, appImage(previous), installed);
                 yield* exec("chmod +x the previous AppImage", `chmod +x '${installed}'`);
                 return installed;
@@ -687,7 +722,7 @@ exit $status`,
             desktopUpdate({
               id: "darwin-app-update",
               installPrevious: Effect.gen(function* () {
-                const previous = context.previous ?? "";
+                const previous = context.previous ?? context.version;
                 const dmg = yield* fetchAsset(
                   previous,
                   dmgName(previous),
@@ -752,7 +787,7 @@ exit $status`,
             desktopUpdate({
               id: "win32-app-update",
               installPrevious: Effect.gen(function* () {
-                const previous = context.previous ?? "";
+                const previous = context.previous ?? context.version;
                 const file = yield* fetchAsset(
                   previous,
                   installer(previous),

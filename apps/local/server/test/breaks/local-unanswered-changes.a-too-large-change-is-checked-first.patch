@@ -1,0 +1,11 @@
+--- a/packages/app-management/src/cli.ts
++++ b/packages/app-management/src/cli.ts
+@@ -438,7 +438,7 @@
+       message: `The host refused ${request} as too large (HTTP 413). Code is limited to ${formatCount(sourceLimits.files)} files and ${formatBytes(sourceLimits.bytes)} of UTF-8 text, and ui/public/ to ${formatCount(publicFileLimits.files)} files of at most ${formatCount(publicFileLimits.fileBytes)} bytes each.`,
+       recovery: {
+         action:
+-          "Check the request's size against the host's limits. If it uploads source, remove generated or unneeded files. If this command changes something, check what it did before you run it again.",
++          "Check the request's size against the host's limits. If it uploads source, remove generated or unneeded files, then retry.",
+         instructions:
+           "When uploading source, reduce it below the limits. With --files, the app's own page build may also have run on this computer.",
+       },

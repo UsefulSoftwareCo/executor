@@ -1,0 +1,14 @@
+diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/implementation/oauth.ts
+--- a/packages/sdk/src/implementation/oauth.ts
++++ b/packages/sdk/src/implementation/oauth.ts
+@@ -1275,9 +1275,7 @@ export const makeOAuth = (
+         existing === undefined
+           ? firstPartyClient(
+               discovered,
+-              signedInWith !== undefined && isFirstPartyGrant(signedInWith)
+-                ? signedInWith.firstParty
+-                : undefined,
++              undefined,
+               account?.allowedHosts ?? undefined,
+             )
+           : {};

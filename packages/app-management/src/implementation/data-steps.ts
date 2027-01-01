@@ -1,5 +1,5 @@
 import { Clock, Effect, Schema } from "effect";
-import { SqlClient } from "effect/sql";
+import { SqlClient, type Statement } from "effect/sql";
 import {
   DataStepProgressUnrecorded,
   DataStepUnavailable,
@@ -44,6 +44,7 @@ export interface DataStepRunOptions {
   readonly report: string;
   readonly exclusive: boolean;
   readonly deadline?: number;
+  readonly ownerPresent?: (sql: SqlClient.SqlClient, owner: string) => Statement.Fragment;
 }
 
 const retryBaseSeconds = 30;
@@ -78,6 +79,19 @@ export const runDataSteps = <R>(
     const report = `report:${options.report}`;
     let attempted = 0;
     let failed = 0;
+
+    const save = (row: {
+      readonly name: string;
+      readonly run: string;
+      readonly item: string;
+      readonly owner: string;
+      readonly outcome: string;
+      readonly pass: number;
+    }) => sql`insert into ${outcomes} (name, run, item, owner, outcome, pass)
+      select ${row.name}::text, ${row.run}::text, ${row.item}::text, ${row.owner}::text,
+        ${row.outcome}::text, ${row.pass}::integer
+      where ${options.ownerPresent?.(sql, row.owner) ?? sql`true`}
+      on conflict (name, run, item) do update set outcome = excluded.outcome, pass = excluded.pass`;
 
     const advance = (step: DataStep<R>) =>
       Effect.gen(function* () {
@@ -166,9 +180,14 @@ export const runDataSteps = <R>(
           const record = (progress: string) =>
             options.mode !== "apply" || !step.retry.includes(progress)
               ? Effect.die(`Data step ${step.name} recorded ${progress} outside an apply retry`)
-              : sql`insert into ${outcomes} (name, run, item, owner, outcome, pass)
-                  values (${step.name}, ${run}, ${item.id}, ${item.owner}, ${progress}, ${pass})
-                  on conflict (name, run, item) do update set outcome = excluded.outcome, pass = excluded.pass`.pipe(
+              : save({
+                  name: step.name,
+                  run,
+                  item: item.id,
+                  owner: item.owner,
+                  outcome: progress,
+                  pass,
+                }).pipe(
                   Effect.asVoid,
                   Effect.mapError(() => new DataStepProgressUnrecorded()),
                 );
@@ -195,9 +214,14 @@ export const runDataSteps = <R>(
             });
           yield* sql.withTransaction(
             Effect.gen(function* () {
-              yield* sql`insert into ${outcomes} (name, run, item, owner, outcome, pass)
-                values (${step.name}, ${run}, ${item.id}, ${item.owner}, ${outcome}, ${pass})
-                on conflict (name, run, item) do update set outcome = excluded.outcome, pass = excluded.pass`;
+              yield* save({
+                name: step.name,
+                run,
+                item: item.id,
+                owner: item.owner,
+                outcome,
+                pass,
+              });
               yield* sql`update ${journal} set cursor = ${item.id}
                 where name = ${step.name} and run = ${run}`;
             }),

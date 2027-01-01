@@ -1,7 +1,12 @@
 import { Deferred, Effect, Layer, Schema } from "effect";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { SqlClient } from "effect/sql";
-import type { AppId, OwnerId } from "@executor-js/sdk/core";
+import {
+  type AccountId,
+  type AppId,
+  OAuthReconnectRequired,
+  type OwnerId,
+} from "@executor-js/sdk/core";
 import type { AccountRef, AppDescription } from "../../../apps-next/src/contract.ts";
 import { activeDescription, type Broker } from "./accounts.ts";
 import type { AccountEvents } from "./account-events.ts";
@@ -92,8 +97,35 @@ const endLinksRefusal =
 const connectionRefusal =
   "You may not complete this link: it was started by someone else, or the account is not one you may link to this app.";
 
+const usedOnePassword = (account: AccountId) => {
+  const { description, recovery } = new OAuthReconnectRequired({
+    account,
+    refused: "one_password",
+  });
+  return {
+    status: "failed",
+    kind: "one_password",
+    message: `${description} ${recovery.action}`,
+    info: null,
+    checkedAt: null,
+  };
+};
+
 const json = (value: unknown, status = 200) =>
   HttpServerResponse.jsonUnsafe(value, { status, headers: { "cache-control": "no-store" } });
+
+export interface PageLinkObserver {
+  readonly linking: <A, E, R>(
+    input: Parameters<PagesLinks["linkExisting"]>[0] & { readonly scope: "user" | "app" },
+    link: Effect.Effect<A, E, R>,
+  ) => Effect.Effect<A, E, R>;
+  readonly unlinked: (input: {
+    readonly app: { readonly id: AppId; readonly owner: OwnerId };
+    readonly account: string | undefined;
+    readonly scope: "user" | "app";
+    readonly subject: string;
+  }) => Effect.Effect<void>;
+}
 
 export const pagesRoutes = (options: {
   readonly sql: SqlClient.SqlClient;
@@ -101,6 +133,7 @@ export const pagesRoutes = (options: {
   readonly settings: Settings;
   readonly events: AccountEvents;
   readonly links: PagesLinks;
+  readonly observer: PageLinkObserver | undefined;
   readonly host: Effect.Effect<AppsHost, unknown>;
   readonly accountLink: AccountLink;
   readonly startConnection: StartConnection;
@@ -284,7 +317,8 @@ export const pagesRoutes = (options: {
       const links =
         yield* sql`select l.name, l.owner_kind, l.user_id, l.linked_by, l.account, l.state,
           a.label, c.health, c.health_kind, c.health_message, c.info, c.health_checked_at,
-          (c.status = 'rejected' and c.generation = a.credential_generation) as needs_reconnection
+          (c.status = 'rejected' and c.generation = a.credential_generation) as needs_reconnection,
+          substring(a.encrypted_credentials from 1 for 1) = '\\x02'::bytea as used_one_password
         from apps_host_account_links l
         join executor_accounts a on a.id = l.account
         left join apps_host_account_checks c on c.app = l.app and c.account = l.account
@@ -298,7 +332,7 @@ export const pagesRoutes = (options: {
         app.id,
         description,
         person,
-        visible.filter((row) => held.has(row)),
+        visible.filter((row) => held.has(row) && row["used_one_password"] !== true),
       );
       const declared = yield* Effect.forEach(description.accounts, (declaration) =>
         Effect.gen(function* () {
@@ -346,20 +380,23 @@ export const pagesRoutes = (options: {
                 state: String(row["state"]),
                 needsReconnection:
                   row["needs_reconnection"] === true ||
+                  row["used_one_password"] === true ||
                   (row["state"] === "linked" && !held.has(row)),
                 checking: checking.has(String(row["account"])),
                 check:
-                  row["health"] === null || row["health"] === undefined
-                    ? null
-                    : {
-                        status: String(row["health"]),
-                        kind: row["health_kind"] === null ? null : String(row["health_kind"]),
-                        message:
-                          row["health_message"] === null ? null : String(row["health_message"]),
-                        info:
-                          typeof row["info"] === "string" ? JSON.parse(row["info"]) : row["info"],
-                        checkedAt: row["health_checked_at"],
-                      },
+                  row["used_one_password"] === true
+                    ? usedOnePassword(row["account"] as AccountId)
+                    : row["health"] === null || row["health"] === undefined
+                      ? null
+                      : {
+                          status: String(row["health"]),
+                          kind: row["health_kind"] === null ? null : String(row["health_kind"]),
+                          message:
+                            row["health_message"] === null ? null : String(row["health_message"]),
+                          info:
+                            typeof row["info"] === "string" ? JSON.parse(row["info"]) : row["info"],
+                          checkedAt: row["health_checked_at"],
+                        },
               })),
             choices: choices
               .filter((choice) => !mine.some((row) => row["account"] === choice["id"]))
@@ -451,12 +488,16 @@ export const pagesRoutes = (options: {
           422,
         );
       if (checked._tag === "Failure") return yield* Effect.fail(checked.failure);
-      yield* options.links.linkExisting({
+      const input = {
         app,
         requirement: name,
         account: body.account,
         subject: person.userId,
-      });
+      };
+      const link = options.links.linkExisting(input);
+      yield* options.observer === undefined
+        ? link
+        : options.observer.linking({ ...input, scope }, link);
       return json(
         checked.success === undefined ? { linked: true } : { linked: true, check: checked.success },
       );
@@ -488,6 +529,13 @@ export const pagesRoutes = (options: {
         owner,
         ...(query.account === undefined ? {} : { accountId: query.account }),
       });
+      if (unlinking && options.observer !== undefined)
+        yield* options.observer.unlinked({
+          app,
+          account: query.account,
+          scope,
+          subject: person.userId,
+        });
       if (unlinking) yield* Effect.flatMap(options.host, (host) => host.events(app.id));
       return json({ unlinking });
     }),

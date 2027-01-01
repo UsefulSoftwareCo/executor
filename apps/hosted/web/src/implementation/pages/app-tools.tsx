@@ -1,4 +1,4 @@
-import { AppProviderFailed, type App, activeId } from "@executor-js/sdk";
+import { AppProviderFailed, ToolCallFailed, type App, activeId } from "@executor-js/sdk";
 import { ProviderErrorNotice } from "@executor-js/ui/dashboard/provider-error-notice";
 import { Cause, Option, Schema } from "effect";
 import type { UserFacingError } from "@executor-js/utils/user-facing-error";
@@ -13,6 +13,7 @@ import {
   type FailureProps,
 } from "@executor-js/ui/contracts/dashboard";
 import type { RequirementAccounts } from "@executor-js/ui/contracts/app-accounts";
+import { toolRunAdvice } from "@executor-js/ui/contracts/tool-run-failure";
 import { ErrorNotice } from "@executor-js/ui/dashboard/error-notice";
 import { Empty } from "@executor-js/ui/dashboard/common";
 import { AppSectionHeader, AppSectionTitle } from "@executor-js/ui/dashboard/app-section-header";
@@ -89,7 +90,7 @@ export function AppTools({
           })}
           approval={(requestId) => toolRunApprovalAtoms({ organization, app: app.id, requestId })}
           detail={toolDetailAtom({ ...catalog, tool: tool.name })}
-          Failure={ToolCallFailure}
+          Failure={tool.readOnly === true ? ReadFailure : WriteFailure}
           accounts={runningAs(requirements)}
         />
       )}
@@ -124,7 +125,21 @@ function ToolsFailure<E extends UserFacingError>({ cause, retry, retrying }: Fai
     </div>
   );
 }
-function ToolCallFailure({ cause }: FailureProps<HostedError>) {
+const runFailure = (readOnly: boolean) =>
+  function ToolRunFailure({ cause }: FailureProps<HostedError>) {
+    const error = Cause.findErrorOption(cause);
+    if (Option.isSome(error) && Schema.is(ToolCallFailed)(error.value))
+      return (
+        <div role="alert" className="space-y-1 text-destructive text-[13px] wrap-anywhere">
+          <p>{error.value.description}</p>
+          <p>{toolRunAdvice(error.value, readOnly)}</p>
+        </div>
+      );
+    return <RequestFailure cause={cause} />;
+  };
+const ReadFailure = runFailure(true);
+const WriteFailure = runFailure(false);
+function RequestFailure({ cause }: FailureProps<HostedError>) {
   return (
     <p role="alert" className="text-destructive text-[13px]">
       {appError(cause)}

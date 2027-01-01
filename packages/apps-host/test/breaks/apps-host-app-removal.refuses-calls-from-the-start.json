@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If an app answered until the first step of its deletion was done, someone told that it is being deleted could still use it."
+}

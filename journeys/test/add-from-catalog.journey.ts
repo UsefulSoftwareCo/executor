@@ -130,6 +130,6 @@ journey(nameTaken, ({ catalog, cli, local, web }) =>
       await page.getByRole("link", { name: "Open Ledger" }).waitFor();
     });
     const apps = yield* web.checkpoint("one-app");
-    expect(apps.match(/link "Open Ledger"/gu)).toHaveLength(1);
+    expect(apps.match(/link "Open Ledger, not deployed yet"/gu)).toHaveLength(1);
   }),
 );

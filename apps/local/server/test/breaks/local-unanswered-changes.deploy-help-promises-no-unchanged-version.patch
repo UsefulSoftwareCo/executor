@@ -1,0 +1,11 @@
+--- a/packages/app-management/src/cli.ts
++++ b/packages/app-management/src/cli.ts
+@@ -984,7 +984,7 @@
+         ),
+       }).pipe(
+         Command.withDescription(
+-          "Build a saved commit, or save a source directory and build it, and make it the app's active version. A failed deploy reports the failing stage, file and line when known; check the app before you deploy again",
++          "Build a saved commit, or save a source directory and build it, and make it the app's active version. A failed build leaves the active version unchanged and reports the failing stage, file and line",
+         ),
+         Command.withExamples([
+           {

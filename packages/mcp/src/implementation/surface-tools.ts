@@ -124,10 +124,14 @@ const internalResult = (cause: Cause.Cause<unknown>) =>
 
 const toolResult = <R>(
   work: Effect.Effect<typeof SurfaceResult.Type, typeof SurfaceFailure.Type, R>,
-): Effect.Effect<McpSchema.CallToolResult, never, R> =>
+): Effect.Effect<McpSchema.CallToolResult, never, R | McpSchema.McpRequestContext> =>
   work.pipe(
     Effect.flatMap(encodeResult),
-    Effect.flatMap((encoded) => decodeCallResult(executionResultContent(encoded))),
+    Effect.flatMap((encoded) =>
+      McpSchema.McpRequestContext.use(({ protocolVersion }) =>
+        decodeCallResult(executionResultContent(encoded, protocolVersion)),
+      ),
+    ),
     Effect.catchCause((cause) => {
       if (Cause.hasInterruptsOnly(cause)) return Effect.failCause(cause);
       const failure = Cause.findFail(cause);
@@ -135,7 +139,7 @@ const toolResult = <R>(
         ? Effect.catchCause(failureResult(failure.success.error), internalResult)
         : internalResult(cause);
     }),
-  ) as Effect.Effect<McpSchema.CallToolResult, never, R>;
+  ) as Effect.Effect<McpSchema.CallToolResult, never, R | McpSchema.McpRequestContext>;
 
 const ownsName = (name: string) => !name.includes(".") && !builtinToolNames.includes(name);
 

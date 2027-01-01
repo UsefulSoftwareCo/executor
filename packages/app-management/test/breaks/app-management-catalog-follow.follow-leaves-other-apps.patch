@@ -1,0 +1,12 @@
+diff --git a/packages/app-management/src/implementation/catalog-follow.ts b/packages/app-management/src/implementation/catalog-follow.ts
+--- a/packages/app-management/src/implementation/catalog-follow.ts
++++ b/packages/app-management/src/implementation/catalog-follow.ts
+@@ -337,8 +337,6 @@
+         ? ("held" as const)
+         : yield* editedOrUnknown(host, target, app, digest);
+     if (storesData(running.requirements)) return "stores-data" as const;
+-    if (wasReplacedLater(running, yield* host.executor.apps.versions(target)))
+-      return "version-chosen" as const;
+     if (yield* backgroundWork(app.id)) return "background-work" as const;
+     if (app.repository === null) return "source-differs" as const;
+     const runningSource = newestSource(host, target).pipe(

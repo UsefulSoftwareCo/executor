@@ -49,7 +49,7 @@ export type InvocationKind =
   | "internal";
 
 export const APPROVAL_EXPIRED =
-  "Nobody answered this approval before it expired, so the call did not run.";
+  "Nobody answered this approval before it expired, so the call did not go on.";
 
 export const OUTCOME_UNKNOWN =
   "The app host that ran this call was replaced before it recorded how the call ended, so whether it finished is not known. The caller's own answer says what it got.";
@@ -284,13 +284,23 @@ const FINISH_KEEPS_INDEXES = `ON CONFLICT (id) DO UPDATE SET
 export type RemovalReason = "period" | "cap";
 
 const CAP_TRIM_BATCH = 50;
-const CAP_TRIM_MS = 250;
+// external: on Cloudflare a Durable Object's SQLite takes about a quarter of a second to read a million rows, or to write 5,000.
+const CAP_TRIM_ROWS_READ = 1_000_000;
+const CAP_TRIM_ROWS_WRITTEN = 5_000;
+const CAP_TRIM_PARTS = 100;
+const UNFINISHED_BATCH = "batch ";
+const CROWDED_SHARE_OF_CAP = 1.05;
 const MEASURED_TOMBSTONE_BYTES = 200;
 const TOMBSTONE_SHARE_OF_CAP = 10;
 
+interface RowsUsed {
+  readonly read: number;
+  readonly written: number;
+}
+
 interface Trimmable {
   readonly kind: "call" | "trace" | "run";
-  readonly id: string | number;
+  readonly id: string;
   readonly at: number;
 }
 
@@ -435,6 +445,13 @@ export const isEnginePlumbing = (span: SpanRecord): boolean =>
   ENGINE_SPAN.test(span.name) ||
   (span.name === "sqlite" && BOOKKEEPING_SQL.test(String(span.attributes["db.query.text"] ?? "")));
 
+// external: Effect's McpServer announces every tool, resource and prompt while an app's server registers it, each as a trace of its own that belongs to no call.
+const LIST_ANNOUNCEMENT =
+  /^McpServer\/Notifications\.notifications\/(?:tools|resources|prompts)\/list_changed$/u;
+
+const isListAnnouncement = (span: SpanRecord): boolean =>
+  span.parentSpanId === null && span.status === "ok" && LIST_ANNOUNCEMENT.test(span.name);
+
 const fold = (spans: ReadonlyArray<SpanRecord>, logs: ReadonlyArray<LogRecord>, full: boolean) => {
   const byId = new Map(spans.map((span) => [span.spanId, span]));
   const hidden = (span: SpanRecord) => !full && isEnginePlumbing(span);
@@ -572,7 +589,37 @@ export class Records {
   }
 
   #exec(query: string, ...bindings: Array<unknown>) {
-    return this.#storage.sql.exec(query, ...bindings);
+    const cursor = this.#storage.sql.exec(query, ...bindings);
+    this.#metered?.push(cursor);
+    return cursor;
+  }
+
+  #metered: Array<SqlCursorLike> | undefined;
+
+  #countingRows(work: (used: () => RowsUsed) => void): void {
+    const cursors: Array<SqlCursorLike> = [];
+    const counted = { read: 0, written: 0 };
+    const used = () => {
+      for (const cursor of cursors.splice(0)) {
+        counted.read += cursor.rowsRead;
+        counted.written += cursor.rowsWritten;
+      }
+      return counted;
+    };
+    this.#metered = cursors;
+    try {
+      work(used);
+    } finally {
+      this.#metered = undefined;
+    }
+  }
+
+  get bytes(): number {
+    return this.#storage.sql.databaseSize;
+  }
+
+  get crowded(): boolean {
+    return this.#storage.sql.databaseSize > this.#maxBytes * CROWDED_SHARE_OF_CAP;
   }
 
   #migrate() {
@@ -894,6 +941,7 @@ export class Records {
     const spans = new Map<string, Array<SpanRecord>>();
     const logs = new Map<string, Array<LogRecord>>();
     for (const span of batch.spans) {
+      if (isListAnnouncement(span)) continue;
       const list = spans.get(span.traceId) ?? [];
       list.push(span);
       spans.set(span.traceId, list);
@@ -1173,39 +1221,126 @@ export class Records {
       now - RETENTION.removedMs,
     );
     const over = () => this.#storage.sql.databaseSize > this.#maxBytes;
-    const until = Date.now() + CAP_TRIM_MS;
-    while (over() && Date.now() < until) {
-      const batch = this.#endedTrimmable(false, CAP_TRIM_BATCH);
-      const next = batch.length > 0 ? batch : this.#endedTrimmable(true, CAP_TRIM_BATCH);
-      if (next.length === 0) break;
-      let calls = 0;
-      const traces: Array<Record<string, unknown>> = [];
-      const runs: Array<Record<string, unknown>> = [];
-      for (const item of next) {
-        if (item.kind === "call") {
-          this.#exec("DELETE FROM records_invocations WHERE rowid = ?", item.id);
-          calls += 1;
-        } else if (item.kind === "trace") {
-          this.#exec("DELETE FROM records_traces WHERE trace_id = ?", item.id);
-          traces.push({ id: item.id, ended_at: item.at });
-        } else {
-          this.#exec("DELETE FROM records_steps WHERE run = ?", item.id);
-          this.#exec("DELETE FROM records_runs WHERE run = ?", item.id);
-          runs.push({ id: item.id, ended_at: item.at });
+    let trimmable = true;
+    const begun = this.#begunBatch();
+    let unfinished = begun ?? [];
+    this.#countingRows((used) => {
+      const spent = () =>
+        used().read >= CAP_TRIM_ROWS_READ || used().written >= CAP_TRIM_ROWS_WRITTEN;
+      const removeParts = (table: "records_steps" | "records_traces", key: string, id: string) => {
+        for (;;) {
+          const removed = this.#exec(
+            `DELETE FROM ${table} WHERE rowid IN (SELECT rowid FROM ${table} WHERE ${key} = ? LIMIT ?) RETURNING 1`,
+            id,
+            CAP_TRIM_PARTS,
+          ).toArray().length;
+          if (removed < CAP_TRIM_PARTS) return true;
+          if (spent()) return false;
         }
+      };
+      const remove = (item: Trimmable) => {
+        switch (item.kind) {
+          case "call":
+            this.#exec("DELETE FROM records_invocations WHERE id = ?", item.id);
+            return true;
+          case "trace":
+            return removeParts("records_traces", "trace_id", item.id);
+          case "run":
+            if (!removeParts("records_steps", "run", item.id)) return false;
+            this.#exec("DELETE FROM records_runs WHERE run = ?", item.id);
+            return true;
+        }
+      };
+      while (trimmable && (unfinished.length > 0 || over()) && !spent()) {
+        if (unfinished.length === 0) {
+          const batch = this.#endedTrimmable(false, CAP_TRIM_BATCH);
+          unfinished = batch.length > 0 ? batch : this.#endedTrimmable(true, CAP_TRIM_BATCH);
+        }
+        trimmable = unfinished.length > 0;
+        const removed: Array<Trimmable> = [];
+        for (const item of unfinished) {
+          if ((removed.length > 0 && spent()) || !remove(item)) break;
+          removed.push(item);
+        }
+        unfinished = unfinished.slice(removed.length);
+        const ended = (kind: Trimmable["kind"]) => removed.filter((item) => item.kind === kind);
+        const rows = (items: ReadonlyArray<Trimmable>) =>
+          items.map((item) => ({ id: item.id, ended_at: item.at }));
+        tombstone("trace", rows(ended("trace")), "cap");
+        tombstone("run", rows(ended("run")), "cap");
+        trimmed("calls", ended("call").length);
+        trimmed("traces", ended("trace").length);
+        trimmed("runs", ended("run").length);
       }
-      tombstone("trace", traces, "cap");
-      tombstone("run", runs, "cap");
-      trimmed("calls", calls);
-      trimmed("traces", traces.length);
-      trimmed("runs", runs.length);
-    }
+    });
+    if (begun !== undefined || unfinished.length > 0) this.#leaveBatch(unfinished, now);
     // external: Cloudflare bills every row a statement reads, so this finds the cut from the newest rowid instead of walking the rows it keeps. SQLite numbers each new row one above the highest, so rowids here follow the order of removal.
     this.#exec(
       "DELETE FROM records_removed WHERE rowid <= (SELECT max(rowid) FROM records_removed) - ?",
       this.#tombstoneLimit,
     );
-    return { deleted: budget - left, more: left <= 0 };
+    return {
+      deleted: budget - left,
+      more: left <= 0 || (trimmable && (unfinished.length > 0 || over())),
+    };
+  }
+
+  #begunBatch(): ReadonlyArray<Trimmable> | undefined {
+    const row = this.#exec(
+      "SELECT kind FROM records_trims WHERE kind > ? AND kind < ?",
+      UNFINISHED_BATCH,
+      `${UNFINISHED_BATCH}~`,
+    ).toArray()[0];
+    if (row === undefined) return undefined;
+    const left = JSON.parse(
+      String(row.kind).slice(UNFINISHED_BATCH.length),
+    ) as ReadonlyArray<Trimmable>;
+    return left.filter((item) => this.#unchanged(item));
+  }
+
+  #unchanged(item: Trimmable): boolean {
+    switch (item.kind) {
+      case "call":
+        return (
+          this.#exec(
+            "SELECT 1 FROM records_invocations WHERE id = ? AND started_at + duration_ms = ? AND outcome <> 'running'",
+            item.id,
+            item.at,
+          ).toArray().length > 0
+        );
+      case "run":
+        return (
+          this.#exec(
+            "SELECT 1 FROM records_runs WHERE run = ? AND ended_at = ?",
+            item.id,
+            item.at,
+          ).toArray().length > 0
+        );
+      case "trace":
+        return (
+          this.#exec(
+            `SELECT 1 FROM records_invocations WHERE trace_id = ? AND outcome = 'running'
+             UNION ALL SELECT 1 FROM records_runs WHERE trace_id = ? AND ended_at IS NULL`,
+            item.id,
+            item.id,
+          ).toArray().length === 0
+        );
+    }
+  }
+
+  #leaveBatch(left: ReadonlyArray<Trimmable>, now: number) {
+    this.#exec(
+      "DELETE FROM records_trims WHERE kind > ? AND kind < ?",
+      UNFINISHED_BATCH,
+      `${UNFINISHED_BATCH}~`,
+    );
+    if (left.length > 0)
+      this.#exec(
+        "INSERT INTO records_trims (kind, removed, last_at) VALUES (?, ?, ?)",
+        `${UNFINISHED_BATCH}${JSON.stringify(left)}`,
+        left.length,
+        now,
+      );
   }
 
   get #tombstoneLimit(): number {
@@ -1219,7 +1354,7 @@ export class Records {
     const not = failures ? "NOT " : "";
     const rows = [
       ...this.#exec(
-        `SELECT 'call' AS kind, rowid AS id, started_at + duration_ms AS at FROM records_invocations
+        `SELECT 'call' AS kind, id, started_at + duration_ms AS at FROM records_invocations
          WHERE ${failures ? "outcome NOT IN ('ok', 'running')" : "outcome = 'ok'"}
          ORDER BY started_at LIMIT ?`,
         limit,
@@ -1244,7 +1379,7 @@ export class Records {
     return rows
       .map((row) => ({
         kind: row.kind as Trimmable["kind"],
-        id: row.kind === "call" ? Number(row.id) : String(row.id),
+        id: String(row.id),
         at: Number(row.at),
       }))
       .sort((a, b) => a.at - b.at)

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the status, an organization that is already erased still gets the reminder to restore it."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the answer did not wait for the request's records, an agent that looks at its activity right after a call could find nothing there."
+}

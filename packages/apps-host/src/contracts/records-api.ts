@@ -2,6 +2,7 @@ import { Schema } from "effect";
 import type { HttpRouter } from "effect/http";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api";
 import { AppId, AppNotFound, RequestRejection, StorageError } from "@executor-js/sdk/core";
+import { databaseAhead } from "./deploy-texts.ts";
 
 export class RecordsAccessDenied extends Schema.TaggedError<RecordsAccessDenied>()(
   "RecordsAccessDenied",
@@ -367,8 +368,7 @@ export const RecordsHealthView = Schema.Struct({
   unknownMigrations: Schema.NullOr(
     Schema.Struct({ migrations: Schema.Array(Schema.String), message: Schema.String, at: Time }),
   ).annotate({
-    description:
-      "Migrations the app's database has run that the active version's source lacks, or null: a deploy stopped after its migrations ran and before it was made active. The active version keeps running over the newer schema. A deploy whose source has these migrations clears it.",
+    description: databaseAhead,
   }),
   startFailure: Schema.NullOr(
     Schema.Struct({

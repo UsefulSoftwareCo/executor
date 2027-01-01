@@ -13,3 +13,16 @@ export const migrateOrganizationRemovals = Effect.gen(function* () {
     check ((status = 'done') = (finished_at is not null))
   )`;
 });
+
+export const migrateOrganizationRemovalStates = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`alter table hosted_organization_removal
+    add column if not exists erase_at timestamptz,
+    add column if not exists removed_by text,
+    drop constraint if exists hosted_organization_removal_status_check,
+    drop constraint if exists hosted_organization_removal_held_check,
+    add constraint hosted_organization_removal_status_check
+      check (status in ('held', 'erasing', 'running', 'done')),
+    add constraint hosted_organization_removal_held_check
+      check (status <> 'held' or erase_at is not null)`;
+});

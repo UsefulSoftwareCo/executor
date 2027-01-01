@@ -1,7 +1,11 @@
 import { sourceDisplay, sourceDisplayFile } from "./implementation/source-display.ts";
-import { newFormatDeployFacts } from "@executor-js/sdk/core";
+import { withSourceWarnings } from "./implementation/deploy-source-warnings.ts";
+export { withSourceWarnings };
+import { SourceDisplayFile } from "./contracts/source-display.ts";
+import { newFormatDeployFacts, sourceResponse } from "@executor-js/sdk/core";
 import {
   AppAccessDenied,
+  AppSourceView,
   AppIdentity,
   appManagementApi,
   type AppCapabilities,
@@ -191,6 +195,8 @@ const nameAddressHolder = (
     Effect.orElseSucceed(() => error),
     Effect.flatMap(Effect.fail),
   );
+const sendWorkspace = sourceResponse(AppSourceView);
+const sendFile = sourceResponse(SourceDisplayFile);
 const workspaceSource = (id: AppId) =>
   Effect.gen(function* () {
     const { app, host, metadata } = yield* authoring(id);
@@ -322,7 +328,9 @@ export const appManagementHandlers = <I extends HttpApiMiddleware.AnyId, S, Id e
       .handle("authoring", ({ params }) =>
         authoring(params.app).pipe(Effect.map(({ metadata }) => metadata)),
       )
-      .handle("source", ({ params }) => workspaceSource(params.app))
+      .handle("source", ({ params }) =>
+        workspaceSource(params.app).pipe(Effect.flatMap(sendWorkspace)),
+      )
       .handle("sourceDisplay", ({ params }) =>
         workspaceSource(params.app).pipe(Effect.flatMap(sourceDisplay)),
       )
@@ -334,7 +342,7 @@ export const appManagementHandlers = <I extends HttpApiMiddleware.AnyId, S, Id e
             app: app.id,
             commit: params.commit,
           });
-          return yield* sourceDisplayFile(files, query.path);
+          return yield* sourceDisplayFile(files, query.path).pipe(Effect.flatMap(sendFile));
         }),
       )
       .handle("commit", ({ params, payload }) =>
@@ -354,19 +362,16 @@ export const appManagementHandlers = <I extends HttpApiMiddleware.AnyId, S, Id e
           const identity = yield* editIdentity(params.app);
           const host = yield* Effect.flatten(AppManagementHost);
           const { app } = yield* ownedSource(host, identity, params.app, true);
-          const deployed = yield* host.executor.apps.deploy({
-            owner: app.owner,
-            app: app.id,
-            ...payload,
-          });
+          const source = { owner: app.owner, app: app.id, ...payload };
+          const deployed = yield* withSourceWarnings(
+            host.executor.apps,
+            source,
+            host.executor.apps.deploy(source),
+          );
           return {
             app: yield* projectApp(host, deployed.app, identity),
             version: deployed.version,
-            ...(deployed.accountChanges === undefined
-              ? deployed.warnings === undefined
-                ? {}
-                : { warnings: deployed.warnings }
-              : newFormatDeployFacts(deployed)),
+            ...newFormatDeployFacts(deployed),
           };
         }),
       )

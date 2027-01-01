@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The account button also signs the person out, so a press on a page that was still loading would sign them out seconds later instead of only opening the menu."
+}

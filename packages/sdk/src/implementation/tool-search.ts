@@ -7,6 +7,7 @@ import { invocationEntries, type AppAccounts } from "../contracts/apps.ts";
 import type { AppId, OwnerId, VersionId } from "../contracts/shared.ts";
 import {
   type Tool,
+  type ToolRouter,
   type ToolSearchInput,
   type ToolSearchItem,
   type ToolSearchListing,
@@ -27,7 +28,7 @@ import type {
 export const words = (text: string): Array<string> =>
   text
     .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
-    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
+    .replace(/(?<=[A-Z])(?=[A-Z][a-z])/g, " ")
     .toLowerCase()
     .split(/[^\p{L}\p{N}]+/u)
     .filter((word) => word !== "")
@@ -287,6 +288,13 @@ export const makeToolSearch = (options: {
     indexAt: (head: ListingHead, listing: ToolListing) => writeListing(head, listing),
     page: (input: Parameters<Executor["tools"]["search"]>[0]) =>
       Effect.gen(function* () {
+        if (input.takesAccount === true)
+          return {
+            items: [],
+            remaining: 0,
+            missing: [],
+            lists: yield* store.takesAccount(input.targets),
+          } satisfies ToolSearchPage;
         const terms = [...new Set(words(input.query))];
         const targets = yield* Effect.forEach(
           input.targets,
@@ -316,6 +324,11 @@ export const makeToolSearch = (options: {
             definition,
           ]),
         );
+        const routers = new Map<string, ToolRouter>();
+        for (const [listing, router] of ranked.routers) {
+          const key = `${listing}\u0000${router.path}`;
+          if (!routers.has(key)) routers.set(key, router);
+        }
         const items: Array<ToolSearchItem> = [];
         for (const item of ranked.items) {
           const tool = restoreTool(item.tool, (position) =>
@@ -326,12 +339,18 @@ export const makeToolSearch = (options: {
             target: item.target,
             also: item.ordinals.filter((ordinal) => ordinal !== item.target),
             tool,
-            router: item.router ?? undefined,
+            router:
+              tool.router === undefined
+                ? undefined
+                : routers.get(`${item.listing}\u0000${tool.router}`),
           });
         }
         yield* Effect.annotateCurrentSpan({
           "executor.search.targets": input.targets.length,
           "executor.search.matches": ranked.total,
+          "executor.search.offset": input.offset,
+          "executor.search.limit": input.limit,
+          "executor.search.items": items.length,
           "executor.search.missing": ranked.missing.length,
         });
         const result: ToolSearchPage = {

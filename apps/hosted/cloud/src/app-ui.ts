@@ -44,6 +44,7 @@ import { frontsBuildAppsPlatform } from "./infrastructure/apps-platform-setting.
 import { workerBuild } from "./infrastructure/worker-build.ts";
 import { servedRequest } from "./infrastructure/served-request.ts";
 import { refuseRetiredTestAddresses } from "./infrastructure/retired-test-addresses.ts";
+import { sendPlainHttpToHttps } from "./infrastructure/secure-app-addresses.ts";
 import { workerCode } from "./infrastructure/deploy-bundles.ts";
 import {
   namedOrganizationRequests,
@@ -57,7 +58,9 @@ export const appPagesRuntime = Effect.gen(function* () {
   const appSessions = yield* cloudAppSessions;
   const executor = yield* cloudServingProduct(yield* appDataSupervisors);
   const base = yield* cloudAppUiBase.pipe(Effect.orDie);
-  const appUi = hostedAppUi(appAddresses((yield* cloudHosts.pipe(Effect.orDie)).browser, base));
+  const appUi = hostedAppUi(
+    appAddresses((yield* cloudHosts.pipe(Effect.orDie)).browser, base, { flat: true }),
+  );
   const services = requestServices(Layer.mergeAll(appSessions, executor));
   const byOrganization = HttpRouter.middleware()((handler) =>
     Effect.gen(function* () {
@@ -134,6 +137,7 @@ export const appPagesRuntime = Effect.gen(function* () {
       lifetime.http,
       servedRequest,
       namedRequests,
+      sendPlainHttpToHttps(base),
       refuseRetiredTestAddresses(base),
     ),
   };

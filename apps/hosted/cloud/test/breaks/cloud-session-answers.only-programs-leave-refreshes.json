@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a direct search left its refreshes for after its answer, the answer would wait for the scope of the search to close, which waits for the refreshes, which wait for the answer."
+}

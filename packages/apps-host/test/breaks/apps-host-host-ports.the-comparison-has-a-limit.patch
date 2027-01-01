@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/host-ports.ts b/packages/apps-host/src/node/host-ports.ts
+--- a/packages/apps-host/src/node/host-ports.ts
++++ b/packages/apps-host/src/node/host-ports.ts
+@@ -105,7 +105,7 @@ const namedPorts = (
+     .map(({ provider }) => ({ name: provider.name, hosts: provider.hosts ?? [] }))
+     .filter(({ hosts }) => hosts.length > 0);
+   if (providers.length === 0) return [];
+-  if (providers.reduce((sum, { hosts }) => sum + hosts.length, 0) > hostsCompared) return [];
++  if (providers.reduce((sum, { hosts }) => sum + hosts.length, 0) > Infinity) return [];
+   if (providers.some(({ hosts }) => hosts.some((host) => host.length > longestHost))) return [];
+   const listing = (url: URL) =>
+     providers.find(({ hosts }) => hosts.some((host) => hostMatches(host, url)));

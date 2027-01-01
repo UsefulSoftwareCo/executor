@@ -13,7 +13,7 @@ import { appAtom } from "../../contracts/api.ts";
 import { deleteAppAtom } from "../../contracts/onboarding.ts";
 import { AppIcon, Empty, Failure, LoadingRows } from "../components/common.tsx";
 import { Button } from "@executor-js/ui/components/button";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 
 export function DeleteAppPage({ id }: { readonly id: AppId }) {
   return (
@@ -36,6 +36,7 @@ export function DeleteAppPage({ id }: { readonly id: AppId }) {
 
 function DeleteAppConfirmation({ id, data }: { readonly id: AppId; readonly data: DashboardApp }) {
   const navigate = useNavigate();
+  const router = useRouter();
   const remove = useSettled(useAtomSet(deleteAppAtom(id), { mode: "promiseExit" }));
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<Cause.Cause<DashboardError>>();
@@ -59,7 +60,7 @@ function DeleteAppConfirmation({ id, data }: { readonly id: AppId; readonly data
         setError(exit.cause);
         return;
       }
-      void navigate({ to: "/apps" });
+      if (router.state.location.pathname.includes(id)) void navigate({ to: "/apps" });
     });
   };
   return (
@@ -76,7 +77,11 @@ function DeleteAppConfirmation({ id, data }: { readonly id: AppId; readonly data
         </div>
         <p>This deletes this app. Saved accounts and other apps are kept.</p>
         {data.format === "next" && (
-          <p>It is removed at once; its files and data are cleaned up shortly after.</p>
+          <p>
+            {pending
+              ? "Deleting… You can leave this page."
+              : "The app stops at once. With many files, deleting them all can take several minutes."}
+          </p>
         )}
         {error && <Failure cause={error} />}
         <div className="form-actions flex items-center gap-5 pt-1 text-[13px] [&_a]:text-muted-foreground max-[740px]:[&_>_a]:min-h-11 max-[740px]:[&_>_a]:inline-flex max-[740px]:[&_>_a]:items-center max-[740px]:flex-wrap max-[740px]:gap-[12px_20px]">

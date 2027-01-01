@@ -4,6 +4,7 @@ import {
   type BackgroundWork,
   declarationLimits,
   defaultToolListingPolicy,
+  type DurableWrite,
   type ListingRoomPolicy,
   type RoomHold,
 } from "../src/contracts/declarations.ts";
@@ -51,7 +52,9 @@ const listingOf = (list: string, round: number) =>
       inputSchema: { type: "object" },
     })),
   }) as unknown as ToolListing;
-const jsonOf = (listing: ToolListing) => shareListing(listing).json.pipe(Effect.orDie);
+const textOf = (json: string | (() => Iterable<string>)) =>
+  typeof json === "string" ? json : [...json()].join("");
+const jsonOf = (listing: ToolListing) => Effect.sync(() => textOf(shareListing(listing).json));
 
 export interface AppTimes {
   readonly savedMs: number;
@@ -64,7 +67,11 @@ interface ReadOptions {
   readonly writes?: Effect.Effect<void>;
 }
 
-export const listingServer = (times: AppTimes, room: ListingRoomPolicy = testRoom) =>
+export const listingServer = (
+  times: AppTimes,
+  room: ListingRoomPolicy = testRoom,
+  refusesAfterMs?: number,
+) =>
   Effect.gen(function* () {
     const testScope = yield* Effect.scope;
     const cache = makeDeclarationCache({ ...declarationLimits, entryBytes: 1 });
@@ -102,7 +109,10 @@ export const listingServer = (times: AppTimes, room: ListingRoomPolicy = testRoo
         if (entry.users === 0) inUse.delete(key);
       });
     const rounds = new Map<string, number>();
-    const background: BackgroundWork = (work) => Effect.as(Effect.forkIn(work, testScope), true);
+    const background: BackgroundWork = (work) =>
+      refusesAfterMs === undefined
+        ? Effect.as(Effect.forkIn(work, testScope), true)
+        : Effect.as(Effect.sleep(refusesAfterMs), false);
     const listings = makeListings({
       cache,
       background,
@@ -127,15 +137,11 @@ export const listingServer = (times: AppTimes, room: ListingRoomPolicy = testRoo
             });
             return came === "admitted" ? found : undefined;
           }),
-        persist: (
-          list: string,
-          _key: string,
-          entry: Effect.Effect<{ readonly at: number; readonly json: string }>,
-        ) =>
+        persist: (list: string, _key: string, entry: Effect.Effect<DurableWrite>) =>
           Effect.gen(function* () {
             const written = yield* entry;
             yield* Effect.sleep(times.writeMs);
-            saved.set(list, written);
+            saved.set(list, { at: written.at, json: textOf(written.json) });
             seen.finished.push(list);
           }),
       } as unknown as Parameters<typeof makeListings>[0]["declarations"],
@@ -228,6 +234,8 @@ export const listingServer = (times: AppTimes, room: ListingRoomPolicy = testRoo
           yield* TestClock.adjust(stepMs);
         return yield* Fiber.join(fiber);
       });
+    const cancel = <A, E>(fiber: Fiber.Fiber<A, E>) =>
+      Effect.flatMap(Effect.forkIn(Fiber.interrupt(fiber), testScope), finish);
     const fill = (waitMillis = 0) =>
       Effect.gen(function* () {
         const hold = makeRoomHold();
@@ -275,6 +283,7 @@ export const listingServer = (times: AppTimes, room: ListingRoomPolicy = testRoo
           testScope,
         ),
       finish,
+      cancel,
       fill,
       fillInTurn: Effect.flatMap(Effect.forkIn(fill(60_000), testScope), finish),
       readUntilRefreshed: (names: ReadonlyArray<string>, rounds: number) =>

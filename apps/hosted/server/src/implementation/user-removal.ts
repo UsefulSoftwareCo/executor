@@ -28,36 +28,43 @@ const Membership = Schema.Struct({
   role: OrganizationRole,
   members: Schema.Number,
   owners: Schema.Number,
+  held: Schema.Boolean,
 });
 const PersonalAccount = Schema.Struct({ account: AccountId, organization: OrganizationId });
 
 const outcome = (membership: typeof Membership.Type): UserRemovalOutcome =>
-  membership.members === 1
-    ? "delete"
-    : membership.role === "owner" && membership.owners === 1
-      ? "blocked"
-      : "leave";
+  membership.held
+    ? membership.role === "owner" && membership.owners === 1
+      ? "delete"
+      : "leave"
+    : membership.members === 1
+      ? "delete"
+      : membership.role === "owner" && membership.owners === 1
+        ? "blocked"
+        : "leave";
 
 const plan = (user: string) =>
   Effect.gen(function* () {
     const sql = yield* policyDatabase;
     const organizations = yield* sql`select o.id, o.name, o.slug, m.role,
         (select count(*)::int from member x where x."organizationId" = o.id) as members,
-        (select count(*)::int from member x where x."organizationId" = o.id and x.role = 'owner') as owners
+        (select count(*)::int from member x where x."organizationId" = o.id and x.role = 'owner') as owners,
+        r.organization_id is not null as held
       from member m join organization o on o.id = m."organizationId"
-      where m."userId" = ${user}
-        and not exists (select 1 from hosted_organization_removal r where r.organization_id = o.id)
+      left join hosted_organization_removal r on r.organization_id = o.id
+      where m."userId" = ${user} and coalesce(r.status, 'held') = 'held'
       order by o.name, o.id`.pipe(
       Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(Membership))),
       Effect.mapError(() => new StorageError()),
     );
     const listed: ReadonlyArray<
-      UserRemovalOrganization & { readonly role: typeof OrganizationRole.Type }
+      UserRemovalOrganization & Pick<typeof Membership.Type, "role" | "held">
     > = organizations.map((membership) => ({
       id: membership.id,
       name: membership.name,
       slug: membership.slug,
       role: membership.role,
+      held: membership.held,
       outcome: outcome(membership),
     }));
     const left = listed.filter((entry) => entry.outcome === "leave").map((entry) => entry.id);
@@ -79,7 +86,9 @@ export const previewUserRemoval = Effect.gen(function* () {
   const principal = yield* CurrentPrincipal;
   const planned = yield* plan(principal.userId);
   return {
-    organizations: planned.organizations.map(({ role: _role, ...entry }) => entry),
+    organizations: planned.organizations
+      .filter(({ held, role }) => !held || role === "owner")
+      .map(({ role: _role, held: _held, ...entry }) => entry),
     personalAccounts: planned.accounts.length,
   };
 });
@@ -95,7 +104,8 @@ export const removeUser = Effect.gen(function* () {
   const sql = yield* policyDatabase;
   const deleted = planned.organizations.filter((entry) => entry.outcome === "delete");
   for (const organization of deleted)
-    yield* executor.owners.check({ owner: organizationOwner(organization.id) });
+    if (!organization.held)
+      yield* executor.owners.check({ owner: organizationOwner(organization.id) });
   for (const organization of planned.organizations) {
     if (organization.outcome !== "leave") continue;
     const owner = organizationOwner(organization.id);
@@ -119,10 +129,29 @@ export const removeUser = Effect.gen(function* () {
     }
   }
   const removals = yield* OrganizationRemovals;
-  for (const organization of deleted) yield* removals.begin(organization.id, organization.id);
+  const begun = yield* removals.beginForLastOwner(
+    user,
+    deleted.filter(({ held }) => !held).map(({ id }) => id),
+  );
   yield* (yield* SessionAuthentication).removeUser(user);
+  // external: until the account is gone its owner could still restore an organization, which would then belong to nobody.
+  const restored = yield* removals
+    .beginWithoutOwner(deleted.filter(({ held }) => held).map(({ id }) => id))
+    .pipe(
+      Effect.catch(() =>
+        Effect.as(
+          Effect.logError("Organizations may be left without an owner after an account deletion", {
+            organizations: deleted.filter(({ held }) => held).map(({ id }) => id),
+          }),
+          [],
+        ),
+      ),
+    );
   return {
-    organizations: deleted.map((entry) => entry.id),
-    personalAccounts: planned.accounts.length,
+    removed: {
+      organizations: deleted.map(({ id }) => id),
+      personalAccounts: planned.accounts.length,
+    },
+    begun: [...begun, ...restored],
   };
 });

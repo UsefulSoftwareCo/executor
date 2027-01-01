@@ -24,6 +24,7 @@ const LabRunJson = Schema.fromJsonString(LabRun);
 
 const maxErrorCharacters = 1500;
 const maxFailures = 20;
+const timeLimit = /^(?:Test|Hook) timed out in \d+ms/u;
 
 export const replayCommand = (
   run: { readonly seed: number; readonly timeZone: string; readonly locale: string },
@@ -63,6 +64,13 @@ export const summarizeTests = (text: string, suite = "bun run test"): Option.Opt
           replay: replayCommand(run, module.file, suite),
         })),
       ];
+      const onlyTimedOut =
+        failures.length > 0 &&
+        run.breaches.length === 0 &&
+        run.unhandledErrors.length === 0 &&
+        failures.every(
+          ({ errors }) => errors.length > 0 && errors.every((error) => timeLimit.test(error)),
+        );
       return {
         seed: run.seed,
         timeZone: run.timeZone,
@@ -75,6 +83,7 @@ export const summarizeTests = (text: string, suite = "bun run test"): Option.Opt
           .map(([file, entry]) => ({ file, ...entry }))
           .sort((left, right) => right.durationMs - left.durationMs),
         failures: failures.slice(0, maxFailures),
+        ...(onlyTimedOut ? { onlyTimedOut } : {}),
         replay: replayCommand(run, undefined, suite),
       } satisfies TestSummary;
     }),

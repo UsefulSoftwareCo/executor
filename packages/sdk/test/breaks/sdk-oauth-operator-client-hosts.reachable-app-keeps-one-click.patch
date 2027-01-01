@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/implementation/oauth.ts
+--- a/packages/sdk/src/implementation/oauth.ts
++++ b/packages/sdk/src/implementation/oauth.ts
+@@ -182,7 +182,7 @@
+ const reachesNone = (client: FirstPartyOAuthClient, hosts: readonly string[] | undefined) =>
+   hosts !== undefined &&
+   hosts.length > 0 &&
+-  intersectCredentialHosts(hosts, client.placement.hosts).length === 0;
++  intersectCredentialHosts(hosts, client.placement.hosts).length < hosts.length;
+ 
+ const inScope = (row: Pick<StoredClientRow, "owner" | "issuer">, scope: ClientScope) =>
+   row.owner === scope.owner && row.issuer === scope.issuer;

@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/implementation/oauth.ts
+--- a/packages/sdk/src/implementation/oauth.ts
++++ b/packages/sdk/src/implementation/oauth.ts
+@@ -1270,7 +1270,7 @@ export const makeOAuth = (
+         { ...input, issuer: asHeld.issuer },
+         asHeld,
+       );
+-      const existing = yield* existingAutomatic(input.owner, resolved, rejected?.id);
++      const existing = yield* existingAutomatic(input.owner, resolved);
+       const operating =
+         existing === undefined
+           ? firstPartyClient(

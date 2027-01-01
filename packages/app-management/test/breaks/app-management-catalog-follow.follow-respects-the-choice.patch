@@ -1,0 +1,12 @@
+diff --git a/packages/app-management/src/implementation/catalog-follow.ts b/packages/app-management/src/implementation/catalog-follow.ts
+--- a/packages/app-management/src/implementation/catalog-follow.ts
++++ b/packages/app-management/src/implementation/catalog-follow.ts
+@@ -362,7 +362,7 @@
+           Effect.provideContext(services),
+         ),
+       ({ copiedFrom }) =>
+-        copiedFrom?.updates === false ? Effect.fail(new CatalogUpdatesTurnedOff()) : Effect.void,
++        copiedFrom === null ? Effect.fail(new CatalogUpdatesTurnedOff()) : Effect.void,
+     );
+     const deployed = yield* goLive.pipe(
+       Effect.tapError(() =>

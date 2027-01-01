@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a start only read its app, a change that began a moment earlier would go through, and the run would be saved for the version before it."
+}

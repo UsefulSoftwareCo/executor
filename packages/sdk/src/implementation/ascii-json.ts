@@ -23,6 +23,8 @@ export const memoryBytes = (text: string) => text.length * (beyondOneByte.test(t
 // external: Workers RPC refuses messages over 32 MiB, two bytes per character here. Shrunk to fit, a longer text would exhaust its reader.
 const messageBytes = 32 * 1024 * 1024;
 const messageHeaderBytes = 64;
+export const fitsInMessage = (text: string) =>
+  memoryBytes(text) <= messageBytes - messageHeaderBytes;
 const mostWideUnits = (messageBytes - messageHeaderBytes) / 2;
 
 export const smallestJson = (text: string) => {

@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/worker/entry.ts b/packages/apps-host/src/worker/entry.ts
+--- a/packages/apps-host/src/worker/entry.ts
++++ b/packages/apps-host/src/worker/entry.ts
+@@ -4383,7 +4383,7 @@
+     if ((this.#kept.get(app)?.order ?? 0) > note.order) return Promise.resolve();
+     this.#letGo(app);
+     const idleMs = (this.env.APP_WORKER_IDLE_SECONDS ?? defaultAppWorkerIdleSeconds) * 1000;
+-    const holdMs = note.busy ? BUSY_HOLD_MS : idleMs;
++    const holdMs = note.busy ? BUSY_HOLD_MS : 1;
+     return new Promise((letGo) => {
+       const timer =
+         holdMs === 0

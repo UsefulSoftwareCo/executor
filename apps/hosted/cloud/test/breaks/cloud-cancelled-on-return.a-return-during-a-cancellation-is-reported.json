@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Reading again only when every request worked hides a plan that ended before a later request failed."
+}

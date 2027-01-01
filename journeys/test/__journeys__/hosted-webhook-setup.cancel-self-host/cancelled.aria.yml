@@ -56,9 +56,15 @@
       - /url: /org/executor/apps/<id:1>?view=versions
     - link "Settings":
       - /url: /org/executor/apps/<id:1>?view=settings
-  - text: pushesdisabled
-  - link "Finish removal":
-    - /url: /org/executor/webhooks/<id:1>/<id:2>
+  - list "Webhooks":
+    - listitem:
+      - heading "pushes" [level=2]
+      - text: Signal service · Signals token disabled
+      - textbox "Callback URL for pushes · Signal service · Signals token": http://<loopback>/api/webhooks/<id:1>/<id:2>
+      - button "Copy callback URL for pushes · Signal service · Signals token"
+      - text: Remove at the service, then confirm.
+      - link "Finish removal":
+        - /url: /org/executor/webhooks/<id:1>/<id:2>
   - group:
     - text: Webhook configuration for Signals token (Signal service)
     - textbox "Webhook configuration for Signals token (Signal service)": "{}"

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a storage failure counted as nothing being kept, a host would delete files that an operator needs to give the app back."
+}

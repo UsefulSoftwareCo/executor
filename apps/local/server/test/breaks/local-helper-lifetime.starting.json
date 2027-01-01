@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A guard that acts only after the server reports readiness leaves workerd running if the server dies during startup."
+}

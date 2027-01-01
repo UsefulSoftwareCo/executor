@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Local's list of approvals would end after 100."
+}

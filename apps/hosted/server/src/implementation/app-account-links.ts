@@ -12,6 +12,7 @@ import {
   type App,
   AppId,
   type Executor,
+  OAuthRefusedRenewal,
   type OwnerId,
 } from "@executor-js/sdk/core";
 import { Effect, Schema } from "effect";
@@ -29,6 +30,7 @@ import { OrganizationForbidden } from "../contracts/organization.ts";
 import { ScheduleWakeup } from "../contracts/schedules.ts";
 import { appManagerOwner, currentOwner, usableApp } from "./access.ts";
 import { connectAccount, connectionUrl } from "./accounts.ts";
+import { audited } from "./security-audit.ts";
 import { accountOAuthRedirectUri } from "./account-oauth-redirect.ts";
 import { changedExecutorApp } from "./executor-app-links.ts";
 import { addLink, callerLinkedAccounts, lockedChange, removeLink } from "./app-accounts.ts";
@@ -59,7 +61,9 @@ export const accountSignIn = (executor: Executor, owner: OwnerId, account: Accou
       Effect.map((state): LinkedAccountSignIn =>
         state.state === "saved"
           ? { state: "saved", reconnectAt: state.reconnectAt }
-          : { state: state.state },
+          : state.state === "reconnect" && Schema.is(OAuthRefusedRenewal)(state.reason)
+            ? { state: "reconnect", reason: state.reason }
+            : { state: state.state },
       ),
     );
 
@@ -113,6 +117,7 @@ const linkViews = (
 
 const linkRecords = (app: AppId, subject: string | null, requirement?: string) =>
   Effect.gen(function* () {
+    if (requirement?.includes("\0")) return [];
     const sql = yield* policyDatabase;
     return yield* sql`select l.requirement, l.account, l.created_at as "createdAt"
       from hosted_app_account_links l
@@ -340,6 +345,17 @@ const newFormatLink = (
 
 const wake = Effect.flatten(ScheduleWakeup);
 
+const auditedLink =
+  (
+    action: "account.link" | "account.unlink",
+    scope: AccountScope,
+    params: { readonly app: AppId; readonly account: AccountId },
+  ) =>
+  <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+    effect.pipe(
+      audited(action, { kind: "account", id: () => params.account }, { app: params.app, scope }),
+    );
+
 const savedLink = (
   executor: Executor,
   owner: OwnerId,
@@ -451,7 +467,7 @@ export const hostedAppAccountHandlers = HttpApiBuilder.group(HostedApi, "appAcco
             params.requirement,
             params.account,
           );
-        }),
+        }).pipe(auditedLink("account.link", "app", params)),
       )
       .handle("appUnlink", ({ params }) =>
         Effect.gen(function* () {
@@ -474,7 +490,7 @@ export const hostedAppAccountHandlers = HttpApiBuilder.group(HostedApi, "appAcco
           if (!removed) return yield* new AccountNotFound({ account: params.account });
           yield* wake;
           return { requirement: params.requirement, account: params.account };
-        }),
+        }).pipe(auditedLink("account.unlink", "app", params)),
       )
       .handle("appConnect", ({ params, payload }) => connect(services, "app", params, payload))
       .handle("userList", ({ params }) =>
@@ -568,7 +584,7 @@ export const hostedAppAccountHandlers = HttpApiBuilder.group(HostedApi, "appAcco
             params.requirement,
             params.account,
           );
-        }),
+        }).pipe(auditedLink("account.link", "user", params)),
       )
       .handle("userUnlink", ({ params }) =>
         Effect.gen(function* () {
@@ -590,7 +606,7 @@ export const hostedAppAccountHandlers = HttpApiBuilder.group(HostedApi, "appAcco
           if (!removed) return yield* new AccountNotFound({ account: params.account });
           yield* wake;
           return { requirement: params.requirement, account: params.account };
-        }),
+        }).pipe(auditedLink("account.unlink", "user", params)),
       )
       .handle("userConnect", ({ params, payload }) => connect(services, "user", params, payload));
   }),

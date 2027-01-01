@@ -1,0 +1,11 @@
+--- a/packages/apps-host/src/node/gateway.ts
++++ b/packages/apps-host/src/node/gateway.ts
+@@ -180,7 +180,7 @@ const pageOfTools = (
+   tools: ReadonlyArray<McpTool>,
+   { limit, cursor }: { readonly limit?: number | undefined; readonly cursor?: Cursor | undefined },
+ ): { readonly tools: ReadonlyArray<McpTool>; readonly next?: Cursor } => {
+-  if (cursor === undefined && (limit === undefined || tools.length <= limit)) return { tools };
++  if (cursor === undefined) return { tools };
+   const listed = new Map<string, number>();
+   const placed = tools.map((tool) => {
+     const nth = listed.get(tool.name) ?? 0;

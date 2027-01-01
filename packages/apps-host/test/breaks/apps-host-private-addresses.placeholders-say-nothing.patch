@@ -1,0 +1,11 @@
+diff --git a/packages/apps-host/src/node/private-addresses.ts b/packages/apps-host/src/node/private-addresses.ts
+--- a/packages/apps-host/src/node/private-addresses.ts
++++ b/packages/apps-host/src/node/private-addresses.ts
+@@ -56,7 +56,6 @@ const inCode = (files: Readonly<Record<string, string>>): ReadonlyArray<Named> =
+       quoted: quotedAddress,
+       isWanted: isRealService,
+       keyOf: (url) => url.origin,
+-      isPlaceholder,
+     }).values(),
+   ].map(({ path, url }) => ({
+     said: url.origin,

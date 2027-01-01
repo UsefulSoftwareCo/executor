@@ -2,7 +2,8 @@
 
 One product version covers the CLI archives, the npm launcher, the desktop app, the self-host image,
 the Homebrew formula and the public source. The version is chosen when a release runs: the next beta
-after the newest release tag and npm's versions (`bun run ci release next-version`). No commit
+after the newest release tag and npm's versions (`bun run ci release next-version`), or the version a
+release is started with (see "Channels"). No commit
 changes a version file first; the public source export stamps the version into
 `apps/cli/package.json` and `bun.lock` of the exported tree.
 
@@ -51,22 +52,34 @@ record.
 
 ## When releases happen: candidates fall due
 
-Releases happen when they fall due: six hours after the last release, if `main` has changed since.
+Releases happen when they fall due: six hours after the last release, if a newer commit has been tested
+since.
 Every such release is a promotion of a candidate built for it.
 
 A candidate is every release product for one commit and the version it would get, built ahead of the
 release and kept in the store (`candidates/public/<commit>.json` records it). A candidate publishes
 nothing.
 
+A beta is built from the commit in the repository variable `BETA_COMMIT`: a commit of `main` that passed
+the full run on our own machines. Whoever ran it sets the variable once the run is green, so `main` may
+move on meanwhile, and after a red run the variable stays and nothing untested is released. While the
+variable is not set, every due check is skipped, also the one that resumes a stuck release. Two things on
+`main` hold the tested commit back:
+
+- **A revert or an incident fix it does not hold.** Set `PAUSE_RELEASES` at once, and delete it after a
+  newer commit has passed.
+- **A change under `.github`.** `decide` refuses a commit whose workflows are not `main`'s, until a newer
+  commit has passed.
+
 `release-candidate.yml` runs on every push to `main` and every 30 minutes, and asks
 `bun run ci release due`. The push is what normally finds a release due; GitHub runs a frequent
 schedule late or not at all (14 hours apart on 2026-12-07), so the schedule only catches a release
 that falls due while nothing is pushed:
 
-1. The last release is the newer of the newest published `executor@*` release and the newest release
-   record. If six hours have passed since then and `main`'s head is not that release's commit, a
-   release is due.
-2. The run builds a candidate for `main`'s head and the next version (about 9 minutes), unless the head
+1. The last release is the newer of the newest published `executor@*` beta and the newest beta's release
+   record; a stable release does not move the time a beta falls due. If six hours have passed since then and the beta's
+   commit is not that release's commit, a release is due.
+2. The run builds a candidate for the beta's commit and the next version (about 9 minutes), unless it
    already has one.
 3. When the candidate succeeds, the run starts `release.yml` for that commit, passing the time the
    release fell due. The release promotes the candidate, and its record counts from that time.
@@ -81,7 +94,7 @@ Failures are retried, and a stuck release is a red check, never a silent skip:
   write over a publication that began and has not finished, whatever stopped it (a failed step, a
   crash, a cancelled or timed-out runner).
 - **A failed candidate, or a release that failed before its first public write**, holds no lock. The
-  next scheduled check tries `main`'s head again with a fresh decision. Products that already built
+  next scheduled check decides afresh, for the commit `BETA_COMMIT` names by then. Products that already built
   are in the store and are reused; anything that failed is built again, which for a fresh version
   includes the versioned products (images, signed and notarized desktop builds).
 - **A release that holds the lock** is resumed: the next check re-runs that run's failed jobs (the
@@ -165,7 +178,7 @@ the invariants `release-decided-before-building` and `release-candidate-cadence`
      builder, with Apple's two notarization rounds per architecture, is then the critical path.
 3. `publish` (environment `publish`): finish the products from the store, write the release notes,
    then publish in order (below). It mints a short-lived token for the public repository and the tap
-   from the public release app, and publishes the launcher with the npm token.
+   from the public release app, and publishes the launcher to npm (see "npm sign-in" below).
 4. `verify`: `release-verify.yml` installs the release on four systems (below).
 
 ## Publishing
@@ -174,17 +187,18 @@ the invariants `release-decided-before-building` and `release-candidate-cadence`
 in this order. The order is declared in `ci/src/contracts/release-rules.ts`, and a step that runs out
 of it fails.
 
-1. **preflight**: every channel must name this version or an older one, or nothing changes.
+1. **preflight**: every name this release moves must hold this version or an older one, or nothing
+   changes.
 2. **export**: the public source (below) goes to the export branch; the release tag will name it.
 3. **draft**: create or find the release on the export commit, then upload the missing assets and
    `SHA256SUMS`. A published release's assets are never replaced. Its body is the release notes.
 4. **image**: push both image archives by digest and make `:<version>`.
-5. **release**: publish the draft as a prerelease that is not GitHub's latest, once every asset is
-   there; read `SHA256SUMS` back and check that the release tag names the export commit.
+5. **release**: publish the draft, a beta as a prerelease and never as GitHub's latest, once every asset
+   is there; read `SHA256SUMS` back and check that the release tag names the export commit.
 6. **npm**: publish the launcher, or, if npm already holds the version, check that its integrity is the
    same. A different archive means the number is taken.
 7. **homebrew**: commit the formula to the tap.
-8. **image-channel**: move `:beta`.
+8. **image-channel**: move `:beta`, or `:2` for a stable release.
 9. **feed**: write the desktop channel files, with the notes history, after every file they name is
    public.
 10. **docs**: wait, bounded, for the docs to name the version, and record when they did.
@@ -202,6 +216,67 @@ sets.
 | ----------- | ------------------------------------------- | ---------------------------- | ------------------------- | -------------------------------------- | -------------------------------------------- |
 | `public`    | `UsefulSoftwareCo/executor`, `executor@<v>` | `v2-releases` there          | npmjs.org                 | `UsefulSoftwareCo/homebrew-tap` `main` | `ghcr.io/usefulsoftwareco/executor-selfhost` |
 | `rehearsal` | this repository, `rehearsal-<v>`            | `rehearsal-v2-releases` here | a registry inside the job | branch `rehearsal-homebrew-tap` here   | private `executor-next-rehearsal`            |
+
+## Channels
+
+There are three channels. The version alone says which one a release belongs to, and each channel is
+compared only with itself (`ci/src/contracts/release-channels.ts`):
+
+| Name               | The betas of the first release (`2.0.0-beta.N`) | Previews after it (`2.1.0-beta.N` and later) | Stable releases (`2.x.y`)         |
+| ------------------ | ----------------------------------------------- | -------------------------------------------- | --------------------------------- |
+| npm                | `beta`                                          | `next`                                       | `latest`                          |
+| Image tag          | `:beta`                                         | `:next`                                      | `:2`                              |
+| Homebrew formula   | `executor-beta`                                 | `executor-next`                              | `executor`                        |
+| Desktop feed files | `executor-v2-beta*.yml`                         | `executor-v2-next*.yml`                      | `executor-v2-latest*.yml`         |
+| Export branch      | `v2-releases`                                   | `v2-releases`                                | `v2-stable-releases`              |
+| GitHub release     | prerelease, not GitHub's latest                 | prerelease, not GitHub's latest              | full release, not GitHub's latest |
+
+- **`:latest` on the image** still names Executor 1. No release of version 2 moves it.
+- **GitHub's latest release** stays the newest Executor 1 release: Executor 1's desktop updater and
+  install script read it. The `release` step fails if a stable release takes it, and names the command
+  that gives it back.
+- **A stable release moves the `beta` names too**, so everyone who came from a beta stays on stable
+  releases. No preview ever moves them. It also moves the `next` names once there are any and it is at or
+  above every one of them.
+- **Previews are a choice:** `npm i -g executor@next`, `brew install usefulsoftwareco/tap/executor-next`, the
+  image tag `:next`, the desktop app of a preview's GitHub release, or the install script with a preview's
+  version. Such an install is offered newer previews, and a stable release once that is newer. A stable
+  install is never offered a preview.
+- **The next beta** counts one up from the newest one. Once a stable release has passed the betas, it is the
+  next minor's beta 1: after stable `2.0.1` comes `2.1.0-beta.1`, the first preview. The `2.0.0` that npm
+  holds from a stale tag is not a release and never counts.
+- **Undoing the `next` channel:** a plain revert is enough until the first preview is published as `next`.
+  From then on installs follow that name, so fix forward: publish a newer preview, and leave the `next`
+  names in place.
+- **The release notes** list the changes since the stable release or the beta or preview before.
+
+`decide` refuses a stable release before anything builds unless all of this holds:
+
+- the repository variable `STABLE_RELEASES` is `true`. It is switched on only after the owner's explicit
+  approval of the exact version, and off again right after the release;
+- it is started by hand, as a new run of **Release** from `main`. A push, the scheduled check, a re-run and
+  an account GitHub marks as a bot are refused. That does not prove a person started it: an automation that
+  signs in as an ordinary account looks the same. What holds a stable release back is `STABLE_RELEASES`,
+  which is off except on the day itself. Only a commit whose `.github` is `main`'s can be built;
+- it names three things: its `version`, the `beta` it is built from, and that beta's `commit`. The beta
+  is published, was built from that commit, and its own run passed all of `release-verify.yml`: the four
+  platforms and the proof. That run may have needed several attempts, but it published no other version,
+  since then nobody could tell which version it checked. For the same reason, every newer public beta has a
+  record. If one has none, publish another beta and build the stable release from that;
+- its commit holds the commit of the newest stable release;
+- its commit holds the newest beta's commit, if its version is above the newest beta. Otherwise people
+  on that beta would be offered older code, which may not read their newer data;
+- the first stable release is above every beta. After `2.1.0-beta.1`, `2.0.1` is refused, and the message
+  names that beta;
+- the npm launcher carries npm's newest Executor 1; the `decide` job checks it.
+
+Re-running failed jobs skips `decide`, so a re-run only finishes a stable release whose publication its run
+still holds. If a builder failed before publishing began, start a new run; it reuses what was built. The run
+looks again right before each step that makes something public. If someone unlocked the publication meanwhile,
+it stops there and lists what already names the new version.
+
+Whether a beta has proven itself is a person's decision, by the steps in the checklist below. No rule
+measures it.
 
 ## Public source
 
@@ -222,7 +297,7 @@ release is built from the release commit's own files:
   `release-export-no-private-details`). Such a line refuses the whole export and is named with its
   file and line, so the next one is refused by the tool, not found by a reader.
   The check step "public export content" (`ci/scripts/check-public-export.ts`) runs the same rule
-  over the tree of tracked files on every pull request, so the gate refuses such a line where it is
+  over the tree of tracked files in `bun run check`, so such a line is refused where it is
   introduced. Two invented examples are named exceptions: the rule's own tests
   (`privateDetailExamples`), and exact placeholder values such as `/home/runner/`
   (`privateDetailPlaceholders`), each with its reason.
@@ -246,6 +321,28 @@ Release snapshots use `v2-releases` so a release cannot race or replace a newer 
 lines in its commit messages; a release export merges none, because no pull request targets
 `v2-releases`.
 
+## When GitHub's rate limit is used up
+
+GitHub refuses requests once a repository's Actions runs or the release app have made too many in an hour.
+The `git` and `gh` commands that decide, publish, record and verify a release then run again each minute. A
+build that is refused stops, because nothing is public yet; re-run it. All commands of a job share one
+allowance: 10 minutes in `publish` and in each `verify` job, 5 in `decide`, 3 in the checks before it. No wait
+begins more than 30 minutes after the job's first command, which leaves the job time to end by itself.
+
+When the allowance is used up, the job stops and says which step it was and when the limit resets, if GitHub
+gives that. Re-run the run's failed jobs after that: every step first reads what is already there. A stable
+release that had not begun publishing needs a new **Release** run instead. Any other refusal stops the job at
+once.
+
+## Data of older versions
+
+A release must open the data of earlier ones. That is checked before a change to saved data
+merges and in the full run before each beta ([AGENTS.md](AGENTS.md)), not here: the `older-data.*`
+journeys start the Local server and the self-host image on data folders that published betas
+filled, stored in `lab/older-data`. They add nothing to a release's time. [`lab/older-data/README.md`](lab/older-data/README.md) says which betas,
+and when to add one. They start Local from the checkout; the packaged command line is not started
+on old data by any check.
+
 ## Verification and the release record
 
 After publishing, `release-verify.yml` runs `bun run ci verify` on Linux x64 and arm64, macOS
@@ -258,10 +355,13 @@ and Windows, installing the release the way users do:
 - the macOS archives and DMG under Gatekeeper with the quarantine flag set;
 - the Windows installer;
 - the self-host image answering `/health`;
-- the previous desktop version updating itself through the feed, with a screenshot before and after.
+- the previous desktop version updating itself through the feed, with a screenshot before and after. The
+  first preview has no earlier one on its channel: it is installed on its own and has to start twice.
 
 The `proof` job builds the proof bundle from that evidence. Verification runs after the clock stops; it
-proves a release but does not gate it.
+proves a release but does not gate it. A platform's job runs all its checks, then fails if one of them failed.
+The release stays public and later betas go on, but no stable release can be built from that beta until a
+re-run of the failed job passes.
 
 `bun run ci release record` writes the release record (`ReleaseRecord` in
 `ci/src/contracts/release.ts`) to `releases/<destination>/<version>/` in the store. It holds:
@@ -388,7 +488,7 @@ stops before installation. Updates never install on quit.
 ## Stable cutover
 
 Get explicit approval for the v2 stable release. A stable release is run with an explicit version;
-`next-version` only ever computes betas. npm already serves `executor@2.0.0`:
+`next-version` only ever computes betas. "Channels" above has the rules it must pass. npm already serves `executor@2.0.0`:
 it was published on 2026-03-16 from a stale historical tag and is deprecated.
 npm never accepts a version twice, so a release numbered `2.0.0` cannot be
 published, and the publish job's preflight refuses it before anything moves. The
@@ -397,8 +497,171 @@ choice is the owner's. The version, tags, filenames
 and links change together. The fixed desktop identity `com.usefulsoftware.executor.v2`,
 product name **Executor 2**, profile **Executor v2**, and CLI data directory
 `~/.executor/v2/cli` remain unchanged. Stable publication writes the desktop
-`latest` channel and moves beta installs forward. Marking v2 as GitHub's latest
-release also changes what Executor 1's updater reads; decide v1's path before cutover.
+`latest` channel and moves beta installs forward. Never mark a v2 release as
+GitHub's latest: Executor 1's desktop updater and install script read that release.
+
+### Executor 1 users
+
+A stable `executor` from npm keeps a computer that is set up only with Executor 1 on Executor 1. A
+beta never does: there only `EXECUTOR_MAJOR=1` starts Executor 1, so nothing changes for beta users
+before the cutover. The rule is in `apps/cli/launcher/executor-1.mjs`, which the npm launcher asks
+before it starts anything:
+
+1. `executor --v1` or `executor --v2` as the first argument. The choice is saved.
+2. `EXECUTOR_MAJOR=1` or `EXECUTOR_MAJOR=2`, for that run only.
+3. The choice saved in `executor-major`, in the data folder.
+4. Executor 1 if the data folder holds `data.db` or `server-connections.json` and Executor 2 was
+   never used there, otherwise Executor 2. A detected Executor 1 is saved. A detected Executor 2 next to
+   Executor 1 data is not: each start says on stderr how to use either version until somebody runs
+   `executor --v1` or `executor --v2`.
+
+The data folder is `EXECUTOR_DATA_DIR`, or `~/.executor`. Executor 2 counts as used when `~/.executor/v2`
+holds data or a downloaded runtime, not after a failed download, or when the folder `EXECUTOR_DATA_DIR` names holds `installation.json` or `executor.pglite`.
+
+Executor 1 is downloaded from npm on its first start, checked against the SHA-512 in
+`apps/cli/launcher/executor-1.json`, and kept in `~/.executor/v1/launcher/<version>`. A background
+service that Executor 1 registered from the npm package npm has since replaced is pointed at that copy
+the next time the launcher runs Executor 1; until then it does not start at login.
+
+`executor-1.json` pins the Executor 1 release. After publishing a new Executor 1, run
+`node scripts/releases/executor-1.ts`, merge the change and publish a stable release. Before every
+stable release, `node scripts/releases/executor-1.ts --check` must pass: it fails when npm has a newer
+Executor 1 than the pinned one. Self-host names the same release, so change `executor1Image` in
+`apps/hosted/self-host/native/executor1.go`, which a hosted test compares with the pin, and the image in
+`apps/docs/content/run/self-host/storage-and-updates.md`, which nothing checks, in the same pull request.
+
+### Switch-day checklist
+
+Before the day:
+
+- Executor 1's release code uses its own tags once version 2 holds the shared ones: npm `legacy`, image
+  `:1`.
+- `NPM_TOKEN` in the `publish` environment is set and valid. Trusted publishing covers `npm publish` and the
+  one tag it names; the release also moves `beta`, and that needs the token.
+- An npm login that may move dist-tags is at hand, for `legacy` and for the way back.
+- Everything a release prints or documents is right for a stable release in the very commit that will
+  become it: the CLI's texts, `scripts/releases/README.md`, `apps/cli/package.json`, the docs.
+
+The first stable release is the newest beta, rebuilt from the same commit: exactly the code that was tried.
+Everyone on a beta moves to it.
+
+#### Choosing the beta
+
+`B` is that beta, such as `2.0.0-beta.130`, and `C` its commit.
+
+- **Pause the betas** when `B` is out: set the repository variable `PAUSE_RELEASES` to `true`. Changes keep
+  merging, and Cloud keeps deploying. A release that is already running goes on; if it publishes a beta, that
+  one is `B`.
+- **Merge nothing that changes `.github`** until the stable release is out. It runs `main`'s workflows on
+  commit `C`, and `decide` refuses it unless the two `.github` trees are the same.
+- **Publish no new Executor 1** meanwhile. `C` names the newest one, and `decide` refuses the stable release
+  when npm has a newer.
+- **When `B` has a serious problem,** merge the fix, start **Release** by hand from `main` with no version,
+  and take that beta as the new `B`. The pause does not stop a release started by hand.
+- **`B` has to be the newest beta.** `executor upgrade`, the notice in the CLI and the self-host update check
+  offer someone on a beta the higher of npm's `latest` and `beta`. From an older `B` they would be offered
+  older code, so `decide` refuses it.
+- **No beta of `2.1.0` before `2.0.1` is out.** Without a version, **Release** stays on `2.0.0-beta.N`, and
+  `decide` refuses a higher one given by hand. If a `2.1.0` beta were public all the same, `decide` would
+  refuse `2.0.1` and name that beta.
+
+#### Trying the beta
+
+Use made-up data in a folder of its own
+(`export EXECUTOR_DATA_DIR=$(mktemp -d)`), on Linux, macOS and Windows.
+
+| What                       | How                                                                                                                                                                            | Passes when                                                                                                     |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| Its own checks             | `gh run list --workflow release.yml --limit 5`, then `gh run view <run>`                                                                                                       | Every `verify` job is green. `decide` checks this too                                                           |
+| Stored data, every version | `git checkout C && bun run test packages/sdk/test/storage-versions.test.ts`                                                                                                    | It passes                                                                                                       |
+| Update, Local              | `npm i -g executor@2.0.0-beta.85`, add an app, an account and a call, then `npm i -g executor@B` and `executor`. Again from `2.0.0-beta.100` and from the beta before `B`      | The app, the account and the activity are there, and a call works                                               |
+| Update, self-host          | Start `ghcr.io/usefulsoftwareco/executor-selfhost:2.0.0-beta.85` on a new volume, fill it the same way, then start `:B` on that volume                                         | The same                                                                                                        |
+| Going back                 | Install the beta before `B` with the install script, as below, then `B` over it, then `executor upgrade --rollback`                                                            | The older version opens the data, or it says that it can't and changes nothing                                  |
+| Staying on Executor 1      | Fill a folder with Executor 1 (`npm i -g executor@<newest 1.x>`), build the launcher as the stable version, publish it to a registry on this machine and install it from there | `executor` still starts Executor 1 with its data; `executor --v2` and `executor --v1` switch and are remembered |
+| Import from Executor 1     | With that folder, import into Executor 2 as `apps/docs/content/run/cli/upgrade.md` describes for `B`                                                                           | Apps, keys and rules are there, no "ask" or "block" rule became looser, and Executor 1's data is unchanged      |
+| Real use                   | `gh issue list --repo UsefulSoftwareCo/executor --search "created:>=<day B came out>"`, and the error reports and failed calls of `B` against the beta before it               | Nothing in the list below, and no failure that the beta before it did not have                                  |
+
+`--rollback` works for an install made by the script, not by npm. A given version is installed with
+`curl -fsSL https://executor.sh/docs/install.sh | sh -s -- <version>`.
+
+**A serious problem** stops a beta from becoming stable. That is any of these, in a report or found by us,
+unless it is shown not to come from Executor:
+
+- it does not install, start or update on a supported system, or an update has to be undone by hand;
+- data, accounts or settings are lost, damaged or unreadable after an update;
+- someone reaches an app, account or data that is not theirs, or a call that needs approval runs without
+  it;
+- signing in, connecting an account or calling tools fails for more than one person, or keeps failing for
+  one with no way around it;
+- it stops, hangs or uses up memory again and again in ordinary use;
+- a change it holds is reverted on `main`, for any reason above.
+
+Anything else waits for a later release.
+
+#### The day
+
+`I` is `ghcr.io/usefulsoftwareco/executor-selfhost`, `P` is `UsefulSoftwareCo/executor`, and `1.x` the newest
+Executor 1 version.
+
+| #   | Step                                                                                                                                                                                                     |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Check that `B` is the newest beta and passed every step above, that `PAUSE_RELEASES` is `true`, and that no release is running                                                                           |
+| 2   | Write down what is there: `npm view executor dist-tags`, `docker buildx imagetools inspect I:latest` and `I:beta`, `gh release view --repo P` and `gh release view executor-v2-desktop-updates --repo P` |
+| 3   | Keep the beta feed: `gh release download executor-v2-desktop-updates --repo P --pattern 'executor-v2-beta*.yml' --dir feed-before`                                                                       |
+| 4   | Add Executor 1's own names: `npm dist-tag add executor@1.x legacy` and `docker buildx imagetools create --tag I:1 I:1.x`                                                                                 |
+| 5   | Check that `main`'s `.github` is still that of `C`: `git diff C origin/main -- .github` prints nothing. Otherwise revert that change on `main` first                                                     |
+| 6   | Set the repository variable `STABLE_RELEASES` to `true`                                                                                                                                                  |
+| 7   | Start **Release** on `main` with version `2.0.1`, beta `B` and commit `C`. It can be cancelled without a trace until `publish` starts                                                                    |
+| 8   | The run pushes the source and publishes the GitHub release, then moves npm's `latest` and `beta`, the formulas `executor` and `executor-beta`, the image tags `:2` and `:beta`, and all eight feed files |
+| 9   | Compare with step 2: `I:latest` and GitHub's latest release still name Executor 1; everything in step 8 names `2.0.1`                                                                                    |
+| 10  | Install on clean machines, on ones with Executor 1 data and over a beta: npm, scripts, Homebrew, desktop, image                                                                                          |
+| 11  | Deploy the docs and site that name the stable release                                                                                                                                                    |
+| 12  | Delete `STABLE_RELEASES`, then `PAUSE_RELEASES`. The first preview, `2.1.0-beta.1`, goes out as `next`                                                                                                   |
+
+If the run fails before it began publishing, start a new run. If it fails after that, re-run its failed jobs
+by hand: while `PAUSE_RELEASES` is set, no scheduled check does it. Every step first reads what is already
+there and continues. Do not unlock the publication first: after `bun run ci release unlock` the run stops
+before its next public step, and nothing finishes `2.0.1` but hand work.
+
+If npm refuses to move `beta`, the `npm` step stops after `latest` has moved. Run the command it names,
+`npm dist-tag add executor@2.0.1 beta`, and re-run the job. Until then the formulas, the image tags and the
+feed still name `B`.
+
+Moving the image's `:latest` to version 2 is a separate, later decision.
+
+#### The way back
+
+First make sure nothing moves the names forward again:
+
+1. Delete `STABLE_RELEASES` and leave `PAUSE_RELEASES` on.
+2. Cancel the release run if it is still going, and wait until it has stopped.
+3. If it stopped halfway, it still holds the publication, and re-running it would finish `2.0.1`. Compare the
+   names in the table with what it published, then
+   `bun run ci release unlock --destination public --run <id>`.
+
+Then the names. Each row stands alone and can be done in any order; npm first, because it reaches the most
+people. It needs an npm login that may move tags, and write access to the public repository and the tap.
+
+| Name                 | Back to the state before                                                                                                                                                                                       | Who keeps `2.0.1`                                                                           |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| npm `latest`         | `npm dist-tag add executor@1.x latest`                                                                                                                                                                         | Those who installed it, until they install Executor 1 again with `npm i -g executor@latest` |
+| npm `beta`           | `npm dist-tag add executor@B beta`                                                                                                                                                                             | Those who updated. Nothing offers them the older `B`                                        |
+| Formulas             | In the tap: `git revert <the commit "executor and executor-beta 2.0.1">` and push. It removes `executor` and puts `executor-beta` back on `B`                                                                  | Those who installed or upgraded                                                             |
+| Image `:beta`        | `docker buildx imagetools create --tag I:beta I:B`                                                                                                                                                             | Containers that run it                                                                      |
+| Image `:2`           | `docker buildx imagetools create --tag I:2 I:B`, which is the same code, or delete the version on GitHub, which also removes `I:2.0.1`                                                                         | Containers that run it                                                                      |
+| Desktop, beta feed   | `gh release upload executor-v2-desktop-updates feed-before/*.yml --clobber --repo P`                                                                                                                           | Desktop apps that updated; an older version is never offered                                |
+| Desktop, stable feed | `gh release delete-asset executor-v2-desktop-updates executor-v2-latest-mac.yml --repo P`, then the same for `executor-v2-latest.yml`, `executor-v2-latest-linux.yml` and `executor-v2-latest-linux-arm64.yml` | Desktop apps on `2.0.1`; they find no update until the next stable release                  |
+| GitHub release       | `gh release edit executor@2.0.1 --prerelease --repo P`                                                                                                                                                         | Whoever downloaded it                                                                       |
+| Docs and site        | Revert the change that names the stable release                                                                                                                                                                | Nobody                                                                                      |
+
+**Cannot be undone:** the number `2.0.1` is used on npm and GitHub, the source is public, and an install that
+took `2.0.1` never downgrades by itself. The way forward for it is a newer version, `2.0.2`.
+
+### A fix to a stable release
+
+Merge the fix into `main` and release it as a beta: by hand if none is due soon, with **Release** from `main`
+and no version. When that beta passed its checks and the steps above that the fix can touch, release it as
+`2.0.2` the same way as `2.0.1`. It holds everything merged into `main` since `2.0.1`, not only the fix.
 
 The product archives include private workspace packages and carry the release's version, written
 into `runtime/release.json` when an archive is packed.
@@ -412,6 +675,8 @@ and ships only inside a product.
   step with the version the release chose.
 - `apps`, the app framework, is versioned by the bump to `packages/apps/package.json` in the pull
   request that changes it, and published from `main` by `apps-publish.yml` (above).
+  The package itself (`check-publish.mjs`) refuses `npm publish` outside GitHub Actions, except to a
+  registry on `127.0.0.1`, for a rehearsal.
 
 Nothing else versions or publishes a package.
 
@@ -435,6 +700,25 @@ deploy only from `main` (`releaseEnvironments` in `ci/src/contracts/release.ts`)
 - `signing`: the five `EXECUTOR_MAC_*` secrets, used only by the macOS builder;
 - `publish`: `NPM_TOKEN`, `PUBLIC_RELEASE_APP_CLIENT_ID` and `PUBLIC_RELEASE_APP_PRIVATE_KEY`, used
   only by the publish jobs of `release.yml` and `apps-publish.yml`.
+
+**npm sign-in.** npm trusted publishing accepts a job by its GitHub identity, with no stored token. The
+npm CLI tries that first and uses `NPM_TOKEN` only when npm does not accept the job. It needs:
+
+- a GitHub-hosted runner, so the `publish` jobs of `release.yml` and `apps-publish.yml` run on
+  `ubuntu-24.04`, not Blacksmith (npm refuses self-hosted runners);
+- `id-token: write` and npm 11.5.1 or newer;
+- a trusted publisher on each npm package naming this repository, the workflow file and the
+  `publish` environment, with `npm publish` allowed: `release.yml` for `executor`,
+  `apps-publish.yml` for `apps`.
+
+A new trusted publisher expires unless a publish succeeds within two days, so add it just before one
+is due. When npm accepts the job but refuses the publish as not allowed, the job publishes once more
+with only `NPM_TOKEN` and prints a warning. After a timeout, a dropped connection or any other unclear
+answer it never publishes again: it reads npm for up to five minutes, goes on when npm holds the same
+archive under the right tag, and otherwise fails with npm's error. Re-running the failed job is safe,
+because it reads npm first. A stable release built from the newest beta also moves `beta`, and uses
+`NPM_TOKEN` for that second tag, because trusted publishing cannot move one. Remove `NPM_TOKEN` only after
+npm shows GitHub Actions as the publisher of both packages, and then move `beta` by hand at such a release.
 
 Signing never shares an environment with the npm token or the app that writes to the public
 repository. Only `release.yml` and `apps-publish.yml` name the `publish` environment or its secrets,
@@ -518,6 +802,14 @@ could be written its kind by hand, since a commit message on main cannot change;
 it is a stopgap, so never add to it, and delete it once that commit leaves
 Cloud's 30 days (the file says when).
 
+A note merged with a text that turned out wrong or incomplete is corrected in
+`ci/src/contracts/release-note-corrections.ts`: the pull request's number, the exact text on
+main and the text to publish instead. Every place that shows the note then shows the
+new text: the release, the desktop feed's history and Cloud's What's new. The
+correction reaches a release only when it is in the released commit, so merge it
+before that, and give the new text its own entry in `scripts/releases/note-audiences.ts` when the old
+one has one. A correction of a note no longer listed does nothing.
+
 `scripts/releases/cloud-lead.ts` can pin the note What's new leads with, by the
 hash `--check` prints, whatever its kind and however many newer notes there are;
 the pinned note stays in the panel, in its dated place, while it is pinned. When
@@ -592,6 +884,10 @@ it in the body of a commit message on the pull request's branch, not only in the
 pull request's description: this repository squashes with the commits' messages
 as the body (`squash_merge_commit_message: COMMIT_MESSAGES`), so the description
 never reaches main.
+
+Before merging, run `node scripts/releases/release-notes.ts --check origin/main --title "<title>"` on the
+branch: it checks the branch's own commits and the pull request's title, and names a wrong line and how
+to fix it. Run it again after changing a commit message or the title. GitHub no longer runs it.
 
 To see a release's notes without publishing, run
 `EXECUTOR_RELEASE_DESTINATION=public node scripts/releases/release-notes.ts --version <version> --to <commit>`

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If answers were read too, a release description that names rate limits would make the job wait for a refusal that never changes."
+}

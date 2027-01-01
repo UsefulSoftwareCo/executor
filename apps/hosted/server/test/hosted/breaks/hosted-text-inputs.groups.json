@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the check on a group's description, the text reaches the database, which cannot store it, and the request answers that groups are unavailable."
+}

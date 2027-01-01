@@ -1,0 +1,11 @@
+--- a/packages/apps-next/src/runtime.ts
++++ b/packages/apps-next/src/runtime.ts
+@@ -1098,7 +1098,7 @@ class Invocation {
+       Layer.succeed(DurableClock.InMemoryThreshold, Duration.zero),
+       Layer.succeed(CatalogStore.CurrentBackgroundRefreshes, this.#refreshes),
+       Layer.succeed(CatalogStore.CurrentDatabase, {
+-        atomically: client.withTransaction,
++        atomically: (effect) => effect,
+         apart: <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+           Effect.updateContext(
+             effect,

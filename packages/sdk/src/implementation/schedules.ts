@@ -39,8 +39,12 @@ import { makeToolApprovals } from "./tool-approvals.ts";
 import type { makeTools } from "./tools.ts";
 
 type Waiting = { readonly reconnectAccount: AccountId } | { readonly accountRequired: string };
-const terminal = (status: ScheduledRun["status"]) =>
-  !["running", "ready", "awaiting-approval"].includes(status);
+export const unfinishedRunStatuses: ReadonlyArray<ScheduledRun["status"]> = [
+  "running",
+  "ready",
+  "awaiting-approval",
+];
+const terminal = (status: ScheduledRun["status"]) => !unfinishedRunStatuses.includes(status);
 const revisionBeforeToolCall = (id: ScheduledRunId) => `unstarted:${id}`;
 const stoppedBeforeStart = "RunnerStoppedBeforeStart";
 const diagnostic = (error: unknown) =>
@@ -1049,20 +1053,18 @@ export const makeSchedules = (
         Effect.withErrorReporting,
         Effect.catch((error) =>
           Effect.gen(function* () {
-            yield* query(() =>
-              db.updateMany("schedules", {
-                where: (b) =>
-                  b.and(
-                    b("id", "=", setting.id),
-                    b("activeRun", "=", claim.id),
-                    b("revision", "=", claim.id),
-                    Schema.is(ScheduleNotFound)(error) || Schema.is(ScheduleInvalid)(error)
-                      ? true
-                      : b("nextAt", "<=", time),
-                  ),
-                set: { enabled: false, nextAt: null },
-              }),
-            );
+            if (Schema.is(ScheduleNotFound)(error) || Schema.is(ScheduleInvalid)(error))
+              yield* query(() =>
+                db.updateMany("schedules", {
+                  where: (b) =>
+                    b.and(
+                      b("id", "=", setting.id),
+                      b("activeRun", "=", claim.id),
+                      b("revision", "=", claim.id),
+                    ),
+                  set: { enabled: false, nextAt: null },
+                }),
+              );
             yield* finish(claim, "failed", diagnostic(error), sources.source(error));
           }),
         ),

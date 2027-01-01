@@ -22,7 +22,7 @@ export const scratchPostgres = Layer.unwrap(
     yield* fs.writeFileString(settings, "\nautovacuum_naptime = '1s'\n", { flag: "a" });
     const postgres = yield* startPostgres(data, path.join(directory, "postgres.log"));
     return Layer.merge(
-      PgClient.layer({ url: postgres.url, maxConnections: 4 }),
+      PgClient.layer({ url: postgres.url, maxConnections: 8 }),
       Layer.succeed(PostgresLog, { logged: postgres.logged }),
     );
   }),

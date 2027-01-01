@@ -1,10 +1,13 @@
 import { afterEach, expect, it } from "@effect/vitest";
-import { Cause, Effect } from "effect";
+import { Cause, Effect, ErrorReporter } from "effect";
 import {
+  callerMayRead,
   CurrentDefectSlot,
   type DefectSlot,
   encode,
+  REASON_META,
   reporter,
+  withReason,
 } from "../../src/internal/defects.ts";
 import { recordedError } from "../../src/internal/records.ts";
 import { forget, redact, remember } from "../../src/internal/secrets.ts";
@@ -72,6 +75,63 @@ it.effect("a tool defect's name and place read <redacted> where they held a cred
     });
     expect(atob(encode(fromName!).replaceAll("-", "+").replaceAll("_", "/"))).not.toContain(token);
   }),
+);
+
+it.effect(
+  "only an error marked for the caller puts its message beside a tool's generic answer",
+  () =>
+    Effect.gen(function* () {
+      remember("work", owner, [token]);
+      const text = "Tool execution failed due to an internal server error.";
+      const answered = (error: Error) =>
+        Effect.gen(function* () {
+          const slot: DefectSlot = { first: undefined };
+          yield* Effect.withFiber((fiber) => {
+            reporter.report({ cause: Cause.die(error), fiber, timestamp: 0n });
+            return Effect.void;
+          }).pipe(Effect.provideService(CurrentDefectSlot, slot));
+          const reply = {
+            jsonrpc: "2.0",
+            id: 1,
+            result: { isError: true, content: [{ type: "text", text }] },
+          };
+          const response = yield* Effect.promise(() =>
+            withReason(
+              new Request("https://app.example/mcp", {
+                headers: {
+                  "mcp-method": "tools/call",
+                  "x-executor-call": JSON.stringify({ invocation: "this call" }),
+                },
+              }),
+              Response.json(reply),
+              undefined,
+              slot,
+            ),
+          );
+          const { result } = (yield* Effect.promise(() => response.json())) as typeof reply & {
+            readonly result: { readonly _meta?: unknown };
+          };
+          expect(result.content).toEqual([{ type: "text", text }]);
+          return result._meta;
+        });
+      expect(yield* answered(callerMayRead(new Error(`${token}.example is not declared`)))).toEqual(
+        {
+          [REASON_META]: {
+            invocation: "this call",
+            message: "<redacted>.example is not declared",
+          },
+        },
+      );
+      expect(yield* answered(new Error("a private detail"))).toBeUndefined();
+      const copied = Object.defineProperty(
+        new Error("a private detail"),
+        ErrorReporter.attributes,
+        {
+          value: { "apps/callerMayRead": true },
+        },
+      );
+      expect(yield* answered(copied)).toBeUndefined();
+    }),
 );
 
 it("a credential of four to seven characters is redacted, and one of three is not", () => {

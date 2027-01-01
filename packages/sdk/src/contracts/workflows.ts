@@ -6,13 +6,14 @@ import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 import {
   HostedWorkflow,
   WorkflowRun,
-  WorkflowRunId,
+  WorkflowRunId as AppWorkflowRunId,
   WorkflowRunPage,
   WorkflowFailure,
   WorkflowName,
   WorkflowValue,
 } from "apps/contracts";
 import { AppId, StorageError, CredentialsError, RequestInvalid } from "./shared.ts";
+import { withoutNul } from "./text-input.ts";
 import {
   AppAccounts,
   AppAccountsQuery,
@@ -27,7 +28,9 @@ import { VersionNotFound } from "./version.ts";
 import { OAuthReconnectRequired, OAuthRenewalFailed } from "./oauth.ts";
 import { AppEvaluationFailed, AppProviderFailed } from "./tools.ts";
 
-export { HostedWorkflow, WorkflowRun, WorkflowRunId, WorkflowRunPage, WorkflowFailure };
+export { HostedWorkflow, WorkflowRun, WorkflowRunPage, WorkflowFailure };
+export const WorkflowRunId = AppWorkflowRunId.check(withoutNul);
+export type WorkflowRunId = typeof WorkflowRunId.Type;
 /**
  * Start keys deduplicate retries within one configured app and actor. The run keeps the accounts it
  * starts with and the current actor, whose access its later steps are checked against.
@@ -36,9 +39,9 @@ export const StartWorkflowFields = Schema.Struct({
   app: AppId,
   accounts: Schema.optional(AppAccounts),
   version: Schema.optional(VersionId),
-  workflow: WorkflowName,
+  workflow: WorkflowName.check(withoutNul),
   input: WorkflowValue,
-  key: Schema.optional(Schema.NonEmptyString.check(Schema.isMaxLength(128))),
+  key: Schema.optional(Schema.NonEmptyString.check(Schema.isMaxLength(128), withoutNul)),
 });
 export const StartWorkflow = StartWorkflowFields.pipe(withLegacyKeys({ version: "deployment" }));
 /** Runs are addressed within their configured app, never globally by ID alone. */
@@ -62,9 +65,9 @@ const WorkflowAppFields = Schema.Struct({
 export const WorkflowApp = WorkflowAppFields.pipe(withLegacyKeys({ version: "deployment" }));
 export const ListWorkflowRuns = Schema.Struct({
   app: AppId,
-  workflow: Schema.optional(WorkflowName),
+  workflow: Schema.optional(WorkflowName.check(withoutNul)),
   /** Only the run started with this idempotency key, if it was retained. */
-  key: Schema.optional(Schema.NonEmptyString.check(Schema.isMaxLength(128))),
+  key: Schema.optional(Schema.NonEmptyString.check(Schema.isMaxLength(128), withoutNul)),
   limit: Schema.optional(
     Schema.NumberFromString.check(Schema.isInt(), Schema.isBetween({ minimum: 1, maximum: 100 })),
   ),

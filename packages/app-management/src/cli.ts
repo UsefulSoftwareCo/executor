@@ -26,13 +26,14 @@ import {
   CommittedSource,
   SourceCommit,
   SourceError,
+  VersionBuildFailed,
   inlineBytes,
   PackageName,
   hostedExecutorOrigin,
   compiledFileLimit,
   publicFileLimits,
   sourceLimits,
-} from "@executor-js/sdk/core";
+} from "@executor-js/sdk/contracts";
 import { GitPushRefused } from "@executor-js/app-source/git-errors";
 import { formatBytes, formatCount, ignoredSource } from "./implementation/format.ts";
 import type { LocalFile } from "./implementation/cli-source.ts";
@@ -303,7 +304,7 @@ const saveSource = (input: {
       "the app source uploader",
       () => import("./implementation/cli-source.ts"),
     );
-    if (fitsRequest(input.files)) {
+    if (yield* fitsRequest(input.files)) {
       const files = yield* requestFiles(input.files);
       return yield* manage(input.host, input.organization, (api, tenant) =>
         api.commit({
@@ -371,7 +372,13 @@ const operationStatus = (
     if (Schema.is(member)(error)) return SchemaAST.resolveAt<number>("httpApiStatus")(member.ast);
   return undefined;
 };
-const WireError = Schema.Struct({ _tag: Schema.String, message: Schema.String });
+const WireError = Schema.Struct({
+  _tag: Schema.String,
+  message: Schema.String,
+  recovery: Schema.optionalKey(
+    Schema.Struct({ action: Schema.String, instructions: Schema.String }),
+  ),
+});
 const presentation = new Set(["_tag", "message", "recovery"]);
 const errorDetails = (wire: Record<string, Schema.Json>) => {
   const details = Object.entries(wire).filter(([key]) => !presentation.has(key));
@@ -398,9 +405,10 @@ const hostRequestFailure = (error: HostRequestFailed): AppCommandFailure => {
       code: "HostUnreachable",
       message: `${request} got no answer from the host.`,
       recovery: {
-        action: "Check --host and your network connection, then retry.",
+        action:
+          "Check --host and your network connection. If this command changes something, check what it did before you run it again.",
         instructions:
-          "The request may not have reached the host. Confirm the host origin, then read the app's state before repeating a write.",
+          "The host may have received the request. Confirm the host origin, then read the app's state before repeating a write. With --files, the app's own page build may also have run on this computer.",
       },
     };
   if (error.reason === "response")
@@ -417,10 +425,10 @@ const hostRequestFailure = (error: HostRequestFailed): AppCommandFailure => {
     return {
       code: "NotFound",
       ...status,
-      message: `The host answered HTTP 404 to ${request}. This CLI may be older or newer than the host, which no longer serves or does not yet serve this request.`,
+      message: `The host answered HTTP 404 to ${request}. The requested resource may be missing, or this CLI and the host may support different requests.`,
       recovery: {
         action: updateCli,
-        instructions: `The host does not serve this route. ${updateCli}. Then run the command again.`,
+        instructions: `The host may not serve this route. ${updateCli}. If this command changes something, check what it did before you run it again.`,
       },
     };
   if (error.status === 413)
@@ -429,8 +437,10 @@ const hostRequestFailure = (error: HostRequestFailed): AppCommandFailure => {
       ...status,
       message: `The host refused ${request} as too large (HTTP 413). Code is limited to ${formatCount(sourceLimits.files)} files and ${formatBytes(sourceLimits.bytes)} of UTF-8 text, and ui/public/ to ${formatCount(publicFileLimits.files)} files of at most ${formatCount(publicFileLimits.fileBytes)} bytes each.`,
       recovery: {
-        action: "Remove generated or unneeded files from the source, then retry.",
-        instructions: "Reduce the source below the limits; nothing was saved.",
+        action:
+          "Check the request's size against the host's limits. If it uploads source, remove generated or unneeded files. If this command changes something, check what it did before you run it again.",
+        instructions:
+          "When uploading source, reduce it below the limits. With --files, the app's own page build may also have run on this computer.",
       },
     };
   return {
@@ -438,8 +448,9 @@ const hostRequestFailure = (error: HostRequestFailed): AppCommandFailure => {
     ...status,
     message: `The host answered ${request} with HTTP ${error.status ?? "error"}, which this command does not expect.`,
     recovery: {
-      action: "Retry. If it persists, report the command and this status.",
-      instructions: `The host may have completed the operation: read the app's state before repeating a write. ${updateCli}`,
+      action:
+        "If this command changes something, check what it did before you run it again. If the error persists, report the command and this status.",
+      instructions: `The host may have completed the operation: read the app's state before repeating a write. With --files, the app's own page build may also have run on this computer. ${updateCli}`,
     },
   };
 };
@@ -640,7 +651,7 @@ const describeLoaded = (
         code: known.value._tag,
         ...(status === undefined ? {} : { status }),
         message: known.value.message,
-        ...(UserFacingError.is(error) ? { recovery: error.recovery } : {}),
+        ...(known.value.recovery === undefined ? {} : { recovery: known.value.recovery }),
         ...errorDetails(fields.value),
       };
     }
@@ -720,7 +731,7 @@ export const appsCommand = <E = never, R = never>(
       ),
       Command.make("create", { ...connection, name, files }).pipe(
         Command.withDescription(
-          "Create an app from source files: a root index.ts and a package.json whose dependencies.apps is the version executor apps framework prints, or, for an app in the new format (apps 2 and later), the apps 2 version the app-authoring skill names: 2.0.0-next.4, installed with npm install --save-exact apps@2.0.0-next.4 (the next tag, never latest or beta). Saving source does not run the app. Prints the app, including its id",
+          "Create an app from source files: a root index.ts and a package.json whose dependencies.apps is the version executor apps framework prints, or, for an app in the new format (apps 2 and later), the apps 2 version the app-authoring skill names: 2.0.0-next.5, installed with npm install --save-exact apps@2.0.0-next.5 (the next tag, never latest or beta). Saving source does not run the app. Prints the app, including its id",
         ),
         Command.withExamples([
           {
@@ -743,7 +754,7 @@ export const appsCommand = <E = never, R = never>(
                   ]),
                 );
               const local = yield* readAppSource(args.files);
-              if (fitsRequest(local)) {
+              if (yield* fitsRequest(local)) {
                 const files = yield* requestFiles(local);
                 return yield* manage(host, args.organization, (api, tenant) =>
                   api
@@ -766,15 +777,23 @@ export const appsCommand = <E = never, R = never>(
                   ),
                 ),
               );
-              const source = yield* workingSource(host, args.organization, created.id);
-              yield* pushSource({
-                url: source.gitUrl,
-                headers: yield* gitHeaders(host, args.organization, source.gitUrl),
-                expected: source.revision.commit,
-                remote: source.files,
-                files: local,
-                message: "Add ui/public files",
-              });
+              yield* Effect.gen(function* () {
+                const source = yield* workingSource(host, args.organization, created.id);
+                yield* pushSource({
+                  url: source.gitUrl,
+                  headers: yield* gitHeaders(host, args.organization, source.gitUrl),
+                  expected: source.revision.commit,
+                  remote: source.files,
+                  files: local,
+                  message: "Add the page's files",
+                });
+              }).pipe(
+                Effect.tapError(() =>
+                  Console.error(
+                    `The app was created as ${created.id}, but without the files its page serves. To add them and deploy it, run executor apps deploy --app ${created.id} with the --files and connection options of this command.`,
+                  ),
+                ),
+              );
               yield* printResponse([created, response]);
             }),
           ),
@@ -782,7 +801,7 @@ export const appsCommand = <E = never, R = never>(
       ),
       Command.make("framework", connection).pipe(
         Command.withDescription(
-          "Print the exact apps framework version this host runs for today's format (defineApp). Declare it as dependencies.apps in each app's package.json. A new-format app (apps 2) declares 2.0.0-next.4 instead, installed with npm install --save-exact apps@2.0.0-next.4",
+          "Print the exact apps framework version this host runs for today's format (defineApp). Declare it as dependencies.apps in each app's package.json. A new-format app (apps 2) declares 2.0.0-next.5 instead, installed with npm install --save-exact apps@2.0.0-next.5",
         ),
         Command.withHandler((args) =>
           withHost(args.host, (host) =>
@@ -965,7 +984,7 @@ export const appsCommand = <E = never, R = never>(
         ),
       }).pipe(
         Command.withDescription(
-          "Build a saved commit, or save a source directory and build it, and make it the app's active version. A failed build leaves the active version unchanged and reports the failing stage, file and line",
+          "Build a saved commit, or save a source directory and build it, and make it the app's active version. A failed deploy reports the failing stage, file and line when known; check the app before you deploy again",
         ),
         Command.withExamples([
           {
@@ -1013,7 +1032,23 @@ export const appsCommand = <E = never, R = never>(
                     payload: { commit: target },
                     responseMode: "decoded-and-response",
                   })
-                  .pipe(Effect.flatMap(printResponse)),
+                  .pipe(
+                    Effect.catchTag("VersionBuildFailed", (error) =>
+                      Effect.fail(
+                        Option.isSome(args.files) && error.recovery !== undefined
+                          ? new VersionBuildFailed({
+                              ...error,
+                              message: error.message,
+                              recovery: {
+                                ...error.recovery,
+                                action: `The files were saved as commit ${target}, but no version was deployed. Fix the error, then deploy again.`,
+                              },
+                            })
+                          : error,
+                      ),
+                    ),
+                    Effect.flatMap(printResponse),
+                  ),
               );
             }),
           ),

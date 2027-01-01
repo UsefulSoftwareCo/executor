@@ -26,6 +26,17 @@ interface Received {
   readonly signed: string | null;
 }
 
+interface Options {
+  readonly method?: string;
+  readonly as?: Name | undefined;
+  readonly url?: string;
+  readonly headers?: Readonly<Record<string, string>>;
+  readonly message?: object;
+}
+
+const notAllowed = "Not allowed";
+const tooLong = notAllowed.repeat(8_000);
+
 const waiting = () => {
   let resolve = (_text: string) => {};
   const promise = new Promise<string>((settle) => {
@@ -63,6 +74,12 @@ const remote = Effect.gen(function* () {
       return new Response("opened", { headers: { [header]: opened } });
     }
     if (!live.has(session)) return new Response("Session not found", { status: 404 });
+    const refuse = request.headers.get("x-executor-refuse");
+    if (refuse !== null)
+      return new Response(request.headers.get("x-executor-long") === null ? notAllowed : tooLong, {
+        status: Number(refuse),
+        headers: { [header]: session },
+      });
     const slow = request.headers.get("x-slow");
     if (slow === null) return new Response(`on ${session}`, { headers: { [header]: session } });
     return new Response(
@@ -86,12 +103,6 @@ const remote = Effect.gen(function* () {
   });
   const call = (asked: RemoteSessionScope, work: () => Promise<Response>) =>
     run(JSON.stringify(asked), work, (task) => tasks.push(task));
-  interface Options {
-    readonly method?: string;
-    readonly as?: Name | undefined;
-    readonly url?: string;
-    readonly headers?: Readonly<Record<string, string>>;
-  }
   const request = (session: string | null, options: Options = {}) =>
     isolate.fetch(options.url ?? "https://remote.example/mcp", {
       method: options.method ?? "POST",
@@ -104,7 +115,9 @@ const remote = Effect.gen(function* () {
         ...options.headers,
         ...(session === null ? {} : { [header]: session, "mcp-protocol-version": "2025-11-25" }),
       },
-      ...((options.method ?? "POST") === "POST" ? { body: "{}" } : {}),
+      ...((options.method ?? "POST") === "POST"
+        ? { body: JSON.stringify(options.message ?? {}) }
+        : {}),
     });
   const send = (asked: RemoteSessionScope, session: string | null, options?: Options) =>
     Effect.promise(() => call(asked, () => request(session, options)));
@@ -139,6 +152,7 @@ const remote = Effect.gen(function* () {
 
 const Caller = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{1,24}$/u));
 const Held = Schema.Literals(["none", "one"]);
+const Refusal = Schema.Literals([401, 403]);
 const Running = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 4 }));
 
 tests(declarations, {
@@ -232,6 +246,65 @@ tests(declarations, {
       expect(live.has(mine.id)).toBe(false);
       yield* refused(scope(caller, ["one"]), mine.handle, { as: "one", headers: { "x-app": "2" } });
     }),
+  ),
+  "refused-tool-call": property(
+    { caller: Caller, text: Schema.String, status: Refusal },
+    ({ caller, text, status }) =>
+      Effect.gen(function* () {
+        const { call, open, received, request, scope, send } = yield* remote;
+        const mine = () => scope(caller, ["one", "two"]);
+        const kept = yield* open(mine(), "one");
+        const other = yield* open(mine(), "two");
+        let ids = 0;
+        const asking = (method: string, value: string, as: Name = "one") => ({
+          as,
+          message: {
+            jsonrpc: "2.0",
+            id: (ids += 1),
+            method,
+            params: { name: "publish", arguments: { value } },
+          },
+        });
+        const publish = (value: string, as?: Name) => asking("tools/call", value, as);
+        const refuse = { headers: { "x-executor-refuse": String(status) } };
+        let opened = "";
+        yield* Effect.promise(() =>
+          call(mine(), async () => {
+            const sends = async (session: string, options: Options, answer: number) => {
+              const before = received.length;
+              const { status } = await request(session, options);
+              expect([status, received.length - before]).toEqual([answer, 1]);
+            };
+            const reply = { jsonrpc: "2.0", id: "ping", result: {} };
+            await sends(kept.handle, publish(`${text} done`), 200);
+            await sends(kept.handle, { as: "one", message: reply, ...refuse }, status);
+            await sends(kept.handle, { ...asking("tools/list", text), ...refuse }, status);
+            await sends(kept.handle, { ...publish(text), ...refuse }, status);
+            const long = { headers: { ...refuse.headers, "x-executor-long": "1" } };
+            await sends(kept.handle, { ...publish(`${text} long`), ...long }, status);
+            opened = (await request(null, { as: "one" })).headers.get(header) ?? "";
+            await sends(opened, asking("tools/list", text), 200);
+            await sends(opened, publish(`${text} done`), 200);
+            await sends(opened, publish(`${text} other`), 200);
+            await sends(other.handle, publish(text, "two"), 200);
+            for (const [value, answer] of [
+              [text, notAllowed],
+              [`${text} long`, ""],
+            ] as const) {
+              const before = received.length;
+              const repeated = await request(opened, publish(value));
+              expect(repeated.status, "the repeat is given the refusal").toBe(status);
+              expect(await repeated.text(), "with its text when that is short").toBe(answer);
+              expect(repeated.headers.get(header), "without the server's session").toBeNull();
+              expect(received.length, "and does not reach the server").toBe(before);
+            }
+            await sends(opened, publish(text), 200);
+            return new Response(null);
+          }),
+        );
+        const next = yield* send(mine(), opened, publish(text));
+        expect(next.status, "the next call reaches the server").toBe(200);
+      }),
   ),
   "running-calls": property(
     { caller: Caller, running: Running, by: Schema.Literals(["own chat", "another chat"]) },

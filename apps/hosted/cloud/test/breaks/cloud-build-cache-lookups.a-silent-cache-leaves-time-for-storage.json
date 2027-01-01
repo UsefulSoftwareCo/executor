@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without a limit of its own, a lookup that never answers uses up the whole load and storage is never read."
+}

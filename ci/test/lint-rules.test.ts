@@ -44,6 +44,16 @@ tests(declarations, {
       "",
     ].join("\n"),
   ),
+  "shared-wait-in-module-state": refuses(
+    "executor/no-shared-wait-in-module-state",
+    "packages/example/src/running.ts",
+    [
+      'import { Deferred } from "effect";',
+      "",
+      "export const running = { count: 0, settled: Deferred.makeUnsafe<void>() };",
+      "",
+    ].join("\n"),
+  ),
   "proof-forgery": refuses(
     "executor/no-proof-forgery",
     "apps/hosted/server/src/grant.ts",

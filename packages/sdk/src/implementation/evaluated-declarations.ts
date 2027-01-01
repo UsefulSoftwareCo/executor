@@ -9,17 +9,9 @@ import {
 } from "@executor-js/app-data/evaluated";
 import type { DurableDeclarations } from "../contracts/declarations.ts";
 import { ListingAdmission, savedListingBytes } from "./listing-room.ts";
-import { gunzipText, gzippedBytes } from "./packed-text.ts";
-
-class CompressionFailed extends Schema.TaggedError<CompressionFailed>()("CompressionFailed", {}) {}
+import { gunzipText, gzippedBytes, gzipPieces, gzipText } from "./packed-text.ts";
 
 const readMillis = 2_000;
-
-const transform = (body: BodyInit, stream: CompressionStream | DecompressionStream) =>
-  Effect.tryPromise({
-    try: () => new Response(new Response(body).body?.pipeThrough(stream)).arrayBuffer(),
-    catch: () => new CompressionFailed(),
-  });
 
 const timed = <A, E, R>(attribute: string, effect: Effect.Effect<A, E, R>) =>
   Effect.gen(function* () {
@@ -95,7 +87,9 @@ export const evaluatedDeclarations = <E>(
     ),
   set: (app, key, entry) =>
     Effect.gen(function* () {
-      const body = new Uint8Array(yield* transform(entry.json, new CompressionStream("gzip")));
+      const body = yield* typeof entry.json === "string"
+        ? gzipText(entry.json)
+        : gzipPieces(entry.json());
       yield* Effect.annotateCurrentSpan("storage.evaluated.bytes", body.byteLength);
       if (body.byteLength > evaluatedLimits.entryBytes) return;
       const reply = yield* timed(

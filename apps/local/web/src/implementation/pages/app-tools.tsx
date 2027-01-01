@@ -3,13 +3,23 @@ import type { AppId } from "@executor-js/sdk";
 import { AsyncResult } from "effect/reactivity";
 import { Failure } from "../components/common.tsx";
 import { useAtomValue } from "@effect/atom-react";
-import { AccountNotFound, OAuthReconnectRequired, type App } from "@executor-js/sdk";
+import {
+  AccountNotFound,
+  OAuthReconnectRequired,
+  ToolCallFailed,
+  type App,
+} from "@executor-js/sdk";
 import type { DashboardAccount } from "@executor-js/local-server/contracts";
 import { Cause, Option, Schema } from "effect";
 import { ToolBrowser } from "@executor-js/ui/dashboard/tools";
 import { runningAs, ToolRunner } from "@executor-js/ui/dashboard/tool-runner";
 import type { RequirementAccounts } from "@executor-js/ui/contracts/app-accounts";
-import { emptyManyRequirements } from "@executor-js/ui/contracts/dashboard";
+import {
+  emptyManyRequirements,
+  usedOnePasswordNote,
+  type FailureProps,
+} from "@executor-js/ui/contracts/dashboard";
+import { toolRunAdvice } from "@executor-js/ui/contracts/tool-run-failure";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Key01Icon } from "@hugeicons/core-free-icons";
 import {
@@ -20,6 +30,7 @@ import {
   toolRunApprovalAtoms,
 } from "../../contracts/api.ts";
 import { appToolReadiness, accountSetupFailure } from "../../contracts/dashboard.ts";
+import type { DashboardError } from "../../contracts/errors.ts";
 import { Button } from "@executor-js/ui/components/button";
 import { Link, useNavigate } from "@tanstack/react-router";
 
@@ -112,7 +123,7 @@ function AccountReconnect({
                 {status}
               </span>
             </h2>
-            <p>Sign in again to load tools.</p>
+            <p>{usedOnePasswordNote(account) ?? "Sign in again to load tools."}</p>
           </div>
           <Button asChild>
             <Link to="/apps/$appId" params={{ appId: app }} search={{ view: "accounts" }}>
@@ -123,6 +134,15 @@ function AccountReconnect({
       ))}
     </div>
   );
+}
+
+function WriteFailure(props: FailureProps<DashboardError>) {
+  const error = Cause.findErrorOption(props.cause);
+  const recovery =
+    Option.isSome(error) && Schema.is(ToolCallFailed)(error.value)
+      ? toolRunAdvice(error.value, false)
+      : undefined;
+  return <Failure {...props} recovery={recovery} />;
 }
 
 function LiveAppTools({ app, requirements, selected }: AppToolsProps) {
@@ -177,7 +197,7 @@ function LiveAppTools({ app, requirements, selected }: AppToolsProps) {
           })}
           approval={(requestId) => toolRunApprovalAtoms({ app: app.id, requestId })}
           detail={toolDetailAtom({ ...catalog, tool: tool.name })}
-          Failure={Failure}
+          Failure={tool.readOnly === true ? Failure : WriteFailure}
           accounts={runningAs(requirements)}
         />
       )}

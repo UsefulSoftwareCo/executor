@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the app host kept asking whether a deleted app may start, every app of a deleted organization would send its question again and again while it is removed."
+}

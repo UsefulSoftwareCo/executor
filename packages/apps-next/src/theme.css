@@ -1,9 +1,12 @@
 /*
- * apps/theme.css: Executor's look, as CSS custom properties, so an app's page
- * sits beside Executor's own pages without effort. Tokens only: no reset, no
- * classes, nothing that depends on a framework. Import it once in the page's
- * entry (`import "apps/theme.css"`) and use the variables, or map them into
- * your framework's theme (Tailwind's `@theme`, for one).
+ * apps/theme.css: Executor's look, so an app's page sits beside Executor's own
+ * pages without effort. It sets the page's background, text colour and font, and
+ * gives the rest as CSS custom properties: no reset, no classes, nothing that
+ * depends on a framework. Import it first in the page's entry
+ * (`import "apps/theme.css"`) and use the variables, or map them into your
+ * framework's theme (Tailwind's `@theme`, for one).
+ *
+ * What it sets is in a cascade layer of its own, so any style of the page wins.
  *
  * The values follow Executor's dashboard (packages/ui globals.css), light and
  * dark from the person's system setting.
@@ -46,5 +49,13 @@
     --executor-border: #242424;
     --executor-input: #333;
     --executor-ring: #777;
+  }
+}
+
+@layer executor-theme {
+  :root {
+    background-color: var(--executor-background);
+    color: var(--executor-foreground);
+    font-family: var(--executor-font-sans);
   }
 }

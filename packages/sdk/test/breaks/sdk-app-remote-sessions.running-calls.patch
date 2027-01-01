@@ -1,7 +1,7 @@
 diff --git a/packages/sdk/src/implementation/app-network.ts b/packages/sdk/src/implementation/app-network.ts
 --- a/packages/sdk/src/implementation/app-network.ts
 +++ b/packages/sdk/src/implementation/app-network.ts
-@@ -389,7 +389,7 @@
+@@ -465,7 +465,7 @@
      }
      if (session === undefined) return new Answer(stringify({ jsonrpc: "2.0", id: null, error: { code: -32001, message: "Session not found" } }), { status: 404, headers: { "content-type": "application/json" } });
      const { used } = scope;

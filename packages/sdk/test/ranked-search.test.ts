@@ -117,7 +117,65 @@ const amongManyOwners = Effect.gen(function* () {
   return { ...host, own };
 });
 
+const largeApp = 3_000;
+const withAccounts = Effect.gen(function* () {
+  const host = yield* rankedSearch;
+  const operations = Array.from({ length: largeApp }, (_, index) => ({
+    name: `op_${index}`,
+    words: [],
+    readOnly: false,
+    takesAccount: index % 2 === 0,
+  }));
+  const listing = (account: string, at: number, tools: ReadonlyArray<IndexedTool>) =>
+    host.index({ owner: "own", app: "large", listing: `large_${account}`, account, at, tools });
+  yield* listing("home", 1, operations);
+  yield* listing("nobody", 2, []);
+  yield* host.index({
+    ...crowded("other", "other", 1),
+    tools: [{ name: "op_other", words: [], readOnly: false, takesAccount: true }],
+  });
+  const changing = (account: string, at: number, takesAccount: boolean) =>
+    host.index({
+      owner: "own",
+      app: "changed",
+      listing: `changed_${account}`,
+      account,
+      at,
+      tools: ["gained", "lost"].map((name) => ({
+        name,
+        words: [],
+        readOnly: false,
+        takesAccount: name === "gained" ? takesAccount : !takesAccount,
+      })),
+    });
+  yield* changing("later", 2, true);
+  yield* changing("earlier", 1, false);
+  yield* host.gatherStatistics;
+  return host;
+});
+
 tests(declarations, {
+  "tells-which-operations-take-an-account": property(
+    { operation: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: largeApp - 1 })) },
+    ({ operation }, { setup: host }) =>
+      Effect.gen(function* () {
+        const only = (name: string) => [{ readOnly: false, names: [ToolName.make(name)] }];
+        const named = only(`op_${operation}`);
+        const before = yield* host.rowsRead;
+        expect(yield* host.takesAccount("large", named)).toBe(operation % 2 === 0);
+        const after = yield* host.rowsRead;
+        expect(after.tools - before.tools).toBeLessThanOrEqual(largeApp + 1);
+        expect(
+          yield* host.takesAccount("large", [...named, { readOnly: false, names: [] }]),
+          "a caller who may not use the operation is told nothing",
+        ).toBe(false);
+        expect(yield* host.takesAccount("changed", only("gained"))).toBe(true);
+        expect(yield* host.takesAccount("changed", only("lost"))).toBe(false);
+        expect(yield* host.takesAccount("large", only("op_other"))).toBe(false);
+        expect(yield* host.takesAccount("absent", named)).toBe(false);
+      }),
+    { runs: 10, setup: withAccounts, regressions: { "the last operation": { operation: 2_998 } } },
+  ),
   "reads-only-its-own-listings": property(
     {
       apps: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: maxApps })),

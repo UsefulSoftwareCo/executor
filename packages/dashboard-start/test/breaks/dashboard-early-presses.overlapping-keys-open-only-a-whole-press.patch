@@ -1,0 +1,12 @@
+diff --git a/packages/dashboard-start/src/implementation/early-presses.ts b/packages/dashboard-start/src/implementation/early-presses.ts
+--- a/packages/dashboard-start/src/implementation/early-presses.ts
++++ b/packages/dashboard-start/src/implementation/early-presses.ts
+@@ -100,7 +100,7 @@
+ const key = keyOf(event);
+ const released = keys.get(key);
+ if (key === " " && down !== null) down.held = false;
+-if (released !== undefined) requestAnimationFrame(() => { if (keys.get(key) === released) keys.delete(key); });
++if (released !== undefined) requestAnimationFrame(() => { keys.clear(); });
+ }, true);
+ addEventListener("focusin", (event) => {
+ if (sending !== null) return sending() ? undefined : event.stopImmediatePropagation();

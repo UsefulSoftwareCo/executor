@@ -5,6 +5,7 @@ import { organization } from "better-auth/plugins/organization";
 import { Effect, Option } from "effect";
 import { authOptions } from "../src/implementation/auth.ts";
 import type { ImpersonationPolicy } from "../src/implementation/impersonation-policy.ts";
+import type { SessionObserver } from "../src/implementation/impersonation.ts";
 import { provisionHostedOAuthResources } from "../src/implementation/mcp-oauth.ts";
 
 export const origin = "https://executor.example";
@@ -17,7 +18,11 @@ type Row = Record<string, unknown>;
 
 export const startAuthHost = (
   impersonation: ImpersonationPolicy,
-  added: { readonly plugins: BetterAuthPlugin[]; readonly tables: ReadonlyArray<string> } = {
+  added: {
+    readonly plugins: BetterAuthPlugin[];
+    readonly tables: ReadonlyArray<string>;
+    readonly observer?: SessionObserver;
+  } = {
     plugins: [],
     tables: [],
   },
@@ -40,7 +45,9 @@ export const startAuthHost = (
           adapter.create(
             input.model === "mcpGrant"
               ? { ...input, data: { connection: null, mode: null, toolMode: null, ...input.data } }
-              : input,
+              : input.model === "mcpConnection"
+                ? { ...input, data: { toolMode: null, ...input.data } }
+                : input,
           ),
         findOne: async (query) => {
           if (
@@ -63,6 +70,7 @@ export const startAuthHost = (
           impersonation: policy,
         },
         [],
+        added.observer,
       );
       return betterAuth({
         ...base,

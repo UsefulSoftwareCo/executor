@@ -8,8 +8,10 @@ const { window } = new JSDOM("<!doctype html><html><body></body></html>", {
 Object.assign(globalThis, {
   window,
   document: window.document,
+  DocumentFragment: window.DocumentFragment,
   Element: window.Element,
   HTMLElement: window.HTMLElement,
+  HTMLFormElement: window.HTMLFormElement,
   HTMLInputElement: window.HTMLInputElement,
   Node: window.Node,
   NodeFilter: window.NodeFilter,
@@ -23,12 +25,28 @@ Object.assign(globalThis, {
 });
 Object.defineProperty(globalThis, "navigator", { value: window.navigator, configurable: true });
 
-export const [{ AppsPage }, { DashboardProvider }, { DesktopAppActions }, { DesktopDownload }] =
-  await withTsx(() =>
-    Promise.all([
-      import("@executor-js/ui/dashboard/apps"),
-      import("@executor-js/ui/dashboard/context"),
-      import("@executor-js/ui/dashboard/desktop-app"),
-      import("@executor-js/ui/dashboard/desktop-download"),
-    ]),
-  );
+export const [
+  { AppsPage },
+  { DashboardProvider },
+  { DesktopAppActions },
+  { DesktopDownload },
+  { AppDetailLayout },
+  { AppDeleting },
+  { ConnectionAppRow, appChoices },
+  { AppDetailLoading },
+  { AppSettings },
+  { AppRuns },
+] = await withTsx(() =>
+  Promise.all([
+    import("@executor-js/ui/dashboard/apps"),
+    import("@executor-js/ui/dashboard/context"),
+    import("@executor-js/ui/dashboard/desktop-app"),
+    import("@executor-js/ui/dashboard/desktop-download"),
+    import("@executor-js/ui/dashboard/app-detail"),
+    import("@executor-js/ui/dashboard/app-deleting"),
+    import("@executor-js/ui/dashboard/connection-app-picker"),
+    import("@executor-js/ui/dashboard/app-loading"),
+    import("@executor-js/ui/dashboard/app-settings"),
+    import("@executor-js/ui/dashboard/app-runs"),
+  ]),
+);

@@ -1,5 +1,5 @@
-import { PGlite } from "@electric-sql/pglite";
 import { PgliteClient } from "@effect/sql-pglite";
+import { emptyPglite } from "@executor-js/lab";
 import { Clock, ConfigProvider, Effect, Layer, Schema } from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { SqlClient } from "effect/sql";
@@ -25,10 +25,7 @@ const settingsAt = (origin: string) =>
 
 export const databaseHostAt = Effect.fnUntraced(function* (origin: string) {
   const settings = settingsAt(origin);
-  const pg = yield* Effect.acquireRelease(
-    Effect.sync(() => new PGlite()),
-    (live) => Effect.promise(() => live.close()),
-  );
+  const pg = yield* emptyPglite;
   const services = yield* Layer.build(
     selfHostDatabaseSchema.pipe(
       Layer.provideMerge(PgliteClient.layer({ liveClient: pg })),
@@ -134,16 +131,16 @@ export const databaseHostAt = Effect.fnUntraced(function* (origin: string) {
     Effect.flatMap(SessionAuthentication, ({ removeUser }) =>
       Effect.flatMap(Schema.decodeUnknownEffect(Principal.fields.userId)(user), removeUser),
     ).pipe(Effect.provide(auth.identity), Effect.orDie);
+  const { connections } = yield* McpOAuthServer.pipe(Effect.provide(auth.mcpIdentity));
   const revokeConnections = (user: string) =>
     Effect.gen(function* () {
-      const { connections } = yield* McpOAuthServer;
       const owner = yield* Schema.decodeUnknownEffect(
         Schema.Struct({ userId: Principal.fields.userId, resource: OrganizationId }),
       )({ userId: user, resource: team });
       const agents = yield* connections.agents(owner);
       yield* Effect.forEach(agents, ({ id }) => connections.revokeAgent(owner, id));
       return agents.length;
-    }).pipe(Effect.provide(auth.mcpIdentity), Effect.orDie);
+    }).pipe(Effect.orDie);
   const join = (name: string) =>
     invite(`${name}@example.com`).pipe(
       Effect.flatMap((invitation) => register(name, invitation)),
@@ -162,6 +159,7 @@ export const databaseHostAt = Effect.fnUntraced(function* (origin: string) {
     join,
     signInAgain,
     revokeConnections,
+    connections,
     removeAccount,
     browser,
     owner,

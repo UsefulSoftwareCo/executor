@@ -1,8 +1,8 @@
 diff --git a/apps/hosted/server/src/implementation/organization-history.ts b/apps/hosted/server/src/implementation/organization-history.ts
-index 16a0e8b99e..565af06f90 100644
+index 56fcbbab10..222822426b 100644
 --- a/apps/hosted/server/src/implementation/organization-history.ts
 +++ b/apps/hosted/server/src/implementation/organization-history.ts
-@@ -80,8 +80,8 @@ const vacuumOfLargeTable = (sql: SqlClient.SqlClient) =>
+@@ -107,8 +107,8 @@ const vacuumOfLargeTable = (sql: SqlClient.SqlClient) =>
  // external: without sorting, Postgres has to read the rows through the index that has their order.
  const withoutSorting = <A, E, R>(sql: SqlClient.SqlClient, read: Effect.Effect<A, E, R>) =>
    sql.withTransaction(

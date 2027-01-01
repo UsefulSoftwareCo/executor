@@ -1,14 +1,15 @@
-import { makeExecutorStorage } from "@executor-js/sdk/core";
+import { latestStorageVersion, makeExecutorStorage } from "@executor-js/sdk/core";
 import {
   createDataStepJournal,
   earlierRelease,
   earlierReleaseConverts,
 } from "@executor-js/app-management/data-steps";
 import { LocalConfigurationError } from "../contracts/auth.ts";
+import { newerData, recordReleaseStorage } from "./data-versions.ts";
 import { startupPhase } from "./startup-diagnostics.ts";
 import { localDatabase } from "./local-database.ts";
 import { migrateToolCallLog } from "./tool-call-log.ts";
-import { Context, Deferred, Effect, FileSystem, Layer, Path } from "effect";
+import { Context, Deferred, Effect, FileSystem, Layer, Option, Path } from "effect";
 import { SqlClient } from "effect/sql";
 import * as Migrator from "effect/sql/Migrator";
 
@@ -81,6 +82,20 @@ const olderData = (directory: string) =>
     message: `Executor did not start, and it changed nothing in your data. An older version last used this data. Updating it straight to this version would lose linked accounts, profiles and saved sign-in clients. Back up ${directory}, start ${earlierRelease} on it once, stop it as soon as it prints its address, then start this version again:\n\n  npx executor@${earlierRelease} serve\n\nFor the desktop app and other installs: ${guide}`,
   });
 
+const refuseNewerData = (directory: string, storage: string | undefined) =>
+  Effect.gen(function* () {
+    const opens = yield* newerData(
+      directory,
+      storage ?? latestStorageVersion,
+      latestStorageVersion,
+    );
+    if (Option.isSome(opens))
+      return yield* new LocalConfigurationError({
+        reason: "newer-data",
+        message: `Executor did not start, and it changed nothing in your data. A newer version has updated the data in ${directory}, and this version can't open it.${opens.value} Update Executor, then start it again. Don't reset the data: nothing is wrong with it.`,
+      });
+  });
+
 export const openStorage = (directory: string, accepted?: Deferred.Deferred<void>) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -94,6 +109,7 @@ export const openStorage = (directory: string, accepted?: Deferred.Deferred<void
     const storage = yield* makeExecutorStorage({ provider: "postgresql" }).pipe(
       Effect.provideService(SqlClient.SqlClient, sql),
     );
+    yield* refuseNewerData(directory, yield* storage.version);
     if (
       yield* earlierReleaseConverts("private_local").pipe(
         Effect.provideService(SqlClient.SqlClient, sql),
@@ -103,5 +119,6 @@ export const openStorage = (directory: string, accepted?: Deferred.Deferred<void
     if (accepted !== undefined) yield* Deferred.succeed(accepted, undefined);
     yield* storage.migrate;
     yield* migrateLocalProduct.pipe(Effect.provideService(SqlClient.SqlClient, sql));
+    yield* recordReleaseStorage(directory, latestStorageVersion);
     return { storage, sql };
   }).pipe(startupPhase("storage"));

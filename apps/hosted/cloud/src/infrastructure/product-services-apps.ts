@@ -2,6 +2,7 @@ import {
   appsHostBackend,
   appsHostNativeApps,
   appsHostOverdue,
+  appsHostRemovals,
 } from "@executor-js/apps-host/portable";
 import {
   HostedBackground,
@@ -27,7 +28,11 @@ import * as Cloudflare from "alchemy/Cloudflare";
 import { makeExecutionMemo } from "alchemy/Runtime/ExecutionMemo";
 import { Effect, Layer, Schema, Scope } from "effect";
 import type { SqlClient } from "effect/sql";
-import { cloudAppUiBase } from "../contracts/app-ui.ts";
+import { cloudAppUiBase, cloudFlatAddresses } from "../contracts/app-ui.ts";
+import { cloudEraseBrake } from "./held-texts.ts";
+import { answersBeforeItEnds } from "./after-answer.ts";
+import { organizationEraseChoice } from "../contracts/organization-erase.ts";
+import { keepingRemovedData } from "../implementation/kept-app-removals.ts";
 import { cloudAddressStatus } from "./app-domain-status-apps.ts";
 import { accountCapabilitiesAnswer } from "@executor-js/apps-host/account-capabilities";
 import { cloudAccountsPerExecution, cloudSettingsKey } from "./cloud-apps-accounts.ts";
@@ -75,6 +80,7 @@ const newFormatMethods = [
   "listSkills",
   "bundleSkills",
   "readSkill",
+  "openSkill",
   "resumeInvocation",
   "resumeLostQuestion",
   "authorizeElicitation",
@@ -126,14 +132,20 @@ export const cloudProductServices = Effect.fn(function* (
   registry?: CloudRegistryFactory,
 ) {
   const environment = yield* Cloudflare.WorkerEnvironment;
+  const brake = yield* cloudEraseBrake;
   if (!globalThis.__ALCHEMY_RUNTIME__ || environment.APPS_HOST === undefined)
     return yield* todaysProductServices(databases, sources, markdown, registry);
   const bindings = yield* appsHostBindings;
+  const erases = yield* organizationEraseChoice.pipe(Effect.orDie);
   const base = yield* cloudAppUiBase.pipe(Effect.orDie);
   const hosts = yield* cloudHosts.pipe(Effect.orDie);
-  const addresses = appAddresses(hosts.browser, base);
+  const addresses = appAddresses(hosts.browser, base, { flat: true });
   const relayOrigin = hosts.resourceOrigins.api[0];
-  const addressStatusOf = yield* cloudAddressStatus(environment.AppDomainCoordinator, base);
+  const addressStatusOf = yield* cloudAddressStatus(
+    environment.AppDomainCoordinator,
+    base,
+    yield* cloudFlatAddresses.pipe(Effect.orDie),
+  );
   const settingsKey = yield* cloudSettingsKey(environment.APPS_SETTINGS_KEY);
   const { accountsFor, accountsIn } = cloudAccountsPerExecution({
     dashboardOrigin: addresses.dashboardOrigin,
@@ -167,6 +179,10 @@ export const cloudProductServices = Effect.fn(function* (
         (code, object) => repositories.blob(code, object),
         made.options(executor),
         (work) => Effect.asVoid(background(work)),
+        {
+          applies: answersBeforeItEnds,
+          run: (work) => Effect.asVoid(today.afterAnswer(work)),
+        },
         undefined,
         markdown,
       )(executor).pipe(
@@ -190,6 +206,8 @@ export const cloudProductServices = Effect.fn(function* (
         accountsUrl: options.accountsUrl,
         members: options.members,
         mayUse: options.mayUse,
+        mayStart: options.mayStart,
+        removals: keepingRemovedData(sql, erases, brake, appsHostRemovals(executor)),
       });
     }).pipe(Effect.orDie),
   );
@@ -222,7 +240,7 @@ export const cloudProductServices = Effect.fn(function* (
               authorizeCall: (app, tool) => request.authorizeCall(AppId.make(app), tool),
               recordCall: request.recordCall,
               recordResume: request.recordResume,
-              pins: (app) => request.pins(AppId.make(app)),
+              pins: (app, forEvent) => request.pins(AppId.make(app), forEvent),
               listing: "backend",
               owner: request.owner,
               eventRelayUrl: (subscription) => eventRelayUrl(relayOrigin, subscription),

@@ -1,5 +1,5 @@
 /** Durable app source lives in a host-owned revision store, independently of SQL and builds. */
-import { Effect, Result, Schema } from "effect";
+import { Effect, Result, Schema, SchemaTransformation } from "effect";
 import { Base64 } from "effect/encoding";
 import { ApiError } from "@executor-js/utils/api-error";
 import { AppCodeId, type AppId, type OwnerId, type StorageError } from "./shared.ts";
@@ -112,18 +112,101 @@ export type GitObjectId = typeof GitObjectId.Type;
 export const SourceTextFile = Schema.Struct({ path: SourceFilePath, content: Schema.String });
 export type SourceTextFile = typeof SourceTextFile.Type;
 
-/** Standard base64 with padding, as `encoding: "base64"` file contents use. */
+const isStandardBase64 = (content: string) =>
+  content.length % 4 === 0 && /^[A-Za-z0-9+/]*={0,2}$/u.test(content);
+
+/**
+ * The same bytes as standard padded base64, when `content` names them without doubt: it may hold
+ * line breaks or spaces, use the URL-safe alphabet or have missing or extra padding. Undefined for
+ * anything else. When padding is missing, a last character with bits no byte uses means the text was
+ * cut short. Works on bytes, since replacing characters in a large string takes many times its size.
+ */
+const standardBase64 = (content: string): string | undefined => {
+  if (isStandardBase64(content)) return content;
+  const text = new TextEncoder().encode(content);
+  let length = 0;
+  for (let index = 0; index < text.length; index += 1) {
+    const byte = text[index]!;
+    if (byte === 0x20 || (byte >= 0x09 && byte <= 0x0d && byte !== 0x0b)) continue;
+    text[length] = byte === 0x2d ? 0x2b : byte === 0x5f ? 0x2f : byte;
+    length += 1;
+  }
+  let end = length;
+  while (text[end - 1] === 0x3d) end -= 1;
+  const digits = new TextDecoder().decode(text.subarray(0, end));
+  const over = end % 4;
+  const missing = (4 - over) % 4;
+  const last = digits.slice(-1);
+  const cutShort =
+    over === 1 ||
+    (end === 0 && length > 0) ||
+    (length - end < missing && !(over === 2 ? "AQgw" : "AEIMQUYcgkosw048").includes(last));
+  const padded = digits.padEnd(end + missing, "=");
+  return !cutShort && isStandardBase64(padded) ? padded : undefined;
+};
+
+/**
+ * What the API documents for `encoding: "base64"` contents. It leaves the length unsaid, which
+ * Executor checks itself: Bun refuses a large text that matches a pattern with a repeated group,
+ * and agents' calls are checked against this pattern. Executor also takes the forms
+ * `standardBase64` reads.
+ */
+const documentedBase64 = "^[A-Za-z0-9+/]*={0,2}$";
+const generatedBase64 = "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$";
+const base64Description = "The file's bytes, standard base64.";
 const Base64Content = Schema.String.check(
-  Schema.isPattern(/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/u),
+  Schema.makeFilter(() => true, { toJsonSchema: () => ({ pattern: documentedBase64 }) }),
+).annotate({ description: base64Description });
+
+/**
+ * `encoding: "base64"`, which is what the API documents. Any spelling of base64, such as "BASE64" or
+ * "base64url", is read as the same: unrecognised, it would be dropped and the file kept as text.
+ */
+const Base64Encoding = Schema.String.check(
+  Schema.makeFilter((encoding) => /^\s*base[-_ ]?64(?:[-_ ]?url)?\s*$/iu.test(encoding), {
+    toJsonSchema: () => ({ enum: ["base64"] }),
+  }),
+).pipe(
+  Schema.decodeTo(
+    Schema.Literal("base64"),
+    SchemaTransformation.transform({
+      decode: () => "base64" as const,
+      encode: (encoding): string => encoding,
+    }),
+  ),
 );
 
-/** One file's exact bytes, base64-encoded. Only files under `ui/public/` may be binary. */
+/** One file's exact bytes as standard base64. Only files under `ui/public/` may be binary. */
 export const SourceBinaryFile = Schema.Struct({
   path: SourceFilePath,
-  content: Base64Content.annotate({ description: "The file's bytes, standard base64." }),
+  content: Schema.String.check(
+    Schema.makeFilter(isStandardBase64, {
+      expected: "standard base64",
+      toJsonSchema: () => ({ pattern: documentedBase64 }),
+      arbitraryConstraint: { patterns: [{ source: generatedBase64, flags: "u" }] },
+    }),
+  ).annotate({ description: base64Description }),
   encoding: Schema.Literal("base64"),
 });
 export type SourceBinaryFile = typeof SourceBinaryFile.Type;
+
+/**
+ * A binary file as sent. Contents that are not base64 are kept, so `SourceFile` can refuse them by
+ * path; were they refused here, the file would be read as text instead.
+ */
+export const SentBinaryFile = Schema.Struct({
+  path: SourceFilePath,
+  content: Base64Content.pipe(
+    Schema.decodeTo(
+      Schema.String,
+      SchemaTransformation.transform({
+        decode: (content) => standardBase64(content) ?? content,
+        encode: (content) => content,
+      }),
+    ),
+  ),
+  encoding: Base64Encoding,
+});
 
 /**
  * A file under `ui/public/` already in the app's Git repository, named by its blob and not
@@ -143,12 +226,39 @@ export type SourceStoredFile = typeof SourceStoredFile.Type;
  * One file of app source: UTF-8 text, base64 bytes, or a public file stored in the app's Git
  * repository. Binary and stored files are only allowed under `ui/public/`.
  */
-export const SourceFile = Schema.Union([SourceBinaryFile, SourceStoredFile, SourceTextFile]);
+export const SourceFile = Schema.Union([SentBinaryFile, SourceStoredFile, SourceTextFile]).check(
+  Schema.makeFilter((file) =>
+    !("encoding" in file) || isStandardBase64(file.content)
+      ? true
+      : `expected ${file.path} to hold base64, as its encoding says: it is cut short or has characters base64 does not use. Send the file's bytes as standard base64. Nothing was saved.`,
+  ),
+);
 export type SourceFile = typeof SourceFile.Type;
 
 /** A text file, the only kind code, manifests and skills can be. */
 export const isTextFile = (file: SourceFile): file is SourceTextFile =>
   !("object" in file) && !("encoding" in file);
+
+const completeSource = <File extends Schema.Codec<SourceFile, unknown>>(file: File) =>
+  Schema.NonEmptyArray(file).pipe(
+    Schema.check(
+      Schema.makeFilter((files: ReadonlyArray<SourceFile>) =>
+        new Set(files.map((f) => f.path)).size === files.length ? true : "expected unique paths",
+      ),
+      Schema.makeFilter((files: ReadonlyArray<SourceFile>) =>
+        files.some((f) => f.path === "index.ts") ? true : "expected a root index.ts",
+      ),
+      Schema.makeFilter((files: ReadonlyArray<SourceFile>) => {
+        const newFormat = isNewFormatMajor(appsMajorOfSource(files));
+        const misplaced = files.find(
+          (file) => !isTextFile(file) && !isServedAsIsPath(newFormat, file.path),
+        );
+        return misplaced === undefined
+          ? true
+          : `expected ${misplaced.path} to be UTF-8 text: only files under ${publicSourcePrefix} may be binary or stored`;
+      }),
+    ),
+  );
 
 /**
  * A version's complete source: at least one file, unique paths, and a
@@ -158,27 +268,17 @@ export const isTextFile = (file: SourceFile): file is SourceTextFile =>
  * emit ordinary files like these (their remote discovery still runs live at
  * evaluation); they are not special execution paths.
  */
-export const SourceFiles = Schema.NonEmptyArray(SourceFile).pipe(
-  Schema.check(
-    Schema.makeFilter((files: ReadonlyArray<SourceFile>) =>
-      new Set(files.map((f) => f.path)).size === files.length ? true : "expected unique paths",
-    ),
-    Schema.makeFilter((files: ReadonlyArray<SourceFile>) =>
-      files.some((f) => f.path === "index.ts") ? true : "expected a root index.ts",
-    ),
-    Schema.makeFilter((files: ReadonlyArray<SourceFile>) => {
-      const newFormat = isNewFormatMajor(appsMajorOfSource(files));
-      const misplaced = files.find(
-        (file) => !isTextFile(file) && !isServedAsIsPath(newFormat, file.path),
-      );
-      return misplaced === undefined
-        ? true
-        : `expected ${misplaced.path} to be UTF-8 text: only files under ${publicSourcePrefix} may be binary or stored`;
-    }),
-  ),
-);
+export const SourceFiles = completeSource(SourceFile);
 
 export type SourceFiles = typeof SourceFiles.Type;
+
+/**
+ * `SourceFiles` for reading back what Executor has stored: base64 is already in its standard form
+ * there, and a file without an encoding is text.
+ */
+export const StoredSourceFiles = completeSource(
+  Schema.Union([SourceBinaryFile, SourceStoredFile, SourceTextFile]),
+);
 
 /** The text files the build compiles and the host reads: every file outside `ui/public/`. */
 export const CodeFiles = Schema.NonEmptyArray(SourceTextFile).pipe(
@@ -309,6 +409,7 @@ const sourceFailures = {
     "The app source is not valid: files outside ui/public/ must be UTF-8 text, paths and file modes must be supported, and stored files must name blobs of the revision they were read from.",
   git: "Executor's Git storage could not complete this source operation. Try again.",
   storage: "Executor could not read or write this app's source. Try again.",
+  busy: "The server is busy preparing another large response. Wait a few seconds, then check the current app source before trying again.",
   limit:
     "The app source exceeds Executor's limits: at most 4,096 code files and 16 MiB of code and inline files, and at most 10,000 public files under ui/public/, each at most 32 MB and 1 GB in total.",
   protected:
@@ -325,6 +426,7 @@ export const SourceError = ApiError.define({
       "invalid-source",
       "git",
       "storage",
+      "busy",
       "limit",
       "protected",
     ]),
@@ -403,7 +505,9 @@ export const sourceErrors = [
     httpApiStatus: 413,
   }),
   SourceError.check(
-    Schema.makeFilter((error) => error.reason === "git" || error.reason === "storage"),
+    Schema.makeFilter(
+      (error) => error.reason === "git" || error.reason === "storage" || error.reason === "busy",
+    ),
   ).annotate({ identifier: "SourceUnavailable", httpApiStatus: 503 }),
   SourcePathNotUnicode,
   SourcePathConflict,
@@ -436,6 +540,12 @@ export interface AppSourceStorage {
   ) => Effect.Effect<SourceRevision, SourceError>;
   readonly read: (revision: SourceRevision) => Effect.Effect<SourceFiles, SourceError>;
   readonly workspace: (code: AppCodeId) => Effect.Effect<SourceSnapshot | null, SourceError>;
+  /** `RepositoryBackend.readWithin` of a branch or commit. */
+  readonly within: (
+    code: AppCodeId,
+    ref: string,
+    bytes: number,
+  ) => Effect.Effect<SourceSnapshot, SourceError>;
   readonly commit: (input: {
     readonly code: AppCodeId;
     readonly expected: string | null;
@@ -463,6 +573,8 @@ export const Branch = Schema.String.check(
  * read lists by their blob (`SourceStoredFile`) are not held and do not count here.
  */
 export const sourceLimits = { files: 4096, bytes: 16 * 1024 * 1024 } as const;
+/** Whole sources this large share the isolate's large listing room. */
+export const largeSourceBytes = 4 * 1024 * 1024;
 export { compiledFileLimit } from "./compiled-file.ts";
 /**
  * Public files under `ui/public/`, which builds never load and deploys copy one at a time:
@@ -565,6 +677,15 @@ export interface RepositoryBackend {
   readonly read: (
     id: AppCodeId,
     ref: string,
+  ) => Effect.Effect<{ readonly commit: string; readonly files: SourceFiles }, SourceError>;
+  /**
+   * `read` without the files served as they are (`ui/public/`, `ui/dist/`), and only when the
+   * others take at most `bytes` together; it never holds more than that and answers `limit`.
+   */
+  readonly readWithin: (
+    id: AppCodeId,
+    ref: string,
+    bytes: number,
   ) => Effect.Effect<{ readonly commit: string; readonly files: SourceFiles }, SourceError>;
   /**
    * Create the repository for an initial write; existing writes must match the supplied revision.

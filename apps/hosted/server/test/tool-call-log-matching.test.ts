@@ -1,8 +1,7 @@
 import { expect } from "@effect/vitest";
-import { property, tests, Violation } from "@executor-js/lab";
+import { emptyDatabase, property, tests, Violation } from "@executor-js/lab";
 import { Arbitrary, Effect, Schema } from "effect";
 import { SqlClient, Statement } from "effect/sql";
-import { pgliteLayer } from "fumadb-effect/pglite";
 import {
   callMatching,
   type CallAfter,
@@ -243,7 +242,7 @@ tests(declarations, {
             shown.flatMap((one, index) => (one === status ? [`call-${index}`] : [])).toSorted(),
           );
         }
-      }).pipe(Effect.provide(pgliteLayer())),
+      }).pipe(Effect.provide(emptyDatabase())),
     { runs: 2 },
   ),
 });

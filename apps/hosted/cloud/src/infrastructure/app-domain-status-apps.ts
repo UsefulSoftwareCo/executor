@@ -2,7 +2,11 @@ import type { AppsHostOptions } from "@executor-js/apps-host/portable";
 import { OrganizationId } from "@executor-js/hosted-server/organization";
 import { Clock, Effect, Schema } from "effect";
 import type { SqlClient } from "effect/sql";
-import { AppDomainDatabase, readAppDomainRecord } from "../implementation/app-domain-records.ts";
+import {
+  AppDomainDatabase,
+  hasFlatAddresses,
+  readAppDomainRecord,
+} from "../implementation/app-domain-records.ts";
 
 export type CloudAddressStatus = Effect.Success<
   ReturnType<NonNullable<AppsHostOptions["addressStatus"]>>
@@ -13,9 +17,10 @@ export interface CloudTeam {
   readonly slug: string;
 }
 
-export type CloudAddressStatusOf = (
-  sql: SqlClient.SqlClient,
-) => (team: CloudTeam) => Effect.Effect<CloudAddressStatus>;
+export interface CloudAddressOf {
+  readonly flat: (team: CloudTeam) => Effect.Effect<boolean>;
+  readonly status: (team: CloudTeam) => Effect.Effect<CloudAddressStatus>;
+}
 
 interface CoordinatorNamespace {
   readonly getByName: (name: string) => { readonly wake: () => Promise<void> };
@@ -31,7 +36,7 @@ const Coordinator = Schema.declare(
 
 const recheckAfterMs = 15 * 60_000;
 
-export const cloudAddressStatus = (coordinator: unknown, base: string | undefined) =>
+export const cloudAddressStatus = (coordinator: unknown, base: string | undefined, flat: boolean) =>
   Effect.gen(function* () {
     const domains = yield* Schema.decodeUnknownEffect(Coordinator)(coordinator).pipe(
       Effect.mapError(
@@ -43,6 +48,7 @@ export const cloudAddressStatus = (coordinator: unknown, base: string | undefine
       base === undefined || new URL(base).protocol !== "https:"
         ? undefined
         : new URL(base).hostname;
+    const flatAddresses = hasFlatAddresses(flat);
     const wake = Effect.tryPromise(() => domains.getByName("domains").wake()).pipe(
       Effect.tapError((cause) =>
         Effect.logWarning("The app domain coordinator could not be asked to provision", {
@@ -51,8 +57,15 @@ export const cloudAddressStatus = (coordinator: unknown, base: string | undefine
       ),
       Effect.ignore,
     );
-    const statusOf: CloudAddressStatusOf = (sql) => (team) =>
+    const flatOf = (sql: SqlClient.SqlClient) => (team: CloudTeam) =>
+      Schema.decodeUnknownEffect(OrganizationId)(team.id).pipe(
+        Effect.flatMap((id) => flatAddresses({ id, slug: team.slug })),
+        Effect.provideService(AppDomainDatabase, Effect.succeed(sql)),
+        Effect.orDie,
+      );
+    const statusOf = (sql: SqlClient.SqlClient) => (team: CloudTeam) =>
       Effect.gen(function* () {
+        if (yield* flatOf(sql)(team)) return "ready" as const;
         if (suffix === undefined) return "ready" as const;
         if (`*.${team.slug}.${suffix}`.length > 64)
           return { status: "failed", reason: "too_long" } as const;
@@ -78,5 +91,8 @@ export const cloudAddressStatus = (coordinator: unknown, base: string | undefine
           ? ({ status: "failed", reason: "certificate" } as const)
           : record.status;
       }).pipe(Effect.withSpan("app_domains.address_status"));
-    return statusOf;
+    return (sql: SqlClient.SqlClient): CloudAddressOf => ({
+      flat: flatOf(sql),
+      status: statusOf(sql),
+    });
   });

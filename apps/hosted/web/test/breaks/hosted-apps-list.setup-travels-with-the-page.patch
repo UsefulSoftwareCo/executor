@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/web/src/contracts/apps-host.ts b/apps/hosted/web/src/contracts/apps-host.ts
+--- a/apps/hosted/web/src/contracts/apps-host.ts
++++ b/apps/hosted/web/src/contracts/apps-host.ts
+@@ -77,7 +77,7 @@
+ );
+ 
+ export const appsWaitingForSetupAtom = Atom.family((organization: OrganizationReference) =>
+-  AppsHostClient.query("appHost", "setup", hydrated({ params: { organization } })).pipe(settles),
++  AppsHostClient.query("appHost", "setup", { params: { organization } }).pipe(settles),
+ );
+ 
+ const runs = Atom.family((key: RunsKey) =>

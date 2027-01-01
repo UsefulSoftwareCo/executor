@@ -1,13 +1,15 @@
 /** How the failure of an operation that may have written is recorded and presented. */
 import type { ErrorPresentation } from "@executor-js/utils/user-facing-error";
+import { maxApiErrorMessageLength } from "apps/contracts";
 import { Schema } from "effect";
 import { isNewFormatFailure } from "./new-format-failure.ts";
 
 /**
  * Present on the failure of an operation that may change data, such as a mutation or a tool of
- * unknown kind, once the host hands its work to the app. The initial tool input check precedes
- * the handler, so a rejection there keeps its correction advice. An upstream error after the
- * handler starts cannot establish that nothing changed, even when it reports invalid input.
+ * unknown kind, once the host hands its work to the app. The framework checks the tool's kind,
+ * input and approval policy before the handler, so a refusal there keeps its own advice. An
+ * upstream error after the handler starts cannot establish that nothing changed, even when it
+ * reports invalid input.
  */
 export const MayHaveWritten = Schema.optional(Schema.Literal(true));
 
@@ -39,6 +41,17 @@ export type CausePresentation = ErrorPresentation & {
 const quotation = (advice: string) =>
   `“${advice.replaceAll("“", "‘").replaceAll("”", "’")}” Because this call may have changed data, do not repeat it automatically; steps in that advice other than repeating the call still apply.`;
 
+const newFormatWarning = "This call may have changed data.";
+
+/** What a new-format app's failure said, cut so that the warning after it fits in an API error's message. */
+const warned = (description: string) => {
+  const said = description.trimEnd();
+  const room = maxApiErrorMessageLength - newFormatWarning.length - 2;
+  const kept =
+    said.length <= room ? said : `${said.slice(0, room - 1).replace(/[\ud800-\udbff]$/, "")}…`;
+  return `${kept}${/[.!?…]$/u.test(kept) ? "" : "."} ${newFormatWarning}`;
+};
+
 /**
  * A failure's presentation, led by Executor's recovery when its operation may have written. This
  * is the one place the copy of such a failure is composed: every call failure's recovery, the
@@ -64,14 +77,9 @@ export const callPresentation =
         : forWrite === true
           ? advice
           : `For a call that only reads, the advice for this failure is: ${quotation(advice)}`;
-    const said = presented.description.trimEnd();
     return {
       ...presented,
-      ...(isNewFormatFailure(fields)
-        ? {
-            description: `${said}${/[.!?]$/u.test(said) ? "" : "."} This call may have changed data.`,
-          }
-        : {}),
+      ...(isNewFormatFailure(fields) ? { description: warned(presented.description) } : {}),
       recovery: {
         action: unknownOutcome.action,
         instructions: `${unknownOutcome.instructions} ${cause} Repairing the cause does not establish whether the earlier call completed.`,

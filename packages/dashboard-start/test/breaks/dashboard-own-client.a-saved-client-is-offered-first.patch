@@ -1,0 +1,11 @@
+diff --git a/packages/ui/src/implementation/dashboard/oauth-fields.tsx b/packages/ui/src/implementation/dashboard/oauth-fields.tsx
+--- a/packages/ui/src/implementation/dashboard/oauth-fields.tsx
++++ b/packages/ui/src/implementation/dashboard/oauth-fields.tsx
+@@ -216,7 +216,6 @@ export function OAuthFields<A, E>({
+   const [error, setError] = useState<Cause.Cause<E>>();
+   const [ownClientNeeded, setOwnClientNeeded] = useState(false);
+   const savedClient = choices.some((offered) => offered.kind === "registered");
+-  if (ownClientNeeded && savedClient && !prominent) setProminent(true);
+   const [chooseAgain, setChooseAgain] = useState(false);
+   const [noticed, setNoticed] = useState<{ readonly value: A }>();
+   const offersChooseAgain =

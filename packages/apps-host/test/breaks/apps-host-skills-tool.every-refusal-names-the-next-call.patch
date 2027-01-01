@@ -1,0 +1,12 @@
+diff --git a/packages/mcp/src/implementation/skills.ts b/packages/mcp/src/implementation/skills.ts
+--- a/packages/mcp/src/implementation/skills.ts
++++ b/packages/mcp/src/implementation/skills.ts
+@@ -131,7 +131,7 @@
+     );
+     if (wrong !== undefined)
+       return yield* new SkillsInputInvalid({
+-        reason: `${quoted(valueOf(Schema.String, given[wrong]) ?? String(JSON.stringify(given[wrong])))} is not a valid ${wrong}, which is ${inputShapes[wrong]}. Next call: ${next}.`,
++        reason: `${quoted(valueOf(Schema.String, given[wrong]) ?? String(JSON.stringify(given[wrong])))} is not a valid ${wrong}, which is ${inputShapes[wrong]}.`,
+       });
+     const alone = Object.keys(given).find((field) => Object.hasOwn(skillsInputNeeds, field));
+     if (app === undefined && alone !== undefined)

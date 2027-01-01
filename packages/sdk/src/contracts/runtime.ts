@@ -275,7 +275,6 @@ export class RuntimeBuildFailed extends Schema.TaggedError<RuntimeBuildFailed>()
   "RuntimeBuildFailed",
   {
     stage: BuildStage,
-    dependency: Schema.optional(Schema.String),
     /** A named declaration problem the author can fix, reported with the failed deploy. */
     declaration: Schema.optional(DatabaseFieldReserved),
     message: Schema.optional(BuildMessage),
@@ -294,6 +293,12 @@ export class RuntimeBuildFailed extends Schema.TaggedError<RuntimeBuildFailed>()
     return `The build failed at its ${this.stage} stage`;
   }
 }
+/** The host could not read the framework files it ships, which says nothing about the app. */
+export const frameworkUnread = () =>
+  new RuntimeBuildFailed({
+    stage: "dependencies",
+    message: "Executor could not read the apps framework it ships with. Deploy again.",
+  });
 /** The retained build was absent, invalid or could not load in this host. */
 export class RuntimeBuildUnavailable extends Schema.TaggedError<RuntimeBuildUnavailable>()(
   "RuntimeBuildUnavailable",
@@ -358,8 +363,9 @@ export class RuntimeProtocolFailed extends Schema.TaggedError<RuntimeProtocolFai
     /**
      * The runtime received no work. Either the host's connection never formed, or, for a webhook
      * delivery on Cloud, Cloudflare turned the call away at a full queue. Only the host's own
-     * transport sets it, never from a reply, so an app cannot produce it. Its `reason` stays one
-     * older readers know (`disconnected` or `overloaded`); they drop this field.
+     * transport sets it, and the host's runner passes it on in its own refusal, never from an app's
+     * answer, so an app cannot produce it. Its `reason` stays one older readers know
+     * (`disconnected` or `overloaded`); they drop this field.
      */
     notSent: Schema.optional(Schema.Literal(true)),
   },
@@ -419,6 +425,9 @@ export interface Runtime<Requirements = never> {
    * files served beside the build: the page may reference them, and compiled output may not
    * reuse their paths. Their bytes never reach the build.
    *
+   * `unpacked` lists the paths of files the app must not find among its packaged files at
+   * run time, such as a skill it cannot read. Code may still import them.
+   *
    * `retain: false` compiles and declares without writing anything: the build is neither
    * retained nor cached, so its id names nothing and must not be loaded. For checks that must
    * not create anything.
@@ -426,6 +435,7 @@ export interface Runtime<Requirements = never> {
   readonly build: (input: {
     readonly files: CodeFiles;
     readonly public?: ReadonlyArray<string>;
+    readonly unpacked?: ReadonlyArray<string>;
     readonly retain?: boolean;
   }) => Effect.Effect<
     BuiltApp,

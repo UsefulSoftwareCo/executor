@@ -4,6 +4,7 @@ import {
   groups,
   pageLink,
   partLinks,
+  prose,
   table,
   wordCount,
   type Page,
@@ -23,7 +24,7 @@ const rows = (section: string | undefined) =>
 const flags = (section: string | undefined) =>
   table(
     ["Option", "Description"],
-    rows(section).map(([name, description]) => [code(name), description]),
+    rows(section).map(([name, description]) => [code(name), prose(description)]),
   );
 
 export function commands(
@@ -44,10 +45,12 @@ export function commands(
   ];
 }
 
+const name = ({ path }: Command) => ["executor", ...path].join(" ");
+
 const commandSection = ({ path, help }: Command) =>
   [
-    `## ${code(["executor", ...path].join(" "))}`,
-    help.get("DESCRIPTION"),
+    `## ${code(name({ path, help }))}`,
+    prose(help.get("DESCRIPTION") ?? ""),
     block("text", help.get("USAGE")!),
     help.has("ARGUMENTS") ? flags(help.get("ARGUMENTS")) : undefined,
     help.has("FLAGS") ? flags(help.get("FLAGS")) : undefined,
@@ -56,6 +59,29 @@ const commandSection = ({ path, help }: Command) =>
     .filter(Boolean)
     .join("\n\n");
 
+const sharedFlags = (root: Command, children: readonly Command[]) => {
+  const everywhere = rows(root.help.get("GLOBAL FLAGS")).map(([flag]) => flag);
+  const lines = new Map<string, Command[]>();
+  for (const child of children)
+    for (const line of child.help.get("GLOBAL FLAGS")?.split("\n") ?? [])
+      if (!everywhere.includes(rows(line)[0]![0]))
+        lines.set(line, [...(lines.get(line) ?? []), child]);
+  return [...lines].flatMap(([line, commands]) => {
+    const whole = (group: string) =>
+      children.every((child) => child.path[0] !== group || commands.includes(child));
+    const names = commands.flatMap((command) => {
+      const [group] = command.path;
+      if (!whole(group!)) return [code(name(command))];
+      if (command.path.length > 1) return [];
+      const alone = children.every((child) => child === command || child.path[0] !== group);
+      return [code(name(command)) + (alone ? "" : " with its subcommands")];
+    });
+    return [`Only these commands take the next flag: ${names.join(", ")}.`, flags(line)];
+  });
+};
+
+const localGroups = ["service", "serve", "upgrade"];
+
 export function cliPages(version: string, helpOutput: (path: readonly string[]) => string): Page[] {
   const [root, ...children] = commands(helpOutput);
   if (root === undefined || children.length === 0) throw new Error("Executor help has no commands");
@@ -63,17 +89,17 @@ export function cliPages(version: string, helpOutput: (path: readonly string[]) 
     {
       label: "Tools and sign-in",
       slug: "tools",
-      include: ({ path }: Command) => !["apps", "service", "serve", "upgrade"].includes(path[0]!),
+      include: ({ path }: Command) => !["apps", ...localGroups].includes(path[0]!),
     },
     { label: "App commands", slug: "apps", include: ({ path }: Command) => path[0] === "apps" },
     {
       label: "Local service and upgrades",
       slug: "service",
-      include: ({ path }: Command) => ["service", "serve", "upgrade"].includes(path[0]!),
+      include: ({ path }: Command) => localGroups.includes(path[0]!),
     },
   ].flatMap(({ label, slug, include }) => {
     const selected = children.filter(include).map((command) => ({
-      name: ["executor", ...command.path].join(" "),
+      name: name(command),
       body: commandSection(command),
     }));
     const parts = groups(selected, ({ body }) => wordCount(body), 1550).map((part, index) => ({
@@ -132,6 +158,7 @@ export function cliPages(version: string, helpOutput: (path: readonly string[]) 
         commandSection(root),
         "## Global flags",
         flags(root.help.get("GLOBAL FLAGS")),
+        ...sharedFlags(root, children),
       ].join("\n\n"),
     },
     ...pages,

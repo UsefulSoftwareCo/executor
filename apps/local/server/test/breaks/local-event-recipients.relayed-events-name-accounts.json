@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If an event another server delivers named no account, a client that runs the app with the account the app subscribed with would not receive it."
+}

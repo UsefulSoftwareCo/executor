@@ -1,13 +1,14 @@
 import { requestBodyLimits, withRequestBodyLimit } from "@executor-js/utils/request-body";
 import { appsHostPlane, newFormatDeclared } from "@executor-js/apps-host/portable";
+import { withSourceWarnings } from "@executor-js/app-management";
 import { localSourceFormatter } from "@executor-js/app-management/source-format";
 import { mcpWhoamiPath } from "@executor-js/mcp-auth";
 import {
   publishedSkillRoutes,
   readExecutorSkills,
   readNewFormatReference,
-  annotateSkillRead,
 } from "@executor-js/app-templates/executor";
+import { withShownReads } from "./shown-reads.ts";
 import { localAppBrowserHandlers } from "./app-browser.ts";
 import { accountChoiceRejections } from "./account-choice.ts";
 import { startupPhase } from "./startup-diagnostics.ts";
@@ -42,6 +43,7 @@ import {
   WorkflowHost,
   RepositoryHost,
   type Executor,
+  type VersionId,
   AccountNotFound,
   AppNotFound,
   createExecutor,
@@ -71,6 +73,7 @@ import {
   Layer,
   Option,
   Path,
+  Ref,
   Schema,
   Result,
   Deferred,
@@ -85,10 +88,12 @@ import { HttpApiBuilder } from "effect/http-api";
 import type { LocalServerOptions } from "../contracts/server.ts";
 import type { ServerConfig } from "../contracts/config.ts";
 import { StartupFailed } from "../contracts/startup.ts";
+import { nameStoppedHelper } from "./stopped-helper.ts";
 import { openStorage } from "./storage.ts";
 import { installExecutorApp } from "./executor-app.ts";
 import { shippedFramework } from "./shipped-framework.ts";
 import { localSkills } from "./app-browser.ts";
+import { loginPath } from "./login-path.ts";
 import { localMcp } from "./mcp.ts";
 import { dashboard } from "./dashboard.ts";
 import {
@@ -154,11 +159,6 @@ import {
   localRecordsAccess,
 } from "@executor-js/apps-host";
 
-const annotatedSkillReads = (skills: Executor["skills"]): Executor["skills"] => ({
-  ...skills,
-  read: (input) => skills.read(input).pipe(Effect.tap(annotateSkillRead)),
-});
-
 const installationIdentity = (directory: string) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -223,6 +223,7 @@ export const localApi = (
       const egress: HostEgress = { policy: config.urlPolicy, client: httpClient };
       const blobs = filesystemBlobStore({ directory: path.join(directory, "builds") });
       const ready = yield* Deferred.make<Executor>();
+      const installed = yield* Ref.make<VersionId | null>(null);
       const registry = remoteRegistry(
         yield* Config.String("EXECUTOR_REGISTRY_URL").pipe(
           Config.withDefault(hostedExecutorOrigin),
@@ -240,6 +241,7 @@ export const localApi = (
       const server = yield* Scope.Scope;
       const evaluation = yield* declarationConfig;
       const grants = yield* Deferred.make<LocalMcpOAuth>();
+      const commandPath = loginPath(process.platform, process.env);
       const booted = yield* Effect.all(
         {
           runtime: workerdApps({
@@ -256,7 +258,10 @@ export const localApi = (
               onNone: () => ({}),
               onSome: (registry) => ({ npmRegistry: registry }),
             }),
-          }).pipe(startupPhase("runtime")),
+          }).pipe(
+            nameStoppedHelper(path.resolve(directory, "diagnostics", "executor-local.jsonl")),
+            startupPhase("runtime"),
+          ),
           oauth: makeLocalMcpOAuth(config, auth, crypto),
           analytics: localAnalytics({
             directory,
@@ -282,6 +287,8 @@ export const localApi = (
         markdown: markdownRefusals,
         hooks: {
           ...localResourceLifecycle(Deferred.await(ready), sql),
+          suppliedVersion: ({ version }) =>
+            Effect.map(Ref.get(installed), (supplied) => supplied === version),
           ...(localAccounts === undefined ? {} : { newFormatAccounts: localAccounts.links }),
         },
         blobs,
@@ -320,6 +327,7 @@ export const localApi = (
                 config,
                 localAccounts,
                 repositories.blob,
+                commandPath,
               )(built),
         ),
       );
@@ -363,6 +371,7 @@ export const localApi = (
         ? scheduler
         : scheduler.pipe(Effect.provideService(ScheduleObservation, scheduleAnalytics(analytics)));
       const managed = yield* installExecutorApp(executor, sql, config);
+      yield* Ref.set(installed, managed.version);
       const access = HttpRouter.middleware((httpEffect) =>
         Effect.gen(function* () {
           const request = yield* HttpServerRequest.HttpServerRequest;
@@ -408,6 +417,12 @@ export const localApi = (
         appsPlatform,
         agentToolCallLog,
       );
+      const newFormat = appsPlatform
+        ? appsHostDashboard(executor, { caller: Effect.succeed(localOperator) })
+        : undefined;
+      const shown = (seen: Executor) =>
+        newFormat === undefined ? seen : viewAsExecutor(newFormat.view(seen));
+      const handlersOf = (seen: Executor) => executorHandlers(withShownReads(seen, shown(seen)));
       const api = observed("api");
       const linked = linkedOperation(sql, api);
       const programmatic = Layer.mergeAll(
@@ -418,7 +433,7 @@ export const localApi = (
         ),
         HttpApiBuilder.layer(LocalExecutorApi).pipe(
           Layer.provide(
-            executorHandlers({
+            handlersOf({
               ...api,
               tools: {
                 ...api.tools,
@@ -434,7 +449,7 @@ export const localApi = (
                     .resume(input.requestId, api.tools.resume(input, options))
                     .pipe(Effect.flatMap(({ exit }) => exit)),
               },
-              skills: annotatedSkillReads(localSkills(sql, api)),
+              skills: localSkills(sql, api),
               appData: {
                 ...api.appData,
                 query: linked(api.appData.query),
@@ -458,9 +473,9 @@ export const localApi = (
                 create: (input) => api.apps.create({ ...input, owner: localOwner }),
                 copy: (input) => api.apps.copy({ ...input, owner: localOwner }),
                 deploy: (input) =>
-                  api.apps.deploy(
-                    input.app === undefined ? { ...input, owner: localOwner } : input,
-                  ),
+                  input.app === undefined
+                    ? api.apps.deploy({ ...input, owner: localOwner })
+                    : withSourceWarnings(api.apps, input, api.apps.deploy(input)),
               },
               oauthClients: {
                 ...api.oauthClients,
@@ -572,11 +587,6 @@ export const localApi = (
         HttpRouter.add("GET", "/mcp/*", notFound),
         HttpRouter.add("GET", "*", ui.page),
       ).pipe(Layer.provide(appOriginAccess.layer), Layer.provide(privateResponses.layer));
-      const newFormat = appsPlatform
-        ? appsHostDashboard(executor, { caller: Effect.succeed(localOperator) })
-        : undefined;
-      const shown = (seen: Executor) =>
-        newFormat === undefined ? seen : viewAsExecutor(newFormat.view(seen));
       const dashboardApi = dashboard(
         shown(observed("dashboard")),
         sql,

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If starts never paused, they could overlap without a gap, and a write of the same row would wait until no more came."
+}

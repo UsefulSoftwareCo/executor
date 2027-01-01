@@ -6,7 +6,7 @@ import { unprovenChecks } from "../checks.ts";
 import { invariants } from "../invariants.ts";
 import { checkTests, declaredTests, type BreakFiles, type DeclaredFile } from "./check.ts";
 import { loadChecks, renderCheckIds } from "./checks.ts";
-import { renderTestCoverage } from "./coverage.ts";
+import { renderTestCounts, renderTestCoverage, type TestCoverage } from "./coverage.ts";
 import { parseEntrypoints, renderEndpointIds } from "./endpoints.ts";
 
 export const loadPolicy = (root: string) =>
@@ -71,21 +71,26 @@ export const loadPolicy = (root: string) =>
         breakFiles.get(base) ?? { patch: undefined, note: undefined, touched: [], applies: false },
     });
     const tests = declaredTests(declared);
+    const coverage: TestCoverage = {
+      map: featureMap,
+      journeys,
+      tests,
+      endpoints,
+      invariants,
+      checks: checks.ids,
+      unproven: unprovenChecks,
+    };
     const outputs = [
       { file: "policy/src/generated/checks.ts", content: renderCheckIds(checks.ids) },
       { file: "policy/src/generated/endpoints.ts", content: renderEndpointIds(endpoints) },
-      {
-        file: "policy/coverage.md",
-        content: renderTestCoverage({
-          map: featureMap,
-          journeys,
-          tests,
-          endpoints,
-          invariants,
-          checks: checks.ids,
-          unproven: unprovenChecks,
-        }),
-      },
+      { file: "policy/coverage.md", content: renderTestCoverage(coverage) },
     ];
-    return { problems: [...checks.problems, ...problems], outputs, tests, declared, blocked };
+    return {
+      problems: [...checks.problems, ...problems],
+      outputs,
+      counts: renderTestCounts(coverage),
+      tests,
+      declared,
+      blocked,
+    };
   });

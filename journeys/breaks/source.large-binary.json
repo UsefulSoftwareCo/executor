@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "The CLI puts a large binary file in the request instead of pushing it with Git, so the save fails or stores the file as text."
+}

@@ -1,0 +1,11 @@
+diff --git a/packages/apps-host/src/stores/r2-files.ts b/packages/apps-host/src/stores/r2-files.ts
+--- a/packages/apps-host/src/stores/r2-files.ts
++++ b/packages/apps-host/src/stores/r2-files.ts
+@@ -516,7 +516,6 @@ export const r2FileStore = (bucket: R2FilesBucketLike, limits: FileLimits): File
+       let cursor: string | undefined;
+       let found = 0;
+       for (let round = 0; !batch || round < PURGE_ROUNDS; round++) {
+-        if (batch && (yield* Clock.currentTimeMillis) >= ends) return false;
+         let ended = false;
+         yield* Effect.scoped(
+           Effect.gen(function* () {

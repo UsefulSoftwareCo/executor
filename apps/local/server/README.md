@@ -55,22 +55,23 @@ are resolved from the process working directory. `bun run with:local …` loads
 
 ## Configuration
 
-| Variable                                | Meaning                                                                                                                                                                                     |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `EXECUTOR_DATA_DIR`                     | Directory containing `executor.pglite/`, `browser-auth.pglite/`, `builds/` and the [service files](#background-service); defaults to `.local/executor` (`~/.executor/v2/cli` in releases).  |
-| `EXECUTOR_PORT`                         | Loopback listener port; wins over the background service's `port` setting, then defaults to `4312`. `0` chooses any free port.                                                              |
-| `EXECUTOR_API_KEY`                      | Optional supplied bearer token; set with the encryption key. At least 32 characters.                                                                                                        |
-| `EXECUTOR_ENCRYPTION_KEY`               | Optional supplied AES key; set with the API key. Exactly 64 hexadecimal characters.                                                                                                         |
-| `EXECUTOR_KEY_STORAGE`                  | Optional key storage for a new directory: `file` for `keys.json`, `os` for the OS credential store without the key file fallback. See [Key storage](#key-storage).                          |
-| `EXECUTOR_MCP_TIMEOUT_MS`               | Catalog discovery plus program timeout; defaults to `300000`.                                                                                                                               |
-| `EXECUTOR_MCP_MAX_TOOL_CALLS`           | Admitted calls per execute, including search; defaults to `100`.                                                                                                                            |
-| `EXECUTOR_TOOL_LISTING_FRESH_SECONDS`   | Reuse an app's evaluated tool list this long before refreshing it in the background; defaults to `30`.                                                                                      |
-| `EXECUTOR_TOOL_LISTING_RENEW_SECONDS`   | Renew the tool lists search serves in the background once they are this old; defaults to `86400`.                                                                                           |
-| `EXECUTOR_TOOL_LISTING_MAX_AGE_SECONDS` | Never serve an evaluated tool list older than this; `0` evaluates every list. Defaults to `604800`.                                                                                         |
-| `EXECUTOR_TOOL_LISTING_LOAD_SECONDS`    | Stop evaluating an app's tool list after this long when no request is waiting for it; defaults to `45`.                                                                                     |
-| `EXECUTOR_EVALUATION_MEMORY_MB`         | Memory for kept tool lists and app declarations; defaults to `256`.                                                                                                                         |
-| `EXECUTOR_APP_WORKERS`                  | Most app and data Workers kept loaded; defaults to `64`. Idle ones above it unload and reload on their next call. An app with a database runs its calls in a data Worker, which counts too. |
-| `EXECUTOR_APP_WORKER_IDLE_SECONDS`      | Unload an app or data Worker not called for this long, even below `EXECUTOR_APP_WORKERS`; `0` turns this off. Defaults to `300`.                                                            |
+| Variable                                | Meaning                                                                                                                                                                                                                                                    |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `EXECUTOR_DATA_DIR`                     | Directory containing `executor.pglite/`, `browser-auth.pglite/`, `builds/` and the [service files](#background-service); defaults to `.local/executor` (`~/.executor/v2/cli` in releases).                                                                 |
+| `EXECUTOR_PORT`                         | Loopback listener port; wins over the background service's `port` setting, then defaults to `4312`. `0` chooses any free port.                                                                                                                             |
+| `EXECUTOR_API_KEY`                      | Optional supplied bearer token; set with the encryption key. At least 32 characters.                                                                                                                                                                       |
+| `EXECUTOR_ENCRYPTION_KEY`               | Optional supplied AES key; set with the API key. Exactly 64 hexadecimal characters.                                                                                                                                                                        |
+| `EXECUTOR_KEY_STORAGE`                  | Optional key storage for a new directory: `file` for `keys.json`, `os` for the OS credential store without the key file fallback. See [Key storage](#key-storage).                                                                                         |
+| `EXECUTOR_MCP_TIMEOUT_MS`               | Catalog discovery plus program timeout; defaults to `300000`.                                                                                                                                                                                              |
+| `EXECUTOR_MCP_MAX_TOOL_CALLS`           | Admitted calls per execute, including search; defaults to `100`.                                                                                                                                                                                           |
+| `EXECUTOR_TOOL_LISTING_FRESH_SECONDS`   | Reuse an app's evaluated tool list this long before refreshing it in the background; defaults to `30`.                                                                                                                                                     |
+| `EXECUTOR_TOOL_LISTING_RENEW_SECONDS`   | Renew the tool lists search serves in the background once they are this old; defaults to `86400`.                                                                                                                                                          |
+| `EXECUTOR_TOOL_LISTING_MAX_AGE_SECONDS` | Never serve an evaluated tool list older than this; `0` evaluates every list. Defaults to `604800`.                                                                                                                                                        |
+| `EXECUTOR_TOOL_LISTING_LOAD_SECONDS`    | Stop evaluating an app's tool list after this long when no request is waiting for it; defaults to `45`.                                                                                                                                                    |
+| `EXECUTOR_EVALUATION_MEMORY_MB`         | Memory for kept tool lists and app declarations; defaults to `256`.                                                                                                                                                                                        |
+| `EXECUTOR_COMMAND_VARIABLES`            | Names of further environment variables, separated by commas, for commands that new-format apps start. `EXECUTOR_` names are ignored.                                                                                                                       |
+| `EXECUTOR_APP_WORKERS`                  | Most app and data Workers kept loaded; defaults to `64`. Idle ones above it unload and reload on their next call. An app with a database runs its calls in a data Worker, which counts too. New-format apps are counted separately, up to the same number. |
+| `EXECUTOR_APP_WORKER_IDLE_SECONDS`      | Unload an app or data Worker not called for this long, even below `EXECUTOR_APP_WORKERS`; `0` turns this off. Defaults to `300`.                                                                                                                           |
 
 ### Key storage
 
@@ -94,10 +95,22 @@ directory with no record, or a `pending` record and no databases. A first start
 interrupted after writing `keys.json` finishes with that file instead of
 replacing it.
 
-When a store exists but no prompt can appear, such as over SSH, the denied
-message includes the platform error text and says how to unlock the store first
-(`gnome-keyring-daemon --unlock` on Linux, `security unlock-keychain` on macOS).
-On a first start it also points to the opt-in below.
+On Linux, when the default keyring is locked and no unlock window can appear,
+such as over SSH, startup stops before it asks the store, because that call
+would wait for the window for ever. When a store exists but no prompt can
+appear, the denied message includes the reason and says how to unlock the store
+first. For GNOME Keyring that is
+`systemd-ask-password | tr -d '\n' | gnome-keyring-daemon --replace --unlock`:
+without `--replace` a running keyring stays locked, and a line break after the
+password makes it wrong. On macOS it is `security unlock-keychain`. On a first
+start the message also points to the opt-in below.
+
+When the store has not answered after three seconds, for example because its
+unlock window is open, startup keeps waiting and says so: `executor serve` on
+stderr, and the background server in its status answer, which every command
+that starts or joins it prints and the desktop shows on its start page. An
+unlock from a terminal does not release a call that already waits, so the
+message says to restart Executor afterwards. Nothing switches to a file by itself.
 
 `EXECUTOR_KEY_STORAGE=file` chooses `keys.json` on a first start even when a
 store works. It writes the file exactly as the fallback does, records `file`,
@@ -127,7 +140,9 @@ directory needs an OS store and there is none), `credential-denied`,
 `credential-missing`, `invalid` (a damaged record or key), `misconfigured`
 (`EXECUTOR_KEY_STORAGE` or supplied keys cannot apply to this directory),
 `locked`, `older-data` (an older version must convert the data first) or `io`. The desktop receives that reason too, so it can choose
-recovery actions.
+recovery actions. On Windows, `windows-runtime-missing` is reported the same
+way, before any keys are read: Microsoft's Visual C++ runtime is not installed,
+so the bundled `workerd.exe` cannot start.
 
 `executor service rotate-key` replaces the saved API key in place, in the OS credential
 store or `keys.json`, and keeps the encryption key, so saved accounts and MCP
@@ -192,17 +207,30 @@ something runs `executor` or `executor service start`.
 - A client command without a host reports a local server that cannot start like
   its other failures: code `LocalServerUnavailable`, and JSON on stdout when
   stdout is not a terminal.
-- `executor upgrade` and `--rollback` stop the registered server before a
-  standalone install switches versions, which removes older version
-  directories, or before the package manager runs, which replaces the installed
-  files. Afterwards they run the new version's `executor service start`. A
-  target that refuses `executor service status`, as a release from before the
-  background service does, gets no restart; the upgrade says to run
-  `executor serve` there instead. A failed or interrupted upgrade starts the
-  server again with this CLI. When the server does not stop, a standalone
-  switch keeps its version directory, and an npm, pnpm, Bun or Yarn upgrade
-  stops with `service-running`. A server from a development build is left
-  running.
+- `executor upgrade` and `--rollback` stop the registered server only to switch.
+  A standalone install downloads first and then switches versions, which removes
+  older version directories. With npm, pnpm, Bun or Yarn the new package is first
+  installed into a temporary directory and started there once, so that its own
+  launcher downloads, checks and unpacks the program; `EXECUTOR_LAUNCHER_KEEP`
+  names the versions which that launcher must not remove. An older launcher
+  keeps only one, so the upgrade is refused when that would remove the version
+  which the server still runs. Then the package
+  manager installs, while the server goes on: it runs from the launcher's
+  directory and not from the package. Until the package manager runs, a failure
+  changes nothing. Afterwards they run the new version's `executor service
+start`. A target that refuses `executor service status`, as a release from
+  before the background service does, gets no restart; the upgrade says to run
+  `executor serve` there instead. A failed or interrupted standalone switch
+  starts the server again with this CLI. When the server does not stop, a
+  standalone switch keeps its version directory, and the upgrade says that the
+  old version still runs. A server from a development build is left running.
+- Before it stops or switches anything, a rollback or downgrade checks that the
+  older release can open the data, and refuses otherwise, also with `--yes`. The
+  storage version of the data comes from the running server's release or, with
+  none running, from the database, opened under the data directory's lock. What
+  each release reads comes from `src/implementation/data-versions.ts` for
+  releases up to `2.0.0-beta.122`; later ones add themselves to
+  `release-storage.json` in the data directory when they start.
 - A registered server stops itself, removing its registration, once its
   executable is no longer the file it started from: every 5 seconds it compares
   the device, inode, size and modification time of the release executable, or
@@ -212,12 +240,16 @@ something runs `executor` or `executor service start`.
   the next client then starts the installed version. The install scripts also
   stop the registered server through the installed `executor service stop`
   before they replace or prune a version. On Windows a running executable
-  cannot be replaced or removed, so `npm i -g` fails while the server runs.
+  cannot be replaced or removed.
 
 The port is `EXECUTOR_PORT`, then the `port` setting, then `4312`. A client
 starts detached `serve --service` processes with its own environment (the
 desktop passes its own) plus `env` and the absolute data directory, and waits up
-to two minutes for one to answer. `EXECUTOR_API_KEY` and
+to two minutes for one to answer. A registered server whose info request times
+out three times in a row, two seconds each, is stopped and replaced. While its
+registration says `starting` and its process runs, it takes thirty in a row, and
+the client says that it waits and starts no server of its own meanwhile: a
+starting server can be too busy opening its data to answer. `EXECUTOR_API_KEY` and
 `EXECUTOR_ENCRYPTION_KEY` reach a server it starts, background or private, only
 when both are set; one alone is the client's credential, which it only sends as
 its bearer. A starting server that finds the port held by this directory's
@@ -254,7 +286,7 @@ it.
 
 | File           | Contents                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `server.json`  | The running server's `id`, `version`, `url`, `pid`, on Linux and macOS `started` and `boot` (its process, as `.server.lock` records it), and per-process `password`; `group` when it leads its own process group, as a background server does; `browserOrigin` when set. Mode `0600`, replaced atomically, removed on exit. A server stops once the file no longer names it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `server.json`  | The running server's `id`, `version`, `url`, `pid`, on Linux and macOS `started` and `boot` (its process, as `.server.lock` records it), and per-process `password`; `group` when it leads its own process group, as a background server does; `browserOrigin` when set; `starting` until the server is ready. Mode `0600`, replaced atomically, removed on exit. A server stops once the file no longer names it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `service.json` | The `port`, `env` and `disabled` settings. Mode `0600`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `.server.lock` | Held for the server's lifetime, before storage opens, and by the desktop while it moves or resets data; `owner.json` inside names the holder's process by `pid`, on Linux and macOS with `started` and `boot`, on Windows with the `pipe` it listens on, and its `host` and, for messages, for a server, its loopback `port`. A second server fails with `directory-in-use`. `started` is the start time the operating system keeps: on Linux the clock ticks from boot, on macOS the second, read with `/bin/ps`. `boot` is Linux's boot ID with the reader's pid and time namespaces, and macOS's boot session UUID. A process reads its own as it reads any other process's, so the two are compared for equality. On Windows, Node and Bun read another process's start time only by starting a program such as PowerShell, which takes seconds on a busy machine, so nothing there starts a program to check a lock. The holder listens on a named pipe with a random name, `\\.\pipe\executor-lock-<random>`, from before it takes the lock until after it releases it. Windows removes the pipe as soon as that process exits, also when it is killed, and keeps it while the process is suspended. Opening it connects, or fails at once with EBUSY once a suspended holder's few pipe instances are taken, and both mean it runs; once it has exited, the pipe is not found. The pipe holds no file in the data directory open, so the desktop can rename the directory while it holds the lock. A lock whose owner can be checked is held, however stale its time, while that process runs, as a suspended or sleeping server does: its pid runs on this boot with that start time, or its pipe exists on the host that recorded it. It is taken over at once when that process has exited, also when its pid now names another program, whatever listens on its port. A lock without an owner, as one being taken, one owned on another boot, machine or time namespace, or recorded without a start time or pipe, and one whose owner's start time, this boot or pipe cannot be read now, is taken over once it is 30 seconds stale. A server that cannot read its own start time says so once, on stderr and in its diagnostics log; one that cannot listen on its pipe says so in its log. A takeover is decided once, under `.server.lock.takeover`, and renames the abandoned lock aside before removing it. A holder releases the lock only while `owner.json` still holds the record it wrote, so a host name change does not leave it behind. |
 
@@ -282,8 +314,16 @@ start also removes, without waiting, a registration whose process does not
 answer and has exited, or, when that cannot be told, as for one from another
 boot, no longer holds the data directory's lock with a refresh in the last 30
 seconds. A registration with
-`group` is signalled with its process group on POSIX, so its telemetry
-collector and app runtimes stop with it. Both routes refuse requests with an
+`group` is signalled with its process group on POSIX. On macOS and Linux each
+collector and app runtime leads a private process group. A shell in that group
+reads a pipe from the server. When the server dies, even by SIGKILL, EOF ends
+only that group, with SIGTERM for the collector so it can drain. A normal stop
+waits for the collector itself to exit. In containers, an exited shell can
+remain in its group until PID 1 collects its status. A server taking
+over a lock left by a known dead server on the same boot also checks for older
+orphan helpers holding this directory's collector lock or app storage open.
+It rechecks their start times before signalling them. A stale timestamp alone
+never authorizes cleanup. Both routes refuse requests with an
 `Origin` header. The password changes with every server process, so do not give
 it to MCP clients.
 

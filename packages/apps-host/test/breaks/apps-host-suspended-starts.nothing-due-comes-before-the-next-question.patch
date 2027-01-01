@@ -1,0 +1,13 @@
+diff --git a/packages/apps-host/src/worker/next-alarm.ts b/packages/apps-host/src/worker/next-alarm.ts
+index a02e892afc..8386e0944d 100644
+--- a/packages/apps-host/src/worker/next-alarm.ts
++++ b/packages/apps-host/src/worker/next-alarm.ts
+@@ -22,7 +22,7 @@ export const nextAlarm = (times: AlarmTimes): Time => {
+   const { unansweredUntil: askAgain, databaseFull, now, startsWait } = times;
+   const starts =
+     askAgain !== null && (databaseFull || stillWaiting(askAgain, now))
+-      ? [askAgain]
++      ? [askAgain, times.heldUntil]
+       : databaseFull
+         ? []
+         : [times.wake, times.events, times.outbox, times.heldUntil];

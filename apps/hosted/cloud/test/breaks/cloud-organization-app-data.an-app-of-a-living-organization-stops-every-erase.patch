@@ -1,0 +1,11 @@
+diff --git a/apps/hosted/cloud/src/implementation/organization-app-data.ts b/apps/hosted/cloud/src/implementation/organization-app-data.ts
+--- a/apps/hosted/cloud/src/implementation/organization-app-data.ts
++++ b/apps/hosted/cloud/src/implementation/organization-app-data.ts
+@@ -389,7 +389,6 @@
+         )} and owner <> ${organizationOwner(organization)} limit 1`.pipe(
+           Effect.flatMap(Schema.decodeUnknownEffect(AppIds)),
+         );
+-        if (foreign !== undefined) return yield* notDeleted(organization, foreign.id);
+       }
+       const until = (yield* Clock.currentTimeMillis) + turn;
+       const room = { files: filesPerTurn, moved: 0 };

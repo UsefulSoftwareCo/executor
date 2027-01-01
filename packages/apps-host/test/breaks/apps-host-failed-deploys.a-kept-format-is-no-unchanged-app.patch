@@ -1,0 +1,11 @@
+--- a/packages/apps-host/src/node/executor.ts
++++ b/packages/apps-host/src/node/executor.ts
+@@ -735,7 +735,7 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
+             Effect.provideService(SqlClient.SqlClient, options.sql),
+             Effect.isSuccess,
+             Effect.flatMap((released) =>
+-              Effect.fail(released ? error : withoutAssurance(app, error)),
++              Effect.fail(released ? error : (error as never)),
+             ),
+           ),
+         );

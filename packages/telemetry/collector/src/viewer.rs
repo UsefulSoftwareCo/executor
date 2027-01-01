@@ -109,17 +109,9 @@ fn file(bytes: Bytes, content_type: &'static str, cache: &'static str) -> Respon
 #[cfg(unix)]
 fn open_regular(path: &Path) -> std::io::Result<std::fs::File> {
     use std::os::unix::fs::OpenOptionsExt;
-    #[cfg(any(target_os = "linux", target_os = "android"))]
-    const NO_FOLLOW: i32 = 0o400_000;
-    #[cfg(any(target_os = "linux", target_os = "android"))]
-    const NON_BLOCK: i32 = 0o4000;
-    #[cfg(target_vendor = "apple")]
-    const NO_FOLLOW: i32 = 0x0100;
-    #[cfg(target_vendor = "apple")]
-    const NON_BLOCK: i32 = 0x0004;
     std::fs::OpenOptions::new()
         .read(true)
-        .custom_flags(NO_FOLLOW | NON_BLOCK)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
         .open(path)
 }
 
@@ -132,6 +124,19 @@ fn open_regular(path: &Path) -> std::io::Result<std::fs::File> {
         .read(true)
         .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
         .open(path)
+}
+
+/// ELOOP: `open_regular` refused a symbolic link as the final component. Its number differs by
+/// platform (40 on Linux, 62 on macOS, 90 on Linux MIPS), so it comes from `libc`.
+#[cfg(unix)]
+fn refused_link(error: &std::io::Error) -> bool {
+    error.raw_os_error() == Some(libc::ELOOP)
+}
+
+/// On Windows the open never refuses a link; the handle's metadata says it is one.
+#[cfg(windows)]
+fn refused_link(_: &std::io::Error) -> bool {
+    false
 }
 
 /// Counts one more entry against `VIEWER_ENTRIES`, and its stored name of `name_bytes` and
@@ -163,8 +168,7 @@ fn read_file(path: &Path, total: &mut u64) -> Result<Vec<u8>, String> {
     use std::io::Read;
     let unreadable = |error: std::io::Error| format!("cannot read {}: {error}", path.display());
     let file = open_regular(path).map_err(|error| {
-        // ELOOP on Linux and macOS: the final component is a symbolic link.
-        if error.raw_os_error() == Some(40) || error.raw_os_error() == Some(62) {
+        if refused_link(&error) {
             format!("{} is a symbolic link", path.display())
         } else {
             unreadable(error)
@@ -247,5 +251,26 @@ fn content_type(name: &str) -> &'static str {
         "woff" => "font/woff",
         "txt" => "text/plain; charset=utf-8",
         _ => "application/octet-stream",
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::Viewer;
+
+    #[test]
+    fn an_index_that_is_a_symbolic_link_ends_the_start() {
+        let root = std::env::temp_dir().join(format!("viewer-index-link-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join("real.html"), "<html></html>").unwrap();
+        std::os::unix::fs::symlink(root.join("real.html"), root.join("index.html")).unwrap();
+        let loaded = Viewer::load(&root);
+        let _ = std::fs::remove_dir_all(&root);
+        let message = loaded.err().expect("a linked index.html is refused");
+        assert!(
+            message.ends_with("index.html is a symbolic link"),
+            "{message}"
+        );
     }
 }

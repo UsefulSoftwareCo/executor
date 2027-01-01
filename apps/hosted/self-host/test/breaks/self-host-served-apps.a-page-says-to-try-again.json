@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "People opening a running app would be told that it is unavailable, with nothing that says trying again helps."
+}

@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/implementation/workspace-objects.ts b/apps/hosted/cloud/src/implementation/workspace-objects.ts
+--- a/apps/hosted/cloud/src/implementation/workspace-objects.ts
++++ b/apps/hosted/cloud/src/implementation/workspace-objects.ts
+@@ -24,7 +24,7 @@ export const workspaceObjects = (bucket: Bucket): WorkspaceObjects => {
+       Effect.gen(function* () {
+         const object = yield* bucket.get(key(code));
+         if (object === null) return Option.none();
+-        if (object.size > largest) {
++        if (object.size > Number.POSITIVE_INFINITY) {
+           yield* Effect.ignore(Effect.tryPromise(async () => object.readable?.cancel()));
+           return Option.none();
+         }

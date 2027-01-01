@@ -27,11 +27,15 @@ import { AccountId, AppId, StorageError } from "../contracts/shared.ts";
 import type { Credentials } from "../contracts/storage.ts";
 import type { BackgroundWork } from "../contracts/declarations.ts";
 import { query, transaction, type Query } from "./database.ts";
-import { Validator } from "@cfworker/json-schema";
+import { checkFilters, maxFilterSteps, type FilterVerdict } from "./event-filters.ts";
+
+const canonicalAccounts = (accounts: readonly string[] | undefined) =>
+  [...new Set(accounts ?? [])].sort();
 
 const SubscriptionSecrets = Schema.Struct({
   secret: Schema.String,
   previous: Schema.optionalKey(Schema.Struct({ secret: Schema.String, until: Schema.Number })),
+  relayedAccounts: Schema.optionalKey(Schema.Array(Schema.String)),
 });
 const EventBody = Schema.Struct({
   data: Schema.Json,
@@ -112,11 +116,10 @@ const randomToken = () =>
     .replaceAll("/", "_")
     .replaceAll("=", "");
 
-const fitsFilters = (filters: Readonly<Record<string, unknown>>, args: EventArguments) => {
-  const { required: _required, ...optional } = filters;
-  return new Validator({ ...optional, additionalProperties: false }, "2020-12", false).validate(
-    args,
-  ).valid;
+const uncheckedFilters = {
+  "over-limit": `Checking these arguments against the event's filters takes more than ${maxFilterSteps} steps, which is the limit. The app's author can simplify the filters.`,
+  "invalid-filters":
+    "The event's filters are not a valid JSON Schema, so no arguments can be checked against them.",
 };
 
 const matches = (args: EventArguments, filters: Readonly<Record<string, unknown>>) =>
@@ -299,11 +302,18 @@ export const makeEvents = (input: {
                 })),
               );
       const owner = resolved.owner;
-      const fits =
-        resolved.exists &&
-        (resolved.filters === undefined
-          ? Object.keys(request.key.arguments).length === 0
-          : fitsFilters(resolved.filters, request.key.arguments));
+      const verdict: FilterVerdict =
+        resolved.filters !== undefined
+          ? checkFilters(resolved.filters, request.key.arguments)
+          : Object.keys(request.key.arguments).length === 0
+            ? "fits"
+            : "refused";
+      if (resolved.exists && (verdict === "over-limit" || verdict === "invalid-filters"))
+        return yield* new EventSubscriptionInvalid({
+          field: "arguments",
+          message: uncheckedFilters[verdict],
+        });
+      const fits = resolved.exists && verdict === "fits";
       if (existing !== null && !fits) {
         yield* stopWith(id, "changed");
         return yield* resolved.exists
@@ -325,11 +335,16 @@ export const makeEvents = (input: {
       const active =
         existing?.metadata.status === "active" && existing.metadata.expiresAt.getTime() > time;
       const rotated = current !== undefined && current.secret !== secret;
-      const secrets: typeof SubscriptionSecrets.Type = rotated
-        ? { secret, previous: { secret: current.secret, until: time + limits.secretOverlapMs } }
-        : current !== undefined && current.previous !== undefined && current.previous.until > time
-          ? { secret, previous: current.previous }
-          : { secret };
+      const relayedAccounts = canonicalAccounts(request.relayed?.accounts);
+      const secrets: typeof SubscriptionSecrets.Type = {
+        secret,
+        ...(rotated
+          ? { previous: { secret: current.secret, until: time + limits.secretOverlapMs } }
+          : current !== undefined && current.previous !== undefined && current.previous.until > time
+            ? { previous: current.previous }
+            : {}),
+        ...(relayedAccounts.length === 0 ? {} : { relayedAccounts }),
+      };
       const windowStart = new Date(time - limits.verificationReuseMs);
       const verifiedBefore =
         active && !rotated && existing.row.verifiedAt > windowStart
@@ -406,15 +421,6 @@ export const makeEvents = (input: {
       Effect.withSpan("sdk.events.subscribe"),
     );
 
-  const withinAccounts = (allowed: readonly AccountId[], stored: unknown) =>
-    Effect.gen(function* () {
-      const accounts = yield* Schema.decodeUnknownEffect(Schema.Array(AccountId))(stored).pipe(
-        Effect.mapError(() => new StorageError()),
-      );
-      const permitted = new Set<string>(allowed);
-      return accounts.every((account) => permitted.has(account));
-    });
-
   const stopWith = (
     id: EventSubscriptionId,
     reason: "unsubscribed" | "revoked" | "expired" | "changed",
@@ -474,7 +480,11 @@ export const makeEvents = (input: {
 
   const RELAY_TOLERANCE_SECONDS = 5 * 60;
 
-  const relaySecretOf = (secret: string, id: EventSubscriptionId) =>
+  const relaySecretOf = (
+    secret: string,
+    id: EventSubscriptionId,
+    accounts: ReadonlyArray<string> = [],
+  ) =>
     Effect.gen(function* () {
       const imported = yield* Effect.promise(() =>
         crypto.subtle.importKey(
@@ -486,18 +496,20 @@ export const makeEvents = (input: {
         ),
       );
       const derived = yield* Effect.promise(() =>
-        crypto.subtle.sign("HMAC", imported, encoder.encode(`executor.event-relay:${id}`)),
+        crypto.subtle.sign(
+          "HMAC",
+          imported,
+          encoder.encode(["executor.event-relay", id, ...accounts].join(":")),
+        ),
       );
       return `whsec_${Base64.encode(new Uint8Array(derived))}`;
     });
 
-  const relaySecret: ExecutorEvents["relaySecret"] = ({ id }) =>
-    Effect.gen(function* () {
-      const found = yield* readSubscription(id);
-      if (found === null) return yield* new EventNotFound({ kind: "subscription" });
-      const secrets = yield* secretsOf(id, found.row.encrypted);
-      return Redacted.make(yield* relaySecretOf(secrets.secret, id));
-    });
+  const relaySecret: ExecutorEvents["relaySecret"] = ({ id, secret, accounts }) =>
+    Effect.map(
+      relaySecretOf(Redacted.value(secret), id, canonicalAccounts(accounts)),
+      Redacted.make,
+    );
 
   const RelayedVerification = Schema.fromJsonString(
     Schema.Struct({ type: Schema.Literal("verification"), challenge: Schema.String }),
@@ -547,7 +559,7 @@ export const makeEvents = (input: {
       let verified = false;
       for (const secret of accepted) {
         const expected = yield* sign(
-          yield* relaySecretOf(secret, id.value),
+          yield* relaySecretOf(secret, id.value, secrets.relayedAccounts),
           messageId,
           stamp,
           input.body,
@@ -567,7 +579,10 @@ export const makeEvents = (input: {
         occurrence.timestamp === undefined || Number.isNaN(Date.parse(occurrence.timestamp))
           ? time
           : Date.parse(occurrence.timestamp);
-      const subscriptionScopedEventId = `relay_${yield* digest(`${found.row.id}\n${occurrence.eventId}`)}`;
+      const relayedAccounts = secrets.relayedAccounts ?? [];
+      const subscriptionScopedEventId = `relay_${yield* digest(
+        [found.row.id, occurrence.eventId, ...relayedAccounts].join("\n"),
+      )}`;
       const fresh = StoredEventId.make(`evr_${crypto.randomUUID()}`);
       const encrypted = yield* credentials.encrypt(
         fresh,
@@ -598,7 +613,7 @@ export const makeEvents = (input: {
                 name,
                 eventId: subscriptionScopedEventId,
                 account: null,
-                accounts: [],
+                accounts: [...relayedAccounts],
                 occurredAt: new Date(occurredAt),
                 encrypted,
                 createdAt: new Date(time),
@@ -866,23 +881,20 @@ export const makeEvents = (input: {
                 failedAt,
               );
         });
+      const accounts = yield* Schema.decodeUnknownEffect(Schema.Array(AccountId))(
+        occurrence.accounts,
+      ).pipe(Effect.mapError(() => new StorageError()));
       const authorized = yield* options!
         .authorize({
           subscription: found.metadata,
           app: AppId.make(occurrence.app),
           event: occurrence.name,
           account: occurrence.account,
-          accounts: yield* Schema.decodeUnknownEffect(Schema.Array(AccountId))(
-            occurrence.accounts,
-          ).pipe(Effect.mapError(() => new StorageError())),
+          accounts,
         })
         .pipe(
-          Effect.flatMap((scope) =>
-            scope?.accounts === undefined
-              ? Effect.succeed("allowed" as const)
-              : withinAccounts(scope.accounts, occurrence.accounts).pipe(
-                  Effect.map((within) => (within ? ("allowed" as const) : ("hidden" as const))),
-                ),
+          Effect.map((scope) =>
+            scope?.permits(accounts) === false ? ("hidden" as const) : ("allowed" as const),
           ),
           Effect.catch((error) =>
             Effect.succeed(

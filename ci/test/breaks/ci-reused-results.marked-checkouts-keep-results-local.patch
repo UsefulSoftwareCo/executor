@@ -1,0 +1,9 @@
+diff --git a/ci/src/implementation/reuse/results.ts b/ci/src/implementation/reuse/results.ts
+--- a/ci/src/implementation/reuse/results.ts
++++ b/ci/src/implementation/reuse/results.ts
+@@ -728,5 +728,4 @@
+ export const shareResult = async (place: Place, result: Result) => {
+-  if (await orAbsent(lstat(join(place.root, records, "only-here")), undefined)) return "only-here";
+   await inBatches(Object.entries(result.outputs), async ([name, digest]) => {
+     const kept = objectFile(place, digest);
+     if (await touch(kept)) return;

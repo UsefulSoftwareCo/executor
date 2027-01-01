@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Waiting without a limit hides Delete app for as long as a request above it stays unanswered."
+}

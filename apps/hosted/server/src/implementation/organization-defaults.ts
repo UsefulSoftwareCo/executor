@@ -148,7 +148,11 @@ export const organizationDefaults = (
                   linkedBy: user.userId,
                 }).pipe(
                   Effect.catchTags({
-                    RequirementMismatch: () => new StorageError(),
+                    RequirementMismatch: ({ reason }) =>
+                      Effect.andThen(
+                        Effect.annotateCurrentSpan("executor.provisioning.link_refused", reason),
+                        new StorageError(),
+                      ),
                     AccountNotFound: () => new StorageError(),
                   }),
                 )

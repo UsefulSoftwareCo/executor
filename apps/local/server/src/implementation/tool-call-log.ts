@@ -8,6 +8,7 @@ import {
   type ToolCallResult,
   type ToolKind,
   type ToolName,
+  type ToolPending,
   type ToolResumeResult,
   Cursor,
 } from "@executor-js/sdk/core";
@@ -155,9 +156,11 @@ const updateResumed = (
 ) =>
   Effect.gen(function* () {
     const now = yield* Clock.currentTimeMillis;
-    const answered = ending.status !== "expired";
+    const answered = ending.status !== "expired" && ending.approval === undefined;
     const ran = ending.status === "succeeded" || ending.status === "failed";
     const rows = yield* sql`update local_tool_calls set
+        approval_id = ${ending.approval?.id ?? requestId},
+        approval_expires_at = coalesce(${ending.approval === undefined ? null : timestamp(ending.approval.expiresAt)}::timestamptz, approval_expires_at),
         status = ${ending.status}, error_type = ${ending.errorType ?? null}::text,
         status_code = ${ending.statusCode ?? null}::integer,
         decided_at = ${answered ? timestamp(startedAt) : null}::timestamptz,
@@ -194,8 +197,10 @@ export const localToolCallLog = (
       call: { readonly app: AppId; readonly tool: ToolName; readonly kind?: ToolKind | undefined },
       work: Effect.Effect<ToolCallResult, E, R>,
     ) => loggedToolCall(store, caller, call, true, work),
-    resume: <E, R>(requestId: ApprovalRequestId, work: Effect.Effect<ToolResumeResult, E, R>) =>
-      loggedToolResume(store, requestId, work),
+    resume: <A extends ToolResumeResult | typeof ToolPending.Type, E, R>(
+      requestId: ApprovalRequestId,
+      work: Effect.Effect<A, E, R>,
+    ) => loggedToolResume(store, requestId, work),
     prune: Effect.gen(function* () {
       const kept = timestamp((yield* Clock.currentTimeMillis) - retentionMillis);
       yield* pruneToolCalls(sql, { table: "local_tool_calls", cutoff: sql`${kept}::timestamptz` });

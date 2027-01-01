@@ -16,8 +16,8 @@ import {
 import {
   appRuntime,
   assembleWorkerBundle,
+  withUnpackedFiles,
   declarationFailed,
-  RemoteAnswer,
   remoteAppRunner,
   RunnerUnanswered,
   runsInFacet,
@@ -29,7 +29,13 @@ import * as Cloudflare from "alchemy/Cloudflare";
 import { Effect, FiberSet, Option, Schema } from "effect";
 import { leanAfterMemory, stoppedForMemory } from "../implementation/lean-retry.ts";
 import { dataChanges } from "../implementation/data-changes.ts";
-import { notStarted, sentOnce, webhookRetries } from "../implementation/webhook-retry.ts";
+import { supervisedCall } from "../implementation/supervised-calls.ts";
+import {
+  DeliveryTry,
+  sentOnce,
+  singleTry,
+  webhookRetries,
+} from "../implementation/webhook-retry.ts";
 import { runtimeActor } from "../implementation/runtime-actor.ts";
 import { cacheRuntimeBuild, cachedRuntimeBuilds } from "../implementation/runtime-build-cache.ts";
 import type { DurableObjectNamespace } from "@cloudflare/workers-types";
@@ -72,8 +78,6 @@ const NativeNamespace = Schema.declare(
     "getByName" in value &&
     typeof value.getByName === "function",
 );
-
-const SupervisorRun = Schema.UndefinedOr(RemoteAnswer);
 
 const currentTrace = Effect.currentSpan.pipe(
   Effect.map((span) => span.traceId),
@@ -152,27 +156,22 @@ export const cloudRuntime = Effect.fn(function* (
     const supervised = ({ app, command }: Pick<AppInvocation, "app" | "command">) =>
       remoteAppRunner({
         invoke: (invocation, capabilities) =>
-          databases
-            .getByName(app, doLocationHintFromEnv(environment))
-            .run(invocation, capabilities)
-            .pipe(
-              Effect.provide(RuntimeContext.phantom),
-              (call) => (command.operation === "webhook-handle" ? notStarted(call) : call),
-              Effect.flatMap(Schema.decodeUnknownEffect(SupervisorRun)),
-              Effect.flatMap((reply) =>
-                reply === undefined
-                  ? Effect.annotateCurrentSpan(
-                      "executor.runner.fallback",
-                      "supervisor-without-run",
-                    ).pipe(Effect.andThen(appData.invoke(invocation, capabilities)))
-                  : Effect.succeed(reply),
-              ),
-            ),
+          supervisedCall(command, {
+            object: databases
+              .getByName(app, doLocationHintFromEnv(environment))
+              .run(invocation, capabilities)
+              .pipe(Effect.provide(RuntimeContext.phantom)),
+            preparingWorker: appData.invoke(invocation, capabilities),
+          }),
         declare: (bundle, headers) => appData.declare(bundle, headers),
       });
     const deliver = <A, E, R>({ command }: AppInvocation, call: Effect.Effect<A, E, R>) =>
       command.operation === "webhook-handle" && sentOnce(command.request.headers)
-        ? retryDelivery(command.request.body.length, call)
+        ? Effect.flatMap(DeliveryTry, (kind) =>
+            kind === "retries"
+              ? retryDelivery(command.request.body.length, call)
+              : singleTry(kind)(call),
+          )
         : call;
     const unserved = {};
     const warming = yield* FiberSet.make();
@@ -200,7 +199,7 @@ export const cloudRuntime = Effect.fn(function* (
                 runner.invoke({ ...invocation, outboundGroup: group }, capabilities),
               ),
         ),
-      build: ({ files, public: publicPaths = [], retain = true }) =>
+      build: ({ files, public: publicPaths = [], unpacked, retain = true }) =>
         withActor(
           Effect.gen(function* () {
             const headers = Object.fromEntries(Object.entries(yield* traceHeaders));
@@ -229,7 +228,8 @@ export const cloudRuntime = Effect.fn(function* (
               Effect.withSpan("runtime.cloud.compiler.request"),
             );
             if (!result.ok) return yield* Effect.fail(result.error);
-            const { bundle, framework, ui, protocol, sourceMap } = result.value;
+            const { framework, ui, protocol, sourceMap } = result.value;
+            const bundle = withUnpackedFiles(result.value.bundle, files, unpacked);
             const build = BuildId.make(`bld_${crypto.randomUUID()}`);
             const requirements = yield* runner
               .declare({ ...assembleWorkerBundle(bundle, framework), protocol }, headers)

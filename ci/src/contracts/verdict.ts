@@ -1,5 +1,5 @@
 import { GateReportJson, type GateReport, type JourneySideRun, type StepResult } from "./gate.ts";
-import { ownerReviewReasons, type ProofManifest } from "./proof-manifest.ts";
+import { ownerReviewReasons, ownerReviewRule, type ProofManifest } from "./proof-manifest.ts";
 import { BundleToken, proofStoreOrigin } from "./proof-store.ts";
 import { pullRequestVerdictDuration } from "./requirements.ts";
 import { Result, Schema } from "effect";
@@ -20,7 +20,7 @@ export const verdictMeanings: { readonly [Outcome in VerdictOutcome]: string } =
   pass: "the gate passed this commit",
   fail: "the gate failed this commit; each cause is printed with its reproduce command",
   inconclusive:
-    "the gate passed, but the change touches the code that produces proof, so the proof needs its owner's review",
+    "the gate passed, but the change touches the code that produces proof, so it needs the full-send review before merging",
   "no-verdict":
     "no verdict: the gate could not read its own results, or machines it needed could not be prepared and never reached their tests while nothing that ran failed, or the gate failed and nothing readable says why; none of these says the code is at fault",
   "not-started": "no gate run exists for this commit; the reason is printed as far as GitHub says",
@@ -787,7 +787,7 @@ export const decide = (
   const mismatch = manifestMismatch(facts);
   if (mismatch !== undefined) notes.push(mismatch);
   const review = manifest === undefined ? [] : ownerReviewReasons(manifest);
-  if (review.length > 0) notes.push(`needs its owner's review: ${review.join("; and ")}`);
+  if (review.length > 0) notes.push(`${ownerReviewRule}. Why: ${review.join("; and ")}`);
   if (facts.proof === undefined || facts.proof.state === "pending")
     notes.push(
       "the proof status is still pending: the proof job did not post a result, so the verdict comes from the gate job alone",
@@ -811,9 +811,9 @@ export const decide = (
       );
     if (inconclusive)
       return make("inconclusive", withTimeline, {
-        headline: `INCONCLUSIVE: the gate passed ${short(asked)}, but the proof needs its owner's review (${clip(proofSays.replace(/^Not stored: /u, "") || "the stored proof is inconclusive", 160)})`,
+        headline: `INCONCLUSIVE: the gate passed ${short(asked)}, but it needs the full-send review (${clip(proofSays.replace(/^Not stored: /u, "") || "the stored proof is inconclusive", 160)})`,
         notes,
-        next: "a person who owns the proof code reviews the proof page; nothing in the change needs fixing for this",
+        next: `${ownerReviewRule}. The reviewer reads the proof page too; nothing in the change needs fixing for this`,
       });
     return make("pass", withTimeline, {
       headline: `PASS: the gate passed ${short(asked)}`,
@@ -865,6 +865,7 @@ export const decide = (
         ? { report: artifact, runUrl: run?.url ?? gate.url, bundle: undefined }
         : undefined;
   const runPage = run?.url ?? gate.url;
+  const annotated = causesOfAnnotations(facts.annotations ?? [], run?.url);
   const unreadable = (headline: string) =>
     make("no-verdict", withTimeline, {
       headline,
@@ -872,7 +873,8 @@ export const decide = (
       next: `nothing here says the code is at fault; open the run (${runPage}) and tell the owner`,
     });
   if (source !== undefined) {
-    const causes = causesOf(source);
+    const reported = causesOf(source);
+    const causes = reported.length > 0 ? reported : annotated;
     if (causes.length === 0)
       return unreadable(
         `NO READABLE VERDICT for ${short(asked)}: the gate job failed, but its report names nothing that failed`,
@@ -885,7 +887,6 @@ export const decide = (
     });
   }
 
-  const annotated = causesOfAnnotations(facts.annotations ?? [], run?.url);
   if (annotated.length === 0)
     return unreadable(
       `NO READABLE VERDICT for ${short(asked)}: the gate job failed, but no stored report, run artifact or annotation says why`,

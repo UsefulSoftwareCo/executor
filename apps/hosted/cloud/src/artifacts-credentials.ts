@@ -52,6 +52,9 @@ const pendingPreparation = Schema.Struct({
   trace: Schema.NullOr(TraceContext),
 });
 
+const failedAs = (code: "ALREADY_EXISTS" | "NOT_FOUND", error: { readonly cause?: unknown }) =>
+  Schema.is(Schema.Struct({ code: Schema.Literal(code) }))(error.cause);
+
 const makeArtifactsTokenCoordinator = Effect.gen(function* () {
   const namespace = yield* cloudSourceNamespace;
   const resource = yield* Cloudflare.Artifacts.Namespace("AppSources", { namespace });
@@ -147,8 +150,34 @@ const makeArtifactsTokenCoordinator = Effect.gen(function* () {
           ),
         )
         .pipe(Effect.mapError(unavailable), Effect.withSpan("source.repository.token.acquire"));
+    const present = (repository: AppCodeId) =>
+      Effect.scoped(open(repository)).pipe(
+        Effect.as(true),
+        Effect.catchTag("ArtifactsError", (error) =>
+          failedAs("NOT_FOUND", error) ? Effect.succeed(false) : Effect.fail(error),
+        ),
+      );
     return {
       build: () => Effect.succeed(identity),
+      stored: (id: string) =>
+        Schema.decodeUnknownEffect(AppCodeId)(id).pipe(
+          Effect.flatMap(present),
+          Effect.mapError(unavailable),
+          Effect.withSpan("source.repository.stored"),
+        ),
+      erase: (id: string) =>
+        lock
+          .withPermits(1)(
+            Effect.gen(function* () {
+              const repository = yield* Schema.decodeUnknownEffect(AppCodeId)(id);
+              yield* binding.delete(repository);
+              // external: the delete answers true for a repository that never existed, so only looking again proves it.
+              if (yield* present(repository)) return yield* unavailable();
+              yield* state.storage.deleteAlarm();
+              yield* state.storage.deleteAll();
+            }),
+          )
+          .pipe(Effect.mapError(unavailable), Effect.withSpan("source.repository.erase")),
       acquire: (id: string, rejectedGeneration: string | null, trace: TraceContext | undefined) =>
         Schema.decodeUnknownEffect(AppCodeId)(id).pipe(
           Effect.flatMap((repository) =>
@@ -341,13 +370,7 @@ const makeArtifactsTokenCoordinator = Effect.gen(function* () {
                 }),
                 Effect.withSpan("source.repository.create"),
                 Effect.catchTag("ArtifactsError", (error) =>
-                  Option.isSome(
-                    Schema.decodeUnknownOption(
-                      Schema.Struct({ code: Schema.Literal("ALREADY_EXISTS") }),
-                    )(error.cause),
-                  )
-                    ? Effect.succeed(null)
-                    : Effect.fail(error),
+                  failedAs("ALREADY_EXISTS", error) ? Effect.succeed(null) : Effect.fail(error),
                 ),
               ),
               (created) => disposeRpc(created),

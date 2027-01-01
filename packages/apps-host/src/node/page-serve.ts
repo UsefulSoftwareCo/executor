@@ -1,6 +1,8 @@
+import { appFileCacheSeconds } from "../contracts/limits.ts";
 import { createHash } from "node:crypto";
 import { Context, Effect, FileSystem, Layer, Option, Path, Schema } from "effect";
 import { isPublic } from "../../../apps-next/src/Access.ts";
+import { isNavigation } from "../contracts/navigation.ts";
 import { unportablePath } from "@executor-js/sdk/core";
 import type { BuiltPage, PageBuildFailed, PageFile } from "./page-build.ts";
 
@@ -52,13 +54,7 @@ export interface PageRequest {
   readonly headers: Readonly<Record<string, string | undefined>>;
 }
 
-export const isNavigation = (request: PageRequest) => {
-  const mode = request.headers["sec-fetch-mode"];
-  if (mode !== undefined) return mode === "navigate";
-  return request.headers.accept?.includes("text/html") === true;
-};
-
-const isDocument = (file: string) => contentType(file).startsWith("text/html");
+export const isDocument = (file: string) => contentType(file).startsWith("text/html");
 
 export const cachePolicy = (file: string, contentAddressed: boolean): CachePolicy =>
   isDocument(file) ? "no-store" : contentAddressed ? "immutable" : "revalidate";
@@ -105,25 +101,50 @@ const isPublicFile = (publicPaths: ReadonlyArray<string>, file: string, pagePubl
   isPublic(publicPaths, `/${file}`) || (pagePublic && file.startsWith("assets/"));
 
 const referenceAttribute = /\b(?:src|href|srcset)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/giu;
-const stylesheetUrl = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s]*))\s*\)/giu;
 
-const referencedPaths = (from: string, text: string, pattern: RegExp, srcset: boolean) =>
-  [...text.matchAll(pattern)].flatMap((match) => {
+const documentReferences = (text: string) =>
+  [...text.matchAll(referenceAttribute)].flatMap((match) => {
     const value = (match[1] ?? match[2] ?? match[3] ?? "").trim();
-    const candidates =
-      srcset && /^srcset/iu.test(match[0])
-        ? value.split(",").map((part) => part.trim().split(/\s+/u)[0] ?? "")
-        : [value];
-    return candidates.flatMap((candidate) => {
-      if (candidate === "" || candidate.startsWith("#")) return [];
-      let url: URL;
-      try {
-        url = new URL(candidate, `https://page.invalid/${from}`);
-      } catch {
-        return [];
-      }
-      return url.origin === "https://page.invalid" ? [url.pathname] : [];
-    });
+    return /^srcset/iu.test(match[0])
+      ? value.split(",").map((part) => part.trim().split(/\s+/u)[0] ?? "")
+      : [value];
+  });
+
+const stylesheetReferences = (text: string) => {
+  const references: Array<string> = [];
+  const opening = /url\(\s*/giu;
+  const quoted = /(?:"([^"]*)"|'([^']*)')\s*\)/uy;
+  const bare = /([^)\s]*)\s*/uy;
+  let unclosedUntil = 0;
+  while (opening.exec(text) !== null) {
+    quoted.lastIndex = opening.lastIndex;
+    const value = quoted.exec(text);
+    if (value !== null) {
+      references.push((value[1] ?? value[2] ?? "").trim());
+      opening.lastIndex = quoted.lastIndex;
+      continue;
+    }
+    if (opening.lastIndex < unclosedUntil) continue;
+    bare.lastIndex = opening.lastIndex;
+    const word = bare.exec(text)?.[1] ?? "";
+    if (text[bare.lastIndex] === ")") {
+      references.push(word);
+      opening.lastIndex = bare.lastIndex + 1;
+    } else unclosedUntil = bare.lastIndex;
+  }
+  return references;
+};
+
+const referencedPaths = (from: string, references: ReadonlyArray<string>) =>
+  references.flatMap((reference) => {
+    if (reference === "" || reference.startsWith("#")) return [];
+    let url: URL;
+    try {
+      url = new URL(reference, `https://page.invalid/${from}`);
+    } catch {
+      return [];
+    }
+    return url.origin === "https://page.invalid" ? [url.pathname] : [];
   });
 
 export interface UnsharedFile {
@@ -159,13 +180,13 @@ export const unsharedReferences = (
       document !== "menubar.html" &&
       isPublicDocument(publicPaths, document)
     )
-      for (const pathname of referencedPaths(document, text(document), referenceAttribute, true)) {
+      for (const pathname of referencedPaths(document, documentReferences(text(document)))) {
         const file = fileFor(pathname, paths);
         if (file === undefined || isDocument(file)) continue;
         const named = [file];
         if (contentType(file).startsWith("text/css"))
           named.push(
-            ...referencedPaths(file, text(file), stylesheetUrl, false).flatMap((inner) => {
+            ...referencedPaths(file, stylesheetReferences(text(file))).flatMap((inner) => {
               const nested = fileFor(inner, paths);
               return nested === undefined || isDocument(nested) ? [] : [nested];
             }),
@@ -276,7 +297,7 @@ export const cacheHeader = (policy: CachePolicy, isPublic: boolean) =>
   policy === "no-store"
     ? "no-store"
     : policy === "immutable"
-      ? `${isPublic ? "public" : "private"}, max-age=31536000, immutable`
+      ? `${isPublic ? "public" : "private"}, max-age=${appFileCacheSeconds}, immutable`
       : isPublic
         ? "no-cache"
         : "private, no-cache";

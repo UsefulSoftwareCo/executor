@@ -63,6 +63,7 @@ export class Billing extends Context.Service<
     ) => Effect.Effect<{ readonly url: string }, BillingUnavailable>;
     readonly cancel: (
       organization: OrganizationId,
+      options?: { readonly onlyIf: Effect.Effect<boolean, unknown> },
     ) => Effect.Effect<
       { readonly customerId: string; readonly cancelled: ReadonlyArray<string> },
       BillingUnavailable

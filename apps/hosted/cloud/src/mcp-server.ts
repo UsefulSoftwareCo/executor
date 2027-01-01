@@ -1,8 +1,10 @@
+import { sessionListingRoom } from "@executor-js/sdk/core";
 import * as Cloudflare from "alchemy/Cloudflare";
 import { Effect, Layer, Schema } from "effect";
 import { Api } from "./infrastructure/api-worker.ts";
 import { appDataSupervisors } from "./infrastructure/app-data.ts";
 import { cloudInvocationDatabase } from "./infrastructure/invocation-database.ts";
+import { ListingRoomSetting } from "./infrastructure/listing-room.ts";
 import { McpSession, SessionNamespace, sessionWorkerLimits } from "./infrastructure/mcp.ts";
 import { cloudMcpIdentity } from "./infrastructure/mcp-auth.ts";
 import { McpServer } from "./infrastructure/mcp-server-worker.ts";
@@ -25,7 +27,9 @@ import { doLocationHintBinding } from "./infrastructure/location-hint.ts";
 import { workerCode } from "./infrastructure/deploy-bundles.ts";
 
 export const mcpSession = Effect.gen(function* () {
-  const executor = yield* cloudServingProduct(yield* appDataSupervisors);
+  const executor = yield* cloudServingProduct(yield* appDataSupervisors).pipe(
+    Effect.provideService(ListingRoomSetting, sessionListingRoom),
+  );
   const environment = yield* Cloudflare.WorkerEnvironment;
   const idFromName = Schema.decodeUnknownEffect(SessionNamespace)(environment.McpSession).pipe(
     Effect.map((namespace) => (name: string) => namespace.idFromName(name)),

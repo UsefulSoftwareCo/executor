@@ -15,6 +15,7 @@ import * as copyApp from "./copy-app.ts";
 import * as createApp from "./create-app.ts";
 import * as deleteApp from "./delete-app.ts";
 import * as deploy from "./deploy.ts";
+import { desktopJourneys } from "./desktop.ts";
 import * as editSkills from "./edit-skills.ts";
 import * as execute from "./execute.ts";
 import * as executorApp from "./executor-app.ts";
@@ -47,6 +48,7 @@ import * as members from "./members.ts";
 import * as organizationSettings from "./organization-settings.ts";
 import * as localActivity from "./local-activity.ts";
 import * as manageConnections from "./manage-connections.ts";
+import * as olderData from "./older-data.ts";
 import * as openDashboard from "./open-dashboard.ts";
 import * as readSkills from "./read-skills.ts";
 import * as renameApp from "./rename-app.ts";
@@ -66,6 +68,7 @@ import { nativeAppPageJourneys } from "./native-app-page.ts";
 export const journeys: ReadonlyArray<Journey> = [
   ...openAppJourneys,
   ...nativeAppPageJourneys,
+  ...desktopJourneys,
   openDashboard.connect,
   openDashboard.unconnected,
   openDashboard.pairWithoutServer,
@@ -74,6 +77,7 @@ export const journeys: ReadonlyArray<Journey> = [
   openDashboard.servicePair,
   openDashboard.servicePairBrowser,
   openDashboard.serverDown,
+  openDashboard.pageFails,
   browseApps.web,
   browseApps.cli,
   createApp.cli,
@@ -104,6 +108,7 @@ export const journeys: ReadonlyArray<Journey> = [
   source.commit,
   source.staleCommit,
   source.out,
+  source.largeBinary,
   source.webFiles,
   source.webHistory,
   readSkills.web,
@@ -113,6 +118,8 @@ export const journeys: ReadonlyArray<Journey> = [
   editSkills.deployFails,
   upgrade.outdatedNotice,
   upgrade.unknownRelease,
+  ...olderData.onLocal,
+  ...olderData.onSelfHost,
   cliSignIn.appsNoSignInHost,
   cliSignIn.whoami,
   cliSignIn.noSignInSelfHost,
@@ -128,6 +135,7 @@ export const journeys: ReadonlyArray<Journey> = [
   webSignIn.switchSelfHost,
   webSignIn.switchCloud,
   webSignIn.passwordSelfHost,
+  webSignIn.otherAddressSelfHost,
   webSignIn.emailCodeCloud,
   webSignIn.signOutSelfHost,
   firstRunSetup.create,

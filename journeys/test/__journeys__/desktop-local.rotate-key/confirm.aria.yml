@@ -1,0 +1,6 @@
+- dialog "" (warning):
+  - message: Rotate the local API key?
+  - detail: |
+      Executor's background server restarts with a new key. Scripts and clients that send the current key, including the Executor CLI when EXECUTOR_API_KEY is set, stop working until you update them. Saved accounts, browser sessions and MCP sign-ins are kept.
+  - button "Rotate and restart"
+  - button "Cancel" [default] [cancel]

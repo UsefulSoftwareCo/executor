@@ -13,6 +13,15 @@ export default {
       title: "a background server refused for older data tells the client that started it why",
       invariant: "local-says-why-older-data-is-refused",
     },
+    "newer-data-stops-the-start": {
+      title: "data a newer version has updated stops the start and stays as it was",
+      invariant: "local-does-not-start-on-newer-data",
+    },
+    "the-data-decides-which-release-to-go-back-to": {
+      title:
+        "going back is decided by the data itself, and data that still needs an older version goes only to that one",
+      invariant: "local-goes-back-only-to-a-release-that-keeps-the-data",
+    },
     "other-data-starts": {
       title: "older data starts when no older version has anything left to convert in it",
       invariant: "local-starts-with-converted-data",

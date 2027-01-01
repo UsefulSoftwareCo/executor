@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/initial-source.ts b/packages/sdk/src/implementation/initial-source.ts
+--- a/packages/sdk/src/implementation/initial-source.ts
++++ b/packages/sdk/src/implementation/initial-source.ts
+@@ -66,7 +66,7 @@
+       db.updateMany("apps", {
+         where: (b) =>
+           b.and(b("id", "=", app.id), b("code", "=", app.code), b("repository", "is", null)),
+-        set: { repository: app.code },
++        set: { repository: null },
+       }),
+     );
+     return Option.some(source);

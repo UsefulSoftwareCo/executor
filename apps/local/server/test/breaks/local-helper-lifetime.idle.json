@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A server that cannot run its finalizers otherwise leaves an idle app runtime running."
+}

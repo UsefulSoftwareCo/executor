@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "One skill file that cannot be read takes every skill of the app with it."
+}

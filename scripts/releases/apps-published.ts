@@ -1,9 +1,18 @@
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { randomUUID } from "node:crypto";
-import { Config, Console, Effect, FileSystem, Path, Redacted, Schedule, Schema } from "effect";
+import {
+  Config,
+  Console,
+  Effect,
+  FileSystem,
+  Option,
+  Path,
+  Redacted,
+  Schedule,
+  Schema,
+} from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import apps from "../../packages/apps/package.json" with { type: "json" };
 import {
   AppsReleaseMismatch,
@@ -15,6 +24,7 @@ import {
   stagedVersion,
   unpack,
 } from "./apps-package.ts";
+import { appsPublicationAllowed, npmPublish } from "../../ci/src/implementation/npm-publish.ts";
 
 const npm = "https://registry.npmjs.org";
 const allowUnpublished = process.argv.includes("--allow-unpublished");
@@ -38,10 +48,13 @@ NodeRuntime.runMain(
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const processes = yield* ChildProcessSpawner.ChildProcessSpawner;
     const http = yield* HttpClient.HttpClient;
     const version = apps.version;
     const registry = yield* Config.String("APPS_REGISTRY").pipe(Config.withDefault(npm));
+    if (publish && !appsPublicationAllowed(registry, process.env))
+      return yield* new AppsReleaseMismatch({
+        message: "Publish apps from main with the Apps publish workflow in GitHub Actions.",
+      });
     if (registry !== npm && awaitPublication)
       return yield* new AppsReleaseMismatch({
         message: `--await checks only ${npm}, not APPS_REGISTRY ${registry}.`,
@@ -97,32 +110,38 @@ NodeRuntime.runMain(
         const credentials =
           registry === npm
             ? yield* Effect.gen(function* () {
-                const token = yield* Config.Redacted("NPM_TOKEN");
+                const token = yield* Config.Redacted("NPM_TOKEN").pipe(
+                  Config.option,
+                  Effect.map(Option.filter((value) => Redacted.value(value) !== "")),
+                );
+                if (Option.isNone(token)) return {};
                 const npmrc = path.join(directory, "npmrc");
                 yield* fs.writeFileString(
                   npmrc,
                   "//registry.npmjs.org/:_authToken=${NPM_TOKEN}\n",
                   { mode: 0o600 },
                 );
-                return { NPM_CONFIG_USERCONFIG: npmrc, NPM_TOKEN: Redacted.value(token) };
+                return { NPM_CONFIG_USERCONFIG: npmrc, NPM_TOKEN: Redacted.value(token.value) };
               })
             : {};
-        const code = yield* processes.exitCode(
-          ChildProcess.make(
-            "npm",
-            ["publish", staged, "--tag", "beta", "--access", "public", "--registry", registry],
-            {
-              env: credentials,
-              extendEnv: true,
-              stdout: "inherit",
-              stderr: "inherit",
-            },
+        yield* npmPublish({
+          name: "apps",
+          version,
+          tag: "beta",
+          integrity: local.integrity,
+          registry,
+          target: staged,
+          args: ["--access", "public"],
+          env: credentials,
+          storedToken: "NPM_TOKEN",
+        }).pipe(
+          Effect.mapError(
+            (error) =>
+              new AppsReleaseMismatch({
+                message: `${error.reason}\nInspect the registry; once it serves apps@${version}, rerunning compares it instead of publishing again.`,
+              }),
           ),
         );
-        if (code !== 0)
-          return yield* new AppsReleaseMismatch({
-            message: `npm publish apps@${version} failed. Inspect the registry; once it serves apps@${version}, rerunning compares it instead of publishing again.`,
-          });
         const served = yield* lookup.pipe(
           Effect.timeout(15_000),
           Effect.retry({ schedule: Schedule.spaced(10_000), times: 90 }),

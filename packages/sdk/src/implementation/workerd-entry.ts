@@ -10,7 +10,7 @@ import type {
   WebSocket as NativeWebSocket,
 } from "@cloudflare/workers-types";
 import { RpcTarget, newWorkersRpcResponse, type RpcStub } from "capnweb";
-import { Cause, Effect, Redacted, Schema } from "effect";
+import { Cause, Effect, Option, Redacted, Schema } from "effect";
 import {
   DeclaredRequirements,
   HostRequirementsError,
@@ -41,16 +41,13 @@ import {
   remoteSessionKey,
   type AppEgress,
 } from "./credential-handles.ts";
-import {
-  defaultAppWorkerLimit,
-  defaultAppWorkerIdleSeconds,
-  makeAppWorkerResidency,
-  type AppWorkerResidency,
-} from "./app-worker-residency.ts";
+import { defaultAppWorkerIdleSeconds, defaultAppWorkerLimit } from "../contracts/app-workers.ts";
+import { makeAppWorkerResidency, type AppWorkerResidency } from "./app-worker-residency.ts";
 import { isPrivateHostname } from "@executor-js/utils/url-policy";
 import { defaultNpmRegistry } from "@executor-js/utils/release-version";
 import { compileWorkerApp } from "../workerd-build.ts";
 import { assembleWorkerBundle } from "./worker-build-storage.ts";
+import { withUnpackedFiles } from "./worker-bridge.ts";
 import { declarationFailed } from "./worker-source-map.ts";
 import {
   CompileWorkerApp,
@@ -66,6 +63,7 @@ import {
   describeBuildCause,
   RuntimeAppsDependencyMissing,
   RuntimeBuildFailed,
+  frameworkUnread,
   RuntimeProtocolUnsupported,
 } from "../contracts/runtime.ts";
 import {
@@ -179,9 +177,27 @@ const OutboundProps = Schema.Struct({
 });
 type OutboundProps = typeof OutboundProps.Type;
 const credentials = (env: Environment) => credentialKey(env.CREDENTIAL_SECRET);
+const retiredCommandOrigin = "https://local-commands.executor.internal";
+const RpcRequest = Schema.fromJsonString(
+  Schema.Struct({ id: Schema.Union([Schema.String, Schema.Number]) }),
+);
+const retiredCommandAnswer = async (request: Request) => {
+  const asked = Schema.decodeUnknownOption(RpcRequest)(await request.text());
+  return Response.json({
+    jsonrpc: "2.0",
+    id: Option.getOrNull(Option.map(asked, ({ id }) => id)),
+    error: {
+      code: -32050,
+      message:
+        "This app started a program on this computer in an earlier beta. Executor no longer does that: remove this app.",
+    },
+  });
+};
 const sessionKeys = (env: Environment) => remoteSessionKey(env.CREDENTIAL_SECRET);
 export class AppOutbound extends WorkerEntrypoint<Environment> {
   async fetch(request: Request): Promise<Response> {
+    if (parseUrl(request.url)?.origin === retiredCommandOrigin)
+      return retiredCommandAnswer(request);
     const selfService = this.env.SELF;
     const self = selfService === undefined ? undefined : parseUrl(this.env.SELF_ORIGIN)?.origin;
     const props = Schema.decodeUnknownSync(OutboundProps)(this.ctx.props);
@@ -260,9 +276,7 @@ const shippedFramework = (env: Environment) =>
               shippedFiles = files;
             }),
           ),
-          Effect.mapError(
-            () => new RuntimeBuildFailed({ stage: "dependencies", dependency: "apps" }),
-          ),
+          Effect.mapError(frameworkUnread),
         ),
   );
 
@@ -373,7 +387,8 @@ class AppApi extends RpcTarget {
           },
           request.public ?? [],
         );
-        const { bundle, framework, ui, sourceMap } = compiled;
+        const { framework, ui, sourceMap } = compiled;
+        const bundle = withUnpackedFiles(compiled.bundle, request.files, request.unpacked);
         const requirements = yield* runner(this.#env, this.#context)
           .declare({ ...assembleWorkerBundle(bundle, framework), protocol: compiled.protocol }, {})
           .pipe(

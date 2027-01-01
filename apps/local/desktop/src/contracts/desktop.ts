@@ -41,6 +41,7 @@ export const RecoveryAction = Schema.Literals([
   "logs",
   "reset",
   "quit",
+  "windows-runtime",
 ]);
 export type RecoveryAction = typeof RecoveryAction.Type;
 
@@ -122,6 +123,7 @@ export type StarterCommand = typeof StarterCommand.Type;
 
 export const StarterReport = Schema.TaggedUnion({
   Starting: { version: Schema.String, previous: Schema.optionalKey(Schema.String) },
+  Waiting: { message: Schema.String },
   Ready: {
     url: Schema.String,
     version: Schema.String,

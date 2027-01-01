@@ -313,7 +313,7 @@ export function readSelfHostSettings(
     [stall, /values\["([A-Z_]+)"\].*\n\s*number, err := strconv.Atoi\(value\)/gu],
     [native, /values\["([A-Z_]+)"\].*\n\s*number, err := strconv.Atoi\(value\)/gu],
   ] as const;
-  const worker = read("packages/sdk/src/implementation/app-worker-residency.ts");
+  const worker = read("packages/sdk/src/contracts/app-workers.ts");
   for (const [source, pattern] of nativeSettings)
     for (const [, key] of source.matchAll(pattern)) {
       const defaultPattern =

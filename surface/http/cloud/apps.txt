@@ -1,9 +1,10 @@
-# The 13 typed endpoints of the apps API group declared by Executor Cloud.
+# The 15 typed endpoints of the apps API group declared by Executor Cloud.
 # Each line is `METHOD PATH  fact`: parameters, body, responses and declared errors, read from the
 # endpoint's OpenAPI description. Schemas without a name are expanded inline; named ones are in schemas.txt.
 DELETE /api/organizations/:organization/apps/:app  200 Success
 DELETE /api/organizations/:organization/apps/:app  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 DELETE /api/organizations/:organization/apps/:app  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
+DELETE /api/organizations/:organization/apps/:app  200 application/json.deleting?: true
 DELETE /api/organizations/:organization/apps/:app  200 application/json: closed object
 DELETE /api/organizations/:organization/apps/:app  api middleware executor/RequestRejection
 DELETE /api/organizations/:organization/apps/:app  api middleware hosted/RequireOrganization
@@ -27,8 +28,10 @@ GET /api/organizations/:organization/apps/:app  200 application/json.copiedFrom:
 GET /api/organizations/:organization/apps/:app  200 application/json.copiedFrom|1.commit: string (pattern "^[a-f0-9]{40}$") | null
 GET /api/organizations/:organization/apps/:app  200 application/json.copiedFrom|1.name: string (minLength 1)
 GET /api/organizations/:organization/apps/:app  200 application/json.copiedFrom|1.reference: string (minLength 1)
+GET /api/organizations/:organization/apps/:app  200 application/json.copiedFrom|1.updates?: false
 GET /api/organizations/:organization/apps/:app  200 application/json.copiedFrom|1: closed object
 GET /api/organizations/:organization/apps/:app  200 application/json.createdAt: string
+GET /api/organizations/:organization/apps/:app  200 application/json.deleting?: true
 GET /api/organizations/:organization/apps/:app  200 application/json.hostDeployment?: string
 GET /api/organizations/:organization/apps/:app  200 application/json.id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 GET /api/organizations/:organization/apps/:app  200 application/json.id: string (pattern "^app_[\\s\\S]+$")
@@ -304,6 +307,23 @@ GET /api/organizations/:organization/apps/:app  error 503: AuthenticationUnavail
 GET /api/organizations/:organization/apps/:app  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 GET /api/organizations/:organization/apps/:app  path app: string (pattern "^app_[\\s\\S]+$")
 GET /api/organizations/:organization/apps/:app  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
+GET /api/organizations/:organization/apps/:app/automatic-updates  200 Success
+GET /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.state: "on" | "off" | "edited" | "older-version" | "background-work" | "unknown-version" | null
+GET /api/organizations/:organization/apps/:app/automatic-updates  200 application/json: closed object
+GET /api/organizations/:organization/apps/:app/automatic-updates  api middleware executor/RequestRejection
+GET /api/organizations/:organization/apps/:app/automatic-updates  api middleware hosted/RequireOrganization
+GET /api/organizations/:organization/apps/:app/automatic-updates  description: Whether an app added from the official catalog gets updates automatically: `on`, `off`, or why it gets none. `null` where automatic updates don't apply, such as an app from elsewhere or a self-hosted server.
+GET /api/organizations/:organization/apps/:app/automatic-updates  endpoint apps.automaticUpdates
+GET /api/organizations/:organization/apps/:app/automatic-updates  error 400: RequestInvalid
+GET /api/organizations/:organization/apps/:app/automatic-updates  error 401: Unauthorized
+GET /api/organizations/:organization/apps/:app/automatic-updates  error 403: Forbidden | OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/automatic-updates  error 404: AppNotFound
+GET /api/organizations/:organization/apps/:app/automatic-updates  error 500: StorageError
+GET /api/organizations/:organization/apps/:app/automatic-updates  error 502: AutomaticUpdatesUnavailable
+GET /api/organizations/:organization/apps/:app/automatic-updates  error 503: AuthenticationUnavailable
+GET /api/organizations/:organization/apps/:app/automatic-updates  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /api/organizations/:organization/apps/:app/automatic-updates  path app: string (pattern "^app_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/automatic-updates  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
 GET /api/organizations/:organization/apps/:app/deployments  200 Success
 GET /api/organizations/:organization/apps/:app/deployments  200 application/json: Array<closed object>
 GET /api/organizations/:organization/apps/:app/deployments  200 application/json[].code: string (pattern "^code_[\\s\\S]+$")
@@ -355,7 +375,7 @@ GET /api/organizations/:organization/apps/:app/source  200 application/json.crea
 GET /api/organizations/:organization/apps/:app/source  200 application/json.files: [closed object | closed object | closed object, ...closed object | closed object | closed object] (minItems 1)
 GET /api/organizations/:organization/apps/:app/source  200 application/json.files[0]: closed object | closed object | closed object
 GET /api/organizations/:organization/apps/:app/source  200 application/json.files[0]|1.content description: The file's bytes, standard base64.
-GET /api/organizations/:organization/apps/:app/source  200 application/json.files[0]|1.content: string (pattern "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$")
+GET /api/organizations/:organization/apps/:app/source  200 application/json.files[0]|1.content: string (pattern "^[A-Za-z0-9+/]*={0,2}$")
 GET /api/organizations/:organization/apps/:app/source  200 application/json.files[0]|1.encoding: "base64"
 GET /api/organizations/:organization/apps/:app/source  200 application/json.files[0]|1.path: string
 GET /api/organizations/:organization/apps/:app/source  200 application/json.files[0]|1: closed object
@@ -370,7 +390,7 @@ GET /api/organizations/:organization/apps/:app/source  200 application/json.file
 GET /api/organizations/:organization/apps/:app/source  200 application/json.files[0]|3: closed object
 GET /api/organizations/:organization/apps/:app/source  200 application/json.files[]: closed object | closed object | closed object
 GET /api/organizations/:organization/apps/:app/source  200 application/json.files[]|1.content description: The file's bytes, standard base64.
-GET /api/organizations/:organization/apps/:app/source  200 application/json.files[]|1.content: string (pattern "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$")
+GET /api/organizations/:organization/apps/:app/source  200 application/json.files[]|1.content: string (pattern "^[A-Za-z0-9+/]*={0,2}$")
 GET /api/organizations/:organization/apps/:app/source  200 application/json.files[]|1.encoding: "base64"
 GET /api/organizations/:organization/apps/:app/source  200 application/json.files[]|1.path: string
 GET /api/organizations/:organization/apps/:app/source  200 application/json.files[]|1: closed object
@@ -389,6 +409,7 @@ GET /api/organizations/:organization/apps/:app/source  200 application/json.sour
 GET /api/organizations/:organization/apps/:app/source  200 application/json: closed object
 GET /api/organizations/:organization/apps/:app/source  api middleware executor/RequestRejection
 GET /api/organizations/:organization/apps/:app/source  api middleware hosted/RequireOrganization
+GET /api/organizations/:organization/apps/:app/source  description: Read an app's exact source text as deployed, for its running version or the `version` you name. It can differ from the saved files: before editing, read those with appManagement.source.
 GET /api/organizations/:organization/apps/:app/source  endpoint apps.source
 GET /api/organizations/:organization/apps/:app/source  error 400: RequestInvalid
 GET /api/organizations/:organization/apps/:app/source  error 401: Unauthorized
@@ -423,6 +444,7 @@ GET /api/organizations/:organization/apps/:app/source/display  200 application/j
 GET /api/organizations/:organization/apps/:app/source/display  200 application/json: closed object
 GET /api/organizations/:organization/apps/:app/source/display  api middleware executor/RequestRejection
 GET /api/organizations/:organization/apps/:app/source/display  api middleware hosted/RequireOrganization
+GET /api/organizations/:organization/apps/:app/source/display  description: Read an app version's source formatted for reading; large files omit content. Not for editing: apps.source returns the exact deployed text, appManagement.source the saved files to edit.
 GET /api/organizations/:organization/apps/:app/source/display  endpoint apps.sourceDisplay
 GET /api/organizations/:organization/apps/:app/source/display  error 400: RequestInvalid
 GET /api/organizations/:organization/apps/:app/source/display  error 401: Unauthorized
@@ -464,6 +486,7 @@ GET /api/organizations/:organization/apps/:app/versions/:version/display/file  2
 GET /api/organizations/:organization/apps/:app/versions/:version/display/file  200 application/json: closed object
 GET /api/organizations/:organization/apps/:app/versions/:version/display/file  api middleware executor/RequestRejection
 GET /api/organizations/:organization/apps/:app/versions/:version/display/file  api middleware hosted/RequireOrganization
+GET /api/organizations/:organization/apps/:app/versions/:version/display/file  description: Read one file of an app version, formatted for reading where supported. Not for editing: apps.source returns the exact deployed text, appManagement.source the saved files to edit.
 GET /api/organizations/:organization/apps/:app/versions/:version/display/file  endpoint apps.sourceDisplayFile
 GET /api/organizations/:organization/apps/:app/versions/:version/display/file  error 400: RequestInvalid | SourceInvalid | SourcePathConflict | SourcePathNotUnicode
 GET /api/organizations/:organization/apps/:app/versions/:version/display/file  error 401: Unauthorized
@@ -487,8 +510,10 @@ PATCH /api/organizations/:organization/apps/:app/name  200 application/json.copi
 PATCH /api/organizations/:organization/apps/:app/name  200 application/json.copiedFrom|1.commit: string (pattern "^[a-f0-9]{40}$") | null
 PATCH /api/organizations/:organization/apps/:app/name  200 application/json.copiedFrom|1.name: string (minLength 1)
 PATCH /api/organizations/:organization/apps/:app/name  200 application/json.copiedFrom|1.reference: string (minLength 1)
+PATCH /api/organizations/:organization/apps/:app/name  200 application/json.copiedFrom|1.updates?: false
 PATCH /api/organizations/:organization/apps/:app/name  200 application/json.copiedFrom|1: closed object
 PATCH /api/organizations/:organization/apps/:app/name  200 application/json.createdAt: string
+PATCH /api/organizations/:organization/apps/:app/name  200 application/json.deleting?: true
 PATCH /api/organizations/:organization/apps/:app/name  200 application/json.hostDeployment?: string
 PATCH /api/organizations/:organization/apps/:app/name  200 application/json.id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 PATCH /api/organizations/:organization/apps/:app/name  200 application/json.id: string (pattern "^app_[\\s\\S]+$")
@@ -777,8 +802,10 @@ POST /api/organizations/:organization/apps/:app/activate  200 application/json.c
 POST /api/organizations/:organization/apps/:app/activate  200 application/json.copiedFrom|1.commit: string (pattern "^[a-f0-9]{40}$") | null
 POST /api/organizations/:organization/apps/:app/activate  200 application/json.copiedFrom|1.name: string (minLength 1)
 POST /api/organizations/:organization/apps/:app/activate  200 application/json.copiedFrom|1.reference: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/activate  200 application/json.copiedFrom|1.updates?: false
 POST /api/organizations/:organization/apps/:app/activate  200 application/json.copiedFrom|1: closed object
 POST /api/organizations/:organization/apps/:app/activate  200 application/json.createdAt: string
+POST /api/organizations/:organization/apps/:app/activate  200 application/json.deleting?: true
 POST /api/organizations/:organization/apps/:app/activate  200 application/json.hostDeployment?: string
 POST /api/organizations/:organization/apps/:app/activate  200 application/json.id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 POST /api/organizations/:organization/apps/:app/activate  200 application/json.id: string (pattern "^app_[\\s\\S]+$")
@@ -1067,6 +1094,297 @@ POST /api/organizations/:organization/apps/:app/activate  error 503: AppHostUnav
 POST /api/organizations/:organization/apps/:app/activate  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 POST /api/organizations/:organization/apps/:app/activate  path app: string (pattern "^app_[\\s\\S]+$")
 POST /api/organizations/:organization/apps/:app/activate  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 Success
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.accounts?: DeclaredAccounts
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.activeDeployment?: string (pattern "^dpl_[\\s\\S]+$") | null
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.activeVersion?: string (pattern "^dpl_[\\s\\S]+$") | null
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.code: string (pattern "^code_[\\s\\S]+$")
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.copiedFrom: closed object | null
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.copiedFrom|1.commit: string (pattern "^[a-f0-9]{40}$") | null
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.copiedFrom|1.name: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.copiedFrom|1.reference: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.copiedFrom|1.updates?: false
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.copiedFrom|1: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.createdAt: string
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.deleting?: true
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.hostDeployment?: string
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.id: string (pattern "^app_[\\s\\S]+$")
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.name: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.owner: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.repository: string (pattern "^code_[\\s\\S]+$") | null
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.cardinality: "one" | "many"
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*: closed object | closed object | closed object | closed object | closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|1.fields: object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|1.guide?: string
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|1.label: string
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|1.plain?: Array<string (minLength 1)>
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|1.raw?: Array<string (minLength 1)>
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|1.request?: Array<closed object | closed object>
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]: closed object | closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|1.in: "header"
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]: string | closed object | closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|2.field: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|2: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|3.base64[]: string | closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|3.base64[]|2: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|3: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|1: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|2.in: "query"
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|2.name: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]: string | closed object | closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|2.field: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|2: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|3.base64[]: string | closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|3.base64[]|2: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|3: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|2: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|1.type: "secrets"
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|1: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|2.authorizationParams?: Record<string, string>
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|2.authorizationServerMetadataUrl?: string
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|2.authorizationUrl?: schema
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|2.clientGuide?: string
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|2.discover: string
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|2.grant?: "authorization_code"
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|2.plain?: Array<string (minLength 1)>
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|2.raw?: Array<string (minLength 1)>
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|2.request?: Array<closed object | closed object>
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]: closed object | closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|1.in: "header"
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]: string | closed object | closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|2.field: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|2: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|3.base64[]: string | closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|3.base64[]|2: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|3: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|1: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|2.in: "query"
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|2.name: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]: string | closed object | closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|2.field: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|2: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|3.base64[]: string | closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|3.base64[]|2: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|3: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|2: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|2.resource?: string | null
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|2.response: object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|2.revocationUrl?: schema
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|2.scopeSeparator?: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|2.scopes?: Array<string>
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|2.tokenEndpointAuthMethod?: "none" | "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|2.tokenRequestFormat?: "form" | "json"
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|2.tokenResponse?.path: string
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|2.tokenResponse?: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|2.tokenUrl?: schema
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|2.type: "oauth2"
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|2: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|3.authorizationParams?: Record<string, string>
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|3.authorizationServerMetadataUrl?: schema
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|3.authorizationUrl: string
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|3.clientGuide?: string
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|3.discover?: schema
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|3.grant?: "authorization_code"
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|3.issuer?: string
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|3.pkce?: false
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|3.plain?: Array<string (minLength 1)>
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|3.raw?: Array<string (minLength 1)>
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|3.request?: Array<closed object | closed object>
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]: closed object | closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|1.in: "header"
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]: string | closed object | closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|2.field: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|2: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|3.base64[]: string | closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|3.base64[]|2: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|3: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|1: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|2.in: "query"
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|2.name: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]: string | closed object | closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|2.field: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|2: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|3.base64[]: string | closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|3.base64[]|2: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|3: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|2: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|3.resource?: string | null
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|3.response: object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|3.revocationUrl?: string
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|3.scopeSeparator?: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|3.scopes: Array<string>
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|3.tokenEndpointAuthMethod?: "none" | "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|3.tokenRequestFormat?: "form" | "json"
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|3.tokenResponse?.path: string
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|3.tokenResponse?: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|3.tokenUrl: string
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|3.type: "oauth2"
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|3: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|4.authorizationServerMetadataUrl?: string
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|4.authorizationUrl?: schema
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|4.clientGuide?: string
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|4.discover: string
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|4.grant: "client_credentials"
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|4.plain?: Array<string (minLength 1)>
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|4.raw?: Array<string (minLength 1)>
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|4.request?: Array<closed object | closed object>
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]: closed object | closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|1.in: "header"
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]: string | closed object | closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|2.field: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|2: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|3.base64[]: string | closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|3.base64[]|2: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|3: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|1: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|2.in: "query"
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|2.name: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]: string | closed object | closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|2.field: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|2: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|3.base64[]: string | closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|3.base64[]|2: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|3: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|2: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|4.resource?: string | null
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|4.response: object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|4.revocationUrl?: schema
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|4.scopeSeparator?: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|4.scopes?: Array<string>
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|4.tokenEndpointAuthMethod: "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|4.tokenRequestFormat?: "form" | "json"
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|4.tokenUrl?: schema
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|4.type: "oauth2"
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|4: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|5.authorizationServerMetadataUrl?: schema
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|5.authorizationUrl?: schema
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|5.clientGuide?: string
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|5.discover?: schema
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|5.grant: "client_credentials"
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|5.plain?: Array<string (minLength 1)>
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|5.raw?: Array<string (minLength 1)>
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|5.request?: Array<closed object | closed object>
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]: closed object | closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|1.in: "header"
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]: string | closed object | closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|2.field: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|2: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|3.base64[]: string | closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|3.base64[]|2: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|3: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|1: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|2.in: "query"
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|2.name: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]: string | closed object | closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|2.field: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|2: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|3.base64[]: string | closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|3.base64[]|2: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|3: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|2: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|5.resource?: string | null
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|5.response: object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|5.revocationUrl?: string
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|5.scopeSeparator?: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|5.scopes: Array<string>
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|5.tokenEndpointAuthMethod: "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|5.tokenRequestFormat?: "form" | "json"
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|5.tokenUrl: string
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|5.type: "oauth2"
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth.*|5: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.hosts?: Array<string | string>
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition.name: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.definition: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.health?: true
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.provider: string (pattern "^prv_[\\s\\S]+$")
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*.scope?: "app" | "user"
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts.*: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.accounts: Record<string (minLength 1), closed object>
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.capabilities?.scheduledTools?: true
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.capabilities?.sharedDefinitions?: true
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.capabilities?.skillSources?: true
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.capabilities?.skills: true
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.capabilities?.toolIndex?: true
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.capabilities?: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.database?.*.fields.*.default?: string | number | boolean | null
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.database?.*.fields.*.kind: "string" | "number" | "boolean" | "id" | "userId"
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.database?.*.fields.*.optional?: boolean | null
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.database?.*.fields.*.references?: string | null
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.database?.*.fields.*: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.database?.*.fields: Record<string, closed object>
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.database?.*.indexes: Array<closed object>
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.database?.*.indexes[].fields: [string, ...string] (minItems 1)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.database?.*.indexes[].name: string
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.database?.*.indexes[]: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.database?.*: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.database?: Record<string, closed object>
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.events?.*.description: string (minLength 1, maxLength 1000)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.events?.*.filters: object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.events?.*.payload: object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.events?.*: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.events?: Record<string (pattern "^[a-z][a-z0-9_]*(?:\\.[a-z][a-z0-9_]*)*$", maxLength 64), closed object>
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.icons?: Array<closed object> (maxItems 8)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.icons?[].mimeType?: string
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.icons?[].sizes?: Array<string>
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.icons?[].src: string (pattern "^(?:data:image\\/(?:svg\\+xml|png|webp|jpeg);base64,[A-Za-z0-9+/]*={0,2}|https:\\/\\/\\S+)$", maxLength 32768)
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.icons?[].theme?: "light" | "dark"
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.icons?[]: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements.sql?: true
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.requirements: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json.slug: string (pattern "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+POST /api/organizations/:organization/apps/:app/automatic-updates  200 application/json: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  api middleware executor/RequestRejection
+POST /api/organizations/:organization/apps/:app/automatic-updates  api middleware hosted/RequireOrganization
+POST /api/organizations/:organization/apps/:app/automatic-updates  body application/json.enabled: boolean
+POST /api/organizations/:organization/apps/:app/automatic-updates  body application/json: closed object
+POST /api/organizations/:organization/apps/:app/automatic-updates  description: Choose whether an app added from the official catalog gets updates automatically.
+POST /api/organizations/:organization/apps/:app/automatic-updates  endpoint apps.setAutomaticUpdates
+POST /api/organizations/:organization/apps/:app/automatic-updates  error 400: RequestInvalid
+POST /api/organizations/:organization/apps/:app/automatic-updates  error 401: Unauthorized
+POST /api/organizations/:organization/apps/:app/automatic-updates  error 403: Forbidden | OrganizationForbidden
+POST /api/organizations/:organization/apps/:app/automatic-updates  error 404: AppNotFound
+POST /api/organizations/:organization/apps/:app/automatic-updates  error 500: StorageError
+POST /api/organizations/:organization/apps/:app/automatic-updates  error 503: AuthenticationUnavailable
+POST /api/organizations/:organization/apps/:app/automatic-updates  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /api/organizations/:organization/apps/:app/automatic-updates  path app: string (pattern "^app_[\\s\\S]+$")
+POST /api/organizations/:organization/apps/:app/automatic-updates  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
 POST /api/organizations/:organization/apps/deploy  200 Success
 POST /api/organizations/:organization/apps/deploy  200 application/json.accountChanges?.needsReconnection description: The accounts (`name (scope)`) whose existing links now need linking again: the new version asks for a scope a link was neither granted nor asked for, or signs in somewhere else.
 POST /api/organizations/:organization/apps/deploy  200 application/json.accountChanges?.needsReconnection: Array<string>
@@ -1090,8 +1408,14 @@ POST /api/organizations/:organization/apps/deploy  200 application/json.copiedFr
 POST /api/organizations/:organization/apps/deploy  200 application/json.copiedFrom|1.commit: string (pattern "^[a-f0-9]{40}$") | null
 POST /api/organizations/:organization/apps/deploy  200 application/json.copiedFrom|1.name: string (minLength 1)
 POST /api/organizations/:organization/apps/deploy  200 application/json.copiedFrom|1.reference: string (minLength 1)
+POST /api/organizations/:organization/apps/deploy  200 application/json.copiedFrom|1.updates?: false
 POST /api/organizations/:organization/apps/deploy  200 application/json.copiedFrom|1: closed object
 POST /api/organizations/:organization/apps/deploy  200 application/json.createdAt: string
+POST /api/organizations/:organization/apps/deploy  200 application/json.deleting?: true
+POST /api/organizations/:organization/apps/deploy  200 application/json.format? description: The app format this deploy built, as Executor recorded it.
+POST /api/organizations/:organization/apps/deploy  200 application/json.format?.name: string (minLength 1)
+POST /api/organizations/:organization/apps/deploy  200 application/json.format?.summary: string
+POST /api/organizations/:organization/apps/deploy  200 application/json.format?: closed object
 POST /api/organizations/:organization/apps/deploy  200 application/json.hostDeployment?: string
 POST /api/organizations/:organization/apps/deploy  200 application/json.id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 POST /api/organizations/:organization/apps/deploy  200 application/json.id: string (pattern "^app_[\\s\\S]+$")
@@ -1372,7 +1696,7 @@ POST /api/organizations/:organization/apps/deploy  api middleware hosted/Require
 POST /api/organizations/:organization/apps/deploy  body application/json.files: [closed object | closed object | closed object, ...closed object | closed object | closed object] (minItems 1)
 POST /api/organizations/:organization/apps/deploy  body application/json.files[0]: closed object | closed object | closed object
 POST /api/organizations/:organization/apps/deploy  body application/json.files[0]|1.content description: The file's bytes, standard base64.
-POST /api/organizations/:organization/apps/deploy  body application/json.files[0]|1.content: string (pattern "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$")
+POST /api/organizations/:organization/apps/deploy  body application/json.files[0]|1.content: string (pattern "^[A-Za-z0-9+/]*={0,2}$")
 POST /api/organizations/:organization/apps/deploy  body application/json.files[0]|1.encoding: "base64"
 POST /api/organizations/:organization/apps/deploy  body application/json.files[0]|1.path: string
 POST /api/organizations/:organization/apps/deploy  body application/json.files[0]|1: closed object
@@ -1387,7 +1711,7 @@ POST /api/organizations/:organization/apps/deploy  body application/json.files[0
 POST /api/organizations/:organization/apps/deploy  body application/json.files[0]|3: closed object
 POST /api/organizations/:organization/apps/deploy  body application/json.files[]: closed object | closed object | closed object
 POST /api/organizations/:organization/apps/deploy  body application/json.files[]|1.content description: The file's bytes, standard base64.
-POST /api/organizations/:organization/apps/deploy  body application/json.files[]|1.content: string (pattern "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$")
+POST /api/organizations/:organization/apps/deploy  body application/json.files[]|1.content: string (pattern "^[A-Za-z0-9+/]*={0,2}$")
 POST /api/organizations/:organization/apps/deploy  body application/json.files[]|1.encoding: "base64"
 POST /api/organizations/:organization/apps/deploy  body application/json.files[]|1.path: string
 POST /api/organizations/:organization/apps/deploy  body application/json.files[]|1: closed object
@@ -1423,8 +1747,14 @@ POST /api/organizations/:organization/apps/import  200 application/json.copiedFr
 POST /api/organizations/:organization/apps/import  200 application/json.copiedFrom|1.commit: string (pattern "^[a-f0-9]{40}$") | null
 POST /api/organizations/:organization/apps/import  200 application/json.copiedFrom|1.name: string (minLength 1)
 POST /api/organizations/:organization/apps/import  200 application/json.copiedFrom|1.reference: string (minLength 1)
+POST /api/organizations/:organization/apps/import  200 application/json.copiedFrom|1.updates?: false
 POST /api/organizations/:organization/apps/import  200 application/json.copiedFrom|1: closed object
 POST /api/organizations/:organization/apps/import  200 application/json.createdAt: string
+POST /api/organizations/:organization/apps/import  200 application/json.deleting?: true
+POST /api/organizations/:organization/apps/import  200 application/json.format? description: The app format this deploy built, as Executor recorded it.
+POST /api/organizations/:organization/apps/import  200 application/json.format?.name: string (minLength 1)
+POST /api/organizations/:organization/apps/import  200 application/json.format?.summary: string
+POST /api/organizations/:organization/apps/import  200 application/json.format?: closed object
 POST /api/organizations/:organization/apps/import  200 application/json.hostDeployment?: string
 POST /api/organizations/:organization/apps/import  200 application/json.id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 POST /api/organizations/:organization/apps/import  200 application/json.id: string (pattern "^app_[\\s\\S]+$")
@@ -1717,8 +2047,14 @@ POST /api/organizations/:organization/apps/install  200 application/json.copiedF
 POST /api/organizations/:organization/apps/install  200 application/json.copiedFrom|1.commit: string (pattern "^[a-f0-9]{40}$") | null
 POST /api/organizations/:organization/apps/install  200 application/json.copiedFrom|1.name: string (minLength 1)
 POST /api/organizations/:organization/apps/install  200 application/json.copiedFrom|1.reference: string (minLength 1)
+POST /api/organizations/:organization/apps/install  200 application/json.copiedFrom|1.updates?: false
 POST /api/organizations/:organization/apps/install  200 application/json.copiedFrom|1: closed object
 POST /api/organizations/:organization/apps/install  200 application/json.createdAt: string
+POST /api/organizations/:organization/apps/install  200 application/json.deleting?: true
+POST /api/organizations/:organization/apps/install  200 application/json.format? description: The app format this deploy built, as Executor recorded it.
+POST /api/organizations/:organization/apps/install  200 application/json.format?.name: string (minLength 1)
+POST /api/organizations/:organization/apps/install  200 application/json.format?.summary: string
+POST /api/organizations/:organization/apps/install  200 application/json.format?: closed object
 POST /api/organizations/:organization/apps/install  200 application/json.hostDeployment?: string
 POST /api/organizations/:organization/apps/install  200 application/json.id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 POST /api/organizations/:organization/apps/install  200 application/json.id: string (pattern "^app_[\\s\\S]+$")

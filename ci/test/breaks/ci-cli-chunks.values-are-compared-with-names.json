@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The check looks only at names, so on-demand code whose names all give undefined passes, and callers read undefined."
+}

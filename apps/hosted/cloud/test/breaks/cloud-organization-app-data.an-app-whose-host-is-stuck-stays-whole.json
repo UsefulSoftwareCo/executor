@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If an app's public files were moved before its host let go of it, a removal that got stuck would leave an app without them, and what was set aside goes after 30 days."
+}

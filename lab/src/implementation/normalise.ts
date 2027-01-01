@@ -10,7 +10,7 @@ const generated = String.raw`(?:[a-z]+_)?[A-Za-z0-9]{32}`;
 const publisherId = String.raw`(?<=publishers[:/])[a-z2-7]{24}`;
 
 const token = new RegExp(
-  `(?<iso>${iso})|(?<loopback>${loopback})|(?<![A-Za-z0-9_-])(?<id>(?:[a-z]+_)?(?:${uuid})|${hex}|${callReference}|${prefixed}|${cuid}|${generated}|${publisherId})(?![A-Za-z0-9_-])`,
+  `(?<iso>${iso})|(?<loopback>${loopback})|(?<![A-Za-z0-9_-])(?<id>(?:[a-z]+_|app-)?(?:${uuid})|${hex}|${callReference}|${prefixed}|${cuid}|${generated}|${publisherId})(?![A-Za-z0-9_-])`,
   "g",
 );
 const month = "(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)";
@@ -30,6 +30,8 @@ const shownRelative = new RegExp(String.raw`^(\s*- time: )${relativePhrase}$`, "
 const durationKey = /(?:^d|D)uration(?:Ms|Seconds)?$/;
 const shownDuration = /(?<![\w.])(?:\d+ ms|\d+\.\d s)(?![\w.])/g;
 const timestampKey = /(?:At|_at|Time|_time|timestamp|Timestamp|expires|Expires)$/;
+const shortRevision = /^[0-9a-f]{12}$/;
+const shownRevision = /("revision":\s*")([0-9a-f]{12})"/g;
 const tenYears = 10 * 366 * 24 * 60 * 60_000;
 
 export const shownVolatileText: ReadonlyArray<readonly [string, string]> = [
@@ -111,13 +113,18 @@ export const makeNormaliser = (options: {
       .replace(shownCode, (match, lead: string, commit: string) =>
         options.t0 === undefined ? `${lead}${idFor(commit)}` : match,
       )
+      .replace(
+        shownRevision,
+        (_match, lead: string, revision: string) => `${lead}${idFor(revision)}"`,
+      )
       .replace(shortCommit, (match) => (options.t0 === undefined ? idFor(match) : match))
       .replace(keyStart, (match, prefix: string) =>
         options.t0 === undefined ? `${prefix}<key-start>…` : match,
       )
       .replace(sessionAddress, (match) => (options.t0 === undefined ? addressFor(match) : match));
   const value = (input: unknown, key?: string): unknown => {
-    if (typeof input === "string") return text(input);
+    if (typeof input === "string")
+      return key === "revision" && shortRevision.test(input) ? idFor(input) : text(input);
     if (
       typeof input === "number" &&
       key !== undefined &&

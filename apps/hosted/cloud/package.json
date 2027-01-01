@@ -7,15 +7,17 @@
     "./apps-framework": "./src/infrastructure/apps-framework.ts",
     "./deployable": "./src/infrastructure/deployable.ts",
     "./deploy-bundles": "./src/contracts/deploy-bundles.ts",
+    "./production-deploy": "./src/infrastructure/production-deploy.ts",
     "./release": "./src/contracts/release.ts",
+    "./worker-release": "./src/infrastructure/release.ts",
     "./stage": "./src/infrastructure/stage.ts"
   },
   "scripts": {
     "dev": "bun run framework:build && node scripts/dev.ts",
-    "deploy": "bun run framework:build && alchemy deploy",
+    "deploy": "bun scripts/deploy.ts stack",
     "destroy": "alchemy destroy",
     "test-stage": "node scripts/test-stage.ts",
-    "framework:build": "node scripts/build-framework.ts",
+    "framework:build": "bun run --cwd ../../.. framework:build",
     "worker-sizes": "bun run framework:build && bun scripts/worker-sizes.ts"
   },
   "dependencies": {

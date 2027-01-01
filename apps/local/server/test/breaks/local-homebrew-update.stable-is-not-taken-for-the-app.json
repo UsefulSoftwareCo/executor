@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With the plain name, Homebrew looks for the Executor 1 app and leaves Executor 2 at the old version."
+}

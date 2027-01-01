@@ -34,5 +34,40 @@ export default {
         "a failed read of an organization's new-format apps is asked again in the same request, and they show",
       invariant: "mcp-failed-owner-read-asked-again",
     },
+    "the-apps-page-says-what-it-could-not-read": {
+      title:
+        "the Apps page's answer says when the app host could not be asked which apps it serves, and is unchanged when it could",
+      invariant: "apps-page-says-deployments-unread",
+    },
+    "one-app-is-never-guessed-undeployed": {
+      title:
+        "showing one app fails when the app host could not be asked about it, and answers as usual once it can",
+      invariant: "app-read-fails-when-deployment-unread",
+    },
+    "no-answer-calls-a-running-app-undeployed": {
+      title:
+        "asking for an app's page or tools never says that it is not deployed when the app host could not be asked about it",
+      invariant: "app-answers-fail-when-deployment-unread",
+    },
+    "a-failed-read-stops-no-work": {
+      title:
+        "someone who may use an app can go on working with it when the app host could not be asked about it",
+      invariant: "app-work-goes-on-when-deployment-unread",
+    },
+    "a-failed-read-stops-no-sign-in": {
+      title:
+        "someone coming back from signing in to an app still reaches what finishes the sign-in when the app host could not be asked about it",
+      invariant: "app-sign-in-finishes-when-deployment-unread",
+    },
+    "a-page-says-to-try-again": {
+      title:
+        "an app's address asks a program to try again when the app host could not be asked, instead of refusing the app",
+      invariant: "app-page-retries-when-deployment-unread",
+    },
+    "a-person-keeps-the-page-that-says-to-try-again": {
+      title:
+        "someone opening an app sees the usual page that says to try again when the app host could not be asked",
+      invariant: "app-page-stays-readable-when-deployment-unread",
+    },
   },
 } as const satisfies TestFile;

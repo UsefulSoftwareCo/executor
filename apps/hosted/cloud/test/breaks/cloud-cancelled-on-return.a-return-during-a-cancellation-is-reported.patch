@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/implementation/ending-plans.ts b/apps/hosted/cloud/src/implementation/ending-plans.ts
+index be2df5ef74..4c8ec23227 100644
+--- a/apps/hosted/cloud/src/implementation/ending-plans.ts
++++ b/apps/hosted/cloud/src/implementation/ending-plans.ts
+@@ -33,6 +33,6 @@ export const endPlans = <E, F>(options: {
+       ({ id, planId }) => end({ planId, ...(id === undefined ? {} : { subscriptionId: id }) }),
+       { discard: true },
+       // external: a request that failed may still have ended its plan, so this runs after a failure too.
+-    ).pipe(Effect.ensuring(ending.length === 0 ? Effect.void : (options.tried ?? Effect.void)));
++    ).pipe(Effect.tap(ending.length === 0 ? Effect.void : (options.tried ?? Effect.void)));
+     return ending.map(({ planId }) => planId);
+   });

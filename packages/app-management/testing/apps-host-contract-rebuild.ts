@@ -1,5 +1,6 @@
 import { Effect, Layer, Option, Redacted, Stream } from "effect";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import { emptyDatabase } from "@executor-js/lab";
 import { SqlClient } from "effect/sql";
 import {
   AppVersionChanged,
@@ -17,7 +18,6 @@ import { markdownRefusals } from "@executor-js/sdk/markdown";
 import { memoryRepositories } from "@executor-js/sdk/testing";
 import { appRuntime } from "../../sdk/src/implementation/app-runtime.ts";
 import { memoryBlobStore } from "../../sdk/src/implementation/memory-blobs.ts";
-import { pgliteLayer } from "../../fumadb-effect/src/implementation/pglite.ts";
 import { migrateAppsHost } from "../../apps-host/src/node/storage-migrations.ts";
 import {
   readActive,
@@ -269,6 +269,6 @@ export const withContractRebuildHost = <A, E>(
     Effect.provideService(CurrentActor, "user_contract_rebuild" as never),
     Effect.scoped,
     Effect.provide(
-      Layer.mergeAll(pgliteLayer({}), NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest),
+      Layer.mergeAll(emptyDatabase(), NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest),
     ),
   );

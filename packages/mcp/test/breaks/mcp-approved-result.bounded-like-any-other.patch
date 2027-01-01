@@ -1,13 +1,13 @@
 diff --git a/packages/mcp/src/implementation/executions.ts b/packages/mcp/src/implementation/executions.ts
-index 90e22e8c18..b142db67ab 100644
+index 50bf0ad507..c48e1c2f92 100644
 --- a/packages/mcp/src/implementation/executions.ts
 +++ b/packages/mcp/src/implementation/executions.ts
-@@ -450,7 +450,7 @@ export const makeExecutions = (
-           Effect.flatMap((result) =>
+@@ -481,7 +481,7 @@ export const makeExecutions = (
+           Effect.flatMap((result): Effect.Effect<ToolCallResult, Error> =>
              Match.value(result).pipe(
                Match.when({ status: "completed" }, (result) =>
 -                Effect.as(accept(run, result), result),
 +                Effect.succeed(result),
                ),
-               Match.when({ status: "denied" }, () => Effect.fail(new ApprovalDenied())),
-               Match.when({ status: "cancelled" }, () => Effect.fail(new ApprovalCancelled())),
+               Match.when({ status: "approval-required" }, (result) =>
+                 Effect.succeed(offer(run, result)),

@@ -1,0 +1,11 @@
+--- a/packages/apps-host/src/node/gateway.ts
++++ b/packages/apps-host/src/node/gateway.ts
+@@ -1611,7 +1611,7 @@ export const appsHostBackend = <E extends Error>(
+           JSON.stringify([coverage?.revision, coverage?.links])
+           ? earlier
+           : undefined;
+-      const settled = approved || kept !== undefined;
++      const settled = approved || resuming !== undefined;
+       const failed = (reason: string) =>
+         newFormatFailure(
+           new ToolCallFailed({

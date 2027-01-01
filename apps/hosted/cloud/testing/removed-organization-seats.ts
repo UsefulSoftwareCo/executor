@@ -1,7 +1,7 @@
 import { migrateOrganizationRemovals, OrganizationId } from "@executor-js/hosted-server";
+import { emptyDatabase } from "@executor-js/lab";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
-import { pgliteLayer } from "fumadb-effect/pglite";
 import { seatReconcileCandidates, syncSeats } from "../src/implementation/billing-seats.ts";
 import { migrateBillingSeats } from "../src/implementation/migrations.ts";
 
@@ -45,4 +45,4 @@ export const seatsSent = Effect.gen(function* () {
   const recorded = yield* sql`select organization_id as organization, synced_count as count
     from cloud_billing_seats order by organization_id`;
   return { candidates, read, sent, recorded };
-}).pipe(Effect.provide(pgliteLayer()));
+}).pipe(Effect.provide(emptyDatabase()));

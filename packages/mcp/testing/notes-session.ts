@@ -3,6 +3,7 @@ import { Effect } from "effect";
 import { HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { defaultMcpLimits, makeMcp, type McpBackend } from "../src/index.ts";
 import type { McpLimits } from "../src/contracts/execute.ts";
+import { defaultToolMode, type ToolMode } from "../src/contracts/tool-mode.ts";
 
 export const version = "dpl_notes" as VersionId;
 export const accounts = { app: {} };
@@ -12,7 +13,7 @@ const notes = {
   name: "Notes",
   activeVersion: version,
 };
-const protocol = "2025-06-18";
+const defaultProtocol = "2025-06-18";
 const keptCharacters = 200_000;
 
 const read = async (response: Response, answered: { characters: number; largestPiece: number }) => {
@@ -30,8 +31,10 @@ const read = async (response: Response, answered: { characters: number; largestP
 
 export const notesSession = (
   answers: Pick<McpBackend<Error>, "callTool" | "resumeInvocation"> & Partial<McpBackend<Error>>,
-  mode: "model" | "automatic",
+  mode: "model" | "native" | "automatic",
   limits: Partial<McpLimits> = {},
+  toolMode: ToolMode = defaultToolMode,
+  protocol: string = defaultProtocol,
 ) =>
   Effect.gen(function* () {
     const unused = Effect.die("not used by this test");
@@ -51,6 +54,7 @@ export const notesSession = (
       listSkills: () => unused,
       bundleSkills: () => unused,
       readSkill: () => unused,
+      openSkill: () => unused,
       authorizeElicitation: () => Effect.void,
       findEventSubscription: () => Effect.succeed(null),
       subscribeEvent: () => unused,
@@ -61,6 +65,7 @@ export const notesSession = (
       backend,
       caller: Effect.succeed("test"),
       mode: Effect.succeed(mode),
+      toolMode: Effect.succeed(toolMode),
       instructions: "# Executor",
       limits: { ...defaultMcpLimits, ...limits },
       annotateSkillRead: () => Effect.void,
@@ -111,6 +116,7 @@ export const notesSession = (
       });
     return {
       http: host.http,
+      programs: host.programs,
       call: (name: string, args: unknown) =>
         Effect.map(ask("tools/call", { name, arguments: args }), ({ text }) => text),
       measured: (name: string, args: unknown) =>
@@ -122,6 +128,7 @@ export const notesSession = (
           }),
         ),
       list: Effect.map(ask("tools/list", {}), ({ text }) => text),
+      prompt: (name: string) => Effect.map(ask("prompts/get", { name }), ({ text }) => text),
       read: (uri: string) => Effect.map(ask("resources/read", { uri }), ({ text }) => text),
     };
   });

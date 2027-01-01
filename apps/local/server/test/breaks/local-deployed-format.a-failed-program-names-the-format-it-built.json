@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An agent whose program stops after the deploy would not learn which format it built, and could tell the person the wrong one."
+}

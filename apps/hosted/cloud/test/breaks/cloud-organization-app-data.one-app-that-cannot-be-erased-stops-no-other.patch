@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/organization-removal.ts b/apps/hosted/server/src/implementation/organization-removal.ts
+index 72ed210a7e..6cea11a6b8 100644
+--- a/apps/hosted/server/src/implementation/organization-removal.ts
++++ b/apps/hosted/server/src/implementation/organization-removal.ts
+@@ -92,7 +92,7 @@ const untilNoneLeft = <R>(
+         left += done.left;
+         worked ||= done.worked;
+       } while (after !== null);
+-      if (left === 0) return;
++      if (left === 0 || !worked) return;
+       idle = worked ? 0 : idle + 1;
+       if (idle === passesWithoutProgress)
+         return yield* new OrganizationRemovalFailed({ organization, step: name });

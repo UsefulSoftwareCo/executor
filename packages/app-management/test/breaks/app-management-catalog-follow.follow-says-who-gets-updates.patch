@@ -1,0 +1,11 @@
+diff --git a/packages/app-management/src/implementation/catalog-follow.ts b/packages/app-management/src/implementation/catalog-follow.ts
+--- a/packages/app-management/src/implementation/catalog-follow.ts
++++ b/packages/app-management/src/implementation/catalog-follow.ts
+@@ -292,7 +292,6 @@
+     const running = yield* host.executor.apps.version({ ...target, version: app.activeVersion });
+     if (storesData(running.requirements)) return undefined;
+     const state = (value: AutomaticUpdatesState) => value;
+-    if (wasReplacedLater(running, versions)) return state("older-version");
+     const digest = yield* catalogSourceDigest(yield* readVersionSource(host.blobs, running.id));
+     const { follows, holds } = record;
+     if (digest === undefined) return state("edited");

@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/migrations.ts b/apps/hosted/server/src/implementation/migrations.ts
+index d08d56d15d..a423095073 100644
+--- a/apps/hosted/server/src/implementation/migrations.ts
++++ b/apps/hosted/server/src/implementation/migrations.ts
+@@ -135,7 +135,7 @@ export const hostedProductSteps = {
+   "17_tool_call_status_index": createMissingIndexes(toolCallLogIndexes),
+   "18_tool_call_app_index": createMissingIndexes(toolCallLogIndexes),
+   "19_removed_apps": migrateRemovedApps,
+-  "20_organization_removal_states": migrateOrganizationRemovalStates,
++  "21_organization_removal_states": migrateOrganizationRemovalStates,
+ };
+ 
+ const hostedProductMigrations = migrateProductSteps(

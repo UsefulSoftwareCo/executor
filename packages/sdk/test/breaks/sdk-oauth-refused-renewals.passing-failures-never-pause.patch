@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/contracts/oauth.ts b/packages/sdk/src/contracts/oauth.ts
+--- a/packages/sdk/src/contracts/oauth.ts
++++ b/packages/sdk/src/contracts/oauth.ts
+@@ -1918,7 +1918,7 @@
+   now: number,
+ ): OAuthRenewalRefusals | undefined => {
+   if (refusal === undefined)
+-    return previous !== undefined && refusalsSettled(previous)
++    return previous !== undefined
+       ? { ...previous, triedAt: now }
+       : undefined;
+   const counts = previous === undefined || now - previous.counted >= settledRefusals.spacing;

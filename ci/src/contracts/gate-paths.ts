@@ -8,6 +8,9 @@ export const proofCodePaths = [
   "scripts/journeys.ts",
   "scripts/check.ts",
   "scripts/typecheck.ts",
+  "scripts/typecheck-projects.ts",
+  "scripts/typecheck-report.ts",
+  "scripts/reuse.ts",
   "scripts/oxlint-plugin.ts",
   "vitest.config.ts",
   "vitest.journeys.config.ts",
@@ -55,6 +58,43 @@ export const journeyHarnessPaths = [
   "ci/src/implementation/gate/plan.ts",
   "ci/src/implementation/gate/journeys.ts",
   "ci/src/implementation/gate/journey-evidence.ts",
+] as const;
+
+export const suiteMachinePaths = [
+  ".dockerignore",
+  ".gitignore",
+  "ci/src/cli.ts",
+  "ci/src/commands/gate.ts",
+  "ci/src/commands/install.ts",
+  "ci/src/contracts/memory-plan.ts",
+  "ci/src/contracts/gate.ts",
+  "ci/src/implementation/gate/",
+  "ci/src/implementation/pinned-fetch.ts",
+  "ci/src/implementation/reuse/",
+  "scripts/images.ts",
+  "scripts/no-network.ts",
+  "scripts/no-network/",
+  "scripts/reuse.ts",
+  "scripts/typecheck-projects.ts",
+  "scripts/typecheck-report.ts",
+] as const;
+
+export const journeyMachinePaths = [...suiteMachinePaths, "ci/scripts/desktop-machine.ts"] as const;
+
+export const productPathsOutsideWorkspaces = [
+  "apps/cli/launcher/",
+  "apps/cli/package.json",
+  "apps/docs/overview.ts",
+  "apps/docs/tsconfig.json",
+  "packages/apps-next/bun.lock",
+  "packages/apps-next/bunfig.toml",
+  "packages/apps-next/package.json",
+  "packages/apps-next/skills/app-authoring/samples/",
+  "packages/apps-next/src/",
+  "packages/apps-next/testing/",
+  "packages/apps-next/tsconfig.json",
+  "playground/demo-apps/live-inbox/",
+  "scripts/releases/config.ts",
 ] as const;
 
 export const journeyHarnessPackages = [
@@ -107,6 +147,10 @@ export const journeyProductRoots = [
   "apps/local/web",
   "packages/telemetry/viewer",
 ] as const;
+
+export const desktopProductRoots = ["apps/local/desktop"] as const;
+
+export const journeySupportRoot = "journeys/test/support/";
 
 export const matchesPath = (paths: ReadonlyArray<string>, file: string) =>
   paths.some((prefix) => (prefix.endsWith("/") ? file.startsWith(prefix) : file === prefix));

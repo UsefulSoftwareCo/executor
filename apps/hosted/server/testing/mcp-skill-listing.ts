@@ -5,6 +5,7 @@ import {
   withAppsHost,
   type AppsHostOptions,
 } from "@executor-js/apps-host/portable";
+import { emptyDatabase } from "@executor-js/lab";
 import { grantAuthorization } from "@executor-js/mcp-auth";
 import {
   AccountId,
@@ -33,7 +34,6 @@ import { Hex } from "effect/encoding";
 import { HttpEffect, HttpServer, type HttpServerRequest } from "effect/http";
 import { SqlClient, Statement } from "effect/sql";
 import { migrateAppsHost } from "../../../../packages/apps-host/src/node/storage-migrations.ts";
-import { pgliteLayer } from "../../../../packages/fumadb-effect/src/implementation/pglite.ts";
 import { createExecutor } from "../../../../packages/sdk/src/implementation/create.ts";
 import {
   declarationLimits,
@@ -199,7 +199,7 @@ interface HostOptions {
 
 export const skillListings = Effect.gen(function* () {
   const services = yield* Layer.build(
-    Layer.mergeAll(pgliteLayer(), SecureRandom.layerWebCrypto, digestWithinTheTurn),
+    Layer.mergeAll(emptyDatabase(), SecureRandom.layerWebCrypto, digestWithinTheTurn),
   );
   return yield* Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;

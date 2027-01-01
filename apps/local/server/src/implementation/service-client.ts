@@ -39,6 +39,7 @@ import {
   ServiceInfo,
   type ServiceRegistration,
   ServiceRefusal,
+  ServiceWaiting,
   serviceInfoPath,
   servicePasswordVariable,
   serviceStopPath,
@@ -60,6 +61,7 @@ import {
 const timing = {
   poll: Duration.millis(25),
   request: Duration.seconds(2),
+  silence: 2_000,
   spawnDelay: 5_000,
   maxSpawnDelay: 30_000,
   deadline: Duration.minutes(2),
@@ -67,6 +69,7 @@ const timing = {
   exitPolls: 100,
 };
 const hungAfter = 3;
+const hungStartAfter = 30;
 const stderrLimit = 8 * 1024;
 
 export interface RunningService {
@@ -86,7 +89,8 @@ const running = (registration: ServiceRegistration): RunningService => ({
 });
 
 type Answer =
-  | { readonly state: "ready" | "starting" | "stopping" | "incompatible" }
+  | { readonly state: "ready" | "stopping" | "incompatible" }
+  | { readonly state: "starting"; readonly waiting: string | undefined }
   | { readonly state: "silent"; readonly timedOut: boolean };
 
 const silent = (timedOut: boolean): Answer => ({ state: "silent", timedOut });
@@ -108,7 +112,8 @@ const probe = (registration: ServiceRegistration) =>
     );
     if (Option.isNone(info)) return { state: "incompatible" } satisfies Answer;
     if (!(yield* answersAs(registration, info.value, challenge))) return silent(false);
-    return { state: info.value.status } satisfies Answer;
+    const { status, waiting } = info.value;
+    return status === "starting" ? { state: status, waiting } : { state: status };
   }).pipe(
     Effect.timeout(timing.request),
     Effect.catchTag("TimeoutError", () => Effect.succeed(silent(true))),
@@ -412,6 +417,8 @@ export const ensure = (
   options: {
     readonly version: "replace" | "ignore";
     readonly onStart?: (start: ServiceStart) => Effect.Effect<void>;
+    readonly onProgress?: (message: string) => Effect.Effect<void>;
+    readonly onWaiting?: (message: string) => Effect.Effect<void>;
     readonly onAttempt?: (attempt: {
       readonly pid: number;
       readonly exited: Effect.Effect<void>;
@@ -427,17 +434,27 @@ export const ensure = (
     const fs = yield* FileSystem.FileSystem;
     const version = options.program?.version ?? (yield* serviceVersion);
     const onStart = options.onStart ?? announceStart;
+    const onProgress = options.onProgress ?? Console.error;
+    const onWaiting = options.onWaiting ?? Console.error;
+    const began = yield* Clock.currentTimeMillis;
     const pool = contenderPool();
     let timeouts:
       | { readonly registration: ServiceRegistration; readonly count: number }
       | undefined;
     let announced = false;
+    let saidWaiting = false;
+    let waiting: string | undefined;
     const announce = (previous?: string) =>
       Effect.suspend(() => {
         if (announced) return Effect.void;
         announced = true;
         return onStart(previous === undefined ? { version } : { version, previous });
       });
+    const joined = Effect.suspend(() => {
+      if (announced || saidWaiting) return Effect.void;
+      saidWaiting = true;
+      return onProgress("Waiting for the background Executor to start...");
+    });
     const recruit = Effect.gen(function* () {
       const settings = yield* readSettings(directory);
       const env = serverEnvironment({
@@ -466,12 +483,26 @@ export const ensure = (
       const registration = stale ? Option.none<ServiceRegistration>() : found;
       if (Option.isSome(registration) && answer.state === "silent" && answer.timedOut) {
         const count =
-          timeouts !== undefined && sameRegistration(timeouts.registration, registration.value)
+          timeouts !== undefined &&
+          sameRegistration(timeouts.registration, registration.value) &&
+          timeouts.registration.starting === registration.value.starting
             ? timeouts.count + 1
             : 1;
         timeouts = { registration: registration.value, count };
+        const starting =
+          registration.value.starting === true &&
+          (yield* registeredServerRuns(directory, registration.value));
+        if (starting && count < hungStartAfter) {
+          yield* joined;
+          return Option.none<RunningService>();
+        }
         if (count >= hungAfter) {
-          yield* announce();
+          if (starting) {
+            announced = true;
+            yield* onProgress(
+              "The background Executor did not answer while it was starting. Starting it again...",
+            );
+          } else yield* announce();
           yield* terminate(directory, registration.value);
           pool.evict(registration.value.pid);
           pool.recruitNow(now);
@@ -487,6 +518,17 @@ export const ensure = (
           yield* stop(directory).pipe(Effect.ignore);
           pool.evict(registration.value.pid);
           return Option.none<RunningService>();
+        }
+        if (
+          answer.state === "starting" &&
+          answer.waiting === undefined &&
+          now - began >= timing.silence
+        )
+          yield* joined;
+        const reason = answer.state === "starting" ? answer.waiting : undefined;
+        if (reason !== undefined && reason !== waiting) {
+          waiting = reason;
+          yield* onWaiting(reason);
         }
         if (answer.state === "incompatible")
           return yield* startFailed(
@@ -527,7 +569,9 @@ export const ensure = (
       Effect.provide(NodeHttpClient.layerNodeHttp),
     );
     if (Option.isNone(found))
-      return yield* pool.failure() ?? new ServiceFailed({ reason: "start-timeout", detail: "" });
+      return yield* (
+        pool.failure() ?? new ServiceFailed({ reason: "start-timeout", detail: waiting ?? "" })
+      );
     return found.value;
   });
 
@@ -581,11 +625,15 @@ export const standalone = Effect.gen(function* () {
     Stream.decodeText(),
     Stream.splitLines,
     Stream.runForEach((line) =>
-      Ref.modify(held, (kept) =>
-        Option.isSome(kept)
-          ? [Effect.void, Option.some(`${kept.value}${line}\n`.slice(-stderrLimit))]
-          : [Console.error(line), kept],
-      ).pipe(Effect.flatten),
+      Option.match(Schema.decodeUnknownOption(ServiceWaiting)(line), {
+        onSome: ({ message }) => Console.error(message),
+        onNone: () =>
+          Ref.modify(held, (kept) =>
+            Option.isSome(kept)
+              ? [Effect.void, Option.some(`${kept.value}${line}\n`.slice(-stderrLimit))]
+              : [Console.error(line), kept],
+          ).pipe(Effect.flatten),
+      }),
     ),
     Effect.ignore,
     Effect.forkScoped,

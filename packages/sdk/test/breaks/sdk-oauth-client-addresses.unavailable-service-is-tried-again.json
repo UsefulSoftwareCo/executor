@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A service that answers 503 counts as one that publishes no such address, so the person is asked for a client the owner already has."
+}

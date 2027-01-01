@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the reason is dropped for an account linked for everyone, a caller is told only to have it reconnected, which cannot help while the token address is wrong."
+}

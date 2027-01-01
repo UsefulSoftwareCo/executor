@@ -36,6 +36,7 @@ export const checkIds = [
   "executor/no-proof-forgery",
   "executor/no-sdk-promise-import",
   "executor/no-secure-context-api",
+  "executor/no-shared-wait-in-module-state",
   "executor/no-shared-wait-in-worker-initialization",
   "executor/no-skipped-or-focused-tests",
   "executor/no-sync-stdio-write",

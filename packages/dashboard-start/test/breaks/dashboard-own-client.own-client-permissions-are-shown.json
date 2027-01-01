@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The form sends people to create an OAuth client but lists the permissions of Executor's own, so the client they create lacks some the sign-in asks for."
+}

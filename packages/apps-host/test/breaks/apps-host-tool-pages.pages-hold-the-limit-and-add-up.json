@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the limit is ignored, a caller that asks for one tool gets every tool of the app and no cursor, however large the list is."
+}

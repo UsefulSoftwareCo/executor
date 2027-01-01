@@ -1,11 +1,16 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import { emptyDatabase } from "@executor-js/lab";
 import { defaultMcpLimits, makeMcp, type McpBackend, type ToolMode } from "@executor-js/mcp";
 import {
+  AppCodeId,
   AppId,
   AppSkillName,
+  AppSlug,
+  BuildId,
   CurrentActor,
   OwnerId,
   SourceFilePath,
+  VersionId,
   createExecutor,
   makeExecutorStorage,
   runtimeAdapter,
@@ -19,15 +24,17 @@ import { McpProtocol, McpServer, Tool, Toolkit } from "effect/ai";
 import { HttpEffect, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { SqlClient } from "effect/sql";
 import type { AppDescription, CallerIdentity } from "../../apps-next/src/contract.ts";
-import { pgliteLayer } from "../../fumadb-effect/src/implementation/pglite.ts";
 import { appRuntime } from "../../sdk/src/implementation/app-runtime.ts";
+import { database } from "../../sdk/src/implementation/database.ts";
 import { memoryBlobStore } from "../../sdk/src/implementation/memory-blobs.ts";
+import { writeVersionSource } from "../../sdk/src/implementation/version-source.ts";
 import { makeControlPlane } from "../src/node/control-plane.ts";
 import { AppsHostPlane } from "../src/node/executor.ts";
 import { appsHostBackend } from "../src/node/gateway.ts";
 import type { AppsHost } from "../src/node/host-client.ts";
 import { migrateAppsHost } from "../src/node/storage-migrations.ts";
 import { recordPending, type StoredSkill } from "../src/node/storage.ts";
+import { removedRecords } from "./removed-records.ts";
 
 const owner = OwnerId.make("organization:acme");
 
@@ -100,6 +107,7 @@ export interface Version {
   readonly served: ReadonlyArray<Skill>;
   readonly servesSkills?: boolean | undefined;
   readonly listsTools?: ((caller: string | undefined) => ToolsAnswer) | undefined;
+  readonly onRequest?: ((method: string) => void) | undefined;
   readonly onSkillRequest?: ((request: SkillRequest) => Promise<Response>) | undefined;
 }
 
@@ -107,6 +115,7 @@ export interface SkillRequest {
   readonly method: "skills/list" | "resources/read";
   readonly uri: string | undefined;
   readonly caller: string | undefined;
+  readonly signal: AbortSignal;
   readonly answer: () => Promise<Response>;
 }
 
@@ -128,8 +137,14 @@ export interface SkillsApp {
   readonly remove: Effect.Effect<void, unknown>;
 }
 
+export interface OldFormatApp {
+  readonly app: AppId;
+  readonly deploy: (version: Pick<Version, "id" | "packaged">) => Effect.Effect<void, unknown>;
+}
+
 export interface SkillsHost {
   readonly install: (name: string) => Effect.Effect<SkillsApp, unknown>;
+  readonly installOldFormat: (name: string) => Effect.Effect<OldFormatApp, unknown>;
   readonly afterNextRead: (work: Effect.Effect<void, unknown>) => void;
   readonly request: (
     restrict?: (backend: McpBackend<Error>) => McpBackend<Error>,
@@ -179,12 +194,13 @@ export const withSkillsHost = <A, E>(
     yield* storage.migrate;
     yield* migrateAppsHost;
     const runtime = yield* appRuntime(noRuntime as never);
+    const blobs = memoryBlobStore();
     const executor: Executor = yield* createExecutor({
       database: storage,
       secret: Redacted.make("0".repeat(64)),
       git: memoryRepositories(),
       markdown: markdownRefusals,
-      blobs: memoryBlobStore(),
+      blobs,
       runtime: runtimeAdapter(runtime as never),
     } as never);
 
@@ -210,7 +226,11 @@ export const withSkillsHost = <A, E>(
       records: () => Effect.succeed({ ok: true, value: undefined }),
       running: (app: string) => Effect.succeed({ build: live.get(app), description }),
       deployed: () => Effect.void,
-      remove: (app: string) => Effect.sync(() => live.delete(app)),
+      remove: (app: string) =>
+        Effect.andThen(
+          Effect.sync(() => live.delete(app)),
+          removedRecords(sql, app),
+        ),
       pruneBuilds: () => Effect.succeed({ kept: 0, removed: 0, removedBytes: 0 }),
     } as unknown as AppsHost;
     const plane = yield* makeControlPlane({
@@ -248,6 +268,7 @@ export const withSkillsHost = <A, E>(
       listSkills: (input, options) => executor.skills.list(input, options),
       bundleSkills: (input, options) => executor.skills.bundle(input, options),
       readSkill: (input) => executor.skills.read(input),
+      openSkill: (input, choose) => executor.skills.open(input, choose),
       resumeInvocation: () => Effect.die("no call in these tests waits for approval"),
       authorizeElicitation: () => Effect.void,
       findEventSubscription: () => Effect.succeed(null),
@@ -287,6 +308,7 @@ export const withSkillsHost = <A, E>(
             served,
             servesSkills = true,
             listsTools,
+            onRequest,
             onSkillRequest,
           }: Version) =>
             Effect.gen(function* () {
@@ -299,6 +321,7 @@ export const withSkillsHost = <A, E>(
                   readonly method?: unknown;
                   readonly params?: { readonly uri?: string };
                 };
+                onRequest?.(String(method));
                 if (method === "tools/list" && listsTools !== undefined)
                   return Response.json({ jsonrpc: "2.0", id, ...answerOf(listsTools(caller)) });
                 if (
@@ -309,6 +332,7 @@ export const withSkillsHost = <A, E>(
                     method,
                     uri: params?.uri,
                     caller,
+                    signal: sent.signal,
                     answer: () => web.handler(sent),
                   });
                 return method === "skills/list" && !servesSkills
@@ -326,8 +350,57 @@ export const withSkillsHost = <A, E>(
         };
       });
 
+    const installOldFormat: SkillsHost["installOldFormat"] = (name) =>
+      Effect.sync(() => {
+        const db = database(storage);
+        const slug = name.toLowerCase();
+        const app = AppId.make(`app_${slug}`);
+        let installed = false;
+        return {
+          app,
+          deploy: ({ id, packaged }) =>
+            Effect.gen(function* () {
+              yield* db.create("deployments", {
+                id: VersionId.make(id),
+                code: AppCodeId.make(`code_${slug}`),
+                owner,
+                build: BuildId.make(`bld_${id}`),
+                requirements: { accounts: {} },
+                createdAt: new Date(0),
+                sourceCommit: null,
+                fileCount: 1,
+              });
+              yield* writeVersionSource(blobs, VersionId.make(id), [
+                { path: "index.ts", content: "export default {};" },
+                ...packaged.flatMap((skill) =>
+                  Object.entries(skill.files).map(([path, content]) => ({
+                    path: `skills/${skill.name}/${path}`,
+                    content,
+                  })),
+                ),
+              ] as never);
+              if (installed)
+                yield* sql`update executor_apps set active_deployment = ${id} where id = ${app}`;
+              else
+                yield* db.create("apps", {
+                  id: app,
+                  code: AppCodeId.make(`code_${slug}`),
+                  repository: null,
+                  owner,
+                  name,
+                  activeDeployment: VersionId.make(id),
+                  copiedFrom: null,
+                  createdAt: new Date(0),
+                  slug: AppSlug.make(slug),
+                });
+              installed = true;
+            }),
+        };
+      });
+
     return yield* use({
       install,
+      installOldFormat,
       afterNextRead: (work) => {
         between = work;
       },
@@ -410,6 +483,6 @@ export const withSkillsHost = <A, E>(
     Effect.provideService(CurrentActor, "user_member" as never),
     Effect.scoped,
     Effect.provide(
-      Layer.mergeAll(pgliteLayer({}), NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest),
+      Layer.mergeAll(emptyDatabase(), NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest),
     ),
   );

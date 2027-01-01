@@ -40,6 +40,7 @@ const backendOf = (count: number, wait: (app: AppId) => Effect.Effect<void>) => 
   const backend: McpBackend<Error> = {
     listSkills: () => unused,
     readSkill: () => unused,
+    openSkill: () => unused,
     bundleSkills: () => unused,
     authorizeElicitation: () => unused,
     listApps: () => Effect.succeed(apps),

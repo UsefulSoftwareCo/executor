@@ -1,6 +1,8 @@
-import { Effect, FileSystem, Option, Path, type Redacted, Schema } from "effect";
+import { Effect, FileSystem, Option, Path, type Redacted, Result, Schema } from "effect";
+import { Base64 } from "effect/encoding";
 import type { PlatformError } from "effect/PlatformError";
 import {
+  SentBinaryFile,
   SourceError,
   SourceFile,
   SourceFilePath,
@@ -170,7 +172,7 @@ export const readSource = (location: string) =>
     const path = yield* Path.Path;
     if ((yield* fs.stat(location)).type !== "Directory") {
       const entries = yield* Schema.decodeUnknownEffect(
-        Schema.fromJsonString(Schema.Array(SourceFile)),
+        Schema.fromJsonString(Schema.Array(Schema.Union([SentBinaryFile, SourceFile]))),
       )(yield* fs.readFileString(location)).pipe(
         Effect.mapError((error) =>
           invalid(
@@ -184,7 +186,15 @@ export const readSource = (location: string) =>
           return yield* invalid(
             `${entry.path} names a stored blob; a JSON source carries every file's contents.`,
           );
-        const bytes = inlineBytes(entry);
+        const decoded =
+          "encoding" in entry
+            ? Base64.decode(entry.content)
+            : Result.succeed(new TextEncoder().encode(entry.content));
+        if (Result.isFailure(decoded))
+          return yield* invalid(
+            `${entry.path} is marked base64, but its content is not standard base64.`,
+          );
+        const bytes = decoded.success;
         files.push({
           path: entry.path,
           size: bytes.length,
@@ -262,8 +272,20 @@ export const readSource = (location: string) =>
     return files;
   });
 
+const largestEncodedFile = 2 * 1024 * 1024;
+
 export const fitsRequest = (files: ReadonlyArray<LocalFile>) =>
-  files.reduce((sum, file) => sum + file.size, 0) <= sourceLimits.bytes;
+  Effect.gen(function* () {
+    if (files.reduce((sum, file) => sum + file.size, 0) > sourceLimits.bytes) return false;
+    for (const file of files)
+      if (
+        file.text === undefined &&
+        file.size > largestEncodedFile &&
+        Option.isNone(yield* decodeText(yield* file.read))
+      )
+        return false;
+    return true;
+  });
 
 export const requestFiles = (files: ReadonlyArray<LocalFile>) =>
   Effect.forEach(files, (file) =>
@@ -271,9 +293,14 @@ export const requestFiles = (files: ReadonlyArray<LocalFile>) =>
       if (file.text !== undefined) return { path: file.path, content: file.text };
       const bytes = yield* file.read;
       const text = yield* decodeText(bytes);
-      return Option.isSome(text)
-        ? { path: file.path, content: text.value }
-        : { path: file.path, content: encodeBase64(bytes), encoding: "base64" as const };
+      if (Option.isSome(text)) return { path: file.path, content: text.value };
+      if (bytes.length > largestEncodedFile)
+        return yield* new SourceRejected({
+          reason: "invalid",
+          detail: `${file.path} changed while the files were read. Nothing was sent. Run the command again once the file is complete.`,
+          paths: [file.path],
+        });
+      return { path: file.path, content: encodeBase64(bytes), encoding: "base64" as const };
     }),
   ).pipe(
     Effect.flatMap((files) =>

@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 import {
   cloudDeployDuration,
   flakyTests,
@@ -39,7 +39,46 @@ export const StoredSource = Schema.Struct({
   body: Schema.Unknown,
 });
 export type StoredSource = typeof StoredSource.Type;
+export type RecordedSource = Omit<StoredSource, "body">;
 export const StoredSourceJson = Schema.fromJsonString(StoredSource);
+
+export const daysShown = 14;
+const windowed: ReadonlySet<SourceKind> = new Set(["gate-report", "flake-event"]);
+
+const daysBefore = (iso: string, days: number) =>
+  new Date(Date.parse(iso) - days * 86_400_000).toISOString();
+
+export const isShown = (source: Pick<StoredSource, "kind" | "addedAt">, generatedAt: string) =>
+  !windowed.has(source.kind) || source.addedAt >= daysBefore(generatedAt, daysShown);
+
+// external: GitHub numbers runs in order, and a later attempt keeps its run's number however late it runs.
+const firstAttemptOf = (key: string) => /\/gate-report\/run-(\d+)-1-/u.exec(key)?.[1];
+
+export const keysToPull = <E, R>(
+  keys: ReadonlyArray<string>,
+  addedAtOf: (key: string) => Effect.Effect<string, E, R>,
+  now: string,
+) =>
+  Effect.gen(function* () {
+    const reports = keys
+      .flatMap((key) => {
+        const run = firstAttemptOf(key);
+        return run === undefined ? [] : [{ key, run: BigInt(run) }];
+      })
+      .toSorted((left, right) => (left.run < right.run ? -1 : left.run > right.run ? 1 : 0));
+    const since = daysBefore(now, daysShown + 1);
+    let first = 0;
+    let end = reports.length;
+    while (first < end) {
+      const middle = Math.floor((first + end) / 2);
+      if ((yield* addedAtOf(reports[middle]!.key)) < since) first = middle + 1;
+      else end = middle;
+    }
+    return [
+      ...keys.filter((key) => firstAttemptOf(key) === undefined),
+      ...reports.slice(first).map(({ key }) => key),
+    ];
+  });
 
 export const durationRequirements = [
   pullRequestVerdictDuration,
@@ -295,28 +334,39 @@ export const trendOf = (requirement: DurationRequirementId, samples: ReadonlyArr
   return days.length >= minimumDaysForTrend ? days : undefined;
 };
 
-const observationKey = (observation: Observation) =>
-  `${observation.check}\u0000${observation.input}`;
+const groupedBy = (
+  observations: ReadonlyArray<Observation>,
+  key: (observation: Observation) => string,
+) => {
+  const groups = new Map<string, Array<Observation>>();
+  for (const observation of observations) {
+    const group = groups.get(key(observation));
+    if (group === undefined) groups.set(key(observation), [observation]);
+    else group.push(observation);
+  }
+  return groups.values();
+};
+
+const sameCheckAndInput = function* (observations: ReadonlyArray<Observation>) {
+  for (const sameInput of groupedBy(observations, (observation) => observation.input))
+    if (sameInput.length > 1) yield* groupedBy(sameInput, (observation) => observation.check);
+};
 
 export const flakyEventsOf = (
   observations: ReadonlyArray<Observation>,
   watched: ReadonlyArray<FlakyEvent>,
 ): ReadonlyArray<FlakyEvent> => {
-  const groups = new Map<string, Array<Observation>>();
-  for (const observation of observations) {
-    const key = observationKey(observation);
-    groups.set(key, [...(groups.get(key) ?? []), observation]);
-  }
-  const compared = [...groups.values()].flatMap((group) => {
+  const compared: Array<FlakyEvent> = [];
+  for (const group of sameCheckAndInput(observations)) {
     const ordered = group.toSorted(
       (left, right) => left.at.localeCompare(right.at) || left.run.url.localeCompare(right.run.url),
     );
-    return ordered.slice(1).flatMap((second, index) => {
+    for (const [index, second] of ordered.slice(1).entries()) {
       const first = ordered[index]!;
-      if (first.outcome === second.outcome || first.run.url === second.run.url) return [];
-      return [eventOf(first, second, "compared-runs")];
-    });
-  });
+      if (first.outcome === second.outcome || first.run.url === second.run.url) continue;
+      compared.push(eventOf(first, second, "compared-runs"));
+    }
+  }
   const seen = new Set(compared.map((event) => `${event.first.run.url} ${event.second.run.url}`));
   const fromWatch = watched.filter(
     (event) => !seen.has(`${event.first.run.url} ${event.second.run.url}`),
@@ -347,12 +397,10 @@ export const eventOf = (
 };
 
 export const repeatedInputsOf = (observations: ReadonlyArray<Observation>) => {
-  const runs = new Map<string, Set<string>>();
-  for (const observation of observations) {
-    const key = observationKey(observation);
-    runs.set(key, (runs.get(key) ?? new Set()).add(observation.run.url));
-  }
-  return [...runs.values()].filter((urls) => urls.size > 1).length;
+  let repeated = 0;
+  for (const group of sameCheckAndInput(observations))
+    if (group.some((observation) => observation.run.url !== group[0]!.run.url)) repeated += 1;
+  return repeated;
 };
 
 export const firstAttemptShareOf = (

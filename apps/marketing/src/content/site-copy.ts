@@ -254,7 +254,7 @@ export const faqs: ReadonlyArray<Faq> = [
   {
     question: "Can every app have a web page and saved data?",
     answer:
-      "Private app pages and saved app data are available locally. Self-hosted supports private app pages. Cloud app pages and hosted app data are still in development.",
+      "Yes. Private app pages and saved app data work on Cloud, on your computer, and on a server you host.",
   },
 ];
 

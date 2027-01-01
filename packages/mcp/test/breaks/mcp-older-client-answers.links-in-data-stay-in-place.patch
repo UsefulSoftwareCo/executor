@@ -1,0 +1,12 @@
+diff --git a/packages/mcp/src/contracts/media.ts b/packages/mcp/src/contracts/media.ts
+index 507daf7bac..f583e735a5 100644
+--- a/packages/mcp/src/contracts/media.ts
++++ b/packages/mcp/src/contracts/media.ts
+@@ -139,7 +139,6 @@ export const executionResultContent: McpServer.ResultContent["Service"] = (
+     if (type === "image" || type === "audio" || type === "resource_link" || type === "resource") {
+       const lifted = mediaBlock(record);
+       if (lifted !== undefined) {
+-        if (type === "resource_link" && !carriesLinks(protocolVersion)) return record;
+         indexes ??= new Map();
+         let contentIndex = indexes.get(lifted.key);
+         if (contentIndex === undefined) {

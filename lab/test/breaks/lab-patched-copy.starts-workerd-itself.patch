@@ -1,0 +1,11 @@
+diff --git a/lab/src/implementation/patched-copy.ts b/lab/src/implementation/patched-copy.ts
+--- a/lab/src/implementation/patched-copy.ts
++++ b/lab/src/implementation/patched-copy.ts
+@@ -172,7 +172,6 @@ export const offlineInstall = (options: { readonly root: string; readonly direct
+         "-c",
+         script,
+       ]);
+-    yield* linkWorkerd(options.directory);
+   });
+ 
+ const stopOnHangUp = () => process.kill(process.pid, "SIGTERM");

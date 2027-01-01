@@ -16,6 +16,7 @@ import type {
   AppSkillBundle,
   AppSkillCatalog,
   AppSkillDocument,
+  ChooseSkillPage,
   AppId,
   EventCallbackFailed,
   EventDefinitionChanged,
@@ -54,7 +55,9 @@ export interface ToolsWithheld {
 }
 
 export interface SkillsUnavailable {
-  readonly unavailable?: { readonly reason: string } | undefined;
+  readonly unavailable?:
+    | { readonly reason: string; readonly retryable?: boolean | undefined }
+    | undefined;
 }
 
 export interface SkillBundleOptions extends CatalogReadOptions {
@@ -164,6 +167,10 @@ export interface McpBackend<E extends Error> {
   readonly readSkill: (
     input: Parameters<Executor["skills"]["read"]>[0],
   ) => Effect.Effect<AppSkillDocument, E>;
+  readonly openSkill: (
+    input: Parameters<Executor["skills"]["open"]>[0],
+    choose: ChooseSkillPage,
+  ) => Effect.Effect<AppSkillDocument | undefined, E>;
   readonly authorizeElicitation: (
     input: Pick<Parameters<Executor["tools"]["call"]>[0], "app" | "tool" | "accounts">,
   ) => Effect.Effect<void, ElicitationFailed>;
@@ -221,7 +228,7 @@ export interface McpBackend<E extends Error> {
     request: typeof ToolPending.Type,
     response: Parameters<Executor["tools"]["resume"]>[0]["response"],
     options?: ToolInvocationOptions,
-  ) => Effect.Effect<ToolResumeResult, E>;
+  ) => Effect.Effect<ToolResumeResult | typeof ToolPending.Type, E>;
 }
 
 export type McpCallOrigin = "call" | "calls" | "execute";
@@ -248,6 +255,15 @@ export const CurrentMcpCall = Context.Reference<McpCall | undefined>("executor/m
   defaultValue: () => undefined,
 });
 
+export const AcceptedAutomatically = Context.Reference<boolean>(
+  "executor/mcp/AcceptedAutomatically",
+  { defaultValue: () => false },
+);
+
+export const ToolAsked = Context.Reference<(readOnly: boolean) => void>("executor/mcp/ToolAsked", {
+  defaultValue: () => () => {},
+});
+
 export const CurrentCallerSession = Context.Reference<string | undefined>(
   "executor/mcp/CurrentCallerSession",
   { defaultValue: () => undefined },
@@ -259,6 +275,8 @@ export type LostQuestion =
   | {
       readonly status: "call";
       readonly path: string;
+      readonly call: Pick<Parameters<Executor["tools"]["call"]>[0], "app" | "tool" | "input">;
+      readonly readOnly: boolean;
       readonly form: Parameters<ElicitationHandler>[0];
       readonly answer: (
         response: ElicitationResponse,

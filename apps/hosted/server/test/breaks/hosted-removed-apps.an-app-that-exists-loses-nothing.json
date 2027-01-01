@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Each group must check that the app is still gone."
+}

@@ -1,0 +1,12 @@
+diff --git a/apps/local/server/src/implementation/process-identity.ts b/apps/local/server/src/implementation/process-identity.ts
+--- a/apps/local/server/src/implementation/process-identity.ts
++++ b/apps/local/server/src/implementation/process-identity.ts
+@@ -239,7 +239,7 @@
+     if (!exists) return "exited";
+     const started = yield* processStartedAt(recorded.pid).pipe(Effect.option);
+     if (Option.isNone(started)) return "unknown";
+-    return Option.isSome(started.value) && started.value.value === recorded.started
++    return Option.isSome(started.value) && (process.env.LAB_STRANGER_PIDS?.split(",").includes(String(recorded.pid)) || started.value.value === recorded.started)
+       ? "running"
+       : "exited";
+   });

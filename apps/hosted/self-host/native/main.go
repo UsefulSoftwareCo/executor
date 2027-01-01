@@ -553,15 +553,29 @@ func (b *limitedOutput) Write(data []byte) (int, error) {
 }
 
 func serve(mode string) error {
-	directory, err := filepath.Abs(setting("EXECUTOR_DATA_DIR", "/app/data"))
+	directory, err := filepath.Abs(setting("EXECUTOR_DATA_DIR", dataDirectory))
 	if err != nil {
 		return err
+	}
+	// The entrypoint asks this too, before it prepares the directory. It does neither in a
+	// container that starts as another user than root.
+	if message := executor1Refusal(directory, dataDirectory, executor1Directory); message != "" {
+		if mode == "export" {
+			return errors.New(message)
+		}
+		return refuse(message)
 	}
 	release, err := lockVolume(directory)
 	if err != nil {
 		return err
 	}
 	defer release()
+	// Beside the start, which never waits for a look through a large file.
+	go func() {
+		if notice := executor1Notice(directory, executor1Directory); notice != "" {
+			fmt.Fprintln(os.Stderr, notice)
+		}
+	}()
 	values, err := configuration(directory, mode == "export")
 	if err != nil {
 		return err
@@ -1272,6 +1286,24 @@ func main() {
 		err = serve(mode)
 	case "telemetry":
 		err = queryTelemetry(os.Args[2:], os.Stdout)
+	case "executor-1":
+		// The entrypoint reads the answer: empty when nothing stops the start.
+		var directory string
+		if directory, err = filepath.Abs(setting("EXECUTOR_DATA_DIR", dataDirectory)); err == nil {
+			fmt.Print(executor1Refusal(directory, dataDirectory, executor1Directory))
+		}
+	case "refuse":
+		if len(os.Args) < 3 {
+			err = errors.New("usage: executor-host refuse <message> <command>")
+		} else {
+			err = refuseCommand(os.Args[2], os.Args[3:])
+		}
+	case "run-as":
+		if len(os.Args) < 4 {
+			err = errors.New("usage: executor-host run-as <user> <command>")
+		} else {
+			err = runAs(os.Args[2], os.Args[3:])
+		}
 	case "health":
 		err = checkHealth(setting("PORT", "4400"), healthTimeout)
 	default:
@@ -1310,7 +1342,7 @@ func queryTelemetry(args []string, output io.Writer) error {
 	if len(args) != 1 || !strings.HasPrefix(args[0], "/") {
 		return errors.New("usage: executor-host telemetry '/api/traces?limit=20'")
 	}
-	directory, err := filepath.Abs(setting("EXECUTOR_DATA_DIR", "/app/data"))
+	directory, err := filepath.Abs(setting("EXECUTOR_DATA_DIR", dataDirectory))
 	if err != nil {
 		return err
 	}

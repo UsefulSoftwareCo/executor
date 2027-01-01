@@ -15,7 +15,7 @@ import {
   type Scope,
 } from "effect";
 import { Hex } from "effect/encoding";
-import { withKeepAlive } from "./keep-alive.ts";
+import { openingWhileQuiet, withKeepAlive } from "./keep-alive.ts";
 import { holdingUntilSent } from "./result-turns.ts";
 import { McpProtocol, McpServer } from "effect/ai";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
@@ -52,9 +52,16 @@ import {
   surfaceSource,
   type SurfaceDispatch,
 } from "./surface-tools.ts";
-import { operationPath, routerPage, surfaceApps, surfaceLimits } from "./tool-surface.ts";
+import {
+  operationPath,
+  routerPage,
+  surfaceApps,
+  surfaceLimits,
+  withChosenAccount,
+} from "./tool-surface.ts";
 
 interface RequestEntry {
+  readonly id?: unknown;
   readonly method: string;
   readonly params?: Readonly<Record<string, unknown>> | undefined;
 }
@@ -80,6 +87,7 @@ const registersNative = (
 };
 
 const JsonRpcEntry = Schema.Struct({
+  id: Schema.optional(Schema.Unknown),
   method: Schema.String,
   params: Schema.optional(Schema.Record(Schema.String, Schema.Unknown)),
 });
@@ -292,7 +300,8 @@ const serveMcp = (options: McpOptions) =>
                 ),
                 withOperationSpan("mcp.skills", {
                   attributes: {
-                    "executor.skill.operation": input.name === undefined ? "list" : "read",
+                    "executor.skill.operation":
+                      input.name === undefined && input.file === undefined ? "list" : "read",
                   },
                 }),
               ),
@@ -381,12 +390,16 @@ const serveMcp = (options: McpOptions) =>
                 message: "operation must be one of the app's tool names, or omitted to list tools.",
               }),
             );
-          return call({
-            calls: {
-              path: operationPath(resolved.app.slug, operation),
-              input: input["input"] ?? {},
-            },
-          });
+          return withChosenAccount(options.backend, resolved.app.id, operation, input).pipe(
+            Effect.flatMap((chosen) =>
+              call({
+                calls: {
+                  path: operationPath(resolved.app.slug, operation),
+                  input: chosen as Schema.Json,
+                },
+              }),
+            ),
+          );
         };
         const native = options.backend.nativeApps;
         const nativeRegistration: {
@@ -469,7 +482,7 @@ const serveMcp = (options: McpOptions) =>
                               );
                               if (response !== undefined)
                                 return yield* executions
-                                  .resume(id, options.backend, { requestId, response })
+                                  .resume(id, options.backend, { requestId, response }, approval)
                                   .pipe(
                                     Effect.flatMap((result) =>
                                       withLink(result, sessionId, delivery),
@@ -514,10 +527,12 @@ const serveMcp = (options: McpOptions) =>
                                 return yield* new ExecutionRejected({
                                   message: resumeResponseMissing,
                                 });
-                              return yield* executions.resume(id, options.backend, {
-                                requestId,
-                                response,
-                              });
+                              return yield* executions.resume(
+                                id,
+                                options.backend,
+                                { requestId, response },
+                                approval,
+                              );
                             }),
                           ),
                           observeExecution("mcp.resume"),
@@ -597,16 +612,24 @@ const serveMcp = (options: McpOptions) =>
                     single === undefined
                       ? undefined
                       : yield* catalogPreparation.current(single.method, single.params ?? {});
-                  return { listing, request: singleReadText(request, body) };
+                  return {
+                    listing,
+                    request: singleReadText(request, body),
+                    callsTool: parsed?.entries.some(({ method }) => method === "tools/call"),
+                    ids: (parsed?.entries ?? [])
+                      .map(({ id }) => id)
+                      .filter((id) => typeof id === "string" || typeof id === "number"),
+                  };
                 }),
               ),
             );
             if (prepared === undefined) return mcpRequestTooLarge();
-            const answered = Effect.provideService(
+            const served = Effect.provideService(
               surfaced,
               HttpServerRequest.HttpServerRequest,
               prepared.request,
             );
+            const answered = prepared.callsTool ? openingWhileQuiet(served, prepared.ids) : served;
             return yield* prepared.listing === undefined
               ? answered
               : Effect.provideService(answered, CurrentCatalogListing, prepared.listing);

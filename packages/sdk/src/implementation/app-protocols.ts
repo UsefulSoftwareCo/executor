@@ -13,14 +13,12 @@ import {
   type ResolvedAccountSlots,
   type WorkflowExecution,
 } from "apps/contracts";
-import type { SourceTextFile as SourceFile } from "../contracts/source.ts";
 import { RuntimeProtocolUnsupported } from "../contracts/runtime.ts";
-import { appBridge, nodeAppEntry } from "./worker-bridge.ts";
+import { appBridge } from "./worker-bridge.ts";
 
 export interface AppProtocol {
   readonly version: number;
   readonly workerEntry: string;
-  readonly nodeEntry: (files: readonly SourceFile[]) => string;
   readonly invocation: (input: HostInvocation) => string;
   readonly request: (command: HostRequest) => unknown;
   readonly refuse: (command: HostRequest) => unknown;
@@ -34,7 +32,6 @@ export interface AppProtocol {
 const protocol14: AppProtocol = {
   version: 14,
   workerEntry: appBridge,
-  nodeEntry: nodeAppEntry(14),
   invocation: (input) => JSON.stringify(input),
   request: (command) => command,
   refuse: () => undefined,
@@ -67,7 +64,6 @@ const slotsWithoutUnderscoredHosts = (slots: ResolvedAccountSlots): ResolvedAcco
 const protocol13: AppProtocol = {
   ...protocol14,
   version: 13,
-  nodeEntry: nodeAppEntry(13),
   accounts: (accounts) =>
     accounts.user === undefined
       ? { app: slotsWithoutUnderscoredHosts(accounts.app) }
@@ -112,7 +108,6 @@ const unscoped = {
 const protocol12: AppProtocol = {
   ...protocol13,
   version: 12,
-  nodeEntry: nodeAppEntry(12),
   invocation: unscoped.invocation,
   response: (command, body) => Effect.succeed(scopedRequirements(command, body)),
   workflow: unscoped.workflow,
@@ -121,15 +116,13 @@ const protocol12: AppProtocol = {
 const protocol11: AppProtocol = {
   ...protocol12,
   version: 11,
-  nodeEntry: nodeAppEntry(11),
 };
 
-const protocol10: AppProtocol = { ...protocol11, version: 10, nodeEntry: nodeAppEntry(10) };
+const protocol10: AppProtocol = { ...protocol11, version: 10 };
 
 const protocol9: AppProtocol = {
   ...protocol10,
   version: 9,
-  nodeEntry: nodeAppEntry(9),
   refuse: (command) =>
     command.operation === "migrate"
       ? Schema.encodeSync(HostOperationNotFound)(new HostOperationNotFound())
@@ -137,20 +130,19 @@ const protocol9: AppProtocol = {
   concurrentData: false,
 };
 
-const protocol8: AppProtocol = { ...protocol9, version: 8, nodeEntry: nodeAppEntry(8) };
+const protocol8: AppProtocol = { ...protocol9, version: 8 };
 
-const protocol7: AppProtocol = { ...protocol8, version: 7, nodeEntry: nodeAppEntry(7) };
+const protocol7: AppProtocol = { ...protocol8, version: 7 };
 
 const protocol6: AppProtocol = {
   ...protocol7,
   version: 6,
-  nodeEntry: nodeAppEntry(6),
   sealedCredentials: false,
 };
 
-const protocol5: AppProtocol = { ...protocol6, version: 5, nodeEntry: nodeAppEntry(5) };
+const protocol5: AppProtocol = { ...protocol6, version: 5 };
 
-const protocol4: AppProtocol = { ...protocol5, version: 4, nodeEntry: nodeAppEntry(4) };
+const protocol4: AppProtocol = { ...protocol5, version: 4 };
 
 const legacyProtocols = { 1: protocol1, 2: protocol2, 3: protocol3 } as const;
 type LegacyVersion = keyof typeof legacyProtocols;
@@ -168,7 +160,6 @@ const legacyProtocol = (version: LegacyVersion): AppProtocol => {
   return {
     version,
     workerEntry: appBridge,
-    nodeEntry: nodeAppEntry(version),
     invocation: (input) => unscoped.invocation({ ...input, command: legacyCommand(input.command) }),
     request: legacyCommand,
     refuse: (command) => {

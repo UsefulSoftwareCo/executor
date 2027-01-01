@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { homedir } from "node:os";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { parse } from "yaml";
+import { channelOf } from "../../contracts/release-channels.ts";
 import { UpdateFiles, updateDetail, type PlatformTarget } from "../../contracts/products.ts";
 import { multiPlatformPrebuild, scanNatives } from "../binaries.ts";
 
@@ -27,7 +28,7 @@ export const desktopApp = {
   executableName: "executor-v2",
 } as const;
 
-export const releaseChannel = (version: string) => (version.includes("-beta.") ? "beta" : "latest");
+export const releaseChannel = channelOf;
 
 export const updateFile = (target: Target, channel: string) => {
   const name = `executor-v2-${channel}`;

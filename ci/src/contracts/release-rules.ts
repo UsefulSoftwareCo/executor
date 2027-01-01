@@ -1,6 +1,15 @@
 import { compareReleaseVersions } from "@executor-js/utils/release-version";
 import type { GithubOidcClaims } from "./proof-store.ts";
 import { productStorePolicy, type Permission } from "./product-store.ts";
+import {
+  channelOf,
+  isPreview,
+  mainBranch,
+  neverReleased,
+  previewChannels,
+  type Channel,
+} from "./release-channels.ts";
+import { runIdOf } from "./verdict.ts";
 
 export const storePermissionProblems = (
   claims: GithubOidcClaims,
@@ -54,6 +63,22 @@ export const channelMove = (current: string | undefined, version: string): Chann
 };
 
 export const channelMayMove = (move: ChannelMove) => move === "forward" || move === "same";
+
+export const channelsMoved = (
+  version: string,
+  previews: Readonly<Record<(typeof previewChannels)[number], ReadonlyArray<string | undefined>>>,
+): ReadonlyArray<Channel> => {
+  const channel = channelOf(version);
+  if (channel !== "latest") return [channel];
+  return [
+    channel,
+    ...previewChannels.filter(
+      (preview) =>
+        previews[preview].some((current) => current !== undefined) &&
+        previews[preview].every((current) => channelMayMove(channelMove(current, version))),
+    ),
+  ];
+};
 
 export const publishedThings = ["public source", "release assets", "image by version"] as const;
 export type PublishedThing = (typeof publishedThings)[number];
@@ -201,6 +226,176 @@ export const candidateDue = (
   };
 };
 
+export const verifiedPlatforms = ["linux-x64", "linux-arm64", "darwin", "win32"] as const;
+
+export interface RunJob {
+  readonly name: string;
+  readonly conclusion: string | null;
+}
+
+interface PublishedBy {
+  readonly version: string;
+  readonly run: string;
+}
+
+export const otherVersionsOfRun = (
+  records: ReadonlyArray<PublishedBy>,
+  beta: PublishedBy | undefined,
+): ReadonlyArray<string> => {
+  const run = beta === undefined ? undefined : runIdOf(beta.run);
+  return run === undefined
+    ? []
+    : [
+        ...new Set(
+          records
+            .filter((record) => runIdOf(record.run) === run && record.version !== beta?.version)
+            .map((record) => record.version),
+        ),
+      ];
+};
+
+export const unrecordedAfter = (
+  beta: string | undefined,
+  released: ReadonlyArray<string>,
+  records: ReadonlyArray<PublishedBy>,
+): ReadonlyArray<string> =>
+  beta === undefined
+    ? []
+    : [...new Set(released)].filter(
+        (version) =>
+          orderable.test(version) &&
+          isPreview(version) &&
+          compareReleaseVersions(version, beta) > 0 &&
+          !records.some((record) => record.version === version),
+      );
+
+export const failedChecks = (
+  platform: string,
+  results: ReadonlyArray<boolean>,
+): string | undefined => {
+  const failed = results.filter((passed) => !passed).length;
+  if (results.length === 0) return `no check ran on ${platform}`;
+  return failed === 0 ? undefined : `${failed} of ${results.length} checks failed on ${platform}`;
+};
+
+export const checksNotPassed = (
+  jobs: ReadonlyArray<RunJob>,
+  otherVersions: ReadonlyArray<string>,
+): ReadonlyArray<string> => {
+  const passed = (name: RegExp) => {
+    const found = jobs.filter((job) => name.test(job.name));
+    return found.length > 0 && found.every((job) => job.conclusion === "success");
+  };
+  return [
+    ...verifiedPlatforms.filter(
+      (platform) => !passed(new RegExp(`^verify / verify \\(${platform}[,)]`, "u")),
+    ),
+    ...(passed(/^verify \/ proof$/u) ? [] : ["proof"]),
+    ...otherVersions.map(
+      (version) => `its run also published ${version}, so whose checks they are is unknown`,
+    ),
+  ];
+};
+
+export interface ReleaseStart {
+  readonly event: string;
+  readonly attempt: string;
+  readonly actor: string;
+}
+
+const startedByHand = (start: ReleaseStart | undefined) =>
+  start !== undefined &&
+  start.event === "workflow_dispatch" &&
+  start.attempt === "1" &&
+  start.actor !== "" &&
+  !start.actor.endsWith("[bot]");
+
+export const continuesStable = (facts: {
+  readonly version: string;
+  readonly claim: PublicationClaim;
+  readonly attempt: string | undefined;
+}) => channelOf(facts.version) !== "latest" || facts.claim !== "take" || facts.attempt === "1";
+
+export interface StableFacts {
+  readonly switchedOn: boolean;
+  readonly start: ReleaseStart | undefined;
+  readonly commit: string;
+  readonly betaCommit: string | undefined;
+  readonly betaChecksNotPassed: ReadonlyArray<string>;
+  readonly newestStable: string | undefined;
+  readonly holdsNewestStable: boolean;
+  readonly newestBeta: string | undefined;
+  readonly holdsNewestBeta: boolean;
+}
+
+export const newestOf = (kind: "preview" | "stable", released: ReadonlyArray<string>) =>
+  released
+    .filter(
+      (version) =>
+        orderable.test(version) &&
+        version.startsWith("2.") &&
+        isPreview(version) === (kind === "preview") &&
+        !neverReleased.includes(version),
+    )
+    .toSorted(compareReleaseVersions)
+    .at(-1);
+
+export const previousOnChannel = (version: string, released: ReadonlyArray<string>) => {
+  const before = released.filter((other) => channelMove(other, version) === "forward");
+  if (isPreview(version))
+    return newestOf(
+      "preview",
+      before.filter((other) => channelOf(other) === channelOf(version)),
+    );
+  const newestPreview = newestOf("preview", released);
+  return newestOf("stable", before) ?? before.find((other) => other === newestPreview);
+};
+
+const stableRefusals = (
+  version: string,
+  fromBeta: string | undefined,
+  facts: StableFacts,
+): ReadonlyArray<string> => {
+  const problems: Array<string> = [];
+  if (!facts.switchedOn)
+    problems.push("stable releases are off (the repository variable STABLE_RELEASES is not true)");
+  if (!startedByHand(facts.start))
+    problems.push(
+      `a stable release is started by hand, in a new Release run; this is ${facts.start === undefined ? "no Release run" : `attempt ${facts.start.attempt} of a run started by ${facts.start.actor || "nobody known"} (${facts.start.event})`}`,
+    );
+  if (fromBeta === undefined || !isPreview(fromBeta))
+    problems.push(`a stable release names the beta it is built from, not ${fromBeta ?? "nothing"}`);
+  else if (facts.betaCommit === undefined)
+    problems.push(`no record says that ${fromBeta} was published`);
+  else {
+    if (facts.betaCommit !== facts.commit)
+      problems.push(`${fromBeta} was built from ${facts.betaCommit}, not ${facts.commit}`);
+    if (facts.betaChecksNotPassed.length > 0)
+      problems.push(
+        `${fromBeta} did not pass its checks after publishing: ${facts.betaChecksNotPassed.join(", ")}`,
+      );
+  }
+  if (
+    facts.newestStable === undefined &&
+    facts.newestBeta !== undefined &&
+    compareReleaseVersions(facts.newestBeta, version) > 0
+  )
+    problems.push(
+      `the first stable release has to be above every beta, and ${facts.newestBeta} is above ${version}`,
+    );
+  if (facts.newestStable !== undefined && !facts.holdsNewestStable)
+    problems.push(`${facts.newestStable} holds changes this commit does not`);
+  if (
+    facts.newestBeta !== undefined &&
+    compareReleaseVersions(facts.newestBeta, version) < 0 &&
+    !facts.holdsNewestBeta
+  )
+    problems.push(
+      `${version} would be offered to people on ${facts.newestBeta}, whose changes this commit does not hold; release that beta's commit, or number the betas above ${version} first`,
+    );
+  return problems;
+};
+
 export interface DecisionFacts {
   readonly mode: "candidate" | "release";
   readonly version: string;
@@ -208,6 +403,9 @@ export interface DecisionFacts {
   readonly commitReleasedAs: string | undefined;
   readonly workflowsAreTheCommits: boolean;
   readonly publicationHeldBy: string | undefined;
+  readonly branch: string | undefined;
+  readonly fromBeta: string | undefined;
+  readonly stable: StableFacts | undefined;
 }
 
 export const decisionRefusals = (facts: DecisionFacts): ReadonlyArray<string> => {
@@ -227,6 +425,25 @@ export const decisionRefusals = (facts: DecisionFacts): ReadonlyArray<string> =>
     if (newer !== undefined)
       problems.push(`${newer} is already public, newer than ${facts.version}`);
   }
+  if (facts.branch !== undefined && facts.branch !== mainBranch)
+    problems.push(`a release is started from ${mainBranch}, not ${facts.branch}`);
+  if (isPreview(facts.version)) {
+    const newestBeta = newestOf("preview", facts.released);
+    if (
+      newestBeta !== undefined &&
+      newestOf("stable", facts.released) === undefined &&
+      facts.version.split("-")[0] !== newestBeta.split("-")[0]
+    )
+      problems.push(
+        `until the first stable release every beta is a ${newestBeta.split("-")[0]} beta; ${facts.version} would go past it`,
+      );
+    if (facts.fromBeta !== undefined)
+      problems.push(
+        `only a stable release is built from a beta; ${facts.version} is a beta, so name the stable version too`,
+      );
+  } else if (facts.stable === undefined)
+    problems.push(`nothing says whether this commit may become ${facts.version}`);
+  else problems.push(...stableRefusals(facts.version, facts.fromBeta, facts.stable));
   if (facts.mode === "release" && facts.commitReleasedAs !== undefined)
     problems.push(`this commit is already released as ${facts.commitReleasedAs}`);
   if (facts.mode === "release" && facts.publicationHeldBy !== undefined)

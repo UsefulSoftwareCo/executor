@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Two tests that share one database see each other's rows, and pass or fail by the order they ran in."
+}

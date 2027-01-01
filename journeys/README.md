@@ -43,7 +43,8 @@ in `journeys/src/journeys/rename-app.ts`. Its fields:
   agent answers approvals: `"browser"` or `"native"`), `personIn` (a person in the dashboard beside
   an MCP agent), `client: "oauth"` (an MCP client that signs in with
   OAuth), `catalog`, `provider`, `providerTokens` and `npmRegistry` (stand-ins, see
-  [lab](../lab/README.md#stand-ins)), `limits` (lower execute limits on Local) and `leavesOut`
+  [lab](../lab/README.md#stand-ins)), `olderData` (a Local or self-host instance that starts on the
+  data folder of a published older version, see [older data](../lab/older-data/README.md)), `limits` (lower execute limits on Local) and `leavesOut`
   (below). `journeys/src/implementation/journey-check.ts` says which combinations are allowed.
 
 The **body** is `journey(declaration, (context) => Effect)` in `journeys/test/<file>.journey.ts`.
@@ -59,8 +60,8 @@ Register a new declaration file in `journeys/src/journeys/index.ts`, then run `b
 - **Checkpoints (browser journeys).** Each checkpoint names one behavior and a caption. At
   `web.checkpoint(id)` the harness waits until the page is settled, reads its accessibility tree,
   normalises it (ids, times and paths become placeholders) and compares it with
-  `journeys/test/__journeys__/<id>/<checkpoint>.aria.yml`. It also takes a screenshot for the proof
-  page, which is never compared. Every behavior a browser journey proves needs a checkpoint, the
+  `journeys/test/__journeys__/<id>/<checkpoint>.aria.yml`. It also takes a screenshot, which is
+  never compared. Every behavior a browser journey proves needs a checkpoint, the
   checkpoints must be reached in the declared order, and an `expect` on the returned tree may add
   what the recording alone does not make plain.
 - **Transcripts (CLI, MCP and API journeys).** Every command, call or request and its answer is
@@ -80,10 +81,12 @@ Register a new declaration file in `journeys/src/journeys/index.ts`, then run `b
 
 ## Settled, and what to do when a page gives no signal
 
-A dashboard page is **settled** when `<html>` carries `data-hydrated` and `data-settling="0"`
-(`settledSelector` in `lab/src/contracts/journey.ts`). The dashboards count work in flight with
-the marks in `packages/ui/src/implementation/hooks/settle.ts`, released only after React has
-committed what the work changed:
+A dashboard page is **settled** when `<html>` carries `data-hydrated` and `data-settling="0"`, and
+React holds no streamed HTML in a hidden part of the document (`settledSelector` in
+`lab/src/contracts/journey.ts`). React reveals that HTML up to 300 ms late, or drops it when the
+page drew that part first; until then a locator can find a second, hidden copy. The dashboards count
+work in flight with the marks in `packages/ui/src/implementation/hooks/settle.ts`, released only
+after React has committed what the work changed:
 
 - **A query**, every time it waits: before its first answer and while it refetches a value it
   already has (on mount, on focus, by a poll). Every query definition passes through `settles`,
@@ -195,12 +198,13 @@ bun run journeys journeys/test/rename-app.journey.ts --journey rename-app.rename
 bun run journeys journeys/test/rename-app.journey.ts --update
 ```
 
-- `journeys:build` builds what the journeys run (rerun it after product changes).
+- `journeys:build` builds what the journeys run (rerun it after product changes). Desktop journeys
+  need `journeys:build:desktop`, which also builds the desktop app.
 - Pass files to run; never filter with `-t`, which counts the rest as skipped and fails the run. Use
   `--journey <id>[,<id>]` to run some journeys of a file.
 - `--update` records new or changed trees and transcripts. Review every changed recording before
-  committing it: it is what the gate compares against. Without `--update` a missing recording fails.
+  committing it: it is what every run compares against. Without `--update` a missing recording fails.
 - Evidence (result, trees, screenshots, video, trace, transcript) goes to
   `$TMPDIR/executor-journeys/latest/after/<id>/`, or `--evidence <dir>` outside any git checkout.
 - `--workers <1..9>` sets parallel journeys. The printed seed replays the order: `LAB_SEED=<seed>`.
-- On a shared host, run these through `bun run remote` (see `AGENTS.md`).
+- Which journeys to run before a change merges: "Before merging" in `AGENTS.md`.

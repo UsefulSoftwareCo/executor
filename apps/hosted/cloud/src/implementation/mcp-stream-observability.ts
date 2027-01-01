@@ -10,7 +10,8 @@ export const openSessionStreams = () => isolate.sessionStreams;
 const heldHeader = "x-executor-session-stream";
 
 export const observeMcpStream =
-  (phase: "gateway" | "session") => (response: HttpServerResponse.HttpServerResponse) =>
+  (phase: "gateway" | "session", method?: string) =>
+  (response: HttpServerResponse.HttpServerResponse) =>
     Effect.gen(function* () {
       const body = response.body;
       const held =
@@ -53,6 +54,7 @@ export const observeMcpStream =
                   Effect.void.pipe(
                     Effect.withSpan("mcp.stream.close", {
                       attributes: {
+                        ...(method === undefined ? {} : { "rpc.method": method }),
                         "executor.mcp.stream.phase": phase,
                         "executor.mcp.stream.held": held,
                         "executor.mcp.stream.open_ms": closed - opened,

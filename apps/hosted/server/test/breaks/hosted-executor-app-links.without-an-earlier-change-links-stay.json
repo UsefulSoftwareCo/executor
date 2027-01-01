@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a version with the supplied source counted as a change, updating a server would unlink everybody's account."
+}

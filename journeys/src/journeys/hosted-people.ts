@@ -4,6 +4,7 @@ import * as deleteAccount from "./delete-account.ts";
 import * as organizationSettings from "./organization-settings.ts";
 import * as createOrganization from "./create-organization.ts";
 import * as deleteOrganization from "./delete-organization.ts";
+import * as restoreOrganization from "./restore-organization.ts";
 import * as emailPreferences from "./email-preferences.ts";
 import * as groups from "./groups.ts";
 import * as hostedAgentApprovals from "./hosted-agent-approvals.ts";
@@ -101,5 +102,7 @@ export const hostedPeopleJourneys: ReadonlyArray<Journey> = [
   billing.memberCloud,
   deleteAccount.previewCloud,
   deleteAccount.soleOwnerCloud,
+  restoreOrganization.restoreCloud,
+  restoreOrganization.eraseCloud,
   organizationSettings.iconSelfHost,
 ];

@@ -2,6 +2,7 @@ import { expect } from "@effect/vitest";
 import { property, tests } from "@executor-js/lab";
 import { Effect } from "effect";
 import { type RecordsWorkerd, startRecords } from "../testing/prepare-records.ts";
+import { statelessHostWith } from "../testing/stateless-host.ts";
 import declarations from "./record-retention.verifies.ts";
 
 const promise = <A>(run: () => Promise<A>) => Effect.promise(run);
@@ -49,11 +50,11 @@ const span = (id: string, startedAt = start, status: "ok" | "error" = "ok", size
 
 const recordsOf = (workerd: RecordsWorkerd, object: string, maxBytes?: number) => {
   const run = <A>(method: string, args: ReadonlyArray<unknown>, now = start) =>
-    workerd.post<{ readonly value: A; readonly rowsRead: number }>(
-      "/records",
-      { method, args, now, maxBytes },
-      object,
-    );
+    workerd.post<{
+      readonly value: A;
+      readonly rowsRead: number;
+      readonly rowsWritten: number;
+    }>("/records", { method, args, now, maxBytes }, object);
   const column = async (query: string) => {
     const { value } = await run<{
       readonly value: { readonly rows: ReadonlyArray<ReadonlyArray<unknown>> };
@@ -137,6 +138,178 @@ tests(declarations, {
         expect(removed.length).toBeGreaterThan(300 + smallLimit.markers / 2);
         expect(yield* promise(() => large.column(reasons))).toEqual(["cap"]);
         expect(yield* promise(() => large.markers())).toEqual(removed.slice(-smallLimit.markers));
+      }).pipe(Effect.scoped),
+    { runs: 1 },
+  ),
+  "a-long-clean-up-goes-in-steps": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const workerd = yield* workerdOnce;
+        const records = recordsOf(workerd, "records", smallLimit.maxBytes);
+        const all = numbered(0, 9_000);
+        yield* Effect.forEach(
+          numbered(0, 9).map((_, at) => at * 1_000),
+          (from) =>
+            promise(() =>
+              records.traces(
+                all.slice(from, from + 1_000).map((id, at) => span(id, start + from + at)),
+              ),
+            ),
+        );
+        const parts = 4_000;
+        yield* promise(() =>
+          records.sql(
+            `INSERT INTO records_runs (run, kind, name, execution_id, status, started_at, updated_at, ended_at, executions, generation)
+             VALUES ('long', 'workflow', 'long', 'long', 'completed', ${start - 20}, ${start - 10}, ${start - 10}, 1, 1)`,
+            `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ${parts})
+             INSERT INTO records_steps (run, generation, step, attempt, started_at, status, replayed, duration_ms)
+             SELECT 'long', 1, 'step-' || i, 1, ${start - 20}, 'ok', 0, 1 FROM n`,
+          ),
+        );
+        const count = () =>
+          records.column("SELECT count(*) FROM records_traces").then(([kept]) => Number(kept));
+        const steps = yield* Effect.forEach(numbered(0, 40), () =>
+          promise(async () => {
+            const step = await records.run<{ readonly more: boolean }>(
+              "prune",
+              [500],
+              start + 1_000,
+            );
+            await workerd.restart();
+            return { more: step.value.more, written: step.rowsWritten, left: await count() };
+          }),
+        );
+        const working = steps.filter((step) => step.more);
+        expect(working.length).toBeGreaterThan(5);
+        expect(working.length).toBeLessThan(steps.length - 1);
+        expect(steps.slice(0, working.length)).toEqual(working);
+        const removedRows = 5_000;
+        const trimmedMarkers = 5_000;
+        expect(Math.max(...steps.map((step) => step.written))).toBeLessThan(
+          removedRows + trimmedMarkers,
+        );
+        const left = [all.length, ...steps.map((step) => step.left)];
+        expect(left).toEqual([...left].sort((one, other) => other - one));
+        const kept = left.at(-1)!;
+        const batch = 50;
+        expect((1 + all.length - kept) % batch).toBe(0);
+        expect(yield* promise(() => records.column("SELECT count(*) FROM records_steps"))).toEqual([
+          0,
+        ]);
+        const { bytes } = yield* promise(() =>
+          workerd.post<{ readonly bytes: number }>("/size", {}, "records"),
+        );
+        const markersOfOneStep = 0.3;
+        expect(bytes).toBeLessThanOrEqual(smallLimit.maxBytes);
+        expect(bytes).toBeGreaterThan(smallLimit.maxBytes * (1 - markersOfOneStep));
+        expect(
+          yield* promise(() =>
+            records.column("SELECT trace_id FROM records_traces ORDER BY started_at LIMIT 1"),
+          ),
+        ).toEqual([all.at(-kept)]);
+        expect(yield* promise(() => records.markers())).toEqual(
+          all.slice(0, -kept).slice(-smallLimit.markers),
+        );
+      }).pipe(Effect.scoped),
+    { runs: 1 },
+  ),
+  "a-begun-batch-is-finished-first": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const workerd = yield* workerdOnce;
+        const records = recordsOf(workerd, "records", smallLimit.maxBytes);
+        const cleanUp = () =>
+          records.run<{ readonly more: boolean }>("prune", [500], start + 1_000);
+        yield* promise(() => cleanUp());
+        yield* promise(() =>
+          records.sql(
+            `INSERT INTO records_runs (run, kind, name, execution_id, status, started_at, updated_at, ended_at, executions, generation)
+             VALUES ('long', 'workflow', 'long', 'long', 'failed', ${start - 20}, ${start - 10}, ${start - 10}, 1, 1)`,
+            `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 6000)
+             INSERT INTO records_steps (run, generation, step, attempt, started_at, status, replayed, duration_ms, error)
+             SELECT 'long', 1, 'step-' || i, 1, ${start - 20}, 'failed', 0, 1, '${"x".repeat(100)}' FROM n`,
+          ),
+        );
+        const steps = () => records.column("SELECT count(*) FROM records_steps");
+        const first = yield* promise(() => cleanUp());
+        expect(first.value.more).toBe(true);
+        expect(Number((yield* promise(steps))[0])).toBeGreaterThan(0);
+        yield* promise(() => records.run("invocation", [call("later", "ok")]));
+        yield* promise(() => workerd.restart());
+        const later = yield* Effect.forEach(numbered(0, 10), () => promise(cleanUp));
+        expect(later.at(-1)!.value.more).toBe(false);
+        expect(yield* promise(steps)).toEqual([0]);
+        expect(yield* promise(() => records.column("SELECT run FROM records_runs"))).toEqual([]);
+        expect(yield* promise(() => records.markers())).toEqual(["long"]);
+        expect(yield* promise(() => records.column("SELECT id FROM records_invocations"))).toEqual([
+          "call-later",
+        ]);
+      }).pipe(Effect.scoped),
+    { runs: 1 },
+  ),
+  "a-changed-record-leaves-the-batch": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const records = recordsOf(yield* workerdOnce, "records", smallLimit.maxBytes);
+        const cleanUp = () =>
+          records.run<{ readonly more: boolean }>("prune", [500], start + 1_000);
+        yield* promise(() => cleanUp());
+        yield* promise(() =>
+          records.sql(
+            `INSERT INTO records_runs (run, kind, name, execution_id, status, started_at, updated_at, ended_at, executions, generation)
+             VALUES ('again', 'workflow', 'again', 'again', 'completed', ${start - 20}, ${start - 10}, ${start - 10}, 1, 1)`,
+            `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 6000)
+             INSERT INTO records_steps (run, generation, step, attempt, started_at, status, replayed, duration_ms, error)
+             SELECT 'again', 1, 'step-' || i, 1, ${start - 20}, 'ok', 0, 1, '${"x".repeat(100)}' FROM n`,
+          ),
+        );
+        yield* promise(() => records.run("invocation", [call("same-batch", "ok")]));
+        expect((yield* promise(() => cleanUp())).value.more).toBe(true);
+        yield* promise(() =>
+          records.sql(
+            "DELETE FROM records_steps WHERE rowid NOT IN (SELECT rowid FROM records_steps LIMIT 10)",
+            `UPDATE records_runs SET generation = 2, ended_at = ${start + 500}, updated_at = ${start + 500}`,
+            `UPDATE records_invocations SET duration_ms = 700`,
+          ),
+        );
+        expect((yield* promise(() => cleanUp())).value.more).toBe(false);
+        expect(yield* promise(() => records.column("SELECT run FROM records_runs"))).toEqual([
+          "again",
+        ]);
+        expect(yield* promise(() => records.column("SELECT count(*) FROM records_steps"))).toEqual([
+          10,
+        ]);
+        expect(yield* promise(() => records.column("SELECT id FROM records_invocations"))).toEqual([
+          "call-same-batch",
+        ]);
+        expect(yield* promise(() => records.markers())).toEqual([]);
+      }).pipe(Effect.scoped),
+    { runs: 1 },
+  ),
+  "a-busy-app-is-cleaned-up": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const host = yield* statelessHostWith(undefined, { recordsBytes: 200_000 });
+        const waiting = yield* promise(() => host.held());
+        const made = 600;
+        yield* Effect.forEach(
+          Array.from({ length: made }),
+          () => promise(() => host.call("GET", "/none")),
+          { concurrency: 20, discard: true },
+        );
+        yield* promise(() => host.json("GET", "/wait?ms=1500"));
+        const kept = yield* promise(() => host.callsKept());
+        expect(waiting.open(), host.output()).toBe(true);
+        expect(kept, host.output()).toBeLessThan(made);
+        expect(kept, host.output()).toBeGreaterThan(0);
+        expect(yield* promise(() => waiting.letGo()), host.output()).toMatchObject({
+          status: 200,
+          text: "let go\n",
+        });
       }).pipe(Effect.scoped),
     { runs: 1 },
   ),

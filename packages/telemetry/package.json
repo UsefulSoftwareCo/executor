@@ -18,6 +18,7 @@
     "./product-analytics": "./src/product-analytics.ts",
     "./recorded-failure": "./src/recorded-failure.ts",
     "./schema-issue": "./src/schema-issue.ts",
+    "./security-audit": "./src/security-audit.ts",
     "./transport": "./src/transport.ts"
   },
   "dependencies": {

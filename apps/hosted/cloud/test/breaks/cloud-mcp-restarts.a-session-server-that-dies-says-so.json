@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a session server that dies is not told apart from other failures, the client gets a bare HTTP 500 or a broken stream, and nobody learns that the lost work may already be done."
+}

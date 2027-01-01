@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If an app without a source history is judged like any other, it is written off for the release although opening it would make it fit."
+}

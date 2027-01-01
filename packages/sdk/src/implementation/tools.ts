@@ -51,7 +51,7 @@ import {
   type SelectedAccounts,
 } from "../contracts/apps.ts";
 import { AccountNotFound } from "../contracts/account.ts";
-import { VersionNotFound } from "../contracts/version.ts";
+import { VersionNotFound, nothingDeployed } from "../contracts/version.ts";
 import {
   type AppAccountUse,
   CurrentActor,
@@ -92,6 +92,7 @@ import {
   mayHaveWritten,
   operationMcpFailure,
   type RenewalFailure,
+  unusableToolResult,
   ToolCallFailed,
   ToolNotFound,
   ToolKindMismatch,
@@ -111,6 +112,7 @@ import {
   InvocationPrefetch,
   InvocationSelection,
   RecordApprovalKind,
+  SuppliedDeployAnswered,
   ToolCallKindObserved,
   type PrefetchedInvocation,
   type PrefetchHost,
@@ -140,6 +142,7 @@ import {
   type SelectionAccountsRead,
 } from "./selection.ts";
 import type { Listings, SearchableAhead, ToolListing } from "./listings.ts";
+import type { OwnListing } from "./listing-json.ts";
 import { withListingUse } from "./listing-room.ts";
 import { pageStart, pageTools } from "./tool-pages.ts";
 import { ownsDatabase } from "../contracts/apps.ts";
@@ -487,6 +490,7 @@ const appAccountReconnect =
       : new OAuthReconnectRequired({
           account: error.account,
           ...(error.reason === undefined ? {} : { reason: error.reason }),
+          ...(error.refused === undefined ? {} : { refused: error.refused }),
           ...(error.cause === undefined ? {} : { cause: error.cause }),
           appRequirement: requirement,
         });
@@ -727,7 +731,12 @@ const runtimeFailure = (
       HostToolBlocked: () => new ToolBlocked(identity),
       HostToolApprovalRequired: () => new ToolApprovalRequired(identity),
       HostToolPolicyFailed: () => new ToolPolicyFailed(identity),
-      HostOutputInvalid: () => new ToolCallFailed({ ...identity, reason: "Tool execution failed" }),
+      HostOutputInvalid: () =>
+        new ToolCallFailed({
+          ...identity,
+          reason: unusableToolResult.message,
+          failure: unusableToolResult,
+        }),
       HostRequestInvalid: (error) => evaluationFailure(identity, error),
       HostAccountsInvalid: (error) => evaluationFailure(identity, error),
       HostDeclarationInvalid: () =>
@@ -848,19 +857,63 @@ export const callFailure =
             AppEvaluationFailed: (failure) => mayHaveWritten(AppEvaluationFailed, failure),
             ToolElicitationFailed: (failure) => mayHaveWritten(ToolElicitationFailed, failure),
             ToolNotFound: (failure) => mayHaveWritten(ToolNotFound, failure),
-            ToolKindMismatch: (failure) => mayHaveWritten(ToolKindMismatch, failure),
-            InputInvalid: (failure) => mayHaveWritten(InputInvalid, failure),
-            ToolBlocked: (failure) => mayHaveWritten(ToolBlocked, failure),
-            ToolApprovalRequired: (failure) => mayHaveWritten(ToolApprovalRequired, failure),
-            ToolPolicyFailed: (failure) => mayHaveWritten(ToolPolicyFailed, failure),
+            ToolKindMismatch: (failure) => failure,
+            InputInvalid: (failure) => failure,
+            ToolBlocked: (failure) => failure,
+            ToolApprovalRequired: (failure) => failure,
+            ToolPolicyFailed: (failure) => failure,
             StorageError: (failure) => mayHaveWritten(StorageError, failure),
             CredentialsError: (failure) => mayHaveWritten(CredentialsError, failure),
           }),
         );
 
+const deployTools: ReadonlySet<string> = new Set(["apps.deploy", "appManagement.deploy"]);
+
+const DeployTarget = Schema.Struct({
+  app: Schema.String.check(Schema.isPattern(/^app_[\w-]{1,64}$/u)),
+});
+const deployTarget = Schema.decodeUnknownOption(
+  Schema.Union([Schema.Struct({ path: DeployTarget }), Schema.Struct({ body: DeployTarget })]),
+);
+
+export const deployChangedNothing = (
+  failure: CallFailure,
+  input: Json,
+): CallFailure | undefined => {
+  if (failure._tag !== "ToolCallFailed" || !deployTools.has(failure.tool)) return undefined;
+  const { response } = failure;
+  if (response?.recovery === undefined) return undefined;
+  const { action, instructions } = response.recovery;
+  if (response.code === "VersionBuildFailed")
+    return action.startsWith(nothingDeployed) ? failure : undefined;
+  const target = Option.map(deployTarget(input), (deploy) =>
+    "path" in deploy ? deploy.path.app : deploy.body.app,
+  );
+  return response.code === "RequestInvalid" || response.code === "BuildMemoryExceeded"
+    ? new ToolCallFailed({
+        app: failure.app,
+        version: failure.version,
+        tool: failure.tool,
+        reason: failure.reason,
+        response: {
+          ...response,
+          recovery: {
+            action: `${nothingDeployed} ${action}`,
+            instructions: Option.match(target, {
+              onNone: () => instructions,
+              onSome: (app) =>
+                `${instructions} Send the corrected deploy to app ${app} again; do not create another app for it.`,
+            }),
+          },
+        },
+      })
+    : undefined;
+};
+
 export const appEntries = (onEntered: () => void, earlier = 0) => {
   let entries = earlier;
   return {
+    enteredOnce: () => entries === earlier + 1,
     entered: () => {
       entries += 1;
       onEntered();
@@ -918,6 +971,62 @@ export const makeTools = (
             : "renewed",
       ),
     );
+  const failedCall = (
+    state: InvocationSnapshot,
+    appCode: ReturnType<typeof appEntries>,
+    read: boolean,
+    enteredApp: boolean,
+    input: Json,
+    failure: CallFailure,
+  ) =>
+    Effect.gen(function* () {
+      const unchanged = appCode.enteredOnce() ? deployChangedNothing(failure, input) : undefined;
+      if (
+        unchanged !== undefined &&
+        lifecycle?.suppliedVersion !== undefined &&
+        (yield* lifecycle
+          .suppliedVersion({
+            app: { id: state.app.id, owner: state.app.owner },
+            version: state.version.id,
+          })
+          .pipe(Effect.orElseSucceed(() => false)))
+      )
+        return yield* Effect.fail(unchanged);
+      return yield* Effect.fail(appCode.callFailure(read, enteredApp)(failure));
+    });
+  const reportingDeploys =
+    (state: InvocationSnapshot, tool: ToolName, toolFailed: () => boolean) =>
+    <A extends { readonly result: Result.Result<Json, unknown> }, E, R>(
+      executed: Effect.Effect<A, E, R>,
+    ) =>
+      Effect.gen(function* () {
+        const answered = yield* SuppliedDeployAnswered;
+        if (
+          answered === undefined ||
+          lifecycle?.suppliedVersion === undefined ||
+          !deployTools.has(tool)
+        )
+          return yield* executed;
+        const looking = yield* lifecycle
+          .suppliedVersion({
+            app: { id: state.app.id, owner: state.app.owner },
+            version: state.version.id,
+          })
+          .pipe(
+            Effect.orElseSucceed(() => false),
+            Effect.forkChild({ startImmediately: true }),
+          );
+        return yield* executed.pipe(
+          Effect.tap(({ result }) =>
+            Effect.sync(() => {
+              const found = looking.pollUnsafe();
+              if (found === undefined || Exit.isFailure(found) || !found.value) return;
+              if (Result.isSuccess(result) && !toolFailed()) answered(result.success);
+            }),
+          ),
+          Effect.ensuring(Effect.sync(() => looking.interruptUnsafe())),
+        );
+      });
   const catalogFailure = (
     state: InvocationSnapshot,
     error: Effect.Error<ReturnType<typeof runtime.index>>,
@@ -1328,7 +1437,7 @@ export const makeTools = (
     });
   const toListing =
     (state: InvocationSnapshot) =>
-    ({ tools, routers }: Effect.Success<ReturnType<typeof runtime.inspect>>): ToolListing => ({
+    ({ tools, routers }: Effect.Success<ReturnType<typeof runtime.inspect>>): OwnListing => ({
       catalog: {
         version: state.version.id,
         accounts: scopedSelection(state.version.requirements.accounts, state.accounts, state.scope),
@@ -1683,7 +1792,9 @@ export const makeTools = (
               }),
               Effect.result,
             );
-          const { result, renewal } = yield* executeRenewing(state, context, read, execute);
+          const { result, renewal } = yield* executeRenewing(state, context, read, execute).pipe(
+            reportingDeploys(state, parsed.tool, () => toolError),
+          );
           if (Result.isFailure(result) && kindFiber !== undefined)
             yield* kindForFailureAdvice(kindFiber);
           if (
@@ -1726,15 +1837,16 @@ export const makeTools = (
             failure._tag === "OAuthReconnectRequired" ||
             failure._tag === "OAuthRenewalFailed" ||
             failure._tag === "AccountRequired" ||
-            failure._tag === "InputInvalid" ||
             !enteredApp
               ? Effect.fail(failure)
               : Effect.flatMap(Effect.all([read, declaredRead]), ([read, declared]) =>
-                  Effect.fail(
-                    appCode.callFailure(
-                      read || declared || listedKind === "query",
-                      enteredApp,
-                    )(failure),
+                  failedCall(
+                    state,
+                    appCode,
+                    read || declared || listedKind === "query",
+                    enteredApp,
+                    args,
+                    failure,
                   ),
                 ),
           ),
@@ -1870,7 +1982,7 @@ export const makeTools = (
                       context,
                       read,
                       execute,
-                    );
+                    ).pipe(reportingDeploys(state, saved.tool, () => toolError));
                     if (Result.isFailure(result)) {
                       yield* observeFailure(failureSource(result.failure));
                       return yield* Effect.fail(
@@ -1900,7 +2012,14 @@ export const makeTools = (
                       !enteredApp
                         ? Effect.fail(failure)
                         : Effect.flatMap(Effect.all([read, declaredRead]), ([read, declared]) =>
-                            Effect.fail(appCode.callFailure(read || declared, enteredApp)(failure)),
+                            failedCall(
+                              state,
+                              appCode,
+                              read || declared,
+                              enteredApp,
+                              originalInput,
+                              failure,
+                            ),
                           ),
                     ),
                     Effect.provideService(AppCodeEntered, appCode),

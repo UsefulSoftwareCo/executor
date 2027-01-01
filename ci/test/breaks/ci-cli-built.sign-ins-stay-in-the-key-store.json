@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The CLI takes every machine for one without a key store and writes the sign-in to a file; the command still succeeds, with one line that says no key store is available."
+}

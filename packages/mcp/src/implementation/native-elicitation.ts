@@ -48,7 +48,7 @@ export const executeNative = (
           const response = yield* reverse.elicit(prompt).pipe(
             Effect.catchTags({
               McpReverseOperationUnsupported: () =>
-                Effect.fail(new NativeElicitationFailed({ reason: "unsupported" })),
+                Effect.fail(new NativeElicitationFailed({ reason: "unsupported", stopped: true })),
               McpReverseOperationError: () =>
                 Effect.fail(new NativeElicitationFailed({ reason: "transport" })),
             }),
@@ -62,10 +62,9 @@ export const executeNative = (
               orElse: () => Effect.fail(new NativeElicitationFailed({ reason: "expired" })),
             }),
           );
-          return yield* executions.resume(caller, backend, {
-            requestId: request.requestId,
-            response,
-          });
+          return yield* executions
+            .resume(caller, backend, { requestId: request.requestId, response })
+            .pipe(Effect.mapError(() => new NativeElicitationFailed({ reason: "transport" })));
         }).pipe(Effect.ensuring(executions.discard(caller, request.requestId)));
       }
       return result;

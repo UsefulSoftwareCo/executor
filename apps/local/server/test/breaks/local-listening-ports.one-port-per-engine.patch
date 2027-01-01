@@ -1,0 +1,11 @@
+diff --git a/packages/sdk/src/implementation/workerd-apps.ts b/packages/sdk/src/implementation/workerd-apps.ts
+--- a/packages/sdk/src/implementation/workerd-apps.ts
++++ b/packages/sdk/src/implementation/workerd-apps.ts
+@@ -189,6 +189,7 @@
+           });
+     const runtimeContext = yield* Layer.build(
+       layerLocalRuntime({ directory: options.directory }).pipe(
++        Layer.provide(Layer.succeed(AlchemyPlugin.EnableDebugPort, true)),
+         Layer.provide(publicEgress),
+         Layer.provide(
+           options.selfOrigin === undefined

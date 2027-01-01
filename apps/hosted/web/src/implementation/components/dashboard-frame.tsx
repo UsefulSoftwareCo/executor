@@ -12,12 +12,18 @@ import {
   UserGroupIcon,
   UserIcon,
 } from "@hugeicons/core-free-icons";
-import type { ReactNode } from "react";
+import { useAtomValue } from "@effect/atom-react";
+import { Option } from "effect";
+import { AsyncResult } from "effect/reactivity";
+import { useContext, type ReactNode } from "react";
+import { sessionAtom } from "../../contracts/auth.ts";
 import { parseAccountSearch } from "../../contracts/navigation.ts";
 import type { OrganizationAccess } from "@executor-js/hosted-server/organization";
 import { DashboardShell as SharedShell } from "@executor-js/ui/dashboard/shell";
+import { OpenerOwner } from "@executor-js/ui/hooks/opener";
 import { Skeleton } from "@executor-js/ui/components/skeleton";
 import { SessionMenu } from "./auth.tsx";
+import { OrganizationRouteContext } from "./organization-route.ts";
 import { useDocumentationUrl } from "../documentation.ts";
 
 const items = [
@@ -162,47 +168,53 @@ export function DashboardFrame({
   readonly children: ReactNode;
 }) {
   const docsUrl = useDocumentationUrl();
+  const user = Option.getOrUndefined(AsyncResult.value(useAtomValue(sessionAtom)))?.user.id;
+  const organizationId = useContext(OrganizationRouteContext)?.id;
+  const pageOwner =
+    user === undefined || organizationId === undefined ? undefined : `${user} ${organizationId}`;
   const brand = {
     className:
       "wordmark flex items-center gap-2 h-12 min-w-0 font-mono text-[15px] font-medium max-[740px]:h-11 max-[740px]:shrink-0",
     children: <span>executor</span>,
   };
   return (
-    <SharedShell
-      docsUrl={docsUrl}
-      brand={
-        account ? (
-          <Link to="/" {...brand} />
-        ) : organizationSlug === undefined ? (
-          <div {...brand} />
-        ) : (
-          <Link to="/org/$organizationSlug/apps" params={{ organizationSlug }} {...brand} />
-        )
-      }
-      banner={banner}
-      support={support}
-      notice={notice}
-      news={news}
-      navigation={
-        <>
-          {navigation}
-          {!account && (
-            <NavigationItem
-              item={settings}
-              organizationSlug={organizationSlug}
-              pendingPage={pendingPage}
-            />
-          )}
-        </>
-      }
-      footer={
-        <div className="hosted-identity w-full py-0 px-[4px] [&_.session-menu]:border-t [&_.session-menu]:border-t-border">
-          {organization}
-          <SessionMenu organization={account ? undefined : organizationSlug} />
-        </div>
-      }
-    >
-      {children}
-    </SharedShell>
+    <OpenerOwner value={user}>
+      <SharedShell
+        docsUrl={docsUrl}
+        brand={
+          account ? (
+            <Link to="/" {...brand} />
+          ) : organizationSlug === undefined ? (
+            <div {...brand} />
+          ) : (
+            <Link to="/org/$organizationSlug/apps" params={{ organizationSlug }} {...brand} />
+          )
+        }
+        banner={banner}
+        support={support}
+        notice={notice}
+        news={news}
+        navigation={
+          <>
+            {navigation}
+            {!account && (
+              <NavigationItem
+                item={settings}
+                organizationSlug={organizationSlug}
+                pendingPage={pendingPage}
+              />
+            )}
+          </>
+        }
+        footer={
+          <div className="hosted-identity w-full py-0 px-[4px] [&_.session-menu]:border-t [&_.session-menu]:border-t-border">
+            {organization}
+            <SessionMenu organization={account ? undefined : organizationSlug} />
+          </div>
+        }
+      >
+        <OpenerOwner value={account ? user : pageOwner}>{children}</OpenerOwner>
+      </SharedShell>
+    </OpenerOwner>
   );
 }

@@ -1,0 +1,13 @@
+diff --git a/ci/src/contracts/release-rules.ts b/ci/src/contracts/release-rules.ts
+index 49d34df..e35d375 100644
+--- a/ci/src/contracts/release-rules.ts
++++ b/ci/src/contracts/release-rules.ts
+@@ -296,7 +296,7 @@ const stableRefusals = (
+   const problems: Array<string> = [];
+   if (!facts.switchedOn)
+     problems.push("stable releases are off (the repository variable STABLE_RELEASES is not true)");
+-  if (!startedByHand(facts.start))
++  if (false)
+     problems.push(
+       `a stable release is started by hand, in a new Release run; this is ${facts.start === undefined ? "no Release run" : `attempt ${facts.start.attempt} of a run started by ${facts.start.actor || "nobody known"} (${facts.start.event})`}`,
+     );

@@ -1,15 +1,15 @@
-import { Effect, Option } from "effect";
+import { Effect } from "effect";
 import type { McpBackend } from "@executor-js/mcp";
 import {
   AppId,
+  notDeployedOnlyIfRead,
   ToolNotFound,
-  VersionId,
-  VersionNotFound,
   type Executor,
+  type StorageError,
   type Tool,
   type AppAddress,
 } from "@executor-js/sdk/core";
-import type { KeptVersion } from "./version-store.ts";
+import { keptMetadata, keptVersion } from "./kept-source.ts";
 import type { CallerIdentity } from "../../../apps-next/src/contract.ts";
 import {
   AppsHostPlane,
@@ -83,6 +83,11 @@ const dashboardCall =
   (...args: Args) =>
     withRequestLookupsUnlessScoped(call(...args));
 
+const dashboardAnswer =
+  <Args extends ReadonlyArray<unknown>, A, E>(call: (...args: Args) => Effect.Effect<A, E>) =>
+  (...args: Args) =>
+    notDeployedOnlyIfRead(dashboardCall(call)(...args));
+
 const summaryOf = ({ inputSchema: _input, outputSchema: _output, ...summary }: Tool) => summary;
 
 export const appsHostDashboard = (
@@ -94,8 +99,7 @@ export const appsHostDashboard = (
     throw new Error(
       "The dashboard view was given an Executor without the app host: wrap it with withAppsHost first.",
     );
-  const active = (app: string) =>
-    plane.active(app).pipe(Effect.orElseSucceed((): ActiveDeployment | undefined => undefined));
+  const active = plane.active;
   const activeAll = plane.activeAll.pipe(
     Effect.orElseSucceed((): ReadonlyArray<ActiveDeployment> => []),
   );
@@ -113,11 +117,11 @@ export const appsHostDashboard = (
     app: string,
     today: Effect.Effect<A, E>,
     newFormat: () => Effect.Effect<B, E2>,
-  ): Effect.Effect<A | B, E | E2> =>
+  ): Effect.Effect<A | B, E | E2 | StorageError> =>
     today.pipe(
-      Effect.catch((error: E): Effect.Effect<A | B, E | E2> =>
+      Effect.catch((error: E): Effect.Effect<A | B, E | E2 | StorageError> =>
         notToday(error)
-          ? Effect.flatMap(isNew(app), (yes): Effect.Effect<A | B, E | E2> =>
+          ? Effect.flatMap(isNew(app), (yes): Effect.Effect<A | B, E | E2 | StorageError> =>
               yes ? newFormat() : Effect.fail(error),
             )
           : Effect.fail(error),
@@ -140,29 +144,6 @@ export const appsHostDashboard = (
   const emptyPage = answerFor({ items: [] });
 
   const kept = plane.pages?.versions;
-  const metadataOf = (code: string, version: KeptVersion) => ({
-    id: VersionId.make(version.id),
-    code,
-    owner: version.owner,
-    sourceCommit: version.sourceCommit,
-    build: version.build,
-    createdAt: new Date(version.createdAt),
-  });
-  const keptVersion = (executor: Executor, app: AppId, requested: VersionId | undefined) =>
-    Effect.gen(function* () {
-      const found = yield* executor.apps.get({ app });
-      const deployment = yield* active(app);
-      const wanted = requested ?? (deployment === undefined ? undefined : deployment.id);
-      const version =
-        wanted === undefined || kept === undefined
-          ? Option.none<KeptVersion>()
-          : yield* kept
-              .read(app, wanted)
-              .pipe(Effect.orElseSucceed(() => Option.none<KeptVersion>()));
-      if (Option.isNone(version))
-        return yield* new VersionNotFound({ app, version: VersionId.make(wanted ?? "none") });
-      return { app: found, version: version.value };
-    });
 
   const view = (executor: Executor): AppView => {
     const shown = appsHostAppView({ ...executor, [AppsHostPlane]: plane } as WithAppsHost);
@@ -170,14 +151,14 @@ export const appsHostDashboard = (
       restrict: (backend) => backend,
       caller: options.caller,
     });
-    const listTools = dashboardCall(gateway.listTools);
+    const listTools = dashboardAnswer(gateway.listTools);
     const resumeInvocation = dashboardCall(gateway.resumeInvocation);
     return {
       ...executor,
       tools: {
         ...executor.tools,
         list: listTools as Executor["tools"]["list"],
-        call: dashboardCall(gateway.callTool) as Executor["tools"]["call"],
+        call: dashboardAnswer(gateway.callTool) as Executor["tools"]["call"],
         approval: ((input: Parameters<Executor["tools"]["approval"]>[0]) =>
           Effect.flatMap(newFormatApproval(host, input.requestId), (found) =>
             found === undefined ? executor.tools.approval(input) : Effect.succeed(found),
@@ -203,6 +184,16 @@ export const appsHostDashboard = (
                   },
                   input.response,
                   resumeOptions,
+                ).pipe(
+                  Effect.map((result) =>
+                    result.status === "approval-required"
+                      ? {
+                          status: "failed" as const,
+                          requestId: input.requestId,
+                          reason: "context-changed" as const,
+                        }
+                      : result,
+                  ),
                 ),
           )) as Executor["tools"]["resume"],
         index: ((input: Parameters<Executor["tools"]["index"]>[0]) =>
@@ -232,9 +223,9 @@ export const appsHostDashboard = (
       },
       skills: {
         ...executor.skills,
-        list: dashboardCall(gateway.listSkills) as Executor["skills"]["list"],
-        bundle: dashboardCall(gateway.bundleSkills) as Executor["skills"]["bundle"],
-        read: dashboardCall(gateway.readSkill) as Executor["skills"]["read"],
+        list: dashboardAnswer(gateway.listSkills) as Executor["skills"]["list"],
+        bundle: dashboardAnswer(gateway.bundleSkills) as Executor["skills"]["bundle"],
+        read: dashboardAnswer(gateway.readSkill) as Executor["skills"]["read"],
       },
       schedules: {
         ...executor.schedules,
@@ -256,37 +247,6 @@ export const appsHostDashboard = (
         },
         get: shown.apps.get,
         list: shown.apps.list,
-        versions: ((input: Parameters<Executor["apps"]["versions"]>[0]) =>
-          Effect.flatMap(executor.apps.versions(input), (today): Effect.Effect<unknown, unknown> =>
-            today.length > 0 || kept === undefined
-              ? Effect.succeed(today)
-              : Effect.flatMap(isNew(input.app), (yes): Effect.Effect<unknown, unknown> =>
-                  !yes
-                    ? Effect.succeed(today)
-                    : Effect.gen(function* () {
-                        const app = yield* executor.apps.get({ app: input.app });
-                        const versions = yield* kept
-                          .list(app.id)
-                          .pipe(Effect.orElseSucceed(() => []));
-                        return versions.map((version) => ({
-                          id: VersionId.make(version.id),
-                          code: app.code,
-                          owner: version.owner,
-                          createdAt: new Date(version.createdAt),
-                          fileCount: Math.max(1, version.fileCount),
-                        }));
-                      }),
-                ),
-          )) as unknown as Executor["apps"]["versions"],
-        source: ((input: Parameters<Executor["apps"]["source"]>[0]) =>
-          todayFirst(input.app, executor.apps.source(input), (): Effect.Effect<unknown, unknown> =>
-            kept === undefined
-              ? executor.apps.source(input)
-              : Effect.map(keptVersion(executor, input.app, input.version), ({ app, version }) => ({
-                  ...metadataOf(app.code, version),
-                  files: version.files,
-                })),
-          )) as unknown as Executor["apps"]["source"],
         version: ((input: Parameters<Executor["apps"]["version"]>[0]) =>
           todayFirst(
             input.app,
@@ -295,9 +255,9 @@ export const appsHostDashboard = (
               kept === undefined
                 ? executor.apps.version(input)
                 : Effect.map(
-                    keptVersion(executor, input.app, input.version),
+                    keptVersion({ apps: executor.apps, running: active, versions: kept }, input),
                     ({ app, version }) => ({
-                      ...metadataOf(app.code, version),
+                      ...keptMetadata(app.code, version),
                       requirements: { accounts: {} },
                     }),
                   ),
@@ -322,16 +282,16 @@ export const appsHostDashboard = (
       ),
     );
 
-  const facts = (app: AppId): Effect.Effect<AppFacts | undefined> =>
+  const facts = (app: AppId): Effect.Effect<AppFacts | undefined, StorageError> =>
     Effect.gen(function* () {
-      const deployment = yield* active(app);
-      if (deployment === undefined) return undefined;
-      const sdk = yield* host.apps.get({ app }).pipe(Effect.option);
-      if (
-        Option.isSome(sdk) &&
-        sdk.value.activeVersion !== null &&
-        sdk.value.activeVersion !== deployment.id
-      )
+      const todays = yield* host.apps.get({ app }).pipe(
+        Effect.map((found) => found.activeVersion),
+        Effect.orElseSucceed(() => null),
+      );
+      const deployment = yield* active(app).pipe(
+        Effect.catch((error) => (todays === null ? Effect.fail(error) : Effect.succeed(undefined))),
+      );
+      if (deployment === undefined || (todays !== null && todays !== deployment.id))
         return undefined;
       const databaseFull = yield* databaseFullOf(app);
       const address = yield* addressOf(app);

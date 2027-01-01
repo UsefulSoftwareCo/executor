@@ -13,6 +13,7 @@ import {
 import type { SessionAuthentication } from "./contracts/auth.ts";
 import { GroupDatabase } from "./contracts/groups.ts";
 import { organizationPresent } from "./implementation/organization-removals.ts";
+import { audited, recordSecurityAudit } from "./implementation/security-audit.ts";
 import { OrganizationForbidden, OrganizationId } from "./contracts/organization.ts";
 import {
   ownedAccountIds,
@@ -150,6 +151,40 @@ export const hostedAppsHostPagesAccess =
       };
     }).pipe(Effect.provideService(GroupDatabase, Effect.succeed(sql)));
 
+interface PageLink {
+  readonly app: AppRef;
+  readonly account: string | undefined;
+  readonly scope: AccountScope;
+  readonly subject: string;
+}
+
+const pageLinker = (input: PageLink) => ({
+  user: input.subject,
+  organization: input.app.owner.startsWith("organization:")
+    ? input.app.owner.slice("organization:".length)
+    : undefined,
+});
+
+export const auditedPageLinks = {
+  linking: <A, E, R>(input: PageLink, link: Effect.Effect<A, E, R>) =>
+    link.pipe(
+      audited(
+        "account.link",
+        { kind: "account", id: () => input.account },
+        { app: input.app.id, scope: input.scope },
+        pageLinker(input),
+      ),
+    ),
+  unlinked: (input: PageLink) =>
+    recordSecurityAudit({
+      action: "account.unlink",
+      outcome: "success",
+      target: { kind: "account", id: input.account },
+      detail: { app: input.app.id, scope: input.scope },
+      ...pageLinker(input),
+    }),
+};
+
 export const hostedAppsHostAccountRules = (sql: SqlClient.SqlClient) => {
   const provided = <A, E>(effect: Effect.Effect<A, E, GroupDatabase>) =>
     effect.pipe(Effect.provideService(GroupDatabase, Effect.succeed(sql)));
@@ -196,6 +231,14 @@ export const hostedAppsHostAccountRules = (sql: SqlClient.SqlClient) => {
       Effect.map(({ access }) => access.canUse),
       Effect.catchTag(["OrganizationForbidden", "AppNotFound"], () => Effect.succeed(false)),
       provided,
+    );
+
+  const mayStart = (app: string, owner: string | null) =>
+    sql`select 1 from hosted_organization_removal r where 'organization:' || r.organization_id = ${
+      owner ?? sql`(select a.owner from executor_apps a where a.id = ${app})`
+    }`.pipe(
+      Effect.map((removed) => removed.length === 0),
+      Effect.mapError(() => new StorageError()),
     );
 
   const startConnection =
@@ -307,6 +350,7 @@ export const hostedAppsHostAccountRules = (sql: SqlClient.SqlClient) => {
     authorizeLink,
     mayManage,
     mayUse,
+    mayStart,
     startConnection,
     appPage,
     appPages,

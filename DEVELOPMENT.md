@@ -21,8 +21,8 @@ bun run check
 bun run test
 ```
 
-On shared hosts, offload heavy runs with `bun run remote -- <command>`.
+[AGENTS.md](AGENTS.md) says which of these to run when.
 
 ## Public export
 
-Public `UsefulSoftwareCo/executor` branch `v2` is exported from `main` via `scripts/export-public.sh` (`scripts/export-public.exclude` keeps `notes/` private). Port external `v2` PRs with `Public-PR: UsefulSoftwareCo/executor#<number> <sha>`.
+Public `UsefulSoftwareCo/executor` branch `v2` is exported from `main` via `scripts/export-public.sh` (`scripts/export-public.exclude` keeps `notes/` private). Port external `v2` PRs with `Public-PR: UsefulSoftwareCo/executor#<number> <full head sha>` and `Co-authored-by: <name> <<id>+<handle>@users.noreply.github.com>`, and leave the public PR open: the export then merges it, so its author is credited. Read the head again right before the merge; if the PR moved, record the new head only once its new commits are covered. A port that shipped without the line can still be credited: a later commit on `main` that carries it is enough.

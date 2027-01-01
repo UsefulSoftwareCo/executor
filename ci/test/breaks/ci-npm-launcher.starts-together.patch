@@ -1,0 +1,12 @@
+diff --git a/apps/cli/launcher/npm-launcher.mjs b/apps/cli/launcher/npm-launcher.mjs
+--- a/apps/cli/launcher/npm-launcher.mjs
++++ b/apps/cli/launcher/npm-launcher.mjs
+@@ -209,7 +209,7 @@
+     try {
+       renameSync(join(staging, "package"), installed);
+     } catch (error) {
+-      if (!existsSync(executable))
++      if (existsSync(installed))
+         fail([
+           "Executor could not install its runtime in " + installed + ": " + error.message,
+           "Remove " + installed + " and try again.",

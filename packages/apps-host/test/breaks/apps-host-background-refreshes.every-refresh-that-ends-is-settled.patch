@@ -1,0 +1,11 @@
+--- a/packages/apps-next/src/internal/catalog-store.ts
++++ b/packages/apps-next/src/internal/catalog-store.ts
+@@ -588,7 +588,7 @@ export const kept = <E, R>(
+       ),
+       Effect.ensuring(
+         Effect.suspend(() =>
+-          --running.count === 0 ? Deferred.succeed(running.settled, undefined) : Effect.void,
++          --running.count >= 0 ? Deferred.succeed(running.settled, undefined) : Effect.void,
+         ),
+       ),
+       (refreshing) => (database === undefined ? refreshing : database.apart(refreshing)),

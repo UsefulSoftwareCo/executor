@@ -1,0 +1,12 @@
+diff --git a/ci/src/implementation/reuse/results.ts b/ci/src/implementation/reuse/results.ts
+--- a/ci/src/implementation/reuse/results.ts
++++ b/ci/src/implementation/reuse/results.ts
+@@ -342,7 +342,7 @@ export const lookIn = (place: Place, env: NodeJS.ProcessEnv = process.env): Look
+       );
+       if (setting !== undefined) return `the setting ${setting}`;
+       const input = await unchanged(result.inputs, "file", digestOfFile);
+-      if (input !== undefined) return input;
++      if (input === "") return input;
+       const names = await unchanged(result.directories, "directory", digestOfDirectory);
+       if (names !== undefined) return `the names in ${names}`;
+       const listing = await unchanged(

@@ -1,0 +1,12 @@
+diff --git a/lab/src/implementation/memory-kills.ts b/lab/src/implementation/memory-kills.ts
+--- a/lab/src/implementation/memory-kills.ts
++++ b/lab/src/implementation/memory-kills.ts
+@@ -35,7 +35,7 @@ export const markMemoryKills = (proc = "/proc", cgroups = "/sys/fs/cgroup"): Mem
+   const containers = killedContainers.length;
+   const cgroup = /^0::(.+)$/mu.exec(text(join(proc, "self/cgroup")))?.[1];
+   if (cgroup !== undefined) {
+-    const file = join(cgroups, cgroup, "memory.events");
++    const file = join(cgroups, cgroup, "memory.events.local");
+     const kills = killsIn(file);
+     if (kills !== undefined) return { file, cgroup, kills, containers };
+   }

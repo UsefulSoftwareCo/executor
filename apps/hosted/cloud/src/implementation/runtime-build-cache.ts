@@ -6,13 +6,14 @@ import {
   RetainedFramework,
   RetainedWorkerBuild,
 } from "@executor-js/sdk/workerd";
-import { Clock, Effect, FiberSet, Schema, Struct } from "effect";
+import { Clock, Effect, FiberSet, Option, Schema, Struct } from "effect";
 import {
   isolateBuildCacheBytes,
   isolateBuildCacheEntries,
   isolateBuildEntryOverhead,
   isolateBuildModuleOverhead,
 } from "../contracts/builds.ts";
+import { cachedAppCopyControl } from "../contracts/cached-copies.ts";
 
 class BuildCacheFailed extends Schema.TaggedError<BuildCacheFailed>()("BuildCacheFailed", {}) {}
 const cached = <A>(read: () => Promise<A>) =>
@@ -101,7 +102,7 @@ const readOnce = <A, R>(
   key: string,
   part: { readonly value: (entry: Entry) => A | undefined; readonly entry: (value: A) => Entry },
   read: Effect.Effect<
-    { readonly value: A; readonly source: "hit" | "miss" },
+    { readonly value: A; readonly source: "hit" | "miss" | "timeout" },
     RuntimeBuildUnavailable,
     R
   >,
@@ -136,6 +137,8 @@ const openCache = cached(() => caches.open("executor-private-runtime-builds-v1")
   Effect.catchTag("BuildCacheFailed", () => Effect.succeed(undefined)),
 );
 
+const retainedFrameworkControl = "public, max-age=31536000";
+
 const encodedRecord = Schema.fromJsonString(ExecutableWorkerBuild);
 const encodedFramework = Schema.fromJsonString(RetainedFramework);
 
@@ -155,7 +158,7 @@ const writeCache = <A>(
         new Response(body, {
           headers: {
             "content-type": "application/json",
-            "cache-control": "public, max-age=31536000",
+            "cache-control": part === "record" ? cachedAppCopyControl : retainedFrameworkControl,
           },
         }),
       ),
@@ -171,8 +174,27 @@ const writeCache = <A>(
     }),
   );
 
+const cacheLookupMillis = 1_000;
+const answeredInTime = Effect.timeoutOption(cacheLookupMillis);
+const sourceAttribute = {
+  record: "executor.build.cache",
+  framework: "executor.build.framework_cache",
+} as const;
+
+const lookUp = (url: string) =>
+  Effect.gen(function* () {
+    const cache = yield* openCache;
+    if (cache === undefined) return { cache, text: undefined };
+    const text = yield* cached(() => cache.match(url)).pipe(
+      Effect.flatMap((response) =>
+        response === undefined ? Effect.succeed(undefined) : cached(() => response.text()),
+      ),
+      Effect.catchTag("BuildCacheFailed", () => Effect.succeed(undefined)),
+    );
+    return { cache, text };
+  }).pipe(answeredInTime);
+
 const throughCache = <A, E, R>(
-  cache: Cache | undefined,
   url: string,
   part: "record" | "framework",
   schema: Schema.Codec<A, string>,
@@ -180,21 +202,17 @@ const throughCache = <A, E, R>(
   background: (write: Effect.Effect<void>) => Effect.Effect<void>,
 ) =>
   Effect.gen(function* () {
+    const answer = yield* lookUp(url);
+    if (Option.isNone(answer)) {
+      yield* Effect.annotateCurrentSpan(sourceAttribute[part], "timeout");
+      return { value: yield* load, source: "timeout" as const };
+    }
+    const { cache, text } = answer.value;
     const hit =
-      cache === undefined
+      text === undefined
         ? undefined
-        : yield* cached(() => cache.match(url)).pipe(
-            Effect.flatMap((response) =>
-              response === undefined
-                ? Effect.succeed(undefined)
-                : cached(() => response.text()).pipe(
-                    Effect.flatMap(Schema.decodeUnknownEffect(schema)),
-                  ),
-            ),
-            Effect.catchTags({
-              BuildCacheFailed: () => Effect.succeed(undefined),
-              SchemaError: () => Effect.succeed(undefined),
-            }),
+        : yield* Schema.decodeUnknownEffect(schema)(text).pipe(
+            Effect.catchTag("SchemaError", () => Effect.succeed(undefined)),
           );
     if (hit !== undefined) return { value: hit, source: "hit" as const };
     const value = yield* load;
@@ -209,8 +227,19 @@ export const cacheRuntimeBuild = (
   stored: { readonly record: RetainedWorkerBuild; readonly framework: RetainedFramework },
 ) =>
   Effect.gen(function* () {
-    const cache = yield* openCache;
-    if (cache === undefined) return;
+    const url = frameworkUrl(origin, stored.framework);
+    const answer = yield* Effect.gen(function* () {
+      const cache = yield* openCache;
+      if (cache === undefined) return undefined;
+      const held = yield* cached(() => cache.match(url)).pipe(
+        Effect.tap((response) => Effect.sync(() => response?.body?.cancel())),
+        Effect.map((response) => response !== undefined),
+        Effect.catchTag("BuildCacheFailed", () => Effect.succeed(false)),
+      );
+      return { cache, held };
+    }).pipe(answeredInTime);
+    if (Option.isNone(answer) || answer.value === undefined) return;
+    const { cache, held } = answer.value;
     yield* FiberSet.run(
       writes,
       writeCache(
@@ -220,12 +249,6 @@ export const cacheRuntimeBuild = (
         encodedRecord,
         executable(stored.record),
       ),
-    );
-    const url = frameworkUrl(origin, stored.framework);
-    const held = yield* cached(() => cache.match(url)).pipe(
-      Effect.tap((response) => Effect.sync(() => response?.body?.cancel())),
-      Effect.map((response) => response !== undefined),
-      Effect.catchTag("BuildCacheFailed", () => Effect.succeed(false)),
     );
     if (!held)
       yield* FiberSet.run(
@@ -255,21 +278,16 @@ export const cachedRuntimeBuilds = <R>(
       const { value, source } = yield* readOnce(
         frameworkKey(identity),
         frameworkEntry,
-        openCache.pipe(
-          Effect.flatMap((cache) =>
-            throughCache(
-              cache,
-              frameworkUrl(origin, identity),
-              "framework",
-              encodedFramework,
-              load.framework(identity),
-              background,
-            ),
-          ),
+        throughCache(
+          frameworkUrl(origin, identity),
+          "framework",
+          encodedFramework,
+          load.framework(identity),
+          background,
         ),
         deadline,
       );
-      yield* Effect.annotateCurrentSpan("executor.build.framework_cache", source);
+      yield* Effect.annotateCurrentSpan(sourceAttribute.framework, source);
       return value;
     });
   return (build: BuildId): Effect.Effect<LoadedWorkerBuild, RuntimeBuildUnavailable, R> =>
@@ -278,23 +296,18 @@ export const cachedRuntimeBuilds = <R>(
       const { value, source, bytes } = yield* readOnce(
         recordKey(build),
         recordEntry,
-        openCache.pipe(
-          Effect.flatMap((cache) =>
-            throughCache(
-              cache,
-              recordUrl(origin, build),
-              "record",
-              encodedRecord,
-              load.record(build).pipe(Effect.map(executable)),
-              background,
-            ),
-          ),
+        throughCache(
+          recordUrl(origin, build),
+          "record",
+          encodedRecord,
+          load.record(build).pipe(Effect.map(executable)),
+          background,
         ),
         deadline,
       );
       yield* Effect.annotateCurrentSpan({
         "executor.build.id": build,
-        "executor.build.cache": source,
+        [sourceAttribute.record]: source,
         "executor.build.record_accounted_bytes": bytes,
       });
       return yield* linkWorkerBuild(value, (identity) => framework(identity, deadline));

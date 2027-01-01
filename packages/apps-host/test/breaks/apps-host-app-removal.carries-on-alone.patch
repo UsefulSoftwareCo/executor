@@ -1,0 +1,11 @@
+diff --git a/packages/apps-host/src/worker/entry.ts b/packages/apps-host/src/worker/entry.ts
+--- a/packages/apps-host/src/worker/entry.ts
++++ b/packages/apps-host/src/worker/entry.ts
+@@ -4138,7 +4138,6 @@ export class AppHost extends DurableObject<Environment> {
+         REMOVING,
+         await this.#reportLate({ ...mark, failures: failures + 1 }, step),
+       );
+-      await this.#armRemoval(Date.now() + wait);
+     } finally {
+       this.#carryingOn = false;
+     }

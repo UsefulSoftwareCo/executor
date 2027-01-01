@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The setup lists the permissions of a client the service has refused for a day, while the sign-in uses another client and asks for others."
+}

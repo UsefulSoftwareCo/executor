@@ -1,0 +1,11 @@
+--- a/packages/mcp/src/implementation/execute.ts
++++ b/packages/mcp/src/implementation/execute.ts
+@@ -2248,7 +2248,7 @@
+         ...(call.reference === undefined || outcome === "success"
+           ? {}
+           : { reference: call.reference }),
+-        ...(call.deployedFormat === undefined || outcome !== "success"
++        ...(call.deployedFormat === undefined
+           ? {}
+           : { deployedFormat: call.deployedFormat }),
+       },

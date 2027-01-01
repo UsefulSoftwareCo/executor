@@ -356,6 +356,7 @@ GET /v1/accounts/:account/sign-in  200 application/json|1.reconnectAt: string | 
 GET /v1/accounts/:account/sign-in  200 application/json|1.state: "saved"
 GET /v1/accounts/:account/sign-in  200 application/json|1: closed object
 GET /v1/accounts/:account/sign-in  200 application/json|2.credentialsFingerprint: string
+GET /v1/accounts/:account/sign-in  200 application/json|2.reason?: "client_rejected" | "address_gone" | "one_password"
 GET /v1/accounts/:account/sign-in  200 application/json|2.state: "reconnect"
 GET /v1/accounts/:account/sign-in  200 application/json|2: closed object
 GET /v1/accounts/:account/sign-in  200 application/json|3.credentialsFingerprint: string

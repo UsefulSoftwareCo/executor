@@ -1,7 +1,7 @@
 diff --git a/packages/sdk/src/implementation/app-network.ts b/packages/sdk/src/implementation/app-network.ts
 --- a/packages/sdk/src/implementation/app-network.ts
 +++ b/packages/sdk/src/implementation/app-network.ts
-@@ -384,8 +384,8 @@
+@@ -460,8 +460,8 @@
      }
      if (!hydrated && session?.owner !== asked.owner) {
        if (closing) return new Answer(null, { status: 204 });

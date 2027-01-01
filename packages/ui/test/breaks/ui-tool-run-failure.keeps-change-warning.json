@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the page trusts every error to carry the warning, some failed changes look safe to run again."
+}

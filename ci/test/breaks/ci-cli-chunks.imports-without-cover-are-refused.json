@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The bundle accepts an import() of a computed path, which answers without the names of a CommonJS module."
+}

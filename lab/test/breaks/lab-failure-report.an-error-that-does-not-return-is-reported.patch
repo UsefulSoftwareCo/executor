@@ -1,0 +1,13 @@
+diff --git a/lab/src/implementation/property.ts b/lab/src/implementation/property.ts
+index 87b2375e86..b2676cd992 100644
+--- a/lab/src/implementation/property.ts
++++ b/lab/src/implementation/property.ts
+@@ -252,7 +252,7 @@ export const runProperty = <V, S>(
+       const { steps, outcome } = yield* traced(result.shrunkInput);
+       const violation =
+         outcome._tag === "Passed"
+-          ? `${failure}\nIt passed when run again on its own.`
++          ? "It passed when run again on its own."
+           : violationOf(outcome);
+       const file = writeFinding({
+         test: target.id,

@@ -16,7 +16,13 @@ import {
   permitsApp,
   permittedAppIds,
 } from "@executor-js/authorization";
-import { AppId, RequestInvalid } from "@executor-js/sdk/core";
+import {
+  AppId,
+  isDeployed,
+  RequestInvalid,
+  requestIssues,
+  withDeploymentsRead,
+} from "@executor-js/sdk/core";
 import { Context } from "effect";
 import {
   currentResourceAuthority,
@@ -200,8 +206,11 @@ export const withOrganizationRequest = <E, R>(
       if (grant.desktop !== true && !permitsAction(grant.policy, action))
         return yield* refuse("insufficient_scope", new OrganizationForbidden());
       if (params.app !== undefined) {
-        const app = yield* Schema.decodeUnknownEffect(AppId)(params.app).pipe(
-          Effect.mapError(() => new RequestInvalid({ part: "path" })),
+        const app = yield* Schema.decodeUnknownEffect(Schema.Struct({ app: AppId }))(params).pipe(
+          Effect.map((target) => target.app),
+          Effect.mapError(
+            ({ issue }) => new RequestInvalid({ part: "path", issues: requestIssues(issue) }),
+          ),
         );
         if (!permitsApp(grant.policy, app))
           return yield* refuse("insufficient_scope", new OrganizationForbidden());
@@ -306,10 +315,10 @@ export const inventory = (owner: OwnerId) =>
     const policy = yield* CurrentPolicy;
     const canReadAccounts = permitsAction(policy, "read");
     const sql = yield* policyDatabase;
-    const [actor, listedApps, listedAccounts] = yield* Effect.all(
+    const [actor, { apps: listedApps, deploymentsUnread }, listedAccounts] = yield* Effect.all(
       [
         currentResourceAuthority,
-        executor.apps.list({ owner, ids: permittedAppIds(policy) }),
+        withDeploymentsRead(executor.apps.list({ owner, ids: permittedAppIds(policy) })),
         canReadAccounts ? executor.accounts.list({ owner }) : Effect.succeed([]),
       ],
       { concurrency: 3 },
@@ -357,14 +366,19 @@ export const inventory = (owner: OwnerId) =>
         const checks = health.get(account.id);
         return checks === undefined ? account : { ...account, health: checks };
       });
+    const unread =
+      deploymentsUnread && apps.some((app) => !isDeployed(app))
+        ? { deploymentsUnread: true as const }
+        : {};
     if (policy.tools.kind === "all")
-      return { apps, accounts: withHealth(accounts), links, appLinks };
+      return { apps, accounts: withHealth(accounts), links, appLinks, ...unread };
     const selected = new Set(links.map((link) => link.account));
     return {
       apps,
       accounts: withHealth(accounts.filter((account) => selected.has(account.id))),
       links,
       appLinks,
+      ...unread,
     };
   });
 export const hostedOrganizationHandlers = HttpApiBuilder.group(

@@ -1,0 +1,12 @@
+diff --git a/packages/mcp/src/implementation/skills.ts b/packages/mcp/src/implementation/skills.ts
+--- a/packages/mcp/src/implementation/skills.ts
++++ b/packages/mcp/src/implementation/skills.ts
+@@ -296,7 +296,7 @@
+           return Effect.flatMap(explain(error, { ...asked, ...page }), (reason) =>
+             Effect.fail(
+               new SkillAccessFailed({
+-                reason: `The skill ${quoted(page.name)} of the app ${slug} lists ${quoted(page.file)}, but Executor could not read it. ${reason}`,
++                reason: `Executor found no such page. ${reason}`,
+               }),
+             ),
+           );

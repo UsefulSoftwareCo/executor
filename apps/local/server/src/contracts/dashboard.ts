@@ -27,6 +27,7 @@ import {
   AccountConnectionClosed,
   Account,
   AccountHealth,
+  AccountReconnectReason,
   AccountRevocation,
   CredentialCheck,
   AccountNotFound,
@@ -42,6 +43,7 @@ import {
   ToolListingBusy,
   AppProviderFailed,
   AppId,
+  RemovedApp,
   AppName,
   AppNotFound,
   AppVersionChanged,
@@ -350,7 +352,11 @@ export type McpInstallation = typeof McpInstallation.Type;
 
 export const AccountSignIn = Schema.Union([
   Schema.Struct({ state: Schema.Literal("saved"), reconnectAt: Schema.NullOr(Schema.Date) }),
-  Schema.Struct({ state: Schema.Literals(["reconnect", "unavailable"]) }),
+  Schema.Struct({
+    state: Schema.Literal("reconnect"),
+    reason: Schema.optionalKey(AccountReconnectReason),
+  }),
+  Schema.Struct({ state: Schema.Literal("unavailable") }),
 ]);
 export type AccountSignIn = typeof AccountSignIn.Type;
 export const DashboardAccount = Schema.Struct({
@@ -406,6 +412,9 @@ export const DashboardOverview = Schema.Struct({
   ),
   accounts: Schema.Array(DashboardAccount),
   setup: Schema.optionalKey(Schema.Array(AppSetupNeeded)),
+  deploymentsUnread: Schema.optionalKey(Schema.Literal(true)).annotate({
+    description: "Some apps' deployment state could not be read.",
+  }),
 });
 export type DashboardOverview = typeof DashboardOverview.Type;
 export const VersionSummary = Schema.Struct({
@@ -556,7 +565,7 @@ const dashboardApi = HttpApi.make("local-dashboard").add(
     .add(
       HttpApiEndpoint.delete("deleteApp", "/dashboard/api/apps/:app", {
         params: { app: AppId },
-        success: Schema.Struct({ app: AppId }),
+        success: RemovedApp,
         error: [
           StorageError,
           AppWebhooksActive,

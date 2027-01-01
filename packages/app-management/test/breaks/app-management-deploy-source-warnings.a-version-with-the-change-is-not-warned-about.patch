@@ -1,0 +1,12 @@
+diff --git a/packages/app-management/src/implementation/unsaved-changes.ts b/packages/app-management/src/implementation/unsaved-changes.ts
+--- a/packages/app-management/src/implementation/unsaved-changes.ts
++++ b/packages/app-management/src/implementation/unsaved-changes.ts
+@@ -6,7 +6,7 @@
+ const nearCandidates = 400;
+ const mostOfIt = 0.6;
+ const editOfPart = 0.5;
+-const editOfAll = 0.75;
++const editOfAll = 2;
+ 
+ type Texts = ReadonlyMap<string, string>;
+ 

@@ -1,0 +1,11 @@
+--- a/packages/app-management/src/cli.ts
++++ b/packages/app-management/src/cli.ts
+@@ -428,7 +428,7 @@
+       message: `The host answered HTTP 404 to ${request}. The requested resource may be missing, or this CLI and the host may support different requests.`,
+       recovery: {
+         action: updateCli,
+-        instructions: `The host may not serve this route. ${updateCli}. If this command changes something, check what it did before you run it again.`,
++        instructions: `The host may not serve this route. ${updateCli}. Then run the command again.`,
+       },
+     };
+   if (error.status === 413)

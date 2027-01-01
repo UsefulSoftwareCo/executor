@@ -1,9 +1,12 @@
+import { withFormatMismatch } from "./format-mismatch.ts";
 import {
+  Cause,
   Clock,
   Data,
   Option,
   Duration,
   Effect,
+  ErrorReporter,
   Layer,
   Redacted,
   Ref,
@@ -14,6 +17,7 @@ import {
 } from "effect";
 import { SqlClient } from "effect/sql";
 import {
+  deployedFormats,
   NewFormatAppAccounts,
   identifyProvider,
   type AccountRequirement,
@@ -29,12 +33,16 @@ import {
   type Executor,
   type SourceFiles,
   DeployLimitReached,
+  AppNotFound,
   AppVersionChanged,
   VersionId,
   VersionNotFound,
   sourceFiles,
+  admitSourceFiles,
   DescribedAppList,
+  noteDeploymentsUnread,
   AppHostUnavailable,
+  BuildMemoryExceeded,
   setupHelp,
   setupHelpProblems,
   type MarkdownReader,
@@ -51,9 +59,13 @@ import {
   makeControlPlane,
   type AppsHostPages,
   type ControlPlane,
+  appRemovingMessage,
 } from "./control-plane.ts";
 import type { AppsHost, HostStart } from "./host-client.ts";
-import { AppsHostUnavailable } from "../contracts/errors.ts";
+import { admitKeptVersion, runningKept, withKeptSource } from "./kept-source.ts";
+import { setupHelpUnread } from "../contracts/deploy-texts.ts";
+import { AppRemovalLate, AppsHostUnavailable } from "../contracts/errors.ts";
+import { recordAs } from "@executor-js/utils/recorded-message";
 import {
   defaultDeployLimits,
   type DeployLimits,
@@ -68,15 +80,23 @@ import {
   readActive,
   readAppIcons,
   readIconBytes,
+  hasDeployments,
+  markRemoving,
   readPending,
+  readRemoving,
   releaseFormat,
   type AppFormat,
 } from "./storage.ts";
 import { activeDescription, type Membership } from "./accounts.ts";
 import { activeForRequest } from "./request-deployments.ts";
-import { accountCapabilityParts } from "./account-capabilities.ts";
+import { accountCapabilityParts, withRemovals } from "./account-capabilities.ts";
 import { Digest, SecureRandom } from "effect/crypto";
-import { capabilityRoute, withoutAccountsRoute } from "./capabilities.ts";
+import {
+  capabilityRoute,
+  withoutAccountsRoute,
+  type MayStart,
+  type Removals,
+} from "./capabilities.ts";
 import { recordAppEvents, type MayUseApp } from "./events-sink.ts";
 import { iconsPath, type AppIconEntry, type IconTheme } from "./icons.ts";
 
@@ -100,7 +120,8 @@ import {
   unlinkRemovedAccounts,
   type Doorbell,
 } from "./account-events.ts";
-import { pagesRoutes, type PagesLinks } from "./pages.ts";
+import { pagesRoutes, type PageLinkObserver, type PagesLinks } from "./pages.ts";
+import type { AfterAnswer } from "./refresh-line.ts";
 import { relistTurnLimits } from "./relist-turns.ts";
 import { makeAgentAccounts, type AgentAccounts } from "./agent-accounts.ts";
 import { makeCheckSaved } from "./check-saved.ts";
@@ -127,6 +148,8 @@ export const AppsHostAccountLink: unique symbol = Symbol.for("@executor-js/apps-
 export const AppsHostMembers: unique symbol = Symbol.for("@executor-js/apps-host/Members");
 
 export const AppsHostOverdue: unique symbol = Symbol.for("@executor-js/apps-host/Overdue");
+
+export const AppsHostRemovals: unique symbol = Symbol.for("@executor-js/apps-host/Removals");
 
 export const AppsHostAgentAccounts: unique symbol = Symbol.for(
   "@executor-js/apps-host/AgentAccounts",
@@ -161,6 +184,9 @@ export const appsHostOverdue = (
 ): Effect.Effect<ReadonlyArray<string>, StorageError> | undefined =>
   (executor as Partial<WithAppsHost>)[AppsHostOverdue];
 
+export const appsHostRemovals = (executor: Executor): Removals | undefined =>
+  (executor as Partial<WithAppsHost>)[AppsHostRemovals];
+
 export const appsHostAgentAccounts = (executor: Executor): AgentAccounts | undefined =>
   (executor as Partial<WithAppsHost>)[AppsHostAgentAccounts];
 
@@ -169,6 +195,7 @@ export const appsHostAccountLink = (executor: Executor) =>
 
 export type WithAppsHost = Executor & {
   readonly [AppsHostPlane]: ControlPlane;
+  readonly [AppsHostRemovals]: Removals;
   readonly [AppsHostAccountPages]?: (access: PagesAccess) => ReturnType<typeof pagesRoutes>;
   readonly [AppsHostAccountLink]?: AccountLink;
   readonly [AppsHostAgentAccounts]?: AgentAccounts;
@@ -261,6 +288,24 @@ export const refusingNewFormatAccounts =
       ),
     );
 
+const withoutRecovery = (error: VersionBuildFailed) => {
+  const { recovery: _, ...failed } = error;
+  return new VersionBuildFailed({ ...failed, message: error.message });
+};
+
+const withoutAssurance = <E>(app: App, error: E) =>
+  Schema.is(VersionBuildFailed)(error)
+    ? withoutRecovery(error)
+    : Schema.is(BuildMemoryExceeded)(error)
+      ? new VersionBuildFailed({
+          owner: app.owner,
+          name: app.name,
+          stage: "compile",
+          reason: error.description,
+          message: `${error.description} ${error.recovery.action}`,
+        })
+      : error;
+
 const refusal = (app: Pick<App, "owner" | "name">, reason: string) =>
   new VersionBuildFailed({ owner: app.owner, name: app.name, reason, message: reason });
 
@@ -273,6 +318,8 @@ const formatChange = {
 } as const;
 
 class Unversioned extends Data.TaggedError("Unversioned") {}
+
+class AppNotBeingRemoved extends Data.TaggedError("AppNotBeingRemoved")<{ readonly app: string }> {}
 
 const unlessVersioned = (app: { readonly activeVersion: unknown }) =>
   app.activeVersion === null ? Effect.fail(new Unversioned()) : Effect.void;
@@ -302,6 +349,7 @@ interface AppsHostServing {
   readonly deployLimits?: DeployLimits | undefined;
   readonly storeGraceMs?: number | undefined;
   readonly background?: ((work: Effect.Effect<void>) => Effect.Effect<void>) | undefined;
+  readonly afterAnswer?: AfterAnswer | undefined;
   readonly backgroundOutlivesRequests?: boolean | undefined;
 }
 
@@ -315,10 +363,12 @@ export interface AppsHostAccountsOptions {
   readonly mayManage: MayManage;
   readonly connectionToken: ConnectionToken;
   readonly links: PagesLinks;
+  readonly pageLinkObserver?: PageLinkObserver | undefined;
   readonly hookRetryAfterMs?: ReadonlyArray<number> | undefined;
   readonly overdue?: { readonly everyMs: number; readonly afterMs: number } | undefined;
   readonly members: Membership;
   readonly mayUse: MayUseApp;
+  readonly mayStart: MayStart;
   readonly departedLinks?:
     | ((
         owners: ReadonlyArray<string> | undefined,
@@ -335,7 +385,7 @@ const accountParts = (
   options: AppsHostOptions,
   executor: Executor,
 ) => {
-  const { broker, settings, events } = accountCapabilityParts({
+  const { broker, settings, events, mayStart } = accountCapabilityParts({
     sql: options.sql,
     executor,
     encryptionKey: accounts.encryptionKey,
@@ -344,6 +394,7 @@ const accountParts = (
     overdueAfterMs: accounts.overdue?.afterMs,
     members: accounts.members,
     mayUse: accounts.mayUse,
+    mayStart: accounts.mayStart,
   });
   const accountLink = makeAccountLink({
     sql: options.sql,
@@ -359,6 +410,7 @@ const accountParts = (
     broker,
     settings,
     events,
+    mayStart,
     accountLink,
   };
 };
@@ -467,13 +519,53 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
       options.accounts === undefined
         ? undefined
         : accountParts(options.accounts, options, executor);
-    const capabilities =
+    const marked = <A, E>(work: Effect.Effect<A, E, SqlClient.SqlClient>) =>
+      work.pipe(
+        Effect.provideService(SqlClient.SqlClient, options.sql),
+        Effect.mapError(() => new StorageError()),
+      );
+    const removals: Removals = {
+      begin: (app) =>
+        Effect.gen(function* () {
+          yield* marked(markRemoving(app));
+          if (accounts !== undefined)
+            yield* removingApp(options.sql, accounts.options.doorbell, app);
+          return { keep: false };
+        }),
+      finish: (app) =>
+        Effect.gen(function* () {
+          const removing = (yield* plane.removing([app])).length > 0;
+          if (!removing && (yield* marked(hasDeployments(app))))
+            return yield* new AppNotBeingRemoved({ app });
+          yield* plane.forgetPages(app);
+          yield* executor.apps.remove({ app: AppId.make(app) });
+          yield* plane.swept;
+        }),
+      late: (app, { step, failures, since: at }) => {
+        const since = new Date(at).toISOString();
+        const late = { app, step, failures, since };
+        return Effect.andThen(
+          Effect.logError("A deleted app is not cleaned up yet", late),
+          ErrorReporter.report(
+            Cause.fail(
+              recordAs(
+                new AppRemovalLate(late),
+                `App ${app} is not cleaned up yet: ${failures} failed tries since ${since}, now at "${step}"`,
+              ),
+            ),
+          ),
+        );
+      },
+    };
+    const capabilities = withRemovals(
+      removals,
       accounts === undefined
         ? withoutAccountsRoute
         : capabilityRoute({
             ...accounts,
             appEvents: recordAppEvents(executor, options.sql, options.accounts!.mayUse),
-          });
+          }),
+    );
     const accountsPages = options.accounts?.accountsPages;
     const started = yield* Ref.make<AppsHost | undefined>(undefined);
     const starting = yield* Semaphore.make(1);
@@ -498,8 +590,11 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
               const active = yield* readActive("all").pipe(
                 Effect.provideService(SqlClient.SqlClient, options.sql),
               );
+              const removing = yield* readRemoving("all").pipe(
+                Effect.provideService(SqlClient.SqlClient, options.sql),
+              );
               yield* running.start(
-                active.map((deployment) => deployment.app),
+                [...active.map((deployment) => deployment.app), ...removing],
                 restart,
               );
             }).pipe(
@@ -530,7 +625,11 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
           Effect.provideService(SqlClient.SqlClient, options.sql),
           Effect.mapError((cause) => new AppsHostUnavailable({ message: String(cause) })),
         );
-        yield* fresh.start(active.map((deployment) => deployment.app));
+        const removing = yield* readRemoving("all").pipe(
+          Effect.provideService(SqlClient.SqlClient, options.sql),
+          Effect.mapError((cause) => new AppsHostUnavailable({ message: String(cause) })),
+        );
+        yield* fresh.start([...active.map((deployment) => deployment.app), ...removing]);
         return fresh;
       }),
     );
@@ -558,8 +657,7 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
             Effect.catchTag("MarkdownUnavailable", () =>
               Effect.fail(
                 new AppHostUnavailable({
-                  reason:
-                    "The Markdown reader that checks setup help could not be reached, so the deploy was not checked and nothing was saved.",
+                  reason: setupHelpUnread,
                 }),
               ),
             ),
@@ -572,6 +670,7 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
       refreshEveryMs: options.refreshEveryMs,
       hostLimits: options.hostLimits,
       background: options.background,
+      afterAnswer: options.afterAnswer,
       backgroundOutlivesRequests: options.backgroundOutlivesRequests,
       relistTurns: perProcess ? relistTurnLimits : undefined,
       storeGraceMs: options.storeGraceMs,
@@ -584,7 +683,9 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
         Effect.provideService(SqlClient.SqlClient, options.sql),
         Effect.orDie,
       );
-      if ((yield* plane.activeAll).length > 0 || waiting.length > 0) yield* host;
+      const removing = yield* plane.removing("all").pipe(Effect.orDie);
+      if ((yield* plane.activeAll).length > 0 || waiting.length > 0 || removing.length > 0)
+        yield* host;
       yield* plane.reconcile("all");
       if ((yield* plane.activeAll).length > 0 || waiting.length > 0) yield* plane.prune;
     }
@@ -692,21 +793,30 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
     const claim = (app: App, format: AppFormat) =>
       claimFormat(app.id, format).pipe(
         Effect.provideService(SqlClient.SqlClient, options.sql),
-        Effect.catchTag("FormatTaken", (taken) =>
-          Effect.fail(
-            refusal(app, taken.format === "apps-host" ? formatChange.toOld : formatChange.toNew),
-          ),
-        ),
+        Effect.catchTags({
+          FormatTaken: (taken) =>
+            Effect.fail(
+              refusal(app, taken.format === "apps-host" ? formatChange.toOld : formatChange.toNew),
+            ),
+          AppRemoving: () => Effect.fail(refusal(app, appRemovingMessage)),
+        }),
         Effect.catchIf(
           (error) => !Schema.is(VersionBuildFailed)(error),
           () => Effect.fail(new StorageError()),
         ),
       );
-    const release = (app: App) =>
-      releaseFormat(app.id).pipe(
-        Effect.provideService(SqlClient.SqlClient, options.sql),
-        Effect.ignore,
-      );
+    const releasing =
+      (app: App) =>
+      <A, E, R>(deploy: Effect.Effect<A, E, R>) =>
+        Effect.catch(deploy, (error) =>
+          releaseFormat(app.id).pipe(
+            Effect.provideService(SqlClient.SqlClient, options.sql),
+            Effect.isSuccess,
+            Effect.flatMap((released) =>
+              Effect.fail(released ? error : withoutAssurance(app, error)),
+            ),
+          ),
+        );
     const addressOf = (app: App) =>
       Effect.gen(function* () {
         const url = yield* options.appUrl(app);
@@ -748,6 +858,7 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
             ...(yield* withDeclaredAccounts(options.sql, accountsPages, result.app, {
               description,
             })),
+            format: deployedFormats.v2,
             ...(result.app.activeVersion === null
               ? {}
               : { hostDeployment: result.app.activeVersion }),
@@ -801,6 +912,7 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
         if (deployed?.found !== true)
           return yield* new VersionNotFound({ app: input.app, version: input.version });
         const kept = options.pages?.versions;
+        if (kept !== undefined) yield* admitKeptVersion(kept, input.app, input.version);
         const version =
           kept === undefined
             ? undefined
@@ -850,11 +962,14 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
           input.app === undefined
             ? undefined
             : yield* executor.apps.get({ app: input.app, owner: input.owner });
+        if (target !== undefined && (yield* plane.removing([target.id])).length > 0)
+          return yield* refusal(target, appRemovingMessage);
         if (!isNewFormat(files)) {
           if (target === undefined) return yield* executor.apps.deploy(input);
           yield* claim(target, "today");
-          return yield* executor.apps.deploy(input).pipe(Effect.tapError(() => release(target)));
+          return yield* executor.apps.deploy(input).pipe(releasing(target));
         }
+        yield* admitSourceFiles(files);
         yield* sourceFiles(files);
         yield* admitDeploy(input.owner);
         if (target !== undefined) {
@@ -865,7 +980,7 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
             yield* activated(
               plane
                 .deploy({ app: target, files, commit: input.commit ?? null })
-                .pipe(Effect.tapError(() => release(target))),
+                .pipe(releasing(target)),
             ),
           );
         }
@@ -877,22 +992,31 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
         return yield* activated(plane.deploy({ app: created, files, commit: null })).pipe(
           Effect.flatMap((result) => answered(undefined, result)),
           Effect.tapError(() =>
-            plane
-              .remove(created.id)
-              .pipe(
-                Effect.andThen(executor.apps.remove({ app: created.id, owner: created.owner })),
-                Effect.ignore,
-              ),
+            wrapped.apps.remove({ app: created.id, owner: created.owner }).pipe(Effect.ignore),
           ),
         );
       });
     const deploy: Executor["apps"]["deploy"] = (input) =>
-      input.app === undefined
+      (input.app === undefined
         ? unversionedDeploy(input)
         : Effect.flatMap(executor.apps.get({ app: input.app, owner: input.owner }), (current) =>
             current.activeVersion === null
               ? unversionedDeploy(input)
               : deployVersioned({ ...input, app: current.id }),
+          )
+      ).pipe(
+        Effect.catchTag("VersionBuildFailed", (error) =>
+          Effect.flatMap(deployedFiles(input), (files) =>
+            Effect.fail(files === undefined ? error : withFormatMismatch(files, error)),
+          ),
+        ),
+      );
+    const deployedFiles = (input: Parameters<Executor["apps"]["deploy"]>[0]) =>
+      input.commit === undefined || input.app === undefined
+        ? Effect.succeed(input.files)
+        : executor.apps.revision({ app: input.app, owner: input.owner, commit: input.commit }).pipe(
+            Effect.orElseSucceed(() => undefined),
+            Effect.catchDefect(() => Effect.succeed(undefined)),
           );
     const deployVersioned = (input: Parameters<Executor["apps"]["deployChecked"]>[0]) =>
       executor.apps
@@ -953,6 +1077,36 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
         Effect.mapError(() => new RegistryError({ reason: "storage" })),
         Effect.withSpan("apps-host.listing-preview"),
       );
+    const deletingAmong = (
+      apps: ReadonlyArray<App>,
+      deployments: ReadonlyArray<{ readonly app: string }>,
+    ) => {
+      const served = new Set(deployments.map((deployment) => deployment.app));
+      const unserved = apps.flatMap((app) =>
+        app.activeVersion === null && !served.has(app.id) ? [app.id] : [],
+      );
+      return plane.removing(unserved).pipe(
+        Effect.map((removing): ReadonlySet<string> => new Set(removing)),
+        Effect.catch((error) =>
+          Effect.as(
+            Effect.logWarning("The apps being deleted could not be read, so none is marked", {
+              reason: String(error),
+            }),
+            new Set<string>(),
+          ),
+        ),
+      );
+    };
+    // external: an app host from before it asked for the steps of a removal answers without a value once it has removed the app itself.
+    const finishHere = (app: AppId) =>
+      Effect.andThen(marked(markRemoving(app)), removals.finish(app)).pipe(
+        Effect.uninterruptible,
+        Effect.mapError(() => new StorageError()),
+      );
+    const unlessRemoving = <A, E, R>(app: AppId, work: Effect.Effect<A, E, R>) =>
+      Effect.flatMap(plane.removing([app]), (removing): Effect.Effect<A, E | AppNotFound, R> =>
+        removing.length > 0 ? Effect.fail(new AppNotFound({ app })) : work,
+      );
     const wrapped: WithAppsHost = {
       ...executor,
       [PublicListingIconsHost]: { ...executor[PublicListingIconsHost], resolvePreview },
@@ -966,6 +1120,7 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
           }),
       },
       [AppsHostPlane]: plane,
+      [AppsHostRemovals]: removals,
       [AppsHostAddress]: addressOf,
       [AppsHostAppList]: executor.apps.list,
       ...(accounts === undefined
@@ -998,6 +1153,7 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
                 settings: accounts.settings,
                 events: accounts.events,
                 links: accounts.options.links,
+                observer: accounts.options.pageLinkObserver,
                 accountLink: accounts.accountLink,
                 startConnection: accounts.options.startConnection,
                 checkSaved: makeCheckSaved({
@@ -1015,6 +1171,20 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
           }),
       apps: {
         ...executor.apps,
+        ...withKeptSource({
+          apps: executor.apps,
+          running: plane.active,
+          versions: options.pages?.versions,
+        }),
+        rename: (input) => unlessRemoving(input.app, executor.apps.rename(input)),
+        commit: (input) => unlessRemoving(input.app, executor.apps.commit(input)),
+        allowUpdates: (input) => unlessRemoving(input.app, executor.apps.allowUpdates(input)),
+        compareSources: (input, use) =>
+          executor.apps.compareSources(
+            input,
+            use,
+            runningKept({ running: plane.active, versions: options.pages?.versions }, input.app),
+          ),
         deploy,
         list: (input) =>
           Effect.flatMap(executor.apps.list(input), (apps) =>
@@ -1028,115 +1198,122 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
                     Effect.logWarning(
                       "The app host could not be asked for the apps it serves; today's list stands",
                       { reason: String(error) },
-                    ),
+                    ).pipe(Effect.andThen(noteDeploymentsUnread)),
                     [],
                   ),
                 ),
               ),
-              (deployments) => {
-                const read = new Map<string, (app: string) => string>();
-                const pages =
-                  accountsPages === undefined
-                    ? undefined
-                    : (owner: string) => {
-                        const known = read.get(owner);
-                        return known !== undefined
-                          ? Effect.succeed(known)
-                          : Effect.tap(accountsPages(owner), (page) =>
-                              Effect.sync(() => read.set(owner, page)),
-                            );
-                      };
-                const active = new Map(
-                  deployments.map((deployment) => [deployment.app, deployment]),
-                );
-                const inlineIcons = (
-                  appId: string,
-                  deploymentId: string,
-                  entries: ReadonlyArray<AppIconEntry>,
-                ) =>
-                  Effect.gen(function* () {
-                    const stored = yield* readIconBytes(
-                      deploymentId,
-                      entries.map((entry) => entry.hash),
-                    ).pipe(
-                      Effect.provideService(SqlClient.SqlClient, options.sql),
-                      Effect.orElseSucceed(
-                        () =>
-                          new Map<string, { readonly mime: string; readonly bytes: Uint8Array }>(),
-                      ),
-                    );
-                    const icons: Array<DashboardIcon> = [];
-                    let characters = 2;
-                    for (const { hash, theme } of entries) {
-                      const icon = stored.get(hash);
-                      if (icon === undefined) continue;
-                      let binary = "";
-                      for (const byte of icon.bytes) binary += String.fromCharCode(byte);
-                      const entry = themed(`data:${icon.mime};base64,${btoa(binary)}`, theme);
-                      const size = JSON.stringify(entry).length + 1;
-                      if (
-                        icons.length >= dashboardIconLimit ||
-                        characters + size > dashboardIconCharacters
-                      ) {
-                        yield* Effect.logWarning(
-                          "A new-format app's icon is not listed for the dashboard: inlined on an http: origin it would pass today's 8 icons or 32 KiB",
-                          { app: appId, hash, bytes: icon.bytes.byteLength },
-                        );
-                        continue;
-                      }
-                      characters += size;
-                      icons.push(entry);
-                    }
-                    return icons;
-                  });
-                return Effect.flatMap(
-                  readAppIcons(deployments.map((deployment) => deployment.id)).pipe(
-                    Effect.provideService(SqlClient.SqlClient, options.sql),
-                    Effect.orElseSucceed(() => new Map<string, ReadonlyArray<AppIconEntry>>()),
-                  ),
-                  (appIcons) =>
-                    Effect.forEach(apps, (app) => {
-                      const deployment = active.get(app.id);
-                      if (deployment === undefined) return Effect.succeed(app);
-                      const entries = appIcons.get(deployment.id) ?? [];
-                      return Effect.gen(function* () {
-                        const described = yield* withDeclaredAccounts(options.sql, pages, app, {
-                          description: (deployment.description ?? undefined) as
-                            | AppDescription
-                            | undefined,
-                        });
-                        const origin =
-                          entries.length === 0 || options.accounts === undefined
-                            ? undefined
-                            : yield* options.accounts.accountsUrl(app.id).pipe(
-                                Effect.map((url) => new URL(url).origin),
-                                Effect.orElseSucceed(() => undefined),
+              (deployments) =>
+                Effect.flatMap(deletingAmong(apps, deployments), (deleting) => {
+                  const read = new Map<string, (app: string) => string>();
+                  const pages =
+                    accountsPages === undefined
+                      ? undefined
+                      : (owner: string) => {
+                          const known = read.get(owner);
+                          return known !== undefined
+                            ? Effect.succeed(known)
+                            : Effect.tap(accountsPages(owner), (page) =>
+                                Effect.sync(() => read.set(owner, page)),
                               );
-                        const icons =
-                          origin === undefined
-                            ? []
-                            : origin.startsWith("https://")
-                              ? entries
-                                  .slice(0, dashboardIconLimit)
-                                  .map(({ hash, theme }) =>
-                                    themed(`${origin}${iconsPath}/${hash}`, theme),
-                                  )
-                              : yield* inlineIcons(app.id, deployment.id, entries);
-                        return {
-                          ...described,
-                          ...(icons.length === 0
-                            ? {}
-                            : { requirements: { ...described.requirements, icons } }),
-                          hostDeployment: deployment.id,
                         };
-                      });
-                    }),
-                );
-              },
+                  const active = new Map(
+                    deployments.map((deployment) => [deployment.app, deployment]),
+                  );
+                  const inlineIcons = (
+                    appId: string,
+                    deploymentId: string,
+                    entries: ReadonlyArray<AppIconEntry>,
+                  ) =>
+                    Effect.gen(function* () {
+                      const stored = yield* readIconBytes(
+                        deploymentId,
+                        entries.map((entry) => entry.hash),
+                      ).pipe(
+                        Effect.provideService(SqlClient.SqlClient, options.sql),
+                        Effect.orElseSucceed(
+                          () =>
+                            new Map<
+                              string,
+                              { readonly mime: string; readonly bytes: Uint8Array }
+                            >(),
+                        ),
+                      );
+                      const icons: Array<DashboardIcon> = [];
+                      let characters = 2;
+                      for (const { hash, theme } of entries) {
+                        const icon = stored.get(hash);
+                        if (icon === undefined) continue;
+                        let binary = "";
+                        for (const byte of icon.bytes) binary += String.fromCharCode(byte);
+                        const entry = themed(`data:${icon.mime};base64,${btoa(binary)}`, theme);
+                        const size = JSON.stringify(entry).length + 1;
+                        if (
+                          icons.length >= dashboardIconLimit ||
+                          characters + size > dashboardIconCharacters
+                        ) {
+                          yield* Effect.logWarning(
+                            "A new-format app's icon is not listed for the dashboard: inlined on an http: origin it would pass today's 8 icons or 32 KiB",
+                            { app: appId, hash, bytes: icon.bytes.byteLength },
+                          );
+                          continue;
+                        }
+                        characters += size;
+                        icons.push(entry);
+                      }
+                      return icons;
+                    });
+                  return Effect.flatMap(
+                    readAppIcons(deployments.map((deployment) => deployment.id)).pipe(
+                      Effect.provideService(SqlClient.SqlClient, options.sql),
+                      Effect.orElseSucceed(() => new Map<string, ReadonlyArray<AppIconEntry>>()),
+                    ),
+                    (appIcons) =>
+                      Effect.forEach(apps, (app) => {
+                        const deployment = active.get(app.id);
+                        if (deployment === undefined)
+                          return Effect.succeed(
+                            deleting.has(app.id) ? { ...app, deleting: true as const } : app,
+                          );
+                        const entries = appIcons.get(deployment.id) ?? [];
+                        return Effect.gen(function* () {
+                          const described = yield* withDeclaredAccounts(options.sql, pages, app, {
+                            description: (deployment.description ?? undefined) as
+                              | AppDescription
+                              | undefined,
+                          });
+                          const origin =
+                            entries.length === 0 || options.accounts === undefined
+                              ? undefined
+                              : yield* options.accounts.accountsUrl(app.id).pipe(
+                                  Effect.map((url) => new URL(url).origin),
+                                  Effect.orElseSucceed(() => undefined),
+                                );
+                          const icons =
+                            origin === undefined
+                              ? []
+                              : origin.startsWith("https://")
+                                ? entries
+                                    .slice(0, dashboardIconLimit)
+                                    .map(({ hash, theme }) =>
+                                      themed(`${origin}${iconsPath}/${hash}`, theme),
+                                    )
+                                : yield* inlineIcons(app.id, deployment.id, entries);
+                          return {
+                            ...described,
+                            ...(icons.length === 0
+                              ? {}
+                              : { requirements: { ...described.requirements, icons } }),
+                            hostDeployment: deployment.id,
+                          };
+                        });
+                      }),
+                  );
+                }),
             ),
           ),
-        deployReplacing: (input) =>
-          executor.apps.deployReplacing(input).pipe(
+        deployReplacing: (input, accept, beforeWrite) =>
+          executor.apps.deployReplacing(input, accept, beforeWrite).pipe(
             Effect.catchIf(
               (error) =>
                 tagOf(error) === "AppVersionChanged" &&
@@ -1169,17 +1346,18 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
                 .pipe(Effect.catchTag("Unversioned", () => executor.apps.copy(input)));
             const id = AppId.make(`app_${crypto.randomUUID()}`);
             yield* executor.apps.copyAs({ ...input, id, save: true });
-            const removeCopy = executor.apps
+            const removeCopy = wrapped.apps
               .remove({ app: id, owner: input.owner })
               .pipe(Effect.ignore);
             const saved = yield* executor.apps
               .workspace({ app: id, owner: input.owner })
               .pipe(Effect.tapError(() => removeCopy));
-            return (yield* unversionedDeploy({
+            const { format, ...app } = (yield* unversionedDeploy({
               owner: input.owner,
               app: id,
               files: saved.files,
             }).pipe(Effect.tapError(() => removeCopy))).app;
+            return typeof from === "string" || "package" in from ? app : { ...app, format };
           }),
         activate: (input) =>
           executor.apps.activate(input).pipe(
@@ -1207,12 +1385,14 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
             .pipe(
               Effect.catchTag("Unversioned", () =>
                 Effect.gen(function* () {
-                  if (yield* holds(input.app)) {
-                    if (accounts !== undefined)
-                      yield* removingApp(options.sql, accounts.options.doorbell, input.app);
-                    yield* plane.remove(input.app);
-                  }
-                  return yield* executor.apps.remove(input);
+                  if (!(yield* marked(hasDeployments(input.app))))
+                    return yield* executor.apps.remove(input);
+                  const removed = yield* plane.remove(input.app);
+                  if (removed === undefined) yield* finishHere(input.app);
+                  return {
+                    app: input.app,
+                    ...(removed === false ? { deleting: true as const } : {}),
+                  };
                 }),
               ),
             ),

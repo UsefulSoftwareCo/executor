@@ -1,12 +1,20 @@
-import { AppsPage, DashboardProvider, DesktopAppActions, DesktopDownload } from "./apps-dom.ts";
+import {
+  AppsPage,
+  ConnectionAppRow,
+  DashboardProvider,
+  DesktopAppActions,
+  DesktopDownload,
+  appChoices,
+} from "./apps-dom.ts";
 import { expect } from "@effect/vitest";
 import { property, tests } from "@executor-js/lab";
-import { App } from "@executor-js/sdk";
+import { App, AppId } from "@executor-js/sdk";
 import type { CatalogIcons } from "@executor-js/ui/contracts/icons";
-import type { AppLinkProps, Inventory } from "@executor-js/ui/contracts/dashboard";
+import { listedApp, type AppLinkProps, type Inventory } from "@executor-js/ui/contracts/dashboard";
 import {
   desktopDownloadTargets,
   desktopReleaseSource,
+  fetchDesktopRelease,
 } from "@executor-js/ui/contracts/desktop-download";
 import { Effect, Schema } from "effect";
 import { Atom, AsyncResult } from "effect/reactivity";
@@ -46,10 +54,15 @@ const executor = Schema.decodeUnknownSync(App)({
   requirements: { accounts: {} },
   createdAt: new Date(0),
 });
-const AppLink = ({ children, className }: AppLinkProps) =>
-  createElement("a", { className }, children);
+const AppLink = ({ children, className, "aria-label": label }: AppLinkProps) =>
+  createElement("a", { className, "aria-label": label }, children);
 const catalogUrl = "https://example.org/conflicting-icon.png";
-const list = (apps: Inventory["apps"], filtered: boolean, settled = true) => {
+const list = (
+  apps: Inventory["apps"],
+  filtered: boolean,
+  settled = true,
+  read: Pick<Inventory, "deploymentsUnread"> = {},
+) => {
   const bindings = {
     catalogIcons: Atom.make<CatalogIcons>({
       settled,
@@ -60,7 +73,13 @@ const list = (apps: Inventory["apps"], filtered: boolean, settled = true) => {
     AccountLink: () => null,
     children: createElement(AppsPage, {
       query: Atom.make(
-        AsyncResult.success<Inventory>({ apps, accounts: [], appLinks: [], links: [] }),
+        AsyncResult.success<Inventory>({
+          apps,
+          accounts: [],
+          appLinks: [],
+          links: [],
+          ...read,
+        }),
       ),
       Failure: () => null,
       action: createElement("button", null, "Add app"),
@@ -133,24 +152,76 @@ tests(declarations, {
       }),
     { runs: 1 },
   ),
+  "state-unread": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const { container, render } = yield* page;
+        const undeployed = { ...executor, name: "Greeter", activeVersion: null };
+        const cards = () =>
+          Array.from(container.querySelectorAll(".app-card"), (card) => [
+            card.getAttribute("aria-label"),
+            card.textContent,
+          ]);
+        yield* render(list([executor, undeployed], false));
+        expect(cards()).toEqual([
+          ["Open Executor", "ExecutorNo account required"],
+          ["Open Greeter, not deployed yet", "GreeterNot deployed yet"],
+        ]);
+        yield* render(list([executor, undeployed], false, true, { deploymentsUnread: true }));
+        expect(cards()).toEqual([
+          ["Open Executor", "ExecutorNo account required"],
+          ["Open Greeter", "Greeter"],
+        ]);
+        const greeter = { ...undeployed, id: AppId.make("app_greeter") };
+        const apps = [executor, greeter];
+        expect(listedApp({ apps }, greeter.id)).toBe(greeter);
+        expect(listedApp({ apps, deploymentsUnread: true }, greeter.id)).toBeUndefined();
+        expect(listedApp({ apps, deploymentsUnread: true }, executor.id)).toBe(executor);
+        const toolsRow = (stateUnread: boolean) =>
+          createElement(ConnectionAppRow, {
+            choices: { ...appChoices(greeter, [], [], []), stateUnread },
+            selection: {
+              id: greeter.id,
+              name: greeter.name,
+              targets: [{ kind: "app" }],
+              tools: { kind: "selected", names: [] },
+            },
+            expanded: true,
+            onExpandedChange: () => {},
+            onChange: () => {},
+            renderTools: () => null,
+          });
+        yield* render(toolsRow(false));
+        expect(container.textContent).toContain("Deploy this app to choose individual tools.");
+        yield* render(toolsRow(true));
+        expect(container.textContent).not.toContain("Deploy this app");
+        expect(container.textContent).toContain("can’t be read right now. Try again in a moment.");
+      }),
+    { runs: 1 },
+  ),
   "other-platforms": property(
     {},
     () =>
       Effect.gen(function* () {
         const { render, container } = yield* page;
         const source = desktopReleaseSource("2");
-        sessionStorage.setItem(
-          `executor-desktop-release:${source.releasesApi}:${source.tagPrefix}:${source.stableOnly}`,
-          JSON.stringify({
-            tag: "executor@2.0.0",
-            prerelease: false,
-            publishedAt: "2026-01-01",
-            assets: desktopDownloadTargets.map(({ asset, os }) => ({
-              name: "Executor" + asset,
-              url: `https://example.org/${os}`,
-            })),
-          }),
+        const tag = "executor@2.0.0";
+        const assets = desktopDownloadTargets.map(({ asset, os }) => ({
+          name: "Executor" + asset,
+          browser_download_url: `https://example.org/${os}`,
+        }));
+        const { fetch } = globalThis;
+        globalThis.fetch = async (url) =>
+          Response.json(
+            String(url).includes("/git/matching-refs/")
+              ? [{ ref: `refs/tags/${tag}` }]
+              : { tag_name: tag, draft: false, assets },
+          );
+        const saved = yield* Effect.promise(() => fetchDesktopRelease(source)).pipe(
+          Effect.ensuring(Effect.sync(() => Object.assign(globalThis, { fetch }))),
         );
+        expect(saved?.tag).toBe(tag);
         for (const platform of ["Macintosh", "Windows"]) {
           Object.defineProperty(navigator, "userAgent", {
             value: `Mozilla/5.0 (${platform})`,

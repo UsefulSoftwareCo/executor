@@ -7,6 +7,7 @@ import { markSettling, SettleMarks } from "@executor-js/ui/hooks/settle";
 import type {} from "../contracts/build.ts";
 import { documentBuild } from "./document-build.ts";
 import { BuildChangeNotice } from "./build-change-notice.tsx";
+import { holdEarlyPresses } from "./early-presses.ts";
 
 const holdEarlySubmissions = `(() => {
 const owned = (form) => Object.keys(form).some((key) => key.startsWith("__reactProps$"));
@@ -79,6 +80,7 @@ export function DashboardDocument({
         />
         <link rel="icon" href="/favicon.png" />
         <script dangerouslySetInnerHTML={{ __html: holdEarlySubmissions }} />
+        <script dangerouslySetInnerHTML={{ __html: holdEarlyPresses }} />
         <HeadContent />
       </head>
       <body>

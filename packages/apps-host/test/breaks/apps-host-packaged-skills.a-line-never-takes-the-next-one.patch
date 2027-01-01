@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/packaged-skills.ts b/packages/apps-host/src/node/packaged-skills.ts
+--- a/packages/apps-host/src/node/packaged-skills.ts
++++ b/packages/apps-host/src/node/packaged-skills.ts
+@@ -25,7 +25,7 @@ const headerOf = (markdown: string) => {
+ };
+ 
+ const lineOf = (header: string, name: string) =>
+-  new RegExp(`^${name}:[ \\t]*(.*)$`, "mu")
++  new RegExp(`^${name}:\\s*(.*)$`, "mu")
+     .exec(header)?.[1]
+     ?.trim()
+     .replace(/^["']|["']$/gu, "") || undefined;

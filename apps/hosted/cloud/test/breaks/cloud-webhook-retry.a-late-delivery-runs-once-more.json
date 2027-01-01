@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The last try would be sent to the app twice, so the app would handle the same delivery two times."
+}

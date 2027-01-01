@@ -2,17 +2,20 @@ import { hydrated } from "@executor-js/ui/contracts/http";
 import { settles } from "@executor-js/ui/hooks/settle";
 import { revalidated } from "@executor-js/ui/contracts/refresh";
 import { pollingQuery, whileLoaded } from "@executor-js/ui/contracts/polling";
-import { Data, Effect } from "effect";
+import { RegistryContext } from "@effect/atom-react";
+import { Data, Effect, Option } from "effect";
 import { Atom, AsyncResult } from "effect/reactivity";
 import type { Account, AccountId, AppId } from "@executor-js/sdk";
 import type { OrganizationReference } from "@executor-js/hosted-server/organization";
 import type { AppAudience, AccessRevision } from "@executor-js/hosted-server/resource-access";
 import { acknowledge } from "@executor-js/ui/contracts/mutations";
-import { providerDisplayUrl } from "@executor-js/ui/contracts/dashboard";
+import { listedApp, providerDisplayUrl } from "@executor-js/ui/contracts/dashboard";
 import { HostedClient } from "./api.ts";
 import { protectedQuery } from "./protected-query.ts";
 import { inventoryAtom } from "./organization.ts";
 import { groupsAtom } from "./groups.ts";
+import { appsWaitingForSetupAtom } from "./apps-host.ts";
+import { useContext, useMemo } from "react";
 
 class DirectoryKey extends Data.Class<{
   readonly organization: OrganizationReference;
@@ -140,6 +143,7 @@ const inventory = Atom.family((key: ListKey) =>
         links,
         appLinks,
         pendingApp: key.group !== "private" && data.pendingApp,
+        ...(data.deploymentsUnread === undefined ? {} : { deploymentsUnread: true as const }),
       };
     }),
   ),
@@ -149,6 +153,24 @@ export const resourceInventoryAtom = (
   view: "available" | "managed" = "available",
   group = "all",
 ) => inventory(new ListKey({ organization, view, group }));
+
+export const useListedApp = (organization: OrganizationReference, app: AppId) => {
+  const registry = useContext(RegistryContext);
+  return useMemo(() => {
+    const held = <A, E>(atom: Atom.Atom<AsyncResult.AsyncResult<A, E>>) =>
+      registry.has(atom) ? Option.getOrUndefined(AsyncResult.value(registry.get(atom))) : undefined;
+    const listed = (["available", "managed"] as const).flatMap((view) => {
+      const inventory = held(resourceInventoryAtom(organization, view));
+      const found = inventory === undefined ? undefined : listedApp(inventory, app);
+      return found === undefined ? [] : [found];
+    });
+    const waiting = held(appsWaitingForSetupAtom(organization))?.apps ?? [];
+    return {
+      app: listed[0],
+      needsSetup: waiting.find((item) => item.app === app) ?? null,
+    };
+  }, [registry, organization, app]);
+};
 
 export function createAppListAtoms(organization: OrganizationReference) {
   const filters = Atom.make<{

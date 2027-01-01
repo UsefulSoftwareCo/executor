@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If only the start of a run looked at the pause, a run under way would go on erasing after somebody had stopped it."
+}

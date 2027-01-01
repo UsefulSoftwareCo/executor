@@ -1,11 +1,9 @@
-diff --git a/apps/local/server/src/implementation/tool-call-log.ts b/apps/local/server/src/implementation/tool-call-log.ts
-index 49562c7a80..5d93e0bc9d 100644
 --- a/apps/local/server/src/implementation/tool-call-log.ts
 +++ b/apps/local/server/src/implementation/tool-call-log.ts
-@@ -148,7 +148,7 @@ const updateResumed = (
-     const answered = ending.status !== "expired";
-     const ran = ending.status === "succeeded" || ending.status === "failed";
+@@ -161,7 +161,7 @@ const updateResumed = (
      const rows = yield* sql`update local_tool_calls set
+         approval_id = ${ending.approval?.id ?? requestId},
+         approval_expires_at = coalesce(${ending.approval === undefined ? null : timestamp(ending.approval.expiresAt)}::timestamptz, approval_expires_at),
 -        status = ${ending.status}, error_type = ${ending.errorType ?? null}::text,
 +        status = ${ending.status === "denied" ? "failed" : ending.status}, error_type = ${ending.errorType ?? null}::text,
          status_code = ${ending.statusCode ?? null}::integer,

@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/implementation/organization-app-data.ts b/apps/hosted/cloud/src/implementation/organization-app-data.ts
+index 95c9effb64..02be887fd8 100644
+--- a/apps/hosted/cloud/src/implementation/organization-app-data.ts
++++ b/apps/hosted/cloud/src/implementation/organization-app-data.ts
+@@ -377,7 +377,7 @@ const giveBackApp = (organization: OrganizationId, app: AppId) =>
+     if (restorePoint !== null && !(yield* database(app).restore(restorePoint)))
+       return "database running";
+     // external: a removal that is still under way may delete these files again, so what is held stays until its 30 days are over.
+-    yield* Effect.forEach(kept, ({ key }) => held.copyBack(key, key.slice(files.length + 1)), {
++    yield* Effect.forEach(kept, ({ key }) => held.copyBack(key, key), {
+       concurrency: filesAtOnce,
+       discard: true,
+     });

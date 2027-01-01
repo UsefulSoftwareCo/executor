@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With a limit Postgres expects matches soon and calls the read cheap, then passes over every call in the range because all matches are older."
+}

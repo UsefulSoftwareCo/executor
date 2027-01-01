@@ -106,6 +106,7 @@ export const makeConnection = (options: {
   readonly directory: string;
   readonly runtime: ServiceRuntime;
   readonly onStarting: Effect.Effect<void>;
+  readonly onWaiting: (message: string) => Effect.Effect<void>;
   readonly onStopped: Effect.Effect<void>;
   readonly onReady: (connected: Connected) => Effect.Effect<void>;
   readonly onReturn: (url: Redacted.Redacted<string>) => Effect.Effect<void>;
@@ -179,6 +180,10 @@ export const makeConnection = (options: {
         onStart: (start) =>
           Effect.logInfo("Starting the background Executor").pipe(
             Effect.annotateLogs({ version: start.version, previous: start.previous }),
+          ),
+        onWaiting: (message) =>
+          Effect.logInfo("The background Executor is waiting for the credential store").pipe(
+            Effect.andThen(options.onWaiting(message)),
           ),
       });
       if (version === "replace")

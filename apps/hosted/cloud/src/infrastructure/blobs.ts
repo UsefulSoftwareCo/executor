@@ -1,10 +1,4 @@
-import {
-  BlobStore,
-  BlobStoreError,
-  type AppCodeId,
-  type BlobKey,
-  type BlobRange,
-} from "@executor-js/sdk/core";
+import { BlobStore, BlobStoreError, type BlobKey, type BlobRange } from "@executor-js/sdk/core";
 import { RuntimeContext } from "alchemy";
 import { retain } from "alchemy/RemovalPolicy";
 import * as Cloudflare from "alchemy/Cloudflare";
@@ -13,7 +7,7 @@ import { testStage } from "./stage.ts";
 import { providerFailureCode } from "../implementation/provider-failure.ts";
 import { readR2Object } from "../implementation/r2-read.ts";
 import { writeR2Object } from "../implementation/r2-write.ts";
-import type { WorkspaceObjects } from "../implementation/workspace-cache.ts";
+import { workspaceObjects } from "../implementation/workspace-objects.ts";
 
 export const AppBuilds = Cloudflare.R2.Bucket(
   "AppBuilds",
@@ -155,40 +149,7 @@ export const cloudBuildReader = Effect.gen(function* () {
   });
 }).pipe(Effect.provide(Cloudflare.R2.ReadBucketBinding));
 
-export const cloudWorkspaceObjects = Effect.gen(function* () {
-  const bucket = yield* Cloudflare.R2.ReadWriteBucket(AppBuilds);
-  const key = (code: AppCodeId) => `app-source/${code}/workspace.json`;
-  const observe =
-    (operation: "get" | "put") =>
-    <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-      effect.pipe(
-        Effect.tapError((error) =>
-          Effect.annotateCurrentSpan({ "storage.blob.failure.code": providerFailureCode(error) }),
-        ),
-        Effect.mapError(() => new BlobStoreError({ operation })),
-      );
-  return {
-    get: (code) =>
-      Effect.gen(function* () {
-        const object = yield* bucket.get(key(code));
-        if (object === null) return Option.none();
-        return Option.some({ etag: object.etag, body: yield* object.bytes() });
-      }).pipe(readR2Object, Effect.provide(RuntimeContext.phantom), observe("get")),
-    put: (code, body) =>
-      bucket.put(key(code), body).pipe(
-        Effect.flatMap((object) =>
-          object === null
-            ? Effect.fail(new BlobStoreError({ operation: "put" }))
-            : Effect.succeed(object.etag),
-        ),
-        Effect.provide(RuntimeContext.phantom),
-        observe("put"),
-      ),
-    replace: (code, body, etag) =>
-      bucket.put(key(code), body, { onlyIf: { etagMatches: etag } }).pipe(
-        Effect.map((object) => object !== null),
-        Effect.provide(RuntimeContext.phantom),
-        observe("put"),
-      ),
-  } satisfies WorkspaceObjects;
-}).pipe(Effect.provide(Cloudflare.R2.ReadWriteBucketBinding));
+export const cloudWorkspaceObjects = Effect.map(
+  Cloudflare.R2.ReadWriteBucket(AppBuilds),
+  workspaceObjects,
+).pipe(Effect.provide(Cloudflare.R2.ReadWriteBucketBinding));

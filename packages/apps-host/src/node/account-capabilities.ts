@@ -5,7 +5,7 @@ import type { Executor, StorageError } from "@executor-js/sdk/core";
 import { makeBroker, type Membership } from "./accounts.ts";
 import { makeSettings } from "./settings.ts";
 import { makeAccountEvents } from "./account-events.ts";
-import { capabilityRoute } from "./capabilities.ts";
+import { capabilityRoute, removalRoute, type MayStart, type Removals } from "./capabilities.ts";
 import { recordAppEvents, type MayUseApp } from "./events-sink.ts";
 import type { CapabilitiesHandler } from "./host-client.ts";
 
@@ -18,6 +18,8 @@ export interface AccountCapabilitiesOptions {
   readonly overdueAfterMs?: number | undefined;
   readonly members: Membership;
   readonly mayUse: MayUseApp;
+  readonly mayStart: MayStart;
+  readonly removals?: Removals | undefined;
 }
 
 export const accountCapabilityParts = (options: AccountCapabilitiesOptions) => {
@@ -42,12 +44,23 @@ export const accountCapabilityParts = (options: AccountCapabilitiesOptions) => {
     broker,
     settings,
     events,
+    mayStart: options.mayStart,
     appEvents: recordAppEvents(options.executor, options.sql, options.mayUse),
   };
 };
 
+export const withRemovals = (
+  removals: Removals,
+  others: CapabilitiesHandler,
+): CapabilitiesHandler =>
+  Effect.flatMap(removalRoute(removals), (answered) =>
+    answered === undefined ? others : Effect.succeed(answered),
+  );
+
 export const accountCapabilities = (options: AccountCapabilitiesOptions): CapabilitiesHandler =>
-  capabilityRoute(accountCapabilityParts(options));
+  options.removals === undefined
+    ? capabilityRoute(accountCapabilityParts(options))
+    : withRemovals(options.removals, capabilityRoute(accountCapabilityParts(options)));
 
 export const accountCapabilitiesAnswer = (options: AccountCapabilitiesOptions) => {
   const route = accountCapabilities(options);

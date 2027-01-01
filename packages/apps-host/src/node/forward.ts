@@ -8,9 +8,20 @@ import { hostOnlyCookies } from "./host-only-cookies.ts";
 import { eventsMethodOf, refuseAppEvents } from "./events-answer.ts";
 import { AUTHORIZATION_WITHHELD_HEADER, HOST_FAILURE_HEADER } from "../contracts/host-api.ts";
 import {
+  APP_NOT_ANSWERING,
+  APP_NOT_AVAILABLE,
+  APP_NOT_OPENED,
+  withFailureNotice,
+  type PageNotice,
+} from "../contracts/page-notice.ts";
+import { isNavigation } from "../contracts/navigation.ts";
+import { servedByAppHost } from "../contracts/page-host-paths.ts";
+import { noticeResponse } from "./notice-response.ts";
+import {
   cacheHeader,
   cachePolicy,
   keptAssetPath,
+  isDocument,
   pageFileResponse,
   routePageRequest,
   indexOnlyAfterTheAppHasNoRouteSoAppHtmlRoutesWin,
@@ -159,6 +170,10 @@ export const appsHostForwarder =
       if (app === undefined) return yield* today;
       const versioned: boolean | undefined = yield* access.versioned(app);
       if (versioned === true) return yield* today;
+      const pathname = new URL(request.url, "http://app.internal").pathname;
+      const opening = request.method === "GET" && isNavigation(request);
+      const orNotice = (notice: PageNotice, answer: HttpServerResponse.HttpServerResponse) =>
+        opening ? noticeResponse(notice, answer.status) : answer;
       const active = yield* Effect.flatMap(
         e2eRequestHeader(APPS_HOST_READ_FAILS_FOR_TEST),
         (fails) =>
@@ -166,10 +181,28 @@ export const appsHostForwarder =
             ? Effect.fail(new Error("The app host's read failed for the test"))
             : plane.active(app),
       ).pipe(Effect.result);
-      if (active._tag === "Failure") return yield* today;
+      if (active._tag === "Failure") {
+        if (versioned === undefined || !servedByAppHost(pathname)) return yield* today;
+        yield* Effect.logWarning("The app host could not be asked for an app's page", {
+          app,
+          reason: String(active.failure),
+        });
+        return access.respond(
+          orNotice(
+            APP_NOT_OPENED,
+            HttpServerResponse.text("This app can't be opened right now. Try again in a moment.", {
+              status: 503,
+              headers: { "retry-after": "5" },
+            }),
+          ),
+        );
+      }
       const deployment = active.success;
       if (deployment === undefined) return yield* today;
-      if (versioned === undefined) return access.respond(HttpServerResponse.empty({ status: 503 }));
+      const refusal = (answer: HttpServerResponse.HttpServerResponse) =>
+        orNotice(answer.status === 403 ? APP_NOT_AVAILABLE : APP_NOT_OPENED, answer);
+      if (versioned === undefined)
+        return access.respond(orNotice(APP_NOT_OPENED, HttpServerResponse.empty({ status: 503 })));
       if (request.headers["service-worker"] !== undefined)
         return access.respond(
           HttpServerResponse.jsonUnsafe(
@@ -181,7 +214,6 @@ export const appsHostForwarder =
             { status: 403 },
           ),
         );
-      const pathname = new URL(request.url, "http://app.internal").pathname;
       const manifest =
         pages === undefined
           ? Option.none()
@@ -224,10 +256,12 @@ export const appsHostForwarder =
         };
         const serveFile = (file: string, cache: CachePolicy, isPublic: boolean) =>
           Effect.gen(function* () {
-            const bytes =
+            const stored =
               pages === undefined
                 ? Option.none()
                 : yield* pages.store.read(app, deployment.build, file).pipe(Effect.orDie);
+            const bytes =
+              opening && isDocument(file) ? Option.map(stored, withFailureNotice) : stored;
             if (Option.isNone(bytes))
               return access.respond(HttpServerResponse.empty({ status: 404 }));
             return access
@@ -288,14 +322,14 @@ export const appsHostForwarder =
             : Option.none();
         const keptPublic = Option.isSome(kept) && kept.value.publicAssets;
         const open = route.public || keptPublic;
-        if (!open && refused._tag === "Some") return access.respond(refused.value);
+        if (!open && refused._tag === "Some") return access.respond(refusal(refused.value));
         if (!open && fromAnotherSite(request))
           return access.respond(
             HttpServerResponse.jsonUnsafe({ _tag: "UiForbidden" }, { status: 403 }),
           );
         const caller = open ? undefined : yield* access.caller.pipe(Effect.result);
         if (caller !== undefined && caller._tag === "Failure")
-          return access.respond(caller.failure);
+          return access.respond(refusal(caller.failure));
         if (!open && (caller === undefined || caller.success === undefined))
           return access.respond(yield* access.signIn);
         if (route.kind === "file") return yield* serveFile(route.file, route.cache, route.public);
@@ -407,16 +441,19 @@ export const appsHostForwarder =
           }).pipe(
             Effect.as(
               access.respond(
-                HttpServerResponse.jsonUnsafe(
-                  {
-                    _tag: "AppUnreachable",
-                    reason,
-                    message:
-                      reason === "HostNotRunning"
-                        ? "This request could not reach the app: the app host is not running. Try again shortly."
-                        : "This request could not reach the app: the app did not answer. Try again shortly.",
-                  },
-                  { status: 502 },
+                orNotice(
+                  APP_NOT_ANSWERING,
+                  HttpServerResponse.jsonUnsafe(
+                    {
+                      _tag: "AppUnreachable",
+                      reason,
+                      message:
+                        reason === "HostNotRunning"
+                          ? "This request could not reach the app: the app host is not running. Try again shortly."
+                          : "This request could not reach the app: the app did not answer. Try again shortly.",
+                    },
+                    { status: 502 },
+                  ),
                 ),
               ),
             ),
@@ -439,13 +476,16 @@ export const appsHostForwarder =
             cause: failed,
           });
           return access.respond(
-            HttpServerResponse.jsonUnsafe(
-              {
-                _tag: "AppHostFailed",
-                message:
-                  "The app host failed this request. Its cause is in the app's records. Try again shortly.",
-              },
-              { status: 502 },
+            orNotice(
+              APP_NOT_ANSWERING,
+              HttpServerResponse.jsonUnsafe(
+                {
+                  _tag: "AppHostFailed",
+                  message:
+                    "The app host failed this request. Its cause is in the app's records. Try again shortly.",
+                },
+                { status: 502 },
+              ),
             ),
           );
         }
@@ -490,13 +530,16 @@ export const appsHostForwarder =
                 cause: Cause.pretty(cause),
               }).pipe(
                 Effect.as(
-                  HttpServerResponse.jsonUnsafe(
-                    {
-                      _tag: "AppAddressFailed",
-                      message:
-                        "Executor could not answer this request for the app; its log says why.",
-                    },
-                    { status: 500, headers: { "cache-control": "no-store" } },
+                  orNotice(
+                    APP_NOT_OPENED,
+                    HttpServerResponse.jsonUnsafe(
+                      {
+                        _tag: "AppAddressFailed",
+                        message:
+                          "Executor could not answer this request for the app; its log says why.",
+                      },
+                      { status: 500, headers: { "cache-control": "no-store" } },
+                    ),
                   ),
                 ),
               ),

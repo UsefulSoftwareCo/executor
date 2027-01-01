@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/host-ports.ts b/packages/apps-host/src/node/host-ports.ts
+--- a/packages/apps-host/src/node/host-ports.ts
++++ b/packages/apps-host/src/node/host-ports.ts
+@@ -115,7 +115,7 @@ const namedPorts = (
+     const provider = listing(withoutPort(url));
+     return provider === undefined ? [] : [{ address, path, provider }];
+   });
+-  const named = found.slice(0, addressesNamed);
++  const named = found.slice(0, found.length);
+   const more = found.length - named.length;
+   return [
+     ...named.map(({ address, path, provider }) => {

@@ -1,0 +1,13 @@
+diff --git a/ci/src/implementation/cli-chunks.ts b/ci/src/implementation/cli-chunks.ts
+index 2b4e38d926..bf018e9ec9 100644
+--- a/ci/src/implementation/cli-chunks.ts
++++ b/ci/src/implementation/cli-chunks.ts
+@@ -72,7 +72,7 @@ export const chunkProblems = (
+   return Object.entries(built).flatMap(([file, { bytes, imports }]) => {
+     const own = nameOf(file);
+     const chunk = chunks.get(own);
+-    if (chunk === undefined) return [`${own} is not in the executable`];
++    if (chunk === undefined) return [];
+     if (chunk.code.length !== bytes)
+       return [`${own} holds ${chunk.code.length} of its ${bytes} bytes`];
+     if (chunk.precompiled === 0)

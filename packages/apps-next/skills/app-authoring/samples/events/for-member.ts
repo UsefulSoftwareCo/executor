@@ -55,7 +55,7 @@ export const PullRequests = Webhooks.make({
       // The repository is this member's: the event is for them alone.
       yield* PullRequestOpened.emit(
         { repository: event.repository.full_name, title: event.pull_request.title },
-        { id: delivery.headers["x-github-delivery"] ?? "", member: account.userId },
+        { id: delivery.headers["x-github-delivery"] ?? "", account },
       );
     }),
 });

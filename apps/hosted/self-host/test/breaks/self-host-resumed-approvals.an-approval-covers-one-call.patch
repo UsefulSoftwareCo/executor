@@ -1,0 +1,12 @@
+--- a/packages/apps-host/src/node/gateway.ts
++++ b/packages/apps-host/src/node/gateway.ts
+@@ -1607,8 +1607,7 @@ export const appsHostBackend = <E extends Error>(
+       const kept =
+         earlier !== undefined &&
+         (asked?.unread !== true || resuming?.approvedNow === true) &&
+-        JSON.stringify([earlier.revision, earlier.links]) ===
+-          JSON.stringify([coverage?.revision, coverage?.links])
++        earlier.revision === coverage?.revision
+           ? earlier
+           : undefined;
+       const settled = approved || kept !== undefined;

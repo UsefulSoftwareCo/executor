@@ -510,6 +510,29 @@ const callbackFailure =
 export const isOAuthErrorResponse = (error: OAuthProtocolFailed) =>
   error.code === oauth.RESPONSE_BODY_ERROR || error.code === oauth.WWW_AUTHENTICATE_CHALLENGE;
 
+/**
+ * external: X refuses a refresh token it no longer accepts with `invalid_request` and these words,
+ * compared without extra spaces, not with `invalid_grant`. It has also answered so for some minutes
+ * and then renewed the same token, so the answer alone does not end a grant.
+ */
+const xTokenRefused = {
+  host: "api.x.com",
+  status: 400,
+  providerError: "invalid_request",
+  description: "Value passed for the token was invalid.",
+} as const;
+
+export const savedTokenRefused = (
+  server: Pick<OAuthTokenServer, "token_endpoint">,
+  error: OAuthProtocolFailed,
+) =>
+  new URL(server.token_endpoint).host === xTokenRefused.host &&
+  error.status === xTokenRefused.status &&
+  error.providerError === xTokenRefused.providerError &&
+  error.serviceError !== undefined &&
+  "description" in error.serviceError &&
+  error.serviceError.description === xTokenRefused.description;
+
 const observeFailure = (error: OAuthProtocolFailed) =>
   Effect.annotateCurrentSpan({
     "oauth.error.reason": error.reason,
@@ -845,6 +868,11 @@ type ResourceRead = {
   };
   readonly failed?: OAuthProtocolFailed;
 };
+
+// external: Google can take seconds to answer the first metadata location for this issuer, so the token endpoint it publishes is kept here.
+const publishedTokenEndpoints: ReadonlyMap<string, string> = new Map([
+  ["https://accounts.google.com", "https://oauth2.googleapis.com/token"],
+]);
 
 /**
  * Where an issuer publishes its metadata, in the order MCP clients try: RFC 8414's well-known
@@ -1250,6 +1278,50 @@ export const makeOAuthProtocol = (options: OAuthOptions) => {
             ),
       ),
     );
+
+  const publishedServer = (
+    issuer: string,
+  ): Effect.Effect<OAuthTokenServer | undefined, OAuthProtocolFailed> =>
+    Effect.gen(function* () {
+      const found = yield* discoverIssuer(yield* secureUrl(issuer));
+      return "missing" in found ? undefined : found.server;
+    }).pipe(
+      Effect.timeout("10 seconds"),
+      Effect.mapError((error) =>
+        error._tag === "TimeoutError"
+          ? new OAuthProtocolFailed({ reason: "request", code: "timeout" })
+          : error,
+      ),
+      Effect.catchIf(
+        (error) =>
+          error.reason !== "request" ||
+          (error.status !== undefined && error.status !== 429 && error.status < 500),
+        () => Effect.succeed(undefined),
+      ),
+    );
+
+  const confirmIssuer = (
+    server: OAuthTokenServer,
+    metadataUrl?: URL,
+  ): Effect.Effect<OAuthTokenServer, OAuthProtocolFailed> => {
+    const confirmed =
+      publishedTokenEndpoints.get(server.issuer) === server.token_endpoint ||
+      (metadataUrl !== undefined &&
+        metadataLocations(new URL(server.issuer)).some(({ url }) => url.href === metadataUrl.href));
+    return confirmed
+      ? Effect.succeed(server)
+      : publishedServer(server.issuer).pipe(
+          Effect.map((found) =>
+            found !== undefined &&
+            found.token_endpoint === server.token_endpoint &&
+            (server.registration_endpoint === undefined ||
+              server.registration_endpoint === found.registration_endpoint)
+              ? server
+              : { ...server, issuer_unconfirmed: true as const },
+          ),
+        );
+  };
+
   const requireIssuer = (
     found: IssuerDiscovery,
   ): Effect.Effect<IssuerFound, OAuthProtocolFailed> =>
@@ -1428,11 +1500,15 @@ export const makeOAuthProtocol = (options: OAuthOptions) => {
       const requested = method.scopes ?? read.scopes;
       const selected = requested ?? resourceScopes(found);
       const scopes = new Set(selected);
-      const { server, audienceFromScopes, document } = yield* resolveIssuer(
-        issuerUrl,
-        found !== undefined,
-        metadataUrl,
-      ).pipe(Effect.flatMap(requireIssuer));
+      const {
+        server: described,
+        audienceFromScopes,
+        document,
+      } = yield* resolveIssuer(issuerUrl, found !== undefined, metadataUrl).pipe(
+        Effect.flatMap(requireIssuer),
+      );
+      const server =
+        metadataUrl === undefined ? described : yield* confirmIssuer(described, metadataUrl);
       if (
         method.grant !== "client_credentials" &&
         method.scopes === undefined &&
@@ -1510,26 +1586,28 @@ export const makeOAuthProtocol = (options: OAuthOptions) => {
     discover: (method: OAuthMethod) =>
       Effect.gen(function* () {
         const resolved = yield* Effect.gen(function* () {
-          if (method.discover === undefined)
+          if (method.discover === undefined) {
+            const declared = yield* decode(OAuthTokenServer, {
+              ...("issuer" in method && method.issuer !== undefined
+                ? { issuer: method.issuer }
+                : { issuer: new URL(method.tokenUrl).origin, issuer_derived: true }),
+              ...(method.authorizationUrl === undefined
+                ? {}
+                : { authorization_endpoint: method.authorizationUrl }),
+              token_endpoint: method.tokenUrl,
+              ...(method.revocationUrl === undefined
+                ? {}
+                : { revocation_endpoint: method.revocationUrl }),
+            });
             return {
-              server: yield* decode(OAuthTokenServer, {
-                ...("issuer" in method && method.issuer !== undefined
-                  ? { issuer: method.issuer }
-                  : { issuer: new URL(method.tokenUrl).origin, issuer_derived: true }),
-                ...(method.authorizationUrl === undefined
-                  ? {}
-                  : { authorization_endpoint: method.authorizationUrl }),
-                token_endpoint: method.tokenUrl,
-                ...(method.revocationUrl === undefined
-                  ? {}
-                  : { revocation_endpoint: method.revocationUrl }),
-              }),
+              server: declared.issuer_derived === true ? declared : yield* confirmIssuer(declared),
               scopes: [...method.scopes],
               tokenEndpointAuthMethod: method.tokenEndpointAuthMethod,
               ...(method.resource == null ? {} : { resource: method.resource }),
               resourceSource:
                 method.resource === undefined ? ("none" as const) : ("declared" as const),
             };
+          }
           const resource = yield* secureUrl(method.discover);
           // external: Google's sign-in host is an authorization server, not a protected resource. It redirects the probe and answers 404 for resource metadata, and since 24 December 2026 often takes 5 to 10 seconds for each.
           const read =

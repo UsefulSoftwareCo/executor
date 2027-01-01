@@ -1,9 +1,9 @@
+import { emptyDatabase } from "@executor-js/lab";
 import type { ToolKind } from "@executor-js/sdk/core";
 import { ToolCallId } from "@executor-js/sdk/tool-call-log";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
-import { pgliteLayer } from "../../../../packages/fumadb-effect/src/implementation/pglite.ts";
-import { toolCallWalk } from "../src/contracts/tool-call-log.ts";
+import { toolCallSteps, toolCallWalk } from "../src/contracts/tool-call-log.ts";
 import {
   type CallFilters,
   type CallMatch,
@@ -11,6 +11,7 @@ import {
 } from "../src/implementation/tool-call-log-matching.ts";
 import { migrateToolCallLog } from "../src/implementation/tool-call-log-migration.ts";
 import {
+  countInSteps,
   findCalls,
   type FoundCalls,
   type WalkLimits,
@@ -47,7 +48,7 @@ const idOf = (index: number) =>
     `call_${"0".repeat(12)}${alphabet[Math.floor(index / 32)] ?? "0"}${alphabet[index % 32] ?? "0"}`,
   );
 
-export const databaseLayer = pgliteLayer();
+export const databaseLayer = emptyDatabase();
 
 export const storedCalls = (calls: ReadonlyArray<StoredCall>) =>
   Effect.gen(function* () {
@@ -101,6 +102,13 @@ export const storedCalls = (calls: ReadonlyArray<StoredCall>) =>
       firstCalls: step,
       mostCalls: step,
     });
+    const inSteps = (step: number) => ({
+      ...toolCallSteps,
+      ...limits(step),
+      wholeCost: 0,
+      countMs: 60_000,
+      pauseMs: 0,
+    });
     return {
       whole: (question: Question) => {
         const { scope, now, match } = input(question);
@@ -110,7 +118,7 @@ export const storedCalls = (calls: ReadonlyArray<StoredCall>) =>
           Effect.map((rows) => rows.map((row) => String(row["id"]))),
         );
       },
-      keepLooking: (question: Question) =>
+      keepLooking: (question: Question, oneConnection: boolean) =>
         Effect.gen(function* () {
           const pages: Array<FoundCalls> = [];
           let after: FoundCalls["next"];
@@ -118,14 +126,23 @@ export const storedCalls = (calls: ReadonlyArray<StoredCall>) =>
             const page: FoundCalls = yield* findCalls(
               sql,
               { ...input(question), after },
-              limits(question.step ?? 1),
+              (oneConnection ? inSteps : limits)(question.step ?? 1),
             );
             pages.push(page);
             after = page.next;
           } while (after !== undefined && pages.length <= 2 * calls.length + 2);
           return { pages, ids: pages.flatMap((page) => page.ids) as ReadonlyArray<string> };
         }),
-      atOnce: (question: Question) => findCalls(sql, { ...input(question), after: undefined }),
+      counted: (question: Question, most: number) =>
+        countInSteps(sql, input(question), most, inSteps(question.step ?? 1)),
+      atOnce: (question: Question, oneConnection: boolean) =>
+        findCalls(
+          sql,
+          { ...input(question), after: undefined },
+          oneConnection
+            ? { ...toolCallSteps, wholeCost: Number.MAX_VALUE, pauseMs: 0 }
+            : toolCallWalk,
+        ),
       slowly: (question: Question, firstCalls: number) =>
         Effect.gen(function* () {
           yield* sql`create or replace function read_in_time() returns boolean language plpgsql volatile

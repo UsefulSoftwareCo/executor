@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/tool-search-store.ts b/packages/sdk/src/implementation/tool-search-store.ts
+--- a/packages/sdk/src/implementation/tool-search-store.ts
++++ b/packages/sdk/src/implementation/tool-search-store.ts
+@@ -184,7 +184,7 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
+         renewed as (
+           update executor_tool_search_listings set at = ${row.at}, superseded = null
+           from turn
+-          where listing = ${row.listing} and at < ${row.at} and digest = ${row.digest}
++          where false and listing = ${row.listing} and at < ${row.at} and digest = ${row.digest}
+           returning listing),
+         revived as (
+           update executor_tool_search_listings set superseded = null

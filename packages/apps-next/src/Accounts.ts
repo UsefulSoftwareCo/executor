@@ -30,6 +30,8 @@ import {
 } from "effect/http";
 import * as AccountIdentity from "./internal/account-identity.ts";
 import * as CatalogStore from "./internal/catalog-store.ts";
+import * as Defects from "./internal/defects.ts";
+import { hostMatches } from "./internal/host-matches.ts";
 import { CALL_HEADER } from "./contract.ts";
 import type {
   AccountCredential,
@@ -102,6 +104,8 @@ export interface Credential {
   readonly fields: Readonly<Record<string, Redacted.Redacted<string>>>;
   /** Epoch milliseconds, when known. */
   readonly expiresAt: number | null;
+  /** Executor's id for the account the credential is of, where the host gives it. */
+  readonly accountId?: string | undefined;
 }
 
 export interface Account {
@@ -282,6 +286,7 @@ const redacted = (credential: AccountCredential): Credential => ({
     Object.entries(credential.fields).map(([key, value]) => [key, Redacted.make(value)]),
   ),
   expiresAt: credential.expiresAt,
+  ...(credential.accountId === undefined ? {} : { accountId: credential.accountId }),
 });
 
 const declaredHosts = (name: string): ReadonlyArray<string> =>
@@ -298,21 +303,6 @@ const secretsOf = (name: string, value: AccountCredential): ReadonlyArray<string
       Array.isArray(plain) && plain.includes(field) ? [] : [text],
     ),
   ];
-};
-
-const hostMatches = (pattern: string, url: URL) => {
-  const separator = pattern.lastIndexOf(":");
-  const [host, port] =
-    separator > 0 && /^\d+$/u.test(pattern.slice(separator + 1))
-      ? [pattern.slice(0, separator), pattern.slice(separator + 1)]
-      : [pattern, ""];
-  if (port !== url.port) return false;
-  const hostname = url.hostname.toLowerCase();
-  if (!host.startsWith("*.")) return hostname === host.toLowerCase();
-  const domain = host.slice(2).toLowerCase();
-  if (!hostname.endsWith(`.${domain}`)) return false;
-  const label = hostname.slice(0, -(domain.length + 1));
-  return label.length > 0 && !label.includes(".");
 };
 
 const onDeclaredHost = (name: string, url: URL) =>
@@ -351,9 +341,11 @@ const makeAccount = (
     const base = yield* Effect.service(HttpClient.HttpClient);
     const held = yield* Ref.make<HeldCredential | undefined>(undefined);
     let secrets: ReadonlyArray<string> = [];
+    const ids = new Set<string>();
     const kept = (value: AccountCredential) => {
       secrets = secretsOf(ref.name, value);
       remember(ref.name, ref.owner, [value.token, ...Object.values(value.fields)], secrets);
+      if (value.accountId !== undefined) ids.add(value.accountId);
       return redacted(value);
     };
     const resolve = Effect.gen(function* () {
@@ -396,12 +388,14 @@ const makeAccount = (
             ),
           );
     const offHost = (url: URL) =>
-      new AccountUnavailable({
-        account: ref.name,
-        message:
-          `${url.host} is not one of the hosts ${ref.name}'s provider declares, so account.http does not send its token there. ` +
-          "Add the host to the provider's hosts, or use account.accessToken with a client of your own.",
-      });
+      Defects.callerMayRead(
+        new AccountUnavailable({
+          account: ref.name,
+          message:
+            `${url.host} is not one of the hosts ${ref.name}'s provider declares, so account.http does not send its token there. ` +
+            `Add "${url.host}" to the provider's hosts, or use account.accessToken with a client of your own.`,
+        }),
+      );
     const follow = (
       request: HttpClientRequest.HttpClientRequest,
       token: Redacted.Redacted<string>,
@@ -499,7 +493,7 @@ const makeAccount = (
         ),
       ),
     );
-    return {
+    const account = {
       name: ref.name,
       id,
       owner: ref.owner,
@@ -510,6 +504,8 @@ const makeAccount = (
       http,
       reportRejected: (token) => Effect.asVoid(reported(token)),
     } satisfies Account;
+    AccountIdentity.usedWith(credential, ids);
+    return account;
   });
 
 const AccountsRead = Context.Reference<Set<string> | undefined>("apps/Accounts/AccountsRead", {
@@ -562,7 +558,7 @@ const userAccount = (name: string): UserAccount => {
             ? Effect.succeed(
                 Stream.mapEffect(Stream.fromIterable(result.value), (entry) =>
                   makeAccount(
-                    { name, owner: entry.owner },
+                    { name, owner: entry.owner, accountId: entry.accountId },
                     entry.label,
                     undefined,
                     entry.accountId,

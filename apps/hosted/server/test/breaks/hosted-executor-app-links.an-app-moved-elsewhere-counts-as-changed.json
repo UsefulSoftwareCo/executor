@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If any address counted as this server's own, an app moved to another server would not count as changed."
+}

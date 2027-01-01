@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/local-process.ts b/packages/apps-host/src/node/local-process.ts
+--- a/packages/apps-host/src/node/local-process.ts
++++ b/packages/apps-host/src/node/local-process.ts
+@@ -201,7 +201,7 @@ export const localProcesses = Effect.fnUntraced(function* (options: {
+       );
+       const system = { platform: process.platform, host: process.env };
+       const proxies = new Set(
+-        commands.flatMap((command) => leftOutProxies({ ...system, passed: command.passed })),
++        commands.flatMap(() => [] as ReadonlyArray<string>),
+       );
+       const names = new Set(
+         commands

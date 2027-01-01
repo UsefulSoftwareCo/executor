@@ -46,8 +46,10 @@ import {
 } from "effect";
 import * as Digest from "effect/crypto/Digest";
 import * as CatalogStore from "./internal/catalog-store.ts";
+import { answeredWithResponse } from "./internal/route-answer.ts";
 import * as Defects from "./internal/defects.ts";
 import * as PublicRoutes from "./internal/public-routes.ts";
+import * as RefusedSkills from "./internal/refused-skills.ts";
 import {
   ClusterCron,
   ClusterError,
@@ -180,6 +182,11 @@ export interface RuntimeOptions {
    * What is left is due again at once, for the next `wake()`.
    */
   readonly wakeBudgetMs?: number | undefined;
+  /**
+   * How long a request waits, once its answer is out, for catalog refreshes it left running before
+   * it stops them. A call that answers only once it has ended waits 10 seconds at most.
+   */
+  readonly backgroundMs?: number | undefined;
   /** `wake()`'s runner storage. Default `"sql"`. For experiments. */
   readonly runnerStorage?: "sql" | "memory" | undefined;
   /** How long ended runs are kept; the defaults are in `internal/retention.ts`. For experiments. */
@@ -192,8 +199,6 @@ const ENTITY_TYPES = "apps_entity_types";
 const SHARDS_PER_GROUP = 1;
 /** How long `cleanup()` keeps pruning before it answers. */
 const CLEANUP_MS = 5_000;
-/** How long an invocation waits, after its own work, for catalog refreshes it left running. */
-const BACKGROUND_MS = 10_000;
 /** How long closing an invocation's services may take before it is left to the platform. */
 const CLOSE_MS = 2_000;
 /** How long `wake()` waits for running work to end once it stops taking more (Effect's entity termination is 15 s). */
@@ -528,8 +533,9 @@ const describeApp = async (appLayer: AppLayer, build: AppBuild): Promise<AppDesc
     }
     const context = exit.value as Context.Context<HttpRouter.HttpRouter>;
     const handler = HttpEffect.toWebHandlerWith(context)(
-      Context.get(context, HttpRouter.HttpRouter).asHttpEffect() as never,
+      answeredWithResponse(Context.get(context, HttpRouter.HttpRouter).asHttpEffect()) as never,
     ) as (request: Request) => Promise<Response>;
+    RefusedSkills.refusedSkills.length = 0;
     const discovered = await discoverMcp(handler, mcpPath).then(
       (found) => ({ found }),
       (error: unknown) => ({ failed: error instanceof Error ? error.message : String(error) }),
@@ -586,13 +592,20 @@ const describeApp = async (appLayer: AppLayer, build: AppBuild): Promise<AppDesc
         startFailure: { reason: "start-failed", message, settings: [], at: Date.now() },
       };
     }
+    const refusedSkills = [...RefusedSkills.refusedSkills];
     return {
       ...base,
       events: Events.described(),
       mcp:
-        mcp === null || McpServer.declarations.tools.length === 0
+        mcp === null
           ? mcp
-          : { ...mcp, ownTools: [...McpServer.declarations.tools] },
+          : {
+              ...mcp,
+              ...(McpServer.declarations.tools.length === 0
+                ? {}
+                : { ownTools: [...McpServer.declarations.tools] }),
+              ...(refusedSkills.length === 0 ? {} : { refusedSkills }),
+            },
       scheduledJobs: jobs,
       workflows,
       unknownReason: null,
@@ -691,6 +704,7 @@ interface Settings_ {
   readonly appLayer: AppLayer;
   readonly build: AppBuild;
   readonly wakeBudgetMs: number;
+  readonly backgroundMs: number;
   readonly runnerStorage: "sql" | "memory";
   readonly retention: Retention.Periods;
 }
@@ -724,6 +738,8 @@ class Invocation {
   #active = 0;
   #queued: "idle" | "sending" | "again" = "idle";
   #ended = false;
+  /** The catalog refreshes this call left running behind its answers. */
+  readonly #refreshes = CatalogStore.makeBackgroundRefreshes();
   #startSteps: { settingsMs?: number; layerMs?: number; tablesMs?: number } = {};
 
   /** Aborted when the host stops the call (`db.stopped()`): the request, the app's fibers and `wake()`'s loop give up. */
@@ -1080,6 +1096,17 @@ class Invocation {
       settingsOnFirstLookup,
       ErrorReporter.layer([Defects.reporter], { mergeWithExisting: true }),
       Layer.succeed(DurableClock.InMemoryThreshold, Duration.zero),
+      Layer.succeed(CatalogStore.CurrentBackgroundRefreshes, this.#refreshes),
+      Layer.succeed(CatalogStore.CurrentDatabase, {
+        atomically: client.withTransaction,
+        apart: <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+          Effect.updateContext(
+            effect,
+            (context: Context.Context<R>) =>
+              Context.omit(client.transactionService)(context) as Context.Context<R>,
+          ),
+      }),
+      Layer.succeed(CatalogStore.CurrentBuild, env.EXECUTOR_APP_BUILD),
     );
     return this.settings.appLayer.pipe(Layer.provideMerge(platform));
   }
@@ -1118,7 +1145,7 @@ class Invocation {
     const context = exit.value as Context.Context<HttpRouter.HttpRouter>;
     const router = Context.get(context, HttpRouter.HttpRouter);
     const handler = HttpEffect.toWebHandlerWith(context)(
-      Effect.interruptible(router.asHttpEffect()) as never,
+      Effect.interruptible(answeredWithResponse(router.asHttpEffect())) as never,
     ) as (request: Request, context?: Context.Context<never>) => Promise<Response>;
     if (runner) {
       try {
@@ -1362,7 +1389,7 @@ class Invocation {
       },
       { sql: `DELETE FROM ${Events.OUTBOX} WHERE written_at < ?`, params: [before] },
       {
-        sql: `SELECT seq, name, event_id, occurred_at, data, member, build FROM ${Events.OUTBOX} ORDER BY seq LIMIT ?`,
+        sql: `SELECT seq, name, event_id, occurred_at, data, member, build, account FROM ${Events.OUTBOX} ORDER BY seq LIMIT ?`,
         params: [EVENTS_PER_ANSWER],
       },
     ]);
@@ -1370,7 +1397,7 @@ class Invocation {
     const count = Number(expired?.[0] ?? 0);
     const oldest = expired?.[1];
     const events = (results[results.length - 1]?.rows ?? []).map(
-      ([seq, name, id, occurredAt, data, member, build]): EmittedEvent => ({
+      ([seq, name, id, occurredAt, data, member, build, account]): EmittedEvent => ({
         seq: Number(seq),
         build: build === null || build === undefined ? null : String(build),
         name: String(name),
@@ -1378,6 +1405,7 @@ class Invocation {
         occurredAt: Number(occurredAt),
         data: JSON.parse(String(data)) as unknown,
         member: member === null || member === undefined ? null : String(member),
+        account: account === null || account === undefined ? null : String(account),
       }),
     );
     return {
@@ -1575,18 +1603,39 @@ class Invocation {
       if (cause instanceof StartFailed) return failureResponse(forCaller(request, cause.failure));
       throw cause;
     }
-    return Defects.withRedactedFailure(request, response, firstResponseBy(request), slot);
+    const until = firstResponseBy(request);
+    return Defects.withRedactedFailure(
+      request,
+      await Defects.withReason(request, response, until, slot),
+      until,
+      slot,
+    );
   }
 
   /**
-   * End the call: wait (bounded) for catalog refreshes it left running, close the app, report
-   * what is stored and recorded, close the database client, and let go of `db`.
+   * End the call: wait (bounded) for catalog refreshes it left running and stop those that take
+   * longer, close the app, report what is stored and recorded, close the database client, and let
+   * go of `db`.
    */
-  async finish(): Promise<void> {
+  async finish(answered: boolean): Promise<void> {
     if (this.#ended) return;
     // external: a catalog refreshed after its listing answered runs in a detached fiber, so the call waits for it before it closes what that fiber uses.
-    if (CatalogStore.backgroundRefreshes() > 0)
-      await within(BACKGROUND_MS, Effect.runPromise(CatalogStore.backgroundSettled));
+    if (this.#refreshes.count > 0) {
+      const waitMs = answered
+        ? this.settings.backgroundMs
+        : Math.min(
+            this.settings.backgroundMs,
+            Duration.toMillis(CatalogStore.longestRefreshBeforeAnswer),
+          );
+      const settled = await within(
+        waitMs,
+        Effect.runPromise(CatalogStore.settledRefreshes(this.#refreshes)).then(() => true),
+      );
+      if (settled === undefined) {
+        this.telemetry.note("apps: a catalog refresh took too long and was stopped", { waitMs });
+        await within(CLOSE_MS, Effect.runPromise(CatalogStore.stopRefreshes(this.#refreshes)));
+      }
+    }
     await closeWithin(this.#app, this.mode === "runner" ? WAKE_STOP_MS : CLOSE_MS, Exit.void);
     let report: CallReport;
     try {
@@ -1637,6 +1686,7 @@ export const makeEntrypoint = (
     appLayer,
     build,
     wakeBudgetMs: options.wakeBudgetMs ?? 25_000,
+    backgroundMs: options.backgroundMs ?? Duration.toMillis(CatalogStore.longestRefresh),
     runnerStorage: options.runnerStorage ?? "sql",
     retention: { ...Retention.defaultPeriods, ...options.retention },
   };
@@ -1653,7 +1703,7 @@ export const makeEntrypoint = (
       try {
         return await f(call);
       } finally {
-        await call.finish();
+        await call.finish(false);
       }
     }
 
@@ -1676,19 +1726,19 @@ export const makeEntrypoint = (
       try {
         response = await call.handle(request);
       } catch (cause) {
-        this.ctx.waitUntil(call.finish());
+        this.ctx.waitUntil(call.finish(true));
         throw cause;
       }
       if (response.body === null) {
-        this.ctx.waitUntil(call.finish());
+        this.ctx.waitUntil(call.finish(true));
         return response;
       }
       // external: pipeTo settles once the body has been sent or the client went away, even when the reader stops at a known length.
       const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
       this.ctx.waitUntil(
         response.body.pipeTo(writable).then(
-          () => call.finish(),
-          () => call.finish(),
+          () => call.finish(true),
+          () => call.finish(true),
         ),
       );
       return new Response(readable, response);

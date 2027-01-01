@@ -1,10 +1,12 @@
-# The 2 typed endpoints of the organizationRemoval API group declared by Executor Cloud.
+# The 3 typed endpoints of the organizationRemoval API group declared by Executor Cloud.
 # Each line is `METHOD PATH  fact`: parameters, body, responses and declared errors, read from the
 # endpoint's OpenAPI description. Schemas without a name are expanded inline; named ones are in schemas.txt.
 DELETE /api/organizations/:organization  200 Success
 DELETE /api/organizations/:organization  200 application/json.accounts: integer (minimum -9007199254740991, maximum 9007199254740991)
 DELETE /api/organizations/:organization  200 application/json.apps: integer (minimum -9007199254740991, maximum 9007199254740991)
 DELETE /api/organizations/:organization  200 application/json.organization: string (minLength 1)
+DELETE /api/organizations/:organization  200 application/json.restorableDays? description: Days an owner can restore the organization before it is erased. Absent when it is erased at once.
+DELETE /api/organizations/:organization  200 application/json.restorableDays?: integer (minimum -9007199254740991, maximum 9007199254740991)
 DELETE /api/organizations/:organization  200 application/json.webhooks? description: Webhook subscriptions that are not stopped. Executor removes the ones it can. One that has to be removed by hand may still exist at the outside service afterwards.
 DELETE /api/organizations/:organization  200 application/json.webhooks?: integer (minimum -9007199254740991, maximum 9007199254740991)
 DELETE /api/organizations/:organization  200 application/json: closed object
@@ -23,6 +25,8 @@ GET /api/organizations/:organization/removal  200 Success
 GET /api/organizations/:organization/removal  200 application/json.accounts: integer (minimum -9007199254740991, maximum 9007199254740991)
 GET /api/organizations/:organization/removal  200 application/json.apps: integer (minimum -9007199254740991, maximum 9007199254740991)
 GET /api/organizations/:organization/removal  200 application/json.organization: string (minLength 1)
+GET /api/organizations/:organization/removal  200 application/json.restorableDays? description: Days an owner can restore the organization before it is erased. Absent when it is erased at once.
+GET /api/organizations/:organization/removal  200 application/json.restorableDays?: integer (minimum -9007199254740991, maximum 9007199254740991)
 GET /api/organizations/:organization/removal  200 application/json.webhooks? description: Webhook subscriptions that are not stopped. Executor removes the ones it can. One that has to be removed by hand may still exist at the outside service afterwards.
 GET /api/organizations/:organization/removal  200 application/json.webhooks?: integer (minimum -9007199254740991, maximum 9007199254740991)
 GET /api/organizations/:organization/removal  200 application/json: closed object
@@ -36,3 +40,23 @@ GET /api/organizations/:organization/removal  error 403: Forbidden | Organizatio
 GET /api/organizations/:organization/removal  error 500: StorageError
 GET /api/organizations/:organization/removal  error 503: AuthenticationUnavailable
 GET /api/organizations/:organization/removal  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
+POST /api/organizations/:organization/hold  200 Success
+POST /api/organizations/:organization/hold  200 application/json.accounts: integer (minimum -9007199254740991, maximum 9007199254740991)
+POST /api/organizations/:organization/hold  200 application/json.apps: integer (minimum -9007199254740991, maximum 9007199254740991)
+POST /api/organizations/:organization/hold  200 application/json.organization: string (minLength 1)
+POST /api/organizations/:organization/hold  200 application/json.restorableDays? description: Days an owner can restore the organization before it is erased. Absent when it is erased at once.
+POST /api/organizations/:organization/hold  200 application/json.restorableDays?: integer (minimum -9007199254740991, maximum 9007199254740991)
+POST /api/organizations/:organization/hold  200 application/json.webhooks? description: Webhook subscriptions that are not stopped. Executor removes the ones it can. One that has to be removed by hand may still exist at the outside service afterwards.
+POST /api/organizations/:organization/hold  200 application/json.webhooks?: integer (minimum -9007199254740991, maximum 9007199254740991)
+POST /api/organizations/:organization/hold  200 application/json: closed object
+POST /api/organizations/:organization/hold  api middleware executor/RequestRejection
+POST /api/organizations/:organization/hold  api middleware hosted/RequireOrganization
+POST /api/organizations/:organization/hold  description: Delete an organization so that an owner can still restore it for the days the removal preview gives. Requires the owner role and a browser session. When the organization can't be kept, it is not deleted at all.
+POST /api/organizations/:organization/hold  endpoint organizationRemoval.hold
+POST /api/organizations/:organization/hold  error 400: RequestInvalid
+POST /api/organizations/:organization/hold  error 401: Unauthorized
+POST /api/organizations/:organization/hold  error 403: Forbidden | OrganizationForbidden
+POST /api/organizations/:organization/hold  error 409: AccountWorkflowsActive | AppWorkflowsActive | OrganizationNotRestorable
+POST /api/organizations/:organization/hold  error 500: StorageError
+POST /api/organizations/:organization/hold  error 503: AuthenticationUnavailable | OrganizationRemovalUnavailable
+POST /api/organizations/:organization/hold  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)

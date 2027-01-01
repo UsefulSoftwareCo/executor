@@ -45,7 +45,7 @@ apps. For stdio MCP servers see [mcp.md](mcp.md).
 
 ```
 my-app/
-  package.json        dependencies: apps ("2.0.0-next.4"), effect ("4.1.6"), any other npm package
+  package.json        dependencies: apps ("2.0.0-next.5"), effect ("4.1.6"), any other npm package
   index.ts            exports the app's Layer: export const app = ...
   migrations/         0001_name.sql or 0001_name.ts, run in order at deploy
   skills/<name>/SKILL.md   optional skills the app's MCP server serves
@@ -57,16 +57,16 @@ my-app/
 tools and a page, with its `package.json` and `tsconfig.json`. Change it rather
 than writing the setup yourself.
 
-Write `apps` as exactly `"2.0.0-next.4"` and `effect` as `"4.1.6"`. Executor's
+Write `apps` as exactly `"2.0.0-next.5"` and `effect` as `"4.1.6"`. Executor's
 `framework.release` and `executor apps framework` name the version for today's
 format (`defineApp`), and an app of this format doesn't build with it. With a
 shell, install exactly these:
-`npm install --save-exact apps@2.0.0-next.4 effect@4.1.6`. Never `apps@latest`,
+`npm install --save-exact apps@2.0.0-next.5 effect@4.1.6`. Never `apps@latest`,
 an unrelated earlier package, nor `beta`, today's format.
 
 `framework.search` and `framework.describe` answer for today's format too,
 unless the query names this version: `{ query: { text: "McpServer", version:
-"2.0.0-next.4" } }`. They cover what comes from `apps`, not Effect's own API.
+"2.0.0-next.5" } }`. They cover what comes from `apps`, not Effect's own API.
 
 The deploy installs and bundles the app and answers a build's errors, but it
 doesn't typecheck: a type error can deploy and misbehave. For example, an

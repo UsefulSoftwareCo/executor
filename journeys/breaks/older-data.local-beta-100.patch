@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/workerd-apps.ts b/packages/sdk/src/implementation/workerd-apps.ts
+index 6c32ad8d51..32afa1dcf6 100644
+--- a/packages/sdk/src/implementation/workerd-apps.ts
++++ b/packages/sdk/src/implementation/workerd-apps.ts
+@@ -248,7 +248,7 @@ export const workerdApps = (options: {
+         compatibilityFlags: ["nodejs_compat", "no_brotli_content_encoding"],
+         modules: yield* workerdHostModules,
+         durableObjectNamespaces: [
+-          { className: "AppDataSupervisor", sql: true, uniqueKey: "executor-app-data" },
++          { className: "AppDataSupervisor", sql: true, uniqueKey: "executor-apps-data" },
+         ],
+         workflows: [{ workflowName: "executor-app-workflows", className: "AppWorkflows" }],
+         bindings: [

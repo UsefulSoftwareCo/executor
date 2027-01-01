@@ -1,0 +1,12 @@
+diff --git a/apps/local/server/src/implementation/server-process.ts b/apps/local/server/src/implementation/server-process.ts
+--- a/apps/local/server/src/implementation/server-process.ts
++++ b/apps/local/server/src/implementation/server-process.ts
+@@ -534,7 +534,7 @@
+       process.stderr.on("error", () => {});
+     });
+     return yield* Effect.scoped(
+-      serve(options, loadedMs, directory, { port, variable }, password).pipe(withHelperGuard),
++      serve(options, loadedMs, directory, { port, variable }, password),
+     ).pipe(
+       Effect.provideServiceEffect(
+         ConfigProvider.ConfigProvider,

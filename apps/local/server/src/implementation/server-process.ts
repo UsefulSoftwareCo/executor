@@ -40,6 +40,7 @@ import {
   ServiceFailed,
   ServiceInfo,
   ServiceRefusal,
+  ServiceWaiting,
   ServiceRegistration,
   serviceInfoPath,
   servicePasswordVariable,
@@ -51,6 +52,7 @@ import {
   localServices,
   lockDataDirectory,
   reportStartupFailure,
+  withHelperGuard,
   type LocalListener,
 } from "../node.ts";
 import { keyStorageSetting, localConfiguration } from "./bootstrap.ts";
@@ -68,6 +70,7 @@ import {
   writeRegistration,
 } from "./service-files.ts";
 import { updateNotice } from "./update-notice.ts";
+import { requireWindowsRuntime } from "./windows-runtime.ts";
 
 export type ServeMode = "foreground" | "service" | "stdio";
 
@@ -213,7 +216,7 @@ const register = (
       ...(group ? { group: true } : {}),
       ...(Option.isSome(browserOrigin) ? { browserOrigin: browserOrigin.value } : {}),
     });
-    yield* writeRegistration(platform, directory, registration);
+    yield* writeRegistration(platform, directory, { ...registration, starting: true });
     const withdraw = removeRegistration(directory, registration).pipe(Effect.ignore);
     yield* Effect.addFinalizer(() => withdraw);
     yield* Effect.raceFirst(stopSignal, Effect.asVoid(listener.stopped)).pipe(
@@ -254,6 +257,17 @@ const register = (
       Effect.andThen(listener.stop("executable replaced")),
       Effect.forkScoped,
     );
+    return owned.pipe(
+      Effect.flatMap((owns) =>
+        owns ? writeRegistration(platform, directory, registration) : Effect.void,
+      ),
+      Effect.retry({ schedule: Schedule.spaced("50 millis"), times: 20 }),
+      Effect.catch((error) =>
+        Effect.logWarning("Local server registration still says that the server is starting").pipe(
+          Effect.annotateLogs({ detail: error.message }),
+        ),
+      ),
+    );
   });
 
 const reportRefusal =
@@ -275,6 +289,20 @@ const reportRefusal =
         );
       }),
     );
+
+const reportWaiting = (mode: ServeMode, listener: LocalListener) => (message: string) => {
+  switch (mode) {
+    case "foreground":
+      return Effect.andThen(Console.error(message), listener.waiting(message));
+    case "service":
+      return listener.waiting(message);
+    case "stdio":
+      return Schema.encodeEffect(ServiceWaiting)({ executorService: "waiting", message }).pipe(
+        Effect.flatMap(Console.error),
+        Effect.ignore,
+      );
+  }
+};
 
 const inputClosedReason = "standard input closed";
 const inputClosed = Effect.gen(function* () {
@@ -313,6 +341,7 @@ const serve = (
 ) =>
   Effect.gen(function* () {
     yield* Effect.forkScoped(ownProcess);
+    yield* requireWindowsRuntime.pipe(reportRefusal(options.mode));
     yield* keyStorageSetting.pipe(reportRefusal(options.mode));
     const settingsMs = uptimeMs();
     const locked = yield* Deferred.make<Scope.Scope>();
@@ -397,18 +426,28 @@ const serve = (
         Effect.andThen(listener.stop("data directory lock lost")),
         Effect.forkScoped,
       );
-      if (options.mode !== "stdio")
-        yield* register(
-          options.platform,
-          directory,
-          listener,
-          password,
-          options.mode === "service",
-        );
+      const registeredReady =
+        options.mode === "stdio"
+          ? Effect.void
+          : yield* register(
+              options.platform,
+              directory,
+              listener,
+              password,
+              options.mode === "service",
+            );
       const registeredMs = uptimeMs();
-      const settings = yield* localConfiguration(options.platform).pipe(
-        reportRefusal(options.mode),
+      const configured = yield* Effect.raceFirst(
+        localConfiguration(options.platform, {
+          service: options.mode === "service",
+          report: reportWaiting(options.mode, listener),
+        }).pipe(reportRefusal(options.mode), Effect.map(Option.some)),
+        Effect.as(listener.stopped, Option.none()),
       );
+      if (Option.isNone(configured))
+        return yield* Effect.logInfo("Local server stopped before it was configured");
+      const settings = configured.value;
+      yield* listener.waiting(undefined);
       const configuredMs = uptimeMs();
       yield* Effect.logInfo("Local server configuration ready").pipe(
         Effect.annotateLogs({
@@ -432,6 +471,7 @@ const serve = (
         { ...settings, password },
         { product: "cli", web },
       ).pipe(reportRefusal(options.mode));
+      yield* registeredReady;
       switch (options.mode) {
         case "foreground": {
           const link = yield* server.issuePairingLink;
@@ -494,7 +534,7 @@ export const serveProcess = (options: ServeOptions) =>
       process.stderr.on("error", () => {});
     });
     return yield* Effect.scoped(
-      serve(options, loadedMs, directory, { port, variable }, password),
+      serve(options, loadedMs, directory, { port, variable }, password).pipe(withHelperGuard),
     ).pipe(
       Effect.provideServiceEffect(
         ConfigProvider.ConfigProvider,

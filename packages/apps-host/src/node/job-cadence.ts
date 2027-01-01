@@ -7,8 +7,13 @@ export interface DeployWarning {
     | "PageNotBuilt"
     | "PageBuildWarning"
     | "PreviewNotBuilt"
+    | "AppsVersionDiffers"
+    | "ResponseNotRun"
     | "PageFilesNotPublic"
     | "UnknownMigrations"
+    | "HostPortNotListed"
+    | "PrivateAddressRefused"
+    | "SkillLeftOut"
     | "PartUnavailable"
     | "ConnectReserved";
   readonly message: string;

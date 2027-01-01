@@ -100,7 +100,14 @@ export const runJourneys = (input: {
     yield* Console.log(
       `gate: journeys on ${commit.slice(0, 10)}, machine ${input.shard}: ${files.join(", ")}`,
     );
-    const build = yield* timed(runLogged(input.root, "bun", ["run", "journeys:build"], buildLog));
+    const build = yield* timed(
+      runLogged(
+        input.root,
+        "bun",
+        ["run", shard?.pool === "desktop" ? "journeys:build:desktop" : "journeys:build"],
+        buildLog,
+      ),
+    );
     const prepared = build.value;
     const workers = String(
       Math.min(

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a preview also moved the beta names, everyone who came from a beta would be offered previews again instead of staying on stable releases."
+}

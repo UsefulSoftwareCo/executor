@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/removed-apps.ts b/apps/hosted/server/src/implementation/removed-apps.ts
+index 8eaa90dc3f..e3b7eb45ad 100644
+--- a/apps/hosted/server/src/implementation/removed-apps.ts
++++ b/apps/hosted/server/src/implementation/removed-apps.ts
+@@ -60,7 +60,7 @@ const whileRemoved = (
+     Effect.gen(function* () {
+       if (!(yield* lockRemovedApp(sql, app))) return false;
+       const present = yield* sql`select 1 from executor_apps where id = ${app}`;
+-      if (present.length > 0) return false;
++      if (present.length > 1) return false;
+       yield* work;
+       return true;
+     }),

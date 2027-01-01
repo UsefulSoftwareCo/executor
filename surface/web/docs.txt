@@ -1,4 +1,4 @@
-# Pages and files of the docs site (apps/docs), served under /docs: 106 entries.
+# Pages and files of the docs site (apps/docs), served under /docs: 116 entries.
 # Each line is `URL  file`: content pages from content/ and files copied as they are from public/.
 # `URL  generated reference/pages.json` is a page the docs build writes; that file lists them, and a copy a build left in content/ is not listed twice.
 /docs  file content/index.mdx
@@ -25,7 +25,13 @@
 /docs/authoring/ui  file content/authoring/ui.mdx
 /docs/authoring/upgrades  file content/authoring/upgrades.md
 /docs/changelog  generated reference/pages.json
-/docs/changelog/through-2-0-0-beta-61  generated reference/pages.json
+/docs/changelog/through-2-0-0-beta-101  generated reference/pages.json
+/docs/changelog/through-2-0-0-beta-114  generated reference/pages.json
+/docs/changelog/through-2-0-0-beta-122  generated reference/pages.json
+/docs/changelog/through-2-0-0-beta-123  generated reference/pages.json
+/docs/changelog/through-2-0-0-beta-60  generated reference/pages.json
+/docs/changelog/through-2-0-0-beta-77  generated reference/pages.json
+/docs/changelog/through-2-0-0-beta-89  generated reference/pages.json
 /docs/cloud/billing  file content/cloud/billing.md
 /docs/cloud/sso  file content/cloud/sso.md
 /docs/concepts/apps-and-versions  file content/concepts/apps-and-versions.md
@@ -55,8 +61,10 @@
 /docs/reference/cli  generated reference/pages.json
 /docs/reference/cli/apps  generated reference/pages.json
 /docs/reference/cli/apps-2  generated reference/pages.json
+/docs/reference/cli/apps-3  generated reference/pages.json
 /docs/reference/cli/service  generated reference/pages.json
 /docs/reference/cli/tools  generated reference/pages.json
+/docs/reference/cli/tools-2  generated reference/pages.json
 /docs/reference/mcp  generated reference/pages.json
 /docs/reference/mcp/call  generated reference/pages.json
 /docs/reference/mcp/describe  generated reference/pages.json
@@ -87,6 +95,7 @@
 /docs/reference/skills/app-authoring/ui-2  generated reference/pages.json
 /docs/reference/skills/app-authoring/ui-3  generated reference/pages.json
 /docs/reference/skills/app-authoring/upgrades  generated reference/pages.json
+/docs/reference/skills/app-publishing  generated reference/pages.json
 /docs/reference/skills/code-mode  generated reference/pages.json
 /docs/reference/skills/code-mode-2  generated reference/pages.json
 /docs/reference/skills/executor  generated reference/pages.json
@@ -96,6 +105,7 @@
 /docs/run/cli/upgrade  file content/run/cli/upgrade.md
 /docs/run/self-host  file content/run/self-host.mdx
 /docs/run/self-host/deploy  file content/run/self-host/deploy.mdx
+/docs/run/self-host/from-executor-1  file content/run/self-host/from-executor-1.mdx
 /docs/run/self-host/oauth-clients  file content/run/self-host/oauth-clients.md
 /docs/run/self-host/sign-in-and-sso  file content/run/self-host/sign-in-and-sso.md
 /docs/run/self-host/storage-and-updates  file content/run/self-host/storage-and-updates.md

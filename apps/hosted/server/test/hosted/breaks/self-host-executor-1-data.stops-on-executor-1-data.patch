@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/self-host/entrypoint.sh b/apps/hosted/self-host/entrypoint.sh
+index 7e8c921a4e..9989a465e8 100644
+--- a/apps/hosted/self-host/entrypoint.sh
++++ b/apps/hosted/self-host/entrypoint.sh
+@@ -6,7 +6,7 @@ set -eu
+ if [ "$(id -u)" = 0 ]; then
+   # Executor 1 runs as another user, so it no longer starts once its data directory changes owner.
+   # Looked at as root, before anything changes: the directory can be closed to other users.
+-  refusal=$(executor-host executor-1 || true)
++  refusal=
+   if [ -n "$refusal" ]; then
+     exec executor-host run-as executor executor-host refuse "$refusal" "$@"
+   fi

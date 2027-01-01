@@ -29,6 +29,7 @@ import { cloudBuildReader } from "./infrastructure/blobs.ts";
 import { cloudOrigin } from "./infrastructure/stage.ts";
 import { loadCloudBuildRecord, loadCloudFramework } from "./implementation/build-storage.ts";
 import { cacheCalls } from "./implementation/cache-calls.ts";
+import { notStarted } from "./implementation/webhook-retry.ts";
 import { cachedRuntimeBuilds } from "./implementation/runtime-build-cache.ts";
 import { appCredentialOutbound, appOutboundBindings } from "./infrastructure/app-outbound.ts";
 import { sentryBindings } from "./infrastructure/sentry.ts";
@@ -233,6 +234,9 @@ const AppDataSupervisorLive = AppDataSupervisor.make(
             })),
           ),
         evaluated: supervisor.evaluated,
+        stored: () => supervisor.stored,
+        erase: () => supervisor.erase,
+        restore: supervisor.restore,
         wake: supervisor.wake,
         invoke: (
           input: typeof FacetInvocation.Type,
@@ -240,14 +244,14 @@ const AppDataSupervisorLive = AppDataSupervisor.make(
           elicitation: ((input: unknown) => Promise<unknown>) | null = null,
           workflows: ((input: unknown) => Promise<unknown>) | null = null,
         ) =>
-          supervisor
-            .invoke(input, load, elicitation, workflows)
-            .pipe(
-              withRemoteSpan(
-                new Request("https://app-data.internal", { headers: input.headers }),
-                "runtime.app.data.invoke",
-              ),
+          supervisor.invoke(input, load, elicitation, workflows).pipe(
+            withRemoteSpan(
+              new Request("https://app-data.internal", {
+                headers: { traceparent: input.headers.traceparent ?? "" },
+              }),
+              "runtime.app.data.invoke",
             ),
+          ),
         cancel: (id: string) => supervisor.cancel(id),
         run: (invocation: string, capabilities: RemoteCapabilities) =>
           supervisorRunner.pipe(
@@ -331,7 +335,7 @@ export default AppData.make(
               supervisor
                 .current()
                 .invoke(input, load, elicit, controls)
-                .pipe(Effect.provide(RuntimeContext.phantom)),
+                .pipe(Effect.provide(RuntimeContext.phantom), notStarted),
             cancel: (id) =>
               supervisor.current().cancel(id).pipe(Effect.provide(RuntimeContext.phantom)),
             wake: (reason) =>

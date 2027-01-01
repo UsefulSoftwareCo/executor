@@ -1,0 +1,16 @@
+diff --git a/packages/apps-host/src/worker/entry.ts b/packages/apps-host/src/worker/entry.ts
+--- a/packages/apps-host/src/worker/entry.ts
++++ b/packages/apps-host/src/worker/entry.ts
+@@ -4081,9 +4081,9 @@
+ 
+   async #beginRemoval(app: string, mark: Removal): Promise<Removal> {
+     const begin = async (restorePoint: string | undefined) => {
+-      const answer = await this.#deliveringDuring(
+-        this.#askRemoval(app, "begin", { restorePoint: restorePoint ?? null }),
+-      );
++      const answer = await this.#askRemoval(app, "begin", {
++        restorePoint: restorePoint ?? null,
++      });
+       if (typeof answer?.keep !== "boolean")
+         throw new Error("the answer does not say whether what the app had is kept");
+       return answer;

@@ -1,0 +1,11 @@
+--- a/packages/sdk/src/implementation/listing-json.ts
++++ b/packages/sdk/src/implementation/listing-json.ts
+@@ -307,7 +307,7 @@
+         definitions: [],
+         defs,
+         tools: [],
+-        chars: counted().items,
++        chars: counted().items.map((length) => length + 1),
+         routers,
+       });
+       yield* inPieces(

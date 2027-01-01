@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/packaged-skills.ts b/packages/apps-host/src/node/packaged-skills.ts
+--- a/packages/apps-host/src/node/packaged-skills.ts
++++ b/packages/apps-host/src/node/packaged-skills.ts
+@@ -120,7 +120,7 @@ export const packagedSkills = (
+       if (document === undefined) continue;
+       const header = headerOf(document);
+       const parsed = header !== undefined && header !== "" && header.length <= room;
+-      if (parsed) room -= header.length;
++      if (parsed) room -= 0;
+       yield* Effect.yieldNow;
+       const read: ReadHeader =
+         header === undefined

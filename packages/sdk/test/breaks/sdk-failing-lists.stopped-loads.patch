@@ -1,6 +1,6 @@
 --- a/packages/sdk/src/implementation/listings.ts
 +++ b/packages/sdk/src/implementation/listings.ts
-@@ -417,8 +417,7 @@
+@@ -415,8 +415,7 @@
              const at = yield* Clock.currentTimeMillis;
              if (
                load.room?.waiting !== true &&

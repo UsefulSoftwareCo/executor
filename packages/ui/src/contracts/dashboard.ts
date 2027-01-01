@@ -7,6 +7,7 @@ import type {
   AccountId,
   App,
   AppId,
+  AccountReconnectReason,
   VersionId,
   Provider,
   ProviderDefinition,
@@ -42,7 +43,8 @@ export type AccountSummary = Account & {
   readonly providerUrl?: string | null;
   readonly signIn?:
     | { readonly state: "saved"; readonly reconnectAt: Date | null }
-    | { readonly state: "reconnect" | "unavailable" };
+    | { readonly state: "reconnect"; readonly reason?: AccountReconnectReason }
+    | { readonly state: "unavailable" };
   readonly health?: AccountHealth;
 };
 export interface AccountDetail {
@@ -64,7 +66,15 @@ export interface Inventory {
   readonly appLinks: readonly SharedAppLink[];
   readonly accounts: readonly AccountSummary[];
   readonly setup?: readonly AppSetupNeeded[];
+  readonly deploymentsUnread?: true;
 }
+export const listedApp = (
+  { apps, deploymentsUnread }: Pick<Inventory, "apps" | "deploymentsUnread">,
+  id: string,
+): App | undefined => {
+  const app = apps.find((item) => item.id === id);
+  return app !== undefined && deploymentsUnread === true && !isDeployed(app) ? undefined : app;
+};
 export type Query<A, E> = Atom.Atom<AsyncResult.AsyncResult<A, E>>;
 export interface QueryProps<A, E> {
   readonly query: Query<A, E>;
@@ -167,6 +177,22 @@ export const accountSignInWarning = (account: AccountSummary, now = Date.now()) 
     : accountNeedsSignIn(account, now)
       ? ("reconnect" as const)
       : undefined;
+const reconnectNotes: Record<AccountReconnectReason, string> = {
+  client_rejected:
+    "The service no longer accepts this account’s OAuth client. Reconnect to set it up again; if someone entered their own client ID, check it at the service first.",
+  address_gone:
+    "The address this app uses to renew access no longer exists. Ask someone who can edit the app to check its sign-in settings.",
+  one_password:
+    "This account used 1Password, which Executor no longer supports. Reconnect it on the app’s Accounts tab and enter the key.",
+};
+export const refusedSignInNote = (account: AccountSummary) =>
+  account.signIn?.state !== "reconnect" || account.signIn.reason === undefined
+    ? undefined
+    : reconnectNotes[account.signIn.reason];
+export const usedOnePasswordNote = (account: AccountSummary | undefined) =>
+  account?.signIn?.state === "reconnect" && account.signIn.reason === "one_password"
+    ? reconnectNotes.one_password
+    : undefined;
 export type AccountAppStatus =
   | { readonly kind: "sign-in"; readonly state: "reconnect" | "unavailable" }
   | { readonly kind: "check"; readonly health: AccountAppHealth }

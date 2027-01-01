@@ -8,13 +8,13 @@ An Executor app is a TypeScript package with `index.ts` and `package.json` decla
 
 **The command that matters most:** run `executor apps framework`, save `hello/package.json` and `hello/index.ts`, then run `executor apps create --name "Hello" --files ./hello` and `executor apps deploy --app "$APP_ID" --files ./hello`.
 
-**Prerequisites and permissions:** Bash, Node.js, and `npm i -g executor@2.0.0-beta.79`. The walkthrough uses the **Local** background service. On **Cloud** and **Self-host**, use the organization you approved for app management. Editing and deploying an existing app require an editable app and edit permission.
+**Prerequisites and permissions:** Bash, Node.js, and `npm i -g executor@beta`. The walkthrough uses the **Local** background service. On **Cloud** and **Self-host**, use the organization you approved for app management. Editing and deploying an existing app require an editable app and edit permission.
 
 **You'll know it worked when…** deploy returns `app` and `version`, and `executor execute --code 'return await tools.hello.greet({ name: "Ada" })'` returns `Hello, Ada!`.
 
 ## How to use it
 
-App commands choose their target in this order: `--host`, then `EXECUTOR_HOST`, then the last host remembered by either sign-in command (`executor apps login` or `executor login`), then the **Local** background server.
+App commands choose their target in this order: `--host`, then `EXECUTOR_HOST`, then the last host you signed in to with `executor login`, then the **Local** background server.
 
 Every app starts with two files:
 
@@ -87,10 +87,10 @@ The commands below use Bash and Node.js and assume no saved hosted sign-in or `E
 <Steps>
   <Step title="Sign in for app commands">
     ```bash
-    executor apps login
+    executor login
     ```
 
-    Open the printed URL, select your organization, and approve **Executor API** access. With no `EXECUTOR_HOST` override, this sign-in defaults to Cloud (`https://api.executor.sh`). For scripted hosted app commands, use an app-management access token in `EXECUTOR_ACCESS_TOKEN` and pass the target organization with `--organization`.
+    Open the printed URL, select your organization, and choose **All apps** under **Access**. With no `EXECUTOR_HOST` override, this sign-in defaults to Cloud (`https://api.executor.sh`). For scripted hosted app commands, use an app-management access token in `EXECUTOR_ACCESS_TOKEN` and pass the target organization with `--organization`.
   </Step>
   <Step title="Check the framework version, create, and deploy">
     Run `executor apps framework`, put the returned `version` in `hello/package.json`, then create and deploy `./hello`:
@@ -102,7 +102,7 @@ The commands below use Bash and Node.js and assume no saved hosted sign-in or `E
     ```
   </Step>
   <Step title="Call the deployed tool">
-    Being able to manage an app is separate from being in its tool audience. To run the tool over hosted MCP, use a connection that can call the app. For the tool CLI on `2.0.0-beta.79`, sign in separately with `executor login --host https://api.executor.sh`, then run:
+    Being able to manage an app is separate from being in its tool audience. To run the tool over hosted MCP, use a connection that can call the app. The tool CLI uses the sign-in from above:
 
     ```bash
     executor execute --code 'return await tools.hello.greet({ name: "Ada" })'
@@ -112,16 +112,16 @@ The commands below use Bash and Node.js and assume no saved hosted sign-in or `E
 
 ### Self-host
 
-Sign in against your self-hosted origin for app commands, pin the returned framework version in `hello/package.json`, create, and deploy:
+Sign in to your self-hosted origin, and choose **All apps** under **Access** on the approval page. Then pin the returned framework version in `hello/package.json`, create, and deploy:
 
 ```bash
-executor apps login --host https://executor.example.com
+executor login --host https://executor.example.com
 executor apps framework
 APP_ID=$(executor apps create --name "Hello" --files ./hello | node -pe 'JSON.parse(require("fs").readFileSync(0, "utf8")).id')
 executor apps deploy --app "$APP_ID" --files ./hello
 ```
 
-You can set `EXECUTOR_HOST=https://executor.example.com` instead of passing `--host` on each command. To call the deployed tool from the tool CLI on `2.0.0-beta.79`, sign in separately with `executor login --host https://executor.example.com` first.
+You can set `EXECUTOR_HOST=https://executor.example.com` instead of passing `--host` on each command. The tool CLI uses the same sign-in.
 
 ## Deploying
 
@@ -150,7 +150,7 @@ To detect concurrent changes before deploying edits from a shell:
 
 `executor apps commit` saves a complete snapshot: any file omitted from `--files` is deleted from the working source, and the command reports `removed.count` and up to 100 removed paths.
 
-The CLI uploads a source directory larger than 16 MiB through Git automatically when only its `ui/public/` assets push it over the inline limit (non-public code must still fit within 4,096 files and 16 MiB). To clone on **Cloud**, sign in with `executor apps login`. On **Self-host**, use `executor apps login --host https://executor.example.com`, replacing the example with your server's origin. Then run:
+The CLI uploads a source directory larger than 16 MiB through Git automatically when only its `ui/public/` assets push it over the inline limit (non-public code must still fit within 4,096 files and 16 MiB). To clone on **Cloud**, sign in with `executor login`. On **Self-host**, use `executor login --host https://executor.example.com`, replacing the example with your server's origin. Then run:
 
 ```bash
 CLONE_URL=$(executor apps git --app "$APP_ID")
@@ -177,7 +177,7 @@ Start a new `execute` call after deploying to discover and run the newly deploye
 
 ## Limits
 
-- **Host resolution order:** `executor apps` commands resolve their target in this order: `--host`, then `EXECUTOR_HOST`, then the last host remembered by either `executor apps login` or `executor login`, then the Local background server. Pass `--host` or `EXECUTOR_HOST` explicitly when switching between targets.
+- **Host resolution order:** `executor apps` commands resolve their target in this order: `--host`, then `EXECUTOR_HOST`, then the last host you signed in to with `executor login`, then the Local background server. Pass `--host` or `EXECUTOR_HOST` explicitly when switching between targets.
 - **Pinning `dependencies.apps`:** declare the exact version returned by `executor apps framework` in `dependencies.apps` to keep rebuilds on that release. Omitting `dependencies.apps` fails the build; a version range can resolve to a different published framework version.
 - **Source size bounds:** code outside `ui/public/` must be UTF-8 text, at most 4,096 files and 16 MiB total, and each of your own JavaScript or TypeScript files is at most 2,000,000 bytes (JSON files and imported npm packages are outside the per-file JS/TS limit). Files under `ui/public/` may be binary: up to 10,000 files, at most 32 MB per file, and 1 GB total.
 - **Git push size on hosted servers:** on hosted Executor, a single Git push larger than about 64 MiB of packed data fails; split large `ui/public/` additions across smaller commits.

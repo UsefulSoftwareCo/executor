@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a failed check left its job green, a stable release could rest on a beta that failed its checks."
+}

@@ -24,6 +24,7 @@ import { PgPool } from "@effect/sql-pg";
 import { CacheHintBook, makeCacheHintBook } from "@executor-js/sdk/core";
 import {
   defaultMcpLimits,
+  ExplainLostAnswer,
   heldByPrograms,
   runningCalls,
   runningPrograms,
@@ -48,7 +49,7 @@ import {
 import { isolateTelemetryFlushes } from "@executor-js/telemetry/isolate";
 import { makeAnswer } from "../implementation/mcp-session-timing.ts";
 import { makeMcpFirstUse } from "../implementation/mcp-first-use.ts";
-import { labelRestart } from "../implementation/mcp-forward.ts";
+import { explainLostAnswer, labelRestart } from "../implementation/mcp-forward.ts";
 import { keepAliveUnlessGatewayDoes } from "../implementation/mcp-keep-alive.ts";
 import { isListing, makeListingQueue } from "../implementation/mcp-listing-queue.ts";
 import { holdPrograms } from "../implementation/mcp-program-hold.ts";
@@ -159,11 +160,12 @@ export const makeMcpSession = Effect.fn(function* ({
     const cacheHints = makeCacheHintBook();
     const clock = yield* Clock.Clock;
     const firstUse = makeMcpFirstUse(state.storage);
+    const stored = mcpSessionStore(state.storage);
     const handler = yield* makeHostedMcp(
       mcpAppsHost,
       undefined,
       { ...defaultMcpLimits, results: sessionResults, keepsAlive: false },
-      mcpSessionStore(state.storage),
+      stored.sessions,
       mcpInteractionStore(state.storage.kv, () => clock.currentTimeMillisUnsafe()),
     ).pipe(Effect.provide(HttpServer.layerServices));
     const hold = holdPrograms(state.storage, handler.programs);
@@ -205,10 +207,17 @@ export const makeMcpSession = Effect.fn(function* ({
       Effect.provide(identity),
       Effect.provide(HttpServer.layerServices),
     );
+    const inUse = Effect.flatMap(HttpServerRequest.HttpServerRequest, ({ headers }) => {
+      const sessionId = headers["mcp-session-id"];
+      return sessionId === undefined ? Effect.void : stored.inUse(sessionId);
+    });
     const serve = (access: McpAccess, address: Parameters<typeof dispatchHostedMcp>[1]) =>
       bound(
         access,
-        firstUse(access, dispatchHostedMcp(access, address, handler.http, mcpAppsHost)).pipe(
+        Effect.andThen(
+          inUse,
+          firstUse(access, dispatchHostedMcp(access, address, handler.http, mcpAppsHost)),
+        ).pipe(
           Effect.provideService(CurrentUserId, access.userId),
           Effect.provideService(ConcurrentStatements, { group: PgPool.grouped }),
           Effect.provideService(StatementBatch, (leaves, { outside }) =>
@@ -328,8 +337,9 @@ export const makeMcpSession = Effect.fn(function* ({
         analytics.wrap,
         reportErrors,
         labelRestart,
+        Effect.provideService(ExplainLostAnswer, explainLostAnswer),
         Effect.provideService(ObjectDatabase, database),
-        objectRequest(requests),
+        objectRequest(requests, Cloudflare.DurableObjectEventScope),
       ),
       alarm: () => hold.pipe(Effect.ignore),
     } satisfies McpSessionHandler;

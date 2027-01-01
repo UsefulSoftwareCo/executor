@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/app-runner.ts b/packages/sdk/src/implementation/app-runner.ts
+index 72a71f6efe..34872d0a91 100644
+--- a/packages/sdk/src/implementation/app-runner.ts
++++ b/packages/sdk/src/implementation/app-runner.ts
+@@ -291,7 +291,7 @@ const describeSupervisorFailure = ({ kind, ...failure }: typeof SupervisorFailur
+   };
+ };
+ const failedData = (cause: unknown) =>
+-  Schema.is(RuntimeProtocolFailed)(cause) && cause.notSent === true
++  Schema.is(RuntimeProtocolFailed)(cause) && cause.notSent === undefined
+     ? failed(cause.reason ?? "unrecognized").pipe(Effect.mapError(() => cause))
+     : Option.match(Schema.decodeUnknownOption(SupervisorFailure)(cause), {
+         onNone: () => failedFrom(false)(cause),

@@ -23,7 +23,7 @@ import {
 import { aesGcmCredentials } from "../../../../packages/sdk/src/implementation/credentials.ts";
 import { SessionAuthentication } from "../src/contracts/auth.ts";
 import { HostedExecutor } from "../src/contracts/executor.ts";
-import { OrganizationIcons } from "../src/contracts/organization.ts";
+import { OrganizationIcons, type OrganizationId } from "../src/contracts/organization.ts";
 import {
   decodeOrganizationRemovalInput,
   OrganizationRemovalFailed,
@@ -206,7 +206,8 @@ const savedRemoval = (
             clearHistory: () => Effect.succeed(null),
             deleteRecord: () => Effect.void,
             recordLogo: () => Effect.void,
-            read: () => Effect.succeed(null),
+            read: (organization: OrganizationId) =>
+              Effect.succeed({ organization, instance: "run", status: "running", logo: null }),
             finish: () => Effect.void,
           } as unknown as OrganizationRemovals["Service"]),
         ),

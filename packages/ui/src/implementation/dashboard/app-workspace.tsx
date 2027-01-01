@@ -3,11 +3,11 @@ import { useSettled, useSettling } from "../hooks/settle.ts";
 import { LocalTime } from "../components/local-time.tsx";
 import { EmptyState } from "./empty-state.tsx";
 import { AppWorkspaceLoading, SourceHistoryLoading } from "./app-loading.tsx";
+import { DeployStatus, LiveStatusLoading, NotDeployed } from "./deploy-status.tsx";
 import { AppSectionHeader, AppSectionTitle } from "./app-section-header.tsx";
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { AsyncResult } from "effect/reactivity";
 import { Option } from "effect";
-import type { ReactNode } from "react";
 import type { App } from "@executor-js/sdk";
 import type { AppSourceDisplay } from "@executor-js/app-management/contracts";
 import type { VersionDisplay } from "@executor-js/app-management/contracts/source-display";
@@ -15,6 +15,7 @@ import type { AppAcknowledgement, AppManagementProps } from "../../contracts/app
 import type { Query } from "../../contracts/dashboard.ts";
 import { QueryView, useDashboard } from "./context.tsx";
 import { Button } from "../components/button.tsx";
+import { Skeleton } from "../components/skeleton.tsx";
 import { Input } from "../components/input.tsx";
 import { SourceBrowser } from "./source-browser.tsx";
 import { CopyButton } from "./code.tsx";
@@ -45,7 +46,7 @@ export function AppWorkspace<E>({
     <QueryView
       query={atoms.source(app.id)}
       Failure={Failure}
-      pending={<AppWorkspaceLoading view={view} />}
+      pending={<AppWorkspaceLoading view={view} app={app} />}
     >
       {(source) => (
         <WorkspaceSource
@@ -93,7 +94,7 @@ function WorkspaceSource<E>({
           <SourceHistoryLink app={app} atoms={atoms} Failure={Failure} />
           <div className="flex flex-wrap items-center gap-2">
             {!isDeployed(app) ? (
-              <DeployStatus>Not deployed</DeployStatus>
+              <NotDeployed />
             ) : (
               live !== undefined && (
                 <LiveStatus app={app} atoms={atoms} source={source} live={live} />
@@ -139,19 +140,15 @@ function WorkspaceSource<E>({
     </div>
   );
 }
-function useLiveCommit<E>(live: Query<VersionDisplay, E>) {
+function useLiveVersion<E>(live: Query<VersionDisplay, E>) {
   const result = useAtomValue(live);
   useSettling(AsyncResult.isInitial(result) || result.waiting);
-  return Option.getOrUndefined(
-    Option.map(AsyncResult.value(result), (version) => version.sourceCommit),
-  );
-}
-function DeployStatus({ children }: { readonly children: ReactNode }) {
-  return (
-    <span role="status" className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs">
-      {children}
-    </span>
-  );
+  return {
+    loading: AsyncResult.isInitial(result),
+    commit: Option.getOrUndefined(
+      Option.map(AsyncResult.value(result), (version) => version.sourceCommit),
+    ),
+  };
 }
 function LiveStatus<E>({
   app,
@@ -163,8 +160,9 @@ function LiveStatus<E>({
   readonly source: typeof AppSourceDisplay.Type;
   readonly live: Query<VersionDisplay, E>;
 }) {
-  const commit = useLiveCommit(live);
+  const { commit, loading } = useLiveVersion(live);
   const history = AsyncResult.value(useAtomValue(atoms.history(app.id)));
+  if (loading) return <LiveStatusLoading />;
   if (commit === undefined || commit === null) return null;
   if (commit === source.revision.commit) return <DeployStatus>Live · up to date</DeployStatus>;
   const newer = Option.isSome(history)
@@ -209,7 +207,7 @@ function DeployLiveLatest<E>({
   readonly disabled: boolean;
   readonly onDeploy: () => void;
 }) {
-  const current = useLiveCommit(live) === source.revision.commit;
+  const current = useLiveVersion(live).commit === source.revision.commit;
   return (
     <Button
       size="sm"
@@ -269,7 +267,8 @@ function SourceHistoryLink<E>({
   readonly app: App;
 }) {
   const { AppLink } = useDashboard();
-  const history = AsyncResult.value(useAtomValue(atoms.history(app.id)));
+  const result = useAtomValue(atoms.history(app.id));
+  const history = AsyncResult.value(result);
   const label = Option.isSome(history)
     ? `${history.value.length} recent ${history.value.length === 1 ? "commit" : "commits"}`
     : "History";
@@ -281,7 +280,7 @@ function SourceHistoryLink<E>({
       className="inline-flex min-h-8 items-center gap-1.5 whitespace-nowrap hover:text-foreground hover:underline"
     >
       <HugeiconsIcon icon={Clock01Icon} size={14} aria-hidden />
-      {label}
+      {AsyncResult.isInitial(result) ? <Skeleton className="h-3 w-25" /> : label}
     </AppLink>
   );
 }

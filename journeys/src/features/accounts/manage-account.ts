@@ -94,5 +94,13 @@ export const feature: Feature = {
         "The Accounts page shows the new name, the check result, or no longer lists the account.",
       surfaces: ["local-api", "cloud-api", "self-host-api"],
     },
+    {
+      id: "used-one-password",
+      outcome: "refuses",
+      observed:
+        "An account that used 1Password says that Executor no longer supports it and to reconnect it and enter the key: in a tool call, in the tool list, in a workflow run and on the account.",
+      proof: "After its key is entered again, the account works in every app that uses it.",
+      surfaces: ["local-web", "local-api"],
+    },
   ],
 };

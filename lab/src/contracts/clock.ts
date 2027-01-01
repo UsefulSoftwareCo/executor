@@ -1,6 +1,8 @@
 import { Duration, Schema, type Effect, type Fiber } from "effect";
 
 export const hangAfter = Duration.seconds(120);
+export const leftoverAfter = Duration.seconds(10);
+export const quietAfter = Duration.millis(50);
 export const requestHeader = "x-lab-request";
 
 export class ClockHang extends Schema.TaggedError<ClockHang>()("ClockHang", {

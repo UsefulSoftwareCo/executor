@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The first restore point must be kept while data is held."
+}

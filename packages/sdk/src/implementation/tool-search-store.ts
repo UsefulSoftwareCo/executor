@@ -45,15 +45,16 @@ export interface RankedTarget {
 const Kept = Schema.Struct({
   at: Schema.Number,
   digest: Schema.String,
-  routers: Schema.Array(ToolRouter),
   superseded: Schema.NullOr(Schema.Number),
 });
+const KeptListing = Schema.Struct({ ...Kept.fields, routers: Schema.Array(ToolRouter) });
 const KeptOf = Schema.Struct({
-  ...Kept.fields,
+  ...KeptListing.fields,
   listing: Schema.String,
   target: Schema.NullOr(Schema.String),
 });
 const Listed = Schema.Struct({ listing: Schema.String });
+const Renewal = Schema.Struct({ current: Schema.Boolean, expired: Schema.Boolean });
 const Ranked = Schema.Struct({
   total: Schema.Int,
   missing: Schema.Array(Schema.Int),
@@ -63,9 +64,9 @@ const Ranked = Schema.Struct({
       ordinals: Schema.Array(Schema.Int),
       listing: Schema.String,
       tool: StoredTool,
-      router: Schema.NullOr(ToolRouter),
     }),
   ),
+  routers: Schema.Array(Schema.Tuple([Schema.String, ToolRouter])),
   definitions: Schema.Array(Schema.Tuple([Schema.String, Schema.Int, Json])),
 });
 export type RankedPage = typeof Ranked.Type;
@@ -92,6 +93,9 @@ export type OutlinedTarget = typeof Outlined.Type;
 const batchRows = 500;
 const batchChars = 1_000_000;
 
+export const searchReadBytes = 4 * 1024 * 1024;
+const newestListingsPerApp = 8;
+
 export const supersededRetentionMillis = 60 * 60_000;
 
 const BM25 = { k1: 1.2, b: 0.75 } as const;
@@ -107,6 +111,10 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
     sql`(${scope.readOnly ? sql`s.read_only` : sql`false`} or ${
       scope.names.length === 0 ? sql`false` : sql`s.name in ${sql.in(scope.names)}`
     })`;
+  const failedRouters = sql`case when strpos(routers::text, '"error"') = 0 then '[]'::json else
+      (select coalesce(json_agg(r.router order by r.at), '[]'::json)
+        from json_array_elements(routers) with ordinality as r(router, at)
+        where r.router->'error' is not null) end as routers`;
   const targets = (input: ReadonlyArray<RankedTarget>) => ({
     values: sql.csv(
       input.map(
@@ -154,13 +162,14 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
       yield* sql`delete from executor_tool_search where listing in ${sql.in(listings)}`;
       yield* sql`delete from executor_tool_search_definitions where listing in ${sql.in(listings)}`;
     });
-  const supersede = (row: SearchListingRow, now: number) =>
+  const sharing = (row: SearchListingRow) =>
+    sql`app = ${row.app} and (target = ${row.target} or target is null)`;
+  const turn = (row: SearchListingRow) =>
+    sql`pg_advisory_xact_lock(hashtext(${row.app}::text), hashtext(${row.target}::text))`;
+  const removeExpired = (row: SearchListingRow, now: number) =>
     Effect.gen(function* () {
-      const target = sql`app = ${row.app} and (target = ${row.target} or target is null)`;
-      yield* sql`update executor_tool_search_listings set superseded = ${now}
-        where ${target} and listing <> ${row.listing} and superseded is null and at < ${row.at}`;
       const expired = yield* sql`select listing from executor_tool_search_listings
-        where ${target} and superseded < ${now - supersededRetentionMillis}
+        where ${sharing(row)} and superseded < ${now - supersededRetentionMillis}
         for update skip locked`.pipe(
         Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(Listed))),
       );
@@ -169,6 +178,40 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
       yield* removeRows(listings);
       yield* sql`delete from executor_tool_search_listings where listing in ${sql.in(listings)}`;
     });
+  const supersede = (row: SearchListingRow, now: number) =>
+    Effect.gen(function* () {
+      yield* sql`update executor_tool_search_listings set superseded = ${now}
+        where ${sharing(row)} and listing <> ${row.listing} and superseded is null and at < ${row.at}`;
+      yield* removeExpired(row, now);
+    });
+  // external: a transaction keeps one of the few database connections while its client is busy between
+  // two statements. Most writes find the same tools again, so one statement records those. It sees the
+  // index as it was before its turn, so only a row it has updated is known to be there still.
+  const renew = (row: SearchListingRow, now: number) =>
+    sql`with turn as materialized (select ${turn(row)} as taken),
+        renewed as (
+          update executor_tool_search_listings set at = ${row.at}, superseded = null
+          from turn
+          where listing = ${row.listing} and at < ${row.at} and digest = ${row.digest}
+          returning listing),
+        revived as (
+          update executor_tool_search_listings set superseded = null
+          from turn
+          where listing = ${row.listing} and at >= ${row.at}
+          returning listing),
+        retired as (
+          update executor_tool_search_listings set superseded = ${now}
+          where ${sharing(row)} and listing <> ${row.listing} and superseded is null
+            and at < ${row.at} and exists (select 1 from renewed)
+          returning listing)
+      select exists (select 1 from renewed) or exists (select 1 from revived) as current,
+        exists (select 1 from renewed) and exists (
+          select 1 from executor_tool_search_listings
+          where ${sharing(row)} and listing <> ${row.listing}
+            and superseded < ${now - supersededRetentionMillis}) as expired`.pipe(
+      Effect.flatMap(Schema.decodeUnknownEffect(Schema.Tuple([Renewal]))),
+      Effect.map(([renewal]) => renewal),
+    );
   const claim = (
     listing: Record<string, unknown> & { readonly listing: ToolSearchListing },
   ): Effect.Effect<typeof Kept.Type | undefined, SqlError | Schema.SchemaError> =>
@@ -178,8 +221,7 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
         Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(Listed))),
       );
       if (inserted.length > 0) return undefined;
-      const [kept] = yield* sql`select at::float8 as at, digest, routers,
-          superseded::float8 as superseded
+      const [kept] = yield* sql`select at::float8 as at, digest, superseded::float8 as superseded
         from executor_tool_search_listings where listing = ${listing.listing} for update`.pipe(
         Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(Kept))),
       );
@@ -187,9 +229,9 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
     });
   return {
     listing: (listing: ToolSearchListing, target: string) =>
-      sql`select at::float8 as at, digest, routers, superseded::float8 as superseded
+      sql`select at::float8 as at, digest, superseded::float8 as superseded, ${failedRouters}
         from executor_tool_search_listings where listing = ${listing} and target = ${target}`.pipe(
-        Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(Kept))),
+        Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(KeptListing))),
         Effect.map((rows) => rows[0]),
         failed,
       ),
@@ -198,8 +240,8 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
     ) =>
       wanted.length === 0
         ? Effect.succeed([])
-        : sql`select listing, target, at::float8 as at, digest, routers,
-            superseded::float8 as superseded
+        : sql`select listing, target, at::float8 as at, digest,
+            superseded::float8 as superseded, ${failedRouters}
           from executor_tool_search_listings
           where listing in ${sql.in([...new Set(wanted.map((entry) => entry.listing))])}`.pipe(
             Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(KeptOf))),
@@ -243,79 +285,89 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
     ) =>
       Effect.gen(function* () {
         const now = yield* Clock.currentTimeMillis;
-        const routers = JSON.stringify(row.routers);
-        const listing = {
-          listing: row.listing,
-          owner: row.owner,
-          app: row.app,
-          deployment: row.version,
-          target: row.target,
-          at: row.at,
-          digest: row.digest,
-          routers,
-          superseded: null,
-        };
-        yield* sql`select pg_advisory_xact_lock(
-          hashtext(${row.app}::text), hashtext(${row.target}::text))`;
-        const kept = yield* claim(listing);
-        if (kept !== undefined) {
-          if (kept.at >= row.at) {
-            if (kept.superseded !== null)
-              yield* sql`update executor_tool_search_listings set superseded = null
+        const renewal = yield* renew(row, now);
+        if (renewal.current) {
+          if (renewal.expired)
+            yield* sql`select ${turn(row)}`.pipe(
+              Effect.andThen(removeExpired(row, now)),
+              sql.withTransaction,
+            );
+          return;
+        }
+        yield* Effect.gen(function* () {
+          const routers = JSON.stringify(row.routers);
+          const listing = {
+            listing: row.listing,
+            owner: row.owner,
+            app: row.app,
+            deployment: row.version,
+            target: row.target,
+            at: row.at,
+            digest: row.digest,
+            routers,
+            superseded: null,
+          };
+          yield* sql`select ${turn(row)}`;
+          const kept = yield* claim(listing);
+          if (kept !== undefined) {
+            if (kept.at >= row.at) {
+              if (kept.superseded !== null)
+                yield* sql`update executor_tool_search_listings set superseded = null
                 where listing = ${row.listing}`;
-            return;
-          }
-          if (kept.digest === row.digest) {
-            yield* sql`update executor_tool_search_listings set at = ${row.at}, superseded = null
+              return;
+            }
+            if (kept.digest === row.digest) {
+              yield* sql`update executor_tool_search_listings set at = ${row.at}, superseded = null
               where listing = ${row.listing}`;
-            return yield* supersede(row, now);
-          }
-          yield* sql`update executor_tool_search_listings
+              return yield* supersede(row, now);
+            }
+            yield* sql`update executor_tool_search_listings
             set deployment = ${row.version}, at = ${row.at}, digest = ${row.digest},
               routers = ${routers}, superseded = null
             where listing = ${row.listing}`;
-          yield* removeRows([row.listing]);
-        }
-        yield* insertBatched(
-          content.definitions,
-          (definition, position) => {
-            const json = JSON.stringify(definition);
-            return {
-              row: {
-                id: `${row.listing}:${position}`,
-                listing: row.listing,
-                position,
-                definition: json,
-              },
-              chars: json.length,
-            };
-          },
-          (rows) => sql`insert into executor_tool_search_definitions ${sql.insert(rows)}`,
-        );
-        yield* insertBatched(
-          content.tools,
-          (tool, index) => {
-            const json = JSON.stringify(tool.tool);
-            const terms = tool.terms.join(" ");
-            return {
-              row: {
-                id: `${row.listing}:${index}`,
-                listing: row.listing,
-                name: tool.name,
-                read_only: tool.readOnly,
-                terms,
-                length: tool.terms.length,
-                signature: tool.signature,
-                tool: json,
-                definitions: JSON.stringify(tool.definitions),
-              },
-              chars: json.length + terms.length,
-            };
-          },
-          (rows) => sql`insert into executor_tool_search ${sql.insert(rows)}`,
-        );
-        yield* supersede(row, now);
-      }).pipe(sql.withTransaction, failed),
+            yield* removeRows([row.listing]);
+          }
+          yield* insertBatched(
+            content.definitions,
+            (definition, position) => {
+              const json = JSON.stringify(definition);
+              return {
+                row: {
+                  id: `${row.listing}:${position}`,
+                  listing: row.listing,
+                  position,
+                  definition: json,
+                },
+                chars: json.length,
+              };
+            },
+            (rows) => sql`insert into executor_tool_search_definitions ${sql.insert(rows)}`,
+          );
+          yield* insertBatched(
+            content.tools,
+            (tool, index) => {
+              const json = JSON.stringify(tool.tool);
+              const terms = tool.terms.join(" ");
+              return {
+                row: {
+                  id: `${row.listing}:${index}`,
+                  listing: row.listing,
+                  name: tool.name,
+                  read_only: tool.readOnly,
+                  terms,
+                  length: tool.terms.length,
+                  signature: tool.signature,
+                  tool: json,
+                  definitions: JSON.stringify(tool.definitions),
+                },
+                chars: json.length + terms.length,
+              };
+            },
+            (rows) => sql`insert into executor_tool_search ${sql.insert(rows)}`,
+          );
+          yield* supersede(row, now);
+        }).pipe(sql.withTransaction);
+      }).pipe(failed),
     outline: (input: {
       readonly targets: ReadonlyArray<RankedTarget>;
       readonly tools: number;
@@ -374,6 +426,41 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
               Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(Outlined))),
             );
           }).pipe(failed),
+    takesAccount: (input: ReadonlyArray<Pick<RankedTarget, "app" | "scopes">>) =>
+      input.length === 0
+        ? Effect.succeed([])
+        : sql`with t(ordinal, app) as (values ${sql.csv(
+            input.map(({ app }, index) => sql`(${index}::int, ${app}::text)`),
+          )})
+          select t.ordinal::int as target from t
+          where (
+            select json_typeof(own.properties -> 'input') = 'object'
+              and coalesce(own.properties -> 'accountId' -> 'const',
+                own.properties -> 'accountId' -> 'enum') is not null
+            from (
+              select l.listing, l.superseded is not null as replaced, l.at
+              from executor_tool_search_listings l where l.app = t.app
+              order by replaced, l.at desc limit ${newestListingsPerApp}) newest
+            cross join lateral (
+              select s.tool from executor_tool_search s
+              where s.listing = newest.listing and (${sql.or(
+                input.map(({ scopes }, index) =>
+                  sql.and([sql`t.ordinal = ${index}`, ...scopes.map(inScope)]),
+                ),
+              )})
+              limit 1) named
+            cross join lateral (
+              select named.tool -> 'inputSchema' -> 'anyOf' -> 0 -> 'properties' offset 0
+            ) as own(properties)
+            order by newest.replaced, newest.at desc
+            limit 1)
+          order by t.ordinal`.pipe(
+            Effect.flatMap(
+              Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ target: Schema.Int }))),
+            ),
+            Effect.map((rows) => rows.map(({ target }) => target)),
+            failed,
+          ),
     page: (input: {
       readonly targets: ReadonlyArray<RankedTarget>;
       readonly terms: ReadonlyArray<string>;
@@ -383,7 +470,13 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
     }) =>
       Effect.gen(function* () {
         if (input.targets.length === 0)
-          return { total: 0, missing: [], items: [], definitions: [] } satisfies RankedPage;
+          return {
+            total: 0,
+            missing: [],
+            items: [],
+            routers: [],
+            definitions: [],
+          } satisfies RankedPage;
         const { values, permitted } = targets(input.targets);
         const terms = input.terms.join(" ");
         const listings = [...new Set(input.targets.map((target) => target.listing))];
@@ -404,6 +497,8 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
                     json_each(case json_typeof(i."$defs") when 'object' then i."$defs" end) as d)
                 end as definitions`
           : sql`s.tool, s.definitions`;
+        const router = sql`case when ${unreadable} and s.tool::text ~* '\\\\u(0000|d[89a-f])'
+            then null else s.tool->>'router' end as router`;
         // external: Postgres must not search the word index, which holds every owner's tools. Behind offset 0 it
         // guesses that few tools hold a word and may compare every tool with each; coalesce makes it guess half.
         const held = sql`select s.id, string_to_array(s.terms, ' ') as words
@@ -473,31 +568,51 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
             from merged
             order by score desc, target, name collate "C"
             offset ${input.offset} limit ${input.limit}),
-          shown as (
-            select page.rank, page.target, page.ordinals, s.listing, ${kept},
-              l.routers
+          shown as materialized (
+            select page.rank, page.target, page.ordinals, s.listing, ${router}, ${kept}
             from page
-            join executor_tool_search s on s.id = page.id
-            join executor_tool_search_listings l on l.listing = s.listing)
+            join executor_tool_search s on s.id = page.id),
+          used as (
+            select listing, router as path, min(rank) as rank from shown
+            where router is not null
+            group by listing, router),
+          routed as materialized (
+            select used.rank, used.listing, r.router
+            from (select distinct listing from used) named
+            join executor_tool_search_listings l on l.listing = named.listing
+            cross join lateral json_array_elements(l.routers) as r(router)
+            join used on used.listing = l.listing and used.path = r.router->>'path'),
+          defined as materialized (
+            select needed.rank, d.listing, d.position, d.definition
+            from (select shown.listing || ':' || p.position as id, min(shown.rank) as rank
+              from shown, json_array_elements_text(shown.definitions) as p(position)
+              group by 1) needed
+            join executor_tool_search_definitions d on d.id = needed.id),
+          fits as materialized (
+            select rank from (
+              select rank, sum(sum(bytes)) over (order by rank) as total, min(rank) over () as first
+              from (
+                select rank, octet_length(tool::text) as bytes from shown
+                union all select rank, octet_length(router::text) from routed
+                union all select rank, octet_length(definition::text) from defined) as part
+              group by rank) as sized
+            where total <= ${searchReadBytes} or rank = first)
           select (select count(*) from merged)::int as total,
             coalesce((select json_agg(t.ordinal order by t.ordinal) from t
               where not exists (select 1 from present where present.ordinal = t.ordinal)),
               '[]'::json) as missing,
             coalesce((select json_agg(json_build_object(
                 'target', shown.target, 'ordinals', to_json(shown.ordinals),
-                'listing', shown.listing, 'tool', shown.tool,
-                'router', (select router from json_array_elements(shown.routers) as r(router)
-                  where router->>'path' = shown.tool->>'router' limit 1))
-              order by shown.rank) from shown), '[]'::json) as items,
-            coalesce((select json_agg(json_build_array(d.listing, d.position, d.definition))
-              from executor_tool_search_definitions d
-              where d.id in (
-                select shown.listing || ':' || p.position
-                from shown, json_array_elements_text(shown.definitions) as p(position))),
-              '[]'::json) as definitions`.pipe(
+                'listing', shown.listing, 'tool', shown.tool)
+              order by shown.rank) from shown join fits using (rank)), '[]'::json) as items,
+            coalesce((select json_agg(json_build_array(routed.listing, routed.router))
+              from routed join fits using (rank)), '[]'::json) as routers,
+            coalesce((select json_agg(json_build_array(defined.listing, defined.position,
+                defined.definition))
+              from defined join fits using (rank)), '[]'::json) as definitions`.pipe(
             Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(Ranked))),
           );
-        return page ?? { total: 0, missing: [], items: [], definitions: [] };
+        return page ?? { total: 0, missing: [], items: [], routers: [], definitions: [] };
       }).pipe(failed),
   };
 };

@@ -4,8 +4,8 @@ import { ApiError } from "@executor-js/utils/api-error";
 import type { UrlPolicy } from "@executor-js/utils/url-policy";
 import { AuthMethodName } from "./provider.ts";
 import { AccountConnectionId } from "./shared.ts";
-import { NonEmptyTextInput } from "./text-input.ts";
-import { Match, Schema } from "effect";
+import { NonEmptyTextInput, withoutNul } from "./text-input.ts";
+import { Match, Schema, SchemaGetter } from "effect";
 import {
   CredentialHost,
   OAuthAuthorizationParams,
@@ -15,7 +15,7 @@ import {
   OAuthTokenResponse,
   PlacementHeaderName,
 } from "apps/contracts";
-import { Account } from "./account.ts";
+import { Account, AccountReconnectReason, OAuthRefusedRenewal } from "./account.ts";
 export { OAuthClientAuth } from "apps/contracts";
 import type { Effect } from "effect";
 import type { HttpClient } from "effect/http";
@@ -33,7 +33,9 @@ export const OAuthSignIn = Schema.Struct({
 
 export type OAuthSignIn = typeof OAuthSignIn.Type;
 
-export const OAuthClientId = Schema.NonEmptyString.pipe(Schema.brand("OAuthClientId"));
+export const OAuthClientId = Schema.NonEmptyString.check(withoutNul).pipe(
+  Schema.brand("OAuthClientId"),
+);
 export type OAuthClientId = typeof OAuthClientId.Type;
 
 /**
@@ -139,6 +141,12 @@ export const OAuthClientSetup = Schema.Union([
      * registered for it are the ones a connection may name.
      */
     issuer: HttpUrl,
+    /**
+     * The service the provider names, when a client is required and that service does not publish
+     * the address the provider signs in at. `issuer` is then that address, and clients stored for
+     * the service are not used.
+     */
+    namedIssuer: Schema.optionalKey(HttpUrl),
     /** Omitted when the provider does not declare one; the client secret is then optional. */
     tokenEndpointAuthMethod: Schema.optional(OAuthClientAuth),
     /**
@@ -147,11 +155,33 @@ export const OAuthClientSetup = Schema.Union([
      */
     userScopes: Schema.optional(Schema.Array(Schema.String)),
     /**
+     * The permissions a client of the person's own asks for. Only with `firstParty`, and only when
+     * they differ from the instance's own client's, which `scopes` and `userScopes` then name.
+     * `current`: reconnecting `account` keeps such a client, unless another one is chosen.
+     * `uncertain`: `account` records no hosts, so whether a reconnect that leaves the choice of
+     * client to the instance asks for these permissions or for those of the instance's own client is
+     * known only once it starts. A reconnect that keeps a client (`current`) asks for these.
+     */
+    ownClient: Schema.optionalKey(
+      Schema.Struct({
+        scopes: Schema.Array(Schema.String),
+        userScopes: Schema.Array(Schema.String),
+        current: Schema.optionalKey(Schema.Literal(true)),
+        uncertain: Schema.optionalKey(Schema.Literal(true)),
+      }),
+    ),
+    /**
      * A reconnect may pass `chooseAgain` to sign in with a client registered for it alone, so the
      * service asks again which account or organization to use. Present only where the service
      * registers clients.
      */
     chooseAgain: Schema.optionalKey(Schema.Literal(true)),
+    /**
+     * Reconnecting `account` keeps an OAuth client saved before this host's callback moved, and
+     * nothing says whether that client allows the callback the sign-in sends. If the service
+     * refuses it, add the callback to the client or choose another one.
+     */
+    callbackUnknown: Schema.optionalKey(Schema.Literal(true)),
   }),
   Schema.Struct({
     ...clientSetup,
@@ -166,6 +196,12 @@ export const CheckOAuthSetup = Schema.Struct({
   provider: ProviderId,
   method: AuthMethodName,
   redirectUri: Schema.optional(HttpUrl),
+  /**
+   * The account a reconnect would sign in again; adds `callbackUnknown`. The instance's own client
+   * is left out when its token reaches none of the hosts the account was connected for. A client of
+   * the instance's that signs in no new accounts is included when the account already uses it.
+   */
+  account: Schema.optional(AccountId),
 });
 
 /** No client was named and none can be created automatically for this provider method. */
@@ -472,7 +508,8 @@ export type FirstPartyOAuthClientId = typeof FirstPartyOAuthClientId.Type;
  * An OAuth client the instance's operator provides, such as one-click Google sign-in. It is offered
  * for a provider method only when the method's authorization and token endpoints are exactly the
  * client's and the scopes it asks for are among `allowedScopes`; scopes the method only discovered
- * in the resource's advertised list are narrowed to `allowedScopes` instead. When the endpoints
+ * in the resource's advertised list are narrowed to `allowedScopes` instead. A sign-in for an app
+ * whose declared hosts include none that `placement` reaches is not offered it. When the endpoints
  * match but a requested scope is one of its `heldScopes`, the sign-in is refused before it reaches
  * the service (`OAuthSetupFailed` with `operator_scope_refused`) unless another automatic client
  * signs in.
@@ -1301,6 +1338,50 @@ export const oauthCompletionRecovery = {
 /** Parsed OAuthCompletionFailed failure. */
 export type OAuthCompletionFailed = typeof OAuthCompletionFailed.Type;
 
+/** What a person or agent reads once every renewal for a day was refused; names who can fix it. */
+const refusedRenewal = {
+  client_rejected: {
+    description:
+      "For at least a day, the service has refused every attempt to renew this account’s access, because it no longer accepts the OAuth client the account was connected with. The saved sign-in is kept, and Executor checks again every few hours.",
+    recovery: {
+      action:
+        "Reconnect the account from the app’s Accounts tab. If Executor set up its OAuth client, that sets up a new one. If someone entered their own client ID, the person who manages that client must check it at the service first.",
+      instructions:
+        "Do not retry: more calls cannot fix this, and Executor asks the service again only every few hours. Tell the user to reconnect this same account. If a client ID was entered by hand, the person who manages that OAuth client at the service must restore it or supply its current ID and secret, which are entered while reconnecting. Do not delete or replace the account.",
+    },
+  },
+  address_gone: {
+    description:
+      "For at least a day, the address this app uses to renew access has answered that it does not exist. The saved sign-in is kept, and Executor checks again every few hours.",
+    recovery: {
+      action:
+        "Ask someone who can edit this app to check the token address in its sign-in settings, then reconnect the account.",
+      instructions:
+        "Do not retry: more calls cannot fix this, and Executor asks the service again only every few hours. The token address in the app’s provider definition answers HTTP 404 or 410. Someone who can edit the app must compare it with the service’s current documentation, correct it and deploy; then the account is reconnected. If the service moved or closed, tell the user so. Do not delete or replace the account.",
+    },
+  },
+  one_password: {
+    description: "This account used 1Password, which Executor no longer supports.",
+    recovery: {
+      action: "Reconnect it and enter the key.",
+      instructions:
+        "Do not retry: only the person can fix this. Tell them to open the app’s Accounts tab, choose Reconnect on this account and paste its key there. Never ask for the key yourself. Do not delete or replace the account.",
+    },
+  },
+} as const;
+
+/**
+ * Every renewal for at least a day was refused, so Executor now tries only every few hours; the
+ * saved sign-in is kept. Declared but not yet sent: clients and Executor apps that hold an earlier
+ * document decode this error as a closed object. The cause reaches them through `message` and
+ * `recovery`; a later release can send this field once cached documents have refreshed.
+ */
+const RefusedRenewalField = Schema.optionalKey(OAuthRefusedRenewal).pipe(
+  Schema.decodeTo(Schema.optionalKey(AccountReconnectReason), {
+    decode: SchemaGetter.passthrough(),
+    encode: SchemaGetter.omit(),
+  }),
+);
 /**
  * The saved grant cannot supply a fresh token. Its account identity remains available for
  * reconnection. `cause` is present when the token endpoint refused a renewal.
@@ -1318,6 +1399,7 @@ export const OAuthReconnectRequired = UserFacingError.define({
      * and attempted to revoke the renewal's tokens.
      */
     reason: Schema.optional(Schema.Literals(["renewal_interrupted", "scope_exceeded"])),
+    refused: RefusedRenewalField,
     cause: Schema.optional(OAuthFailureCause),
     /**
      * The app requirement the account is linked to as an app link, when the app uses it as its own
@@ -1325,15 +1407,15 @@ export const OAuthReconnectRequired = UserFacingError.define({
      */
     appRequirement: Schema.optional(Schema.String),
   },
-  recorded: ({ reason, cause, appRequirement }) =>
+  recorded: ({ reason, refused, cause, appRequirement }) =>
     oauthRecorded(
       appRequirement === undefined
         ? "An account needs to reconnect"
         : `The app's ${appRequirement} account needs to reconnect`,
-      reason,
+      reason ?? refused,
       cause,
     ),
-  presentation: ({ reason, cause, appRequirement }) =>
+  presentation: ({ reason, refused, cause, appRequirement }) =>
     withCause(
       {
         title:
@@ -1345,30 +1427,40 @@ export const OAuthReconnectRequired = UserFacingError.define({
             ? "Executor stopped while renewing this account’s access, before it could save the result. The service no longer accepts the saved sign-in, most likely because that renewal had already replaced it."
             : reason === "scope_exceeded"
               ? "Renewing this account’s access returned more access than this Executor instance allows for its own OAuth client, so Executor stopped using this sign-in. When the instance’s client supports revocation, Executor also asks the service to revoke that access."
-              : "The saved sign-in can no longer be used for this account.") +
+              : refused !== undefined
+                ? refusedRenewal[refused].description
+                : "The saved sign-in can no longer be used for this account.") +
           (appRequirement === undefined
             ? ""
             : " The app uses this account for everyone, so someone who can edit the app must reconnect it."),
         recovery:
-          appRequirement === undefined
-            ? {
-                action:
-                  "Open the app’s Accounts tab and reconnect the affected account, then return to Tools.",
-                instructions:
-                  "Identify the selected account whose OAuth grant needs renewal. Guide the user through the supported reconnect flow for that same account. Preserve its identity and app links, then verify tool discovery. Do not replace the account or switch authentication methods as a workaround.",
-              }
-            : {
-                action:
-                  "Ask someone who can edit this app to reconnect the app’s account from its Accounts tab.",
-                instructions:
-                  "The account is linked to the app for everyone for this requirement, not linked by the caller. Tell the user someone who can edit the app must reconnect it; a caller cannot replace or reconnect it. Do not link another account as a workaround. Retry once it has been reconnected.",
-              },
+          refused === "address_gone" || refused === "one_password"
+            ? refusedRenewal[refused].recovery
+            : appRequirement !== undefined
+              ? {
+                  action:
+                    "Ask someone who can edit this app to reconnect the app’s account from its Accounts tab.",
+                  instructions:
+                    "The account is linked to the app for everyone for this requirement, not linked by the caller. Tell the user someone who can edit the app must reconnect it; a caller cannot replace or reconnect it. Do not link another account as a workaround. Retry once it has been reconnected.",
+                }
+              : refused === "client_rejected"
+                ? refusedRenewal.client_rejected.recovery
+                : {
+                    action:
+                      "Open the app’s Accounts tab and reconnect the affected account, then return to Tools.",
+                    instructions:
+                      "Identify the selected account whose OAuth grant needs renewal. Guide the user through the supported reconnect flow for that same account. Preserve its identity and app links, then verify tool discovery. Do not replace the account or switch authentication methods as a workaround.",
+                  },
       },
       cause,
     ),
 });
 /** Parsed expired or revoked account sign-in. */
 export type OAuthReconnectRequired = typeof OAuthReconnectRequired.Type;
+
+/** Whether a renewal reached a token address that does not exist. */
+export const addressGone = (cause: OAuthFailureCause | undefined) =>
+  cause?.status === 404 || cause?.status === 410;
 
 /**
  * Renewing a saved grant failed without the service saying the grant has ended. The grant,
@@ -1423,15 +1515,27 @@ export const OAuthRenewalFailed = UserFacingError.define({
                 "The account’s saved OAuth grant is intact; do not reconnect or replace the account for this failure. Check the service’s status and the reachability of the token endpoint recorded in the app’s provider definition, and distinguish a temporary outage from an incorrect endpoint. Retry a temporary failure; fix incorrect configuration only when the evidence supports it.",
             },
           },
-          incompatible_response: {
-            ...incompatibleResponse,
-            description:
-              "The service answered Executor’s request to renew this account’s access, but its response did not match what Executor expects. The saved sign-in is kept; this is a compatibility problem, not a problem with your account.",
-            recovery: {
-              ...incompatibleResponse.recovery,
-              action: "Investigate the incompatible response before retrying renewal.",
-            },
-          },
+          incompatible_response: addressGone(cause)
+            ? {
+                title: "The address for renewing this account’s access does not exist",
+                description:
+                  "The token address in this app’s sign-in settings answered that it does not exist. The saved sign-in is kept.",
+                recovery: {
+                  action:
+                    "Ask someone who can edit this app to check the token address in its sign-in settings.",
+                  instructions:
+                    "Do not retry in a loop. The token address in the app’s provider definition answers HTTP 404 or 410. Compare it with the service’s current documentation; someone who can edit the app must correct it if it moved. The account’s saved OAuth grant is intact; do not delete or replace the account.",
+                },
+              }
+            : {
+                ...incompatibleResponse,
+                description:
+                  "The service answered Executor’s request to renew this account’s access, but its response did not match what Executor expects. The saved sign-in is kept; this is a compatibility problem, not a problem with your account.",
+                recovery: {
+                  ...incompatibleResponse.recovery,
+                  action: "Investigate the incompatible response before retrying renewal.",
+                },
+              },
           client_rejected: {
             title: "The service rejected Executor’s OAuth client",
             description:
@@ -1476,6 +1580,12 @@ export const OAuthTokenServer = Schema.Struct({
    * URL to key automatic clients, but it is not the service's identifier, so callbacks are not checked against it.
    */
   issuer_derived: Schema.optional(Schema.Literal(true)),
+  /**
+   * The provider names this issuer together with addresses of its own, and the issuer's published
+   * metadata does not confirm them. OAuth clients are then kept for `token_endpoint` instead of the
+   * issuer, and one registered here serves its connection alone.
+   */
+  issuer_unconfirmed: Schema.optional(Schema.Literal(true)),
   authorization_endpoint: Schema.optional(HttpUrl),
   token_endpoint: HttpUrl,
   registration_endpoint: Schema.optional(HttpUrl),
@@ -1712,6 +1822,32 @@ const grantFields = {
  * current generation, since every sign-in since then records it.
  */
 const grantGeneration = Schema.optional(Schema.Int);
+/**
+ * What a service refused when it refused a renewal. `token_refused`: the account's saved token, in
+ * an answer that does not say the grant has ended. Connecting the account again settles that one, so
+ * public results leave it out and ask only to reconnect.
+ */
+export type OAuthRenewalRefusal = OAuthRefusedRenewal | "token_refused";
+/**
+ * An unbroken run of renewals the service clearly refused: it rejected the OAuth client or the
+ * account's saved token, or the token address answered 404 or 410. Timeouts, outages and rate limits
+ * never count. `counted` is the last refusal counted as an attempt and `triedAt` the last renewal
+ * sent.
+ */
+export const OAuthRenewalRefusals = Schema.Struct({
+  reason: OAuthRefusedRenewal,
+  /**
+   * The service refused the saved token, not what `reason` says. Its own field because a server from
+   * before it was added cannot read a grant whose `reason` it does not know; that server pauses the
+   * renewals just the same.
+   */
+  tokenRefused: Schema.optionalKey(Schema.Literal(true)),
+  since: Schema.Number,
+  counted: Schema.Number,
+  attempts: Schema.Int,
+  triedAt: Schema.Number,
+});
+export type OAuthRenewalRefusals = typeof OAuthRenewalRefusals.Type;
 /** Private renewal context; machine grants retain scopes and exchange client credentials again. */
 export const OAuthGrant = Schema.Union([
   Schema.Struct({
@@ -1739,6 +1875,7 @@ export const OAuthGrant = Schema.Union([
     /** Nested grant location frozen at sign-in; renewals read the same member. */
     tokenResponse: Schema.optional(OAuthTokenResponse),
     generation: grantGeneration,
+    refusals: Schema.optional(OAuthRenewalRefusals),
   }),
   Schema.Struct({
     ...grantFields,
@@ -1749,6 +1886,7 @@ export const OAuthGrant = Schema.Union([
     /** Joins `scopes` on each exchange. Grants saved before it was retained use a space. */
     scopeSeparator: Schema.optional(Schema.NonEmptyString),
     generation: grantGeneration,
+    refusals: Schema.optional(OAuthRenewalRefusals),
   }),
   /**
    * A grant issued to the operator's client named by `firstParty`; its access token is managed. It
@@ -1784,3 +1922,53 @@ export type OAuthFirstPartyGrant = Extract<
 /** Whether a grant was issued to the operator's client. */
 export const isFirstPartyGrant = (grant: OAuthGrant): grant is OAuthFirstPartyGrant =>
   "firstParty" in grant;
+
+const hour = 3_600_000;
+/**
+ * Refusals settle once they span a day with four attempts an hour apart. Executor then renews at
+ * most every six hours, so an account whose service accepts it again recovers by itself.
+ */
+const settledRefusals = { span: 24 * hour, attempts: 4, spacing: hour, retry: 6 * hour } as const;
+const refusedAs = (refusal: OAuthRenewalRefusal) =>
+  refusal === "token_refused"
+    ? ({ reason: "client_rejected", tokenRefused: true } as const)
+    : { reason: refusal };
+/** The run after a renewal failed: `refusal` extends it, any other failure ends an unsettled one. */
+export const refusalsAfter = (
+  previous: OAuthRenewalRefusals | undefined,
+  refusal: OAuthRenewalRefusal | undefined,
+  now: number,
+): OAuthRenewalRefusals | undefined => {
+  if (refusal === undefined)
+    return previous !== undefined && refusalsSettled(previous)
+      ? { ...previous, triedAt: now }
+      : undefined;
+  const counts = previous === undefined || now - previous.counted >= settledRefusals.spacing;
+  return {
+    ...refusedAs(refusal),
+    since: previous?.since ?? now,
+    counted: counts ? now : previous.counted,
+    attempts: (previous?.attempts ?? 0) + (counts ? 1 : 0),
+    triedAt: now,
+  };
+};
+const refusalsSettled = (refusals: OAuthRenewalRefusals) =>
+  refusals.attempts >= settledRefusals.attempts &&
+  refusals.counted - refusals.since >= settledRefusals.span;
+/**
+ * Why a grant's renewals are settled as refused, or undefined. Never for the operator's client: a
+ * refusal there means this Executor's own configuration, which no account can fix.
+ */
+export const renewalRefused = (grant: OAuthGrant): OAuthRenewalRefusal | undefined =>
+  !isFirstPartyGrant(grant) && grant.refusals !== undefined && refusalsSettled(grant.refusals)
+    ? grant.refusals.tokenRefused === true
+      ? "token_refused"
+      : grant.refusals.reason
+    : undefined;
+/** Why Executor does not renew a grant at `now`, or undefined when it may try. */
+export const renewalPaused = (grant: OAuthGrant, now: number): OAuthRenewalRefusal | undefined =>
+  !isFirstPartyGrant(grant) &&
+  grant.refusals !== undefined &&
+  now < grant.refusals.triedAt + settledRefusals.retry
+    ? renewalRefused(grant)
+    : undefined;

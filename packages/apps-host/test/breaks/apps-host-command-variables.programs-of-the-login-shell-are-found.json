@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a command got only the PATH Executor was started with, a program that only the login shell finds would not start."
+}

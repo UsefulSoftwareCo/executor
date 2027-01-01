@@ -1,13 +1,13 @@
 {
   "api": {
-    "bytes": 5399413,
-    "staticBytes": 3909214,
-    "why": "Smaller than before: the parser for programs agents run is left out, because this Worker never runs one and nothing in it used the parser"
+    "bytes": 5556371,
+    "staticBytes": 4065070,
+    "why": "About 25 KB from changes merged since the last record, then 23 KB for keeping a deleted organization for 14 days, restoring it and telling its owners by email"
   },
   "api-apps": {
-    "bytes": 5751592,
-    "staticBytes": 4260417,
-    "why": "Smaller than before: the parser for programs agents run is left out, because this Worker never runs one and nothing in it used the parser"
+    "bytes": 4725922,
+    "staticBytes": 4449028,
+    "why": "Api handles sign-in, so api-apps leaves out the SAML, public suffix and passkey libraries and saves about 1.2 MB. Since then about 25 KB from changes merged since the last record, then 23 KB for keeping a deleted organization for 14 days, restoring it and telling its owners by email"
   },
   "app-cards": {
     "bytes": 713080,
@@ -20,29 +20,29 @@
     "why": "Smaller than before: error reporting reads the current organization from a module of its own, so this Worker no longer bundles the organization, catalog and sign-in contracts"
   },
   "app-pages": {
-    "bytes": 2462958,
-    "staticBytes": 2231422,
-    "why": "About 49.8 KB from changes merged since the last record, then 0.6 KB for checking who may see a page of workflow runs together, which takes 6 database statements for a page of 100 instead of about 300"
+    "bytes": 2512650,
+    "staticBytes": 2282069,
+    "why": "About 45.6 KB from changes merged since the last record, then 5.1 KB for pausing renewals a service keeps refusing and the texts that say who can fix it"
   },
   "app-pages-apps": {
-    "bytes": 2464962,
-    "staticBytes": 2233265,
-    "why": "About 49.8 KB from changes merged since the last record, then 0.6 KB for checking who may see a page of workflow runs together, which takes 6 database statements for a page of 100 instead of about 300"
+    "bytes": 2514649,
+    "staticBytes": 2283912,
+    "why": "About 45.6 KB from changes merged since the last record, then 5.1 KB for pausing renewals a service keeps refusing and the texts that say who can fix it"
   },
   "authoring": {
-    "bytes": 942281,
-    "staticBytes": 942281,
-    "why": "About 44 KB from changes merged since the last record, then 10 KB for a complete example app, page included, in the new-format framework reference, for agents that can't read files"
+    "bytes": 474098,
+    "staticBytes": 474098,
+    "why": "Its texts are carried compressed, less than half the bytes, and unpacked once when they are first read"
   },
   "compiler": {
-    "bytes": 1578832,
-    "staticBytes": 1578832,
-    "why": "Size when sizes began to be recorded in the repository; no growth allowed since."
+    "bytes": 1623821,
+    "staticBytes": 1623821,
+    "why": "About 45 KB from changes merged since sizes began to be recorded: about half from Effect 4.2.1 and the MCP tool surface built on it, the rest mostly from exporting an app's own traces and resolving package.json # imports in app builds."
   },
   "dashboard": {
-    "bytes": 3918987,
-    "staticBytes": 420680,
-    "why": "Effect 4.1.4 to 4.2.1: the Effect modules the dashboard bundles grew with the release, as they did in every Worker; the dashboard is the one past 50 KB, and taking the upgrade is worth about 2 ms of its cold start."
+    "bytes": 3967883,
+    "staticBytes": 421478,
+    "why": "About 49 KB from changes merged since the Effect 4.2.1 record, each of them small: mostly presses on menus while a page loads, switching between signed-in accounts, automatic updates of catalog apps, longer Activity searches and stopping refused renewals. The record that covered them left with the feature it was made for."
   },
   "edge": {
     "bytes": 257893,
@@ -60,13 +60,13 @@
     "why": "Effect 4.1.4 to 4.2.1: the Effect modules the marketing Worker bundles grew with the release, as they did in every Worker; it is 50,087 bytes past its record, and taking the upgrade is worth about 2 ms of its cold start."
   },
   "mcp-server": {
-    "bytes": 2574511,
-    "staticBytes": 2455062,
-    "why": "About 47.2 KB from changes merged since the last record, then 4.4 KB for reading an organization's apps together in skills/list, which sends about a sixth of the statements for eleven apps"
+    "bytes": 2672188,
+    "staticBytes": 2554035,
+    "why": "About 46 KB from changes merged since the last record: about 20 KB in the SDK, 9 KB in the MCP package, 6 KB in the Cloud app and 3 KB in the hosted server"
   },
   "mcp-server-apps": {
-    "bytes": 2834851,
-    "staticBytes": 2696776,
-    "why": "About 48.3 KB from changes merged since the last record, then 2.8 KB for reading ahead in an All tools list, which answers a list over 20 apps in about a quarter of the time"
+    "bytes": 2991183,
+    "staticBytes": 2854601,
+    "why": "About 50 KB from changes merged since the last record, then 2.3 KB for showing the real input types of each account of an app"
   }
 }

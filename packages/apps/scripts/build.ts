@@ -36,6 +36,19 @@ const loaded = (metafile: Metafile, names: ReadonlyArray<string>, directory: str
   return { kept, emitted: [...outputs.keys()] };
 };
 
+type Recorder = {
+  readonly read: (paths: Iterable<string>) => void;
+  readonly made: (name: string, content: Uint8Array) => void;
+};
+const recorder: Recorder | undefined = Reflect.get(
+  globalThis,
+  Symbol.for("executor.build.recorder"),
+);
+const readBy = (metafile: Metafile) =>
+  recorder?.read(
+    Object.keys(metafile.inputs).map((file) => resolve(file.replace(/^\(disabled\):/u, ""))),
+  );
+
 const packaged = await build({
   entryPoints: entries,
   outdir: join(out, "js"),
@@ -49,6 +62,7 @@ const packaged = await build({
   external: ["node:*", ...Object.keys(manifest.peerDependencies)],
   metafile: true,
 });
+readBy(packaged.metafile);
 {
   const { kept, emitted } = loaded(packaged.metafile, Object.keys(entries), join(out, "js"));
   for (const file of emitted) if (!kept.has(file)) await rm(file);
@@ -157,6 +171,7 @@ const snapshot = async (
     metafile: true,
     ...(sourcemap ? { sourcemap: "external", sourcesContent: false } : {}),
   });
+  readBy(result.metafile);
   const { kept } = loaded(result.metafile, names, snapshotDirectory);
   return result.outputFiles.filter((file) => kept.has(file.path.replace(/\.map$/, "")));
 };
@@ -256,6 +271,13 @@ await writeFile(
 );
 await copyFile(join(root, "README.md"), join(out, "README.md"));
 await copyFile(join(root, "scripts/check-publish.mjs"), join(out, "check-publish.mjs"));
+if (recorder !== undefined)
+  for (const entry of await readdir(out, { recursive: true, withFileTypes: true })) {
+    if (entry.isDirectory()) continue;
+    const file = join(entry.parentPath, entry.name);
+    const name = relative(out, file).split("\\").join("/");
+    recorder.made(`packages/apps/dist/${name}`, await readFile(file));
+  }
 await publishInto(out, target);
 await scratch.remove();
 console.log(`Built ${manifest.name}@${manifest.version} in ${target}`);

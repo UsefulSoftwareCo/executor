@@ -1,10 +1,10 @@
+import { emptyDatabase } from "@executor-js/lab";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
-import { pgliteLayer } from "fumadb-effect/pglite";
 import { localToolCallLog, migrateToolCallLog } from "../src/implementation/tool-call-log.ts";
 
-export const databaseLayer = pgliteLayer();
+export const databaseLayer = emptyDatabase();
 
 export const agingLog = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;

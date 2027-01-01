@@ -1,0 +1,13 @@
+diff --git a/apps/cli/launcher/npm-launcher.mjs b/apps/cli/launcher/npm-launcher.mjs
+index daaa15507e..57e12db4ae 100644
+--- a/apps/cli/launcher/npm-launcher.mjs
++++ b/apps/cli/launcher/npm-launcher.mjs
+@@ -133,7 +133,7 @@ const prune = () => {
+   const day = 24 * 60 * 60 * 1000;
+   const keep = (process.env.EXECUTOR_LAUNCHER_KEEP || "").split(",").filter(Boolean);
+   const entries = readdirSync(release.root)
+-    .filter((name) => name !== release.version && keep.indexOf(name) === -1)
++    .filter((name) => name !== release.version)
+     .map((name) => ({ name, time: statSync(join(release.root, name)).mtimeMs }));
+   const versions = entries.filter((entry) => !entry.name.startsWith("."));
+   versions.sort((left, right) => right.time - left.time);

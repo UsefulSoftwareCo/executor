@@ -1,4 +1,4 @@
-import { activeId } from "@executor-js/sdk";
+import { activeId, isNewFormat } from "@executor-js/sdk";
 import { useContext, useState } from "react";
 import { RegistryContext } from "@effect/atom-react";
 import { AtomRegistry } from "effect/reactivity";
@@ -164,6 +164,7 @@ export function AppAccounts({
                 id: connection.requirement.provider,
                 definition: connection.requirement.definition,
               }}
+              newFormat={isNewFormat(app)}
               checkWith={connection.requirement.health === true}
               onPendingChange={setConnecting}
               onSaved={() => setConnection(undefined)}

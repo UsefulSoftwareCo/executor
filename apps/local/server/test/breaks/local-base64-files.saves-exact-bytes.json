@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With a counted group in the documented pattern, V8 overflows its stack on a file of a few megabytes, so an agent cannot save it."
+}

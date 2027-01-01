@@ -22,16 +22,6 @@ const installation =
 
 export const localAppsBlocked: ReadonlyArray<Blocked> = [
   {
-    behavior: "local.open-dashboard/desktop-opens-browser",
-    surface: "desktop",
-    seam: "no desktop driver: Electron through Playwright's experimental _electron, with the main process on a journey-owned data directory",
-  },
-  {
-    behavior: "local.open-dashboard/desktop-opens-browser",
-    surface: "local-web",
-    seam: "needs the desktop driver to choose File › Open in browser",
-  },
-  {
     behavior: "apps.browse-apps/empty",
     surface: "local-web",
     seam: "map and product disagree: Local always installs the built-in Executor app and refuses to delete it, so a person never sees an empty Apps page on Local; a lab switch to start without it would prove a state the product cannot reach",
@@ -40,18 +30,33 @@ export const localAppsBlocked: ReadonlyArray<Blocked> = [
   ...on("local-web", followsDeploys, ["apps.app-ui/page-follows-deploys"]),
   ...on(
     "local-web",
+    "needs a new-format app with a page in the lab: its build reads the packages Executor ships with a release, which a checkout under test does not hold. packages/apps-next/test-apps/page-in-browser/page-reload.test.ts opens such a page in a browser and ends the sign-in.",
+    ["apps.app-ui/ended-while-open"],
+  ),
+  ...on(
+    "local-web",
+    "needs a new-format app with a page in the lab: its build reads the packages Executor ships with a release, which a checkout under test does not hold. packages/apps-next/test-apps/page-in-browser/page-reload.test.ts opens such a page in a browser and deploys while text is typed.",
+    ["apps.app-ui/keeps-typed-text"],
+  ),
+  ...on(
+    "local-web",
+    "needs a new-format app with a page in the lab: its build reads the packages Executor ships with a release, which a checkout under test does not hold. packages/apps-next/test-apps/page-in-browser/page-theme.test.ts opens a page with the theme in a browser, and the apps-host-completes-page-documents invariant builds one.",
+    ["apps.app-ui/starts-in-executors-look"],
+  ),
+  ...on(
+    "local-web",
     "The app page journey needs a browser that can block an unrelated script and fail the app bundle independently. The app-failure test exercises both events.",
     ["apps.app-ui/script-load-failure"],
   ),
   {
-    behavior: "desktop.installed-apps/install-from-browser",
-    surface: "local-web",
-    seam: "Open in Executor needs a desktop driver to receive the install link",
-  },
-  {
     behavior: "desktop.installed-apps/other-platforms-over-dialog",
     surface: "local-web",
     seam: otherPlatforms,
+  },
+  {
+    behavior: "apps.delete-app/still-deleting",
+    surface: "local-web",
+    seam: "needs a way to hold the app host's clean-up back: an app with few files is gone before the page can show it as being deleted; the app-being-deleted-says-so and apps-host-app-removal invariants prove the page and the deletion instead",
   },
   { behavior: "apps.source/clone-with-git", surface: "local-web", seam: gitHelper },
   { behavior: "apps.source/push-does-not-deploy", surface: "local-web", seam: gitHelper },
@@ -82,5 +87,9 @@ export const localAppsBlocked: ReadonlyArray<Blocked> = [
     "install.upgrade/upgrade-to-version",
     "install.upgrade/rollback-standalone",
     "install.upgrade/downgrade-needs-confirmation",
+    "install.upgrade/executor-1-setup-stays",
+    "install.upgrade/executor-major-chosen",
+    "install.upgrade/beta-stays-on-executor-2",
+    "install.upgrade/executor-1-unavailable",
   ]),
 ];

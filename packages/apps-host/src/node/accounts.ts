@@ -16,6 +16,7 @@ import {
   AccountCheckRefused,
   type AccountCheckWarning,
   AccountConnectionRefused,
+  OAuthReconnectRequired,
   StorageError,
   identifyProvider,
   type AccountId,
@@ -93,12 +94,16 @@ const displayInfo = (info: Readonly<Record<string, string>>) =>
     }),
   );
 
-export const activeDescription = (sql: SqlClient.SqlClient, app: string) =>
+export const activeDescription = (
+  sql: SqlClient.SqlClient,
+  app: string,
+  also: "removing" | "nothing" = "nothing",
+) =>
   Effect.map(
     sql`select d.description from apps_host_active a
       join apps_host_deployments d on d.id = a.deployment
       join executor_apps e on e.id = a.app and e.active_deployment is null
-      where a.app = ${app}`,
+      where a.app = ${app} and ${also === "removing" ? sql`true` : sql`d.status = 'active'`}`,
     (rows) =>
       rows[0] === undefined ? undefined : (json(rows[0]["description"]) as AppDescription),
   );
@@ -548,11 +553,13 @@ export const makeBroker = (options: {
     Effect.map(options.accountsUrl(app), (url) =>
       failure("NotLinked", `${ref.name} is not linked for ${ownerText(ref)}. ${url}`, url),
     );
-  const reconnect = (app: string, ref: AccountRef) =>
+  const reconnect = (app: string, ref: AccountRef, cause?: unknown) =>
     Effect.map(options.accountsUrl(app), (url) =>
       failure(
         "NeedsReconnection",
-        `${ref.name} for ${ownerText(ref)} was refused by the service. ${url}`,
+        Schema.is(OAuthReconnectRequired)(cause) && cause.refused === "one_password"
+          ? `${cause.description} ${cause.recovery.action} ${url}`
+          : `${ref.name} for ${ownerText(ref)} was refused by the service. ${url}`,
         url,
       ),
     );
@@ -620,7 +627,7 @@ export const makeBroker = (options: {
     error._tag === "AccountNotLinkedToApp"
       ? notLinked(app, ref)
       : error._tag === "OAuthReconnectRequired"
-        ? reconnect(app, ref)
+        ? reconnect(app, ref, error)
         : Effect.succeed(
             failure(
               "Unavailable",
@@ -705,7 +712,7 @@ export const makeBroker = (options: {
               = (${caller}, ${hostCaller}, ${hostCall}, ${pinnedBy})) desc, last_at desc
             limit 50)`,
       );
-      return ok(credential);
+      return ok({ ...credential, accountId: String(prepared.account) });
     }).pipe(
       Effect.withSpan("apps-host.accounts.token", { attributes: { app, account: ref.name } }),
     );

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a run ended well with an app left, that app's data would stay for ever and nobody would hear of it."
+}

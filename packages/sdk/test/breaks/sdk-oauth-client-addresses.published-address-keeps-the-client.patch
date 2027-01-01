@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/oauth-protocol.ts b/packages/sdk/src/implementation/oauth-protocol.ts
+--- a/packages/sdk/src/implementation/oauth-protocol.ts
++++ b/packages/sdk/src/implementation/oauth-protocol.ts
+@@ -1275,7 +1275,7 @@
+       : publishedServer(server.issuer).pipe(
+           Effect.map((found) =>
+             found !== undefined &&
+-            found.token_endpoint === server.token_endpoint &&
++            found.token_endpoint !== server.token_endpoint &&
+             (server.registration_endpoint === undefined ||
+               server.registration_endpoint === found.registration_endpoint)
+               ? server

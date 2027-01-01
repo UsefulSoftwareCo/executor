@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Every version of the Executor app counts as the installed one."
+}

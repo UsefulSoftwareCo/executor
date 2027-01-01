@@ -6,7 +6,7 @@ stdout:
       "id": "<id:1>",
       "slug": "executor",
       "code": "<id:2>",
-      "repository": null,
+      "repository": "<id:2>",
       "owner": "executor-local",
       "name": "Executor",
       "activeVersion": "<id:3>",
@@ -75,7 +75,7 @@ exit 0
 $ executor apps framework
 stdout:
   {
-    "version": "0.0.1-beta.167"
+    "version": "0.0.1-beta.169"
   }
 exit 0
 

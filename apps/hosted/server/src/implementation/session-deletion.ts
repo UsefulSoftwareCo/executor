@@ -5,7 +5,7 @@ import {
   schemaCheckFor,
 } from "@better-auth/core/db/internal";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
-import { Schema } from "effect";
+import { Option, Schema } from "effect";
 
 type Adapter = AuthContext["adapter"];
 type Statements = Parameters<Parameters<Adapter["transaction"]>[0]>[0];
@@ -85,11 +85,33 @@ const removeSessions = async (adapter: Statements, where: Query["where"]) => {
   });
 };
 
+const everyRow = 2_147_483_647;
+const listed = new Set(["session", "member", "invitation", "passkey", "account", "oauthConsent"]);
+// external: Better Auth reads at most 100 rows when no limit is given.
+const isWholeList = (query: Query) =>
+  query.limit === undefined && (query.where?.length ?? 0) > 0 && listed.has(query.model);
+const began = Schema.decodeUnknownOption(Schema.Struct({ createdAt: Schema.Date }));
+const createdAt = (row: unknown) =>
+  Option.match(began(row), { onNone: () => 0, onSome: (found) => found.createdAt.getTime() });
+
+const readWhole = async <T>(adapter: Statements, query: Query) => {
+  if (!isWholeList(query)) return adapter.findMany<T>(query);
+  if (query.model !== "session" || query.sortBy !== undefined)
+    return adapter.findMany<T>({ ...query, limit: everyRow });
+  const rows = await adapter.findMany<T>({
+    ...query,
+    limit: everyRow,
+    sortBy: { field: "id", direction: "asc" },
+  });
+  return rows.toSorted((a, b) => createdAt(b) - createdAt(a));
+};
+
 const endingAccess = <A extends Statements>(
   adapter: A,
   together: <B>(run: (statements: Statements) => Promise<B>) => Promise<B>,
 ): A => ({
   ...adapter,
+  findMany: <T>(query: Query) => readWhole<T>(adapter, query),
   delete: (query: Parameters<Statements["delete"]>[0]) =>
     query.model === "session"
       ? together(async (statements) => {
@@ -119,6 +141,41 @@ const sessionAdapter = (adapter: Adapter): Adapter => {
 };
 
 const Target = Schema.Struct({ token: Schema.String });
+const incomplete = () =>
+  new APIError("SERVICE_UNAVAILABLE", {
+    code: "SIGN_OUT_INCOMPLETE",
+    message: "We could not sign you out. Try again.",
+  });
+
+const accessLifetimeMs = 60 * 60_000;
+const endedTogether = 100;
+const Tokens = Schema.Array(Target);
+
+// external: Better Auth ends every other session at once, each on its own, and skips expired ones.
+const endOthers = createAuthMiddleware(async (ctx) => {
+  ctx.context.session = null;
+  const active = await getSessionFromCtx(ctx, { disableCookieCache: true, disableRefresh: true });
+  if (active === null) return;
+  const { adapter, internalAdapter } = ctx.context;
+  try {
+    const others = Schema.decodeUnknownSync(Tokens)(
+      await adapter.findMany({
+        model: "session",
+        where: [
+          { field: "userId", value: active.user.id },
+          { field: "id", operator: "ne", value: active.session.id },
+          { field: "expiresAt", operator: "gt", value: new Date(Date.now() - accessLifetimeMs) },
+        ],
+      }),
+    );
+    for (let from = 0; from < others.length; from += endedTogether)
+      await internalAdapter.deleteSessions(
+        others.slice(from, from + endedTogether).map(({ token }) => token),
+      );
+  } catch {
+    throw incomplete();
+  }
+});
 
 const remains = createAuthMiddleware(async (ctx) => {
   if (ctx.context.returned instanceof Error) return;
@@ -153,16 +210,14 @@ const remains = createAuthMiddleware(async (ctx) => {
   };
   if (!(await left().catch(() => true))) return;
   ctx.context.responseHeaders?.delete("set-cookie");
-  throw new APIError("SERVICE_UNAVAILABLE", {
-    code: "SIGN_OUT_INCOMPLETE",
-    message: "We could not sign you out. Try again.",
-  });
+  throw incomplete();
 });
 
 export const sessionDeletion = {
   id: "executor-session-deletion",
   init: (context) => ({ context: { adapter: sessionAdapter(context.adapter) } }),
   hooks: {
+    before: [{ matcher: ({ path }) => path === "/revoke-other-sessions", handler: endOthers }],
     after: [
       {
         matcher: ({ path }) =>

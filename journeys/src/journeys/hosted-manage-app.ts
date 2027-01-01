@@ -84,3 +84,25 @@ export const activate = onBoth({
     },
   ],
 });
+
+export const overtaken = onBoth({
+  prefix,
+  name: "overtaken",
+  selfHostBuildsApps: true,
+  feature: "apps.deploy",
+  title: (product) =>
+    `Activating a version on ${product} after another deploy is refused and shows the new version`,
+  proves: ["apps.deploy/activate-after-another-deploy"],
+  checkpoints: [
+    {
+      id: "refused",
+      behavior: "apps.deploy/activate-after-another-deploy",
+      caption: "The dialog says that the app changed meanwhile",
+    },
+    {
+      id: "current",
+      behavior: "apps.deploy/activate-after-another-deploy",
+      caption: "After Cancel, Versions lists the version that became active meanwhile",
+    },
+  ],
+});

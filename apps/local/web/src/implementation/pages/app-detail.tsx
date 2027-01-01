@@ -1,7 +1,7 @@
-import { activeId } from "@executor-js/sdk";
-import { lazy, type ComponentType } from "react";
+import { activeId, isNewFormat } from "@executor-js/sdk";
+import { lazy } from "react";
 import { SplitViewBoundary } from "@executor-js/dashboard-start/split-views";
-import type { FailureProps, Query } from "@executor-js/ui/contracts/dashboard";
+import type { Query } from "@executor-js/ui/contracts/dashboard";
 import { useState, type ReactNode } from "react";
 import { AppAccounts } from "./app-accounts.tsx";
 import {
@@ -44,10 +44,13 @@ import type { DashboardError } from "../../contracts/errors.ts";
 import { RenameApp } from "@executor-js/ui/dashboard/rename-app";
 import { CopyApp } from "@executor-js/ui/dashboard/copy-app";
 import { AppSettings } from "@executor-js/ui/dashboard/app-settings";
+import { AfterReads } from "@executor-js/ui/dashboard/after-reads";
+import { useDeletingApp } from "@executor-js/ui/hooks/deleting-app";
+import { AppDeleting } from "@executor-js/ui/dashboard/app-deleting";
 import { AppSetupNotice } from "@executor-js/ui/dashboard/app-setup-notice";
-import { AppDetailLayout, newFormatSections } from "@executor-js/ui/dashboard/app-detail";
+import { AppDetailLayout } from "@executor-js/ui/dashboard/app-detail";
 import type { RunDetailView } from "@executor-js/ui/dashboard/app-runs";
-import { WorkflowRunsLoading } from "@executor-js/ui/dashboard/app-browser-loading";
+import { RunsPreviewLoading } from "@executor-js/ui/dashboard/app-browser-loading";
 import {
   AppHostAccounts,
   AppHostOverviewAccounts,
@@ -82,7 +85,11 @@ import {
 } from "@executor-js/ui/dashboard/app-overview";
 import { appManagement } from "../../contracts/app-management.ts";
 import { AppDetailLoading, OverviewCardLoading } from "@executor-js/ui/dashboard/app-loading";
-import { emptyManyRequirements, type AppView } from "@executor-js/ui/contracts/dashboard";
+import {
+  emptyManyRequirements,
+  listedApp,
+  type AppView,
+} from "@executor-js/ui/contracts/dashboard";
 import { useSettled, useSettling } from "@executor-js/ui/hooks/settle";
 
 function TabLoading({ children }: { readonly children: ReactNode }) {
@@ -104,15 +111,19 @@ const AppSchedules = lazy(() =>
   })),
 );
 const AppRuns = lazy(() =>
-  import("@executor-js/ui/dashboard/app-runs").then((module) => ({ default: module.AppRuns })),
+  import("@executor-js/ui/dashboard/app-runs").then((module) => ({
+    default: module.AppRuns<DashboardError>,
+  })),
 );
 const AppRunsPreview = lazy(() =>
   import("@executor-js/ui/dashboard/app-runs").then((module) => ({
-    default: module.AppRunsPreview,
+    default: module.AppRunsPreview<DashboardError>,
   })),
 );
 const AppCalls = lazy(() =>
-  import("@executor-js/ui/dashboard/app-calls").then((module) => ({ default: module.AppCalls })),
+  import("@executor-js/ui/dashboard/app-calls").then((module) => ({
+    default: module.AppCalls<DashboardError>,
+  })),
 );
 const AppSource = lazy(() =>
   import("./app-source.tsx").then((module) => ({ default: module.AppSource })),
@@ -140,8 +151,6 @@ const appWideViews: ReadonlySet<AppView> = new Set([
   "runs",
   "calls",
 ]);
-
-const RecordsFailure = Failure as unknown as ComponentType<FailureProps<unknown>>;
 
 function RunActions({ app, run }: { readonly app: AppId; readonly run: RunDetailView }) {
   const cancel = useSettled(useAtomSet(cancelRunAtom, { mode: "promise" }));
@@ -180,7 +189,8 @@ const withSummaries = (
         ];
   });
 
-function NewFormatAccounts({ app }: { readonly app: AppId }) {
+function NewFormatAccounts({ app: opened }: { readonly app: App }) {
+  const app = opened.id;
   const connect = useSettled(useAtomSet(connectAccountAtom, { mode: "promise" }));
   const link = useSettled(useAtomSet(linkAccountAtom, { mode: "promise" }));
   const unlink = useSettled(useAtomSet(unlinkAccountAtom, { mode: "promise" }));
@@ -189,8 +199,9 @@ function NewFormatAccounts({ app }: { readonly app: AppId }) {
   const keys = appPageKeys(app);
   return (
     <AppHostAccounts
+      app={opened}
       accounts={appAccountsAtom(app)}
-      Failure={RecordsFailure}
+      Failure={Failure}
       canManage
       manageReason=""
       actions={{
@@ -224,7 +235,7 @@ function NewFormatSettings({ app }: { readonly app: AppId }) {
   return (
     <AppHostSettings
       settings={appSettingsAtom(app)}
-      Failure={RecordsFailure}
+      Failure={Failure}
       canManage
       manageReason=""
       actions={{
@@ -266,17 +277,15 @@ export function AppDetailPage({
   });
   usePreload(appAtom(id), appLinksAtom(id), userLinksAtom(id));
   const query = useQuery(appAtom(id));
-  const newFormat = Option.isSome(query.data) && query.data.value.format === "next";
+  const app = Option.isSome(query.data) ? query.data.value.app : listedApp(overview, id);
+  const newFormat = app !== undefined && isNewFormat(app);
   const tab = newFormat || !newFormatViews.has(requested) ? requested : "overview";
-  const waitingForSetup =
-    Option.isSome(query.data) &&
-    query.data.value.needsSetup !== null &&
-    query.data.value.needsSetup !== undefined;
+  const needsSetup = Option.isSome(query.data)
+    ? query.data.value.needsSetup
+    : overview.setup?.find((item) => item.app === id);
+  const waitingForSetup = needsSetup !== null && needsSetup !== undefined;
   const appLinks = useQuery(todaysLinks(appLinksAtom(id), newFormat));
   const userLinks = useQuery(todaysLinks(userLinksAtom(id), newFormat));
-  const app = Option.isSome(query.data)
-    ? query.data.value.app
-    : overview.apps.find((item) => item.id === id);
   const missing = (forEveryone: boolean) => (
     <div className="space-y-3 p-5 text-sm text-muted-foreground">
       <p>
@@ -291,57 +300,71 @@ export function AppDetailPage({
       </Button>
     </div>
   );
+  const settingsReads = newFormat ? [appSettingsAtom(id)] : [];
   const pending = <AppDetailLoading view={tab} app={app} selectedTool={tool} canEdit />;
+  const deleting = useDeletingApp(id, app, query.result);
+  const back = (
+    <Link to="/apps" aria-label="Back to apps">
+      <HugeiconsIcon icon={ArrowLeft02Icon} size={15} aria-hidden />
+      Apps
+    </Link>
+  );
+  if (deleting !== undefined)
+    return (
+      <AppDetailLayout
+        key={id}
+        app={deleting.app}
+        view="overview"
+        canInspectSource={false}
+        back={back}
+      >
+        <AppDeleting gone={deleting.gone} />
+      </AppDetailLayout>
+    );
   return (
     <AppDetailLayout
       key={id}
       app={app}
       view={tab}
-      {...(Option.isSome(query.data) && query.data.value.format === "next"
-        ? { shown: newFormatSections }
-        : {})}
       canInspectSource
-      back={
-        <Link to="/apps" aria-label="Back to apps">
-          <HugeiconsIcon icon={ArrowLeft02Icon} size={15} aria-hidden />
-          Apps
-        </Link>
-      }
+      back={back}
       actions={
-        Option.isSome(query.data) && (
+        app !== undefined &&
+        (newFormat || Option.isSome(query.data)) && (
           <DesktopAppActions
             app={id}
-            handoff={{ name: query.data.value.app.name }}
+            handoff={{ name: app.name }}
             ui={
-              query.data.value.uiUrl === null
-                ? { status: "unavailable", reason: "This app's active version has no page." }
-                : {
-                    status: "ready",
-                    browserOpen: (
-                      <Button variant="outline" asChild>
-                        <a href={query.data.value.uiUrl} target="_blank" rel="noopener noreferrer">
-                          Open app{" "}
-                          <HugeiconsIcon
-                            icon={ArrowUpRight01Icon}
-                            strokeWidth={2}
-                            aria-hidden
-                            size={14}
-                          />
-                        </a>
-                      </Button>
-                    ),
-                  }
+              Option.isNone(query.data)
+                ? { status: "checking", likely: newFormat && !waitingForSetup }
+                : query.data.value.uiUrl === null
+                  ? { status: "unavailable", reason: "This app's active version has no page." }
+                  : {
+                      status: "ready",
+                      browserOpen: (
+                        <Button variant="outline" asChild>
+                          <a
+                            href={query.data.value.uiUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            Open app{" "}
+                            <HugeiconsIcon
+                              icon={ArrowUpRight01Icon}
+                              strokeWidth={2}
+                              aria-hidden
+                              size={14}
+                            />
+                          </a>
+                        </Button>
+                      ),
+                    }
             }
           />
         )
       }
     >
-      {Option.isSome(query.data) && query.data.value.needsSetup && (
-        <AppSetupNotice
-          message={query.data.value.needsSetup.message}
-          settings={query.data.value.needsSetup.settings}
-        />
-      )}
+      {needsSetup && <AppSetupNotice message={needsSetup.message} settings={needsSetup.settings} />}
       <SplitViewBoundary view={tab} fallback={<TabLoading>{pending}</TabLoading>}>
         {appWideViews.has(tab) ? (
           <QueryResult
@@ -355,8 +378,9 @@ export function AppDetailPage({
                 return (
                   <AppSettings
                     app={current.app}
+                    after={settingsReads}
                     copyAction={
-                      current.format !== "next" && (
+                      !newFormat && (
                         <CopyApp
                           key={current.app.id}
                           Failure={Failure}
@@ -386,12 +410,14 @@ export function AppDetailPage({
                     notice={
                       !current.canDelete
                         ? "This app is managed by Executor and cannot be renamed or deleted."
-                        : current.format === "next" &&
+                        : newFormat &&
                           "Copying an app built with apps 2 or later is not supported yet."
                     }
                   >
-                    {current.format === "next" && <NewFormatSettings app={id} />}
-                    <DesktopAppSection app={current.app.id} uiReady={current.uiUrl !== null} />
+                    {newFormat && <NewFormatSettings app={id} />}
+                    <AfterReads reads={settingsReads}>
+                      <DesktopAppSection app={current.app.id} uiReady={current.uiUrl !== null} />
+                    </AfterReads>
                   </AppSettings>
                 );
               if (tab === "runs")
@@ -400,7 +426,7 @@ export function AppDetailPage({
                     runs={runsAtom(id)}
                     detail={(run) => runAtom(id, run)}
                     actions={(run) => <RunActions app={id} run={run} />}
-                    Failure={RecordsFailure}
+                    Failure={Failure}
                     people={{ nameOf: (user) => (user === "local" ? "You" : undefined) }}
                   />
                 );
@@ -409,7 +435,7 @@ export function AppDetailPage({
                   <AppCalls
                     calls={callsAtom(id)}
                     trace={(trace) => traceAtom(id, trace)}
-                    Failure={RecordsFailure}
+                    Failure={Failure}
                   />
                 );
               if (tab === "versions") return <AppVersions data={current} />;
@@ -474,7 +500,10 @@ export function AppDetailPage({
                     app={current.app}
                     canEdit
                     actor={undefined}
-                    bindings={scheduleBindings({ app: current.app.id })}
+                    bindings={{
+                      ...scheduleBindings({ app: current.app.id }),
+                      accounts: overview.accounts,
+                    }}
                     Failure={Failure}
                   />
                 );
@@ -492,11 +521,11 @@ export function AppDetailPage({
                       <AppOverviewEntries
                         app={current.app}
                         bindings={appBrowserBindings(current.app)}
-                        {...(current.format === "next" ? { workflowsView: "runs" as const } : {})}
+                        {...(newFormat ? { workflowsView: "runs" as const } : {})}
                         workflows={
-                          current.format === "next" ? (
-                            <SplitViewBoundary view="runs" fallback={<WorkflowRunsLoading />}>
-                              <AppRunsPreview runs={runsAtom(id)} Failure={RecordsFailure} />
+                          newFormat ? (
+                            <SplitViewBoundary view="runs" fallback={<RunsPreviewLoading />}>
+                              <AppRunsPreview runs={runsAtom(id)} Failure={Failure} />
                             </SplitViewBoundary>
                           ) : (
                             <AppWorkflowPreview
@@ -519,10 +548,11 @@ export function AppDetailPage({
                       />
                     }
                     accounts={
-                      current.format === "next" ? (
+                      newFormat ? (
                         <AppHostOverviewAccounts
+                          app={current.app}
                           accounts={appAccountsAtom(id)}
-                          Failure={RecordsFailure}
+                          Failure={Failure}
                         />
                       ) : (
                         <AppOverviewAccounts app={current.app} requirements={requirements} />
@@ -573,7 +603,7 @@ export function AppDetailPage({
                     }
                   />
                 );
-              if (current.format === "next") return <NewFormatAccounts app={id} />;
+              if (newFormat) return <NewFormatAccounts app={current.app} />;
               return (
                 <div className="max-w-3xl space-y-4 p-5 max-[740px]:p-4">
                   <AppAccounts

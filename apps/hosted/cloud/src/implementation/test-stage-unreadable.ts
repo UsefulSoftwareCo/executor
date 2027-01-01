@@ -29,14 +29,17 @@ const workerIds = [
   "Marketing",
   "McpServer",
   "OAuthRenewals",
+  "WebhookOverflow",
 ];
 const workerNameLength = 54;
+const destinationsPerPage = 20;
 
 const recordKinds: Readonly<Record<string, "removed" | "kept" | "planetscale">> = {
   ...Object.fromEntries(
     [
       ...workerIds,
       "AppWorkflows",
+      "OrganizationEmails",
       "OrganizationRemoval",
       "Provisioning",
       "V1Import",
@@ -53,6 +56,7 @@ const recordKinds: Readonly<Record<string, "removed" | "kept" | "planetscale">> 
       "AppTelemetryRejected",
       "AppTraceContextMissing",
       "RunnerFallback",
+      "SecurityIngest",
       "SupervisorRefusals",
       "TelemetryExportFailures",
       "TelemetryIngest",
@@ -80,6 +84,7 @@ const recordKinds: Readonly<Record<string, "removed" | "kept" | "planetscale">> 
       "Migrations",
       "RuntimeRole",
       "ScenarioFixtures",
+      "SecurityLog",
       "TelemetryLogs",
       "TelemetryMetrics",
       "TelemetryTraces",
@@ -579,11 +584,22 @@ export const stageInventory = (slug: string, knownAppBases: ReadonlyArray<string
       ),
     )).flat();
 
-    const destinations = (yield* listWhole(
-      `${accountPath}/workers/observability/destinations`,
-      Schema.Array(Destination),
-      "observability destinations",
-    )).result.filter(
+    const listedDestinations = new Map<string, typeof Destination.Type>();
+    for (let page = 1; ; page += 1) {
+      const listed = yield* api.get(
+        "cloudflare",
+        `${accountPath}/workers/observability/destinations?per_page=${destinationsPerPage}&page=${page}`,
+        Envelope(Schema.Array(Destination)),
+        "observability destinations",
+      );
+      const before = listedDestinations.size;
+      for (const destination of listed.result)
+        listedDestinations.set(destination.slug, destination);
+      if (listed.result.length < destinationsPerPage) break;
+      if (listedDestinations.size === before)
+        return yield* failed("Listing observability destinations repeated a page.");
+    }
+    const destinations = [...listedDestinations.values()].filter(
       (destination) => destination.name === `executor-next-${stage}-platform-traces`,
     );
 

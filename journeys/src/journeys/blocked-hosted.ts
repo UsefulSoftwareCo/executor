@@ -9,6 +9,12 @@ const frontPageCallsGitHub =
 const appsReachOnlyPublic =
   "product's address rule: on self-host, app code may reach only public addresses (NetworkRefused private_address: apps on this instance can reach only public addresses), and the harness lists the provider stand-in's exact origin only in EXECUTOR_URL_ALLOW_HTTP_ORIGINS, which admits it for Executor's own requests (OAuth token exchange) and does not apply to app code; app code reaches a private origin only when it is listed in EXECUTOR_APPS_ALLOW_PRIVATE_ORIGINS, or with EXECUTOR_APPS_ALLOW_PRIVATE_FETCH, which admits every private address (with it on, an app also reached the npm registry stand-in, which no list names). So an app cannot register a hook at, or call, the stand-in beside the instance; the journey comes back when the harness also lists the stand-in's origin in EXECUTOR_APPS_ALLOW_PRIVATE_ORIGINS";
 
+const noOldClients =
+  "only production Cloud has a previous account callback, and only its October 2026 storage migration left clients saved without one; a journey's Cloud starts empty and no surface can create such a client. sdk-oauth-old-client-reconnect covers which accounts are told";
+
+const noOperatorClient =
+  "a server offers a sign-in of Executor's own only with its operator's OAuth client, which is fixed to a public service's sign-in address; the journeys' servers have none and sign in only at the provider stand-in. dashboard-own-client covers what the form then shows";
+
 const on = (
   surface: "cloud-web" | "self-host-web",
   seam: string,
@@ -17,6 +23,8 @@ const on = (
 
 export const hostedBlocked: ReadonlyArray<Blocked> = [
   ...on("cloud-web", frontPageCallsGitHub, ["sign-in.web-sign-in/sign-out"]),
+  ...on("cloud-web", noOldClients, ["accounts.connect-oauth/old-client-may-not-allow-redirect"]),
+  ...on("cloud-web", noOperatorClient, ["accounts.connect-oauth/own-client-instead-of-executors"]),
   ...on("cloud-web", unknownApp, ["apps.app-page/unknown-app"]),
   ...on("cloud-web", provisioning, [
     "organizations.organization-settings/rename",
@@ -24,6 +32,9 @@ export const hostedBlocked: ReadonlyArray<Blocked> = [
     "organizations.organization-settings/change-url",
     "organizations.members/invite-by-link",
     "organizations.members/revoke-invitation",
+  ]),
+  ...on("self-host-web", noOperatorClient, [
+    "accounts.connect-oauth/own-client-instead-of-executors",
   ]),
   ...on("self-host-web", unknownApp, ["apps.app-page/unknown-app"]),
   ...on("self-host-web", appsReachOnlyPublic, ["automation.webhooks/deliveries-reach-app"]),

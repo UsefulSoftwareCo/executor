@@ -47,6 +47,8 @@ export interface BuiltApp {
     | undefined;
   /** What the build skipped without failing, such as a preview it could not build. */
   readonly warnings?: ReadonlyArray<string> | undefined;
+  /** Says which `apps` release built the app when package.json names an older one. */
+  readonly appsVersion?: string | undefined;
 }
 
 export interface BuildFailure {
@@ -70,6 +72,10 @@ export interface RunningBuild {
   readonly build: string;
   readonly description: AppDescription;
   readonly databaseFull?: (DatabaseFullFact & { readonly message: string }) | null;
+}
+
+export interface AppRemoval {
+  readonly removed: boolean;
 }
 
 export interface PreparedBuild {
@@ -163,10 +169,12 @@ type Route =
   | { readonly kind: "build" }
   | { readonly kind: "start" }
   | { readonly kind: "icon" }
+  | { readonly kind: "addresses" }
   | {
       readonly kind:
         | "deploy"
         | "remove"
+        | "give-back"
         | "touch"
         | "running"
         | "events"
@@ -195,8 +203,10 @@ export const HostPaths = {
   compile: "/build",
   start: "/start",
   icon: "/icon",
+  addresses: "/addresses",
   deploy: (app: string) => `/apps/${app}/deploy`,
   remove: (app: string) => `/apps/${app}/remove`,
+  giveBack: (app: string) => `/apps/${app}/give-back`,
   touch: (app: string) => `/apps/${app}/touch`,
   running: (app: string) => `/apps/${app}/running`,
   events: (app: string) => `/apps/${app}/events`,
@@ -215,6 +225,7 @@ export const HostPaths = {
     if (pathname === "/build") return { kind: "build" };
     if (pathname === "/start") return { kind: "start" };
     if (pathname === "/icon") return { kind: "icon" };
+    if (pathname === "/addresses") return { kind: "addresses" };
     const parts = pathname.split("/");
     if (parts[1] === "apps" && parts.length === 4 && segment.test(parts[2] ?? "")) {
       const app = parts[2] ?? "";
@@ -222,6 +233,7 @@ export const HostPaths = {
       if (
         action === "deploy" ||
         action === "remove" ||
+        action === "give-back" ||
         action === "touch" ||
         action === "running" ||
         action === "events" ||
@@ -254,6 +266,8 @@ export interface HostRestart {
 
 export const PLATFORM_STOP_HEADER = "x-executor-platform-stop";
 export const HOST_FAILURE_HEADER = "x-executor-host-failure";
+/** On a refusal the app host gave before handing the request to the app's code. */
+export const NOT_RUN_HEADER = "x-executor-not-run";
 
 export class AppHostFailed extends Error {
   override readonly name = "AppHostFailed";
@@ -326,6 +340,12 @@ export const platformStops = {
     message: `The app host was reset before this call reached the app's code, so the call did not run. The platform said: ${said}`,
     action: "The call did not run.",
     retryable: true,
+  }),
+  refused: (said: string): PlatformStopReport => ({
+    tag: "NotStarted",
+    message: `${said} For that reason the call did not run.`,
+    action: "The call did not run.",
+    retryable: false,
   }),
   versionChanged: (): PlatformStopReport => ({
     tag: "NotStarted",

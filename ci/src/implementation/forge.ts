@@ -1,5 +1,26 @@
-import { Config, Console, Effect, FileSystem, Option, Redacted, Schema } from "effect";
+import {
+  Config,
+  Console,
+  Duration,
+  Effect,
+  FileSystem,
+  Option,
+  Redacted,
+  Schema,
+  Stream,
+} from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import { hideSignIns } from "./hidden.ts";
+import {
+  isLimited,
+  limitReset,
+  limitResetQuery,
+  patiently,
+  rerunFailedJobs,
+  stoppedByLimit,
+  type Patience,
+} from "./patient.ts";
 
 export class ForgeFailed extends Schema.TaggedError<ForgeFailed>()("ForgeFailed", {
   reason: Schema.String,
@@ -17,6 +38,7 @@ export interface ForgeRun {
   readonly ref: string;
   readonly sha: string;
   readonly event: string;
+  readonly actor: string;
   readonly workflow: string;
   readonly runner: string;
 }
@@ -38,6 +60,7 @@ export const forgeRun = Effect.gen(function* () {
     ref: yield* value("GITHUB_REF"),
     sha: yield* value("GITHUB_SHA"),
     event: yield* value("GITHUB_EVENT_NAME"),
+    actor: yield* value("GITHUB_TRIGGERING_ACTOR"),
     workflow: yield* value("GITHUB_WORKFLOW_REF"),
     runner: `${yield* value("RUNNER_NAME")} ${yield* value("RUNNER_OS")}-${yield* value("RUNNER_ARCH")}`,
   });
@@ -100,4 +123,82 @@ export const forgeNotice = (level: "notice" | "warning" | "error", title: string
         ? `::${level} title=${title}::${line.replaceAll("\n", "%0A")}`
         : `${level}: ${title}: ${line}`,
     );
+  });
+
+export const runCommand = (
+  command: string,
+  args: ReadonlyArray<string>,
+  options: {
+    readonly cwd?: string | undefined;
+    readonly env?: Readonly<Record<string, string>>;
+  } = {},
+) =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const processes = yield* ChildProcessSpawner.ChildProcessSpawner;
+      const child = yield* processes.spawn(
+        ChildProcess.make(command, args, {
+          ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
+          env: options.env ?? {},
+          extendEnv: true,
+          stdin: "ignore",
+          stdout: "pipe",
+          stderr: "pipe",
+        }),
+      );
+      const [stdout, stderr, code] = yield* Effect.all(
+        [
+          child.stdout.pipe(Stream.decodeText(), Stream.mkString),
+          child.stderr.pipe(Stream.decodeText(), Stream.mkString),
+          child.exitCode,
+        ],
+        { concurrency: "unbounded" },
+      );
+      return { stdout, stderr: hideSignIns(stderr), code: Number(code) };
+    }),
+  ).pipe(Effect.mapError((error) => new ForgeFailed({ reason: hideSignIns(error.message) })));
+
+export const githubResetsAt = (token?: string) =>
+  limitReset(
+    runCommand("gh", limitResetQuery, { env: token === undefined ? {} : { GH_TOKEN: token } }),
+  );
+
+export const patientCommand = (request: {
+  readonly command: string;
+  readonly args: ReadonlyArray<string>;
+  readonly cwd?: string;
+  readonly doing: string;
+  readonly patience: Patience;
+  readonly seconds?: number;
+}) =>
+  Effect.gen(function* () {
+    const { patience, seconds = 300 } = request;
+    const answer = yield* patiently(
+      request.doing,
+      runCommand(request.command, request.args, { cwd: request.cwd }).pipe(
+        Effect.timeoutOrElse({
+          duration: Duration.seconds(seconds),
+          orElse: () =>
+            Effect.succeed({ stdout: "", stderr: `no answer within ${seconds} s`, code: 124 }),
+        }),
+      ),
+      { patience },
+    );
+    if (answer.code === 0) return answer.stdout;
+    const reason = `${request.command} ${hideSignIns(request.args.join(" ")).slice(0, 300)} exited ${answer.code}: ${answer.stderr.trim().slice(-400)}`;
+    return yield* Effect.die(
+      new Error(
+        isLimited(answer)
+          ? `${stoppedByLimit(request.doing, patience, yield* githubResetsAt(), rerunFailedJobs)}\n${reason}`
+          : reason,
+      ),
+    );
+  });
+
+export const githubApi = (endpoint: string, patience: Patience) =>
+  patientCommand({
+    command: "gh",
+    args: ["api", endpoint],
+    doing: `reading ${endpoint}`,
+    patience,
   });

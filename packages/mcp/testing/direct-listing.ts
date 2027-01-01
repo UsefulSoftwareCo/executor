@@ -1,3 +1,4 @@
+import { emptyDatabase } from "@executor-js/lab";
 import {
   AppId,
   makeExecutorStorage,
@@ -11,7 +12,6 @@ import {
 import { Effect, Layer, Schema } from "effect";
 import { Digest, SecureRandom } from "effect/crypto";
 import { HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/http";
-import { pgliteLayer } from "../../fumadb-effect/src/implementation/pglite.ts";
 import { hostCrypto } from "../../sdk/src/implementation/host-crypto.ts";
 import type { RankedPage } from "../../sdk/src/implementation/tool-search-store.ts";
 import { makeToolSearch } from "../../sdk/src/implementation/tool-search.ts";
@@ -90,6 +90,7 @@ export const notesOverStorage = (listed: ReadonlyArray<ListedTool>) =>
           listSkills: () => unused,
           bundleSkills: () => unused,
           readSkill: () => unused,
+          openSkill: () => unused,
           authorizeElicitation: () => unused,
           findEventSubscription: () => unused,
           subscribeEvent: () => unused,
@@ -168,7 +169,7 @@ export const notesOverStorage = (listed: ReadonlyArray<ListedTool>) =>
   });
 
 export const notesStorage = Layer.mergeAll(
-  pgliteLayer(),
+  emptyDatabase(),
   SecureRandom.layerWebCrypto,
   Digest.layerWebCrypto,
 );

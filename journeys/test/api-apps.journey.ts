@@ -130,7 +130,7 @@ journey(create.local, ({ api, local, web }) =>
       page.getByRole("link", { name: "Open Greeter" }).waitFor(),
     );
     const tree = yield* web.checkpoint("shown");
-    expect(tree).toContain('link "Open Greeter"');
+    expect(tree).toContain('link "Open Greeter, not deployed yet"');
   }),
 );
 

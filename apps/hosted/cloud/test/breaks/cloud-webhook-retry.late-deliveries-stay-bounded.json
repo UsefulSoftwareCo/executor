@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Every delivery of a large burst would keep its body in memory for up to 30 seconds, which can stop a running copy of the API and everything it serves."
+}

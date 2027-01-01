@@ -1,0 +1,11 @@
+diff --git a/packages/app-management/src/implementation/catalog-updates.ts b/packages/app-management/src/implementation/catalog-updates.ts
+--- a/packages/app-management/src/implementation/catalog-updates.ts
++++ b/packages/app-management/src/implementation/catalog-updates.ts
+@@ -403,7 +403,6 @@
+ 
+       const same = yield* sha256(JSON.stringify([text, list.apps]));
+       const [until, over] = ((yield* cursorOf("rest")) ?? "").split(" ");
+-      if (over === same && now < Number(until)) return tick("ran", "nothing to do");
+       const rest = setCursor("rest", `${now + restMs} ${same}`);
+ 
+       const releases = new Map<string, Release>();

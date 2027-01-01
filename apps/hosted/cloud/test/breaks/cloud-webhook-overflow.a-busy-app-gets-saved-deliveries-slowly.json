@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "All deliveries of a second would reach the app at the same moment, which is what overloaded it before."
+}

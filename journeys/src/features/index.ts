@@ -4,7 +4,10 @@ import { feature as localOpenDashboard } from "./local/open-dashboard.ts";
 import { feature as localRotateApiKey } from "./local/rotate-api-key.ts";
 import { feature as installAgentReadableSite } from "./install/agent-readable-site.ts";
 import { feature as installInstallCli } from "./install/install-cli.ts";
+import { feature as installSelfHostExecutor1Data } from "./install/self-host-executor-1-data.ts";
+import { feature as installSelfHostPublicUrl } from "./install/self-host-public-url.ts";
 import { feature as installSelfHostUpdate } from "./install/self-host-update.ts";
+import { feature as installUpdateKeepsData } from "./install/update-keeps-data.ts";
 import { feature as installUpgrade } from "./install/upgrade.ts";
 import { feature as signInCliSignIn } from "./sign-in/cli-sign-in.ts";
 import { feature as signInFirstRunSetup } from "./sign-in/first-run-setup.ts";
@@ -15,6 +18,7 @@ import { feature as organizationsGroups } from "./organizations/groups.ts";
 import { feature as organizationsJoinOrganization } from "./organizations/join-organization.ts";
 import { feature as organizationsMembers } from "./organizations/members.ts";
 import { feature as organizationsOrganizationSettings } from "./organizations/organization-settings.ts";
+import { feature as organizationsRestoreOrganization } from "./organizations/restore-organization.ts";
 import { feature as organizationsSetup } from "./organizations/setup.ts";
 import { feature as organizationsSwitchOrganization } from "./organizations/switch-organization.ts";
 import { feature as profileDeleteAccount } from "./profile/delete-account.ts";
@@ -29,6 +33,7 @@ import { feature as appsAddFromMcpServer } from "./apps/add-from-mcp-server.ts";
 import { feature as appsAppAccess } from "./apps/app-access.ts";
 import { feature as appsAppPage } from "./apps/app-page.ts";
 import { feature as appsAppUi } from "./apps/app-ui.ts";
+import { feature as appsAutomaticUpdates } from "./apps/automatic-updates.ts";
 import { feature as appsBrowseApps } from "./apps/browse-apps.ts";
 import { feature as appsCopyApp } from "./apps/copy-app.ts";
 import { feature as appsCreateApp } from "./apps/create-app.ts";
@@ -36,6 +41,7 @@ import { feature as appsDeleteApp } from "./apps/delete-app.ts";
 import { feature as appsDeploy } from "./apps/deploy.ts";
 import { feature as appsRenameApp } from "./apps/rename-app.ts";
 import { feature as appsSource } from "./apps/source.ts";
+import { feature as appsLargeFiles } from "./apps/large-files.ts";
 import { feature as publishingAppDirectory } from "./publishing/app-directory.ts";
 import { feature as publishingInstallPublished } from "./publishing/install-published.ts";
 import { feature as publishingPublish } from "./publishing/publish.ts";
@@ -76,7 +82,15 @@ import { feature as desktopUpdates } from "./desktop/updates.ts";
 
 export const featureMap: FeatureMap = {
   local: [localBackgroundServer, localOpenDashboard, localRotateApiKey],
-  install: [installAgentReadableSite, installInstallCli, installSelfHostUpdate, installUpgrade],
+  install: [
+    installAgentReadableSite,
+    installInstallCli,
+    installSelfHostExecutor1Data,
+    installSelfHostPublicUrl,
+    installSelfHostUpdate,
+    installUpdateKeepsData,
+    installUpgrade,
+  ],
   "sign-in": [signInCliSignIn, signInFirstRunSetup, signInWebSignIn],
   organizations: [
     organizationsCreateOrganization,
@@ -85,6 +99,7 @@ export const featureMap: FeatureMap = {
     organizationsJoinOrganization,
     organizationsMembers,
     organizationsOrganizationSettings,
+    organizationsRestoreOrganization,
     organizationsSetup,
     organizationsSwitchOrganization,
   ],
@@ -103,6 +118,7 @@ export const featureMap: FeatureMap = {
     appsAppAccess,
     appsAppPage,
     appsAppUi,
+    appsAutomaticUpdates,
     appsBrowseApps,
     appsCopyApp,
     appsCreateApp,
@@ -110,6 +126,7 @@ export const featureMap: FeatureMap = {
     appsDeploy,
     appsRenameApp,
     appsSource,
+    appsLargeFiles,
   ],
   publishing: [
     publishingAppDirectory,

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The app runtime stays blocked on an outstanding request if nobody signals it."
+}

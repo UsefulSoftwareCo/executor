@@ -149,8 +149,8 @@ export const redirectDestination = (
   return resolved === null ? undefined : parseDestination(resolved.href, policy);
 };
 
-const urlsInText = /\b[a-z][a-z0-9+.-]*:\/\/\S+/giu;
-const trailingPunctuation = /[.,;:!?)\]}"'`>]+$/u;
+const urlInWord = /:\/\/(?<=(\b[a-z][a-z0-9+.-]*):\/\/)\S/iu;
+const punctuation = new Set(".,;:!?)]}\"'`>");
 
 const urlWithoutSecrets = (candidate: string) => {
   const url = parseUrl(candidate);
@@ -168,7 +168,11 @@ const urlWithoutSecrets = (candidate: string) => {
 };
 
 export const withoutUrlSecrets = (text: string) =>
-  text.replace(urlsInText, (found) => {
-    const trailing = trailingPunctuation.exec(found)?.[0] ?? "";
-    return urlWithoutSecrets(found.slice(0, found.length - trailing.length)) + trailing;
+  text.replace(/\S+/gu, (word) => {
+    const url = urlInWord.exec(word);
+    if (url === null) return word;
+    const start = url.index - (url[1]?.length ?? 0);
+    let end = word.length;
+    while (end > start && punctuation.has(word.charAt(end - 1))) end -= 1;
+    return word.slice(0, start) + urlWithoutSecrets(word.slice(start, end)) + word.slice(end);
   });

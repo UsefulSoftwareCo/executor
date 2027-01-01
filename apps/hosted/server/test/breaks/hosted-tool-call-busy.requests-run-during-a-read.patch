@@ -1,0 +1,10 @@
+--- a/apps/hosted/server/src/implementation/tool-call-log-reads.ts
++++ b/apps/hosted/server/src/implementation/tool-call-log-reads.ts
+@@ -67,7 +67,6 @@ const bounded = <A, R>(
+   read: Effect.Effect<A, SqlError.SqlError | Schema.SchemaError, R>,
+ ) =>
+   Effect.gen(function* () {
+-    if ((yield* ToolCallLogSteps) !== undefined) return yield* read;
+     const sql = yield* policyDatabase;
+     return yield* inTurn(
+       sql,

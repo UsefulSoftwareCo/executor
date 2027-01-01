@@ -1,0 +1,12 @@
+diff --git a/ci/src/implementation/gate/passed-evidence.ts b/ci/src/implementation/gate/passed-evidence.ts
+--- a/ci/src/implementation/gate/passed-evidence.ts
++++ b/ci/src/implementation/gate/passed-evidence.ts
+@@ -41,7 +41,7 @@
+   if (existsSync(join(directory, traceFile)) || !existsSync(marker)) return false;
+   const text = readFileSync(marker, "utf8");
+   const bytes = Number(/^trace\.zip: ([1-9][0-9]*) bytes/u.exec(text)?.[1] ?? 0);
+-  return bytes > 0 && text === leftOutNote(bytes);
++  return text === "" || text === leftOutNote(bytes);
+ };
+ 
+ const filesUnder = (directory: string): ReadonlyArray<string> =>

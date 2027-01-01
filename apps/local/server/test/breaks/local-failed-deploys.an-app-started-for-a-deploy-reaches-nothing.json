@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An app started to read its requirements can call out, so a failed deploy that says nothing changed may have changed something."
+}

@@ -187,6 +187,7 @@ AppEvaluationFailedEncoded.failure?|1.fields?: Record<string, string (maxLength 
 AppEvaluationFailedEncoded.failure?|1.message: string (maxLength 2048)
 AppEvaluationFailedEncoded.failure?|1.source: "app" | "storage" | "service"
 AppEvaluationFailedEncoded.failure?|1: closed object
+AppEvaluationFailedEncoded.loading?: "skills" | null
 AppEvaluationFailedEncoded.mayHaveWritten?: true | null
 AppEvaluationFailedEncoded.mcp?: closed object | null
 AppEvaluationFailedEncoded.mcp?|1.phase: "connect" | "discover" | "call" | "schema" | "transport"
@@ -217,6 +218,11 @@ AppEvaluationFailedEncoded.runtime?|3: closed object
 AppEvaluationFailedEncoded.runtime?|4.error: "HostRequestInvalid" | "HostAccountsInvalid" | "HostDeclarationInvalid" | "HostEvaluationFailed"
 AppEvaluationFailedEncoded.runtime?|4.kind: "framework"
 AppEvaluationFailedEncoded.runtime?|4: closed object
+AppEvaluationFailedEncoded.skillFile?: closed object | null
+AppEvaluationFailedEncoded.skillFile?|1.fault: string
+AppEvaluationFailedEncoded.skillFile?|1.file: string (minLength 1)
+AppEvaluationFailedEncoded.skillFile?|1.reason: "files" | "directory" | "missing-document" | "frontmatter" | "metadata" | "name-mismatch" | "text-values"
+AppEvaluationFailedEncoded.skillFile?|1: closed object
 AppEvaluationFailedEncoded.skills?: closed object | null
 AppEvaluationFailedEncoded.skills?|1.message?: string (maxLength 500) | null
 AppEvaluationFailedEncoded.skills?|1.missing?: "repository" | "ref" | null
@@ -235,6 +241,7 @@ AppEvaluationFailedWithReference.failure?|1.fields?: Record<string, string (maxL
 AppEvaluationFailedWithReference.failure?|1.message: string (maxLength 2048)
 AppEvaluationFailedWithReference.failure?|1.source: "app" | "storage" | "service"
 AppEvaluationFailedWithReference.failure?|1: closed object
+AppEvaluationFailedWithReference.loading?: "skills" | null
 AppEvaluationFailedWithReference.mayHaveWritten?: true | null
 AppEvaluationFailedWithReference.mcp?: closed object | null
 AppEvaluationFailedWithReference.mcp?|1.phase: "connect" | "discover" | "call" | "schema" | "transport"
@@ -266,6 +273,11 @@ AppEvaluationFailedWithReference.runtime?|3: closed object
 AppEvaluationFailedWithReference.runtime?|4.error: "HostRequestInvalid" | "HostAccountsInvalid" | "HostDeclarationInvalid" | "HostEvaluationFailed"
 AppEvaluationFailedWithReference.runtime?|4.kind: "framework"
 AppEvaluationFailedWithReference.runtime?|4: closed object
+AppEvaluationFailedWithReference.skillFile?: closed object | null
+AppEvaluationFailedWithReference.skillFile?|1.fault: string
+AppEvaluationFailedWithReference.skillFile?|1.file: string (minLength 1)
+AppEvaluationFailedWithReference.skillFile?|1.reason: "files" | "directory" | "missing-document" | "frontmatter" | "metadata" | "name-mismatch" | "text-values"
+AppEvaluationFailedWithReference.skillFile?|1: closed object
 AppEvaluationFailedWithReference.skills?: closed object | null
 AppEvaluationFailedWithReference.skills?|1.message?: string (maxLength 500) | null
 AppEvaluationFailedWithReference.skills?|1.missing?: "repository" | "ref" | null
@@ -274,7 +286,7 @@ AppEvaluationFailedWithReference.skills?|1.status?: integer (minimum 100, maximu
 AppEvaluationFailedWithReference.skills?|1: closed object
 AppEvaluationFailedWithReference.version: string (pattern "^dpl_[\\s\\S]+$")
 AppEvaluationFailedWithReference: closed object
-AppHostUnavailableEncoded description: Executor's app host did not finish this deploy, so the new version was not activated. The reason says which step failed, what came back, and whether the new version's migrations had already changed the app's database. Only a deploy of an app built with apps 2 or later reaches the app host, so only such a deploy answers this. Try the deploy again in a moment.
+AppHostUnavailableEncoded description: Executor could not complete this deploy normally. The app's code or its migrations may have run, and the new version may be live. The reason says which step failed and what came back, when available. Only a deploy of an app built with apps 2 or later answers this. Check what this deploy did before you deploy again.
 AppHostUnavailableEncoded._tag: "AppHostUnavailable"
 AppHostUnavailableEncoded.message: string
 AppHostUnavailableEncoded.reason: string
@@ -439,6 +451,10 @@ AuthenticationUnavailableEncoded.recovery.action: string
 AuthenticationUnavailableEncoded.recovery.instructions: string
 AuthenticationUnavailableEncoded.recovery: closed object
 AuthenticationUnavailableEncoded: closed object
+AutomaticUpdatesUnavailableEncoded description: Automatic updates could not be checked. Try again.
+AutomaticUpdatesUnavailableEncoded._tag: "AutomaticUpdatesUnavailable"
+AutomaticUpdatesUnavailableEncoded.message: string
+AutomaticUpdatesUnavailableEncoded: closed object
 BillingPlanUnavailableEncoded description: The requested plan is not available.
 BillingPlanUnavailableEncoded._tag: "BillingPlanUnavailable"
 BillingPlanUnavailableEncoded.message: string
@@ -895,6 +911,10 @@ GroupsUnavailableEncoded description: Executor could not read or save groups. Tr
 GroupsUnavailableEncoded._tag: "GroupsUnavailable"
 GroupsUnavailableEncoded.message: string
 GroupsUnavailableEncoded: closed object
+HeldOrganizationNotFoundEncoded description: You have no deleted organization here that can still be restored. It may be restored already, or its removal has started.
+HeldOrganizationNotFoundEncoded._tag: "HeldOrganizationNotFound"
+HeldOrganizationNotFoundEncoded.message: string
+HeldOrganizationNotFoundEncoded: closed object
 InputInvalidEncoded._tag: "InputInvalid"
 InputInvalidEncoded.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 InputInvalidEncoded.app: string (pattern "^app_[\\s\\S]+$")
@@ -1016,6 +1036,7 @@ OAuthReconnectRequiredEncoded.reason?: "renewal_interrupted" | "scope_exceeded" 
 OAuthReconnectRequiredEncoded.recovery.action: string
 OAuthReconnectRequiredEncoded.recovery.instructions: string
 OAuthReconnectRequiredEncoded.recovery: closed object
+OAuthReconnectRequiredEncoded.refused?: "client_rejected" | "address_gone"
 OAuthReconnectRequiredEncoded: closed object
 OAuthReconnectRequiredWithReference._tag: "OAuthReconnectRequired"
 OAuthReconnectRequiredWithReference.account: string (pattern "^acc_", minLength 3)
@@ -1032,6 +1053,7 @@ OAuthReconnectRequiredWithReference.recovery.action: string
 OAuthReconnectRequiredWithReference.recovery.instructions: string
 OAuthReconnectRequiredWithReference.recovery: closed object
 OAuthReconnectRequiredWithReference.reference?: string (pattern "^call_[0-9a-hjkmnp-tv-z]{14}$")
+OAuthReconnectRequiredWithReference.refused?: "client_rejected" | "address_gone"
 OAuthReconnectRequiredWithReference: closed object
 OAuthRenewalFailedEncoded._tag: "OAuthRenewalFailed"
 OAuthRenewalFailedEncoded.account: string (pattern "^acc_", minLength 3)
@@ -1124,6 +1146,10 @@ OrganizationIconUnavailableEncoded description: Executor's image storage could n
 OrganizationIconUnavailableEncoded._tag: "OrganizationIconUnavailable"
 OrganizationIconUnavailableEncoded.message: string
 OrganizationIconUnavailableEncoded: closed object
+OrganizationNotRestorableEncoded description: Executor can't keep this organization for its owners to restore right now, so it was not deleted. Check again what deleting it does.
+OrganizationNotRestorableEncoded._tag: "OrganizationNotRestorable"
+OrganizationNotRestorableEncoded.message: string
+OrganizationNotRestorableEncoded: closed object
 OrganizationRemovalUnavailableEncoded description: Executor could not start or read the organization's removal. Try again.
 OrganizationRemovalUnavailableEncoded._tag: "OrganizationRemovalUnavailable"
 OrganizationRemovalUnavailableEncoded.message: string
@@ -1225,24 +1251,24 @@ SkillRevisionChangedEncoded._tag: "SkillRevisionChanged"
 SkillRevisionChangedEncoded.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 SkillRevisionChangedEncoded.app: string (pattern "^app_[\\s\\S]+$")
 SkillRevisionChangedEncoded.current: string (pattern "^[a-f0-9]{64}$")
-SkillRevisionChangedEncoded.expected: string (pattern "^[a-f0-9]{64}$")
+SkillRevisionChangedEncoded.expected: string (pattern "^(?:[a-f0-9]{12}|[a-f0-9]{64})$")
 SkillRevisionChangedEncoded.message: string
 SkillRevisionChangedEncoded: closed object
 SourceConflictEncoded._tag: "SourceError"
 SourceConflictEncoded.message: string
-SourceConflictEncoded.reason: "not-found" | "conflict" | "invalid-source" | "git" | "storage" | "limit" | "protected"
+SourceConflictEncoded.reason: "not-found" | "conflict" | "invalid-source" | "git" | "storage" | "busy" | "limit" | "protected"
 SourceConflictEncoded: closed object
 SourceInvalidEncoded._tag: "SourceError"
 SourceInvalidEncoded.message: string
-SourceInvalidEncoded.reason: "not-found" | "conflict" | "invalid-source" | "git" | "storage" | "limit" | "protected"
+SourceInvalidEncoded.reason: "not-found" | "conflict" | "invalid-source" | "git" | "storage" | "busy" | "limit" | "protected"
 SourceInvalidEncoded: closed object
 SourceLimitEncoded._tag: "SourceError"
 SourceLimitEncoded.message: string
-SourceLimitEncoded.reason: "not-found" | "conflict" | "invalid-source" | "git" | "storage" | "limit" | "protected"
+SourceLimitEncoded.reason: "not-found" | "conflict" | "invalid-source" | "git" | "storage" | "busy" | "limit" | "protected"
 SourceLimitEncoded: closed object
 SourceMissingEncoded._tag: "SourceError"
 SourceMissingEncoded.message: string
-SourceMissingEncoded.reason: "not-found" | "conflict" | "invalid-source" | "git" | "storage" | "limit" | "protected"
+SourceMissingEncoded.reason: "not-found" | "conflict" | "invalid-source" | "git" | "storage" | "busy" | "limit" | "protected"
 SourceMissingEncoded: closed object
 SourcePathConflictEncoded._tag: "SourcePathConflict"
 SourcePathConflictEncoded.file: string
@@ -1255,11 +1281,11 @@ SourcePathNotUnicodeEncoded.path: string
 SourcePathNotUnicodeEncoded: closed object
 SourceProtectedEncoded._tag: "SourceError"
 SourceProtectedEncoded.message: string
-SourceProtectedEncoded.reason: "not-found" | "conflict" | "invalid-source" | "git" | "storage" | "limit" | "protected"
+SourceProtectedEncoded.reason: "not-found" | "conflict" | "invalid-source" | "git" | "storage" | "busy" | "limit" | "protected"
 SourceProtectedEncoded: closed object
 SourceUnavailableEncoded._tag: "SourceError"
 SourceUnavailableEncoded.message: string
-SourceUnavailableEncoded.reason: "not-found" | "conflict" | "invalid-source" | "git" | "storage" | "limit" | "protected"
+SourceUnavailableEncoded.reason: "not-found" | "conflict" | "invalid-source" | "git" | "storage" | "busy" | "limit" | "protected"
 SourceUnavailableEncoded: closed object
 StorageErrorEncoded._tag: "StorageError"
 StorageErrorEncoded.mayHaveWritten?: true | null
@@ -1267,6 +1293,7 @@ StorageErrorEncoded.message: string
 StorageErrorEncoded.recovery.action: string
 StorageErrorEncoded.recovery.instructions: string
 StorageErrorEncoded.recovery: closed object
+StorageErrorEncoded.sourceBusy?: true | null
 StorageErrorEncoded: closed object
 StorageErrorWithReference._tag: "StorageError"
 StorageErrorWithReference.mayHaveWritten?: true | null
@@ -1275,6 +1302,7 @@ StorageErrorWithReference.recovery.action: string
 StorageErrorWithReference.recovery.instructions: string
 StorageErrorWithReference.recovery: closed object
 StorageErrorWithReference.reference?: string (pattern "^call_[0-9a-hjkmnp-tv-z]{14}$")
+StorageErrorWithReference.sourceBusy?: true | null
 StorageErrorWithReference: closed object
 TeamDetailsInvalidEncoded description: The team details are invalid or too large.
 TeamDetailsInvalidEncoded._tag: "TeamDetailsInvalid"
@@ -1574,6 +1602,10 @@ VersionBuildFailedEncoded.message: string
 VersionBuildFailedEncoded.name: string (minLength 1)
 VersionBuildFailedEncoded.owner: string (minLength 1)
 VersionBuildFailedEncoded.reason: string
+VersionBuildFailedEncoded.recovery?: closed object | null
+VersionBuildFailedEncoded.recovery?|1.action: string
+VersionBuildFailedEncoded.recovery?|1.instructions: string
+VersionBuildFailedEncoded.recovery?|1: closed object
 VersionBuildFailedEncoded.stage?: "source" | "dependencies" | "compile" | "declaration" | "retain" | "migrate" | null
 VersionBuildFailedEncoded: closed object
 VersionNotFoundEncoded description: Executor could not find the requested version for this app. Reload the app to use its current version. If this continues, check Versions.

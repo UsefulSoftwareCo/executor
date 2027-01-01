@@ -1,6 +1,7 @@
 import { Context, Effect, FileSystem, Option, Path, Schema } from "effect";
 import { BODY_FRAMES_HEADER, BODY_LENGTH_HEADER, unframe } from "../contracts/body-frames.ts";
 import type { FileLimits, HostLimits } from "../contracts/limits.ts";
+import type { AddressAnswer } from "../contracts/private-address.ts";
 import { makeFileStore } from "./files.ts";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import {
@@ -20,6 +21,7 @@ import {
   type RecordsRequest,
   type BuildOutcome,
   type PreparedBuild,
+  type AppRemoval,
   type RunningBuild,
   type StoredBuild,
 } from "../contracts/host-api.ts";
@@ -35,6 +37,7 @@ import {
   type CallerIdentity,
   type Result,
 } from "../../../apps-next/src/contract.ts";
+import type { GivenBack } from "../contracts/capability-paths.ts";
 import { AppsHostUnavailable } from "../contracts/errors.ts";
 
 export interface AppsHost {
@@ -62,7 +65,8 @@ export interface AppsHost {
     build: string,
     owner: string,
   ) => Effect.Effect<Result<PreparedBuild>, AppsHostUnavailable>;
-  readonly remove: (app: string) => Effect.Effect<void, AppsHostUnavailable>;
+  readonly remove: (app: string) => Effect.Effect<boolean | undefined, AppsHostUnavailable>;
+  readonly giveBack: (app: string) => Effect.Effect<Result<GivenBack>, AppsHostUnavailable>;
   readonly touch: (app: string) => Effect.Effect<void, AppsHostUnavailable>;
   readonly icon: (
     src: string,
@@ -71,6 +75,9 @@ export interface AppsHost {
     | { readonly ok: false; readonly reason: string },
     AppsHostUnavailable
   >;
+  readonly refusedAddresses: (
+    addresses: ReadonlyArray<string>,
+  ) => Effect.Effect<AddressAnswer, AppsHostUnavailable>;
   readonly start: (
     active: ReadonlyArray<string>,
     restart?: HostRestart,
@@ -120,6 +127,11 @@ export interface AppsHost {
   ) => typeof globalThis.fetch;
   readonly changes: (app: string, signal: AbortSignal) => Response;
   readonly deployed: (app: string, build: string) => Effect.Effect<void, AppsHostUnavailable>;
+  readonly commandHint?: (
+    app: string,
+    since: number,
+    said: string,
+  ) => Effect.Effect<string | undefined>;
 }
 
 export interface CallSource {
@@ -134,14 +146,20 @@ export interface CallSource {
   readonly callerSession?: string | undefined;
 }
 
-const describeCall = (request: Request, source: CallSource): Pick<CallContext, "kind" | "name"> => {
+export const describeCall = (
+  request: Request,
+  source: CallSource,
+): Pick<CallContext, "kind" | "name"> => {
   const address = {
     kind: "request" as const,
     name: `${request.method} ${new URL(request.url).pathname}`,
   };
   if (source.from !== "gateway") return address;
   if (source.via === "internal")
-    return { kind: "internal", name: request.headers.get("mcp-method") ?? address.name };
+    return {
+      kind: source.pins === undefined ? "internal" : "tool",
+      name: request.headers.get("mcp-method") ?? address.name,
+    };
   const method = request.headers.get("mcp-method");
   if (method === "tools/call")
     return { kind: "tool", name: request.headers.get("mcp-name") ?? method };
@@ -197,7 +215,7 @@ export interface FileStore {
     url: URL,
     request: HttpServerRequest.HttpServerRequest,
   ) => Effect.Effect<HttpServerResponse.HttpServerResponse, unknown>;
-  readonly removeApp: (app: string) => Effect.Effect<void, unknown>;
+  readonly removeApp: (app: string) => Effect.Effect<boolean, unknown>;
 }
 
 export interface HostStores {
@@ -514,20 +532,21 @@ export const makeAppsHost = (transport: HostTransport, stores: HostStores): Apps
     deploy: (app, build, owner) =>
       post<Result<PreparedBuild>>(HostPaths.deploy(app), { build, owner }),
     remove: (app) =>
-      post<Result<null>>(HostPaths.remove(app), {}).pipe(
-        Effect.flatMap((removed) =>
-          removed.ok
-            ? Effect.void
-            : Effect.fail(new AppsHostUnavailable({ message: removed.error.message })),
+      post<Result<AppRemoval | null>>(HostPaths.remove(app), {}).pipe(
+        Effect.flatMap((answer) =>
+          answer.ok
+            ? Effect.succeed(answer.value?.removed)
+            : Effect.fail(new AppsHostUnavailable({ message: answer.error.message })),
         ),
-        Effect.asVoid,
       ),
+    giveBack: (app) => post<Result<GivenBack>>(HostPaths.giveBack(app), {}),
     touch: (app) => post<unknown>(HostPaths.touch(app), {}).pipe(Effect.asVoid),
     icon: (src) =>
       post<
         | { readonly ok: true; readonly mimeType: string; readonly base64: string }
         | { readonly ok: false; readonly reason: string }
       >(HostPaths.icon, { src }),
+    refusedAddresses: (addresses) => post<AddressAnswer>(HostPaths.addresses, { addresses }),
     events: (app) => post<unknown>(HostPaths.events(app), {}).pipe(Effect.asVoid),
     restart: (app) =>
       post<Result<null>>(HostPaths.restart(app), {}).pipe(

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a failed step set no next try, the app would stay in the list as being deleted for ever and what is left of it would never be removed."
+}

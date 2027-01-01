@@ -1,6 +1,6 @@
 import { homedir } from "node:os";
 import { resolve } from "node:path";
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, session, shell } from "electron";
+import { app, BrowserWindow, ipcMain, Menu, nativeTheme, session, shell } from "electron";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { rotatingJsonLogger } from "@executor-js/telemetry/files";
 import { startProcessMetrics } from "@executor-js/telemetry/process";
@@ -23,6 +23,7 @@ import {
 } from "effect";
 import type { ChildProcessSpawner } from "effect/process";
 import { OAuthCallbackPath } from "@executor-js/local-server/contracts";
+import { windowsRuntimePage } from "@executor-js/local-server/auth";
 import { desktopReturnHeader } from "../../server/src/contracts/desktop-return.ts";
 import { ServiceFailed } from "../../server/src/contracts/service.ts";
 import { DesktopFailed, externalUrl, type DesktopRecovery } from "./contracts/desktop.ts";
@@ -34,13 +35,13 @@ import {
   desktopUpdateScript,
 } from "../../web/src/contracts/desktop-update.ts";
 import { makeOpenBrowserAction } from "./implementation/browser.ts";
-import { startupUrl } from "./implementation/startup.ts";
+import { startupUrl, waitingUrl } from "./implementation/startup.ts";
 import { makeConnection, type Connection } from "./implementation/connection.ts";
 import { holdsData } from "./implementation/data-directory.ts";
 import { developmentRuntime, packagedRuntime } from "./implementation/runtime.ts";
 import {
   isRecoveryLink,
-  needsOlderVersion,
+  needsAnotherVersion,
   recoveryAction,
   olderDataGuide,
   recoveryActions,
@@ -50,6 +51,8 @@ import { makeResetAction } from "./implementation/reset.ts";
 import { makePortAction, portSource } from "./implementation/settings.ts";
 import { makeExportDiagnosticsAction } from "./implementation/diagnostics.ts";
 import { makeQuitRecord } from "./implementation/quitting.ts";
+import { showErrorBox, showMessageBox } from "./implementation/system-dialogs.ts";
+import { followSpellcheckSwitch } from "./implementation/spellcheck.ts";
 import { announceRotation, makeRotateKeyAction, rotateKey } from "./implementation/rotation.ts";
 import { makeInstalledApps } from "./implementation/installed-apps.ts";
 import { launchedAtLogin } from "./implementation/login-item.ts";
@@ -77,6 +80,7 @@ else
 
 if (process.platform === "darwin")
   app.commandLine.appendSwitch("enable-features", "MacLoopbackAudioForScreenShare");
+followSpellcheckSwitch(app);
 
 const quitting = makeQuitRecord();
 process.on("uncaughtExceptionMonitor", quitting.exception);
@@ -150,7 +154,7 @@ interface EarlyPage {
 }
 
 type View =
-  | { readonly kind: "starting" }
+  | { readonly kind: "starting"; readonly waiting?: string }
   | {
       readonly kind: "ready";
       readonly origin: string;
@@ -345,7 +349,7 @@ const desktop = Effect.gen(function* () {
         const viewUrl = () => {
           switch (view.kind) {
             case "starting":
-              return startupUrl;
+              return view.waiting === undefined ? startupUrl : waitingUrl(view.waiting);
             case "recovery":
               return recoveryUrl(view.recovery);
             case "ready": {
@@ -357,7 +361,7 @@ const desktop = Effect.gen(function* () {
         };
         let loads = 0;
         let requested: string | undefined;
-        const resetOffered = () => view.kind !== "recovery" || !needsOlderVersion(view.recovery);
+        const resetOffered = () => view.kind !== "recovery" || !needsAnotherVersion(view.recovery);
         let dashboardFailures = 0;
         const followDashboard = (
           current: BrowserWindow,
@@ -461,6 +465,11 @@ const desktop = Effect.gen(function* () {
             rebuildMenu();
             showView();
           }),
+          onWaiting: (waiting) =>
+            Effect.sync(() => {
+              view = { kind: "starting", waiting };
+              showView();
+            }),
           onStopped: Effect.sync(() => {
             installedApps.serverGone();
             view = { kind: "recovery", recovery: { stage: "stopped" } };
@@ -527,7 +536,7 @@ const desktop = Effect.gen(function* () {
                 if (Result.isFailure(expected)) {
                   yield* Effect.logWarning("The background Executor did not expect the sign-in");
                   yield* Effect.promise(() =>
-                    dialog.showMessageBox({
+                    showMessageBox({
                       type: "error",
                       message: "Executor could not start this sign-in.",
                       detail:
@@ -578,6 +587,8 @@ const desktop = Effect.gen(function* () {
               return run(reset);
             case "quit":
               return stop("recovery page");
+            case "windows-runtime":
+              return openExternal(windowsRuntimePage);
           }
         };
 
@@ -825,7 +836,7 @@ const desktop = Effect.gen(function* () {
     Effect.tapErrorTag("DesktopFailed", (error) =>
       error.stage === "renderer"
         ? Effect.sync(() =>
-            dialog.showErrorBox(
+            showErrorBox(
               "Executor could not continue",
               `The Executor window kept crashing, so Executor quit. Its diagnostics are in:\n\n${diagnostics}`,
             ),
@@ -849,7 +860,7 @@ else
             : "configuration";
         console.error(`Executor desktop failed at ${stage}.`);
         if (stage !== "renderer")
-          dialog.showErrorBox(
+          showErrorBox(
             "Executor could not continue",
             app.isPackaged
               ? "The Executor window stopped. Restart Executor Preview."

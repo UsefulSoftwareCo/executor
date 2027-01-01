@@ -1,0 +1,12 @@
+diff --git a/lab/src/implementation/memory-kills.ts b/lab/src/implementation/memory-kills.ts
+--- a/lab/src/implementation/memory-kills.ts
++++ b/lab/src/implementation/memory-kills.ts
+@@ -92,7 +92,7 @@ export const memoryKillsSince = (mark: MemoryKillMark): MemoryKills => {
+   const now = killsIn(mark.file);
+   if (mark.kills !== undefined && now === undefined)
+     throw new Error(`${mark.file} counted this run's memory kills and can no longer be read.`);
+-  const counted = mark.kills === undefined || now === undefined ? 0 : now - mark.kills;
++  const counted = mark.cgroup !== undefined || mark.kills === undefined || now === undefined ? 0 : now - mark.kills;
+   const containers = killedContainers.slice(mark.containers);
+   const { cgroup } = mark;
+   const flagged = containers.filter((container) => container.flagged).length;

@@ -7,7 +7,10 @@ import {
   Layer,
   Logger,
   Metric,
+  Option,
   Redacted,
+  References,
+  Schema,
   Scope,
 } from "effect";
 import { HttpBody, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
@@ -18,7 +21,7 @@ import {
   OtlpSerialization,
   OtlpTracer,
 } from "effect/observability";
-import { CurrentTelemetryConfig, type TelemetryConfig } from "./config.ts";
+import { CurrentTelemetryConfig, TelemetryConfig, TelemetryTarget } from "./config.ts";
 import { recordExportFailure } from "./measurements.ts";
 import {
   type AppBatch,
@@ -28,6 +31,7 @@ import {
   batchSize,
 } from "./app-buffer.ts";
 import { withoutIdleSpans } from "./idle-spans.ts";
+import { securityAuditLogs } from "./security-audit.ts";
 import { spanAttributes } from "./span-attributes.ts";
 import { retryTelemetryExport, telemetryHttpClient } from "./transport.ts";
 
@@ -48,6 +52,12 @@ interface Pending {
   logs: Array<ResourceLogs>;
   metrics: Array<ResourceMetrics>;
 }
+
+export const IsolateTelemetryConfig = Schema.Struct({
+  ...TelemetryConfig.fields,
+  audit: Schema.optional(TelemetryTarget),
+});
+export type IsolateTelemetryConfig = typeof IsolateTelemetryConfig.Type;
 
 const closeWait = Duration.seconds(1);
 
@@ -96,6 +106,26 @@ const logCount = (
   }>,
 ) => batch.flatMap(({ scopeLogs }) => scopeLogs.flatMap((s) => s.logRecords ?? [])).length;
 
+const RefusedAudit = Schema.Struct({
+  partialSuccess: Schema.Struct({
+    rejectedLogRecords: Schema.Union([Schema.Number, Schema.NumberFromString]),
+  }),
+});
+
+const recordAuditLoss = (
+  reason: "transport" | "partial-success",
+  records: number,
+  httpStatus: number,
+) =>
+  Effect.logWarning("Telemetry export failed").pipe(
+    Effect.annotateLogs({
+      "executor.telemetry.signal": "audit",
+      "executor.telemetry.failure": reason,
+      "executor.telemetry.rejected_records": records,
+      "executor.telemetry.http_status": httpStatus,
+    }),
+  );
+
 const requestContext = "executor.request.context";
 
 const withoutRequestContext = (batch: ReadonlyArray<ResourceLogs>): Array<ResourceLogs> =>
@@ -117,7 +147,7 @@ const measured = (batch: ResourceMetrics) =>
 const buffered = (signal: string) => `https://buffer.invalid/v1/${signal}`;
 
 export const isolateTelemetry = (
-  config: TelemetryConfig,
+  config: IsolateTelemetryConfig,
   keepAlive: (work: Promise<unknown>) => void,
   logger: Logger.Logger<unknown, void> = Logger.withConsoleError(Logger.formatJson),
 ) =>
@@ -229,6 +259,38 @@ export const isolateTelemetry = (
             );
     };
 
+    const postAudit = (target: TelemetryTarget | undefined, batch: ReadonlyArray<ResourceLogs>) => {
+      const records = logCount(batch);
+      if (target === undefined || records === 0) return Effect.void;
+      return client
+        .execute(
+          HttpClientRequest.post(target.url).pipe(
+            HttpClientRequest.setHeaders(
+              target.headers === undefined ? {} : Redacted.value(target.headers),
+            ),
+            HttpClientRequest.setBody(json.logs({ resourceLogs: [...batch] })),
+          ),
+        )
+        .pipe(
+          Effect.flatMap((response) => Effect.option(response.json)),
+          Effect.provideService(References.MinimumLogLevel, "None"),
+          Effect.flatMap((answer) => {
+            const refused = Option.flatMap(answer, Schema.decodeUnknownOption(RefusedAudit));
+            return Option.isNone(refused) || refused.value.partialSuccess.rejectedLogRecords === 0
+              ? Effect.void
+              : recordAuditLoss(
+                  "partial-success",
+                  refused.value.partialSuccess.rejectedLogRecords,
+                  200,
+                );
+          }),
+          Effect.catch((error) =>
+            recordAuditLoss("transport", records, error.response?.status ?? 0),
+          ),
+          Effect.provide(isolate),
+        );
+    };
+
     const reportLost = Effect.suspend(() =>
       Effect.forEach(
         lost.splice(0),
@@ -273,6 +335,7 @@ export const isolateTelemetry = (
           [
             post("traces", spanCount(traces), () => json.traces({ resourceSpans: traces })),
             post("logs", logCount(logs), () => json.logs({ resourceLogs: logs })),
+            postAudit(config.audit, securityAuditLogs(logs)),
             post("metrics", metrics.length, () =>
               metricsEncoding.metrics({ resourceMetrics: metrics }),
             ),

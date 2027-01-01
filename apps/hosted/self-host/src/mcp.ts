@@ -13,7 +13,7 @@ import {
   makeHostedMcp,
   mcpSessionKey,
 } from "@executor-js/hosted-server";
-import { McpLimits, defaultMcpLimits } from "@executor-js/mcp";
+import { McpLimits, defaultMcpLimits, mcpSessionsKept } from "@executor-js/mcp";
 import { PgliteClient } from "@effect/sql-pglite";
 import {
   Clock,
@@ -32,7 +32,6 @@ import { McpSchema } from "effect/ai";
 import { HttpServerResponse } from "effect/http";
 import { mcpClientLimits } from "./contracts/config.ts";
 
-const maxSessions = 256;
 const idleMillis = Duration.toMillis(Duration.minutes(30));
 
 class McpClientsFull extends Schema.TaggedError<McpClientsFull>()("McpClientsFull", {}) {}
@@ -47,7 +46,7 @@ export const selfHostMcp = Effect.gen(function* () {
   const bound = yield* mcpClientLimits;
   const appsHost = yield* appsPlatformOn;
   const build = Effect.map(
-    makeHostedMcp(appsHost, undefined, limits, undefined, undefined, maxSessions),
+    makeHostedMcp(appsHost, undefined, limits, undefined, undefined, mcpSessionsKept),
     (handler) => ({
       ...handler,
       calls: new Map<string, CallState>(),

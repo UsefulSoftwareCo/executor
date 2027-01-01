@@ -47,6 +47,31 @@ export const feature: Feature = {
       surfaces: ["cli"],
     },
     {
+      id: "slow-start",
+      outcome: "works",
+      observed:
+        "While the background server is too busy starting to answer, executor service start waits up to a minute for it instead of stopping it or starting another.",
+      proof:
+        "A second executor service start, run while the first server is still starting, says that it waits, prints the URL of that server and starts none.",
+      surfaces: ["cli"],
+    },
+    {
+      id: "hung-start-replaced",
+      outcome: "works",
+      observed:
+        "When a background server does not answer for about a minute while it starts, executor service start says so and starts another.",
+      proof: "The command prints the new server's URL, and another process answers there.",
+      surfaces: ["cli"],
+    },
+    {
+      id: "silent-server-replaced",
+      outcome: "works",
+      observed:
+        "When a background server that was ready no longer answers, executor service start replaces it.",
+      proof: "executor service status then names another process that answers.",
+      surfaces: ["cli"],
+    },
+    {
       id: "setting-change-restarts",
       outcome: "works",
       observed:
@@ -79,6 +104,33 @@ export const feature: Feature = {
         "executor serve logs how long startup takes before the local telemetry collector starts.",
       proof:
         "The diagnostics show elapsed time since process start and separate times for loading the CLI and server, reading settings, starting services, checking for a previous server, listening and locking the data directory.",
+      surfaces: ["cli"],
+    },
+    {
+      id: "locked-key-store",
+      outcome: "refuses",
+      observed:
+        "On Linux, when the keyring is locked and its unlock window cannot be shown, starting Executor stops and says how to unlock the keyring or, on a new directory, how to keep the keys in a file.",
+      proof:
+        "executor serve exits 1 with that message, and Executor does not save keys to a file by itself.",
+      surfaces: ["cli"],
+    },
+    {
+      id: "waiting-for-key-store",
+      outcome: "works",
+      observed:
+        "When the OS credential store does not answer within a few seconds, every command that starts Executor says that it waits for the store, how to unlock it and, on a new directory, how to keep the keys in a file.",
+      proof:
+        "executor service start prints the message while it waits, and choosing file storage as it says stops the waiting server.",
+      surfaces: ["cli"],
+    },
+    {
+      id: "helper-stopped",
+      outcome: "refuses",
+      observed:
+        "When workerd, the helper program that runs apps, ends before it is ready, the command that started Executor names it with its exit code, the last lines it printed, where the log is and what to do next.",
+      proof:
+        "executor serve and executor service start exit 1 with that message and no internal code, with a helper that prints nothing and one that prints an error.",
       surfaces: ["cli"],
     },
     {

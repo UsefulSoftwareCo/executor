@@ -4,6 +4,7 @@ import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { withoutAccountsRoute } from "../src/node/capabilities.ts";
 import { startAppsHost } from "../src/node/host-process.ts";
 import { accountHookLimits, defaultHostLimits } from "../src/contracts/limits.ts";
 import type { Invocation } from "../src/worker/records.ts";
@@ -91,7 +92,7 @@ const served = (options: HookClaimsOptions) =>
       const route = /\/events\/(due|start|release|result)$/u.exec(
         new URL(request.url, "http://control.internal").pathname,
       )?.[1];
-      if (route === undefined) return undefined;
+      if (route === undefined) return yield* withoutAccountsRoute;
       const body = (yield* request.json) as {
         readonly claim?: string;
         readonly result?: { readonly error?: { readonly message?: string } };

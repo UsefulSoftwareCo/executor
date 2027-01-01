@@ -1,0 +1,11 @@
+--- a/packages/ui/src/implementation/dashboard/apps.tsx
++++ b/packages/ui/src/implementation/dashboard/apps.tsx
+@@ -181,7 +181,7 @@
+             const accountFree =
+               declared === undefined ? provider === undefined : declared.length === 0;
+             const settledCard = !deleting && !needsSetup && !missing && linked.length === 0;
+-            const stateUnread = data.deploymentsUnread === true && !isDeployed(app);
++            const stateUnread = false && data.deploymentsUnread === true && !isDeployed(app);
+             const notDeployed = settledCard && accountFree && !stateUnread && !isDeployed(app);
+             return (
+               <Card asChild key={app.id} className="gap-0 rounded-lg p-4 shadow-none">

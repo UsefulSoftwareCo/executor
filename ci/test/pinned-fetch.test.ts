@@ -160,10 +160,7 @@ tests(declarations, {
         for (const [file, pattern] of Object.entries(elsewhere))
           expect([file, pattern.exec(repositoryFile(file))?.[1]]).toEqual([file, pin.version]);
         const workflows = [
-          ".github/actions/gate-setup/action.yml",
-          ".github/actions/suite-images/action.yml",
           ".github/actions/release-setup/action.yml",
-          ".github/workflows/proof.yml",
           ".github/workflows/cloud-deploy.yml",
           ".github/workflows/scoreboard.yml",
         ];

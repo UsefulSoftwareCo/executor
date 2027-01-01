@@ -1,0 +1,11 @@
+--- a/packages/app-management/src/cli.ts
++++ b/packages/app-management/src/cli.ts
+@@ -1023,7 +1023,7 @@ export const appsCommand = <E = never, R = never>(
+                   .pipe(
+                     Effect.catchTag("VersionBuildFailed", (error) =>
+                       Effect.fail(
+-                        Option.isSome(args.files) && error.recovery !== undefined
++                        Option.isNone(args.files) && error.recovery !== undefined
+                           ? new VersionBuildFailed({
+                               ...error,
+                               message: error.message,

@@ -37,5 +37,12 @@ export const feature: Feature = {
         "When access to the system keychain is denied, the app says to restart and choose Allow, and that your data has not been changed.",
       proof: "After allowing access, the dashboard loads with the same data.",
     },
+    {
+      id: "windows-runtime-missing",
+      outcome: "fails",
+      observed:
+        "On a Windows PC without Microsoft's Visual C++ runtime, the app says so and offers Microsoft's download page.",
+      proof: "After installing the runtime from that page, Restart opens the dashboard.",
+    },
   ],
 };

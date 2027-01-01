@@ -11,7 +11,7 @@ out again. This deploys the app with another title on its page:
 
 ```js
 const { examples } = await tools.executor.framework.describe({
-  query: { symbol: "apps.Session.current", version: "2.0.0-next.4" },
+  query: { symbol: "apps.Session.current", version: "2.0.0-next.5" },
 });
 const files = examples[0].files.map((file) =>
   file.path === "ui/index.html"
@@ -41,7 +41,7 @@ deploy takes its input as [deploy.md](deploy.md) says.
   },
   "dependencies": {
     "@effect/atom-react": "4.1.6",
-    "apps": "2.0.0-next.4",
+    "apps": "2.0.0-next.5",
     "effect": "4.1.6",
     "react": "19.2.0",
     "react-dom": "19.2.0"

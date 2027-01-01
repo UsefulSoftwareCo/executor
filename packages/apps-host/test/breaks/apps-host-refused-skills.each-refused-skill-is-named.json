@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A skill left out without a word looks as if the app never had it."
+}

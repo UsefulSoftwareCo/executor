@@ -1,8 +1,7 @@
 import { expect } from "@effect/vitest";
-import { property, tests } from "@executor-js/lab";
+import { emptyDatabase, property, tests } from "@executor-js/lab";
 import { Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
-import { pgliteLayer } from "fumadb-effect/pglite";
 import { PlanReuse, sqlTracing } from "../src/implementation/sql-tracing.ts";
 import declarations from "./sql-tracing.verifies.ts";
 
@@ -26,7 +25,7 @@ tests(declarations, {
           );
         expect(new Set(yield* texts(true))).toEqual(new Set(["select current_query() as text"]));
         expect(new Set(yield* texts(false)).size).toBe(requests);
-      }).pipe(Effect.provide(pgliteLayer())),
+      }).pipe(Effect.provide(emptyDatabase())),
     { runs: 3 },
   ),
 });

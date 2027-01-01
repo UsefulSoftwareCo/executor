@@ -1,0 +1,11 @@
+--- a/packages/apps-host/src/node/forward.ts
++++ b/packages/apps-host/src/node/forward.ts
+@@ -182,7 +182,7 @@
+             : plane.active(app),
+       ).pipe(Effect.result);
+       if (active._tag === "Failure") {
+-        if (versioned === undefined || !servedByAppHost(pathname)) return yield* today;
++        if (versioned === undefined) return yield* today;
+         yield* Effect.logWarning("The app host could not be asked for an app's page", {
+           app,
+           reason: String(active.failure),

@@ -43,7 +43,7 @@ interface Program {
   readonly cwd: string;
 }
 
-const run = (
+export const runProcessLookup = (
   program: Program,
   args: ReadonlyArray<string>,
   env: Readonly<Record<string, string>> = {},
@@ -89,7 +89,7 @@ const linuxStarted = (pid: number) =>
 
 const macStarted = (pid: number) =>
   Effect.gen(function* () {
-    const { code, output } = yield* run(
+    const { code, output } = yield* runProcessLookup(
       { command: "/bin/ps", cwd: "/" },
       ["-o", "stat=", "-o", "lstart=", "-p", String(pid)],
       { LC_ALL: "C", TZ: "UTC0" },
@@ -140,7 +140,7 @@ const bootLookup = Effect.gen(function* () {
     return `${boot.trim()} ${pids} ${time}`;
   }
   if (process.platform === "darwin") {
-    const { code, output } = yield* run({ command: "/usr/sbin/sysctl", cwd: "/" }, [
+    const { code, output } = yield* runProcessLookup({ command: "/usr/sbin/sysctl", cwd: "/" }, [
       "-n",
       "kern.bootsessionuuid",
     ]);

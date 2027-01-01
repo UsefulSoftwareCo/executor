@@ -8,7 +8,8 @@ Node, or Bun on the host.
 
 The beta image is `ghcr.io/usefulsoftwareco/executor-selfhost:beta`, for Linux
 amd64 and arm64. The `latest` tag still belongs to Executor v1. Use a new data
-volume for v2; this is not an in-place v1 data migration.
+volume for v2; this is not an in-place v1 data migration. On a v1 volume the server
+does not start, changes nothing, and logs what to do.
 
 No environment variables are required locally. Executor generates and saves its
 session and encryption keys in the persistent volume on first boot.
@@ -223,10 +224,12 @@ database with a missing or invalid saved key will not start; restore the origina
 key instead of generating a replacement.
 
 Five minutes after the first start on a version that cleans up its database, a very large database
-pauses the server once, for seconds up to about a minute, and longer on a slow or busy disk. No
-request is answered during the pause, `/health` included. Before the upgrade, let a supervisor or
-probe with a short timeout wait at least two minutes for an answer. After two interrupted clean-ups
-of a table the server leaves it alone until the next version and logs a warning.
+pauses the server several times over a few minutes. Each pause usually lasts seconds, and longer on
+a slow or busy disk. No request is answered during a pause, `/health` included. Before the upgrade,
+let a supervisor or probe with a short timeout wait at least two minutes for an answer; in
+Kubernetes, raise the `failureThreshold` of the liveness probe above to 5. The database file keeps
+its size, and the freed space is used again. After two interrupted clean-ups of a table the server
+leaves it alone until the next version and logs a warning.
 
 To build and start an updated version:
 

@@ -124,6 +124,24 @@
       "rules": { "executor/no-module-level-mutable-state": "off" },
     },
     {
+      // Cloud and self-host run in workerd: one isolate serves many requests, and a request that
+      // ends takes its unfinished work with it. The packages also hold modules that only run in
+      // Node, where that doesn't happen; they follow the same rule, so none can move here unseen.
+      "files": [
+        "apps/hosted/cloud/src/**",
+        "apps/hosted/self-host/src/**",
+        "apps/hosted/server/src/**",
+        "packages/*/src/**",
+      ],
+      "rules": { "executor/no-shared-wait-in-module-state": "error" },
+    },
+    {
+      // Its cached assets are built during deployment, once for the whole deploy. A Worker that
+      // imports the module never builds them.
+      "files": ["apps/hosted/cloud/src/infrastructure/apps-platform.ts"],
+      "rules": { "executor/no-shared-wait-in-module-state": "off" },
+    },
+    {
       // An app's callbacks, and methods of values it passes such as its cache, are the app's
       // time in tool-call accounting only when the framework waits on them through fromPromise.
       // The files are the framework and the workspace packages it bundles into the app isolate.

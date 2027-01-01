@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If sessions used again are counted together with sessions only opened, a client that opens thousands of sessions pushes out the one it still uses, and that one gets 404 after the object restarts."
+}

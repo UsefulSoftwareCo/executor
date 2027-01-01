@@ -33,7 +33,7 @@ TAILNET_HOST="my-host.tail1234.ts.net" # replace with your Tailscale machine and
 docker run -d --name executor-v2 --init --restart unless-stopped \
   -p 127.0.0.1:4400:4400 -v executor-v2-data:/app/data \
   -e "BETTER_AUTH_URL=https://${TAILNET_HOST}:4443" \
-  ghcr.io/usefulsoftwareco/executor-selfhost:2.0.0-beta.79
+  ghcr.io/usefulsoftwareco/executor-selfhost:beta
 tailscale serve --bg --https=4443 http://127.0.0.1:4400
 ```
 
@@ -97,7 +97,7 @@ New-format apps (apps whose `package.json` depends on `apps` 2 or later) are on 
 | --- | --- | --- |
 | `EXECUTOR_APPS_ALLOW_PRIVATE_FETCH` | `false` | Set to `true` to allow private-network app fetches and off-registry private build downloads. Same-origin Executor requests use an internal binding, and the configured npm registry origin has its own download exception. |
 | `EXECUTOR_APPS_ALLOW_PRIVATE_ORIGINS` | `[]` | JSON array of exact origins on your private network that app code may reach while `EXECUTOR_APPS_ALLOW_PRIVATE_FETCH` is off, such as `'["https://my-host.tail1234.ts.net"]'`. Write each entry as a browser prints an origin: scheme, lowercase hostname, and a port only when it is not the scheme's default, with no path or trailing slash; the server refuses to start with any other spelling. A request matches only by its whole origin. A listed hostname under another scheme or port is refused as a private address, and so is every other private destination, including a redirect target. Listing a name trusts whatever address your DNS returns for it, and every app on the instance can reach a listed origin. Credentials are still placed only over HTTPS. This list is separate from `EXECUTOR_URL_ALLOW_HTTP_ORIGINS`, which covers only Executor's own MCP import and OAuth requests: if your apps use an address from that list, add it here too. |
-| `EXECUTOR_APP_WORKERS` | `64` | Target number of resident app and data Workers kept in memory. Executor evicts least-recently-used idle Workers when over this target; active Workers are never evicted, so concurrent active Workers can exceed it. Apps with a database can keep two Workers loaded (app + data). |
+| `EXECUTOR_APP_WORKERS` | `64` | Target number of resident app and data Workers kept in memory. Executor evicts least-recently-used idle Workers when over this target; active Workers are never evicted, so concurrent active Workers can exceed it. Apps with a database can keep two Workers loaded (app + data). Apps in the new format are counted separately, up to the same number. |
 | `EXECUTOR_APP_WORKER_IDLE_SECONDS` | `300` | Unload an idle Worker after this many seconds even below the target (`0` keeps idle Workers loaded until the target is exceeded). |
 | `EXECUTOR_MCP_CLIENTS` | `512` | Maximum kept MCP client handlers in memory. Idle client handlers expire after 30 minutes (on a one-minute sweep). When full, the least-recently-used eligible idle client handler is evicted — discarded protocol sessions receive `404` and must re-initialize. Active calls and paused approvals are not evicted (`503` with `Retry-After: 1` when no eligible idle handler can be evicted). |
 | `EXECUTOR_MCP_CLIENTS_PER_USER` | `256` | Maximum kept MCP client handlers one member can hold before their own least-recently-used eligible idle handler is evicted. |

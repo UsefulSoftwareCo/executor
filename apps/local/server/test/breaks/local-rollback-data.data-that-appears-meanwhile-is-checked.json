@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the second check the downgrade goes on, although a newer version has saved data by then."
+}

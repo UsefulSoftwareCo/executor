@@ -31,7 +31,7 @@ journey(remove, ({ local, cli, web }) =>
         .waitFor(),
     );
     const gone = yield* web.checkpoint("gone");
-    expect(gone).not.toContain('link "Open Greeter"');
+    expect(gone).not.toContain('link "Open Greeter');
     expect(gone).toContain('link "Open Executor"');
     yield* web.act("open the Accounts page", (page) =>
       page

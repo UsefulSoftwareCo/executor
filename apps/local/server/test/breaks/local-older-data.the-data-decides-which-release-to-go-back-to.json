@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Data that still needs an older version goes to one that loses its links."
+}

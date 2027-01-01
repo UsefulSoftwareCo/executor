@@ -1,0 +1,12 @@
+diff --git a/packages/app-management/src/implementation/catalog-updates.ts b/packages/app-management/src/implementation/catalog-updates.ts
+--- a/packages/app-management/src/implementation/catalog-updates.ts
++++ b/packages/app-management/src/implementation/catalog-updates.ts
+@@ -470,7 +470,7 @@
+           const id = app.reference.slice(folder.length).replace(/\.json$/u, "");
+           if (`@executor.sh/${id}` !== app.package) continue;
+           if (!(yield* inStep(control, app))) continue;
+-          if (app.off || app.unopened) {
++          if (app.off) {
+             skipped.push({ app, reason: app.off ? "turned-off" : "unopened" });
+             continue;
+           }

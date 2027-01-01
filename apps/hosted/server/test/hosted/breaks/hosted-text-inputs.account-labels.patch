@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/server/src/implementation/accounts.ts b/apps/hosted/server/src/implementation/accounts.ts
+index c410d7fb98..c482c70e3a 100644
+--- a/apps/hosted/server/src/implementation/accounts.ts
++++ b/apps/hosted/server/src/implementation/accounts.ts
+@@ -354,7 +354,6 @@ export const submitConnection = (
+     const executor = yield* Effect.flatten(HostedExecutor);
+     const connection = yield* ownedConnection(executor, owner, input.connection);
+     yield* checkConnection(connection);
+-    yield* checkNewLabel(connection, input.label);
+     if (input.method === "apiKey")
+       yield* checkExecutorKey(owner, connection.target.app, input.fields);
+     return yield* executor.accountConnections.submit({ ...input, owner }).pipe(

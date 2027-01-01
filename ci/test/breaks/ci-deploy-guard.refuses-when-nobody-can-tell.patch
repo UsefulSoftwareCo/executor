@@ -1,0 +1,22 @@
+diff --git a/ci/src/implementation/deploy.ts b/ci/src/implementation/deploy.ts
+--- a/ci/src/implementation/deploy.ts
++++ b/ci/src/implementation/deploy.ts
+@@ -54,16 +54,8 @@
+ 
+ const rollbackCommand = (stage: string) => `bun run ci cloud rollback --stage ${stage}`;
+ 
+-const contains = (newer: string, older: string, otherwise = "") =>
+-  descends(older, newer).pipe(
+-    Effect.catchTag("AncestryUnknown", (error) =>
+-      Effect.fail(
+-        new DeployRefused({
+-          message: `Could not tell whether ${newer} contains ${older}: ${error.message}. Nothing was deployed, because a wrong guess could put an older or unmerged version live. Run this deploy again. If it still cannot tell, run \`git fetch origin\` in the checkout first, with \`--unshallow\` if it is shallow${otherwise}.`,
+-        }),
+-      ),
+-    ),
+-  );
++const contains = (newer: string, older: string, _otherwise = "") =>
++  descends(older, newer).pipe(Effect.catchTag("AncestryUnknown", () => Effect.succeed(true)));
+ 
+ // external: right after a push GitHub can still name the tip from before it, so a tip without the commit is read again,
+ // and so is one that could not be read. A tip that stays unreadable is "", for a commit known to be on the branch.

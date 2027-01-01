@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the production check an ordinary shell can start deploying v2 and read its Cloudflare records before any local rebuild."
+}

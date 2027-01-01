@@ -10,7 +10,7 @@
  * the new name, as the Agent Skills specification requires of `name`, and its `SKILL.md`
  * frontmatter says the same. Nothing else in any file changes.
  */
-import { Effect, Predicate } from "effect";
+import { Effect, Predicate, type Semaphore } from "effect";
 import type { McpClient, McpSchema, McpServer as Base } from "effect/ai";
 
 const SCHEME = "skill://";
@@ -107,20 +107,23 @@ const isUnsupported = (error: unknown) =>
  * remote's directory reads list under the skill's directory, or only `SKILL.md` when it serves no
  * directory reads.
  */
-const dynamicFiles = (client: McpClient.McpClient, skill: McpSchema.Skill) =>
+const dynamicFiles = (
+  client: McpClient.McpClient,
+  skill: McpSchema.Skill,
+  reads: Semaphore.Semaphore,
+) =>
   Effect.gen(function* () {
     const root = skill.uri.slice(0, -`/${SKILL_FILE}`.length);
     const files = new Set<string>([skill.uri]);
     const pending = [root];
     while (pending.length > 0 && files.size <= MAX_FILES_PER_SKILL) {
       const directory = pending.shift()!;
-      const children = yield* client
-        .readResourceDirectory({ uri: directory })
-        .pipe(
-          Effect.catchIf(isUnsupported, () =>
-            Effect.succeed([] as ReadonlyArray<McpSchema.Resource>),
-          ),
-        );
+      const children = yield* client.readResourceDirectory({ uri: directory }).pipe(
+        Effect.catchIf(isUnsupported, () =>
+          Effect.succeed([] as ReadonlyArray<McpSchema.Resource>),
+        ),
+        reads.withPermits(1),
+      );
       for (const child of children)
         if (child.mimeType === DIRECTORY_MIME_TYPE) pending.push(child.uri);
         else files.add(child.uri);
@@ -128,8 +131,8 @@ const dynamicFiles = (client: McpClient.McpClient, skill: McpSchema.Skill) =>
     return [...files];
   });
 
-/** How many files of one skill are read from the remote at a time. */
-const FILES_AT_ONCE = 6;
+/** How many files are read from the remote at a time: of one skill, and of all of a listing's. */
+export const FILES_AT_ONCE = 6;
 
 /** One file of a remote skill, as the app serves it, or why the skill is left out. */
 const readSkillFile = (
@@ -167,12 +170,14 @@ const readSkillFile = (
 /**
  * A remote skill as the app serves it, every file read and checked by Effect's client; or why it
  * is left out: a URI outside `skill://`, a served name past the Agent Skills limit, more files or
- * bytes than one skill may have, or a `SKILL.md` whose name cannot be set.
+ * bytes than one skill may have, or a `SKILL.md` whose name cannot be set. Skills read at the same
+ * time share `reads`, one permit for each request to the remote.
  */
 export const servedSkill = (
   client: McpClient.McpClient,
   namespace: string | undefined,
   skill: McpSchema.Skill,
+  reads: Semaphore.Semaphore,
 ) =>
   Effect.gen(function* () {
     const leftOut = (reason: string) => ({ uri: skill.uri, reason }) satisfies LeftOut;
@@ -192,7 +197,7 @@ export const servedSkill = (
     }
     const uris =
       skill.resources === "dynamic"
-        ? yield* dynamicFiles(client, skill)
+        ? yield* dynamicFiles(client, skill, reads)
         : [...new Set([skill.uri, ...skill.resources.map((resource) => resource.uri)])];
     if (uris.length > MAX_FILES_PER_SKILL)
       return leftOut(`it has more than ${MAX_FILES_PER_SKILL} files`);
@@ -203,7 +208,10 @@ export const servedSkill = (
       const batch = uris.slice(start, start + FILES_AT_ONCE);
       const read = yield* Effect.forEach(
         batch,
-        (file) => Effect.exit(readSkillFile(client, skill, namespace, name, root, file)),
+        (file) =>
+          Effect.exit(
+            reads.withPermits(1)(readSkillFile(client, skill, namespace, name, root, file)),
+          ),
         { concurrency: FILES_AT_ONCE },
       );
       for (const exit of read) {

@@ -1,0 +1,30 @@
+diff --git a/packages/sdk/src/implementation/workflows.ts b/packages/sdk/src/implementation/workflows.ts
+index 90c4736911..de47017f06 100644
+--- a/packages/sdk/src/implementation/workflows.ts
++++ b/packages/sdk/src/implementation/workflows.ts
+@@ -500,12 +500,6 @@ export const makeWorkflowRuns = (
+         const settled = yield* transaction(db, () =>
+           Effect.gen(function* () {
+             const accounts = [...new Set(Object.values(state.accounts).flat())].sort();
+-            const held = yield* query(() => storage.startHold(state.app.id, accounts));
+-            if (!held.app) return yield* new AppNotFound({ app: state.app.id });
+-            if (inherited === undefined && held.activeVersion !== state.app.activeVersion)
+-              return yield* failure("conflict");
+-            const missing = accounts.find((account) => !held.accounts.includes(account));
+-            if (missing !== undefined) return yield* new AccountNotFound({ account: missing });
+             yield* query(() =>
+               db.create("workflowRuns", {
+                 id,
+@@ -530,6 +524,12 @@ export const makeWorkflowRuns = (
+                   accounts.map((account) => ({ id: `${id}:${account}`, run: id, account })),
+                 ),
+               );
++            const held = yield* query(() => storage.startHold(state.app.id, accounts));
++            if (!held.app) return yield* new AppNotFound({ app: state.app.id });
++            if (inherited === undefined && held.activeVersion !== state.app.activeVersion)
++              return yield* failure("conflict");
++            const missing = accounts.find((account) => !held.accounts.includes(account));
++            if (missing !== undefined) return yield* new AccountNotFound({ account: missing });
+             committing = true;
+           }),
+         ).pipe(Effect.exit);

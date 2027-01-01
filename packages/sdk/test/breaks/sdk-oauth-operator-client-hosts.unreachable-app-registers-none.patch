@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/implementation/oauth.ts
+--- a/packages/sdk/src/implementation/oauth.ts
++++ b/packages/sdk/src/implementation/oauth.ts
+@@ -1494,8 +1494,7 @@
+       }
+       if (
+         discovered.grant !== "authorization_code" ||
+-        registration !== "dynamic" ||
+-        operating.outOfReach === true
++        registration !== "dynamic"
+       )
+         return yield* operating.refused === undefined
+           ? new OAuthClientUnavailable(input)

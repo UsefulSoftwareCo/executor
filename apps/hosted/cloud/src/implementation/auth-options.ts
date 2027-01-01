@@ -1,7 +1,7 @@
 import { siteVisitorCookie } from "@executor-js/marketing/site-visitor";
 import type { BetterAuthOptions } from "better-auth";
 import { APIError } from "better-auth/api";
-import { authOptions, type GrantObservers } from "@executor-js/hosted-server";
+import { authOptions, type GrantObservers, type SessionObserver } from "@executor-js/hosted-server";
 import { cloudHosts } from "../infrastructure/stage.ts";
 import { passkey } from "@better-auth/passkey";
 import { emailOTP } from "better-auth/plugins/email-otp";
@@ -159,7 +159,7 @@ export const cloudAuthOptions = (
   onSignup?: (userId: string) => Promise<void>,
   onLogin?: (userId: string) => Promise<void>,
   onOperation?: (usage: NativeAuthUsage) => Promise<void>,
-  grants?: GrantObservers,
+  grants?: GrantObservers & SessionObserver,
   onProviderPhoto?: (refresh: ProviderPhotoRefresh) => void,
 ) => {
   const base = authOptions({ ...settings, impersonation: "operators" }, ipAddressHeaders, grants);

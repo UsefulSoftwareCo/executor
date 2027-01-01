@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/implementation/held-host-data.ts b/apps/hosted/cloud/src/implementation/held-host-data.ts
+index 5d15dcab08..0dfcc0fc69 100644
+--- a/apps/hosted/cloud/src/implementation/held-host-data.ts
++++ b/apps/hosted/cloud/src/implementation/held-host-data.ts
+@@ -114,7 +114,7 @@ const movedAll = <E>(
+         yield* Effect.tryPromise(() => bucket.delete(some.map(({ key }) => key)));
+       }
+       budget -= page.objects.length;
+-      if (page.truncated || budget <= 0) return false;
++      if (budget < 0) return false;
+     }
+     return true;
+   });

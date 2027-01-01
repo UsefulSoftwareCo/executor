@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Cause, Exit, Option, Redacted, Schema } from "effect";
 import {
+  OAuthClientUnavailable,
   OAuthOwnClientUnavailable,
   OAuthSetupFailed,
   type Account,
@@ -12,6 +13,8 @@ import {
 import {
   chosenClient,
   clientChoiceKey,
+  onlyManualClient,
+  savedElsewhere,
   type ClientChoice,
   type OAuthSubmission,
 } from "../../contracts/credentials.ts";
@@ -80,6 +83,9 @@ export function OAuthSetup<E extends UserFacingError>({
 
 const OwnClientNotice = Schema.Struct({ ownClientUnavailable: OAuthOwnClientUnavailable });
 
+const noClientFits = (cause: Cause.Cause<unknown>) =>
+  Option.exists(Cause.findErrorOption(cause), Schema.is(OAuthClientUnavailable));
+
 const clientChoices = (
   options: OAuthConnectOptions | "unresolved",
   reconnect: boolean,
@@ -111,10 +117,12 @@ export function OAuthFields<A, E>({
   registerClient = false,
   editClient,
   clientGuide,
+  signInHost,
   disabled = false,
 }: {
   readonly providerName: string;
   readonly clientGuide?: string | undefined;
+  readonly signInHost?: string | undefined;
   readonly account?: Pick<Account, "label">;
   readonly redirectUri: string;
   readonly start: (input: OAuthSubmission) => Promise<Exit.Exit<A, E>>;
@@ -139,24 +147,45 @@ export function OAuthFields<A, E>({
     manualClient || editClient !== undefined ? { kind: "manual" } : undefined,
   );
   const choice = chosenClient(choices, picked);
+  const callbackUnknown =
+    account !== undefined &&
+    options !== "unresolved" &&
+    options.grant === "authorization_code" &&
+    options.callbackUnknown === true;
+  const automaticOffered = choices.some((offered) => offered.kind === "automatic");
   const asksForClient =
     choices.length > 1 &&
     (choice === undefined ||
+      callbackUnknown ||
       (account === undefined && choices.filter((offered) => offered.kind !== "manual").length > 1));
   const [prominent, setProminent] = useState(asksForClient);
   if (asksForClient && !prominent) setProminent(true);
   const setup = options;
   const machine = setup !== "unresolved" && setup.grant === "client_credentials";
-  const missing =
-    registerClient &&
-    !machine &&
-    choices.length > 0 &&
-    choices.every((offered) => offered.kind === "manual");
+  const missing = registerClient && !machine && onlyManualClient(choices);
   const manual = choice?.kind === "manual";
   const updating = manual && editing !== undefined;
-  const userScopes =
-    setup !== "unresolved" && setup.grant === "authorization_code" ? (setup.userScopes ?? []) : [];
-  const requested = setup === "unresolved" ? 0 : setup.scopes.length + userScopes.length;
+  const usesOwnClient =
+    manual ||
+    choice?.kind === "registered" ||
+    (choice?.kind === "current" &&
+      setup !== "unresolved" &&
+      setup.grant === "authorization_code" &&
+      setup.ownClient?.current === true);
+  const permissionsUnknown =
+    (choice?.kind === "automatic" || (choice?.kind === "current" && !usesOwnClient)) &&
+    setup !== "unresolved" &&
+    setup.grant === "authorization_code" &&
+    setup.ownClient?.uncertain === true;
+  const permissions =
+    setup === "unresolved" || permissionsUnknown
+      ? { scopes: [], userScopes: [] }
+      : setup.grant === "client_credentials"
+        ? { scopes: setup.scopes, userScopes: [] }
+        : usesOwnClient && setup.ownClient !== undefined
+          ? setup.ownClient
+          : { scopes: setup.scopes, userScopes: setup.userScopes ?? [] };
+  const requested = permissions.scopes.length + permissions.userScopes.length;
   const method = setup === "unresolved" ? "none" : setup.tokenEndpointAuthMethod;
   const acceptsSecret = method !== "none";
   const needsSecret = method !== undefined && method !== "none";
@@ -177,12 +206,16 @@ export function OAuthFields<A, E>({
     : setup !== "unresolved" && setup.mode === "client-required"
       ? `Executor can’t set up sign-in for ${providerName} automatically. Create an OAuth app there with this redirect URL, then enter its ${details}.`
       : `Use an OAuth app in ${providerName} that allows this redirect URL, and enter its ${details}.`;
+  const elsewhere = updating ? undefined : savedElsewhere(setup, providerName, choices);
   const [enteredClientId, setClientId] = useState<string>();
   const clientId = enteredClientId ?? (updating ? editing.clientId : "");
   const [clientSecret, setClientSecret] = useState("");
   const [shared, setShared] = useState(!manualClient);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<Cause.Cause<E>>();
+  const [ownClientNeeded, setOwnClientNeeded] = useState(false);
+  const savedClient = choices.some((offered) => offered.kind === "registered");
+  if (ownClientNeeded && savedClient && !prominent) setProminent(true);
   const [chooseAgain, setChooseAgain] = useState(false);
   const [noticed, setNoticed] = useState<{ readonly value: A }>();
   const offersChooseAgain =
@@ -256,7 +289,9 @@ export function OAuthFields<A, E>({
         else if (onAuthorized(exit.value) === "navigating") return;
       } else {
         if (requiresClient(exit.cause)) setPicked({ kind: "manual" });
-        setError(exit.cause);
+        const needed = choice.kind !== "manual" && noClientFits(exit.cause);
+        setOwnClientNeeded(needed);
+        if (!needed) setError(exit.cause);
       }
       setPending(false);
       onPendingChange?.(false);
@@ -272,6 +307,7 @@ export function OAuthFields<A, E>({
           onValueChange={(value) => {
             setPicked(choices.find((offered) => clientChoiceKey(offered) === value));
             setNoticed(undefined);
+            setOwnClientNeeded(false);
             setError(undefined);
           }}
         >
@@ -305,12 +341,23 @@ export function OAuthFields<A, E>({
         <Failure cause={error} layout="compact" />
       ) : manual && refusal !== undefined ? (
         <ErrorNotice error={refusal} layout="compact" context="While connecting an account." />
+      ) : manual && ownClientNeeded ? (
+        <OwnClientNeeded signInHost={signInHost} savedClient={savedClient} redirects={!machine} />
       ) : (
         manual && (
-          <p className="text-[13px] leading-5 text-pretty text-muted-foreground">{guidance}</p>
+          <p className="text-[13px] leading-5 text-pretty text-muted-foreground">
+            {elsewhere ?? guidance}
+          </p>
         )
       )}
-      {manual && !machine && (
+      {choice?.kind === "current" && callbackUnknown && (
+        <p role="note" className="text-[13px] leading-5 text-pretty text-muted-foreground">
+          This account’s OAuth client was saved before Executor’s redirect URL changed. If{" "}
+          {providerName} refuses the redirect URL, add this one to the client, or choose{" "}
+          {automaticOffered ? "Automatic" : "another client"} above.
+        </p>
+      )}
+      {((manual && !machine) || (choice?.kind === "current" && callbackUnknown)) && (
         <div className="field-label flex flex-col gap-2.25 text-[13px] font-medium">
           <span>Redirect URL</span>
           <div className="oauth-redirect flex min-h-9 items-center gap-1 rounded-md border bg-muted/60 py-0.5 pr-0.5 pl-3">
@@ -356,8 +403,8 @@ export function OAuthFields<A, E>({
       )}
       {manual && missing && setup !== "unresolved" && requested > 0 && (
         <div className="space-y-4">
-          <Permissions label="Permissions to add to the OAuth app" scopes={setup.scopes} />
-          <Permissions label="User token permissions" scopes={userScopes} />
+          <Permissions label="Permissions to add to the OAuth app" scopes={permissions.scopes} />
+          <Permissions label="User token permissions" scopes={permissions.userScopes} />
         </div>
       )}
       {manual && missing && (
@@ -429,7 +476,10 @@ export function OAuthFields<A, E>({
             )}
           </div>
           {missing ? null : setup !== "unresolved" &&
-            (requested > 0 || (!prominent && clientSelect !== undefined) || offersChooseAgain) ? (
+            (requested > 0 ||
+              permissionsUnknown ||
+              (!prominent && clientSelect !== undefined) ||
+              offersChooseAgain) ? (
             <details className="group/advanced min-w-0 border-t pt-3">
               <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 rounded-sm text-xs font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
                 <HugeiconsIcon
@@ -447,8 +497,13 @@ export function OAuthFields<A, E>({
               </summary>
               <div className="space-y-4 pt-4">
                 {!prominent && clientSelect}
-                <Permissions label="Requested permissions" scopes={setup.scopes} />
-                <Permissions label="User token permissions" scopes={userScopes} />
+                <Permissions label="Requested permissions" scopes={permissions.scopes} />
+                <Permissions label="User token permissions" scopes={permissions.userScopes} />
+                {permissionsUnknown && (
+                  <p className="text-xs text-pretty text-muted-foreground">
+                    Executor can’t tell in advance which permissions {providerName} will ask for.
+                  </p>
+                )}
                 {offersChooseAgain && (
                   <label className="flex items-start gap-2 text-xs">
                     <Checkbox
@@ -473,6 +528,44 @@ export function OAuthFields<A, E>({
         </div>
       </div>
     </>
+  );
+}
+
+function OwnClientNeeded({
+  signInHost,
+  savedClient,
+  redirects,
+}: {
+  readonly signInHost: string | undefined;
+  readonly savedClient: boolean;
+  readonly redirects: boolean;
+}) {
+  const notice = useRef<HTMLDivElement>(null);
+  const title = useId();
+  const text = useId();
+  useEffect(() => notice.current?.focus(), []);
+  return (
+    <div
+      ref={notice}
+      role="note"
+      tabIndex={-1}
+      aria-labelledby={title}
+      aria-describedby={text}
+      className="space-y-1 rounded-md border bg-muted/60 p-3 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <p id={title} className="font-medium">
+        This app needs your own OAuth client
+      </p>
+      <p id={text} className="text-pretty wrap-anywhere text-muted-foreground">
+        Executor has no sign-in of its own that works with this app, so you need your own OAuth
+        client. {savedClient ? "Choose a saved client above, or create a new one" : "Create one"}{" "}
+        with the service this app signs in with
+        {signInHost === undefined ? "" : ` (${signInHost})`}
+        {redirects
+          ? ", using the redirect URL below, then enter its details."
+          : ", then enter its details."}
+      </p>
+    </div>
   );
 }
 

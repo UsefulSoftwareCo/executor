@@ -1,0 +1,13 @@
+diff --git a/lab/src/implementation/desktop-stop.ts b/lab/src/implementation/desktop-stop.ts
+index bf45454f44..26461777ac 100644
+--- a/lab/src/implementation/desktop-stop.ts
++++ b/lab/src/implementation/desktop-stop.ts
+@@ -21,7 +21,7 @@ export const stopProcess = (target: StoppableProcess, quitWithinMillis: number)
+     if (target.hasExited())
+       return { kind: "exited", exit: yield* Effect.promise(() => target.exit) } as StopOutcome;
+     yield* target.askToQuit.pipe(Effect.timeoutOption(quitWithinMillis));
+-    const exit = yield* exited(quitWithinMillis);
++    const exit = Option.some(yield* Effect.promise(() => target.exit));
+     if (Option.isSome(exit)) return { kind: "exited", exit: exit.value } as StopOutcome;
+     yield* Effect.sync(() => target.kill());
+     return { kind: "still running", killed: yield* exited(killedWithinMillis) } as StopOutcome;

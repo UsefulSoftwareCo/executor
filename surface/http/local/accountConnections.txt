@@ -1119,12 +1119,14 @@ POST /v1/account-connections/oauth/find  error 409: AccountConnectionTargetChang
 POST /v1/account-connections/oauth/find  error 500: CredentialsError | StorageError
 POST /v1/account-connections/oauth/setup  200 Success
 POST /v1/account-connections/oauth/setup  200 application/json: closed object | closed object
+POST /v1/account-connections/oauth/setup  200 application/json|1.callbackUnknown?: true
 POST /v1/account-connections/oauth/setup  200 application/json|1.chooseAgain?: true
 POST /v1/account-connections/oauth/setup  200 application/json|1.firstParty?.label: string (minLength 1)
 POST /v1/account-connections/oauth/setup  200 application/json|1.firstParty?: closed object
 POST /v1/account-connections/oauth/setup  200 application/json|1.grant: "authorization_code"
 POST /v1/account-connections/oauth/setup  200 application/json|1.issuer: string
 POST /v1/account-connections/oauth/setup  200 application/json|1.mode: "automatic" | "client-required"
+POST /v1/account-connections/oauth/setup  200 application/json|1.namedIssuer?: string
 POST /v1/account-connections/oauth/setup  200 application/json|1.operatorScopeRefusal?.client: string (minLength 1)
 POST /v1/account-connections/oauth/setup  200 application/json|1.operatorScopeRefusal?.instead: Array<closed object>
 POST /v1/account-connections/oauth/setup  200 application/json|1.operatorScopeRefusal?.instead[].scope: string
@@ -1132,6 +1134,11 @@ POST /v1/account-connections/oauth/setup  200 application/json|1.operatorScopeRe
 POST /v1/account-connections/oauth/setup  200 application/json|1.operatorScopeRefusal?.instead[]: closed object
 POST /v1/account-connections/oauth/setup  200 application/json|1.operatorScopeRefusal?.scopes: [string, ...string] (minItems 1)
 POST /v1/account-connections/oauth/setup  200 application/json|1.operatorScopeRefusal?: closed object
+POST /v1/account-connections/oauth/setup  200 application/json|1.ownClient?.current?: true
+POST /v1/account-connections/oauth/setup  200 application/json|1.ownClient?.scopes: Array<string>
+POST /v1/account-connections/oauth/setup  200 application/json|1.ownClient?.uncertain?: true
+POST /v1/account-connections/oauth/setup  200 application/json|1.ownClient?.userScopes: Array<string>
+POST /v1/account-connections/oauth/setup  200 application/json|1.ownClient?: closed object
 POST /v1/account-connections/oauth/setup  200 application/json|1.resource: closed object | closed object
 POST /v1/account-connections/oauth/setup  200 application/json|1.resource|1.source: "declared" | "metadata" | "operator"
 POST /v1/account-connections/oauth/setup  200 application/json|1.resource|1.value: string
@@ -1165,6 +1172,7 @@ POST /v1/account-connections/oauth/setup  200 application/json|2.scopes: Array<s
 POST /v1/account-connections/oauth/setup  200 application/json|2.tokenEndpointAuthMethod: "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
 POST /v1/account-connections/oauth/setup  200 application/json|2: closed object
 POST /v1/account-connections/oauth/setup  api middleware executor/RequestRejection
+POST /v1/account-connections/oauth/setup  body application/json.account?: string (pattern "^acc_", minLength 3) | null
 POST /v1/account-connections/oauth/setup  body application/json.method: string (minLength 1)
 POST /v1/account-connections/oauth/setup  body application/json.owner: string (minLength 1)
 POST /v1/account-connections/oauth/setup  body application/json.provider: string (pattern "^prv_[\\s\\S]+$")

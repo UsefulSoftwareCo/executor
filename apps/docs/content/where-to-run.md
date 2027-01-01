@@ -5,7 +5,7 @@ description: "Compare Executor Cloud, the Executor desktop app, the local CLI, a
 
 Executor runs the same apps and exposes a `/mcp` endpoint in four ways: **Executor Cloud** (`https://app.executor.sh`), the **Executor desktop app** (macOS, Windows, and Linux), the **local CLI** (`executor`), and **self-hosted Executor** on your own infrastructure. Choose **Cloud** for a hosted team workspace with nothing to deploy, **Desktop** or **CLI** to keep workspace data on your own machine, or **Self-host** to run a multi-user container with a persistent data volume.
 
-Every target is available in the current release (`executor@2.0.0-beta.79` for CLI, desktop, and self-host, and live Executor Cloud). On a fresh CLI with no host selected or remembered, run `executor search apps` to start Local and return tool search results:
+Every target is available in the current release. On a fresh CLI with no host selected or remembered, run `executor search apps` to start Local and return tool search results:
 
 ```bash
 executor search apps
@@ -17,7 +17,7 @@ After signing in for hosted tool commands (`executor login` for Cloud, or `execu
 
 | Capability | Cloud (`app.executor.sh`) | Desktop app | Local CLI (`executor`) | Self-host |
 | --- | --- | --- | --- | --- |
-| **Setup** | Sign in at `app.executor.sh` | Install desktop app; choose **Run locally**, **Sign in** (Cloud), or **Customize** → **Sign in to this server** (Self-host) | `npm i -g executor@2.0.0-beta.79` | Docker container with persistent data volume (embedded PGlite) |
+| **Setup** | Sign in at `app.executor.sh` | Install desktop app; choose **Run locally**, **Sign in** (Cloud), or **Customize** → **Sign in to this server** (Self-host) | `npm i -g executor@beta` | Docker container with persistent data volume (embedded PGlite) |
 | **MCP endpoint** | `https://mcp.executor.sh/mcp` | `http://127.0.0.1:4312/mcp` (default local port) or the connected hosted server's MCP URL | `http://127.0.0.1:4312/mcp` (default port) | `<your origin>/mcp` |
 | **Users and organizations** | Multi-user organizations, roles (`owner`, `admin`, `member`), groups | Single local user (or connects to Cloud or Self-host orgs when signed in) | Single local user | Multi-user organizations, roles (`owner`, `admin`, `member`), groups |
 | **App access sharing** | **Only me**, **Selected groups**, **Everyone in the organization** | Local only in **Run locally** mode; follows the server in hosted mode | Local only (single user) | **Only me**, **Selected groups**, **Everyone in the organization** |
@@ -56,13 +56,13 @@ You'll know it worked when the desktop window lists your apps and **Connections*
 
 ### Local CLI
 
-Use the **local CLI** (`executor@2.0.0-beta.79`) when you work from a terminal, script tool calls, or run `executor mcp` as a stdio bridge for an agent. The local CLI uses the same kind of local server and storage as Desktop **Run locally**.
+Use the **local CLI** (`executor@beta`) when you work from a terminal, script tool calls, or run `executor mcp` as a stdio bridge for an agent. The local CLI uses the same kind of local server and storage as Desktop **Run locally**.
 
 The CLI resolves its target host in this order:
 
 1. `--host <origin>` on the command.
 2. The `EXECUTOR_HOST` environment variable.
-3. The last host you signed in to with `executor login` or `executor apps login`.
+3. The last host you signed in to with `executor login`.
 4. Local, using the background server by default at `http://127.0.0.1:4312`.
 
 The CLI uses the service’s registered credential by default. A supplied `EXECUTOR_API_KEY` takes precedence. Explicitly targeting a Local origin requires authentication. If the background service is disabled, the CLI starts a temporary Local server instead.
@@ -90,18 +90,14 @@ Sign in to a hosted server (replace `EXECUTOR_ORIGIN` with `https://api.executor
 ```bash
 EXECUTOR_ORIGIN="https://executor.example.com"
 
-# Sign in for tool commands and MCP, then confirm host and organization
+# Sign in, then confirm host and organization
 executor login --host "$EXECUTOR_ORIGIN"
 executor whoami --host "$EXECUTOR_ORIGIN"
-
-# Sign in separately for `executor apps` commands in beta.79
-executor apps login --host "$EXECUTOR_ORIGIN"
 ```
 
 ## Limits
 
 - **Single user on local:** The local server (used by the CLI and desktop **Run locally** mode) has no organizations, groups, **App access** sharing, or **Connected agents** list.
-- **Separate CLI sign-ins in beta.79:** On Cloud and Self-host, `executor login` authorizes tool commands (`search`, `describe`, `call`, `execute`, `resume`, `skills`) and `executor mcp`, while `executor apps login` authorizes `executor apps` commands. `executor logout` clears both for a host.
 - **Publishing is Cloud-only:** Only Cloud organization owners and admins with app edit access can publish apps.
 - **Version activation UI on local:** The local dashboard's **Versions** tab displays previous versions read-only; redeploy an earlier commit using `executor apps deploy --app "$APP_ID" --commit "$COMMIT_SHA"`.
 - **Linux desktop differences:** Linux AppImages omit individual OS launchers, browser handoff, and system audio capture.

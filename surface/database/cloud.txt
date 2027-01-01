@@ -851,18 +851,21 @@ cloud public.hosted_oauth_client_groups  constraint hosted_oauth_client_groups_o
 cloud public.hosted_oauth_client_groups  constraint hosted_oauth_client_groups_pkey: PRIMARY KEY (client_id, group_id)
 cloud public.hosted_oauth_client_groups  index hosted_oauth_client_groups_pkey: CREATE UNIQUE INDEX hosted_oauth_client_groups_pkey ON public.hosted_oauth_client_groups USING btree (client_id, group_id)
 cloud public.hosted_oauth_client_groups  table
+cloud public.hosted_organization_removal  column erase_at: timestamp with time zone
 cloud public.hosted_organization_removal  column finished_at: timestamp with time zone
 cloud public.hosted_organization_removal  column instance_id: text not null
 cloud public.hosted_organization_removal  column logo: text
 cloud public.hosted_organization_removal  column organization_id: text not null
+cloud public.hosted_organization_removal  column removed_by: text
 cloud public.hosted_organization_removal  column started_at: timestamp with time zone not null default now()
 cloud public.hosted_organization_removal  column status: text not null default 'running'::text
 cloud public.hosted_organization_removal  constraint hosted_organization_removal_check: CHECK (((status = 'done'::text) = (finished_at IS NOT NULL)))
+cloud public.hosted_organization_removal  constraint hosted_organization_removal_held_check: CHECK (((status <> 'held'::text) OR (erase_at IS NOT NULL)))
 cloud public.hosted_organization_removal  constraint hosted_organization_removal_instance_id_not_null: NOT NULL instance_id
 cloud public.hosted_organization_removal  constraint hosted_organization_removal_organization_id_not_null: NOT NULL organization_id
 cloud public.hosted_organization_removal  constraint hosted_organization_removal_pkey: PRIMARY KEY (organization_id)
 cloud public.hosted_organization_removal  constraint hosted_organization_removal_started_at_not_null: NOT NULL started_at
-cloud public.hosted_organization_removal  constraint hosted_organization_removal_status_check: CHECK ((status = ANY (ARRAY['running'::text, 'done'::text])))
+cloud public.hosted_organization_removal  constraint hosted_organization_removal_status_check: CHECK ((status = ANY (ARRAY['held'::text, 'erasing'::text, 'running'::text, 'done'::text])))
 cloud public.hosted_organization_removal  constraint hosted_organization_removal_status_not_null: NOT NULL status
 cloud public.hosted_organization_removal  index hosted_organization_removal_pkey: CREATE UNIQUE INDEX hosted_organization_removal_pkey ON public.hosted_organization_removal USING btree (organization_id)
 cloud public.hosted_organization_removal  table
@@ -890,6 +893,15 @@ cloud public.hosted_provisioning  index hosted_provisioning_member: CREATE INDEX
 cloud public.hosted_provisioning  index hosted_provisioning_pending: CREATE INDEX hosted_provisioning_pending ON public.hosted_provisioning USING btree (available_at) WHERE (status = ANY (ARRAY['queued'::text, 'running'::text]))
 cloud public.hosted_provisioning  index hosted_provisioning_pkey: CREATE UNIQUE INDEX hosted_provisioning_pkey ON public.hosted_provisioning USING btree (id)
 cloud public.hosted_provisioning  table
+cloud public.hosted_removed_apps  column app: text not null
+cloud public.hosted_removed_apps  column owner: text not null
+cloud public.hosted_removed_apps  column removed_at: timestamp with time zone not null default now()
+cloud public.hosted_removed_apps  constraint hosted_removed_apps_app_not_null: NOT NULL app
+cloud public.hosted_removed_apps  constraint hosted_removed_apps_owner_not_null: NOT NULL owner
+cloud public.hosted_removed_apps  constraint hosted_removed_apps_pkey: PRIMARY KEY (app)
+cloud public.hosted_removed_apps  constraint hosted_removed_apps_removed_at_not_null: NOT NULL removed_at
+cloud public.hosted_removed_apps  index hosted_removed_apps_pkey: CREATE UNIQUE INDEX hosted_removed_apps_pkey ON public.hosted_removed_apps USING btree (app)
+cloud public.hosted_removed_apps  table
 cloud public.hosted_tool_call_accounts  column account_id: text not null
 cloud public.hosted_tool_call_accounts  column account_name: text not null
 cloud public.hosted_tool_call_accounts  column call_id: text not null

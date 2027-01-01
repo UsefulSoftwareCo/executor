@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The program loaded from the older commit goes on with the newer one, so it mixes modules of both and builds the newer commit by the older one's rules, or stops at a name that only one of them has."
+}

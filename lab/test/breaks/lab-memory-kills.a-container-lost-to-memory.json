@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Docker can miss a kill that ends a container at once, and without the SIGKILL it left that loss would pass unseen."
+}

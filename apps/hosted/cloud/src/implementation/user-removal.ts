@@ -25,9 +25,8 @@ export const userRemovalHandlers = HttpApiBuilder.group(
         .handle("remove", () =>
           Effect.gen(function* () {
             const principal = yield* CurrentPrincipal;
-            const removed = yield* removeUser;
-            for (const organization of removed.organizations)
-              yield* dispatchAcceptedRemoval(start, recover, organization, organization);
+            const { removed, begun } = yield* removeUser;
+            for (const removal of begun) yield* dispatchAcceptedRemoval(start, recover, removal);
             return { removed, user: principal.userId };
           }).pipe(
             audited("user.delete", { kind: "user", id: (result) => result.user }),

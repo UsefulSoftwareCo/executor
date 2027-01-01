@@ -1,0 +1,13 @@
+diff --git a/ci/src/implementation/remote-budget.ts b/ci/src/implementation/remote-budget.ts
+index d8b2529209..76ffecb97e 100644
+--- a/ci/src/implementation/remote-budget.ts
++++ b/ci/src/implementation/remote-budget.ts
+@@ -31,7 +31,7 @@ export const stopReason = (
+   if (last === undefined || phase === "before")
+     return "the account's remaining machine time could not be read";
+   const known = readings.findLast((reading) => reading.dollars !== undefined);
+-  return known !== undefined && last.at - known.at < unreadLimitMs
++  return known !== undefined && last.at - known.at < 0
+     ? undefined
+     : "the account's remaining machine time could not be read for 15 minutes";
+ };

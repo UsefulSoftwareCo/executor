@@ -12,6 +12,8 @@ import {
 type SourceFiles = readonly [SourceFile, ...SourceFile[]];
 import { RegistryError, type Registry } from "./contracts/registry.ts";
 
+export { resolvePublication } from "./implementation/registry.ts";
+
 export const memoryRepositories = (): RepositoryBackend => {
   const snapshots = new Map<string, SourceFiles>();
   const heads = new Map<string, string>();
@@ -41,6 +43,12 @@ export const memoryRepositories = (): RepositoryBackend => {
           ? Effect.fail(new SourceError({ reason: "not-found" }))
           : Effect.succeed({ commit, files: structuredClone(files) });
       }),
+    readWithin: (id, ref, bytes) =>
+      Effect.flatMap(adapter.read(id, ref), (snapshot) =>
+        JSON.stringify(snapshot.files).length > bytes
+          ? Effect.fail(new SourceError({ reason: "limit" }))
+          : Effect.succeed(snapshot),
+      ),
     commit: (input) =>
       Effect.gen(function* () {
         const branch = key(input.id, input.branch);

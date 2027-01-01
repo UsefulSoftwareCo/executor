@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/implementation/oauth.ts
+--- a/packages/sdk/src/implementation/oauth.ts
++++ b/packages/sdk/src/implementation/oauth.ts
+@@ -427,7 +427,7 @@
+     Match.when("unavailable", () => "service_unavailable" as const),
+     Match.when("limited", () => "rate_limited" as const),
+     Match.when("rejected", () =>
+-      error.reason === "invalid_grant"
++      error.reason === "invalid_grant" || error.providerError === "invalid_request"
+         ? ("reconnect" as const)
+         : error.reason === "invalid_client" ||
+             error.providerError === "unauthorized_client" ||

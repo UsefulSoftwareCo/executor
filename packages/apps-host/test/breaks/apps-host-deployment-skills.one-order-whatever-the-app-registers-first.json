@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An app registers its skills at once, so its own list can come in another order each time. Served as it comes, one version would answer with several revisions, and the dashboard would open another skill first."
+}

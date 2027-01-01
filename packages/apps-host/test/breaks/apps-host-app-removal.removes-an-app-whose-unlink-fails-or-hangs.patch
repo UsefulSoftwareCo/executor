@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/account-events.ts b/packages/apps-host/src/node/account-events.ts
+--- a/packages/apps-host/src/node/account-events.ts
++++ b/packages/apps-host/src/node/account-events.ts
+@@ -418,7 +418,7 @@
+                 state = case
+                   when kind = 'unlinking' then case
+                     when ${ok}::boolean and last_error is distinct from ${departedCredentialWithheld}::text
+-                    then 'delivered' else 'failed' end
++                    then 'delivered' else 'pending' end
+                   when ${ok}::boolean then 'delivered'
+                   when ${retried} then 'pending'
+                   else 'failed' end,

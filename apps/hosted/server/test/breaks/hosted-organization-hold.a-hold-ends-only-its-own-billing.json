@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Reading only whether the organization is deleted lets an earlier run act for a later deletion."
+}

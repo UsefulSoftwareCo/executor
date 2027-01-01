@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A version that is already live would be reported as a failed deploy."
+}

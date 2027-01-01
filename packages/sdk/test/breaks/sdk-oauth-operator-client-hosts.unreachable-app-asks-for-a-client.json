@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The operator's client signs in for an app its token can never be sent to, so the account looks connected and every call is refused."
+}

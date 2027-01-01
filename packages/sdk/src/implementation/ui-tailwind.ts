@@ -8,6 +8,15 @@ const directives =
   /@(?:tailwind|theme|apply|utility|variant|custom-variant|config|plugin|source)\b|--(?:alpha|spacing)\(/;
 const decode = (file: UiBuildFile) => new TextDecoder().decode(file.body);
 
+const withoutSourceMapComments = (css: string) => {
+  const lastClose = css.lastIndexOf("*/");
+  if (lastClose === -1) return css;
+  const end = lastClose + 2;
+  return (
+    css.slice(0, end).replace(/\/\*[#@]\s*sourceMappingURL=[\s\S]*?\*\//g, "") + css.slice(end)
+  );
+};
+
 export const compileUiTailwind = <E, R>(
   assets: readonly UiBuildFile[],
   html: string,
@@ -47,7 +56,7 @@ export const compileUiTailwind = <E, R>(
     const compiled = new Map<string, UiBuildFile>();
     for (const file of styles) {
       const compiler = yield* Effect.tryPromise(() =>
-        compile(decode(file).replace(/\/\*[#@]\s*sourceMappingURL=[\s\S]*?\*\//g, ""), {
+        compile(withoutSourceMapComments(decode(file)), {
           from: file.path,
         }),
       );

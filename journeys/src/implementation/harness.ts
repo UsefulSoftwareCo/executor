@@ -17,6 +17,9 @@ import {
   startCatalogFeed,
   type CliDriver,
   currentSession,
+  type DesktopDriver,
+  type DesktopTarget,
+  openDesktop,
   evidenceFiles,
   httpRecorder,
   type HttpExchange,
@@ -27,7 +30,11 @@ import {
   signInCloudByEmail,
   signInCloudInvitee,
   signInSelfHost,
+  signInSelfHostAgain,
   startSelfHost,
+  olderDataArchive,
+  olderDataFacts,
+  unpackOlderData,
   JourneyResult,
   JourneyStepFailed,
   hostNetworkChanged,
@@ -40,7 +47,7 @@ import {
   makeNormaliser,
   type Normaliser,
   journeyVerdict,
-  memoryKillCount,
+  markMemoryKills,
   memoryKillsSince,
   timeScale,
   serviceHandle,
@@ -63,7 +70,7 @@ import {
   Path,
   Redacted,
   Schema,
-  type Scope,
+  Scope,
 } from "effect";
 import { randomBytes } from "node:crypto";
 import { HttpClient, HttpClientRequest } from "effect/http";
@@ -111,6 +118,7 @@ export interface HostedInvitation {
 }
 
 export interface HostedPerson extends HostedVisitor {
+  readonly restart: Effect.Effect<void, unknown>;
   readonly otherOrganization: Effect.Effect<OtherOrganization, unknown>;
   readonly npmRegistry: string | undefined;
   readonly inviteeEmail: string;
@@ -199,11 +207,27 @@ export interface JourneyWeb<J extends Journey> extends JourneyWebView<J> {
   ) => Effect.Effect<JourneyWebView<J>, JourneyStepFailed, Scope.Scope>;
 }
 
+export interface JourneyDesktop<J extends Journey> extends Omit<DesktopDriver, "checkpoint"> {
+  readonly checkpoint: (
+    id: CheckpointId<J>,
+    target: DesktopTarget,
+    masked?: ReadonlyArray<{
+      readonly text: string;
+      readonly as: string;
+      readonly because: string;
+    }>,
+  ) => Effect.Effect<string, unknown>;
+}
+
 export interface JourneyContext<J extends Journey> {
   readonly local: J["instance"] extends "local" ? LocalInstance : undefined;
-  readonly hosted: J["instance"] extends "self-host" | "cloud" ? HostedPerson : undefined;
+  readonly hosted: J["instance"] extends "self-host" | "cloud"
+    ? HostedPerson
+    : J extends { readonly signsInTo: string }
+      ? HostedPerson
+      : undefined;
   readonly selfHost: J["instance"] extends "self-host" ? HostedPerson : undefined;
-  readonly service: J["instance"] extends "service" ? ServiceHandle : undefined;
+  readonly service: J["instance"] extends "service" | "desktop" ? ServiceHandle : undefined;
   readonly cli: CliDriver;
   readonly web: J["surface"] extends "local-web" | "cloud-web" | "self-host-web"
     ? JourneyWeb<J>
@@ -224,6 +248,7 @@ export interface JourneyContext<J extends Journey> {
   readonly api: J["surface"] extends "local-api" | "cloud-api" | "self-host-api"
     ? ApiDriver
     : undefined;
+  readonly desktop: J["surface"] extends "desktop" ? JourneyDesktop<J> : undefined;
   readonly normaliser: Normaliser;
 }
 
@@ -272,7 +297,7 @@ const run = <J extends Journey>(
     yield* fs.remove(directory, { recursive: true, force: true });
     yield* fs.makeDirectory(directory, { recursive: true });
     const started = yield* Clock.currentTimeMillis;
-    const killsBefore = memoryKillCount();
+    const killsBefore = markMemoryKills();
     const captured: Array<string> = [];
     let failedAt: { at: string; kind: "tree" | "transcript" } | undefined;
     let networkChanged: Effect.Effect<ReadonlyArray<string>> = Effect.succeed([]);
@@ -309,11 +334,21 @@ const run = <J extends Journey>(
           );
         }).pipe(Effect.ignore),
       );
+      const olderData =
+        declaration.olderData !== undefined &&
+        (declaration.instance === "local" || declaration.instance === "self-host")
+          ? olderDataArchive(declaration.instance, declaration.olderData)
+          : undefined;
+      const localData = path.join(directory, "instance", "data");
+      if (declaration.instance === "local" && olderData !== undefined) {
+        yield* fs.makeDirectory(localData, { recursive: true, mode: 0o700 });
+        yield* unpackOlderData(olderData, localData);
+      }
       const local =
         declaration.instance === "local"
           ? yield* startLocal({
               checkout: config.product,
-              dataDirectory: path.join(directory, "instance", "data"),
+              dataDirectory: localData,
               logFile: path.join(directory, "instance", "server.log"),
               environment: {
                 ...(catalog === undefined ? {} : { EXECUTOR_CATALOG_URL: catalog.url }),
@@ -328,8 +363,12 @@ const run = <J extends Journey>(
           : undefined;
       const signedIn = declaration.person !== "none";
       const unique = randomBytes(6).toString("hex");
+      const product =
+        declaration.instance === "self-host" || declaration.instance === "cloud"
+          ? declaration.instance
+          : declaration.signsInTo;
       const hosted =
-        declaration.instance === "self-host"
+        product === "self-host"
           ? yield* Effect.gen(function* () {
               const image = hostedTargets().selfHostImage;
               if (image === undefined)
@@ -358,11 +397,14 @@ const run = <J extends Journey>(
                       return { packed: packed.directory, evidence: registryEvidence };
                     })
                   : undefined;
-              const recorder = yield* httpRecorder({ recordBodies: recordedBodies });
+              const older = olderData === undefined ? undefined : yield* olderDataFacts(olderData);
+              const recorder = yield* httpRecorder({
+                recordBodies: recordedBodies,
+                ...(older === undefined ? {} : { port: Number(new URL(older.url).port) }),
+              });
               const providerService = declaration.provider;
-              const instance = yield* startSelfHost({
+              const settings = {
                 image,
-                logFile: path.join(directory, "instance", "server.log"),
                 environment: { BETTER_AUTH_URL: recorder.url, EXECUTOR_DISABLE_ANALYTICS: "1" },
                 ...(npmRegistry === undefined ? {} : { npmRegistry }),
                 besides:
@@ -382,7 +424,13 @@ const run = <J extends Journey>(
                             ),
                           ),
                       ],
+              } satisfies Omit<Parameters<typeof startSelfHost>[0], "logFile">;
+              const instance = yield* startSelfHost({
+                ...settings,
+                logFile: path.join(directory, "instance", "server.log"),
+                ...(olderData === undefined ? {} : { olderData }),
               });
+              const scope = yield* Effect.scope;
               const guard = currentSession()?.egress;
               for (const started of besideProvider) {
                 const origin = new URL(started.origin);
@@ -410,17 +458,24 @@ const run = <J extends Journey>(
                   `${instance.container}\n`,
                 )
                 .pipe(Effect.ignore);
-              const email = "person@example.com";
+              const email = older?.email ?? "person@example.com";
               const inviteeEmail = "member@example.com";
-              const password = Redacted.make(randomBytes(12).toString("hex"));
-              const session = signedIn
-                ? yield* signInSelfHost({
-                    baseUrl: recorder.url,
-                    email,
-                    password,
-                    organization: "Lab",
-                  })
-                : undefined;
+              const password = Redacted.make(older?.password ?? randomBytes(12).toString("hex"));
+              const session = !signedIn
+                ? undefined
+                : older === undefined
+                  ? yield* signInSelfHost({
+                      baseUrl: recorder.url,
+                      email,
+                      password,
+                      organization: "Lab",
+                    })
+                  : yield* signInSelfHostAgain({
+                      baseUrl: recorder.url,
+                      email,
+                      password,
+                      apiKey: Redacted.make(older.apiKey),
+                    });
               if (session !== undefined) {
                 masking({ [session.organization.id]: "<organization>" });
                 yield* recorder.setupDone;
@@ -460,6 +515,15 @@ const run = <J extends Journey>(
                     : hostedHost({ product: "self-host", baseUrl: recorder.url, session }),
                 nextMail: noMail,
                 exchanges,
+                restart: Effect.gen(function* () {
+                  yield* instance.halt;
+                  const again = yield* startSelfHost({
+                    ...settings,
+                    logFile: path.join(directory, "instance", "server-restarted.log"),
+                    template: instance.volume,
+                  });
+                  yield* recorder.target(again.url);
+                }).pipe(Scope.provide(scope), Effect.provide(NodeServices.layer)),
                 otherOrganization: Effect.die(
                   new Error(
                     "self-host has one organization: first-run setup creates it and the server refuses to create another (allowUserToCreateOrganization: false)",
@@ -505,7 +569,7 @@ const run = <J extends Journey>(
                   }),
               } satisfies HostedPerson;
             })
-          : declaration.instance === "cloud"
+          : product === "cloud"
             ? yield* Effect.gen(function* () {
                 const cloud = hostedTargets().cloud;
                 if (cloud === undefined)
@@ -615,6 +679,7 @@ const run = <J extends Journey>(
                       : hostedHost({ product: "cloud", baseUrl: cloud.url, session }),
                   nextMail,
                   exchanges: Effect.succeed([]),
+                  restart: Effect.die(new Error("every Cloud journey in a run shares one Cloud")),
                   otherOrganization,
                   inviteeEmail,
                   unique,
@@ -671,7 +736,10 @@ const run = <J extends Journey>(
       const apiKey = local === undefined ? undefined : yield* local.apiKey;
       const serviceData = path.join(directory, "instance", "data");
       const service =
-        declaration.instance === "service" ? yield* serviceHandle(serviceData) : undefined;
+        declaration.instance === "service" || declaration.instance === "desktop"
+          ? yield* serviceHandle(serviceData)
+          : undefined;
+      const desktopData = declaration.instance === "desktop" ? serviceData : undefined;
       const driver = yield* openCli({
         checkout: config.product,
         directory: path.join(directory, declaration.surface === "cli" ? "" : "setup-cli"),
@@ -736,7 +804,8 @@ const run = <J extends Journey>(
                 stamp,
                 normaliser,
                 reachable,
-                ...(hosted === undefined || declaration.provider === undefined
+                ...(hosted === undefined ||
+                (declaration.provider === undefined && declaration.instance !== "desktop")
                   ? {}
                   : { product: hosted.url }),
               });
@@ -817,6 +886,61 @@ const run = <J extends Journey>(
           ? yield* openOAuthAgent({ mcpUrl: clientMcpUrl, directory, normaliser })
           : undefined;
       if (client !== undefined) standIns.push(client.exchanges);
+      const assertTree = (id: string, tree: string) =>
+        Effect.promise(() =>
+          expect(`${tree}\n`).toMatchFileSnapshot(recorded(declaration.id, `${id}.aria.yml`)),
+        ).pipe(
+          Effect.tapDefect(() =>
+            Effect.sync(() => {
+              failedAt = { at: id, kind: "tree" };
+            }),
+          ),
+        );
+      const desktop =
+        declaration.surface === "desktop" && desktopData !== undefined
+          ? yield* Effect.gen(function* () {
+              const browser = yield* launchBrowser;
+              const driver = yield* openDesktop({
+                checkout: config.product,
+                directory,
+                dataDirectory: desktopData,
+                browser,
+                stamp,
+                normaliser,
+                ...(hosted?.product === "cloud"
+                  ? { environment: { EXECUTOR_DESKTOP_CLOUD_ORIGIN: hosted.url } }
+                  : {}),
+              });
+              const checkpoint = (
+                id: string,
+                target: DesktopTarget,
+                masked: ReadonlyArray<{ readonly text: string; readonly as: string }> = [],
+              ) =>
+                Effect.gen(function* () {
+                  const declared = declaration.checkpoints.find((entry) => entry.id === id);
+                  if (declared === undefined)
+                    return yield* Effect.die(
+                      new Error(`${declaration.id} declares no checkpoint ${id}`),
+                    );
+                  const shown = yield* driver.checkpoint(
+                    id,
+                    declared.behavior,
+                    target,
+                    declared.unordered?.items,
+                    masked,
+                  );
+                  captured.push(id);
+                  const unordered = undeclaredOrder(shown.tree, declared.unordered?.items);
+                  if (unordered.length > 0)
+                    return yield* Effect.die(
+                      new Error(`${declaration.id} checkpoint ${id} ${unordered.join("; ")}`),
+                    );
+                  yield* assertTree(id, shown.tree);
+                  return shown.tree;
+                });
+              return { ...driver, checkpoint } satisfies JourneyDesktop<J>;
+            })
+          : undefined;
       const agentTarget =
         local !== undefined && apiKey !== undefined
           ? { mcpUrl: local.mcpUrl, apiKey }
@@ -894,8 +1018,17 @@ const run = <J extends Journey>(
         client,
         deliveries,
         api,
+        desktop,
         normaliser,
       } as unknown as JourneyContext<J>);
+      if (desktop !== undefined) {
+        yield* desktop.finish;
+        const unread = yield* desktop.unread;
+        if (unread.length > 0)
+          return yield* Effect.die(
+            new Error(`${declaration.id} left what the app showed unread:\n${unread.join("\n")}`),
+          );
+      }
       const declared = declaration.checkpoints.map((entry) => entry.id);
       if (declared.join(" ") !== captured.join(" "))
         return yield* Effect.die(
@@ -903,7 +1036,7 @@ const run = <J extends Journey>(
             `${declaration.id} declares checkpoints [${declared.join(", ")}] but reached [${captured.join(", ")}]`,
           ),
         );
-      if (!isWebSurface(declaration.surface)) {
+      if (!isWebSurface(declaration.surface) && declaration.surface !== "desktop") {
         const transcript = yield* (api ?? mcp ?? cli).transcript;
         yield* Effect.promise(() =>
           expect(transcript).toMatchFileSnapshot(
@@ -924,9 +1057,15 @@ const run = <J extends Journey>(
       Effect.onExit((exit) =>
         Effect.gen(function* () {
           if (Exit.isSuccess(exit))
-            yield* fs
-              .remove(path.join(directory, "instance", "data"), { recursive: true, force: true })
-              .pipe(Effect.ignore);
+            for (const kept of [
+              "instance/data",
+              "instance/backups",
+              "desktop/profile",
+              "desktop/home",
+            ])
+              yield* fs
+                .remove(path.join(directory, kept), { recursive: true, force: true })
+                .pipe(Effect.ignore);
           const ended = yield* Clock.currentTimeMillis;
           const changed = yield* networkChanged;
           const kills = memoryKillsSince(killsBefore);
@@ -934,7 +1073,9 @@ const run = <J extends Journey>(
             failedAt ??
             failureKind(
               Exit.isFailure(exit) ? exit.cause : Cause.empty,
-              isWebSurface(declaration.surface) ? (captured.at(-1) ?? "start") : "transcript",
+              isWebSurface(declaration.surface) || declaration.surface === "desktop"
+                ? (captured.at(-1) ?? "start")
+                : "transcript",
             );
           const verdict = journeyVerdict(
             Exit.isSuccess(exit)
@@ -949,7 +1090,9 @@ const run = <J extends Journey>(
             commit: config.commit,
             ...verdict,
             ...(changed.length === 0 ? {} : { abortedForNetworkChange: changed.length }),
-            ...(kills.count === 0 ? {} : { killedForMemory: kills.count }),
+            ...(kills.count === kills.suspected
+              ? {}
+              : { killedForMemory: kills.count - kills.suspected }),
             durationMs: ended - started,
             startedAtMs: started,
             ...(timeScale() === 1 ? {} : { timeScale: timeScale() }),

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without requiring an open file in this directory, the restart also ends the other dead server's helpers."
+}

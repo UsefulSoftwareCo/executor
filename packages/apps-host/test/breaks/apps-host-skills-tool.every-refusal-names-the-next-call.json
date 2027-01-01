@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A refusal without the next call leaves the caller to guess it."
+}

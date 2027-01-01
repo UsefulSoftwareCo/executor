@@ -58,6 +58,7 @@ import { GroupDatabase } from "@executor-js/hosted-server/groups";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { authSettings, type McpBackendExtender } from "@executor-js/hosted-server";
 import {
+  auditedPageLinks,
   hostedAppsHostAccountRules,
   hostedAppsHostPagesAccess,
 } from "@executor-js/hosted-server/apps-host-accounts";
@@ -65,7 +66,7 @@ import { SessionAuthentication } from "@executor-js/hosted-server/auth";
 import { urlPolicyConfig } from "@executor-js/utils/url-policy";
 import { Config, Context, Effect, Layer, Option, Redacted, Ref, Schema, type Scope } from "effect";
 import { SqlClient } from "effect/sql";
-import { appUiBaseUrl } from "../contracts/config.ts";
+import { allowPrivateAppFetch, appUiBaseUrl } from "../contracts/config.ts";
 
 const organizationOf = (owner: string) =>
   owner.startsWith("organization:") ? owner.slice("organization:".length) : owner;
@@ -133,12 +134,13 @@ export const selfHostAppsHost =
         Redacted.value(encryptionKey),
       ).pipe(Effect.orDie);
       const { allowLoopbackHttp } = yield* urlPolicyConfig;
+      const privateReach = (yield* allowPrivateAppFetch) ? "all" : "listed";
       const accounts: SelfHostAccounts = (executor) => ({
         encryptionKey,
         accountsUrl: rules.appPage(addresses.dashboardOrigin),
         accountsPages: rules.appPages(addresses.dashboardOrigin),
         doorbell,
-        hostPolicy: { allowLoopbackHttp },
+        hostPolicy: { allowLoopbackHttp, privateReach },
         startConnection: (input) =>
           rules
             .startConnection(
@@ -156,10 +158,12 @@ export const selfHostAppsHost =
         mayManage: rules.mayManage,
         members: rules.members,
         mayUse: rules.mayUse,
+        mayStart: rules.mayStart,
         departedLinks: rules.departedLinks,
         connectionToken: (connection, token) =>
           accountConnectValid(globalThis.crypto, returnKey, connection, token),
         links,
+        pageLinkObserver: auditedPageLinks,
       });
       return {
         newFormatAccounts: links,
@@ -222,6 +226,7 @@ const newFormatMethods = [
   "listSkills",
   "bundleSkills",
   "readSkill",
+  "openSkill",
   "resumeInvocation",
   "resumeLostQuestion",
   "authorizeElicitation",
@@ -252,7 +257,7 @@ export const selfHostMcpExtension =
               authorizeCall: (app, tool) => request.authorizeCall(AppId.make(app), tool),
               recordCall: request.recordCall,
               recordResume: request.recordResume,
-              pins: (app) => request.pins(AppId.make(app)),
+              pins: (app, forEvent) => request.pins(AppId.make(app), forEvent),
               listing: "backend",
               owner: request.owner,
               eventRelayUrl: (subscription) => eventRelayUrl(origin, subscription),

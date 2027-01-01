@@ -8,6 +8,7 @@ export type { AgentGrantExpiry } from "./implementation/idle-agent-grants.ts";
 export {
   hostDataSteps,
   runStartupDataSteps,
+  runStepsAtStartup,
   startupAppsHostContractRebuild,
   startupDataStepMode,
 } from "./implementation/host-data-steps.ts";

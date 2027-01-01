@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/implementation/organization-emails-run.ts b/apps/hosted/cloud/src/implementation/organization-emails-run.ts
+index c30b5aabdf..fb0b832349 100644
+--- a/apps/hosted/cloud/src/implementation/organization-emails-run.ts
++++ b/apps/hosted/cloud/src/implementation/organization-emails-run.ts
+@@ -126,7 +126,7 @@ export const sendOrganizationEmails = <R>(
+       const failed = failedAt(name);
+       return step(
+         `report-${name}`,
+-        reportCloudFailure(Cause.fail(recordAs(failed, failed.message))),
++        Effect.logDebug(failed.message),
+       ).pipe(Effect.catchCause((cause) => orInterrupt(cause, Effect.void)));
+     };
+     const attempt = <A>(

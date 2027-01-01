@@ -1,8 +1,8 @@
 diff --git a/lab/src/implementation/journey-failure.ts b/lab/src/implementation/journey-failure.ts
 --- a/lab/src/implementation/journey-failure.ts
 +++ b/lab/src/implementation/journey-failure.ts
-@@ -14,7 +14,6 @@
-   kills: MemoryKills = { count: 0, lines: [] },
+@@ -14,7 +14,6 @@ export const classifyFailure = (
+   kills: MemoryKills = { count: 0, suspected: 0, places: [], lines: [] },
  ): { readonly failure: Failure; readonly detail: string } => {
    const causes = [
 -    ...(kills.count === 0 ? [] : [memoryKilledDetail(kills)]),

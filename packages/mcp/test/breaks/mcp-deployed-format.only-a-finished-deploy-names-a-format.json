@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An agent would tell the person that an app was built although its deploy did not finish."
+}

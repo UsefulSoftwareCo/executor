@@ -1,0 +1,12 @@
+diff --git a/ci/src/implementation/hidden.ts b/ci/src/implementation/hidden.ts
+index 516a675392..6de6e88e65 100644
+--- a/ci/src/implementation/hidden.ts
++++ b/ci/src/implementation/hidden.ts
+@@ -9,7 +9,6 @@ export const hiding = (signIns: ReadonlyArray<string | undefined>) => {
+           signIn,
+           encodeURIComponent(signIn),
+           Buffer.from(signIn).toString("base64"),
+-          Buffer.from(`${gitUser}${signIn}`).toString("base64"),
+         ]),
+     ),
+   ].toSorted((left, right) => right.length - left.length);

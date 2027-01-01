@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A refused start that ends the whole job leaves every removal after it waiting."
+}

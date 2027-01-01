@@ -20,9 +20,17 @@ refresh token introspection already does. The rotated refresh token keeps
 its parent's session, so deleting that session still runs back-channel logout
 for it. Signing out
 already worked this way, so a grant now outlives an expired session as it
-outlives a sign-out. Revoking the grant still ends it. An access token issued
-before the patch keeps naming the expired session and stays refused until the
-client refreshes.
+outlives a sign-out. Revoking the grant still ends it.
+
+`validateOpaqueAccessToken` accepts an access token whose session has run out
+since the token was issued, until the token itself expires, if the token has
+`offline_access` and the session has not changed since. A client is told that
+its access lasts an hour, and many ask the person to sign in again when it is
+refused sooner. Without `offline_access` the token still ends with its session,
+and so does every token of a session that was cut short. Local checks access
+this way (`requireActiveAccessToken`); on hosted Executor only the userinfo and
+introspection endpoints do. Better Auth has no such rule, so keep this hunk
+until it does.
 
 A refresh token without `offline_access` stays bound to its session, as
 sign-out already revokes it. Once that session has expired, refreshing it is

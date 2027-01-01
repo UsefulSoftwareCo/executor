@@ -34,6 +34,21 @@ export const runsInstalledVersion = (
     Effect.mapError(() => new StorageError()),
   );
 
+export const suppliedVersion = (
+  sql: SqlClient.SqlClient,
+  input: {
+    readonly app: { readonly id: AppId; readonly owner: OwnerId };
+    readonly version: VersionId;
+  },
+) =>
+  sql`select 1 from "organization" o
+    where 'organization:' || o.id = ${input.app.owner}
+      and o.metadata::jsonb -> 'executorDefaults' ->> 'app' = ${input.app.id}
+      and o.metadata::jsonb -> 'executorDefaults' ->> 'deployment' = ${input.version}`.pipe(
+    Effect.map((rows) => rows.length === 1),
+    Effect.mapError(() => new StorageError()),
+  );
+
 export const changedExecutorApp = (sql: SqlClient.SqlClient, app: AppId) =>
   sql`select 1 from executor_apps a join "organization" o on a.owner = 'organization:' || o.id
     where a.id = ${app}

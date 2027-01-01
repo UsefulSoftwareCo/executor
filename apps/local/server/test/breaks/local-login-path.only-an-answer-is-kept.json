@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a missing answer were kept, a shell that failed once would not be asked again until Executor starts again."
+}

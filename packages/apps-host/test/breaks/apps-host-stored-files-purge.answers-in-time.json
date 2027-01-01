@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a request went on however slow the store is, it could outlast the app host's own time limit and be cut off instead of handing over."
+}

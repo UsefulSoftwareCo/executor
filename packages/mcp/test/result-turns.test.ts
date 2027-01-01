@@ -1,7 +1,13 @@
 import { expect } from "@effect/vitest";
 import { property, tests } from "@executor-js/lab";
-import { Cause, Effect, Exit, Fiber, Schema } from "effect";
-import { turnedCalls, turnLimits, type TurnedCall } from "../testing/turn-calls.ts";
+import { Cause, Effect, Exit, Fiber, Schema, Scope } from "effect";
+import {
+  megabyte,
+  turnedCalls,
+  turnLimits,
+  unpackMillis,
+  type TurnedCall,
+} from "../testing/turn-calls.ts";
 import declarations from "./result-turns.verifies.ts";
 
 const large = {
@@ -186,6 +192,135 @@ tests(declarations, {
           true,
           true,
         ]);
+      }).pipe(Effect.scoped),
+    { runs: 60 },
+  ),
+  "large-answers-wait-to-be-unpacked": property(
+    {
+      arriving: Schema.Array(
+        Schema.Struct({
+          megabytes: Schema.Literals([0.1, 0.1, 2, 4, 9, 12]),
+          from: Schema.Literals(["call", "call", "program"]),
+          ends: Schema.Literals(["answers", "answers", "answers", "fails"]),
+          sends: Schema.Literals([0, 200, 600]),
+          leaves: Schema.Literals([false, false, false, true]),
+        }),
+      ).check(Schema.isBetweenLength(4, 24)),
+    },
+    ({ arriving }) =>
+      Effect.gen(function* () {
+        const { seen, start, pass } = yield* turnedCalls;
+        const answer = { ...large, tool: "mixed", takes: 100, sends: 0, arrives: true } as const;
+        for (const input of ["a", "b", "c"]) {
+          const known = yield* start({ ...answer, input, megabytes: 0.1 });
+          yield* pass(answer.takes);
+          yield* Fiber.join(known.fiber);
+        }
+        const calls = [];
+        for (const [at, { leaves, ...call }] of arriving.entries()) {
+          const begun = yield* start({ ...answer, ...call, input: `new ${at}` });
+          expect(begun.asked.started).toBe(true);
+          calls.push({ ...begun, ...call, leaves });
+        }
+        yield* pass(answer.takes);
+        for (const { asked, ends, fiber, leaves, megabytes } of calls) {
+          if (megabytes < 1 && ends === "answers") expect(asked.finished).toBe(true);
+          if (leaves) yield* Fiber.interrupt(fiber);
+        }
+        for (const _step of Array.from({ length: 50 })) yield* pass(500);
+        for (const { asked, ends, fiber, leaves } of calls) {
+          if (leaves) continue;
+          const exit = yield* Fiber.await(fiber);
+          expect(Exit.isSuccess(exit)).toBe(ends === "answers");
+          expect(asked.finished).toBe(ends === "answers");
+        }
+        expect(seen.mostUnpacked).toBeLessThanOrEqual(12);
+        expect(seen.unpacked).toBe(0);
+
+        const request = yield* Scope.make();
+        const together = yield* Effect.forEach(["one", "two", "three"], (input) =>
+          start({ ...answer, tool: "request", input, megabytes: 9, request }),
+        );
+        yield* pass(answer.takes + 3 * unpackMillis);
+        expect(together.every(({ asked }) => asked.finished)).toBe(true);
+        const behind = yield* start({ ...answer, tool: "behind", megabytes: 9 });
+        yield* pass(answer.takes + turnLimits.waitMillis - 1);
+        expect(behind.asked.finished).toBe(false);
+        yield* pass(1 + unpackMillis);
+        expect(behind.asked.finished).toBe(true);
+        expect(behind.fiber.pollUnsafe()).toBeDefined();
+        yield* Scope.close(request, Exit.void);
+
+        const stream = yield* turnedCalls;
+        const inARow = yield* Effect.forEach(["one", "two", "three"], (input) =>
+          stream.start({ ...answer, tool: "stream", input, megabytes: 12 }),
+        );
+        yield* pass(answer.takes);
+        for (const at of inARow.keys()) {
+          yield* pass(unpackMillis);
+          expect(inARow.filter(({ asked }) => asked.finished).length).toBe(at + 1);
+        }
+
+        const first = yield* turnedCalls;
+        const clip = { ...answer, tool: "clip", megabytes: 12, sends: 5_000 } as const;
+        for (const known of [clip, { ...answer, tool: "file", megabytes: 4 }]) {
+          const begun = yield* first.start(known);
+          yield* pass(10_000);
+          yield* Fiber.join(begun.fiber);
+        }
+        const [ahead, next] = [yield* first.start(clip), yield* first.start(clip)];
+        yield* pass(answer.takes + unpackMillis);
+        expect([ahead, next].map(({ asked }) => [asked.started, asked.finished])).toEqual([
+          [true, true],
+          [false, false],
+        ]);
+        const files = yield* Effect.forEach(["a", "b", "c", "d", "e"], (input) =>
+          first.start({ ...answer, tool: "file", input, megabytes: 4, sends: 60_000 }),
+        );
+        yield* pass(turnLimits.guessMillis - answer.takes);
+        expect(files.filter(({ asked }) => asked.started).length).toBeLessThanOrEqual(2);
+        yield* Effect.forEach([ahead, next, ...files], ({ fiber }) => Fiber.interrupt(fiber));
+
+        const second = yield* turnedCalls;
+        const file = { ...answer, tool: "file", megabytes: 4 };
+        const known = yield* second.start(file);
+        yield* pass(1_000);
+        yield* Fiber.join(known.fiber);
+        const sending = yield* second.start({
+          ...answer,
+          tool: "sent",
+          megabytes: 5,
+          sends: 5_000,
+        });
+        const surprise = yield* second.start({ ...clip, from: "program", sends: 0 });
+        yield* pass(answer.takes + unpackMillis);
+        expect([sending, surprise].map(({ asked }) => asked.finished)).toEqual([true, false]);
+        expect((yield* second.start(file)).asked.started).toBe(true);
+        yield* pass(10_000);
+        yield* Fiber.join(surprise.fiber);
+
+        const third = yield* turnedCalls;
+        const both = yield* Scope.make();
+        const held = yield* third.start({ ...answer, tool: "sent", megabytes: 6, sends: 5_000 });
+        yield* pass(answer.takes + unpackMillis);
+        const siblings = yield* Effect.forEach(["one", "two"], (input) =>
+          third.start({ ...large, tool: "pair", input, megabytes: 7, sends: 0, request: both }),
+        );
+        yield* pass(large.takes);
+        expect(siblings.map(({ fiber }) => fiber.pollUnsafe())).toEqual([undefined, undefined]);
+        yield* pass(5_000);
+        yield* Effect.forEach([held, ...siblings], ({ fiber }) => Fiber.join(fiber));
+        yield* Scope.close(both, Exit.void);
+
+        const fourth = yield* turnedCalls;
+        const gone = yield* fourth.start({ ...answer, tool: "gone", megabytes: 0.1 });
+        yield* pass(answer.takes);
+        yield* Fiber.join(gone.fiber);
+        yield* gone.asked.arrive(12 * megabyte);
+        const after = yield* fourth.start({ ...answer, tool: "after", megabytes: 12 });
+        yield* pass(answer.takes + unpackMillis);
+        expect(after.asked.finished).toBe(true);
+        yield* Fiber.interrupt(after.fiber);
       }).pipe(Effect.scoped),
     { runs: 60 },
   ),

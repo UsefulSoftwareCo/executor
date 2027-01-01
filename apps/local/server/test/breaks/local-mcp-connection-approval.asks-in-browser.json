@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a connection's requirement is not part of the access it gives, a client signs in to it with any setting and its calls run without the browser."
+}

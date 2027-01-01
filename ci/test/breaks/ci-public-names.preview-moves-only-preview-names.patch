@@ -1,0 +1,13 @@
+diff --git a/ci/src/contracts/release-channels.ts b/ci/src/contracts/release-channels.ts
+index 53d5d5e9a3..81c73c3ee0 100644
+--- a/ci/src/contracts/release-channels.ts
++++ b/ci/src/contracts/release-channels.ts
+@@ -8,7 +8,7 @@ export const isPreview = (version: string) => version.includes("-beta.");
+ 
+ export const releaseChannels = {
+   beta: { npm: "beta", image: "beta", formula: "executor-beta", prerelease: true },
+-  next: { npm: "next", image: "next", formula: "executor-next", prerelease: true },
++  next: { npm: "latest", image: "next", formula: "executor-next", prerelease: true },
+   latest: { npm: "latest", image: "2", formula: "executor", prerelease: false },
+ } as const satisfies Readonly<
+   Record<

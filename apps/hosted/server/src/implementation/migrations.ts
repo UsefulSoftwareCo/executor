@@ -10,10 +10,14 @@ import { Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 import * as Migrator from "effect/sql/Migrator";
 import { migrateProvisioning } from "./provisioning-schema.ts";
+import { migrateRemovedApps } from "./removed-apps-schema.ts";
 import { migrateGroups } from "./group-schema.ts";
 import { migrateResourceAccess, removeGroupAccountConnections } from "./resource-schema.ts";
 import { migrateOAuthClientAccess } from "./oauth-client-schema.ts";
-import { migrateOrganizationRemovals } from "./organization-removal-schema.ts";
+import {
+  migrateOrganizationRemovals,
+  migrateOrganizationRemovalStates,
+} from "./organization-removal-schema.ts";
 import { migrateApiKeyMemberships } from "./api-key-membership-schema.ts";
 import { queueExecutorAppUpgrades } from "./executor-app-upgrades.ts";
 import { migrateAppAccountLinks } from "./app-account-schema.ts";
@@ -89,7 +93,8 @@ export const migrateProductSteps = (
     Effect.mapError(migrationFailed("product")),
   );
 
-const hostedProductMigrations = migrateProductSteps("private_hosted_migrations", {
+// external: the migrator never runs a number below the highest one a database has run.
+export const hostedProductSteps = {
   "1_baseline": Effect.gen(function* () {
     yield* migrateGroups;
     yield* migrateResourceAccess;
@@ -129,7 +134,14 @@ const hostedProductMigrations = migrateProductSteps("private_hosted_migrations",
   }),
   "17_tool_call_status_index": createMissingIndexes(toolCallLogIndexes),
   "18_tool_call_app_index": createMissingIndexes(toolCallLogIndexes),
-});
+  "19_removed_apps": migrateRemovedApps,
+  "20_organization_removal_states": migrateOrganizationRemovalStates,
+};
+
+const hostedProductMigrations = migrateProductSteps(
+  "private_hosted_migrations",
+  hostedProductSteps,
+);
 
 const migrationLock = 641028113;
 

@@ -153,7 +153,7 @@ export default async function setup(project: TestProject) {
         directory: join(product, ".lab", `journeys-cloud-${process.pid}`),
         logFile: join(logs, "cloud.log"),
         template,
-        environment: { TEST_STAGE_AUTH_RATE_LIMIT: "false" },
+        environment: { TEST_STAGE_AUTH_RATE_LIMIT: "false", EXECUTOR_ORGANIZATION_HOLD: "on" },
         onLine: (line) =>
           Effect.sync(() => {
             if (!closing && deaths.observe(line, Date.now()))

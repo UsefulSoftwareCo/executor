@@ -1,6 +1,5 @@
 import { mkdtemp, cp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -9,6 +8,8 @@ import {
   listenLocal,
   localConfiguration,
   lockDataDirectory,
+  makeLocalAuth,
+  makeLocalMcpOAuth,
 } from "@executor-js/local-server/node";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
@@ -94,11 +95,16 @@ const mcpSession = (
       const tracked = Effect.runSync(clock.track(`${request.method} /mcp`));
       const headers = new Headers(request.headers);
       headers.set(requestHeader, tracked.id);
-      try {
-        return await freshConnectionFetch(new Request(request, { headers }));
-      } finally {
-        Effect.runSync(tracked.done);
-      }
+      return freshConnectionFetch(new Request(request, { headers })).then(
+        (response) => {
+          Effect.runSync(tracked.done);
+          return response;
+        },
+        (error: unknown) => {
+          Effect.runSync(tracked.givenUp);
+          throw error;
+        },
+      );
     };
     const call = <A>(operation: string, run: () => Promise<A>) =>
       liveHang(
@@ -208,17 +214,36 @@ const startLocalHost = (directory: string, options: LocalHostOptions) =>
     return host;
   });
 
+type ConnectionCreation = Parameters<
+  Effect.Success<ReturnType<typeof makeLocalMcpOAuth>>["connections"]["create"]
+>[0];
+
 export const localInstallation = Effect.gen(function* () {
   const session = requireSession();
   const directory = yield* Effect.acquireRelease(
     Effect.promise(async () => {
-      const created = await mkdtemp(join(tmpdir(), "executor-lab-"));
+      const created = await mkdtemp(join(dirname(session.templateDirectory), "installation-"));
       await cp(session.templateDirectory, created, { recursive: true });
       return created;
     }),
     (created) => Effect.promise(() => rm(created, { recursive: true, force: true })),
   );
-  return (options: LocalHostOptions = {}) => startLocalHost(directory, options);
+  const start = (options: LocalHostOptions = {}) => startLocalHost(directory, options);
+  const saveBrowserConnection = (input: Omit<ConnectionCreation, "approval">) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const settings = yield* localConfiguration(process.platform);
+        const auth = yield* makeLocalAuth(globalThis.crypto, settings.directory);
+        const oauth = yield* makeLocalMcpOAuth(settings, auth, globalThis.crypto);
+        yield* oauth.connections.create({ ...input, approval: "browser" });
+      }),
+    ).pipe(
+      Effect.provideService(ConfigProvider.ConfigProvider, configuration(directory)),
+      Effect.provide(platformServices(session.egress)),
+      Effect.provide(Logger.layer([])),
+      Effect.orDie,
+    );
+  return Object.assign(start, { directory, saveBrowserConnection });
 });
 
 export const localHostWith = (options: LocalHostOptions) =>

@@ -1,4 +1,7 @@
 import {
+  admitSource,
+  admitSourceFiles,
+  isServedAsIsPath,
   SourceCommit,
   SourceError,
   SourceFiles,
@@ -11,9 +14,10 @@ import { Effect, Option, Schedule, Schema } from "effect";
 export interface WorkspaceObjects {
   readonly get: (
     code: AppCodeId,
+    largest?: number,
   ) => Effect.Effect<
-    Option.Option<{ readonly etag: string; readonly body: Uint8Array }>,
-    BlobStoreError
+    Option.Option<{ readonly etag: string; readonly body: unknown }>,
+    BlobStoreError | SourceError
   >;
   readonly put: (code: AppCodeId, body: Uint8Array) => Effect.Effect<string, BlobStoreError>;
   readonly replace: (
@@ -41,7 +45,7 @@ const Entry = Schema.Union([
   Schema.Struct({ commit: Schema.Null, invalidation: Schema.String }),
 ]);
 const EntryJson = Schema.fromJsonString(Entry);
-const decode = Schema.decodeUnknownOption(EntryJson);
+const decode = Schema.decodeUnknownOption(Entry);
 const encode = (entry: typeof Entry.Type) =>
   Schema.encodeEffect(EntryJson)(entry).pipe(Effect.map((text) => new TextEncoder().encode(text)));
 const unknownEntry = Effect.sync(
@@ -64,15 +68,15 @@ export const cachedWorkspaces = (
       ),
       Effect.withSpan("source.workspace.cache.invalidate"),
     );
-  const stored = (code: AppCodeId) =>
-    objects.get(code).pipe(
+  const stored = (code: AppCodeId, largest?: number) =>
+    objects.get(code, largest).pipe(
       Effect.map(
         Option.map((object) => ({
           etag: object.etag,
-          entry: decode(new TextDecoder().decode(object.body)),
+          entry: decode(object.body),
         })),
       ),
-      Effect.catchCause(() =>
+      Effect.catchTag("BlobStoreError", () =>
         Effect.annotateCurrentSpan("source.workspace.cache.unavailable", true).pipe(
           Effect.as(Option.none()),
         ),
@@ -139,11 +143,21 @@ export const cachedWorkspaces = (
         catch: () => undefined,
       }).pipe(Effect.catch(() => Effect.succeed<Response | undefined>(undefined)));
       if (matched === undefined) return Option.none<typeof Entry.Type>();
-      const text = yield* Effect.tryPromise({
-        try: () => matched.text(),
+      const size = matched.headers.get("content-length");
+      if (size !== null)
+        yield* admitSource(Number(size)).pipe(
+          Effect.onError(() =>
+            Effect.ignore(Effect.tryPromise(async () => matched.body?.cancel())),
+          ),
+        );
+      const body = yield* Effect.tryPromise({
+        try: () => matched.json(),
         catch: () => undefined,
-      }).pipe(Effect.catch(() => Effect.succeed<string | undefined>(undefined)));
-      return text === undefined ? Option.none<typeof Entry.Type>() : decode(text);
+      }).pipe(Effect.catch(() => Effect.succeed(undefined)));
+      const decoded = decode(body);
+      if (size === null && Option.isSome(decoded) && decoded.value.commit !== null)
+        yield* admitSourceFiles(decoded.value.files);
+      return decoded;
     });
   const saveCommitCache = (code: AppCodeId, commit: string, body: Uint8Array) =>
     Effect.gen(function* () {
@@ -182,8 +196,31 @@ export const cachedWorkspaces = (
       );
       return snapshot;
     }).pipe(Effect.withSpan("source.workspace.commit_cache.read"));
+  const savedWithin = (code: AppCodeId, bytes: number) =>
+    Effect.gen(function* () {
+      const current = yield* stored(code, bytes);
+      const entry = Option.getOrUndefined(Option.flatMap(current, ({ entry }) => entry));
+      if (entry === undefined || entry.commit === null) return undefined;
+      yield* background(revalidate(code, entry.commit));
+      const [first, ...rest] = entry.files.filter(({ path }) => !isServedAsIsPath(true, path));
+      return first === undefined
+        ? undefined
+        : { commit: entry.commit, files: [first, ...rest] as const };
+    }).pipe(
+      Effect.catchCause(() => Effect.succeed(undefined)),
+      Effect.tap((found) =>
+        Effect.annotateCurrentSpan("source.workspace.cache", found === undefined ? "miss" : "hit"),
+      ),
+      Effect.withSpan("source.workspace.cache.read_within"),
+    );
   return {
     ...git,
+    readWithin: (code, ref, bytes) =>
+      ref === "main"
+        ? Effect.flatMap(savedWithin(code, bytes), (found) =>
+            found === undefined ? git.readWithin(code, ref, bytes) : Effect.succeed(found),
+          )
+        : git.readWithin(code, ref, bytes),
     read: (code, ref) =>
       ref === "main"
         ? workspace(code)

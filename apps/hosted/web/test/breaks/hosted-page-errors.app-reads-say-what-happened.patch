@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/web/src/contracts/errors.ts b/apps/hosted/web/src/contracts/errors.ts
+index 217797ebec..766594b0eb 100644
+--- a/apps/hosted/web/src/contracts/errors.ts
++++ b/apps/hosted/web/src/contracts/errors.ts
+@@ -229,7 +229,7 @@ const errorMessage = Match.type<HostedError>().pipe(
+     RunNotFound: () => runGone,
+     RunCleanedUp: () => runGone,
+     RecordsAccessDenied: () => forbidden,
+-    AppUnavailable: () => "Your data could not load. Try again.",
++    AppUnavailable: unfinished,
+     TraceNotFound: unfinished,
+     TraceCleanedUp: unfinished,
+     QueryRejected: unfinished,

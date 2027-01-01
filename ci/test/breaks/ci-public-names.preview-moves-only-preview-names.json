@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a preview went out as npm's latest, everyone who installs or updates Executor without naming a version would get a preview."
+}

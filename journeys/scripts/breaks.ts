@@ -51,7 +51,7 @@ const working = run("git", ["-C", root, "diff", "HEAD", "--binary", "--", "apps"
 const source = `${head}\n${working}`;
 const marker = join(scratch, "source.txt");
 const build = (targets: ReadonlySet<string>) => {
-  for (const target of ["apps:build", "telemetry:build", "web:build"])
+  for (const target of ["apps:build", "telemetry:build", "web:build", "desktop:build"])
     if (targets.has(target)) {
       say(`building ${target}`);
       run("nice", ["-n", "10", "bun", "run", target], {
@@ -60,7 +60,7 @@ const build = (targets: ReadonlySet<string>) => {
       });
     }
 };
-const everything = new Set(["apps:build", "telemetry:build", "web:build"]);
+const everything = new Set(["apps:build", "telemetry:build", "web:build", "desktop:build"]);
 
 if (!existsSync(marker) || readFileSync(marker, "utf8") !== source) {
   say(
@@ -92,6 +92,8 @@ const touched = (patch: string) => {
   for (const file of files) {
     if (file.startsWith("packages/apps/")) targets.add("apps:build");
     if (file.startsWith("packages/telemetry/")) targets.add("telemetry:build");
+    if (file.startsWith("apps/local/desktop/") || file.startsWith("apps/local/server/"))
+      targets.add("desktop:build");
     if (
       file.startsWith("apps/local/web/") ||
       (file.startsWith("packages/") && !file.startsWith("packages/apps/"))

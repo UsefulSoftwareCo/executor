@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With no bound on the number of pages, enough runs make more pages than the store takes in one render; the store then refuses the render, and the scoreboard stops at its last good hour."
+}

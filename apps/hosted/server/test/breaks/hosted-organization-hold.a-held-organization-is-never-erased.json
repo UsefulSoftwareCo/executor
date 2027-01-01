@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Refusing only a held organization lets the next try erase one that has returned in the meantime."
+}

@@ -14,20 +14,25 @@ const table = (header: ReadonlyArray<string>, rows: ReadonlyArray<ReadonlyArray<
   return [line(header), line(widths.map((width) => "-".repeat(width))), ...rows.map(line)];
 };
 
-export const renderCoverage = (
+const journeyCoverage = (
   map: FeatureMap,
   journeys: ReadonlyArray<Journey>,
   blocked: ReadonlyArray<Blocked>,
-): string => {
+) => {
   const entries = behaviorsOnSurfaces(map);
   const proving = (surface: string, id: string) =>
     journeys
       .filter((journey) =>
         journey.surface === surface
           ? journey.proves.some((behavior) => behavior === id)
-          : journey.browser === surface &&
-            !isApiSurface(journey.surface) &&
-            journey.checkpoints.some((checkpoint) => checkpoint.behavior === id),
+          : journey.checkpoints.some(
+              (checkpoint) =>
+                checkpoint.behavior === id &&
+                (checkpoint.surface === surface ||
+                  (journey.browser === surface &&
+                    !isApiSurface(journey.surface) &&
+                    journey.surface !== "desktop")),
+            ),
       )
       .map((journey) => journey.id)
       .toSorted(byCodePoint);
@@ -62,13 +67,28 @@ export const renderCoverage = (
     }
     sections.push("");
   }
-  return [
+  return { rows, sections };
+};
+
+export const renderCoverageCounts = (
+  map: FeatureMap,
+  journeys: ReadonlyArray<Journey>,
+  blocked: ReadonlyArray<Blocked>,
+): string =>
+  table(
+    ["Surface", "Behaviors", "With a journey", "Blocked", "Without"],
+    journeyCoverage(map, journeys, blocked).rows,
+  ).join("\n");
+
+export const renderCoverage = (
+  map: FeatureMap,
+  journeys: ReadonlyArray<Journey>,
+  blocked: ReadonlyArray<Blocked>,
+): string =>
+  [
     "# Journey coverage",
     "",
-    "Generated from `journeys/src/journeys` and the feature map by `bun run features`. Do not edit it by hand.",
+    "Generated from `journeys/src/journeys` and the feature map by `bun run features`, which prints the totals. Do not edit it by hand.",
     "",
-    ...table(["Surface", "Behaviors", "With a journey", "Blocked", "Without"], rows),
-    "",
-    ...sections,
+    ...journeyCoverage(map, journeys, blocked).sections,
   ].join("\n");
-};

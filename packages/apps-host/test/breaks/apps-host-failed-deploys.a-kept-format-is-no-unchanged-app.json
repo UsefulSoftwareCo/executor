@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A failed deploy says that nothing changed, although the app stays reserved for one app format."
+}

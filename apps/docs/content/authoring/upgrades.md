@@ -19,8 +19,8 @@ Declare `dependencies.apps` in `package.json`. Pin it to the exact version repor
 Run `executor apps framework` against the app's actual host (`executor apps` chooses `--host`, then `EXECUTOR_HOST`, then the last host remembered by sign-in, then the **Local** background server):
 
 - **Local:** run `executor apps framework` without an explicit or remembered hosted target to use the Local background server.
-- **Cloud:** run `executor apps login` if you have not already, then `executor apps framework`.
-- **Self-host:** run `executor apps login --host https://executor.example.com`, then `executor apps framework --host https://executor.example.com`.
+- **Cloud:** run `executor login` if you have not already, then `executor apps framework`.
+- **Self-host:** run `executor login --host https://executor.example.com`, then `executor apps framework --host https://executor.example.com`.
 
 When `dependencies.apps` matches the host's own exact version, the host supplies its bundled `apps` package directly during build. Otherwise the host installs the requested version from npm during build. Upgrading Executor does not rebuild already-deployed app versions; each deployed version stays on its build until you deploy again.
 

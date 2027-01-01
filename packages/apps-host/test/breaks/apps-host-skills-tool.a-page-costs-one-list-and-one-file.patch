@@ -1,0 +1,14 @@
+diff --git a/packages/apps-host/src/node/gateway.ts b/packages/apps-host/src/node/gateway.ts
+--- a/packages/apps-host/src/node/gateway.ts
++++ b/packages/apps-host/src/node/gateway.ts
+@@ -1122,8 +1122,8 @@
+               ? Effect.succeed(wanted)
+               : Effect.map(choose(listed), () =>
+                   chosen.page === undefined
+-                    ? ("none" as const)
+-                    : { skill: chosen.page.name, file: chosen.page.file },
++                    ? ("none" as const)
++                  : ("all" as const),
+                 ),
+           ),
+         ],

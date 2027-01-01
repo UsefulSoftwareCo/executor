@@ -2,6 +2,7 @@ import { Effect, FileSystem, Path } from "effect";
 import { copyTree } from "../store-local.ts";
 import { failure, noCheck, type BuildContext, type Recipe } from "../recipe.ts";
 import { installInputs, notBuildInputs, productId } from "../targets.ts";
+import { namesFromSource } from "../on-demand-names.ts";
 import { bundleNodeRuntime, bundleStandalone, uncoveredInputs } from "./runtime.ts";
 
 const recipeFile = "ci/src/implementation/recipes/js.ts";
@@ -142,6 +143,9 @@ const runtimeSources = [
   "scripts/releases/standalone-entry.ts",
   "scripts/releases/release-identity.mjs",
   "ci/src/implementation/recipes/runtime.ts",
+  "ci/src/implementation/cli-start.ts",
+  "ci/src/implementation/on-demand-names.ts",
+  "ci/src/implementation/import-names.ts",
 ];
 
 const placed = ["packages/apps/dist/", "apps/local/web/dist/"];
@@ -156,7 +160,8 @@ export const runtimeJsRecipe: Recipe = {
   needs: [appsFramework, localWeb],
   values: {},
   outputs: () => [
-    { path: "standalone-bundle.mjs", role: "intermediate", kind: "file" },
+    { path: "standalone", role: "intermediate", kind: "tree" },
+    { path: "on-demand.json", role: "intermediate", kind: "file" },
     { path: "node-runtime", role: "intermediate", kind: "tree" },
     { path: "node-meta.json", role: "intermediate", kind: "file" },
   ],
@@ -177,8 +182,10 @@ export const runtimeJsRecipe: Recipe = {
       );
       const standalone = yield* bundleStandalone(
         context.root,
-        path.join(context.out, "standalone-bundle.mjs"),
+        path.join(context.out, "standalone"),
       );
+      const names = yield* namesFromSource(context.root, standalone);
+      yield* fs.writeFileString(path.join(context.out, "on-demand.json"), JSON.stringify(names));
       const inTree = path.join(context.root, ".local/runtime-js/node-runtime");
       yield* fs.remove(inTree, { recursive: true, force: true });
       const node = yield* bundleNodeRuntime(context.root, inTree);
@@ -202,6 +209,7 @@ export const runtimeJsRecipe: Recipe = {
         );
       return {
         "standalone inputs": String(Object.keys(standalone.inputs).length),
+        "modules loaded on demand": String(Object.keys(names.chunks).length),
         "node runtime inputs": String(Object.keys(node.inputs).length),
       };
     }).pipe(failure(context)),
@@ -243,6 +251,8 @@ export const desktopShellRecipe: Recipe = {
         "autoUpdater.forceDevUpdateConfig",
         "autoUpdater.updateConfigPath",
         "development-updates",
+        "EXECUTOR_DESKTOP_SYSTEM_DIALOGS",
+        "EXECUTOR_DESKTOP_SPELLCHECK",
       ];
       for (const entry of desktopEntries) {
         yield* fs.copyFile(

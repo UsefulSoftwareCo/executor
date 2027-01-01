@@ -23,6 +23,7 @@ import { Button } from "@executor-js/ui/components/button";
 import { Failure } from "./components/common.tsx";
 import { LocalDashboard } from "./dashboard-bindings.tsx";
 import { DashboardShell } from "@executor-js/ui/dashboard/shell";
+import { OpenerOwner } from "@executor-js/ui/hooks/opener";
 import { DesktopAccountMenu } from "@executor-js/ui/dashboard/desktop-accounts";
 import { publicDocsBaseUrl } from "@executor-js/ui/contracts/documentation";
 import { documentBuild } from "@executor-js/dashboard-start/document-build";
@@ -136,93 +137,95 @@ function Dashboard() {
   if (Option.isSome(error) && Schema.is(DashboardUnauthorized)(error.value))
     return <Connect expired />;
   return (
-    <DashboardShell
-      docsUrl={publicDocsBaseUrl}
-      notice={Option.isSome(update) && <DesktopUpdateBlock update={update.value} />}
-      noticeMark={Option.isSome(update) ? desktopUpdateMark(update.value) : undefined}
-      brand={
-        <Link
-          to="/apps"
-          className="wordmark flex items-center gap-2 h-12 min-w-0 font-mono text-[15px] font-medium max-[740px]:h-11 max-[740px]:shrink-0"
-          aria-label="Executor home"
-        >
-          <span>executor</span>
-        </Link>
-      }
-      navigation={
-        <>
+    <OpenerOwner value="local">
+      <DashboardShell
+        docsUrl={publicDocsBaseUrl}
+        notice={Option.isSome(update) && <DesktopUpdateBlock update={update.value} />}
+        noticeMark={Option.isSome(update) ? desktopUpdateMark(update.value) : undefined}
+        brand={
           <Link
             to="/apps"
-            className={cn(
-              section === "apps" &&
-                "active [.sidebar_nav_a&]:bg-accent [.sidebar_nav_a&]:text-foreground",
-            )}
+            className="wordmark flex items-center gap-2 h-12 min-w-0 font-mono text-[15px] font-medium max-[740px]:h-11 max-[740px]:shrink-0"
+            aria-label="Executor home"
           >
-            <HugeiconsIcon icon={PackageIcon} strokeWidth={2} aria-hidden size={16} />
-            Apps{Option.isSome(data) && <span>{data.value.apps.length}</span>}
+            <span>executor</span>
           </Link>
-          <Link
-            to="/connections"
-            className={cn(
-              section === "connect" &&
-                "active [.sidebar_nav_a&]:bg-accent [.sidebar_nav_a&]:text-foreground",
-            )}
-          >
-            <HugeiconsIcon icon={ConnectIcon} strokeWidth={2} aria-hidden size={16} />
-            Connections
-          </Link>
-          <Link
-            to="/accounts"
-            className={cn(
-              section === "accounts" &&
-                "active [.sidebar_nav_a&]:bg-accent [.sidebar_nav_a&]:text-foreground",
-            )}
-          >
-            <HugeiconsIcon icon={UserCircleIcon} strokeWidth={2} aria-hidden size={16} />
-            Accounts
-            {Option.isSome(data) && <span>{data.value.accounts.length}</span>}
-          </Link>
-          <Link
-            to="/approvals"
-            className={cn(
-              section === "approvals" &&
-                "active [.sidebar_nav_a&]:bg-accent [.sidebar_nav_a&]:text-foreground",
-            )}
-          >
-            <HugeiconsIcon icon={Shield01Icon} strokeWidth={2} aria-hidden size={16} />
-            Approvals
-          </Link>
-          <Link
-            to="/activity"
-            className={cn(
-              section === "activity" &&
-                "active [.sidebar_nav_a&]:bg-accent [.sidebar_nav_a&]:text-foreground",
-            )}
-          >
-            <HugeiconsIcon icon={Activity01Icon} strokeWidth={2} aria-hidden size={16} />
-            Activity
-          </Link>
-        </>
-      }
-      footer={
-        <>
-          <DesktopAccountMenu fallback={null} />
-          <div className="sidebar-build flex items-center justify-between gap-1.5 py-0 px-[10px] max-[740px]:p-0">
-            <span className="sidebar-version text-[10px] opacity-75 max-[740px]:hidden">
-              {buildLabel(documentBuild())}
-            </span>
+        }
+        navigation={
+          <>
+            <Link
+              to="/apps"
+              className={cn(
+                section === "apps" &&
+                  "active [.sidebar_nav_a&]:bg-accent [.sidebar_nav_a&]:text-foreground",
+              )}
+            >
+              <HugeiconsIcon icon={PackageIcon} strokeWidth={2} aria-hidden size={16} />
+              Apps{Option.isSome(data) && <span>{data.value.apps.length}</span>}
+            </Link>
+            <Link
+              to="/connections"
+              className={cn(
+                section === "connect" &&
+                  "active [.sidebar_nav_a&]:bg-accent [.sidebar_nav_a&]:text-foreground",
+              )}
+            >
+              <HugeiconsIcon icon={ConnectIcon} strokeWidth={2} aria-hidden size={16} />
+              Connections
+            </Link>
+            <Link
+              to="/accounts"
+              className={cn(
+                section === "accounts" &&
+                  "active [.sidebar_nav_a&]:bg-accent [.sidebar_nav_a&]:text-foreground",
+              )}
+            >
+              <HugeiconsIcon icon={UserCircleIcon} strokeWidth={2} aria-hidden size={16} />
+              Accounts
+              {Option.isSome(data) && <span>{data.value.accounts.length}</span>}
+            </Link>
+            <Link
+              to="/approvals"
+              className={cn(
+                section === "approvals" &&
+                  "active [.sidebar_nav_a&]:bg-accent [.sidebar_nav_a&]:text-foreground",
+              )}
+            >
+              <HugeiconsIcon icon={Shield01Icon} strokeWidth={2} aria-hidden size={16} />
+              Approvals
+            </Link>
+            <Link
+              to="/activity"
+              className={cn(
+                section === "activity" &&
+                  "active [.sidebar_nav_a&]:bg-accent [.sidebar_nav_a&]:text-foreground",
+              )}
+            >
+              <HugeiconsIcon icon={Activity01Icon} strokeWidth={2} aria-hidden size={16} />
+              Activity
+            </Link>
+          </>
+        }
+        footer={
+          <>
+            <DesktopAccountMenu fallback={null} />
+            <div className="sidebar-build flex items-center justify-between gap-1.5 py-0 px-[10px] max-[740px]:p-0">
+              <span className="sidebar-version text-[10px] opacity-75 max-[740px]:hidden">
+                {buildLabel(documentBuild())}
+              </span>
+            </div>
+          </>
+        }
+      >
+        {AsyncResult.isFailure(result) && (
+          <div className="page-error [padding:16px_24px_0] max-w-315 my-0 mx-auto max-[740px]:[padding:16px_16px_0]">
+            <Failure cause={result.cause} retry={refresh} />
           </div>
-        </>
-      }
-    >
-      {AsyncResult.isFailure(result) && (
-        <div className="page-error [padding:16px_24px_0] max-w-315 my-0 mx-auto max-[740px]:[padding:16px_16px_0]">
-          <Failure cause={result.cause} retry={refresh} />
-        </div>
-      )}
-      <Outlet />
-      <NameAccountDialog />
-      <DesktopUpdateAnnouncement update={update} />
-    </DashboardShell>
+        )}
+        <Outlet />
+        <NameAccountDialog />
+        <DesktopUpdateAnnouncement update={update} />
+      </DashboardShell>
+    </OpenerOwner>
   );
 }

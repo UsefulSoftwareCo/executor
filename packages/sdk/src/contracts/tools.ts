@@ -44,6 +44,7 @@ import {
   HostedToolSummary,
   type ElicitationHandler,
 } from "apps/contracts";
+import { SkillFileProblem, skillFileProblemText } from "./skill-source.ts";
 import { StorageError, CredentialsError, RequestInvalid } from "./shared.ts";
 import { hostApiChangingCode } from "./host-api.ts";
 import {
@@ -200,6 +201,14 @@ export const RecordApprovalKind = Context.Reference<boolean>("executor/RecordApp
   defaultValue: () => false,
 });
 /**
+ * Host-only: told the answer of a deploy tool that succeeded in the Executor app's version that the
+ * product supplied (see `suppliedVersion` in ResourceLifecycle), before the call answers.
+ */
+export const SuppliedDeployAnswered = Context.Reference<((answer: Json) => void) | undefined>(
+  "executor/SuppliedDeployAnswered",
+  { defaultValue: () => undefined },
+);
+/**
  * Host-only: the reads `tools.call` would make for a selection, made by the host beside its own
  * checks in one batch (see {@link PrefetchHost}). `value` is opaque to the host. `tools.call` uses
  * it only for the app, owner and accounts of its {@link InvocationSelection}, and only once: a
@@ -349,40 +358,22 @@ export interface PrefetchedInvocation {
 
 /**
  * Copy for a refusal the app's reply reports, which has no presentation of its own. `message` is
- * what a caller of a query is told. `description` states what happened without advising another
- * call or claiming what ran; `recovery`, when a query's caller has one, is that caller's advice.
+ * what a caller whose call did not write is told. `description` states what happened without
+ * advising another call or claiming what ran; `recovery` is that caller's advice.
  */
 interface RefusalCopy {
   readonly message: string;
   readonly title: string;
   readonly description: string;
-  readonly recovery?: ErrorPresentation["recovery"];
+  readonly recovery: ErrorPresentation["recovery"];
 }
 
-/**
- * A refusal's recovery for a call that may have written, when a query's caller would get none.
- * The app's reply refused the call after its code received the call.
- */
-const refusalRecovery = {
-  action: "Read the app’s refusal before another call.",
-  instructions:
-    "The app’s reply refused this call after its code received it, so the refusal does not show what ran.",
-};
-
-/** A refusal's presentation, through `callPresentation`; a query's refusal without recovery has none. */
+/** A refusal's presentation, through `callPresentation`. */
 const refusalPresentation =
   <Fields>(copy: (fields: Fields) => RefusalCopy) =>
-  (
-    fields: Fields & { readonly mayHaveWritten?: true | undefined },
-  ): ErrorPresentation | undefined => {
+  (fields: Fields & { readonly mayHaveWritten?: true | undefined }): ErrorPresentation => {
     const { title, description, recovery } = copy(fields);
-    if (recovery === undefined && fields.mayHaveWritten !== true) return undefined;
-    return callPresentation(() => ({
-      title,
-      description,
-      ...(recovery === undefined ? { recovery: refusalRecovery, forWrite: true } : { recovery }),
-      retryable: false,
-    }))(fields);
+    return callPresentation(() => ({ title, description, recovery, retryable: false }))(fields);
   };
 
 /**
@@ -650,6 +641,12 @@ export interface ToolSearchInput {
    * to some of an app's tools is answered for all of them.
    */
   readonly presence?: true | undefined;
+  /**
+   * Answer only which targets' tool takes `{ accountId, input }`, in `lists`, with one small read; no
+   * tool is returned. Each target's scopes name one tool, looked up in the app's newest listings
+   * whichever accounts they were read with, so `listing` and `accounts` are not read.
+   */
+  readonly takesAccount?: true | undefined;
 }
 
 /**
@@ -675,7 +672,7 @@ export interface ToolSearchPage {
   readonly missing: ReadonlyArray<number>;
   /** For an outline, how many tools each target lists after the ones in `items`, by target index. */
   readonly unlisted?: ReadonlyArray<number> | undefined;
-  /** For a presence search, the indexes of targets that list any tool. */
+  /** For a presence or `takesAccount` search, the indexes of targets it holds for. */
   readonly lists?: ReadonlyArray<number> | undefined;
 }
 
@@ -733,6 +730,14 @@ export const AppFailure = Schema.Struct({
   fields: Schema.optional(FailureFields),
 });
 export type AppFailure = typeof AppFailure.Type;
+
+/** The tool's code ran, and its result could not be used. The app's report does not say why. */
+export const unusableToolResult = {
+  source: "app",
+  errorName: "InvalidToolResult",
+  message:
+    "The tool ran, but it returned nothing (undefined), or a value that is not JSON or does not match its declared output. Its code must return a JSON value, or null when it has no result.",
+} as const satisfies AppFailure;
 
 /** The thrown error's fields as `name: value` pairs, each value as JSON. */
 const fieldsText = (fields: FailureFields | undefined) =>
@@ -803,6 +808,18 @@ const phaseText = (phase: FailurePhase | undefined) =>
       : phase === "call"
         ? " while calling a tool"
         : " while listing its tools";
+
+/** Name the packaged skill file that keeps an app's skills from loading. */
+const skillFilePresentation = (skillFile: SkillFileProblem) => ({
+  title: "Skills could not be loaded",
+  description: `Executor could not load this app’s skills. ${skillFileProblemText(skillFile)}`,
+  recovery: {
+    action: "Fix this file and deploy the app again.",
+    instructions:
+      "A packaged skill file that the app cannot read keeps every skill of this version from loading; its tools still work. Correct the file in the app's source and deploy it. A deploy leaves out only the skills that cannot be read and names each one. If the skills still do not load after that, another part of the app's skills is declared wrongly.",
+  },
+  retryable: false,
+});
 
 /** Present a skill load failure with the loader's own message. */
 const skillPresentation = ({
@@ -1221,10 +1238,24 @@ const frameworkFailures: Record<typeof FrameworkError.Type, string> = {
     "evaluating the app failed; builds on older apps versions report no further detail",
 };
 
+interface LoadingText {
+  readonly title: string;
+  readonly summary: string;
+}
+const loadingText = (loading: "skills" | undefined): LoadingText =>
+  loading === "skills"
+    ? { title: "Skills could not be loaded", summary: "Executor could not load this app’s skills." }
+    : {
+        title: "Tools could not be loaded",
+        summary: "Executor could not load this app’s tool definitions.",
+      };
+
 /** Present a failure of the app's runtime, build or framework while loading its definition. */
-const runtimePresentation = (runtime: EvaluationRuntime): CausePresentation => {
-  const loaded = (description: string) =>
-    `Executor could not load this app’s tool definitions. ${description}`;
+const runtimePresentation = (
+  runtime: EvaluationRuntime,
+  { title, summary }: LoadingText,
+): CausePresentation => {
+  const loaded = (description: string) => `${summary} ${description}`;
   switch (runtime.kind) {
     case "worker":
     case "build": {
@@ -1232,7 +1263,7 @@ const runtimePresentation = (runtime: EvaluationRuntime): CausePresentation => {
         runtime.kind === "worker" && runtime.notSent === true
           ? unreachablePresentation
           : workerPresentation(runtime.kind === "build" ? "build" : runtime.failure);
-      return { title: "Tools could not be loaded", description: loaded(description), ...rest };
+      return { title, description: loaded(description), ...rest };
     }
     case "protocol":
       return {
@@ -1245,7 +1276,7 @@ const runtimePresentation = (runtime: EvaluationRuntime): CausePresentation => {
       };
     case "framework":
       return {
-        title: "Tools could not be loaded",
+        title,
         description: loaded(
           `The app’s framework answered ${runtime.error} without details: it reported that ${frameworkFailures[runtime.error]}.`,
         ),
@@ -1306,6 +1337,10 @@ export const AppEvaluationFailed = UserFacingError.define({
     app: AppId,
     version: VersionId,
     reason: Schema.String,
+    /** Present when the app's skills were being loaded; absent for its tools. */
+    loading: Schema.optional(Schema.Literal("skills")),
+    /** Present when a packaged skill file that cannot be read keeps the app's skills from loading. */
+    skillFile: Schema.optional(SkillFileProblem),
     /** Present when the app's remote skill loader caused the failure. */
     skills: Schema.optional(
       Schema.Struct({
@@ -1329,48 +1364,52 @@ export const AppEvaluationFailed = UserFacingError.define({
     runtime: Schema.optional(EvaluationRuntime),
     mayHaveWritten: MayHaveWritten,
   },
-  recorded: ({ skills, mcp, failure, runtime }) =>
+  recorded: ({ skillFile, skills, mcp, failure, runtime }) =>
     `Tools could not be loaded: ${
-      mcp !== undefined
-        ? recordedMcp(mcp)
-        : failure !== undefined
-          ? recordedApp(failure)
-          : skills !== undefined
-            ? `the app's skill source failed (${skills.reason})${recordedStatus(skills.status)}`
-            : runtime !== undefined
-              ? recordedRuntime(runtime)
-              : "the app's definition could not be evaluated"
+      skillFile !== undefined
+        ? `a packaged skill file cannot be read (${skillFile.reason})`
+        : mcp !== undefined
+          ? recordedMcp(mcp)
+          : failure !== undefined
+            ? recordedApp(failure)
+            : skills !== undefined
+              ? `the app's skill source failed (${skills.reason})${recordedStatus(skills.status)}`
+              : runtime !== undefined
+                ? recordedRuntime(runtime)
+                : "the app's definition could not be evaluated"
     }`,
-  presentation: callPresentation(({ skills, mcp, failure, runtime }) =>
-    mcp !== undefined
-      ? mcpFailurePresentation(mcp)
-      : runtime !== undefined && failure === undefined
-        ? runtimePresentation(runtime)
-        : failure !== undefined
-          ? (hostApiChanging(failure) ?? {
-              title: "Tools could not be loaded",
-              description: `Executor could not load this app’s tool definitions. ${appFailureText(failure)}`,
-              recovery: openapiSourceFailure(failure)
-                ? openapiSourceRecovery
-                : {
-                    action:
-                      "Try again. If this continues, investigate this error and fix its cause.",
-                    instructions: `The app's factory or dynamic tool loader failed with this error. It does not show whether the cause is the app's code, a service the app calls, or Executor, such as its storage or network. A transient cause, such as an unavailable upstream, may clear on retry. Otherwise find where the error is raised and what caused it, fix the cause, and verify that the app's tools load. Error: ${appFailureText(failure)}`,
-                  },
-              retryable: true,
-            })
-          : skills === undefined
-            ? {
-                title: "Tools could not be loaded",
-                description: "Executor could not load this app’s tool definitions.",
-                recovery: {
-                  action:
-                    "Try again. If this continues, copy the fix prompt to investigate the app.",
-                  instructions: evaluationInstructions,
-                },
+  presentation: callPresentation(({ loading, skillFile, skills, mcp, failure, runtime }) =>
+    skillFile !== undefined
+      ? skillFilePresentation(skillFile)
+      : mcp !== undefined
+        ? mcpFailurePresentation(mcp)
+        : runtime !== undefined && failure === undefined
+          ? runtimePresentation(runtime, loadingText(loading))
+          : failure !== undefined
+            ? (hostApiChanging(failure) ?? {
+                title: loadingText(loading).title,
+                description: `${loadingText(loading).summary} ${appFailureText(failure)}`,
+                recovery: openapiSourceFailure(failure)
+                  ? openapiSourceRecovery
+                  : {
+                      action:
+                        "Try again. If this continues, investigate this error and fix its cause.",
+                      instructions: `The app's factory or dynamic tool loader failed with this error. It does not show whether the cause is the app's code, a service the app calls, or Executor, such as its storage or network. A transient cause, such as an unavailable upstream, may clear on retry. Otherwise find where the error is raised and what caused it, fix the cause, and verify that the app's tools load. Error: ${appFailureText(failure)}`,
+                    },
                 retryable: true,
-              }
-            : skillPresentation(skills),
+              })
+            : skills === undefined
+              ? {
+                  title: loadingText(loading).title,
+                  description: loadingText(loading).summary,
+                  recovery: {
+                    action:
+                      "Try again. If this continues, copy the fix prompt to investigate the app.",
+                    instructions: evaluationInstructions,
+                  },
+                  retryable: true,
+                }
+              : skillPresentation(skills),
   ),
 });
 /** Parsed evaluation failure; raw runtime diagnostics never enter its presentation. */
@@ -1784,6 +1823,7 @@ export const evaluationFailure = (
   identity: { app: AppId; version: VersionId },
   error: unknown,
   reason = "App evaluation failed",
+  loading?: "skills",
 ) => {
   const failure =
     Schema.is(HostEvaluationFailed)(error) || Schema.is(HostDeclarationInvalid)(error)
@@ -1794,6 +1834,7 @@ export const evaluationFailure = (
     app: identity.app,
     version: identity.version,
     reason,
+    ...(loading === undefined ? {} : { loading }),
     ...(Schema.is(SkillLoadFailed)(error)
       ? {
           skills: {
@@ -1874,12 +1915,15 @@ const toolKindMismatch = ({
     message: `${description} Call it as a ${actual}.`,
     title: "Tool kind changed",
     description,
+    recovery: {
+      action: `Call the tool again as a ${actual}.`,
+      instructions: `Executor checks a tool’s kind before it starts, so “${tool}” did not run. Search the app’s tools for its current kind and input, then call it as a ${actual}.`,
+    },
   };
 };
 /**
- * The tool exists with the other kind; a query's caller calls it again with `actual`. The app's
- * framework reports this after evaluating the app, so the copy does not claim that nothing ran,
- * and a call that may have written is not told to call again.
+ * The tool exists with the other kind; the caller calls it again with `actual`. The app's
+ * framework reports this before the tool's handler starts, so the tool did not run.
  */
 export const ToolKindMismatch = ApiError.define({
   tag: "ToolKindMismatch",
@@ -1959,7 +2003,7 @@ const platformStopTitles: Record<PlatformStop["tag"], string> = {
   AppHostRestarted: "The app host restarted while the call was running",
   FirstResponseTimeout: "The app did not start answering in time",
   StoppedByPlatform: "The platform stopped the app's code before the call ended",
-  NotStarted: "The app host was reset before the call reached the app",
+  NotStarted: "The call did not reach the app",
   BegunElsewhere: "The call had already begun when it was sent again",
   SubrequestBudget: "The app's copy was replaced before it ran out of outbound requests",
 };
@@ -1998,7 +2042,8 @@ const failureName = ({ errorName, code }: AppFailure) =>
 const workersRpcLimit = "32 MiB";
 /**
  * A tool call failed once it reached the app, or its result was lost; its external effects may
- * already have occurred. Without `mayHaveWritten`, the call was a query, which only reads.
+ * already have occurred. Without `mayHaveWritten`, the call was a query, which only reads, or it
+ * never reached the app, which `notSent` and the `NotStarted` stop say.
  */
 export const ToolCallFailed = UserFacingError.define({
   tag: "ToolCallFailed",
@@ -2149,6 +2194,21 @@ export const ToolCallFailed = UserFacingError.define({
                 retryable: false,
               };
         case "app":
+          if (
+            failure.errorName === unusableToolResult.errorName &&
+            failure.message === unusableToolResult.message
+          )
+            return {
+              title: "The tool did not return a usable result",
+              description: reason,
+              recovery: {
+                action: "Correct what the tool’s code returns, then deploy the app again.",
+                instructions:
+                  "The tool ran, so any change it makes may already have happened. Another call runs it again and fails the same way until its code is fixed.",
+              },
+              forWrite: true,
+              retryable: false,
+            };
           return {
             title: "The app’s tool failed",
             description: reason,
@@ -2183,8 +2243,8 @@ export const operationMcpFailure = (
     : evaluationFailure(identity, error);
 
 /**
- * The tool's approval policy denied the call. The decision and the report of it come from the
- * app's code, so the copy says whose decision it was without claiming what the app did.
+ * The tool's approval policy denied the call before the tool's handler started. The decision is the
+ * app's code's, so the copy says whose it was; it does not claim what the policy itself did.
  */
 export const ToolBlocked = UserFacingError.define({
   tag: "ToolBlocked",
@@ -2207,11 +2267,14 @@ const toolApprovalRequired = ({ tool }: { readonly tool: ToolName }): RefusalCop
   message: `“${tool}” needs approval before it runs, and this request cannot present an approval prompt.`,
   title: "Approval required",
   description: `“${tool}” needs approval, and this request cannot present an approval prompt.`,
+  recovery: {
+    action: "Call the tool from a client that can ask the user for approval.",
+    instructions: `The tool waits for approval before it starts, so “${tool}” did not run. Tell the user it needs their approval, and call it where Executor can ask them.`,
+  },
 });
 /**
  * Adapter diagnostic for callers that cannot yet present a pending SDK approval request
- * (`approvalRequired`). The app's code asked for the approval, so for a call that may write the
- * copy does not claim that the tool has not run.
+ * (`approvalRequired`). The app's framework reports it before the tool's handler starts.
  */
 export const ToolApprovalRequired = ApiError.define({
   tag: "ToolApprovalRequired",
@@ -2224,11 +2287,19 @@ export type ToolApprovalRequired = typeof ToolApprovalRequired.Type;
 
 const toolPolicyFailed = ({ tool }: { readonly tool: ToolName }): RefusalCopy => {
   const description = `The approval policy of “${tool}” failed before deciding.`;
-  return { message: description, title: "Approval policy failed", description };
+  return {
+    message: description,
+    title: "Approval policy failed",
+    description,
+    recovery: {
+      action: "Tell the user the app’s approval policy failed, so the tool did not start.",
+      instructions: `The approval policy “${tool}” declares in the app’s code raised an error or returned an invalid decision. Corrected input may avoid it. Otherwise read the tool’s \`approval\` option, or the \`withApprovals\` policy over its router, and with the user’s agreement fix it and deploy. Never remove the policy to get past this error.`,
+    },
+  };
 };
 /**
- * The tool's approval policy could not decide. The policy is the app's code, so the copy does not
- * claim what ran; author failure details remain private.
+ * The tool's approval policy could not decide, so the tool's handler did not start. Author failure
+ * details remain private.
  */
 export const ToolPolicyFailed = ApiError.define({
   tag: "ToolPolicyFailed",
@@ -2242,7 +2313,8 @@ export type ToolPolicyFailed = typeof ToolPolicyFailed.Type;
 /**
  * Every error a failed tool call reports to its caller once the call reached the app's code,
  * including a failure of Executor's own storage after it. Each records `mayHaveWritten` for a call
- * that may have written, and presents it through `callPresentation`.
+ * that may have written, and presents it through `callPresentation`. A refusal the framework makes
+ * before the tool's handler starts does not record it.
  */
 export const CallFailure = Schema.Union([
   ToolCallFailed,
@@ -2272,9 +2344,9 @@ const presented = ({
  * A call failure as a surface that presents failures itself shows it, such as MCP or a dashboard:
  * the error's own presentation, or a refusal's. Both are composed by `callPresentation`, so a call
  * that may have written leads with Executor's instruction not to repeat it and no cause advises
- * another call. A query's refusal without recovery advice has no presentation; its code names it.
+ * another call.
  */
-export const callFailurePresentation = (failure: CallFailure): ErrorPresentation | undefined =>
+export const callFailurePresentation = (failure: CallFailure): ErrorPresentation =>
   Match.value(failure).pipe(
     Match.tagsExhaustive({
       ToolNotFound: refusalPresentation(toolNotFound),
@@ -2353,14 +2425,19 @@ export const ToolPending = Schema.Struct({
   elicitation: ApprovalElicitation,
   expiresAt: Schema.Number,
 });
+/**
+ * What an approval prompt says when the person already answered the tool's question. Prompts that
+ * build their own text from the call show it too, so the person knows why they are asked again.
+ */
+export const approvalAfterAnswer =
+  "You already answered this tool's question, and the answer is kept. It needs your approval before it goes on: while the question waited, its approval rules, its definition or its accounts changed, or could not be read.";
 /** Public outcome of an initial call. */
 export const ToolCallResult = Schema.Union([ToolCompleted, ToolPending]);
 export type ToolCallResult = typeof ToolCallResult.Type;
 
 /**
- * The failure a caller reports when it cannot present a pending call's approval prompt. The app's
- * code asked for the approval after it received the call, so a call that may write (not a query)
- * may already have made its change.
+ * The failure a caller reports when it cannot present a pending call's approval prompt. The call
+ * waits for the approval before its tool's handler starts, so the tool did not run.
  */
 export const approvalRequired = (pending: Pick<typeof ToolPending.Type, "invocation">) => {
   const { invocation } = pending;
@@ -2368,7 +2445,6 @@ export const approvalRequired = (pending: Pick<typeof ToolPending.Type, "invocat
     app: invocation.app,
     version: invocation.version,
     tool: invocation.tool,
-    ...(invocation.kind === "query" ? {} : { mayHaveWritten: true as const }),
   });
   return isNewFormatFailure(pending) ? newFormatFailure(refused) : refused;
 };

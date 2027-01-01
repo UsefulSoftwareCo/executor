@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/implementation/oauth.ts
+--- a/packages/sdk/src/implementation/oauth.ts
++++ b/packages/sdk/src/implementation/oauth.ts
+@@ -1816,7 +1816,7 @@
+       return {
+         replaceable,
+         callbackUnknown:
+-          callback === undefined && savedBeforeSources(holder.row) && holder.row.confirmed,
++          callback !== undefined && savedBeforeSources(holder.row) && holder.row.confirmed,
+       };
+     });
+ 

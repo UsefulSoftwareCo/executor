@@ -64,6 +64,15 @@ export const feature: Feature = {
       surfaces: ["self-host-web"],
     },
     {
+      id: "sign-in-at-another-address",
+      outcome: "refuses",
+      observed:
+        "Signing in to a self-hosted server at an address other than its configured one says which address accepts sign-in and links to the same page there.",
+      proof:
+        "The link opens the sign-in form at the configured address, where the same password works.",
+      surfaces: ["self-host-web"],
+    },
+    {
       id: "sso-sign-in",
       outcome: "works",
       observed:

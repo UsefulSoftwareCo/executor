@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An agent that reads a running app of the new format is told that the app was never deployed, so it cannot change it."
+}

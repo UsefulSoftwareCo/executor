@@ -19,6 +19,11 @@ export default {
         "room is free again at once after a read that finished, failed or was cancelled, wherever it was",
       invariant: "listing-room-is-given-back",
     },
+    "refused-work-keeps-nothing": {
+      title:
+        "room is free again after a read that loaded its list itself because the host took no more background work",
+      invariant: "a-reader-that-evaluates-gives-its-room-back",
+    },
     "an-untaken-page-lets-go": {
       title:
         "a page keeps its room while its client takes it, and loses it 5 s after the client took anything",
@@ -41,6 +46,11 @@ export default {
     "calls-do-not-wait": {
       title: "a tool call waits at most a second for room for a list",
       invariant: "calls-hardly-wait-for-large-listings",
+    },
+    "kept-lists-do-not-wait": {
+      title:
+        "where only preparing takes room, a list that is already kept is served at once while the room is full, and a list that must be prepared waits for its turn",
+      invariant: "a-session-server-counts-prepared-listings",
     },
     "lookups-count-too": {
       title:

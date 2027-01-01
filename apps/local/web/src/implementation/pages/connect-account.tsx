@@ -3,7 +3,7 @@ import type { AccountSubmission } from "@executor-js/ui/contracts/credentials";
 import type { DashboardError } from "../../contracts/errors.ts";
 import { AsyncResult } from "effect/reactivity";
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react";
-import { Exit, Cause, Redacted, Result } from "effect";
+import { Exit, Cause, Option, Redacted, Result } from "effect";
 import { useEffect, useState, type ReactNode } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { LockKeyholeIcon, Tick02Icon } from "@hugeicons/core-free-icons";
@@ -16,7 +16,9 @@ import {
   submitConnectionAtom,
   cancelConnectionAtom,
 } from "../../contracts/account-connections.ts";
+import { appAtom } from "../../contracts/api.ts";
 import { Button } from "@executor-js/ui/components/button";
+import { useQuery } from "@executor-js/ui/dashboard/context";
 import { ConnectionLinkFailure, ProviderIcon } from "../components/common.tsx";
 import { AccountForm } from "@executor-js/ui/dashboard/account-form";
 import { LinkOAuthFields } from "./oauth-fields.tsx";
@@ -110,7 +112,12 @@ function ConnectionForm({
             {savedCheckText(connection.state.check)}
           </p>
         )}
-        {connection.target.format === "new" && <ReturnToApp grant={grant} />}
+        {connection.target.format === "new" && (
+          <ReturnToApp
+            grant={grant}
+            {...(state.status === "completed" ? { connected: connection.target } : {})}
+          />
+        )}
         <p className="field-hint text-muted-foreground text-[12px] font-normal leading-[1.5] [.mcp-install-content_>_&]:mt-5">
           You can return to your agent.
         </p>
@@ -132,6 +139,7 @@ function ConnectionForm({
       {failure && <div className="-mt-3 mb-4">{failure}</div>}
       <AccountForm
         provider={connection.provider}
+        newFormat={connection.target.format === "new"}
         {...(connection.reconnectAccount ? { account: connection.reconnectAccount } : {})}
         Failure={ConnectionLinkFailure}
         submitLabel="Connect account"
@@ -181,8 +189,15 @@ function ConnectionForm({
   );
 }
 
-function ReturnToApp({ grant }: { readonly grant: ConnectionGrant }) {
+function ReturnToApp({
+  grant,
+  connected,
+}: {
+  readonly grant: ConnectionGrant;
+  readonly connected?: AccountConnection["target"];
+}) {
   const [target, setTarget] = useState<string>();
+  const [noReturn, setNoReturn] = useState(false);
   const { connection } = grant;
   const token = Redacted.value(grant.token);
   useEffect(() => {
@@ -195,6 +210,7 @@ function ReturnToApp({ grant }: { readonly grant: ConnectionGrant }) {
     })
       .then((response) => (response.ok ? response.json() : undefined))
       .then((body: { readonly url?: string | null } | undefined) => {
+        if (body?.url === null) setNoReturn(true);
         const url = typeof body?.url === "string" ? parseUrl(body.url) : null;
         if (url === null || (url.protocol !== "https:" && url.protocol !== "http:")) return;
         setTarget(url.href);
@@ -203,10 +219,26 @@ function ReturnToApp({ grant }: { readonly grant: ConnectionGrant }) {
       .catch(() => undefined);
     return () => controller.abort();
   }, [connection, token]);
-  if (target === undefined) return null;
+  if (target !== undefined)
+    return (
+      <p>
+        <a href={target}>Back to the app</a>
+      </p>
+    );
+  return noReturn && connected !== undefined ? <OpenPagelessApp app={connected} /> : null;
+}
+
+function OpenPagelessApp({ app }: { readonly app: AccountConnection["target"] }) {
+  const detail = useQuery(appAtom(app.app));
+  if (Option.isNone(detail.data) || detail.data.value.uiUrl !== null) return null;
   return (
     <p>
-      <a href={target}>Back to the app</a>
+      <a
+        className="underline underline-offset-4"
+        href={`/apps/${encodeURIComponent(app.app)}?view=accounts`}
+      >
+        {`Open ${app.name} in Executor`}
+      </a>
     </p>
   );
 }

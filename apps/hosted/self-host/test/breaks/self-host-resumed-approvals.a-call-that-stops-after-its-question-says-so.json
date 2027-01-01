@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Passes on the failure of a call that may have written as it is. The test stops such a call in different ways after its question and expects the answer to say that the earlier part may have changed data."
+}

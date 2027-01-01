@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a kept answer's lifetime counts from when it is found, its expired access token is saved as a fresh one and the sign-in is not renewed again."
+}

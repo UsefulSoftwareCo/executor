@@ -25,6 +25,13 @@ export interface TeamDomain {
 
 const teamResource = (team: TeamDomain) => `team-${team.slug}`;
 
+const sharedResource = "shared";
+
+export const recordedTeams = (journal: ReadonlyMap<string, unknown>) => {
+  const names = new Set(journal.keys());
+  return (slug: string) => names.has(teamResource({ id: "", slug }));
+};
+
 const appDomainShard = (fqn: string, count: number) => {
   let hash = 0x811c9dc5;
   for (let index = 0; index < fqn.length; index++)
@@ -274,6 +281,7 @@ interface AppDomainZone {
 const reconcileAppDomainStack = (
   input: AppDomainZone & {
     readonly teams: ReadonlyArray<TeamDomain>;
+    readonly shared: boolean;
     readonly state: StateService;
     readonly observed: ObservedRecords;
   },
@@ -291,11 +299,15 @@ const reconcileAppDomainStack = (
         Layer.provide(batchingRecords(input.zoneId, input.suffix)),
       );
       yield* Effect.gen(function* () {
-        yield* Effect.forEach(input.teams, (team) =>
-          DnsRecord(teamResource(team), {
+        const names = [
+          ...input.teams.map((team) => [teamResource(team), `*.${team.slug}`] as const),
+          ...(input.shared ? [[sharedResource, "*"] as const] : []),
+        ];
+        yield* Effect.forEach(names, ([id, label]) =>
+          DnsRecord(id, {
             zoneId: input.zoneId,
             zoneName: input.zoneName,
-            name: `*.${team.slug}.${input.suffix}`,
+            name: `${label}.${input.suffix}`,
             type: "AAAA",
             content: "100::",
             proxied: true,
@@ -342,6 +354,7 @@ const teamsPerPass = 500;
 export const appDomainPasses = (
   input: AppDomainZone & {
     readonly teams: ReadonlyArray<TeamDomain>;
+    readonly shared: boolean;
     readonly storage: DurableObjectStorage;
   },
 ) =>
@@ -357,6 +370,7 @@ export const appDomainPasses = (
       return reconcileAppDomainStack({
         ...input,
         teams,
+        shared: input.shared && appDomainShard(sharedResource, count) === shard,
         observed,
         state: appDomainState(
           input.storage,

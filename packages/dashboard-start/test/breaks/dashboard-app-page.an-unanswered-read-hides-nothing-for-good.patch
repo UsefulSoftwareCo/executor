@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/after-reads.tsx b/packages/ui/src/implementation/dashboard/after-reads.tsx
+index 42a51bb1f0..e3d1fe33ca 100644
+--- a/packages/ui/src/implementation/dashboard/after-reads.tsx
++++ b/packages/ui/src/implementation/dashboard/after-reads.tsx
+@@ -27,7 +27,7 @@ export function AfterReads({
+   readonly children: ReactNode;
+ }) {
+   const drawn = useDrawnByServer();
+-  const late = useLate(true);
++  const late = useLate(false);
+   return (
+     <>
+       {reads.map((read, index) => (

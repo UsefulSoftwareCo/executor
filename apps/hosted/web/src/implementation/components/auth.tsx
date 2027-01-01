@@ -191,6 +191,7 @@ export function SessionMenu({
         <DropdownMenuTrigger
           className="flex min-h-10 w-full min-w-0 items-center gap-2 rounded-[6px] p-[6px] text-left text-[12px] hover:bg-accent [&[data-state='open']]:bg-accent disabled:cursor-wait disabled:opacity-60"
           aria-label={`Account: ${identity}`}
+          pressIdentity="account"
           disabled={disabled || state.waiting || change.pending}
         >
           {avatar}

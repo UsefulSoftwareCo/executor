@@ -1,7 +1,8 @@
-import { dialog, shell, type Session } from "electron";
+import { shell, type Session } from "electron";
 import { PairingLink } from "@executor-js/local-server/auth";
 import { Effect, Redacted, Schema, Semaphore } from "effect";
 import { BrowserOpenFailed, externalUrl } from "../contracts/desktop.ts";
+import { showMessageBox } from "./system-dialogs.ts";
 
 export const makeOpenBrowserAction = (session: Session, currentOrigin: () => string | undefined) =>
   Effect.gen(function* () {
@@ -40,7 +41,7 @@ export const makeOpenBrowserAction = (session: Session, currentOrigin: () => str
           yield* Effect.logWarning("Could not open the dashboard in the system browser");
           yield* Effect.tryPromise({
             try: () =>
-              dialog.showMessageBox({
+              showMessageBox({
                 type: "error",
                 message: "Could not open Executor in your browser.",
                 detail:

@@ -4,7 +4,11 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import * as ResEdit from "resedit";
 import type { PlatformTarget } from "../../contracts/products.ts";
 import { scanNatives } from "../binaries.ts";
+import { chunkProblems, embeddedChunks, onDemandChunks } from "../cli-chunks.ts";
+import { Chunks, readAtStart, serverModule, startProblem } from "../cli-start.ts";
 import { copyTree } from "../store-local.ts";
+import { installedCli } from "../installed-cli.ts";
+import { nameProblems, OnDemandNames } from "../on-demand-names.ts";
 import { failure, noCheck, type CheckContext, type Recipe } from "../recipe.ts";
 import { installInputs, productId, targets, type Target } from "../targets.ts";
 import { appsFramework, appsVendorSets, localWeb, runtimeJs, viewer } from "./js.ts";
@@ -17,6 +21,12 @@ const shared = [
   recipeFile,
   "ci/src/implementation/targets.ts",
   "ci/src/implementation/binaries.ts",
+];
+const chunkSources = [
+  "ci/src/implementation/cli-chunks.ts",
+  "ci/src/implementation/cli-start.ts",
+  "ci/src/implementation/on-demand-names.ts",
+  "ci/src/implementation/import-names.ts",
 ];
 
 export const runtimeStage = (name: PlatformTarget) => productId("runtime-stage", name);
@@ -148,13 +158,32 @@ export const stampWindowsRuntime = (runtime: string, destination: string, versio
     return destination;
   });
 
+const isServer = (file: string) => serverModule.test(file);
+
+export const compileArguments = (executable: string, runtime: ReadonlyArray<string>) => [
+  "build",
+  "--compile",
+  "--splitting",
+  "--bytecode",
+  "--format=esm",
+  "--metafile=chunks.json",
+  ...runtime,
+  "--no-compile-autoload-dotenv",
+  "--no-compile-autoload-bunfig",
+  "--no-compile-autoload-tsconfig",
+  "--compile-autoload-package-json",
+  "cli.mjs",
+  "--outfile",
+  executable,
+];
+
 const executableRecipe = (target: Target): Recipe => ({
   id: cliExecutable(target.name),
   target: target.name,
   versioned: target.platform === "win32",
   needsSigning: false,
   buildsOn: ["linux", "darwin"],
-  sources: shared,
+  sources: [...shared, ...chunkSources],
   needs: [runtimeJs, bunRuntime(target.name)],
   values: {},
   outputs: () => [{ path: target.executable, role: "intermediate", kind: "file" }],
@@ -164,11 +193,7 @@ const executableRecipe = (target: Target): Recipe => ({
       const path = yield* Path.Path;
       const fs = yield* FileSystem.FileSystem;
       const work = path.join(context.scratch, "compile");
-      yield* fs.makeDirectory(work);
-      yield* fs.copyFile(
-        path.join(context.product(runtimeJs), "standalone-bundle.mjs"),
-        path.join(work, "standalone-bundle.mjs"),
-      );
+      yield* copyTree(path.join(context.product(runtimeJs), "standalone"), work);
       const runtime = path.join(context.product(bunRuntime(target.name)), target.bun);
       const compileWith =
         target.platform === "win32" && context.version !== undefined
@@ -176,26 +201,50 @@ const executableRecipe = (target: Target): Recipe => ({
           : runtime;
       yield* context.run(
         "bun",
-        [
-          "build",
-          "--compile",
+        compileArguments(target.executable, [
           `--target=${bunTarget(target)}`,
           `--compile-executable-path=${compileWith}`,
-          "--no-compile-autoload-dotenv",
-          "--no-compile-autoload-bunfig",
-          "--no-compile-autoload-tsconfig",
-          "--compile-autoload-package-json",
-          "standalone-bundle.mjs",
-          "--outfile",
-          target.executable,
-        ],
+        ]),
         { cwd: work },
       );
+      const { outputs } = yield* fs
+        .readFileString(path.join(work, "chunks.json"))
+        .pipe(
+          Effect.flatMap(
+            Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Struct({ outputs: Chunks }))),
+          ),
+        );
+      const start = readAtStart(outputs, "cli.mjs");
+      const early = startProblem(start.modules, [serverModule]);
+      if (early !== undefined) return yield* context.fail(early);
+      if (!Object.values(outputs).some(({ inputs }) => Object.keys(inputs).some(isServer)))
+        return yield* context.fail(`${target.executable} holds no chunk named like the server`);
+      const embedded = embeddedChunks(yield* fs.readFile(path.join(work, target.executable)));
+      const problems = chunkProblems(embedded, outputs, "cli.mjs");
+      if (problems.length > 0)
+        return yield* context.fail(
+          `${target.executable} lacks code its commands load: ${problems.slice(0, 5).join("; ")}${problems.length > 5 ? ` and ${problems.length - 5} more` : ""}`,
+        );
+      const expected = yield* fs
+        .readFileString(path.join(context.product(runtimeJs), "on-demand.json"))
+        .pipe(Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(OnDemandNames))));
+      const nameless = yield* nameProblems(context.root, embedded, outputs, expected);
+      if (nameless.length > 0)
+        return yield* context.fail(
+          `${target.executable} loads code without the names its callers read: ${nameless.join("; ")}`,
+        );
       yield* fs.copyFile(
         path.join(work, target.executable),
         path.join(context.out, target.executable),
       );
       yield* fs.chmod(path.join(context.out, target.executable), 0o755);
+      return {
+        "JavaScript bytes parsed before any command": String(start.bytes),
+        "JavaScript chunks in the executable": String(embedded.chunks.size),
+        "chunks loaded on demand that have every name their source has": String(
+          onDemandChunks(embedded).onDemand.length - 1,
+        ),
+      };
     }).pipe(failure(context)),
   check: (context) =>
     Effect.gen(function* () {
@@ -321,7 +370,7 @@ const archiveRecipe = (target: Target): Recipe => ({
   versioned: true,
   needsSigning: false,
   buildsOn: ["linux", "darwin"],
-  sources: shared,
+  sources: [...shared, ...chunkSources, "ci/src/implementation/installed-cli.ts"],
   needs:
     target.platform === "darwin"
       ? [signedInstall(target.name)]
@@ -404,6 +453,11 @@ const archiveRecipe = (target: Target): Recipe => ({
         return yield* context.fail(
           `BUN_OPTIONS/BUN_BE_BUN changed the executable's behaviour: ${attacked}`,
         );
+      const { loaded, problems } = yield* installedCli(path.join(install, target.executable));
+      if (problems.length > 0)
+        return yield* context.fail(
+          `${archiveName(version, target)} fails when its executable runs on this ${target.name} machine: ${problems.slice(0, 5).join("; ")}${problems.length > 5 ? ` and ${problems.length - 5} more` : ""}`,
+        );
       const archive = path.join(context.files, archiveName(version, target));
       const script = yield* installWithScript(context, archive, version);
       const launcher = yield* installWithLauncher(context, archive, version, target);
@@ -411,6 +465,8 @@ const archiveRecipe = (target: Target): Recipe => ({
         ...facts,
         "--version through a symlink, clean HOME and PATH": reported,
         "BUN_OPTIONS and BUN_BE_BUN": "ignored",
+        "chunks loaded on demand, each by its own process": String(loaded),
+        "serve, stopped and started again with its keys in the OS key store": "same keys",
         "install.sh from a mirror, then executor --version": script,
         "npm launcher from a local server, then executor --version": launcher,
       };
@@ -546,6 +602,8 @@ export const cliRecipes: ReadonlyArray<Recipe> = targets.flatMap((target) => [
   archiveRecipe(target),
 ]);
 
+const executor1Files = ["executor-1.mjs", "executor-1-service.mjs", "executor-1.json"] as const;
+
 export const launcherRecipe: Recipe = {
   id: npmLauncher,
   target: "neutral",
@@ -554,7 +612,8 @@ export const launcherRecipe: Recipe = {
   buildsOn: ["linux", "darwin"],
   sources: [
     ...shared,
-    "scripts/releases/npm-launcher.mjs",
+    "apps/cli/launcher/npm-launcher.mjs",
+    ...executor1Files.map((file) => `apps/cli/launcher/${file}`),
     "scripts/releases/README.md",
     "apps/cli/LICENSE",
     "apps/cli/package.json",
@@ -612,7 +671,14 @@ export const writeLauncher = (
           version,
           private: false,
           bin: { executor: "bin.mjs" },
-          files: ["bin.mjs", "bin/executor", "bin/package.json", "README.md", "LICENSE"],
+          files: [
+            "bin.mjs",
+            ...executor1Files,
+            "bin/executor",
+            "bin/package.json",
+            "README.md",
+            "LICENSE",
+          ],
           publishConfig: { access: "public", tag: version.includes("-beta.") ? "beta" : "latest" },
           runtimes,
         },
@@ -621,10 +687,12 @@ export const writeLauncher = (
       ),
     );
     yield* fs.copyFile(
-      path.join(root, "scripts/releases/npm-launcher.mjs"),
+      path.join(root, "apps/cli/launcher/npm-launcher.mjs"),
       path.join(directory, "bin.mjs"),
     );
     yield* fs.chmod(path.join(directory, "bin.mjs"), 0o755);
+    for (const file of executor1Files)
+      yield* fs.copyFile(path.join(root, "apps/cli/launcher", file), path.join(directory, file));
     yield* fs.writeFileString(
       path.join(directory, "bin/package.json"),
       `${JSON.stringify({ type: "commonjs" })}\n`,

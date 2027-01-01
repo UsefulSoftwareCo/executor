@@ -43,6 +43,8 @@ import {
   type Executor,
   shownApp,
   VersionId,
+  isDeployed,
+  withDeploymentsRead,
 } from "@executor-js/sdk/core";
 import { Effect, Layer, Result, Schema, Stream, Context } from "effect";
 import type { SqlClient } from "effect/sql";
@@ -163,7 +165,8 @@ export const dashboard = (
             } | null;
             readonly address: AppAddress;
           }
-        | undefined
+        | undefined,
+        StorageError
       >;
       readonly setup: Effect.Effect<
         ReadonlyArray<{
@@ -185,7 +188,9 @@ export const dashboard = (
       Effect.map((state) =>
         state.state === "saved"
           ? ({ state: "saved", reconnectAt: state.reconnectAt } as const)
-          : ({ state: state.state } as const),
+          : state.state === "reconnect" && state.reason !== undefined
+            ? ({ state: "reconnect", reason: state.reason } as const)
+            : ({ state: state.state } as const),
       ),
       Effect.catch(() => Effect.succeed({ state: "unavailable" } as const)),
     );
@@ -282,11 +287,11 @@ export const dashboard = (
       return { ...pending, appName: found.name };
     });
   const overview = Effect.gen(function* () {
-    const [{ apps, accounts, providers }, all] = yield* Effect.all(
+    const [{ listing, accounts, providers }, all] = yield* Effect.all(
       [
         Effect.all(
           {
-            apps: executor.apps.list(),
+            listing: withDeploymentsRead(executor.apps.list()),
             accounts: Effect.forEach(localOwners, (each) =>
               executor.accounts.list({ owner: each }),
             ).pipe(Effect.map((lists) => lists.flat())),
@@ -351,12 +356,16 @@ export const dashboard = (
         ...(health === undefined ? {} : { health }),
       });
     }
+    const { apps, deploymentsUnread } = listing;
     return {
       apps,
       links,
       appLinks,
       accounts: display,
       ...(setup.length === 0 ? {} : { setup }),
+      ...(deploymentsUnread && apps.some((app) => !isDeployed(app))
+        ? { deploymentsUnread: true as const }
+        : {}),
     };
   });
   const appDetail = (appId: AppId) =>

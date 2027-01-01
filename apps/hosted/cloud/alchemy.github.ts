@@ -3,8 +3,21 @@ import * as Cloudflare from "alchemy/Cloudflare";
 import * as GitHub from "alchemy/GitHub";
 import { retain } from "alchemy/RemovalPolicy";
 import { Config, Effect, Layer, Option, Redacted } from "effect";
+import {
+  productionSecrets,
+  productionVariables,
+} from "./src/infrastructure/production-settings.ts";
 import { stackState } from "./src/infrastructure/state.ts";
 import { productionSocialCallbackOrigin } from "./src/infrastructure/deploy-settings.ts";
+import { cloudFlatAddresses } from "./src/contracts/app-ui.ts";
+import {
+  organizationEraseChoice,
+  organizationEraseSetting,
+} from "./src/contracts/organization-erase.ts";
+import {
+  organizationHoldChoice,
+  organizationHoldSetting,
+} from "./src/contracts/organization-hold.ts";
 import { BrowserOrigin, browserOriginSetting } from "./src/infrastructure/stage.ts";
 import {
   type ExecutorShOwner,
@@ -20,56 +33,11 @@ import {
   partialFirstPartySlackClient,
 } from "./src/infrastructure/first-party-oauth-settings.ts";
 
-const productionSecrets = [
-  "AUTH_GITHUB_CLIENT_ID",
-  "AUTH_GITHUB_CLIENT_SECRET",
-  "AUTUMN_SECRET_KEY",
-  "AXIOM_TOKEN",
-  "BETTER_AUTH_SECRET",
-  "CHATGPT_CLIENT_ID",
-  "CHATGPT_CLIENT_SECRET",
-  "CONTEXT_DEV_API_KEY",
-  "EXECUTOR_ENCRYPTION_KEY",
-  "GOOGLE_CLIENT_ID",
-  "GOOGLE_CLIENT_SECRET",
-  "OAUTH_PROXY_SECRET",
-  "PLANETSCALE_API_TOKEN",
-  "PLANETSCALE_API_TOKEN_ID",
-  "POSTHOG_PERSONAL_API_KEY",
-  "SENTRY_AUTH_TOKEN",
-] as const;
-
 const nonEmptySecret = (name: string) =>
   Config.Redacted(name).pipe(
     Config.option,
     Effect.map(Option.filter((value) => Redacted.value(value) !== "")),
   );
-
-const productionVariables = [
-  "AUTH_EMAIL_DOMAIN",
-  "AUTH_EMAIL_PROVISION_SUBDOMAIN",
-  "AUTH_TRUSTED_ORIGINS",
-  "AUTUMN_SERVER_URL",
-  "AXIOM_ORG_ID",
-  "BETTER_AUTH_URL",
-  "CLOUDFLARE_ZONE_ID",
-  "CLOUD_DATABASE_CONNECTION_LIMIT",
-  "CLOUD_PLACEMENT_REGION",
-  "EXECUTOR_APP_UI_BASE_URL",
-  "PLANETSCALE_CLUSTER_SIZE",
-  "PLANETSCALE_DATABASE_NAME",
-  "PLANETSCALE_ORGANIZATION",
-  "PLANETSCALE_REGION",
-  "POSTHOG_ENABLED",
-  "POSTHOG_HOST",
-  "POSTHOG_INGEST_HOST",
-  "POSTHOG_INTERNAL_USER_IDS",
-  "POSTHOG_ORGANIZATION_ID",
-  "SENTRY_ENABLED",
-  "SENTRY_ORG",
-  "SENTRY_TEAM",
-  "SENTRY_URL",
-] as const;
 
 export default Alchemy.Stack(
   "executor-next-ci",
@@ -210,6 +178,27 @@ export default Alchemy.Stack(
       ...target,
       name: "CLOUD_EXECUTOR_SH",
       value: executorSh,
+      environment: production,
+    }).pipe(retain());
+
+    yield* GitHub.Variable("production-EXECUTOR_FLAT_APP_ADDRESSES", {
+      ...target,
+      name: "EXECUTOR_FLAT_APP_ADDRESSES",
+      value: (yield* cloudFlatAddresses) ? "on" : "off",
+      environment: production,
+    }).pipe(retain());
+
+    yield* GitHub.Variable(`production-${organizationHoldSetting}`, {
+      ...target,
+      name: organizationHoldSetting,
+      value: yield* organizationHoldChoice,
+      environment: production,
+    }).pipe(retain());
+
+    yield* GitHub.Variable(`production-${organizationEraseSetting}`, {
+      ...target,
+      name: organizationEraseSetting,
+      value: yield* organizationEraseChoice,
       environment: production,
     }).pipe(retain());
 

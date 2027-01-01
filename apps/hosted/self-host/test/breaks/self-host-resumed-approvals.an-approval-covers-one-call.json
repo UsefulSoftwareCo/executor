@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Leaves the linked accounts out of the comparison with an earlier round's approval. The test links another account between the rounds and expects a new approval request."
+}

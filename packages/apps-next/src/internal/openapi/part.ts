@@ -78,8 +78,9 @@ export interface Options<R = never> extends Parts.PartOptions<R> {
   /**
    * How long after that the stored copy is still listed when fetching it again fails, with a
    * warning in the app's log; a failed fetch is tried again after 30 seconds, then twice as long
-   * each time, up to an hour. Past it, a listing fetches the document inside its request, and
-   * its failure is the listing's. Default 1 day.
+   * each time, up to an hour, or at the first listing after a deploy. A fetch in the background
+   * is stopped after 20 seconds and counts as a failed one. Past `staleFor`, a listing fetches the
+   * document inside its request, and its failure is the listing's. Default 1 day.
    */
   readonly staleFor?: Duration.Input | undefined;
 }
@@ -329,7 +330,7 @@ export const tools = <R = never>(
       const declared = error as unknown as { status: number; code: string; message: string };
       const kind = kindOfStatus(declared.status, undefined);
       return failed(
-        `The API under ${label} did not run ${name} (${kind}): ${declared.code}: ${declared.message}`,
+        `Calling ${name} on the API under ${label} failed (${kind}): ${declared.code}: ${declared.message}`,
         { kind, status: declared.status, code: declared.code },
       );
     }
@@ -349,7 +350,7 @@ export const tools = <R = never>(
             ? "unavailable"
             : "failed"
           : kindOfStatus(status, undefined);
-    return failed(`The API under ${label} did not run ${name} (${kind})`, {
+    return failed(`Calling ${name} on the API under ${label} failed (${kind})`, {
       kind,
       ...(status === undefined ? {} : { status }),
     });

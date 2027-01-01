@@ -1,5 +1,5 @@
 import { Array, Clock, Duration, Effect, Schema } from "effect";
-import type { SqlClient, Statement } from "effect/sql";
+import type { SqlClient, SqlError, Statement } from "effect/sql";
 import { organizationOwner, type OrganizationId } from "../contracts/organization.ts";
 import type { OrganizationHistoryPosition } from "../contracts/organization-removal.ts";
 
@@ -13,14 +13,33 @@ export const longestHistoryTurn = "5 minutes";
 
 const Oldest = Schema.Array(Schema.Struct({ id: Schema.String, at: Schema.String }));
 
-interface History {
+export interface History {
   readonly table: string;
   readonly at: string;
+  readonly first?: string;
   readonly finished: Statement.Fragment;
   readonly orderedByIndex?: Statement.Fragment;
   readonly rows: number;
   readonly pause: number;
 }
+
+// external: a tool's whole description is stored in its row, so fewer rows are as much to delete.
+export const searchHistories = (
+  sql: SqlClient.SqlClient,
+  listings: Statement.Fragment,
+): ReadonlyArray<History> =>
+  [
+    { table: "executor_tool_search", rows: 100 },
+    { table: "executor_tool_search_definitions", rows: 200 },
+  ].map(({ table, rows }) => ({
+    table,
+    at: "listing",
+    first: "",
+    finished: sql`listing = any(array(${listings}))`,
+    orderedByIndex: sql`listing`,
+    rows,
+    pause: 200,
+  }));
 
 const histories = (
   sql: SqlClient.SqlClient,
@@ -29,12 +48,13 @@ const histories = (
   const owner = organizationOwner(organization);
   return [
     {
+      // external: these rows lie scattered, so each one deleted changes another page on the disk.
       table: "executor_scheduled_runs",
       at: "started_at",
       finished: sql`owner = ${owner} and status not in ('running', 'ready', 'awaiting-approval')`,
       orderedByIndex: sql`started_at`,
       rows: 200,
-      pause: 200,
+      pause: 500,
     },
     {
       table: "executor_workflow_runs",
@@ -52,6 +72,11 @@ const histories = (
       rows: 200,
       pause: 2_000,
     },
+    ...searchHistories(
+      sql,
+      sql`select l.listing from executor_apps a
+        join executor_tool_search_listings l on l.app = a.id where a.owner = ${owner}`,
+    ),
     {
       // external: for each version deleted, Postgres looks through the apps that could still run it.
       table: "executor_deployments",
@@ -65,6 +90,8 @@ const histories = (
     },
   ];
 };
+
+export const firstOf = ({ first }: History) => first ?? "-infinity";
 
 // external: this role sees which process vacuums but not which table; the lock it holds names the table.
 const vacuumOfLargeTable = (sql: SqlClient.SqlClient) =>
@@ -96,11 +123,17 @@ export const deleteOrganizationRecord = (sql: SqlClient.SqlClient, organization:
     ),
   );
 
-const clear = (
+type GroupDelete = (
+  rows: number,
+  statement: Effect.Effect<unknown, SqlError.SqlError>,
+) => Effect.Effect<boolean, SqlError.SqlError>;
+
+export const clearInGroups = (
   sql: SqlClient.SqlClient,
   { table, at, finished, orderedByIndex, rows: perStatement, pause }: History,
   until: number,
   start: string,
+  deleteGroup: GroupDelete = (_rows, statement) => Effect.as(statement, true),
 ) =>
   Effect.gen(function* () {
     let from = start;
@@ -118,10 +151,14 @@ const clear = (
       for (const rows of Array.chunksOf(oldest, perStatement)) {
         from = rows[0]?.at ?? from;
         if ((yield* Clock.currentTimeMillis) >= until) return from;
-        const [took] = yield* sql`delete from ${sql(table)} where ${sql.in(
-          "id",
-          rows.map(({ id }) => id),
-        )}`.pipe(Effect.timed);
+        const [took, deleted] = yield* deleteGroup(
+          rows.length,
+          sql`delete from ${sql(table)} where ${sql.in(
+            "id",
+            rows.map(({ id }) => id),
+          )}`,
+        ).pipe(Effect.timed);
+        if (!deleted) return from;
         const work = Duration.toMillis(took);
         yield* Effect.sleep(
           work < slowStatement ? pause : Math.min(longestPause, pausePerSlowWork * work),
@@ -149,8 +186,8 @@ export const clearOrganizationHistory = (
     );
     // external: Postgres steps over deleted rows one by one until a vacuum, so a turn never starts over.
     for (const history of all.slice(first)) {
-      const start = history.table === position?.table ? position.from : "-infinity";
-      const from = yield* clear(sql, history, until, start);
+      const start = history.table === position?.table ? position.from : firstOf(history);
+      const from = yield* clearInGroups(sql, history, until, start);
       if (from !== null) return { table: history.table, from };
     }
     return null;

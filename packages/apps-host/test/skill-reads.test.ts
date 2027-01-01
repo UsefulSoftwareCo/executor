@@ -1,6 +1,6 @@
 import { expect } from "@effect/vitest";
 import { property, tests } from "@executor-js/lab";
-import { Clock, Effect, Result } from "effect";
+import { Effect, Result } from "effect";
 import { skill, skillFile, withSkillsHost, type Skill } from "../testing/deployment-skills.ts";
 import { slowRemote } from "../testing/slow-remote.ts";
 import declarations from "./skill-reads.verifies.ts";
@@ -12,11 +12,13 @@ const remote = names.map((name) =>
 );
 const uriOf = (name: string, file = "SKILL.md") => `skill://${name}/${file}`;
 
-const inRealTime = <A, E, R>(work: Effect.Effect<A, E, R>) =>
-  Effect.provideService(work, Clock.Clock, Clock.Clock.defaultValue());
-
 const filesOf = (skills: ReadonlyArray<Skill>) =>
   Object.fromEntries(skills.map(({ name, files }) => [name, files]));
+const requestsOf = (operations: number, reads: number) => ({
+  "server/discover": operations,
+  "skills/list": operations,
+  "resources/read": reads,
+});
 const bundledFiles = (bundle: {
   readonly skills: ReadonlyArray<{
     readonly name: string;
@@ -37,12 +39,11 @@ tests(declarations, {
       withSkillsHost((host) =>
         Effect.gen(function* () {
           const { app, deploy } = yield* host.install("Manual");
-          const { reads, onSkillRequest } = slowRemote();
-          yield* deploy({ id: "dpl_1", packaged: [], served: remote, onSkillRequest });
+          const { reads, asked, onRequest, onSkillRequest, onItsTime } = yield* slowRemote();
+          yield* deploy({ id: "dpl_1", packaged: [], served: remote, onRequest, onSkillRequest });
           const wanted = remote.at(-1)!;
           for (const file of ["SKILL.md", "references/more.md"]) {
-            reads.length = 0;
-            const read = yield* inRealTime(
+            const read = yield* onItsTime(
               Effect.result(host.request().readSkill(skillFile(app, wanted.name, file))),
             );
             expect(Result.isSuccess(read) ? read.success : String(read.failure)).toMatchObject({
@@ -52,6 +53,7 @@ tests(declarations, {
               files: expect.arrayContaining(["SKILL.md", "references/more.md"]),
             });
             expect(reads).toEqual([uriOf(wanted.name, file)]);
+            expect(asked().requests).toEqual(requestsOf(1, 1));
           }
         }),
       ),
@@ -63,12 +65,16 @@ tests(declarations, {
       withSkillsHost((host) =>
         Effect.gen(function* () {
           const { app, deploy } = yield* host.install("Manual");
-          const { reads, most, onSkillRequest } = slowRemote();
-          yield* deploy({ id: "dpl_1", packaged: [], served: remote, onSkillRequest });
-          const bundled = yield* inRealTime(host.request().bundleSkills({ app }));
+          const { asked, onRequest, onSkillRequest, onItsTime } = yield* slowRemote();
+          yield* deploy({ id: "dpl_1", packaged: [], served: remote, onRequest, onSkillRequest });
+          const bundled = yield* onItsTime(host.request().bundleSkills({ app }));
+          const filesRead = remote.length * 2;
+          expect(asked()).toEqual({
+            requests: requestsOf(1, filesRead),
+            mostReadsAtOnce: readsAtOnce,
+            readsAskedTogether: Array.from({ length: filesRead / readsAtOnce }, () => readsAtOnce),
+          });
           expect(bundledFiles(bundled)).toEqual(filesOf(remote));
-          expect(reads).toHaveLength(remote.length * 2);
-          expect(most()).toBe(readsAtOnce);
         }),
       ),
     { runs: 1 },
@@ -80,9 +86,9 @@ tests(declarations, {
         Effect.gen(function* () {
           const { app, deploy } = yield* host.install("Manual");
           const [stuck, broken, ...healthy] = remote;
-          const { onSkillRequest } = slowRemote((request) =>
+          const { asked, onRequest, onSkillRequest, onItsTime } = yield* slowRemote((request) =>
             request.uri === uriOf(stuck!.name)
-              ? new Promise<Response>(() => {})
+              ? "never"
               : request.uri === uriOf(broken!.name)
                 ? Promise.resolve(new Response("this skill is broken", { status: 500 }))
                 : request.answer(),
@@ -91,11 +97,12 @@ tests(declarations, {
             id: "dpl_1",
             packaged: [skill(broken!.name, "An older packaged copy.")],
             served: remote,
+            onRequest,
             onSkillRequest,
           });
           const read = (name: string) =>
             Effect.result(host.request().readSkill(skillFile(app, name)));
-          const [bundled, well, hung, failed] = yield* inRealTime(
+          const [bundled, well, hung, failed] = yield* onItsTime(
             Effect.all(
               [
                 host.request().bundleSkills({ app }),
@@ -107,6 +114,12 @@ tests(declarations, {
             ),
           );
           expect(bundledFiles(bundled)).toEqual(filesOf(healthy));
+          const readAlone = [well, hung, failed].length;
+          const unreadable = [stuck, broken].length;
+          expect(asked().requests).toEqual(
+            requestsOf(1 + readAlone, healthy.length * 2 + unreadable + readAlone),
+          );
+          expect(asked().mostReadsAtOnce).toBe(11);
           expect(Result.isSuccess(well) && well.success.content).toBe(
             healthy[0]!.files["SKILL.md"],
           );

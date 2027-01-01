@@ -1,9 +1,9 @@
 diff --git a/apps/hosted/cloud/src/infrastructure/app-outbound.ts b/apps/hosted/cloud/src/infrastructure/app-outbound.ts
-index 938f00d459..4df891ae2f 100644
+index 150d609236..98d0c1fc96 100644
 --- a/apps/hosted/cloud/src/infrastructure/app-outbound.ts
 +++ b/apps/hosted/cloud/src/infrastructure/app-outbound.ts
-@@ -237,11 +237,7 @@ export const appCredentialOutbound = Effect.gen(function* () {
-             ),
+@@ -234,11 +234,7 @@ export const appCredentialOutbound = Effect.gen(function* () {
+             challengeOmitted,
            );
          if (unsent !== undefined) yield* report(unsent);
 -        // external: workerd keeps Response.webSocket only on the native Response. fromWeb's raw option passes through just the body.

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the gateway keeps reading a stream that listens for changes, every connected client holds its session, so an idle session never sleeps and is paid for around the clock."
+}

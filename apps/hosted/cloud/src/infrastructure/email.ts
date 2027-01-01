@@ -6,11 +6,7 @@ import { Config, Effect, Option, Redacted, Schema } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import { cloudEmulators } from "./emulators.ts";
 import { testStage } from "./stage.ts";
-import {
-  EmailDeliveryFailed,
-  type SendAuthEmail,
-  type SendWelcomeEmail,
-} from "../contracts/email.ts";
+import { EmailDeliveryFailed, type SendAuthEmail } from "../contracts/email.ts";
 
 const emailDomain = Config.String("AUTH_EMAIL_DOMAIN").pipe(
   Config.withDefault("executor.sh"),
@@ -65,7 +61,7 @@ export const cloudEmail = Effect.gen(function* () {
       : undefined;
   if (capture !== undefined) {
     const sender =
-      (address: string): SendAuthEmail =>
+      (address: string, replyTo?: string): SendAuthEmail =>
       (email) =>
         Effect.scoped(
           Effect.gen(function* () {
@@ -76,7 +72,7 @@ export const cloudEmail = Effect.gen(function* () {
             }).pipe(
               HttpClientRequest.bodyJson({
                 from: address,
-                ...(address === founder ? { reply_to: founder } : {}),
+                ...(replyTo === undefined ? {} : { reply_to: replyTo }),
                 ...(email.headers === undefined ? {} : { headers: Redacted.value(email.headers) }),
                 to: email.to,
                 subject: email.subject,
@@ -94,43 +90,39 @@ export const cloudEmail = Effect.gen(function* () {
           Effect.provide(FetchHttpClient.layer),
           Effect.mapError(() => new EmailDeliveryFailed()),
         );
-    return { send: sender(from), welcome: sender(founder) };
+    return {
+      send: sender(from),
+      welcome: sender(founder, founder),
+      organization: sender(from, founder),
+    };
   }
 
   const binding = yield* Cloudflare.Email.SendEmail("AuthEmail", {
     allowedSenderAddresses: [from, founder],
   });
   const client = yield* Cloudflare.Email.Send(binding);
-  const send: SendAuthEmail = (email) =>
-    Effect.suspend(() =>
-      client.send({
-        from: { name: "Executor", email: from },
-        to: email.to,
-        subject: email.subject,
-        text: Redacted.value(email.text),
-        ...(email.html === undefined ? {} : { html: Redacted.value(email.html) }),
-        ...(email.headers === undefined ? {} : { headers: Redacted.value(email.headers) }),
-      }),
-    ).pipe(
-      Effect.provideService(RuntimeContext, runtime),
-      Effect.mapError(() => new EmailDeliveryFailed()),
-      Effect.asVoid,
-    );
-  const welcome: SendWelcomeEmail = (email) =>
-    Effect.suspend(() =>
-      client.send({
-        from: { name: "Rhys at Executor", email: founder },
-        replyTo: founder,
-        to: email.to,
-        subject: email.subject,
-        text: Redacted.value(email.text),
-        ...(email.html === undefined ? {} : { html: Redacted.value(email.html) }),
-        ...(email.headers === undefined ? {} : { headers: Redacted.value(email.headers) }),
-      }),
-    ).pipe(
-      Effect.provideService(RuntimeContext, runtime),
-      Effect.mapError(() => new EmailDeliveryFailed()),
-      Effect.asVoid,
-    );
-  return { send, welcome };
+  const sender =
+    (sentAs: { readonly name: string; readonly email: string }, replyTo?: string): SendAuthEmail =>
+    (email) =>
+      Effect.suspend(() =>
+        client.send({
+          from: sentAs,
+          ...(replyTo === undefined ? {} : { replyTo }),
+          to: email.to,
+          subject: email.subject,
+          text: Redacted.value(email.text),
+          ...(email.html === undefined ? {} : { html: Redacted.value(email.html) }),
+          ...(email.headers === undefined ? {} : { headers: Redacted.value(email.headers) }),
+        }),
+      ).pipe(
+        Effect.provideService(RuntimeContext, runtime),
+        Effect.mapError(() => new EmailDeliveryFailed()),
+        Effect.asVoid,
+      );
+  const executor = { name: "Executor", email: from };
+  return {
+    send: sender(executor),
+    welcome: sender({ name: "Rhys at Executor", email: founder }, founder),
+    organization: sender(executor, founder),
+  };
 }).pipe(Effect.provide(Cloudflare.Email.SendBinding));

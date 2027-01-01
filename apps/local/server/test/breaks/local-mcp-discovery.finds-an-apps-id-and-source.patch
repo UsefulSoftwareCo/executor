@@ -1,0 +1,15 @@
+diff --git a/packages/app-management/src/contracts/api.ts b/packages/app-management/src/contracts/api.ts
+--- a/packages/app-management/src/contracts/api.ts
++++ b/packages/app-management/src/contracts/api.ts
+@@ -162,10 +162,7 @@
+           params: tenant,
+           success: Schema.Array(App),
+           error: appOperationErrors,
+-        }).annotate(
+-          OpenApi.Description,
+-          "List the apps you can use, each with its id, name and slug. Other calls take that id as `app`. If you may manage an app, appManagement.source reads its code, to explain, fix or change it.",
+-        ),
++        }),
+         HttpApiEndpoint.post("create", "/apps", {
+           params: tenant,
+           payload: Schema.Struct({

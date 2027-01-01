@@ -3,10 +3,13 @@ import {
   SourceDisplayFile,
   SourceDisplayFileQuery,
 } from "@executor-js/app-management/contracts/source-display";
+import { AutomaticUpdatesState } from "@executor-js/app-management/contracts/catalog-follow";
 import { DeployedAppWithFacts } from "@executor-js/sdk/core";
+import { ApiError } from "@executor-js/utils/api-error";
 import { RequiredAction } from "./authorization.ts";
 import {
   ActivatedApp,
+  RemovedApp,
   AppWorkflowsActive,
   DeployLimitReached,
   NewFormatAppsOff,
@@ -42,6 +45,7 @@ import {
   SourceFiles,
   sourceErrors,
   StorageError,
+  withoutNul,
 } from "@executor-js/sdk/core";
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api";
@@ -52,8 +56,16 @@ import {
   RequireOrganization,
 } from "./organization.ts";
 
-export const InstallApp = Schema.Struct({ ...CatalogImport.fields, name: Schema.NonEmptyString });
-export const DeployApp = Schema.Struct({ name: Schema.NonEmptyString, files: SourceFiles });
+export const AutomaticUpdatesUnavailable = ApiError.define({
+  tag: "AutomaticUpdatesUnavailable",
+  status: 502,
+  message: "Automatic updates could not be checked. Try again.",
+});
+export type AutomaticUpdatesUnavailable = typeof AutomaticUpdatesUnavailable.Type;
+
+const name = Schema.NonEmptyString.check(withoutNul);
+export const InstallApp = Schema.Struct({ ...CatalogImport.fields, name });
+export const DeployApp = Schema.Struct({ name, files: SourceFiles });
 const params = { organization: OrganizationReference };
 const app = { ...params, app: AppId };
 const deployErrors = [
@@ -123,6 +135,31 @@ export const HostedApps = HttpApiGroup.make("apps")
       ),
   )
   .add(
+    HttpApiEndpoint.get("automaticUpdates", `${prefix}/:app/automatic-updates`, {
+      params: app,
+      success: Schema.Struct({ state: Schema.NullOr(AutomaticUpdatesState) }),
+      error: [StorageError, AppNotFound, AutomaticUpdatesUnavailable, OrganizationForbidden],
+    })
+      .annotate(RequiredAction, "read")
+      .annotate(
+        OpenApi.Description,
+        "Whether an app added from the official catalog gets updates automatically: `on`, `off`, or why it gets none. `null` where automatic updates don't apply, such as an app from elsewhere or a self-hosted server.",
+      ),
+  )
+  .add(
+    HttpApiEndpoint.post("setAutomaticUpdates", `${prefix}/:app/automatic-updates`, {
+      params: app,
+      payload: Schema.Struct({ enabled: Schema.Boolean }),
+      success: App,
+      error: [StorageError, AppNotFound, OrganizationForbidden],
+    })
+      .annotate(RequiredAction, "manage")
+      .annotate(
+        OpenApi.Description,
+        "Choose whether an app added from the official catalog gets updates automatically.",
+      ),
+  )
+  .add(
     HttpApiEndpoint.post("deploy", `${prefix}/deploy`, {
       params,
       payload: DeployApp,
@@ -140,7 +177,7 @@ export const HostedApps = HttpApiGroup.make("apps")
   .add(
     HttpApiEndpoint.delete("remove", `${prefix}/:app`, {
       params: app,
-      success: Schema.Struct({ app: AppId }),
+      success: RemovedApp,
       error: [
         StorageError,
         AppNotFound,
@@ -168,7 +205,12 @@ export const HostedApps = HttpApiGroup.make("apps")
       query: versionQuery,
       success: Version,
       error: [StorageError, AppNotFound, AppNotDeployed, VersionNotFound, OrganizationForbidden],
-    }).annotate(RequiredAction, "read"),
+    })
+      .annotate(RequiredAction, "read")
+      .annotate(
+        OpenApi.Description,
+        "Read an app's exact source text as deployed, for its running version or the `version` you name. It can differ from the saved files: before editing, read those with appManagement.source.",
+      ),
   )
   .add(
     HttpApiEndpoint.get("sourceDisplay", `${prefix}/:app/source/display`, {
@@ -176,14 +218,24 @@ export const HostedApps = HttpApiGroup.make("apps")
       query: versionQuery,
       success: VersionDisplay,
       error: [StorageError, AppNotFound, AppNotDeployed, VersionNotFound, OrganizationForbidden],
-    }).annotate(RequiredAction, "read"),
+    })
+      .annotate(RequiredAction, "read")
+      .annotate(
+        OpenApi.Description,
+        "Read an app version's source formatted for reading; large files omit content. Not for editing: apps.source returns the exact deployed text, appManagement.source the saved files to edit.",
+      ),
   )
   .add(
     HttpApiEndpoint.get(
       "sourceDisplayFile",
       `${prefix}/:app/versions/:version/display/file`,
       sourceDisplayFileOptions,
-    ).annotate(RequiredAction, "read"),
+    )
+      .annotate(RequiredAction, "read")
+      .annotate(
+        OpenApi.Description,
+        "Read one file of an app version, formatted for reading where supported. Not for editing: apps.source returns the exact deployed text, appManagement.source the saved files to edit.",
+      ),
   )
   .add(
     HttpApiEndpoint.get(

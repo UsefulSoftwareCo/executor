@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A stopped build says to deploy again, although the page's own build may have run."
+}

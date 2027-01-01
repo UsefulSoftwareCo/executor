@@ -1,5 +1,5 @@
-import type { App } from "@executor-js/sdk";
-import type { ReactNode } from "react";
+import { isNewFormat, type App } from "@executor-js/sdk";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   GridViewIcon,
@@ -37,7 +37,7 @@ const sections = [
   { view: "settings", label: "Settings" },
 ] as const satisfies readonly { readonly view: AppView; readonly label: string }[];
 type Section = { readonly view: AppView; readonly label: string };
-export const newFormatSections: readonly Section[] = [
+const newFormatSections: readonly Section[] = [
   { view: "overview", label: "Overview" },
   { view: "accounts", label: "Accounts" },
   { view: "tools", label: "Tools" },
@@ -48,6 +48,13 @@ export const newFormatSections: readonly Section[] = [
   { view: "versions", label: "Versions" },
   { view: "settings", label: "Settings" },
 ];
+
+const shownSections = (app: App | undefined, view: AppView): readonly Section[] => {
+  if (app !== undefined) return isNewFormat(app) ? newFormatSections : sections;
+  const has = (list: readonly Section[]) => list.some((section) => section.view === view);
+  return has(newFormatSections) && !has(sections) ? newFormatSections : sections;
+};
+
 const sectionIcon = (view: AppView) => {
   switch (view) {
     case "overview":
@@ -103,9 +110,7 @@ export function AppDetailLayout({
   back,
   actions,
   children,
-  shown = sections,
 }: {
-  readonly shown?: readonly Section[];
   readonly app: App | undefined;
   readonly view: AppView;
   readonly canInspectSource: boolean;
@@ -115,6 +120,24 @@ export function AppDetailLayout({
   readonly children: ReactNode;
 }) {
   useDocumentTitle(productTitle(app?.name ?? "App"));
+  const shown = shownSections(app, view);
+  const navigation = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const nav = navigation.current;
+    if ((view === "webhooks" || nav?.scrollLeft) && app?.id !== undefined) {
+      const current = nav?.querySelector('[aria-current="page"]');
+      if (nav && current) {
+        const tab = current.getBoundingClientRect();
+        const bounds = nav.getBoundingClientRect();
+        if (tab.right > bounds.right || tab.left < bounds.left) {
+          const previous = current.previousElementSibling?.getBoundingClientRect();
+          const start =
+            previous && tab.right - previous.left <= bounds.width ? previous.left : tab.left;
+          nav.scrollLeft += start - bounds.left;
+        }
+      }
+    }
+  }, [view, app?.id]);
   return (
     <div className="flex min-h-0 flex-1 flex-col [--app-tools-list-width:260px]">
       <header className="shrink-0 px-7 pb-7 pt-5 max-[740px]:flex max-[740px]:items-center max-[740px]:py-1.5 max-[740px]:pl-1 max-[740px]:pr-4">
@@ -160,8 +183,9 @@ export function AppDetailLayout({
           )}
         </div>
       </header>
-      <div className="shrink-0 border-b">
+      <div className="shrink-0 border-b" hidden={app?.deleting === true}>
         <nav
+          ref={navigation}
           aria-label="App navigation"
           className="-mb-px flex gap-1 overflow-x-auto px-7 max-[740px]:px-4"
         >
@@ -216,7 +240,9 @@ export function AppDetailLayout({
           })}
         </nav>
       </div>
-      <div className={contentClasses[view]}>{children}</div>
+      <div key={view} className={contentClasses[view]}>
+        {children}
+      </div>
     </div>
   );
 }

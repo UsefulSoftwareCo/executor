@@ -1,0 +1,14 @@
+diff --git a/packages/apps-host/src/worker/entry.ts b/packages/apps-host/src/worker/entry.ts
+--- a/packages/apps-host/src/worker/entry.ts
++++ b/packages/apps-host/src/worker/entry.ts
+@@ -3952,7 +3952,9 @@ export class AppHost extends DurableObject<Environment> {
+   }
+ 
+   #removal(): Removal | undefined {
+-    return this.ctx.storage.kv.get<Removal>(REMOVING);
++    return this.#awaitingRemoval.size > 0
++      ? this.ctx.storage.kv.get<Removal>(REMOVING)
++      : undefined;
+   }
+ 
+   #gone(): boolean {

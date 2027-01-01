@@ -15,6 +15,8 @@ import {
   type WorkflowReplay,
 } from "apps/contracts";
 import { AppDatabaseError } from "@executor-js/app-data/contracts";
+import { DataFailure, dataFailures } from "@executor-js/app-data/data-failure";
+import { platformFailure } from "@executor-js/app-data/platform-failure";
 import {
   facetIdentity,
   failedColdStart,
@@ -204,24 +206,13 @@ interface CacheSession {
   readonly close: Effect.Effect<void>;
 }
 
-const platformFailures: ReadonlyArray<readonly [RegExp, RuntimeFailure]> = [
-  [/Serialized RPC arguments or return values are limited to/i, "too-large"],
-  [/exceeded (its )?memory limit/i, "memory"],
-  [/exceeded (its )?CPU time limit/i, "cpu"],
-  [/timed out|exceeded (a |its )?(time limit|timeout|wall)/i, "timeout"],
-  [/overloaded/i, "overloaded"],
-  [/Durable Object reset|object to be reset|code (was|has been) updated/i, "reset"],
-  [/Network connection lost/i, "disconnected"],
-  [/will never generate a response|Promise will never complete/i, "hung"],
-  [/^(\w+: )?internal error/i, "internal"],
-];
 export const classify = (cause: unknown): RuntimeFailure => {
   if (Schema.is(RuntimeProtocolFailed)(cause) && cause.reason !== undefined) return cause.reason;
   if (Schema.isSchemaError(cause)) return "invalid-reply";
   if (failedColdStart(cause)) return "cold-start";
   const text = describeBuildCause(cause);
   if (/^(\w+: )?SchemaError\b/.test(text)) return "invalid-reply";
-  return platformFailures.find(([pattern]) => pattern.test(text))?.[1] ?? "unrecognized";
+  return platformFailure(text) ?? "unrecognized";
 };
 export type RejectedCall = "runner" | "app";
 const standardErrorNames: ReadonlySet<string> = new Set([
@@ -287,16 +278,30 @@ const failedBuild = (cause: unknown) =>
     "executor.runtime.failure": "build",
     "executor.runtime.cause": describeBuildCause(cause),
   }).pipe(Effect.andThen(Effect.fail(new RuntimeProtocolFailed({ reason: "build" }))));
-const SupervisorFailure = AppDatabaseError;
+const SupervisorFailure = Schema.Struct({
+  _tag: Schema.tag("AppDatabaseError"),
+  reason: AppDatabaseError.fields.reason,
+  kind: Schema.optionalKey(Schema.Unknown),
+});
+const describeSupervisorFailure = ({ kind, ...failure }: typeof SupervisorFailure.Type) => {
+  if (kind === undefined) return { "executor.runtime.cause": JSON.stringify(failure) };
+  const known = Schema.is(DataFailure)(kind) ? kind : "unrecognized";
+  return {
+    "executor.runtime.data_failure": known,
+    "executor.runtime.cause": dataFailures[known],
+  };
+};
 const failedData = (cause: unknown) =>
-  Option.match(Schema.decodeUnknownOption(SupervisorFailure)(cause), {
-    onNone: () => failedFrom(false)(cause),
-    onSome: (failure) =>
-      Effect.annotateCurrentSpan({
-        "executor.runtime.failure": "data",
-        "executor.runtime.cause": JSON.stringify(Schema.encodeSync(SupervisorFailure)(failure)),
-      }).pipe(Effect.andThen(Effect.fail(new RuntimeProtocolFailed({ reason: "data" })))),
-  });
+  Schema.is(RuntimeProtocolFailed)(cause) && cause.notSent === true
+    ? failed(cause.reason ?? "unrecognized").pipe(Effect.mapError(() => cause))
+    : Option.match(Schema.decodeUnknownOption(SupervisorFailure)(cause), {
+        onNone: () => failedFrom(false)(cause),
+        onSome: (failure) =>
+          Effect.annotateCurrentSpan({
+            "executor.runtime.failure": "data",
+            ...describeSupervisorFailure(failure),
+          }).pipe(Effect.andThen(Effect.fail(new RuntimeProtocolFailed({ reason: "data" })))),
+      });
 const attempt = <A>(work: () => Promise<A>, explain = false) =>
   Effect.tryPromise({ try: work, catch: (cause) => cause }).pipe(Effect.catch(failedFrom(explain)));
 const protocols = new Map<string, AppProtocol>();
@@ -363,7 +368,7 @@ class ColdStartFailed extends Schema.TaggedError<ColdStartFailed>()("ColdStartFa
 const identities = new Map<string, string>();
 const identityLimit = 4096;
 
-export const hostModulesRevision = "17b12a89b4d4";
+export const hostModulesRevision = "1efbdd6d1c49";
 
 const selectedIdentity = (build: string, accounts: HostAccounts) => {
   const slots = Object.fromEntries(scopedSlots(accounts));

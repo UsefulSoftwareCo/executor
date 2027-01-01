@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A reset would throw away data that is not damaged."
+}

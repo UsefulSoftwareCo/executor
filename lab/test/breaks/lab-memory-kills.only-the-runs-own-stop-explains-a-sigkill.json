@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Docker records a SIGKILL somebody else asks for just like its own, so without the time limit that loss would pass unseen."
+}

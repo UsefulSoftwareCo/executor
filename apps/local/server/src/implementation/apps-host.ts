@@ -33,6 +33,10 @@ import { grantPins, restrictMcpBackend } from "@executor-js/mcp-auth";
 import type { Grant } from "@executor-js/mcp-auth";
 import type { McpBackend } from "@executor-js/mcp";
 import { AppId, type Executor, type ExecutorDatabase } from "@executor-js/sdk/core";
+import {
+  commandVariablesSetting,
+  parseCommandVariables,
+} from "@executor-js/utils/command-environment";
 import { Config, Effect, FileSystem, Layer, Option, Path, Ref } from "effect";
 import {
   connectForApp,
@@ -125,7 +129,8 @@ export const localPagesAccess =
 export const localAppsHostCalls = <G extends Error>(current: Effect.Effect<Grant, G>) => ({
   restrict: (backend: McpBackend<Error>) => restrictMcpBackend(backend, current),
   caller: Effect.succeed(localOperator),
-  pins: (app: string) => Effect.map(current, (grant) => grantPins(grant, AppId.make(app))),
+  pins: (app: string, forEvent?: { readonly event: string | null }) =>
+    Effect.map(current, (grant) => grantPins(grant, AppId.make(app), forEvent)),
 });
 
 export const withLocalAppsHost =
@@ -136,12 +141,21 @@ export const withLocalAppsHost =
     config: ServerConfig,
     newFormat: LocalNewFormatAccounts,
     sourceBlob: SourceBlob,
+    commandPath: () => Promise<string | undefined>,
   ) =>
   (executor: Executor) =>
     Effect.gen(function* () {
       const path = yield* Path.Path;
       const registry = yield* Config.String("EXECUTOR_NPM_REGISTRY").pipe(Config.option);
       const environment = yield* Config.String("EXECUTOR_ENVIRONMENT").pipe(Config.option);
+      const variables = parseCommandVariables(
+        yield* Config.String(commandVariablesSetting).pipe(Config.withDefault("")),
+      );
+      if (variables.ignored.length > 0)
+        yield* Effect.logWarning(
+          `${commandVariablesSetting} takes variable names separated by commas. EXECUTOR_ variables can't be passed to commands. Entries that can't be used were ignored.`,
+          { ignored: variables.ignored.length },
+        );
       const key = yield* connectionKey(config, globalThis.crypto);
       const dashboard = config.browserOrigin ?? `http://localhost:${config.port}`;
       const pageBuilds =
@@ -186,6 +200,8 @@ export const withLocalAppsHost =
         markdown: markdownRefusals,
         start: nodeAppsHost({
           allowProcesses: true,
+          commandVariables: variables.allowed,
+          commandPath,
           directory: path.join(directory, "apps-host"),
           npmRegistry: Option.getOrUndefined(registry),
           fileLimits: defaultFileLimits,
@@ -199,8 +215,12 @@ export const withLocalAppsHost =
           encryptionKey: config.encryptionKey,
           members: onePersonHost,
           mayUse: (_app, user) => Effect.succeed(user === localOperator.user.id),
+          mayStart: () => Effect.succeed(true),
           doorbell: newFormat.doorbell,
-          hostPolicy: { allowLoopbackHttp: config.urlPolicy.allowLoopbackHttp },
+          hostPolicy: {
+            allowLoopbackHttp: config.urlPolicy.allowLoopbackHttp,
+            privateReach: "all",
+          },
           startConnection: ({ app, requirement, scope }) =>
             Effect.gen(function* () {
               const connection = yield* connectForApp(executor, undefined, {

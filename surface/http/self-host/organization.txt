@@ -110,8 +110,10 @@ GET /api/organizations/:organization/inventory  200 application/json.apps[].copi
 GET /api/organizations/:organization/inventory  200 application/json.apps[].copiedFrom|1.commit: string (pattern "^[a-f0-9]{40}$") | null
 GET /api/organizations/:organization/inventory  200 application/json.apps[].copiedFrom|1.name: string (minLength 1)
 GET /api/organizations/:organization/inventory  200 application/json.apps[].copiedFrom|1.reference: string (minLength 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].copiedFrom|1.updates?: false
 GET /api/organizations/:organization/inventory  200 application/json.apps[].copiedFrom|1: closed object
 GET /api/organizations/:organization/inventory  200 application/json.apps[].createdAt: string
+GET /api/organizations/:organization/inventory  200 application/json.apps[].deleting?: true
 GET /api/organizations/:organization/inventory  200 application/json.apps[].hostDeployment?: string
 GET /api/organizations/:organization/inventory  200 application/json.apps[].id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 GET /api/organizations/:organization/inventory  200 application/json.apps[].id: string (pattern "^app_[\\s\\S]+$")
@@ -375,6 +377,8 @@ GET /api/organizations/:organization/inventory  200 application/json.apps[].requ
 GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements: closed object
 GET /api/organizations/:organization/inventory  200 application/json.apps[].slug: string (pattern "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
 GET /api/organizations/:organization/inventory  200 application/json.apps[]: closed object
+GET /api/organizations/:organization/inventory  200 application/json.deploymentsUnread? description: Some apps' deployment state could not be read.
+GET /api/organizations/:organization/inventory  200 application/json.deploymentsUnread?: true
 GET /api/organizations/:organization/inventory  200 application/json.links: Array<closed object>
 GET /api/organizations/:organization/inventory  200 application/json.links[].account: string (pattern "^acc_", minLength 3)
 GET /api/organizations/:organization/inventory  200 application/json.links[].app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.

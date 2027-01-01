@@ -1,0 +1,12 @@
+diff --git a/packages/app-management/src/implementation/deploy-source-warnings.ts b/packages/app-management/src/implementation/deploy-source-warnings.ts
+--- a/packages/app-management/src/implementation/deploy-source-warnings.ts
++++ b/packages/app-management/src/implementation/deploy-source-warnings.ts
+@@ -90,7 +90,7 @@
+   };
+ 
+ const unjudged = (reason: Reason): Judged => ({
+-  warnings: [notCompared(reason)],
++  warnings: [],
+   notCompared: reason,
+ });
+ 

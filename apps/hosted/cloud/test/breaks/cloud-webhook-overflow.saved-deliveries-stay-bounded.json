@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "One busy app could save any number of small deliveries, and its storage would grow without an end."
+}

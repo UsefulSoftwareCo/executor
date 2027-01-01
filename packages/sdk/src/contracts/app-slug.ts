@@ -20,7 +20,7 @@ const label = (name: string) => {
     .toLowerCase()
     .replace(/[̀-ͯ]/g, "")
     .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
+    .replace(/^-|-$/g, "");
   return normalized.length === 0
     ? "app"
     : reserved.has(normalized)
@@ -30,7 +30,7 @@ const label = (name: string) => {
 
 /** Derive a DNS-safe address without consulting other apps or allocating suffixes. */
 export const appSlug = (name: string): AppSlug =>
-  Schema.decodeUnknownSync(AppSlug)(label(name).slice(0, maxLength).replace(/-+$/g, ""));
+  Schema.decodeUnknownSync(AppSlug)(label(name).slice(0, maxLength).replace(/-$/, ""));
 
 /**
  * Whether `name`'s address holds all of it. A longer name's address is cut short, so names that

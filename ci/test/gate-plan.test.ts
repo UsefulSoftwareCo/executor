@@ -18,7 +18,13 @@ import {
 import {
   appsNextTestPaths,
   journeyHarnessPaths,
+  desktopProductRoots,
   hostedHarnessPaths,
+  hostedProductRoots,
+  isProductCode,
+  journeyFileOf,
+  journeyMachinePaths,
+  journeyProductRoots,
   workEndsByMs,
 } from "../src/contracts/gate-paths.ts";
 import {
@@ -55,12 +61,22 @@ import {
   staleCostMargin,
   type MachineHistory,
 } from "../src/implementation/gate/machine-costs.ts";
-import { appsNextRoot, outsideFilesOf } from "../testing/apps-next-files.ts";
+import { journeys as declaredJourneys } from "../../journeys/src/journeys/index.ts";
+import {
+  appsNextRoot,
+  filesLoadedBy,
+  isInRepository,
+  outsideFilesOf,
+  repositoryRoot,
+} from "../testing/apps-next-files.ts";
+import { readWorkspaceGraph } from "../src/implementation/gate/workspaces.ts";
 import { stepsOfGroup } from "../src/implementation/gate/steps.ts";
 import { pairExpectationOf } from "../src/implementation/gate/journey-evidence.ts";
 import { flakeEventOf } from "../src/implementation/gate/watch.ts";
 import { inputsNoteOf, lateCause } from "../src/implementation/gate/report.ts";
 import declarations from "./gate-plan.verifies.ts";
+
+const isRunByAJourney = (path: string) => path.endsWith(".journey.ts") || isProductCode(path);
 
 const web = {
   id: "browse-apps.web",
@@ -85,8 +101,29 @@ const skills = {
   checkpoints: [],
 } as const satisfies Journey;
 
+const desktop = {
+  id: "desktop-local.rotate-key",
+  feature: "local.rotate-api-key",
+  surface: "desktop",
+  title: "Rotate the key in the desktop app",
+  instance: "desktop",
+  proves: ["local.rotate-api-key/desktop-rotates"],
+  checkpoints: [
+    { id: "rotated", behavior: "local.rotate-api-key/desktop-rotates", caption: "Rotated" },
+  ],
+} as const satisfies Journey;
+
 const paths = {
   docs: "apps/docs/content/intro.mdx",
+  desktopCode: "apps/local/desktop/src/implementation/rotation.ts",
+  desktopTest: "apps/local/desktop/test/mac-launcher.test.ts",
+  desktopSupport: "journeys/test/support/desktop.ts",
+  sharedSupport: "journeys/test/support/notebook.ts",
+  launcher: "apps/cli/launcher/npm-launcher.mjs",
+  framework: "packages/apps-next/src/entry.ts",
+  frameworkTest: "packages/apps-next/test/entry.test.ts",
+  machineScript: "ci/scripts/desktop-machine.ts",
+  network: "scripts/no-network/netns.sh",
   hosted: "apps/hosted/cloud/src/main.ts",
   product: "packages/ui/src/button.tsx",
   listed: "journeys/test/__journeys__/browse-apps.web/listed.aria.yml",
@@ -191,18 +228,28 @@ tests(declarations, {
           kind: "pull-request",
           changes,
           productDirectories: ["packages/ui"],
+          desktopDirectories: ["apps/local/desktop", "packages/ui"],
           contract: { features: new Map(), unattributed: [] },
-          journeys: [web, skills],
+          journeys: [web, skills, desktop],
         });
         const has = (name: PathName, status?: string) =>
           changed.some(
             (change) => change.path === name && (status === undefined || change.status === status),
           );
-        const all = has("product");
+        const all =
+          has("product") ||
+          has("sharedSupport") ||
+          has("desktopSupport") ||
+          has("launcher") ||
+          has("framework") ||
+          has("machineScript") ||
+          has("network");
         const webPlanned = all || has("listed") || has("narrowed");
         const skillsPlanned = all || has("skillsBody");
+        const desktopPlanned = all || has("desktopCode");
         expect(plan.planned.map((journey) => journey.id).toSorted()).toEqual([
           ...(webPlanned ? ["browse-apps.web"] : []),
+          ...(desktopPlanned ? ["desktop-local.rotate-key"] : []),
           ...(skillsPlanned ? ["read-skills.mcp"] : []),
         ]);
         const planned = plan.planned.find((journey) => journey.id === "browse-apps.web");
@@ -373,6 +420,78 @@ tests(declarations, {
         ).toEqual([]);
       }),
     { runs: 10 },
+  ),
+  "nothing-a-journey-loads-is-unplanned": property(
+    {},
+    () =>
+      Effect.sync(() => {
+        const graph = readWorkspaceGraph(repositoryRoot);
+        const roots = {
+          productDirectories: graph.closure([...journeyProductRoots]),
+          hostedDirectories: graph.closure([...hostedProductRoots]),
+          desktopDirectories: graph.closure([...desktopProductRoots]),
+        };
+        const plansFor = (path: string) =>
+          planJourneys({
+            kind: "pull-request",
+            changes: [{ status: "M", path }],
+            ...roots,
+            contract: { features: new Map(), unattributed: [] },
+            journeys: declaredJourneys,
+          }).planned.map((journey) => journey.id);
+        const notRunByAJourney = new Set(["policy", "journeys", "lab"]);
+        const products = [
+          ...new Set([
+            ...roots.productDirectories,
+            ...roots.hostedDirectories,
+            ...roots.desktopDirectories,
+          ]),
+        ].filter((directory) => !notRunByAJourney.has(directory));
+        const loaded = filesLoadedBy(
+          [
+            ...products.map((directory) => `${directory}/src`).filter(isInRepository),
+            "lab/src",
+            "journeys/src/implementation",
+            "scripts/journeys.ts",
+            "scripts/images.ts",
+            "scripts/reuse.ts",
+            ...journeyMachinePaths.filter((path) => path.startsWith("ci/scripts/")),
+            ...new Set(declaredJourneys.map((journey) => journeyFileOf(journey.id))),
+          ],
+          isRunByAJourney,
+        );
+        for (const reached of ["packages/apps-next/src/", "apps/docs/", "journeys/test/support/"])
+          expect(
+            loaded.some((file) => file.startsWith(reached)),
+            `the imports lead to ${reached}`,
+          ).toBe(true);
+        expect(loaded.filter((file) => plansFor(file).length === 0)).toEqual([]);
+        const plansHosted = (path: string) =>
+          planHosted({
+            kind: "pull-request",
+            paths: [path],
+            productDirectories: roots.hostedDirectories,
+          }).planned;
+        const loadedByHosted = filesLoadedBy(
+          [
+            ...roots.hostedDirectories
+              .filter((directory) => !notRunByAJourney.has(directory))
+              .map((directory) => `${directory}/src`)
+              .filter(isInRepository),
+            "scripts/test.ts",
+            "scripts/images.ts",
+            "scripts/reuse.ts",
+          ],
+          isProductCode,
+        );
+        expect(loadedByHosted).toEqual(
+          expect.arrayContaining(["packages/apps-next/src/entry.ts", "scripts/images.ts"]),
+        );
+        expect([...loadedByHosted, "ci/src/cli.ts"].filter((file) => !plansHosted(file))).toEqual(
+          [],
+        );
+      }),
+    { runs: 1 },
   ),
   "late-verdict-names-its-cause": property(
     {

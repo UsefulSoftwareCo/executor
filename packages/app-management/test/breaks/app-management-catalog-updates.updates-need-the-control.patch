@@ -1,0 +1,11 @@
+diff --git a/packages/app-management/src/implementation/catalog-updates.ts b/packages/app-management/src/implementation/catalog-updates.ts
+--- a/packages/app-management/src/implementation/catalog-updates.ts
++++ b/packages/app-management/src/implementation/catalog-updates.ts
+@@ -567,7 +567,6 @@
+                     [step, "unfinished", 1],
+                   ]);
+                 }).pipe(Effect.asVoid),
+-              mayContinue: unchanged,
+             },
+           );
+           const counted = outcome === "stopped" ? pass - 1 : pass;

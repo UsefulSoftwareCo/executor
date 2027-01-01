@@ -1,0 +1,12 @@
+diff --git a/packages/mcp/src/implementation/skill-pages.ts b/packages/mcp/src/implementation/skill-pages.ts
+--- a/packages/mcp/src/implementation/skill-pages.ts
++++ b/packages/mcp/src/implementation/skill-pages.ts
+@@ -94,7 +94,7 @@
+     refusal: `${sentence} Next call: ${pages.length === 0 ? otherwise : pageCalls(call, pages)}.`,
+   });
+   const missing = (sentence: string, pages: ReadonlyArray<SkillPage>, otherwise: string) =>
+-    incomplete === undefined
++    incomplete === undefined || incomplete.retryable
+       ? refuse(`${sentence}.`, pages, otherwise)
+       : refuse(
+           `${sentence}, but the list of its skills is incomplete, so the page may still exist: ${incomplete.reason.replace(/\.$/u, "")}. Retryable (unchanged call): ${incomplete.retryable ? "yes" : "no"}.`,

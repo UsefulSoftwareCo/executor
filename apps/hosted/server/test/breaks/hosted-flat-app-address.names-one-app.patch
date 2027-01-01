@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/server/src/implementation/app-addresses.ts b/apps/hosted/server/src/implementation/app-addresses.ts
+index b51b0176e2..d75f0b09c1 100644
+--- a/apps/hosted/server/src/implementation/app-addresses.ts
++++ b/apps/hosted/server/src/implementation/app-addresses.ts
+@@ -48,7 +48,6 @@ const codeOf = (id: string) => {
+ const idOfCode = (code: string) => {
+   let value = 0n;
+   for (const digit of code) value = value * 36n + BigInt(Number.parseInt(digit, 36));
+-  if (value > largestId) return undefined;
+   const hex = value.toString(16).padStart(32, "0");
+   return `app_${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+ };

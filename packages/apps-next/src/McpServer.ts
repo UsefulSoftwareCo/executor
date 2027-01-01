@@ -15,15 +15,16 @@
  * under Effect's own `layerHttpRequestScoped` does not compile: it needs the
  * `ToolCatalogs` service this module's layer provides.
  */
-import { Cause, Context, Effect, Layer, Option, Predicate, Schema, Scope } from "effect";
-import { McpSchema, McpServer as Base } from "effect/ai";
-import type { McpProtocol, Tool } from "effect/ai";
+import { Cause, Context, Effect, Layer, Option, Predicate, Schema, SchemaAST, Scope } from "effect";
+import { McpSchema, McpServer as Base, Tool, Toolkit } from "effect/ai";
+import type { McpProtocol } from "effect/ai";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { CALL_HEADER } from "./contract.ts";
 import * as Accounts from "./Accounts.ts";
 import * as Parts from "./Parts.ts";
 import { residentContext } from "./internal/resident.ts";
 import * as Events from "./internal/events.ts";
+import { refusedSkills } from "./internal/refused-skills.ts";
 
 export const McpServer = Base.McpServer;
 export type McpServer = Base.McpServer;
@@ -36,10 +37,48 @@ export const layerStdio = Base.layerStdio;
 export const prompt = Base.prompt;
 export const registerPrompt = Base.registerPrompt;
 export const registerResource = Base.registerResource;
-export const registerToolkit = Base.registerToolkit;
 export const resource = Base.resource;
 export const run = Base.run;
-export const toolkit = Base.toolkit;
+
+/** An empty `Schema.Struct({})` also takes arrays, so Effect refuses it as a tool's parameters. */
+const takesNothing = (parameters: Schema.Constraint) => {
+  const { ast } = parameters;
+  return (
+    SchemaAST.isObjects(ast) &&
+    ast.propertySignatures.length === 0 &&
+    ast.indexSignatures.length === 0 &&
+    ast.encoding === undefined &&
+    ast.checks === undefined
+  );
+};
+
+const withEmptyParams = <Tools extends Record<string, Tool.Any>>(
+  registered: Toolkit.Toolkit<Tools>,
+): Toolkit.Toolkit<Tools> => {
+  const tools: ReadonlyArray<Tool.Any> = Object.values(registered.tools);
+  if (!tools.some((tool) => takesNothing(tool.parametersSchema))) return registered;
+  return Toolkit.make(
+    ...tools.map((tool) =>
+      takesNothing(tool.parametersSchema)
+        ? (tool as Tool.Tool<string, never>).setParameters(Tool.EmptyParams)
+        : tool,
+    ),
+  ) as never;
+};
+
+/**
+ * Effect's `McpServer.registerToolkit`, in which a tool whose `parameters` are an empty
+ * `Schema.Struct({})` takes no input, as one that leaves `parameters` out.
+ */
+export const registerToolkit: typeof Base.registerToolkit = (registered, options) =>
+  Base.registerToolkit(withEmptyParams(registered), options);
+
+/**
+ * Effect's `McpServer.toolkit`, in which a tool whose `parameters` are an empty
+ * `Schema.Struct({})` takes no input, as one that leaves `parameters` out.
+ */
+export const toolkit: typeof Base.toolkit = (registered, options) =>
+  Base.toolkit(withEmptyParams(registered), options);
 
 export type McpRequest<Kind extends string, T> = Base.McpRequest<Kind, T>;
 export declare namespace McpRequest {
@@ -446,6 +485,8 @@ export const promptCatalog = <R>(
 
 /** An event the app may emit: see {@link event}. */
 export type Event<Name extends string, A> = Events.Event<Name, A>;
+/** The account an event came from, by Executor's id: see {@link event}. */
+export type EventAccount = Events.EventAccount;
 /** An emit the event's limits refuse: data too large, or an id too long. */
 export const EventRefused = Events.EventRefused;
 export type EventRefused = Events.EventRefused;
@@ -690,25 +731,67 @@ const recorder = (recorded: Array<Recorded>): Service => {
 
 const recordedOn = (server: Service) => recorders.get(server);
 
+const longestRefusal = 300;
+const longestSkillUri = 200;
+
+/** The servers on which one of the app's own skills is registered, not only recorded. */
+const servingOwnSkill = new WeakSet<Service>();
+
+/** Leaves out a skill Effect refuses, so the app's tools and its other skills are still served. */
+const orLeftOut = (
+  uri: string | undefined,
+  fresh: Service,
+  register: Effect.Effect<void, unknown, Scope.Scope>,
+) =>
+  Effect.matchEffect(
+    uri === undefined ? Effect.fail(new Error("it is registered without a uri")) : register,
+    {
+      onSuccess: () => Effect.sync(() => void servingOwnSkill.add(fresh)),
+      onFailure: (error) => {
+        const said = error instanceof Error ? error.message : String(error);
+        const refused = {
+          uri: (uri ?? "a skill without a uri").slice(0, longestSkillUri),
+          reason: said.replace(`Skill ${uri}: `, "").slice(0, longestRefusal),
+        };
+        const known = refusedSkills.some(
+          (earlier) => earlier.uri === refused.uri && earlier.reason === refused.reason,
+        );
+        if (known) return Effect.void;
+        refusedSkills.push(refused);
+        return Effect.logWarning(
+          "A skill the app registers is left out; its tools and its other skills stand",
+          refused,
+        );
+      },
+    },
+  );
+
 const replayLater = (
   kind: "skill" | "middleware",
   build: Effect.Effect<void, unknown, Base.McpServer | Scope.Scope>,
+  uri?: string,
 ) =>
   Effect.gen(function* () {
     const server = yield* Base.McpServer;
     const recorded = recordedOn(server);
     const context = yield* resident<never>();
     if (recorded === undefined) return yield* build;
+    const replayed: Replayed = (fresh) =>
+      Effect.provideContext(build, Context.add(context, Base.McpServer, fresh)) as Effect.Effect<
+        void,
+        unknown,
+        Scope.Scope
+      >;
     recorded.push({
       kind,
-      replay: (fresh) =>
-        Effect.provideContext(build, Context.add(context, Base.McpServer, fresh)) as Effect.Effect<
-          void,
-          unknown,
-          Scope.Scope
-        >,
+      replay: kind === "skill" ? (fresh) => orLeftOut(uri, fresh, replayed(fresh)) : replayed,
     });
   });
+
+const skillUri = (first: unknown, registration: unknown) => {
+  const uri = (registration ?? first) as { readonly uri?: unknown } | null | undefined;
+  return typeof uri?.uri === "string" ? uri.uri : undefined;
+};
 
 /** Effect's `McpServer.registerSkill`; under `apps`' server it is replayed on each request's server. */
 export const registerSkill: typeof Base.registerSkill = ((first: never, registration?: never) =>
@@ -717,6 +800,7 @@ export const registerSkill: typeof Base.registerSkill = ((first: never, registra
     (registration === undefined
       ? Base.registerSkill(first)
       : Base.registerSkill(first, registration)) as never,
+    skillUri(first, registration),
   )) as typeof Base.registerSkill;
 
 /** Effect's `McpServer.skill`; under `apps`' server it is replayed on each request's server. */
@@ -727,6 +811,7 @@ export const skill: typeof Base.skill = ((first: never, registration?: never) =>
       Layer.build(
         registration === undefined ? Base.skill(first) : Base.skill(first, registration),
       ) as never,
+      skillUri(first, registration),
     ),
   )) as typeof Base.skill;
 
@@ -1051,7 +1136,10 @@ const neverRead = Effect.fail(new McpSchema.InternalError({ message: "Never serv
 const hidden = (name: string) => new McpSchema.Tool({ name, inputSchema: { type: "object" } });
 
 /** Every path an MCP server in this bundle is mounted at, for `describe()`. */
-export const declarations: { readonly paths: Array<string>; readonly tools: Array<string> } = {
+export const declarations: {
+  readonly paths: Array<string>;
+  readonly tools: Array<string>;
+} = {
   paths: [],
   tools: [],
 };
@@ -1209,7 +1297,7 @@ export const layerHttpRequestScoped = <
               annotations: Context.make(McpSchema.EnabledWhen, () => false),
               handle: neverRead,
             });
-          if (skillCatalogs.length > 0 && !recorded.some((entry) => entry.kind === "skill"))
+          if (skillCatalogs.length > 0 && !servingOwnSkill.has(server))
             yield* Base.registerSkill({
               ...placeholderSkill("apps-catalog://presence/SKILL.md"),
               annotations: Context.make(McpSchema.EnabledWhen, () => false),
@@ -1794,7 +1882,7 @@ export const layerHttpRequestScoped = <
                   });
               }
               if (skillCatalogs.length > 0 && servesSkills(method)) {
-                let skillServed = !replayBase || replayed.some((entry) => entry.kind === "skill");
+                let skillServed = !replayBase || servingOwnSkill.has(server);
                 const gatedSkill = (uri: string) =>
                   Effect.gen(function* () {
                     const gated = yield* Layer.build(lister.layer);

@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/contracts/source.ts b/packages/sdk/src/contracts/source.ts
+index 65907e0f84..4f1b30acea 100644
+--- a/packages/sdk/src/contracts/source.ts
++++ b/packages/sdk/src/contracts/source.ts
+@@ -155,7 +155,7 @@ export const SourceBinaryFile = Schema.Struct({
+     Schema.decodeTo(
+       Schema.String,
+       SchemaTransformation.transform({
+-        decode: (content) => standardBase64(content) ?? content,
++        decode: (content) => content,
+         encode: (content) => content,
+       }),
+     ),

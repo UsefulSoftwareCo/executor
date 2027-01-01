@@ -1,0 +1,15 @@
+diff --git a/packages/utils/src/challenge-header.ts b/packages/utils/src/challenge-header.ts
+--- a/packages/utils/src/challenge-header.ts
++++ b/packages/utils/src/challenge-header.ts
+@@ -13,7 +13,10 @@
+   if (characters <= maxChallengeCharacters) return response;
+   omitted?.(characters);
+   const headers = new Headers(response.headers);
+-  headers.delete(challengeHeader);
++  headers.set(
++    challengeHeader,
++    (response.headers.get(challengeHeader) ?? "").slice(0, maxChallengeCharacters),
++  );
+   const kept = { status: response.status, statusText: response.statusText, headers };
+   if (response.status !== 101) return new Response(response.body, kept);
+   const webSocket = connectionOf(response);

@@ -16,6 +16,7 @@ import type { KnownStore } from "./known.ts";
 import { insideNamespace, networkFile, networkProblem, readNetwork } from "./namespace.ts";
 import { hostedStepId, testStepId } from "./steps.ts";
 import { failuresTail, readTestSummary } from "./tests.ts";
+import { flakeEventOf, renderFlakeEvent } from "./watch.ts";
 
 export type RunInput = {
   readonly root: string;
@@ -113,7 +114,7 @@ export const runSteps = (input: RunInput) =>
     for (const step of input.steps) settled.set(step.id, yield* Deferred.make<Settled>());
     let tests: TestSummary | undefined;
 
-    const one = (step: StepDefinition) =>
+    const lookUp = (step: StepDefinition) =>
       Effect.gen(function* () {
         const keys = yield* stepKeys({
           root: input.root,
@@ -127,7 +128,41 @@ export const runSteps = (input: RunInput) =>
           [input.known.exact(step.id, keys.key), input.known.fine(step.id, keys.fineKey)],
           { concurrency: 2 },
         );
-        const inputs = { ...keys, fineWouldReuse: Option.isSome(fine) };
+        return {
+          step,
+          keys,
+          inputs: { ...keys, fineWouldReuse: Option.isSome(fine) },
+          known: Option.filter(exact, (result) => canReuseKnownResult(step, result)),
+          timedOutBefore: Option.filter(exact, ({ timedOut }) => timedOut === true),
+        };
+      });
+    const lookedUp = yield* Effect.forEach(input.steps, lookUp, { concurrency: "unbounded" });
+    const runsAgain = ({ step, known }: (typeof lookedUp)[number]): boolean =>
+      Option.match(known, {
+        onNone: () => true,
+        onSome: ({ outcome }) =>
+          outcome === "passed" &&
+          lookedUp.some((other) => other.step.needs.includes(step.id) && runsAgain(other)),
+      });
+
+    const nameFlake = ({ step, timedOutBefore }: (typeof lookedUp)[number], result: StepResult) =>
+      Effect.gen(function* () {
+        if (Option.isNone(timedOutBefore) || result.outcome !== "passed") return;
+        const event = flakeEventOf({
+          commit: input.commit,
+          tree: input.tree,
+          step: result,
+          observedTests: step.id === testStepId ? tests : undefined,
+          recorded: timedOutBefore.value,
+          runUrl: input.runUrl,
+          observedAt: DateTime.formatIso(yield* DateTime.now),
+        });
+        if (event !== undefined) yield* Console.log(renderFlakeEvent(event));
+      });
+
+    const one = (looked: (typeof lookedUp)[number]) => {
+      const { step, keys, inputs } = looked;
+      return Effect.gen(function* () {
         const base = {
           id: step.id,
           title: step.title,
@@ -135,8 +170,8 @@ export const runSteps = (input: RunInput) =>
           inputs,
           reproduce: step.reproduce,
         };
-        if (Option.isSome(exact) && canReuseKnownResult(step, exact.value)) {
-          const known = exact.value;
+        if (Option.isSome(looked.known) && !runsAgain(looked)) {
+          const known = looked.known.value;
           if (step.id === testStepId && known.tests !== undefined) tests = known.tests;
           const offset = (yield* Clock.currentTimeMillis) - input.startedAt;
           const result: StepResult = {
@@ -218,6 +253,13 @@ export const runSteps = (input: RunInput) =>
           const summary = yield* readTestSummary(path.join(labResults, "run.json"));
           if (Option.isSome(summary)) tests = summary.value;
         }
+        const failedTests =
+          passed || offNetwork !== undefined
+            ? undefined
+            : step.id === testStepId
+              ? tests
+              : Option.getOrUndefined(hostedFailures);
+        const timedOut = failedTests?.onlyTimedOut === true;
         const deterministic = ran.started && ran.code >= 0 && ran.code < 128;
         if (shouldRecordKnownResult(step, deterministic, tests))
           yield* input.known.record(
@@ -232,6 +274,7 @@ export const runSteps = (input: RunInput) =>
               recordedAt: DateTime.formatIso(yield* DateTime.now),
               ...(tail === undefined ? {} : { failure: tail }),
               ...(step.id === testStepId && tests !== undefined ? { tests } : {}),
+              ...(timedOut ? { timedOut } : {}),
             },
             keys.fineKey,
           );
@@ -261,10 +304,12 @@ export const runSteps = (input: RunInput) =>
             Console.log(
               `gate: ${icon(result)} ${result.title} ${result.outcome === "reused" ? `(ran ${seconds(result.reusedFrom?.durationMs ?? 0)} at ${result.reusedFrom?.commit.slice(0, 10)})` : seconds(result.durationMs)}`,
             ),
+            nameFlake(looked, result),
           ]),
         ),
       );
+    };
 
-    const results = yield* Effect.forEach(input.steps, one, { concurrency: "unbounded" });
+    const results = yield* Effect.forEach(lookedUp, one, { concurrency: "unbounded" });
     return { steps: results, tests };
   });

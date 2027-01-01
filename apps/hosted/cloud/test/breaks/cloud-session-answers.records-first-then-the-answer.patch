@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/infrastructure/served-request.ts b/apps/hosted/cloud/src/infrastructure/served-request.ts
+index 5369b35f98..a2f7ad1869 100644
+--- a/apps/hosted/cloud/src/infrastructure/served-request.ts
++++ b/apps/hosted/cloud/src/infrastructure/served-request.ts
+@@ -107,7 +107,7 @@ export class ServedRequest {
+   }
+ 
+   readonly answerWaited: Effect.Effect<void> = Effect.suspend(() =>
+-    this.#answerWaits.size === 0
++    this.#answerWaits.size >= 0
+       ? Effect.void
+       : this.#timed(
+           "nested",

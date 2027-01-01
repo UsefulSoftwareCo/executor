@@ -1,0 +1,12 @@
+diff --git a/packages/mcp-auth/src/implementation/database-text.ts b/packages/mcp-auth/src/implementation/database-text.ts
+--- a/packages/mcp-auth/src/implementation/database-text.ts
++++ b/packages/mcp-auth/src/implementation/database-text.ts
+@@ -2,7 +2,7 @@ import { APIError } from "@better-auth/core/error";
+ import { textWithoutNul } from "@executor-js/sdk/contracts";
+ 
+ const holdsNul = (value: unknown): boolean =>
+-  typeof value === "string" ? value.includes("\0") : Array.isArray(value) && value.some(holdsNul);
++  Array.isArray(value) && value.some(holdsNul);
+ 
+ // external: Better Auth answers a request with the APIError its database driver throws.
+ export const refusedText = (parameters: ReadonlyArray<unknown>) =>

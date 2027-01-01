@@ -1,0 +1,11 @@
+--- a/packages/sdk/src/implementation/tools.ts
++++ b/packages/sdk/src/implementation/tools.ts
+@@ -1020,7 +1020,7 @@
+           Effect.tap(({ result }) =>
+             Effect.sync(() => {
+               const found = looking.pollUnsafe();
+-              if (found === undefined || Exit.isFailure(found) || !found.value) return;
++              if (found === undefined || Exit.isFailure(found)) return;
+               if (Result.isSuccess(result) && !toolFailed()) answered(result.success);
+             }),
+           ),

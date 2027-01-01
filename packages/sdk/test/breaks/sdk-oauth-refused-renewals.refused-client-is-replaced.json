@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the refused client stays the automatic one, the reconnect sends the person to sign in with a client the service no longer accepts."
+}

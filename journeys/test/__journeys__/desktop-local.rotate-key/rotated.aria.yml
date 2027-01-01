@@ -1,0 +1,4 @@
+- dialog "" (info):
+  - message: The local API key was rotated.
+  - detail: |
+      Executor's background server restarted with the new key. Update scripts and clients that used the previous key. Browser sessions and MCP sign-ins are kept.

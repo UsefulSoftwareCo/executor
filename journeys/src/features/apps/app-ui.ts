@@ -87,7 +87,7 @@ export const feature: Feature = {
       observed:
         "If the browser cannot load one of the app's scripts, the page says This app could not load.",
       proof:
-        "The dialog offers Reload page and stays closed when only an unrelated script is blocked.",
+        "The message offers Reload page and does not appear when only an unrelated script is blocked.",
       surfaces: ["local-web", "cloud-web", "self-host-web"],
     },
     {
@@ -95,6 +95,32 @@ export const feature: Feature = {
       outcome: "works",
       observed: "An open app page reloads when the app's active version changes.",
       proof: "After a deploy, the open page shows the new version without being reopened.",
+      surfaces: ["local-web", "cloud-web", "self-host-web"],
+    },
+    {
+      id: "keeps-typed-text",
+      outcome: "works",
+      observed:
+        "When a new version arrives while you are typing on a new-format app's page, the page keeps your text and reloads once you have sent or cleared it.",
+      proof:
+        "The text is still in its field after the deploy, and the page reloads after it is sent.",
+      surfaces: ["local-web", "cloud-web", "self-host-web"],
+    },
+    {
+      id: "ended-while-open",
+      outcome: "works",
+      observed:
+        "When your sign-in to a new-format app ends while its page is open, the page goes through sign-in again and comes back.",
+      proof: "The page starts again on the next refresh or click, and typed text keeps it waiting.",
+      surfaces: ["local-web", "cloud-web", "self-host-web"],
+    },
+    {
+      id: "starts-in-executors-look",
+      outcome: "works",
+      observed:
+        "The page of a new-format app that imports Executor's theme starts with Executor's background, text colour and font, in light and dark, and fits a phone's width.",
+      proof:
+        "The page looks this way before its own styles say anything, and the app's own styles win.",
       surfaces: ["local-web", "cloud-web", "self-host-web"],
     },
     {
@@ -110,6 +136,14 @@ export const feature: Feature = {
       outcome: "refuses",
       observed: "An expired or unusable sign-in attempt says to open the app URL again.",
       proof: "The app page is not opened until a new attempt succeeds.",
+      surfaces: ["local-web", "cloud-web", "self-host-web"],
+    },
+    {
+      id: "app-not-available",
+      outcome: "refuses",
+      observed:
+        "Opening the address of an app that was removed, or that you may not use, shows a page that says the app isn't available.",
+      proof: "The page is the same whichever it was, and shows nothing of the app.",
       surfaces: ["local-web", "cloud-web", "self-host-web"],
     },
     {

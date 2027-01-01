@@ -1,6 +1,8 @@
 import { expect } from "@effect/vitest";
+import { APP_NOT_OPENED, noticeDocument } from "@executor-js/apps-host/contracts/page-notice";
 import { property, tests } from "@executor-js/lab";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
+import { ResourceDirectory } from "../../server/src/contracts/resource-access.ts";
 import {
   eventsOnly,
   everything,
@@ -198,6 +200,146 @@ tests(declarations, {
             expect(value, method).toEqual(usable.map((audience) => `app_here_${audience}_new`));
             expect(asked.slice(0, 2), method).toEqual([[ownerOf("here")], [ownerOf("here")]]);
           }
+        }),
+      ),
+    { runs: 1 },
+  ),
+  "the-apps-page-says-what-it-could-not-read": property(
+    {},
+    () =>
+      withServedApps(({ appsPage, inventoryOf, whileTheHostCannotRead }) =>
+        Effect.gen(function* () {
+          const read = Effect.flatMap(appsPage("here"), Schema.encodeEffect(ResourceDirectory));
+          const deployed = (answer: Effect.Success<typeof read>) =>
+            answer.apps
+              .filter(({ app }) => app.hostDeployment !== undefined)
+              .map(({ app }) => app.id);
+          const usual = yield* read;
+          expect(Object.keys(usual).toSorted()).toEqual(["accounts", "apps", "pendingApp"]);
+          expect(deployed(usual).toSorted()).toEqual(
+            usable.map((audience) => `app_here_${audience}_new`),
+          );
+          const unread = yield* whileTheHostCannotRead(read);
+          expect(deployed(unread)).toEqual([]);
+          expect(unread.deploymentsUnread).toBe(true);
+          expect(unread.apps.map(({ app }) => app.id)).toEqual(usual.apps.map(({ app }) => app.id));
+          expect(yield* read).toEqual(usual);
+          expect(Object.keys(yield* whileTheHostCannotRead(appsPage("settled")))).not.toContain(
+            "deploymentsUnread",
+          );
+          expect(Object.keys(yield* inventoryOf("here"))).not.toContain("deploymentsUnread");
+          expect((yield* whileTheHostCannotRead(inventoryOf("here"))).deploymentsUnread).toBe(true);
+        }),
+      ),
+    { runs: 1 },
+  ),
+  "one-app-is-never-guessed-undeployed": property(
+    {},
+    () =>
+      withServedApps(({ shownAs, factsOf, whileTheHostCannotRead }) =>
+        Effect.gen(function* () {
+          const running = "app_here_everyone_new";
+          const todays = "app_here_everyone_today";
+          const unread = { _tag: "Failure", failure: { _tag: "StorageError" } };
+          for (const shown of Object.values(shownAs)) {
+            const usual = yield* shown(running);
+            expect(usual.hostDeployment).toBe(`dpl_new_${running}`);
+            expect(yield* whileTheHostCannotRead(Effect.result(shown(running)))).toMatchObject(
+              unread,
+            );
+            expect((yield* whileTheHostCannotRead(shown(todays))).activeVersion).toBe(
+              `dpl_${todays}`,
+            );
+            expect(yield* shown(running)).toEqual(usual);
+            expect((yield* shown("app_here_everyone_undeployed")).activeVersion).toBeNull();
+          }
+          expect(yield* whileTheHostCannotRead(Effect.result(factsOf(running)))).toMatchObject(
+            unread,
+          );
+          expect(yield* whileTheHostCannotRead(factsOf(todays))).toBeUndefined();
+        }),
+      ),
+    { runs: 1 },
+  ),
+  "no-answer-calls-a-running-app-undeployed": property(
+    {},
+    () =>
+      withServedApps(({ saysDeployed, whileTheHostCannotRead }) =>
+        Effect.gen(function* () {
+          const failed = (_tag: string) => ({ _tag: "Failure", failure: { _tag } });
+          for (const [read, answer] of Object.entries(saysDeployed)) {
+            expect(
+              yield* whileTheHostCannotRead(Effect.result(answer("app_here_everyone_new"))),
+              read,
+            ).toMatchObject(failed("StorageError"));
+            expect(
+              yield* Effect.result(answer("app_here_everyone_undeployed")),
+              read,
+            ).toMatchObject(
+              failed(read === "its tools by version" ? "VersionNotFound" : "AppNotDeployed"),
+            );
+          }
+        }),
+      ),
+    { runs: 1 },
+  ),
+  "a-failed-read-stops-no-work": property(
+    {},
+    () =>
+      withServedApps(({ appToWorkWith, whileTheHostCannotRead }) =>
+        Effect.gen(function* () {
+          const running = "app_here_everyone_new";
+          expect((yield* appToWorkWith(running)).hostDeployment).toBe(`dpl_new_${running}`);
+          expect(
+            yield* whileTheHostCannotRead(Effect.result(appToWorkWith(running))),
+          ).toMatchObject({ _tag: "Success", success: { id: running } });
+          expect(
+            yield* whileTheHostCannotRead(Effect.result(appToWorkWith("app_here_hidden_new"))),
+          ).toMatchObject({ _tag: "Failure", failure: { _tag: "OrganizationForbidden" } });
+        }),
+      ),
+    { runs: 1 },
+  ),
+  "a-failed-read-stops-no-sign-in": property(
+    {},
+    () =>
+      withServedApps(({ signInReturn, whileTheHostCannotRead }) =>
+        Effect.gen(function* () {
+          const signedIn = signInReturn("app_here_everyone_new");
+          const usual = { status: 200, text: "today's page" };
+          expect(yield* signedIn).toEqual(usual);
+          expect(yield* whileTheHostCannotRead(signedIn)).toEqual(usual);
+        }),
+      ),
+    { runs: 1 },
+  ),
+  "a-page-says-to-try-again": property(
+    {},
+    () =>
+      withServedApps(({ appPage, whileTheHostCannotRead }) =>
+        Effect.gen(function* () {
+          const todays = { status: 200, text: "today's page" };
+          const unread = yield* whileTheHostCannotRead(appPage("app_here_everyone_new", "program"));
+          expect(unread).toEqual({
+            status: 503,
+            text: "This app can't be opened right now. Try again in a moment.",
+          });
+          expect(yield* whileTheHostCannotRead(appPage("app_here_everyone_today"))).toEqual(todays);
+          expect((yield* appPage("app_here_everyone_new")).text).toBe("sign in");
+          expect(yield* appPage("app_here_everyone_undeployed")).toEqual(todays);
+        }),
+      ),
+    { runs: 1 },
+  ),
+  "a-person-keeps-the-page-that-says-to-try-again": property(
+    {},
+    () =>
+      withServedApps(({ appPage, whileTheHostCannotRead }) =>
+        Effect.gen(function* () {
+          const unread = yield* whileTheHostCannotRead(appPage("app_here_everyone_new", "person"));
+          expect(unread).toEqual({ status: 503, text: noticeDocument(APP_NOT_OPENED) });
+          expect(unread.text).toContain("This app couldn’t be opened");
+          expect(unread.text).toContain("Try again in a moment.");
         }),
       ),
     { runs: 1 },

@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/app-runs.tsx b/packages/ui/src/implementation/dashboard/app-runs.tsx
+index db282fc582..847044ca68 100644
+--- a/packages/ui/src/implementation/dashboard/app-runs.tsx
++++ b/packages/ui/src/implementation/dashboard/app-runs.tsx
+@@ -50,7 +50,7 @@ export interface RunPeople {
+ 
+ const memberName = (user: string, people: RunPeople | undefined): ReactNode =>
+   people?.nameOf(user) ??
+-  (people?.loading ? (
++  (people?.selected ? (
+     <span
+       data-slot="skeleton"
+       className="inline-block h-3 w-20 animate-pulse rounded-md bg-accent align-middle"

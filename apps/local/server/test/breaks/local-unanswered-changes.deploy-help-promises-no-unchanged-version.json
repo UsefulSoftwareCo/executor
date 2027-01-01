@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The help promises that the active version is unchanged, although it may not be."
+}

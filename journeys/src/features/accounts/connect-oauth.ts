@@ -84,9 +84,18 @@ export const feature: Feature = {
       id: "oauth-client-details",
       outcome: "works",
       observed:
-        "When the service needs your own OAuth client, the form asks for its details and shows the redirect URL and permissions to add.",
+        "When the service needs your own OAuth client, the form asks for its details and shows the redirect URL and permissions to add. When a client saved for the service is not used because the service does not confirm the app's sign-in address, the form says so and asks for its details once more.",
       proof: "Copy redirect URL copies the address that the service then returns to.",
       surfaces: ["local-web", "cloud-web", "self-host-web"],
+    },
+    {
+      id: "own-client-instead-of-executors",
+      outcome: "works",
+      observed:
+        "When Connect finds that no sign-in of Executor's own works with the app, the form says that the app needs your own OAuth client, without an error, and lets you choose a saved one or enter the details of a new one.",
+      proof:
+        "The notice names the service to create the client with, when the app declares its sign-in address, and the form shows the redirect URL to register.",
+      surfaces: ["cloud-web", "self-host-web"],
     },
     {
       id: "choose-sign-in-site",
@@ -103,6 +112,14 @@ export const feature: Feature = {
       proof:
         "The service's sign-in is for the chosen client, and approving it connects the account.",
       surfaces: ["local-web", "cloud-web", "self-host-web"],
+    },
+    {
+      id: "old-client-may-not-allow-redirect",
+      outcome: "works",
+      observed:
+        "Reconnecting an account whose OAuth client was saved before Executor's redirect URL changed, when Executor cannot tell whether the client allows the new one, says so, shows the redirect URL to add and offers another client.",
+      proof: "Reconnect keeps the current client until the person chooses another.",
+      surfaces: ["cloud-web"],
     },
     {
       id: "desktop-return",

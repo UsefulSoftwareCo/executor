@@ -882,6 +882,7 @@ export const make = (config: Config) => {
           failed: (error) =>
             `OpenApi.tools: reloading ${url} failed, so the stored copy is used: ${error.message}`,
           noteFailure: (kept, failure) => store.failed(kept, failure),
+          begin: (kept, failure) => store.begin(kept, failure),
         });
       }).pipe(Effect.mapError(describeError));
     const piece = <A>(pointer: CatalogStore.Pointer, kind: string, index: number) =>

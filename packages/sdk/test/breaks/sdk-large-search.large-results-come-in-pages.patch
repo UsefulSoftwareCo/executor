@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/tool-search-store.ts b/packages/sdk/src/implementation/tool-search-store.ts
+index f2f009a102..6d9c3d8f7d 100644
+--- a/packages/sdk/src/implementation/tool-search-store.ts
++++ b/packages/sdk/src/implementation/tool-search-store.ts
+@@ -494,7 +494,7 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
+                 union all select rank, octet_length(router::text) from routed
+                 union all select rank, octet_length(definition::text) from defined) as part
+               group by rank) as sized
+-            where total <= ${searchReadBytes} or rank = first)
++            where total <= ${searchReadBytes * 1000} or rank = first)
+           select (select count(*) from merged)::int as total,
+             coalesce((select json_agg(t.ordinal order by t.ordinal) from t
+               where not exists (select 1 from present where present.ordinal = t.ordinal)),

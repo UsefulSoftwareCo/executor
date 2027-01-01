@@ -12,7 +12,6 @@ import { runAuth, sessionGrantResource } from "@executor-js/mcp-auth/oauth";
 import { Option, Schema } from "effect";
 
 const limit = 5;
-const accessLifetimeMs = 60 * 60_000;
 const Saved = Schema.fromJsonString(
   Schema.Struct({
     accounts: Schema.Array(Schema.NonEmptyString).check(Schema.isMaxLength(limit)),
@@ -175,24 +174,6 @@ export const deviceAccounts = {
             ctx,
             saved.filter(({ user }) => user.id !== active?.user.id),
           );
-        }),
-      },
-    ],
-    after: [
-      {
-        // external: Better Auth's own endpoint skips sessions that have already expired.
-        matcher: (ctx) => ctx.path === "/revoke-other-sessions",
-        handler: createAuthMiddleware(async (ctx) => {
-          if (ctx.context.returned instanceof Error) return;
-          const active = await getSessionFromCtx(ctx, { disableRefresh: true });
-          if (active === null) return;
-          const now = Date.now();
-          const expired = (await ctx.context.internalAdapter.listSessions(active.user.id)).filter(
-            ({ expiresAt }) =>
-              expiresAt.getTime() <= now && expiresAt.getTime() > now - accessLifetimeMs,
-          );
-          if (expired.length)
-            await ctx.context.internalAdapter.deleteSessions(expired.map(({ token }) => token));
         }),
       },
     ],

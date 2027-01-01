@@ -1,5 +1,5 @@
 import { Context, Effect, FileSystem, Layer, Option, Path, Schema } from "effect";
-import { SourceFiles } from "@executor-js/sdk/core";
+import { StoredSourceFiles } from "@executor-js/sdk/core";
 
 export const KeptVersion = Schema.Struct({
   id: Schema.String,
@@ -7,7 +7,7 @@ export const KeptVersion = Schema.Struct({
   build: Schema.String,
   sourceCommit: Schema.NullOr(Schema.String),
   createdAt: Schema.Number,
-  files: SourceFiles,
+  files: StoredSourceFiles,
 });
 export type KeptVersion = typeof KeptVersion.Type;
 
@@ -34,6 +34,10 @@ export class VersionStore extends Context.Service<
       app: string,
       version: string,
     ) => Effect.Effect<Option.Option<KeptVersion>, VersionStoreError>;
+    readonly size: (
+      app: string,
+      version: string,
+    ) => Effect.Effect<Option.Option<number>, VersionStoreError>;
     readonly forget: (app: string) => Effect.Effect<void, VersionStoreError>;
   }
 >()("@executor-js/apps-host/VersionStore") {}
@@ -101,6 +105,12 @@ export const localVersionStore = (
                 .readFileString(target)
                 .pipe(Effect.flatMap(decode), Effect.mapError(failed)),
             );
+          }).pipe(Effect.catchTag("PlatformError", (error) => Effect.fail(failed(error)))),
+        size: (app, version) =>
+          Effect.gen(function* () {
+            const target = path.join(yield* appDirectory(app), `${yield* checked(version)}.json`);
+            if (!(yield* fs.exists(target))) return Option.none();
+            return Option.some(Number((yield* fs.stat(target)).size));
           }).pipe(Effect.catchTag("PlatformError", (error) => Effect.fail(failed(error)))),
         forget: (app) =>
           Effect.flatMap(appDirectory(app), (base) =>

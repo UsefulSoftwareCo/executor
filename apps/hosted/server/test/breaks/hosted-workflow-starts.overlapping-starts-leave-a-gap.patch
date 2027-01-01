@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/workflows.ts b/packages/sdk/src/implementation/workflows.ts
+index 90c4736911..26ffa51c44 100644
+--- a/packages/sdk/src/implementation/workflows.ts
++++ b/packages/sdk/src/implementation/workflows.ts
+@@ -496,7 +496,6 @@ export const makeWorkflowRuns = (
+         );
+         const createdAt = new Date(yield* Clock.currentTimeMillis);
+         let committing = false;
+-        yield* leaveAGap;
+         const settled = yield* transaction(db, () =>
+           Effect.gen(function* () {
+             const accounts = [...new Set(Object.values(state.accounts).flat())].sort();

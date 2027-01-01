@@ -1,4 +1,4 @@
-import { Cause, Effect, ErrorReporter, Option, Schema, SchemaAST } from "effect";
+import { Cause, Data, Effect, ErrorReporter, Option, Schema, SchemaAST } from "effect";
 import { HttpServerResponse } from "effect/http";
 import { McpSchema } from "effect/ai";
 import {
@@ -14,6 +14,7 @@ import {
   ToolSearchUnavailable,
 } from "@executor-js/sdk/core";
 import { UserFacingError } from "@executor-js/utils/user-facing-error";
+import { recordedMessage } from "@executor-js/utils/recorded-message";
 import { truncateWholeCharacters as bounded } from "./truncate.ts";
 import { maxApiErrorInstructionsLength, maxApiErrorMessageLength } from "apps/contracts";
 import type { CodeMode } from "@opencode-ai/codemode";
@@ -22,11 +23,42 @@ import {
   FailureReference,
   McpErrorResponse,
   type McpFailurePhase,
+  ToolNotRunYet,
 } from "../contracts/execute.ts";
 
 const encodeResponse = Schema.encodeSync(Schema.fromJsonString(McpErrorResponse));
 
+class RestOfCallFailed extends Data.TaggedError("RestOfCallFailed")<{
+  readonly cause: Error;
+  readonly readOnly: boolean;
+}> {}
+
+export const restOfCallFailed = (cause: Error, readOnly: boolean): Error =>
+  ("mayHaveWritten" in cause && cause.mayHaveWritten === true) ||
+  (readOnly && Schema.is(ToolCallFailed)(cause))
+    ? cause
+    : new RestOfCallFailed({
+        cause: Schema.is(ToolNotRunYet)(cause)
+          ? new ToolNotRunYet({ megabytes: cause.megabytes, seconds: cause.seconds, rest: true })
+          : cause,
+        readOnly,
+      });
+
+const askedBefore = (readOnly: boolean) =>
+  `This describes only the rest of the call: the part before the tool's question had already run${readOnly ? "." : " and may have changed data. Do not repeat the call automatically: check the current state first, and ask the user before you repeat a change."}`;
+
+const restOfCall = ({ cause, readOnly }: RestOfCallFailed): Option.Option<McpErrorResponse> =>
+  presentation(cause).pipe(
+    Option.map((response) => {
+      const note = askedBefore(readOnly);
+      const said = bounded(response.message.trimEnd(), maxApiErrorMessageLength - note.length - 2);
+      const message = `${said}${/[.!?…]$/u.test(said) ? "" : "."} ${note}`;
+      return readOnly ? { ...response, message } : withoutRetry({ ...response, message });
+    }),
+  );
+
 const presentation = (error: Error): Option.Option<McpErrorResponse> => {
+  if (error instanceof RestOfCallFailed) return restOfCall(error);
   const schema = error.constructor;
   if (!Schema.isSchema(schema)) return Option.none();
   const call = Schema.is(CallFailure)(error) ? error : undefined;
@@ -95,7 +127,9 @@ const located = (error: Error, site: FailureSite): Option.Option<McpErrorRespons
       ...(site.reference === undefined ? {} : { reference: site.reference }),
     })),
   );
-const identifier = (error: Error) => {
+const identifier = (error: Error): string => {
+  if (error instanceof RestOfCallFailed)
+    return `${identifier(error.cause)}. ${askedBefore(error.readOnly)}`;
   const schema = error.constructor;
   return Schema.isSchema(schema) ? (SchemaAST.resolveIdentifier(schema.ast) ?? "Error") : "Error";
 };
@@ -120,6 +154,32 @@ export const diagnostic = (error: Error, site: FailureSite): string =>
 
 export const diagnosticSummary = (error: Error, site: FailureSite): string =>
   Option.match(located(error, site), { onSome: summary, onNone: () => identifier(error) });
+
+export interface ExplainedFailure {
+  readonly text: string;
+  readonly retryable: boolean;
+  readonly recovers: boolean;
+}
+export const explainedFailure = (error: Error, site: FailureSite): ExplainedFailure =>
+  Option.match(located(error, site), {
+    onSome: (response) => ({
+      text: summary(response),
+      retryable: response.retryable,
+      recovers: response.recovery !== undefined,
+    }),
+    onNone: () => {
+      const said = recordedMessage(error) ?? "Executor could not complete this request";
+      const status = SchemaAST.resolveAt<number>("httpApiStatus")(
+        Schema.isSchema(error.constructor) ? error.constructor.ast : Schema.Unknown.ast,
+      );
+      const retryable = status === undefined || status >= 500;
+      return {
+        text: `${identifier(error)}: ${said.replace(/\.$/u, "")}. Retryable (unchanged call): ${retryable ? "yes" : "no"}.${site.reference === undefined ? "" : ` Reference: ${site.reference}.`}`,
+        retryable,
+        recovers: false,
+      };
+    },
+  });
 
 export const refusedMcpRequest = (
   error: UserFacingError,

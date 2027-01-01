@@ -1,0 +1,12 @@
+diff --git a/ci/src/implementation/version.ts b/ci/src/implementation/version.ts
+index bd446c2..1d197c0 100644
+--- a/ci/src/implementation/version.ts
++++ b/ci/src/implementation/version.ts
+@@ -18,7 +18,6 @@ const stableVersion = /^(\d+)\.(\d+)\.\d+$/u;
+ 
+ export const nextBeta = (released: ReadonlyArray<string>): string | undefined => {
+   const newest = releasedVersions(released)
+-    .filter((version) => !neverReleased.includes(version))
+     .toSorted(compareReleaseVersions)
+     .at(-1);
+   if (newest === undefined) return undefined;

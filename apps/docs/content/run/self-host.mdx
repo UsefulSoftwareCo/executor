@@ -5,7 +5,7 @@ description: "Run Executor in one Docker container with an embedded database, no
 
 Self-host runs the full Executor server — API, MCP endpoint, authentication, app runtime, dashboard, and an embedded PGlite database — in one Docker container on your own infrastructure (**Self-host** only).
 
-Pull and start `ghcr.io/usefulsoftwareco/executor-selfhost:2.0.0-beta.79` with a persistent `/app/data` volume on `127.0.0.1:4400`, then open `http://localhost:4400` to complete setup privately. No environment variables or separate Postgres, worker, or queue services are needed.
+Pull and start `ghcr.io/usefulsoftwareco/executor-selfhost:beta` with a persistent `/app/data` volume on `127.0.0.1:4400`, then open `http://localhost:4400` to complete setup privately. No environment variables or separate Postgres, worker, or queue services are needed.
 
 **Prerequisites:** Docker on Linux AMD64 or ARM64 (or Docker Desktop running Linux containers on macOS/Windows). For remote access beyond localhost, place a TLS reverse proxy in front of `127.0.0.1:4400` and set `BETTER_AUTH_URL` (for a trusted private network without TLS, see [Plain HTTP on a LAN](/docs/run/self-host/deploy#plain-http-on-a-lan)).
 
@@ -101,6 +101,10 @@ Owners and admins see an **Update available** notice in the sidebar when a newer
 
 A new self-host container starts empty; re-install apps, reconnect accounts, and switch MCP clients over. See [Storage, backups, and updates](/docs/run/self-host/storage-and-updates#move-from-a-local-executor).
 
+## Move from Executor 1
+
+Run Executor 2 on its own volume beside your Executor 1 server. See [Self-host: move from Executor 1](/docs/run/self-host/from-executor-1).
+
 ## Running without Docker
 
 Run the native Bun development server from a source checkout without Docker or Postgres. See [Deploy, proxy, and tune self-host](/docs/run/self-host/deploy#running-without-docker).
@@ -120,5 +124,6 @@ Build and run the self-host image from the public repository with Docker Compose
 - [Sign-in and OIDC SSO](/docs/run/self-host/sign-in-and-sso)
 - [Operator OAuth clients](/docs/run/self-host/oauth-clients)
 - [Storage, backups, and updates](/docs/run/self-host/storage-and-updates)
+- [Self-host: move from Executor 1](/docs/run/self-host/from-executor-1)
 - [Tracing](/docs/run/tracing)
 - [Usage analytics](/docs/run/usage-analytics)

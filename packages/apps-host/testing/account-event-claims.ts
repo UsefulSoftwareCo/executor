@@ -1,8 +1,8 @@
 import { Effect, Layer } from "effect";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import { emptyDatabase } from "@executor-js/lab";
 import { SqlClient } from "effect/sql";
 import { makeExecutorStorage } from "@executor-js/sdk/core";
-import { pgliteLayer } from "../../fumadb-effect/src/implementation/pglite.ts";
 import { migrateAppsHost } from "../src/node/storage-migrations.ts";
 import {
   beginUnlink,
@@ -131,6 +131,6 @@ export const withClaimStore = <A, E>(body: (claims: ClaimStore) => Effect.Effect
   Effect.flatMap(store, body).pipe(
     Effect.scoped,
     Effect.provide(
-      Layer.mergeAll(pgliteLayer({}), NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest),
+      Layer.mergeAll(emptyDatabase(), NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest),
     ),
   );

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A sign-in must finish at the current address of the app it started at."
+}

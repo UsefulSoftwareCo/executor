@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/tools.ts b/packages/sdk/src/implementation/tools.ts
+index 07cc51a04c..a4214913c7 100644
+--- a/packages/sdk/src/implementation/tools.ts
++++ b/packages/sdk/src/implementation/tools.ts
+@@ -846,7 +846,7 @@ export const callFailure =
+             ToolNotFound: (failure) => mayHaveWritten(ToolNotFound, failure),
+             ToolKindMismatch: (failure) => failure,
+             InputInvalid: (failure) => failure,
+-            ToolBlocked: (failure) => failure,
++            ToolBlocked: (failure) => mayHaveWritten(ToolBlocked, failure),
+             ToolApprovalRequired: (failure) => failure,
+             ToolPolicyFailed: (failure) => failure,
+             StorageError: (failure) => mayHaveWritten(StorageError, failure),

@@ -6,13 +6,13 @@ import {
   StorageError,
 } from "@executor-js/sdk/core";
 import {
+  Connection,
   ConnectionAccessInvalid,
   ConnectionId,
   ConnectionIdTaken,
   ConnectionInput,
   ConnectionName,
   ConnectionNotFound,
-  ConnectionView,
 } from "@executor-js/mcp-auth/connections";
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
@@ -20,6 +20,8 @@ import { AuthStorageError } from "./auth.ts";
 
 const path = "/dashboard/api/mcp/connections";
 const connection = { connection: ConnectionId };
+export const LocalConnectionView = Schema.Struct({ ...Connection.fields, url: Schema.String });
+export type LocalConnectionView = typeof LocalConnectionView.Type;
 const saveErrors = [
   AuthStorageError,
   ConnectionAccessInvalid,
@@ -32,14 +34,21 @@ const saveErrors = [
 export const DashboardMcpConnections = HttpApiGroup.make("mcpConnections")
   .add(
     HttpApiEndpoint.get("list", path, {
-      success: Schema.Array(ConnectionView),
+      success: Schema.Array(LocalConnectionView),
       error: AuthStorageError,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("get", `${path}/:connection`, {
+      params: connection,
+      success: LocalConnectionView,
+      error: [AuthStorageError, ConnectionNotFound],
     }),
   )
   .add(
     HttpApiEndpoint.post("create", path, {
       payload: ConnectionInput,
-      success: ConnectionView,
+      success: LocalConnectionView,
       error: [...saveErrors, ConnectionIdTaken],
     }),
   )
@@ -51,7 +60,7 @@ export const DashboardMcpConnections = HttpApiGroup.make("mcpConnections")
         apps: ConnectionInput.fields.apps,
         toolMode: ConnectionInput.fields.toolMode,
       }),
-      success: ConnectionView,
+      success: LocalConnectionView,
       error: [...saveErrors, ConnectionNotFound],
     }),
   )

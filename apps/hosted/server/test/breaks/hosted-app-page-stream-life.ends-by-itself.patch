@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/app-ui.ts b/apps/hosted/server/src/implementation/app-ui.ts
+index 61bf9b1a01..255509087a 100644
+--- a/apps/hosted/server/src/implementation/app-ui.ts
++++ b/apps/hosted/server/src/implementation/app-ui.ts
+@@ -617,7 +617,7 @@ export const hostedAppUi = <R = never>(
+               ),
+               Stream.map(() => ({ type: "heartbeat" as const })),
+             ),
+-          ).pipe(Stream.haltWhen(streamLifeEnds));
++          );
+         }),
+       ),
+   );

@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/app-detail.tsx b/packages/ui/src/implementation/dashboard/app-detail.tsx
+index bc2f319c70..6131811861 100644
+--- a/packages/ui/src/implementation/dashboard/app-detail.tsx
++++ b/packages/ui/src/implementation/dashboard/app-detail.tsx
+@@ -50,7 +50,7 @@ const newFormatSections: readonly Section[] = [
+ ];
+ 
+ const shownSections = (app: App | undefined, view: AppView): readonly Section[] => {
+-  if (app !== undefined) return isNewFormat(app) ? newFormatSections : sections;
++  if (app !== undefined) return sections;
+   const has = (list: readonly Section[]) => list.some((section) => section.view === view);
+   return has(newFormatSections) && !has(sections) ? newFormatSections : sections;
+ };

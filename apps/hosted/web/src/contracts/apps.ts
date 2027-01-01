@@ -68,17 +68,20 @@ class OAuthSetupKey extends Data.Class<{
   readonly organization: OrganizationReference;
   readonly provider: ProviderId;
   readonly method: string;
+  readonly account?: AccountId;
 }> {}
-const oauthSetupQuery = Atom.family((key: OAuthSetupKey) =>
-  HostedClient.query("accounts", "oauthSetup", hydrated({ params: key })).pipe(
-    revalidated,
-    settles,
-  ),
+const oauthSetupQuery = Atom.family(({ account, ...params }: OAuthSetupKey) =>
+  HostedClient.query(
+    "accounts",
+    "oauthSetup",
+    hydrated({ params, query: account === undefined ? {} : { account } }),
+  ).pipe(revalidated, settles),
 );
 export const oauthSetupAtom = (key: {
   organization: OrganizationReference;
   provider: ProviderId;
   method: string;
+  account?: AccountId;
 }) => oauthSetupQuery(new OAuthSetupKey(key));
 
 const appQuery = Atom.family(
@@ -121,6 +124,11 @@ const connectionQuery = Atom.family((key: ConnectionKey) =>
 );
 const reloadConnection = (get: Atom.FnContext, key: ConnectionKey) =>
   Effect.sync(() => get.refresh(connectionQuery(key)));
+const automaticUpdates = Atom.family((key: AppKey) =>
+  acknowledgedQuery(
+    settles(HostedClient.query("apps", "automaticUpdates", hydrated({ params: key }))),
+  ),
+);
 const activateApp = Atom.family((key: AppKey) =>
   HostedClient.runtime.fn(
     (payload: { version: VersionId; expectedVersion: VersionId | null }, get) =>
@@ -130,6 +138,7 @@ const activateApp = Atom.family((key: AppKey) =>
             acknowledgeApp(get, key.organization, saved);
             get.refresh(toolsAtom(key));
             get.refresh(versionsAtom(key));
+            get.refresh(automaticUpdates(key));
           }),
         ),
       ),
@@ -145,8 +154,14 @@ const renameApp = Atom.family((key: AppKey) =>
 const removeApp = Atom.family((key: AppKey) =>
   HostedClient.runtime.fn((_: void, get) =>
     Effect.flatMap(HostedClient, (client) => client.apps.remove({ params: key })).pipe(
-      Effect.tap(() =>
+      Effect.tap((removed) =>
         Effect.sync(() => {
+          if (removed.deleting === true) {
+            refreshResourceDirectory(get, key.organization);
+            get.refresh(inventoryAtom(key.organization));
+            invalidate(get, appAtom(key));
+            return;
+          }
           const current = AsyncResult.value(get(inventoryAtom(key.organization)));
           refreshResourceDirectory(get, key.organization);
           acknowledge(get, inventoryAtom(key.organization), (data) => ({
@@ -175,6 +190,26 @@ const removeApp = Atom.family((key: AppKey) =>
     ),
   ),
 );
+const setAutomaticUpdates = Atom.family((key: AppKey) =>
+  HostedClient.runtime.fn((enabled: boolean, get) =>
+    Effect.flatMap(HostedClient, (client) =>
+      client.apps.setAutomaticUpdates({ params: key, payload: { enabled } }),
+    ).pipe(
+      Effect.tap((saved) =>
+        Effect.sync(() => {
+          acknowledgeApp(get, key.organization, saved);
+          acknowledge(get, automaticUpdates(key), () => ({
+            state: enabled ? ("on" as const) : ("off" as const),
+          }));
+        }),
+      ),
+    ),
+  ),
+);
+export const automaticUpdatesAtom = (key: { organization: OrganizationReference; app: AppId }) =>
+  automaticUpdates(new AppKey(key));
+export const setAutomaticUpdatesAtom = (key: { organization: OrganizationReference; app: AppId }) =>
+  setAutomaticUpdates(new AppKey(key));
 export const activateAppAtom = (key: { organization: OrganizationReference; app: AppId }) =>
   activateApp(new AppKey(key));
 export const renameAppAtom = (key: { organization: OrganizationReference; app: AppId }) =>

@@ -67,6 +67,7 @@ export const callWithLargeInput = (characters: number) =>
       listSkills: () => unused,
       bundleSkills: () => unused,
       readSkill: () => unused,
+      openSkill: () => unused,
       authorizeElicitation: () => Effect.void,
       resumeInvocation: () => unused,
       findEventSubscription: () => Effect.succeed(null),

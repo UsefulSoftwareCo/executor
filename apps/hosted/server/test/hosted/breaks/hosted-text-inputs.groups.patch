@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/contracts/groups.ts b/apps/hosted/server/src/contracts/groups.ts
+index 60b4e08eab..eee11683b9 100644
+--- a/apps/hosted/server/src/contracts/groups.ts
++++ b/apps/hosted/server/src/contracts/groups.ts
+@@ -24,7 +24,7 @@ export const GroupName = Schema.String.check(
+ );
+ export const GroupInput = Schema.Struct({
+   name: GroupName,
+-  description: Schema.String.check(Schema.isMaxLength(240), withoutNul),
++  description: Schema.String.check(Schema.isMaxLength(240)),
+   memberIds: Schema.Array(GroupMemberId).check(
+     Schema.isMaxLength(10000),
+     Schema.makeFilter((ids) => new Set(ids).size === ids.length),

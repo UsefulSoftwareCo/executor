@@ -6,6 +6,7 @@ import {
   type AppsHostOptions,
 } from "@executor-js/apps-host/portable";
 import {
+  auditedPageLinks,
   hostedAppsHostAccountRules,
   hostedAppsHostPagesAccess,
 } from "@executor-js/hosted-server/apps-host-accounts";
@@ -52,7 +53,7 @@ export const cloudAppsAccounts = (input: CloudAppsAccountsInput) =>
       accountsUrl: rules.appPage(input.dashboardOrigin),
       accountsPages: rules.appPages(input.dashboardOrigin),
       doorbell,
-      hostPolicy: { allowLoopbackHttp: false },
+      hostPolicy: { allowLoopbackHttp: false, privateReach: "none" },
       startConnection: (start) =>
         rules
           .startConnection(
@@ -73,11 +74,13 @@ export const cloudAppsAccounts = (input: CloudAppsAccountsInput) =>
       mayManage: rules.mayManage,
       members: rules.members,
       mayUse: rules.mayUse,
+      mayStart: rules.mayStart,
       departedLinks: rules.departedLinks,
       owners: input.owners,
       connectionToken: (connection, token) =>
         accountConnectValid(globalThis.crypto, returnKey, connection, token),
       links,
+      pageLinkObserver: auditedPageLinks,
     });
     const pages = (executor: Executor, session: SessionAuthentication["Service"]) =>
       appsHostPages(executor, hostedAppsHostPagesAccess(input.sql, session));

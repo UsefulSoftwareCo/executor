@@ -5,6 +5,7 @@ import type { Provider as SqlProvider } from "fumadb-effect";
 import { makeReactiveStore } from "@executor-js/reactivity";
 import { StorageError } from "../contracts/shared.ts";
 import { bindOrm } from "./reactive-orm.ts";
+import { makeChangeTurn, makeStartHold } from "./start-hold.ts";
 import {
   currentIndexes,
   executorDatabase,
@@ -14,7 +15,7 @@ import {
 import { storageMigrationFailed } from "./storage-migration-error.ts";
 import { makeToolSearchStore } from "./tool-search-store.ts";
 
-const latestVersion = storageSchemas.at(-1)?.version;
+export const latestStorageVersion = storageSchemas.reduce((_, entry) => entry).version;
 const earlierReleaseStorage = "4.0.17";
 const versionIndex = (version: string) =>
   storageSchemas.findIndex((entry) => entry.version === version);
@@ -46,7 +47,7 @@ export const makeExecutorStorage = (options: { readonly provider: SqlProvider })
             yield* Effect.forEach(currentIndexes, (statement) => sql.unsafe(statement).unprepared, {
               discard: true,
             });
-          }).pipe(Effect.mapError((cause) => storageMigrationFailed(cause, latestVersion)));
+          }).pipe(Effect.mapError((cause) => storageMigrationFailed(cause, latestStorageVersion)));
           return;
         }
         const current = storageSchemas.findIndex((entry) => entry.version === version.value);
@@ -78,6 +79,8 @@ export const makeExecutorStorage = (options: { readonly provider: SqlProvider })
       orm: (_version: "4.0.21") => db,
       reactivity,
       toolSearch: makeToolSearchStore(sql),
+      startHold: makeStartHold(sql),
+      changeTurn: makeChangeTurn(sql),
       checkMigration,
       migrateTables,
       migrate,

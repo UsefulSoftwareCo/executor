@@ -2,6 +2,7 @@ import { Cause, Effect, Predicate, Schema } from "effect";
 
 const JobErrorTag = Schema.Literals([
   "BillingUnavailable",
+  "CatalogUpdatesUnavailable",
   "DataStepUnavailable",
   "EmailDeliveryFailed",
   "GrantExpiryUnavailable",
@@ -29,6 +30,8 @@ export const JobFailure = Schema.Literals([
   "UnrecognizedFailure",
   "Unreported",
   "DataStepItemFailed",
+  "CatalogUpdateFailed",
+  "CatalogUpdatesStopped",
 ]);
 export type JobFailure = typeof JobFailure.Type;
 

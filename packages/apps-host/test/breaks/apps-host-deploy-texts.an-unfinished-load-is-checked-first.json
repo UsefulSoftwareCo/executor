@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An app that did not finish loading is called undeployed, although its code may have run."
+}

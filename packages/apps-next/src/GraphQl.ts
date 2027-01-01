@@ -624,7 +624,7 @@ export const tools = <R = never>(
                       new McpSchema.InternalError({
                         message: Predicate.isTagged(error, "NoSession")
                           ? (error as Session.NoSession).message
-                          : `The GraphQL endpoint under ${label} did not run ${name} (${kindOf(error)})`,
+                          : `Calling ${name} on the GraphQL endpoint under ${label} failed (${kindOf(error)})`,
                       }),
                     ),
           ),

@@ -3,11 +3,8 @@ import { retireMethod } from "@executor-js/app-data/worker-bundle";
 import { Effect } from "effect";
 import { TestClock } from "effect/testing";
 import { strictEqual } from "node:assert";
-import {
-  defaultAppWorkerIdleSeconds,
-  makeAppWorkerResidency,
-  namedWorker,
-} from "../src/implementation/app-worker-residency.ts";
+import { defaultAppWorkerIdleSeconds } from "../src/contracts/app-workers.ts";
+import { makeAppWorkerResidency, namedWorker } from "../src/implementation/app-worker-residency.ts";
 
 export default {
   async test(_, { LOADER }) {

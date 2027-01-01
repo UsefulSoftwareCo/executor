@@ -1,4 +1,4 @@
-# The 10 typed endpoints of the webhooks API group served by the self-hosted server on its product host.
+# The 11 typed endpoints of the webhooks API group served by the self-hosted server on its product host.
 # Each line is `METHOD PATH  fact`: parameters, body, responses and declared errors, read from the
 # endpoint's OpenAPI description. Schemas without a name are expanded inline; named ones are in schemas.txt.
 DELETE /api/organizations/:organization/apps/:app/webhooks/:subscription  200 Success
@@ -58,6 +58,30 @@ GET /api/organizations/:organization/apps/:app/webhook-definitions  error 503: A
 GET /api/organizations/:organization/apps/:app/webhook-definitions  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 GET /api/organizations/:organization/apps/:app/webhook-definitions  path app: string (pattern "^app_[\\s\\S]+$")
 GET /api/organizations/:organization/apps/:app/webhook-definitions  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
+GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries  200 Success
+GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries  200 application/json: Array<closed object>
+GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries  200 application/json[].expired: integer (minimum 0, maximum 9007199254740991)
+GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries  200 application/json[].failed: integer (minimum 0, maximum 9007199254740991)
+GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries  200 application/json[].handled: integer (minimum 0, maximum 9007199254740991)
+GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries  200 application/json[].subscription: string (pattern "^whk_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries  200 application/json[].unclear: integer (minimum 0, maximum 9007199254740991)
+GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries  200 application/json[].waiting: integer (minimum 0, maximum 9007199254740991)
+GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries  200 application/json[]: closed object
+GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries  api middleware executor/RequestRejection
+GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries  api middleware hosted/RequireOrganization
+GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries  endpoint webhooks.savedDeliveries
+GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries  error 400: AccountChoiceUnsupported | RequestInvalid
+GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries  error 401: Unauthorized
+GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries  error 403: Forbidden | OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries  error 404: AccountNotFound | AppNotFound | VersionNotFound | WebhookNotFound
+GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | WebhookConflict
+GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries  error 422: AccountSelectionInvalid | WebhookFailed
+GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries  error 500: CredentialsError | StorageError
+GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries  error 502: AppProviderFailed | OAuthRenewalFailed
+GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries  error 503: AuthenticationUnavailable
+GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries  path app: string (pattern "^app_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
 GET /api/organizations/:organization/apps/:app/webhook-sources  200 Success
 GET /api/organizations/:organization/apps/:app/webhook-sources  200 application/json: Array<closed object>
 GET /api/organizations/:organization/apps/:app/webhook-sources  200 application/json[].account: string (pattern "^acc_", minLength 3)

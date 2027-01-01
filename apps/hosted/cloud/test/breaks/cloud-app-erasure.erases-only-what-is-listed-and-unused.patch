@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/implementation/app-erasure.ts b/apps/hosted/cloud/src/implementation/app-erasure.ts
+index e0b360f17d..c353d4cd57 100644
+--- a/apps/hosted/cloud/src/implementation/app-erasure.ts
++++ b/apps/hosted/cloud/src/implementation/app-erasure.ts
+@@ -199,7 +199,7 @@ const checked = (
+ ) =>
+   Effect.gen(function* () {
+     const reason = yield* refusal(item);
+-    return reason === null ? yield* work(yield* ErasureStores) : reason;
++    return yield* work(yield* ErasureStores).pipe(Effect.annotateLogs({ reason }));
+   });
+ 
+ const eraseDatabase = (item: ErasureItem) =>

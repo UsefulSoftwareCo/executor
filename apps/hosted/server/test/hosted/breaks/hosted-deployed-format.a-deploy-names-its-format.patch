@@ -1,0 +1,11 @@
+--- a/packages/sdk/src/implementation/apps.ts
++++ b/packages/sdk/src/implementation/apps.ts
+@@ -624,7 +624,7 @@
+             : yield* project(tx, { ...existing, ...app });
+           const deployedApp = yield* Schema.decodeUnknownEffect(DeployedApp)({
+             ...projected,
+-            format: deployedFormats.v1,
++            format: deployedFormats.v2,
+           }).pipe(Effect.mapError(() => new StorageError()));
+           return {
+             app: deployedApp,

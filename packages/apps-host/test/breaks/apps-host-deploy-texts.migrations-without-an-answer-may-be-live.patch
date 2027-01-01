@@ -1,0 +1,11 @@
+--- a/packages/apps-host/src/contracts/deploy-texts.ts
++++ b/packages/apps-host/src/contracts/deploy-texts.ts
+@@ -36,7 +36,7 @@
+   `The app host did not finish loading this build within ${limit}${restarted ? ", and Executor requested an app host restart" : ""}. The app's code may have run. ${checkFirst} Check the server's log, under the source "app host", for the last recorded step.`;
+ 
+ export const migratedWithoutAnswer = (reason: string, migrations: ReadonlyArray<string>) =>
+-  `${reason} The new version may be live: check which version the app runs before you deploy again. Its migrations had already changed the app's database: ${migrations.join(", ")}.`;
++  `${reason} The new version was not activated. Its migrations had already changed the app's database: ${migrations.join(", ")}.`;
+ 
+ type AppliedMigrations = ReadonlyArray<readonly [id: number, name: string]>;
+ 

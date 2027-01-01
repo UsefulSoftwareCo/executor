@@ -1,0 +1,11 @@
+--- a/packages/apps-host/src/contracts/deploy-texts.ts
++++ b/packages/apps-host/src/contracts/deploy-texts.ts
+@@ -26,7 +26,7 @@ const unfinishedBuilds = {
+ };
+ 
+ export const unfinishedBuild = (at: keyof typeof unfinishedBuilds, seconds: number) =>
+-  `${unfinishedBuilds[at](seconds)} ${checkFirst}`;
++  `${unfinishedBuilds[at](seconds).replace(/\.$/u, "")}; deploy again.`;
+ 
+ export const isUnfinishedBuild = (text: string) =>
+   Object.values(unfinishedBuilds).some(

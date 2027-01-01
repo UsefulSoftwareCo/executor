@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "memory.events.local leaves out everything below the run's cgroup, so a browser or product killed in a child cgroup would pass unseen."
+}

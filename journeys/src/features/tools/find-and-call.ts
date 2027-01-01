@@ -41,6 +41,33 @@ export const feature: Feature = {
       surfaces: ["mcp"],
     },
     {
+      id: "retired-local-command",
+      outcome: "refuses",
+      observed:
+        "An app that an earlier beta made to start a command on the computer starts nothing. Its tool list and its calls say what to do instead.",
+      proof:
+        "Search and a call both tell the person to remove the app, and the command has not run.",
+      surfaces: ["mcp"],
+    },
+    {
+      id: "local-command-variables",
+      outcome: "works",
+      observed:
+        "A command a new-format app starts on Local gets a short list of environment variables, what the app sets itself, and the names the person allows in EXECUTOR_COMMAND_VARIABLES. When such a call or tool list fails and the command or its error output names another variable of the server, the error names it and says how to allow it. A proxy address with a login that was not passed is named the same way after any such failure.",
+      proof:
+        "The command reports the names it received. A failed call's error names the variable without its value, and the command receives it once the server allows it. EXECUTOR_ variables are never passed on.",
+      surfaces: ["mcp"],
+    },
+    {
+      id: "local-command-programs",
+      outcome: "works",
+      observed:
+        "On Linux and macOS, a command a new-format app starts on Local is found in the folders on the PATH of the person's login shell, also when Executor was started without them. A PATH the app sets itself is used as it is.",
+      proof:
+        "The app lists and calls the tools of a program that only the login shell's PATH holds. With a PATH of its own, the app does not find it. No command starts once its caller has gone.",
+      surfaces: ["mcp"],
+    },
+    {
       id: "search-by-words",
       outcome: "works",
       observed:
@@ -74,6 +101,32 @@ export const feature: Feature = {
       surfaces: ["mcp"],
     },
     {
+      id: "account-input-types",
+      outcome: "works",
+      observed:
+        "When an app's accounts define a tool's input differently, search and describe show each account's own fields.",
+      proof:
+        "Each account's branch of the input type names the fields that account's service takes.",
+      surfaces: ["mcp"],
+    },
+    {
+      id: "app-tool-account-unclear",
+      outcome: "works",
+      observed:
+        "When several accounts are linked to an app, its own tool tells the agent to ask which one to use before changing anything if the request does not say, and to name the account it used.",
+      proof:
+        "The instruction appears once a second account is linked, and not while there is only one.",
+      surfaces: ["mcp"],
+    },
+    {
+      id: "app-tool-two-accounts",
+      outcome: "refuses",
+      observed:
+        "A call to an app's own tool that names one account beside the operation and a different one in its input is refused, and nothing runs. The same account in both places runs once.",
+      proof: "The answer says the call names two different accounts and how to name one.",
+      surfaces: ["mcp"],
+    },
+    {
       id: "describe-unknown-path",
       outcome: "refuses",
       observed: "describe lists unknown paths as missing, with the closest paths.",
@@ -96,6 +149,15 @@ export const feature: Feature = {
       proof:
         "A rejected query and mutation both identify the missing field. A mutation with invalid output still warns against repeating the change.",
       surfaces: ["mcp"],
+    },
+    {
+      id: "call-refused-before-running",
+      outcome: "refuses",
+      observed:
+        "When a call is stopped before its tool starts, because the approval policy denied it or failed, or because the call named the wrong kind, the error says why and does not say the call may have changed data.",
+      proof:
+        "The tool wrote nothing. An error raised once the tool has started still warns against repeating the change, even when it imitates a refusal.",
+      surfaces: ["mcp", "local-api"],
     },
     {
       id: "call-failed-read",
@@ -122,6 +184,15 @@ export const feature: Feature = {
       proof:
         "A mutation that returns an undefined property completes and records exactly one write.",
       surfaces: ["local-api"],
+    },
+    {
+      id: "call-no-usable-result",
+      outcome: "fails",
+      observed:
+        "When a tool's code returns nothing, or a value that is not JSON or does not match its declared output, the error says that the tool ran and what its code must return instead. It does not say whether a change was made.",
+      proof:
+        "A query and a mutation that return nothing both fail this way, and the mutation's write is there.",
+      surfaces: ["mcp"],
     },
     {
       id: "call-needs-approval",

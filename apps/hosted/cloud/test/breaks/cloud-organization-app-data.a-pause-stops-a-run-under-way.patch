@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/organization-removal.ts b/apps/hosted/server/src/implementation/organization-removal.ts
+index 72ed210a7e..e941ded4bc 100644
+--- a/apps/hosted/server/src/implementation/organization-removal.ts
++++ b/apps/hosted/server/src/implementation/organization-removal.ts
+@@ -195,7 +195,7 @@ export const removeOrganizationDurably = <R = never>(
+       step(
+         name,
+         retries,
+-        appData === null ? work : Effect.andThen(appData.unlessPaused(organization), work),
++        work,
+       );
+     const erasing =
+       appData !== null &&

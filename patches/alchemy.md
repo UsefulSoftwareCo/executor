@@ -15,6 +15,12 @@ and the Bun TypeScript entry points (`src/`). It carries:
   abort signal. Streamed responses end their request and event scopes when the
   client disconnects. A Durable Object's constructor resources belong to an
   instance scope that closes when construction fails.
+- **An object's handler can outlive its answer.** `DurableObjectEventScope` gives
+  a fetch handler the scope of its event, which closes in `waitUntil` after the
+  answer. Effect's `toHandled` closes a handler's own scope before it hands over an
+  answer that is not a stream. Cloud's chat sessions close a request with its event,
+  so an answer does not wait for the work the request leaves behind.
+  `apps/hosted/cloud/test/session-answers.test.ts` checks this.
 - **Platform timing.** `platformSpan` records Worker and Durable Object phases
   (initialization, waits, handlers, cleanup) as native spans and
   `alchemy.phase` log records, so time before the Effect tracer exists is visible.

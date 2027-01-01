@@ -1,0 +1,8 @@
+- dialog "Erase <team> now?":
+  - heading "Erase <team> now?" [level=2]
+  - paragraph: This skips the days you have left. The organization can't be restored, by you or by us. Copies in backups and caches can remain for a while longer.
+  - text: Type <team-slug> to confirm.
+  - textbox "Confirm organization URL": another-organization
+  - button "Cancel"
+  - button "Erase now" [disabled]
+  - button "Close"

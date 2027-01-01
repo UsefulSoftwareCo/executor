@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a failed read left no trace, the page could not tell a running app from one that was never deployed."
+}

@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/initial-source.ts b/packages/sdk/src/implementation/initial-source.ts
+index 5b2f503..7bf2a8a 100644
+--- a/packages/sdk/src/implementation/initial-source.ts
++++ b/packages/sdk/src/implementation/initial-source.ts
+@@ -100,7 +100,7 @@ export const recoverAppRepositories = (options: {
+               Cause.hasDies(cause)
+                 ? ErrorReporter.report(Cause.fromReasons(cause.reasons.filter(Cause.isDieReason)))
+                 : Effect.void,
+-              Cause.hasInterrupts(cause)
++              Cause.hasInterrupts(cause) || Cause.hasDies(cause)
+                 ? Effect.interrupt
+                 : Effect.logWarning("App repository initialization failed", { app: app.id }),
+             ),

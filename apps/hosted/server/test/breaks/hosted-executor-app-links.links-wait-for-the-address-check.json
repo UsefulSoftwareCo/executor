@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a start whose address check did not finish counted, an app Executor itself moved could look changed, and everybody would have to connect again."
+}

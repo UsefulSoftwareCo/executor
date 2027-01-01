@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Counting every unfinished removal also reports one that only just began."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "One transaction around all steps keeps the only connection, so every other request waits for the whole read."
+}

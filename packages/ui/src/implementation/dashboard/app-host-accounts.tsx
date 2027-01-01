@@ -1,8 +1,14 @@
+import { accountNeeds, type App } from "@executor-js/sdk";
 import { Option } from "effect";
 import { useEffect, useState, type ComponentType } from "react";
 import { Button } from "../components/button.tsx";
 import type { FailureProps, Query } from "../../contracts/dashboard.ts";
-import { EmptyState } from "./empty-state.tsx";
+import {
+  AccountsFrame,
+  DeclaredAccountsLoading,
+  NoAccountsRequired,
+} from "./app-host-accounts-loading.tsx";
+import { OverviewCardLoading } from "./app-loading.tsx";
 import { QueryView, useQuery } from "./context.tsx";
 
 export interface AppHostAccountLinkView {
@@ -176,7 +182,9 @@ export interface AppHostAccountActions {
 const checkLabel = (check: NonNullable<AppHostAccountLinkView["check"]>) =>
   check.status === "ok"
     ? "Linked, checked"
-    : `${check.kind === "unverified" ? "Could not check" : "Check failed"}${check.message === null ? "" : `: ${check.message}`}`;
+    : check.kind === "one_password" && check.message !== null
+      ? check.message
+      : `${check.kind === "unverified" ? "Could not check" : "Check failed"}${check.message === null ? "" : `: ${check.message}`}`;
 
 const recheckSettlesMs = 11_000;
 
@@ -198,6 +206,7 @@ const stateLabel = (link: AppHostAccountLinkView) =>
             : "Linking";
 
 export function AppHostAccounts<E>({
+  app,
   accounts,
   Failure,
   actions,
@@ -215,6 +224,7 @@ export function AppHostAccounts<E>({
   readonly actions: AppHostAccountActions;
   readonly canManage: boolean;
   readonly manageReason: string;
+  readonly app: App;
 }) {
   const [busy, setBusy] = useState<string>();
   const { data, refresh } = useQuery(accounts);
@@ -233,14 +243,11 @@ export function AppHostAccounts<E>({
     void work().finally(() => setBusy(undefined));
   };
   return (
-    <section aria-label="App accounts" className="min-h-full space-y-6 p-5 min-[900px]:p-7">
-      <h3 className="text-lg font-semibold tracking-tight">Accounts</h3>
-      <QueryView query={accounts} Failure={Failure}>
+    <AccountsFrame>
+      <QueryView query={accounts} Failure={Failure} pending={<DeclaredAccountsLoading app={app} />}>
         {({ accounts: declared, hookFailures }) =>
           declared.length === 0 && hookFailures.length === 0 ? (
-            <EmptyState title="No accounts required">
-              This app can run without a linked account.
-            </EmptyState>
+            <NoAccountsRequired />
           ) : (
             <div className="space-y-4">
               {hookFailures.some(waitingToRun) && (
@@ -364,14 +371,20 @@ export function AppHostAccounts<E>({
           )
         }
       </QueryView>
-    </section>
+    </AccountsFrame>
   );
 }
 
+const NoAccountsPreview = () => (
+  <p className="py-5 text-sm text-muted-foreground">No accounts required.</p>
+);
+
 export function AppHostOverviewAccounts<E>({
+  app,
   accounts,
   Failure,
 }: {
+  readonly app: App;
   readonly accounts: Query<
     {
       readonly accounts: readonly AppHostAccountView[];
@@ -382,10 +395,20 @@ export function AppHostOverviewAccounts<E>({
   readonly Failure: ComponentType<FailureProps<E>>;
 }) {
   return (
-    <QueryView query={accounts} Failure={Failure}>
+    <QueryView
+      query={accounts}
+      Failure={Failure}
+      pending={
+        accountNeeds(app).length === 0 ? (
+          <NoAccountsPreview />
+        ) : (
+          <OverviewCardLoading label="Loading accounts preview" />
+        )
+      }
+    >
       {({ accounts: declared }) =>
         declared.length === 0 ? (
-          <p className="py-5 text-sm text-muted-foreground">No accounts required.</p>
+          <NoAccountsPreview />
         ) : (
           <ul aria-label="Declared accounts" className="divide-y">
             {declared.map((account) => (

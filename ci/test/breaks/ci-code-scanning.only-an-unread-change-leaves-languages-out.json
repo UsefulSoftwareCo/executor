@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without it, a change to a workflow file of a type that is otherwise skipped is never scanned."
+}

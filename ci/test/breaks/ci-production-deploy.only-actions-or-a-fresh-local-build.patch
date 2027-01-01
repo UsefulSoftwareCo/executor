@@ -1,0 +1,12 @@
+diff --git a/ci/src/implementation/production-deploy.ts b/ci/src/implementation/production-deploy.ts
+--- a/ci/src/implementation/production-deploy.ts
++++ b/ci/src/implementation/production-deploy.ts
+@@ -27,7 +27,7 @@
+ ) =>
+   Effect.gen(function* () {
+     if (!request.githubOutage) {
+-      if (request.stage === productionStage && !cloudDeployJob(env))
++      if (request.stage === productionStage && env.CI !== "true")
+         return yield* new DeployRefused({ message: productionRefusal });
+       return null;
+     }

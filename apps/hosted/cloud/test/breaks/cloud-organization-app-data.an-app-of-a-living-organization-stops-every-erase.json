@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If such an app only failed by itself, the other erases would go on although something is wrong with what they choose."
+}

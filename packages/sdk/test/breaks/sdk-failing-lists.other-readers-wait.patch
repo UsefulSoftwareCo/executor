@@ -1,7 +1,7 @@
 --- a/packages/sdk/src/implementation/listings.ts
 +++ b/packages/sdk/src/implementation/listings.ts
-@@ -668,7 +668,7 @@
-         }
+@@ -681,7 +681,7 @@
+         yield* takeRoom(kept.value, kept.chars);
          return yield* serve({ ...kept, value: kept.value }, "memory");
        }
 -      if (kept?.value instanceof Failed && read.reportRunningAfterMillis !== undefined) {

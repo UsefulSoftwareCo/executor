@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If an app being deleted still counted as served, people and agents would go on being sent to an app whose data is disappearing."
+}

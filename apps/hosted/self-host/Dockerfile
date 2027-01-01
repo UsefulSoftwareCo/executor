@@ -95,7 +95,7 @@ COPY --from=collector /build/packages/telemetry/dist/collector/executor-collecto
 COPY --from=collector /build/packages/telemetry/dist/collector/NOTICE /build/packages/telemetry/dist/collector/cargo-packages.txt /doc/
 COPY --from=collector /build/packages/telemetry/dist/collector/licenses/ /doc/licenses/
 
-FROM golang:1.27.4-bookworm@sha256:ce59b41415e2524ae99926fe1f37ce48ba8c194dcbd2a56a65436cdcefa2bd34 AS native
+FROM golang:1.27.5-bookworm@sha256:d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e AS native
 WORKDIR /build
 COPY apps/hosted/self-host/native/go.mod apps/hosted/self-host/native/go.sum ./
 RUN go mod download
@@ -115,7 +115,7 @@ COPY --from=native /licenses/ /licenses/
 FROM --platform=$BUILDPLATFORM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS system
 ARG TARGETARCH
 # The Debian archive snapshot the system packages come from. Move it to take Debian's updates.
-ARG DEBIAN_SNAPSHOT=20261120T000000Z
+ARG DEBIAN_SNAPSHOT=20261230T000000Z
 COPY apps/hosted/self-host/scripts/package-system.sh /package-system.sh
 RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates >/dev/null && sh /package-system.sh "$TARGETARCH" "$DEBIAN_SNAPSHOT"
 

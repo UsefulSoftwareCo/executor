@@ -1,4 +1,5 @@
 import { protectGit } from "./protected-git.ts";
+import { readWithin } from "./cloudflare-git-within.ts";
 import { Clock, Context, Effect, Exit, Redacted, Schedule, Schema, Scope, Stream } from "effect";
 import {
   FetchHttpClient,
@@ -14,6 +15,7 @@ import {
   AppCodeId,
   SourceError,
   SourceFiles,
+  SourceAdmission,
   Branch,
   GitObjectId,
   SourceCommit,
@@ -430,6 +432,17 @@ export const cloudflareRepositories = (
               return { object, size: known?.size ?? 0, bytes: known?.bytes ?? null };
             });
           });
+        const admit = yield* SourceAdmission;
+        if (admit !== undefined) {
+          const sizes = yield* read(
+            entries.map((entry) => entry.object),
+            "sizes",
+            0,
+          );
+          yield* admit(
+            sizes.reduce((sum, blob) => sum + (blob.size <= sourceLimits.bytes ? blob.size : 0), 0),
+          );
+        }
         const classify = (newFormat: boolean) => {
           const servedAsIs = (path: string) => isServedAsIsPath(newFormat, path);
           return {
@@ -567,6 +580,7 @@ export const cloudflareRepositories = (
         Effect.withSpan("source.git.read"),
         Effect.tapError(observeFailure),
       ),
+    readWithin: readWithin(tokens),
     blob: (id, object) =>
       Effect.gen(function* () {
         const oid = yield* Schema.decodeUnknownEffect(GitObjectId)(object);

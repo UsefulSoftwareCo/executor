@@ -3,7 +3,8 @@ import { LocalTime, shortMoment } from "../components/local-time.tsx";
 import type { FailureProps, Query } from "../../contracts/dashboard.ts";
 import { EmptyState } from "./empty-state.tsx";
 import { QueryView } from "./context.tsx";
-import { WorkflowRunsLoading } from "./app-browser-loading.tsx";
+import { AppCallsHeading } from "./app-records-heading.tsx";
+import { CallsLoading } from "./app-browser-loading.tsx";
 
 export type CallOutcomeView =
   | "ok"
@@ -77,6 +78,17 @@ const kinds: Record<string, string> = {
   internal: "Internal",
 };
 
+const callName = (call: CallSummaryView) =>
+  call.kind === "wake" || call.name === null ? (kinds[call.kind] ?? call.kind) : call.name;
+
+const callDuration = (ms: number) =>
+  ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`;
+
+const callSummary = (call: CallSummaryView) => {
+  const duration = callDuration(call.durationMs);
+  return call.kind === "wake" ? duration : `${kinds[call.kind] ?? call.kind} · ${duration}`;
+};
+
 const depthOf = (spans: readonly TraceSpanView[], span: TraceSpanView) => {
   let depth = 0;
   for (
@@ -100,8 +112,8 @@ export function AppCalls<E>({
   const [selected, setSelected] = useState<string>();
   return (
     <section aria-label="App calls" className="min-h-full p-5 min-[900px]:p-7">
-      <h3 className="mb-6 text-lg font-semibold tracking-tight">Recent calls</h3>
-      <QueryView query={calls} Failure={Failure} pending={<WorkflowRunsLoading />}>
+      <AppCallsHeading />
+      <QueryView query={calls} Failure={Failure} pending={<CallsLoading />}>
         {({ calls: items }) =>
           items.length === 0 ? (
             <EmptyState title="No calls yet">
@@ -122,15 +134,15 @@ export function AppCalls<E>({
                       disabled={call.trace === null}
                       onClick={() => setSelected(selected === call.id ? undefined : call.id)}
                       aria-expanded={selected === call.id}
-                      aria-label={`View ${call.name ?? kinds[call.kind] ?? call.kind}: ${outcomes[call.outcome]}`}
+                      aria-label={`View ${callName(call)}: ${outcomes[call.outcome]}`}
                       className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-3 py-4 text-left hover:bg-muted/40 aria-expanded:bg-muted/40 min-[640px]:grid-cols-[minmax(0,1fr)_110px_150px]"
                     >
                       <span className="min-w-0">
                         <span className="block break-words text-sm font-medium">
-                          {call.name ?? kinds[call.kind] ?? call.kind}
+                          {callName(call)}
                         </span>
                         <span className="mt-1 block text-xs leading-5 text-muted-foreground">
-                          {kinds[call.kind] ?? call.kind} · {Math.round(call.durationMs)} ms
+                          {callSummary(call)}
                         </span>
                       </span>
                       <span

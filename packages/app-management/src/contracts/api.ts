@@ -6,7 +6,7 @@ import {
   SourceDisplayFileQuery,
 } from "./source-display.ts";
 import { ApiError } from "@executor-js/utils/api-error";
-import { Context, Schema } from "effect";
+import { Context, Schema, Struct } from "effect";
 import {
   AppNameTaken,
   AppSlugTaken,
@@ -162,7 +162,10 @@ export const appManagementApi = <I extends HttpApiMiddleware.AnyId, S>(
           params: tenant,
           success: Schema.Array(App),
           error: appOperationErrors,
-        }),
+        }).annotate(
+          OpenApi.Description,
+          "List the apps you can use, each with its id, name and slug. Other calls take that id as `app`. If you may manage an app, appManagement.source reads its code, to explain, fix or change it.",
+        ),
         HttpApiEndpoint.post("create", "/apps", {
           params: tenant,
           payload: Schema.Struct({
@@ -231,9 +234,10 @@ export const appManagementApi = <I extends HttpApiMiddleware.AnyId, S>(
             Schema.Struct({ commit: SourceCommit, files: Schema.optional(Schema.Never) }),
           ]),
           success: Schema.Struct({
+            warnings: NewFormatDeployFacts.warnings,
             app: DeployedApp,
             version: VersionMetadata,
-            ...NewFormatDeployFacts,
+            ...Struct.omit(NewFormatDeployFacts, ["warnings"]),
           }).pipe(withLegacyKeys({ version: "deployment" })),
           error: appOperationErrors,
         }).annotate(

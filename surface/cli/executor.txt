@@ -70,7 +70,7 @@ executor apps copy  flag --organization: string, optional
 executor apps copy  flag --profile  description: Saved sign-in on this host. Defaults to EXECUTOR_PROFILE, then the active profile
 executor apps copy  flag --profile: string, optional, Config
 executor apps create  command
-executor apps create  description: Create an app from source files: a root index.ts and a package.json whose dependencies.apps is the version executor apps framework prints, or, for an app in the new format (apps 2 and later), the apps 2 version the app-authoring skill names: 2.0.0-next.4, installed with npm install --save-exact apps@2.0.0-next.4 (the next tag, never latest or beta). Saving source does not run the app. Prints the app, including its id
+executor apps create  description: Create an app from source files: a root index.ts and a package.json whose dependencies.apps is the version executor apps framework prints, or, for an app in the new format (apps 2 and later), the apps 2 version the app-authoring skill names: 2.0.0-next.5, installed with npm install --save-exact apps@2.0.0-next.5 (the next tag, never latest or beta). Saving source does not run the app. Prints the app, including its id
 executor apps create  example 1: executor apps create --name "Hello" --files ./hello — Create an app from the directory ./hello
 executor apps create  example 2: executor apps create --name "Hello" --files ./files.json — Create an app from a JSON array of {"path", "content"} files
 executor apps create  flag --files  description: Complete app source: a directory read recursively (skipping .git, node_modules, .DS_Store), or a JSON file containing [{"path": "index.ts", "content": "..."}]. It must include a root index.ts. Code outside ui/public/ is UTF-8 text, at most 4,096 files and 16 MiB; files under ui/public/ may be binary: at most 10,000 files, each at most 32,000,000 bytes. A source larger than 16 MiB in total is pushed with Git. The CLI checks these limits before uploading. The host's build also refuses any of the app's own JavaScript or TypeScript files over 2,000,000 bytes; that limit is checked by the host, not before uploading, and does not cover files inside imported packages
@@ -92,7 +92,7 @@ executor apps credential  flag --host: string, optional, Config
 executor apps credential  flag --profile  description: Saved sign-in on this host. Defaults to EXECUTOR_PROFILE, then the active profile
 executor apps credential  flag --profile: string, optional, Config
 executor apps deploy  command
-executor apps deploy  description: Build a saved commit, or save a source directory and build it, and make it the app's active version. A failed build leaves the active version unchanged and reports the failing stage, file and line
+executor apps deploy  description: Build a saved commit, or save a source directory and build it, and make it the app's active version. A failed deploy reports the failing stage, file and line when known; check the app before you deploy again
 executor apps deploy  example 1: executor apps deploy --app <app-id> --commit <commit> — Deploy the commit executor apps commit printed
 executor apps deploy  example 2: executor apps deploy --app <app-id> --files ./hello — Save ./hello as the next commit and deploy it
 executor apps deploy  flag --app  description: App ID, such as app_…; executor apps list prints each app's id
@@ -110,7 +110,7 @@ executor apps deploy  flag --organization: string, optional
 executor apps deploy  flag --profile  description: Saved sign-in on this host. Defaults to EXECUTOR_PROFILE, then the active profile
 executor apps deploy  flag --profile: string, optional, Config
 executor apps framework  command
-executor apps framework  description: Print the exact apps framework version this host runs for today's format (defineApp). Declare it as dependencies.apps in each app's package.json. A new-format app (apps 2) declares 2.0.0-next.4 instead, installed with npm install --save-exact apps@2.0.0-next.4
+executor apps framework  description: Print the exact apps framework version this host runs for today's format (defineApp). Declare it as dependencies.apps in each app's package.json. A new-format app (apps 2) declares 2.0.0-next.5 instead, installed with npm install --save-exact apps@2.0.0-next.5
 executor apps framework  flag --host  description: Executor origin, such as https://api.executor.sh. Defaults to EXECUTOR_HOST, then the host you signed in to last, then the local background Executor, which starts if needed
 executor apps framework  flag --host: string, optional, Config
 executor apps framework  flag --organization  description: Hosted organization. Required with EXECUTOR_ACCESS_TOKEN; after executor login it defaults to the organization that sign-in was approved for
@@ -389,15 +389,15 @@ executor skills  command
 executor skills  description: List or read the skills apps ship. Start with --app executor --name executor. Prints the result as JSON
 executor skills  flag --app  description: App slug. Omit it to list every visible skill
 executor skills  flag --app: string, optional
-executor skills  flag --file  description: File within the skill to read instead of SKILL.md. Requires --name
+executor skills  flag --file  description: File the skill lists, to read instead of SKILL.md. Requires --name
 executor skills  flag --file: string, optional
 executor skills  flag --host  description: Executor origin, such as https://api.executor.sh. Defaults to EXECUTOR_HOST, then the host you signed in to last, then the local background Executor, which starts if needed
 executor skills  flag --host: string, optional, Config
-executor skills  flag --name  description: Skill to read, such as executor. Requires --app
+executor skills  flag --name  description: Skill to read, such as executor, or a page of one skill, such as deploy.md. Requires --app
 executor skills  flag --name: string, optional
 executor skills  flag --profile  description: Saved sign-in on this host. Defaults to EXECUTOR_PROFILE, then the active profile
 executor skills  flag --profile: string, optional, Config
-executor skills  flag --revision  description: Skill revision a previous read returned, to read that exact copy
+executor skills  flag --revision  description: The 12 characters a previous read gave as revision, to fail if the app's skills changed since. Not needed to read
 executor skills  flag --revision: string, optional
 executor skills  flag --version  description: App version to read the skill from, instead of the active one
 executor skills  flag --version: string, optional
@@ -412,7 +412,7 @@ executor upgrade  command
 executor upgrade  description: Install the newest Executor release on this installation's channel, or the given version. A standalone install keeps the previous version for --rollback
 executor upgrade  flag --method  description: Package manager to install with, instead of the detected one
 executor upgrade  flag --method: "npm" | "pnpm" | "bun" | "yarn", optional
-executor upgrade  flag --rollback  description: Switch a standalone install back to the version it ran before its last upgrade
+executor upgrade  flag --rollback  description: Switch a standalone install back to the version it ran before its last upgrade, if that version can open your data
 executor upgrade  flag --rollback  negation --no-rollback
 executor upgrade  flag --rollback: boolean, optional, default false
 executor upgrade  flag --yes  alias -y

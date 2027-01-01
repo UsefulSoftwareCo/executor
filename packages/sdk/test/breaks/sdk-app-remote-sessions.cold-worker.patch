@@ -1,7 +1,7 @@
 diff --git a/packages/sdk/src/implementation/app-network.ts b/packages/sdk/src/implementation/app-network.ts
 --- a/packages/sdk/src/implementation/app-network.ts
 +++ b/packages/sdk/src/implementation/app-network.ts
-@@ -366,7 +366,7 @@
+@@ -442,7 +442,7 @@
      const closing = apply(outgoingMethod, request, []) === "DELETE";
      let session = sessions[handle];
      let hydrated = false;

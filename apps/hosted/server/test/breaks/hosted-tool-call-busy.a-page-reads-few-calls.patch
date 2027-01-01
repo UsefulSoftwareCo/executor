@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/server/src/implementation/tool-call-log.ts b/apps/hosted/server/src/implementation/tool-call-log.ts
+--- a/apps/hosted/server/src/implementation/tool-call-log.ts
++++ b/apps/hosted/server/src/implementation/tool-call-log.ts
+@@ -593,7 +593,7 @@
+     const outdated = yield* sql`select 1 from pg_class c
+       left join pg_stat_user_tables s on s.relid = c.oid
+       where c.oid = to_regclass(${table}) and pg_relation_size(c.oid) > 0
+-        and (not exists (select 1 from pg_statistic where starelid = c.oid)
++        and (c.reltuples < 0
+           or s.n_mod_since_analyze > 50 + 0.1 * c.reltuples
+           or pg_relation_size(c.oid) > 1.2 * c.relpages * current_setting('block_size')::int)`;
+     if (outdated.length > 0) yield* sql`analyze ${sql(table)}`;

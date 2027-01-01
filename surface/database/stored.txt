@@ -39,6 +39,7 @@ executor_account_connections.target  json: decoded as StoredConnectionTarget
 executor_accounts.allowed_hosts  json in cloud:cloud, local:executor, self-host:hosted
 executor_accounts.allowed_hosts  json: decoded as Account (the whole row)
 executor_accounts.allowed_hosts  json: decoded as StoredAccount (the whole row)
+executor_accounts.allowed_hosts  json: decoded as executor_accounts.allowed_hosts inline schema
 executor_accounts.encrypted_credentials  bytea in cloud:cloud, local:executor, self-host:hosted
 executor_accounts.encrypted_credentials  bytes: no decoding schema found on its read path
 executor_app_records.value  in no host's database
@@ -201,6 +202,7 @@ record  AppCopyOrigin  value: Struct<{1}>
 record  AppCopyOrigin  value{1}.commit: NullOr<String>
 record  AppCopyOrigin  value{1}.name: NonEmptyString
 record  AppCopyOrigin  value{1}.reference: NonEmptyString
+record  AppCopyOrigin  value{1}.updates: optionalKey<Literal<false>>
 record  AppIcon  declared in packages/apps/src/contracts/icons.ts
 record  AppIcon  type: (typeof AppIcon)["Type"]
 record  AppIcon  value: Struct<{1}>
@@ -351,6 +353,8 @@ record  DeployedAppFields  value{1}.activeVersion: brand<String, "dpl">
 record  DeployedAppFields  value{1}.code: brand<String, "code">
 record  DeployedAppFields  value{1}.copiedFrom: NullOr<typeof AppCopyOrigin>
 record  DeployedAppFields  value{1}.createdAt: Date
+record  DeployedAppFields  value{1}.deleting: optionalKey<Literal<true>>
+record  DeployedAppFields  value{1}.format: optionalKey<typeof DeployedFormat>
 record  DeployedAppFields  value{1}.hostDeployment: optionalKey<String>
 record  DeployedAppFields  value{1}.id: brand<String, "app">
 record  DeployedAppFields  value{1}.name: NonEmptyString
@@ -358,6 +362,10 @@ record  DeployedAppFields  value{1}.owner: brand<NonEmptyString, "OwnerId">
 record  DeployedAppFields  value{1}.repository: NullOr<brand<String, "code">>
 record  DeployedAppFields  value{1}.requirements: typeof AppRequirements
 record  DeployedAppFields  value{1}.slug: brand<String, "AppSlug">
+record  DeployedFormat  declared in packages/sdk/src/contracts/apps.ts
+record  DeployedFormat  value: Struct<{1}>
+record  DeployedFormat  value{1}.name: NonEmptyString
+record  DeployedFormat  value{1}.summary: String
 record  DeployedIcons  const
 record  DeployedIcons  value: Struct<{1}>
 record  DeployedIcons  value{1}.id: brand<String, "dpl">
@@ -450,6 +458,7 @@ record  OAuthGrant  value{1}.grant: optionalKey<Literal<"authorization_code">>
 record  OAuthGrant  value{1}.oauthClient: optionalKey<brand<NonEmptyString, "OAuthClientId">>
 record  OAuthGrant  value{1}.redirectUri: optional<String>
 record  OAuthGrant  value{1}.refreshToken: optional<NonEmptyString>
+record  OAuthGrant  value{1}.refusals: optional<typeof OAuthRenewalRefusals>
 record  OAuthGrant  value{1}.rejectionRenewalAt: optional<Number>
 record  OAuthGrant  value{1}.renewedAs: optional<String>
 record  OAuthGrant  value{1}.resource: optional<String>
@@ -463,6 +472,7 @@ record  OAuthGrant  value{2}.expiresAt: optional<Number>
 record  OAuthGrant  value{2}.fields: $Record<String, Codec<Json, Json, never, never>>
 record  OAuthGrant  value{2}.generation: optional<Int>
 record  OAuthGrant  value{2}.grant: Literal<"client_credentials">
+record  OAuthGrant  value{2}.refusals: optional<typeof OAuthRenewalRefusals>
 record  OAuthGrant  value{2}.rejectionRenewalAt: optional<Number>
 record  OAuthGrant  value{2}.renewedAs: optional<String>
 record  OAuthGrant  value{2}.resource: optional<String>
@@ -488,6 +498,15 @@ record  OAuthRegistration  value: Union<readonly [Struct<{1}>, typeof OAuthConfi
 record  OAuthRegistration  value{1}.client_id: NonEmptyString
 record  OAuthRegistration  value{1}.client_secret_expires_at: optional<Number>
 record  OAuthRegistration  value{1}.token_endpoint_auth_method: Literal<"none">
+record  OAuthRenewalRefusals  declared in packages/sdk/src/contracts/oauth.ts
+record  OAuthRenewalRefusals  type: (typeof OAuthRenewalRefusals)["Type"]
+record  OAuthRenewalRefusals  value: Struct<{1}>
+record  OAuthRenewalRefusals  value{1}.attempts: Int
+record  OAuthRenewalRefusals  value{1}.counted: Number
+record  OAuthRenewalRefusals  value{1}.reason: Literals<readonly ["client_rejected", "address_gone"]>
+record  OAuthRenewalRefusals  value{1}.since: Number
+record  OAuthRenewalRefusals  value{1}.tokenRefused: optionalKey<Literal<true>>
+record  OAuthRenewalRefusals  value{1}.triedAt: Number
 record  OAuthServer  declared in packages/sdk/src/contracts/oauth.ts
 record  OAuthServer  type: (typeof OAuthServer)["Type"]
 record  OAuthServer  value: Struct<{1}>
@@ -498,6 +517,7 @@ record  OAuthServer  value{1}.code_challenge_methods_supported: optional<$Array<
 record  OAuthServer  value{1}.grant_types_supported: optional<$Array<String>>
 record  OAuthServer  value{1}.issuer: String
 record  OAuthServer  value{1}.issuer_derived: optional<Literal<true>>
+record  OAuthServer  value{1}.issuer_unconfirmed: optional<Literal<true>>
 record  OAuthServer  value{1}.jwks_uri: optional<String>
 record  OAuthServer  value{1}.prompt_values_supported: optional<$Array<String>>
 record  OAuthServer  value{1}.registration_endpoint: optional<String>
@@ -519,6 +539,7 @@ record  OAuthTokenServer  value{1}.code_challenge_methods_supported: optional<$A
 record  OAuthTokenServer  value{1}.grant_types_supported: optional<$Array<String>>
 record  OAuthTokenServer  value{1}.issuer: String
 record  OAuthTokenServer  value{1}.issuer_derived: optional<Literal<true>>
+record  OAuthTokenServer  value{1}.issuer_unconfirmed: optional<Literal<true>>
 record  OAuthTokenServer  value{1}.jwks_uri: optional<String>
 record  OAuthTokenServer  value{1}.prompt_values_supported: optional<$Array<String>>
 record  OAuthTokenServer  value{1}.registration_endpoint: optional<String>
@@ -629,6 +650,7 @@ record  StoredApp  value{1}.activeVersion: NullOr<brand<String, "dpl">>
 record  StoredApp  value{1}.code: brand<String, "code">
 record  StoredApp  value{1}.copiedFrom: NullOr<typeof AppCopyOrigin>
 record  StoredApp  value{1}.createdAt: Date
+record  StoredApp  value{1}.deleting: optionalKey<Literal<true>>
 record  StoredApp  value{1}.deploySequence: Int
 record  StoredApp  value{1}.hostDeployment: optionalKey<String>
 record  StoredApp  value{1}.id: brand<String, "app">
@@ -642,6 +664,7 @@ record  StoredApp  value{2}.activeDeployment: toEncoded<NullOr<brand<String, "dp
 record  StoredApp  value{2}.code: toEncoded<brand<String, "code">>
 record  StoredApp  value{2}.copiedFrom: toEncoded<NullOr<typeof AppCopyOrigin>>
 record  StoredApp  value{2}.createdAt: toEncoded<Date>
+record  StoredApp  value{2}.deleting: toEncoded<optionalKey<Literal<true>>>
 record  StoredApp  value{2}.deploySequence: toEncoded<Int>
 record  StoredApp  value{2}.hostDeployment: toEncoded<optionalKey<String>>
 record  StoredApp  value{2}.id: toEncoded<brand<String, "app">>
@@ -749,6 +772,7 @@ record  SubscriptionSecrets  value: Struct<{1}>
 record  SubscriptionSecrets  value{1}.previous: optionalKey<Struct<{1}>>
 record  SubscriptionSecrets  value{1}.previous{1}.secret: String
 record  SubscriptionSecrets  value{1}.previous{1}.until: Number
+record  SubscriptionSecrets  value{1}.relayedAccounts: optionalKey<$Array<String>>
 record  SubscriptionSecrets  value{1}.secret: String
 record  Table  declared in packages/app-data/src/contracts/database.ts
 record  Table  type: (typeof Table)["Type"]
@@ -813,6 +837,7 @@ record  WorkflowFailureDetail  value: object
 record  WorkflowRunFailure  declared in packages/apps/src/contracts/workflows.ts
 record  WorkflowRunFailure  type: (typeof WorkflowRunFailure)["Type"]
 record  WorkflowRunFailure  value: Struct<typeof WorkflowFailureDetail>
+record  executor_accounts.allowed_hosts inline schema  value: NullOr<$Array<String>>
 record  executor_deployments.requirements inline schema  value: Struct<{1}>
 record  executor_deployments.requirements inline schema  value{1}.events: optional<typeof DeclaredEvents>
 record  executor_events.accounts inline schema  value: $Array<brand<String, "acc">>

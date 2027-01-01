@@ -1,0 +1,23 @@
+diff --git a/packages/app-management/src/implementation/unsaved-changes.ts b/packages/app-management/src/implementation/unsaved-changes.ts
+--- a/packages/app-management/src/implementation/unsaved-changes.ts
++++ b/packages/app-management/src/implementation/unsaved-changes.ts
+@@ -2,8 +2,8 @@ import { isServedAsIsPath, type SourceFile } from "@executor-js/sdk/core";
+ 
+ export const compareCharacters = 600_000;
+ 
+-const longLine = 500;
+-const wordsCompared = 1_000_000;
++const longLine = Infinity;
++const wordsCompared = Infinity;
+ const nearMatchesTried = 40;
+ const nearCandidates = 400;
+ const mostOfIt = 0.6;
+@@ -54,7 +54,7 @@ const alike = (left: ReadonlySet<string>, right: ReadonlySet<string>) => {
+   return shared / Math.max(1, left.size + right.size - shared);
+ };
+ const couldBeAlike = (left: number, right: number, needed: number) =>
+-  Math.min(left, right) >= needed * Math.max(left, right);
++  Math.min(left, right) >= 0 * needed;
+ 
+ const characters = (texts: Texts) =>
+   [...texts.values()].reduce((total, text) => total + text.length, 0);

@@ -1,0 +1,12 @@
+diff --git a/apps/local/server/src/implementation/service-files.ts b/apps/local/server/src/implementation/service-files.ts
+--- a/apps/local/server/src/implementation/service-files.ts
++++ b/apps/local/server/src/implementation/service-files.ts
+@@ -236,7 +236,7 @@
+       previous?.port !== undefined &&
+       previous.host === hostname()
+     )
+-      yield* stopAbandonedHelpers(directory, previous);
++      yield* Effect.void;
+     return { lost: Deferred.await(lost), held };
+   });
+ 

@@ -15,6 +15,7 @@ export {
 } from "./implementation/in-process-local.ts";
 export { makeControlledClock, type ControlledClock } from "./implementation/controlled-clock.ts";
 export { EgressDenied, isLoopbackHost } from "./implementation/egress.ts";
+export { emptyDatabase, emptyPglite } from "./implementation/empty-database.ts";
 export { requireSession } from "./implementation/session.ts";
 
 export {
@@ -29,7 +30,22 @@ export {
 } from "./implementation/fresh-connections.ts";
 export * from "./contracts/journey.ts";
 export { launchBrowser, openBrowser } from "./implementation/browser.ts";
-export { checkoutCli, lockedSignInStore, openCli } from "./implementation/cli.ts";
+export {
+  checkoutCli,
+  writeCliFiles,
+  launcherVersions,
+  lockedSignInStore,
+  npmRelease,
+  pnpmInstall,
+  openCli,
+  scriptInstall,
+  stoppedHelper,
+  unansweredKeyStore,
+  unansweredService,
+  unfinishedData,
+} from "./implementation/cli.ts";
+export * from "./contracts/desktop.ts";
+export { dialogText, menuText, openDesktop } from "./implementation/desktop.ts";
 export { freePort, serviceHandle } from "./implementation/service.ts";
 export {
   fixedAnswer,
@@ -48,6 +64,8 @@ export type { CloudInstance, CloudOptions, CloudStandInName } from "./contracts/
 export { cloudTemplateName, createCloudTemplate, startCloud } from "./implementation/cloud.ts";
 export { hostedHost, signInCloudByEmail, type HostedSession } from "./implementation/hosted.ts";
 export { callsRecorded, type RecordedApp } from "./implementation/tool-calls-recorded.ts";
+export { pointAccountToOnePassword } from "./implementation/account-rows.ts";
+export { answerWhen } from "./implementation/answer-when.ts";
 export {
   actAtStandIn,
   mintOAuthClient,
@@ -84,6 +102,8 @@ export {
   hostedSignIns,
   hostedAppTestHost,
   hostedTestHost,
+  movingSelfHost,
+  selfHostWithExecutor1Volume,
   type HostedSignIns,
 } from "./implementation/hosted-test-host.ts";
 export { newClientAddress, type ClientAddress } from "./implementation/hosted.ts";
@@ -92,6 +112,7 @@ export {
   registerSelfHostInvitee,
   signInCloudInvitee,
   signInSelfHost,
+  signInSelfHostAgain,
   type HostedInvitee,
 } from "./implementation/hosted.ts";
 export {
@@ -100,6 +121,13 @@ export {
   type HttpRecorder,
   redactedFields,
 } from "./implementation/http-recorder.ts";
+export { OlderDataFacts } from "./contracts/older-data.ts";
+export {
+  olderDataArchive,
+  olderDataFacts,
+  OlderDataUnreadable,
+  unpackOlderData,
+} from "./implementation/older-data.ts";
 export { redactCodes } from "./implementation/cli.ts";
 export { currentSession } from "./implementation/session.ts";
 export {
@@ -130,7 +158,7 @@ export {
   type ParamValue,
 } from "./implementation/requests.ts";
 export { classifyFailure, journeyVerdict } from "./implementation/journey-failure.ts";
-export { memoryKillCount, memoryKillsSince } from "./implementation/memory-kills.ts";
+export { markMemoryKills, memoryKillsSince } from "./implementation/memory-kills.ts";
 export { scaled, scaledText, timeScale, timeScaleVariable } from "./contracts/time-scale.ts";
 export {
   type CatalogApp,
@@ -138,5 +166,13 @@ export {
   startCatalogFeed,
 } from "./implementation/catalog-feed.ts";
 export { openApi, apiEvidenceFiles } from "./implementation/api.ts";
-export { processProbe, stdioApp } from "./implementation/stdio-app.ts";
+export {
+  commandApp,
+  processProbe,
+  shellWithProgram,
+  startDuringLookup,
+  stdioApp,
+  withVariables,
+} from "./implementation/stdio-app.ts";
+export { appOfBeta123 } from "./implementation/retired-local-command.ts";
 export { isolateFetch } from "./implementation/isolate-fetch.ts";

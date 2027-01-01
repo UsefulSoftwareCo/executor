@@ -1,0 +1,12 @@
+diff --git a/ci/src/implementation/code-scanning/new-problems.sh b/ci/src/implementation/code-scanning/new-problems.sh
+--- a/ci/src/implementation/code-scanning/new-problems.sh
++++ b/ci/src/implementation/code-scanning/new-problems.sh
+@@ -19,7 +19,7 @@ open "$ref" > "$RUNNER_TEMP/here.json"
+ open refs/heads/main > "$RUNNER_TEMP/main.json"
+ # Last, so that a scan which replaced this one before or while its problems were read is noticed.
+ newest=$(gh api "$SCANNING/analyses?tool_name=CodeQL&ref=$ref&per_page=100" | jq -r --arg category "$CATEGORY" 'map(select(.category == $category))[0].sarif_id')
+-[ "$newest" = "$UPLOAD" ] || stop "A newer scan of this pull request has replaced this one."
++[ -n "$newest" ] || stop "A newer scan of this pull request has replaced this one."
+ jq -rn --arg category "$CATEGORY" --slurpfile here "$RUNNER_TEMP/here.json" --slurpfile main "$RUNNER_TEMP/main.json" '
+   ($main | add | map(.number)) as $known
+   | $here | add | .[]

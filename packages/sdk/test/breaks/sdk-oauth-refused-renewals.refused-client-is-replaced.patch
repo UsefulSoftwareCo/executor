@@ -1,0 +1,11 @@
+diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/implementation/oauth.ts
+--- a/packages/sdk/src/implementation/oauth.ts
++++ b/packages/sdk/src/implementation/oauth.ts
+@@ -1951,7 +1951,6 @@ export const makeOAuth = (
+           : undefined;
+       const ownRecord = ownGrant?.connectionClient;
+       const clientDead = previous !== undefined && renewalRefused(previous) === "client_rejected";
+-      yield* stopOfferingRejectedClient(previous, heldScope, held);
+       if (existing !== undefined && ownGrant !== undefined && ownRecord !== undefined) {
+         const shared = yield* existingAutomatic(input.owner, resolved);
+         if (

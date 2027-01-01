@@ -11,6 +11,7 @@
     "./catalog": "./src/contracts/catalog.ts",
     "./mcp/browser": "./src/contracts/mcp-browser.ts",
     "./organization": "./src/contracts/organization.ts",
+    "./webhooks": "./src/contracts/webhooks.ts",
     "./groups": "./src/contracts/groups.ts",
     "./tool-call-log": "./src/contracts/tool-call-log.ts",
     "./resource-access": "./src/contracts/resource-access.ts",

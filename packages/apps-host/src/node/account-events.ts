@@ -623,12 +623,16 @@ export const removingApp = (sql: SqlClient.SqlClient, doorbell: Doorbell, app: s
         }),
       )
       .pipe(Effect.mapError(() => new StorageError()));
-    if (links.length === 0) return;
-    yield* doorbell.ring(app);
-    yield* storage(
+    const waiting = storage(
       sql`select 1 from apps_host_account_events
-        where app = ${app} and kind = 'unlinking' and state = 'pending' limit 1`,
-    ).pipe(
+        where app = ${app} and kind = 'unlinking' and state = 'pending'
+        and (delivering_since is null
+          or delivering_since > now() - ${`${unlinkBoundMs} milliseconds`}::interval)
+        limit 1`,
+    );
+    if (links.length === 0 && (yield* waiting).length === 0) return;
+    yield* doorbell.ring(app);
+    yield* waiting.pipe(
       Effect.flatMap((rows) => (rows.length === 0 ? Effect.void : Effect.fail("waiting" as const))),
       Effect.retry({ schedule: Schedule.spaced(Duration.millis(250)), times: unlinkBoundMs / 250 }),
       Effect.ignore,

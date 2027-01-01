@@ -1,0 +1,11 @@
+--- a/packages/sdk/src/implementation/listing-json.ts
++++ b/packages/sdk/src/implementation/listing-json.ts
+@@ -77,7 +77,7 @@
+   for (let tool = items.pop(); tool !== undefined; tool = items.pop()) yield tool;
+ };
+ export const shareOwnListing = ({ items, ...rest }: OwnListing) =>
+-  shareListing({ ...rest, items: drained(items) });
++  shareListing({ ...rest, items });
+ 
+ export const shareListing = (given: Shareable) => {
+   const { catalog, routers } = given;

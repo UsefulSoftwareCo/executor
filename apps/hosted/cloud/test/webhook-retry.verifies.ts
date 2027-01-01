@@ -13,6 +13,11 @@ export default {
       title: "a delivery that may have reached the app is never sent again",
       invariant: "cloud-unclear-delivery-failures-run-once",
     },
+    "only-the-object-queue-refuses": {
+      title:
+        "the API server learns through the Worker that prepares a call that the app never got it, and an app cannot claim that",
+      invariant: "cloud-refusals-pass-the-preparing-worker",
+    },
     "a-burst-stays-within-the-waiting-room": {
       title: "a burst of refused deliveries holds no more than the limit",
       invariant: "cloud-waiting-deliveries-stay-bounded",
@@ -24,6 +29,20 @@ export default {
     "a-refusal-says-why": {
       title: "a delivery the app never received is answered 503 with the reason",
       invariant: "cloud-unreceived-deliveries-say-so",
+    },
+    "a-late-delivery-runs-once-more": {
+      title:
+        "a GitHub delivery turned away twice is answered 504 in time and sent to the app one last time",
+      invariant: "cloud-late-deliveries-run-once",
+    },
+    "only-a-clear-github-refusal-is-tried-late": {
+      title:
+        "a delivery that may have reached the app, or that is not from GitHub, is never tried late",
+      invariant: "cloud-late-deliveries-need-a-clear-refusal",
+    },
+    "late-deliveries-stay-bounded": {
+      title: "a burst holds no more late deliveries than the limit",
+      invariant: "cloud-late-deliveries-stay-bounded",
     },
   },
 } as const satisfies TestFile;

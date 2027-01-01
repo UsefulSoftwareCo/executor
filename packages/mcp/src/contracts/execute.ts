@@ -105,15 +105,18 @@ export type ToolResultTooLarge = typeof ToolResultTooLarge.Type;
 export const ToolNotRunYet = UserFacingError.define({
   tag: "ToolNotRunYet",
   status: 503,
-  fields: { megabytes: Schema.Int, seconds: Schema.Int },
+  fields: {
+    megabytes: Schema.Int,
+    seconds: Schema.Int,
+    rest: Schema.optionalKey(Schema.Literal(true)),
+  },
   recorded: () => "Tool not run: no turn for a large result",
-  presentation: ({ megabytes, seconds }) => ({
+  presentation: ({ megabytes, seconds, rest }) => ({
     title: "Tool did not run yet",
-    description: `The tool did not run, so nothing changed. Its results are large, and this chat session was already handling ${megabytes} MB of large results for ${seconds} seconds.`,
+    description: `${rest === true ? "The rest of the call did not run." : "The tool did not run, so nothing changed."} Its results are large, and this chat session was already handling ${megabytes} MB of large results for ${seconds} seconds.`,
     recovery: {
       action: "Run it again in a few seconds, with fewer large calls at the same time.",
-      instructions:
-        "It is safe to run the same call again: it never started. Wait for the other calls with large results to finish first, run them a few at a time, and ask for less, such as one page or fewer fields, where the tool allows it.",
+      instructions: `${rest === true ? "" : "It is safe to run the same call again: it never started. "}Wait for the other calls with large results to finish first, run them a few at a time, and ask for less, such as one page or fewer fields, where the tool allows it.`,
     },
   }),
 });
@@ -224,8 +227,8 @@ export const resumeUnavailableMessage = (reason: ResumeUnavailableReason): strin
 };
 export const lostProgramMessage = (origin: "call" | "calls" | "execute"): string =>
   origin === "call"
-    ? "Executor restarted while this call waited for an answer, and the call could not be sent again. Nothing after the question ran. Check current state with a safe read before calling the tool again."
-    : `Executor restarted while this ${origin === "execute" ? "execute program" : "call with several calls"} waited for an answer, so the ${origin === "execute" ? "program was lost" : "other calls' results were lost"}: nothing after the question ran, and Executor will not run it again. Calls that finished before the question may have made changes. Check current state with a safe read, then start a new ${origin === "execute" ? "execute" : "call"} only for what is still needed.`;
+    ? "Executor restarted while this call waited for an answer, and the call could not be sent again. Nothing after the question ran, but what the tool did before it may already have changed data. Check current state with a safe read before calling the tool again."
+    : `Executor restarted while this ${origin === "execute" ? "execute program" : "call with several calls"} waited for an answer, so the ${origin === "execute" ? "program was lost" : "other calls' results were lost"}: nothing after the question ran, and Executor will not run it again. Calls that finished before the question, and what the tool that asked did before it, may have made changes. Check current state with a safe read, then start a new ${origin === "execute" ? "execute" : "call"} only for what is still needed.`;
 export const OpenInteraction = Schema.Struct({
   requestId: InteractionId,
   status: Schema.Literals(["approval-required", "input-required"]),
@@ -260,6 +263,7 @@ export const McpToolCall = Schema.Struct({
   outcome: Schema.Literals(["success", "failure", "interrupted", "awaiting-approval"]),
   durationMs: Schema.optionalKey(Schema.Number),
   reference: Schema.optionalKey(ToolCallReference),
+  deployedFormat: Schema.optionalKey(Schema.String),
 });
 export type McpToolCall = typeof McpToolCall.Type;
 export const McpFailurePhase = Schema.Literals(["evaluate", "discover", "call"]);
