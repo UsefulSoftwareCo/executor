@@ -1,5 +1,6 @@
 import { CurrentActor } from "../contracts/executor.ts";
 import { Cause, Clock, Effect, Exit, Redacted, Result, Schema } from "effect";
+import { throughOutage } from "./through-outage.ts";
 import { Digest } from "effect/crypto";
 import type { HostCrypto } from "./host-crypto.ts";
 import { Hex } from "effect/encoding";
@@ -98,15 +99,20 @@ const stable = (value: Json): string => {
 const safe = <A>(
   work: Effect.Effect<A, unknown>,
   reason: WorkflowFailure["reason"],
-  retryable = false,
+  retryable: boolean | ((error: unknown) => boolean) = false,
 ): Effect.Effect<A, WorkflowFailure> =>
   work.pipe(
     Effect.catchCause((cause) => {
       if (Cause.hasInterrupts(cause)) return Effect.interrupt;
       const error = Cause.squash(cause);
-      return Effect.fail(Schema.is(WorkflowFailure)(error) ? error : failure(reason, retryable));
+      return Effect.fail(
+        Schema.is(WorkflowFailure)(error)
+          ? error
+          : failure(reason, typeof retryable === "boolean" ? retryable : retryable(error)),
+      );
     }),
   );
+const temporary = (error: unknown) => UserFacingError.is(error) && error.retryable;
 
 const dispatch = (backend: WorkflowRuntime, run: WorkflowRunId) =>
   backend.start(run).pipe(
@@ -241,6 +247,7 @@ export const makeWorkflowRuns = (
         };
       }),
       "credentials",
+      temporary,
     );
   const seed: WorkflowHost["seed"] = (run) =>
     safe(
@@ -342,7 +349,7 @@ export const makeWorkflowRuns = (
     );
   const execute: WorkflowHost["execute"] = (run, driver) =>
     Effect.gen(function* () {
-      const existing = yield* safe(read(run), "engine", true);
+      const existing = yield* throughOutage(safe(read(run), "engine", true));
       if (existing.status === "complete") {
         const result = yield* decrypt(existing);
         return yield* Schema.decodeUnknownEffect(WorkflowValue)(result.output).pipe(
@@ -351,13 +358,13 @@ export const makeWorkflowRuns = (
       }
       const result = yield* safe(
         Effect.gen(function* () {
-          const current = yield* seed(run);
+          const current = yield* throughOutage(seed(run));
           yield* Effect.annotateCurrentSpan({
             "executor.app.id": current.app,
             "executor.build.id": current.build,
             "executor.workflow.name": current.name,
           });
-          const bound = yield* context(run);
+          const bound = yield* throughOutage(context(run));
           return yield* runtime.workflow({
             app: current.app,
             build: current.build,

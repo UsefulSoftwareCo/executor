@@ -7861,6 +7861,13 @@ export const invariants = {
       "It takes a failed or hanging statement at a chosen moment among overlapping checks, which no surface can arrange.",
     imports: ["../testing/gathered-checks.ts"],
   },
+  "workflow-run-outlives-a-short-outage": {
+    file: "packages/sdk/test/workflow-run-outage.test.ts",
+    rule: "When a workflow run's accounts cannot be read for a passing reason, such as storage or a service's sign-in being down, opening the run is tried again for about half a minute, and a step fails as one its own retries repeat. An account whose sign-in has ended fails the run at once.",
+    whyNoSurface:
+      "Storage or a sign-in service has to fail at one exact read of a run and work again at the next.",
+    imports: ["../testing/workflow-outage.ts"],
+  },
   "workflow-starts-overlap": {
     file: "apps/hosted/server/test/workflow-starts.test.ts",
     rule: "Starts of one app's workflows, also with the same account, are saved side by side. None waits until another has been saved.",

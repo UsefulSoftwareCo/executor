@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Calling every failure to read a run's accounts permanent ends the run on the first brief outage, and its finished steps are lost."
+}

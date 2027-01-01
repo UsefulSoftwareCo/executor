@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/workflows.ts b/packages/sdk/src/implementation/workflows.ts
+--- a/packages/sdk/src/implementation/workflows.ts
++++ b/packages/sdk/src/implementation/workflows.ts
+@@ -247,7 +247,7 @@ export const makeWorkflowRuns = (
+         };
+       }),
+       "credentials",
+-      temporary,
++      false,
+     );
+   const seed: WorkflowHost["seed"] = (run) =>
+     safe(
