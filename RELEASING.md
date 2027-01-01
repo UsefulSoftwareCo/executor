@@ -16,7 +16,10 @@ the self-host Docker image.
 > 3. Push the tag `vX.Y.Z` on that commit. It starts
 >    `publish-executor-package.yml`, which publishes the self-host image, drafts
 >    the GitHub release and then publishes the CLI to npm.
-> 4. Publish the drafted GitHub release.
+> 4. Publish the drafted GitHub release with
+>    `gh release edit vX.Y.Z --draft=false --latest=false`. The desktop workflow
+>    marks it latest once the installers are attached, because the download links
+>    and the app's updater read the latest release.
 >
 > The tag publishes neither the `@executor-js/*` library packages nor the desktop
 > app. `publish-desktop.yml` runs only for the tags it lists.
