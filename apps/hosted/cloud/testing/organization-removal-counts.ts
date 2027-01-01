@@ -11,10 +11,11 @@ import {
   dispatchOrganizationRemovals,
   OrganizationRemovalStart,
 } from "../src/infrastructure/organization-removal-workflow.ts";
+import { withBrake } from "./erase-brake.ts";
 
 export interface CountedRemoval {
   readonly status: "held" | "erasing" | "running" | "done";
-  readonly age: "known" | "overdue" | "recent";
+  readonly age: "known" | "overdue" | "recent" | "early";
 }
 
 const erasable = ({ status }: CountedRemoval) => status === "erasing" || status === "held";
@@ -30,6 +31,7 @@ export const removalCounts = (saved: ReadonlyArray<CountedRemoval>, countable: b
       known: sql`'2026-12-03T08:00:00Z'::timestamptz`,
       overdue: sql`now() - interval '2 hours'`,
       recent: sql`now() - interval '30 minutes'`,
+      early: sql`now() + interval '1 day'`,
     };
     for (const [index, removal] of saved.entries())
       yield* sql`insert into hosted_organization_removal
@@ -56,6 +58,7 @@ export const removalCounts = (saved: ReadonlyArray<CountedRemoval>, countable: b
         Effect.provideService(OrganizationRemovalStart, ({ organization }) =>
           Effect.sync(() => void started.push(organization)),
         ),
+        withBrake,
         Effect.withTracer(tracer),
       ),
     );
@@ -66,5 +69,9 @@ export const removalCounts = (saved: ReadonlyArray<CountedRemoval>, countable: b
       added: span?.attributes.get("executor.removal.overdue_new"),
       known: span?.attributes.get("executor.removal.overdue_known"),
       held: span?.attributes.get("executor.removal.overdue_held"),
+      waiting: {
+        held: span?.attributes.get("executor.removal.waiting_held"),
+        erasing: span?.attributes.get("executor.removal.waiting_erasing"),
+      },
     };
   }).pipe(Effect.provide(emptyDatabase()));

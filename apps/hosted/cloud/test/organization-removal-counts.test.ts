@@ -6,7 +6,7 @@ import declarations from "./organization-removal-counts.verifies.ts";
 
 const Saved = Schema.Struct({
   status: Schema.Literals(["held", "erasing", "running", "done"]),
-  age: Schema.Literals(["known", "overdue", "recent"]),
+  age: Schema.Literals(["known", "overdue", "recent", "early"]),
 });
 
 tests(declarations, {
@@ -42,7 +42,8 @@ tests(declarations, {
                   (removal) => removal.age === age && (removal.status === "held") === held,
                 ).length
               : undefined;
-          expect(yield* removalCounts(saved, countable)).toEqual({
+          const { waiting: _, ...overdue } = yield* removalCounts(saved, countable);
+          expect(overdue).toEqual({
             succeeded: true,
             started: running.map(({ id }) => id).toSorted(),
             added: counted("overdue"),
@@ -50,6 +51,30 @@ tests(declarations, {
             held: counted("overdue", true),
           });
         }
+      }),
+    { runs: 3 },
+  ),
+  "waiting-removals-are-counted": property(
+    { saved: Schema.Array(Saved).check(Schema.isMaxLength(8)) },
+    ({ saved }) =>
+      Effect.gen(function* () {
+        const removals = [
+          { status: "held", age: "early" } as const,
+          { status: "held", age: "recent" } as const,
+          { status: "erasing", age: "recent" } as const,
+          { status: "erasing", age: "overdue" } as const,
+          ...saved,
+        ];
+        const counted = (status: string) =>
+          removals.filter((removal) => removal.status === status).length;
+        expect((yield* removalCounts(removals, true)).waiting).toEqual({
+          held: counted("held"),
+          erasing: counted("erasing"),
+        });
+        expect((yield* removalCounts(removals, false)).waiting).toEqual({
+          held: undefined,
+          erasing: undefined,
+        });
       }),
     { runs: 3 },
   ),

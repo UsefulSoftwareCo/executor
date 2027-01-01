@@ -29,6 +29,7 @@ import { makeExecutionMemo } from "alchemy/Runtime/ExecutionMemo";
 import { Effect, Layer, Schema, Scope } from "effect";
 import type { SqlClient } from "effect/sql";
 import { cloudAppUiBase, cloudFlatAddresses } from "../contracts/app-ui.ts";
+import { cloudEraseBrake } from "./held-texts.ts";
 import { answersBeforeItEnds } from "./after-answer.ts";
 import { organizationEraseChoice } from "../contracts/organization-erase.ts";
 import { keepingRemovedData } from "../implementation/kept-app-removals.ts";
@@ -131,6 +132,7 @@ export const cloudProductServices = Effect.fn(function* (
   registry?: CloudRegistryFactory,
 ) {
   const environment = yield* Cloudflare.WorkerEnvironment;
+  const brake = yield* cloudEraseBrake;
   if (!globalThis.__ALCHEMY_RUNTIME__ || environment.APPS_HOST === undefined)
     return yield* todaysProductServices(databases, sources, markdown, registry);
   const bindings = yield* appsHostBindings;
@@ -205,7 +207,7 @@ export const cloudProductServices = Effect.fn(function* (
         members: options.members,
         mayUse: options.mayUse,
         mayStart: options.mayStart,
-        removals: keepingRemovedData(sql, erases, appsHostRemovals(executor)),
+        removals: keepingRemovedData(sql, erases, brake, appsHostRemovals(executor)),
       });
     }).pipe(Effect.orDie),
   );

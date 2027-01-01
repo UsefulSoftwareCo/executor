@@ -1,13 +1,12 @@
 diff --git a/apps/hosted/cloud/src/implementation/organization-app-data.ts b/apps/hosted/cloud/src/implementation/organization-app-data.ts
-index 95c9effb64..18447c244c 100644
 --- a/apps/hosted/cloud/src/implementation/organization-app-data.ts
 +++ b/apps/hosted/cloud/src/implementation/organization-app-data.ts
-@@ -125,7 +125,7 @@ export const organizationAppData = (options: {
-       const record = yield* whileErased(organization);
+@@ -165,7 +165,7 @@
+       const record = yield* removalOf(organization);
        const folder = waitingFolder(organization);
        const chosen = mode === "all" || (mode === "held" && record.status === "erasing");
 -      if (!chosen) return (yield* held.read(remembered(organization))) !== null;
 +      if (!chosen) return (yield* held.list(waitingFolder(organization))).length > 0;
+       yield* unlessBraked(organization);
        const sql = yield* options.database;
-       const apps = yield* sql`select app.id as app, app.code, coalesce(
-           json_agg(json_build_object('id', version.id, 'build', version.build) order by version.id)
+       if (yield* brake.holdsBack(sql)) return yield* new OrganizationErasePaused({ organization });

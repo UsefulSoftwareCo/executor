@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Counting only late holds leaves out an organization whose 14 days are still running."
+}

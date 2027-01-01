@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/infrastructure/organization-removal-workflow.ts b/apps/hosted/cloud/src/infrastructure/organization-removal-workflow.ts
+index 57e0f0889e..d1ba0ea6d1 100644
+--- a/apps/hosted/cloud/src/infrastructure/organization-removal-workflow.ts
++++ b/apps/hosted/cloud/src/infrastructure/organization-removal-workflow.ts
+@@ -245,7 +245,7 @@ const reportUnfinishedRemovals = Effect.gen(function* () {
+   const sql = yield* Effect.flatten(GroupDatabase);
+   // external: the removals that began before this date and are still unfinished are being handled.
+   const [unfinished] = yield* sql`select
+-      count(*) filter (where status = 'held')::int as waiting,
++      count(*) filter (where late and status = 'held')::int as waiting,
+       count(*) filter (where status = 'erasing')::int as erasing,
+       count(*) filter (where late and status = 'held')::int as held,
+       count(*) filter (where late and (status = 'erasing' or status = 'running' and started_at >= '2026-12-29T00:00:00Z'))::int as added,

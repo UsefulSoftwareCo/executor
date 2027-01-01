@@ -1,5 +1,6 @@
 import {
   OrganizationRemovals,
+  organizationHoldPeriod,
   organizationOwner,
   type OrganizationAppData,
   OrganizationId,
@@ -10,6 +11,7 @@ import { SqlClient } from "effect/sql";
 import type { OrganizationErase } from "../contracts/organization-erase.ts";
 import { ErasureStores, type ErasureStoreFailed } from "../contracts/app-erasure.ts";
 import type { ErasureStep } from "./app-erasure.ts";
+import { eraseBrake, usualErasesPerHour } from "./erase-brake.ts";
 
 type AppData = NonNullable<Context.Service.Shape<typeof OrganizationAppData>>;
 
@@ -26,6 +28,10 @@ const HostedApps = Schema.Array(Schema.Struct({ id: AppId, code: AppCodeId }));
 const Builds = Schema.Array(Schema.Struct({ build: BuildId }));
 const Exists = Schema.Tuple([Schema.Struct({ found: Schema.Boolean })]);
 const Uses = Schema.Tuple([Schema.Struct({ present: Schema.Boolean, shared: Schema.Boolean })]);
+const Request = Schema.Tuple([Schema.Struct({ request: Schema.String })]);
+const Remembered = Schema.fromJsonString(
+  Schema.Struct({ request: Schema.String, apps: Schema.Int, finished: Schema.Boolean }),
+);
 
 export class OrganizationErasePaused extends Schema.TaggedError<OrganizationErasePaused>()(
   "OrganizationErasePaused",
@@ -89,18 +95,36 @@ export const organizationAppData = (options: {
   readonly removals: OrganizationRemovals["Service"];
   readonly executor: Effect.Effect<Pick<Executor, "apps">, unknown>;
   readonly stores: Stores;
-}): AppData => {
+}) => {
   const { mode } = options;
   const stores = patient(options.stores);
   const { held } = stores;
+  const brake = eraseBrake(held);
+
+  const unlessBraked = (organization: OrganizationId) =>
+    Effect.gen(function* () {
+      if (mode === "paused" || (yield* brake.isOn))
+        return yield* new OrganizationErasePaused({ organization });
+    });
 
   const unlessPaused: AppData["unlessPaused"] = (organization) =>
-    mode === "paused" ? Effect.fail(new OrganizationErasePaused({ organization })) : Effect.void;
+    mode === "records" ? Effect.void : unlessBraked(organization);
 
-  const whileErased = (organization: OrganizationId) =>
+  const notDeleted = (organization: OrganizationId, app: AppId) =>
     Effect.gen(function* () {
-      yield* unlessPaused(organization);
+      yield* brake.pull(`${app} does not belong to an organization that is being erased`);
+      return yield* new OrganizationNotErased({
+        organization,
+        app,
+        reason: "its organization is not deleted",
+      });
+    });
+
+  const removalOf = (organization: OrganizationId) =>
+    Effect.gen(function* () {
       const record = yield* options.removals.read(organization);
+      if (record === null && mode !== "records")
+        yield* brake.pull(`organization ${organization} is not deleted`);
       if (record?.status !== "erasing" && record?.status !== "running")
         return yield* new OrganizationNotErased({
           organization,
@@ -108,6 +132,21 @@ export const organizationAppData = (options: {
         });
       return record;
     });
+  const whileErased = (organization: OrganizationId) =>
+    Effect.andThen(unlessBraked(organization), removalOf(organization));
+
+  const recall = (organization: OrganizationId) =>
+    Effect.gen(function* () {
+      const text = yield* held.read(remembered(organization));
+      if (text === null) return null;
+      return yield* Schema.decodeUnknownEffect(Remembered)(text).pipe(
+        Effect.orElseSucceed(() => null),
+      );
+    });
+  const keepInMind = (organization: OrganizationId, known: typeof Remembered.Type) =>
+    Effect.flatMap(Schema.encodeEffect(Remembered)(known).pipe(Effect.orDie), (text) =>
+      held.write(remembered(organization), text),
+    );
 
   const logged =
     (organization: OrganizationId, app: AppId | undefined, message: string) =>
@@ -122,11 +161,24 @@ export const organizationAppData = (options: {
 
   const remember: AppData["remember"] = (organization) =>
     Effect.gen(function* () {
-      const record = yield* whileErased(organization);
+      if (mode === "paused") return yield* new OrganizationErasePaused({ organization });
+      const record = yield* removalOf(organization);
       const folder = waitingFolder(organization);
       const chosen = mode === "all" || (mode === "held" && record.status === "erasing");
       if (!chosen) return (yield* held.read(remembered(organization))) !== null;
+      yield* unlessBraked(organization);
       const sql = yield* options.database;
+      if (yield* brake.holdsBack(sql)) return yield* new OrganizationErasePaused({ organization });
+      const [{ request }] = yield* sql`select case
+          when erase_at is null then 'directly'
+          when erase_at >= started_at
+            + ${Duration.toMillis(organizationHoldPeriod)} * interval '1 millisecond' then 'after its wait'
+          when exists (select 1 from member where member."organizationId" = organization_id
+            and member.role = 'owner') then 'early by its owner'
+          else 'early without an owner' end as request
+        from hosted_organization_removal where organization_id = ${organization}`.pipe(
+        Effect.flatMap(Schema.decodeUnknownEffect(Request)),
+      );
       const apps = yield* sql`select app.id as app, app.code, coalesce(
           json_agg(json_build_object('id', version.id, 'build', version.build) order by version.id)
             filter (where version.id is not null), '[]') as versions
@@ -138,7 +190,10 @@ export const organizationAppData = (options: {
         (app) => Effect.flatMap(save(app), (text) => held.write(`${folder}/${app.app}.json`, text)),
         { concurrency: filesAtOnce, discard: true },
       );
-      yield* held.write(remembered(organization), String(apps.length));
+      // external: a run that starts over finds fewer apps and no owner any more, so what the first one saw stays.
+      const known = yield* recall(organization);
+      if (known === null)
+        yield* keepInMind(organization, { request, apps: apps.length, finished: false });
       return true;
     });
 
@@ -192,6 +247,15 @@ export const organizationAppData = (options: {
       );
       const last = batch.at(-1);
       if (last === undefined) return none;
+      const [foreign] = yield* sql`select id from executor_apps where ${sql.in(
+        "id",
+        batch.map(({ id }) => id),
+      )} and not exists (select 1 from hosted_organization_removal removal
+          where executor_apps.owner = 'organization:' || removal.organization_id
+            and removal.status in ('erasing', 'running')) limit 1`.pipe(
+        Effect.flatMap(Schema.decodeUnknownEffect(AppIds)),
+      );
+      if (foreign !== undefined) return yield* notDeleted(organization, foreign.id);
       const until = (yield* Clock.currentTimeMillis) + turn;
       const { apps } = yield* options.executor;
       const room = { files: filesPerTurn, moved: 0 };
@@ -317,6 +381,16 @@ export const organizationAppData = (options: {
         .map(({ key }) => key)
         .filter((key) => after === null || key > after)
         .toSorted();
+      if (Array.isReadonlyArrayNonEmpty(keys)) {
+        const sql = yield* options.database;
+        const [foreign] = yield* sql`select id from executor_apps where ${sql.in(
+          "id",
+          keys.map((key) => key.slice(waitingFolder(organization).length + 1, -".json".length)),
+        )} and owner <> ${organizationOwner(organization)} limit 1`.pipe(
+          Effect.flatMap(Schema.decodeUnknownEffect(AppIds)),
+        );
+        if (foreign !== undefined) return yield* notDeleted(organization, foreign.id);
+      }
       const until = (yield* Clock.currentTimeMillis) + turn;
       const room = { files: filesPerTurn, moved: 0 };
       let left = 0;
@@ -328,6 +402,7 @@ export const organizationAppData = (options: {
           (tried >= appsPerTurn || room.files <= 0 || (yield* Clock.currentTimeMillis) > until)
         )
           return { after: last, left, worked: left < tried || room.moved > 0 };
+        yield* unlessBraked(organization);
         const finished = yield* Effect.forEach(
           some,
           (key) =>
@@ -347,13 +422,66 @@ export const organizationAppData = (options: {
       return { after: null, left, worked };
     });
 
-  return { unlessPaused, remember, removeHosts, erase };
+  const told = (organization: OrganizationId, finished: boolean) =>
+    Effect.gen(function* () {
+      const known = yield* recall(organization);
+      if (known === null || known.finished) return;
+      const outcome = { ...known, finished };
+      if (finished) yield* keepInMind(organization, outcome);
+      yield* Effect.logInfo("Erase of a deleted organization", { organization, ...outcome });
+    }).pipe(
+      Effect.catchCause((cause) =>
+        Cause.hasInterrupts(cause)
+          ? Effect.interrupt
+          : Effect.logWarning("Whether an erase was finished is not known", cause, {
+              organization,
+            }),
+      ),
+    );
+  const tellingOutcome =
+    (organization: OrganizationId) =>
+    <A, E, R>(removal: Effect.Effect<A, E, R>) =>
+      removal.pipe(
+        Effect.tapError(() => told(organization, false)),
+        Effect.tap(() => told(organization, true)),
+      );
+
+  // external: what an operator gave back is erased again from the list that is kept with it.
+  const mayEraseAgain = (organization: OrganizationId, app: AppId) =>
+    Effect.gen(function* () {
+      yield* unlessBraked(organization);
+      const refused = (reason: string) => new OrganizationNotErased({ organization, app, reason });
+      const record = yield* options.removals.read(organization);
+      if (record?.status !== "done") return yield* refused("its organization is not erased yet");
+      const text = yield* held.read(`${heldApp(organization, app)}/app.json`);
+      if (text === null) return yield* refused("nothing of it is kept");
+      const sql = yield* options.database;
+      const [listed] = yield* sql`select exists (select 1 from executor_apps where id = ${app})
+        as found`.pipe(Effect.flatMap(Schema.decodeUnknownEffect(Exists)));
+      if (listed.found) return yield* refused("the app exists");
+      return text;
+    });
+  const eraseAgain = (organization: OrganizationId, app: AppId) =>
+    Effect.gen(function* () {
+      const text = yield* mayEraseAgain(organization, app);
+      const key = `${waitingFolder(organization)}/${app}.json`;
+      if ((yield* held.read(key)) === null) yield* held.write(key, text);
+      return yield* eraseApp(organization, key, { files: filesPerTurn, moved: 0 });
+    });
+
+  return { unlessPaused, remember, removeHosts, erase, tellingOutcome, mayEraseAgain, eraseAgain };
 };
 
-export const GiveBackInput = Schema.Struct({
-  mode: Schema.Literal("give-back"),
+const someApps = {
   organization: OrganizationId,
   apps: Schema.NonEmptyArray(AppId).check(Schema.isMaxLength(20)),
+};
+export const GiveBackInput = Schema.Struct({ mode: Schema.Literal("give-back"), ...someApps });
+export const EraseAgainInput = Schema.Struct({ mode: Schema.Literal("erase-again"), ...someApps });
+export const ReleaseBrakeInput = Schema.Struct({
+  mode: Schema.Literal("release-brake"),
+  stop: Schema.Int,
+  upTo: Schema.Int.check(Schema.isBetween({ minimum: usualErasesPerHour, maximum: 1_000 })),
 });
 
 const belongsTo = (organization: OrganizationId, app: AppId) =>
@@ -406,5 +534,26 @@ export const giveBackApps = <R>(
         host: answer.ok ? "given back" : answer.error.message,
         data: yield* step(`data ${app}`, giveBackApp(organization, app)),
       };
+    }),
+  );
+
+export const eraseAppsAgain = <E, R>(
+  { organization, apps }: typeof EraseAgainInput.Type,
+  step: <A>(name: string, work: Effect.Effect<A, unknown>) => Effect.Effect<A, E, R>,
+  data: Pick<ReturnType<typeof organizationAppData>, "mayEraseAgain" | "eraseAgain">,
+  host: {
+    readonly hosted: (app: AppId) => Effect.Effect<boolean, unknown>;
+    readonly remove: (app: AppId) => Effect.Effect<boolean, unknown>;
+  },
+) =>
+  Effect.forEach(apps, (app) =>
+    Effect.gen(function* () {
+      const allowed = data.mayEraseAgain(organization, app);
+      if (yield* step(`hosted ${app}`, Effect.andThen(allowed, host.hosted(app)))) {
+        const removal = step(`remove host ${app}`, Effect.andThen(allowed, host.remove(app)));
+        while (!(yield* removal)) {}
+      }
+      while (!(yield* step(`erase ${app}`, data.eraseAgain(organization, app)))) {}
+      return { app, erased: true };
     }),
   );

@@ -2,10 +2,14 @@ import { WorkerEntrypoint } from "cloudflare:workers";
 import { controlHandler, withoutAccountsRoute } from "@executor-js/apps-host/portable";
 import type { AssetsLike } from "@executor-js/apps-host/stores/assets";
 import { keptVendorSets } from "./apps-vendor-sets-kept.ts";
-import { answered, beginKeeping, purgeKeeping } from "./implementation/kept-app-removals.ts";
+import {
+  answered,
+  beginKeeping,
+  holdKeeping,
+  purgeKeeping,
+} from "./implementation/kept-app-removals.ts";
 import {
   giveBackHostData,
-  holdHostData,
   type HostDataBucket,
   type HostDataBuckets,
 } from "./implementation/held-host-data.ts";
@@ -77,20 +81,19 @@ export class AppsHostControl extends WorkerEntrypoint<CapabilitiesEnvironment> {
     }
     const [, kept, step] = keptPath.exec(pathname) ?? [];
     const buckets = bucketsOf(this.env);
-    if (kept !== undefined && buckets !== undefined) {
-      const app = decodeURIComponent(kept);
-      return answered(
-        app,
-        step === "hold" ? holdHostData(buckets, app) : giveBackHostData(buckets, app),
-      );
-    }
-    const answer = () => handlerFor(this.env)(request);
-    const purged = purgePath.exec(pathname)?.[1];
-    if (purged === undefined) return answer();
     const begin = async (asked: Request) =>
       accounts === undefined || secret === undefined
         ? new Response(null, { status: 503 })
         : accounts.appsHostAccounts(secret, asked);
+    if (kept !== undefined && buckets !== undefined) {
+      const app = decodeURIComponent(kept);
+      return step === "hold"
+        ? holdKeeping(buckets, app, begin)
+        : answered(app, giveBackHostData(buckets, app));
+    }
+    const answer = () => handlerFor(this.env)(request);
+    const purged = purgePath.exec(pathname)?.[1];
+    if (purged === undefined) return answer();
     return purgeKeeping(buckets, decodeURIComponent(purged), answer, begin);
   }
 }

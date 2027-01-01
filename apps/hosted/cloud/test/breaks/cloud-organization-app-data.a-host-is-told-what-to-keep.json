@@ -1,4 +1,4 @@
 {
   "fails": "assertion",
-  "why": "If the pause also held up apps that somebody deleted by themselves, those would stay in the list until erasing goes on."
+  "why": "If only apps that are still in the list were held up, a host that was given back and is removed again would go on while erasing is paused or has stopped by itself."
 }

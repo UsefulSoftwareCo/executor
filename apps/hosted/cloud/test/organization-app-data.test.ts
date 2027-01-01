@@ -7,10 +7,15 @@ import {
   allOf,
   erased,
   everything,
+  otherOrganization,
   type Trouble,
 } from "../testing/organization-app-data.ts";
 import { giveBack, held, heldBefore, purged } from "../testing/held-host-data.ts";
-import { answersToRemovals, purgedByAnOlderHost } from "../testing/kept-app-removals.ts";
+import {
+  answersToRemovals,
+  purgedByAnOlderHost,
+  setAsideByAHost,
+} from "../testing/kept-app-removals.ts";
 import declarations from "./organization-app-data.verifies.ts";
 
 tests(declarations, {
@@ -106,6 +111,17 @@ tests(declarations, {
           expect(run.hosts).toEqual([]);
         }
         expect((yield* erased({ mode: "all", status: "running" })).now).toEqual(afterErasure);
+        for (const [mode, failedAt] of [
+          ["records", null],
+          ["all", "remember-apps"],
+        ] as const) {
+          const run = yield* erased({ mode, status: "erasing", stoppedBefore: true });
+          expect({ mode, failedAt: run.failedAt, now: run.now }).toEqual({
+            mode,
+            failedAt,
+            now: everything,
+          });
+        }
       }).pipe(Effect.provide(erasureDatabase)),
     { runs: 1 },
   ),
@@ -134,6 +150,94 @@ tests(declarations, {
       }).pipe(Effect.provide(erasureDatabase)),
     { runs: 1 },
   ),
+  "an-app-of-a-living-organization-stops-every-erase": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        for (const trouble of [
+          "one-app-changes-owner",
+          "one-app-changes-owner-and-no-stop-is-saved",
+        ] as const) {
+          const run = yield* erased({ mode: "all", status: "erasing", trouble });
+          expect(run.failedAt).toBe("erase-app-data");
+          expect(run.stopped).toBe(true);
+          expect(run.again).toBe(false);
+          expect(run.now.databases).toEqual(everything.databases);
+        }
+        const { failedAt, stopped, again, hosts, now } = yield* erased({
+          mode: "all",
+          status: "running",
+          trouble: "the-deletion-vanishes",
+        });
+        expect({ failedAt, stopped, again, hosts, now }).toEqual({
+          failedAt: "remove-app-hosts",
+          stopped: true,
+          again: false,
+          hosts: [],
+          now: everything,
+        });
+      }).pipe(Effect.provide(erasureDatabase)),
+    { runs: 1 },
+  ),
+  "each-erase-says-who-asked-for-it": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        for (const [status, asked] of [
+          ["running", "directly"],
+          ["erasing", "early by its owner"],
+          ["erasing", "early without an owner"],
+          ["erasing", "after its wait"],
+        ] as const) {
+          const { lines } = yield* erased({ mode: "all", status, asked });
+          expect(lines).toEqual([
+            { organization: "org_gone", request: asked, apps: 133, finished: true },
+          ]);
+        }
+        for (const trouble of ["one-database-runs", "the-last-step-fails"] as const) {
+          const { lines } = yield* erased({
+            mode: "all",
+            status: "erasing",
+            asked: "early by its owner",
+            trouble,
+          });
+          expect({ trouble, lines }).toEqual({
+            trouble,
+            lines: [false, true].map((finished) => ({
+              organization: "org_gone",
+              request: "early by its owner",
+              apps: 133,
+              finished,
+            })),
+          });
+        }
+      }).pipe(Effect.provide(erasureDatabase)),
+    { runs: 1 },
+  ),
+  "what-was-given-back-is-erased-again": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const run = yield* erased({ mode: "held", status: "erasing" });
+        const { now } = yield* run.giveBack(["app_gone-000"]);
+        const refused = { erased: false, hosts: 0, now };
+        expect(yield* run.eraseAgain("app_gone-000", "erasing")).toEqual(refused);
+        expect(yield* run.eraseAgain("app_gone-000", "done", otherOrganization)).toEqual(refused);
+        expect(yield* run.eraseAgain("app_other-000")).toEqual(refused);
+        expect(yield* run.eraseAgain("app_gone-000")).toEqual({
+          erased: true,
+          hosts: 2,
+          now: afterErasure,
+        });
+        yield* run.stop;
+        expect(yield* run.eraseAgain("app_gone-000")).toEqual({
+          erased: false,
+          hosts: 0,
+          now: afterErasure,
+        });
+      }).pipe(Effect.provide(erasureDatabase)),
+    { runs: 1 },
+  ),
   "half-a-list-erases-nothing": property(
     {},
     () =>
@@ -157,13 +261,18 @@ tests(declarations, {
       Effect.gen(function* () {
         const gone = "app_deleted-organization";
         const living = "app_living-organization";
+        const back = "app_given-back";
         const answers = yield* answersToRemovals([
           { app: gone, mode: "held", body: { restorePoint: "point" } },
           { app: gone, mode: "held", body: { restorePoint: null } },
           { app: gone, mode: "held", body: {} },
           { app: gone, mode: "paused", body: { restorePoint: "point" } },
-          { app: living, mode: "held", body: {} },
+          { app: gone, mode: "all", stopped: true, body: { restorePoint: "point" } },
+          { app: living, mode: "all", stopped: true, body: {} },
           { app: living, mode: "paused", body: { restorePoint: "point" } },
+          { app: back, mode: "all", stopped: true, body: {} },
+          { app: back, mode: "paused", body: {} },
+          { app: back, mode: "all", body: {} },
         ]);
         const kept = (saved: boolean) => ({ ok: true, value: { keep: true, saved } });
         const removed = { ok: true, value: { keep: false } };
@@ -177,9 +286,26 @@ tests(declarations, {
           { status: 200, answer: kept(false), begun: 1, held: [] },
           { status: 503, answer: null, begun: 1, held: [] },
           { status: 503, answer: null, begun: 0, held: [] },
+          { status: 503, answer: null, begun: 0, held: [] },
           { status: 200, answer: removed, begun: 1, held: [] },
+          { status: 200, answer: removed, begun: 1, held: [] },
+          { status: 503, answer: null, begun: 0, held: [] },
+          { status: 503, answer: null, begun: 0, held: [] },
           { status: 200, answer: removed, begun: 1, held: [] },
         ]);
+        for (const [mode, stopped, status, left] of [
+          ["all", false, 200, 0],
+          ["all", true, 503, 1],
+          ["paused", false, 503, 1],
+          ["records", true, 200, 0],
+        ] as const)
+          for (const app of [gone, back] as const)
+            expect({
+              app,
+              mode,
+              stopped,
+              ...(yield* setAsideByAHost(mode, stopped, app)),
+            }).toEqual({ app, mode, stopped, status, left });
       }).pipe(Effect.provide(erasureDatabase)),
     { runs: 1 },
   ),
@@ -197,6 +323,7 @@ tests(declarations, {
         });
         const waits = { status: 503, deleted: false, left: true, others: untouched + 1 };
         expect(yield* purgedByAnOlderHost("paused")).toEqual(waits);
+        expect(yield* purgedByAnOlderHost("all", true)).toEqual(waits);
         expect(yield* purged({ app, kept: true, unreachable: true })).toEqual(waits);
         expect(yield* purged({ app, kept: false })).toEqual({
           ...waits,

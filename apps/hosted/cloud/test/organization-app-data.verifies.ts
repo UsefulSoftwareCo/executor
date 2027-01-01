@@ -21,13 +21,28 @@ export default {
     },
     "only-in-the-chosen-organizations": {
       title:
-        "app data is only erased where the setting says so and only once the organization's removal has started, and nothing is erased while erasing is paused",
+        "app data is only erased where the setting says so and only once the organization's removal has started, and nothing is erased while erasing is paused or has stopped by itself, while records alone still are",
       invariant: "app-data-is-erased-only-where-chosen",
     },
     "a-pause-stops-a-run-under-way": {
       title:
         "a pause that comes while a run is under way stops it before its next step, and the next run goes on where it stopped",
       invariant: "a-pause-stops-a-run-under-way",
+    },
+    "an-app-of-a-living-organization-stops-every-erase": {
+      title:
+        "when an erase meets an app of an organization that isn't being erased, or its deletion is gone in the middle of a run, every erase stops and stays stopped, also when the stop can't be saved at first",
+      invariant: "a-wrong-app-stops-every-erase",
+    },
+    "each-erase-says-who-asked-for-it": {
+      title:
+        "each run of an organization's erase leaves one line that says whether it came directly, early by its owner, early without an owner or after its wait, how many apps it has, and whether it finished",
+      invariant: "each-erase-says-who-asked-for-it",
+    },
+    "what-was-given-back-is-erased-again": {
+      title:
+        "an operator can erase an app that was given back once more, and before its host is asked, an app of another organization, of one that is still being erased, or any app while erasing has stopped is refused",
+      invariant: "what-was-given-back-can-be-erased-again",
     },
     "half-a-list-erases-nothing": {
       title:
@@ -36,12 +51,12 @@ export default {
     },
     "a-host-is-told-what-to-keep": {
       title:
-        "an app host is told to keep what an app of a deleted organization had, waits when it can't or when erasing is paused, and removes any other app as before",
+        "an app host is told to keep what an app of a deleted organization had, waits when it can't or, before anything begins and before each turn, when erasing is paused or has stopped by itself, a host that was given back included, and removes any other app as before",
       invariant: "app-host-is-told-what-to-keep",
     },
     "an-older-host-deletes-nothing-that-is-kept": {
       title:
-        "when a host of an earlier version asks to delete the files of an app whose data is kept, they are set aside instead, not while erasing is paused, and any other app's are deleted as before",
+        "when a host of an earlier version asks to delete the files of an app whose data is kept, they are set aside instead, not while erasing is paused or stopped, and any other app's are deleted as before",
       invariant: "kept-app-files-are-never-deleted-by-a-host",
     },
     "erased-data-can-be-given-back": {

@@ -1,13 +1,12 @@
 diff --git a/apps/hosted/cloud/src/infrastructure/organization-removal-workflow.ts b/apps/hosted/cloud/src/infrastructure/organization-removal-workflow.ts
-index c3055ab893..6562c36db0 100644
 --- a/apps/hosted/cloud/src/infrastructure/organization-removal-workflow.ts
 +++ b/apps/hosted/cloud/src/infrastructure/organization-removal-workflow.ts
-@@ -268,7 +268,7 @@ const PendingStarts = Schema.Array(
- export const dispatchOrganizationRemovals = Effect.gen(function* () {
-   const start = yield* OrganizationRemovalStart;
-   const sql = yield* Effect.flatten(GroupDatabase);
--  const paused = (yield* OrganizationEraseMode) === "paused";
-+  const paused = (yield* OrganizationEraseMode) === "held";
+@@ -290,7 +290,7 @@
+         )
+       : "off";
+   yield* Effect.annotateCurrentSpan("executor.removal.brake", braked);
+-  const paused = mode === "paused" || braked !== "off";
++  const paused = braked !== "off";
    for (const erase of paused ? [] : [eraseHoldsWithoutOwner, eraseDueHolds])
      yield* erase(sql).pipe(
        Effect.catchCause((cause) =>

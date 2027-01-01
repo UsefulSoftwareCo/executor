@@ -1,13 +1,11 @@
 diff --git a/apps/hosted/cloud/src/implementation/kept-app-removals.ts b/apps/hosted/cloud/src/implementation/kept-app-removals.ts
-index 2ce854be19..1506b3b59f 100644
 --- a/apps/hosted/cloud/src/implementation/kept-app-removals.ts
 +++ b/apps/hosted/cloud/src/implementation/kept-app-removals.ts
-@@ -94,7 +94,7 @@ export const purgeKeeping = async (
+@@ -114,6 +114,6 @@
  ): Promise<Response> => {
    if (buckets === undefined) return purge();
    const kept = await hasRestorePoint(buckets, app).catch(() => undefined);
 -  if (kept === false) return purge();
 +  if (kept !== true) return purge();
-   // external: such a host doesn't ask again before it goes on, so whether erasing is paused is asked here.
-   const goesOn = kept === true && (await begin(goingOn(app)).catch(() => undefined))?.ok === true;
-   return goesOn ? answered(app, holdHostData(buckets, app)) : new Response(null, { status: 503 });
+   return kept === true ? holdKeeping(buckets, app, begin) : new Response(null, { status: 503 });
+ };

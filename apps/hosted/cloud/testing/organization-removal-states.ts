@@ -14,6 +14,7 @@ import {
   OrganizationRemovalStart,
   startOrganizationRemoval,
 } from "../src/infrastructure/organization-removal-workflow.ts";
+import { withBrake } from "./erase-brake.ts";
 
 export type RemovalState = "held" | "ownerless" | "erasing" | "running" | "done";
 
@@ -53,6 +54,7 @@ export const removalStates = (states: ReadonlyArray<RemovalState>) =>
         Effect.sync(() => void started.push(run)),
     } as unknown as Parameters<typeof startOrganizationRemoval>[0];
     const job = dispatchOrganizationRemovals.pipe(
+      withBrake,
       Effect.provideService(GroupDatabase, Effect.succeed(sql)),
       Effect.provideService(OrganizationRemovalStart, startOrganizationRemoval(workflow)),
     );
@@ -92,6 +94,7 @@ export const oneRunCannotStart = Effect.gen(function* () {
     get: () => Effect.succeed({ status: () => Effect.succeed({ status: "unknown" }) }),
   } as unknown as Parameters<typeof startOrganizationRemoval>[0];
   const pending = yield* dispatchOrganizationRemovals.pipe(
+    withBrake,
     Effect.provideService(GroupDatabase, Effect.succeed(sql)),
     Effect.provideService(OrganizationRemovalStart, startOrganizationRemoval(workflow)),
     Effect.as("none"),

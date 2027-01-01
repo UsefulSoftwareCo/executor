@@ -123,6 +123,19 @@ export const eraseDueHolds = (sql: SqlClient.SqlClient) =>
               and taken.erase_at >= taken.started_at + ${full})))`;
   }).pipe(sql.withTransaction);
 
+const Erases = Schema.Tuple([Schema.Struct({ erases: Schema.Int })]);
+
+export const erasesWithinAnHour = (sql: SqlClient.SqlClient) =>
+  sql`select count(*)::int as erases from hosted_organization_removal removal
+    where (status <> 'held' and coalesce(erase_at, started_at) > now() - interval '1 hour')
+      or (status = 'held' and ((erase_at <= now() and started_at
+          <= now() - ${Duration.toMillis(organizationHoldPeriod)} * interval '1 millisecond')
+        or not exists (select 1 from member where member."organizationId" = removal.organization_id
+          and member.role = 'owner')))`.pipe(
+    Effect.flatMap(Schema.decodeUnknownEffect(Erases)),
+    Effect.map(([{ erases }]) => erases),
+  );
+
 export const erasesOverADayLate = (sql: SqlClient.SqlClient) =>
   sql`select organization_id from hosted_organization_removal
     where (status in ('held', 'erasing') or finished_at > now() - interval '25 hours')

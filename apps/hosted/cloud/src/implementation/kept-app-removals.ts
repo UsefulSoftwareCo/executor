@@ -10,7 +10,7 @@ import {
   type HostDataBuckets,
 } from "./held-host-data.ts";
 
-const Kept = Schema.Tuple([Schema.Struct({ keep: Schema.Boolean })]);
+const Kept = Schema.Tuple([Schema.Struct({ keep: Schema.Boolean, listed: Schema.Boolean })]);
 
 export class AppErasePaused extends Schema.TaggedError<AppErasePaused>()("AppErasePaused", {
   app: Schema.String,
@@ -19,19 +19,27 @@ export class AppErasePaused extends Schema.TaggedError<AppErasePaused>()("AppEra
 export const keepingRemovedData = (
   sql: SqlClient.SqlClient,
   mode: OrganizationErase,
+  held: {
+    readonly isOn: Effect.Effect<boolean, unknown>;
+    readonly hasKeptHost: (app: string) => Effect.Effect<boolean, unknown>;
+  },
   removals: ReturnType<typeof appsHostRemovals>,
 ): typeof removals =>
   removals && {
     ...removals,
     begin: (app) =>
       Effect.gen(function* () {
-        const [{ keep }] = yield* sql`select exists (select 1 from executor_apps
-          join hosted_organization_removal removal
+        const [{ keep, listed }] = yield* sql`select
+          exists (select 1 from executor_apps where id = ${app}) as listed,
+          exists (select 1 from executor_apps join hosted_organization_removal removal
             on executor_apps.owner = 'organization:' || removal.organization_id
           where executor_apps.id = ${app}) as keep`.pipe(
           Effect.flatMap(Schema.decodeUnknownEffect(Kept)),
         );
-        if (keep && mode === "paused") return yield* new AppErasePaused({ app });
+        // external: an app that was given back has only its host, until it is erased again.
+        const erased = keep || (!listed && (yield* held.hasKeptHost(app)));
+        if (erased && (mode === "paused" || (mode !== "records" && (yield* held.isOn))))
+          return yield* new AppErasePaused({ app });
         yield* removals.begin(app);
         return { keep };
       }),
@@ -85,17 +93,27 @@ const goingOn = (app: string) =>
     body: JSON.stringify({ restorePoint: null }),
   });
 
+type Begin = (request: Request) => Promise<Response>;
+
+// external: a host doesn't ask again before each turn, so whether it may go on is asked here.
+export const holdKeeping = async (
+  buckets: HostDataBuckets,
+  app: string,
+  begin: Begin,
+): Promise<Response> =>
+  (await begin(goingOn(app)).catch(() => undefined))?.ok === true
+    ? answered(app, holdHostData(buckets, app))
+    : new Response(null, { status: 503 });
+
 // external: a host from before this change asks to delete the files of an app whose data is kept.
 export const purgeKeeping = async (
   buckets: HostDataBuckets | undefined,
   app: string,
   purge: () => Promise<Response>,
-  begin: (request: Request) => Promise<Response>,
+  begin: Begin,
 ): Promise<Response> => {
   if (buckets === undefined) return purge();
   const kept = await hasRestorePoint(buckets, app).catch(() => undefined);
   if (kept === false) return purge();
-  // external: such a host doesn't ask again before it goes on, so whether erasing is paused is asked here.
-  const goesOn = kept === true && (await begin(goingOn(app)).catch(() => undefined))?.ok === true;
-  return goesOn ? answered(app, holdHostData(buckets, app)) : new Response(null, { status: 503 });
+  return kept === true ? holdKeeping(buckets, app, begin) : new Response(null, { status: 503 });
 };

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If any release ended the latest stop, one that was meant for an earlier stop would let erasing go on although something new is wrong."
+}

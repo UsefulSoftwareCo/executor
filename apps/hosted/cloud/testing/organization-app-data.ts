@@ -1,25 +1,33 @@
 import {
   HostedExecutor,
+  migrateOrganizationRemovalStates,
   OrganizationAppData,
   OrganizationIcons,
   OrganizationId,
   OrganizationRemovalFailed,
   OrganizationRemovals,
+  OrganizationRemovalUnavailable,
   organizationOwner,
   removeOrganizationDurably,
   SessionAuthentication,
   type OrganizationRemovalRecord,
   type OrganizationRemovalStepRunner,
 } from "@executor-js/hosted-server";
-import type { AppId } from "@executor-js/sdk/core";
-import { Effect, Exit, Fiber, Layer } from "effect";
+import { AppId } from "@executor-js/sdk/core";
+import { Effect, Exit, Fiber, Layer, Logger } from "effect";
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 import { ErasureStoreFailed, ErasureStores } from "../src/contracts/app-erasure.ts";
 import type { OrganizationErase } from "../src/contracts/organization-erase.ts";
-import { giveBackApps, organizationAppData } from "../src/implementation/organization-app-data.ts";
+import { eraseBrake } from "../src/implementation/erase-brake.ts";
+import {
+  eraseAppsAgain,
+  giveBackApps,
+  organizationAppData,
+} from "../src/implementation/organization-app-data.ts";
 
 const gone = OrganizationId.make("org_gone");
+export const otherOrganization = OrganizationId.make("org_other");
 const manyVersions = 45;
 const manyFiles = 1_600;
 
@@ -81,7 +89,11 @@ export type Trouble =
   | "one-database-runs"
   | "one-file-is-not-copied"
   | "one-host-is-slow"
-  | "one-host-is-stuck";
+  | "one-host-is-stuck"
+  | "one-app-changes-owner"
+  | "one-app-changes-owner-and-no-stop-is-saved"
+  | "the-deletion-vanishes"
+  | "the-last-step-fails";
 
 export interface Erasure {
   readonly mode: OrganizationErase;
@@ -89,50 +101,64 @@ export interface Erasure {
   readonly trouble?: Trouble;
   readonly pausedAfter?: string;
   readonly thenMode?: OrganizationErase;
+  readonly stoppedBefore?: boolean;
+  readonly asked?: "directly" | "early by its owner" | "early without an owner" | "after its wait";
 }
 
-const world = Effect.gen(function* () {
-  const sql = yield* SqlClient.SqlClient;
-  yield* sql`truncate executor_apps, executor_deployments, executor_package_records cascade`;
-  yield* sql`drop table if exists apps_host_deployments`;
-  yield* sql`create table apps_host_deployments (app text not null)`;
-  for (const made of apps) {
-    const { id, organization, hosted, versions } = made;
-    yield* sql`insert into executor_apps ${sql.insert({
-      id,
-      code: code(id),
-      repository: null,
-      owner: organizationOwner(OrganizationId.make(organization)),
-      name: id,
-      slug: id,
-      active_deployment: null,
-      copied_from:
-        id === "app_other-000"
-          ? JSON.stringify({ reference: `app:${copied}`, name: "Copy" })
-          : null,
-      created_at: new Date(0),
-    })}`;
-    if (hosted) yield* sql`insert into apps_host_deployments values (${id})`;
-    for (const version of versions)
-      yield* sql`insert into executor_deployments ${sql.insert({
-        ...version,
+const world = ({ status, asked = "directly" }: Pick<Erasure, "status" | "asked">) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* migrateOrganizationRemovalStates;
+    yield* sql`truncate hosted_organization_removal, member cascade`;
+    yield* sql`insert into hosted_organization_removal
+    (organization_id, instance_id, status, started_at, erase_at, finished_at)
+    values ('org_gone', 'run', ${status},
+      now() - ${asked === "after its wait" ? "14 days" : "1 day"}::interval,
+      ${asked === "directly" && status !== "held" ? null : sql`now()`},
+      ${status === "done" ? sql`now()` : null})`;
+    if (asked === "early by its owner")
+      yield* sql`insert into member (id, "organizationId", "userId", role)
+      values ('member', 'org_gone', 'user', 'owner')`;
+    yield* sql`truncate executor_apps, executor_deployments, executor_package_records cascade`;
+    yield* sql`drop table if exists apps_host_deployments`;
+    yield* sql`create table apps_host_deployments (app text not null)`;
+    for (const made of apps) {
+      const { id, organization, hosted, versions } = made;
+      yield* sql`insert into executor_apps ${sql.insert({
+        id,
         code: code(id),
+        repository: null,
         owner: organizationOwner(OrganizationId.make(organization)),
-        requirements: "{}",
+        name: id,
+        slug: id,
+        active_deployment: null,
+        copied_from:
+          id === "app_other-000"
+            ? JSON.stringify({ reference: `app:${copied}`, name: "Copy" })
+            : null,
         created_at: new Date(0),
-        source_commit: null,
-        file_count: 1,
       })}`;
-  }
-  const databases = new Set(apps.map(({ id }) => id));
-  const repositories = new Set(apps.map(({ id }) => code(id)));
-  const files = new Set(apps.flatMap(filesOf));
-  const held = new Set<string>();
-  const records = new Map<string, string>();
-  const hosts: Array<string> = [];
-  return { sql, databases, repositories, files, held, records, hosts };
-});
-type World = Effect.Success<typeof world>;
+      if (hosted) yield* sql`insert into apps_host_deployments values (${id})`;
+      for (const version of versions)
+        yield* sql`insert into executor_deployments ${sql.insert({
+          ...version,
+          code: code(id),
+          owner: organizationOwner(OrganizationId.make(organization)),
+          requirements: "{}",
+          created_at: new Date(0),
+          source_commit: null,
+          file_count: 1,
+        })}`;
+    }
+    const databases = new Set(apps.map(({ id }) => id));
+    const repositories = new Set(apps.map(({ id }) => code(id)));
+    const files = new Set(apps.flatMap(filesOf));
+    const held = new Set<string>();
+    const records = new Map<string, string>();
+    const hosts: Array<string> = [];
+    return { sql, databases, repositories, files, held, records, hosts };
+  });
+type World = Effect.Success<ReturnType<typeof world>>;
 
 const storesOf = (
   { databases, repositories, files, held, records }: World,
@@ -212,11 +238,25 @@ const left = (made: World) => {
 const unreachable: Partial<Record<Trouble, string>> = {
   "one-app-is-not-saved": "organizations/org_gone/waiting/app_gone-003.json",
   "one-file-is-not-copied": "app-source/code_app_gone-003/workspace.json",
+  "one-app-changes-owner-and-no-stop-is-saved": "brake/stop/",
 };
 
-export const erased = ({ mode, status, trouble = "none", pausedAfter, thenMode = mode }: Erasure) =>
+const isUnreachable = (trouble: Trouble, key: string) => {
+  const what = unreachable[trouble];
+  return what?.endsWith("/") === true ? key.startsWith(what) : key === what;
+};
+
+export const erased = ({
+  mode,
+  status,
+  trouble = "none",
+  pausedAfter,
+  thenMode = mode,
+  stoppedBefore = false,
+  asked: request,
+}: Erasure) =>
   Effect.gen(function* () {
-    const made = yield* world;
+    const made = yield* world({ status, ...(request === undefined ? {} : { asked: request }) });
     const { sql } = made;
     let calls = 0;
     let troubled = true;
@@ -225,9 +265,10 @@ export const erased = ({ mode, status, trouble = "none", pausedAfter, thenMode =
       (key) =>
         troubled &&
         ((trouble === "every-tenth-call-fails" && (calls += 1) % 10 === 0) ||
-          (key !== undefined && key === unreachable[trouble])),
+          (key !== undefined && isUnreachable(trouble, key))),
       (id) => troubled && trouble === "one-database-runs" && id === "app_gone-003",
     );
+    if (stoppedBefore) made.records.set("brake/stop/1", "{");
     let asked = 0;
     const executor = {
       apps: {
@@ -247,10 +288,13 @@ export const erased = ({ mode, status, trouble = "none", pausedAfter, thenMode =
       },
       owners: {
         remove: ({ owner }: { readonly owner: string }) =>
-          Effect.andThen(
-            sql`delete from executor_apps where owner = ${owner}`,
-            sql`delete from executor_deployments where owner = ${owner}`,
-          ),
+          Effect.gen(function* () {
+            if (trouble.startsWith("one-app-changes-owner"))
+              yield* sql`update executor_apps set owner = 'organization:org_other'
+                where id = 'app_gone-003'`;
+            yield* sql`delete from executor_apps where owner = ${owner}`;
+            yield* sql`delete from executor_deployments where owner = ${owner}`;
+          }),
       },
     };
     const steps: Array<string> = [];
@@ -268,13 +312,21 @@ export const erased = ({ mode, status, trouble = "none", pausedAfter, thenMode =
         Effect.retry({ times: 5 }),
         Effect.mapError(() => new OrganizationRemovalFailed({ organization: gone, step: name })),
       );
+    let current: Erasure["status"] = status;
     const removals = {
       read: (organization: OrganizationId) =>
-        Effect.succeed({ organization, instance: "run", status, logo: null }),
+        Effect.succeed(
+          trouble === "the-deletion-vanishes" && steps.includes("clear-history")
+            ? null
+            : { organization, instance: "run", status: current, logo: null },
+        ),
       clearHistory: () => Effect.succeed(null),
       deleteRecord: () => Effect.void,
       recordLogo: () => Effect.void,
-      finish: () => Effect.void,
+      finish: () =>
+        troubled && trouble === "the-last-step-fails"
+          ? Effect.fail(new OrganizationRemovalUnavailable())
+          : Effect.void,
     } as unknown as OrganizationRemovals["Service"];
     const appData = () =>
       organizationAppData({
@@ -284,8 +336,16 @@ export const erased = ({ mode, status, trouble = "none", pausedAfter, thenMode =
         executor: Effect.succeed(executor as never),
         stores,
       });
+    const lines: Array<unknown> = [];
+    const log = Logger.layer([
+      Logger.make(({ message }) => {
+        const [text, details] = [message].flat();
+        if (text === "Erase of a deleted organization") lines.push(details);
+      }),
+    ]);
     const run = untilDone(
       removeOrganizationDurably(gone, step).pipe(
+        appData().tellingOutcome(gone),
         Effect.provideService(OrganizationAppData, {
           unlessPaused: (organization) => appData().unlessPaused(organization),
           remember: (organization) => appData().remember(organization),
@@ -302,6 +362,7 @@ export const erased = ({ mode, status, trouble = "none", pausedAfter, thenMode =
             } as unknown as SessionAuthentication["Service"]),
           ),
         ),
+        Effect.provide(log),
       ),
     );
     const first = yield* run;
@@ -317,10 +378,30 @@ export const erased = ({ mode, status, trouble = "none", pausedAfter, thenMode =
       stillListed: kept.length,
       again,
       steps,
+      lines,
+      stopped: yield* eraseBrake(stores.held).isOn,
       hosts: made.hosts,
       now: left(made),
       held: made.held.size,
       waiting: [...made.records.keys()].filter((key) => key.includes("/waiting/")).length,
+      stop: eraseBrake(stores.held).pull("made up"),
+      eraseAgain: (id: string, whileStill: Erasure["status"] = "done", organization = gone) =>
+        Effect.gen(function* () {
+          current = whileStill;
+          const removed: Array<string> = [];
+          const exit = yield* Effect.exit(
+            eraseAppsAgain(
+              { mode: "erase-again", organization, apps: [AppId.make(id)] },
+              (_name, work) => work,
+              appData(),
+              {
+                hosted: () => Effect.succeed(true),
+                remove: (app) => Effect.sync(() => removed.push(app) > 1),
+              },
+            ),
+          );
+          return { erased: Exit.isSuccess(exit), hosts: removed.length, now: left(made) };
+        }),
       giveBack: (ids: readonly [string, ...Array<string>]) =>
         Effect.gen(function* () {
           const asked: Array<string> = [];

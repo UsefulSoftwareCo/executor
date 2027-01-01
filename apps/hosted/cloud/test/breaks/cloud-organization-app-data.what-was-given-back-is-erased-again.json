@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If an app could be erased this way while its organization is still being erased, two runs would move its files at the same time."
+}

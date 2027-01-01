@@ -97,6 +97,7 @@ export {
 export {
   eraseDueHolds,
   erasesOverADayLate,
+  erasesWithinAnHour,
   organizationsWithoutOwner,
   eraseHoldsWithoutOwner,
   makeOrganizationRemovals,

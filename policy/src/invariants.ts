@@ -2716,9 +2716,45 @@ export const invariants = {
       "../testing/organization-app-data.ts",
     ],
   },
+  "a-wrong-app-stops-every-erase": {
+    file: "apps/hosted/cloud/test/organization-app-data.test.ts",
+    rule: "When an erase meets an app that belongs to an organization that isn't being erased, or the deletion it runs for is gone, all erasing stops by itself and stays stopped until an operator releases it. While the stop can't be saved, the run doesn't go on either.",
+    whyNoSurface:
+      "The data stands in stores that no surface shows once the organization is gone. The test runs the real run over made-up stores and a real database.",
+    imports: [
+      "../testing/app-erasure.ts",
+      "../testing/held-host-data.ts",
+      "../testing/kept-app-removals.ts",
+      "../testing/organization-app-data.ts",
+    ],
+  },
+  "each-erase-says-who-asked-for-it": {
+    file: "apps/hosted/cloud/test/organization-app-data.test.ts",
+    rule: "Every run of an organization's erase leaves one line in the log: what asked for it, how many apps it began with, and whether it finished. It says so only after the last step of the removal.",
+    whyNoSurface:
+      "The data stands in stores that no surface shows once the organization is gone. The test runs the real run over made-up stores and a real database.",
+    imports: [
+      "../testing/app-erasure.ts",
+      "../testing/held-host-data.ts",
+      "../testing/kept-app-removals.ts",
+      "../testing/organization-app-data.ts",
+    ],
+  },
+  "what-was-given-back-can-be-erased-again": {
+    file: "apps/hosted/cloud/test/organization-app-data.test.ts",
+    rule: "What an operator gave back of an erased app can be erased again. Nothing else can: neither an app of an organization whose erase is still under way nor one that nothing is kept of. Its host is asked only once that is known.",
+    whyNoSurface:
+      "The data stands in stores that no surface shows once the organization is gone. The test runs the real run over made-up stores and a real database.",
+    imports: [
+      "../testing/app-erasure.ts",
+      "../testing/held-host-data.ts",
+      "../testing/kept-app-removals.ts",
+      "../testing/organization-app-data.ts",
+    ],
+  },
   "app-host-is-told-what-to-keep": {
     file: "apps/hosted/cloud/test/organization-app-data.test.ts",
-    rule: "When an app of a deleted organization is removed, its host is told to keep what the app had and goes on only once its restore point is saved. A host of an earlier version, which can't keep anything, and a pause make the removal wait. An app of any other organization is removed as before.",
+    rule: "When an app of a deleted organization is removed, its host is told to keep what the app had and goes on only once its restore point is saved. A host of an earlier version, which can't keep anything, and a pause make the removal wait, also when an operator gave the app's host back and has it removed again. An app of any other organization is removed as before.",
     whyNoSurface:
       "The data stands in stores that no surface shows once the organization is gone. The test runs the real run over made-up stores and a real database.",
     imports: [
@@ -2756,13 +2792,25 @@ export const invariants = {
     file: "apps/hosted/cloud/test/organization-erase-setting.test.ts",
     rule: "What is erased with an organization is one of four choices. Without the setting only its records are erased, as before. Any other text stops the deploy instead of choosing something.",
     whyNoSurface: "The setting is read when the Worker starts, and no surface shows it.",
-    imports: ["../testing/organization-erase-setting.ts"],
+    imports: ["../testing/erase-brake.ts", "../testing/organization-erase-setting.ts"],
   },
   "a-pause-starts-no-erase": {
     file: "apps/hosted/cloud/test/organization-erase-setting.test.ts",
     rule: "While erasing is paused, the job that starts removals starts no erase of an organization on hold, neither when its time is over nor when nobody owns it any more. With any other choice it starts both.",
     whyNoSurface: "No surface shows the job. The test runs it over a real database.",
-    imports: ["../testing/organization-erase-setting.ts"],
+    imports: ["../testing/erase-brake.ts", "../testing/organization-erase-setting.ts"],
+  },
+  "too-many-erases-stop-by-themselves": {
+    file: "apps/hosted/cloud/test/organization-erase-setting.test.ts",
+    rule: "When more erases fall into one hour than deletions normally do, the job starts none of them and erasing stops by itself. It goes on once an operator releases it for a number that fits.",
+    whyNoSurface: "No surface shows the job. The test runs it over a real database.",
+    imports: ["../testing/erase-brake.ts", "../testing/organization-erase-setting.ts"],
+  },
+  "a-release-ends-only-the-stop-it-names": {
+    file: "apps/hosted/cloud/test/organization-erase-setting.test.ts",
+    rule: "When erasing has stopped by itself, a release ends exactly the stop it names. One that comes late, after erasing stopped once more, changes nothing, and neither does keeping the record of an earlier stop.",
+    whyNoSurface: "Only an operator releases it, through Cloudflare, and no surface shows it.",
+    imports: ["../testing/erase-brake.ts", "../testing/organization-erase-setting.ts"],
   },
   "held-app-data-can-be-restored": {
     file: "apps/hosted/cloud/test/app-erasure.test.ts",
@@ -7867,6 +7915,13 @@ export const invariants = {
     whyNoSurface:
       "The answer is the same whether or not the refresh token was read first; only the statements sent show it. The test unlinks the account in the middle of a request and reads the statements.",
     imports: ["../testing/app-account-tokens.ts"],
+  },
+  "organization-removal-job-counts-waiting-removals": {
+    file: "apps/hosted/cloud/test/organization-removal-counts.test.ts",
+    rule: "The job that starts organization removals every minute reports how many organizations are on hold and how many are being erased, whatever their dates. When they cannot be counted it reports neither number, never zero.",
+    whyNoSurface:
+      "The counts are only in the job's trace. The test runs the job on real storage and reads its span.",
+    imports: ["../testing/organization-removal-counts.ts"],
   },
   "organization-removal-job-counts-overdue-removals": {
     file: "apps/hosted/cloud/test/organization-removal-counts.test.ts",

@@ -4,6 +4,7 @@ import {
   holdHostData,
   saveRestorePoint,
   type HostDataBucket,
+  type HostDataBuckets,
 } from "../src/implementation/held-host-data.ts";
 import { purgeKeeping } from "../src/implementation/kept-app-removals.ts";
 
@@ -138,6 +139,22 @@ export const giveBack = ({ buckets, stored }: Effect.Success<typeof held>) =>
       stored: stored(),
       unknown: yield* Effect.eventually(giveBackHostData(buckets, "app_3")),
     };
+  });
+
+export const askedToSetAside = (
+  app: string,
+  ask: (buckets: HostDataBuckets) => Promise<Response>,
+) =>
+  Effect.gen(function* () {
+    const files = new Map([file(`${app}/notes.txt`)]);
+    const never = () => false;
+    const buckets = {
+      files: bucket(files, never),
+      platform: bucket(new Map(), never),
+      held: bucket(new Map(), never),
+    };
+    const { status } = yield* Effect.promise(() => ask(buckets));
+    return { status, left: files.size };
   });
 
 export const purged = ({

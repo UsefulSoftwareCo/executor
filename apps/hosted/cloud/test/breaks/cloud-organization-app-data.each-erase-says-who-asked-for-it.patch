@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/implementation/organization-app-data.ts b/apps/hosted/cloud/src/implementation/organization-app-data.ts
+--- a/apps/hosted/cloud/src/implementation/organization-app-data.ts
++++ b/apps/hosted/cloud/src/implementation/organization-app-data.ts
+@@ -170,7 +170,7 @@
+       const sql = yield* options.database;
+       if (yield* brake.holdsBack(sql)) return yield* new OrganizationErasePaused({ organization });
+       const [{ request }] = yield* sql`select case
+-          when erase_at is null then 'directly'
++          when erase_at is not null then 'directly'
+           when erase_at >= started_at
+             + ${Duration.toMillis(organizationHoldPeriod)} * interval '1 millisecond' then 'after its wait'
+           when exists (select 1 from member where member."organizationId" = organization_id

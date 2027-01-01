@@ -45,7 +45,7 @@ const atOnce = 6;
 const originalKey = "original-key";
 
 const heldFolder = (app: string) => `hosts/${encodeURIComponent(app)}`;
-const restorePointKey = (app: string) => `${heldFolder(app)}/restore-point`;
+export const hostRestorePointKey = (app: string) => `${heldFolder(app)}/restore-point`;
 
 const partsOf = (app: string, { files, platform }: HostDataBuckets) => [
   { bucket: files, prefix: FilesPrefix(app), held: `${heldFolder(app)}/files/` },
@@ -127,12 +127,12 @@ export const saveRestorePoint = (
   restorePoint === null
     ? Effect.succeed(false)
     : Effect.as(
-        Effect.tryPromise(() => held.put(restorePointKey(app), restorePoint)),
+        Effect.tryPromise(() => held.put(hostRestorePointKey(app), restorePoint)),
         true,
       );
 
 export const hasRestorePoint = async ({ held }: HostDataBuckets, app: string) =>
-  (await (await held.get(restorePointKey(app)))?.text()) !== undefined;
+  (await (await held.get(hostRestorePointKey(app)))?.text()) !== undefined;
 
 export const holdHostData = (buckets: HostDataBuckets, app: string) =>
   Effect.map(
@@ -148,7 +148,7 @@ export const holdHostData = (buckets: HostDataBuckets, app: string) =>
 
 export const giveBackHostData = (buckets: HostDataBuckets, app: string) =>
   Effect.gen(function* () {
-    const point = yield* Effect.tryPromise(() => buckets.held.get(restorePointKey(app)));
+    const point = yield* Effect.tryPromise(() => buckets.held.get(hostRestorePointKey(app)));
     if (point === null) return { left: false };
     const done = yield* movedAll(
       partsOf(app, buckets).map(({ bucket, held }) => ({

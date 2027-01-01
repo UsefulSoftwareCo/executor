@@ -30,6 +30,7 @@ import { cloudSentry } from "../implementation/error-reporting.ts";
 import { reportCancelledAgain } from "../implementation/billing-cancelled-again.ts";
 import { reportLateErases, reportMissingOwners } from "../implementation/organization-reports.ts";
 import { OrganizationEraseMode } from "../contracts/organization-erase.ts";
+import type { EraseBrake } from "../implementation/erase-brake.ts";
 import { organizationAppData } from "../implementation/organization-app-data.ts";
 import { erasureStores } from "./app-erasure-workflow.ts";
 import { createOnce } from "./create-once.ts";
@@ -151,6 +152,7 @@ export class OrganizationRemoval extends Cloudflare.Workflow<OrganizationRemoval
             Effect.provideService(OrganizationEmails, notices),
           );
         return yield* removeOrganizationDurably(organization, step).pipe(
+          appData.tellingOutcome(organization),
           Effect.andThen(
             cancelBillingAgain(organization, {
               wait,
@@ -197,6 +199,10 @@ export const startOrganizationRemoval =
       }),
     );
 
+export class OrganizationEraseBrake extends Context.Service<OrganizationEraseBrake, EraseBrake>()(
+  "executor/cloud/OrganizationEraseBrake",
+) {}
+
 export const dispatchAcceptedRemoval = (
   start: OrganizationRemovalStart["Service"],
   recover: OrganizationRemovalRecovery["Service"],
@@ -225,26 +231,37 @@ export const dispatchAcceptedRemoval = (
     ),
   );
 
-const Overdue = Schema.Tuple([
-  Schema.Struct({ added: Schema.Int, known: Schema.Int, held: Schema.Int }),
+const Unfinished = Schema.Tuple([
+  Schema.Struct({
+    waiting: Schema.Int,
+    erasing: Schema.Int,
+    added: Schema.Int,
+    known: Schema.Int,
+    held: Schema.Int,
+  }),
 ]);
 
-const reportOverdueRemovals = Effect.gen(function* () {
+const reportUnfinishedRemovals = Effect.gen(function* () {
   const sql = yield* Effect.flatten(GroupDatabase);
   // external: the removals that began before this date and are still unfinished are being handled.
-  const [overdue] = yield* sql`select
-      count(*) filter (where status = 'held')::int as held,
-      count(*) filter (where status = 'erasing' or status = 'running' and started_at >= '2026-12-29T00:00:00Z')::int as added,
-      count(*) filter (where status = 'running' and started_at < '2026-12-29T00:00:00Z')::int as known
-    from hosted_organization_removal
-    where (status = 'running' and started_at < now() - interval '1 hour')
-      or (status in ('held', 'erasing') and erase_at < now() - interval '1 hour')`.pipe(
-    Effect.flatMap(Schema.decodeUnknownEffect(Overdue)),
+  const [unfinished] = yield* sql`select
+      count(*) filter (where status = 'held')::int as waiting,
+      count(*) filter (where status = 'erasing')::int as erasing,
+      count(*) filter (where late and status = 'held')::int as held,
+      count(*) filter (where late and (status = 'erasing' or status = 'running' and started_at >= '2026-12-29T00:00:00Z'))::int as added,
+      count(*) filter (where late and status = 'running' and started_at < '2026-12-29T00:00:00Z')::int as known
+    from (select status, started_at,
+        case status when 'running' then started_at else erase_at end < now() - interval '1 hour' as late
+      from hosted_organization_removal
+      where status in ('held', 'erasing', 'running')) removal`.pipe(
+    Effect.flatMap(Schema.decodeUnknownEffect(Unfinished)),
   );
   yield* Effect.annotateCurrentSpan({
-    "executor.removal.overdue_new": overdue.added,
-    "executor.removal.overdue_known": overdue.known,
-    "executor.removal.overdue_held": overdue.held,
+    "executor.removal.waiting_held": unfinished.waiting,
+    "executor.removal.waiting_erasing": unfinished.erasing,
+    "executor.removal.overdue_new": unfinished.added,
+    "executor.removal.overdue_known": unfinished.known,
+    "executor.removal.overdue_held": unfinished.held,
   });
 }).pipe(
   Effect.timeout("2 seconds"),
@@ -268,7 +285,24 @@ const PendingStarts = Schema.Array(
 export const dispatchOrganizationRemovals = Effect.gen(function* () {
   const start = yield* OrganizationRemovalStart;
   const sql = yield* Effect.flatten(GroupDatabase);
-  const paused = (yield* OrganizationEraseMode) === "paused";
+  const mode = yield* OrganizationEraseMode;
+  const brake = yield* OrganizationEraseBrake;
+  const braked =
+    mode === "held" || mode === "all"
+      ? yield* brake.holdsBack(sql).pipe(
+          Effect.map((on) => (on ? "on" : "off")),
+          Effect.catchCause((cause) =>
+            Cause.hasInterrupts(cause)
+              ? Effect.interrupt
+              : Effect.as(
+                  Effect.logWarning("Whether erasing has stopped is not known", cause),
+                  "unknown",
+                ),
+          ),
+        )
+      : "off";
+  yield* Effect.annotateCurrentSpan("executor.removal.brake", braked);
+  const paused = mode === "paused" || braked !== "off";
   for (const erase of paused ? [] : [eraseHoldsWithoutOwner, eraseDueHolds])
     yield* erase(sql).pipe(
       Effect.catchCause((cause) =>
@@ -322,7 +356,7 @@ export const dispatchOrganizationRemovals = Effect.gen(function* () {
     "executor.removal.starts.checked": checked,
     "executor.removal.starts.pending": pending,
   });
-  yield* reportOverdueRemovals;
+  yield* reportUnfinishedRemovals;
   if (pending > 0) return yield* new OrganizationRemovalUnavailable();
 }).pipe(Effect.withSpan("job.organization-removal.dispatch"));
 
