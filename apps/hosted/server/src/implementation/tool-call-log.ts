@@ -5,6 +5,7 @@ import type {
   ToolCallResult,
   ToolKind,
   ToolName,
+  ToolPending,
   ToolResumeResult,
 } from "@executor-js/sdk/core";
 import {
@@ -485,9 +486,11 @@ const updateResumed = (requestId: ApprovalRequestId, ending: ToolCallEnding, sta
     const organization = yield* CurrentOrganization;
     const sql = yield* logDatabase;
     const user = yield* CurrentUserId;
-    const answered = ending.status !== "expired";
+    const answered = ending.status !== "expired" && ending.approval === undefined;
     const ran = ending.status === "succeeded" || ending.status === "failed";
     const rows = yield* sql`update hosted_tool_calls set
+        approval_id = ${ending.approval?.id ?? requestId},
+        approval_expires_at = coalesce(${ending.approval === undefined ? null : timestamp(ending.approval.expiresAt)}::timestamptz, approval_expires_at),
         status = ${ending.status}, error_type = ${ending.errorType ?? null}::text,
         status_code = ${ending.statusCode ?? null}::integer,
         decided_by = ${answered ? (user ?? null) : null}::text,
@@ -565,9 +568,9 @@ export const loggedToolCall = <E, R>(
   work: Effect.Effect<ToolCallResult, E, R>,
 ) => sharedLoggedToolCall(hostedStore, caller, call, approvals, work);
 
-export const loggedToolResume = <E, R>(
+export const loggedToolResume = <A extends ToolResumeResult | typeof ToolPending.Type, E, R>(
   requestId: ApprovalRequestId,
-  work: Effect.Effect<ToolResumeResult, E, R>,
+  work: Effect.Effect<A, E, R>,
 ) => sharedLoggedToolResume(hostedStore, requestId, work);
 
 export const pruneToolCallLog = Effect.gen(function* () {

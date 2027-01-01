@@ -2419,6 +2419,12 @@ export const ToolPending = Schema.Struct({
   elicitation: ApprovalElicitation,
   expiresAt: Schema.Number,
 });
+/**
+ * What an approval prompt says when the person already answered the tool's question. Prompts that
+ * build their own text from the call show it too, so the person knows why they are asked again.
+ */
+export const approvalAfterAnswer =
+  "You already answered this tool's question, and the answer is kept. It needs your approval before it goes on: while the question waited, its approval rules, its definition or its accounts changed, or could not be read.";
 /** Public outcome of an initial call. */
 export const ToolCallResult = Schema.Union([ToolCompleted, ToolPending]);
 export type ToolCallResult = typeof ToolCallResult.Type;

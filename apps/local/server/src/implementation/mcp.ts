@@ -45,6 +45,7 @@ import {
   type ToolInvocationOptions,
   type ToolKind,
   type ToolName,
+  type ToolPending,
   type ToolResumeResult,
 } from "@executor-js/sdk/core";
 import { appVersion, versionRequirementAccounts } from "./app-accounts.ts";
@@ -192,7 +193,7 @@ export const localMcpBackend = <G extends Error>(
     });
   const recordResume = <E, R>(
     requestId: ApprovalRequestId,
-    work: Effect.Effect<ToolResumeResult, E, R>,
+    work: Effect.Effect<ToolResumeResult | typeof ToolPending.Type, E, R>,
   ) =>
     Effect.gen(function* () {
       if (log === undefined || (yield* LoggedMcpCall)) return yield* work;

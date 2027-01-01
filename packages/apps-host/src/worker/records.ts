@@ -49,7 +49,7 @@ export type InvocationKind =
   | "internal";
 
 export const APPROVAL_EXPIRED =
-  "Nobody answered this approval before it expired, so the call did not run.";
+  "Nobody answered this approval before it expired, so the call did not go on.";
 
 export const OUTCOME_UNKNOWN =
   "The app host that ran this call was replaced before it recorded how the call ended, so whether it finished is not known. The caller's own answer says what it got.";

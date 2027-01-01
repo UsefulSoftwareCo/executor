@@ -227,6 +227,9 @@ export const QuestionResend = Schema.Struct({
       links: Schema.optionalKey(Schema.Array(Schema.String)),
     }),
   ),
+  approved: Schema.optionalKey(
+    Schema.Struct({ revision: Schema.String, links: Schema.Array(Schema.String) }),
+  ),
 });
 export type QuestionResend = typeof QuestionResend.Type;
 

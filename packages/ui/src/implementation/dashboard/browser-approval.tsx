@@ -6,6 +6,7 @@ import {
   type BrowserApprovalFailure,
   type ReviewAtoms,
 } from "../../contracts/browser-approval.ts";
+import { approvalAfterAnswer } from "@executor-js/sdk";
 import {
   ToolRunApprovalRefused,
   type PendingInteraction,
@@ -235,7 +236,7 @@ function ApprovalForm({
       </header>
       <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-muted p-4 font-sans text-sm">
         {request.status === "approval-required"
-          ? `Approve ${tool}?\n\nArguments:\n${JSON.stringify(request.invocation.input, null, 2)}`
+          ? `Approve ${tool}?${request.elicitation.message.includes(approvalAfterAnswer) ? `\n\n${approvalAfterAnswer}` : ""}\n\nArguments:\n${JSON.stringify(request.invocation.input, null, 2)}`
           : request.elicitation.message}
       </pre>
       {Object.entries(schema.properties).map(([name, field]) => (

@@ -8863,6 +8863,8 @@
 @executor-js/sdk  appSlug  signature: (name: string) => string & Brand<"AppSlug">
 @executor-js/sdk  appSlugFits  const
 @executor-js/sdk  appSlugFits  signature: (name: string) => boolean
+@executor-js/sdk  approvalAfterAnswer  const
+@executor-js/sdk  approvalAfterAnswer  value: "You already answered this tool's question, and the answer is kept. It needs your approval before it goes on: while the question waited, its approval rules, its definition or its accounts changed, or could not be read."
 @executor-js/sdk  approvalRequired  const
 @executor-js/sdk  approvalRequired  signature: (pending: Pick<{1}, "invocation">) => {2} & ApiError
 @executor-js/sdk  approvalRequired{1}.elicitation: object

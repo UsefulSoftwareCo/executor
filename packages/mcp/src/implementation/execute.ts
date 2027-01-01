@@ -64,6 +64,7 @@ import {
   SlugHintStale,
   ToolCallRecorded,
   type AppOnly,
+  type LostQuestion,
   type McpBackend,
   type PerTool,
 } from "../contracts/backend.ts";
@@ -2125,6 +2126,7 @@ export type ExecutionProgress = {
     deployedFormat?: string;
   }>;
   readonly callFibers: Map<number, number>;
+  readonly asked: Map<number, boolean>;
   phase: "discovery" | "program";
   unavailableApps: ReadonlyArray<typeof UnavailableApp.Type>;
   readonly failures: Array<Error>;
@@ -2135,6 +2137,7 @@ export type ExecutionProgress = {
 export const executionProgress = (reference: string | undefined): ExecutionProgress => ({
   calls: [],
   callFibers: new Map(),
+  asked: new Map(),
   phase: "discovery",
   unavailableApps: [],
   failures: [],
@@ -2800,6 +2803,70 @@ const callFailure = (
   ...(matches === undefined ? {} : { matches }),
   ...callLog(reference),
 });
+
+export const continuedCall =
+  ({ path, call, readOnly }: Extract<LostQuestion, { readonly status: "call" }>): Program =>
+  (backend, limits, deadline, progress) =>
+    Effect.gen(function* () {
+      progress.asked.set(0, readOnly);
+      progress.phase = "program";
+      const outcome = yield* Effect.gen(function* () {
+        const fiber = yield* Effect.fiberId;
+        const started = yield* Clock.currentTimeMillis;
+        const current: ExecutionProgress["calls"][number] = { name: path, outcome: "running" };
+        progress.calls[0] = current;
+        progress.callFibers.set(fiber, 0);
+        const recorded = yield* callRecorder(progress);
+        const attempt = yield* backend.callTool({ ...call, accounts: { app: {} } }).pipe(
+          Effect.provideService(RecordApprovalKind, true),
+          Effect.provideService(ToolCallRecorded, recorded.record),
+          Effect.flatMap((result) =>
+            result.status === "completed" ? Effect.succeed(result) : approvalRequired(result),
+          ),
+          Effect.result,
+          Effect.ensuring(Effect.sync(() => progress.callFibers.delete(fiber))),
+        );
+        current.outcome = Result.isSuccess(attempt) ? "success" : "failure";
+        current.durationMs = (yield* Clock.currentTimeMillis) - started;
+        if (Result.isFailure(attempt))
+          return callFailure(
+            path,
+            "ToolFailure",
+            diagnostic(attempt.failure, { operation: "call", reference: progress.reference }),
+            undefined,
+            recorded.reference(),
+          );
+        const { value, toolError: reported } = attempt.success;
+        if (reported === true) current.toolError = true;
+        return {
+          path,
+          ok: true as const,
+          value,
+          ...(reported === true ? callLog(recorded.reference()) : {}),
+        };
+      }).pipe(
+        Effect.map(Option.some<CallOutcome>),
+        Effect.raceFirst(deadline.pipe(Effect.as(Option.none<CallOutcome>()))),
+      );
+      yield* Effect.annotateCurrentSpan(
+        Option.isNone(outcome)
+          ? { "executor.timeout.phase": "program" }
+          : { "executor.call.count": 1, "executor.outcome": "completed" },
+      );
+      return {
+        execution: Option.isNone(outcome)
+          ? executionDiagnostic({
+              ok: false as const,
+              error: {
+                kind: "TimeoutExceeded" as const,
+                message: timeoutMessage(limits.timeoutMs, "program"),
+              },
+              toolCalls: reportedCalls(progress),
+            })
+          : { ok: true as const, value: outcome.value, toolCalls: reportedCalls(progress) },
+        unavailableApps: progress.unavailableApps,
+      };
+    });
 
 export function callTools(input: typeof CallInput.Type): Program {
   return (backend, limits, deadline, progress) =>

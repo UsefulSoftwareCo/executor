@@ -10744,6 +10744,34 @@ export const invariants = {
       "The answer shows it only when the connection or its links change while one call waits. The test runs the self-host MCP server, changes them in between and reads which account the app's host was handed.",
     imports: ["../testing/remembered-apps.ts"],
   },
+  "answered-calls-follow-the-current-approval-rule": {
+    file: "apps/hosted/self-host/test/resumed-approvals.test.ts",
+    rule: "A single call to a new-format app whose question is answered, also after a restart, follows the approval rule its tool has when the call is sent. If that rule asks a person, nothing runs until they approve, the answer is kept for the approved call, and the call runs at most once. A connection with automatic approvals is asked only when the app itself asks for approval.",
+    whyNoSurface:
+      "The answer shows it only when the app lists its tool differently while one call waits. The test runs the self-host MCP server, changes the list in between, with and without a restart, and reads what the app's host was sent.",
+    imports: ["../testing/remembered-apps.ts"],
+  },
+  "approvals-cover-one-answered-call": {
+    file: "apps/hosted/self-host/test/resumed-approvals.test.ts",
+    rule: "An approval covers one call: its input, the tool's definition and the linked accounts at that moment. When a person approved a call before its tool asked a question, the answered call goes on without another approval, also after a restart. If the definition or the accounts have changed, nothing runs until a person approves it again, and the prompt says why.",
+    whyNoSurface:
+      "The answer shows it only when the app lists its tool differently while one call waits. The test runs the self-host MCP server, changes the list in between, with and without a restart, and reads what the app's host was sent.",
+    imports: ["../testing/remembered-apps.ts"],
+  },
+  "an-answer-sends-a-call-on-once": {
+    file: "apps/hosted/self-host/test/resumed-approvals.test.ts",
+    rule: "The answer to a new-format app's question sends its call on only once the saved question is removed. When storage cannot remove it, nothing more runs, and the same answer sent again, also after a restart, runs the call at most once.",
+    whyNoSurface:
+      "It needs storage that fails while one answer arrives. The test runs the self-host MCP server, makes that one delete fail in the database, restarts, answers again and reads what the app's host was sent.",
+    imports: ["../testing/remembered-apps.ts"],
+  },
+  "stopped-calls-say-what-ran-before-the-question": {
+    file: "apps/hosted/self-host/test/resumed-approvals.test.ts",
+    rule: "When a new-format app's call has asked a question and does not finish, its answer says that the part before the question may have changed data, unless all of it only reads. This holds for every way the call stops: a declined approval, lost access, a removed app or tool and failing storage, with and without a restart.",
+    whyNoSurface:
+      "It needs storage that fails, or access that ends, while one call waits. The test runs the self-host MCP server, changes one thing in between and reads the answer and what the app's host was sent.",
+    imports: ["../testing/remembered-apps.ts"],
+  },
   "answered-calls-keep-their-pins": {
     file: "apps/hosted/self-host/test/answered-calls.test.ts",
     rule: "A new-format app's call that waited for an approval or an answer runs nothing when the connection allows other accounts for the app by then, the same ones in another order, none any more, or its first ones.",

@@ -472,7 +472,7 @@ const serveMcp = (options: McpOptions) =>
                               );
                               if (response !== undefined)
                                 return yield* executions
-                                  .resume(id, options.backend, { requestId, response })
+                                  .resume(id, options.backend, { requestId, response }, approval)
                                   .pipe(
                                     Effect.flatMap((result) =>
                                       withLink(result, sessionId, delivery),
@@ -517,10 +517,12 @@ const serveMcp = (options: McpOptions) =>
                                 return yield* new ExecutionRejected({
                                   message: resumeResponseMissing,
                                 });
-                              return yield* executions.resume(id, options.backend, {
-                                requestId,
-                                response,
-                              });
+                              return yield* executions.resume(
+                                id,
+                                options.backend,
+                                { requestId, response },
+                                approval,
+                              );
                             }),
                           ),
                           observeExecution("mcp.resume"),

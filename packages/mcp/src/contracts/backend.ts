@@ -228,7 +228,7 @@ export interface McpBackend<E extends Error> {
     request: typeof ToolPending.Type,
     response: Parameters<Executor["tools"]["resume"]>[0]["response"],
     options?: ToolInvocationOptions,
-  ) => Effect.Effect<ToolResumeResult, E>;
+  ) => Effect.Effect<ToolResumeResult | typeof ToolPending.Type, E>;
 }
 
 export type McpCallOrigin = "call" | "calls" | "execute";
@@ -255,6 +255,15 @@ export const CurrentMcpCall = Context.Reference<McpCall | undefined>("executor/m
   defaultValue: () => undefined,
 });
 
+export const AcceptedAutomatically = Context.Reference<boolean>(
+  "executor/mcp/AcceptedAutomatically",
+  { defaultValue: () => false },
+);
+
+export const ToolAsked = Context.Reference<(readOnly: boolean) => void>("executor/mcp/ToolAsked", {
+  defaultValue: () => () => {},
+});
+
 export const CurrentCallerSession = Context.Reference<string | undefined>(
   "executor/mcp/CurrentCallerSession",
   { defaultValue: () => undefined },
@@ -266,6 +275,8 @@ export type LostQuestion =
   | {
       readonly status: "call";
       readonly path: string;
+      readonly call: Pick<Parameters<Executor["tools"]["call"]>[0], "app" | "tool" | "input">;
+      readonly readOnly: boolean;
       readonly form: Parameters<ElicitationHandler>[0];
       readonly answer: (
         response: ElicitationResponse,
