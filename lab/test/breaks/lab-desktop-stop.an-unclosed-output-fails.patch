@@ -1,0 +1,13 @@
+diff --git a/lab/src/implementation/desktop-stop.ts b/lab/src/implementation/desktop-stop.ts
+index 50a34c8a12..c5f9df896e 100644
+--- a/lab/src/implementation/desktop-stop.ts
++++ b/lab/src/implementation/desktop-stop.ts
+@@ -31,7 +31,7 @@ export const unclosedOutput = (closed: Promise<void>, withinMillis: number, with
+   Effect.promise(() => closed).pipe(
+     Effect.timeoutOption(withinMillis),
+     Effect.map((ended) =>
+-      Option.isSome(ended)
++      Option.isOption(ended)
+         ? Option.none<string>()
+         : Option.some(
+             `its output had not closed ${within} after it exited, so an uncaught error it wrote last may have been missed; any uncaught errors listed are only those that had arrived.`,

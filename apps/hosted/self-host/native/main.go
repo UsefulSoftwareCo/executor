@@ -1298,6 +1298,12 @@ func main() {
 		} else {
 			err = refuseCommand(os.Args[2], os.Args[3:])
 		}
+	case "run-as":
+		if len(os.Args) < 4 {
+			err = errors.New("usage: executor-host run-as <user> <command>")
+		} else {
+			err = runAs(os.Args[2], os.Args[3:])
+		}
 	case "health":
 		err = checkHealth(setting("PORT", "4400"), healthTimeout)
 	default:

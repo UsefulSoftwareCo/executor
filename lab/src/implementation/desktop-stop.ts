@@ -27,6 +27,18 @@ export const stopProcess = (target: StoppableProcess, quitWithinMillis: number) 
     return { kind: "still running", killed: yield* exited(killedWithinMillis) } as StopOutcome;
   });
 
+export const unclosedOutput = (closed: Promise<void>, withinMillis: number, within: string) =>
+  Effect.promise(() => closed).pipe(
+    Effect.timeoutOption(withinMillis),
+    Effect.map((ended) =>
+      Option.isSome(ended)
+        ? Option.none<string>()
+        : Option.some(
+            `its output had not closed ${within} after it exited, so an uncaught error it wrote last may have been missed; any uncaught errors listed are only those that had arrived.`,
+          ),
+    ),
+  );
+
 const UncaughtLine = Schema.Struct({
   message: Schema.Literal("Desktop uncaught exception"),
   level: Schema.Literal("ERROR"),

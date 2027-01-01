@@ -725,7 +725,7 @@ export const invariants = {
   },
   "cloud-new-apps-take-turns-for-large-sources": {
     file: "apps/hosted/cloud/test/saved-copy.test.ts",
-    rule: "The first source of a new app takes a turn with the other large sources before it is loaded, whether its repository is cloned or recovered. So does a large stored file that a small source names.",
+    rule: "The first source of a new app takes a turn with the other large sources before it is loaded, whether its repository is cloned or recovered. So do the stored files that a small source names, when they are large together.",
     whyNoSurface:
       "The clone is the same either way. When the bodies are loaded, and how many at once, only shows in the store.",
     imports: ["../testing/saved-copy.ts"],
@@ -3948,6 +3948,13 @@ export const invariants = {
     rule: "Stopping the desktop app asks its process to quit and ends on that process exiting within the quit limit; a process still running at the limit is killed, and the outcome says it was still running and how the kill ended.",
     whyNoSurface:
       "The stop belongs to the journey driver, not the product. A journey cannot tell a stop that waits with a limit from one without, until the app fails to exit and the run hangs.",
+    imports: ["../src/implementation/desktop-stop.ts"],
+  },
+  "desktop-unclosed-output-fails": {
+    file: "lab/test/desktop-stop.test.ts",
+    rule: "After the desktop app exits, the stop waits for its output to close within a limit; an output still open at the limit is reported as a problem saying that an uncaught error may have been missed, and an output that closed is reported as nothing.",
+    whyNoSurface:
+      "Reading the app's output belongs to the journey driver. A journey that passes cannot show that the output it read was cut short.",
     imports: ["../src/implementation/desktop-stop.ts"],
   },
   "desktop-uncaught-errors-are-named": {

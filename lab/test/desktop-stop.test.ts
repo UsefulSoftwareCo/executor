@@ -1,7 +1,7 @@
 import { expect } from "@effect/vitest";
 import { makeControlledClock, property, tests } from "@executor-js/lab";
 import { Clock, Effect, Option, Schema } from "effect";
-import { stopProcess, uncaughtErrors } from "../src/implementation/desktop-stop.ts";
+import { stopProcess, unclosedOutput, uncaughtErrors } from "../src/implementation/desktop-stop.ts";
 import declarations from "./desktop-stop.verifies.ts";
 
 const Behaviour = Schema.Literals(["exits when asked", "never exits", "exited already"]);
@@ -70,6 +70,39 @@ tests(declarations, {
             exit: { code: behaviour === "exited already" ? 3 : 0, signal: null },
           });
         expect(target.exited()).toBeDefined();
+        expect(yield* clock.pending).toEqual([]);
+      }),
+  ),
+  "an-unclosed-output-fails": property(
+    {
+      closes: Schema.Boolean,
+      withinMillis: Schema.Int.check(Schema.isBetween({ minimum: 100, maximum: 60_000 })),
+    },
+    ({ closes, withinMillis }) =>
+      Effect.gen(function* () {
+        const clock = yield* makeControlledClock(0);
+        const closed = closes ? Promise.resolve() : new Promise<void>(() => {});
+        const [reported] = yield* Effect.all(
+          [
+            unclosedOutput(closed, withinMillis, "the limit"),
+            Effect.gen(function* () {
+              if (closes) return;
+              const waiting = (yield* clock.pending).filter(
+                (sleep) => sleep.millis === withinMillis,
+              );
+              expect(waiting.length, "the wait for the output has its limit").toBe(1);
+              yield* clock.advance(withinMillis);
+            }),
+          ],
+          { concurrency: "unbounded" },
+        ).pipe(Effect.provideService(Clock.Clock, clock.clock));
+        if (closes) expect(reported).toEqual(Option.none());
+        else {
+          expect(Option.isSome(reported), "an output that never closed is reported").toBe(true);
+          expect(Option.getOrElse(reported, () => "")).toContain(
+            "an uncaught error it wrote last may have been missed",
+          );
+        }
         expect(yield* clock.pending).toEqual([]);
       }),
   ),

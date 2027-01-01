@@ -39,7 +39,7 @@ import {
   withShownTextFrozen,
 } from "./browser.ts";
 import { redactCodes } from "./cli.ts";
-import { stopProcess, uncaughtErrors } from "./desktop-stop.ts";
+import { stopProcess, unclosedOutput, uncaughtErrors } from "./desktop-stop.ts";
 import type { Normaliser } from "./normalise.ts";
 import { openPersonPage } from "./person-browser.ts";
 
@@ -591,7 +591,16 @@ export const openDesktop = (options: {
           );
         } else yield* note(`the desktop app exited (${outcome.exit.signal ?? outcome.exit.code})`);
         yield* saving("the app's connection", () => state.application.close());
-        yield* saving("the app's last output", () => state.outputClosed);
+        const ended = outcome.kind === "exited" || Option.isSome(outcome.killed);
+        const unclosed = ended
+          ? yield* unclosedOutput(
+              state.outputClosed,
+              scaled(evidenceWithinSeconds) * 1000,
+              scaledText(evidenceWithinSeconds),
+            )
+          : Option.none<string>();
+        if (Option.isSome(unclosed))
+          yield* problem(`the desktop app (launch ${state.launch}): ${unclosed.value}`);
         const uncaught = uncaughtErrors(Buffer.concat(state.errors).toString("utf8"));
         if (uncaught.length > 0)
           yield* problem(
