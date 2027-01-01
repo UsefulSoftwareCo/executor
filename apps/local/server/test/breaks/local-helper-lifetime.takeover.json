@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Reclaiming the lock alone leaves the old workerd holding the app data directory open."
+}

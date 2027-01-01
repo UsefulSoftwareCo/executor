@@ -1,6 +1,57 @@
 import type { Invariant } from "./contracts/test.ts";
 
 export const invariants = {
+  "local-helper-lifetime-idle": {
+    file: "apps/local/server/test/helper-lifetime.test.ts",
+    rule: "An idle server releases its app runtime after a hard kill.",
+    whyNoSurface: "Only the operating system shows which helper processes survive a crash.",
+    imports: ["../testing/helper-lifetime.ts"],
+  },
+  "local-helper-lifetime-busy": {
+    file: "apps/local/server/test/helper-lifetime.test.ts",
+    rule: "A hard kill ends the app runtime even while a tool waits for a response.",
+    whyNoSurface: "Only the operating system shows which helper processes survive a crash.",
+    imports: ["../testing/helper-lifetime.ts"],
+  },
+  "local-helper-lifetime-starting": {
+    file: "apps/local/server/test/helper-lifetime.test.ts",
+    rule: "A hard kill during startup releases the app runtime before readiness.",
+    whyNoSurface: "Only the operating system shows which helper processes survive a crash.",
+    imports: ["../testing/helper-lifetime.ts"],
+  },
+  "local-helper-lifetime-collector": {
+    file: "apps/local/server/test/helper-lifetime.test.ts",
+    rule: "The collector launcher stops its child when the server dies.",
+    whyNoSurface: "Only the operating system shows which helper processes survive a crash.",
+    imports: ["../testing/helper-lifetime.ts"],
+  },
+  "local-helper-lifetime-strangers": {
+    file: "apps/local/server/test/helper-lifetime.test.ts",
+    rule: "A restart spares unrelated orphans with the same name, open storage or a reused server PID.",
+    whyNoSurface:
+      "Only the operating system shows whether a restart preserves each original process and start time.",
+    imports: ["../testing/helper-lifetime.ts"],
+  },
+  "local-helper-lifetime-reused-pid": {
+    file: "apps/local/server/test/helper-lifetime.test.ts",
+    rule: "An unrelated process with the old server's PID and a different start time cannot block takeover.",
+    whyNoSurface:
+      "Only the operating system shows whether a restart preserves each original process and start time.",
+    imports: ["../testing/helper-lifetime.ts"],
+  },
+  "local-helper-lifetime-isolation": {
+    file: "apps/local/server/test/helper-lifetime.test.ts",
+    rule: "When two servers die, restarting one ends only the helpers holding its own data open.",
+    whyNoSurface: "Only the operating system shows which helper processes survive a crash.",
+    imports: ["../testing/helper-lifetime.ts"],
+  },
+  "local-helper-lifetime-takeover": {
+    file: "apps/local/server/test/helper-lifetime.test.ts",
+    rule: "Taking over a dead server's lock ends its previous app runtime and keeps the other server's runtime.",
+    whyNoSurface: "Only the operating system shows which helper processes survive a crash.",
+    imports: ["../testing/helper-lifetime.ts"],
+  },
+
   "hosted-provisioning-waiting-is-no-failure": {
     file: "apps/hosted/server/test/provisioning-trace.test.ts",
     rule: "A manager's setup that starts before the team's is finished waits: it is tried again, and the trace does not count it as a failure.",

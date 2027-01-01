@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without checking the program name, the restart ends the unrelated process holding app storage open."
+}

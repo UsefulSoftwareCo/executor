@@ -922,7 +922,7 @@ index 5896af072ba016d5b61d2dd3ca769f44cfff0386..ecf9bb71003fb8bc8f753c14817f47fb
  declare const Workerd_base: Context.ServiceClass<Workerd, "cloudflare-runtime/workerd/Workerd", {
    readonly compatibilityDate: string;
 diff --git a/dist/core/node/workerd/Workerd.mjs b/dist/core/node/workerd/Workerd.mjs
-index 3c74fb382403ee1a908216dfd7915c97e27725c7..77a68cac7f67c88be49d8e82a99c1545b37243d2 100644
+index 3c74fb382403ee1a908216dfd7915c97e27725c7..e1eace317966d7cca1ec358051b0d33d419f3eec 100644
 --- a/dist/core/node/workerd/Workerd.mjs
 +++ b/dist/core/node/workerd/Workerd.mjs
 @@ -22,7 +22,8 @@ const makeTail = () => {
@@ -968,7 +968,22 @@ index 3c74fb382403ee1a908216dfd7915c97e27725c7..77a68cac7f67c88be49d8e82a99c1545
  })).pipe(Effect.map((child) => {
  	const stdout = makeStreamPump(child.stdout, (chunk) => {
  		process.stdout.write(chunk);
-@@ -203,7 +210,8 @@ const makeNode = () => make((command, args, config, configuredAddresses) => {
+@@ -192,18 +199,20 @@ const makeBun = () => make((command, args, config, configuredAddresses) => Effec
+ 		kill: () => child.kill("SIGKILL")
+ 	};
+ })));
+-const makeNode = () => make((command, args, config, configuredAddresses) => {
++const makeNode = (guard) => make((command, args, config, configuredAddresses) => {
+ 	const stderrTail = makeTail();
+ 	return Effect.try({
+-		try: () => NodeChildProcess.spawn(command, args, {
++		try: () => NodeChildProcess.spawn(guard ? "/bin/sh" : command, guard ? ["-c", guard, "KILL", command, ...args] : args, {
++			detached: !!guard,
+ 			env: externalEnv(),
+-			stdio: [
++			stdio: guard ? ["pipe", "pipe", "pipe", "pipe", "pipe"] : [
+ 				"pipe",
+ 				"pipe",
  				"pipe",
  				"pipe"
  			],
@@ -978,7 +993,15 @@ index 3c74fb382403ee1a908216dfd7915c97e27725c7..77a68cac7f67c88be49d8e82a99c1545
  		}),
  		catch: (error) => new SystemError({
  			subtag: "WorkerdSpawn",
-@@ -235,21 +243,37 @@ const makeNode = () => make((command, args, config, configuredAddresses) => {
+@@ -211,6 +220,7 @@ const makeNode = () => make((command, args, config, configuredAddresses) => {
+ 			cause: error
+ 		})
+ 	}).pipe(Effect.tap((child) => Effect.callback((resume) => {
++		if (guard) child.once("exit", () => child.stdio[4]?.destroy());
+ 		const onSpawn = () => {
+ 			child.off("error", onError);
+ 			resume(Effect.void);
+@@ -235,21 +245,37 @@ const makeNode = () => make((command, args, config, configuredAddresses) => {
  		});
  	})), Effect.map((child) => ({
  		configure: () => Effect.callback((resume) => {
@@ -1027,7 +1050,7 @@ index 3c74fb382403ee1a908216dfd7915c97e27725c7..77a68cac7f67c88be49d8e82a99c1545
  			});
  		}),
  		control: (count) => Effect.callback((resume) => {
-@@ -271,24 +295,31 @@ const makeNode = () => make((command, args, config, configuredAddresses) => {
+@@ -271,24 +297,31 @@ const makeNode = () => make((command, args, config, configuredAddresses) => {
  					return resume(Effect.succeed(messages));
  				}
  			};
@@ -1065,7 +1088,7 @@ index 3c74fb382403ee1a908216dfd7915c97e27725c7..77a68cac7f67c88be49d8e82a99c1545
  			});
  		}),
  		pipe: (sink) => {
-@@ -311,6 +342,14 @@ const makeNode = () => make((command, args, config, configuredAddresses) => {
+@@ -311,6 +344,14 @@ const makeNode = () => make((command, args, config, configuredAddresses) => {
  			}));
  		},
  		exited: () => Effect.callback((resume) => {
@@ -1080,6 +1103,16 @@ index 3c74fb382403ee1a908216dfd7915c97e27725c7..77a68cac7f67c88be49d8e82a99c1545
  			const onClose = (exitCode, signal) => {
  				resume(Effect.succeed({
  					exitCode,
+@@ -326,7 +367,8 @@ const makeNode = () => make((command, args, config, configuredAddresses) => {
+ 		kill: () => child.kill("SIGKILL")
+ 	})));
+ });
+-const WorkerdLive = Layer.sync(Workerd, () => typeof globalThis.Bun !== "undefined" && process.platform !== "win32" ? makeBun() : makeNode());
++const parentGuard = Context.Reference("executor/LocalHelperGuard", { defaultValue: () => undefined });
++const WorkerdLive = Layer.effect(Workerd, Effect.map(parentGuard, (guard) => typeof globalThis.Bun !== "undefined" && process.platform !== "win32" && !guard ? makeBun() : makeNode(guard)));
+ const ADDRESS_IN_USE_SUBTAG = "AddressInUse";
+ /**
+ * Workerd writes failures to stderr in a few well-known shapes. This
 diff --git a/dist/core/workers/bindings/workflows/binding.worker.mjs b/dist/core/workers/bindings/workflows/binding.worker.mjs
 index 9bbe4bf38f7da2d553cb2d006dc4bafab21e726d..adb318093c33026343ae49b58772c0494eb041b0 100644
 --- a/dist/core/workers/bindings/workflows/binding.worker.mjs
@@ -2267,7 +2300,7 @@ index 962ad27c4e09d60b833ffa9df1d9009e272eea58..7ec39d5c4a5f72eea5643f385f21a1b2
                      scriptName: worker.name,
                      debugPortAddress: `127.0.0.1:${debugPort}`,
 diff --git a/src/core/workerd/Workerd.ts b/src/core/workerd/Workerd.ts
-index 065c7171802d3a22028f6d07280ea59144e11072..4f9925fb668fe2b0e67651fed603572167252c87 100644
+index 065c7171802d3a22028f6d07280ea59144e11072..87eee1f7ae645f5b410259756f0af7fa6032fa1e 100644
 --- a/src/core/workerd/Workerd.ts
 +++ b/src/core/workerd/Workerd.ts
 @@ -42,6 +42,11 @@ export interface ServeOptions {
@@ -2308,9 +2341,22 @@ index 065c7171802d3a22028f6d07280ea59144e11072..4f9925fb668fe2b0e67651fed6035721
        }),
      ).pipe(
        Effect.map((child) => {
-@@ -387,6 +397,9 @@ const makeNode = () =>
+@@ -378,15 +388,19 @@ const makeBun = () =>
+     ),
+   );
+ 
+-const makeNode = () =>
++const makeNode = (guard?: string) =>
+   make((command, args, config, configuredAddresses) => {
+     const stderrTail = makeTail();
+     return Effect.try({
+       try: () =>
+-        NodeChildProcess.spawn(command, args, {
++        NodeChildProcess.spawn(guard ? "/bin/sh" : command, guard ? ["-c", guard, "KILL", command, ...args] : args, {
++          detached: !!guard,
            env: externalEnv(),
-           stdio: ["pipe", "pipe", "pipe", "pipe"],
+-          stdio: ["pipe", "pipe", "pipe", "pipe"],
++          stdio: guard ? ["pipe", "pipe", "pipe", "pipe", "pipe"] : ["pipe", "pipe", "pipe", "pipe"],
            killSignal: "SIGKILL",
 +          // workerd is a console program. Started by a process without a console, as a detached
 +          // server on Windows is, it would otherwise open a visible console window of its own.
@@ -2318,7 +2364,15 @@ index 065c7171802d3a22028f6d07280ea59144e11072..4f9925fb668fe2b0e67651fed6035721
          }),
        catch: (error) =>
          new SystemError({
-@@ -430,27 +443,56 @@ const makeNode = () =>
+@@ -397,6 +411,7 @@ const makeNode = () =>
+     }).pipe(
+       Effect.tap((child) =>
+         Effect.callback<void, SystemError>((resume) => {
++          if (guard) child.once("exit", () => child.stdio[4]?.destroy());
+           const onSpawn = () => {
+             child.off("error", onError);
+             resume(Effect.void);
+@@ -430,27 +445,56 @@ const makeNode = () =>
        Effect.map((child) => ({
          configure: () =>
            Effect.callback((resume) => {
@@ -2392,7 +2446,7 @@ index 065c7171802d3a22028f6d07280ea59144e11072..4f9925fb668fe2b0e67651fed6035721
              });
            }),
          control: (count) =>
-@@ -482,35 +524,46 @@ const makeNode = () =>
+@@ -482,35 +526,46 @@ const makeNode = () =>
                  return resume(Effect.succeed(messages));
                }
              };
@@ -2446,7 +2500,7 @@ index 065c7171802d3a22028f6d07280ea59144e11072..4f9925fb668fe2b0e67651fed6035721
              });
            }),
          pipe: (sink) => {
-@@ -540,6 +593,16 @@ const makeNode = () =>
+@@ -540,6 +595,16 @@ const makeNode = () =>
          },
          exited: () =>
            Effect.callback<WorkerdExit>((resume) => {
@@ -2463,6 +2517,23 @@ index 065c7171802d3a22028f6d07280ea59144e11072..4f9925fb668fe2b0e67651fed6035721
              const onClose = (
                exitCode: number | null,
                signal: NodeJS.Signals | null,
+@@ -567,11 +632,12 @@ const makeNode = () =>
+ // (EBADF) can read, so the `--control-fd=3` listen events never arrive and
+ // `serve` waits forever. Bun's `node:child_process` implementation handles
+ // stdio[3] correctly on Windows, so route Windows through the Node spawn path.
+-export const WorkerdLive = Layer.sync(Workerd, () =>
+-  typeof globalThis.Bun !== "undefined" && process.platform !== "win32"
++const parentGuard = Context.Reference<string | undefined>("executor/LocalHelperGuard", { defaultValue: () => undefined });
++export const WorkerdLive = Layer.effect(Workerd, Effect.map(parentGuard, (guard) =>
++  typeof globalThis.Bun !== "undefined" && process.platform !== "win32" && !guard
+     ? makeBun()
+-    : makeNode(),
+-);
++    : makeNode(guard),
++));
+ 
+ const ADDRESS_IN_USE_SUBTAG = "AddressInUse" as const;
+ 
 diff --git a/src/internal/workflows-shared/context.ts b/src/internal/workflows-shared/context.ts
 index f59744211f92960f3be05ef4097dd44996fb7be0..7df77b0b22d239fa37ab073d86b48731cb2862b3 100644
 --- a/src/internal/workflows-shared/context.ts

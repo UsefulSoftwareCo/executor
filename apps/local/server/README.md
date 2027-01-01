@@ -314,8 +314,16 @@ start also removes, without waiting, a registration whose process does not
 answer and has exited, or, when that cannot be told, as for one from another
 boot, no longer holds the data directory's lock with a refresh in the last 30
 seconds. A registration with
-`group` is signalled with its process group on POSIX, so its telemetry
-collector and app runtimes stop with it. Both routes refuse requests with an
+`group` is signalled with its process group on POSIX. On macOS and Linux each
+collector and app runtime leads a private process group. A shell in that group
+reads a pipe from the server. When the server dies, even by SIGKILL, EOF ends
+only that group, with SIGTERM for the collector so it can drain. A normal stop
+waits for the collector itself to exit. In containers, an exited shell can
+remain in its group until PID 1 collects its status. A server taking
+over a lock left by a known dead server on the same boot also checks for older
+orphan helpers holding this directory's collector lock or app storage open.
+It rechecks their start times before signalling them. A stale timestamp alone
+never authorizes cleanup. Both routes refuse requests with an
 `Origin` header. The password changes with every server process, so do not give
 it to MCP clients.
 

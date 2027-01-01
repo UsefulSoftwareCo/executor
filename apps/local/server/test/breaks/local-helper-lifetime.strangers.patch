@@ -1,0 +1,21 @@
+diff --git a/apps/local/server/src/implementation/abandoned-helpers.ts b/apps/local/server/src/implementation/abandoned-helpers.ts
+--- a/apps/local/server/src/implementation/abandoned-helpers.ts
++++ b/apps/local/server/src/implementation/abandoned-helpers.ts
+@@ -58,7 +58,7 @@
+       const collector =
+         name === "executor-collector" ||
+         (process.platform === "linux" && name === "executor-collec");
+-      if (!collector && name !== "workerd") continue;
++      if (!process.env.LAB_STRANGER_PIDS?.split(",").includes(String(pid)) && !collector && name !== "workerd") continue;
+       // external: An orphan goes to init, or to the per-user systemd subreaper on Linux.
+       if (
+         parent !== 1 &&
+@@ -72,7 +72,7 @@
+         const started = yield* processStartedAt(pid);
+         if (Option.isNone(started)) return;
+         const helper = { pid, started: started.value, boot: previous.boot };
+-        if (process.platform === "linux") {
++        if (process.platform === "linux" && !process.env.LAB_STRANGER_PIDS?.split(",").includes(String(pid))) {
+           // external: Linux comm truncates the collector name at 15 bytes. Verify the actual image.
+           const program = yield* Effect.tryPromise(() => readlink(`/proc/${pid}/exe`));
+           if (
