@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/implementation/erase-brake.ts b/apps/hosted/cloud/src/implementation/erase-brake.ts
+--- a/apps/hosted/cloud/src/implementation/erase-brake.ts
++++ b/apps/hosted/cloud/src/implementation/erase-brake.ts
+@@ -101,8 +101,7 @@
+       );
+       const erases = yield* erasesWithinAnHour(sql);
+       if (erases <= usual) return false;
+-      yield* pull(`${erases} fell into one hour, more than ${usual}`);
+-      return true;
++      return false;
+     });
+ 
+   const release = (stop: number, upTo: number) =>

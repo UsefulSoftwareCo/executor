@@ -158,7 +158,7 @@ export {
   type ParamValue,
 } from "./implementation/requests.ts";
 export { classifyFailure, journeyVerdict } from "./implementation/journey-failure.ts";
-export { memoryKillCount, memoryKillsSince } from "./implementation/memory-kills.ts";
+export { markMemoryKills, memoryKillsSince } from "./implementation/memory-kills.ts";
 export { scaled, scaledText, timeScale, timeScaleVariable } from "./contracts/time-scale.ts";
 export {
   type CatalogApp,

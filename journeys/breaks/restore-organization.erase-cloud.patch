@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/web/src/implementation/components/held-organizations.tsx b/apps/hosted/cloud/web/src/implementation/components/held-organizations.tsx
+index 2b7aee3cee..2be32cfc0b 100644
+--- a/apps/hosted/cloud/web/src/implementation/components/held-organizations.tsx
++++ b/apps/hosted/cloud/web/src/implementation/components/held-organizations.tsx
+@@ -46,7 +46,7 @@ function Held({ organization }: { readonly organization: HeldOrganization }) {
+   const [open, setOpen] = useState(false);
+   const [confirmation, setConfirmation] = useState("");
+   const [error, setError] = useState<string>();
+-  const confirmed = confirmation === organization.slug;
++  const confirmed = confirmation !== "";
+   const close = () => {
+     setOpen(false);
+     setConfirmation("");

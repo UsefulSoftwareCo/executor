@@ -456,7 +456,11 @@ const served = (
       hostLimits: { ...defaultHostLimits, wakeSpacingMs: 0, wakesPerHour: 100_000, ...hostLimits },
       egress: egress?.(observer.origin) ?? { allowPrivateAppFetch: true },
       capabilities: withRemovals(
-        { begin: () => Effect.void, finish: () => Effect.void, late: () => Effect.void },
+        {
+          begin: () => Effect.succeed({ keep: false }),
+          finish: () => Effect.void,
+          late: () => Effect.void,
+        },
         capabilities === undefined
           ? withoutAccountsRoute
           : Effect.flatMap(capabilities, (answer) =>

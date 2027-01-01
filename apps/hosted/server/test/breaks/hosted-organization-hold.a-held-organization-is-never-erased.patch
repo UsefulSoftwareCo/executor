@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/organization-removal.ts b/apps/hosted/server/src/implementation/organization-removal.ts
+index 5a47d9ad60..256e6a1498 100644
+--- a/apps/hosted/server/src/implementation/organization-removal.ts
++++ b/apps/hosted/server/src/implementation/organization-removal.ts
+@@ -94,7 +94,7 @@ export const removeOrganizationDurably = <R = never>(
+       providerRetries,
+       Effect.gen(function* () {
+         const record = yield* removals.read(organization);
+-        if (record === null || record.status === "held")
++        if (record?.status === "held")
+           return yield* new OrganizationRemovalFailed({ organization, step: "cancel-billing" });
+         yield* billing.cancel(organization);
+       }),

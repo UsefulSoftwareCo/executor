@@ -106,7 +106,8 @@ const savedOrganization = (saved: ReadonlyArray<SavedWebhook>) =>
         clearHistory: () => Effect.succeed(null),
         deleteRecord: () => Effect.void,
         recordLogo: () => Effect.void,
-        read: () => Effect.succeed(null),
+        read: () =>
+          Effect.succeed({ organization, instance: "run", status: "running", logo: null }),
         finish: () => Effect.void,
       } as unknown as OrganizationRemovals["Service"]),
     );

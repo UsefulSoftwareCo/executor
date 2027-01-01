@@ -373,7 +373,7 @@ index 6412d24e8e2d99742e1fb577bf1ec80e21eabff9..1c5ce7c80b0d3fc907f7e44e290afef8
  //# sourceMappingURL=McpSchema.js.map
 \ No newline at end of file
 diff --git a/dist/ai/McpServer.d.ts b/dist/ai/McpServer.d.ts
-index 9c393a28c077cb189a554c9217f53164c285a239..81cc6f39ee0ce3be67e5557efc068f09a33f968f 100644
+index 9c393a28c077cb189a554c9217f53164c285a239..5f4a02dc33d374b04e134eab4af5d3153a6d8edb 100644
 --- a/dist/ai/McpServer.d.ts
 +++ b/dist/ai/McpServer.d.ts
 @@ -130,7 +130,9 @@ export type MiddlewareMethod = "tools/call" | "resources/read" | "prompts/get" |
@@ -639,13 +639,13 @@ index 9c393a28c077cb189a554c9217f53164c285a239..81cc6f39ee0ce3be67e5557efc068f09
      readonly description?: string | undefined;
      readonly websiteUrl?: string | undefined;
      readonly icons?: ReadonlyArray<McpSchema.Icon> | undefined;
-@@ -915,7 +1007,26 @@ export declare const layerHttpRequestScoped: <const Protocols extends Arr.NonEmp
+@@ -915,7 +1007,28 @@ export declare const layerHttpRequestScoped: <const Protocols extends Arr.NonEmp
      readonly cacheHints?: CacheHints | undefined;
      readonly allowedOrigins?: ReadonlyArray<string> | undefined;
      readonly registrations?: Layer.Layer<RA, RE, RR> | undefined;
 -}) => Layer.Layer<McpServer | McpRequest.From<"Requires", ProvidedServices<Protocols, true>>, Cause.IllegalArgumentError | RE, HttpRouter.HttpRouter | RegistrationServices<RR> | HttpRouter.Request.From<"Requires", RemainingRequestServices<RR, ProvidedServices<Protocols, true>>>>;
 +}) => Layer.Layer<McpServer | McpRequest.From<"Requires", ProvidedServices<Protocols, true>>, Cause.IllegalArgumentError | RE, HttpRouter.HttpRouter | RegistrationServices<RR> | HttpRouter.Request.From<"Requires", RemainingRequestServices<RR, ProvidedServices<Protocols, true>> | Exclude<RI, McpRequestContext | ProvidedServices<Protocols, true>>>>;
-+declare const ResultContent_base: Context.ServiceClass<ResultContent, "effect/ai/McpServer/ResultContent", (encoded: unknown) => {
++declare const ResultContent_base: Context.ServiceClass<ResultContent, "effect/ai/McpServer/ResultContent", (encoded: unknown, protocolVersion: string) => {
 +    readonly content: (typeof CallToolResult.Encoded)["content"];
 +    readonly structuredContent?: (typeof CallToolResult.Encoded)["structuredContent"];
 +}>;
@@ -653,6 +653,8 @@ index 9c393a28c077cb189a554c9217f53164c285a239..81cc6f39ee0ce3be67e5557efc068f09
 + * Builds a tool's successful result from its encoded value, in place of one JSON text block with
 + * the value as `structuredContent`. The returned fields use the MCP wire encoding and are decoded
 + * as a `CallToolResult`, so image data is base64. Declared failures keep the default result.
++ * `protocolVersion` is the one negotiated with the client: a revision refuses a whole result for one
++ * content block it does not know.
 + *
 + * Unlike a `registerToolkit` `content` mapper, the tool keeps its `outputSchema` and can return
 + * `structuredContent` beside its content blocks. The annotation takes precedence over a mapper
@@ -667,7 +669,7 @@ index 9c393a28c077cb189a554c9217f53164c285a239..81cc6f39ee0ce3be67e5557efc068f09
  /**
   * The requirements of a toolkit registration.
   *
-@@ -933,11 +1044,22 @@ export declare const layerHttpRequestScoped: <const Protocols extends Arr.NonEmp
+@@ -933,11 +1046,22 @@ export declare const layerHttpRequestScoped: <const Protocols extends Arr.NonEmp
   */
  export type ToolkitRequirements<Tools extends Record<string, Tool.Any>> = 0 extends (1 & Tool.Requirements<Tools[keyof Tools]>) ? any : Tool.HandlersFor<Tools> | RegistrationRequirements<Tool.SchemaServices<Tools[keyof Tools]>, Tool.Requirements<Tools[keyof Tools]>>;
  type RegistrationRequirements<SchemaServices, RequestServices> = McpServer | Exclude<SchemaServices, RequestServices | McpRequestContext> | McpRequest.From<"Requires", Exclude<RequestServices, McpRequestContext>>;
@@ -691,7 +693,7 @@ index 9c393a28c077cb189a554c9217f53164c285a239..81cc6f39ee0ce3be67e5557efc068f09
  /**
   * Registers a `Toolkit` with the `McpServer`.
   *
-@@ -963,6 +1085,15 @@ type ToolkitOptions<Tools extends Record<string, Tool.Any>, Names extends keyof
+@@ -963,6 +1087,15 @@ type ToolkitOptions<Tools extends Record<string, Tool.Any>, Names extends keyof
   * omit `structuredContent`. Failures bypass both. Use only block types
   * supported by the negotiated protocol revision in a `content` mapper.
   *
@@ -707,7 +709,7 @@ index 9c393a28c077cb189a554c9217f53164c285a239..81cc6f39ee0ce3be67e5557efc068f09
   * **Example** (Registering an image tool)
   *
   * ```ts
-@@ -981,7 +1112,7 @@ type ToolkitOptions<Tools extends Record<string, Tool.Any>, Names extends keyof
+@@ -981,7 +1114,7 @@ type ToolkitOptions<Tools extends Record<string, Tool.Any>, Names extends keyof
   * @category handlers
   * @since 4.0.0
   */
@@ -716,7 +718,7 @@ index 9c393a28c077cb189a554c9217f53164c285a239..81cc6f39ee0ce3be67e5557efc068f09
  /**
   * Creates a layer that registers a `Toolkit` with the `McpServer`.
   *
-@@ -1007,6 +1138,15 @@ export declare const registerToolkit: <Tools extends Record<string, Tool.Any>, N
+@@ -1007,6 +1140,15 @@ export declare const registerToolkit: <Tools extends Record<string, Tool.Any>, N
   * omit `structuredContent`. Failures bypass both. Use only block types
   * supported by the negotiated protocol revision in a `content` mapper.
   *
@@ -732,7 +734,7 @@ index 9c393a28c077cb189a554c9217f53164c285a239..81cc6f39ee0ce3be67e5557efc068f09
   * **Example** (Providing an image tool as a layer)
   *
   * ```ts
-@@ -1025,7 +1165,7 @@ export declare const registerToolkit: <Tools extends Record<string, Tool.Any>, N
+@@ -1025,7 +1167,7 @@ export declare const registerToolkit: <Tools extends Record<string, Tool.Any>, N
   * @category layers
   * @since 4.0.0
   */
@@ -741,7 +743,7 @@ index 9c393a28c077cb189a554c9217f53164c285a239..81cc6f39ee0ce3be67e5557efc068f09
  /**
   * Request-level requirements of a tool source: services read by `list` and
   * `call`, other than `McpRequestContext`, become `McpRequest` markers.
-@@ -1057,6 +1197,73 @@ export interface ToolSourceOptions<RList = never, RCall = never> {
+@@ -1057,6 +1199,73 @@ export interface ToolSourceOptions<RList = never, RCall = never> {
      readonly call: (name: string, payload: Readonly<Record<string, unknown>>) => Effect.Effect<CallToolResult | McpSchema.InputRequired, InternalError | InvalidParams | Cause.NoSuchElementError, RCall>;
      readonly owns?: ((name: string) => boolean) | undefined;
  }
@@ -815,7 +817,7 @@ index 9c393a28c077cb189a554c9217f53164c285a239..81cc6f39ee0ce3be67e5557efc068f09
  /**
   * Registers a per-request tool source with the `McpServer`.
   *
-@@ -1066,9 +1273,12 @@ export interface ToolSourceOptions<RList = never, RCall = never> {
+@@ -1066,9 +1275,12 @@ export interface ToolSourceOptions<RList = never, RCall = never> {
   * hidden). Each listed tool appears only from the first source whose `owns`
   * accepts its name, matching `tools/call` routing without a prior list.
   *
@@ -831,7 +833,7 @@ index 9c393a28c077cb189a554c9217f53164c285a239..81cc6f39ee0ce3be67e5557efc068f09
   * at call time, argument and `2026-07-28` parameter-header validation are
   * skipped; the source validates its own inputs.
   *
-@@ -1078,7 +1288,7 @@ export interface ToolSourceOptions<RList = never, RCall = never> {
+@@ -1078,7 +1290,7 @@ export interface ToolSourceOptions<RList = never, RCall = never> {
   * @category handlers
   * @since 4.2.0
   */
@@ -840,7 +842,7 @@ index 9c393a28c077cb189a554c9217f53164c285a239..81cc6f39ee0ce3be67e5557efc068f09
  /**
   * Creates a layer that registers a per-request tool source with the
   * `McpServer`.
-@@ -1095,7 +1305,43 @@ export declare const registerToolSource: <RList = never, RCall = never>(options:
+@@ -1095,7 +1307,43 @@ export declare const registerToolSource: <RList = never, RCall = never>(options:
   * @category layers
   * @since 4.2.0
   */
@@ -885,7 +887,7 @@ index 9c393a28c077cb189a554c9217f53164c285a239..81cc6f39ee0ce3be67e5557efc068f09
  /**
   * Utility type that validates a completion-handler record against the allowed
   * parameter keys.
-@@ -1557,6 +1803,82 @@ export declare const skill: {
+@@ -1557,6 +1805,82 @@ export declare const skill: {
       */
      (options: SkillOptions): Layer.Layer<never, Cause.IllegalArgumentError, McpServer>;
  };
@@ -969,7 +971,7 @@ index 9c393a28c077cb189a554c9217f53164c285a239..81cc6f39ee0ce3be67e5557efc068f09
   * Registers an MCP prompt from an Effect program.
   *
 diff --git a/dist/ai/McpServer.js b/dist/ai/McpServer.js
-index 01c89b8755c133fc8b14bd8ef15f387171511391..ca9ef23e2dc199716703db9f5fe2f42d46a1a42e 100644
+index 01c89b8755c133fc8b14bd8ef15f387171511391..4432db7e26a58f0f869e7481d1e762d3a0fb5bef 100644
 --- a/dist/ai/McpServer.js
 +++ b/dist/ai/McpServer.js
 @@ -181,8 +181,9 @@ const MiddlewareTypeId = "~effect/ai/McpServer/Middleware";
@@ -1321,7 +1323,7 @@ index 01c89b8755c133fc8b14bd8ef15f387171511391..ca9ef23e2dc199716703db9f5fe2f42d
      return HttpServerResponse.stream(Stream.merge(events, keepAliveComments, {
        haltStrategy: "left"
      }), options);
-@@ -2191,6 +2217,21 @@ const toolResultContent = encoded => encoded === undefined ? [] : [{
+@@ -2191,6 +2217,23 @@ const toolResultContent = encoded => encoded === undefined ? [] : [{
    type: "text",
    text: JSON.stringify(encoded)
  }];
@@ -1329,6 +1331,8 @@ index 01c89b8755c133fc8b14bd8ef15f387171511391..ca9ef23e2dc199716703db9f5fe2f42d
 + * Builds a tool's successful result from its encoded value, in place of one JSON text block with
 + * the value as `structuredContent`. The returned fields use the MCP wire encoding and are decoded
 + * as a `CallToolResult`, so image data is base64. Declared failures keep the default result.
++ * `protocolVersion` is the one negotiated with the client: a revision refuses a whole result for one
++ * content block it does not know.
 + *
 + * Unlike a `registerToolkit` `content` mapper, the tool keeps its `outputSchema` and can return
 + * `structuredContent` beside its content blocks. The annotation takes precedence over a mapper
@@ -1343,7 +1347,7 @@ index 01c89b8755c133fc8b14bd8ef15f387171511391..ca9ef23e2dc199716703db9f5fe2f42d
  const modelOutputContent = (parts, protocolVersion) => parts.map(part => {
    if (part.type === "text") {
      return {
-@@ -2255,6 +2296,15 @@ const modelOutputContent = (parts, protocolVersion) => parts.map(part => {
+@@ -2255,6 +2298,15 @@ const modelOutputContent = (parts, protocolVersion) => parts.map(part => {
   * omit `structuredContent`. Failures bypass both. Use only block types
   * supported by the negotiated protocol revision in a `content` mapper.
   *
@@ -1359,7 +1363,7 @@ index 01c89b8755c133fc8b14bd8ef15f387171511391..ca9ef23e2dc199716703db9f5fe2f42d
   * **Example** (Registering an image tool)
   *
   * ```ts
-@@ -2313,6 +2363,7 @@ export const registerToolkit = /*#__PURE__*/Effect.fnUntraced(function* (toolkit
+@@ -2313,6 +2365,7 @@ export const registerToolkit = /*#__PURE__*/Effect.fnUntraced(function* (toolkit
      };
      const annotations = tool.annotations;
      const toolMeta = Context.getOrUndefined(annotations, Tool.Meta);
@@ -1367,7 +1371,7 @@ index 01c89b8755c133fc8b14bd8ef15f387171511391..ca9ef23e2dc199716703db9f5fe2f42d
      const isDeclaredFailure = Schema.is(tool.failureSchema);
      // MCP content is JSON. Failures raised in "error" mode skip the Toolkit's encoding, so they use the JSON codec here.
      const encodeFailureJson = Schema.encodeUnknownEffect(Schema.toCodecJson(tool.failureSchema));
-@@ -2355,6 +2406,8 @@ export const registerToolkit = /*#__PURE__*/Effect.fnUntraced(function* (toolkit
+@@ -2355,6 +2408,8 @@ export const registerToolkit = /*#__PURE__*/Effect.fnUntraced(function* (toolkit
      };
      const content = options?.content;
      const mapper = content && Object.hasOwn(content, tool.name) ? content[tool.name] : undefined;
@@ -1376,7 +1380,7 @@ index 01c89b8755c133fc8b14bd8ef15f387171511391..ca9ef23e2dc199716703db9f5fe2f42d
      const absentResult = isAbsentAst(SchemaAST.toEncoded(tool.successSchema.ast));
      const successJsonSchema = mapper || absentResult ? undefined : toolJsonSchema(tool.successSchema, false);
      const textResult = successJsonSchema?.type === "string";
-@@ -2396,10 +2449,15 @@ export const registerToolkit = /*#__PURE__*/Effect.fnUntraced(function* (toolkit
+@@ -2396,10 +2451,17 @@ export const registerToolkit = /*#__PURE__*/Effect.fnUntraced(function* (toolkit
      registrations.push({
        tool: mcpTool,
        annotations,
@@ -1387,12 +1391,14 @@ index 01c89b8755c133fc8b14bd8ef15f387171511391..ca9ef23e2dc199716703db9f5fe2f42d
            if (!result.isFailure) {
 +            // A tool annotated with `ResultContent` builds its own result.
 +            if (resultContent !== undefined) {
-+              return Effect.orDie(decodeCallToolResult(resultContent(result.encodedResult)));
++              return McpRequestContext.use(({
++                protocolVersion
++              }) => Effect.orDie(decodeCallToolResult(resultContent(result.encodedResult, protocolVersion))));
 +            }
              if (mapper) {
                return Effect.sync(() => new CallToolResult({
                  isError: false,
-@@ -2522,6 +2580,15 @@ const toolJsonSchema = (schema, strict) => {
+@@ -2522,6 +2584,15 @@ const toolJsonSchema = (schema, strict) => {
   * omit `structuredContent`. Failures bypass both. Use only block types
   * supported by the negotiated protocol revision in a `content` mapper.
   *
@@ -1408,7 +1414,7 @@ index 01c89b8755c133fc8b14bd8ef15f387171511391..ca9ef23e2dc199716703db9f5fe2f42d
   * **Example** (Providing an image tool as a layer)
   *
   * ```ts
-@@ -2550,9 +2617,12 @@ export const toolkit = (toolkit, options) => Layer.effectDiscard(registerToolkit
+@@ -2550,9 +2621,12 @@ export const toolkit = (toolkit, options) => Layer.effectDiscard(registerToolkit
   * hidden). Each listed tool appears only from the first source whose `owns`
   * accepts its name, matching `tools/call` routing without a prior list.
   *
@@ -1424,7 +1430,7 @@ index 01c89b8755c133fc8b14bd8ef15f387171511391..ca9ef23e2dc199716703db9f5fe2f42d
   * at call time, argument and `2026-07-28` parameter-header validation are
   * skipped; the source validates its own inputs.
   *
-@@ -2566,10 +2636,18 @@ export const registerToolSource = options => Effect.gen(function* () {
+@@ -2566,10 +2640,18 @@ export const registerToolSource = options => Effect.gen(function* () {
    const services = yield* Effect.context();
    const registry = yield* McpServer;
    // Preserve prototype methods and their original receiver.
@@ -1446,7 +1452,7 @@ index 01c89b8755c133fc8b14bd8ef15f387171511391..ca9ef23e2dc199716703db9f5fe2f42d
      services
    });
  });
-@@ -2590,6 +2668,34 @@ export const registerToolSource = options => Effect.gen(function* () {
+@@ -2590,6 +2672,34 @@ export const registerToolSource = options => Effect.gen(function* () {
   * @since 4.2.0
   */
  export const toolSource = options => Layer.effectDiscard(registerToolSource(options));
@@ -1481,7 +1487,7 @@ index 01c89b8755c133fc8b14bd8ef15f387171511391..ca9ef23e2dc199716703db9f5fe2f42d
  // Leave defects and interruption to makeInvoke; convert only expected failures.
  const handlerFailureToInternalError = cause => Cause.hasDies(cause) || Cause.hasInterrupts(cause) ? Effect.failCause(cause) : Effect.fail(new InternalError({
    message: Cause.prettyErrors(cause)[0].message
-@@ -2832,6 +2938,73 @@ const registerSkillFiles = /*#__PURE__*/Effect.fnUntraced(function* (options) {
+@@ -2832,6 +2942,73 @@ const registerSkillFiles = /*#__PURE__*/Effect.fnUntraced(function* (options) {
   * @since 4.1.1
   */
  export const skill = (skillOrOptions, registration) => Layer.effectDiscard(registerSkillFiles(toSkillOptions(skillOrOptions, registration)));
@@ -2859,7 +2865,7 @@ index 9db81ab9c1117cc4a0a3ef838b4c302c152bcce0..e461c82d18be616c3abff977deeadedc
 + */
 +export type UnsubscribeEventParams = typeof UnsubscribeEventParams.Type
 diff --git a/src/ai/McpServer.ts b/src/ai/McpServer.ts
-index 288428f15c6c76beecf52ea561d1bd366a4f87a6..eb1a00c7fb468b731fb8698905cb09f4f63f937e 100644
+index 288428f15c6c76beecf52ea561d1bd366a4f87a6..5fde31a01716efb79e679c8cfdecd9fbd13c5121 100644
 --- a/src/ai/McpServer.ts
 +++ b/src/ai/McpServer.ts
 @@ -365,7 +365,9 @@ export type MiddlewareMethod =
@@ -3488,7 +3494,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..eb1a00c7fb468b731fb8698905cb09f4
        Stream.drop(1),
        Stream.map(() => encoder.encode(": keepalive\n\n"))
      )
-@@ -3341,6 +3492,29 @@ const failureResult = (failure: unknown, content: CallToolResult["content"]): Ca
+@@ -3341,6 +3492,31 @@ const failureResult = (failure: unknown, content: CallToolResult["content"]): Ca
  const toolResultContent = (encoded: unknown): CallToolResult["content"] =>
    encoded === undefined ? [] : [{ type: "text", text: JSON.stringify(encoded) }]
  
@@ -3496,6 +3502,8 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..eb1a00c7fb468b731fb8698905cb09f4
 + * Builds a tool's successful result from its encoded value, in place of one JSON text block with
 + * the value as `structuredContent`. The returned fields use the MCP wire encoding and are decoded
 + * as a `CallToolResult`, so image data is base64. Declared failures keep the default result.
++ * `protocolVersion` is the one negotiated with the client: a revision refuses a whole result for one
++ * content block it does not know.
 + *
 + * Unlike a `registerToolkit` `content` mapper, the tool keeps its `outputSchema` and can return
 + * `structuredContent` beside its content blocks. The annotation takes precedence over a mapper
@@ -3507,7 +3515,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..eb1a00c7fb468b731fb8698905cb09f4
 + */
 +export class ResultContent extends Context.Service<
 +  ResultContent,
-+  (encoded: unknown) => {
++  (encoded: unknown, protocolVersion: string) => {
 +    readonly content: (typeof CallToolResult.Encoded)["content"]
 +    readonly structuredContent?: (typeof CallToolResult.Encoded)["structuredContent"]
 +  }
@@ -3518,7 +3526,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..eb1a00c7fb468b731fb8698905cb09f4
  const modelOutputContent = (
    parts: ReadonlyArray<AiPrompt.ToolModelOutputPart>,
    protocolVersion: string
-@@ -3397,12 +3571,42 @@ type RegistrationRequirements<SchemaServices, RequestServices> =
+@@ -3397,12 +3573,42 @@ type RegistrationRequirements<SchemaServices, RequestServices> =
    | Exclude<SchemaServices, RequestServices | McpRequestContext>
    | McpRequest.From<"Requires", Exclude<RequestServices, McpRequestContext>>
  
@@ -3562,7 +3570,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..eb1a00c7fb468b731fb8698905cb09f4
  /**
   * Registers a `Toolkit` with the `McpServer`.
   *
-@@ -3428,6 +3632,15 @@ type ToolkitOptions<Tools extends Record<string, Tool.Any>, Names extends keyof
+@@ -3428,6 +3634,15 @@ type ToolkitOptions<Tools extends Record<string, Tool.Any>, Names extends keyof
   * omit `structuredContent`. Failures bypass both. Use only block types
   * supported by the negotiated protocol revision in a `content` mapper.
   *
@@ -3578,7 +3586,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..eb1a00c7fb468b731fb8698905cb09f4
   * **Example** (Registering an image tool)
   *
   * ```ts
-@@ -3446,15 +3659,20 @@ type ToolkitOptions<Tools extends Record<string, Tool.Any>, Names extends keyof
+@@ -3446,15 +3661,20 @@ type ToolkitOptions<Tools extends Record<string, Tool.Any>, Names extends keyof
   * @category handlers
   * @since 4.0.0
   */
@@ -3604,7 +3612,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..eb1a00c7fb468b731fb8698905cb09f4
  ) {
    const registry = yield* McpServer
    const built = yield* (toolkit as any as Effect.Effect<
-@@ -3502,6 +3720,7 @@ export const registerToolkit: <Tools extends Record<string, Tool.Any>, Names ext
+@@ -3502,6 +3722,7 @@ export const registerToolkit: <Tools extends Record<string, Tool.Any>, Names ext
      }
      const annotations = tool.annotations
      const toolMeta = Context.getOrUndefined(annotations, Tool.Meta)
@@ -3612,7 +3620,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..eb1a00c7fb468b731fb8698905cb09f4
      const isDeclaredFailure = Schema.is(tool.failureSchema)
      // MCP content is JSON. Failures raised in "error" mode skip the Toolkit's encoding, so they use the JSON codec here.
      const encodeFailureJson = Schema.encodeUnknownEffect(Schema.toCodecJson(tool.failureSchema)) as (
-@@ -3555,6 +3774,10 @@ export const registerToolkit: <Tools extends Record<string, Tool.Any>, Names ext
+@@ -3555,6 +3776,10 @@ export const registerToolkit: <Tools extends Record<string, Tool.Any>, Names ext
      }
      const content = options?.content
      const mapper = content && Object.hasOwn(content, tool.name) ? content[tool.name as Names] : undefined
@@ -3623,7 +3631,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..eb1a00c7fb468b731fb8698905cb09f4
      const absentResult = isAbsentAst(SchemaAST.toEncoded(tool.successSchema.ast))
      const successJsonSchema = mapper || absentResult ? undefined : toolJsonSchema(tool.successSchema, false)
      const textResult = successJsonSchema?.type === "string"
-@@ -3603,6 +3826,7 @@ export const registerToolkit: <Tools extends Record<string, Tool.Any>, Names ext
+@@ -3603,6 +3828,7 @@ export const registerToolkit: <Tools extends Record<string, Tool.Any>, Names ext
      registrations.push({
        tool: mcpTool,
        annotations,
@@ -3631,18 +3639,20 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..eb1a00c7fb468b731fb8698905cb09f4
        handle(payload) {
          return built.handle(tool.name as keyof Tools, payload ?? {}, undefined, decodeOptions).pipe(
            Stream.unwrap,
-@@ -3615,6 +3839,10 @@ export const registerToolkit: <Tools extends Record<string, Tool.Any>, Names ext
+@@ -3615,6 +3841,12 @@ export const registerToolkit: <Tools extends Record<string, Tool.Any>, Names ext
            > => {
              // The Toolkit encodes successes and "return"-mode failures with their JSON codec.
              if (!result.isFailure) {
 +              // A tool annotated with `ResultContent` builds its own result.
 +              if (resultContent !== undefined) {
-+                return Effect.orDie(decodeCallToolResult(resultContent(result.encodedResult)))
++                return McpRequestContext.use(({ protocolVersion }) =>
++                  Effect.orDie(decodeCallToolResult(resultContent(result.encodedResult, protocolVersion)))
++                )
 +              }
                if (mapper) {
                  return Effect.sync(() =>
                    new CallToolResult({
-@@ -3768,6 +3996,15 @@ const toolJsonSchema = (schema: Schema.Constraint, strict: boolean): JsonSchema.
+@@ -3768,6 +4000,15 @@ const toolJsonSchema = (schema: Schema.Constraint, strict: boolean): JsonSchema.
   * omit `structuredContent`. Failures bypass both. Use only block types
   * supported by the negotiated protocol revision in a `content` mapper.
   *
@@ -3658,7 +3668,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..eb1a00c7fb468b731fb8698905cb09f4
   * **Example** (Providing an image tool as a layer)
   *
   * ```ts
-@@ -3786,10 +4023,15 @@ const toolJsonSchema = (schema: Schema.Constraint, strict: boolean): JsonSchema.
+@@ -3786,10 +4027,15 @@ const toolJsonSchema = (schema: Schema.Constraint, strict: boolean): JsonSchema.
   * @category layers
   * @since 4.0.0
   */
@@ -3677,7 +3687,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..eb1a00c7fb468b731fb8698905cb09f4
  
  /**
   * Request-level requirements of a tool source: services read by `list` and
-@@ -3831,6 +4073,82 @@ export interface ToolSourceOptions<RList = never, RCall = never> {
+@@ -3831,6 +4077,82 @@ export interface ToolSourceOptions<RList = never, RCall = never> {
    readonly owns?: ((name: string) => boolean) | undefined
  }
  
@@ -3760,7 +3770,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..eb1a00c7fb468b731fb8698905cb09f4
  /**
   * Registers a per-request tool source with the `McpServer`.
   *
-@@ -3840,9 +4158,12 @@ export interface ToolSourceOptions<RList = never, RCall = never> {
+@@ -3840,9 +4162,12 @@ export interface ToolSourceOptions<RList = never, RCall = never> {
   * hidden). Each listed tool appears only from the first source whose `owns`
   * accepts its name, matching `tools/call` routing without a prior list.
   *
@@ -3776,7 +3786,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..eb1a00c7fb468b731fb8698905cb09f4
   * at call time, argument and `2026-07-28` parameter-header validation are
   * skipped; the source validates its own inputs.
   *
-@@ -3853,18 +4174,26 @@ export interface ToolSourceOptions<RList = never, RCall = never> {
+@@ -3853,18 +4178,26 @@ export interface ToolSourceOptions<RList = never, RCall = never> {
   * @since 4.2.0
   */
  export const registerToolSource = <RList = never, RCall = never>(
@@ -3810,7 +3820,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..eb1a00c7fb468b731fb8698905cb09f4
    })
  
  /**
-@@ -3884,9 +4213,74 @@ export const registerToolSource = <RList = never, RCall = never>(
+@@ -3884,9 +4217,74 @@ export const registerToolSource = <RList = never, RCall = never>(
   * @since 4.2.0
   */
  export const toolSource = <RList = never, RCall = never>(
@@ -3886,7 +3896,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..eb1a00c7fb468b731fb8698905cb09f4
  /**
   * Utility type that validates a completion-handler record against the allowed
   * parameter keys.
-@@ -4590,6 +4984,127 @@ export const skill: {
+@@ -4590,6 +4988,127 @@ export const skill: {
  } = (skillOrOptions: Skill.Skill | SkillOptions, registration?: SkillRegistration) =>
    Layer.effectDiscard(registerSkillFiles(toSkillOptions(skillOrOptions, registration)))
  

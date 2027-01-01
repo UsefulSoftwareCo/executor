@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/contracts/organization-erase.ts b/apps/hosted/cloud/src/contracts/organization-erase.ts
+index 1c709ec63f..9bfb33ba87 100644
+--- a/apps/hosted/cloud/src/contracts/organization-erase.ts
++++ b/apps/hosted/cloud/src/contracts/organization-erase.ts
+@@ -9,7 +9,7 @@ export type OrganizationErase = typeof OrganizationErase.Type;
+ export const organizationEraseChoice = Config.schema(
+   OrganizationErase,
+   organizationEraseSetting,
+-).pipe(Config.withDefault("records" as const));
++).pipe(Config.withDefault("held" as const));
+ 
+ export const OrganizationEraseMode = Context.Reference<OrganizationErase>(
+   "executor/cloud/OrganizationEraseMode",

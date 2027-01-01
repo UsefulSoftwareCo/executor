@@ -15,7 +15,10 @@ export const testInclude = [
   "{apps,packages,ci,journeys}/**/test/**/*.test.ts",
 ];
 
-export const hostedTestInclude = ["apps/hosted/**/test/hosted/**/*.test.ts"];
+export const hostedTestInclude = [
+  "apps/hosted/**/test/hosted/**/*.test.ts",
+  "lab/test/hosted/**/*.test.ts",
+];
 
 export const authorTestExclude = [
   "packages/apps-next/example/**",

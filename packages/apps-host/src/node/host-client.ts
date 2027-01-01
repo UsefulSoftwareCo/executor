@@ -37,6 +37,7 @@ import {
   type CallerIdentity,
   type Result,
 } from "../../../apps-next/src/contract.ts";
+import type { GivenBack } from "../contracts/capability-paths.ts";
 import { AppsHostUnavailable } from "../contracts/errors.ts";
 
 export interface AppsHost {
@@ -65,6 +66,7 @@ export interface AppsHost {
     owner: string,
   ) => Effect.Effect<Result<PreparedBuild>, AppsHostUnavailable>;
   readonly remove: (app: string) => Effect.Effect<boolean | undefined, AppsHostUnavailable>;
+  readonly giveBack: (app: string) => Effect.Effect<Result<GivenBack>, AppsHostUnavailable>;
   readonly touch: (app: string) => Effect.Effect<void, AppsHostUnavailable>;
   readonly icon: (
     src: string,
@@ -537,6 +539,7 @@ export const makeAppsHost = (transport: HostTransport, stores: HostStores): Apps
             : Effect.fail(new AppsHostUnavailable({ message: answer.error.message })),
         ),
       ),
+    giveBack: (app) => post<Result<GivenBack>>(HostPaths.giveBack(app), {}),
     touch: (app) => post<unknown>(HostPaths.touch(app), {}).pipe(Effect.asVoid),
     icon: (src) =>
       post<

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without it, a scan replaced while its problems are read judges the other scan's list and can pass a new problem."
+}

@@ -62,8 +62,12 @@ export const gzipText = (text: string) =>
   Effect.tryPromise({ try: () => packed(utf8(text)), catch: () => new PackedTextInvalid() });
 export const gzipPieces = (pieces: Iterable<string>) =>
   Effect.tryPromise({ try: () => packed(encoded(pieces)), catch: () => new PackedTextInvalid() });
+const keepingMarks = new TextDecoder("utf-8", { ignoreBOM: true });
 export const gunzipText = (body: Uint8Array) =>
-  Effect.tryPromise({ try: () => unpacked(body).text(), catch: () => new PackedTextInvalid() });
+  Effect.tryPromise({
+    try: async () => keepingMarks.decode(await unpacked(body).bytes()),
+    catch: () => new PackedTextInvalid(),
+  });
 
 // external: a gzip body ends with its unpacked size, as four little-endian bytes.
 export const gzippedBytes = (body: Uint8Array) =>

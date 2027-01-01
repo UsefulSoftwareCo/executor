@@ -96,7 +96,6 @@ export const dockerIsolatedWorkflows = [
   ".github/workflows/public-export.yml",
   ".github/workflows/apps-watch.yml",
   ".github/workflows/cloud-deploy.yml",
-  ".github/workflows/cloud-bundles.yml",
 ] as const;
 
 const dockerCommand = /(?:^|[\s;&|(])(?:docker|skopeo)\s/u;

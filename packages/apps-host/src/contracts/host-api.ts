@@ -174,6 +174,7 @@ type Route =
       readonly kind:
         | "deploy"
         | "remove"
+        | "give-back"
         | "touch"
         | "running"
         | "events"
@@ -205,6 +206,7 @@ export const HostPaths = {
   addresses: "/addresses",
   deploy: (app: string) => `/apps/${app}/deploy`,
   remove: (app: string) => `/apps/${app}/remove`,
+  giveBack: (app: string) => `/apps/${app}/give-back`,
   touch: (app: string) => `/apps/${app}/touch`,
   running: (app: string) => `/apps/${app}/running`,
   events: (app: string) => `/apps/${app}/events`,
@@ -231,6 +233,7 @@ export const HostPaths = {
       if (
         action === "deploy" ||
         action === "remove" ||
+        action === "give-back" ||
         action === "touch" ||
         action === "running" ||
         action === "events" ||

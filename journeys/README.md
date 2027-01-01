@@ -60,8 +60,8 @@ Register a new declaration file in `journeys/src/journeys/index.ts`, then run `b
 - **Checkpoints (browser journeys).** Each checkpoint names one behavior and a caption. At
   `web.checkpoint(id)` the harness waits until the page is settled, reads its accessibility tree,
   normalises it (ids, times and paths become placeholders) and compares it with
-  `journeys/test/__journeys__/<id>/<checkpoint>.aria.yml`. It also takes a screenshot for the proof
-  page, which is never compared. Every behavior a browser journey proves needs a checkpoint, the
+  `journeys/test/__journeys__/<id>/<checkpoint>.aria.yml`. It also takes a screenshot, which is
+  never compared. Every behavior a browser journey proves needs a checkpoint, the
   checkpoints must be reached in the declared order, and an `expect` on the returned tree may add
   what the recording alone does not make plain.
 - **Transcripts (CLI, MCP and API journeys).** Every command, call or request and its answer is
@@ -203,8 +203,8 @@ bun run journeys journeys/test/rename-app.journey.ts --update
 - Pass files to run; never filter with `-t`, which counts the rest as skipped and fails the run. Use
   `--journey <id>[,<id>]` to run some journeys of a file.
 - `--update` records new or changed trees and transcripts. Review every changed recording before
-  committing it: it is what the gate compares against. Without `--update` a missing recording fails.
+  committing it: it is what every run compares against. Without `--update` a missing recording fails.
 - Evidence (result, trees, screenshots, video, trace, transcript) goes to
   `$TMPDIR/executor-journeys/latest/after/<id>/`, or `--evidence <dir>` outside any git checkout.
 - `--workers <1..9>` sets parallel journeys. The printed seed replays the order: `LAB_SEED=<seed>`.
-- On a shared host, run these through `bun run remote` (see `AGENTS.md`).
+- Which journeys to run before a change merges: "Before merging" in `AGENTS.md`.

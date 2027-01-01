@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Counting admins as owners leaves out an organization whose admins can neither delete nor restore it."
+}

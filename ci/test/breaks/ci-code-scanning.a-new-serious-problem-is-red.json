@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without it, a pull request that brings a problem of severity high merges with a green scan."
+}

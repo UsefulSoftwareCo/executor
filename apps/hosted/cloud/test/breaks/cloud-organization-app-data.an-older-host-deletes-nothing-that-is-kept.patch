@@ -1,0 +1,11 @@
+diff --git a/apps/hosted/cloud/src/implementation/kept-app-removals.ts b/apps/hosted/cloud/src/implementation/kept-app-removals.ts
+--- a/apps/hosted/cloud/src/implementation/kept-app-removals.ts
++++ b/apps/hosted/cloud/src/implementation/kept-app-removals.ts
+@@ -114,6 +114,6 @@
+ ): Promise<Response> => {
+   if (buckets === undefined) return purge();
+   const kept = await hasRestorePoint(buckets, app).catch(() => undefined);
+-  if (kept === false) return purge();
++  if (kept !== true) return purge();
+   return kept === true ? holdKeeping(buckets, app, begin) : new Response(null, { status: 503 });
+ };

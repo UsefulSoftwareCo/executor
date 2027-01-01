@@ -1,0 +1,13 @@
+diff --git a/packages/mcp/src/contracts/media.ts b/packages/mcp/src/contracts/media.ts
+index 507daf7bac..33868c6f60 100644
+--- a/packages/mcp/src/contracts/media.ts
++++ b/packages/mcp/src/contracts/media.ts
+@@ -112,7 +112,7 @@ const setProperty = (target: Record<string, unknown>, key: string, value: unknow
+ };
+ 
+ export const linkAsText = (block: McpSchema.ContentBlock): McpSchema.ContentBlock =>
+-  block.type === "resource_link" ? { type: "text", text: JSON.stringify(block) } : block;
++  block;
+ 
+ export const executionResultContent: McpServer.ResultContent["Service"] = (
+   encoded,

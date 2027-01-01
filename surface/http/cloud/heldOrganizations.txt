@@ -1,0 +1,52 @@
+# The 3 typed endpoints of the heldOrganizations API group declared by Executor Cloud.
+# Each line is `METHOD PATH  fact`: parameters, body, responses and declared errors, read from the
+# endpoint's OpenAPI description. Schemas without a name are expanded inline; named ones are in schemas.txt.
+DELETE /api/user/deleted-organizations/:organization  200 Success
+DELETE /api/user/deleted-organizations/:organization  200 application/json.organization: string (minLength 1)
+DELETE /api/user/deleted-organizations/:organization  200 application/json: closed object
+DELETE /api/user/deleted-organizations/:organization  api middleware executor/RequestRejection
+DELETE /api/user/deleted-organizations/:organization  api middleware hosted/RequireBrowserSession
+DELETE /api/user/deleted-organizations/:organization  description: Erase a deleted organization now instead of on its date. Requires the owner role and a browser session. It can't be restored afterwards.
+DELETE /api/user/deleted-organizations/:organization  endpoint heldOrganizations.erase
+DELETE /api/user/deleted-organizations/:organization  error 400: RequestInvalid
+DELETE /api/user/deleted-organizations/:organization  error 401: Unauthorized
+DELETE /api/user/deleted-organizations/:organization  error 403: Forbidden
+DELETE /api/user/deleted-organizations/:organization  error 404: HeldOrganizationNotFound
+DELETE /api/user/deleted-organizations/:organization  error 503: AuthenticationUnavailable | OrganizationRemovalUnavailable
+DELETE /api/user/deleted-organizations/:organization  path organization: string (minLength 1)
+DELETE /api/user/deleted-organizations/:organization  query deletion description: Names this deletion of the organization. Restoring or erasing it takes this value, so an answer to an earlier deletion never applies to a later one.
+DELETE /api/user/deleted-organizations/:organization  query deletion: string (minLength 1)
+GET /api/user/deleted-organizations  200 Success
+GET /api/user/deleted-organizations  200 application/json.organizations: Array<closed object>
+GET /api/user/deleted-organizations  200 application/json.organizations[].deletion description: Names this deletion of the organization. Restoring or erasing it takes this value, so an answer to an earlier deletion never applies to a later one.
+GET /api/user/deleted-organizations  200 application/json.organizations[].deletion: string (minLength 1)
+GET /api/user/deleted-organizations  200 application/json.organizations[].eraseAt: string
+GET /api/user/deleted-organizations  200 application/json.organizations[].id: string (minLength 1)
+GET /api/user/deleted-organizations  200 application/json.organizations[].name: string
+GET /api/user/deleted-organizations  200 application/json.organizations[].removedAt: string
+GET /api/user/deleted-organizations  200 application/json.organizations[].slug: string
+GET /api/user/deleted-organizations  200 application/json.organizations[]: closed object
+GET /api/user/deleted-organizations  200 application/json: closed object
+GET /api/user/deleted-organizations  api middleware executor/RequestRejection
+GET /api/user/deleted-organizations  api middleware hosted/RequireBrowserSession
+GET /api/user/deleted-organizations  description: List the deleted organizations the signed-in user owned that can still be restored, with the time after which each is erased.
+GET /api/user/deleted-organizations  endpoint heldOrganizations.list
+GET /api/user/deleted-organizations  error 400: RequestInvalid
+GET /api/user/deleted-organizations  error 401: Unauthorized
+GET /api/user/deleted-organizations  error 403: Forbidden
+GET /api/user/deleted-organizations  error 503: AuthenticationUnavailable | OrganizationRemovalUnavailable
+POST /api/user/deleted-organizations/:organization/restore  200 Success
+POST /api/user/deleted-organizations/:organization/restore  200 application/json.organization: string (minLength 1)
+POST /api/user/deleted-organizations/:organization/restore  200 application/json: closed object
+POST /api/user/deleted-organizations/:organization/restore  api middleware executor/RequestRejection
+POST /api/user/deleted-organizations/:organization/restore  api middleware hosted/RequireBrowserSession
+POST /api/user/deleted-organizations/:organization/restore  description: Restore a deleted organization that is not erased yet, with its members, apps, data, API keys and schedules. Requires the owner role and a browser session. A cancelled plan does not come back.
+POST /api/user/deleted-organizations/:organization/restore  endpoint heldOrganizations.restore
+POST /api/user/deleted-organizations/:organization/restore  error 400: RequestInvalid
+POST /api/user/deleted-organizations/:organization/restore  error 401: Unauthorized
+POST /api/user/deleted-organizations/:organization/restore  error 403: Forbidden
+POST /api/user/deleted-organizations/:organization/restore  error 404: HeldOrganizationNotFound
+POST /api/user/deleted-organizations/:organization/restore  error 503: AuthenticationUnavailable | OrganizationRemovalUnavailable
+POST /api/user/deleted-organizations/:organization/restore  path organization: string (minLength 1)
+POST /api/user/deleted-organizations/:organization/restore  query deletion description: Names this deletion of the organization. Restoring or erasing it takes this value, so an answer to an earlier deletion never applies to a later one.
+POST /api/user/deleted-organizations/:organization/restore  query deletion: string (minLength 1)

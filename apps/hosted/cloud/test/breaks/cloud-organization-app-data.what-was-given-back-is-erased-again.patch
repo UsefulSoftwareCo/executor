@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/implementation/organization-app-data.ts b/apps/hosted/cloud/src/implementation/organization-app-data.ts
+--- a/apps/hosted/cloud/src/implementation/organization-app-data.ts
++++ b/apps/hosted/cloud/src/implementation/organization-app-data.ts
+@@ -452,7 +452,7 @@
+       yield* unlessBraked(organization);
+       const refused = (reason: string) => new OrganizationNotErased({ organization, app, reason });
+       const record = yield* options.removals.read(organization);
+-      if (record?.status !== "done") return yield* refused("its organization is not erased yet");
++      if (record?.status === "held") return yield* refused("its organization is not erased yet");
+       const text = yield* held.read(`${heldApp(organization, app)}/app.json`);
+       if (text === null) return yield* refused("nothing of it is kept");
+       const sql = yield* options.database;

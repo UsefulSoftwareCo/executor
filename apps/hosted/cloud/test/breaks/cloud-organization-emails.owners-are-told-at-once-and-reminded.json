@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Reading every admin as an owner tells people who can't restore the organization."
+}

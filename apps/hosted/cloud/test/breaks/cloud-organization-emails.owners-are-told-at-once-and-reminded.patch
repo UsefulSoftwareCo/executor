@@ -1,0 +1,22 @@
+diff --git a/apps/hosted/cloud/src/implementation/organization-emails-run.ts b/apps/hosted/cloud/src/implementation/organization-emails-run.ts
+index 74f0b63f37..b97d52cb2e 100644
+--- a/apps/hosted/cloud/src/implementation/organization-emails-run.ts
++++ b/apps/hosted/cloud/src/implementation/organization-emails-run.ts
+@@ -57,7 +57,7 @@ const oneLine = (text: string) => text.replace(/\s+/gu, " ").trim();
+ 
+ const ownersOf = (sql: SqlClient.SqlClient, organization: OrganizationId) =>
+   sql`select "userId" as id from member
+-    where "organizationId" = ${organization} and role = 'owner' order by "userId"`.pipe(
++    where "organizationId" = ${organization} and role in ('owner', 'admin') order by "userId"`.pipe(
+     Effect.flatMap(Schema.decodeUnknownEffect(People)),
+     Effect.map((rows) => rows.map((row) => row.id)),
+   );
+@@ -90,7 +90,7 @@ const ownerWhileHeld = (organization: OrganizationId, deletion: string, owner: s
+       from hosted_organization_removal removal
+       join organization on organization.id = removal.organization_id
+       join member on member."organizationId" = organization.id
+-        and member."userId" = ${owner} and member.role = 'owner'
++        and member."userId" = ${owner} and member.role in ('owner', 'admin')
+       join "user" owner on owner.id = member."userId" and owner."emailVerified" = true
+       left join "user" person on person.id = removal.removed_by
+       where removal.organization_id = ${organization} and removal.instance_id = ${deletion}

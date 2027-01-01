@@ -34,6 +34,11 @@ export default {
         "an app whose unlink hook fails gets past it within 10 seconds, one whose hook does not answer within 50 seconds, and both are then removed",
       invariant: "apps-host-removal-outlasts-a-stuck-unlink",
     },
+    "asks-once-for-an-app-that-may-not-start": {
+      title:
+        "a deleted app that may not start is asked about once, does not run its unlink hook, and is removed all the same",
+      invariant: "apps-host-removal-asks-once-to-start",
+    },
     "survives-a-restart": {
       title: "a deletion that was under way when the app host restarted is finished after it",
       invariant: "apps-host-removal-survives-restart",
@@ -42,6 +47,16 @@ export default {
       title:
         "an app whose host still runs the version that removes an app in one go leaves the list once that host has answered",
       invariant: "apps-host-removal-beside-older-host",
+    },
+    "keeps-what-it-can-go-back-to": {
+      title:
+        "when the control side keeps a deleted app for a while, nothing of it is deleted before the point it can go back to is saved, and its files are set aside instead of deleted",
+      invariant: "apps-host-removal-keeps-the-app",
+    },
+    "asks-again-before-every-try": {
+      title:
+        "a host that removes an app whose data is kept asks before every try, so a pause also stops a removal that is half done",
+      invariant: "apps-host-removal-asks-before-each-try",
     },
     "late-after-an-hour-or-six-failures": {
       title:

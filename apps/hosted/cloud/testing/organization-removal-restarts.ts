@@ -1,6 +1,7 @@
 import {
   makeOrganizationRemovals,
   migrateOrganizationRemovals,
+  migrateOrganizationRemovalStates,
   OrganizationId,
   restartableRemoval,
 } from "@executor-js/hosted-server";
@@ -13,14 +14,20 @@ import { restartFailedOrganizationRemovals } from "../src/infrastructure/organiz
 export interface SavedRemoval {
   readonly instance: "restartable" | "earlier";
   readonly run: "errored" | "running" | "terminated" | "complete" | "missing";
-  readonly status: "running" | "done";
+  readonly status: "held" | "erasing" | "running" | "done";
   readonly minutesAgo: number;
 }
 
-export const removalRestarts = (saved: ReadonlyArray<SavedRemoval>) =>
+export const removalRestarts = (
+  saved: ReadonlyArray<SavedRemoval>,
+  reports: "work" | "fail" = "work",
+) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     yield* migrateOrganizationRemovals;
+    yield* migrateOrganizationRemovalStates;
+    if (reports === "work")
+      yield* sql`create table member ("organizationId" text not null, role text not null)`;
     const { removals } = makeOrganizationRemovals(Effect.succeed(sql));
     const runs = new Map<string, { readonly index: number; status: string }>();
     for (const [index, removal] of saved.entries()) {
@@ -31,7 +38,8 @@ export const removalRestarts = (saved: ReadonlyArray<SavedRemoval>) =>
       // external: beginning again keeps the instance the removal already has.
       const { instance } = yield* removals.begin(organization, restartableRemoval(organization));
       yield* sql`update hosted_organization_removal set status = ${removal.status},
-        started_at = now() - ${removal.minutesAgo}::int * interval '1 minute',
+        started_at = now() - ${removal.status === "erasing" ? 60_000 : removal.minutesAgo}::int * interval '1 minute',
+        erase_at = ${removal.status === "held" ? new Date(0) : removal.status === "erasing" ? sql`now() - ${removal.minutesAgo}::int * interval '1 minute'` : null},
         finished_at = ${removal.status === "done" ? new Date(0) : null}
         where organization_id = ${organization}`;
       if (removal.run !== "missing") runs.set(instance, { index, status: removal.run });

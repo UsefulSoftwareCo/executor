@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Trusting the saved date alone erases an organization before its owner had the full 14 days to restore it."
+}

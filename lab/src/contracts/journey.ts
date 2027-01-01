@@ -21,13 +21,20 @@ export const networkChangedDetail = (urls: ReadonlyArray<string>) =>
 
 export interface MemoryKills {
   readonly count: number;
+  readonly suspected: number;
+  readonly places: ReadonlyArray<string>;
   readonly lines: ReadonlyArray<string>;
 }
 export const memoryKilledDetail = (kills: MemoryKills) =>
   [
-    `The kernel killed ${kills.count === 1 ? "a process" : `${kills.count} processes`} for lack of memory while this journey ran, so this run has no verdict on the product: the machine ran out of memory, and the kernel's count does not say whose process it was, so every journey running at that moment has no verdict, whether it passed or failed. Run fewer workers, or on a machine with more memory.`,
+    `${
+      kills.count === kills.suspected
+        ? "A container of this journey ended the way a kill for lack of memory ends one, which Docker did not confirm"
+        : `The kernel killed ${kills.count - kills.suspected === 1 ? "a process" : `${kills.count - kills.suspected} processes`} for lack of memory while this journey ran`
+    }, so this run has no verdict on the product: nothing here says which process it was, so every journey it covers has no verdict, whether it passed or failed. Run fewer workers, or on a machine with more memory.`,
+    ...kills.places.map((place) => `killed: ${place}`),
     ...(kills.lines.length === 0
-      ? ["The kernel log is not readable here; /proc/vmstat counted the kills."]
+      ? ["The kernel log is not readable here or names none of these kills."]
       : kills.lines.map((line) => `kernel: ${line}`)),
   ].join("\n");
 
@@ -183,6 +190,8 @@ export interface RunningCommand {
   readonly stderrUntil: (
     pattern: RegExp,
   ) => Effect.Effect<RegExpMatchArray | undefined, JourneyStepFailed>;
+  readonly stderrSoFar: Effect.Effect<string>;
+  readonly stderrEnded: Effect.Effect<void>;
   readonly result: Effect.Effect<CliResult, JourneyStepFailed>;
   readonly stop: Effect.Effect<CliResult, JourneyStepFailed>;
 }

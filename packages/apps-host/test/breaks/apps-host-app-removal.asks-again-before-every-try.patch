@@ -1,0 +1,13 @@
+diff --git a/packages/apps-host/src/worker/entry.ts b/packages/apps-host/src/worker/entry.ts
+index b521a4df9f..982b4dc7f9 100644
+--- a/packages/apps-host/src/worker/entry.ts
++++ b/packages/apps-host/src/worker/entry.ts
+@@ -4177,7 +4177,7 @@ export class AppHost extends DurableObject<Environment> {
+         if (app !== null) mark = await this.#beginRemoval(app, mark);
+         step = "stop the app";
+         mark = await this.#stopForGood(mark);
+-      } else if (app !== null && mark.keep === true) {
++      } else if (app !== null && mark.keep === false) {
+         await this.#beginRemoval(app, mark);
+       }
+       this.#removed = true;

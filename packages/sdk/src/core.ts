@@ -95,5 +95,6 @@ export { decodeWorkflowFailure, workflowFailureMessage } from "./contracts/workf
 export { nativeEngineFailure } from "./implementation/native-engine-failure.ts";
 
 export { AppRepositoryRecovery } from "./implementation/initial-source.ts";
+export { AnswerAdmission } from "./implementation/answer-admission.ts";
 export { asciiJson } from "./implementation/ascii-json.ts";
 export { makeHandoff, type Handoff } from "./implementation/handoff.ts";

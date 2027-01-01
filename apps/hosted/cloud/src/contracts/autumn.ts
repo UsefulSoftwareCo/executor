@@ -80,14 +80,24 @@ export const AutumnRequests = {
   updateSubscription: Schema.Struct({
     ...customer,
     planId: Schema.String,
+    subscriptionId: Schema.optionalKey(Schema.String),
     cancelAction: Schema.Literals(["cancel_immediately", "cancel_end_of_cycle", "uncancel"]),
-  }).pipe(Schema.encodeKeys({ ...customerKeys, planId: "plan_id", cancelAction: "cancel_action" })),
+  }).pipe(
+    Schema.encodeKeys({
+      ...customerKeys,
+      planId: "plan_id",
+      subscriptionId: "subscription_id",
+      cancelAction: "cancel_action",
+    }),
+  ),
 };
 
 const subscriptions = Schema.Array(
-  Schema.Struct({ planId: Schema.String, status: Schema.String }).pipe(
-    Schema.encodeKeys({ planId: "plan_id" }),
-  ),
+  Schema.Struct({
+    id: Schema.optionalKey(Schema.String),
+    planId: Schema.String,
+    status: Schema.String,
+  }).pipe(Schema.encodeKeys({ planId: "plan_id" })),
 );
 
 export const AutumnResponses = {

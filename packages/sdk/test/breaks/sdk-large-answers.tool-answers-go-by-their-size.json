@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a part is decoded without keeping byte order marks, an answer loses a character wherever one starts a part."
+}

@@ -10,6 +10,14 @@ import {
 import { stackState } from "./src/infrastructure/state.ts";
 import { productionSocialCallbackOrigin } from "./src/infrastructure/deploy-settings.ts";
 import { cloudFlatAddresses } from "./src/contracts/app-ui.ts";
+import {
+  organizationEraseChoice,
+  organizationEraseSetting,
+} from "./src/contracts/organization-erase.ts";
+import {
+  organizationHoldChoice,
+  organizationHoldSetting,
+} from "./src/contracts/organization-hold.ts";
 import { BrowserOrigin, browserOriginSetting } from "./src/infrastructure/stage.ts";
 import {
   type ExecutorShOwner,
@@ -177,6 +185,20 @@ export default Alchemy.Stack(
       ...target,
       name: "EXECUTOR_FLAT_APP_ADDRESSES",
       value: (yield* cloudFlatAddresses) ? "on" : "off",
+      environment: production,
+    }).pipe(retain());
+
+    yield* GitHub.Variable(`production-${organizationHoldSetting}`, {
+      ...target,
+      name: organizationHoldSetting,
+      value: yield* organizationHoldChoice,
+      environment: production,
+    }).pipe(retain());
+
+    yield* GitHub.Variable(`production-${organizationEraseSetting}`, {
+      ...target,
+      name: organizationEraseSetting,
+      value: yield* organizationEraseChoice,
       environment: production,
     }).pipe(retain());
 

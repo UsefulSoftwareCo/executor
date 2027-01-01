@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a run only took the first turn, a large organization would count as erased while the data of most of its apps is still there."
+}

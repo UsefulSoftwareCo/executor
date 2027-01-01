@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An organization's name in the run's input can be read for weeks after the organization was erased."
+}

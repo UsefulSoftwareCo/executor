@@ -1,0 +1,11 @@
+--- a/packages/mcp/src/implementation/result-turns.ts
++++ b/packages/mcp/src/implementation/result-turns.ts
+@@ -339,7 +339,7 @@
+                     });
+                 }),
+               );
+-            return yield* restore(Effect.provideService(work, AnswerAdmission, arrive)).pipe(
++            return yield* restore(work).pipe(
+               Effect.onExit((exit) =>
+                 Effect.gen(function* () {
+                   room.over = true;

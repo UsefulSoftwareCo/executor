@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the role an admin can delete an organization and bring it back."
+}

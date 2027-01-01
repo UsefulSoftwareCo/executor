@@ -911,6 +911,10 @@ GroupsUnavailableEncoded description: Executor could not read or save groups. Tr
 GroupsUnavailableEncoded._tag: "GroupsUnavailable"
 GroupsUnavailableEncoded.message: string
 GroupsUnavailableEncoded: closed object
+HeldOrganizationNotFoundEncoded description: You have no deleted organization here that can still be restored. It may be restored already, or its removal has started.
+HeldOrganizationNotFoundEncoded._tag: "HeldOrganizationNotFound"
+HeldOrganizationNotFoundEncoded.message: string
+HeldOrganizationNotFoundEncoded: closed object
 InputInvalidEncoded._tag: "InputInvalid"
 InputInvalidEncoded.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 InputInvalidEncoded.app: string (pattern "^app_[\\s\\S]+$")
@@ -1142,6 +1146,10 @@ OrganizationIconUnavailableEncoded description: Executor's image storage could n
 OrganizationIconUnavailableEncoded._tag: "OrganizationIconUnavailable"
 OrganizationIconUnavailableEncoded.message: string
 OrganizationIconUnavailableEncoded: closed object
+OrganizationNotRestorableEncoded description: Executor can't keep this organization for its owners to restore right now, so it was not deleted. Check again what deleting it does.
+OrganizationNotRestorableEncoded._tag: "OrganizationNotRestorable"
+OrganizationNotRestorableEncoded.message: string
+OrganizationNotRestorableEncoded: closed object
 OrganizationRemovalUnavailableEncoded description: Executor could not start or read the organization's removal. Try again.
 OrganizationRemovalUnavailableEncoded._tag: "OrganizationRemovalUnavailable"
 OrganizationRemovalUnavailableEncoded.message: string

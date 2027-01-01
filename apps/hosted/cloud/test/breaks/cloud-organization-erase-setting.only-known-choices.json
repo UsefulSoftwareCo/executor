@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a deploy without the setting chose more than records, app data would be erased although nobody switched that on."
+}

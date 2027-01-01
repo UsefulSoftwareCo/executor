@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A run name that names only the organization is taken after its first use, so a second deletion would start no run."
+}

@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/organization-removal.ts b/apps/hosted/server/src/implementation/organization-removal.ts
+index 821d87f35e..189c5721d9 100644
+--- a/apps/hosted/server/src/implementation/organization-removal.ts
++++ b/apps/hosted/server/src/implementation/organization-removal.ts
+@@ -75,7 +75,7 @@ export const beginOrganizationRemoval = Effect.gen(function* () {
+   yield* executor.owners.check({ owner });
+   const period = (yield* OrganizationHoldPeriod)(organization);
+   const removal =
+-    period === null
++    period !== undefined
+       ? yield* removals.begin(organization, restartableRemoval(organization))
+       : yield* removals.hold(organization, { by: yield* CurrentUserId, period });
+   return { started, removal };

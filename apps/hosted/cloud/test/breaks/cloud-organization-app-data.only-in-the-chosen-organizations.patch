@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/implementation/organization-app-data.ts b/apps/hosted/cloud/src/implementation/organization-app-data.ts
+--- a/apps/hosted/cloud/src/implementation/organization-app-data.ts
++++ b/apps/hosted/cloud/src/implementation/organization-app-data.ts
+@@ -164,7 +164,7 @@
+       if (mode === "paused") return yield* new OrganizationErasePaused({ organization });
+       const record = yield* removalOf(organization);
+       const folder = waitingFolder(organization);
+-      const chosen = mode === "all" || (mode === "held" && record.status === "erasing");
++      const chosen = mode === "all" || mode === "held";
+       if (!chosen) return (yield* held.read(remembered(organization))) !== null;
+       yield* unlessBraked(organization);
+       const sql = yield* options.database;

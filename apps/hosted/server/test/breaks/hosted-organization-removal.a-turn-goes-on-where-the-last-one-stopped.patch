@@ -1,13 +1,13 @@
 diff --git a/apps/hosted/server/src/implementation/organization-removal.ts b/apps/hosted/server/src/implementation/organization-removal.ts
-index 56cdebc6b6..c5480451d7 100644
+index 72ed210a7e..ef15af6dd0 100644
 --- a/apps/hosted/server/src/implementation/organization-removal.ts
 +++ b/apps/hosted/server/src/implementation/organization-removal.ts
-@@ -134,7 +134,7 @@ export const removeOrganizationDurably = <R = never>(
+@@ -253,7 +253,7 @@ export const removeOrganizationDurably = <R = never>(
        }),
      );
      const clearHistory = (position?: OrganizationHistoryPosition) =>
--      step("clear-history", storeRetries, removals.clearHistory(organization, position));
-+      step("clear-history", storeRetries, removals.clearHistory(organization));
+-      erase("clear-history", storeRetries, removals.clearHistory(organization, position));
++      erase("clear-history", storeRetries, removals.clearHistory(organization));
      let stoppedAt = yield* clearHistory();
      while (stoppedAt !== null) stoppedAt = yield* clearHistory(stoppedAt);
-     yield* step("purge-owner-store", storeRetries, executor.owners.remove({ owner }));
+     if (erasing !== null)

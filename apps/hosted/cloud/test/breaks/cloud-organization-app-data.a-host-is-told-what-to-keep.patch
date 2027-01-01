@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/implementation/kept-app-removals.ts b/apps/hosted/cloud/src/implementation/kept-app-removals.ts
+--- a/apps/hosted/cloud/src/implementation/kept-app-removals.ts
++++ b/apps/hosted/cloud/src/implementation/kept-app-removals.ts
+@@ -38,7 +38,7 @@
+         );
+         // external: an app that was given back has only its host, until it is erased again.
+         const erased = keep || (!listed && (yield* held.hasKeptHost(app)));
+-        if (erased && (mode === "paused" || (mode !== "records" && (yield* held.isOn))))
++        if (keep && (mode === "paused" || (mode !== "records" && (yield* held.isOn))))
+           return yield* new AppErasePaused({ app });
+         yield* removals.begin(app);
+         return { keep };

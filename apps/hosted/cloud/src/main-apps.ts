@@ -25,6 +25,7 @@ import { expireIdleAgentGrants } from "@executor-js/app-management/data-steps";
 import { GroupDatabase } from "@executor-js/hosted-server/groups";
 import { SqlClient } from "effect/sql";
 import {
+  OrganizationEraseBrake,
   OrganizationRemoval,
   OrganizationRemovalStart,
   dispatchOrganizationRemovals,
@@ -180,6 +181,7 @@ import {
   deploymentClientMetadata,
 } from "./infrastructure/client-metadata.ts";
 import { AppErasure } from "./infrastructure/app-erasure-workflow.ts";
+import { cloudEraseBrake } from "./infrastructure/held-texts.ts";
 import { appDataSupervisors } from "./infrastructure/app-data.ts";
 import { cloudDevelopment } from "./contracts/development.ts";
 import { recordUnclassifiedRefusals, requestServices } from "@executor-js/hosted-server";
@@ -253,8 +255,9 @@ export const apiRuntime = Effect.suspend(() =>
     const removal = yield* OrganizationRemoval.pipe(
       Effect.provide(Layer.mergeAll(executor, auth.identity, billing)),
     );
-    const removals = Layer.merge(
+    const removals = Layer.mergeAll(
       Layer.succeed(OrganizationRemovalStart, startOrganizationRemoval(removal)),
+      Layer.succeed(OrganizationEraseBrake, yield* cloudEraseBrake),
       yield* cloudOrganizationRemovalRecovery,
     );
     const schedules = yield* cloudSchedules;

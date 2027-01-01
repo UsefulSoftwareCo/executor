@@ -1,5 +1,5 @@
-import { makeHandoff, type Handoff } from "@executor-js/sdk/core";
-import { Clock, Context, Effect, Exit, Fiber, Option, Scope, Stream } from "effect";
+import { AnswerAdmission, makeHandoff, type Handoff } from "@executor-js/sdk/core";
+import { Clock, Context, Effect, Exit, Fiber, Option, Scheduler, Scope, Stream } from "effect";
 import { HttpBody, HttpServerResponse } from "effect/http";
 import { ToolNotRunYet, type ResultLimits } from "../contracts/execute.ts";
 import { resultSize } from "./result-room.ts";
@@ -62,9 +62,11 @@ type Restore = <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E, 
 
 type Turn = "given" | "excused" | "refused";
 
+type Kind = string | Scope.Scope;
+
 interface Place {
   readonly bytes: number;
-  readonly kind: string;
+  readonly kind: Kind;
   readonly turn: Handoff<Turn>;
   excused: boolean;
 }
@@ -94,7 +96,7 @@ const makeTurns = (capacity: number) => {
       Effect.sync(() => {
         state.used += bytes;
       }),
-    excuse: (kind: string) =>
+    excuse: (kind: Kind) =>
       Effect.suspend(() => {
         const excused = waiting.filter((place) => place.kind === kind);
         for (const place of excused) {
@@ -109,7 +111,7 @@ const makeTurns = (capacity: number) => {
           admit,
         );
       }),
-    wait: (bytes: number, kind: string, millis: number, restore: Restore): Effect.Effect<Turn> =>
+    wait: (bytes: number, kind: Kind, millis: number, restore: Restore): Effect.Effect<Turn> =>
       Effect.suspend(() => {
         if (waiting.length === 0 && fits(bytes)) {
           state.used += bytes;
@@ -177,9 +179,11 @@ const completedValue = (result: { readonly status: string }) =>
 
 export const makeResultTurns = (limits: ResultLimits | undefined, host: Scope.Scope) => {
   const running = makeTurns(limits?.turns?.runningBytes ?? 0);
+  const unpacking = makeTurns(limits?.turns?.runningBytes ?? 0);
   const answering = makeTurns(limits?.turns?.answeringBytes ?? 0);
   const overdue = makeTurns(overdueAtOnce);
   const answers = new WeakSet<Scope.Scope>();
+  const holding = new WeakSet<Scope.Scope>();
   const until = (sent: Scope.Scope, release: Effect.Effect<void>, millis: number) =>
     Effect.gen(function* () {
       const held = { yet: true };
@@ -193,6 +197,16 @@ export const makeResultTurns = (limits: ResultLimits | undefined, host: Scope.Sc
         startImmediately: true,
       });
       yield* Scope.addFinalizer(sent, Effect.andThen(once, Fiber.interrupt(longest)));
+    });
+  // external: a fiber keeps the context it was started in, and that of a request holds the answer it was just sent.
+  const afterRest = (millis: number, free: Effect.Effect<void>) =>
+    Effect.gen(function* () {
+      const apart = Context.make(Clock.Clock, yield* Clock.Clock).pipe(
+        Context.add(Scheduler.Scheduler, yield* Scheduler.Scheduler),
+      );
+      yield* Effect.forkIn(Effect.ensuring(Effect.sleep(millis), free), host, {
+        startImmediately: true,
+      }).pipe(Effect.updateContext<never, never>(() => apart));
     });
   const sizes = makeSizes();
   const asksFirst = new Set<string>();
@@ -219,9 +233,11 @@ export const makeResultTurns = (limits: ResultLimits | undefined, host: Scope.Sc
     Effect.gen(function* () {
       const given = answers.has(sent)
         ? yield* Effect.as(answering.take(bytes), "given" as const)
-        : yield* answering.wait(bytes, "answer", millis, restore);
-      if (given !== "given") return;
+        : yield* answering.wait(bytes, sent, millis, restore);
+      if (given === "refused") return;
+      if (given === "excused") yield* answering.take(bytes);
       answers.add(sent);
+      yield* answering.excuse(sent);
       yield* until(sent, answering.release(bytes), longest);
     });
 
@@ -244,6 +260,12 @@ export const makeResultTurns = (limits: ResultLimits | undefined, host: Scope.Sc
               leave: Effect.void,
               aside: false,
             };
+            const room = { held: 0, over: false, waited: 0 };
+            const leaveRoom = Effect.suspend(() => {
+              const { held } = room;
+              room.held = 0;
+              return held === 0 ? Effect.void : unpacking.release(held);
+            });
             const leave = Effect.suspend(() => {
               const { leave } = place;
               place.leave = Effect.void;
@@ -295,9 +317,32 @@ export const makeResultTurns = (limits: ResultLimits | undefined, host: Scope.Sc
               group.running += 1;
               alike.set(same, group);
             }
-            return yield* restore(work).pipe(
+            const arrive = (arrived: number) =>
+              Effect.uninterruptibleMask((restore) =>
+                Effect.gen(function* () {
+                  const cost = arrived * turns.copiesWhileArriving;
+                  if (arrived < largeResultBytes) return;
+                  const came = yield* Clock.currentTimeMillis;
+                  const turn =
+                    room.held > 0 || holding.has(sent)
+                      ? "excused"
+                      : yield* unpacking.wait(cost, sent, turns.waitMillis, restore);
+                  if (turn !== "given") yield* unpacking.take(cost);
+                  if (room.over) return yield* unpacking.release(cost);
+                  room.held += cost;
+                  const waited = (yield* Clock.currentTimeMillis) - came;
+                  room.waited += waited;
+                  if (waited > 0)
+                    yield* Effect.annotateCurrentSpan({
+                      "executor.tool.arrival_waited_ms": waited,
+                      "executor.tool.arrival_turn": turn,
+                    });
+                }),
+              );
+            return yield* restore(Effect.provideService(work, AnswerAdmission, arrive)).pipe(
               Effect.onExit((exit) =>
                 Effect.gen(function* () {
+                  room.over = true;
                   const completed = Exit.isSuccess(exit) ? completedValue(exit.value) : undefined;
                   if (Exit.isSuccess(exit) && exit.value.status === "approval-required") {
                     asksFirst.delete(keys.tool);
@@ -317,36 +362,37 @@ export const makeResultTurns = (limits: ResultLimits | undefined, host: Scope.Sc
                     yield* group.first.settle(undefined);
                   }
                   if (size === undefined || size.memory < largeResultBytes || !run.answersWhole)
-                    return yield* leave;
+                    return yield* Effect.andThen(leave, leaveRoom);
                   const cost = size.memory * turns.copiesWhileArriving;
                   yield* running.take(cost);
+                  if (room.held === 0) {
+                    yield* unpacking.take(cost);
+                    room.held = cost;
+                  }
+                  holding.add(sent);
+                  yield* unpacking.excuse(sent);
                   const { leave: leaveAside } = place;
                   if (place.aside) place.leave = Effect.void;
                   yield* leave;
-                  const rest = Effect.sleep(
-                    (size.memory / 1_000_000) * turns.restMillisPerMegabyte,
-                  );
-                  const free = Effect.andThen(
-                    running.release(cost),
-                    place.aside ? leaveAside : Effect.void,
+                  const rest = (size.memory / 1_000_000) * turns.restMillisPerMegabyte;
+                  const free = Effect.all(
+                    [running.release(cost), place.aside ? leaveAside : Effect.void],
+                    { discard: true },
                   );
                   yield* until(
                     sent,
-                    Effect.suspend(() =>
-                      host.state._tag === "Closed"
-                        ? free
-                        : Effect.asVoid(
-                            Effect.forkIn(Effect.ensuring(rest, free), host, {
-                              startImmediately: true,
-                            }),
-                          ),
+                    Effect.andThen(
+                      leaveRoom,
+                      Effect.suspend(() =>
+                        host.state._tag === "Closed" ? free : afterRest(rest, free),
+                      ),
                     ),
                     turns.longestMillis,
                   );
                   yield* answer(
                     sent,
                     size.text * copies,
-                    turns.waitMillis,
+                    Math.max(0, turns.waitMillis - room.waited),
                     turns.longestMillis,
                     restore,
                   );

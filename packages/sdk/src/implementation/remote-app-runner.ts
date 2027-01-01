@@ -34,7 +34,8 @@ import {
   type AppRunner,
 } from "./app-runner.ts";
 import { invocationBuildLoader } from "./app-runtime.ts";
-import { asciiJson, memoryBytes, smallestJson } from "./ascii-json.ts";
+import { AnswerAdmission } from "./answer-admission.ts";
+import { asciiJson, fitsInMessage, memoryBytes, smallestJson } from "./ascii-json.ts";
 import { engineCallFailure } from "../contracts/workflow-errors.ts";
 import { errorClassOf } from "./runtime-hop.ts";
 import { answerBytes, ListingAdmission } from "./listing-room.ts";
@@ -60,6 +61,7 @@ export interface RemoteCapabilities {
   readonly workflow: RemoteWorkflow | null;
   readonly prefetch?: unknown;
   readonly packs?: true | "parts";
+  readonly room?: (bytes: number) => Promise<unknown>;
 }
 
 export const PackedAnswer = Schema.Struct({
@@ -366,6 +368,8 @@ const compactReply = (effect: Parameters<typeof runnerReply>[0]) =>
   runnerReply(effect).pipe(Effect.map(smallestJson));
 
 const largeAnswerChars = 1_000_000;
+const isLarge = (answer: string) =>
+  answer.length * 2 >= largeAnswerChars && memoryBytes(answer) >= largeAnswerChars;
 const recordLargeAnswer = (
   { app, headers }: Pick<AppInvocation, "app" | "headers">,
   answer: string,
@@ -391,11 +395,44 @@ const pack = (answer: string): Effect.Effect<RemoteAnswer> =>
     Effect.orElseSucceed(() => answer),
   );
 
+const partsBytes = (parts: ReadonlyArray<Uint8Array>) =>
+  parts.reduce((total, part) => total + part.byteLength, 0);
+const envelopeBytes = 4_096;
+
+// external: random characters beyond ASCII grow when gzipped, and a message that fits as text could exceed what Workers RPC carries.
 const packInParts = (answer: string): Effect.Effect<RemoteAnswer> =>
   Effect.forEach(textParts(answer), gzipText).pipe(
-    Effect.map((parts) => ({ chars: answer.length, bytes: memoryBytes(answer), parts })),
+    Effect.map((parts) => {
+      const bytes = memoryBytes(answer);
+      return partsBytes(parts) + envelopeBytes < bytes
+        ? { chars: answer.length, bytes, parts }
+        : answer;
+    }),
     Effect.orElseSucceed(() => answer),
   );
+
+const mostKeptBytes = 48_000_000;
+
+// external: an RPC message fills its receiver's memory before any code there runs. An app server is shared, so it keeps only so much for receivers without room.
+export const answersKept = () => {
+  let keptBytes = 0;
+  return (room: (bytes: number) => Promise<unknown>) => (answer: RemoteAnswer) =>
+    Effect.suspend((): Effect.Effect<RemoteAnswer> => {
+      if (typeof answer === "string" || !("parts" in answer)) return Effect.succeed(answer);
+      const size = partsBytes(answer.parts);
+      if (keptBytes > 0 && keptBytes + size > mostKeptBytes) return Effect.succeed(answer);
+      keptBytes += size;
+      return Effect.tryPromise(() => room(answer.bytes)).pipe(
+        Effect.ignore,
+        Effect.ensuring(
+          Effect.sync(() => {
+            keptBytes -= size;
+          }),
+        ),
+        Effect.as(answer),
+      );
+    });
+};
 
 const inPartsChars = 8_000_000;
 const invalidReply = () => new RuntimeProtocolFailed({ reason: "invalid-reply" });
@@ -414,8 +451,10 @@ const readInParts = (parts: ReadonlyArray<Uint8Array>) =>
 const unpacked = (answer: RemoteAnswer): Effect.Effect<Unpacked, RuntimeProtocolFailed> =>
   Effect.gen(function* () {
     const admit = yield* ListingAdmission;
+    const arrived = yield* AnswerAdmission;
     if (typeof answer !== "string") {
       if (admit !== undefined) yield* admit({ bytes: answerBytes(answer) });
+      else if (arrived !== undefined) yield* arrived(answer.bytes);
       if (!("parts" in answer))
         return { text: yield* gunzipText(answer.body).pipe(Effect.mapError(invalidReply)) };
       if (answer.chars >= inPartsChars) return { value: yield* readInParts(answer.parts) };
@@ -426,16 +465,19 @@ const unpacked = (answer: RemoteAnswer): Effect.Effect<Unpacked, RuntimeProtocol
     }
     if (admit !== undefined && answer.length >= largeAnswerChars)
       yield* admit({ bytes: answerBytes({ chars: answer.length, bytes: memoryBytes(answer) }) });
+    else if (arrived !== undefined && isLarge(answer)) yield* arrived(memoryBytes(answer));
     return { text: answer };
   });
 
 export const serveAppRunner = (
   runner: AppRunner,
   read: (build: BuildId) => Effect.Effect<LoadedWorkerBuild, RuntimeBuildUnavailable>,
+  keptUntil = answersKept(),
 ): ServedAppRunner => ({
   invoke: (invocation, capabilities) =>
     Effect.suspend(() => {
       let served: Pick<AppInvocation, "app" | "headers"> | undefined;
+      let called = false;
       return compactReply(
         Effect.scoped(
           Effect.gen(function* () {
@@ -446,6 +488,7 @@ export const serveAppRunner = (
               ...decoded
             } = yield* Schema.decodeUnknownEffect(encodedInvocation)(invocation);
             served = { app: decoded.app, headers: decoded.headers };
+            called = decoded.command.operation === "call";
             const build = yield* Schema.decodeUnknownEffect(BuildId)(decoded.build);
             return yield* Effect.gen(function* () {
               const loader = yield* invocationBuildLoader(decoded, read(build));
@@ -476,13 +519,19 @@ export const serveAppRunner = (
         Effect.tap((answer) =>
           served === undefined ? Effect.void : recordLargeAnswer(served, answer),
         ),
-        Effect.flatMap((answer) =>
-          capabilities.packs === undefined || answer.length < largeAnswerChars
+        Effect.flatMap((answer) => {
+          const { packs, room } = capabilities;
+          if (called)
+            return room === undefined || !isLarge(answer) || !fitsInMessage(answer)
+              ? Effect.succeed(answer)
+              : packInParts(answer).pipe(Effect.flatMap(keptUntil(room)));
+          return packs === undefined || answer.length < largeAnswerChars
             ? Effect.succeed(answer)
-            : capabilities.packs === "parts"
+            : packs === "parts"
               ? packInParts(answer)
-              : pack(answer),
-        ),
+              : pack(answer);
+        }),
+        Effect.ensuring(Effect.sync(() => release(capabilities.room))),
       );
     }),
   declare: (bundle, headers) =>
@@ -563,12 +612,32 @@ export const remoteAppRunner = <E>(
           workflowControls: capabilities.controls !== null,
         }).pipe(Effect.mapError(() => new RuntimeProtocolFailed()));
         const callbacks = yield* remoteCapabilities(capabilities, lifetime.signal);
-        const packs =
-          invocation.command.operation === "inspect" && (yield* ListingAdmission) !== undefined;
+        const { operation } = invocation.command;
+        const admit = operation === "call" ? yield* AnswerAdmission : undefined;
+        const packs = operation === "inspect" && (yield* ListingAdmission) !== undefined;
+        const services = yield* Effect.context<never>();
+        let asked = false;
+        const askedFor = (bytes: number) => {
+          asked = true;
+          return Effect.runPromiseWith(services)(admit?.(bytes) ?? Effect.void, {
+            signal: lifetime.signal,
+          });
+        };
         return yield* runnerResult(
-          remote.invoke(encoded, packs ? { ...callbacks, packs: "parts" as const } : callbacks),
+          remote.invoke(encoded, {
+            ...callbacks,
+            ...(packs ? { packs: "parts" as const } : {}),
+            ...(admit === undefined ? {} : { room: askedFor }),
+          }),
           invocation.hostApi?.revision,
           capabilities.onCacheAcquireHint,
+        ).pipe(
+          Effect.provideService(
+            AnswerAdmission,
+            admit === undefined
+              ? undefined
+              : (bytes: number) => Effect.suspend(() => (asked ? Effect.void : admit(bytes))),
+          ),
         );
       }),
     ).pipe(

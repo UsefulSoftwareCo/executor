@@ -4,7 +4,11 @@ import type { StorageError } from "@executor-js/sdk/core";
 import type { Broker } from "./accounts.ts";
 import type { Settings } from "./settings.ts";
 import type { AccountEvents } from "./account-events.ts";
-import { ACCOUNT_LINE_HEADER, readAccountLine } from "../contracts/capability-paths.ts";
+import {
+  ACCOUNT_LINE_HEADER,
+  type RemovalAnswer,
+  readAccountLine,
+} from "../contracts/capability-paths.ts";
 import { AppEventsCall, type RecordAppEvents } from "../contracts/app-events.ts";
 
 const Owner = Schema.Union([
@@ -78,21 +82,38 @@ const LateRemoval = Schema.Struct({
 export type LateRemoval = typeof LateRemoval.Type;
 
 export interface Removals {
-  readonly begin: (app: string) => Effect.Effect<void, StorageError>;
+  readonly begin: (app: string) => Effect.Effect<Pick<RemovalAnswer, "keep">, unknown>;
   readonly finish: (app: string) => Effect.Effect<void, unknown>;
   readonly late: (app: string, details: LateRemoval) => Effect.Effect<void>;
 }
 
-const removalAnswer = (removals: Removals, app: string, step: string, body: unknown) =>
-  (step === "begin"
-    ? removals.begin(app)
+const SaysItsRestorePoint = Schema.Struct({ restorePoint: Schema.NullOr(Schema.String) });
+
+// external: an app host of an earlier version doesn't say its restore point and would delete what it is asked to keep.
+const beginRemoval = (removals: Removals, app: string, body: unknown) =>
+  Effect.gen(function* () {
+    const { keep } = yield* removals.begin(app);
+    if (keep) yield* Schema.decodeUnknownEffect(SaysItsRestorePoint)(body);
+    return { keep };
+  });
+
+const takeStep = (
+  removals: Removals,
+  app: string,
+  step: string,
+  body: unknown,
+): Effect.Effect<RemovalAnswer | null, unknown> =>
+  step === "begin"
+    ? beginRemoval(removals, app, body)
     : step === "finish"
-      ? removals.finish(app)
+      ? Effect.as(removals.finish(app), null)
       : Effect.flatMap(Schema.decodeUnknownEffect(LateRemoval)(body), (details) =>
-          removals.late(app, details),
-        )
-  ).pipe(
-    Effect.as(HttpServerResponse.jsonUnsafe({ ok: true, value: null })),
+          Effect.as(removals.late(app, details), null),
+        );
+
+const removalAnswer = (removals: Removals, app: string, step: string, body: unknown) =>
+  takeStep(removals, app, step, body).pipe(
+    Effect.map((value) => HttpServerResponse.jsonUnsafe({ ok: true, value })),
     Effect.catch((error) =>
       Effect.as(
         Effect.logWarning("A step of an app's removal failed; the app host tries it again", {

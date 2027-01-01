@@ -1,74 +1,40 @@
+import { HostedExecutor, OrganizationRemovals } from "@executor-js/hosted-server";
 import { GroupDatabase } from "@executor-js/hosted-server/groups";
-import { RuntimeContext } from "alchemy";
 import * as Cloudflare from "alchemy/Cloudflare";
-import { retain } from "alchemy/RemovalPolicy";
-import { Duration, Effect, Option, Schema } from "effect";
+import { Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
+import type { AppId } from "@executor-js/sdk/core";
+import { HostPaths } from "@executor-js/apps-host/contracts/host-api";
 import {
+  EraseAgainInput,
+  eraseAppsAgain,
+  GiveBackInput,
+  giveBackApps,
+  organizationAppData,
+  ReleaseBrakeInput,
+} from "../implementation/organization-app-data.ts";
+import { eraseBrake } from "../implementation/erase-brake.ts";
+import { OrganizationEraseMode } from "../contracts/organization-erase.ts";
+import {
+  type ErasureAlreadyRunning,
+  type ErasureListUnknown,
   ErasureInput,
   ErasureStoreFailed,
   ErasureStores,
-  type StoredFile,
 } from "../contracts/app-erasure.ts";
 import { eraseApps, erasureStepTimeout, type ErasureStep } from "../implementation/app-erasure.ts";
 import { cloudSentry } from "../implementation/error-reporting.ts";
-import { readR2Object } from "../implementation/r2-read.ts";
+import { hostRestorePointKey } from "../implementation/held-host-data.ts";
 import { appDataSupervisors } from "./app-data.ts";
 import { ArtifactsCredentials } from "./artifacts-credentials-worker.ts";
 import { ArtifactsTokenCoordinator } from "./artifacts-tokens.ts";
 import { AppBuilds } from "./blobs.ts";
-import { testStage } from "./stage.ts";
+import { fileStore, from, heldTexts, type BucketClient } from "./held-texts.ts";
+import { HeldAppData } from "./held-app-data.ts";
 
 const runningKey = "running";
 
-export const HeldAppData = Cloudflare.R2.Bucket(
-  "HeldAppData",
-  testStage.pipe(
-    Effect.map((stage) => ({
-      forceDestroy: Option.isSome(stage),
-      lifecycleRules: [
-        {
-          id: "expire",
-          deleteObjectsTransition: {
-            condition: { type: "Age" as const, maxAge: Duration.toSeconds("30 days") },
-          },
-        },
-      ],
-    })),
-    Effect.orDie,
-  ),
-).pipe(retain(testStage.pipe(Effect.map(Option.isNone), Effect.orDie)));
-
-type BucketClient = Effect.Success<ReturnType<typeof Cloudflare.R2.ReadWriteBucket>>;
-
-const from =
-  (store: ErasureStoreFailed["store"]) =>
-  <A, E>(work: Effect.Effect<A, E, RuntimeContext>) =>
-    work.pipe(
-      Effect.provide(RuntimeContext.phantom),
-      Effect.tapCause((cause) => Effect.logError("App erasure store failed", cause)),
-      Effect.mapError(() => new ErasureStoreFailed({ store })),
-    );
-
-const fileStore = (bucket: BucketClient) => ({
-  list: (folder: string) =>
-    Effect.gen(function* () {
-      const files: Array<StoredFile> = [];
-      let cursor: string | undefined;
-      do {
-        const page = yield* bucket
-          .list({ prefix: `${folder}/`, ...(cursor === undefined ? {} : { cursor }) })
-          .pipe(readR2Object);
-        files.push(
-          ...page.objects.map(({ key, size, etag }) => ({ key, bytes: size, checksum: etag })),
-        );
-        cursor = page.truncated ? page.cursor : undefined;
-      } while (cursor !== undefined);
-      return files;
-    }).pipe(from("files")),
-});
-
-const moveFile = (source: BucketClient, key: string, target: BucketClient, to: string) =>
+const copyFile = (source: BucketClient, key: string, target: BucketClient, to: string) =>
   Effect.gen(function* () {
     const object = yield* source.get(key);
     if (object === null) return yield* new ErasureStoreFailed({ store: "files" });
@@ -79,10 +45,12 @@ const moveFile = (source: BucketClient, key: string, target: BucketClient, to: s
     });
     if ((yield* target.head(to))?.etag !== etag)
       return yield* new ErasureStoreFailed({ store: "files" });
-    yield* source.delete(key);
   }).pipe(from("files"));
 
-const erasureStores = Effect.gen(function* () {
+const moveFile = (source: BucketClient, key: string, target: BucketClient, to: string) =>
+  Effect.andThen(copyFile(source, key, target, to), source.delete(key).pipe(from("files")));
+
+export const erasureStores = Effect.gen(function* () {
   const databases = yield* appDataSupervisors;
   const repositories = yield* ArtifactsTokenCoordinator.from(ArtifactsCredentials);
   const bucket = yield* Cloudflare.R2.ReadWriteBucket(AppBuilds);
@@ -109,16 +77,12 @@ const erasureStores = Effect.gen(function* () {
     }),
     files: fileStore(bucket),
     held: {
-      ...fileStore(held),
       remove: (keys) => held.delete([...keys]).pipe(from("files")),
+      copy: (key, to) => copyFile(bucket, key, held, to),
       take: (key, to) => moveFile(bucket, key, held, to),
+      copyBack: (key, to) => copyFile(held, key, bucket, to),
       giveBack: (key, to) => moveFile(held, key, bucket, to),
-      read: (key) =>
-        Effect.gen(function* () {
-          const object = yield* held.get(key);
-          return object === null ? null : yield* object.text();
-        }).pipe(from("records")),
-      write: (key, text) => held.put(key, text).pipe(Effect.asVoid, from("records")),
+      ...heldTexts(held),
       running: Effect.gen(function* () {
         const mark = yield* held.get(runningKey);
         return mark === null
@@ -140,6 +104,47 @@ const erasureStores = Effect.gen(function* () {
     },
   });
 }).pipe(Effect.provide(Cloudflare.R2.ReadWriteBucketBinding));
+
+const GivenBack = Schema.Struct({
+  ok: Schema.Literal(true),
+  value: Schema.Struct({ left: Schema.Boolean }),
+});
+const NotGivenBack = Schema.Struct({
+  ok: Schema.Literal(false),
+  error: Schema.Struct({ message: Schema.String }),
+});
+const AppsHostBindings = Schema.Struct({
+  APPS_HOST: Schema.declare(
+    (value): value is { fetch(request: Request): Promise<Response> } =>
+      typeof value === "object" && value !== null && "fetch" in value,
+  ),
+  APPS_HOST_AUTH: Schema.String,
+});
+
+const Removed = Schema.Struct({
+  ok: Schema.Literal(true),
+  value: Schema.Struct({ removed: Schema.Boolean }),
+});
+
+const appsHostAnswer = <A>(environment: unknown, path: string, answer: Schema.Decoder<A>) =>
+  Effect.gen(function* () {
+    const host = yield* Schema.decodeUnknownEffect(AppsHostBindings)(environment);
+    const response = yield* Effect.tryPromise(() =>
+      host.APPS_HOST.fetch(
+        new Request(`http://apps-host.internal${path}`, {
+          method: "POST",
+          headers: {
+            authorization: `Bearer ${host.APPS_HOST_AUTH}`,
+            "content-type": "application/json",
+          },
+          body: "{}",
+        }),
+      ),
+    );
+    return yield* Schema.decodeUnknownEffect(answer)(
+      yield* Effect.tryPromise(() => response.json()),
+    );
+  }).pipe(from("database"));
 
 const retries = { limit: 5, delay: "5 seconds", backoff: "exponential" } as const;
 
@@ -163,9 +168,62 @@ export class AppErasure extends Cloudflare.Workflow<AppErasure>()(
         ),
         { retries, timeout: erasureStepTimeout },
       );
+    const environment = yield* Cloudflare.WorkerEnvironment;
+    const giveBackHost = (app: AppId) =>
+      appsHostAnswer(environment, HostPaths.giveBack(app), Schema.Union([GivenBack, NotGivenBack]));
+    const appData = organizationAppData({
+      mode: yield* OrganizationEraseMode,
+      database,
+      removals: yield* OrganizationRemovals,
+      executor: yield* HostedExecutor,
+      stores,
+    });
+    const operatorStep = <A>(name: string, work: Effect.Effect<A, unknown>) =>
+      step(
+        name,
+        work.pipe(
+          Effect.tapCause((cause) => Effect.logError("An operator's step failed", cause)),
+          Effect.mapError(() => new ErasureStoreFailed({ store: "records" })),
+        ),
+      );
     return (input: unknown) =>
-      Schema.decodeUnknownEffect(ErasureInput)(input).pipe(
-        Effect.flatMap((request) => eraseApps(request, step)),
+      Schema.decodeUnknownEffect(
+        Schema.Union([ErasureInput, GiveBackInput, EraseAgainInput, ReleaseBrakeInput]),
+      )(input).pipe(
+        Effect.flatMap(
+          (
+            request,
+          ): Effect.Effect<
+            unknown,
+            ErasureStoreFailed | ErasureListUnknown | ErasureAlreadyRunning,
+            Cloudflare.Workflows.WorkflowStep
+          > => {
+            switch (request.mode) {
+              case "give-back":
+                return giveBackApps(request, step, giveBackHost);
+              case "erase-again":
+                return eraseAppsAgain(request, operatorStep, appData, {
+                  hosted: (app) =>
+                    Effect.map(
+                      stores.held.read(hostRestorePointKey(app)),
+                      (point) => point !== null,
+                    ),
+                  remove: (app) =>
+                    Effect.map(
+                      appsHostAnswer(environment, HostPaths.remove(app), Removed),
+                      ({ value }) => value.removed,
+                    ),
+                });
+              case "release-brake":
+                return operatorStep(
+                  "release",
+                  eraseBrake(stores.held).release(request.stop, request.upTo),
+                );
+              default:
+                return eraseApps(request, step);
+            }
+          },
+        ),
         reportErrors,
         Effect.orDie,
       );

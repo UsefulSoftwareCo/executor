@@ -1636,7 +1636,7 @@ export const invariants = {
     file: "packages/sdk/test/oauth-renewal-crash.test.ts",
     rule: "The relay's time limit covers the service's whole answer. A renewal whose service sends headers and then stalls ends at the limit, and the next renewal of that sign-in asks the service again.",
     whyNoSurface:
-      "No surface can stall a service partway through an answer or shorten the relay's limit. The test does both.",
+      "No surface can stall a service partway through an answer or make the relay's minute pass. The test does both.",
     imports: ["../testing/renewal-relay.ts"],
   },
   "oauth-renewal-answered-relay-rests": {
@@ -1657,7 +1657,7 @@ export const invariants = {
     file: "packages/sdk/test/oauth-renewal-crash.test.ts",
     rule: "The relay's object stays in memory until a service's answer is stored, even when the caller has left and storing takes longer than the 10 seconds after which an idle object is dropped. The next renewal replays that answer, and the service is asked once.",
     whyNoSurface:
-      "No surface can stall the relay's storage or shows when its object leaves memory. The test stalls it for 20 seconds, in which an idle object beside it is dropped.",
+      "No surface can stall the relay's storage or shows when its object leaves memory. The test stalls it, then ends every relay object that is not held until its answer is stored, as Cloudflare does after 10 idle seconds: an idle object beside it is dropped.",
     imports: ["../testing/renewal-relay.ts"],
   },
   "skill-loads-shared-per-version-and-checked-per-reader": {
@@ -1739,10 +1739,24 @@ export const invariants = {
   },
   "mcp-large-results-take-turns": {
     file: "packages/mcp/test/result-turns.test.ts",
-    rule: "A host can make calls whose results are large take turns. Such a call waits before it runs, never after, while the large results of others are being fetched or answered. If its turn does not come within a bounded time it fails saying it did not run, and it did not. Every call that ran gets its result. A call with an input not seen before is expected to be as large as most of its tool's recent results; on such a guess it waits only a short time for room, and then for one of two places set aside for calls of uncertain size. Copies of a call whose size is still unknown when the first of them has taken too long share those two places. A result taken in one keeps it until it is sent. A call known or expected to be small, and any call of a tool that has asked for approval in this session, starts at once, whatever waits. A call that leaves, waiting or running, asks for approval or fails gives its place to the next. A sent answer gives it up shortly after, an answer nobody finishes reading gives it up after a bounded time, and a closing session gives up all of them at once.",
+    rule: "A host can make calls whose results are large take turns. Such a call waits before it runs while the large results of others are being fetched or answered. If its turn does not come within a bounded time it fails saying it did not run, and it did not. Every call that ran gets its result. A call with an input not seen before is expected to be as large as most of its tool's recent results; on such a guess it waits only a short time for room, and then for one of two places set aside for calls of uncertain size. Copies of a call whose size is still unknown when the first of them has taken too long share those two places. A result taken in one keeps it until it is sent. A call known or expected to be small, and any call of a tool that has asked for approval in this session, starts at once, whatever waits. A call that leaves, waiting or running, asks for approval or fails gives its place to the next. A sent answer gives it up shortly after, an answer nobody finishes reading gives it up after a bounded time, and a closing session gives up all of them at once.",
     whyNoSurface:
       "The order in which calls start is not visible to a client, and filling a real session takes tens of megabytes at once. The test uses small bounds and a test clock.",
     imports: ["../testing/turn-calls.ts"],
+  },
+  "mcp-large-answers-wait-to-be-unpacked": {
+    file: "packages/mcp/test/result-turns.test.ts",
+    rule: "When a call's answer is at least 1 MB and larger than the session made room for, it waits for room before it is unpacked. It keeps the place its call already has, and has no place in the line of calls that have not run. A small answer never waits. Large answers to one request never wait for each other once one of them is ready, because their room is free only when the whole request is answered. An answer waits for a bounded time in all, for room to be unpacked and for its turn to be sent, and always arrives whole. Its room is free as soon as it is sent, so that answers behind it do not pile up. A call that fails or leaves while its answer waits gives its place to the next, and an answer that asks for room after its call has ended takes none.",
+    whyNoSurface:
+      "When an answer is unpacked is not visible to a client, and filling a real session takes tens of megabytes at once. The test uses small bounds and a test clock.",
+    imports: ["../testing/turn-calls.ts"],
+  },
+  "mcp-mixed-answers-fit-the-session": {
+    file: "packages/mcp/test/mixed-answers.test.ts",
+    rule: "When answers of one tool differ much in size and several large ones arrive at once, an MCP session with the Cloud's bounds returns every answer whole, and its memory grows by less than 100 MB, read after a collection each time an answer has been unpacked. The test holds two cases to this: answers of 16, 22, 29 and 2 MB, and six files of 16 MB that hardly get smaller when packed. Most of the tool's answers are small, so nothing tells how large the next ones are before they arrive. More or larger files at once can still go over: a Cloud session's isolate ends at 128 MB, with everything else it holds.",
+    whyNoSurface:
+      "Memory is not visible to a client until Cloudflare ends the isolate, and no local host has that limit.",
+    imports: ["../testing/mixed-answers.ts"],
   },
   "mcp-approved-results-fit-the-session": {
     file: "packages/mcp/test/approved-result.test.ts",
@@ -2105,6 +2119,20 @@ export const invariants = {
     file: "packages/sdk/test/large-answers.test.ts",
     rule: "JSON that arrives in parts gives the value JSON.parse gives for the whole text, wherever the parts were cut. Text that JSON.parse refuses is refused.",
     whyNoSurface: "A client reads the same answer either way. The test compares values.",
+    imports: ["../testing/large-answers.ts"],
+  },
+  "tool-answers-are-packed-by-their-size": {
+    file: "packages/sdk/test/large-answers.test.ts",
+    rule: "When a caller can be asked for room, a tool's answer that takes 1 MB or more in memory is sent packed with its size, and a smaller one as text. Every character arrives, also a byte order mark at the start of a part. An answer too large to be sent as text is not packed, so that it is refused as before. Nor is one that packing makes larger, because it could then go over the limit for one message. An app server of an earlier version, which asks nothing, sends every answer as text, and its caller makes room once, when a large one arrives.",
+    whyNoSurface:
+      "A client sees the same answer in either form. The form and the limit of one message between Workers exist only between the app runner and its caller.",
+    imports: ["../testing/large-answers.ts"],
+  },
+  "large-tool-answers-wait-where-they-are-made": {
+    file: "packages/sdk/test/large-answers.test.ts",
+    rule: "An app server sends a large tool answer only after its caller has said that there is room. Until then it keeps the packed form, at most 48 MB for all its callers together, because it is shared. One more is sent at once and waits at its caller. Every answer arrives whole.",
+    whyNoSurface:
+      "Where an answer waits is not visible to a client. The test holds back the room and reads what left the app server.",
     imports: ["../testing/large-answers.ts"],
   },
   "app-answers-arrive-the-same-in-every-form": {
@@ -2604,6 +2632,186 @@ export const invariants = {
     whyNoSurface: "Answers are the same whether a copy came from the cache or from storage.",
     imports: ["../testing/cached-copies.ts"],
   },
+  "organization-erase-covers-every-app": {
+    file: "apps/hosted/cloud/test/organization-app-data.test.ts",
+    rule: "When app data is erased with an organization, the run goes on in turns until every app of it is erased: the data its host keeps, its database, its files and its repository. A failed call is tried again. An app's source and files stay when another app was copied from it or uses them, and so does a build that another app uses. No other organization's data is touched.",
+    whyNoSurface:
+      "The data stands in stores that no surface shows once the organization is gone. The test runs the real run over made-up stores and a real database.",
+    imports: [
+      "../testing/app-erasure.ts",
+      "../testing/held-host-data.ts",
+      "../testing/kept-app-removals.ts",
+      "../testing/organization-app-data.ts",
+    ],
+  },
+  "one-stuck-app-stops-no-other": {
+    file: "apps/hosted/cloud/test/organization-app-data.test.ts",
+    rule: "An app that can't be erased yet keeps none of the others waiting. The run ends as failed as long as one is left, and the next run goes on with what is left.",
+    whyNoSurface:
+      "The data stands in stores that no surface shows once the organization is gone. The test runs the real run over made-up stores and a real database.",
+    imports: [
+      "../testing/app-erasure.ts",
+      "../testing/held-host-data.ts",
+      "../testing/kept-app-removals.ts",
+      "../testing/organization-app-data.ts",
+    ],
+  },
+  "app-stays-whole-until-its-host-lets-go": {
+    file: "apps/hosted/cloud/test/organization-app-data.test.ts",
+    rule: "An app's public files, source and database stay in place until its host has removed it. What is set aside before that is a copy.",
+    whyNoSurface:
+      "The data stands in stores that no surface shows once the organization is gone. The test runs the real run over made-up stores and a real database.",
+    imports: [
+      "../testing/app-erasure.ts",
+      "../testing/held-host-data.ts",
+      "../testing/kept-app-removals.ts",
+      "../testing/organization-app-data.ts",
+    ],
+  },
+  "kept-app-files-are-never-deleted-by-a-host": {
+    file: "apps/hosted/cloud/test/organization-app-data.test.ts",
+    rule: "Once the restore point of a removed app is saved, a request to delete its files sets them aside, whichever version of the host asks. While erasing is paused, or when it can't be read whether a point is saved, nothing is moved or deleted.",
+    whyNoSurface:
+      "The data stands in stores that no surface shows once the organization is gone. The test runs the real run over made-up stores and a real database.",
+    imports: [
+      "../testing/app-erasure.ts",
+      "../testing/held-host-data.ts",
+      "../testing/kept-app-removals.ts",
+      "../testing/organization-app-data.ts",
+    ],
+  },
+  "app-data-is-erased-only-where-chosen": {
+    file: "apps/hosted/cloud/test/organization-app-data.test.ts",
+    rule: "The setting decides whose app data is erased: nobody's, that of organizations that were kept for their owners first, or everybody's. While it says paused, a run stops before it ends or erases anything but the plan. App data is never erased for an organization whose removal hasn't started.",
+    whyNoSurface:
+      "The data stands in stores that no surface shows once the organization is gone. The test runs the real run over made-up stores and a real database.",
+    imports: [
+      "../testing/app-erasure.ts",
+      "../testing/held-host-data.ts",
+      "../testing/kept-app-removals.ts",
+      "../testing/organization-app-data.ts",
+    ],
+  },
+  "a-pause-stops-a-run-under-way": {
+    file: "apps/hosted/cloud/test/organization-app-data.test.ts",
+    rule: "When erasing is paused while an organization is being erased, the run stops before its next step erases anything. Once the pause ends, a new run goes on with what is left.",
+    whyNoSurface:
+      "The data stands in stores that no surface shows once the organization is gone. The test runs the real run over made-up stores and a real database.",
+    imports: [
+      "../testing/app-erasure.ts",
+      "../testing/held-host-data.ts",
+      "../testing/kept-app-removals.ts",
+      "../testing/organization-app-data.ts",
+    ],
+  },
+  "app-data-is-erased-only-from-a-whole-list": {
+    file: "apps/hosted/cloud/test/organization-app-data.test.ts",
+    rule: "App data is erased with an organization only after every app of it was listed. A list that broke off counts for nothing, so no app is removed while others would keep data that nobody can find any more.",
+    whyNoSurface:
+      "The data stands in stores that no surface shows once the organization is gone. The test runs the real run over made-up stores and a real database.",
+    imports: [
+      "../testing/app-erasure.ts",
+      "../testing/held-host-data.ts",
+      "../testing/kept-app-removals.ts",
+      "../testing/organization-app-data.ts",
+    ],
+  },
+  "a-wrong-app-stops-every-erase": {
+    file: "apps/hosted/cloud/test/organization-app-data.test.ts",
+    rule: "When an erase meets an app that belongs to an organization that isn't being erased, or the deletion it runs for is gone, all erasing stops by itself and stays stopped until an operator releases it. While the stop can't be saved, the run doesn't go on either.",
+    whyNoSurface:
+      "The data stands in stores that no surface shows once the organization is gone. The test runs the real run over made-up stores and a real database.",
+    imports: [
+      "../testing/app-erasure.ts",
+      "../testing/held-host-data.ts",
+      "../testing/kept-app-removals.ts",
+      "../testing/organization-app-data.ts",
+    ],
+  },
+  "each-erase-says-who-asked-for-it": {
+    file: "apps/hosted/cloud/test/organization-app-data.test.ts",
+    rule: "Every run of an organization's erase leaves one line in the log: what asked for it, how many apps it began with, and whether it finished. It says so only after the last step of the removal.",
+    whyNoSurface:
+      "The data stands in stores that no surface shows once the organization is gone. The test runs the real run over made-up stores and a real database.",
+    imports: [
+      "../testing/app-erasure.ts",
+      "../testing/held-host-data.ts",
+      "../testing/kept-app-removals.ts",
+      "../testing/organization-app-data.ts",
+    ],
+  },
+  "what-was-given-back-can-be-erased-again": {
+    file: "apps/hosted/cloud/test/organization-app-data.test.ts",
+    rule: "What an operator gave back of an erased app can be erased again. Nothing else can: neither an app of an organization whose erase is still under way nor one that nothing is kept of. Its host is asked only once that is known.",
+    whyNoSurface:
+      "The data stands in stores that no surface shows once the organization is gone. The test runs the real run over made-up stores and a real database.",
+    imports: [
+      "../testing/app-erasure.ts",
+      "../testing/held-host-data.ts",
+      "../testing/kept-app-removals.ts",
+      "../testing/organization-app-data.ts",
+    ],
+  },
+  "app-host-is-told-what-to-keep": {
+    file: "apps/hosted/cloud/test/organization-app-data.test.ts",
+    rule: "When an app of a deleted organization is removed, its host is told to keep what the app had and goes on only once its restore point is saved. A host of an earlier version, which can't keep anything, and a pause make the removal wait, also when an operator gave the app's host back and has it removed again. An app of any other organization is removed as before.",
+    whyNoSurface:
+      "The data stands in stores that no surface shows once the organization is gone. The test runs the real run over made-up stores and a real database.",
+    imports: [
+      "../testing/app-erasure.ts",
+      "../testing/held-host-data.ts",
+      "../testing/kept-app-removals.ts",
+      "../testing/organization-app-data.ts",
+    ],
+  },
+  "erased-app-data-can-be-given-back": {
+    file: "apps/hosted/cloud/test/organization-app-data.test.ts",
+    rule: "For 30 days an operator can give an app its database and files back as they were when they were erased. The copies stay until those 30 days are over. The repository isn't kept. An app that nothing is kept of is left as it is.",
+    whyNoSurface:
+      "The data stands in stores that no surface shows once the organization is gone. The test runs the real run over made-up stores and a real database.",
+    imports: [
+      "../testing/app-erasure.ts",
+      "../testing/held-host-data.ts",
+      "../testing/kept-app-removals.ts",
+      "../testing/organization-app-data.ts",
+    ],
+  },
+  "erased-host-data-can-be-given-back": {
+    file: "apps/hosted/cloud/test/organization-app-data.test.ts",
+    rule: "The files, pages and versions that an app's host keeps are set aside in turns and come back under their own names, with what was stored about them, however long the names are. Another app's stay where they are.",
+    whyNoSurface:
+      "The data stands in stores that no surface shows once the organization is gone. The test runs the real run over made-up stores and a real database.",
+    imports: [
+      "../testing/app-erasure.ts",
+      "../testing/held-host-data.ts",
+      "../testing/kept-app-removals.ts",
+      "../testing/organization-app-data.ts",
+    ],
+  },
+  "organization-erase-setting-is-exact": {
+    file: "apps/hosted/cloud/test/organization-erase-setting.test.ts",
+    rule: "What is erased with an organization is one of four choices. Without the setting only its records are erased, as before. Any other text stops the deploy instead of choosing something.",
+    whyNoSurface: "The setting is read when the Worker starts, and no surface shows it.",
+    imports: ["../testing/erase-brake.ts", "../testing/organization-erase-setting.ts"],
+  },
+  "a-pause-starts-no-erase": {
+    file: "apps/hosted/cloud/test/organization-erase-setting.test.ts",
+    rule: "While erasing is paused, the job that starts removals starts no erase of an organization on hold, neither when its time is over nor when nobody owns it any more. With any other choice it starts both.",
+    whyNoSurface: "No surface shows the job. The test runs it over a real database.",
+    imports: ["../testing/erase-brake.ts", "../testing/organization-erase-setting.ts"],
+  },
+  "too-many-erases-stop-by-themselves": {
+    file: "apps/hosted/cloud/test/organization-erase-setting.test.ts",
+    rule: "When more erases fall into one hour than deletions normally do, the job starts none of them and erasing stops by itself. It goes on once an operator releases it for a number that fits.",
+    whyNoSurface: "No surface shows the job. The test runs it over a real database.",
+    imports: ["../testing/erase-brake.ts", "../testing/organization-erase-setting.ts"],
+  },
+  "a-release-ends-only-the-stop-it-names": {
+    file: "apps/hosted/cloud/test/organization-erase-setting.test.ts",
+    rule: "When erasing has stopped by itself, a release ends exactly the stop it names. One that comes late, after erasing stopped once more, changes nothing, and neither does keeping the record of an earlier stop.",
+    whyNoSurface: "Only an operator releases it, through Cloudflare, and no surface shows it.",
+    imports: ["../testing/erase-brake.ts", "../testing/organization-erase-setting.ts"],
+  },
   "held-app-data-can-be-restored": {
     file: "apps/hosted/cloud/test/app-erasure.test.ts",
     rule: "Data an operator holds instead of erasing is all there again after a restore: every file under its own name, and the database as it was before the first hold. A hold never touches the repository, and only held data is restored. Nothing is erased for good before all of it was held.",
@@ -2753,10 +2961,59 @@ export const invariants = {
   },
   "organization-removal-restarts-only-what-began-restartable": {
     file: "apps/hosted/cloud/test/organization-removal-restarts.test.ts",
-    rule: "The daily job restarts an organization's removal only when its run failed, it began over an hour ago and it began as a restartable one. A removal that began before that existed keeps its instance and is never restarted, and one that was stopped on purpose, is still running or has no run is left alone.",
+    rule: "The daily job restarts an organization's removal only when its run failed, it began or was due over an hour ago and it began as a restartable one or is held. A removal that began before that existed keeps its instance and is never restarted, and one that was stopped on purpose, is still running or has no run is left alone. A daily report that can't be made doesn't stop this.",
     whyNoSurface:
       "The job runs once a day in the background and changes nothing that can be read. The test runs it on real storage with stand-in runs.",
     imports: ["../testing/organization-removal-restarts.ts"],
+  },
+  "an-erase-over-a-day-late-is-reported": {
+    file: "apps/hosted/cloud/test/organization-removal-restarts.test.ts",
+    rule: "The daily job reports one error when deleted organizations are more than a day past the date they were to be erased, whether the erase did not start, started late, finished late or did not finish. The error gives their number and at most ten of their ids. One that is on time, or that finished before the last daily run, is not reported.",
+    whyNoSurface:
+      "Only the people who run Executor see the error. The test runs the job on real storage and reads the report it sends.",
+    imports: ["../testing/daily-reports.ts"],
+  },
+  "an-organization-without-an-owner-is-reported": {
+    file: "apps/hosted/cloud/test/organization-removal-restarts.test.ts",
+    rule: "The daily job reports one error when organizations have members but no owner. The error gives their number and at most ten of their ids. One that is being erased is not reported.",
+    whyNoSurface:
+      "Only the people who run Executor see the error. The test runs the job on real storage and reads the report it sends.",
+    imports: ["../testing/daily-reports.ts"],
+  },
+  "owners-of-a-held-organization-are-told-and-reminded": {
+    file: "apps/hosted/cloud/test/organization-emails.test.ts",
+    rule: "When an organization is held, each of its owners with a verified address gets one email at once and one three days before it is erased. Admins and members get none, and neither does someone who stopped being an owner before their email goes out.",
+    whyNoSurface:
+      "The emails go out over two weeks, to people outside the product. The test runs the real run on real storage and reads what it sends.",
+    imports: ["../testing/organization-emails.ts"],
+  },
+  "a-restored-organization-gets-no-reminder": {
+    file: "apps/hosted/cloud/test/organization-emails.test.ts",
+    rule: "The run that emails a held organization's owners reads the record again before each email, and sends nothing more once the organization returned or its erase has begun.",
+    whyNoSurface:
+      "The emails go out over two weeks, to people outside the product. The test runs the real run on real storage and reads what it sends.",
+    imports: ["../testing/organization-emails.ts"],
+  },
+  "former-owners-are-told-only-once-it-is-erased": {
+    file: "apps/hosted/cloud/test/organization-emails.test.ts",
+    rule: "The people who owned an organization when its erase began are told after the record says it is done, and never before. An organization that is deleted without a hold sends no email.",
+    whyNoSurface:
+      "The emails go out over two weeks, to people outside the product. The test runs the real run on real storage and reads what it sends.",
+    imports: ["../testing/organization-emails.ts"],
+  },
+  "a-refused-organization-email-stops-no-other": {
+    file: "apps/hosted/cloud/test/organization-emails.test.ts",
+    rule: "An email that can't be sent after its tries is reported with the organization's id and the step, never with an address, and every other email still goes out. When the record can't be read, it is read again an hour later instead of ending the emails.",
+    whyNoSurface:
+      "The emails go out over two weeks, to people outside the product. The test runs the real run on real storage and reads what it sends.",
+    imports: ["../testing/organization-emails.ts"],
+  },
+  "organization-emails-save-no-names": {
+    file: "apps/hosted/cloud/test/organization-emails.test.ts",
+    rule: "The run that emails an organization's owners saves IDs and dates only. Names and addresses are read where an email is sent, and the name that the last email needs is sealed. An email that fails saves the step it failed at, not what the mail service said, and it is reported in a step of its own, so a replay does not report it again.",
+    whyNoSurface:
+      "The emails go out over two weeks, to people outside the product. The test runs the real run on real storage and reads what it sends.",
+    imports: ["../testing/organization-emails.ts"],
   },
   "hosted-background-links-carry-the-stored-provider": {
     file: "apps/hosted/server/test/background-account-links.test.ts",
@@ -3792,6 +4049,34 @@ export const invariants = {
       "The type check is tooling, not the product. A skipped error shows only later, in CI.",
     imports: ["@executor-js/lab/patched-copy", "@executor-js/test-policy", "@effect/platform-node"],
   },
+  "code-scanning-stops-a-new-serious-problem": {
+    file: "ci/test/code-scanning.test.ts",
+    rule: "A pull request's code scan is red for every open problem of severity high, critical or error in its language that main doesn't have, and for no other.",
+    whyNoSurface:
+      "It shows only as a check on a pull request on GitHub, so the test runs the same script with a stand-in for GitHub's answers.",
+    imports: ["@effect/platform-node", "node:url"],
+  },
+  "code-scanning-judges-only-confirmed-results": {
+    file: "ci/test/code-scanning.test.ts",
+    rule: "A pull request's code scan is green only after GitHub confirmed that scan's own results, filed under that pull request and language with none newer, and both lists of open problems were read.",
+    whyNoSurface:
+      "It shows only as a check on a pull request on GitHub, so the test runs the same script with a stand-in for GitHub's answers.",
+    imports: ["@effect/platform-node", "node:url"],
+  },
+  "code-scanning-leaves-out-only-unread-changes": {
+    file: "ci/test/code-scanning.test.ts",
+    rule: "Code scanning leaves out Actions, C, Go and Rust only when it can compare the change with main and every changed file is of a type none of their scans reads.",
+    whyNoSurface:
+      "It shows only as a check on a pull request on GitHub, so the test runs the same script with a stand-in for GitHub's answers.",
+    imports: ["@effect/platform-node", "node:url"],
+  },
+  "code-scanning-clears-a-removed-problem": {
+    file: "ci/test/code-scanning.test.ts",
+    rule: "Once a pull request needed Actions, C, Go and Rust scanned, its later states are scanned for them too, because a removed problem stays listed until its language is scanned again. A state follows what the one before it decided, and one whose decision can't be read counts as needing them.",
+    whyNoSurface:
+      "It shows only as a check on a pull request on GitHub, so the test runs the same script with a stand-in for GitHub's answers.",
+    imports: ["@effect/platform-node", "node:url"],
+  },
   "apps-published-only-by-the-release-workflow": {
     file: "ci/test/apps-publish-guard.test.ts",
     rule: "Before npm publishes the apps package, the package's own check passes in a GitHub Actions job, and outside one only when every registry npm was given is on 127.0.0.1 and no scope is set. Anywhere else it ends the publish with one sentence that names the release workflow.",
@@ -4363,6 +4648,19 @@ export const invariants = {
       "../src/implementation/gate/watch.ts",
       "../src/implementation/gate/journey-evidence.ts",
       "../../journeys/src/journeys/index.ts",
+    ],
+  },
+  "gate-nothing-a-journey-loads-is-unplanned": {
+    file: "ci/test/gate-plan.test.ts",
+    rule: "The plan never leaves out the journeys a change can break because the changed file sits outside the workspaces: every repository file that the products, the lab or a journey imports by a relative path plans a journey when it changes alone, and every one that the hosted products or the commands that run their tests import plans the hosted tests.",
+    whyNoSurface:
+      "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
+    imports: [
+      "../../journeys/src/journeys/index.ts",
+      "../src/contracts/gate-paths.ts",
+      "../src/implementation/gate/plan.ts",
+      "../src/implementation/gate/workspaces.ts",
+      "../testing/apps-next-files.ts",
     ],
   },
   "gate-late-verdict-names-its-cause": {
@@ -4947,10 +5245,61 @@ export const invariants = {
   },
   "journey-failure-follows-memory-kill": {
     file: "lab/test/journey-failure.test.ts",
-    rule: "A journey during which the kernel killed any process for lack of memory has no verdict, whether its steps passed or failed, because the kernel's count does not say whose process it was: it is classified as environment, at the place a failure surfaced or at the end for one that passed, and never as passed; its detail says so, gives the kernel's kill lines or says the kernel log could not be read, and keeps a failed journey's own failure and where and how it surfaced. With no kill, a journey's result is exactly what it was without this rule.",
+    rule: "A journey during which the kernel killed a process in the run's own cgroup or in a container the journey started, or anywhere on the machine where the run has no cgroup to read, for lack of memory has no verdict, whether its steps passed or failed, because the count does not say which process it was: it is classified as environment, at the place a failure surfaced or at the end for one that passed, and never as passed; its detail says so, names where each kill was counted, says when one is only suspected, gives the kernel's kill lines or says the log names none, and keeps a failed journey's own failure and where and how it surfaced. With no kill, a journey's result is exactly what it was without this rule.",
     whyNoSurface:
       "The classification belongs to the journey harness, not the product. A journey cannot make the kernel run out of memory on demand, and a run that does shows a different victim each time.",
     imports: ["../src/implementation/journey-failure.ts"],
+  },
+  "memory-kills-read-the-runs-own-cgroup": {
+    file: "lab/test/memory-kills.test.ts",
+    rule: "The memory kills counted during a run are those of its own cgroup and everything below it, whatever the rest of the machine lost. Only where that cgroup has no memory.events, as on cgroup v1, in the root cgroup or without /sys/fs/cgroup, is it the whole machine's count, and then the result says so. A count that cannot be read, at the start on Linux or later, fails instead of reading as none.",
+    whyNoSurface:
+      "The count belongs to the journey harness, not the product, and a journey cannot choose the cgroup it runs in.",
+    imports: ["@effect/platform-node", "../src/implementation/memory-kills.ts"],
+  },
+  "memory-kills-of-a-container-outlive-its-flag": {
+    file: "lab/test/memory-kills.test.ts",
+    rule: "A container the run started counts as lost to memory when Docker flags it. One that ended by a SIGKILL Docker did not record is suspected, and the result says so.",
+    whyNoSurface:
+      "Docker's flag for a container is read by the journey harness. Whether Docker misses a kill is a race no journey can ask for.",
+    imports: ["@effect/platform-node", "../src/implementation/memory-kills.ts"],
+  },
+  "memory-kills-only-the-runs-stop-explains-a-sigkill": {
+    file: "lab/test/memory-kills.test.ts",
+    rule: "A SIGKILL that ended a container is the run's own only when the run's stop reached its time limit and Docker recorded the SIGKILL. Any other, also one somebody else asked Docker for while the run was stopping the container, leaves it suspected.",
+    whyNoSurface:
+      "The journey harness stops its containers itself. No journey can have somebody else kill one in the middle of that.",
+    imports: ["../src/implementation/memory-kills.ts"],
+  },
+  "memory-kills-in-the-run-count": {
+    file: "lab/test/hosted/memory-kills.test.ts",
+    rule: "A process the kernel kills for lack of memory in the run's own container, such as a browser the run started, is counted, and the result names the run's own cgroup.",
+    whyNoSurface:
+      "The count belongs to the journey harness, not the product. A journey cannot make the kernel run out of memory, so the test gives small containers a limit and lets them pass it.",
+    imports: [
+      "../../src/implementation/memory-kills.ts",
+      "../../src/implementation/memory-kill-containers.ts",
+    ],
+  },
+  "memory-kills-in-started-containers-count": {
+    file: "lab/test/hosted/memory-kills.test.ts",
+    rule: "When the kernel kills the main process of a container the run started, or only a child process in it, for lack of memory, the result counts it and names that container, also once the container is removed.",
+    whyNoSurface:
+      "The count belongs to the journey harness, not the product. A journey cannot make the kernel run out of memory, so the test gives small containers a limit and lets them pass it.",
+    imports: [
+      "../../src/implementation/memory-kills.ts",
+      "../../src/implementation/memory-kill-containers.ts",
+    ],
+  },
+  "memory-kills-elsewhere-do-not-count": {
+    file: "lab/test/hosted/memory-kills.test.ts",
+    rule: "A process the kernel kills for lack of memory outside the run's own container is not counted for the run, although the whole machine's count shows it.",
+    whyNoSurface:
+      "The count belongs to the journey harness, not the product. A journey cannot make the kernel run out of memory, so the test gives small containers a limit and lets them pass it.",
+    imports: [
+      "../../src/implementation/memory-kills.ts",
+      "../../src/implementation/memory-kill-containers.ts",
+    ],
   },
   "journey-run-owns-sign-in-store": {
     file: "lab/test/sign-in-store.test.ts",
@@ -5210,10 +5559,10 @@ export const invariants = {
   },
   "gate-failed-round-keeps-all-evidence": {
     file: "ci/test/passed-evidence.test.ts",
-    rule: "Only a journey machine whose verdict is a pass and whose every journey passed names a smaller copy to upload; for any other end, and when the job did not succeed, the gate's workflow uploads the machine's whole folder and keeps it for seven days.",
+    rule: "Only a journey machine whose verdict is a pass and whose every journey passed names a smaller copy to upload.",
     whyNoSurface:
-      "The gate is not the product and has no surface a test can start; the decision is a function of the machine's report and the workflow file.",
-    imports: ["node:fs", "yaml", "../src/implementation/gate/passed-evidence.ts"],
+      "The gate is not the product and has no surface a test can start; the decision is a function of the machine's report.",
+    imports: ["../src/implementation/gate/passed-evidence.ts"],
   },
   "proof-one-verdict-everywhere": {
     file: "ci/test/proof-trust.test.ts",
@@ -6544,6 +6893,20 @@ export const invariants = {
       "Cloudflare decides when an object restarts, and a surface run cannot place that inside a call.",
     imports: ["../testing/session-object.ts"],
   },
+  "mcp-older-clients-read-links-in-place": {
+    file: "packages/mcp/test/older-client-answers.test.ts",
+    rule: "A client on MCP 2025-03-26, which has no resource links, gets every completed answer. Data shaped like a resource link stays whole where the tool put it, in the answer's JSON text, and images, audio and embedded resources beside it still arrive as their own blocks. Clients on later revisions get the link as a resource_link block.",
+    whyNoSurface:
+      "The MCP clients our surfaces drive negotiate a later revision, so none of them can show what a client on 2025-03-26 receives. The test speaks that revision to the MCP handler.",
+    imports: ["../testing/older-client-answers.ts"],
+  },
+  "mcp-older-clients-read-app-links-as-text": {
+    file: "packages/mcp/test/older-client-answers.test.ts",
+    rule: "A resource link that an app puts in its own tool's content or in a prompt reaches a client on MCP 2025-03-26 as text with every field, and clients on later revisions as a resource_link block.",
+    whyNoSurface:
+      "The MCP clients our surfaces drive negotiate a later revision, so none of them can show what a client on 2025-03-26 receives. The test speaks that revision to the MCP handler.",
+    imports: ["../testing/older-client-answers.ts"],
+  },
   "mcp-media-content-copy-on-write": {
     file: "packages/mcp/test/media-content.test.ts",
     rule: "executionResultContent returns the original object untouched without cloning when no media block is present, lifts and deduplicates valid media blocks without mutating the input, and preserves own `__proto__` properties safely.",
@@ -7107,9 +7470,16 @@ export const invariants = {
       "Every app the hosts ship answers its requests before its body streams nothing that touches the database, so a surface sees the same reply either way. The test runs the real app host in workerd with a hand-written stateless app.",
     imports: ["../testing/stateless-host.ts"],
   },
+  "a-removal-that-cannot-start-stays-pending": {
+    file: "apps/hosted/cloud/test/organization-removal-states.test.ts",
+    rule: "When a removal's run can't be started, and nobody can say whether it runs, the job leaves it pending for its next try and starts the others.",
+    whyNoSurface:
+      "It takes a refusal by the service that runs removals. The test runs the job on real storage with a stand-in for that service.",
+    imports: ["../testing/organization-removal-states.ts"],
+  },
   "organization-removal-leaves-waiting-records-alone": {
     file: "apps/hosted/cloud/test/organization-removal-states.test.ts",
-    rule: "An organization reads as removed in every state of its removal record. The job that starts removals starts only running ones, and beginning a removal again changes no record. Existing records keep their values.",
+    rule: "An organization reads as removed in every state of its removal record. The job that starts removals starts a run that erases for running and erasing ones only. A held one gets a run that only cancels billing, once for each time it is held, unless no owner is left to restore it: then it is erased. Beginning a removal again changes no record. Existing records keep their values.",
     whyNoSurface:
       "A surface shows only that an organization was removed, not the state of its record. The test saves each state on real storage and runs the job.",
     imports: ["../testing/organization-removal-states.ts"],
@@ -7652,6 +8022,13 @@ export const invariants = {
       "The answer is the same whether or not the refresh token was read first; only the statements sent show it. The test unlinks the account in the middle of a request and reads the statements.",
     imports: ["../testing/app-account-tokens.ts"],
   },
+  "organization-removal-job-counts-waiting-removals": {
+    file: "apps/hosted/cloud/test/organization-removal-counts.test.ts",
+    rule: "The job that starts organization removals every minute reports how many organizations are on hold and how many are being erased, whatever their dates. When they cannot be counted it reports neither number, never zero.",
+    whyNoSurface:
+      "The counts are only in the job's trace. The test runs the job on real storage and reads its span.",
+    imports: ["../testing/organization-removal-counts.ts"],
+  },
   "organization-removal-job-counts-overdue-removals": {
     file: "apps/hosted/cloud/test/organization-removal-counts.test.ts",
     rule: "The job that starts organization removals every minute reports how many have run for over an hour, those that began on or after Dec 29, 2026 apart from earlier ones. It still starts every removal when they cannot be counted, and then reports no count.",
@@ -7862,6 +8239,87 @@ export const invariants = {
       "The rows a statement writes show only as the app host's storage cost. The test runs Records in a real workerd and counts the rows its statements write.",
     imports: ["../testing/prepare-records.ts"],
   },
+  "organization-hold-only-where-chosen": {
+    file: "apps/hosted/cloud/test/organization-hold-setting.test.ts",
+    rule: "Cloud keeps a deleted organization for 14 days only if its setting is on or names that organization. The setting is off by default, and one that can't be read stops the deploy.",
+    whyNoSurface: "The setting is off, so no person or agent can see it yet. The test reads it.",
+    imports: ["../src/contracts/organization-hold.ts"],
+  },
+  "organization-deletion-holds-only-with-a-period": {
+    file: "apps/hosted/server/test/organization-hold.test.ts",
+    rule: "Deleting an organization starts its removal at once. Only a host that sets a period holds the organization instead, and saves the owner who deleted it. Asking for a hold where none is set deletes nothing.",
+    whyNoSurface: "Cloud's setting for it is off. The test sets a period.",
+    imports: ["../testing/organization-hold.ts"],
+  },
+  "organization-hold-keeps-its-first-record": {
+    file: "apps/hosted/server/test/organization-hold.test.ts",
+    rule: "Holding a deleted organization saves who deleted it and when it may be erased. Holding it again keeps that record, and it can't be removed at once while it is held or held while it is removed. An organization that is held a second time after it returned gets a new run.",
+    whyNoSurface:
+      "No setting turns holds on yet. The test runs the record's statements on real storage.",
+    imports: ["../testing/organization-hold.ts"],
+  },
+  "organization-hold-cancels-only-its-own-billing": {
+    file: "apps/hosted/server/test/organization-hold.test.ts",
+    rule: "A held organization's run cancels its billing at once and again after every earlier checkout has ended, and starts the emails to its owners once billing has ended. When those can't be started, it goes on. Each cancellation reads the record again, and leaves billing alone when the organization returned or was held anew.",
+    whyNoSurface:
+      "The second cancellation runs 25 hours after the first, for an organization nobody can open.",
+    imports: ["../testing/organization-hold.ts"],
+  },
+  "only-an-owner-restores-an-organization": {
+    file: "apps/hosted/server/test/organization-restore.test.ts",
+    rule: "Only an owner of an organization can put it on hold, find it among the held ones and restore it. An admin, an owner of another organization and a stranger can do none of these.",
+    whyNoSurface:
+      "The page asks only for the signed-in owner's own. The test runs the statements on real storage for other people.",
+    imports: ["../testing/organization-restore.ts"],
+  },
+  "only-a-held-organization-is-restored": {
+    file: "apps/hosted/server/test/organization-restore.test.ts",
+    rule: "Once an organization's removal has started, its owner no longer finds it among the held ones and can't restore it. Restoring or erasing names one deletion, so an answer left open from an earlier deletion changes nothing about a later one.",
+    whyNoSurface: "The page shows only what is still held. The test sets each state of the record.",
+    imports: ["../testing/organization-restore.ts"],
+  },
+  "only-an-owner-erases-a-hold-early": {
+    file: "apps/hosted/server/test/organization-restore.test.ts",
+    rule: "Only an owner of a held organization can have it erased before its date. That starts a new run, and the organization can't be restored any more.",
+    whyNoSurface:
+      "The page asks only for the signed-in owner's own. The test runs the statements on real storage for other people.",
+    imports: ["../testing/organization-restore.ts"],
+  },
+  "a-hold-is-erased-only-when-due": {
+    file: "apps/hosted/server/test/organization-restore.test.ts",
+    rule: "Erasing a held organization starts by itself only when its date has come and 14 full days have passed since it was deleted, by the database's clock. At most 100 run or finish within 24 hours, also when earlier ones could not start. Those an owner erased before their date don't count towards that number.",
+    whyNoSurface:
+      "No setting turns holds on yet, and it happens 14 days after a deletion. The test moves the saved dates.",
+    imports: ["../testing/organization-restore.ts"],
+  },
+  "a-hold-ends-with-its-last-owner": {
+    file: "apps/hosted/server/test/organization-restore.test.ts",
+    rule: "Once the last owner of a held organization has deleted their account, the job that starts removals begins erasing the organization the next time it runs, because nobody could restore it any more. It stays on hold when deleting the account fails, when another member leaves or when another owner remains. Someone who isn't its owner doesn't see it in what deleting their account would do. If it was restored meanwhile and that person is still its only owner, the account and every organization stay as they are. If they restore it while their account is already being deleted, it is deleted like any organization that only they own, unless someone else is an owner by then.",
+    whyNoSurface:
+      "No page puts an organization on hold yet. The test deletes accounts on real storage.",
+    imports: ["../testing/organization-restore.ts"],
+  },
+  "held-organization-is-never-erased": {
+    file: "apps/hosted/server/test/organization-hold.test.ts",
+    rule: "A run that erases an organization fails at its first step while the organization is held, before it cancels billing or removes anything. It keeps failing when the organization returns before the step is tried again.",
+    whyNoSurface:
+      "Only a mistake elsewhere starts such a run for a held organization. The test starts one.",
+    imports: ["../testing/organization-hold.ts"],
+  },
+  "only-the-listed-plans-end": {
+    file: "apps/hosted/cloud/test/ending-plans.test.ts",
+    rule: "Cancelling a deleted organization's billing leaves the free plan and expired plans alone. A held organization's run first lists the plans, then checks that the organization is still held, and ends only the plans it listed, each by its own ID, a scheduled one before the current one. A change already scheduled on an ended plan ends with it. A plan without an ID stops it.",
+    whyNoSurface:
+      "It matters only when an organization returns and buys a plan in the seconds while its old one is being cancelled.",
+    imports: ["../src/implementation/ending-plans.ts"],
+  },
+  "a-return-during-a-cancellation-is-reported": {
+    file: "apps/hosted/cloud/test/cancelled-on-return.test.ts",
+    rule: "Once a held organization's run has asked to cancel a plan, whether that worked or not, it reads again whether the organization is still held. If it isn't, or that can't be read, one report names the organization and its billing customer. The run's own result stays the same.",
+    whyNoSurface:
+      "It matters only when an organization returns in the moment its plans are being cancelled, and only Executor's error reports show it.",
+    imports: ["../testing/cancelled-on-return.ts"],
+  },
   "removed-organization-billing-cancelled-again": {
     file: "apps/hosted/server/test/organization-removal.test.ts",
     rule: "After an organization's removal has finished and every earlier checkout has ended, its billing is cancelled once more. The removal is read only then: billing is left alone when the organization is not removed, and when that can't be read nothing is cancelled and the step is tried again.",
@@ -8037,6 +8495,20 @@ export const invariants = {
       "Nothing of the hook is left once the app is gone. The test makes the hook fail and hang on the real app host.",
     imports: ["../src/worker/removal-pace.ts", "../testing/app-removal.ts"],
   },
+  "apps-host-removal-keeps-the-app": {
+    file: "packages/apps-host/test/app-removal.test.ts",
+    rule: "When the control side answers that a deleted app is kept for a while, the app host deletes nothing before the point the app can go back to is saved, and asks for its files to be set aside instead of deleting them. An app that is still here can't be given back.",
+    whyNoSurface:
+      "What is kept is for the operator of Executor Cloud only, and no surface shows it. The test answers for the control side on the real app host.",
+    imports: ["../src/worker/removal-pace.ts", "../testing/app-removal.ts"],
+  },
+  "apps-host-removal-asks-once-to-start": {
+    file: "packages/apps-host/test/app-removal.test.ts",
+    rule: "When a deleted app may not start, the app host asks about it once, leaves its unlink hook out and removes the app.",
+    whyNoSurface:
+      "How often the app host asks shows in no surface. The test counts it on the real app host.",
+    imports: ["../src/worker/removal-pace.ts", "../testing/app-removal.ts"],
+  },
   "apps-host-removal-survives-restart": {
     file: "packages/apps-host/test/app-removal.test.ts",
     rule: "A deletion under way when the app host restarts is taken up again by itself.",
@@ -8048,6 +8520,12 @@ export const invariants = {
     rule: "An app whose host answers a deletion as the earlier version did is cleaned up by the server.",
     whyNoSurface:
       "No surface runs two versions of the app host. The test answers as the earlier one.",
+    imports: ["../src/worker/removal-pace.ts", "../testing/app-removal.ts"],
+  },
+  "apps-host-removal-asks-before-each-try": {
+    file: "packages/apps-host/test/app-removal.test.ts",
+    rule: "A host that removes an app whose data is kept asks the control side before every try, also after the app was stopped. While the control side says no, nothing more is set aside or deleted.",
+    whyNoSurface: "It takes an hour or more to become true on a surface.",
     imports: ["../src/worker/removal-pace.ts", "../testing/app-removal.ts"],
   },
   "apps-host-removal-reports-late": {
