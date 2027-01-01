@@ -5238,10 +5238,10 @@ export const invariants = {
   },
   "gate-failed-round-keeps-all-evidence": {
     file: "ci/test/passed-evidence.test.ts",
-    rule: "Only a journey machine whose verdict is a pass and whose every journey passed names a smaller copy to upload; for any other end, and when the job did not succeed, the gate's workflow uploads the machine's whole folder and keeps it for seven days.",
+    rule: "Only a journey machine whose verdict is a pass and whose every journey passed names a smaller copy to upload.",
     whyNoSurface:
-      "The gate is not the product and has no surface a test can start; the decision is a function of the machine's report and the workflow file.",
-    imports: ["node:fs", "yaml", "../src/implementation/gate/passed-evidence.ts"],
+      "The gate is not the product and has no surface a test can start; the decision is a function of the machine's report.",
+    imports: ["../src/implementation/gate/passed-evidence.ts"],
   },
   "proof-one-verdict-everywhere": {
     file: "ci/test/proof-trust.test.ts",

@@ -12,7 +12,6 @@ import { dirname, join } from "node:path";
 import { expect } from "@effect/vitest";
 import { property, tests } from "@executor-js/lab";
 import { Effect, Schema } from "effect";
-import { parse } from "yaml";
 import { journeys } from "../../journeys/src/journeys/index.ts";
 import type { GatePlan, JourneySideRun } from "../src/contracts/gate.ts";
 import { ItemResultJson } from "../src/contracts/proof-evidence.ts";
@@ -247,23 +246,6 @@ tests(declarations, {
         } as unknown as JourneySideRun;
         expect(roundPassed({ verdict, journeys: [run] })).toBe(
           verdict === "pass" && statuses.every((status) => status === "passed"),
-        );
-        const workflow = parse(
-          readFileSync(new URL("../../.github/workflows/proof.yml", import.meta.url), "utf8"),
-        ) as {
-          jobs: {
-            journeys: { steps: Array<{ id?: string; if?: string; with?: Record<string, string> }> };
-          };
-        };
-        const steps = workflow.jobs.journeys.steps;
-        const upload = steps.find((step) => step.with?.name?.startsWith("evidence-journeys-"));
-        expect(steps.some((step) => step.id === "journeys")).toBe(true);
-        expect(upload?.if).toBe("always()");
-        expect(upload?.with?.path).toBe(
-          "${{ job.status == 'success' && steps.journeys.outputs.evidence || format('{0}/gate/journeys-after-{1}', runner.temp, matrix.shard.index) }}",
-        );
-        expect(upload?.with?.["retention-days"]).toBe(
-          "${{ job.status == 'success' && steps.journeys.outputs.evidence-days || 7 }}",
         );
       }),
   ),

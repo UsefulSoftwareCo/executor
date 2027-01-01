@@ -5,10 +5,6 @@ import { retain } from "alchemy/RemovalPolicy";
 import { Config, Effect, Layer } from "effect";
 import { stackState } from "./src/infrastructure/state.ts";
 
-const requiredStatusChecks = ["gate"] as const;
-
-const gitHubActionsAppId = 15368;
-
 export default Alchemy.Stack(
   "executor-next-github-ruleset",
   {
@@ -33,13 +29,6 @@ export default Alchemy.Stack(
       rules: {
         deletion: true,
         nonFastForward: true,
-        requiredStatusChecks: {
-          checks: requiredStatusChecks.map((context) => ({
-            context,
-            integrationId: gitHubActionsAppId,
-          })),
-          strictRequiredStatusChecksPolicy: false,
-        },
         pullRequest: { requiredApprovingReviewCount: 0 },
       },
     }).pipe(retain());
@@ -48,7 +37,6 @@ export default Alchemy.Stack(
       repository: `${owner}/${repository}`,
       rulesetId: ruleset.rulesetId,
       enforcement,
-      requiredStatusChecks,
     };
   }),
 );

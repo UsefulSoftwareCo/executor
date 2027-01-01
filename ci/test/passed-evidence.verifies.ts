@@ -15,8 +15,7 @@ export default {
       invariant: "proof-lost-trace-stays-missing",
     },
     "failed-round-sends-everything": {
-      title:
-        "only a round whose every journey passed sends less; any other round uploads its whole folder for seven days",
+      title: "only a round whose verdict is a pass and whose every journey passed sends less",
       invariant: "gate-failed-round-keeps-all-evidence",
     },
   },

@@ -285,7 +285,7 @@ release is built from the release commit's own files:
   `release-export-no-private-details`). Such a line refuses the whole export and is named with its
   file and line, so the next one is refused by the tool, not found by a reader.
   The check step "public export content" (`ci/scripts/check-public-export.ts`) runs the same rule
-  over the tree of tracked files on every pull request, so the gate refuses such a line where it is
+  over the tree of tracked files in `bun run check`, so such a line is refused where it is
   introduced. Two invented examples are named exceptions: the rule's own tests
   (`privateDetailExamples`), and exact placeholder values such as `/home/runner/`
   (`privateDetailPlaceholders`), each with its reason.
@@ -324,10 +324,10 @@ once.
 
 ## Data of older versions
 
-A release must open the data of earlier ones. That is checked before a change merges, not here: the
-`older-data.*` journeys in the pull request gate start the Local server and the self-host image of
-the change on data folders that published betas filled, stored in `lab/older-data`. They add
-nothing to a release's time. [`lab/older-data/README.md`](lab/older-data/README.md) says which betas,
+A release must open the data of earlier ones. That is checked before a change to saved data
+merges and in the full run before each beta ([AGENTS.md](AGENTS.md)), not here: the `older-data.*`
+journeys start the Local server and the self-host image on data folders that published betas
+filled, stored in `lab/older-data`. They add nothing to a release's time. [`lab/older-data/README.md`](lab/older-data/README.md) says which betas,
 and when to add one. They start Local from the checkout; the packaged command line is not started
 on old data by any check.
 
@@ -873,10 +873,9 @@ pull request's description: this repository squashes with the commits' messages
 as the body (`squash_merge_commit_message: COMMIT_MESSAGES`), so the description
 never reaches main.
 
-On a pull request the last step of the gate's `checks` job runs `--check` on the branch's own
-commits and title, and the gate fails with it, naming the line and how to fix it. It never reuses an
-earlier result, because a commit message can change while the files stay the same. Editing only the
-title does not start it again, so push again after a title change.
+Before merging, run `node scripts/releases/release-notes.ts --check origin/main --title "<title>"` on the
+branch: it checks the branch's own commits and the pull request's title, and names a wrong line and how
+to fix it. Run it again after changing a commit message or the title. GitHub no longer runs it.
 
 To see a release's notes without publishing, run
 `EXECUTOR_RELEASE_DESTINATION=public node scripts/releases/release-notes.ts --version <version> --to <commit>`
