@@ -292,6 +292,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `oauth-client-details` works: When the service needs your own OAuth client, the form asks for its details and shows the redirect URL and permissions to add. When a client saved for the service is not used because the service does not confirm the app's sign-in address, the form says so and asks for its details once more.
 - behavior `oauth-client-details` proof: Copy redirect URL copies the address that the service then returns to.
 - behavior `oauth-client-details` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `own-client-instead-of-executors` works: When Connect finds that no sign-in of Executor's own works with the app, the form says that the app needs your own OAuth client, without an error, and asks for its details.
+- behavior `own-client-instead-of-executors` proof: The notice names the service to create the client with, when the app declares its sign-in address, and the form shows the redirect URL to register.
+- behavior `own-client-instead-of-executors` only on: `cloud-web`, `self-host-web`
 - behavior `choose-sign-in-site` works: When a service has several OAuth options, their sign-in labels show the site.
 - behavior `choose-sign-in-site` proof: Each sign-in option has a distinct label and selects the corresponding OAuth method.
 - behavior `choose-sign-in-site` only on: `local-web`, `cloud-web`, `self-host-web`

@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/implementation/oauth.ts
+--- a/packages/sdk/src/implementation/oauth.ts
++++ b/packages/sdk/src/implementation/oauth.ts
+@@ -1318,7 +1318,7 @@
+         ...(ownDiffers
+           ? {
+               ownClient: {
+-                scopes: discovered.scopes,
++                scopes: firstParty.scopes,
+                 userScopes: ownUser,
+                 ...(keeps ? { current: true as const } : {}),
+               },

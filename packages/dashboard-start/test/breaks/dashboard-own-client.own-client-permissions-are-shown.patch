@@ -1,0 +1,11 @@
+diff --git a/packages/ui/src/implementation/dashboard/oauth-fields.tsx b/packages/ui/src/implementation/dashboard/oauth-fields.tsx
+--- a/packages/ui/src/implementation/dashboard/oauth-fields.tsx
++++ b/packages/ui/src/implementation/dashboard/oauth-fields.tsx
+@@ -168,7 +168,6 @@
+   const manual = choice?.kind === "manual";
+   const updating = manual && editing !== undefined;
+   const usesOwnClient =
+-    manual ||
+     choice?.kind === "registered" ||
+     (choice?.kind === "current" &&
+       setup !== "unresolved" &&

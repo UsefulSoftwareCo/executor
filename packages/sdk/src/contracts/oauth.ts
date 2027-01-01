@@ -155,6 +155,18 @@ export const OAuthClientSetup = Schema.Union([
      */
     userScopes: Schema.optional(Schema.Array(Schema.String)),
     /**
+     * The permissions a client of the person's own asks for. Only with `firstParty`, and only when
+     * they differ from the instance's own client's, which `scopes` and `userScopes` then name.
+     * `current`: reconnecting `account` keeps such a client, unless another one is chosen.
+     */
+    ownClient: Schema.optionalKey(
+      Schema.Struct({
+        scopes: Schema.Array(Schema.String),
+        userScopes: Schema.Array(Schema.String),
+        current: Schema.optionalKey(Schema.Literal(true)),
+      }),
+    ),
+    /**
      * A reconnect may pass `chooseAgain` to sign in with a client registered for it alone, so the
      * service asks again which account or organization to use. Present only where the service
      * registers clients.
@@ -180,7 +192,10 @@ export const CheckOAuthSetup = Schema.Struct({
   provider: ProviderId,
   method: AuthMethodName,
   redirectUri: Schema.optional(HttpUrl),
-  /** The account a reconnect would sign in again; adds `callbackUnknown`. */
+  /**
+   * The account a reconnect would sign in again; adds `callbackUnknown`. The instance's own client
+   * is left out when its token reaches none of the hosts the account was connected for.
+   */
   account: Schema.optional(AccountId),
 });
 
@@ -488,7 +503,8 @@ export type FirstPartyOAuthClientId = typeof FirstPartyOAuthClientId.Type;
  * An OAuth client the instance's operator provides, such as one-click Google sign-in. It is offered
  * for a provider method only when the method's authorization and token endpoints are exactly the
  * client's and the scopes it asks for are among `allowedScopes`; scopes the method only discovered
- * in the resource's advertised list are narrowed to `allowedScopes` instead. When the endpoints
+ * in the resource's advertised list are narrowed to `allowedScopes` instead. A sign-in for an app
+ * whose declared hosts include none that `placement` reaches is not offered it. When the endpoints
  * match but a requested scope is one of its `heldScopes`, the sign-in is refused before it reaches
  * the service (`OAuthSetupFailed` with `operator_scope_refused`) unless another automatic client
  * signs in.

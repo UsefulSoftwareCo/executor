@@ -363,6 +363,10 @@ POST /account-connect/api/oauth/setup  200 application/json|1.operatorScopeRefus
 POST /account-connect/api/oauth/setup  200 application/json|1.operatorScopeRefusal?.instead[]: closed object
 POST /account-connect/api/oauth/setup  200 application/json|1.operatorScopeRefusal?.scopes: [string, ...string] (minItems 1)
 POST /account-connect/api/oauth/setup  200 application/json|1.operatorScopeRefusal?: closed object
+POST /account-connect/api/oauth/setup  200 application/json|1.ownClient?.current?: true
+POST /account-connect/api/oauth/setup  200 application/json|1.ownClient?.scopes: Array<string>
+POST /account-connect/api/oauth/setup  200 application/json|1.ownClient?.userScopes: Array<string>
+POST /account-connect/api/oauth/setup  200 application/json|1.ownClient?: closed object
 POST /account-connect/api/oauth/setup  200 application/json|1.resource: closed object | closed object
 POST /account-connect/api/oauth/setup  200 application/json|1.resource|1.source: "declared" | "metadata" | "operator"
 POST /account-connect/api/oauth/setup  200 application/json|1.resource|1.value: string

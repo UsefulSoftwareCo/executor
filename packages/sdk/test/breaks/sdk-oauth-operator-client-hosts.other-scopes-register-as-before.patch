@@ -1,0 +1,11 @@
+diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/implementation/oauth.ts
+--- a/packages/sdk/src/implementation/oauth.ts
++++ b/packages/sdk/src/implementation/oauth.ts
+@@ -809,6 +809,7 @@
+         !same(server.token_endpoint, client.server.tokenUrl)
+       )
+         continue;
++      if (reachesNone(client, hosts)) outOfReach = true;
+       const allowed = allowedScopes(client);
+       if (discovered.scopesAdvertised === true && discovered.scopes.length > 0) {
+         const scopes = discovered.scopes.filter((scope) => allowed.includes(scope));

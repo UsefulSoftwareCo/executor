@@ -10,6 +10,7 @@ import { Provider } from "../src/contracts/provider.ts";
 import { BuiltApp } from "../src/contracts/runtime.ts";
 import { CurrentActor, createExecutor, makeExecutorStorage, runtimeAdapter } from "../src/core.ts";
 import type { Executor } from "../src/contracts/executor.ts";
+import type { FirstPartyOAuthClient } from "../src/contracts/oauth.ts";
 import { appRuntime } from "../src/implementation/app-runtime.ts";
 import { aesGcmCredentials } from "../src/implementation/credentials.ts";
 import { StoredAccount } from "../src/contracts/storage.ts";
@@ -65,6 +66,7 @@ const standInServer = () => {
     scopes: scopesSupported,
     registers: true,
   };
+  let asked: ReadonlyArray<string> = [];
   const clients = new Map<string, ReadonlyArray<string>>();
   const codes = new Map<string, { readonly client: string; readonly redirect: string }>();
   const tokenRequests: Array<{ readonly grant: string; readonly redirect: string | null }> = [];
@@ -211,6 +213,7 @@ const standInServer = () => {
   );
   const approve = (authorizationUrl: string) => {
     const sent = new URL(authorizationUrl).searchParams;
+    asked = (sent.get("scope") ?? "").split(" ");
     const client = sent.get("client_id") ?? "";
     const redirect = sent.get("redirect_uri") ?? "";
     if (!(clients.get(client) ?? []).includes(redirect))
@@ -238,6 +241,7 @@ const standInServer = () => {
     addClient: (client: string, redirects: ReadonlyArray<string>) => clients.set(client, redirects),
     registered: (client: string) => clients.get(client),
     registrations: () => clients.size,
+    askedScopes: () => asked,
     tokenRequests: () => [...tokenRequests],
     describeElsewhere: (change: Record<string, unknown>) => {
       elsewhereMetadata = change;
@@ -246,7 +250,10 @@ const standInServer = () => {
   };
 };
 
-const runtimeFor = (declared: () => Readonly<Record<string, unknown>>) => ({
+const runtimeFor = (
+  declared: () => Readonly<Record<string, unknown>>,
+  hosts: ReadonlyArray<string> | undefined,
+) => ({
   name: "runtime.stand-in",
   loadBuild: () => Effect.die(new Error("The stand-in runtime keeps no builds")),
   build: () =>
@@ -259,6 +266,7 @@ const runtimeFor = (declared: () => Readonly<Record<string, unknown>>) => ({
             [requirement]: {
               definition: {
                 name: "Service",
+                ...(hosts === undefined ? {} : { hosts }),
                 auth: {
                   [method]: {
                     type: "oauth2",
@@ -301,7 +309,11 @@ export interface OAuthCallbackHost {
     readonly redirectUri?: string;
     readonly declares?: Readonly<Record<string, unknown>>;
     readonly saved?: string;
-    readonly client?: { readonly clientId: string; readonly clientSecret?: string };
+    readonly client?: {
+      readonly clientId: string;
+      readonly clientSecret?: string;
+      readonly save?: boolean;
+    };
   }) => Effect.Effect<SignInResult, unknown>;
   readonly anotherPerson: () => Effect.Effect<void, unknown>;
   readonly grant: (account: string) => Effect.Effect<Record<string, unknown>, unknown>;
@@ -332,10 +344,16 @@ export interface OAuthCallbackHost {
   >;
 }
 
+export interface OAuthCallbackHostOptions {
+  readonly hosts?: ReadonlyArray<string> | undefined;
+  readonly firstPartyClients?: ReadonlyArray<FirstPartyOAuthClient>;
+}
+
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
 
 export const withOAuthCallbackHost = <A, E>(
   use: (host: OAuthCallbackHost) => Effect.Effect<A, E>,
+  { hosts, firstPartyClients = [] }: OAuthCallbackHostOptions = {},
 ): Effect.Effect<A, unknown> =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
@@ -349,6 +367,7 @@ export const withOAuthCallbackHost = <A, E>(
       clientName: "Executor test",
       urlPolicy: httpsOnlyUrlPolicy,
       previousRedirectUris: [previousCallback],
+      firstPartyClients,
     };
     const executor = yield* createExecutor({
       database: storage,
@@ -356,7 +375,9 @@ export const withOAuthCallbackHost = <A, E>(
       git: memoryRepositories(),
       markdown: markdownRefusals,
       blobs: memoryBlobStore(),
-      runtime: runtimeAdapter((yield* appRuntime(runtimeFor(() => declared) as never)) as never),
+      runtime: runtimeAdapter(
+        (yield* appRuntime(runtimeFor(() => declared, hosts) as never)) as never,
+      ),
       registry: memoryRegistry(),
       origin: "https://v2.executor.test",
       oauth,
@@ -429,7 +450,7 @@ export const withOAuthCallbackHost = <A, E>(
                     ...(entered.clientSecret === undefined
                       ? {}
                       : { clientSecret: Redacted.make(entered.clientSecret) }),
-                    save: true,
+                    ...(entered.save === false ? {} : { save: true }),
                   },
                 }),
           } as never)) as unknown as {

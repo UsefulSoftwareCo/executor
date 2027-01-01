@@ -1134,6 +1134,10 @@ POST /v1/account-connections/oauth/setup  200 application/json|1.operatorScopeRe
 POST /v1/account-connections/oauth/setup  200 application/json|1.operatorScopeRefusal?.instead[]: closed object
 POST /v1/account-connections/oauth/setup  200 application/json|1.operatorScopeRefusal?.scopes: [string, ...string] (minItems 1)
 POST /v1/account-connections/oauth/setup  200 application/json|1.operatorScopeRefusal?: closed object
+POST /v1/account-connections/oauth/setup  200 application/json|1.ownClient?.current?: true
+POST /v1/account-connections/oauth/setup  200 application/json|1.ownClient?.scopes: Array<string>
+POST /v1/account-connections/oauth/setup  200 application/json|1.ownClient?.userScopes: Array<string>
+POST /v1/account-connections/oauth/setup  200 application/json|1.ownClient?: closed object
 POST /v1/account-connections/oauth/setup  200 application/json|1.resource: closed object | closed object
 POST /v1/account-connections/oauth/setup  200 application/json|1.resource|1.source: "declared" | "metadata" | "operator"
 POST /v1/account-connections/oauth/setup  200 application/json|1.resource|1.value: string

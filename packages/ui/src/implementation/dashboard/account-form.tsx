@@ -21,6 +21,7 @@ import {
   accountMethodOptions,
   credentialsComplete,
   credentialValues,
+  signInHost,
   type AccountSubmission,
   type AccountOAuthProps,
 } from "../../contracts/credentials.ts";
@@ -178,6 +179,7 @@ export function AccountForm<A, E>({
             method,
             disabled,
             clientGuide: auth.clientGuide,
+            signInHost: signInHost(auth),
             onPendingChange: updatePending,
             access: newFormat ? null : (
               <SignInAccess provider={provider.definition.name} hosts={provider.definition.hosts} />

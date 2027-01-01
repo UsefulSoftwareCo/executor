@@ -87,6 +87,7 @@ function Fields<E, S extends OAuthStartResult = OAuthStartResult>({
   access,
   disabled,
   clientGuide,
+  signInHost,
   query,
   Failure,
   start,
@@ -105,6 +106,7 @@ function Fields<E, S extends OAuthStartResult = OAuthStartResult>({
         <SharedFields<S, E>
           providerName={provider.definition.name}
           clientGuide={clientGuide}
+          signInHost={signInHost}
           {...(account ? { account } : {})}
           Failure={Failure}
           setup={setup}

@@ -32,6 +32,7 @@ export const behaviorIds = [
   "accounts.connect-oauth/ended-sign-in",
   "accounts.connect-oauth/oauth-client-details",
   "accounts.connect-oauth/old-client-may-not-allow-redirect",
+  "accounts.connect-oauth/own-client-instead-of-executors",
   "accounts.connect-oauth/sign-in-at-service",
   "accounts.manage-account/api-manage",
   "accounts.manage-account/check-health",

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The sign-in registers a client that the owner's other apps at the same service sign in with from then on."
+}

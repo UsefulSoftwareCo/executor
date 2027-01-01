@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A reconnect gives up a refused client for every app, so a person whose service registers no other is asked for a client although the app's hosts rule none out."
+}

@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Cause, Exit, Option, Redacted, Schema } from "effect";
 import {
+  OAuthClientUnavailable,
   OAuthOwnClientUnavailable,
   OAuthSetupFailed,
   type Account,
@@ -82,6 +83,9 @@ export function OAuthSetup<E extends UserFacingError>({
 
 const OwnClientNotice = Schema.Struct({ ownClientUnavailable: OAuthOwnClientUnavailable });
 
+const noClientFits = (cause: Cause.Cause<unknown>) =>
+  Option.exists(Cause.findErrorOption(cause), Schema.is(OAuthClientUnavailable));
+
 const clientChoices = (
   options: OAuthConnectOptions | "unresolved",
   reconnect: boolean,
@@ -113,10 +117,12 @@ export function OAuthFields<A, E>({
   registerClient = false,
   editClient,
   clientGuide,
+  signInHost,
   disabled = false,
 }: {
   readonly providerName: string;
   readonly clientGuide?: string | undefined;
+  readonly signInHost?: string | undefined;
   readonly account?: Pick<Account, "label">;
   readonly redirectUri: string;
   readonly start: (input: OAuthSubmission) => Promise<Exit.Exit<A, E>>;
@@ -159,9 +165,22 @@ export function OAuthFields<A, E>({
   const missing = registerClient && !machine && onlyManualClient(choices);
   const manual = choice?.kind === "manual";
   const updating = manual && editing !== undefined;
-  const userScopes =
-    setup !== "unresolved" && setup.grant === "authorization_code" ? (setup.userScopes ?? []) : [];
-  const requested = setup === "unresolved" ? 0 : setup.scopes.length + userScopes.length;
+  const usesOwnClient =
+    manual ||
+    choice?.kind === "registered" ||
+    (choice?.kind === "current" &&
+      setup !== "unresolved" &&
+      setup.grant === "authorization_code" &&
+      setup.ownClient?.current === true);
+  const permissions =
+    setup === "unresolved"
+      ? { scopes: [], userScopes: [] }
+      : setup.grant === "client_credentials"
+        ? { scopes: setup.scopes, userScopes: [] }
+        : usesOwnClient && setup.ownClient !== undefined
+          ? setup.ownClient
+          : { scopes: setup.scopes, userScopes: setup.userScopes ?? [] };
+  const requested = permissions.scopes.length + permissions.userScopes.length;
   const method = setup === "unresolved" ? "none" : setup.tokenEndpointAuthMethod;
   const acceptsSecret = method !== "none";
   const needsSecret = method !== undefined && method !== "none";
@@ -189,6 +208,7 @@ export function OAuthFields<A, E>({
   const [shared, setShared] = useState(!manualClient);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<Cause.Cause<E>>();
+  const [ownClientNeeded, setOwnClientNeeded] = useState(false);
   const [chooseAgain, setChooseAgain] = useState(false);
   const [noticed, setNoticed] = useState<{ readonly value: A }>();
   const offersChooseAgain =
@@ -262,7 +282,9 @@ export function OAuthFields<A, E>({
         else if (onAuthorized(exit.value) === "navigating") return;
       } else {
         if (requiresClient(exit.cause)) setPicked({ kind: "manual" });
-        setError(exit.cause);
+        const needed = choice.kind !== "manual" && noClientFits(exit.cause);
+        setOwnClientNeeded(needed);
+        if (!needed) setError(exit.cause);
       }
       setPending(false);
       onPendingChange?.(false);
@@ -278,6 +300,7 @@ export function OAuthFields<A, E>({
           onValueChange={(value) => {
             setPicked(choices.find((offered) => clientChoiceKey(offered) === value));
             setNoticed(undefined);
+            setOwnClientNeeded(false);
             setError(undefined);
           }}
         >
@@ -311,6 +334,8 @@ export function OAuthFields<A, E>({
         <Failure cause={error} layout="compact" />
       ) : manual && refusal !== undefined ? (
         <ErrorNotice error={refusal} layout="compact" context="While connecting an account." />
+      ) : manual && ownClientNeeded ? (
+        <OwnClientNeeded signInHost={signInHost} redirects={!machine} />
       ) : (
         manual && (
           <p className="text-[13px] leading-5 text-pretty text-muted-foreground">
@@ -371,8 +396,8 @@ export function OAuthFields<A, E>({
       )}
       {manual && missing && setup !== "unresolved" && requested > 0 && (
         <div className="space-y-4">
-          <Permissions label="Permissions to add to the OAuth app" scopes={setup.scopes} />
-          <Permissions label="User token permissions" scopes={userScopes} />
+          <Permissions label="Permissions to add to the OAuth app" scopes={permissions.scopes} />
+          <Permissions label="User token permissions" scopes={permissions.userScopes} />
         </div>
       )}
       {manual && missing && (
@@ -462,8 +487,8 @@ export function OAuthFields<A, E>({
               </summary>
               <div className="space-y-4 pt-4">
                 {!prominent && clientSelect}
-                <Permissions label="Requested permissions" scopes={setup.scopes} />
-                <Permissions label="User token permissions" scopes={userScopes} />
+                <Permissions label="Requested permissions" scopes={permissions.scopes} />
+                <Permissions label="User token permissions" scopes={permissions.userScopes} />
                 {offersChooseAgain && (
                   <label className="flex items-start gap-2 text-xs">
                     <Checkbox
@@ -488,6 +513,41 @@ export function OAuthFields<A, E>({
         </div>
       </div>
     </>
+  );
+}
+
+function OwnClientNeeded({
+  signInHost,
+  redirects,
+}: {
+  readonly signInHost: string | undefined;
+  readonly redirects: boolean;
+}) {
+  const notice = useRef<HTMLDivElement>(null);
+  const title = useId();
+  const text = useId();
+  useEffect(() => notice.current?.focus(), []);
+  return (
+    <div
+      ref={notice}
+      role="note"
+      tabIndex={-1}
+      aria-labelledby={title}
+      aria-describedby={text}
+      className="space-y-1 rounded-md border bg-muted/60 p-3 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <p id={title} className="font-medium">
+        This app needs your own OAuth client
+      </p>
+      <p id={text} className="text-pretty wrap-anywhere text-muted-foreground">
+        Executor has no sign-in of its own that works with this app, so you need your own OAuth
+        client. Create one with the service this app signs in with
+        {signInHost === undefined ? "" : ` (${signInHost})`}
+        {redirects
+          ? ", using the redirect URL below, then enter its details."
+          : ", then enter its details."}
+      </p>
+    </div>
   );
 }
 

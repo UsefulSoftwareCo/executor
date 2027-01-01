@@ -5225,6 +5225,10 @@
 @executor-js/sdk  OAuthClientSetup  value{1}.mode: Literals<readonly ["automatic", "client-required"]>
 @executor-js/sdk  OAuthClientSetup  value{1}.namedIssuer: optionalKey<String>
 @executor-js/sdk  OAuthClientSetup  value{1}.operatorScopeRefusal: typeof clientSetup.operatorScopeRefusal
+@executor-js/sdk  OAuthClientSetup  value{1}.ownClient: optionalKey<Struct<{1}>>
+@executor-js/sdk  OAuthClientSetup  value{1}.ownClient{1}.current: optionalKey<Literal<true>>
+@executor-js/sdk  OAuthClientSetup  value{1}.ownClient{1}.scopes: $Array<String>
+@executor-js/sdk  OAuthClientSetup  value{1}.ownClient{1}.userScopes: $Array<String>
 @executor-js/sdk  OAuthClientSetup  value{1}.resource: typeof OAuthResourceIndicator
 @executor-js/sdk  OAuthClientSetup  value{1}.scopes: $Array<String>
 @executor-js/sdk  OAuthClientSetup  value{1}.tokenEndpointAuthMethod: optional<Literals<readonly ["none", "client_secret_post", "client_secret_basic", "client_secret_basic_raw"]>>
@@ -5301,6 +5305,10 @@
 @executor-js/sdk  OAuthConnectOptions  value{1}.mode: Literals<readonly ["automatic", "client-required"]>
 @executor-js/sdk  OAuthConnectOptions  value{1}.namedIssuer: optionalKey<String>
 @executor-js/sdk  OAuthConnectOptions  value{1}.operatorScopeRefusal: typeof clientSetup.operatorScopeRefusal
+@executor-js/sdk  OAuthConnectOptions  value{1}.ownClient: optionalKey<Struct<{1}>>
+@executor-js/sdk  OAuthConnectOptions  value{1}.ownClient{1}.current: optionalKey<Literal<true>>
+@executor-js/sdk  OAuthConnectOptions  value{1}.ownClient{1}.scopes: $Array<String>
+@executor-js/sdk  OAuthConnectOptions  value{1}.ownClient{1}.userScopes: $Array<String>
 @executor-js/sdk  OAuthConnectOptions  value{1}.resource: typeof OAuthResourceIndicator
 @executor-js/sdk  OAuthConnectOptions  value{1}.savedForNamedIssuer: optionalKey<Literal<true>>
 @executor-js/sdk  OAuthConnectOptions  value{1}.scopes: $Array<String>

@@ -117,6 +117,7 @@ import {
 } from "../contracts/shared.ts";
 import { StoredAccount, type Credentials } from "../contracts/storage.ts";
 import { type AccountCredential, invocationAccount } from "./provider.ts";
+import { intersectCredentialHosts } from "./credential-handles.ts";
 import { pointsToOnePassword } from "./credentials.ts";
 import { inOrder, query, transaction, type Query } from "./database.ts";
 import { declaredFields } from "./declared-fields.ts";
@@ -196,6 +197,11 @@ const savedIssuer = (saved: OAuthTokenServer, current: OAuthTokenServer) =>
   saved.token_endpoint === current.token_endpoint
     ? oauthClientIssuer(saved)
     : oauthClientIssuer(current);
+
+const reachesNone = (client: FirstPartyOAuthClient, hosts: readonly string[] | undefined) =>
+  hosts !== undefined &&
+  hosts.length > 0 &&
+  intersectCredentialHosts(hosts, client.placement.hosts).length === 0;
 
 const inScope = (row: Pick<StoredClientRow, "owner" | "issuer">, scope: ClientScope) =>
   row.owner === scope.owner && row.issuer === scope.issuer;
@@ -567,6 +573,11 @@ const userScopes = (endpoint: string, params: Readonly<Record<string, string>> |
   ),
 ];
 
+const sameScopes = (left: readonly string[], right: readonly string[]) => {
+  const other = new Set(right);
+  return new Set(left).size === other.size && left.every((scope) => other.has(scope));
+};
+
 /**
  * A client entered with a secret uses Basic, which RFC 6749 section 2.3.1 requires servers to
  * support, unless the server advertises only the body form. A server accepting both says nothing
@@ -799,16 +810,19 @@ export const makeOAuth = (
       readonly scopesAdvertised?: true | undefined;
     },
     reconnecting?: FirstPartyOAuthClientId,
+    hosts?: readonly string[],
   ): {
     readonly offered?: {
       readonly client: FirstPartyOAuthClient;
       readonly scopes: readonly string[];
     };
     readonly refused?: OperatorScopeRefusal;
+    readonly outOfReach?: true;
   } => {
     if (discovered.grant !== "authorization_code") return {};
     const { server } = discovered;
     let refused: OperatorScopeRefusal | undefined;
+    let outOfReach: true | undefined;
     const same = (declared: string | undefined, configured: string) =>
       declared !== undefined && new URL(declared).href === new URL(configured).href;
     for (const client of firstPartyClients.values()) {
@@ -822,11 +836,17 @@ export const makeOAuth = (
       if (discovered.scopesAdvertised === true && discovered.scopes.length > 0) {
         const scopes = discovered.scopes.filter((scope) => allowed.includes(scope));
         if (scopes.length === 0) continue;
-        return { offered: { client, scopes } };
+        if (!reachesNone(client, hosts)) return { offered: { client, scopes } };
+        outOfReach = true;
+        continue;
       }
       const scopes = discovered.scopes.length === 0 ? client.defaultScopes : discovered.scopes;
       const [first, ...others] = scopes.filter((scope) => !allowed.includes(scope));
-      if (first === undefined) return { offered: { client, scopes } };
+      if (first === undefined) {
+        if (!reachesNone(client, hosts)) return { offered: { client, scopes } };
+        outOfReach = true;
+        continue;
+      }
       const held = (client.heldScopes ?? []).map((entry) => entry.scope);
       if (![first, ...others].some((scope) => held.includes(scope))) continue;
       refused ??= {
@@ -840,7 +860,10 @@ export const makeOAuth = (
         }),
       };
     }
-    return refused === undefined ? {} : { refused };
+    return {
+      ...(refused === undefined ? {} : { refused }),
+      ...(outOfReach === undefined ? {} : { outOfReach }),
+    };
   };
   const encrypt = (identity: AccountId | OAuthAttemptId | OAuthClientId, value: unknown) =>
     decode(JsonObject, value).pipe(
@@ -941,7 +964,9 @@ export const makeOAuth = (
       const issuer = oauthClientIssuer(discovered.server);
       return { method, redirect, discovered, registration, previous, issuer };
     });
-  type Resolved = Effect.Success<ReturnType<typeof resolveSetup>>;
+  type Resolved = Effect.Success<ReturnType<typeof resolveSetup>> & {
+    readonly hosts?: readonly string[] | undefined;
+  };
 
   const automaticKey = (
     owner: OwnerId,
@@ -1237,11 +1262,18 @@ export const makeOAuth = (
     Effect.gen(function* () {
       const resolved = yield* resolveSetup(input);
       const { discovered, method, registration } = resolved;
+      const account = yield* reconnectedAccount(input);
       const existing = yield* existingAutomatic(input.owner, resolved);
-      const operating = existing === undefined ? firstPartyClient(discovered) : {};
+      const operating =
+        existing === undefined
+          ? firstPartyClient(discovered, undefined, account?.allowedHosts ?? undefined)
+          : {};
       const firstParty = operating.offered;
+      const outOfReach = firstParty === undefined && operating.outOfReach === true;
       const mode =
-        existing === undefined && firstParty === undefined && registration === "manual"
+        existing === undefined &&
+        firstParty === undefined &&
+        (registration === "manual" || (registration === "dynamic" && outOfReach))
           ? ("client-required" as const)
           : ("automatic" as const);
       const refusal =
@@ -1264,15 +1296,25 @@ export const makeOAuth = (
         } satisfies OAuthClientSetup;
       const operator =
         firstParty === undefined ? {} : { firstParty: { label: firstParty.client.label } };
+      const ownUser =
+        discovered.grant === "authorization_code"
+          ? userScopes(discovered.server.authorization_endpoint, discovered.authorizationParams)
+          : [];
       const user =
-        firstParty !== undefined
-          ? userScopes(
+        firstParty === undefined
+          ? ownUser
+          : userScopes(
               firstParty.client.server.authorizationUrl,
               firstParty.client.server.authorizationParams,
-            )
-          : discovered.grant === "authorization_code"
-            ? userScopes(discovered.server.authorization_endpoint, discovered.authorizationParams)
-            : [];
+            );
+      const ownDiffers =
+        firstParty !== undefined &&
+        !(sameScopes(firstParty.scopes, discovered.scopes) && sameScopes(user, ownUser));
+      const reconnect =
+        account !== undefined && (resolved.previous.length > 0 || ownDiffers)
+          ? yield* reconnectClient(input, account.id, resolved)
+          : undefined;
+      const keeps = reconnect !== undefined && !(reconnect.replaceable && mode === "automatic");
       return {
         mode,
         ...refusal,
@@ -1289,8 +1331,19 @@ export const makeOAuth = (
           ? {}
           : { tokenEndpointAuthMethod: discovered.tokenEndpointAuthMethod }),
         ...(user.length === 0 ? {} : { userScopes: user }),
-        ...(firstParty === undefined && registration === "dynamic" ? { chooseAgain: true } : {}),
-        ...((yield* callbackUnknown(input, resolved, mode === "automatic"))
+        ...(ownDiffers
+          ? {
+              ownClient: {
+                scopes: discovered.scopes,
+                userScopes: ownUser,
+                ...(keeps ? { current: true as const } : {}),
+              },
+            }
+          : {}),
+        ...(firstParty === undefined && registration === "dynamic" && !outOfReach
+          ? { chooseAgain: true }
+          : {}),
+        ...(keeps && reconnect.callbackUnknown && resolved.previous.length > 0
           ? { callbackUnknown: true }
           : {}),
         resource,
@@ -1490,7 +1543,7 @@ export const makeOAuth = (
           kind: "stored" as const,
           ...(yield* authorizedClientUse(existing.row, existing.secret, input, resolved)),
         };
-      const operating = firstPartyClient(discovered, reconnecting);
+      const operating = firstPartyClient(discovered, reconnecting, resolved.hosts);
       const firstParty = operating.offered;
       if (firstParty !== undefined) return { kind: "firstParty" as const, firstParty };
       if (registration === "client_id_metadata_document") {
@@ -1505,7 +1558,11 @@ export const makeOAuth = (
         };
         return { kind: "entered" as const, client, callback: clientCallback(client, redirect) };
       }
-      if (discovered.grant !== "authorization_code" || registration !== "dynamic")
+      if (
+        discovered.grant !== "authorization_code" ||
+        registration !== "dynamic" ||
+        operating.outOfReach === true
+      )
         return yield* operating.refused === undefined
           ? new OAuthClientUnavailable(input)
           : new OAuthSetupFailed({
@@ -1754,37 +1811,45 @@ export const makeOAuth = (
       return { reusable, browser, holder };
     });
 
-  const callbackUnknown = (
-    input: typeof CheckOAuthSetup.Type,
-    resolved: Resolved,
-    automatic: boolean,
-  ) =>
+  const reconnectedAccount = (input: typeof CheckOAuthSetup.Type) =>
     Effect.gen(function* () {
       const { account: named } = input;
-      if (named === undefined || resolved.previous.length === 0) return false;
+      if (named === undefined) return undefined;
       const account = yield* query(() =>
         db.findFirst("accounts", {
-          select: ["id", "owner", "provider"],
+          select: ["id", "owner", "provider", "allowedHosts"],
           where: (b) => b("id", "=", named),
         }),
       );
-      if (account?.owner !== input.owner || account.provider !== input.provider) return false;
-      const row = yield* query(() =>
-        db.findFirst("oauthGrants", { where: (b) => b("id", "=", account.id) }),
+      if (account?.owner !== input.owner || account.provider !== input.provider) return undefined;
+      const allowedHosts = yield* decode(
+        Schema.NullOr(Schema.Array(Schema.String)),
+        account.allowedHosts,
       );
-      if (row === null) return false;
-      const grant = yield* decrypt(AccountId.make(account.id), row.encrypted, OAuthGrant);
+      return { id: AccountId.make(account.id), allowedHosts };
+    });
+
+  const reconnectClient = (
+    input: typeof CheckOAuthSetup.Type,
+    account: AccountId,
+    resolved: Resolved,
+  ) =>
+    Effect.gen(function* () {
+      const row = yield* query(() =>
+        db.findFirst("oauthGrants", { where: (b) => b("id", "=", account) }),
+      );
+      if (row === null) return undefined;
+      const grant = yield* decrypt(account, row.encrypted, OAuthGrant);
       const held = asSaved(resolved, grant);
       const { browser, holder } = yield* heldClient(grant, { ...input, issuer: held.issuer }, held);
-      if (browser?.connectionClient !== undefined || browser === undefined) return false;
-      if (holder?.kind !== "held") return false;
-      const kept = yield* keptClient(holder.row, browser, held);
-      return (
-        kept.callback === undefined &&
-        savedBeforeSources(holder.row) &&
-        holder.row.confirmed &&
-        !(kept.replaceable && automatic)
-      );
+      if (browser?.connectionClient !== undefined || browser === undefined) return undefined;
+      if (holder?.kind !== "held") return undefined;
+      const { callback, replaceable } = yield* keptClient(holder.row, browser, held);
+      return {
+        replaceable,
+        callbackUnknown:
+          callback === undefined && savedBeforeSources(holder.row) && holder.row.confirmed,
+      };
     });
 
   const stopOfferingRejectedClient = (
@@ -1870,7 +1935,7 @@ export const makeOAuth = (
         if (
           shared === undefined &&
           (resolved.registration === "client_id_metadata_document" ||
-            firstPartyClient(discovered, reconnecting).offered !== undefined)
+            firstPartyClient(discovered, reconnecting, resolved.hosts).offered !== undefined)
         )
           return yield* automatically();
         const usable =
@@ -1898,6 +1963,11 @@ export const makeOAuth = (
         };
       }
       if (choice === undefined) {
+        const replaces =
+          clientDead &&
+          resolved.registration !== "manual" &&
+          firstPartyClient(discovered, reconnecting, resolved.hosts).outOfReach === true;
+        const mayKeep = (error: unknown) => !replaces && noAutomaticClient(error);
         const { reusable, browser, holder } = yield* heldClient(previous, heldScope, held);
         if (holder?.kind === "withdrawn")
           return yield* withOwnClient(
@@ -1929,12 +1999,12 @@ export const makeOAuth = (
               input.chooseAgain === true && existing !== undefined,
             );
           return yield* withOwnClient(
-            yield* automatically().pipe(Effect.catchIf(noAutomaticClient, () => keep)),
+            yield* automatically().pipe(Effect.catchIf(mayKeep, () => keep)),
             input.chooseAgain === true && existing !== undefined,
           );
         }
         const chosen = yield* automatically().pipe(
-          Effect.catchIf(noAutomaticClient, (error) =>
+          Effect.catchIf(mayKeep, (error) =>
             reusable === undefined
               ? Effect.fail(error)
               : Effect.succeed({
@@ -2014,12 +2084,13 @@ export const makeOAuth = (
       readonly owner: OwnerId;
       readonly provider: ProviderId;
     },
-    existing?: Account,
+    existing: Account | undefined,
+    hosts: readonly string[] | undefined,
   ) =>
     Effect.gen(function* () {
       if (protocol === undefined || options === undefined)
         return yield* new OAuthClientUnavailable(input);
-      const resolved = yield* resolveSetup(input);
+      const resolved: Resolved = { ...(yield* resolveSetup(input)), hosts };
       const { method, discovered } = resolved;
       const chosen = yield* chooseClient(input, resolved, existing);
       if (chosen.kind === "firstParty")
@@ -2251,7 +2322,7 @@ export const makeOAuth = (
       if (saved.state.status === "completed")
         return { status: "completed" as const, account: saved.state.account };
       const connection = yield* requireOpen(input, saved);
-      yield* requireTargetProvider(db, connection, lifecycle?.newFormatAccounts);
+      const target = yield* requireTargetProvider(db, connection, lifecycle?.newFormatAccounts);
       const existing =
         connection.reconnectAccount === null
           ? undefined
@@ -2275,6 +2346,7 @@ export const makeOAuth = (
           ...(connection.target.format === "new" ? { newFormat: true } : {}),
         },
         existing,
+        target.definition.hosts,
       ).pipe(
         Effect.tapError((error) =>
           Schema.is(OAuthSetupFailed)(error)

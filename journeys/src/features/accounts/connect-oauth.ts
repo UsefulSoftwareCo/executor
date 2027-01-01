@@ -89,6 +89,15 @@ export const feature: Feature = {
       surfaces: ["local-web", "cloud-web", "self-host-web"],
     },
     {
+      id: "own-client-instead-of-executors",
+      outcome: "works",
+      observed:
+        "When Connect finds that no sign-in of Executor's own works with the app, the form says that the app needs your own OAuth client, without an error, and asks for its details.",
+      proof:
+        "The notice names the service to create the client with, when the app declares its sign-in address, and the form shows the redirect URL to register.",
+      surfaces: ["cloud-web", "self-host-web"],
+    },
+    {
       id: "choose-sign-in-site",
       outcome: "works",
       observed: "When a service has several OAuth options, their sign-in labels show the site.",
