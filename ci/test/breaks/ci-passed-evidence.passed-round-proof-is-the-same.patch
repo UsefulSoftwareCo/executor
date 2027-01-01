@@ -1,0 +1,12 @@
+diff --git a/ci/src/implementation/gate/passed-evidence.ts b/ci/src/implementation/gate/passed-evidence.ts
+--- a/ci/src/implementation/gate/passed-evidence.ts
++++ b/ci/src/implementation/gate/passed-evidence.ts
+@@ -82,7 +82,7 @@
+         (readByProof.test(name) ||
+           name === traceFile ||
+           name === "video.mp4" ||
+-          (name === "video.webm" && !existsSync(join(dirname(source), "video.mp4"))))) ||
++          false)) ||
+       (/\.(?:json|log|txt|yml)$/u.test(file) && statSync(source).size <= smallTextBytes);
+     if (!kept) continue;
+     mkdirSync(dirname(join(input.to, file)), { recursive: true });

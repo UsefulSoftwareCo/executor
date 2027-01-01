@@ -24,6 +24,7 @@ import {
 import { evidenceBudgetBytes } from "../../contracts/gate-paths.ts";
 import { proofLimits } from "../../contracts/proof-store.ts";
 import { evidenceOmissions, type EvidenceKind } from "./evidence-budget.ts";
+import { keepsPassedTrace, traceFile, traceLeftOut, traceWasLeftOut } from "./passed-evidence.ts";
 
 type Item = {
   readonly id: string;
@@ -110,6 +111,7 @@ export const assembleJourneyEvidence = (input: {
     readonly kind: EvidenceKind;
     readonly result: Reported;
     readonly files: ReadonlyArray<readonly [string, string]>;
+    readonly leftOut?: { readonly reason: string; readonly keptIn: string };
   };
   const writes: Array<Write> = [];
   let writingJourney = "";
@@ -118,6 +120,7 @@ export const assembleJourneyEvidence = (input: {
     result: Reported,
     files: ReadonlyArray<readonly [string | undefined, string]>,
     kind: EvidenceKind = "screenshot",
+    leftOut?: Write["leftOut"],
   ) =>
     writes.push({
       id,
@@ -127,6 +130,7 @@ export const assembleJourneyEvidence = (input: {
       files: files.flatMap(([from, to]) =>
         from !== undefined && existsSync(from) ? [[from, to] as const] : [],
       ),
+      ...(leftOut === undefined ? {} : { leftOut }),
     });
   const keptInOf = (directory: string | undefined) =>
     directory
@@ -223,12 +227,18 @@ export const assembleJourneyEvidence = (input: {
         caption: clipText(`${journey.title}: Playwright trace`, 200),
       });
       const trace = headResult("trace");
+      const traceIsLeftOut =
+        head?.status === "passed" &&
+        headDirectory !== undefined &&
+        !keepsPassedTrace(input.plan, planned) &&
+        traceWasLeftOut(headDirectory);
       if (trace !== undefined)
         write(
           `${journey.id}.trace`,
           trace,
-          [[headDirectory && join(headDirectory, "trace.zip"), "trace.zip"]],
+          [[headDirectory && join(headDirectory, traceFile), traceFile]],
           "trace",
+          traceIsLeftOut ? traceLeftOut(planned) : undefined,
         );
     }
     const transcript = transcriptTypeOf(surface);
@@ -257,14 +267,16 @@ export const assembleJourneyEvidence = (input: {
   }
   const omissions = new Map(
     evidenceOmissions({
-      candidates: writes.map((entry) => ({
-        id: entry.id,
-        journey: entry.journey,
-        kind: entry.kind,
-        bytes: entry.files.reduce((sum, [from]) => sum + statSync(from).size, 0),
-        quiet: quiet.has(entry.journey),
-        keptIn: `the run's ${keptInOf(entry.files[0]?.[0] ?? directories.get(entry.journey))} artifact`,
-      })),
+      candidates: writes
+        .filter((entry) => entry.leftOut === undefined)
+        .map((entry) => ({
+          id: entry.id,
+          journey: entry.journey,
+          kind: entry.kind,
+          bytes: entry.files.reduce((sum, [from]) => sum + statSync(from).size, 0),
+          quiet: quiet.has(entry.journey),
+          keptIn: `the run's ${keptInOf(entry.files[0]?.[0] ?? directories.get(entry.journey))} artifact`,
+        })),
       budgetBytes: evidenceBudgetBytes,
       fileLimitBytes: proofLimits.maxFileBytes,
     }).map((omission) => [omission.id, omission]),
@@ -272,7 +284,7 @@ export const assembleJourneyEvidence = (input: {
   for (const entry of writes) {
     const directory = join(input.out, "items", entry.id);
     mkdirSync(directory, { recursive: true });
-    const omission = omissions.get(entry.id);
+    const omission = entry.leftOut ?? omissions.get(entry.id);
     if (omission === undefined)
       for (const [from, to] of entry.files) copyFileSync(from, join(directory, to));
     writeFileSync(

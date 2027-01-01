@@ -5435,7 +5435,7 @@
 @executor-js/sdk  OAuthReconnectRequired  value{1}.appRequirement: optional<String>
 @executor-js/sdk  OAuthReconnectRequired  value{1}.cause: optional<typeof OAuthFailureCause>
 @executor-js/sdk  OAuthReconnectRequired  value{1}.reason: optional<Literals<readonly ["renewal_interrupted", "scope_exceeded"]>>
-@executor-js/sdk  OAuthReconnectRequired  value{1}.refused: decodeTo<optionalKey<Literals<readonly ["client_rejected", "address_gone", "one_password"]>>, optionalKey<Literals<readonly ["client_rejected", "address_gone", "one_password"]>>, never, never>
+@executor-js/sdk  OAuthReconnectRequired  value{1}.refused: decodeTo<optionalKey<Literals<readonly ["client_rejected", "address_gone", "one_password"]>>, optionalKey<Literals<readonly ["client_rejected", "address_gone"]>>, never, never>
 @executor-js/sdk  OAuthRefusedRenewal  const, type
 @executor-js/sdk  OAuthRefusedRenewal  type: (typeof OAuthRefusedRenewal)["Type"]
 @executor-js/sdk  OAuthRefusedRenewal  value: Literals<readonly ["client_rejected", "address_gone"]>

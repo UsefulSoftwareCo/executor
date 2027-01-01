@@ -1371,9 +1371,8 @@ const refusedRenewal = {
  * document decode this error as a closed object. The cause reaches them through `message` and
  * `recovery`; a later release can send this field once cached documents have refreshed.
  */
-const RefusedRenewal = Schema.optionalKey(AccountReconnectReason);
-const RefusedRenewalField = RefusedRenewal.pipe(
-  Schema.decodeTo(RefusedRenewal, {
+const RefusedRenewalField = Schema.optionalKey(OAuthRefusedRenewal).pipe(
+  Schema.decodeTo(Schema.optionalKey(AccountReconnectReason), {
     decode: SchemaGetter.passthrough(),
     encode: SchemaGetter.omit(),
   }),

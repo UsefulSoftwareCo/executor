@@ -175,7 +175,7 @@ const reconnectNotes: Record<AccountReconnectReason, string> = {
   address_gone:
     "The address this app uses to renew access no longer exists. Ask someone who can edit the app to check its sign-in settings.",
   one_password:
-    "This account used 1Password, which Executor no longer supports. Reconnect it and enter the key.",
+    "This account used 1Password, which Executor no longer supports. Reconnect it on the app’s Accounts tab and enter the key.",
 };
 export const refusedSignInNote = (account: AccountSummary) =>
   account.signIn?.state !== "reconnect" || account.signIn.reason === undefined

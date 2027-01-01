@@ -12,6 +12,7 @@ import {
   type App,
   AppId,
   type Executor,
+  OAuthRefusedRenewal,
   type OwnerId,
 } from "@executor-js/sdk/core";
 import { Effect, Schema } from "effect";
@@ -60,7 +61,7 @@ export const accountSignIn = (executor: Executor, owner: OwnerId, account: Accou
       Effect.map((state): LinkedAccountSignIn =>
         state.state === "saved"
           ? { state: "saved", reconnectAt: state.reconnectAt }
-          : state.state === "reconnect" && state.reason !== undefined
+          : state.state === "reconnect" && Schema.is(OAuthRefusedRenewal)(state.reason)
             ? { state: "reconnect", reason: state.reason }
             : { state: state.state },
       ),

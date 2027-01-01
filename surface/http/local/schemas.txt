@@ -883,7 +883,7 @@ OAuthReconnectRequiredEncoded.reason?: "renewal_interrupted" | "scope_exceeded" 
 OAuthReconnectRequiredEncoded.recovery.action: string
 OAuthReconnectRequiredEncoded.recovery.instructions: string
 OAuthReconnectRequiredEncoded.recovery: closed object
-OAuthReconnectRequiredEncoded.refused?: "client_rejected" | "address_gone" | "one_password"
+OAuthReconnectRequiredEncoded.refused?: "client_rejected" | "address_gone"
 OAuthReconnectRequiredEncoded: closed object
 OAuthRenewalFailedEncoded._tag: "OAuthRenewalFailed"
 OAuthRenewalFailedEncoded.account: string (pattern "^acc_", minLength 3)

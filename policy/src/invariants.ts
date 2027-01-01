@@ -330,6 +330,13 @@ export const invariants = {
       "Web journeys run Linux Chromium and cannot choose a Mac or Windows browser. Linux shows the downloads inline and never has the Other platforms button in the dialog.",
     imports: ["./apps-dom.ts", "react", "react-dom/client"],
   },
+  "one-password-account-says-where-to-reconnect": {
+    file: "packages/dashboard-start/test/accounts-ui.test.ts",
+    rule: "The Accounts page says of an account that used 1Password that Executor no longer supports it, and names the place where it is reconnected: the app's Accounts tab. It says none of this of another account.",
+    whyNoSurface:
+      "Only an earlier beta saved such accounts, so a web journey cannot make one. The Local surface test writes one as that beta did, but it reads the API and opens no page.",
+    imports: ["./accounts-server.ts", "@executor-js/sdk", "jsdom", "react", "react-dom/server"],
+  },
   "schedule-approvals-named-in-server-html": {
     file: "packages/dashboard-start/test/schedules-ui.test.ts",
     rule: "The server's HTML of an app's schedules names the chosen approval mode in each schedule's approvals box: before the schedule is first enabled, for each saved mode, and when the reader cannot change it.",
@@ -4955,10 +4962,51 @@ export const invariants = {
   },
   "proof-bundle-fits-its-budget": {
     file: "ci/test/evidence-budget.test.ts",
-    rule: "A run's evidence never passes the bundle's budget while what may not be left out fits it: whole files are left out, first the traces and then the videos of journeys that passed with nothing changed, then the largest traces and videos of the rest, then the screenshots of journeys that passed unchanged; a failed or changed journey's screenshots and every transcript are never left out, a file larger than the store takes is always left out, and each left-out file names why and the artifact that keeps it.",
+    rule: "A run's evidence never passes the bundle's budget while what may not be left out fits it: whole files are left out, first the traces and then the videos of journeys that passed with nothing changed, then the largest traces and videos of the rest, then the screenshots of journeys that passed unchanged; a failed or changed journey's screenshots and every transcript are never left out, a file larger than the store takes is always left out, a file that is absent or empty is never called left out, and each left-out file names why and the artifact that keeps it.",
     whyNoSurface:
       "The proof pipeline is not the product and has no surface a test can start; which files go into a bundle is a pure function of their kinds, sizes and the journeys' outcomes.",
     imports: ["../src/implementation/gate/evidence-budget.ts"],
+  },
+  "proof-passed-round-sends-what-it-reads": {
+    file: "ci/test/passed-evidence.test.ts",
+    rule: "A journey machine whose every journey passed sends a smaller copy of its evidence, and the proof built from that copy equals the proof built from all of it, except that the trace of a journey whose recordings the change did not move reads as left out on purpose, with the command that records one, when the plan is larger than the limit under which every trace is kept.",
+    whyNoSurface:
+      "The proof pipeline is not the product and has no surface a test can start; what a machine sends and what the proof makes of it are functions of the plan, the outcomes and the files.",
+    imports: [
+      "node:fs",
+      "node:os",
+      "node:path",
+      "../src/contracts/gate.ts",
+      "../src/contracts/proof-evidence.ts",
+      "../src/contracts/proof-manifest.ts",
+      "../src/implementation/gate/passed-evidence.ts",
+      "../src/implementation/gate/journey-evidence.ts",
+      "../../journeys/src/journeys/index.ts",
+    ],
+  },
+  "proof-lost-trace-stays-missing": {
+    file: "ci/test/passed-evidence.test.ts",
+    rule: "A trace the journeys did not record, or that was lost on the way to the proof, is never called left out: only a trace its machine held and left out by the rule is, and any other absent trace of a passed journey is missing evidence.",
+    whyNoSurface:
+      "The proof pipeline is not the product and has no surface a test can start; what the proof makes of an absent trace is a function of the plan and the files.",
+    imports: [
+      "node:fs",
+      "node:os",
+      "node:path",
+      "../src/contracts/gate.ts",
+      "../src/contracts/proof-evidence.ts",
+      "../src/contracts/proof-manifest.ts",
+      "../src/implementation/gate/passed-evidence.ts",
+      "../src/implementation/gate/journey-evidence.ts",
+      "../../journeys/src/journeys/index.ts",
+    ],
+  },
+  "gate-failed-round-keeps-all-evidence": {
+    file: "ci/test/passed-evidence.test.ts",
+    rule: "Only a journey machine whose verdict is a pass and whose every journey passed names a smaller copy to upload; for any other end, and when the job did not succeed, the gate's workflow uploads the machine's whole folder and keeps it for seven days.",
+    whyNoSurface:
+      "The gate is not the product and has no surface a test can start; the decision is a function of the machine's report and the workflow file.",
+    imports: ["node:fs", "yaml", "../src/implementation/gate/passed-evidence.ts"],
   },
   "proof-one-verdict-everywhere": {
     file: "ci/test/proof-trust.test.ts",

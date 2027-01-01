@@ -15,7 +15,7 @@ import { cloudEgress } from "./executor.ts";
 
 export const catalogUpdatesControlKey = BlobKey.make("controls/catalog-updates.json");
 
-const tickBudgetMs = 20_000;
+const tickBudgetMs = 45_000;
 
 const bodyOf = (response: HttpClientResponse.HttpClientResponse) =>
   response.status === 200
