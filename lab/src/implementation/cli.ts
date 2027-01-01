@@ -606,17 +606,23 @@ for (const service of ["Executor Registry", "Executor Tools", "Executor Registry
     } satisfies CliDriver;
   });
 
-export const checkoutCli = (options: { readonly host: string }) =>
+export const checkoutCli = (options: {
+  readonly host: string;
+  readonly files?: Readonly<Record<string, string>>;
+}) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const directory = yield* fs.makeTempDirectoryScoped({ prefix: "executor-cli-" });
-    return yield* openCli({
+    const cli = yield* openCli({
       checkout: fileURLToPath(new URL("../../../", import.meta.url)),
       directory,
       host: options.host,
       apiKey: undefined,
       normaliser: makeNormaliser({ t0: undefined, paths: {} }),
     });
+    for (const [name, content] of Object.entries(options.files ?? {}))
+      yield* fs.writeFileString(`${cli.directory}/${name}`, content);
+    return cli;
   }).pipe(Effect.orDie, Effect.provide(NodeServices.layer));
 
 export const writeCliFiles = (

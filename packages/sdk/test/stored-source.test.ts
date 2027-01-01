@@ -10,6 +10,7 @@ const same = ({ wanted }: Kept) => ({
   created: wanted,
   deployed: wanted,
   answered: wanted,
+  called: wanted,
 });
 
 tests(declarations, {

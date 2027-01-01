@@ -638,6 +638,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.browse-apps/api-list` (works): journey `api-apps.list-local`
 - `apps.copy-app/api-copy` (works): journey `api-apps.copy-local`
 - `apps.create-app/api-create` (works): journey `api-apps.create-local`
+- `apps.create-app/damaged-file-refused` (refuses): none
 - `apps.delete-app/api-delete` (works): journey `api-apps.delete-local`
 - `apps.deploy/api-deploy` (works): journey `api-apps.deploy-local`
 - `apps.deploy/effect-schema` (works): none
@@ -945,6 +946,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `tools.executor-app/manage-from-agent` (works): journey `executor-app.manage`
 - `tools.executor-app/own-account-kept` (refuses): journey `executor-app.check-own-account`
 - `tools.executor-app/send-feedback` (works): blocked: feedback is accepted only with product analytics on, which sends to the network; needs a stand-in analytics endpoint
+- `tools.find-and-call/account-input-types` (works): none
 - `tools.find-and-call/app-tool-inputs` (works): none
 - `tools.find-and-call/call` (works): journey `find-and-call.call-mcp`
 - `tools.find-and-call/call-needs-approval` (works): journey `find-and-call.approval-mcp`

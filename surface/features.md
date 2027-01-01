@@ -938,6 +938,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `api-create` works: Creating an app through the API from source files works, and the framework reference endpoints answer what the app code may use.
 - behavior `api-create` proof: The new app appears on the Apps page.
 - behavior `api-create` only on: `local-api`, `cloud-api`, `self-host-api`
+- behavior `damaged-file-refused` refuses: Source with a file marked base64 that is cut short, or holds characters base64 does not use, is refused with the file's name.
+- behavior `damaged-file-refused` proof: No app is created.
+- behavior `damaged-file-refused` only on: `local-api`
 
 ## apps.delete-app
 
@@ -3033,6 +3036,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `app-tool-inputs` works: When a connection gives each app its own tool, that tool names its operations' fields. For an app that takes an account on each call, it says where the account goes and lists the linked accounts.
 - behavior `app-tool-inputs` proof: A call built only from the listed tool runs without a refused attempt first.
 - behavior `app-tool-inputs` only on: `mcp`
+- behavior `account-input-types` works: When an app's accounts define a tool's input differently, search and describe show each account's own fields.
+- behavior `account-input-types` proof: Each account's branch of the input type names the fields that account's service takes.
+- behavior `account-input-types` only on: `mcp`
 - behavior `describe-unknown-path` refuses: describe lists unknown paths as missing, with the closest paths.
 - behavior `describe-unknown-path` proof: No signature is returned for a missing path.
 - behavior `describe-unknown-path` only on: `mcp`, `cli`

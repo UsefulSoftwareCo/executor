@@ -1290,7 +1290,10 @@
 @executor-js/sdk  ColumnOperation  type{1}|type="update-column"{1}.updateNullable: boolean
 @executor-js/sdk  ColumnOperation  type{1}|type="update-column"{1}.value: AnyColumn
 @executor-js/sdk  CommitFile  type
-@executor-js/sdk  CommitFile  type: SourceBinaryFile | SourceStoredFile | SourceTextFile | SourceUpload
+@executor-js/sdk  CommitFile  type: SourceStoredFile | SourceTextFile | SourceUpload | {1}
+@executor-js/sdk  CommitFile  type{1}.content: string
+@executor-js/sdk  CommitFile  type{1}.encoding: "base64"
+@executor-js/sdk  CommitFile  type{1}.path: string
 @executor-js/sdk  CommittedSource  const, type
 @executor-js/sdk  CommittedSource  type: (typeof CommittedSource)["Type"]
 @executor-js/sdk  CommittedSource  value: Struct<{1}>
@@ -7374,6 +7377,11 @@
 @executor-js/sdk  SelectedAccounts  const, type
 @executor-js/sdk  SelectedAccounts  type: (typeof SelectedAccounts)["Type"]
 @executor-js/sdk  SelectedAccounts  value: $Record<NonEmptyString, Union<readonly [brand<String, "acc">, $Array<brand<String, "acc">>]>>
+@executor-js/sdk  SentBinaryFile  const
+@executor-js/sdk  SentBinaryFile  value: Struct<{1}>
+@executor-js/sdk  SentBinaryFile  value{1}.content: decodeTo<String, String, never, never>
+@executor-js/sdk  SentBinaryFile  value{1}.encoding: decodeTo<Literal<"base64">, String, never, never>
+@executor-js/sdk  SentBinaryFile  value{1}.path: String
 @executor-js/sdk  SharedLoad  interface
 @executor-js/sdk  SharedLoad.done: Handoff<"failed" | undefined | {1}>
 @executor-js/sdk  SharedLoad.done{1}.value: unknown
@@ -7483,7 +7491,7 @@
 @executor-js/sdk  SourceError  value{1}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "busy", "limit", "protected"]>
 @executor-js/sdk  SourceFile  const, type
 @executor-js/sdk  SourceFile  type: (typeof SourceFile)["Type"]
-@executor-js/sdk  SourceFile  value: Union<readonly [typeof SourceBinaryFile, typeof SourceStoredFile, typeof SourceTextFile]>
+@executor-js/sdk  SourceFile  value: Union<readonly [typeof SentBinaryFile, typeof SourceStoredFile, typeof SourceTextFile]>
 @executor-js/sdk  SourceFilePath  const, type
 @executor-js/sdk  SourceFilePath  type: (typeof SourceFilePath)["Type"]
 @executor-js/sdk  SourceFilePath  value: String
@@ -7748,10 +7756,7 @@
 @executor-js/sdk  StoredScheduledRun  value{1}.startedAt: Date
 @executor-js/sdk  StoredScheduledRun  value{1}.status: Literals<readonly ["running", "awaiting-approval", "ready", "succeeded", "failed", "denied", "cancelled", "expired", "interrupted"]>
 @executor-js/sdk  StoredSourceFiles  const
-@executor-js/sdk  StoredSourceFiles  value: NonEmptyArray<Union<readonly [Struct<{1}>, typeof SourceStoredFile, typeof SourceTextFile]>>
-@executor-js/sdk  StoredSourceFiles  value{1}.content: String
-@executor-js/sdk  StoredSourceFiles  value{1}.encoding: Literal<"base64">
-@executor-js/sdk  StoredSourceFiles  value{1}.path: String
+@executor-js/sdk  StoredSourceFiles  value: NonEmptyArray<Union<readonly [typeof SourceBinaryFile, typeof SourceStoredFile, typeof SourceTextFile]>>
 @executor-js/sdk  StoredVersion  const, type
 @executor-js/sdk  StoredVersion  type: (typeof StoredVersion)["Type"]
 @executor-js/sdk  StoredVersion  value: Struct<{1}>

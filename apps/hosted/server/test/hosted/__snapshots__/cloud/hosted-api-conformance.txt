@@ -1,12 +1,9 @@
 {
   "unsampled": [
     "POST /api/organizations/:organization/apps/import",
-    "POST /api/organizations/:organization/apps/deploy",
     "POST /api/organizations/:organization/connections/:connection/oauth/complete",
     "POST /api/oauth/callback/resolve",
-    "POST /api/organizations/:organization/oauth-clients",
-    "POST /api/organizations/:organization/apps",
-    "POST /api/organizations/:organization/apps/:app/commits"
+    "POST /api/organizations/:organization/oauth-clients"
   ],
   "outcomes": {
     "GET /api/organizations/:organization/apps/:app/accounts/app": {

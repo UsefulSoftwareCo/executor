@@ -1,0 +1,19 @@
+diff --git a/packages/sdk/src/implementation/apps.ts b/packages/sdk/src/implementation/apps.ts
+index 48eb6a499d..e1dfcde0a6 100644
+--- a/packages/sdk/src/implementation/apps.ts
++++ b/packages/sdk/src/implementation/apps.ts
+@@ -233,7 +233,13 @@ export const makeApps = (
+   ) =>
+     Effect.gen(function* () {
+       const recovery = options?.recovery === undefined ? {} : { recovery: options.recovery };
+-      const files = yield* Schema.decodeUnknownEffect(SourceFiles)(suppliedFiles).pipe(
++      const files = yield* Schema.decodeUnknownEffect(
++        SourceFiles.check(
++          Schema.makeFilter((sent) =>
++            sent.every((file) => !("encoding" in file) || file.content.length < 1024 * 1024),
++          ),
++        ),
++      )(suppliedFiles).pipe(
+         Effect.mapError(
+           () =>
+             new VersionBuildFailed({

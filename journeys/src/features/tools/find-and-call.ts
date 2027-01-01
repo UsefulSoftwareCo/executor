@@ -101,6 +101,15 @@ export const feature: Feature = {
       surfaces: ["mcp"],
     },
     {
+      id: "account-input-types",
+      outcome: "works",
+      observed:
+        "When an app's accounts define a tool's input differently, search and describe show each account's own fields.",
+      proof:
+        "Each account's branch of the input type names the fields that account's service takes.",
+      surfaces: ["mcp"],
+    },
+    {
       id: "describe-unknown-path",
       outcome: "refuses",
       observed: "describe lists unknown paths as missing, with the closest paths.",

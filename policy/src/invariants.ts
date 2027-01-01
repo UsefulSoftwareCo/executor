@@ -781,6 +781,13 @@ export const invariants = {
       "Only Sentry receives these reports. The test reads the requests that the reporter sends.",
     imports: ["../testing/failures.ts", "../testing/sent-reports.ts"],
   },
+  "cloud-catalog-apps-keep-large-files": {
+    file: "apps/hosted/cloud/test/catalog-snapshot.test.ts",
+    rule: "Cloud reads an app's files from its catalog package, and the host that adds the app reads Cloud's answer, with the same bytes on Node and on Bun when a binary file is large.",
+    whyNoSurface:
+      "Publishing an app to the catalog needs an account on a public package host. The test packs the files itself and reads them as Cloud does.",
+    imports: ["../testing/catalog-snapshot.ts"],
+  },
   "cloud-large-sources-share-room": {
     file: "apps/hosted/cloud/test/saved-copy.test.ts",
     rule: "A large saved source takes the same room as a large tool list before its body is read, holds it until the answer is delivered and gives it back on completion, cancellation, failure or the download deadline. A small source never waits. A wait ends with a busy response.",
@@ -7337,7 +7344,7 @@ export const invariants = {
   },
   "sdk-stored-source-reads-every-size": {
     file: "packages/sdk/test/stored-source.test.ts",
-    rule: "Executor reads a new app's first files and a deployed version's files from its storage, and answers with a version's files, with the same bytes on Node and on Bun when a binary file is large.",
+    rule: "Executor reads a new app's first files and a deployed version's files from its storage, answers with a version's files and takes files an agent sends, with the same bytes on Node and on Bun when a binary file is large.",
     whyNoSurface:
       "The test writes the files into storage itself, so that it checks reading them apart from saving them.",
     imports: ["../testing/stored-source.ts"],
@@ -9523,6 +9530,28 @@ export const invariants = {
     whyNoSurface:
       "Only a very large log makes the read slow. The test makes each stored call slow to read.",
     imports: ["../testing/tool-call-log-walk.ts"],
+  },
+  "activity-reads-take-turns": {
+    file: "apps/hosted/cloud/test/tool-call-log-turns.test.ts",
+    rule: "However many reads of the tool call log one organization starts, at most the allowed number run at once. The others wait without a database connection, all of them are answered, and another organization's read runs meanwhile.",
+    whyNoSurface:
+      "The answers are the same either way. Only other organizations' waits for a database connection differ, so the test counts the reads that run at once.",
+    imports: [
+      "../../server/src/contracts/tool-call-log.ts",
+      "../../server/src/implementation/tool-call-log-turns.ts",
+      "../testing/scratch-postgres.ts",
+    ],
+  },
+  "activity-turns-are-given-back": {
+    file: "apps/hosted/cloud/test/tool-call-log-turns.test.ts",
+    rule: "A read of the tool call log that has not started after the allowed wait fails as busy, also when only its database connection is slow. One that has started is not cut off by that limit, and a turn is free again after its read succeeds, fails or is cancelled.",
+    whyNoSurface:
+      "It takes several reads that are slow at the same moment, which only a very large log produces.",
+    imports: [
+      "../../server/src/contracts/tool-call-log.ts",
+      "../../server/src/implementation/tool-call-log-turns.ts",
+      "../testing/scratch-postgres.ts",
+    ],
   },
   "tool-call-pruning-keeps-thirty-days": {
     file: "apps/hosted/server/test/tool-call-log-prune.test.ts",
