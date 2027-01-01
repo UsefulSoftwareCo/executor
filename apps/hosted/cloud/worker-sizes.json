@@ -60,9 +60,9 @@
     "why": "Effect 4.1.4 to 4.2.1: the Effect modules the marketing Worker bundles grew with the release, as they did in every Worker; it is 50,087 bytes past its record, and taking the upgrade is worth about 2 ms of its cold start."
   },
   "mcp-server": {
-    "bytes": 2626232,
-    "staticBytes": 2508224,
-    "why": "About 46.6 KB from changes merged since the last record, then 5.1 KB for pausing renewals a service keeps refusing and the texts that say who can fix it"
+    "bytes": 2672188,
+    "staticBytes": 2554035,
+    "why": "About 46 KB from changes merged since the last record: about 20 KB in the SDK, 9 KB in the MCP package, 6 KB in the Cloud app and 3 KB in the hosted server"
   },
   "mcp-server-apps": {
     "bytes": 2939177,
