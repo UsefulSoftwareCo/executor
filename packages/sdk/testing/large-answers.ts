@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect";
+import { Deferred, Effect, Fiber, Schema } from "effect";
 import type { Tool } from "../src/contracts/tools.ts";
 import { parseJsonParts } from "../src/implementation/json-parts.ts";
 import {
@@ -7,7 +7,11 @@ import {
   shareListing,
   shareOwnListing,
 } from "../src/implementation/listing-json.ts";
+import { AnswerAdmission } from "../src/implementation/answer-admission.ts";
+import type { AppCapabilities, AppInvocation } from "../src/implementation/app-runner.ts";
 import {
+  type RemoteAnswer,
+  remoteAppRunner,
   type RemoteCapabilities,
   runnerResult,
   serveAppRunner,
@@ -36,22 +40,23 @@ export const readBothWays = (text: string, partLength: number, limit: number) =>
     };
   });
 
-const invocation = JSON.stringify({
+const invocation = {
   app: "app_notes",
   build: "bld_notes",
   database: false,
-  command: { operation: "inspect" },
   accounts: { app: {}, user: {} },
   headers: {},
-  elicitation: false,
-  workflowControls: false,
-});
+};
+const invocationOf = (command: object) =>
+  JSON.stringify({ ...invocation, command, elicitation: false, workflowControls: false });
+const formOf = (sent: RemoteAnswer) =>
+  typeof sent === "string" ? "text" : "parts" in sent ? "parts" : "body";
 export const answerThrough = (value: Schema.Json, packs: RemoteCapabilities["packs"]) =>
   Effect.gen(function* () {
     const sent = yield* serveAppRunner(
       { invoke: () => Effect.succeed(value), declare: () => Effect.die("unused") },
       () => Effect.die("unused"),
-    ).invoke(invocation, {
+    ).invoke(invocationOf({ operation: "inspect" }), {
       load: async () => "",
       elicit: null,
       controls: null,
@@ -59,10 +64,83 @@ export const answerThrough = (value: Schema.Json, packs: RemoteCapabilities["pac
       ...(packs === undefined ? {} : { packs }),
     } as unknown as RemoteCapabilities);
     return {
-      sent: typeof sent === "string" ? "text" : "parts" in sent ? "parts" : "body",
+      sent: formOf(sent),
       value: yield* runnerResult(Effect.succeed(sent)),
     };
   });
+
+const base64 = new TextEncoder().encode(
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/",
+);
+export const fileOf = (characters: number) => {
+  let state = 1;
+  const bytes = new Uint8Array(characters);
+  for (let at = 0; at < characters; at++) {
+    state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0;
+    bytes[at] = base64[state >>> 26]!;
+  }
+  return new TextDecoder().decode(bytes);
+};
+
+export const hardlyPackable = (characters: number) => {
+  let state = 1;
+  const units = new Uint16Array(characters);
+  for (let at = 0; at < characters; at++) {
+    state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0;
+    units[at] = 0x4e00 + (((state >>> 16) * 20_992) >>> 16);
+  }
+  return new TextDecoder("utf-16le").decode(units);
+};
+
+export const toolCalls = (value: Schema.Json, server: "new" | "before") => {
+  const served = serveAppRunner(
+    { invoke: () => Effect.succeed(value), declare: () => Effect.die("unused") },
+    () => Effect.die("unused"),
+  );
+  const unused: AppCapabilities = {
+    load: () => Promise.reject(new Error("unused")),
+    elicit: null,
+    controls: null,
+  };
+  return Effect.gen(function* () {
+    const steps: Array<string> = [];
+    const asked = yield* Deferred.make<number>();
+    const room = yield* Deferred.make<void>();
+    const runner = remoteAppRunner({
+      invoke: (encoded: string, { room, ...others }: RemoteCapabilities) =>
+        served
+          .invoke(encoded, {
+            ...others,
+            ...(server === "before" || room === undefined ? {} : { room }),
+          })
+          .pipe(Effect.tap((sent) => Effect.sync(() => steps.push(formOf(sent))))),
+      declare: () => Effect.die("unused"),
+    } as unknown as Parameters<typeof remoteAppRunner>[0]);
+    const call = yield* Effect.forkChild(
+      runner
+        .invoke(
+          {
+            ...invocation,
+            command: { operation: "call", tool: "read", input: {} },
+          } as unknown as AppInvocation,
+          unused,
+        )
+        .pipe(
+          Effect.provideService(AnswerAdmission, (bytes) =>
+            Effect.sync(() => steps.push("asked")).pipe(
+              Effect.andThen(Deferred.succeed(asked, bytes)),
+              Effect.andThen(Deferred.await(room)),
+            ),
+          ),
+        ),
+    );
+    return {
+      steps,
+      asked: Deferred.await(asked),
+      answer: Deferred.succeed(room, undefined).pipe(Effect.andThen(Fiber.join(call))),
+    };
+  });
+};
 
 export const manyTools = (tools: number, definitions: number, words: number): OwnListing =>
   ({

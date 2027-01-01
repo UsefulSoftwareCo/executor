@@ -14,6 +14,16 @@ export default {
         "an app's answer arrives the same whether it was sent as text, packed whole or packed in parts, and only a caller that asks gets it packed",
       invariant: "app-answers-arrive-the-same-in-every-form",
     },
+    "tool-answers-go-by-their-size": {
+      title:
+        "a tool's answer is packed from 1 MB in memory, arrives with every character whichever version of the app server sends it, and stays text when it is too large to send as text or packing makes it larger",
+      invariant: "tool-answers-are-packed-by-their-size",
+    },
+    "large-tool-answers-wait-where-they-are-made": {
+      title:
+        "a large answer leaves the app server only once its receiver has room, and an app server keeps at most 48 MB of them",
+      invariant: "large-tool-answers-wait-where-they-are-made",
+    },
     "saved-in-pieces": {
       title:
         "a list written in pieces reads back with the same tools, definitions and sizes, in pieces of bounded length",

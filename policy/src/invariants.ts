@@ -1739,10 +1739,24 @@ export const invariants = {
   },
   "mcp-large-results-take-turns": {
     file: "packages/mcp/test/result-turns.test.ts",
-    rule: "A host can make calls whose results are large take turns. Such a call waits before it runs, never after, while the large results of others are being fetched or answered. If its turn does not come within a bounded time it fails saying it did not run, and it did not. Every call that ran gets its result. A call with an input not seen before is expected to be as large as most of its tool's recent results; on such a guess it waits only a short time for room, and then for one of two places set aside for calls of uncertain size. Copies of a call whose size is still unknown when the first of them has taken too long share those two places. A result taken in one keeps it until it is sent. A call known or expected to be small, and any call of a tool that has asked for approval in this session, starts at once, whatever waits. A call that leaves, waiting or running, asks for approval or fails gives its place to the next. A sent answer gives it up shortly after, an answer nobody finishes reading gives it up after a bounded time, and a closing session gives up all of them at once.",
+    rule: "A host can make calls whose results are large take turns. Such a call waits before it runs while the large results of others are being fetched or answered. If its turn does not come within a bounded time it fails saying it did not run, and it did not. Every call that ran gets its result. A call with an input not seen before is expected to be as large as most of its tool's recent results; on such a guess it waits only a short time for room, and then for one of two places set aside for calls of uncertain size. Copies of a call whose size is still unknown when the first of them has taken too long share those two places. A result taken in one keeps it until it is sent. A call known or expected to be small, and any call of a tool that has asked for approval in this session, starts at once, whatever waits. A call that leaves, waiting or running, asks for approval or fails gives its place to the next. A sent answer gives it up shortly after, an answer nobody finishes reading gives it up after a bounded time, and a closing session gives up all of them at once.",
     whyNoSurface:
       "The order in which calls start is not visible to a client, and filling a real session takes tens of megabytes at once. The test uses small bounds and a test clock.",
     imports: ["../testing/turn-calls.ts"],
+  },
+  "mcp-large-answers-wait-to-be-unpacked": {
+    file: "packages/mcp/test/result-turns.test.ts",
+    rule: "When a call's answer is at least 1 MB and larger than the session made room for, it waits for room before it is unpacked. It keeps the place its call already has, and has no place in the line of calls that have not run. A small answer never waits. Large answers to one request never wait for each other once one of them is ready, because their room is free only when the whole request is answered. An answer waits for a bounded time in all, for room to be unpacked and for its turn to be sent, and always arrives whole. Its room is free as soon as it is sent, so that answers behind it do not pile up. A call that fails or leaves while its answer waits gives its place to the next, and an answer that asks for room after its call has ended takes none.",
+    whyNoSurface:
+      "When an answer is unpacked is not visible to a client, and filling a real session takes tens of megabytes at once. The test uses small bounds and a test clock.",
+    imports: ["../testing/turn-calls.ts"],
+  },
+  "mcp-mixed-answers-fit-the-session": {
+    file: "packages/mcp/test/mixed-answers.test.ts",
+    rule: "When answers of one tool differ much in size and several large ones arrive at once, an MCP session with the Cloud's bounds returns every answer whole, and its memory grows by less than 100 MB, read after a collection each time an answer has been unpacked. The test holds two cases to this: answers of 16, 22, 29 and 2 MB, and six files of 16 MB that hardly get smaller when packed. Most of the tool's answers are small, so nothing tells how large the next ones are before they arrive. More or larger files at once can still go over: a Cloud session's isolate ends at 128 MB, with everything else it holds.",
+    whyNoSurface:
+      "Memory is not visible to a client until Cloudflare ends the isolate, and no local host has that limit.",
+    imports: ["../testing/mixed-answers.ts"],
   },
   "mcp-approved-results-fit-the-session": {
     file: "packages/mcp/test/approved-result.test.ts",
@@ -2105,6 +2119,20 @@ export const invariants = {
     file: "packages/sdk/test/large-answers.test.ts",
     rule: "JSON that arrives in parts gives the value JSON.parse gives for the whole text, wherever the parts were cut. Text that JSON.parse refuses is refused.",
     whyNoSurface: "A client reads the same answer either way. The test compares values.",
+    imports: ["../testing/large-answers.ts"],
+  },
+  "tool-answers-are-packed-by-their-size": {
+    file: "packages/sdk/test/large-answers.test.ts",
+    rule: "When a caller can be asked for room, a tool's answer that takes 1 MB or more in memory is sent packed with its size, and a smaller one as text. Every character arrives, also a byte order mark at the start of a part. An answer too large to be sent as text is not packed, so that it is refused as before. Nor is one that packing makes larger, because it could then go over the limit for one message. An app server of an earlier version, which asks nothing, sends every answer as text, and its caller makes room once, when a large one arrives.",
+    whyNoSurface:
+      "A client sees the same answer in either form. The form and the limit of one message between Workers exist only between the app runner and its caller.",
+    imports: ["../testing/large-answers.ts"],
+  },
+  "large-tool-answers-wait-where-they-are-made": {
+    file: "packages/sdk/test/large-answers.test.ts",
+    rule: "An app server sends a large tool answer only after its caller has said that there is room. Until then it keeps the packed form, at most 48 MB for all its callers together, because it is shared. One more is sent at once and waits at its caller. Every answer arrives whole.",
+    whyNoSurface:
+      "Where an answer waits is not visible to a client. The test holds back the room and reads what left the app server.",
     imports: ["../testing/large-answers.ts"],
   },
   "app-answers-arrive-the-same-in-every-form": {

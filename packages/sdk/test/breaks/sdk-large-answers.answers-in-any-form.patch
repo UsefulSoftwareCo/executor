@@ -1,11 +1,11 @@
 --- a/packages/sdk/src/implementation/remote-app-runner.ts
 +++ b/packages/sdk/src/implementation/remote-app-runner.ts
-@@ -475,7 +475,7 @@
-           served === undefined ? Effect.void : recordLargeAnswer(served, answer),
-         ),
-         Effect.flatMap((answer) =>
--          capabilities.packs === undefined || answer.length < largeAnswerChars
-+          answer.length < largeAnswerChars
+@@ -525,7 +525,7 @@
+             return room === undefined || !isLarge(answer) || !fitsInMessage(answer)
+               ? Effect.succeed(answer)
+               : packInParts(answer).pipe(Effect.flatMap(keptUntil(room)));
+-          return packs === undefined || answer.length < largeAnswerChars
++          return answer.length < largeAnswerChars
              ? Effect.succeed(answer)
-             : capabilities.packs === "parts"
+             : packs === "parts"
                ? packInParts(answer)

@@ -1,8 +1,9 @@
+import { AnswerAdmission } from "@executor-js/sdk/core";
 import { Effect, Exit, Scope } from "effect";
 import { TestClock } from "effect/testing";
 import { makeResultTurns } from "../src/implementation/result-turns.ts";
 
-const megabyte = 1_000_000;
+export const megabyte = 1_000_000;
 export const turnLimits = {
   runningBytes: 20 * megabyte,
   copiesWhileArriving: 2,
@@ -14,6 +15,9 @@ export const turnLimits = {
   restMillisPerMegabyte: 10,
 };
 
+export const unpackMillis = 20;
+const envelopeBytes = 30;
+
 export interface TurnedCall {
   readonly tool: string;
   readonly megabytes: number;
@@ -22,6 +26,8 @@ export interface TurnedCall {
   readonly ends: "answers" | "asks approval" | "fails";
   readonly takes: number;
   readonly sends: number;
+  readonly arrives?: boolean;
+  readonly request?: Scope.Closeable;
 }
 
 export const turnedCalls = Effect.gen(function* () {
@@ -35,13 +41,26 @@ export const turnedCalls = Effect.gen(function* () {
     },
     host,
   );
-  const seen = { ran: 0, running: 0, mostRunning: 0, unsent: 0, mostUnsent: 0 };
+  const seen = {
+    ran: 0,
+    running: 0,
+    mostRunning: 0,
+    unsent: 0,
+    mostUnsent: 0,
+    unpacked: 0,
+    mostUnpacked: 0,
+  };
   const start = (call: TurnedCall) =>
     Effect.gen(function* () {
-      const asked = { started: false, finished: false };
-      const sent = yield* Scope.make();
+      const asked = {
+        started: false,
+        finished: false,
+        arrive: (_bytes: number): Effect.Effect<void> => Effect.void,
+      };
+      const sent = call.request ?? (yield* Scope.make());
       const work = Effect.gen(function* () {
         asked.started = true;
+        asked.arrive = (yield* AnswerAdmission) ?? asked.arrive;
         seen.ran += 1;
         const large = call.megabytes >= 1 && call.ends !== "asks approval" ? call.megabytes : 0;
         seen.running += large;
@@ -49,6 +68,16 @@ export const turnedCalls = Effect.gen(function* () {
         yield* Effect.sleep(call.takes).pipe(
           Effect.ensuring(Effect.sync(() => (seen.running -= large))),
         );
+        if (call.arrives === true) {
+          yield* asked.arrive(call.megabytes * megabyte + envelopeBytes);
+          const unpacked = Effect.sync(() => (seen.unpacked -= large));
+          seen.unpacked += large;
+          seen.mostUnpacked = Math.max(seen.mostUnpacked, seen.unpacked);
+          yield* Effect.sleep(large > 0 ? unpackMillis : 0).pipe(
+            Effect.onInterrupt(() => unpacked),
+          );
+          yield* call.from === "call" ? Scope.addFinalizer(sent, unpacked) : unpacked;
+        }
         if (call.ends === "fails") return yield* Effect.fail("failed" as const);
         asked.finished = true;
         if (large > 0 && call.from === "call" && call.ends === "answers") {
@@ -70,7 +99,7 @@ export const turnedCalls = Effect.gen(function* () {
           work,
         ).pipe(
           Effect.tap(() => Effect.sleep(call.sends)),
-          Effect.ensuring(Scope.close(sent, { _tag: "Success", value: undefined } as never)),
+          Effect.ensuring(call.request === undefined ? Scope.close(sent, Exit.void) : Effect.void),
         ),
         { startImmediately: true },
       );

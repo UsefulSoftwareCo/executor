@@ -1,0 +1,11 @@
+--- a/packages/sdk/src/implementation/packed-text.ts
++++ b/packages/sdk/src/implementation/packed-text.ts
+@@ -62,7 +62,7 @@
+   Effect.tryPromise({ try: () => packed(utf8(text)), catch: () => new PackedTextInvalid() });
+ export const gzipPieces = (pieces: Iterable<string>) =>
+   Effect.tryPromise({ try: () => packed(encoded(pieces)), catch: () => new PackedTextInvalid() });
+-const keepingMarks = new TextDecoder("utf-8", { ignoreBOM: true });
++const keepingMarks = new TextDecoder("utf-8", { ignoreBOM: false });
+ export const gunzipText = (body: Uint8Array) =>
+   Effect.tryPromise({
+     try: async () => keepingMarks.decode(await unpacked(body).bytes()),
