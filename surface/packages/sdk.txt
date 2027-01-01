@@ -5448,6 +5448,8 @@
 @executor-js/sdk  OAuthRenewalFailed  value{1}.cause: optional<typeof OAuthFailureCause>
 @executor-js/sdk  OAuthRenewalFailed  value{1}.reason: Literals<readonly ["service_unavailable", "rate_limited", "incompatible_response", "client_rejected", "renewal_rejected"]>
 @executor-js/sdk  OAuthRenewalFailed  value{1}.retryAfter: optional<Date>
+@executor-js/sdk  OAuthRenewalRefusal  type
+@executor-js/sdk  OAuthRenewalRefusal  type: "address_gone" | "client_rejected" | "token_refused"
 @executor-js/sdk  OAuthRenewalRefusals  const, type
 @executor-js/sdk  OAuthRenewalRefusals  type: (typeof OAuthRenewalRefusals)["Type"]
 @executor-js/sdk  OAuthRenewalRefusals  value: Struct<{1}>
@@ -5455,6 +5457,7 @@
 @executor-js/sdk  OAuthRenewalRefusals  value{1}.counted: Number
 @executor-js/sdk  OAuthRenewalRefusals  value{1}.reason: Literals<readonly ["client_rejected", "address_gone"]>
 @executor-js/sdk  OAuthRenewalRefusals  value{1}.since: Number
+@executor-js/sdk  OAuthRenewalRefusals  value{1}.tokenRefused: optionalKey<Literal<true>>
 @executor-js/sdk  OAuthRenewalRefusals  value{1}.triedAt: Number
 @executor-js/sdk  OAuthRenewalRequest  interface
 @executor-js/sdk  OAuthRenewalRequest.body: string
@@ -9391,7 +9394,7 @@
 @executor-js/sdk  publishingDomain  const
 @executor-js/sdk  publishingDomain  value: "executor.community"
 @executor-js/sdk  refusalsAfter  const
-@executor-js/sdk  refusalsAfter  signature: (previous: OAuthRenewalRefusals | undefined, refusal: "address_gone" | "client_rejected" | undefined, now: number) => OAuthRenewalRefusals | undefined
+@executor-js/sdk  refusalsAfter  signature: (previous: OAuthRenewalRefusals | undefined, refusal: "address_gone" | "client_rejected" | "token_refused" | undefined, now: number) => OAuthRenewalRefusals | undefined
 @executor-js/sdk  refusedHostApi  const
 @executor-js/sdk  refusedHostApi  signature: (failure: AppFailure | undefined) => boolean
 @executor-js/sdk  refusingNewFormat  const
@@ -9411,9 +9414,9 @@
 @executor-js/sdk  removedPaths  const
 @executor-js/sdk  removedPaths  signature: (previous: Iterable<string, any, any>, files: ReadonlyArray<SourceFile>) => SourceRemovals
 @executor-js/sdk  renewalPaused  const
-@executor-js/sdk  renewalPaused  signature: (grant: OAuthGrant, now: number) => "address_gone" | "client_rejected" | undefined
+@executor-js/sdk  renewalPaused  signature: (grant: OAuthGrant, now: number) => "address_gone" | "client_rejected" | "token_refused" | undefined
 @executor-js/sdk  renewalRefused  const
-@executor-js/sdk  renewalRefused  signature: (grant: OAuthGrant) => "address_gone" | "client_rejected" | undefined
+@executor-js/sdk  renewalRefused  signature: (grant: OAuthGrant) => "address_gone" | "client_rejected" | "token_refused" | undefined
 @executor-js/sdk  retriedWebhookSources  declared in packages/sdk/src/implementation/storage-schema.ts, not exported
 @executor-js/sdk  retriedWebhookSources  value: Table@packages/fumadb-effect/src/contracts/schema/table.ts<{1}, {}>
 @executor-js/sdk  retriedWebhookSources  value{1}.account: Column<brand<String, "acc">, false>

@@ -47,11 +47,7 @@ import {
   type BrokeredCredential,
   type BrokeredRenewal,
 } from "../contracts/new-format-accounts.ts";
-import {
-  Account,
-  type AccountReconnectReason,
-  type OAuthRefusedRenewal,
-} from "../contracts/account.ts";
+import { Account, type AccountReconnectReason } from "../contracts/account.ts";
 import {
   OAuthClientUnavailable,
   type CheckOAuthSetup,
@@ -91,6 +87,7 @@ import {
   type OAuthFailureCause,
   type OAuthOptions,
   type OAuthFirstPartyGrant,
+  type OAuthRenewalRefusal,
   type OAuthTokenServer,
 } from "../contracts/oauth.ts";
 import {
@@ -135,6 +132,7 @@ import {
   clientRegistration,
   clientSpanAttributes,
   isOAuthErrorResponse,
+  savedTokenRefused,
   makeOAuthProtocol,
   preferredClientMethod,
   registrationGrantTypes,
@@ -300,6 +298,7 @@ type ReconnectReason =
   | "not_renewable"
   | "renewal_refused"
   | "scope_exceeded"
+  | "token_refused"
   | AccountReconnectReason;
 
 const causeAttributes = (cause: OAuthFailureCause) => ({
@@ -445,12 +444,15 @@ const renewalOutcome = (error: OAuthProtocolFailed): "reconnect" | OAuthRenewalF
 const refusalOf = (
   outcome: ReturnType<typeof renewalOutcome>,
   cause: OAuthFailureCause,
-): OAuthRefusedRenewal | undefined =>
+  tokenRefused: boolean,
+): OAuthRenewalRefusal | undefined =>
   outcome === "client_rejected"
     ? "client_rejected"
     : (outcome === "incompatible_response" || outcome === "renewal_rejected") && addressGone(cause)
       ? "address_gone"
-      : undefined;
+      : outcome === "renewal_rejected" && tokenRefused
+        ? "token_refused"
+        : undefined;
 const withoutRefusals = (grant: OAuthGrant): OAuthGrant => {
   if (isFirstPartyGrant(grant)) return grant;
   const { refusals: _, ...kept } = grant;
@@ -2919,9 +2921,13 @@ export const makeOAuth = (
             Effect.annotateSpans("oauth.provider.id", account.provider),
             Effect.mapError((error) => {
               const outcome = renewalOutcome(error);
+              const cause = causeOf(stage, error);
               return {
                 outcome,
-                cause: causeOf(stage, error),
+                cause,
+                refusal: isFirstPartyGrant(grant)
+                  ? undefined
+                  : refusalOf(outcome, cause, savedTokenRefused(grant.server, error)),
                 retry: retryAfterOf(outcome, error),
                 exceeded: undefined,
               };
@@ -2931,6 +2937,7 @@ export const makeOAuth = (
               (tokens) => ({
                 outcome: "reconnect" as const,
                 cause: { stage, field: "scope" } satisfies OAuthFailureCause,
+                refusal: undefined,
                 retry: {},
                 exceeded: { refreshToken: tokens.refresh_token, accessToken: tokens.access_token },
               }),
@@ -2940,6 +2947,7 @@ export const makeOAuth = (
                 Effect.mapError(() => ({
                   outcome: "incompatible_response" as const,
                   cause: { stage } satisfies OAuthFailureCause,
+                  refusal: undefined,
                   retry: {},
                   exceeded: undefined,
                 })),
@@ -2949,10 +2957,9 @@ export const makeOAuth = (
             Effect.result,
           );
           if (result._tag === "Failure") {
-            const { outcome, cause, retry, exceeded } = result.failure;
+            const { outcome, cause, refusal, retry, exceeded } = result.failure;
             yield* Effect.annotateCurrentSpan("oauth.renewal.outcome", outcome);
             const released = `${renewal.kept?.outcomeUnknown() === true ? unresolvedStatus : "ready_"}${yield* nextId}`;
-            const refusal = refusalOf(outcome, cause);
             const failedAt = yield* Clock.currentTimeMillis;
             const recordRefusals =
               outcome !== "reconnect" &&

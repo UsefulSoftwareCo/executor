@@ -510,6 +510,29 @@ const callbackFailure =
 export const isOAuthErrorResponse = (error: OAuthProtocolFailed) =>
   error.code === oauth.RESPONSE_BODY_ERROR || error.code === oauth.WWW_AUTHENTICATE_CHALLENGE;
 
+/**
+ * external: X refuses a refresh token it no longer accepts with `invalid_request` and these words,
+ * compared without extra spaces, not with `invalid_grant`. It has also answered so for some minutes
+ * and then renewed the same token, so the answer alone does not end a grant.
+ */
+const xTokenRefused = {
+  host: "api.x.com",
+  status: 400,
+  providerError: "invalid_request",
+  description: "Value passed for the token was invalid.",
+} as const;
+
+export const savedTokenRefused = (
+  server: Pick<OAuthTokenServer, "token_endpoint">,
+  error: OAuthProtocolFailed,
+) =>
+  new URL(server.token_endpoint).host === xTokenRefused.host &&
+  error.status === xTokenRefused.status &&
+  error.providerError === xTokenRefused.providerError &&
+  error.serviceError !== undefined &&
+  "description" in error.serviceError &&
+  error.serviceError.description === xTokenRefused.description;
+
 const observeFailure = (error: OAuthProtocolFailed) =>
   Effect.annotateCurrentSpan({
     "oauth.error.reason": error.reason,

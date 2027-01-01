@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If X's answer ends the sign-in at once, an account that X refuses for some minutes has to be connected again although its saved token works later."
+}

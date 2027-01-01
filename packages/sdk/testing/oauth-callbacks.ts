@@ -24,6 +24,7 @@ import { memoryRegistry, memoryRepositories } from "../src/testing.ts";
 export const service = "https://mcp.service.test";
 export const resource = `${service}/mcp`;
 export const elsewhere = "https://elsewhere.test";
+export const xTokenAddress = "https://api.x.com/2/oauth2/token";
 export const currentCallback = "https://executor.test/api/oauth/callback";
 export const previousCallback = "https://v2.executor.test/api/oauth/callback";
 export const scopesSupported = ["read", "write"] as const;
@@ -48,6 +49,8 @@ export interface ElsewhereRequest {
 export type RenewalAnswer =
   | "accepted"
   | "client rejected"
+  | "token refused"
+  | "request refused"
   | "address missing"
   | "address removed"
   | "unavailable"
@@ -116,7 +119,7 @@ const standInServer = () => {
       : new Response(null, { status: 200 });
   };
   const answer = async (request: Request): Promise<Response> => {
-    const url = new URL(request.url);
+    const url = new URL(request.url === xTokenAddress ? `${service}/token` : request.url);
     if (url.origin === elsewhere) return answerElsewhere(url, request);
     if (url.origin !== service) return new Response(null, { status: 404 });
     if (url.pathname === "/mcp")
@@ -164,6 +167,17 @@ const standInServer = () => {
       tokenRequests.push({ grant, redirect: form.get("redirect_uri") });
       if (grant === "refresh_token") {
         if (renewal === "client rejected") return json({ error: "invalid_client" }, 401);
+        if (renewal === "token refused" || renewal === "request refused")
+          return json(
+            {
+              error: "invalid_request",
+              error_description:
+                renewal === "token refused"
+                  ? "Value passed for the token was invalid."
+                  : "Value passed for the redirect uri was invalid.",
+            },
+            400,
+          );
         if (renewal === "address missing") return new Response("Not found", { status: 404 });
         if (renewal === "address removed") return new Response("Gone", { status: 410 });
         if (renewal === "unavailable") return new Response("Unavailable", { status: 503 });

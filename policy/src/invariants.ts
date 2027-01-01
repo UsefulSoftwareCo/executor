@@ -1351,6 +1351,27 @@ export const invariants = {
       "Every state here follows a day of a service refusing renewals, which no journey waits for. The test signs in and renews through the SDK's real OAuth code over a real database and a controlled clock, against a stand-in service.",
     imports: ["../testing/oauth-callbacks.ts"],
   },
+  "oauth-refused-token-asks-to-reconnect": {
+    file: "packages/sdk/test/oauth-refused-renewals.test.ts",
+    rule: "Once X has refused an account's saved token at every renewal for a day, Executor asks to reconnect the account and its runs renew at most every six hours. It keeps the saved sign-in and the registered client, and one renewal that succeeds restores the account.",
+    whyNoSurface:
+      "Every state here follows a service refusing renewals for minutes or a day, which no journey waits for. The test signs in and renews through the SDK's real OAuth code over a real database and a controlled clock, against a stand-in service that answers at X's address.",
+    imports: ["../testing/oauth-callbacks.ts"],
+  },
+  "oauth-briefly-refused-token-recovers": {
+    file: "packages/sdk/test/oauth-refused-renewals.test.ts",
+    rule: "A saved token that X refuses for some minutes and then accepts again never marks the account, and a later refusal starts the day again.",
+    whyNoSurface:
+      "Every state here follows a service refusing renewals for minutes or a day, which no journey waits for. The test signs in and renews through the SDK's real OAuth code over a real database and a controlled clock, against a stand-in service that answers at X's address.",
+    imports: ["../testing/oauth-callbacks.ts"],
+  },
+  "oauth-similar-refusals-never-pause-renewals": {
+    file: "packages/sdk/test/oauth-refused-renewals.test.ts",
+    rule: "Only X's exact answer for a refused token counts as one: other words with the same code, or the same answer from another service, never mark an account.",
+    whyNoSurface:
+      "Every state here follows a service refusing renewals for minutes or a day, which no journey waits for. The test signs in and renews through the SDK's real OAuth code over a real database and a controlled clock, against a stand-in service that answers at X's address.",
+    imports: ["../testing/oauth-callbacks.ts"],
+  },
   "oauth-refused-shared-account-says-why": {
     file: "packages/sdk/test/oauth-refused-renewals.test.ts",
     rule: "A call that uses an account the app links for everyone keeps why the service refused it, and names someone who can edit the app as the one to fix it.",

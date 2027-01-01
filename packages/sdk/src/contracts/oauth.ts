@@ -1803,12 +1803,25 @@ const grantFields = {
  */
 const grantGeneration = Schema.optional(Schema.Int);
 /**
- * An unbroken run of renewals the service clearly refused: it rejected the OAuth client, or the
- * token address answered 404 or 410. Timeouts, outages and rate limits never count. `counted` is
- * the last refusal counted as an attempt and `triedAt` the last renewal sent.
+ * What a service refused when it refused a renewal. `token_refused`: the account's saved token, in
+ * an answer that does not say the grant has ended. Connecting the account again settles that one, so
+ * public results leave it out and ask only to reconnect.
+ */
+export type OAuthRenewalRefusal = OAuthRefusedRenewal | "token_refused";
+/**
+ * An unbroken run of renewals the service clearly refused: it rejected the OAuth client or the
+ * account's saved token, or the token address answered 404 or 410. Timeouts, outages and rate limits
+ * never count. `counted` is the last refusal counted as an attempt and `triedAt` the last renewal
+ * sent.
  */
 export const OAuthRenewalRefusals = Schema.Struct({
   reason: OAuthRefusedRenewal,
+  /**
+   * The service refused the saved token, not what `reason` says. Its own field because a server from
+   * before it was added cannot read a grant whose `reason` it does not know; that server pauses the
+   * renewals just the same.
+   */
+  tokenRefused: Schema.optionalKey(Schema.Literal(true)),
   since: Schema.Number,
   counted: Schema.Number,
   attempts: Schema.Int,
@@ -1896,27 +1909,28 @@ const hour = 3_600_000;
  * most every six hours, so an account whose service accepts it again recovers by itself.
  */
 const settledRefusals = { span: 24 * hour, attempts: 4, spacing: hour, retry: 6 * hour } as const;
+const refusedAs = (refusal: OAuthRenewalRefusal) =>
+  refusal === "token_refused"
+    ? ({ reason: "client_rejected", tokenRefused: true } as const)
+    : { reason: refusal };
 /** The run after a renewal failed: `refusal` extends it, any other failure ends an unsettled one. */
 export const refusalsAfter = (
   previous: OAuthRenewalRefusals | undefined,
-  refusal: OAuthRefusedRenewal | undefined,
+  refusal: OAuthRenewalRefusal | undefined,
   now: number,
 ): OAuthRenewalRefusals | undefined => {
   if (refusal === undefined)
     return previous !== undefined && refusalsSettled(previous)
       ? { ...previous, triedAt: now }
       : undefined;
-  if (previous === undefined)
-    return { reason: refusal, since: now, counted: now, attempts: 1, triedAt: now };
-  return now - previous.counted < settledRefusals.spacing
-    ? { ...previous, reason: refusal, triedAt: now }
-    : {
-        ...previous,
-        reason: refusal,
-        counted: now,
-        attempts: previous.attempts + 1,
-        triedAt: now,
-      };
+  const counts = previous === undefined || now - previous.counted >= settledRefusals.spacing;
+  return {
+    ...refusedAs(refusal),
+    since: previous?.since ?? now,
+    counted: counts ? now : previous.counted,
+    attempts: (previous?.attempts ?? 0) + (counts ? 1 : 0),
+    triedAt: now,
+  };
 };
 const refusalsSettled = (refusals: OAuthRenewalRefusals) =>
   refusals.attempts >= settledRefusals.attempts &&
@@ -1925,12 +1939,14 @@ const refusalsSettled = (refusals: OAuthRenewalRefusals) =>
  * Why a grant's renewals are settled as refused, or undefined. Never for the operator's client: a
  * refusal there means this Executor's own configuration, which no account can fix.
  */
-export const renewalRefused = (grant: OAuthGrant): OAuthRefusedRenewal | undefined =>
+export const renewalRefused = (grant: OAuthGrant): OAuthRenewalRefusal | undefined =>
   !isFirstPartyGrant(grant) && grant.refusals !== undefined && refusalsSettled(grant.refusals)
-    ? grant.refusals.reason
+    ? grant.refusals.tokenRefused === true
+      ? "token_refused"
+      : grant.refusals.reason
     : undefined;
 /** Why Executor does not renew a grant at `now`, or undefined when it may try. */
-export const renewalPaused = (grant: OAuthGrant, now: number): OAuthRefusedRenewal | undefined =>
+export const renewalPaused = (grant: OAuthGrant, now: number): OAuthRenewalRefusal | undefined =>
   !isFirstPartyGrant(grant) &&
   grant.refusals !== undefined &&
   now < grant.refusals.triedAt + settledRefusals.retry
