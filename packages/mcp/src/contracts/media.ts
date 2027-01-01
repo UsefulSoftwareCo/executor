@@ -1,6 +1,9 @@
 import { Option, Schema } from "effect";
 import { McpSchema, type McpServer } from "effect/ai";
 
+const resourceLinksSince = "2025-06-18";
+export const carriesLinks = (protocolVersion: string) => protocolVersion >= resourceLinksSince;
+
 type BlobResource = typeof McpSchema.EmbeddedResource.Encoded & {
   readonly resource: typeof McpSchema.BlobResourceContents.Encoded;
 };
@@ -108,7 +111,13 @@ const setProperty = (target: Record<string, unknown>, key: string, value: unknow
   }
 };
 
-export const executionResultContent: McpServer.ResultContent["Service"] = (encoded) => {
+export const linkAsText = (block: McpSchema.ContentBlock): McpSchema.ContentBlock =>
+  block.type === "resource_link" ? { type: "text", text: JSON.stringify(block) } : block;
+
+export const executionResultContent: McpServer.ResultContent["Service"] = (
+  encoded,
+  protocolVersion,
+) => {
   const media: Array<MediaBlock> = [];
   let indexes: Map<string, number> | undefined;
   const lift = (value: unknown): unknown => {
@@ -130,6 +139,7 @@ export const executionResultContent: McpServer.ResultContent["Service"] = (encod
     if (type === "image" || type === "audio" || type === "resource_link" || type === "resource") {
       const lifted = mediaBlock(record);
       if (lifted !== undefined) {
+        if (type === "resource_link" && !carriesLinks(protocolVersion)) return record;
         indexes ??= new Map();
         let contentIndex = indexes.get(lifted.key);
         if (contentIndex === undefined) {

@@ -6,6 +6,7 @@ import type {
   NativeListing,
   NativeObject,
 } from "../contracts/backend.ts";
+import { carriesLinks, linkAsText } from "../contracts/media.ts";
 
 const APP_SCHEME = "app://";
 
@@ -150,7 +151,21 @@ export const makeNativeCatalog = <E extends Error>(native: NativeApps<E>) =>
             : yield* native
                 .getPrompt({ ...found, arguments: args })
                 .pipe(Effect.orElseSucceed(() => undefined));
-        return yield* answered(McpSchema.GetPromptResult, answer, `Prompt '${name}' not found`);
+        const prompt = yield* answered(
+          McpSchema.GetPromptResult,
+          answer,
+          `Prompt '${name}' not found`,
+        );
+        const { protocolVersion } = yield* McpSchema.McpRequestContext;
+        return carriesLinks(protocolVersion)
+          ? prompt
+          : new McpSchema.GetPromptResult({
+              ...prompt,
+              messages: prompt.messages.map((message) => ({
+                ...message,
+                content: linkAsText(message.content),
+              })),
+            });
       });
 
     // external: Effect's McpServer declares resources and prompts on 2026-07-28 only once one is registered, and keeps every registration for the server's life; these two are never listed.

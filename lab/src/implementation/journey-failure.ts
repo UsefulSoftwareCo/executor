@@ -11,7 +11,7 @@ export const classifyFailure = (
   surfaced: Failure,
   detail: string,
   aborted: ReadonlyArray<string>,
-  kills: MemoryKills = { count: 0, lines: [] },
+  kills: MemoryKills = { count: 0, suspected: 0, places: [], lines: [] },
 ): { readonly failure: Failure; readonly detail: string } => {
   const causes = [
     ...(kills.count === 0 ? [] : [memoryKilledDetail(kills)]),
@@ -51,7 +51,7 @@ export const journeyVerdict = (
     failure: { at: "end", kind: "environment" },
     detail: [
       memoryKilledDetail(kills),
-      "Every step of this journey passed, which says nothing about the product either: the process the kernel killed may have been this journey's own.",
+      "Every step of this journey passed, which says nothing about the product either: what was killed may have been this journey's own.",
     ].join("\n"),
   };
 };

@@ -1,0 +1,12 @@
+diff --git a/lab/src/implementation/memory-kills.ts b/lab/src/implementation/memory-kills.ts
+--- a/lab/src/implementation/memory-kills.ts
++++ b/lab/src/implementation/memory-kills.ts
+@@ -66,7 +66,7 @@ export const containerLoss = (
+   stop: OwnStop,
+ ): "flagged" | "suspected" | undefined => {
+   if (ended.OOMKilled) return "flagged";
+-  const explained = stop.reachedLimit && stop.dockerSentSigkill;
++  const explained = stop.dockerSentSigkill;
+   return ended.ExitCode === killedExitCode && !explained ? "suspected" : undefined;
+ };
+ 

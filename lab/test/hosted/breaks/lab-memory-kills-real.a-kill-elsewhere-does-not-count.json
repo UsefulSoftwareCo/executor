@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The whole machine's count includes other work on it, whose kills would void journeys that passed."
+}

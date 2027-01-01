@@ -4,6 +4,7 @@ import { HttpServerRequest } from "effect/http";
 import type { NativeApp, NativeApps, NativeTool } from "../contracts/backend.ts";
 import type { McpExecutionResult } from "../contracts/execute.ts";
 import { MCP_APP_MIME_TYPE } from "../contracts/mcp-apps.ts";
+import { carriesLinks, linkAsText } from "../contracts/media.ts";
 
 export const NATIVE_RESULT_META = "io.executor/result";
 
@@ -147,6 +148,16 @@ export const makeNativeApps = <E extends Error>(options: {
                     .pipe(
                       Effect.provideService(HttpServerRequest.HttpServerRequest, request.value),
                       Effect.map(nativeResult),
+                      Effect.flatMap((result) =>
+                        McpSchema.McpRequestContext.useSync(({ protocolVersion }) =>
+                          carriesLinks(protocolVersion)
+                            ? result
+                            : new McpSchema.CallToolResult({
+                                ...result,
+                                content: result.content.map(linkAsText),
+                              }),
+                        ),
+                      ),
                       Effect.catch((error) =>
                         Effect.succeed(
                           new McpSchema.CallToolResult({

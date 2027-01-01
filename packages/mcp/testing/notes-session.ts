@@ -13,7 +13,7 @@ const notes = {
   name: "Notes",
   activeVersion: version,
 };
-const protocol = "2025-06-18";
+const defaultProtocol = "2025-06-18";
 const keptCharacters = 200_000;
 
 const read = async (response: Response, answered: { characters: number; largestPiece: number }) => {
@@ -34,6 +34,7 @@ export const notesSession = (
   mode: "model" | "native" | "automatic",
   limits: Partial<McpLimits> = {},
   toolMode: ToolMode = defaultToolMode,
+  protocol: string = defaultProtocol,
 ) =>
   Effect.gen(function* () {
     const unused = Effect.die("not used by this test");
@@ -127,6 +128,7 @@ export const notesSession = (
           }),
         ),
       list: Effect.map(ask("tools/list", {}), ({ text }) => text),
+      prompt: (name: string) => Effect.map(ask("prompts/get", { name }), ({ text }) => text),
       read: (uri: string) => Effect.map(ask("resources/read", { uri }), ({ text }) => text),
     };
   });

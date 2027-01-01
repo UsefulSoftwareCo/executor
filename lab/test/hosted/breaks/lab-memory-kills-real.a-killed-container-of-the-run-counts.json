@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A container's cgroup is Docker's, not the run's, so a product container killed for memory would pass unseen."
+}

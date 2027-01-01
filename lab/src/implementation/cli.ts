@@ -496,7 +496,15 @@ export const openCli = (options: {
           ),
           Effect.andThen(result),
         );
-        return { stdoutUntil, stderrUntil, result, stop } satisfies RunningCommand;
+        const stderrSoFar = err.text.pipe(Effect.map((text) => mask(text, startOptions)));
+        return {
+          stdoutUntil,
+          stderrUntil,
+          stderrSoFar,
+          stderrEnded: err.ended,
+          result,
+          stop,
+        } satisfies RunningCommand;
       });
 
     const mcp = (args: ReadonlyArray<string>, runOptions?: CliRunOptions) =>
@@ -975,11 +983,34 @@ Server.prototype.emit = function (event, request, ...rest) {
         STARTED_BY: startedBy,
       }),
       pid: Effect.orDie(pid),
-      registered: pid.pipe(
-        Effect.retry({ schedule: Schedule.spaced("50 millis"), times: 1_200 }),
-        TestClock.withLive,
-        Effect.orDie,
-      ),
+      registeredBy: (start: RunningCommand) =>
+        Effect.raceFirst(
+          pid.pipe(
+            Effect.retry({ schedule: Schedule.spaced("50 millis"), times: 1_200 }),
+            Effect.mapError(() => "was still running after a minute"),
+            TestClock.withLive,
+          ),
+          start.result.pipe(
+            Effect.match({
+              onSuccess: ({ exitCode }) => `exited with code ${exitCode}`,
+              onFailure: ({ detail }) => `ended: ${detail}`,
+            }),
+            Effect.tap(() =>
+              start.stderrEnded.pipe(Effect.timeoutOption("5 seconds"), TestClock.withLive),
+            ),
+            Effect.flatMap((end) => pid.pipe(Effect.mapError(() => end))),
+          ),
+        ).pipe(
+          Effect.catch((end) =>
+            start.stderrSoFar.pipe(
+              Effect.flatMap((text) =>
+                Effect.fail(
+                  failed("service start", `no server registered; the start ${end}\n${text}`),
+                ),
+              ),
+            ),
+          ),
+        ),
       questions: lines(asked).pipe(
         Effect.map((found) =>
           found.map((line) => {

@@ -15,6 +15,12 @@ encoding (image data is base64), and a block that does not decode is an internal
 tool error. Declared failures, and tools without the annotation, keep the
 default result.
 
+The annotation also receives the negotiated protocol revision. Effect refuses a
+whole result when its client's revision does not know one of its content blocks:
+2025-03-26 has no `resource_link`, so a completed call answered with an
+invalid-params error. `executionResultContent` leaves such data in the JSON for
+that revision, as it was before the annotation moved it.
+
 `packages/mcp` annotates `execute`, `call` and `resume` in every elicitation
 mode with `executionResultContent`, which moves each MCP image or audio block out
 of the result into its own content block. `mcp-direct-calls.spec.ts` checks the

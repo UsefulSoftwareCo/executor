@@ -57,7 +57,7 @@ export default {
     },
     "slowly-stored-answer-survives": {
       title:
-        "an answer that takes 20 seconds to store after its caller left is replayed to the next renewal, which does not ask the service again",
+        "an answer still being stored after its caller left, when idle objects are dropped, is replayed to the next renewal, which does not ask the service again",
       invariant: "oauth-renewal-slowly-stored-answer-survives",
     },
   },

@@ -22,6 +22,7 @@ import {
   suiteImages,
 } from "../contracts/images.ts";
 import { scaled, scaledText } from "../contracts/time-scale.ts";
+import { containerLoss, killedExitCode, noteKilledContainer } from "./memory-kills.ts";
 import { npmRegistryPort, readyLine as registryReady } from "./npm-registry-server.ts";
 import { runtimeStorageNeeds } from "../contracts/memory-storage.ts";
 import {
@@ -82,6 +83,8 @@ const docker = (step: SelfHostFailed["step"], args: ReadonlyArray<string>) =>
         ],
         { concurrency: 3 },
       );
+      if (args[0] === "run" && code === killedExitCode)
+        noteKilledContainer({ id: undefined, what: `of its "${step}" step`, flagged: false });
       if (code !== 0)
         return yield* new SelfHostFailed({ step, detail: `docker ${args[0]}: ${stderr.trim()}` });
       return stdout.trim();
@@ -91,6 +94,63 @@ const docker = (step: SelfHostFailed["step"], args: ReadonlyArray<string>) =>
       Effect.fail(new SelfHostFailed({ step, detail: error.message })),
     ),
   );
+
+const EndedContainer = Schema.fromJsonString(
+  Schema.Struct({
+    Name: Schema.String,
+    State: Schema.Struct({ ExitCode: Schema.Int, OOMKilled: Schema.Boolean }),
+  }),
+);
+
+const dockerSentSigkill = (step: SelfHostFailed["step"], id: string, sinceMs: number) =>
+  Effect.gen(function* () {
+    const untilMs = yield* Clock.currentTimeMillis;
+    const signals = yield* docker(step, [
+      "events",
+      "--since",
+      String(sinceMs / 1000),
+      "--until",
+      String(untilMs / 1000),
+      "--filter",
+      `container=${id}`,
+      "--filter",
+      "event=kill",
+      "--format",
+      "{{.Actor.Attributes.signal}}",
+    ]);
+    return signals.split("\n").includes("9");
+  });
+
+export const containerExitCode = (step: SelfHostFailed["step"], id: string) =>
+  docker(step, ["wait", id]).pipe(Effect.map(Number));
+
+const judged = new Set<string>();
+
+const stopContainer = (step: SelfHostFailed["step"], id: string) =>
+  Effect.gen(function* () {
+    const asked = yield* Clock.currentTimeMillis;
+    const stopped = yield* Effect.exit(
+      docker(step, ["stop", "--time", String(scaled(selfHostDefaults.stopWithinSeconds)), id]),
+    );
+    const reachedLimit =
+      (yield* Clock.currentTimeMillis) - asked >= scaled(selfHostDefaults.stopWithinSeconds) * 1000;
+    if (!judged.has(id)) {
+      const { Name, State } = yield* docker(step, [
+        "inspect",
+        "-f",
+        '{"Name":{{json .Name}},"State":{{json .State}}}',
+        id,
+      ]).pipe(Effect.flatMap(Schema.decodeUnknownEffect(EndedContainer)), Effect.orDie);
+      const sent =
+        State.ExitCode === killedExitCode &&
+        (yield* dockerSentSigkill(step, id, asked).pipe(Effect.orDie));
+      judged.add(id);
+      const loss = containerLoss(State, { reachedLimit, dockerSentSigkill: sent });
+      if (loss !== undefined)
+        noteKilledContainer({ id, what: Name.slice(1), flagged: loss === "flagged" });
+    }
+    yield* stopped;
+  });
 
 const present = (image: string, digests: ReadonlySet<string>) => {
   const at = image.indexOf("@");
@@ -387,6 +447,7 @@ export interface BesideSpec {
   readonly port: number;
   readonly ready: (line: string) => boolean;
   readonly logFile: string;
+  readonly memoryMb?: number;
   readonly onLine?: (line: string) => void;
 }
 
@@ -410,6 +471,9 @@ export const startBeside = (network: string, spec: BesideSpec) =>
         "--network",
         network,
         "--read-only",
+        ...(spec.memoryMb === undefined
+          ? []
+          : ["--memory", `${spec.memoryMb}m`, "--memory-swap", `${spec.memoryMb}m`]),
         "--user",
         "node",
         "--volume",
@@ -421,14 +485,9 @@ export const startBeside = (network: string, spec: BesideSpec) =>
         ...spec.args,
       ]),
       (id) =>
-        docker(spec.step, [
-          "stop",
-          "--time",
-          String(scaled(selfHostDefaults.stopWithinSeconds)),
-          id,
-        ]).pipe(
+        stopContainer(spec.step, id).pipe(
           Effect.ignore,
-          Effect.andThen(docker(spec.step, ["rm", "--volumes", id]).pipe(Effect.ignore)),
+          Effect.ensuring(docker(spec.step, ["rm", "--volumes", id]).pipe(Effect.ignore)),
         ),
     );
     yield* followUntil(
@@ -668,14 +727,9 @@ export const startSelfHost = <E = never, R = never>(options: {
         options.image ?? selfHostDefaults.image,
       ]),
       (id) =>
-        docker("run", [
-          "stop",
-          "--time",
-          String(scaled(selfHostDefaults.stopWithinSeconds)),
-          id,
-        ]).pipe(
+        stopContainer("run", id).pipe(
           Effect.ignore,
-          Effect.andThen(docker("run", ["rm", "--volumes", id]).pipe(Effect.ignore)),
+          Effect.ensuring(docker("run", ["rm", "--volumes", id]).pipe(Effect.ignore)),
         ),
     ).pipe(Scope.provide(scope));
 
@@ -763,13 +817,7 @@ export const startSelfHost = <E = never, R = never>(options: {
         Effect.isSuccess,
         Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
       ),
-      halt: docker("run", [
-        "stop",
-        "--time",
-        String(scaled(selfHostDefaults.stopWithinSeconds)),
-        container,
-      ]).pipe(
-        Effect.asVoid,
+      halt: stopContainer("run", container).pipe(
         Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
       ),
       stop,

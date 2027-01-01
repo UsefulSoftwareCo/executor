@@ -1636,7 +1636,7 @@ export const invariants = {
     file: "packages/sdk/test/oauth-renewal-crash.test.ts",
     rule: "The relay's time limit covers the service's whole answer. A renewal whose service sends headers and then stalls ends at the limit, and the next renewal of that sign-in asks the service again.",
     whyNoSurface:
-      "No surface can stall a service partway through an answer or shorten the relay's limit. The test does both.",
+      "No surface can stall a service partway through an answer or make the relay's minute pass. The test does both.",
     imports: ["../testing/renewal-relay.ts"],
   },
   "oauth-renewal-answered-relay-rests": {
@@ -1657,7 +1657,7 @@ export const invariants = {
     file: "packages/sdk/test/oauth-renewal-crash.test.ts",
     rule: "The relay's object stays in memory until a service's answer is stored, even when the caller has left and storing takes longer than the 10 seconds after which an idle object is dropped. The next renewal replays that answer, and the service is asked once.",
     whyNoSurface:
-      "No surface can stall the relay's storage or shows when its object leaves memory. The test stalls it for 20 seconds, in which an idle object beside it is dropped.",
+      "No surface can stall the relay's storage or shows when its object leaves memory. The test stalls it, then ends every relay object that is not held until its answer is stored, as Cloudflare does after 10 idle seconds: an idle object beside it is dropped.",
     imports: ["../testing/renewal-relay.ts"],
   },
   "skill-loads-shared-per-version-and-checked-per-reader": {
@@ -5245,10 +5245,61 @@ export const invariants = {
   },
   "journey-failure-follows-memory-kill": {
     file: "lab/test/journey-failure.test.ts",
-    rule: "A journey during which the kernel killed any process for lack of memory has no verdict, whether its steps passed or failed, because the kernel's count does not say whose process it was: it is classified as environment, at the place a failure surfaced or at the end for one that passed, and never as passed; its detail says so, gives the kernel's kill lines or says the kernel log could not be read, and keeps a failed journey's own failure and where and how it surfaced. With no kill, a journey's result is exactly what it was without this rule.",
+    rule: "A journey during which the kernel killed a process in the run's own cgroup or in a container the journey started, or anywhere on the machine where the run has no cgroup to read, for lack of memory has no verdict, whether its steps passed or failed, because the count does not say which process it was: it is classified as environment, at the place a failure surfaced or at the end for one that passed, and never as passed; its detail says so, names where each kill was counted, says when one is only suspected, gives the kernel's kill lines or says the log names none, and keeps a failed journey's own failure and where and how it surfaced. With no kill, a journey's result is exactly what it was without this rule.",
     whyNoSurface:
       "The classification belongs to the journey harness, not the product. A journey cannot make the kernel run out of memory on demand, and a run that does shows a different victim each time.",
     imports: ["../src/implementation/journey-failure.ts"],
+  },
+  "memory-kills-read-the-runs-own-cgroup": {
+    file: "lab/test/memory-kills.test.ts",
+    rule: "The memory kills counted during a run are those of its own cgroup and everything below it, whatever the rest of the machine lost. Only where that cgroup has no memory.events, as on cgroup v1, in the root cgroup or without /sys/fs/cgroup, is it the whole machine's count, and then the result says so. A count that cannot be read, at the start on Linux or later, fails instead of reading as none.",
+    whyNoSurface:
+      "The count belongs to the journey harness, not the product, and a journey cannot choose the cgroup it runs in.",
+    imports: ["@effect/platform-node", "../src/implementation/memory-kills.ts"],
+  },
+  "memory-kills-of-a-container-outlive-its-flag": {
+    file: "lab/test/memory-kills.test.ts",
+    rule: "A container the run started counts as lost to memory when Docker flags it. One that ended by a SIGKILL Docker did not record is suspected, and the result says so.",
+    whyNoSurface:
+      "Docker's flag for a container is read by the journey harness. Whether Docker misses a kill is a race no journey can ask for.",
+    imports: ["@effect/platform-node", "../src/implementation/memory-kills.ts"],
+  },
+  "memory-kills-only-the-runs-stop-explains-a-sigkill": {
+    file: "lab/test/memory-kills.test.ts",
+    rule: "A SIGKILL that ended a container is the run's own only when the run's stop reached its time limit and Docker recorded the SIGKILL. Any other, also one somebody else asked Docker for while the run was stopping the container, leaves it suspected.",
+    whyNoSurface:
+      "The journey harness stops its containers itself. No journey can have somebody else kill one in the middle of that.",
+    imports: ["../src/implementation/memory-kills.ts"],
+  },
+  "memory-kills-in-the-run-count": {
+    file: "lab/test/hosted/memory-kills.test.ts",
+    rule: "A process the kernel kills for lack of memory in the run's own container, such as a browser the run started, is counted, and the result names the run's own cgroup.",
+    whyNoSurface:
+      "The count belongs to the journey harness, not the product. A journey cannot make the kernel run out of memory, so the test gives small containers a limit and lets them pass it.",
+    imports: [
+      "../../src/implementation/memory-kills.ts",
+      "../../src/implementation/memory-kill-containers.ts",
+    ],
+  },
+  "memory-kills-in-started-containers-count": {
+    file: "lab/test/hosted/memory-kills.test.ts",
+    rule: "When the kernel kills the main process of a container the run started, or only a child process in it, for lack of memory, the result counts it and names that container, also once the container is removed.",
+    whyNoSurface:
+      "The count belongs to the journey harness, not the product. A journey cannot make the kernel run out of memory, so the test gives small containers a limit and lets them pass it.",
+    imports: [
+      "../../src/implementation/memory-kills.ts",
+      "../../src/implementation/memory-kill-containers.ts",
+    ],
+  },
+  "memory-kills-elsewhere-do-not-count": {
+    file: "lab/test/hosted/memory-kills.test.ts",
+    rule: "A process the kernel kills for lack of memory outside the run's own container is not counted for the run, although the whole machine's count shows it.",
+    whyNoSurface:
+      "The count belongs to the journey harness, not the product. A journey cannot make the kernel run out of memory, so the test gives small containers a limit and lets them pass it.",
+    imports: [
+      "../../src/implementation/memory-kills.ts",
+      "../../src/implementation/memory-kill-containers.ts",
+    ],
   },
   "journey-run-owns-sign-in-store": {
     file: "lab/test/sign-in-store.test.ts",
@@ -6841,6 +6892,20 @@ export const invariants = {
     whyNoSurface:
       "Cloudflare decides when an object restarts, and a surface run cannot place that inside a call.",
     imports: ["../testing/session-object.ts"],
+  },
+  "mcp-older-clients-read-links-in-place": {
+    file: "packages/mcp/test/older-client-answers.test.ts",
+    rule: "A client on MCP 2025-03-26, which has no resource links, gets every completed answer. Data shaped like a resource link stays whole where the tool put it, in the answer's JSON text, and images, audio and embedded resources beside it still arrive as their own blocks. Clients on later revisions get the link as a resource_link block.",
+    whyNoSurface:
+      "The MCP clients our surfaces drive negotiate a later revision, so none of them can show what a client on 2025-03-26 receives. The test speaks that revision to the MCP handler.",
+    imports: ["../testing/older-client-answers.ts"],
+  },
+  "mcp-older-clients-read-app-links-as-text": {
+    file: "packages/mcp/test/older-client-answers.test.ts",
+    rule: "A resource link that an app puts in its own tool's content or in a prompt reaches a client on MCP 2025-03-26 as text with every field, and clients on later revisions as a resource_link block.",
+    whyNoSurface:
+      "The MCP clients our surfaces drive negotiate a later revision, so none of them can show what a client on 2025-03-26 receives. The test speaks that revision to the MCP handler.",
+    imports: ["../testing/older-client-answers.ts"],
   },
   "mcp-media-content-copy-on-write": {
     file: "packages/mcp/test/media-content.test.ts",
