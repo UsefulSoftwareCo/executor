@@ -105,6 +105,14 @@ import {
   PINS_HEADER,
   type CallPins,
 } from "../contracts/host-api.ts";
+import {
+  appRemovedMessage,
+  databaseAheadMessage,
+  describing,
+  noAnswerWithin,
+  stoppedDeploy,
+  unfinishedBuild,
+} from "../contracts/deploy-texts.ts";
 import { addressAccess, privateAddressRefusal, refusedAddresses } from "./address-access.ts";
 import { withBoundedChallenge } from "@executor-js/utils/challenge-header";
 import {
@@ -294,10 +302,7 @@ const failure = (reason: string, message: string): { ok: false; error: ContractE
   error: { reason, message },
 });
 
-const appRemoved = failure(
-  "AppRemoved",
-  "This app is being removed, so it is not deployed or run again.",
-);
+const appRemoved = failure("AppRemoved", appRemovedMessage);
 
 const describeError = (error: unknown): string => {
   if (!(error instanceof Error)) return String(error);
@@ -931,7 +936,7 @@ const DELIVERY_CHECK_MS = HOOK_MS + DELIVERY_SLACK_MS;
 
 const within = <A>(ms: number, what: string, promise: Promise<A>): Promise<A> =>
   new Promise<A>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(`${what} did not answer within ${ms} ms`)), ms);
+    const timer = setTimeout(() => reject(new Error(noAnswerWithin(what, ms))), ms);
     promise.then(
       (value) => {
         clearTimeout(timer);
@@ -1088,7 +1093,7 @@ export class AppHost extends DurableObject<Environment> {
           : {
               build: ahead.build,
               migrations: ahead.applied,
-              message: unknownMigrationsMessage(ahead.applied),
+              message: databaseAheadMessage(ahead.applied),
               at: ahead.at,
             })(this.#databaseAhead()),
       deploying: this.ctx.storage.kv.get<DeployMarker>(DEPLOYING)?.build ?? null,
@@ -2449,7 +2454,7 @@ export class AppHost extends DurableObject<Environment> {
     if (known !== undefined) return known;
     const entrypoint = await this.#entry(app, build);
     console.log(`[apps-host load] ${app} build ${build}: loaded; calling describe()`);
-    const description = await within(DESCRIBE_MS, "describe()", entrypoint.describe());
+    const description = await within(DESCRIBE_MS, describing, entrypoint.describe());
     console.log(`[apps-host load] ${app} build ${build}: describe() answered`);
     this.#described.clear();
     this.#described.set(build, description);
@@ -2703,10 +2708,7 @@ export class AppHost extends DurableObject<Environment> {
       outcome: "error",
       statusCode: null,
       errorTag: applied.length > 0 ? "UnknownMigrations" : "DeployDied",
-      errorMessage:
-        applied.length > 0
-          ? `A deploy of this version stopped before it was made active, after its migrations ran. ${unknownMigrationsMessage(applied)}`
-          : "A deploy of this version stopped before it was made active, and before its migrations ran; nothing changed.",
+      errorMessage: stoppedDeploy(applied),
       bytesOut: null,
     });
   }
@@ -3611,7 +3613,7 @@ export class AppHost extends DurableObject<Environment> {
         durationMs: Date.now() - startedAt,
         outcome: "ok",
         errorTag: ahead === undefined ? null : "UnknownMigrations",
-        errorMessage: ahead === undefined ? null : unknownMigrationsMessage(ahead.applied),
+        errorMessage: ahead === undefined ? null : databaseAheadMessage(ahead.applied),
       });
       this.ctx.storage.kv.delete(WAKE_FAILURES);
       return { report };
@@ -4595,10 +4597,7 @@ const fairTurn = (
       resolve(outcome);
     };
     const deadline = setTimeout(() => {
-      const seconds = BUILD_DEADLINE_MS / 1000;
-      const message = started
-        ? `The build did not finish within ${seconds} seconds of reaching the builder. No new version was activated; deploy again.`
-        : `The build waited ${seconds} seconds for the builder, which was building other apps, and did not start. No new version was activated; deploy again.`;
+      const message = unfinishedBuild(started ? "build" : "queue", BUILD_DEADLINE_MS / 1000);
       stop.abort(new Error(message));
       answer(buildRefused(message));
     }, BUILD_DEADLINE_MS);

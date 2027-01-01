@@ -611,6 +611,20 @@ export const checkoutCli = (options: { readonly host: string }) =>
     });
   }).pipe(Effect.orDie, Effect.provide(NodeServices.layer));
 
+export const writeCliFiles = (
+  cli: Pick<CliDriver, "directory">,
+  files: Readonly<Record<string, string>>,
+) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    for (const [name, content] of Object.entries(files)) {
+      const file = path.join(cli.directory, name);
+      yield* fs.makeDirectory(path.dirname(file), { recursive: true });
+      yield* fs.writeFileString(file, content);
+    }
+  }).pipe(Effect.orDie, Effect.provide(NodeServices.layer));
+
 export const lockedSignInStore = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;

@@ -116,6 +116,15 @@ export const feature: Feature = {
       surfaces: ["local-web", "cloud-web", "self-host-web", "cli"],
     },
     {
+      id: "unanswered-command-checked-first",
+      outcome: "fails",
+      observed:
+        "When the host cannot be reached for a deploy, copy or install, or answers with a server error, a 404 or a 413 that carries no error Executor knows, the command line says to check what the command did before running it again. It does not say to retry.",
+      proof:
+        "The same text appears when deploy --files has already built the app's page on this computer.",
+      surfaces: ["cli"],
+    },
+    {
       id: "failed-install-says-why",
       outcome: "fails",
       observed:

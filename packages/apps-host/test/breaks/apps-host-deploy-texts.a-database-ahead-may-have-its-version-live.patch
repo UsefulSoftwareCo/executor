@@ -1,0 +1,11 @@
+--- a/packages/apps-host/src/contracts/deploy-texts.ts
++++ b/packages/apps-host/src/contracts/deploy-texts.ts
+@@ -52,7 +52,7 @@
+   "Executor could not check the app's setup help, so the deploy did not finish.";
+ 
+ export const databaseAhead =
+-  "Migrations that a deploy ran on the app's database before it stopped, or null. The version it deployed may be live. If an older version is active, its source may lack them. The next deploy that goes live clears it.";
++  "Migrations the app's database has run that the active version's source lacks, or null: a deploy stopped after its migrations ran and before it was made active. The next deploy that goes live clears it.";
+ 
+ export const databaseAheadMessage = (applied: AppliedMigrations) =>
+   `A deploy stopped after running migrations. The version it deployed may be live: check which version the app runs. If that is an older version, code written for the older schema may fail. Keep every applied migration in the source. Applied migrations include ${named(applied)}.`;

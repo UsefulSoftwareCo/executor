@@ -61,6 +61,7 @@ import {
 } from "./control-plane.ts";
 import type { AppsHost, HostStart } from "./host-client.ts";
 import { admitKeptVersion, runningKept, withKeptSource } from "./kept-source.ts";
+import { setupHelpUnread } from "../contracts/deploy-texts.ts";
 import { AppRemovalLate, AppsHostUnavailable } from "../contracts/errors.ts";
 import { recordAs } from "@executor-js/utils/recorded-message";
 import {
@@ -653,8 +654,7 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
             Effect.catchTag("MarkdownUnavailable", () =>
               Effect.fail(
                 new AppHostUnavailable({
-                  reason:
-                    "The Markdown reader that checks setup help could not be reached, so the deploy was not checked and nothing was saved.",
+                  reason: setupHelpUnread,
                 }),
               ),
             ),

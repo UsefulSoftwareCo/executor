@@ -3386,6 +3386,115 @@ export const invariants = {
       "A member's listing ages after five minutes, too long for a test on a surface. The test ages the stored listing and reads the kind that decides whether a call asks for approval.",
     imports: ["../testing/per-member-read-only.ts"],
   },
+  "apps-host-unfinished-build-checked-first": {
+    file: "packages/apps-host/test/deploy-texts.test.ts",
+    rule: "A build of a new-format app that runs into a time limit says to check what the deploy did before deploying again. The page's own build may have run beside it.",
+    whyNoSurface:
+      "Its limits are minutes long and no surface can make the package registry or the builder that slow.",
+    imports: [
+      "../src/contracts/deploy-texts.ts",
+      "../src/worker/records.ts",
+      "../testing/stopped-deploy.ts",
+    ],
+  },
+  "apps-host-unfinished-load-checked-first": {
+    file: "packages/apps-host/test/deploy-texts.test.ts",
+    rule: "When a new-format app does not finish loading in time, the answer says that its code may have run and to check first. It does not say that nothing was deployed.",
+    whyNoSurface:
+      "The limit is a minute long, and the stuck app would hold the app host of every other test.",
+    imports: [
+      "../src/contracts/deploy-texts.ts",
+      "../src/worker/records.ts",
+      "../testing/stopped-deploy.ts",
+    ],
+  },
+  "apps-host-migrated-without-answer-may-be-live": {
+    file: "packages/apps-host/test/deploy-texts.test.ts",
+    rule: "When the app host stops answering a deploy whose migrations ran, the answer names them and says that the new version may be live. It does not say which version runs.",
+    whyNoSurface:
+      "The app host has to stop in the moment after the migrations, which no surface can time.",
+    imports: [
+      "../src/contracts/deploy-texts.ts",
+      "../src/worker/records.ts",
+      "../testing/stopped-deploy.ts",
+    ],
+  },
+  "apps-host-stopped-deploy-may-be-live": {
+    file: "packages/apps-host/test/deploy-texts.test.ts",
+    rule: "The app's record of a deploy that stopped after its migrations ran says that the version may be live. The host can stop right after activating it.",
+    whyNoSurface:
+      "The app host has to stop between activating a version and finishing the deploy, which no surface can time.",
+    imports: [
+      "../src/contracts/deploy-texts.ts",
+      "../src/worker/records.ts",
+      "../testing/stopped-deploy.ts",
+    ],
+  },
+  "apps-host-stopped-deploy-may-have-migrated": {
+    file: "packages/apps-host/test/deploy-texts.test.ts",
+    rule: "When the app host stops during a new-format deploy, the app's record says that the version may be live and its migrations may have run. It does not say that nothing changed.",
+    whyNoSurface:
+      "The app host has to stop while a migration runs, which no surface can time. The test stops a real app host there and starts the next one on the same files.",
+    imports: [
+      "../src/contracts/deploy-texts.ts",
+      "../src/worker/records.ts",
+      "../testing/stopped-deploy.ts",
+    ],
+  },
+  "apps-host-unread-help-promises-nothing": {
+    file: "packages/apps-host/test/deploy-texts.test.ts",
+    rule: "When a new-format app's setup help cannot be checked, the answer does not say that nothing was saved. The app's code ran before that check.",
+    whyNoSurface: "No test host can make only the Markdown reader fail.",
+    imports: [
+      "../src/contracts/deploy-texts.ts",
+      "../src/worker/records.ts",
+      "../testing/stopped-deploy.ts",
+    ],
+  },
+  "apps-host-database-ahead-may-be-live": {
+    file: "packages/apps-host/test/deploy-texts.test.ts",
+    rule: "The API describes migrations that a stopped deploy ran without promising that the version that ran them is not live.",
+    whyNoSurface: "It is the text of the API's own description.",
+    imports: [
+      "../src/contracts/deploy-texts.ts",
+      "../src/worker/records.ts",
+      "../testing/stopped-deploy.ts",
+    ],
+  },
+  "apps-host-database-ahead-message": {
+    file: "packages/apps-host/test/deploy-texts.test.ts",
+    rule: "After a deploy that stopped with its migrations run, the app's health and its wake records say that the new version may be live. They do not say that the running source lacks those migrations.",
+    whyNoSurface:
+      "The app host has to stop between running the migrations and finishing the deploy, which no surface can time.",
+    imports: [
+      "../src/contracts/deploy-texts.ts",
+      "../src/worker/records.ts",
+      "../testing/stopped-deploy.ts",
+    ],
+  },
+  "apps-host-stopped-deploy-warning-first": {
+    file: "packages/apps-host/test/deploy-texts.test.ts",
+    rule: "A message about a deploy that stopped after its migrations says that the new version may be live before it names the migrations. The app's records cut long messages off, and the warning has to survive that.",
+    whyNoSurface:
+      "The app host has to stop between running the migrations and finishing the deploy, which no surface can time.",
+    imports: [
+      "../src/contracts/deploy-texts.ts",
+      "../src/worker/records.ts",
+      "../testing/stopped-deploy.ts",
+    ],
+  },
+  "unfinished-deploys-checked-first": {
+    file: "packages/sdk/test/unsure-deploys.test.ts",
+    rule: "When Executor could not complete a new-format deploy normally, the answer says that the app's code and migrations may have run and the new version may be live, and to check first. It is never marked as retryable.",
+    whyNoSurface: "No test host can make the app host fail in the middle of a deploy.",
+    imports: ["../src/contracts/apps.ts", "../src/contracts/version.ts"],
+  },
+  "failed-build-description-promises-nothing": {
+    file: "packages/sdk/test/unsure-deploys.test.ts",
+    rule: "The API's description of a failed build says to check the app before deploying again, unless the answer says otherwise. It covers failures after the app was made or its code and migrations ran.",
+    whyNoSurface: "It is the text of the API's own description.",
+    imports: ["../src/contracts/apps.ts", "../src/contracts/version.ts"],
+  },
   "apps-host-live-version-keeps-its-source": {
     file: "packages/apps-host/test/interrupted-deploy.test.ts",
     rule: "A new-format version's files are kept before the version is recorded as active, so they are there also when the caller of the deploy leaves right after.",
@@ -10159,6 +10268,47 @@ export const invariants = {
     rule: "An app's format is read from its imports and exports however they are written: on one line or several, with type imports, renamed names, either quote, or Windows line ends. An import counts only at the top of a file, before other code; one further down, as in a string or a comment, leaves the build's own error as it is.",
     whyNoSurface:
       "Every spelling would need a failed deploy of its own. The test compares them directly.",
+    imports: ["../testing/format-mismatch.ts"],
+  },
+  "format-mismatch-keeps-uncertain-answers": {
+    file: "packages/apps-host/test/format-mismatch.test.ts",
+    rule: "When a failed deploy may have run the app's code or migrations, its message stays as it is. It does not name the apps version the code is written for and does not say to deploy again.",
+    whyNoSurface:
+      "Its limits are minutes long, and no surface can make a load or the package registry that slow.",
+    imports: ["../testing/format-mismatch.ts"],
+  },
+  "format-mismatch-keeps-uncertain-reasons": {
+    file: "packages/apps-host/test/format-mismatch.test.ts",
+    rule: "When a failed deploy may have run the app's code or migrations, the JSON that executor apps deploy prints has the failure's own reason in its details.",
+    whyNoSurface:
+      "Its limits are minutes long, and no surface can make a load or the package registry that slow. The test hands the command line the answer from a stand-in host.",
+    imports: ["../testing/format-mismatch.ts"],
+  },
+  "format-mismatch-hints-beside-quoted-advice": {
+    file: "packages/apps-host/test/format-mismatch.test.ts",
+    rule: "A compiler error that quotes Executor's advice to check a deploy first, as when the app's source has that text, still names the apps version the code is written for.",
+    whyNoSurface:
+      "The build's own answer has to quote each of Executor's texts. The test compares them directly.",
+    imports: ["../testing/format-mismatch.ts"],
+  },
+  "format-mismatch-hints-beside-quoted-limits": {
+    file: "packages/apps-host/test/format-mismatch.test.ts",
+    rule: "A compiler error that quotes Executor's message about its time limit for loading an app still names the apps version the code is written for.",
+    whyNoSurface:
+      "The build's own answer has to quote Executor's text. The test compares them directly.",
+    imports: ["../testing/format-mismatch.ts"],
+  },
+  "format-mismatch-keeps-deletion-answers": {
+    file: "packages/apps-host/test/format-mismatch.test.ts",
+    rule: "When a deploy is refused because the app is being deleted, its message stays as it is. It does not say to deploy again.",
+    whyNoSurface: "No surface can hold an app in the middle of its deletion while a deploy fails.",
+    imports: ["../testing/format-mismatch.ts"],
+  },
+  "format-mismatch-keeps-deletion-reasons": {
+    file: "packages/apps-host/test/format-mismatch.test.ts",
+    rule: "When a deploy is refused because the app is being deleted, the JSON that executor apps deploy prints has that reason in its details.",
+    whyNoSurface:
+      "No surface can hold an app in the middle of its deletion while a deploy fails. The test hands the command line the answer from a stand-in host.",
     imports: ["../testing/format-mismatch.ts"],
   },
   "self-host-lists-every-connected-agent": {

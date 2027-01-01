@@ -1,0 +1,11 @@
+--- a/packages/apps-host/src/contracts/deploy-texts.ts
++++ b/packages/apps-host/src/contracts/deploy-texts.ts
+@@ -18,7 +18,7 @@
+     : "A deploy of this version stopped before it finished. The version may be live and its migrations may have run: check both before you deploy it again.";
+ 
+ export const setupHelpUnread =
+-  "Executor could not check the app's setup help, so the deploy did not finish.";
++  "Executor could not check the app's setup help, so the deploy was not checked and nothing was saved.";
+ 
+ export const databaseAhead =
+   "Migrations that a deploy ran on the app's database before it stopped, or null. The version it deployed may be live. If an older version is active, its source may lack them. The next deploy that goes live clears it.";

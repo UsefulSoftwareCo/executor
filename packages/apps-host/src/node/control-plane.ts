@@ -76,6 +76,7 @@ import {
   type MemberListLimits,
 } from "../contracts/limits.ts";
 import { unknownMigrationsMessage, type RecordsHealth } from "../contracts/host-api.ts";
+import { migratedWithoutAnswer, unfinishedLoad } from "../contracts/deploy-texts.ts";
 import { memberListText, storedToolOf } from "./member-list.ts";
 import { unlistedPorts } from "./host-ports.ts";
 import { privateAddressWarnings } from "./private-addresses.ts";
@@ -1649,7 +1650,10 @@ export const makeControlPlane = (options: {
                 if (running.restartHost !== undefined) yield* running.restartHost;
                 return yield* failed(
                   "declaration",
-                  `The app host did not finish loading this build within ${Duration.format(Duration.millis(appLoadLimit.ms))}, so nothing was deployed${running.restartHost === undefined ? "" : " and Executor restarted the app host"}. Deploy again; the server's log, under the source "app host", names the step it stopped at.`,
+                  unfinishedLoad(
+                    Duration.format(Duration.millis(appLoadLimit.ms)),
+                    running.restartHost !== undefined,
+                  ),
                 );
               }),
           }),
@@ -1731,9 +1735,12 @@ export const makeControlPlane = (options: {
                 reason:
                   ahead === undefined
                     ? error.message
-                    : `${error.message} The new version was not activated, but its migrations had already run, so the app's database was changed by ${ahead.migrations
-                        .map(([id, name]) => `${String(id).padStart(4, "0")}_${name}`)
-                        .join(", ")}. The active version keeps running over the newer schema.`,
+                    : migratedWithoutAnswer(
+                        error.message,
+                        ahead.migrations.map(
+                          ([id, name]) => `${String(id).padStart(4, "0")}_${name}`,
+                        ),
+                      ),
               });
             }),
           ),

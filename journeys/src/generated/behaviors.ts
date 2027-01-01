@@ -134,6 +134,7 @@ export const behaviorIds = [
   "apps.deploy/not-deployed-marker",
   "apps.deploy/package-conditions",
   "apps.deploy/package-imports",
+  "apps.deploy/unanswered-command-checked-first",
   "apps.deploy/unreadable-skill-is-named",
   "apps.deploy/wrong-format-version",
   "apps.large-files/large-binary-files",

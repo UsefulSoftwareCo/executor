@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A compiler error keeps its own answer when the source it quotes has Executor's message about its time limit, so the version the code needs is not named."
+}

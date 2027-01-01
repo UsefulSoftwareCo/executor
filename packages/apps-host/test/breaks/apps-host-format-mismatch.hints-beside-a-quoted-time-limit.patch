@@ -1,0 +1,10 @@
+--- a/packages/apps-host/src/node/format-mismatch.ts
++++ b/packages/apps-host/src/node/format-mismatch.ts
+@@ -231,6 +231,7 @@ const mayHaveRun = (files: SourceFiles, { stage, reason, recovery }: VersionBuil
+   stage !== undefined &&
+   (stage === "migrate" ||
+     isUnfinishedBuild(reason) ||
++    reason.includes("did not answer within") ||
+     (stage === "declaration" && loadMayHaveRun(reason)) ||
+     (recovery === undefined && !isNewFormatMajor(appsMajorOfSource(files))));
+ 

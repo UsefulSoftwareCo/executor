@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The record says that nothing changed, although a migration had already been saved."
+}

@@ -31,6 +31,7 @@ export * from "./contracts/journey.ts";
 export { launchBrowser, openBrowser } from "./implementation/browser.ts";
 export {
   checkoutCli,
+  writeCliFiles,
   launcherVersions,
   lockedSignInStore,
   npmRelease,

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A record that names the migrations first loses the warning where it is cut off."
+}

@@ -33,7 +33,7 @@ GET /api/apps/:app/runs  200 application/json.health.trimmed.oldestTrace: string
 GET /api/apps/:app/runs  200 application/json.health.trimmed.runs: number | "Infinity" | "-Infinity" | "NaN"
 GET /api/apps/:app/runs  200 application/json.health.trimmed.traces: number | "Infinity" | "-Infinity" | "NaN"
 GET /api/apps/:app/runs  200 application/json.health.trimmed: closed object
-GET /api/apps/:app/runs  200 application/json.health.unknownMigrations description: Migrations the app's database has run that the active version's source lacks, or null: a deploy stopped after its migrations ran and before it was made active. The active version keeps running over the newer schema. A deploy whose source has these migrations clears it.
+GET /api/apps/:app/runs  200 application/json.health.unknownMigrations description: Migrations that a deploy ran on the app's database before it stopped, or null. The version it deployed may be live. If an older version is active, its source may lack them. The next deploy that goes live clears it.
 GET /api/apps/:app/runs  200 application/json.health.unknownMigrations: closed object | null
 GET /api/apps/:app/runs  200 application/json.health.unknownMigrations|1.at description: An ISO 8601 time in UTC.
 GET /api/apps/:app/runs  200 application/json.health.unknownMigrations|1.at: string

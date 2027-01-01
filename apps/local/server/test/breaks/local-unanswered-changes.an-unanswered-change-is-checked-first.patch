@@ -1,0 +1,11 @@
+--- a/packages/app-management/src/cli.ts
++++ b/packages/app-management/src/cli.ts
+@@ -449,7 +449,7 @@
+     message: `The host answered ${request} with HTTP ${error.status ?? "error"}, which this command does not expect.`,
+     recovery: {
+       action:
+-        "If this command changes something, check what it did before you run it again. If the error persists, report the command and this status.",
++        "Retry. If it persists, report the command and this status.",
+       instructions: `The host may have completed the operation: read the app's state before repeating a write. With --files, the app's own page build may also have run on this computer. ${updateCli}`,
+     },
+   };

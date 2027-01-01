@@ -1,0 +1,11 @@
+--- a/packages/app-management/src/cli.ts
++++ b/packages/app-management/src/cli.ts
+@@ -406,7 +406,7 @@
+       message: `${request} got no answer from the host.`,
+       recovery: {
+         action:
+-          "Check --host and your network connection. If this command changes something, check what it did before you run it again.",
++          "Check --host and your network connection, then retry.",
+         instructions:
+           "The host may have received the request. Confirm the host origin, then read the app's state before repeating a write. With --files, the app's own page build may also have run on this computer.",
+       },

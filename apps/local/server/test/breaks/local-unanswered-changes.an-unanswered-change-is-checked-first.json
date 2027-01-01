@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "After a server error the command line says to retry, although the change may have been made."
+}

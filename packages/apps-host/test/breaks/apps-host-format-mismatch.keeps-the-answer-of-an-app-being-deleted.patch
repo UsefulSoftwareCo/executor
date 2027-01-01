@@ -1,0 +1,18 @@
+--- a/packages/apps-host/src/node/format-mismatch.ts
++++ b/packages/apps-host/src/node/format-mismatch.ts
+@@ -224,9 +224,14 @@
+   reason === appRemovingMessage || reason === appRemovedMessage;
+ 
+ const explained = (files: SourceFiles, error: VersionBuildFailed) => {
+-  if (mayHaveRun(files, error) || beingRemoved(error)) return error;
++  if (mayHaveRun(files, error)) return error;
+   const mismatch = formatMismatch(files);
+   if (mismatch === undefined) return error;
++  if (beingRemoved(error))
++    return new VersionBuildFailed({
++      ...error,
++      message: `App build failed: ${mismatch} The build reported: ${error.message}`,
++    });
+   const asksForAppsVersion =
+     declaredApps(files) === undefined && error.message.includes('Add "apps":');
+   const reported = asksForAppsVersion ? "" : ` The build reported: ${error.message}`;

@@ -1033,6 +1033,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `failed-build-keeps-version` fails: A build that fails reports the failing stage, file and line.
 - behavior `failed-build-keeps-version` proof: The previously active version stays active and its tools keep working.
 - behavior `failed-build-keeps-version` only on: `local-web`, `cloud-web`, `self-host-web`, `cli`
+- behavior `unanswered-command-checked-first` fails: When the host cannot be reached for a deploy, copy or install, or answers with a server error, a 404 or a 413 that carries no error Executor knows, the command line says to check what the command did before running it again. It does not say to retry.
+- behavior `unanswered-command-checked-first` proof: The same text appears when deploy --files has already built the app's page on this computer.
+- behavior `unanswered-command-checked-first` only on: `cli`
 - behavior `failed-install-says-why` fails: When a package cannot be downloaded, the deploy says which one and why. If the connection failed, it says to check that Executor can reach the npm registry.
 - behavior `failed-install-says-why` proof: A package the server answers with an error is reported with that answer instead.
 - behavior `failed-install-says-why` only on: `local-api`

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With an unreachable host the command line says to retry, although the page was already built on this computer."
+}
