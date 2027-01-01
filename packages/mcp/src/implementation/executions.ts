@@ -43,6 +43,7 @@ import {
   ToolAsked,
   ToolCallRecorded,
   type McpBackend,
+  type McpCall,
   type McpCallOrigin,
   type UsedAccounts,
 } from "../contracts/backend.ts";
@@ -501,31 +502,47 @@ export const makeExecutions = (
         );
       });
 
+    const currentCall = (
+      run: Run,
+      operation: Operation,
+      tool: InteractionTool,
+      call: number | undefined,
+    ): McpCall => ({
+      caller: run.caller,
+      approval: run.approval,
+      origin: run.origin,
+      audience: run.audience,
+      stopping: () => stopping,
+      insist: (requestId) => {
+        run.insisted.add(requestId);
+      },
+      askedWith: (requestId, accounts) => {
+        run.askedAccounts.set(requestId, accounts);
+      },
+      path: (call === undefined ? undefined : run.progress.calls[call]?.name) ?? "",
+      ask: (requestId, form, signal) => elicitation(run, operation, tool, requestId)(form, signal),
+    });
     const approveNow = (
       run: Run,
       backend: McpBackend<Error>,
       operation: Operation,
       request: typeof ToolPending.Type,
       call: number | undefined,
-    ): Effect.Effect<ToolCallResult, Error> =>
-      backend
+    ): Effect.Effect<ToolCallResult, Error> => {
+      const tool = interactionTool({
+        app: request.invocation.app,
+        tool: request.invocation.tool,
+        accounts: invocationAccounts(request.invocation),
+      });
+      return backend
         .resumeInvocation(
           request,
           { action: "accept" },
-          {
-            elicitation: elicitation(
-              run,
-              operation,
-              interactionTool({
-                app: request.invocation.app,
-                tool: request.invocation.tool,
-                accounts: invocationAccounts(request.invocation),
-              }),
-            ),
-          },
+          { elicitation: elicitation(run, operation, tool) },
         )
         .pipe(
           Effect.provideService(AcceptedAutomatically, true),
+          Effect.provideService(CurrentMcpCall, currentCall(run, operation, tool, call)),
           Effect.provideService(SuppliedDeployAnswered, noteDeployedFormat(run.progress, call)),
           countingCall,
           Effect.flatMap((result): Effect.Effect<ToolCallResult, Error> =>
@@ -555,6 +572,7 @@ export const makeExecutions = (
             ),
           ),
         );
+    };
     const offer = (run: Run, saved: typeof ToolPending.Type): typeof ToolPending.Type => {
       if (run.transport !== "prompt") return saved;
       const exact = exactApprovalElicitation(
@@ -668,27 +686,10 @@ export const makeExecutions = (
                       SuppliedDeployAnswered,
                       noteDeployedFormat(run.progress, call),
                     ),
-                    Effect.provideService(CurrentMcpCall, {
-                      caller: run.caller,
-                      approval: run.approval,
-                      origin: run.origin,
-                      audience: run.audience,
-                      stopping: () => stopping,
-                      insist: (requestId) => {
-                        run.insisted.add(requestId);
-                      },
-                      askedWith: (requestId, accounts) => {
-                        run.askedAccounts.set(requestId, accounts);
-                      },
-                      path: (call === undefined ? undefined : run.progress.calls[call]?.name) ?? "",
-                      ask: (requestId, form, signal) =>
-                        elicitation(
-                          run,
-                          operation,
-                          interactionTool(input),
-                          requestId,
-                        )(form, signal),
-                    }),
+                    Effect.provideService(
+                      CurrentMcpCall,
+                      currentCall(run, operation, interactionTool(input), call),
+                    ),
                     (work) =>
                       inTurn(
                         input,
@@ -1079,34 +1080,19 @@ export const makeExecutions = (
                       SuppliedDeployAnswered,
                       noteDeployedFormat(run.progress, pending.call),
                     ),
-                    Effect.provideService(CurrentMcpCall, {
-                      caller: run.caller,
-                      approval: run.approval,
-                      origin: run.origin,
-                      audience: run.audience,
-                      stopping: () => stopping,
-                      insist: (requestId) => {
-                        run.insisted.add(requestId);
-                      },
-                      askedWith: (requestId, accounts) => {
-                        run.askedAccounts.set(requestId, accounts);
-                      },
-                      path:
-                        (pending.call === undefined
-                          ? undefined
-                          : run.progress.calls[pending.call]?.name) ?? "",
-                      ask: (requestId, form, signal) =>
-                        elicitation(
-                          run,
-                          operation,
-                          interactionTool({
-                            app: pending.request.invocation.app,
-                            tool: pending.request.invocation.tool,
-                            accounts: invocationAccounts(pending.request.invocation),
-                          }),
-                          requestId,
-                        )(form, signal),
-                    }),
+                    Effect.provideService(
+                      CurrentMcpCall,
+                      currentCall(
+                        run,
+                        operation,
+                        interactionTool({
+                          app: pending.request.invocation.app,
+                          tool: pending.request.invocation.tool,
+                          accounts: invocationAccounts(pending.request.invocation),
+                        }),
+                        pending.call,
+                      ),
+                    ),
                     Effect.provideService(ToolAsked, asked(run, pending.call).note),
                     Effect.tap((result) =>
                       result.status === "completed" ? accept(run, result) : Effect.void,

@@ -1,6 +1,8 @@
+diff --git a/packages/mcp/src/implementation/executions.ts b/packages/mcp/src/implementation/executions.ts
+index 41c49eb51a..5c5c38e81f 100644
 --- a/packages/mcp/src/implementation/executions.ts
 +++ b/packages/mcp/src/implementation/executions.ts
-@@ -1043,10 +1043,6 @@
+@@ -1076,10 +1076,6 @@ export const makeExecutions = (
                      ),
                    })
                    .pipe(
@@ -8,6 +10,6 @@
 -                      SuppliedDeployAnswered,
 -                      noteDeployedFormat(run.progress, pending.call),
 -                    ),
-                     Effect.provideService(CurrentMcpCall, {
-                       caller: run.caller,
-                       approval: run.approval,
+                     Effect.provideService(
+                       CurrentMcpCall,
+                       currentCall(

@@ -14,6 +14,11 @@ export default {
         "on a pinned connection, a new-format app's call goes on with the same account once its question is answered",
       invariant: "answered-new-format-questions-go-on-under-pins",
     },
+    "an-approved-calls-question-goes-on": {
+      title:
+        "on a connection with automatic approvals, a question from a new-format app's tool that makes changes is answered like any other, also after a restart, and runs nothing once the connection allows another account",
+      invariant: "approved-calls-questions-go-on",
+    },
     "changed-pins-are-refused": {
       title:
         "a new-format app's call that waited runs nothing once the connection allows other accounts, or the same ones in another order",

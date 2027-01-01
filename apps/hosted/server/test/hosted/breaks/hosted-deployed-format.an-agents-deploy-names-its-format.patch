@@ -1,6 +1,8 @@
+diff --git a/packages/mcp/src/implementation/executions.ts b/packages/mcp/src/implementation/executions.ts
+index 41c49eb51a..54070d7f2c 100644
 --- a/packages/mcp/src/implementation/executions.ts
 +++ b/packages/mcp/src/implementation/executions.ts
-@@ -623,10 +623,6 @@
+@@ -682,10 +682,6 @@ export const makeExecutions = (
                      Effect.provideService(ExpectedAppSlug, expectedSlug),
                      Effect.provideService(RecordApprovalKind, recordApprovalKind),
                      Effect.provideService(ToolCallRecorded, recorded),
@@ -8,6 +10,6 @@
 -                      SuppliedDeployAnswered,
 -                      noteDeployedFormat(run.progress, call),
 -                    ),
-                     Effect.provideService(CurrentMcpCall, {
-                       caller: run.caller,
-                       approval: run.approval,
+                     Effect.provideService(
+                       CurrentMcpCall,
+                       currentCall(run, operation, interactionTool(input), call),

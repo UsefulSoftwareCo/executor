@@ -21,6 +21,7 @@ interface Asked {
   readonly waits: Question;
   readonly by: Way;
   readonly cloud: boolean;
+  readonly approved?: true;
 }
 const waysOf = (waits: Question): ReadonlyArray<Asked> => [
   { waits, by: "call", cloud: false },
@@ -32,6 +33,9 @@ const waysOf = (waits: Question): ReadonlyArray<Asked> => [
     ? ([false, true] as const).map((cloud): Asked => ({ waits, by: "after a restart", cloud }))
     : []),
 ];
+const approvedWays = waysOf("input")
+  .filter(({ by }) => by !== "page")
+  .map((way): Asked => ({ ...way, approved: true }));
 const everyWay = [...waysOf("approval"), ...waysOf("input")];
 
 const pinned = ({ pins }: State) => pins?.filter((id) => id !== noAccount);
@@ -46,7 +50,7 @@ const hosted = Effect.gen(function* () {
   const host = yield* rememberedApps;
   const [a, b, c] = [yield* host.ownAccount, yield* host.ownAccount, yield* host.ownAccount];
   const [t, u] = [yield* host.sharedAccount, yield* host.sharedAccount];
-  const start = (first: State, { waits, by, cloud }: Asked, newFormat = true) =>
+  const start = (first: State, { waits, by, cloud, approved }: Asked, newFormat = true) =>
     Effect.gen(function* () {
       yield* host.clear;
       const app = yield* host.addApp("notes", { newFormat, account: true });
@@ -78,12 +82,13 @@ const hosted = Effect.gen(function* () {
         : by === "page"
           ? host.newBrowserClient(policyOf(first))
           : host.newClient(policyOf(first));
+      if (approved === true) host.acceptApprovals(client);
       const become = (next: State) =>
         Effect.gen(function* () {
           host.regrant(client, policyOf(next));
           yield* link(next);
         });
-      const tool = waits === "approval" ? "write" : "find";
+      const tool = waits === "approval" || approved === true ? "write" : "find";
       let waiting: string | undefined;
       const shown = Effect.map(
         Effect.suspend(() => host.openPage(client, waiting)),
@@ -125,8 +130,8 @@ const hosted = Effect.gen(function* () {
 });
 type Host = Effect.Success<typeof hosted>;
 
-const nameOf = ({ waits, by, cloud }: Asked) =>
-  `${waits}, ${by}${cloud ? ", joined as Cloud joins it" : ""}`;
+const nameOf = ({ waits, by, cloud, approved }: Asked) =>
+  `${waits}${approved === true ? " to an approved call" : ""}, ${by}${cloud ? ", joined as Cloud joins it" : ""}`;
 
 const goesOn = (host: Host, ways: ReadonlyArray<Asked>) =>
   Effect.gen(function* () {
@@ -190,6 +195,26 @@ tests(declarations, {
   "an-answered-question-goes-on": property(
     {},
     (_, { setup: host }) => goesOn(host, waysOf("input")),
+    { runs: 1, setup: hosted },
+  ),
+  "an-approved-calls-question-goes-on": property(
+    {},
+    (_, { setup: host }) =>
+      Effect.gen(function* () {
+        yield* goesOn(host, approvedWays);
+        const { a, b, t } = host;
+        const both = { service: [a, b], team: t };
+        yield* refuses(
+          host,
+          {
+            "the pin moves": [
+              { ...both, pins: [a] },
+              { ...both, pins: [b] },
+            ],
+          },
+          approvedWays,
+        );
+      }),
     { runs: 1, setup: hosted },
   ),
   "changed-pins-are-refused": property(

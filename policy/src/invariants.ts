@@ -10744,6 +10744,13 @@ export const invariants = {
       "The answer shows it only when the connection or its links change while one call waits. The test runs the self-host MCP server, changes them in between and reads which account the app's host was handed.",
     imports: ["../testing/remembered-apps.ts"],
   },
+  "approved-calls-questions-go-on": {
+    file: "apps/hosted/self-host/test/answered-calls.test.ts",
+    rule: "On a connection with automatic approvals, a question from a new-format app's tool that makes changes is saved and answered like one from a tool that only reads. A single call goes on when it is answered after a restart, with the account it used before, and runs nothing when the connection allows another account by then.",
+    whyNoSurface:
+      "The answer shows it only when the server restarts or the connection changes while one call waits. The test runs the self-host MCP server, does both in between and reads which account the app's host was handed.",
+    imports: ["../testing/remembered-apps.ts"],
+  },
   "answered-calls-follow-the-current-approval-rule": {
     file: "apps/hosted/self-host/test/resumed-approvals.test.ts",
     rule: "A single call to a new-format app whose question is answered, also after a restart, follows the approval rule its tool has when the call is sent. If that rule asks a person, nothing runs until they approve, the answer is kept for the approved call, and the call runs at most once. A connection with automatic approvals is asked only when the app itself asks for approval.",
