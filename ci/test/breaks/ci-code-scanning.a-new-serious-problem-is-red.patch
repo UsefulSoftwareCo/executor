@@ -1,0 +1,12 @@
+diff --git a/ci/src/implementation/code-scanning/new-problems.sh b/ci/src/implementation/code-scanning/new-problems.sh
+--- a/ci/src/implementation/code-scanning/new-problems.sh
++++ b/ci/src/implementation/code-scanning/new-problems.sh
+@@ -25,7 +25,7 @@ jq -rn --arg category "$CATEGORY" --slurpfile here "$RUNNER_TEMP/here.json" --sl
+   | $here | add | .[]
+   | select((.most_recent_instance.category // $category) == $category and (.number | IN($known[]) | not))
+   | (.rule.security_severity_level // .rule.severity) as $severity
+-  | select($severity | IN("critical", "high", "error"))
++  | select($severity | IN("critical", "error"))
+   | "\($severity): \(.rule.id) in \(.most_recent_instance.location.path | gsub("[%[:cntrl:]]"; "?")):\(.most_recent_instance.location.start_line) \(.html_url)"
+ ' > "$RUNNER_TEMP/new.txt"
+ if [ -s "$RUNNER_TEMP/new.txt" ]; then

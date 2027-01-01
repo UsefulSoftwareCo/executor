@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without it, a problem that a pull request took out again stays listed there and holds up its merge."
+}

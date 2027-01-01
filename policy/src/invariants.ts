@@ -4049,6 +4049,34 @@ export const invariants = {
       "The type check is tooling, not the product. A skipped error shows only later, in CI.",
     imports: ["@executor-js/lab/patched-copy", "@executor-js/test-policy", "@effect/platform-node"],
   },
+  "code-scanning-stops-a-new-serious-problem": {
+    file: "ci/test/code-scanning.test.ts",
+    rule: "A pull request's code scan is red for every open problem of severity high, critical or error in its language that main doesn't have, and for no other.",
+    whyNoSurface:
+      "It shows only as a check on a pull request on GitHub, so the test runs the same script with a stand-in for GitHub's answers.",
+    imports: ["@effect/platform-node", "node:url"],
+  },
+  "code-scanning-judges-only-confirmed-results": {
+    file: "ci/test/code-scanning.test.ts",
+    rule: "A pull request's code scan is green only after GitHub confirmed that scan's own results, filed under that pull request and language with none newer, and both lists of open problems were read.",
+    whyNoSurface:
+      "It shows only as a check on a pull request on GitHub, so the test runs the same script with a stand-in for GitHub's answers.",
+    imports: ["@effect/platform-node", "node:url"],
+  },
+  "code-scanning-leaves-out-only-unread-changes": {
+    file: "ci/test/code-scanning.test.ts",
+    rule: "Code scanning leaves out Actions, C, Go and Rust only when it can compare the change with main and every changed file is of a type none of their scans reads.",
+    whyNoSurface:
+      "It shows only as a check on a pull request on GitHub, so the test runs the same script with a stand-in for GitHub's answers.",
+    imports: ["@effect/platform-node", "node:url"],
+  },
+  "code-scanning-clears-a-removed-problem": {
+    file: "ci/test/code-scanning.test.ts",
+    rule: "Once a pull request needed Actions, C, Go and Rust scanned, its later states are scanned for them too, because a removed problem stays listed until its language is scanned again. A state follows what the one before it decided, and one whose decision can't be read counts as needing them.",
+    whyNoSurface:
+      "It shows only as a check on a pull request on GitHub, so the test runs the same script with a stand-in for GitHub's answers.",
+    imports: ["@effect/platform-node", "node:url"],
+  },
   "apps-published-only-by-the-release-workflow": {
     file: "ci/test/apps-publish-guard.test.ts",
     rule: "Before npm publishes the apps package, the package's own check passes in a GitHub Actions job, and outside one only when every registry npm was given is on 127.0.0.1 and no scope is set. Anywhere else it ends the publish with one sentence that names the release workflow.",
