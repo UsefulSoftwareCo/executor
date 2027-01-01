@@ -1,0 +1,12 @@
+diff --git a/packages/apps/src/implementation/openapi-request.ts b/packages/apps/src/implementation/openapi-request.ts
+--- a/packages/apps/src/implementation/openapi-request.ts
++++ b/packages/apps/src/implementation/openapi-request.ts
+@@ -205,7 +205,7 @@
+ function deepObjectPairs(name: string, value: unknown): (readonly [string, string])[] {
+   if (value === null) return [[name, ""]];
+   if (typeof value !== "object") return [[name, scalar(value)]];
+-  return Object.entries(value).flatMap(([key, item]) => deepObjectPairs(`${name}[${key}]`, item));
++  return Object.entries(value).map(([key, item]) => [`${name}[${key}]`, JSON.stringify(item)]);
+ }
+ const encodedPairs = (pairs: readonly (readonly [string, string])[]) =>
+   pairs.map((pair) => pair.map(encodeURIComponent).join("=")).join("&");
