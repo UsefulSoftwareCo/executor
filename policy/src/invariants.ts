@@ -2632,6 +2632,138 @@ export const invariants = {
     whyNoSurface: "Answers are the same whether a copy came from the cache or from storage.",
     imports: ["../testing/cached-copies.ts"],
   },
+  "organization-erase-covers-every-app": {
+    file: "apps/hosted/cloud/test/organization-app-data.test.ts",
+    rule: "When app data is erased with an organization, the run goes on in turns until every app of it is erased: the data its host keeps, its database, its files and its repository. A failed call is tried again. An app's source and files stay when another app was copied from it or uses them, and so does a build that another app uses. No other organization's data is touched.",
+    whyNoSurface:
+      "The data stands in stores that no surface shows once the organization is gone. The test runs the real run over made-up stores and a real database.",
+    imports: [
+      "../testing/app-erasure.ts",
+      "../testing/held-host-data.ts",
+      "../testing/kept-app-removals.ts",
+      "../testing/organization-app-data.ts",
+    ],
+  },
+  "one-stuck-app-stops-no-other": {
+    file: "apps/hosted/cloud/test/organization-app-data.test.ts",
+    rule: "An app that can't be erased yet keeps none of the others waiting. The run ends as failed as long as one is left, and the next run goes on with what is left.",
+    whyNoSurface:
+      "The data stands in stores that no surface shows once the organization is gone. The test runs the real run over made-up stores and a real database.",
+    imports: [
+      "../testing/app-erasure.ts",
+      "../testing/held-host-data.ts",
+      "../testing/kept-app-removals.ts",
+      "../testing/organization-app-data.ts",
+    ],
+  },
+  "app-stays-whole-until-its-host-lets-go": {
+    file: "apps/hosted/cloud/test/organization-app-data.test.ts",
+    rule: "An app's public files, source and database stay in place until its host has removed it. What is set aside before that is a copy.",
+    whyNoSurface:
+      "The data stands in stores that no surface shows once the organization is gone. The test runs the real run over made-up stores and a real database.",
+    imports: [
+      "../testing/app-erasure.ts",
+      "../testing/held-host-data.ts",
+      "../testing/kept-app-removals.ts",
+      "../testing/organization-app-data.ts",
+    ],
+  },
+  "kept-app-files-are-never-deleted-by-a-host": {
+    file: "apps/hosted/cloud/test/organization-app-data.test.ts",
+    rule: "Once the restore point of a removed app is saved, a request to delete its files sets them aside, whichever version of the host asks. While erasing is paused, or when it can't be read whether a point is saved, nothing is moved or deleted.",
+    whyNoSurface:
+      "The data stands in stores that no surface shows once the organization is gone. The test runs the real run over made-up stores and a real database.",
+    imports: [
+      "../testing/app-erasure.ts",
+      "../testing/held-host-data.ts",
+      "../testing/kept-app-removals.ts",
+      "../testing/organization-app-data.ts",
+    ],
+  },
+  "app-data-is-erased-only-where-chosen": {
+    file: "apps/hosted/cloud/test/organization-app-data.test.ts",
+    rule: "The setting decides whose app data is erased: nobody's, that of organizations that were kept for their owners first, or everybody's. While it says paused, a run stops before it ends or erases anything but the plan. App data is never erased for an organization whose removal hasn't started.",
+    whyNoSurface:
+      "The data stands in stores that no surface shows once the organization is gone. The test runs the real run over made-up stores and a real database.",
+    imports: [
+      "../testing/app-erasure.ts",
+      "../testing/held-host-data.ts",
+      "../testing/kept-app-removals.ts",
+      "../testing/organization-app-data.ts",
+    ],
+  },
+  "a-pause-stops-a-run-under-way": {
+    file: "apps/hosted/cloud/test/organization-app-data.test.ts",
+    rule: "When erasing is paused while an organization is being erased, the run stops before its next step erases anything. Once the pause ends, a new run goes on with what is left.",
+    whyNoSurface:
+      "The data stands in stores that no surface shows once the organization is gone. The test runs the real run over made-up stores and a real database.",
+    imports: [
+      "../testing/app-erasure.ts",
+      "../testing/held-host-data.ts",
+      "../testing/kept-app-removals.ts",
+      "../testing/organization-app-data.ts",
+    ],
+  },
+  "app-data-is-erased-only-from-a-whole-list": {
+    file: "apps/hosted/cloud/test/organization-app-data.test.ts",
+    rule: "App data is erased with an organization only after every app of it was listed. A list that broke off counts for nothing, so no app is removed while others would keep data that nobody can find any more.",
+    whyNoSurface:
+      "The data stands in stores that no surface shows once the organization is gone. The test runs the real run over made-up stores and a real database.",
+    imports: [
+      "../testing/app-erasure.ts",
+      "../testing/held-host-data.ts",
+      "../testing/kept-app-removals.ts",
+      "../testing/organization-app-data.ts",
+    ],
+  },
+  "app-host-is-told-what-to-keep": {
+    file: "apps/hosted/cloud/test/organization-app-data.test.ts",
+    rule: "When an app of a deleted organization is removed, its host is told to keep what the app had and goes on only once its restore point is saved. A host of an earlier version, which can't keep anything, and a pause make the removal wait. An app of any other organization is removed as before.",
+    whyNoSurface:
+      "The data stands in stores that no surface shows once the organization is gone. The test runs the real run over made-up stores and a real database.",
+    imports: [
+      "../testing/app-erasure.ts",
+      "../testing/held-host-data.ts",
+      "../testing/kept-app-removals.ts",
+      "../testing/organization-app-data.ts",
+    ],
+  },
+  "erased-app-data-can-be-given-back": {
+    file: "apps/hosted/cloud/test/organization-app-data.test.ts",
+    rule: "For 30 days an operator can give an app its database and files back as they were when they were erased. The copies stay until those 30 days are over. The repository isn't kept. An app that nothing is kept of is left as it is.",
+    whyNoSurface:
+      "The data stands in stores that no surface shows once the organization is gone. The test runs the real run over made-up stores and a real database.",
+    imports: [
+      "../testing/app-erasure.ts",
+      "../testing/held-host-data.ts",
+      "../testing/kept-app-removals.ts",
+      "../testing/organization-app-data.ts",
+    ],
+  },
+  "erased-host-data-can-be-given-back": {
+    file: "apps/hosted/cloud/test/organization-app-data.test.ts",
+    rule: "The files, pages and versions that an app's host keeps are set aside in turns and come back under their own names, with what was stored about them, however long the names are. Another app's stay where they are.",
+    whyNoSurface:
+      "The data stands in stores that no surface shows once the organization is gone. The test runs the real run over made-up stores and a real database.",
+    imports: [
+      "../testing/app-erasure.ts",
+      "../testing/held-host-data.ts",
+      "../testing/kept-app-removals.ts",
+      "../testing/organization-app-data.ts",
+    ],
+  },
+  "organization-erase-setting-is-exact": {
+    file: "apps/hosted/cloud/test/organization-erase-setting.test.ts",
+    rule: "What is erased with an organization is one of four choices. Without the setting only its records are erased, as before. Any other text stops the deploy instead of choosing something.",
+    whyNoSurface: "The setting is read when the Worker starts, and no surface shows it.",
+    imports: ["../testing/organization-erase-setting.ts"],
+  },
+  "a-pause-starts-no-erase": {
+    file: "apps/hosted/cloud/test/organization-erase-setting.test.ts",
+    rule: "While erasing is paused, the job that starts removals starts no erase of an organization on hold, neither when its time is over nor when nobody owns it any more. With any other choice it starts both.",
+    whyNoSurface: "No surface shows the job. The test runs it over a real database.",
+    imports: ["../testing/organization-erase-setting.ts"],
+  },
   "held-app-data-can-be-restored": {
     file: "apps/hosted/cloud/test/app-erasure.test.ts",
     rule: "Data an operator holds instead of erasing is all there again after a restore: every file under its own name, and the database as it was before the first hold. A hold never touches the repository, and only held data is restored. Nothing is erased for good before all of it was held.",
@@ -2799,6 +2931,41 @@ export const invariants = {
     whyNoSurface:
       "Only the people who run Executor see the error. The test runs the job on real storage and reads the report it sends.",
     imports: ["../testing/daily-reports.ts"],
+  },
+  "owners-of-a-held-organization-are-told-and-reminded": {
+    file: "apps/hosted/cloud/test/organization-emails.test.ts",
+    rule: "When an organization is held, each of its owners with a verified address gets one email at once and one three days before it is erased. Admins and members get none, and neither does someone who stopped being an owner before their email goes out.",
+    whyNoSurface:
+      "The emails go out over two weeks, to people outside the product. The test runs the real run on real storage and reads what it sends.",
+    imports: ["../testing/organization-emails.ts"],
+  },
+  "a-restored-organization-gets-no-reminder": {
+    file: "apps/hosted/cloud/test/organization-emails.test.ts",
+    rule: "The run that emails a held organization's owners reads the record again before each email, and sends nothing more once the organization returned or its erase has begun.",
+    whyNoSurface:
+      "The emails go out over two weeks, to people outside the product. The test runs the real run on real storage and reads what it sends.",
+    imports: ["../testing/organization-emails.ts"],
+  },
+  "former-owners-are-told-only-once-it-is-erased": {
+    file: "apps/hosted/cloud/test/organization-emails.test.ts",
+    rule: "The people who owned an organization when its erase began are told after the record says it is done, and never before. An organization that is deleted without a hold sends no email.",
+    whyNoSurface:
+      "The emails go out over two weeks, to people outside the product. The test runs the real run on real storage and reads what it sends.",
+    imports: ["../testing/organization-emails.ts"],
+  },
+  "a-refused-organization-email-stops-no-other": {
+    file: "apps/hosted/cloud/test/organization-emails.test.ts",
+    rule: "An email that can't be sent after its tries is reported with the organization's id and the step, never with an address, and every other email still goes out. When the record can't be read, it is read again an hour later instead of ending the emails.",
+    whyNoSurface:
+      "The emails go out over two weeks, to people outside the product. The test runs the real run on real storage and reads what it sends.",
+    imports: ["../testing/organization-emails.ts"],
+  },
+  "organization-emails-save-no-names": {
+    file: "apps/hosted/cloud/test/organization-emails.test.ts",
+    rule: "The run that emails an organization's owners saves IDs and dates only. Names and addresses are read where an email is sent, and the name that the last email needs is sealed. An email that fails saves the step it failed at, not what the mail service said, and it is reported in a step of its own, so a replay does not report it again.",
+    whyNoSurface:
+      "The emails go out over two weeks, to people outside the product. The test runs the real run on real storage and reads what it sends.",
+    imports: ["../testing/organization-emails.ts"],
   },
   "hosted-background-links-carry-the-stored-provider": {
     file: "apps/hosted/server/test/background-account-links.test.ts",
@@ -7149,6 +7316,13 @@ export const invariants = {
       "Every app the hosts ship answers its requests before its body streams nothing that touches the database, so a surface sees the same reply either way. The test runs the real app host in workerd with a hand-written stateless app.",
     imports: ["../testing/stateless-host.ts"],
   },
+  "a-removal-that-cannot-start-stays-pending": {
+    file: "apps/hosted/cloud/test/organization-removal-states.test.ts",
+    rule: "When a removal's run can't be started, and nobody can say whether it runs, the job leaves it pending for its next try and starts the others.",
+    whyNoSurface:
+      "It takes a refusal by the service that runs removals. The test runs the job on real storage with a stand-in for that service.",
+    imports: ["../testing/organization-removal-states.ts"],
+  },
   "organization-removal-leaves-waiting-records-alone": {
     file: "apps/hosted/cloud/test/organization-removal-states.test.ts",
     rule: "An organization reads as removed in every state of its removal record. The job that starts removals starts a run that erases for running and erasing ones only. A held one gets a run that only cancels billing, once for each time it is held, unless no owner is left to restore it: then it is erased. Beginning a removal again changes no record. Existing records keep their values.",
@@ -7925,7 +8099,7 @@ export const invariants = {
   },
   "organization-hold-cancels-only-its-own-billing": {
     file: "apps/hosted/server/test/organization-hold.test.ts",
-    rule: "A held organization's run cancels its billing at once and again after every earlier checkout has ended, and does nothing else. Each cancellation reads the record again, and leaves billing alone when the organization returned or was held anew.",
+    rule: "A held organization's run cancels its billing at once and again after every earlier checkout has ended, and starts the emails to its owners once billing has ended. When those can't be started, it goes on. Each cancellation reads the record again, and leaves billing alone when the organization returned or was held anew.",
     whyNoSurface:
       "The second cancellation runs 25 hours after the first, for an organization nobody can open.",
     imports: ["../testing/organization-hold.ts"],
@@ -8160,6 +8334,20 @@ export const invariants = {
       "Nothing of the hook is left once the app is gone. The test makes the hook fail and hang on the real app host.",
     imports: ["../src/worker/removal-pace.ts", "../testing/app-removal.ts"],
   },
+  "apps-host-removal-keeps-the-app": {
+    file: "packages/apps-host/test/app-removal.test.ts",
+    rule: "When the control side answers that a deleted app is kept for a while, the app host deletes nothing before the point the app can go back to is saved, and asks for its files to be set aside instead of deleting them. An app that is still here can't be given back.",
+    whyNoSurface:
+      "What is kept is for the operator of Executor Cloud only, and no surface shows it. The test answers for the control side on the real app host.",
+    imports: ["../src/worker/removal-pace.ts", "../testing/app-removal.ts"],
+  },
+  "apps-host-removal-asks-once-to-start": {
+    file: "packages/apps-host/test/app-removal.test.ts",
+    rule: "When a deleted app may not start, the app host asks about it once, leaves its unlink hook out and removes the app.",
+    whyNoSurface:
+      "How often the app host asks shows in no surface. The test counts it on the real app host.",
+    imports: ["../src/worker/removal-pace.ts", "../testing/app-removal.ts"],
+  },
   "apps-host-removal-survives-restart": {
     file: "packages/apps-host/test/app-removal.test.ts",
     rule: "A deletion under way when the app host restarts is taken up again by itself.",
@@ -8171,6 +8359,12 @@ export const invariants = {
     rule: "An app whose host answers a deletion as the earlier version did is cleaned up by the server.",
     whyNoSurface:
       "No surface runs two versions of the app host. The test answers as the earlier one.",
+    imports: ["../src/worker/removal-pace.ts", "../testing/app-removal.ts"],
+  },
+  "apps-host-removal-asks-before-each-try": {
+    file: "packages/apps-host/test/app-removal.test.ts",
+    rule: "A host that removes an app whose data is kept asks the control side before every try, also after the app was stopped. While the control side says no, nothing more is set aside or deleted.",
+    whyNoSurface: "It takes an hour or more to become true on a surface.",
     imports: ["../src/worker/removal-pace.ts", "../testing/app-removal.ts"],
   },
   "apps-host-removal-reports-late": {

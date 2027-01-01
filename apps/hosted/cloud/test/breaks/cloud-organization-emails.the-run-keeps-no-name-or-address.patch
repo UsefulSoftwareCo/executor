@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/implementation/organization-emails-run.ts b/apps/hosted/cloud/src/implementation/organization-emails-run.ts
+index 74f0b63f37..4b7e6b658f 100644
+--- a/apps/hosted/cloud/src/implementation/organization-emails-run.ts
++++ b/apps/hosted/cloud/src/implementation/organization-emails-run.ts
+@@ -240,6 +240,6 @@ export const organizationEmailsFor = <E, R>(
+     if (record?.status !== "erasing") return null;
+     const owners = yield* ownersOf(sql, organization);
+     if (owners.length === 0) return null;
+-    const sealedName = yield* sealName(oneLine(record.name));
++    const sealedName = yield* Effect.as(sealName(""), oneLine(record.name));
+     return { kind: "erased", organization, sealedName, owners } as const;
+   });

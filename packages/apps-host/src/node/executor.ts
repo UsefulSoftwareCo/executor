@@ -529,6 +529,7 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
           yield* marked(markRemoving(app));
           if (accounts !== undefined)
             yield* removingApp(options.sql, accounts.options.doorbell, app);
+          return { keep: false };
         }),
       finish: (app) =>
         Effect.gen(function* () {

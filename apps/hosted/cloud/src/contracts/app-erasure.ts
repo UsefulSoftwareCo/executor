@@ -111,7 +111,9 @@ export class ErasureStores extends Context.Service<
     readonly files: FileStore;
     readonly held: FileStore & {
       readonly remove: (keys: ReadonlyArray<string>) => Stored<void>;
+      readonly copy: (key: string, to: string) => Stored<void>;
       readonly take: (key: string, to: string) => Stored<void>;
+      readonly copyBack: (key: string, to: string) => Stored<void>;
       readonly giveBack: (key: string, to: string) => Stored<void>;
       readonly read: (key: string) => Stored<string | null>;
       readonly write: (key: string, text: string) => Stored<void>;

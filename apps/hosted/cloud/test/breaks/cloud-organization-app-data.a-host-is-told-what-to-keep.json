@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the pause also held up apps that somebody deleted by themselves, those would stay in the list until erasing goes on."
+}

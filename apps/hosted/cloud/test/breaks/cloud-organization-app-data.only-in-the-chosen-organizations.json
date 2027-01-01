@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the setting for kept organizations covered every deletion, app data would be erased at once where the owner never had the 14 days."
+}

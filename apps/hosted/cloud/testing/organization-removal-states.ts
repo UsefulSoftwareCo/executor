@@ -73,3 +73,32 @@ export const removalStates = (states: ReadonlyArray<RemovalState>) =>
     );
     return { outcomes, earlier, migrated, saved, after: yield* records };
   }).pipe(Effect.provide(emptyDatabase()));
+
+export const oneRunCannotStart = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* migrateOrganizationRemovals;
+  yield* migrateOrganizationRemovalStarts;
+  yield* migrateOrganizationRemovalStates;
+  yield* sql`create table member ("organizationId" text not null, role text not null)`;
+  for (const id of ["org_a", "org_b", "org_c"])
+    yield* sql`insert into hosted_organization_removal (organization_id, instance_id)
+      values (${id}, ${`run_${id}`})`;
+  const started: Array<string> = [];
+  const workflow = {
+    create: ({ id }: { readonly id: string }) =>
+      id === "run_org_b"
+        ? Effect.die(new Error("Too many requests"))
+        : Effect.sync(() => void started.push(id)),
+    get: () => Effect.succeed({ status: () => Effect.succeed({ status: "unknown" }) }),
+  } as unknown as Parameters<typeof startOrganizationRemoval>[0];
+  const pending = yield* dispatchOrganizationRemovals.pipe(
+    Effect.provideService(GroupDatabase, Effect.succeed(sql)),
+    Effect.provideService(OrganizationRemovalStart, startOrganizationRemoval(workflow)),
+    Effect.as("none"),
+    Effect.catchTag("OrganizationRemovalUnavailable", () => Effect.succeed("some")),
+    Effect.catchDefect(() => Effect.succeed("crashed")),
+  );
+  const saved = yield* sql`select organization_id from cloud_organization_removal_start
+    order by organization_id`;
+  return { started, pending, saved: saved.map((row) => row.organization_id) };
+}).pipe(Effect.provide(emptyDatabase()));

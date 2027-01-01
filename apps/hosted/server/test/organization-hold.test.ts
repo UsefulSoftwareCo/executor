@@ -41,7 +41,7 @@ tests(declarations, {
     {},
     () =>
       Effect.gen(function* () {
-        const first = ["cancel-billing", "cancelled", "waited"];
+        const first = ["cancel-billing", "cancelled", "start-emails", "waited"];
         const again = "cancel-billing-again";
         for (const during of ["nothing", "erasing"] as const)
           expect(yield* holdRun(during)).toEqual([...first, again, "cancelled again"]);

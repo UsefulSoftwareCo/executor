@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/implementation/organization-emails-run.ts b/apps/hosted/cloud/src/implementation/organization-emails-run.ts
+index 74f0b63f37..4b5d902775 100644
+--- a/apps/hosted/cloud/src/implementation/organization-emails-run.ts
++++ b/apps/hosted/cloud/src/implementation/organization-emails-run.ts
+@@ -237,7 +237,7 @@ export const organizationEmailsFor = <E, R>(
+     );
+     if (record?.status === "held")
+       return { kind: "held", organization, deletion: instance } as const;
+-    if (record?.status !== "erasing") return null;
++    if (record === undefined) return null;
+     const owners = yield* ownersOf(sql, organization);
+     if (owners.length === 0) return null;
+     const sealedName = yield* sealName(oneLine(record.name));

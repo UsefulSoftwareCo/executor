@@ -4,7 +4,9 @@ import { GroupDatabase } from "@executor-js/hosted-server/groups";
 import {
   SessionAuthentication,
   HostedExecutor,
+  OrganizationAppData,
   OrganizationBilling,
+  OrganizationEmails,
   OrganizationIcons,
   OrganizationPackages,
   OrganizationId,
@@ -27,7 +29,16 @@ import { Billing } from "../contracts/billing.ts";
 import { cloudSentry } from "../implementation/error-reporting.ts";
 import { reportCancelledAgain } from "../implementation/billing-cancelled-again.ts";
 import { reportLateErases, reportMissingOwners } from "../implementation/organization-reports.ts";
+import { OrganizationEraseMode } from "../contracts/organization-erase.ts";
+import { organizationAppData } from "../implementation/organization-app-data.ts";
+import { erasureStores } from "./app-erasure-workflow.ts";
+import { createOnce } from "./create-once.ts";
 import { EventCleanup, sqlCancellation } from "./event-cleanup.ts";
+import {
+  organizationNames,
+  OrganizationEmailsWorkflow,
+  startOrganizationEmails,
+} from "./organization-emails-workflow.ts";
 import type { OrganizationRemovalRecovery } from "./organization-removal-recovery.ts";
 
 class RemovalAttemptFailed extends Schema.TaggedError<RemovalAttemptFailed>()(
@@ -80,6 +91,7 @@ export class OrganizationRemoval extends Cloudflare.Workflow<OrganizationRemoval
       | SessionAuthentication
       | Billing
       | PackageRegistryHost
+      | GroupDatabase
     >().pipe(
       Effect.map(
         Context.pick(
@@ -89,12 +101,24 @@ export class OrganizationRemoval extends Cloudflare.Workflow<OrganizationRemoval
           SessionAuthentication,
           Billing,
           PackageRegistryHost,
+          GroupDatabase,
         ),
       ),
     );
     const billing = Context.get(services, Billing);
     const cancellation = OrganizationBilling.of({
       cancel: billing.cancel,
+    });
+    const emails = startOrganizationEmails(
+      yield* OrganizationEmailsWorkflow,
+      yield* organizationNames,
+    );
+    const appData = organizationAppData({
+      mode: yield* OrganizationEraseMode,
+      database: Context.get(services, GroupDatabase),
+      removals: Context.get(services, OrganizationRemovals),
+      executor: Context.get(services, HostedExecutor),
+      stores: yield* erasureStores,
     });
     const registry = Context.get(services, PackageRegistryHost);
     const packages = OrganizationPackages.of({
@@ -108,6 +132,10 @@ export class OrganizationRemoval extends Cloudflare.Workflow<OrganizationRemoval
           held,
         } = yield* decodeOrganizationRemovalInput(input);
         const step = runner(organization, held);
+        const notices = OrganizationEmails.of({
+          start: (removed, instance) =>
+            emails(removed, instance).pipe(Effect.provide(services), Effect.scoped),
+        });
         const wait = Cloudflare.Workflows.sleep("outlast-checkouts", checkoutsEnded);
         if (held !== undefined)
           return yield* holdOrganizationDurably(organization, held, {
@@ -120,6 +148,7 @@ export class OrganizationRemoval extends Cloudflare.Workflow<OrganizationRemoval
           }).pipe(
             Effect.provide(services),
             Effect.provideService(OrganizationBilling, cancellation),
+            Effect.provideService(OrganizationEmails, notices),
           );
         return yield* removeOrganizationDurably(organization, step).pipe(
           Effect.andThen(
@@ -135,6 +164,8 @@ export class OrganizationRemoval extends Cloudflare.Workflow<OrganizationRemoval
           Effect.provide(services),
           Effect.provideService(OrganizationBilling, cancellation),
           Effect.provideService(OrganizationPackages, packages),
+          Effect.provideService(OrganizationAppData, appData),
+          Effect.provideService(OrganizationEmails, notices),
         );
       }).pipe(reportErrors, Effect.orDie);
   }),
@@ -150,44 +181,21 @@ export class OrganizationRemovalStart extends Context.Service<
   (record: StartedRemoval) => Effect.Effect<void, OrganizationRemovalUnavailable>
 >()("executor/cloud/OrganizationRemovalStart") {}
 
-const callDeadline = "3 seconds";
-
 export const startOrganizationRemoval =
   (workflow: Pick<Effect.Success<typeof OrganizationRemoval>, "create" | "get">) =>
   ({ organization, instance, status }: StartedRemoval) =>
-    workflow
-      .create({
-        id: instance,
-        params: status === "held" ? { organization, held: instance } : { organization },
-      })
-      .pipe(
-        Effect.timeout(callDeadline),
-        Effect.asVoid,
-        Effect.catchCause((cause) =>
-          Cause.hasInterrupts(cause)
-            ? Effect.interrupt
-            : workflow.get(instance).pipe(
-                Effect.flatMap((run) => run.status()),
-                Effect.timeout(callDeadline),
-                Effect.catchCause((cause) =>
-                  Cause.hasInterrupts(cause)
-                    ? Effect.interrupt
-                    : Effect.succeed({ status: "unknown" }),
-                ),
-                Effect.flatMap((state) =>
-                  state.status === "unknown"
-                    ? Effect.fail(new OrganizationRemovalUnavailable())
-                    : Effect.void,
-                ),
-              ),
-        ),
-        Effect.withSpan("organization.removal.start", {
-          attributes: {
-            "executor.organization.id": organization,
-            ...(status === "held" ? { "executor.removal.held": instance } : {}),
-          },
-        }),
-      );
+    createOnce(workflow, {
+      id: instance,
+      params: status === "held" ? { organization, held: instance } : { organization },
+    }).pipe(
+      Effect.mapError(() => new OrganizationRemovalUnavailable()),
+      Effect.withSpan("organization.removal.start", {
+        attributes: {
+          "executor.organization.id": organization,
+          ...(status === "held" ? { "executor.removal.held": instance } : {}),
+        },
+      }),
+    );
 
 export const dispatchAcceptedRemoval = (
   start: OrganizationRemovalStart["Service"],
@@ -260,7 +268,8 @@ const PendingStarts = Schema.Array(
 export const dispatchOrganizationRemovals = Effect.gen(function* () {
   const start = yield* OrganizationRemovalStart;
   const sql = yield* Effect.flatten(GroupDatabase);
-  for (const erase of [eraseHoldsWithoutOwner, eraseDueHolds])
+  const paused = (yield* OrganizationEraseMode) === "paused";
+  for (const erase of paused ? [] : [eraseHoldsWithoutOwner, eraseDueHolds])
     yield* erase(sql).pipe(
       Effect.catchCause((cause) =>
         Cause.hasInterrupts(cause)

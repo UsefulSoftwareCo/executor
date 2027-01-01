@@ -16,7 +16,7 @@ export default {
     },
     "a-hold-ends-only-its-own-billing": {
       title:
-        "a held organization's billing is cancelled at once and again after every earlier checkout has ended, but not once it was restored or deleted again",
+        "a held organization's billing is cancelled at once and again after every earlier checkout has ended, also when its emails can't be started, but not once it was restored or deleted again",
       invariant: "organization-hold-cancels-only-its-own-billing",
     },
     "a-held-organization-is-never-erased": {

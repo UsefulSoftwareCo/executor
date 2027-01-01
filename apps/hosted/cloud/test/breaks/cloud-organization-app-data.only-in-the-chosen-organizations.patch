@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/implementation/organization-app-data.ts b/apps/hosted/cloud/src/implementation/organization-app-data.ts
+index 95c9effb64..662aafd9c7 100644
+--- a/apps/hosted/cloud/src/implementation/organization-app-data.ts
++++ b/apps/hosted/cloud/src/implementation/organization-app-data.ts
+@@ -124,7 +124,7 @@ export const organizationAppData = (options: {
+     Effect.gen(function* () {
+       const record = yield* whileErased(organization);
+       const folder = waitingFolder(organization);
+-      const chosen = mode === "all" || (mode === "held" && record.status === "erasing");
++      const chosen = mode === "all" || mode === "held";
+       if (!chosen) return (yield* held.read(remembered(organization))) !== null;
+       const sql = yield* options.database;
+       const apps = yield* sql`select app.id as app, app.code, coalesce(

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Following every removal sends emails about organizations that were never on hold."
+}

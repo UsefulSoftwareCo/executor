@@ -1,7 +1,7 @@
 import { expect } from "@effect/vitest";
 import { property, tests } from "@executor-js/lab";
 import { Effect, Schema } from "effect";
-import { removalStates } from "../testing/organization-removal-states.ts";
+import { oneRunCannotStart, removalStates } from "../testing/organization-removal-states.ts";
 import declarations from "./organization-removal-states.verifies.ts";
 
 const State = Schema.Literals(["held", "ownerless", "erasing", "running", "done"]);
@@ -35,5 +35,17 @@ tests(declarations, {
         );
       }),
     { runs: 3 },
+  ),
+  "a-removal-that-cannot-start-stops-no-other": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        expect(yield* oneRunCannotStart).toEqual({
+          started: ["run_org_a", "run_org_c"],
+          pending: "some",
+          saved: ["org_a", "org_c"],
+        });
+      }),
+    { runs: 1 },
   ),
 });

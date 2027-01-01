@@ -1,10 +1,10 @@
 diff --git a/apps/hosted/server/src/implementation/organization-removal.ts b/apps/hosted/server/src/implementation/organization-removal.ts
-index 5a47d9ad60..659b1df11d 100644
+index 72ed210a7e..50aa43a541 100644
 --- a/apps/hosted/server/src/implementation/organization-removal.ts
 +++ b/apps/hosted/server/src/implementation/organization-removal.ts
-@@ -89,16 +89,6 @@ export const removeOrganizationDurably = <R = never>(
-     const billing = yield* OrganizationBilling;
+@@ -180,16 +180,6 @@ export const removeOrganizationDurably = <R = never>(
      const packages = yield* OrganizationPackages;
+     const appData = yield* OrganizationAppData;
      const owner = organizationOwner(organization);
 -    yield* step(
 -      "cancel-billing",
@@ -16,11 +16,11 @@ index 5a47d9ad60..659b1df11d 100644
 -        yield* billing.cancel(organization);
 -      }),
 -    );
-     yield* step(
-       "unregister-webhooks",
-       providerRetries,
-@@ -153,6 +143,16 @@ export const removeOrganizationDurably = <R = never>(
-       step("clear-history", storeRetries, removals.clearHistory(organization, position));
+     yield* startEmails(step, organization, restartableRemoval(organization));
+     const erase: OrganizationRemovalStepRunner<R> = (name, retries, work) =>
+       step(
+@@ -256,6 +246,16 @@ export const removeOrganizationDurably = <R = never>(
+       erase("clear-history", storeRetries, removals.clearHistory(organization, position));
      let stoppedAt = yield* clearHistory();
      while (stoppedAt !== null) stoppedAt = yield* clearHistory(stoppedAt);
 +    yield* step(
@@ -33,6 +33,6 @@ index 5a47d9ad60..659b1df11d 100644
 +        yield* billing.cancel(organization);
 +      }),
 +    );
-     yield* step("purge-owner-store", storeRetries, executor.owners.remove({ owner }));
-     yield* step(
-       "delete-auth-records",
+     if (erasing !== null)
+       yield* untilNoneLeft(erase, "remove-app-hosts", organization, erasing.removeHosts);
+     yield* erase("purge-owner-store", storeRetries, executor.owners.remove({ owner }));

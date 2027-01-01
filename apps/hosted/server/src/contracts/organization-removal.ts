@@ -57,6 +57,10 @@ export const OrganizationRemovalStepName = Schema.Literals([
   "purge-packages",
   "finish",
   "cancel-billing-again",
+  "start-emails",
+  "remember-apps",
+  "remove-app-hosts",
+  "erase-app-data",
 ]);
 export type OrganizationRemovalStepName = typeof OrganizationRemovalStepName.Type;
 
@@ -205,6 +209,28 @@ export const OrganizationBilling = Context.Reference<{
     options?: { readonly onlyIf: Effect.Effect<boolean, unknown> },
   ) => Effect.Effect<void, unknown>;
 }>("hosted/OrganizationBilling", { defaultValue: () => ({ cancel: () => Effect.void }) });
+
+export const OrganizationEmails = Context.Reference<{
+  readonly start: (organization: OrganizationId, instance: string) => Effect.Effect<void, unknown>;
+}>("hosted/OrganizationEmails", { defaultValue: () => ({ start: () => Effect.void }) });
+
+export interface OrganizationAppDataTurn {
+  readonly after: string | null;
+  readonly left: number;
+  readonly worked: boolean;
+}
+
+type AppDataTurn = (
+  organization: OrganizationId,
+  after: string | null,
+) => Effect.Effect<OrganizationAppDataTurn, unknown>;
+
+export const OrganizationAppData = Context.Reference<{
+  readonly unlessPaused: (organization: OrganizationId) => Effect.Effect<void, unknown>;
+  readonly remember: (organization: OrganizationId) => Effect.Effect<boolean, unknown>;
+  readonly removeHosts: AppDataTurn;
+  readonly erase: AppDataTurn;
+} | null>("hosted/OrganizationAppData", { defaultValue: () => null });
 
 export const OrganizationPackages = Context.Reference<{
   readonly remove: (owner: OwnerId) => Effect.Effect<void, unknown>;

@@ -230,6 +230,37 @@ tests(declarations, {
       ),
     { runs: 1 },
   ),
+  "asks-once-for-an-app-that-may-not-start": property(
+    {},
+    () =>
+      withRemovalHost((host) =>
+        Effect.gen(function* () {
+          const { app } = yield* host.install("notes");
+          yield* host.linkAccount(app);
+          expect(
+            yield* eventually(
+              Effect.map(host.hooks(app), (hooks) => hooks[0]?.state === "delivered"),
+              20,
+            ),
+          ).toBe(true);
+          const starts = yield* host.mayNotStart;
+          const finish = yield* host.hold("finish");
+          const asked = yield* host.askToDelete(app);
+          expect(yield* within(finish.reached, 50_000)).toBe(true);
+          expect(starts.asked()).toBe(1);
+          expect(yield* host.hooks(app)).toMatchObject([{ kind: "linked" }, { state: "pending" }]);
+          yield* asked.leave;
+          yield* finish.release;
+          expect(
+            yield* eventually(
+              Effect.map(host.listed(app), (found) => !found),
+              10,
+            ),
+          ).toBe(true);
+        }),
+      ),
+    { runs: 1 },
+  ),
   "survives-a-restart": property(
     {},
     () =>
@@ -263,6 +294,74 @@ tests(declarations, {
           expect(yield* host.executor.apps.remove({ app })).toEqual({ app });
           expect(yield* host.listed(app)).toBeUndefined();
           expect((yield* host.install(name)).app).not.toBe(app);
+        }),
+      ),
+    { runs: 1 },
+  ),
+  "keeps-what-it-can-go-back-to": property(
+    {},
+    () =>
+      withRemovalHost((host) =>
+        Effect.gen(function* () {
+          const { app, hasFiles } = yield* host.install("notes");
+          const kept = yield* host.keepsRemoved;
+          expect(yield* host.giveBack(app)).toMatchObject({
+            ok: false,
+            error: { reason: "NotGivenBack" },
+          });
+          const asked = yield* host.askToDelete(app);
+          expect(
+            yield* eventually(
+              Effect.sync(() => kept.begun.length >= 2),
+              40,
+            ),
+          ).toBe(true);
+          yield* asked.leave;
+          expect(kept.begun[0]).toEqual({ restorePoint: expect.stringMatching(/./u) });
+          expect(yield* host.listed(app)).toEqual({ deleting: true, served: false });
+          expect(kept.held()).toBe(0);
+          expect(host.tried("finish")).toBe(0);
+          yield* kept.saves;
+          expect(
+            yield* eventually(
+              Effect.map(host.listed(app), (found) => !found),
+              60,
+            ),
+          ).toBe(true);
+          expect(kept.held()).toBe(3);
+          expect(hasFiles()).toBe(true);
+        }),
+      ),
+    { runs: 1 },
+  ),
+  "asks-again-before-every-try": property(
+    {},
+    () =>
+      withRemovalHost((host) =>
+        Effect.gen(function* () {
+          const { app, hasFiles } = yield* host.install("notes");
+          const kept = yield* host.keepsRemoved;
+          yield* kept.saves;
+          yield* kept.refusesAfterFirstFiles;
+          const asked = yield* host.askToDelete(app);
+          expect(
+            yield* eventually(
+              Effect.sync(() => kept.held() === 1),
+              20,
+            ),
+          ).toBe(true);
+          yield* asked.leave;
+          const begun = kept.begun.length;
+          expect(
+            yield* eventually(
+              Effect.sync(() => kept.begun.length > begun || kept.held() > 1),
+              40,
+            ),
+          ).toBe(true);
+          expect(kept.held()).toBe(1);
+          expect(host.tried("finish")).toBe(0);
+          expect(hasFiles()).toBe(true);
+          expect(yield* host.listed(app)).toEqual({ deleting: true, served: false });
         }),
       ),
     { runs: 1 },

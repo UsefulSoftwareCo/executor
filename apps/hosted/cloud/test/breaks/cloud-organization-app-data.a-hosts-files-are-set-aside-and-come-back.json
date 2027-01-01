@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a full turn counted as the last one, the rest of a large app's files would be neither set aside nor removed."
+}

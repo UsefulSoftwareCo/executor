@@ -13,7 +13,9 @@ import {
 } from "../src/contracts/organization.ts";
 import {
   OrganizationBilling,
+  OrganizationEmails,
   OrganizationHoldPeriod,
+  OrganizationRemovalFailed,
   OrganizationRemovals,
   type OrganizationRemovalStepRunner,
 } from "../src/contracts/organization-removal.ts";
@@ -121,7 +123,7 @@ export const holdRun = (during: DuringHold) =>
       const step: OrganizationRemovalStepRunner = (name, _retries, work) =>
         Effect.andThen(
           Effect.sync(() => void events.push(name)),
-          Effect.orDie(work),
+          Effect.mapError(work, () => new OrganizationRemovalFailed({ organization, step: name })),
         );
       const wait = Effect.gen(function* () {
         events.push("waited");
@@ -134,6 +136,10 @@ export const holdRun = (during: DuringHold) =>
       const cancelAgain = ({ onlyIf }: { readonly onlyIf: Effect.Effect<boolean, unknown> }) =>
         Effect.map(onlyIf, (still) => void events.push(still ? "cancelled again" : "left alone"));
       yield* holdOrganizationDurably(organization, instance, { wait, step, cancelAgain }).pipe(
+        Effect.provideService(OrganizationEmails, {
+          start: (_organization, deletion) =>
+            deletion === instance ? Effect.die("unavailable") : Effect.void,
+        }),
         Effect.provideService(OrganizationRemovals, removals),
         Effect.provideService(OrganizationBilling, {
           cancel: (_organization, options) =>

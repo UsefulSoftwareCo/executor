@@ -28,6 +28,7 @@ import { RuntimeContext } from "alchemy";
 import type * as Cloudflare from "alchemy/Cloudflare";
 import { Effect, Layer } from "effect";
 import { keepsDeleted } from "../contracts/organization-hold.ts";
+import { organizationEraseChoice, OrganizationEraseMode } from "../contracts/organization-erase.ts";
 import { makeAtprotoRegistryStorage } from "../implementation/atproto-registry-storage.ts";
 import { AppDomainDatabase } from "../implementation/app-domain-records.ts";
 import { RemovedOrganizations } from "../implementation/organization-removal.ts";
@@ -59,6 +60,7 @@ export const cloudProduct = Effect.fn(function* (
   ).pipe(Effect.provideService(ListingRoomSetting, isolateListingRoom));
   const hosts = yield* cloudHosts.pipe(Effect.orDie);
   const keeps = yield* keepsDeleted.pipe(Effect.orDie);
+  const erases = yield* organizationEraseChoice.pipe(Effect.orDie);
   const apiOrigin = hosts.resourceOrigins.api[0];
   const access = yield* makeExecutionMemo(
     withDatabase(hostedAppCapabilities).pipe(Effect.mapError(() => new StorageError())),
@@ -127,6 +129,7 @@ export const cloudProduct = Effect.fn(function* (
     Layer.succeed(OrganizationHoldPeriod, (organization) =>
       keeps(organization) ? organizationHoldPeriod : null,
     ),
+    Layer.succeed(OrganizationEraseMode, erases),
     Layer.succeed(OrganizationTombstones, removals.tombstones),
     Layer.succeed(RemovedOrganizations, removals.removed),
     Layer.succeed(

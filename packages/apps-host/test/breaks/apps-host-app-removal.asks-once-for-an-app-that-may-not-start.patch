@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/worker/entry.ts b/packages/apps-host/src/worker/entry.ts
+--- a/packages/apps-host/src/worker/entry.ts
++++ b/packages/apps-host/src/worker/entry.ts
+@@ -4129,7 +4129,7 @@
+     if (active === undefined) return true;
+     const allowed = await this.#mayStart(active.app);
+     if (allowed === true) this.#startDelivery(active);
+-    return allowed !== false;
++    return true;
+   }
+ 
+   async #stopForGood(mark: Removal): Promise<Removal> {

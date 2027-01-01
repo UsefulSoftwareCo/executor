@@ -1,13 +1,13 @@
 {
   "api": {
-    "bytes": 5506774,
-    "staticBytes": 4015371,
-    "why": "About 45.2 KB from changes merged since the last record, then 10.5 KB for the steps that erase what is left of a deleted app"
+    "bytes": 5556371,
+    "staticBytes": 4065070,
+    "why": "About 25 KB from changes merged since the last record, then 23 KB for keeping a deleted organization for 14 days, restoring it and telling its owners by email"
   },
   "api-apps": {
-    "bytes": 4673057,
-    "staticBytes": 4396083,
-    "why": "Api handles sign-in, so api-apps leaves out the SAML, public suffix and passkey libraries and saves about 1.2 MB"
+    "bytes": 4725922,
+    "staticBytes": 4449028,
+    "why": "Api handles sign-in, so api-apps leaves out the SAML, public suffix and passkey libraries and saves about 1.2 MB. Since then about 25 KB from changes merged since the last record, then 23 KB for keeping a deleted organization for 14 days, restoring it and telling its owners by email"
   },
   "app-cards": {
     "bytes": 713080,

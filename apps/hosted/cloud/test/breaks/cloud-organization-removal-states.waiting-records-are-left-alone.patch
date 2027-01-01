@@ -1,13 +1,13 @@
 diff --git a/apps/hosted/cloud/src/infrastructure/organization-removal-workflow.ts b/apps/hosted/cloud/src/infrastructure/organization-removal-workflow.ts
-index cece53be0d..2f54208182 100644
+index 249e8ac0cb..d91a54fc40 100644
 --- a/apps/hosted/cloud/src/infrastructure/organization-removal-workflow.ts
 +++ b/apps/hosted/cloud/src/infrastructure/organization-removal-workflow.ts
-@@ -143,7 +143,7 @@ export const startOrganizationRemoval =
-     workflow
-       .create({
-         id: instance,
--        params: status === "held" ? { organization, held: instance } : { organization },
-+        params: { organization },
-       })
-       .pipe(
-         Effect.timeout(callDeadline),
+@@ -174,7 +174,7 @@ export const startOrganizationRemoval =
+   ({ organization, instance, status }: StartedRemoval) =>
+     createOnce(workflow, {
+       id: instance,
+-      params: status === "held" ? { organization, held: instance } : { organization },
++      params: { organization },
+     }).pipe(
+       Effect.mapError(() => new OrganizationRemovalUnavailable()),
+       Effect.withSpan("organization.removal.start", {

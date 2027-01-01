@@ -1,7 +1,7 @@
 import { deleteOrganizationRecords } from "./organization-records.ts";
 import { organizationIconKey } from "./organization-icons.ts";
 import { browserOnly, requireOrganizationOwner } from "./access.ts";
-import { Duration, Effect, Schedule, Schema } from "effect";
+import { Cause, Duration, Effect, Schedule, Schema } from "effect";
 import { policyDatabase } from "./resource-policy.ts";
 import { OwnerServices, StorageError, defaultWebhookLifecycleLimits } from "@executor-js/sdk/core";
 import {
@@ -17,13 +17,16 @@ import {
   type OrganizationId,
 } from "../contracts/organization.ts";
 import {
+  OrganizationAppData,
   OrganizationBilling,
+  OrganizationEmails,
   HeldOrganizationNotFound,
   OrganizationHoldPeriod,
   OrganizationNotRestorable,
   OrganizationPackages,
   OrganizationRemovals,
   OrganizationRemovalFailed,
+  type OrganizationAppDataTurn,
   type OrganizationHistoryPosition,
   restartableRemoval,
   type OrganizationRemovalRetries,
@@ -42,6 +45,59 @@ const storeRetries: OrganizationRemovalRetries = {
   delay: "5 seconds",
   backoff: "linear",
 };
+
+const startEmails = <R>(
+  step: OrganizationRemovalStepRunner<R>,
+  organization: OrganizationId,
+  instance: string,
+) =>
+  Effect.gen(function* () {
+    const emails = yield* OrganizationEmails;
+    yield* step("start-emails", storeRetries, emails.start(organization, instance)).pipe(
+      Effect.catchCause((cause) =>
+        Cause.hasInterrupts(cause)
+          ? Effect.interrupt
+          : Effect.logWarning("The emails about a deleted organization could not be started", {
+              organization,
+            }),
+      ),
+    );
+  });
+
+const passesWithoutProgress = 30;
+
+// external: one app that can't be erased yet must not keep the others waiting, so each pass goes through all of them.
+const untilNoneLeft = <R>(
+  step: OrganizationRemovalStepRunner<R>,
+  name: "remove-app-hosts" | "erase-app-data",
+  organization: OrganizationId,
+  turn: (
+    organization: OrganizationId,
+    after: string | null,
+  ) => Effect.Effect<OrganizationAppDataTurn, unknown>,
+) =>
+  Effect.gen(function* () {
+    let idle = 0;
+    while (true) {
+      let after: string | null = null;
+      let left = 0;
+      let worked = false;
+      do {
+        const done: OrganizationAppDataTurn = yield* step(
+          name,
+          storeRetries,
+          turn(organization, after),
+        );
+        after = done.after;
+        left += done.left;
+        worked ||= done.worked;
+      } while (after !== null);
+      if (left === 0) return;
+      idle = worked ? 0 : idle + 1;
+      if (idle === passesWithoutProgress)
+        return yield* new OrganizationRemovalFailed({ organization, step: name });
+    }
+  });
 
 const LiveWebhooks = Schema.Tuple([Schema.Struct({ webhooks: Schema.Int })]);
 
@@ -122,6 +178,7 @@ export const removeOrganizationDurably = <R = never>(
     const removals = yield* OrganizationRemovals;
     const billing = yield* OrganizationBilling;
     const packages = yield* OrganizationPackages;
+    const appData = yield* OrganizationAppData;
     const owner = organizationOwner(organization);
     yield* step(
       "cancel-billing",
@@ -133,7 +190,19 @@ export const removeOrganizationDurably = <R = never>(
         yield* billing.cancel(organization);
       }),
     );
-    yield* step(
+    yield* startEmails(step, organization, restartableRemoval(organization));
+    const erase: OrganizationRemovalStepRunner<R> = (name, retries, work) =>
+      step(
+        name,
+        retries,
+        appData === null ? work : Effect.andThen(appData.unlessPaused(organization), work),
+      );
+    const erasing =
+      appData !== null &&
+      (yield* step("remember-apps", storeRetries, appData.remember(organization)))
+        ? appData
+        : null;
+    yield* erase(
       "unregister-webhooks",
       providerRetries,
       Effect.gen(function* () {
@@ -184,11 +253,13 @@ export const removeOrganizationDurably = <R = never>(
       }),
     );
     const clearHistory = (position?: OrganizationHistoryPosition) =>
-      step("clear-history", storeRetries, removals.clearHistory(organization, position));
+      erase("clear-history", storeRetries, removals.clearHistory(organization, position));
     let stoppedAt = yield* clearHistory();
     while (stoppedAt !== null) stoppedAt = yield* clearHistory(stoppedAt);
-    yield* step("purge-owner-store", storeRetries, executor.owners.remove({ owner }));
-    yield* step(
+    if (erasing !== null)
+      yield* untilNoneLeft(erase, "remove-app-hosts", organization, erasing.removeHosts);
+    yield* erase("purge-owner-store", storeRetries, executor.owners.remove({ owner }));
+    yield* erase(
       "delete-auth-records",
       storeRetries,
       authentication
@@ -204,8 +275,8 @@ export const removeOrganizationDurably = <R = never>(
           Effect.catchTag("OrganizationForbidden", () => Effect.void),
         ),
     );
-    yield* step("resweep-owner-store", storeRetries, executor.owners.remove({ owner }));
-    yield* step(
+    yield* erase("resweep-owner-store", storeRetries, executor.owners.remove({ owner }));
+    yield* erase(
       "release-icon",
       storeRetries,
       Effect.gen(function* () {
@@ -214,8 +285,10 @@ export const removeOrganizationDurably = <R = never>(
         if (key !== undefined) yield* icons.remove(organization, key);
       }),
     );
-    yield* step("purge-packages", storeRetries, packages.remove(owner));
-    yield* step("finish", storeRetries, removals.finish(organization));
+    yield* erase("purge-packages", storeRetries, packages.remove(owner));
+    if (erasing !== null)
+      yield* untilNoneLeft(erase, "erase-app-data", organization, erasing.erase);
+    yield* erase("finish", storeRetries, removals.finish(organization));
   });
 
 export const holdOrganizationDurably = <R, W>(
@@ -241,6 +314,7 @@ export const holdOrganizationDurably = <R, W>(
       providerRetries,
       billing.cancel(organization, whileRemoved),
     );
+    yield* startEmails(options.step, organization, instance);
     yield* options.wait;
     yield* options.step("cancel-billing-again", providerRetries, options.cancelAgain(whileRemoved));
   });

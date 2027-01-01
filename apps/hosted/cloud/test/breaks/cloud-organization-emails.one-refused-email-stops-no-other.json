@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An email that is dropped without a report leaves an owner uninformed and nobody knows."
+}

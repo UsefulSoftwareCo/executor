@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/infrastructure/create-once.ts b/apps/hosted/cloud/src/infrastructure/create-once.ts
+index 982a186626..00960447aa 100644
+--- a/apps/hosted/cloud/src/infrastructure/create-once.ts
++++ b/apps/hosted/cloud/src/infrastructure/create-once.ts
+@@ -31,7 +31,7 @@ export const createOnce = <P, E, F, G, R>(
+               Cause.hasInterrupts(cause) ? Effect.interrupt : Effect.succeed({ status: "unknown" }),
+             ),
+             Effect.flatMap((state) =>
+-              state.status === "unknown" ? Effect.fail(Cause.squash(created)) : Effect.void,
++              state.status === "unknown" ? Effect.failCause(created) : Effect.void,
+             ),
+           ),
+     ),

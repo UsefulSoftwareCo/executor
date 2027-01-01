@@ -39,6 +39,7 @@ const recordKinds: Readonly<Record<string, "removed" | "kept" | "planetscale">> 
     [
       ...workerIds,
       "AppWorkflows",
+      "OrganizationEmails",
       "OrganizationRemoval",
       "Provisioning",
       "V1Import",

@@ -1,6 +1,14 @@
 export const removalSteps = ["begin", "finish", "late"] as const;
 export type RemovalStep = (typeof removalSteps)[number];
 
+export interface RemovalAnswer {
+  readonly keep: boolean;
+  readonly saved?: boolean;
+}
+export interface GivenBack {
+  readonly left: boolean;
+}
+
 export const CapabilityPaths = {
   accounts: (app: string, call: "token" | "owners" | "list" | "rejected") =>
     `/apps/${encodeURIComponent(app)}/accounts/${call}`,
@@ -9,6 +17,7 @@ export const CapabilityPaths = {
     `/apps/${encodeURIComponent(app)}/events/${call}`,
   mayStart: (app: string) => `/apps/${encodeURIComponent(app)}/starts/allowed`,
   removal: (app: string, step: RemovalStep) => `/apps/${encodeURIComponent(app)}/removal/${step}`,
+  kept: (app: string, step: "hold" | "give-back") => `/kept/${encodeURIComponent(app)}/${step}`,
   appEvents: (app: string) => `/apps/${encodeURIComponent(app)}/app-events/record`,
 } as const;
 

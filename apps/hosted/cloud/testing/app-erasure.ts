@@ -227,6 +227,8 @@ const world = (situation: Situation) =>
               records.delete(key);
             }),
           ),
+        copyBack: () => Effect.fail(new ErasureStoreFailed({ store: "files" })),
+        copy: () => Effect.fail(new ErasureStoreFailed({ store: "files" })),
         take: (key, to) =>
           Effect.suspend(() =>
             (takes -= 1) < 0

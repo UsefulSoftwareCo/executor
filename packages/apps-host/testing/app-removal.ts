@@ -142,8 +142,16 @@ export interface RemovalHost {
   }>;
   readonly failOnce: (step: Step) => Effect.Effect<void>;
   readonly tried: (step: Step) => number;
+  readonly mayNotStart: Effect.Effect<{ readonly asked: () => number }>;
   readonly linkAccount: (app: AppId, unlinking?: Unlinking) => Effect.Effect<void, unknown>;
   readonly hooks: (app: AppId) => Effect.Effect<ReadonlyArray<HookRow>, unknown>;
+  readonly keepsRemoved: Effect.Effect<{
+    readonly begun: ReadonlyArray<unknown>;
+    readonly saves: Effect.Effect<void>;
+    readonly refusesAfterFirstFiles: Effect.Effect<void>;
+    readonly held: () => number;
+  }>;
+  readonly giveBack: (app: AppId) => Effect.Effect<unknown, unknown>;
   readonly reportsLate: (app: AppId) => Effect.Effect<ReadonlyArray<string | undefined>, unknown>;
   readonly restarted: Effect.Effect<void, unknown>;
 }
@@ -194,15 +202,31 @@ const made = <A, E>(use: (host: RemovalHost) => Effect.Effect<A, E, Scope.Scope>
     >();
     const failing = new Set<string>();
     const tries: Array<string> = [];
+    let keeping:
+      | { begun: Array<unknown>; saves: boolean; held: number; refuses: "never" | "soon" | "now" }
+      | undefined;
     let control: HostControl | undefined;
     let older = false;
+    let mayStart = true;
+    let startsAsked = 0;
     const running: AppsHost = yield* startAppsHost({
       directory,
       capabilities: Effect.gen(function* () {
         const request = yield* HttpServerRequest.HttpServerRequest;
-        const step = /\/(?:removal|events)\/(begin|start|finish)$/u.exec(
-          new URL(request.url, "http://control.internal").pathname,
-        )?.[1];
+        const { pathname } = new URL(request.url, "http://control.internal");
+        const step = /\/(?:removal|events)\/(begin|start|finish)$/u.exec(pathname)?.[1];
+        if (keeping !== undefined && pathname.endsWith("/give-back"))
+          return HttpServerResponse.jsonUnsafe({ ok: true, value: { left: false } });
+        if (keeping?.refuses === "soon" && pathname.endsWith("/hold")) {
+          keeping.refuses = "now";
+          keeping.held += 1;
+          return HttpServerResponse.empty({ status: 503 });
+        }
+        if (keeping !== undefined && pathname.endsWith("/hold"))
+          return HttpServerResponse.jsonUnsafe({
+            ok: true,
+            value: { left: (keeping.held += 1) < 3 },
+          });
         if (step !== undefined) {
           tries.push(step);
           if (failing.delete(step)) return HttpServerResponse.empty({ status: 503 });
@@ -211,6 +235,15 @@ const made = <A, E>(use: (host: RemovalHost) => Effect.Effect<A, E, Scope.Scope>
             yield* Deferred.succeed(hold.reached, undefined);
             yield* Deferred.await(hold.released);
           }
+        }
+        if (keeping !== undefined && step === "begin") {
+          keeping.begun.push(yield* request.json);
+          if (keeping.refuses === "now") return HttpServerResponse.empty({ status: 503 });
+          if (control !== undefined) yield* control.capabilities;
+          return HttpServerResponse.jsonUnsafe({
+            ok: true,
+            value: { keep: true, saved: keeping.saves },
+          });
         }
         return control === undefined
           ? HttpServerResponse.empty({ status: 503 })
@@ -246,7 +279,11 @@ const made = <A, E>(use: (host: RemovalHost) => Effect.Effect<A, E, Scope.Scope>
         links,
         members: onePersonHost,
         mayUse: () => Effect.succeed(true),
-        mayStart: () => Effect.succeed(true),
+        mayStart: () =>
+          Effect.sync(() => {
+            startsAsked += 1;
+            return mayStart;
+          }),
       },
     })(base);
     yield* Effect.addFinalizer(() =>
@@ -258,6 +295,11 @@ const made = <A, E>(use: (host: RemovalHost) => Effect.Effect<A, E, Scope.Scope>
     return yield* use({
       executor,
       owner,
+      mayNotStart: Effect.sync(() => {
+        mayStart = false;
+        startsAsked = 0;
+        return { asked: () => startsAsked };
+      }),
       linkAccount: (app, unlinking = "works") =>
         Effect.gen(function* () {
           const requirement = yield* links.requirement({ id: app, owner }, ledger.name);
@@ -364,6 +406,26 @@ const made = <A, E>(use: (host: RemovalHost) => Effect.Effect<A, E, Scope.Scope>
           };
         }),
       failOnce: (step) => Effect.sync(() => void failing.add(step)),
+      keepsRemoved: Effect.sync(() => {
+        const kept = {
+          begun: [] as Array<unknown>,
+          saves: false,
+          held: 0,
+          refuses: "never" as "never" | "soon" | "now",
+        };
+        keeping = kept;
+        return {
+          begun: kept.begun,
+          saves: Effect.sync(() => {
+            kept.saves = true;
+          }),
+          refusesAfterFirstFiles: Effect.sync(() => {
+            kept.refuses = "soon";
+          }),
+          held: () => kept.held,
+        };
+      }),
+      giveBack: running.giveBack,
       tried: (step) => tries.filter((tried) => tried === step).length,
       reportsLate: (app) =>
         Effect.gen(function* () {

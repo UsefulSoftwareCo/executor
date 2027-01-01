@@ -1,0 +1,22 @@
+diff --git a/apps/hosted/cloud/src/implementation/organization-emails-run.ts b/apps/hosted/cloud/src/implementation/organization-emails-run.ts
+index 74f0b63f37..6a2c3fc74f 100644
+--- a/apps/hosted/cloud/src/implementation/organization-emails-run.ts
++++ b/apps/hosted/cloud/src/implementation/organization-emails-run.ts
+@@ -72,7 +72,7 @@ const readHeld = (organization: OrganizationId, deletion: string) =>
+         extract(epoch from erase_at - now())::float8 * 1000 as erased_in
+       from hosted_organization_removal
+       where organization_id = ${organization} and instance_id = ${deletion}
+-        and status = 'held'`.pipe(Effect.flatMap(Schema.decodeUnknownEffect(Held)));
++        and status <> ''`.pipe(Effect.flatMap(Schema.decodeUnknownEffect(Held)));
+     if (held === undefined) return null;
+     return {
+       removedAt: held.removed_at,
+@@ -94,7 +94,7 @@ const ownerWhileHeld = (organization: OrganizationId, deletion: string, owner: s
+       join "user" owner on owner.id = member."userId" and owner."emailVerified" = true
+       left join "user" person on person.id = removal.removed_by
+       where removal.organization_id = ${organization} and removal.instance_id = ${deletion}
+-        and removal.status = 'held'`.pipe(Effect.flatMap(Schema.decodeUnknownEffect(Recipients)));
++        and removal.status <> ''`.pipe(Effect.flatMap(Schema.decodeUnknownEffect(Recipients)));
+     return recipient === undefined
+       ? null
+       : {

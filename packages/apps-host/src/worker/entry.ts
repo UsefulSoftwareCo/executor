@@ -62,6 +62,8 @@ import {
   ACCOUNT_LINE_HEADER,
   accountLineHeader,
   CapabilityPaths,
+  type GivenBack,
+  type RemovalAnswer,
   type RemovalStep,
 } from "../contracts/capability-paths.ts";
 import { hostProcess } from "./local-process.ts";
@@ -216,6 +218,7 @@ interface AppHostStub {
   deploy(app: string, build: string, owner: string): Promise<Result<PreparedBuild>>;
   fetch(request: Request): Promise<Response>;
   remove(app: string): Promise<Result<AppRemoval>>;
+  giveBack(app: string): Promise<Result<GivenBack>>;
   touch(missed?: { readonly failures: number; readonly error: string }): Promise<void>;
   stopCall(invocation: string): void;
   admitPublicWrite(address: string): Promise<Admission>;
@@ -251,6 +254,8 @@ interface Removal {
   readonly failures: number;
   readonly since?: number;
   readonly told?: boolean;
+  readonly restorePoint?: string;
+  readonly keep?: true;
 }
 const REMOVAL_ANSWER_MS = 20_000;
 const REMOVAL_EVENTS_MS = 100;
@@ -3982,15 +3987,19 @@ export class AppHost extends DurableObject<Environment> {
   #carryingOn = false;
 
   async remove(app: string): Promise<Result<AppRemoval>> {
-    if (this.#removal() === undefined) {
-      if (this.#removed) return { ok: true, value: { removed: true } };
-      this.ctx.storage.kv.put<Removal>(REMOVING, {
-        app,
-        step: "asked",
-        failures: 0,
-        since: Date.now(),
-      });
+    if (this.#removal() === undefined && !this.#removed) {
+      // external: going back to a restore point brings back everything saved before it, so it is taken before the mark.
+      const restorePoint = await this.#restorePoint();
+      if (this.#removal() === undefined && !this.#removed)
+        this.ctx.storage.kv.put<Removal>(REMOVING, {
+          app,
+          step: "asked",
+          failures: 0,
+          since: Date.now(),
+          ...(restorePoint === undefined ? {} : { restorePoint }),
+        });
     }
+    if (this.#removal() === undefined) return { ok: true, value: { removed: true } };
     const removed = this.#removedSoon();
     try {
       if (!this.#carryingOn) await this.#armRemoval(Date.now());
@@ -3998,6 +4007,40 @@ export class AppHost extends DurableObject<Environment> {
       return failure("RemoveFailed", describeError(error));
     }
     return { ok: true, value: { removed: await removed } };
+  }
+
+  // external: only Cloudflare has restore points; workerd elsewhere refuses to give one.
+  async #restorePoint(): Promise<string | undefined> {
+    try {
+      return await this.ctx.storage.getCurrentBookmark();
+    } catch {
+      return undefined;
+    }
+  }
+
+  async giveBack(app: string): Promise<Result<GivenBack>> {
+    if (
+      this.#removal() !== undefined ||
+      (await this.ctx.storage.get(ACTIVE)) !== undefined ||
+      this.#carryingOn
+    )
+      return failure("NotGivenBack", "This app is still here, so nothing was given back to it.");
+    const answer = await askControl<GivenBack & { readonly restorePoint?: string }>(
+      this.env.CONTROL,
+      CapabilityPaths.kept(app, "give-back"),
+      {},
+    );
+    if (!answer.ok) return answer;
+    const { left, restorePoint } = answer.value;
+    if (left) return { ok: true, value: { left } };
+    if (restorePoint === undefined)
+      return failure("NotGivenBack", "No restore point of this app is kept.");
+    await this.ctx.storage.onNextSessionRestoreBookmark(restorePoint);
+    // external: the restore happens when the object starts again, and aborting before the reply is sent would lose it.
+    this.ctx.waitUntil(
+      new Promise((resolve) => setTimeout(resolve, 100)).then(() => this.ctx.abort("Restoring")),
+    );
+    return { ok: true, value: { left: false } };
   }
 
   #removedSoon(): Promise<boolean> {
@@ -4028,13 +4071,43 @@ export class AppHost extends DurableObject<Environment> {
         );
   }
 
-  async #askRemoval(app: string, step: RemovalStep, details: object = {}): Promise<void> {
-    const answer = await askControl<null>(
+  async #askRemoval(app: string, step: RemovalStep, details: object = {}) {
+    const answer = await askControl<RemovalAnswer | null>(
       this.env.CONTROL,
       CapabilityPaths.removal(app, step),
       details,
     );
     if (!answer.ok) throw new Error(answer.error.message);
+    return answer.value;
+  }
+
+  async #beginRemoval(app: string, mark: Removal): Promise<Removal> {
+    const begin = async (restorePoint: string | undefined) => {
+      const answer = await this.#deliveringDuring(
+        this.#askRemoval(app, "begin", { restorePoint: restorePoint ?? null }),
+      );
+      if (typeof answer?.keep !== "boolean")
+        throw new Error("the answer does not say whether what the app had is kept");
+      return answer;
+    };
+    const answer = await begin(mark.restorePoint);
+    if (!answer.keep) return mark;
+    if (answer.saved === true) return { ...mark, keep: true };
+    const restorePoint = mark.restorePoint ?? (await this.#restorePointWithoutMark(mark));
+    if (restorePoint === undefined || (await begin(restorePoint)).saved !== true)
+      throw new Error("the point the app can go back to is not saved yet");
+    return { ...mark, restorePoint, keep: true };
+  }
+
+  // external: if the host stops while the mark is gone, whoever asked for the removal finds the app still there and asks again.
+  async #restorePointWithoutMark(mark: Removal): Promise<string | undefined> {
+    this.ctx.storage.kv.delete(REMOVING);
+    try {
+      await this.ctx.storage.sync();
+      return await this.#restorePoint();
+    } finally {
+      this.ctx.storage.kv.put<Removal>(REMOVING, mark);
+    }
   }
 
   // external: a removal leaves no other alarm to deliver account events, and its first step is answered once the app has unlinked its accounts or their time is up.
@@ -4044,21 +4117,21 @@ export class AppHost extends DurableObject<Environment> {
       ended = true;
     });
     const delivering = async () => {
-      while (!ended) {
-        await this.#deliverWhileLeaving();
+      while (!ended && (await this.#deliverWhileLeaving()))
         await new Promise<void>((resolve) => setTimeout(resolve, REMOVAL_EVENTS_MS));
-      }
     };
     await Promise.race([bounded, delivering()]);
     return bounded;
   }
 
-  async #deliverWhileLeaving(): Promise<void> {
-    if (this.#hold !== undefined || this.#delivering || !this.#due(EVENTS_DUE)) return;
-    if (this.#suspended() || this.#databaseFull() !== undefined || this.#startsWait()) return;
+  async #deliverWhileLeaving(): Promise<boolean> {
+    if (this.#hold !== undefined || this.#delivering || !this.#due(EVENTS_DUE)) return true;
+    if (this.#suspended() || this.#databaseFull() !== undefined || this.#startsWait()) return true;
     const active = await this.#active();
-    if (active !== undefined && (await this.#mayStart(active.app)) === true)
-      this.#startDelivery(active);
+    if (active === undefined) return true;
+    const allowed = await this.#mayStart(active.app);
+    if (allowed === true) this.#startDelivery(active);
+    return allowed !== false;
   }
 
   async #stopForGood(mark: Removal): Promise<Removal> {
@@ -4084,9 +4157,11 @@ export class AppHost extends DurableObject<Environment> {
     }
   }
 
-  async #purgeFiles(app: string): Promise<boolean> {
+  async #purgeFiles({ app, keep }: { readonly app: string; readonly keep: boolean }) {
     const purged = await this.env.CONTROL.fetch(
-      `https://control.internal/files/${encodeURIComponent(app)}/purge?batch`,
+      `https://control.internal${
+        keep ? CapabilityPaths.kept(app, "hold") : `/files/${encodeURIComponent(app)}/purge?batch`
+      }`,
       { method: "POST" },
     );
     const answer = (await purged.json().catch(() => null)) as {
@@ -4136,9 +4211,11 @@ export class AppHost extends DurableObject<Environment> {
       this.ctx.storage.kv.put(REMOVING, mark);
       step = "unlink the app's accounts";
       if (mark.step === "asked") {
-        if (app !== null) await this.#deliveringDuring(this.#askRemoval(app, "begin"));
+        if (app !== null) mark = await this.#beginRemoval(app, mark);
         step = "stop the app";
         mark = await this.#stopForGood(mark);
+      } else if (app !== null && mark.keep === true) {
+        await this.#beginRemoval(app, mark);
       }
       this.#removed = true;
       step = "stop the app's open calls";
@@ -4148,7 +4225,7 @@ export class AppHost extends DurableObject<Environment> {
       this.ctx.facets.delete(APP_DATABASE_FACET);
       if (app !== null) {
         step = "remove the app's files";
-        while (!(await this.#purgeFiles(app)))
+        while (!(await this.#purgeFiles({ app, keep: mark.keep === true })))
           if (Date.now() > turnEnds) {
             mark = await this.#reportLate({ ...mark, failures }, step);
             this.ctx.storage.kv.put(REMOVING, mark);
@@ -4157,12 +4234,14 @@ export class AppHost extends DurableObject<Environment> {
           }
         step = "forget the app";
         await this.#askRemoval(app, "finish");
+      }
+      // external: this deletes the alarm in the same write, so a stop leaves either both or neither.
+      step = "delete the app host's own records";
+      await this.ctx.storage.deleteAll();
+      if (app !== null) {
         step = "forget the app's wakes";
         await this.env.WAKES?.getByName(WAKE_BOOK).forget(app);
       }
-      step = "delete the app host's own records";
-      await this.ctx.storage.deleteAlarm();
-      await this.ctx.storage.deleteAll();
       for (const done of this.#awaitingRemoval) done();
     } catch (error) {
       const wait = removalRetryMs(failures + 1);
@@ -4793,6 +4872,8 @@ const routeRequest = async <E extends Environment>(
       }
       case "remove":
         return json(await env.APPS.getByName(route.app).remove(route.app));
+      case "give-back":
+        return json(await env.APPS.getByName(route.app).giveBack(route.app));
       case "app": {
         const target = new URL(route.rest + url.search, "https://app.internal");
         const headers = new Headers(request.headers);

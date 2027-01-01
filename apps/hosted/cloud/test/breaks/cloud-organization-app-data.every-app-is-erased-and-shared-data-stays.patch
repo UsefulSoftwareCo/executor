@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/organization-removal.ts b/apps/hosted/server/src/implementation/organization-removal.ts
+index 72ed210a7e..34e6bc0da9 100644
+--- a/apps/hosted/server/src/implementation/organization-removal.ts
++++ b/apps/hosted/server/src/implementation/organization-removal.ts
+@@ -91,7 +91,7 @@ const untilNoneLeft = <R>(
+         after = done.after;
+         left += done.left;
+         worked ||= done.worked;
+-      } while (after !== null);
++      } while (after === "");
+       if (left === 0) return;
+       idle = worked ? 0 : idle + 1;
+       if (idle === passesWithoutProgress)
