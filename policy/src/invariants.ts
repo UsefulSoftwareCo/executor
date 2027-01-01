@@ -4823,6 +4823,20 @@ export const invariants = {
       "The clock is the harness's, and product deadlines read it rather than wait on it. No product endpoint waits on a fixed budget that a test could split at will.",
     imports: ["../src/implementation/clock-probe-server.ts"],
   },
+  "clock-lets-answered-work-finish": {
+    file: "lab/test/controlled-clock.test.ts",
+    rule: "When a test closes its host, work that an already answered request left running gets a limited real time to finish, and once it has finished the test is not told of a wait on the controlled clock.",
+    whyNoSurface:
+      "The clock is the harness's. Whether a forgotten wait turns a test red is decided when the host closes, after every surface has answered.",
+    imports: ["../src/implementation/clock-probe-server.ts"],
+  },
+  "clock-reports-waits-nobody-ends": {
+    file: "lab/test/controlled-clock.test.ts",
+    rule: "When a test closes its host, a request that still waits on the controlled clock is reported at once, and work left by an answered request is reported when it still waits after its limited time to finish.",
+    whyNoSurface:
+      "The clock is the harness's. Whether a forgotten wait turns a test red is decided when the host closes, after every surface has answered.",
+    imports: ["../src/implementation/clock-probe-server.ts"],
+  },
   "proof-comment-bounded-for-any-plan": {
     file: "ci/test/proof-trust.test.ts",
     rule: "The proof comment on a pull request has a fixed maximum size, below the forge's limit, whatever the size of the plan and however long its captions, details and paths: every list in it is capped and names how many more the viewer holds, and every line is clipped.",

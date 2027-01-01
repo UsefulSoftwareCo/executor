@@ -1,0 +1,12 @@
+diff --git a/lab/src/implementation/controlled-clock.ts b/lab/src/implementation/controlled-clock.ts
+index a840648449..6bbb5cdbbd 100644
+--- a/lab/src/implementation/controlled-clock.ts
++++ b/lab/src/implementation/controlled-clock.ts
+@@ -228,7 +228,6 @@ export const makeControlledClock = (
+     });
+     const release = Effect.gen(function* () {
+       const justEnded = performance.now() - counters.lastWaitEnded < Duration.toMillis(quietFor);
+-      if (left().length > 0 || justEnded) yield* leftWorkToFinish;
+       const stuck = left();
+       yield* Effect.forEach(stuck, (sleeper) => Fiber.interrupt(sleeper.fiber), { discard: true });
+       if (stuck.length === 0) return;
