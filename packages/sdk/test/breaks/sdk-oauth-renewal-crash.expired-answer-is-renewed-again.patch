@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/implementation/oauth.ts
+--- a/packages/sdk/src/implementation/oauth.ts
++++ b/packages/sdk/src/implementation/oauth.ts
+@@ -3159,7 +3159,7 @@ export const makeOAuth = (
+           const { fields, tokens } = result.success;
+           const updatedAt = new Date(yield* Clock.currentTimeMillis);
+           const lifetime: { readonly expiresAt?: number } = expiry(
+-            renewal.kept?.answer.at ?? updatedAt.getTime(),
++            updatedAt.getTime(),
+             tokens.expires_in,
+           );
+           const renewedAs = yield* nextId;

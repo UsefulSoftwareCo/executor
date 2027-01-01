@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the relay keeps only the first part of a large answer, the next process cannot read it back, and the renewed sign-in is lost."
+}

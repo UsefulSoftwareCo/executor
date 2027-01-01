@@ -1638,9 +1638,23 @@ export const invariants = {
   },
   "oauth-renewal-survives-process-death": {
     file: "packages/sdk/test/oauth-renewal-crash.test.ts",
-    rule: "When a process is killed after a service replaced a refresh token and before the new one is saved, the next process saves that answer instead of sending the spent token. The spent token is sent once, and an answer found after its access token expired is renewed again.",
+    rule: "When a process is killed after a service replaced a refresh token and before the new one is saved, the next process saves that answer instead of sending the spent token. The spent token is sent once.",
     whyNoSurface:
       "No surface can stop a process between a service's answer and the save. The test kills the renewing process there, with the relay in a real workerd and storage on disk.",
+    imports: ["../testing/renewal-relay.ts"],
+  },
+  "oauth-renewal-expired-answer-renews-again": {
+    file: "packages/sdk/test/oauth-renewal-crash.test.ts",
+    rule: "An answer that the relay kept counts its access token's lifetime from when the service answered. When the next process finds it after that token expired, it renews again with the new refresh token.",
+    whyNoSurface:
+      "No surface can stop a process between a service's answer and the save, or make a token expire in between. The test kills the renewing process there and starts the next one a minute later on its clock.",
+    imports: ["../testing/renewal-relay.ts"],
+  },
+  "oauth-renewal-large-answer-survives": {
+    file: "packages/sdk/test/oauth-renewal-crash.test.ts",
+    rule: "When the relay keeps a large answer in several parts, the next process recovers the renewed sign-in.",
+    whyNoSurface:
+      "No surface can stop a process between a service's answer and the save, and no test service sends an answer of 3 MB. The test does both.",
     imports: ["../testing/renewal-relay.ts"],
   },
   "oauth-renewal-answer-used-once": {
