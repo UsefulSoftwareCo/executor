@@ -856,11 +856,11 @@ export const callFailure =
             AppEvaluationFailed: (failure) => mayHaveWritten(AppEvaluationFailed, failure),
             ToolElicitationFailed: (failure) => mayHaveWritten(ToolElicitationFailed, failure),
             ToolNotFound: (failure) => mayHaveWritten(ToolNotFound, failure),
-            ToolKindMismatch: (failure) => mayHaveWritten(ToolKindMismatch, failure),
-            InputInvalid: (failure) => mayHaveWritten(InputInvalid, failure),
-            ToolBlocked: (failure) => mayHaveWritten(ToolBlocked, failure),
-            ToolApprovalRequired: (failure) => mayHaveWritten(ToolApprovalRequired, failure),
-            ToolPolicyFailed: (failure) => mayHaveWritten(ToolPolicyFailed, failure),
+            ToolKindMismatch: (failure) => failure,
+            InputInvalid: (failure) => failure,
+            ToolBlocked: (failure) => failure,
+            ToolApprovalRequired: (failure) => failure,
+            ToolPolicyFailed: (failure) => failure,
             StorageError: (failure) => mayHaveWritten(StorageError, failure),
             CredentialsError: (failure) => mayHaveWritten(CredentialsError, failure),
           }),
@@ -1801,7 +1801,6 @@ export const makeTools = (
             failure._tag === "OAuthReconnectRequired" ||
             failure._tag === "OAuthRenewalFailed" ||
             failure._tag === "AccountRequired" ||
-            failure._tag === "InputInvalid" ||
             !enteredApp
               ? Effect.fail(failure)
               : Effect.flatMap(Effect.all([read, declaredRead]), ([read, declared]) =>

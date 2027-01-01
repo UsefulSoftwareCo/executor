@@ -8881,7 +8881,7 @@
 @executor-js/sdk  builtPageSourcePrefix  const
 @executor-js/sdk  builtPageSourcePrefix  value: "ui/dist/"
 @executor-js/sdk  callFailurePresentation  const
-@executor-js/sdk  callFailurePresentation  signature: (failure: CallFailure) => ErrorPresentation | undefined
+@executor-js/sdk  callFailurePresentation  signature: (failure: CallFailure) => ErrorPresentation
 @executor-js/sdk  changeCheckMillis  const
 @executor-js/sdk  changeCheckMillis  value: 10000
 @executor-js/sdk  characterReferences  declared in packages/sdk/src/implementation/oauth-protocol.ts, not exported

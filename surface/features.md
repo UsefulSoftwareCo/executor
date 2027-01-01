@@ -3020,6 +3020,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `call-rejected-input` refuses: A call rejected by the tool’s input schema explains how to correct the input, including when the tool can write.
 - behavior `call-rejected-input` proof: A rejected query and mutation both identify the missing field. A mutation with invalid output still warns against repeating the change.
 - behavior `call-rejected-input` only on: `mcp`
+- behavior `call-refused-before-running` refuses: When a call is stopped before its tool starts, because the approval policy denied it or failed, or because the call named the wrong kind, the error says why and does not say the call may have changed data.
+- behavior `call-refused-before-running` proof: The tool wrote nothing. An error raised once the tool has started still warns against repeating the change, even when it imitates a refusal.
+- behavior `call-refused-before-running` only on: `mcp`, `local-api`
 - behavior `call-failed-read` fails: When a query fails, the error gives the advice for a read. It does not say the call may have changed data, even when the call names only the app and tool.
 - behavior `call-failed-read` proof: A failed query is not told to avoid repeating it, while a failed mutation still is.
 - behavior `call-failed-read` only on: `local-api`

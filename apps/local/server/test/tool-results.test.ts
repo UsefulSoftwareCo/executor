@@ -55,6 +55,23 @@ export default defineApp({}, {
     failedHandler: mutation({ input: object({}) }, async () => {
       throw new Error("InputInvalid");
     }),
+    blockedByPolicy: mutation(
+      { input: object({}), approval: () => "denied" },
+      async ({ sql }: MutationContext<{}>) => {
+        sql.exec("INSERT INTO writes (at) VALUES (?)", Date.now());
+        return "wrote";
+      },
+    ),
+    failedPolicy: mutation(
+      { input: object({}), approval: () => { throw new Error("The policy failed."); } },
+      async ({ sql }: MutationContext<{}>) => {
+        sql.exec("INSERT INTO writes (at) VALUES (?)", Date.now());
+        return "wrote";
+      },
+    ),
+    imitatedRefusal: mutation({ input: object({}) }, async () => {
+      throw Object.assign(new Error("Refused."), { _tag: "HostToolBlocked" });
+    }),
     failedRead: query({ input: object({}) }, async () => {
       throw new Error("The service refused the request.");
     }),
@@ -123,11 +140,12 @@ const deployedApp = Effect.gen(function* () {
     Effect.flatMap(({ text }) => Schema.decodeUnknownEffect(Schema.fromJsonString(Deployed))(text)),
     Effect.orDie,
   );
-  const call = (tool: string) =>
+  const call = (tool: string, kind?: "query" | "mutation") =>
     answer(
       HttpClientRequest.bodyJsonUnsafe(HttpClientRequest.post("/v1/tools/call"), {
         app: deployed.app.id,
         tool,
+        ...(kind === undefined ? {} : { kind }),
         input: {},
       }),
     ).pipe(Effect.map(({ status, text }) => ({ status, body: JSON.parse(text) as unknown })));
@@ -267,6 +285,66 @@ tests(declarations, {
           },
         },
       });
+    }),
+  "refused-before-running": () =>
+    Effect.gen(function* () {
+      const { host, call } = yield* deployedApp;
+      const mcp = yield* host.mcp;
+      const before = yield* call("countWrites");
+      const result = yield* mcp.callTool("call", {
+        calls: ["blockedByPolicy", "failedPolicy", "imitatedRefusal"].map((tool) => ({
+          path: `tools.results.${tool}`,
+          input: {},
+        })),
+      });
+      const failure = (response: Record<string, unknown>) => ({ ok: false, error: { response } });
+      expect(result).toMatchObject({
+        structuredContent: {
+          execution: {
+            ok: true,
+            value: [
+              failure({
+                code: "ToolBlocked",
+                status: 403,
+                recovery: {
+                  action: expect.stringMatching(/^Check what the app’s approval policy requires/u),
+                  instructions: expect.not.stringContaining("may have changed data"),
+                },
+                retryable: false,
+              }),
+              failure({
+                code: "ToolPolicyFailed",
+                status: 500,
+                recovery: {
+                  action:
+                    "Tell the user the app’s approval policy failed, so the tool did not start.",
+                  instructions: expect.not.stringContaining("may have changed data"),
+                },
+                retryable: false,
+              }),
+              failure({
+                code: "ToolCallFailed",
+                status: 502,
+                recovery: {
+                  action: expect.stringContaining("Do not automatically repeat"),
+                  instructions: expect.stringContaining("may have changed data"),
+                },
+              }),
+            ],
+          },
+        },
+      });
+      const wrongKind = yield* call("failedRead", "mutation");
+      expect(wrongKind).toMatchObject({
+        status: 409,
+        body: {
+          _tag: "ToolKindMismatch",
+          message:
+            "The tool “failedRead” is a query, but it was called as a mutation. Call it as a query.",
+        },
+      });
+      expect(wrongKind.body).not.toHaveProperty("mayHaveWritten");
+      expect(yield* call("countWrites")).toStrictEqual(before);
     }),
   "undefined-dropped-like-json": () =>
     Effect.gen(function* () {

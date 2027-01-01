@@ -125,6 +125,15 @@ export const feature: Feature = {
       surfaces: ["mcp"],
     },
     {
+      id: "call-refused-before-running",
+      outcome: "refuses",
+      observed:
+        "When a call is stopped before its tool starts, because the approval policy denied it or failed, or because the call named the wrong kind, the error says why and does not say the call may have changed data.",
+      proof:
+        "The tool wrote nothing. An error raised once the tool has started still warns against repeating the change, even when it imitates a refusal.",
+      surfaces: ["mcp", "local-api"],
+    },
+    {
       id: "call-failed-read",
       outcome: "fails",
       observed:

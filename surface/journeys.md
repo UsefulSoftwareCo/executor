@@ -663,6 +663,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `tools.browse-tools/api-list` (works): journey `api-runtime.tools-local`
 - `tools.find-and-call/api-call` (works): blocked: map and product disagree: the proof says the call is recorded like a call made over MCP, but Local keeps no record of tool calls a client can read (tool-call activity exists on Cloud and self-host only, and Local's dashboard has no activity page), so the API call's result can be shown but not the record the map names
 - `tools.find-and-call/call-failed-read` (fails): none
+- `tools.find-and-call/call-refused-before-running` (refuses): none
 - `tools.find-and-call/call-result-undefined` (works): none
 
 ## `cloud-api`: Executor Cloud HTTP API, called with a token
@@ -944,6 +945,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `tools.find-and-call/call` (works): journey `find-and-call.call-mcp`
 - `tools.find-and-call/call-needs-approval` (works): journey `find-and-call.approval-mcp`
 - `tools.find-and-call/call-no-usable-result` (fails): none
+- `tools.find-and-call/call-refused-before-running` (refuses): none
 - `tools.find-and-call/call-rejected-input` (refuses): none
 - `tools.find-and-call/call-service-refusal` (fails): none
 - `tools.find-and-call/describe` (works): journey `find-and-call.describe-mcp`

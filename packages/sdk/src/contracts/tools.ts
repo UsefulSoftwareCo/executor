@@ -350,40 +350,22 @@ export interface PrefetchedInvocation {
 
 /**
  * Copy for a refusal the app's reply reports, which has no presentation of its own. `message` is
- * what a caller of a query is told. `description` states what happened without advising another
- * call or claiming what ran; `recovery`, when a query's caller has one, is that caller's advice.
+ * what a caller whose call did not write is told. `description` states what happened without
+ * advising another call or claiming what ran; `recovery` is that caller's advice.
  */
 interface RefusalCopy {
   readonly message: string;
   readonly title: string;
   readonly description: string;
-  readonly recovery?: ErrorPresentation["recovery"];
+  readonly recovery: ErrorPresentation["recovery"];
 }
 
-/**
- * A refusal's recovery for a call that may have written, when a query's caller would get none.
- * The app's reply refused the call after its code received the call.
- */
-const refusalRecovery = {
-  action: "Read the app’s refusal before another call.",
-  instructions:
-    "The app’s reply refused this call after its code received it, so the refusal does not show what ran.",
-};
-
-/** A refusal's presentation, through `callPresentation`; a query's refusal without recovery has none. */
+/** A refusal's presentation, through `callPresentation`. */
 const refusalPresentation =
   <Fields>(copy: (fields: Fields) => RefusalCopy) =>
-  (
-    fields: Fields & { readonly mayHaveWritten?: true | undefined },
-  ): ErrorPresentation | undefined => {
+  (fields: Fields & { readonly mayHaveWritten?: true | undefined }): ErrorPresentation => {
     const { title, description, recovery } = copy(fields);
-    if (recovery === undefined && fields.mayHaveWritten !== true) return undefined;
-    return callPresentation(() => ({
-      title,
-      description,
-      ...(recovery === undefined ? { recovery: refusalRecovery, forWrite: true } : { recovery }),
-      retryable: false,
-    }))(fields);
+    return callPresentation(() => ({ title, description, recovery, retryable: false }))(fields);
   };
 
 /**
@@ -1919,12 +1901,15 @@ const toolKindMismatch = ({
     message: `${description} Call it as a ${actual}.`,
     title: "Tool kind changed",
     description,
+    recovery: {
+      action: `Call the tool again as a ${actual}.`,
+      instructions: `Executor checks a tool’s kind before it starts, so “${tool}” did not run. Search the app’s tools for its current kind and input, then call it as a ${actual}.`,
+    },
   };
 };
 /**
- * The tool exists with the other kind; a query's caller calls it again with `actual`. The app's
- * framework reports this after evaluating the app, so the copy does not claim that nothing ran,
- * and a call that may have written is not told to call again.
+ * The tool exists with the other kind; the caller calls it again with `actual`. The app's
+ * framework reports this before the tool's handler starts, so the tool did not run.
  */
 export const ToolKindMismatch = ApiError.define({
   tag: "ToolKindMismatch",
@@ -2244,8 +2229,8 @@ export const operationMcpFailure = (
     : evaluationFailure(identity, error);
 
 /**
- * The tool's approval policy denied the call. The decision and the report of it come from the
- * app's code, so the copy says whose decision it was without claiming what the app did.
+ * The tool's approval policy denied the call before the tool's handler started. The decision is the
+ * app's code's, so the copy says whose it was; it does not claim what the policy itself did.
  */
 export const ToolBlocked = UserFacingError.define({
   tag: "ToolBlocked",
@@ -2268,11 +2253,14 @@ const toolApprovalRequired = ({ tool }: { readonly tool: ToolName }): RefusalCop
   message: `“${tool}” needs approval before it runs, and this request cannot present an approval prompt.`,
   title: "Approval required",
   description: `“${tool}” needs approval, and this request cannot present an approval prompt.`,
+  recovery: {
+    action: "Call the tool from a client that can ask the user for approval.",
+    instructions: `The tool waits for approval before it starts, so “${tool}” did not run. Tell the user it needs their approval, and call it where Executor can ask them.`,
+  },
 });
 /**
  * Adapter diagnostic for callers that cannot yet present a pending SDK approval request
- * (`approvalRequired`). The app's code asked for the approval, so for a call that may write the
- * copy does not claim that the tool has not run.
+ * (`approvalRequired`). The app's framework reports it before the tool's handler starts.
  */
 export const ToolApprovalRequired = ApiError.define({
   tag: "ToolApprovalRequired",
@@ -2285,11 +2273,19 @@ export type ToolApprovalRequired = typeof ToolApprovalRequired.Type;
 
 const toolPolicyFailed = ({ tool }: { readonly tool: ToolName }): RefusalCopy => {
   const description = `The approval policy of “${tool}” failed before deciding.`;
-  return { message: description, title: "Approval policy failed", description };
+  return {
+    message: description,
+    title: "Approval policy failed",
+    description,
+    recovery: {
+      action: "Tell the user the app’s approval policy failed, so the tool did not start.",
+      instructions: `The approval policy “${tool}” declares in the app’s code raised an error or returned an invalid decision. Corrected input may avoid it. Otherwise read the tool’s \`approval\` option, or the \`withApprovals\` policy over its router, and with the user’s agreement fix it and deploy. Never remove the policy to get past this error.`,
+    },
+  };
 };
 /**
- * The tool's approval policy could not decide. The policy is the app's code, so the copy does not
- * claim what ran; author failure details remain private.
+ * The tool's approval policy could not decide, so the tool's handler did not start. Author failure
+ * details remain private.
  */
 export const ToolPolicyFailed = ApiError.define({
   tag: "ToolPolicyFailed",
@@ -2303,7 +2299,8 @@ export type ToolPolicyFailed = typeof ToolPolicyFailed.Type;
 /**
  * Every error a failed tool call reports to its caller once the call reached the app's code,
  * including a failure of Executor's own storage after it. Each records `mayHaveWritten` for a call
- * that may have written, and presents it through `callPresentation`.
+ * that may have written, and presents it through `callPresentation`. A refusal the framework makes
+ * before the tool's handler starts does not record it.
  */
 export const CallFailure = Schema.Union([
   ToolCallFailed,
@@ -2333,9 +2330,9 @@ const presented = ({
  * A call failure as a surface that presents failures itself shows it, such as MCP or a dashboard:
  * the error's own presentation, or a refusal's. Both are composed by `callPresentation`, so a call
  * that may have written leads with Executor's instruction not to repeat it and no cause advises
- * another call. A query's refusal without recovery advice has no presentation; its code names it.
+ * another call.
  */
-export const callFailurePresentation = (failure: CallFailure): ErrorPresentation | undefined =>
+export const callFailurePresentation = (failure: CallFailure): ErrorPresentation =>
   Match.value(failure).pipe(
     Match.tagsExhaustive({
       ToolNotFound: refusalPresentation(toolNotFound),
@@ -2419,9 +2416,8 @@ export const ToolCallResult = Schema.Union([ToolCompleted, ToolPending]);
 export type ToolCallResult = typeof ToolCallResult.Type;
 
 /**
- * The failure a caller reports when it cannot present a pending call's approval prompt. The app's
- * code asked for the approval after it received the call, so a call that may write (not a query)
- * may already have made its change.
+ * The failure a caller reports when it cannot present a pending call's approval prompt. The call
+ * waits for the approval before its tool's handler starts, so the tool did not run.
  */
 export const approvalRequired = (pending: Pick<typeof ToolPending.Type, "invocation">) => {
   const { invocation } = pending;
@@ -2429,7 +2425,6 @@ export const approvalRequired = (pending: Pick<typeof ToolPending.Type, "invocat
     app: invocation.app,
     version: invocation.version,
     tool: invocation.tool,
-    ...(invocation.kind === "query" ? {} : { mayHaveWritten: true as const }),
   });
   return isNewFormatFailure(pending) ? newFormatFailure(refused) : refused;
 };

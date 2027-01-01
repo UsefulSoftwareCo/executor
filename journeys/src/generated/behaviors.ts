@@ -453,6 +453,7 @@ export const behaviorIds = [
   "tools.find-and-call/call-failed-read",
   "tools.find-and-call/call-needs-approval",
   "tools.find-and-call/call-no-usable-result",
+  "tools.find-and-call/call-refused-before-running",
   "tools.find-and-call/call-rejected-input",
   "tools.find-and-call/call-result-undefined",
   "tools.find-and-call/call-service-refusal",

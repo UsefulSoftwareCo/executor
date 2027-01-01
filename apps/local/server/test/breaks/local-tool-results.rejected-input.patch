@@ -1,9 +1,13 @@
 diff --git a/packages/sdk/src/implementation/tools.ts b/packages/sdk/src/implementation/tools.ts
+index 07cc51a04c..71ebe92289 100644
 --- a/packages/sdk/src/implementation/tools.ts
 +++ b/packages/sdk/src/implementation/tools.ts
-@@ -1626,5 +1626,4 @@
-             failure._tag === "OAuthRenewalFailed" ||
-             failure._tag === "AccountRequired" ||
--            failure._tag === "InputInvalid" ||
-             !enteredApp
-               ? Effect.fail(failure)
+@@ -845,7 +845,7 @@ export const callFailure =
+             ToolElicitationFailed: (failure) => mayHaveWritten(ToolElicitationFailed, failure),
+             ToolNotFound: (failure) => mayHaveWritten(ToolNotFound, failure),
+             ToolKindMismatch: (failure) => failure,
+-            InputInvalid: (failure) => failure,
++            InputInvalid: (failure) => mayHaveWritten(InputInvalid, failure),
+             ToolBlocked: (failure) => failure,
+             ToolApprovalRequired: (failure) => failure,
+             ToolPolicyFailed: (failure) => failure,
