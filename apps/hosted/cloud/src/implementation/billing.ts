@@ -21,6 +21,7 @@ import {
   seatReconcileCandidates,
   syncSeats as syncOrganizationSeats,
 } from "./billing-seats.ts";
+import { reportCancelledOnReturn } from "./billing-cancelled-again.ts";
 import { endPlans } from "./ending-plans.ts";
 import { reportCloudFailure } from "./error-reporting.ts";
 import { HttpApiBuilder } from "effect/http-api";
@@ -236,6 +237,10 @@ export const billingLive = Effect.gen(function* () {
           list: Effect.map(customer(organization), ({ value }) => value.subscriptions),
           free: catalog?.free,
           onlyIf: options?.onlyIf,
+          tried:
+            options === undefined
+              ? undefined
+              : reportCancelledOnReturn({ organization, customerId }, options.onlyIf),
           end: (plan) =>
             use(
               autumn.updateSubscription({

@@ -7924,6 +7924,13 @@ export const invariants = {
       "It matters only when an organization returns and buys a plan in the seconds while its old one is being cancelled.",
     imports: ["../src/implementation/ending-plans.ts"],
   },
+  "a-return-during-a-cancellation-is-reported": {
+    file: "apps/hosted/cloud/test/cancelled-on-return.test.ts",
+    rule: "Once a held organization's run has asked to cancel a plan, whether that worked or not, it reads again whether the organization is still held. If it isn't, or that can't be read, one report names the organization and its billing customer. The run's own result stays the same.",
+    whyNoSurface:
+      "It matters only when an organization returns in the moment its plans are being cancelled, and only Executor's error reports show it.",
+    imports: ["../testing/cancelled-on-return.ts"],
+  },
   "removed-organization-billing-cancelled-again": {
     file: "apps/hosted/server/test/organization-removal.test.ts",
     rule: "After an organization's removal has finished and every earlier checkout has ended, its billing is cancelled once more. The removal is read only then: billing is left alone when the organization is not removed, and when that can't be read nothing is cancelled and the step is tried again.",

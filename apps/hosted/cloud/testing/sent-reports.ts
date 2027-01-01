@@ -1,7 +1,10 @@
 import { Cause, Effect, Random, Schema } from "effect";
 import { reportCloudFailure, withCloudSentry } from "../src/implementation/error-reporting.ts";
 
-const Report = Schema.Struct({ tags: Schema.Record(Schema.String, Schema.Unknown) });
+const Report = Schema.Struct({
+  tags: Schema.Record(Schema.String, Schema.Unknown),
+  exception: Schema.Struct({ values: Schema.Array(Schema.Struct({ value: Schema.String })) }),
+});
 
 const evenlySpread = () => {
   let drawn = 0;
@@ -9,7 +12,7 @@ const evenlySpread = () => {
   return { nextIntUnsafe: next, nextDoubleUnsafe: next };
 };
 
-export const sentReports = (fail: () => unknown, times: number) =>
+export const reportsDuring = (work: Effect.Effect<void>) =>
   Effect.gen(function* () {
     const sent: Array<typeof Report.Type> = [];
     yield* Effect.acquireRelease(
@@ -28,11 +31,7 @@ export const sentReports = (fail: () => unknown, times: number) =>
         }),
     );
     yield* withCloudSentry(
-      Effect.forEach(
-        Array.from({ length: times }),
-        () => Effect.suspend(() => reportCloudFailure(Cause.fail(fail()))),
-        { discard: true },
-      ),
+      work,
       Effect.succeed({
         dsn: "https://key@sentry.invalid/1",
         environment: "verification",
@@ -41,3 +40,12 @@ export const sentReports = (fail: () => unknown, times: number) =>
     ).pipe(Effect.scoped, Effect.provideService(Random.Random, evenlySpread()));
     return sent;
   }).pipe(Effect.scoped);
+
+export const sentReports = (fail: () => unknown, times: number) =>
+  reportsDuring(
+    Effect.forEach(
+      Array.from({ length: times }),
+      () => Effect.suspend(() => reportCloudFailure(Cause.fail(fail()))),
+      { discard: true },
+    ),
+  );

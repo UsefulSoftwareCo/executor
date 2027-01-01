@@ -1,13 +1,13 @@
 diff --git a/apps/hosted/cloud/src/implementation/ending-plans.ts b/apps/hosted/cloud/src/implementation/ending-plans.ts
-index 4ab8cec0f1..53c3b55ce4 100644
+index be2df5ef74..608d0e99e2 100644
 --- a/apps/hosted/cloud/src/implementation/ending-plans.ts
 +++ b/apps/hosted/cloud/src/implementation/ending-plans.ts
-@@ -29,7 +29,7 @@ export const endPlans = <E, F>(options: {
+@@ -30,7 +30,7 @@ export const endPlans = <E, F>(options: {
      }
      yield* Effect.forEach(
        ending,
 -      ({ id, planId }) => end({ planId, ...(id === undefined ? {} : { subscriptionId: id }) }),
 +      ({ id, planId }) => end({ planId, ...(id === undefined ? {} : {}) }),
        { discard: true },
-     );
-     return ending.map(({ planId }) => planId);
+       // external: a request that failed may still have ended its plan, so this runs after a failure too.
+     ).pipe(Effect.ensuring(ending.length === 0 ? Effect.void : (options.tried ?? Effect.void)));

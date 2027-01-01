@@ -15,6 +15,7 @@ export const endPlans = <E, F>(options: {
     readonly planId: string;
     readonly subscriptionId?: string;
   }) => Effect.Effect<unknown, F>;
+  readonly tried?: Effect.Effect<void> | undefined;
 }) =>
   Effect.gen(function* () {
     const { free, onlyIf, end } = options;
@@ -31,6 +32,7 @@ export const endPlans = <E, F>(options: {
       ending,
       ({ id, planId }) => end({ planId, ...(id === undefined ? {} : { subscriptionId: id }) }),
       { discard: true },
-    );
+      // external: a request that failed may still have ended its plan, so this runs after a failure too.
+    ).pipe(Effect.ensuring(ending.length === 0 ? Effect.void : (options.tried ?? Effect.void)));
     return ending.map(({ planId }) => planId);
   });
