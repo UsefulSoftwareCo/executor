@@ -2,8 +2,10 @@ import { expect } from "@effect/vitest";
 import { property, tests } from "@executor-js/lab";
 import { Effect, Schema } from "effect";
 import {
+  answer,
   changed,
   deployAnswers,
+  deployReports,
   installed,
   nothingDeployed,
   refusals,
@@ -62,5 +64,35 @@ tests(declarations, {
         expect(yield* failedCall(tool, installed, unknown[outcome])).toMatchObject(uncertain);
       }),
     { runs: 16, setup: deployAnswers },
+  ),
+  "only-a-supplied-deploy-is-reported": property(
+    {
+      tool: Schema.Literals(["apps.deploy", "appManagement.deploy", "apps.remove"]),
+      version: Schema.Literals(["installed", "changed"]),
+      approval: Schema.Boolean,
+      toolError: Schema.Boolean,
+      check: Schema.Literals(["answers", "fails", "never answers"]),
+    },
+    ({ tool, version, approval, toolError, check }, { setup: deploy }) =>
+      Effect.gen(function* () {
+        const { approved, result, reported, looking } = yield* deploy(
+          tool,
+          version === "installed" ? installed : changed,
+          { approval, toolError, check },
+        );
+        expect(approved).toBe(approval);
+        expect(looking).toBe(false);
+        expect(result).toEqual({
+          status: "completed",
+          value: answer,
+          ...(toolError ? { toolError: true } : {}),
+        });
+        expect(reported).toEqual(
+          tool !== "apps.remove" && version === "installed" && !toolError && check === "answers"
+            ? [answer]
+            : [],
+        );
+      }),
+    { runs: 60, setup: deployReports },
   ),
 });

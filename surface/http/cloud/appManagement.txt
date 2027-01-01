@@ -1346,6 +1346,10 @@ POST /api/organizations/:organization/apps/:app/deploy  200 application/json.app
 POST /api/organizations/:organization/apps/:app/deploy  200 application/json.app.copiedFrom|1: closed object
 POST /api/organizations/:organization/apps/:app/deploy  200 application/json.app.createdAt: string
 POST /api/organizations/:organization/apps/:app/deploy  200 application/json.app.deleting?: true
+POST /api/organizations/:organization/apps/:app/deploy  200 application/json.app.format? description: The app format this deploy built, as Executor recorded it.
+POST /api/organizations/:organization/apps/:app/deploy  200 application/json.app.format?.name: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/deploy  200 application/json.app.format?.summary: string
+POST /api/organizations/:organization/apps/:app/deploy  200 application/json.app.format?: closed object
 POST /api/organizations/:organization/apps/:app/deploy  200 application/json.app.hostDeployment?: string
 POST /api/organizations/:organization/apps/:app/deploy  200 application/json.app.id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 POST /api/organizations/:organization/apps/:app/deploy  200 application/json.app.id: string (pattern "^app_[\\s\\S]+$")

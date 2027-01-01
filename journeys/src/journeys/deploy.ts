@@ -6,7 +6,7 @@ export const cliFiles = {
   surface: "cli",
   title: "executor apps deploy --files saves the directory as a commit and makes it active",
   instance: "local",
-  proves: ["apps.deploy/deploy-files-from-cli"],
+  proves: ["apps.deploy/deploy-files-from-cli", "apps.deploy/format-is-said"],
   checkpoints: [],
 } as const satisfies Journey;
 

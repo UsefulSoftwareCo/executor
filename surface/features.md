@@ -1072,6 +1072,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `files-not-saved-is-said` works: Deploying files that differ from the app's saved source works, and the answer starts with a warning that they are not saved and the call that saves them.
 - behavior `files-not-saved-is-said` proof: After that call the same deploy answers without the warning.
 - behavior `files-not-saved-is-said` only on: `local-api`, `cloud-api`, `self-host-api`
+- behavior `format-is-said` works: The answer to a deploy says which app format was built, as a short sentence and a name.
+- behavior `format-is-said` proof: The answer names the format the deploy built, whichever call deployed it.
+- behavior `format-is-said` only on: `cli`, `local-api`, `cloud-api`, `self-host-api`
 - behavior `left-out-changes-are-named` works: Deploying a version without the changes an earlier deploy ran and never saved works, and the answer starts with the files concerned and the call that reads the earlier version.
 - behavior `left-out-changes-are-named` proof: That call answers the earlier files, and a version with both changes deploys without that warning.
 - behavior `left-out-changes-are-named` only on: `local-api`, `cloud-api`, `self-host-api`
@@ -2959,6 +2962,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - reach `cli` 1 cli: `executor execute`
 - reach `mcp` 1: Use the execute tool with a program
 - reach `mcp` 1 mcp-tool: `execute`
+- behavior `built-format-outlives-a-failure` works: When a program deploys an app and then fails, the answer's list of calls still says which app format the deploy built.
+- behavior `built-format-outlives-a-failure` proof: A program that throws after deploying a v1 app names v1 beside the deploy.
+- behavior `built-format-outlives-a-failure` only on: `mcp`
 - behavior `chained-calls` works: A program that calls several tools, passing one result into the next, returns the program's return value.
 - behavior `chained-calls` proof: The returned value reflects every call, and each call appears in the activity log.
 - behavior `pauses-for-approval` works: When a call in the program needs approval or input, execute returns approval-required or input-required.

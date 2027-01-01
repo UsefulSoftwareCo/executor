@@ -201,6 +201,14 @@ export const RecordApprovalKind = Context.Reference<boolean>("executor/RecordApp
   defaultValue: () => false,
 });
 /**
+ * Host-only: told the answer of a deploy tool that succeeded in the Executor app's version that the
+ * product supplied (see `suppliedVersion` in ResourceLifecycle), before the call answers.
+ */
+export const SuppliedDeployAnswered = Context.Reference<((answer: Json) => void) | undefined>(
+  "executor/SuppliedDeployAnswered",
+  { defaultValue: () => undefined },
+);
+/**
  * Host-only: the reads `tools.call` would make for a selection, made by the host beside its own
  * checks in one batch (see {@link PrefetchHost}). `value` is opaque to the host. `tools.call` uses
  * it only for the app, owner and accounts of its {@link InvocationSelection}, and only once: a

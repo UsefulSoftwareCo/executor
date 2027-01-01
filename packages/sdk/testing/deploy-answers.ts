@@ -1,5 +1,5 @@
 import { emptyDatabase } from "@executor-js/lab";
-import { Effect, Layer, Redacted } from "effect";
+import { Effect, Layer, Redacted, type Schema } from "effect";
 import { Digest, SecureRandom } from "effect/crypto";
 import { AppSlug } from "../src/contracts/app-slug.ts";
 import type { Executor, ResourceLifecycle } from "../src/contracts/executor.ts";
@@ -9,9 +9,11 @@ import {
   AppId,
   BuildId,
   OwnerId,
+  StorageError,
   ToolName,
   VersionId,
 } from "../src/contracts/shared.ts";
+import { SuppliedDeployAnswered } from "../src/contracts/tools.ts";
 import { failedBeforeSaving, nothingDeployed } from "../src/contracts/version.ts";
 import { createExecutor } from "../src/implementation/create.ts";
 import { database } from "../src/implementation/database.ts";
@@ -21,7 +23,12 @@ import { runtimeAdapter } from "../src/implementation/runtime.ts";
 import { makeExecutorStorage } from "../src/implementation/storage.ts";
 import { memoryRepositories } from "../src/testing.ts";
 import { OpenapiResponseError } from "../../apps/src/contracts/api-response-error.ts";
-import { HostOperationFailed } from "../../apps/src/contracts/protocols/current.ts";
+import { approvalElicitation } from "../../apps/src/contracts/elicitation.ts";
+import { ToolResultObservation } from "../../apps/src/contracts/host.ts";
+import {
+  HostOperationFailed,
+  HostToolApprovalRequired,
+} from "../../apps/src/contracts/protocols/current.ts";
 
 export { nothingDeployed };
 
@@ -58,7 +65,12 @@ export const unknown = {
   "server error": answered("UnexpectedError", 500, advice),
 };
 
-export const deployAnswers = Effect.gen(function* () {
+export const answer = { format: { name: "v1" } };
+
+type Asked = { readonly input: Schema.Json; readonly approval?: unknown };
+type Check = "answers" | "fails" | "never answers";
+
+const executorApp = Effect.gen(function* () {
   const services = yield* Layer.build(
     Layer.mergeAll(emptyDatabase(), SecureRandom.layerWebCrypto, Digest.layerWebCrypto),
   );
@@ -88,7 +100,11 @@ export const deployAnswers = Effect.gen(function* () {
       createdAt: new Date(0),
       slug: AppSlug.make("executor"),
     });
-    const state = { failure: undefined as unknown };
+    const state = {
+      answer: (_asked: Asked): Effect.Effect<Schema.Json, unknown> => Effect.succeed(null),
+      check: "answers" as Check,
+      looking: false,
+    };
     const executor: Executor = yield* createExecutor({
       database: storage,
       secret: Redacted.make("0".repeat(64)),
@@ -97,23 +113,93 @@ export const deployAnswers = Effect.gen(function* () {
       blobs: memoryBlobStore(),
       hooks: {
         appResolving: () => Effect.succeed(new Set()),
-        suppliedVersion: ({ version }) => Effect.succeed(version === installed),
+        suppliedVersion: ({ version }) =>
+          Effect.suspend(() => {
+            if (state.check === "never answers") {
+              state.looking = true;
+              return Effect.never.pipe(
+                Effect.onInterrupt(() =>
+                  Effect.sync(() => {
+                    state.looking = false;
+                  }),
+                ),
+              );
+            }
+            if (state.check === "fails") return Effect.fail(new StorageError());
+            return Effect.succeed(version === installed);
+          }),
       } satisfies Partial<ResourceLifecycle>,
       runtime: runtimeAdapter({
         inspect: () => Effect.succeed({ tools: [], routers: [] }),
-        call: () =>
+        call: (asked: Asked) =>
           Effect.gen(function* () {
             (yield* AppCodeEntered).entered();
-            return yield* Effect.fail(state.failure);
+            return yield* state.answer(asked);
           }),
       } as never),
     } as never);
-    return (tool: string, version: VersionId, failure: unknown, input: object = {}) =>
+    return { executor, state };
+  }).pipe(Effect.provide(services));
+});
+
+export const deployAnswers = Effect.map(
+  executorApp,
+  ({ executor, state }) =>
+    (tool: string, version: VersionId, failure: unknown, input: object = {}) =>
       Effect.suspend(() => {
-        state.failure = failure;
+        state.answer = () => Effect.fail(failure);
         return Effect.flip(
           executor.tools.call({ app, version, tool: ToolName.make(tool), input } as never),
         );
-      });
-  }).pipe(Effect.provide(services));
-});
+      }),
+);
+
+export const deployReports = Effect.map(
+  executorApp,
+  ({ executor, state }) =>
+    (
+      tool: string,
+      version: VersionId,
+      {
+        approval,
+        toolError,
+        check,
+      }: { readonly approval: boolean; readonly toolError: boolean; readonly check: Check },
+    ) => {
+      const reported: Array<Schema.Json> = [];
+      return Effect.gen(function* () {
+        state.check = check;
+        state.answer = (asked) =>
+          Effect.gen(function* () {
+            if (approval && asked.approval === undefined)
+              return yield* new HostToolApprovalRequired({
+                input: asked.input,
+                elicitation: approvalElicitation(tool, asked.input),
+              });
+            if (toolError) (yield* ToolResultObservation).failed();
+            return answer;
+          });
+        const called = yield* executor.tools.call({
+          app,
+          version,
+          tool: ToolName.make(tool),
+          kind: "mutation",
+          input: {},
+        } as never);
+        const result =
+          called.status === "approval-required"
+            ? yield* executor.tools.resume({
+                requestId: called.requestId,
+                response: { action: "accept" },
+              })
+            : called;
+        yield* Effect.yieldNow;
+        return {
+          approved: called.status === "approval-required",
+          result,
+          reported,
+          looking: state.looking,
+        };
+      }).pipe(Effect.provideService(SuppliedDeployAnswered, (value) => void reported.push(value)));
+    },
+);

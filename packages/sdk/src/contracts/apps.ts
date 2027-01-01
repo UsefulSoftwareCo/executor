@@ -366,7 +366,25 @@ export interface AppListHost {
   }) => Effect.Effect<ReadonlyArray<ListedApp>, StorageError>;
 }
 
+export const DeployedFormat = Schema.Struct({
+  name: Schema.NonEmptyString,
+  summary: Schema.String,
+}).annotate({ description: "The app format this deploy built, as Executor recorded it." });
+
+/** What a deploy says of the format it built. Each format's own deploy names its own entry. */
+export const deployedFormats = {
+  v1: {
+    name: "v1",
+    summary: "This app's format is v1 (apps 0.0.1).",
+  },
+  v2: {
+    name: "v2",
+    summary: "This app's format is v2 (apps 2).",
+  },
+} as const satisfies Record<string, typeof DeployedFormat.Type>;
+
 const DeployedAppFields = AppFields.mapFields((fields) => ({
+  format: Schema.optionalKey(DeployedFormat),
   ...fields,
   activeVersion: VersionId,
 }));

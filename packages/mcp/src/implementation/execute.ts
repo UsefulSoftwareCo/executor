@@ -16,6 +16,7 @@ import {
   ToolSearchUnavailable,
   resolveLinkedAccounts,
   AccountChoiceUnsupported,
+  deployedFormats,
   type App,
   type AppAccounts,
   type AppId,
@@ -2121,6 +2122,7 @@ export type ExecutionProgress = {
     durationMs?: number;
     toolError?: true;
     reference?: string;
+    deployedFormat?: string;
   }>;
   readonly callFibers: Map<number, number>;
   phase: "discovery" | "program";
@@ -2165,6 +2167,19 @@ const toolReportedError = (progress: ExecutionProgress) =>
     const call = index === undefined ? undefined : progress.calls[index];
     if (call !== undefined) call.toolError = true;
   });
+
+const DeployedApp = Schema.Struct({
+  format: Schema.Struct({ name: Schema.Literals(["v1", "v2"]) }),
+});
+const DeployAnswer = Schema.Union([Schema.Struct({ app: DeployedApp }), DeployedApp]);
+export const noteDeployedFormat =
+  (progress: ExecutionProgress, index: number | undefined) => (value: unknown) => {
+    const call = index === undefined ? undefined : progress.calls[index];
+    const answer = Option.getOrUndefined(Schema.decodeUnknownOption(DeployAnswer)(value));
+    if (call === undefined || answer === undefined) return;
+    call.deployedFormat =
+      deployedFormats[("app" in answer ? answer.app : answer).format.name].summary;
+  };
 
 const noteSize = (progress: ExecutionProgress, value: unknown) =>
   Effect.map(Effect.fiberId, (fiber) => {
@@ -2233,6 +2248,9 @@ export const reportedCalls = (progress: ExecutionProgress): Array<McpToolCall> =
         ...(call.reference === undefined || outcome === "success"
           ? {}
           : { reference: call.reference }),
+        ...(call.deployedFormat === undefined || outcome !== "success"
+          ? {}
+          : { deployedFormat: call.deployedFormat }),
       },
     ];
   });

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An agent whose deploy needed a person's approval would not learn from its list of calls which format it built."
+}

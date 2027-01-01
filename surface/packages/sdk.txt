@@ -1714,6 +1714,7 @@
 @executor-js/sdk  DeployedAppFields  value{1}.copiedFrom: NullOr<typeof AppCopyOrigin>
 @executor-js/sdk  DeployedAppFields  value{1}.createdAt: Date
 @executor-js/sdk  DeployedAppFields  value{1}.deleting: optionalKey<Literal<true>>
+@executor-js/sdk  DeployedAppFields  value{1}.format: optionalKey<typeof DeployedFormat>
 @executor-js/sdk  DeployedAppFields  value{1}.hostDeployment: optionalKey<String>
 @executor-js/sdk  DeployedAppFields  value{1}.id: brand<String, "app">
 @executor-js/sdk  DeployedAppFields  value{1}.name: NonEmptyString
@@ -1732,6 +1733,7 @@
 @executor-js/sdk  DeployedAppWithFacts  value{1}.copiedFrom: NullOr<typeof AppCopyOrigin>
 @executor-js/sdk  DeployedAppWithFacts  value{1}.createdAt: Date
 @executor-js/sdk  DeployedAppWithFacts  value{1}.deleting: optionalKey<Literal<true>>
+@executor-js/sdk  DeployedAppWithFacts  value{1}.format: optionalKey<typeof DeployedFormat>
 @executor-js/sdk  DeployedAppWithFacts  value{1}.hostDeployment: optionalKey<String>
 @executor-js/sdk  DeployedAppWithFacts  value{1}.id: brand<String, "app">
 @executor-js/sdk  DeployedAppWithFacts  value{1}.name: NonEmptyString
@@ -1743,6 +1745,10 @@
 @executor-js/sdk  DeployedAppWithFacts  value{1}.slug: brand<String, "AppSlug">
 @executor-js/sdk  DeployedAppWithFacts  value{1}.warnings: typeof NewFormatDeployFacts.warnings
 @executor-js/sdk  DeployedAppWithFacts  value{2}.activeVersion: "activeDeployment"
+@executor-js/sdk  DeployedFormat  const
+@executor-js/sdk  DeployedFormat  value: Struct<{1}>
+@executor-js/sdk  DeployedFormat  value{1}.name: NonEmptyString
+@executor-js/sdk  DeployedFormat  value{1}.summary: String
 @executor-js/sdk  DerivedFields  declared in packages/utils/src/user-facing-error.ts, not exported
 @executor-js/sdk  DerivedFields.message: decodeTo<optionalKey<String>, String, never, never>
 @executor-js/sdk  DerivedFields.recovery: typeof RecoveryField
@@ -7792,6 +7798,8 @@
 @executor-js/sdk  SubscribeEvent.target?{1}|2{1}.app: string & Brand<"app">
 @executor-js/sdk  SubscribeEvent.target?{1}|2{1}.event: null | string
 @executor-js/sdk  SubscribeEvent.ttlMs?: null | number | undefined
+@executor-js/sdk  SuppliedDeployAnswered  const
+@executor-js/sdk  SuppliedDeployAnswered  value: Reference<(answer: Json) => void | undefined>
 @executor-js/sdk  Table@packages/app-data/src/contracts/database.ts  declared in packages/app-data/src/contracts/database.ts, not exported
 @executor-js/sdk  Table@packages/app-data/src/contracts/database.ts  type: (typeof Table)["Type"]
 @executor-js/sdk  Table@packages/app-data/src/contracts/database.ts  value: Struct<{1}>
@@ -8964,6 +8972,18 @@
 @executor-js/sdk  defaultWebhookLifecycleLimits  value.leaseMs: number
 @executor-js/sdk  defaultWebhookLifecycleLimits  value.lifecycleTimeoutMs: number
 @executor-js/sdk  defaultWebhookLifecycleLimits  value: object
+@executor-js/sdk  deployedFormats  const
+@executor-js/sdk  deployedFormats  value.v1: typeof deployedFormats.v1
+@executor-js/sdk  deployedFormats  value.v2: typeof deployedFormats.v2
+@executor-js/sdk  deployedFormats  value: object
+@executor-js/sdk  deployedFormats.v1  declared in packages/sdk/src/contracts/apps.ts
+@executor-js/sdk  deployedFormats.v1  value.name: "v1"
+@executor-js/sdk  deployedFormats.v1  value.summary: "This app's format is v1 (apps 0.0.1)."
+@executor-js/sdk  deployedFormats.v1  value: object
+@executor-js/sdk  deployedFormats.v2  declared in packages/sdk/src/contracts/apps.ts
+@executor-js/sdk  deployedFormats.v2  value.name: "v2"
+@executor-js/sdk  deployedFormats.v2  value.summary: "This app's format is v2 (apps 2)."
+@executor-js/sdk  deployedFormats.v2  value: object
 @executor-js/sdk  describeBuildCause  const
 @executor-js/sdk  describeBuildCause  signature: (cause: unknown) => string
 @executor-js/sdk  describedAccounts  declared in packages/sdk/src/implementation/storage-schema.ts, not exported

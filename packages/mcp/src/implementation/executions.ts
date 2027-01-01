@@ -3,6 +3,7 @@ import type { CodeMode } from "@opencode-ai/codemode";
 import {
   ElicitationFailed,
   RecordApprovalKind,
+  SuppliedDeployAnswered,
   toolCallSpan,
   ToolInputs,
   invocationAccounts,
@@ -72,6 +73,7 @@ import { failureReference, reportFailure } from "./diagnostics.ts";
 import {
   callTools,
   executionProgress,
+  noteDeployedFormat,
   reportedCalls,
   timeoutDeliveryMs,
   timeoutMessage,
@@ -472,6 +474,7 @@ export const makeExecutions = (
       backend: McpBackend<Error>,
       operation: Operation,
       request: typeof ToolPending.Type,
+      call: number | undefined,
     ): Effect.Effect<ToolCallResult, Error> =>
       backend
         .resumeInvocation(
@@ -490,6 +493,7 @@ export const makeExecutions = (
           },
         )
         .pipe(
+          Effect.provideService(SuppliedDeployAnswered, noteDeployedFormat(run.progress, call)),
           countingCall,
           Effect.flatMap((result) =>
             Match.value(result).pipe(
@@ -619,6 +623,10 @@ export const makeExecutions = (
                     Effect.provideService(ExpectedAppSlug, expectedSlug),
                     Effect.provideService(RecordApprovalKind, recordApprovalKind),
                     Effect.provideService(ToolCallRecorded, recorded),
+                    Effect.provideService(
+                      SuppliedDeployAnswered,
+                      noteDeployedFormat(run.progress, call),
+                    ),
                     Effect.provideService(CurrentMcpCall, {
                       caller: run.caller,
                       approval: run.approval,
@@ -660,7 +668,7 @@ export const makeExecutions = (
                       result.status === "completed"
                         ? Effect.succeed(result)
                         : run.approval === "client" && !run.insisted.has(result.requestId)
-                          ? approveNow(run, backend, operation, result)
+                          ? approveNow(run, backend, operation, result, call)
                           : Effect.succeed(offer(run, result)),
                     ),
                   ),
@@ -1035,6 +1043,10 @@ export const makeExecutions = (
                     ),
                   })
                   .pipe(
+                    Effect.provideService(
+                      SuppliedDeployAnswered,
+                      noteDeployedFormat(run.progress, pending.call),
+                    ),
                     Effect.provideService(CurrentMcpCall, {
                       caller: run.caller,
                       approval: run.approval,

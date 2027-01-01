@@ -13,7 +13,10 @@ import { journey } from "../src/implementation/harness.ts";
 import { cliFailed, cliFiles, cliLatest, webLatest } from "../src/journeys/deploy.ts";
 
 const Deployed = Schema.Struct({
-  app: Schema.Struct({ activeVersion: Schema.String }),
+  app: Schema.Struct({
+    format: Schema.Struct({ summary: Schema.String }),
+    activeVersion: Schema.String,
+  }),
   version: Schema.Struct({ id: Schema.String, sourceCommit: Schema.String }),
 });
 const Failure = Schema.Struct({
@@ -53,6 +56,7 @@ journey(cliFiles, ({ cli }) =>
     expect(result.version.sourceCommit).toBe(latest?.commit);
     expect(result.app.activeVersion).toBe(result.version.id);
     expect(yield* activeVersion(cli, app.id)).toBe(result.version.id);
+    expect(result.app.format.summary).toBe("This app's format is v1 (apps 0.0.1).");
   }),
 );
 

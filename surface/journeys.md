@@ -646,6 +646,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.deploy/failed-install-says-why` (fails): none
 - `apps.deploy/failed-migration-may-have-changed` (refuses): none
 - `apps.deploy/files-not-saved-is-said` (works): none
+- `apps.deploy/format-is-said` (works): none
 - `apps.deploy/left-out-changes-are-named` (works): none
 - `apps.deploy/package-conditions` (works): none
 - `apps.deploy/package-imports` (works): none
@@ -692,6 +693,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.delete-app/api-delete` (works): journey `api-apps.delete-cloud`
 - `apps.deploy/api-deploy` (works): journey `api-apps.deploy-cloud`
 - `apps.deploy/files-not-saved-is-said` (works): none
+- `apps.deploy/format-is-said` (works): none
 - `apps.deploy/left-out-changes-are-named` (works): none
 - `apps.rename-app/api-rename` (works): journey `api-apps.rename-cloud`
 - `apps.source/api-commit` (works): journey `api-apps.commit-cloud`
@@ -750,6 +752,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.delete-app/api-delete` (works): journey `api-apps.delete-self-host`
 - `apps.deploy/api-deploy` (works): journey `api-apps.deploy-self-host`
 - `apps.deploy/files-not-saved-is-said` (works): none
+- `apps.deploy/format-is-said` (works): none
 - `apps.deploy/left-out-changes-are-named` (works): none
 - `apps.rename-app/api-rename` (works): journey `api-apps.rename-self-host`
 - `apps.source/api-commit` (works): journey `api-apps.commit-self-host`
@@ -835,6 +838,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.deploy/deploy-files-from-cli` (works): journey `deploy.cli-files`
 - `apps.deploy/deploy-latest` (works): journey `deploy.cli-latest`
 - `apps.deploy/failed-build-keeps-version` (fails): journey `deploy.cli-failed`
+- `apps.deploy/format-is-said` (works): journey `deploy.cli-files`
 - `apps.deploy/unanswered-command-checked-first` (fails): none
 - `apps.large-files/large-binary-files` (works): journey `source.large-binary`
 - `apps.source/browse-files` (works): journey `source.cli-files`
@@ -936,6 +940,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `skills.read-skills/local-catalog-instructions` (works): journey `read-skills.mcp`
 - `skills.read-skills/read-skill` (works): journey `read-skills.mcp`
 - `skills.read-skills/unknown-skill` (refuses): journey `read-skills.mcp`
+- `tools.execute/built-format-outlives-a-failure` (works): none
 - `tools.execute/chained-calls` (works): journey `execute.chained-mcp`
 - `tools.execute/limits` (refuses): journey `execute.limits-mcp`
 - `tools.execute/pauses-for-approval` (works): journey `execute.pause-mcp`

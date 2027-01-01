@@ -1816,6 +1816,20 @@ export const invariants = {
       "Memory is not visible to a client until Cloudflare ends the isolate, and no local host has that limit.",
     imports: ["../testing/mixed-answers.ts"],
   },
+  "mcp-only-the-executor-app-names-a-format": {
+    file: "packages/mcp/test/deployed-format.test.ts",
+    rule: "In the list of calls, a deploy through the Executor app that the product supplied names the format it built, under whatever name the app has, next to other deploys and after an approval. A call to any other app names none.",
+    whyNoSurface:
+      "No product host builds both formats in one test run. The test runs the real MCP host; only the deploys are stand-ins.",
+    imports: ["../testing/deployed-format.ts"],
+  },
+  "mcp-only-a-finished-deploy-names-a-format": {
+    file: "packages/mcp/test/deployed-format.test.ts",
+    rule: "The list of calls names a format only beside a deploy that succeeded. One that failed, was interrupted or still runs names none.",
+    whyNoSurface:
+      "The moment between a deploy's answer and the end of its call is too short for a surface to stop a program in it.",
+    imports: ["../testing/deployed-format.ts"],
+  },
   "mcp-approved-results-fit-the-session": {
     file: "packages/mcp/test/approved-result.test.ts",
     rule: "When a host approves a tool call on the caller's behalf, the result that arrives after the approval is held to the same bound as the result of a call that needed none. A result that arrives after any approval counts among those its unfinished program holds, and the call counts as running meanwhile.",
@@ -7459,6 +7473,13 @@ export const invariants = {
       "Hosts ship prepared vendor sets, and no version prepared today uses # imports; Effect 4.2 does.",
     imports: ["../testing/new-format-build.ts"],
   },
+  "apps-host-deploy-names-the-new-format": {
+    file: "packages/apps-host/test/deployed-format.test.ts",
+    rule: "The answer to a deploy that the app host ran names v2, for a new app and for a new version of one. A copy of such an app names none.",
+    whyNoSurface:
+      "Only a running app host builds such an app, and no in-process product host starts one.",
+    imports: ["../testing/deployed-format.ts", "@executor-js/sdk/core"],
+  },
   "apps-host-deploy-starts-one-path": {
     file: "packages/apps-host/test/deploy-routing.test.ts",
     rule: "Deploying an existing app starts one deploy path: today's when the app has an active version in today's format, and never today's when it has none.",
@@ -8855,6 +8876,13 @@ export const invariants = {
       "Data steps run only from Cloud's background job and host startup; no surface starts one or shows its outcomes. The test runs the step through the real data step runner and journal over a real database, against deployments recorded with the real apps-host storage; only the redeploy is a stand-in, since a real one needs the app host's worker build.",
     imports: ["../testing/apps-host-contract-rebuild.ts"],
   },
+  "only-a-deploy-or-install-names-a-format": {
+    file: "packages/app-management/test/deployed-format.test.ts",
+    rule: "The answer to an install from the catalog names the app format it built. A copy of an app, and reading an app, name none.",
+    whyNoSurface:
+      "An install on a real host needs the public catalog, and a host's copy answer never carries the field. The test runs the SDK's real install and copy; only the compiler is a stand-in.",
+    imports: ["../testing/catalog-follow.ts"],
+  },
   "catalog-follow-keeps-linked-accounts": {
     file: "packages/app-management/test/catalog-follow.test.ts",
     rule: "Moving a catalog app to a newer release never activates a version whose sign-in, hosts, account requirements or storage differ from the running one. The app keeps its version, its linked accounts keep fitting and its tools keep answering.",
@@ -8951,6 +8979,13 @@ export const invariants = {
     rule: "An agent reads that a failed deploy changed nothing, and may deploy again at once, only when the product's API refused it before saving anything and the call ran through the installed version of the Executor app. Every other failed call keeps its general answer.",
     whyNoSurface:
       "No surface lets a test choose what the Executor app answers. The test runs the real call path with the app's answers given.",
+    imports: ["../testing/deploy-answers.ts"],
+  },
+  "deploys-reported-only-from-the-supplied-app": {
+    file: "packages/sdk/test/deploy-answers.test.ts",
+    rule: "The host hears of a deploy only when it succeeded and the version that ran it is the installed version of the Executor app, with or without an approval. Finding that out never holds up the deploy's answer and ends with it: when it is not known by then, the deploy answers as ever and the host hears nothing.",
+    whyNoSurface:
+      "No surface can make the check of the version fail or stall. The test runs the real call path and the real approval with the app's answers given.",
     imports: ["../testing/deploy-answers.ts"],
   },
   "unanswered-deploys-may-have-changed-data": {

@@ -260,6 +260,7 @@ export const McpToolCall = Schema.Struct({
   outcome: Schema.Literals(["success", "failure", "interrupted", "awaiting-approval"]),
   durationMs: Schema.optionalKey(Schema.Number),
   reference: Schema.optionalKey(ToolCallReference),
+  deployedFormat: Schema.optionalKey(Schema.String),
 });
 export type McpToolCall = typeof McpToolCall.Type;
 export const McpFailurePhase = Schema.Literals(["evaluate", "discover", "call"]);

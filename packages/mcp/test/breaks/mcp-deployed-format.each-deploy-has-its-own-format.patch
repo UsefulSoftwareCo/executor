@@ -1,0 +1,13 @@
+--- a/packages/mcp/src/implementation/executions.ts
++++ b/packages/mcp/src/implementation/executions.ts
+@@ -1043,10 +1043,6 @@
+                     ),
+                   })
+                   .pipe(
+-                    Effect.provideService(
+-                      SuppliedDeployAnswered,
+-                      noteDeployedFormat(run.progress, pending.call),
+-                    ),
+                     Effect.provideService(CurrentMcpCall, {
+                       caller: run.caller,
+                       approval: run.approval,

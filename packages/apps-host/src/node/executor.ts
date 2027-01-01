@@ -17,6 +17,7 @@ import {
 } from "effect";
 import { SqlClient } from "effect/sql";
 import {
+  deployedFormats,
   NewFormatAppAccounts,
   identifyProvider,
   type AccountRequirement,
@@ -857,6 +858,7 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
             ...(yield* withDeclaredAccounts(options.sql, accountsPages, result.app, {
               description,
             })),
+            format: deployedFormats.v2,
             ...(result.app.activeVersion === null
               ? {}
               : { hostDeployment: result.app.activeVersion }),
@@ -1350,11 +1352,12 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
             const saved = yield* executor.apps
               .workspace({ app: id, owner: input.owner })
               .pipe(Effect.tapError(() => removeCopy));
-            return (yield* unversionedDeploy({
+            const { format, ...app } = (yield* unversionedDeploy({
               owner: input.owner,
               app: id,
               files: saved.files,
             }).pipe(Effect.tapError(() => removeCopy))).app;
+            return typeof from === "string" || "package" in from ? app : { ...app, format };
           }),
         activate: (input) =>
           executor.apps.activate(input).pipe(

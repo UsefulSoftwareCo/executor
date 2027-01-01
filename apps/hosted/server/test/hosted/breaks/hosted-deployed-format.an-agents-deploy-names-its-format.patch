@@ -1,0 +1,13 @@
+--- a/packages/mcp/src/implementation/executions.ts
++++ b/packages/mcp/src/implementation/executions.ts
+@@ -623,10 +623,6 @@
+                     Effect.provideService(ExpectedAppSlug, expectedSlug),
+                     Effect.provideService(RecordApprovalKind, recordApprovalKind),
+                     Effect.provideService(ToolCallRecorded, recorded),
+-                    Effect.provideService(
+-                      SuppliedDeployAnswered,
+-                      noteDeployedFormat(run.progress, call),
+-                    ),
+                     Effect.provideService(CurrentMcpCall, {
+                       caller: run.caller,
+                       approval: run.approval,

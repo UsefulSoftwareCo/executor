@@ -17,6 +17,7 @@ import {
   runtimeAdapter,
   type App,
   type AppRequirements,
+  type DeployedApp,
   type SourceFiles,
 } from "@executor-js/sdk/core";
 import { markdownRefusals } from "@executor-js/sdk/markdown";
@@ -348,7 +349,7 @@ const makeHost = Effect.gen(function* () {
             },
             activation: "deploy",
           },
-        } as never) as Effect.Effect<App, unknown>
+        } as never) as Effect.Effect<DeployedApp, unknown>
       ).pipe(Effect.tap((app) => (options.opened === false ? Effect.void : main(app)))),
     connect: (app: App) =>
       Effect.gen(function* () {
@@ -386,6 +387,7 @@ const makeHost = Effect.gen(function* () {
         Effect.map(({ build }) => builds.get(build)?.answer),
       ),
     current: (app: App) => executor.apps.get({ owner, app: app.id }),
+    copy: (app: App, name: string) => executor.apps.copy({ owner, name, from: app.id }),
     versions: (app: App) => executor.apps.versions({ owner, app: app.id }),
     tick: (settings: Omit<CatalogUpdatesSettings, "deadline" | "feedUrl">) =>
       Effect.gen(function* () {

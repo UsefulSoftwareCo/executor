@@ -28,6 +28,10 @@ $ executor apps deploy --app <id:1> --files <journey>/work/greeter
 stdout:
   {
     "app": {
+      "format": {
+        "name": "v1",
+        "summary": "This app's format is v1 (apps 0.0.1)."
+      },
       "id": "<id:1>",
       "slug": "greeter",
       "code": "<id:2>",
@@ -72,6 +76,10 @@ $ executor apps deploy --app <id:1> --files <journey>/work/with-skill --message 
 stdout:
   {
     "app": {
+      "format": {
+        "name": "v1",
+        "summary": "This app's format is v1 (apps 0.0.1)."
+      },
       "id": "<id:1>",
       "slug": "greeter",
       "code": "<id:2>",
