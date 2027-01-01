@@ -377,6 +377,8 @@ GET /api/organizations/:organization/inventory  200 application/json.apps[].requ
 GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements: closed object
 GET /api/organizations/:organization/inventory  200 application/json.apps[].slug: string (pattern "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
 GET /api/organizations/:organization/inventory  200 application/json.apps[]: closed object
+GET /api/organizations/:organization/inventory  200 application/json.deploymentsUnread? description: Some apps' deployment state could not be read.
+GET /api/organizations/:organization/inventory  200 application/json.deploymentsUnread?: true
 GET /api/organizations/:organization/inventory  200 application/json.links: Array<closed object>
 GET /api/organizations/:organization/inventory  200 application/json.links[].account: string (pattern "^acc_", minLength 3)
 GET /api/organizations/:organization/inventory  200 application/json.links[].app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.

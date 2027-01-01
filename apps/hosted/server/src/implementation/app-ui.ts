@@ -26,6 +26,7 @@ import {
   activeId,
   isDeployed,
   isNewFormat,
+  notDeployedOnlyIfRead,
 } from "@executor-js/sdk/core";
 import {
   AppSignInCallback,
@@ -437,55 +438,55 @@ export const hostedAppUi = <R = never>(
         ),
       );
     });
+  const location = (id: AppId) =>
+    Effect.gen(function* () {
+      const access = yield* CurrentOrganization;
+      yield* requireAppAccess(id, "use");
+      const executor = yield* Effect.flatten(HostedExecutor);
+      const app = yield* executor.apps.get({ owner: access.owner, app: id });
+      const active = activeId(app);
+      if (active === null) return yield* new AppNotDeployed({ app: app.id });
+      const todays = (found: App) =>
+        Effect.gen(function* () {
+          const version = yield* executor.apps.version({
+            owner: found.owner,
+            app: found.id,
+            version: active,
+            versionOwner: found.owner,
+          });
+          return yield* appUiPages((path) => assets(version, path)).pipe(
+            Effect.mapError(() => new AppUiUnavailable()),
+          );
+        });
+      const pages = yield* (appsHost === undefined ? todays : appsHost.pages(todays))(app);
+      if (!pages.main)
+        return { status: "unavailable" as const, url: null, reason: "no_ui" as const };
+      if (!addresses.enabled)
+        return { status: "unavailable" as const, url: null, reason: "no_app_domain" as const };
+      const sessions = yield* HostedAppSessions;
+      const organization = yield* sessions
+        .organization({ id: access.organization })
+        .pipe(Effect.mapError(() => new AppUiUnavailable()));
+      const domain = yield* domainStatus(organization).pipe(
+        Effect.catchTag("UiFailed", () => Effect.fail(new AppUiUnavailable())),
+      );
+      const url = yield* (
+        domain === "flat" ? addresses.flatOrigin(app) : addresses.origin(app, organization.slug)
+      ).pipe(Effect.catchTag("UiFailed", () => Effect.fail(new AppUiUnavailable())));
+      const status = domain === "flat" ? "ready" : domain;
+      return status === "ready"
+        ? {
+            status,
+            url,
+            name: app.name,
+            icon: pages.icon,
+            menuBar: pages.menuBar,
+          }
+        : { status, url: null };
+    }).pipe(notDeployedOnlyIfRead);
   const dashboard = HttpApiBuilder.group(HostedAppUiApi, "appUi", (handlers) =>
     handlers
-      .handle("location", ({ params }) =>
-        Effect.gen(function* () {
-          const access = yield* CurrentOrganization;
-          yield* requireAppAccess(params.app, "use");
-          const executor = yield* Effect.flatten(HostedExecutor);
-          const app = yield* executor.apps.get({ owner: access.owner, app: params.app });
-          const active = activeId(app);
-          if (active === null) return yield* new AppNotDeployed({ app: app.id });
-          const todays = (found: App) =>
-            Effect.gen(function* () {
-              const version = yield* executor.apps.version({
-                owner: found.owner,
-                app: found.id,
-                version: active,
-                versionOwner: found.owner,
-              });
-              return yield* appUiPages((path) => assets(version, path)).pipe(
-                Effect.mapError(() => new AppUiUnavailable()),
-              );
-            });
-          const pages = yield* (appsHost === undefined ? todays : appsHost.pages(todays))(app);
-          if (!pages.main)
-            return { status: "unavailable" as const, url: null, reason: "no_ui" as const };
-          if (!addresses.enabled)
-            return { status: "unavailable" as const, url: null, reason: "no_app_domain" as const };
-          const sessions = yield* HostedAppSessions;
-          const organization = yield* sessions
-            .organization({ id: access.organization })
-            .pipe(Effect.mapError(() => new AppUiUnavailable()));
-          const domain = yield* domainStatus(organization).pipe(
-            Effect.catchTag("UiFailed", () => Effect.fail(new AppUiUnavailable())),
-          );
-          const url = yield* (
-            domain === "flat" ? addresses.flatOrigin(app) : addresses.origin(app, organization.slug)
-          ).pipe(Effect.catchTag("UiFailed", () => Effect.fail(new AppUiUnavailable())));
-          const status = domain === "flat" ? "ready" : domain;
-          return status === "ready"
-            ? {
-                status,
-                url,
-                name: app.name,
-                icon: pages.icon,
-                menuBar: pages.menuBar,
-              }
-            : { status, url: null };
-        }),
-      )
+      .handle("location", ({ params }) => location(params.app))
       .handle("icon", ({ params }) =>
         Effect.gen(function* () {
           const access = yield* CurrentOrganization;
@@ -967,6 +968,7 @@ export const hostedAppUi = <R = never>(
     signIn,
     callback,
     dashboard,
+    location,
     calls,
     page,
     menuBar,

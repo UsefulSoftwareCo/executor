@@ -846,7 +846,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - reach `self-host-api` 1 http: `GET /api/organizations/:organization/inventory`
 - reach `cli` 1: Run executor apps list
 - reach `cli` 1 cli: `executor apps list`
-- behavior `list` works: The Apps page lists each app with its linked accounts, and the sidebar shows how many apps there are. The built-in Executor app shows its icon even while the catalog loads. Apps with different tools for each member can show their MCP server's icon.
+- behavior `list` works: The Apps page lists each app with its linked accounts, or Not deployed yet while it has no version, and the sidebar shows how many apps there are. The built-in Executor app shows its icon even while the catalog loads. Apps with different tools for each member can show their MCP server's icon.
 - behavior `list` proof: An app added elsewhere appears in the list after it is added.
 - behavior `list` only on: `local-web`, `cloud-web`, `self-host-web`, `cli`
 - behavior `search` works: Typing in Search apps narrows the list to matching apps, and No matching apps when none match.
@@ -2057,6 +2057,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `server-down-offers-retry` fails: When the local server is not running, the page says Server unavailable and offers Retry.
 - behavior `server-down-offers-retry` proof: Retry succeeds once the server is started again.
 - behavior `server-down-offers-retry` only on: `local-web`
+- behavior `page-that-fails-to-load-offers-reload` fails: When the files of a page cannot be loaded, it says This page couldn’t load, with Reload page and a link to Apps.
+- behavior `page-that-fails-to-load-offers-reload` proof: Reload page shows the page once its files can be loaded.
+- behavior `page-that-fails-to-load-offers-reload` only on: `local-web`
 - behavior `pair-without-server-is-refused` refuses: executor service pair with no background Executor running says that none is running, how to start one, and that nothing was changed.
 - behavior `pair-without-server-is-refused` proof: The command exits with a failure and no link is printed.
 - behavior `pair-without-server-is-refused` only on: `cli`

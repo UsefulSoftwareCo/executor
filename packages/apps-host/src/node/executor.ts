@@ -39,6 +39,7 @@ import {
   sourceFiles,
   admitSourceFiles,
   DescribedAppList,
+  noteDeploymentsUnread,
   AppHostUnavailable,
   BuildMemoryExceeded,
   setupHelp,
@@ -1194,7 +1195,7 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
                     Effect.logWarning(
                       "The app host could not be asked for the apps it serves; today's list stands",
                       { reason: String(error) },
-                    ),
+                    ).pipe(Effect.andThen(noteDeploymentsUnread)),
                     [],
                   ),
                 ),

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Someone who just signed in to an app would land on a page that says it could not be opened, without being signed in."
+}

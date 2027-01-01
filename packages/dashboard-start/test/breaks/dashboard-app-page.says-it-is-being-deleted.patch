@@ -1,7 +1,7 @@
 diff --git a/packages/ui/src/implementation/dashboard/apps.tsx b/packages/ui/src/implementation/dashboard/apps.tsx
 --- a/packages/ui/src/implementation/dashboard/apps.tsx
 +++ b/packages/ui/src/implementation/dashboard/apps.tsx
-@@ -169,7 +169,7 @@ function AppsList({
+@@ -175,7 +175,7 @@ function AppsList({
              const declared = hasDeclaredAccounts(app)
                ? [...new Set(accountNeeds(app).map((need) => need.definition.name))]
                : undefined;
@@ -9,4 +9,4 @@ diff --git a/packages/ui/src/implementation/dashboard/apps.tsx b/packages/ui/src
 +            const deleting = false;
              const needsSetup =
                !deleting && data.setup?.some((entry) => entry.app === app.id) === true;
-             return (
+             const accountFree =

@@ -9,6 +9,8 @@ import {
   ProviderNotFound,
   StorageError,
   type AppId,
+  isDeployed,
+  withDeploymentsRead,
 } from "@executor-js/sdk/core";
 import { HostedApi } from "../contracts/api.ts";
 import { HostedExecutor } from "../contracts/executor.ts";
@@ -36,7 +38,9 @@ export const resourceDirectory = (view: "available" | "managed" = "available") =
     const { owner, organization } = yield* CurrentOrganization;
     const user = yield* CurrentUserId;
     const policy = yield* CurrentPolicy;
-    const apps = yield* executor.apps.list({ owner, ids: permittedAppIds(policy) });
+    const { apps, deploymentsUnread } = yield* withDeploymentsRead(
+      executor.apps.list({ owner, ids: permittedAppIds(policy) }),
+    );
     const appIds = apps.map((app) => app.id);
     const directory =
       appIds.length === 0
@@ -147,7 +151,14 @@ export const resourceDirectory = (view: "available" | "managed" = "available") =
               : (yield* executor.apps.list({ owner, name: "Executor" })).length > 0,
           ).pipe(Effect.provideService(SqlClient.SqlClient, yield* policyDatabase))
         : false;
-    return { apps: appEntries, accounts: accountEntries.flat(), pendingApp };
+    return {
+      apps: appEntries,
+      accounts: accountEntries.flat(),
+      pendingApp,
+      ...(deploymentsUnread && listedApps.some(({ app }) => !isDeployed(app))
+        ? { deploymentsUnread: true as const }
+        : {}),
+    };
   });
 export const shareApp = (
   app: AppId,

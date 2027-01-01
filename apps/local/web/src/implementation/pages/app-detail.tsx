@@ -85,7 +85,11 @@ import {
 } from "@executor-js/ui/dashboard/app-overview";
 import { appManagement } from "../../contracts/app-management.ts";
 import { AppDetailLoading, OverviewCardLoading } from "@executor-js/ui/dashboard/app-loading";
-import { emptyManyRequirements, type AppView } from "@executor-js/ui/contracts/dashboard";
+import {
+  emptyManyRequirements,
+  listedApp,
+  type AppView,
+} from "@executor-js/ui/contracts/dashboard";
 import { useSettled, useSettling } from "@executor-js/ui/hooks/settle";
 
 function TabLoading({ children }: { readonly children: ReactNode }) {
@@ -273,9 +277,7 @@ export function AppDetailPage({
   });
   usePreload(appAtom(id), appLinksAtom(id), userLinksAtom(id));
   const query = useQuery(appAtom(id));
-  const app = Option.isSome(query.data)
-    ? query.data.value.app
-    : overview.apps.find((item) => item.id === id);
+  const app = Option.isSome(query.data) ? query.data.value.app : listedApp(overview, id);
   const newFormat = app !== undefined && isNewFormat(app);
   const tab = newFormat || !newFormatViews.has(requested) ? requested : "overview";
   const needsSetup = Option.isSome(query.data)

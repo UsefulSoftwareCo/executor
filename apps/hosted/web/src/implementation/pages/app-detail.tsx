@@ -15,6 +15,7 @@ import { AppAccessSettings } from "./resource-settings.tsx";
 import { appAccessAtom, useListedApp } from "../../contracts/resource-access.ts";
 import {
   emptyManyRequirements,
+  listedApp,
   type AccountSummary,
   type AppView,
 } from "@executor-js/ui/contracts/dashboard";
@@ -454,9 +455,8 @@ export function AppDetailPage({
   const listed = useListedApp(organization, appId);
   const app = Option.isSome(query.data)
     ? query.data.value
-    : ((Option.isSome(inventory.data)
-        ? inventory.data.value.apps.find((item) => item.id === appId)
-        : undefined) ?? listed.app);
+    : ((Option.isSome(inventory.data) ? listedApp(inventory.data.value, appId) : undefined) ??
+      listed.app);
   const nextFormat = app !== undefined && isNewFormat(app);
   const requestedView = view ?? (tool === undefined ? "overview" : "tools");
   const appLinks = useQuery(nextFormat ? noLinks : appLinksAtom({ organization, app: appId }));

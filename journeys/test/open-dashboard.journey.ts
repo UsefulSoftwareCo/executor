@@ -7,6 +7,7 @@ import {
   cliOpens,
   cliOpensBrowser,
   connect,
+  pageFails,
   pairWithoutServer,
   serverDown,
   servicePair,
@@ -164,5 +165,37 @@ journey(serverDown, ({ local, web }) =>
     yield* web.act("see the Apps page again", appsPage);
     const back = yield* web.checkpoint("retried");
     expect(back).not.toContain("Server unavailable");
+  }),
+);
+
+const activityFiles = "**/assets/_dashboard.activity-*.js";
+const loadsTheView = /import\([^)]*_dashboard\.activity-/u;
+
+journey(pageFails, ({ local, web }) =>
+  Effect.gen(function* () {
+    yield* web.signIn(yield* local.signInLink);
+    yield* web.act("see the Apps page", appsPage);
+    yield* web.act("lose the file with the view of the Activity page", (page) =>
+      page.route(activityFiles, async (route) => {
+        const response = await route.fetch();
+        return loadsTheView.test(await response.text())
+          ? route.fulfill({ response })
+          : route.abort();
+      }),
+    );
+    yield* web.act("open Activity by its address", (page) => page.goto(`${local.origin}/activity`));
+    yield* web.act("see that something is wrong", (page) =>
+      page.getByText(/couldn’t load|went wrong/).waitFor(),
+    );
+    const failed = yield* web.checkpoint("failed");
+    expect(failed).toContain('button "Reload page"');
+    yield* web.act("let the file load again", (page) => page.unroute(activityFiles));
+    yield* web.act("press Reload page", (page) =>
+      page.getByRole("button", { name: "Reload page" }).click(),
+    );
+    yield* web.act("see Activity", (page) =>
+      page.getByRole("heading", { level: 1, name: "Activity" }).waitFor(),
+    );
+    yield* web.checkpoint("reloaded");
   }),
 );

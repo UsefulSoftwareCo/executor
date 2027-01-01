@@ -592,6 +592,8 @@ GET /api/organizations/:organization/resources  200 application/json.apps[].appL
 GET /api/organizations/:organization/resources  200 application/json.apps[].appLinks[]: closed object
 GET /api/organizations/:organization/resources  200 application/json.apps[].linkedAccounts: Array<string (pattern "^acc_", minLength 3)>
 GET /api/organizations/:organization/resources  200 application/json.apps[]: closed object
+GET /api/organizations/:organization/resources  200 application/json.deploymentsUnread? description: Some apps' deployment state could not be read.
+GET /api/organizations/:organization/resources  200 application/json.deploymentsUnread?: true
 GET /api/organizations/:organization/resources  200 application/json.pendingApp: boolean
 GET /api/organizations/:organization/resources  200 application/json: closed object
 GET /api/organizations/:organization/resources  api middleware executor/RequestRejection

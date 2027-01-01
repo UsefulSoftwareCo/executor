@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Linking an account or changing a schedule would fail for a running app that the person may use."
+}

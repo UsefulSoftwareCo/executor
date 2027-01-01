@@ -316,6 +316,13 @@ export const invariants = {
       "The hosted Apps journeys are blocked on default app provisioning and a settled checkpoint cannot distinguish a mounted search field from a replacement that lost focus.",
     imports: ["./apps-dom.ts", "@executor-js/sdk", "react", "react-dom/client"],
   },
+  "apps-page-claims-no-unread-state": {
+    file: "packages/dashboard-start/test/apps-ui.test.ts",
+    rule: "When the app list says that deployment states could not be read, an app without a known version shows neither Not deployed yet nor No account required. Apps with a known version look the same as always, and without that word an app without a version says Not deployed yet.",
+    whyNoSurface:
+      "No surface can make the app host's read fail while the rest of the page is answered.",
+    imports: ["./apps-dom.ts", "@executor-js/sdk", "react", "react-dom/client"],
+  },
   "desktop-download-offers-stable": {
     file: "packages/ui/test/desktop-download.test.ts",
     rule: "The desktop download offers the newest published stable release of Executor 2, however many previews follow it, and the newest beta only while there is no stable release. It never offers a release of Executor 1.",
@@ -3316,6 +3323,55 @@ export const invariants = {
       "No surface can make one database read of a request fail and the next one succeed.",
     imports: ["../testing/served-apps.ts"],
   },
+  "apps-page-says-deployments-unread": {
+    file: "apps/hosted/self-host/test/served-apps.test.ts",
+    rule: "The answer the hosted Apps page reads says when the app host could not be asked which apps it serves and a listed app has no known version. When the read works, or no listed app depends on it, the answer has no such field.",
+    whyNoSurface:
+      "No surface can make one database read of a request fail and the next one succeed.",
+    imports: ["../../server/src/contracts/resource-access.ts", "../testing/served-apps.ts"],
+  },
+  "app-read-fails-when-deployment-unread": {
+    file: "apps/hosted/self-host/test/served-apps.test.ts",
+    rule: "Showing one app never answers that nothing is deployed when the app host could not be asked about it: the read fails, and may be tried again. An app with a version in today's format is still read.",
+    whyNoSurface:
+      "No surface can make one database read of a request fail and the next one succeed.",
+    imports: ["../testing/served-apps.ts"],
+  },
+  "app-answers-fail-when-deployment-unread": {
+    file: "apps/hosted/self-host/test/served-apps.test.ts",
+    rule: "When the app host could not be asked about an app, asking for the address of its page or for its tools fails as a read that may be tried again. Only an app known to have no version is said to be not deployed.",
+    whyNoSurface:
+      "No surface can make one database read of a request fail and the next one succeed.",
+    imports: ["../testing/served-apps.ts"],
+  },
+  "app-work-goes-on-when-deployment-unread": {
+    file: "apps/hosted/self-host/test/served-apps.test.ts",
+    rule: "Checking whether someone may use an app before doing work with it does not fail because the app host could not be asked about the app. It still refuses an app the person may not use.",
+    whyNoSurface:
+      "No surface can make one database read of a request fail and the next one succeed.",
+    imports: ["../testing/served-apps.ts"],
+  },
+  "app-sign-in-finishes-when-deployment-unread": {
+    file: "apps/hosted/self-host/test/served-apps.test.ts",
+    rule: "A request to the address that finishes signing in to an app reaches the handler that finishes it, also when the app host could not be asked whether it serves the app.",
+    whyNoSurface:
+      "No surface can make one database read of a request fail and the next one succeed.",
+    imports: ["../testing/served-apps.ts"],
+  },
+  "app-page-retries-when-deployment-unread": {
+    file: "apps/hosted/self-host/test/served-apps.test.ts",
+    rule: "An app's own page answers 503 and asks to try again when the app host could not be asked whether it serves the app. Apps in today's format still open.",
+    whyNoSurface:
+      "No surface can make one database read of a request fail and the next one succeed.",
+    imports: ["../testing/served-apps.ts"],
+  },
+  "app-page-stays-readable-when-deployment-unread": {
+    file: "apps/hosted/self-host/test/served-apps.test.ts",
+    rule: "When the app host could not be asked whether it serves an app, someone opening the app sees the page This app couldn’t be opened, with a Try again button.",
+    whyNoSurface:
+      "No surface can make one database read of a request fail and the next one succeed.",
+    imports: ["../testing/served-apps.ts"],
+  },
   "local-mcp-lists-start-from-granted-apps": {
     file: "apps/local/server/test/served-apps.test.ts",
     rule: "An MCP list on Local reads the apps its grant allows, asks the app host only about those with no version in today's format, and asks nothing when there are none.",
@@ -3328,6 +3384,13 @@ export const invariants = {
     rule: "What a running new-format app declares, its version, tools, skills, schedules, webhooks and workflows, is answered by Local's API as by the dashboard. An app that was never deployed is still refused as not deployed.",
     whyNoSurface:
       "Only a running app host deploys such an app, and no in-process Local starts one. The test reads stored deployments.",
+    imports: ["../testing/served-apps.ts"],
+  },
+  "local-api-reads-fail-when-deployment-unread": {
+    file: "apps/local/server/test/served-apps.test.ts",
+    rule: "When the app host could not be asked about an app, Local's API fails the reads of what the app declares with an error that may be tried again. It doesn't refuse the app as not deployed.",
+    whyNoSurface:
+      "No surface can make one database read of a request fail and the next one succeed.",
     imports: ["../testing/served-apps.ts"],
   },
   "local-mcp-lists-read-only-granted-apps": {

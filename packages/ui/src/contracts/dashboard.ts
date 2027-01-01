@@ -66,7 +66,15 @@ export interface Inventory {
   readonly appLinks: readonly SharedAppLink[];
   readonly accounts: readonly AccountSummary[];
   readonly setup?: readonly AppSetupNeeded[];
+  readonly deploymentsUnread?: true;
 }
+export const listedApp = (
+  { apps, deploymentsUnread }: Pick<Inventory, "apps" | "deploymentsUnread">,
+  id: string,
+): App | undefined => {
+  const app = apps.find((item) => item.id === id);
+  return app !== undefined && deploymentsUnread === true && !isDeployed(app) ? undefined : app;
+};
 export type Query<A, E> = Atom.Atom<AsyncResult.AsyncResult<A, E>>;
 export interface QueryProps<A, E> {
   readonly query: Query<A, E>;

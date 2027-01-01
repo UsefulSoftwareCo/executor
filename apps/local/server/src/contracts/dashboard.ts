@@ -412,6 +412,9 @@ export const DashboardOverview = Schema.Struct({
   ),
   accounts: Schema.Array(DashboardAccount),
   setup: Schema.optionalKey(Schema.Array(AppSetupNeeded)),
+  deploymentsUnread: Schema.optionalKey(Schema.Literal(true)).annotate({
+    description: "Some apps' deployment state could not be read.",
+  }),
 });
 export type DashboardOverview = typeof DashboardOverview.Type;
 export const VersionSummary = Schema.Struct({

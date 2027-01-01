@@ -213,6 +213,9 @@ export const Inventory = Schema.Struct({
     }),
   ),
   apps: Schema.Array(App),
+  deploymentsUnread: Schema.optionalKey(Schema.Literal(true)).annotate({
+    description: "Some apps' deployment state could not be read.",
+  }),
   accounts: Schema.Array(
     Schema.Struct({ ...Account.fields, health: Schema.optionalKey(AccountHealth) }),
   ),

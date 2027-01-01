@@ -132,3 +132,24 @@ export const serverDown = {
     },
   ],
 } as const satisfies Journey;
+
+export const pageFails = {
+  id: "open-dashboard.page-fails",
+  feature: "local.open-dashboard",
+  surface: "local-web",
+  title: "A page whose files cannot be loaded says so, and Reload page shows it once they can",
+  instance: "local",
+  proves: ["local.open-dashboard/page-that-fails-to-load-offers-reload"],
+  checkpoints: [
+    {
+      id: "failed",
+      behavior: "local.open-dashboard/page-that-fails-to-load-offers-reload",
+      caption: "Activity says that it couldn’t load",
+    },
+    {
+      id: "reloaded",
+      behavior: "local.open-dashboard/page-that-fails-to-load-offers-reload",
+      caption: "Reload page shows Activity",
+    },
+  ],
+} as const satisfies Journey;

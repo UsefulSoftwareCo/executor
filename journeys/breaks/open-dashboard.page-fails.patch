@@ -1,0 +1,11 @@
+diff --git a/apps/local/web/src/implementation/router.tsx b/apps/local/web/src/implementation/router.tsx
+--- a/apps/local/web/src/implementation/router.tsx
++++ b/apps/local/web/src/implementation/router.tsx
+@@ -27,7 +27,6 @@
+       routeTree,
+       context: { entry },
+       defaultPreload: "intent",
+-      defaultErrorComponent: PageError,
+       parseSearch: parseSearchParams,
+       stringifySearch: stringifySearchWith(JSON.stringify),
+       scrollRestoration: true,

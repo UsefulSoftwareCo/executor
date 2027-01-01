@@ -15,6 +15,7 @@ import {
   type PageNotice,
 } from "../contracts/page-notice.ts";
 import { isNavigation } from "../contracts/navigation.ts";
+import { servedByAppHost } from "../contracts/page-host-paths.ts";
 import { noticeResponse } from "./notice-response.ts";
 import {
   cacheHeader,
@@ -169,6 +170,10 @@ export const appsHostForwarder =
       if (app === undefined) return yield* today;
       const versioned: boolean | undefined = yield* access.versioned(app);
       if (versioned === true) return yield* today;
+      const pathname = new URL(request.url, "http://app.internal").pathname;
+      const opening = request.method === "GET" && isNavigation(request);
+      const orNotice = (notice: PageNotice, answer: HttpServerResponse.HttpServerResponse) =>
+        opening ? noticeResponse(notice, answer.status) : answer;
       const active = yield* Effect.flatMap(
         e2eRequestHeader(APPS_HOST_READ_FAILS_FOR_TEST),
         (fails) =>
@@ -176,13 +181,24 @@ export const appsHostForwarder =
             ? Effect.fail(new Error("The app host's read failed for the test"))
             : plane.active(app),
       ).pipe(Effect.result);
-      if (active._tag === "Failure") return yield* today;
+      if (active._tag === "Failure") {
+        if (versioned === undefined || !servedByAppHost(pathname)) return yield* today;
+        yield* Effect.logWarning("The app host could not be asked for an app's page", {
+          app,
+          reason: String(active.failure),
+        });
+        return access.respond(
+          orNotice(
+            APP_NOT_OPENED,
+            HttpServerResponse.text("This app can't be opened right now. Try again in a moment.", {
+              status: 503,
+              headers: { "retry-after": "5" },
+            }),
+          ),
+        );
+      }
       const deployment = active.success;
       if (deployment === undefined) return yield* today;
-      const pathname = new URL(request.url, "http://app.internal").pathname;
-      const opening = request.method === "GET" && isNavigation(request);
-      const orNotice = (notice: PageNotice, answer: HttpServerResponse.HttpServerResponse) =>
-        opening ? noticeResponse(notice, answer.status) : answer;
       const refusal = (answer: HttpServerResponse.HttpServerResponse) =>
         orNotice(answer.status === 403 ? APP_NOT_AVAILABLE : APP_NOT_OPENED, answer);
       if (versioned === undefined)

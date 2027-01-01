@@ -45,6 +45,7 @@ export interface AppChoices {
   readonly options: readonly Choice[];
   readonly needsAccount: boolean;
   readonly ownAccounts: boolean;
+  readonly stateUnread?: boolean;
 }
 
 export function appChoices(
@@ -293,7 +294,9 @@ export function ConnectionAppRow({
         <div className="mx-4 mb-3 overflow-hidden rounded-md border bg-background sm:ml-[72px]">
           {!isDeployed(app) ? (
             <p className="px-4 py-6 text-xs text-muted-foreground">
-              Deploy this app to choose individual tools.
+              {choices.stateUnread === true
+                ? "This app’s tools can’t be read right now. Try again in a moment."
+                : "Deploy this app to choose individual tools."}
             </p>
           ) : (
             renderTools({

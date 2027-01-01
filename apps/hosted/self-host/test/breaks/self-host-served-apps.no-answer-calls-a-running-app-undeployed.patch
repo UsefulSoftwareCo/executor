@@ -1,0 +1,11 @@
+--- a/packages/sdk/src/implementation/shown-app.ts
++++ b/packages/sdk/src/implementation/shown-app.ts
+@@ -31,7 +31,7 @@
+     }).pipe(
+       Effect.catchIf(
+         (error) =>
+-          deploymentsUnread &&
++          deploymentsUnread === undefined &&
+           (Schema.is(AppNotDeployed)(error) || Schema.is(VersionNotFound)(error)),
+         () => Effect.fail(new StorageError()),
+       ),

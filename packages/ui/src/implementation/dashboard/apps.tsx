@@ -6,7 +6,13 @@ import { useMemo, useState, type ReactNode } from "react";
 import { QueryResult, useQuery, useDashboard } from "./context.tsx";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { AlertCircleIcon, ArrowRight02Icon, Key01Icon } from "@hugeicons/core-free-icons";
-import { accountNeeds, hasDeclaredAccounts, type AccountId, type AppId } from "@executor-js/sdk";
+import {
+  accountNeeds,
+  hasDeclaredAccounts,
+  isDeployed,
+  type AccountId,
+  type AppId,
+} from "@executor-js/sdk";
 import type { Inventory, QueryProps } from "../../contracts/dashboard.ts";
 import { accountNeedsSignIn } from "../../contracts/dashboard.ts";
 import { missingRequirements, requirementAccounts } from "../../contracts/app-accounts.ts";
@@ -172,12 +178,17 @@ function AppsList({
             const deleting = app.deleting === true;
             const needsSetup =
               !deleting && data.setup?.some((entry) => entry.app === app.id) === true;
+            const accountFree =
+              declared === undefined ? provider === undefined : declared.length === 0;
+            const settledCard = !deleting && !needsSetup && !missing && linked.length === 0;
+            const stateUnread = data.deploymentsUnread === true && !isDeployed(app);
+            const notDeployed = settledCard && accountFree && !stateUnread && !isDeployed(app);
             return (
               <Card asChild key={app.id} className="gap-0 rounded-lg p-4 shadow-none">
                 <AppLink
                   className="app-card flex min-h-[137px] flex-col min-w-0 p-[16px] border border-border rounded-[8px] bg-background [transition:border-color_120ms,_background-color_120ms] hover:border-input hover:bg-muted focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-[3px] max-[600px]:grid max-[600px]:min-h-0 max-[600px]:grid-cols-[auto_minmax(0,1fr)_auto] max-[600px]:items-center max-[600px]:gap-x-3 max-[600px]:gap-y-0.5 max-[600px]:px-3.5 max-[600px]:py-3"
                   app={app.id}
-                  aria-label={`Open ${app.name}${deleting ? ", being deleted" : needsSetup ? ", needs setup" : needsSignIn ? ", needs sign-in" : unavailable ? ", account unavailable" : ""}`}
+                  aria-label={`Open ${app.name}${deleting ? ", being deleted" : needsSetup ? ", needs setup" : needsSignIn ? ", needs sign-in" : unavailable ? ", account unavailable" : notDeployed ? ", not deployed yet" : ""}`}
                 >
                   <div className="app-card-heading flex items-center justify-between gap-3 max-[600px]:contents">
                     <div className="app-cell [.app-card_&_strong]:text-[14px] [.app-card_&_strong]:overflow-hidden [.app-card_&_strong]:text-ellipsis [.app-card_&_strong]:whitespace-nowrap flex items-center gap-3 min-w-0 [&_>_div]:min-w-0 [&_strong]:text-[13px] [&_strong]:font-medium [&_strong]:block [&_strong]:wrap-anywhere max-[740px]:[&_strong]:text-[14px] max-[600px]:contents max-[600px]:[&_>_.provider-icon]:row-span-2">
@@ -225,6 +236,8 @@ function AppsList({
                             Needs account
                           </span>
                         </span>
+                      ) : linked.length === 0 && stateUnread ? null : notDeployed ? (
+                        <span className="muted text-muted-foreground">Not deployed yet</span>
                       ) : linked.length === 0 ? (
                         <span className="muted text-muted-foreground">
                           {declared !== undefined

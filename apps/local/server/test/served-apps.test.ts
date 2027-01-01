@@ -53,12 +53,24 @@ tests(declarations, {
           "workflows",
         ];
         const all = (outcome: string) => Object.fromEntries(reads.map((name) => [name, outcome]));
-        expect(yield* localShownReads).toEqual({
+        const { unread: _unread, ...answers } = yield* localShownReads;
+        expect(answers).toEqual({
           guide: { content: "Follow it.", operation: "read" },
           running: all("answered"),
           undeployed: all("AppNotDeployed"),
           unchanged: true,
         });
+      }),
+    { runs: 1 },
+  ),
+  "a-failed-read-is-not-called-undeployed": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const { unread } = yield* localShownReads;
+        expect(Object.keys(unread)).toHaveLength(8);
+        for (const [read, outcome] of Object.entries(unread))
+          expect(outcome, read).toBe("StorageError");
       }),
     { runs: 1 },
   ),
