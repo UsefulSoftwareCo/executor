@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Members who aren't owners can't restore a held organization, so one that has only them left would stay on hold for nobody."
+}

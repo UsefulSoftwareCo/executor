@@ -6,6 +6,7 @@ import { policyDatabase } from "./resource-policy.ts";
 import { OwnerServices, StorageError, defaultWebhookLifecycleLimits } from "@executor-js/sdk/core";
 import {
   AuthenticationUnavailable,
+  CurrentPrincipal,
   CurrentUserId,
   SessionAuthentication,
 } from "../contracts/auth.ts";
@@ -17,6 +18,7 @@ import {
 } from "../contracts/organization.ts";
 import {
   OrganizationBilling,
+  HeldOrganizationNotFound,
   OrganizationHoldPeriod,
   OrganizationPackages,
   OrganizationRemovals,
@@ -76,6 +78,26 @@ export const beginOrganizationRemoval = Effect.gen(function* () {
       : yield* removals.hold(organization, { by: yield* CurrentUserId, period });
   return { started, removal };
 });
+
+export const heldOrganizations = Effect.gen(function* () {
+  const removals = yield* OrganizationRemovals;
+  return { organizations: yield* removals.heldFor((yield* CurrentPrincipal).userId) };
+});
+
+export const restoreOrganization = (organization: OrganizationId) =>
+  Effect.gen(function* () {
+    const removals = yield* OrganizationRemovals;
+    if (!(yield* removals.restore(organization, (yield* CurrentPrincipal).userId)))
+      return yield* new HeldOrganizationNotFound();
+    return { organization };
+  });
+
+export const eraseHeldOrganization = (organization: OrganizationId) =>
+  Effect.gen(function* () {
+    const removals = yield* OrganizationRemovals;
+    const removal = yield* removals.erase(organization, (yield* CurrentPrincipal).userId);
+    return removal ?? (yield* new HeldOrganizationNotFound());
+  });
 
 export const removeOrganizationDurably = <R = never>(
   organization: OrganizationId,

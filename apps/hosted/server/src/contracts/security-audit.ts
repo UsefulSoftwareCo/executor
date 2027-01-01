@@ -20,6 +20,8 @@ export const SecurityAuditAction = Schema.Literals([
   "mcp_agent.revoke",
   "mcp_connection.revoke",
   "organization.delete",
+  "organization.restore",
+  "organization.erase",
   "user.delete",
   "credential.read",
   "account.connect",

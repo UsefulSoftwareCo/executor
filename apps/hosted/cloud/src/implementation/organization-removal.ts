@@ -1,7 +1,10 @@
 import {
   audited,
   beginOrganizationRemoval,
+  eraseHeldOrganization,
+  heldOrganizations,
   previewOrganizationRemoval,
+  restoreOrganization,
   OrganizationId,
   type OrganizationRemovalUnavailable,
 } from "@executor-js/hosted-server";
@@ -62,6 +65,38 @@ export const organizationRemovalHandlers = HttpApiBuilder.group(
             audited("organization.delete", {
               kind: "organization",
               id: (started) => started.organization,
+            }),
+          ),
+        );
+    }),
+);
+
+export const heldOrganizationHandlers = HttpApiBuilder.group(
+  ExecutorCloudApi,
+  "heldOrganizations",
+  (handlers) =>
+    Effect.gen(function* () {
+      const start = yield* OrganizationRemovalStart;
+      const recover = yield* OrganizationRemovalRecovery;
+      return handlers
+        .handle("list", () => heldOrganizations)
+        .handle("restore", ({ params }) =>
+          restoreOrganization(params.organization).pipe(
+            audited("organization.restore", {
+              kind: "organization",
+              id: (restored) => restored.organization,
+            }),
+          ),
+        )
+        .handle("erase", ({ params }) =>
+          Effect.gen(function* () {
+            const removal = yield* eraseHeldOrganization(params.organization);
+            yield* dispatchAcceptedRemoval(start, recover, removal);
+            return { organization: removal.organization };
+          }).pipe(
+            audited("organization.erase", {
+              kind: "organization",
+              id: (erased) => erased.organization,
             }),
           ),
         );

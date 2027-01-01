@@ -15,7 +15,7 @@ import {
   startOrganizationRemoval,
 } from "../src/infrastructure/organization-removal-workflow.ts";
 
-export type RemovalState = "held" | "erasing" | "running" | "done";
+export type RemovalState = "held" | "ownerless" | "erasing" | "running" | "done";
 
 export const removalStates = (states: ReadonlyArray<RemovalState>) =>
   Effect.gen(function* () {
@@ -26,6 +26,7 @@ export const removalStates = (states: ReadonlyArray<RemovalState>) =>
         values (${organization(index)}, ${`run_${index}`}, ${status}, ${status === "done" ? new Date(0) : null})`;
     const records = sql`select organization_id, instance_id, status
       from hosted_organization_removal order by organization_id`;
+    yield* sql`create table member ("organizationId" text not null, role text not null)`;
     yield* migrateOrganizationRemovals;
     yield* migrateOrganizationRemovalStarts;
     for (const [index, status] of states.entries())
@@ -34,11 +35,12 @@ export const removalStates = (states: ReadonlyArray<RemovalState>) =>
     yield* migrateOrganizationRemovalStates;
     const migrated = yield* records;
     for (const [index, status] of states.entries())
-      if (status === "erasing") yield* save(index, status);
-      else if (status === "held")
+      if (status === "held" || status === "ownerless" || status === "erasing") {
+        yield* sql`insert into member values (${organization(index)}, ${status === "held" ? "owner" : "admin"})`;
         yield* sql`insert into hosted_organization_removal
           (organization_id, instance_id, status, erase_at)
-          values (${organization(index)}, ${`run_${index}`}, 'held', now() - interval '1 day')`;
+          values (${organization(index)}, ${`run_${index}`}, ${status === "ownerless" ? "held" : status}, now() - interval '1 day')`;
+      }
     const { tombstones, removals } = makeOrganizationRemovals(Effect.succeed(sql));
     const saved = yield* records;
     for (const [index, status] of states.entries())
@@ -60,7 +62,9 @@ export const removalStates = (states: ReadonlyArray<RemovalState>) =>
       Effect.gen(function* () {
         return {
           removed: yield* tombstones(organization(index)),
-          started: started.filter(({ id }) => id === `run_${index}`).map(({ params }) => params),
+          started: started
+            .filter(({ id }) => id === `run_${index}` || id === `restartable-org_${index}`)
+            .map(({ params }) => params),
           beganAgain: Exit.isSuccess(
             yield* Effect.exit(removals.begin(organization(index), "another")),
           ),

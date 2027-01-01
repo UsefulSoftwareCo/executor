@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/organization-removals.ts b/apps/hosted/server/src/implementation/organization-removals.ts
+index fa0b3a86bb..32ba569436 100644
+--- a/apps/hosted/server/src/implementation/organization-removals.ts
++++ b/apps/hosted/server/src/implementation/organization-removals.ts
+@@ -31,7 +31,7 @@ const ownedBy = (
+   organization: OrganizationId | Statement.Fragment,
+   user: string,
+ ) =>
+-  sql`member."organizationId" = ${organization} and member."userId" = ${user} and member.role = 'owner'`;
++  sql`member."organizationId" = ${organization} and member."userId" = ${user}`;
+ 
+ const Row = Schema.Struct({
+   organization_id: OrganizationRemovalRecord.fields.organization,

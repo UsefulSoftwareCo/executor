@@ -14,7 +14,7 @@ import { restartFailedOrganizationRemovals } from "../src/infrastructure/organiz
 export interface SavedRemoval {
   readonly instance: "restartable" | "earlier";
   readonly run: "errored" | "running" | "terminated" | "complete" | "missing";
-  readonly status: "held" | "running" | "done";
+  readonly status: "held" | "erasing" | "running" | "done";
   readonly minutesAgo: number;
 }
 
@@ -33,8 +33,8 @@ export const removalRestarts = (saved: ReadonlyArray<SavedRemoval>) =>
       // external: beginning again keeps the instance the removal already has.
       const { instance } = yield* removals.begin(organization, restartableRemoval(organization));
       yield* sql`update hosted_organization_removal set status = ${removal.status},
-        started_at = now() - ${removal.minutesAgo}::int * interval '1 minute',
-        erase_at = ${removal.status === "held" ? new Date(0) : null},
+        started_at = now() - ${removal.status === "erasing" ? 60_000 : removal.minutesAgo}::int * interval '1 minute',
+        erase_at = ${removal.status === "held" ? new Date(0) : removal.status === "erasing" ? sql`now() - ${removal.minutesAgo}::int * interval '1 minute'` : null},
         finished_at = ${removal.status === "done" ? new Date(0) : null}
         where organization_id = ${organization}`;
       if (removal.run !== "missing") runs.set(instance, { index, status: removal.run });

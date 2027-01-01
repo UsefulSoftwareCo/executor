@@ -1,4 +1,7 @@
-import { migrateOrganizationRemovals } from "@executor-js/hosted-server";
+import {
+  migrateOrganizationRemovals,
+  migrateOrganizationRemovalStates,
+} from "@executor-js/hosted-server";
 import { GroupDatabase } from "@executor-js/hosted-server/groups";
 import { emptyDatabase } from "@executor-js/lab";
 import { Effect, Exit, Tracer } from "effect";
@@ -10,14 +13,16 @@ import {
 } from "../src/infrastructure/organization-removal-workflow.ts";
 
 export interface CountedRemoval {
-  readonly status: "running" | "done";
+  readonly status: "erasing" | "running" | "done";
   readonly age: "known" | "overdue" | "recent";
 }
 
 export const removalCounts = (saved: ReadonlyArray<CountedRemoval>, countable: boolean) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
+    yield* sql`create table member ("organizationId" text not null, role text not null)`;
     yield* migrateOrganizationRemovals;
+    yield* migrateOrganizationRemovalStates;
     yield* migrateOrganizationRemovalStarts;
     const startedAt = {
       known: sql`'2026-12-03T08:00:00Z'::timestamptz`,
@@ -26,8 +31,10 @@ export const removalCounts = (saved: ReadonlyArray<CountedRemoval>, countable: b
     };
     for (const [index, removal] of saved.entries())
       yield* sql`insert into hosted_organization_removal
-        (organization_id, instance_id, status, started_at, finished_at)
-        values (${`org_${index}`}, ${`run_${index}`}, ${removal.status}, ${startedAt[removal.age]},
+        (organization_id, instance_id, status, started_at, erase_at, finished_at)
+        values (${`org_${index}`}, ${`run_${index}`}, ${removal.status},
+          ${removal.status === "erasing" ? sql`now() - interval '14 days'` : startedAt[removal.age]},
+          ${removal.status === "erasing" ? startedAt[removal.age] : null},
           ${removal.status === "done" ? sql`now()` : null})`;
     if (!countable) yield* sql`alter table hosted_organization_removal drop column started_at`;
     const spans: Array<Tracer.Span> = [];

@@ -4,7 +4,7 @@ import { Effect, Schema } from "effect";
 import { removalStates } from "../testing/organization-removal-states.ts";
 import declarations from "./organization-removal-states.verifies.ts";
 
-const State = Schema.Literals(["held", "erasing", "running", "done"]);
+const State = Schema.Literals(["held", "ownerless", "erasing", "running", "done"]);
 
 tests(declarations, {
   "waiting-records-are-left-alone": property(
@@ -17,7 +17,7 @@ tests(declarations, {
           states.map((state, index) => ({
             removed: true,
             started:
-              state === "running"
+              state === "running" || state === "erasing" || state === "ownerless"
                 ? [{ organization: `org_${index}` }]
                 : state === "held"
                   ? [{ organization: `org_${index}`, held: `run_${index}` }]
@@ -26,7 +26,13 @@ tests(declarations, {
           })),
         );
         expect(migrated).toEqual(earlier);
-        expect(after).toEqual(saved);
+        expect(after).toEqual(
+          saved.map((record, index) =>
+            states[index] === "ownerless"
+              ? { ...record, status: "erasing", instance_id: `restartable-org_${index}` }
+              : record,
+          ),
+        );
       }),
     { runs: 3 },
   ),

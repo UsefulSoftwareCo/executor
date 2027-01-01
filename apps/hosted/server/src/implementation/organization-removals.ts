@@ -2,9 +2,11 @@ import { Duration, Effect, Schema } from "effect";
 import type { SqlClient, Statement } from "effect/sql";
 import { organizationOwner, type OrganizationId } from "../contracts/organization.ts";
 import {
+  HeldOrganization,
   OrganizationRemovalRecord,
   OrganizationRemovalUnavailable,
   OrganizationRemovals,
+  restartableRemoval,
 } from "../contracts/organization-removal.ts";
 import {
   clearOrganizationHistory,
@@ -25,6 +27,13 @@ export const ownerPresent = (sql: SqlClient.SqlClient, owner: string) =>
   sql`not exists (select 1 from hosted_organization_removal removal
     where 'organization:' || removal.organization_id = ${owner})`;
 
+const ownedBy = (
+  sql: SqlClient.SqlClient,
+  organization: OrganizationId | Statement.Fragment,
+  user: string,
+) =>
+  sql`member."organizationId" = ${organization} and member."userId" = ${user} and member.role = 'owner'`;
+
 const Row = Schema.Struct({
   organization_id: OrganizationRemovalRecord.fields.organization,
   instance_id: OrganizationRemovalRecord.fields.instance,
@@ -32,18 +41,64 @@ const Row = Schema.Struct({
   logo: OrganizationRemovalRecord.fields.logo,
 });
 const Removed = Schema.Array(Schema.Struct({ organization_id: Row.fields.organization_id }));
-const decode = (rows: unknown) =>
+const decodeAll = (rows: unknown) =>
   Schema.decodeUnknownEffect(Schema.Array(Row))(rows).pipe(
     Effect.mapError(unavailable),
-    Effect.map(
-      (decoded) =>
-        decoded.map((row) => ({
-          organization: row.organization_id,
-          instance: row.instance_id,
-          status: row.status,
-          logo: row.logo,
-        }))[0] ?? null,
+    Effect.map((decoded) =>
+      decoded.map((row) => ({
+        organization: row.organization_id,
+        instance: row.instance_id,
+        status: row.status,
+        logo: row.logo,
+      })),
     ),
+  );
+const decode = (rows: unknown) => Effect.map(decodeAll(rows), ([record]) => record ?? null);
+
+const readRecord = (sql: SqlClient.SqlClient, organization: OrganizationId) =>
+  sql`select organization_id, instance_id, status, logo from hosted_organization_removal
+    where organization_id = ${organization}`.pipe(
+    Effect.mapError(unavailable),
+    Effect.flatMap(decode),
+  );
+
+const beginRemoval = (sql: SqlClient.SqlClient, organization: OrganizationId, instance: string) =>
+  sql`insert into hosted_organization_removal (organization_id, instance_id)
+    values (${organization}, ${instance})
+    on conflict (organization_id) do nothing`.pipe(
+    Effect.mapError(unavailable),
+    Effect.andThen(readRecord(sql, organization)),
+    Effect.flatMap((record) =>
+      record === null || record.status === "held" || record.status === "erasing"
+        ? Effect.fail(unavailable())
+        : Effect.succeed(record),
+    ),
+  );
+
+const eraseHold = (
+  sql: SqlClient.SqlClient,
+  organization: OrganizationId,
+  owner: string,
+  only: Statement.Fragment,
+) =>
+  sql`update hosted_organization_removal
+    set status = 'erasing', instance_id = ${restartableRemoval(organization)}, erase_at = now()
+    from member
+    where organization_id = ${organization} and status = 'held'
+      and ${ownedBy(sql, organization, owner)} and ${only}
+    returning organization_id, instance_id, status, logo`.pipe(
+    Effect.mapError(unavailable),
+    Effect.flatMap(decode),
+  );
+
+// external: a hold ends only once its last owner's account is gone, because deleting the account can still fail.
+export const eraseHoldsWithoutOwner = (sql: SqlClient.SqlClient) =>
+  sql`update hosted_organization_removal removal
+    set status = 'erasing', instance_id = 'restartable-' || organization_id,
+      erase_at = now()
+    where status = 'held' and not exists (select 1 from member
+      where member."organizationId" = removal.organization_id and member.role = 'owner')`.pipe(
+    Effect.asVoid,
   );
 
 export const makeOrganizationRemovals = (
@@ -51,14 +106,7 @@ export const makeOrganizationRemovals = (
   historyTurn: Duration.Input = longestHistoryTurn,
 ) => {
   const read = (organization: OrganizationId) =>
-    database.pipe(
-      Effect.flatMap(
-        (sql) =>
-          sql`select organization_id, instance_id, status, logo from hosted_organization_removal where organization_id = ${organization}`,
-      ),
-      Effect.mapError(unavailable),
-      Effect.flatMap(decode),
-    );
+    Effect.flatMap(database, (sql) => readRecord(sql, organization));
   return {
     tombstones: (organization: OrganizationId) =>
       Effect.map(read(organization), (record) => record !== null),
@@ -81,33 +129,85 @@ export const makeOrganizationRemovals = (
     removals: OrganizationRemovals.of({
       read,
       begin: (organization, instance) =>
-        database.pipe(
-          Effect.flatMap(
-            (sql) =>
-              sql`insert into hosted_organization_removal (organization_id, instance_id)
-                values (${organization}, ${instance})
-                on conflict (organization_id) do nothing`,
-          ),
-          Effect.mapError(unavailable),
-          Effect.andThen(read(organization)),
-          Effect.flatMap((record) =>
-            record === null || record.status === "held" || record.status === "erasing"
-              ? Effect.fail(unavailable())
-              : Effect.succeed(record),
-          ),
-        ),
+        Effect.flatMap(database, (sql) => beginRemoval(sql, organization, instance)),
+      beginForLastOwner: (owner, organizations) =>
+        Effect.gen(function* () {
+          const sql = yield* database;
+          return yield* sql.withTransaction(
+            Effect.gen(function* () {
+              const begun = yield* Effect.forEach(organizations, (organization) =>
+                beginRemoval(sql, organization, restartableRemoval(organization)),
+              );
+              const left = yield* sql`select 1 from member
+                where member."userId" = ${owner} and member.role = 'owner'
+                  and not exists (select 1 from member other
+                    where other."organizationId" = member."organizationId"
+                      and other.role = 'owner' and other."userId" <> member."userId")
+                  and not exists (select 1 from hosted_organization_removal removal
+                    where removal.organization_id = member."organizationId")
+                limit 1`;
+              if (left.length > 0) return yield* unavailable();
+              return begun;
+            }),
+          );
+        }).pipe(Effect.mapError(unavailable)),
+      beginWithoutOwner: (organizations) =>
+        organizations.length === 0
+          ? Effect.succeed([])
+          : database.pipe(
+              Effect.flatMap(
+                (sql) => sql`insert into hosted_organization_removal (organization_id, instance_id)
+                  select id, 'restartable-' || id from organization
+                    where ${sql.in("id", organizations)} and not exists (select 1 from member
+                      where member."organizationId" = organization.id and member.role = 'owner')
+                  on conflict (organization_id) do nothing
+                  returning organization_id, instance_id, status, logo`,
+              ),
+              Effect.mapError(unavailable),
+              Effect.flatMap(decodeAll),
+            ),
       hold: (organization, { by, period }) =>
         Effect.gen(function* () {
           const sql = yield* database;
           const instance = yield* Effect.sync(() => `${organization}-${crypto.randomUUID()}`);
           yield* sql`insert into hosted_organization_removal
             (organization_id, instance_id, status, erase_at, removed_by)
-            values (${organization}, ${instance}, 'held',
-              now() + ${Duration.toMillis(period)} * interval '1 millisecond', ${by ?? null})
+            select ${organization}, ${instance}, 'held',
+              now() + ${Duration.toMillis(period)} * interval '1 millisecond', member."userId"
+            from member where ${ownedBy(sql, organization, by ?? "")}
             on conflict (organization_id) do nothing`;
           const record = yield* read(organization);
           return record?.status === "held" ? record : yield* unavailable();
         }).pipe(Effect.mapError(unavailable)),
+      heldFor: (owner) =>
+        database.pipe(
+          Effect.flatMap(
+            (sql) =>
+              sql`select organization.id, organization.name, organization.slug,
+                  removal.started_at as "removedAt", removal.erase_at as "eraseAt"
+                from hosted_organization_removal removal
+                join organization on organization.id = removal.organization_id
+                join member on ${ownedBy(sql, sql`organization.id`, owner)}
+                where removal.status = 'held' order by removal.erase_at, organization.id`,
+          ),
+          Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(HeldOrganization))),
+          Effect.mapError(unavailable),
+        ),
+      // external: the lock waits for an open account deletion, so nobody restores what they no longer own.
+      restore: (organization, owner) =>
+        database.pipe(
+          Effect.flatMap(
+            (sql) =>
+              sql`delete from hosted_organization_removal
+                using (select 1 from member where ${ownedBy(sql, organization, owner)} for share) owned
+                where organization_id = ${organization} and status = 'held'
+                returning organization_id`,
+          ),
+          Effect.mapError(unavailable),
+          Effect.map((rows) => rows.length > 0),
+        ),
+      erase: (organization, owner) =>
+        Effect.flatMap(database, (sql) => eraseHold(sql, organization, owner, sql`true`)),
       clearHistory: (organization, position) =>
         database.pipe(
           Effect.flatMap((sql) =>

@@ -31,13 +31,20 @@ import { makeOrganizationRemovals } from "../src/implementation/organization-rem
 const organization = OrganizationId.make("org_gone");
 const hold = { by: "usr_owner", period: "14 days" } as const;
 
-const withRemovals = <A, E>(
+export const withRemovals = <A, E>(
   use: (sql: SqlClient.SqlClient, removals: OrganizationRemovals["Service"]) => Effect.Effect<A, E>,
 ) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     yield* migrateOrganizationRemovals;
     yield* migrateOrganizationRemovalStates;
+    yield* sql`create table organization (id text primary key, name text not null, slug text not null)`;
+    yield* sql`create table member (id text primary key, "organizationId" text not null,
+      "userId" text not null, role text not null)`;
+    yield* sql`insert into organization values ('org_gone', 'Gone', 'gone'), ('org_other', 'Other', 'other')`;
+    yield* sql`insert into member values ('m1', 'org_gone', 'usr_owner', 'owner'),
+      ('m2', 'org_gone', 'usr_admin', 'admin'), ('m3', 'org_other', 'usr_other', 'owner'),
+      ('m4', 'org_other', 'usr_owner', 'member')`;
     return yield* use(sql, makeOrganizationRemovals(Effect.succeed(sql)).removals);
   }).pipe(Effect.provide(emptyDatabase()));
 

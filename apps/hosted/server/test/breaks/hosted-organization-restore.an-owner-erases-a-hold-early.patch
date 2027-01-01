@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/organization-removals.ts b/apps/hosted/server/src/implementation/organization-removals.ts
+index e8d262d292..a6027d19ec 100644
+--- a/apps/hosted/server/src/implementation/organization-removals.ts
++++ b/apps/hosted/server/src/implementation/organization-removals.ts
+@@ -85,7 +85,7 @@ const eraseHold = (
+     set status = 'erasing', instance_id = ${restartableRemoval(organization)}, erase_at = now()
+     from member
+     where organization_id = ${organization} and status = 'held'
+-      and ${ownedBy(sql, organization, owner)} and ${only}
++      and member."organizationId" = ${organization} and ${only}
+     returning organization_id, instance_id, status, logo`.pipe(
+     Effect.mapError(unavailable),
+     Effect.flatMap(decode),

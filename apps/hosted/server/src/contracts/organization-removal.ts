@@ -7,7 +7,12 @@ import {
   AccountWorkflowsActive,
   type OwnerId,
 } from "@executor-js/sdk/core";
-import { AuthenticationUnavailable, BrowserSessionOnly, Forbidden } from "./auth.ts";
+import {
+  AuthenticationUnavailable,
+  BrowserSessionOnly,
+  Forbidden,
+  RequireBrowserSession,
+} from "./auth.ts";
 import {
   OrganizationForbidden,
   OrganizationId,
@@ -84,6 +89,23 @@ export const OrganizationRemovalRecord = Schema.Struct({
 });
 export type OrganizationRemovalRecord = typeof OrganizationRemovalRecord.Type;
 
+export const HeldOrganization = Schema.Struct({
+  id: OrganizationId,
+  name: Schema.String,
+  slug: Schema.String,
+  removedAt: Schema.DateTimeUtcFromDate,
+  eraseAt: Schema.DateTimeUtcFromDate,
+});
+export type HeldOrganization = typeof HeldOrganization.Type;
+
+export const HeldOrganizationNotFound = ApiError.define({
+  tag: "HeldOrganizationNotFound",
+  status: 404,
+  message:
+    "You have no deleted organization here that can still be restored. It may be restored already, or its removal has started.",
+});
+export type HeldOrganizationNotFound = typeof HeldOrganizationNotFound.Type;
+
 export const OrganizationRemovalInput = Schema.Struct({
   organization: OrganizationId,
   services: Schema.optionalKey(Schema.Literal("send-nothing")),
@@ -111,10 +133,28 @@ export class OrganizationRemovals extends Context.Service<
       organization: OrganizationId,
       instance: string,
     ) => Effect.Effect<OrganizationRemovalRecord, OrganizationRemovalUnavailable>;
+    readonly beginForLastOwner: (
+      owner: string,
+      organizations: ReadonlyArray<OrganizationId>,
+    ) => Effect.Effect<ReadonlyArray<OrganizationRemovalRecord>, OrganizationRemovalUnavailable>;
+    readonly beginWithoutOwner: (
+      organizations: ReadonlyArray<OrganizationId>,
+    ) => Effect.Effect<ReadonlyArray<OrganizationRemovalRecord>, OrganizationRemovalUnavailable>;
     readonly hold: (
       organization: OrganizationId,
       options: { readonly by: string | undefined; readonly period: Duration.Input },
     ) => Effect.Effect<OrganizationRemovalRecord, OrganizationRemovalUnavailable>;
+    readonly heldFor: (
+      owner: string,
+    ) => Effect.Effect<ReadonlyArray<HeldOrganization>, OrganizationRemovalUnavailable>;
+    readonly restore: (
+      organization: OrganizationId,
+      owner: string,
+    ) => Effect.Effect<boolean, OrganizationRemovalUnavailable>;
+    readonly erase: (
+      organization: OrganizationId,
+      owner: string,
+    ) => Effect.Effect<OrganizationRemovalRecord | null, OrganizationRemovalUnavailable>;
     readonly read: (
       organization: OrganizationId,
     ) => Effect.Effect<OrganizationRemovalRecord | null, OrganizationRemovalUnavailable>;
@@ -183,3 +223,41 @@ export const HostedOrganizationRemoval = HttpApiGroup.make("organizationRemoval"
       ),
   )
   .middleware(RequireOrganization);
+
+const heldOrganizationErrors = [
+  HeldOrganizationNotFound,
+  AuthenticationUnavailable,
+  OrganizationRemovalUnavailable,
+] as const;
+
+export const HostedHeldOrganizations = HttpApiGroup.make("heldOrganizations")
+  .add(
+    HttpApiEndpoint.get("list", "/api/user/deleted-organizations", {
+      success: Schema.Struct({ organizations: Schema.Array(HeldOrganization) }),
+      error: [AuthenticationUnavailable, OrganizationRemovalUnavailable],
+    }).annotate(
+      OpenApi.Description,
+      "List the deleted organizations the signed-in user owned that can still be restored, with the time after which each is erased.",
+    ),
+  )
+  .add(
+    HttpApiEndpoint.post("restore", "/api/user/deleted-organizations/:organization/restore", {
+      params: { organization: OrganizationId },
+      success: Schema.Struct({ organization: OrganizationId }),
+      error: heldOrganizationErrors,
+    }).annotate(
+      OpenApi.Description,
+      "Restore a deleted organization that is not erased yet, with its members, apps, data, API keys and schedules. Requires the owner role and a browser session. A cancelled plan does not come back.",
+    ),
+  )
+  .add(
+    HttpApiEndpoint.delete("erase", "/api/user/deleted-organizations/:organization", {
+      params: { organization: OrganizationId },
+      success: Schema.Struct({ organization: OrganizationId }),
+      error: heldOrganizationErrors,
+    }).annotate(
+      OpenApi.Description,
+      "Erase a deleted organization now instead of on its date. Requires the owner role and a browser session. It can't be restored afterwards.",
+    ),
+  )
+  .middleware(RequireBrowserSession);

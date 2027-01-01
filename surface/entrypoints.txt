@@ -89,6 +89,7 @@ http cloud DELETE /api/organizations/:organization/groups/:group  organizations.
 http cloud DELETE /api/organizations/:organization/oauth-clients/:client  accounts.oauth-clients
 http cloud DELETE /api/organizations/:organization/webhook-setup/:app/:subscription  automation.webhook-setup
 http cloud DELETE /api/user  profile.delete-account
+http cloud DELETE /api/user/deleted-organizations/:organization  not a feature, internal: Lists, restores and erases an organization on hold, which nothing on Cloud puts there yet; the page that uses it claims it.
 http cloud GET /  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
 http cloud GET /.well-known/agent-skills/*  not a feature, discovery: The Agent Skills index an agent reads to find the Executor app's skills; skills.read-skills is the feature.
 http cloud GET /.well-known/atproto-did  publishing.signed-packages
@@ -203,6 +204,7 @@ http cloud GET /api/registry/preview/*  not a feature, asset: A published versio
 http cloud GET /api/registry/resolve  publishing.signed-packages
 http cloud GET /api/registry/skill/*  not a feature, asset: A published version's static skill Markdown files served under the bundle's CID for a listing's skill reader; publishing.signed-packages is the feature.
 http cloud GET /api/registry/source  publishing.app-directory
+http cloud GET /api/user/deleted-organizations  not a feature, internal: Lists, restores and erases an organization on hold, which nothing on Cloud puts there yet; the page that uses it claims it.
 http cloud GET /api/user/removal  profile.delete-account
 http cloud GET /api/viewer  organizations.switch-organization, profile.profile
 http cloud GET /app-auth  apps.app-ui
@@ -320,6 +322,7 @@ http cloud POST /api/organizations/:organization/webhook-setup/:app/:subscriptio
 http cloud POST /api/organizations/:organization/webhook-setup/:app/:subscription/confirm-removal  automation.webhook-setup
 http cloud POST /api/telemetry/logs  not a feature, telemetry: Browser telemetry the dashboard sends.
 http cloud POST /api/telemetry/traces  not a feature, telemetry: Browser telemetry the dashboard sends.
+http cloud POST /api/user/deleted-organizations/:organization/restore  not a feature, internal: Lists, restores and erases an organization on hold, which nothing on Cloud puts there yet; the page that uses it claims it.
 http cloud POST /git/:owner/:repo/git-receive-pack  apps.source
 http cloud POST /git/:owner/:repo/git-upload-pack  apps.source
 http cloud PUT /api/organizations/:organization/apps/:app/accounts/app/:requirement/:account  accounts.app-accounts

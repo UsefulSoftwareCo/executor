@@ -1,6 +1,6 @@
 import { billingHandlers } from "./billing.ts";
 import { onboardingHandlers } from "./onboarding-handlers.ts";
-import { organizationRemovalHandlers } from "./organization-removal.ts";
+import { heldOrganizationHandlers, organizationRemovalHandlers } from "./organization-removal.ts";
 import { userRemovalHandlers } from "./user-removal.ts";
 import {
   hostedApiDocumentRoute,
@@ -26,6 +26,7 @@ export const cloudApi = (document: LazyHostedApiDocument, build: string) =>
           billingHandlers,
           onboardingHandlers,
           organizationRemovalHandlers,
+          heldOrganizationHandlers,
           userRemovalHandlers,
         ).pipe(Layer.provide(requestRejections)),
       ),

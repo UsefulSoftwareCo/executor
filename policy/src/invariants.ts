@@ -2781,7 +2781,7 @@ export const invariants = {
   },
   "organization-removal-restarts-only-what-began-restartable": {
     file: "apps/hosted/cloud/test/organization-removal-restarts.test.ts",
-    rule: "The daily job restarts an organization's removal only when its run failed, it began over an hour ago and it began as a restartable one or is held. A removal that began before that existed keeps its instance and is never restarted, and one that was stopped on purpose, is still running or has no run is left alone.",
+    rule: "The daily job restarts an organization's removal only when its run failed, it began or was due over an hour ago and it began as a restartable one or is held. A removal that began before that existed keeps its instance and is never restarted, and one that was stopped on purpose, is still running or has no run is left alone.",
     whyNoSurface:
       "The job runs once a day in the background and changes nothing that can be read. The test runs it on real storage with stand-in runs.",
     imports: ["../testing/organization-removal-restarts.ts"],
@@ -7137,7 +7137,7 @@ export const invariants = {
   },
   "organization-removal-leaves-waiting-records-alone": {
     file: "apps/hosted/cloud/test/organization-removal-states.test.ts",
-    rule: "An organization reads as removed in every state of its removal record. The job that starts removals starts a run that erases for running ones only. A held one gets a run that only cancels billing, once for each time it is held. Beginning a removal again changes no record. Existing records keep their values.",
+    rule: "An organization reads as removed in every state of its removal record. The job that starts removals starts a run that erases for running and erasing ones only. A held one gets a run that only cancels billing, once for each time it is held, unless no owner is left to restore it: then it is erased. Beginning a removal again changes no record. Existing records keep their values.",
     whyNoSurface:
       "A surface shows only that an organization was removed, not the state of its record. The test saves each state on real storage and runs the job.",
     imports: ["../testing/organization-removal-states.ts"],
@@ -7909,6 +7909,31 @@ export const invariants = {
     whyNoSurface:
       "The second cancellation runs 25 hours after the first, for an organization nobody can open.",
     imports: ["../testing/organization-hold.ts"],
+  },
+  "only-an-owner-restores-an-organization": {
+    file: "apps/hosted/server/test/organization-restore.test.ts",
+    rule: "Only an owner of an organization can put it on hold, find it among the held ones and restore it. An admin, an owner of another organization and a stranger can do none of these.",
+    whyNoSurface: "No page offers this yet. The test runs the statements on real storage.",
+    imports: ["../testing/organization-restore.ts"],
+  },
+  "only-a-held-organization-is-restored": {
+    file: "apps/hosted/server/test/organization-restore.test.ts",
+    rule: "Once an organization's removal has started, its owner no longer finds it among the held ones and can't restore it.",
+    whyNoSurface: "No page offers this yet. The test sets each state of the record.",
+    imports: ["../testing/organization-restore.ts"],
+  },
+  "only-an-owner-erases-a-hold-early": {
+    file: "apps/hosted/server/test/organization-restore.test.ts",
+    rule: "Only an owner of a held organization can have it erased before its date. That starts a new run, and the organization can't be restored any more.",
+    whyNoSurface: "No page offers this yet. The test runs the statements on real storage.",
+    imports: ["../testing/organization-restore.ts"],
+  },
+  "a-hold-ends-with-its-last-owner": {
+    file: "apps/hosted/server/test/organization-restore.test.ts",
+    rule: "Once the last owner of a held organization has deleted their account, the job that starts removals begins erasing the organization the next time it runs, because nobody could restore it any more. It stays on hold when deleting the account fails, when another member leaves or when another owner remains. Someone who isn't its owner doesn't see it in what deleting their account would do. If it was restored meanwhile and that person is still its only owner, the account and every organization stay as they are. If they restore it while their account is already being deleted, it is deleted like any organization that only they own, unless someone else is an owner by then.",
+    whyNoSurface:
+      "No page puts an organization on hold yet. The test deletes accounts on real storage.",
+    imports: ["../testing/organization-restore.ts"],
   },
   "held-organization-is-never-erased": {
     file: "apps/hosted/server/test/organization-hold.test.ts",

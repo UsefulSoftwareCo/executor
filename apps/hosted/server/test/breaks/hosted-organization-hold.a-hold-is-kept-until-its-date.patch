@@ -1,8 +1,8 @@
 diff --git a/apps/hosted/server/src/implementation/organization-removals.ts b/apps/hosted/server/src/implementation/organization-removals.ts
-index 1b17927729..beff394476 100644
+index fa0b3a86bb..7e611bf2d3 100644
 --- a/apps/hosted/server/src/implementation/organization-removals.ts
 +++ b/apps/hosted/server/src/implementation/organization-removals.ts
-@@ -99,7 +99,7 @@ export const makeOrganizationRemovals = (
+@@ -107,7 +107,7 @@ export const makeOrganizationRemovals = (
        hold: (organization, { by, period }) =>
          Effect.gen(function* () {
            const sql = yield* database;
@@ -10,4 +10,4 @@ index 1b17927729..beff394476 100644
 +          const instance = yield* Effect.sync(() => `held-${organization}`);
            yield* sql`insert into hosted_organization_removal
              (organization_id, instance_id, status, erase_at, removed_by)
-             values (${organization}, ${instance}, 'held',
+             select ${organization}, ${instance}, 'held',

@@ -85,12 +85,16 @@ export * from "./contracts/organization-removal.ts";
 export {
   deleteOrganizationRecords,
   beginOrganizationRemoval,
+  eraseHeldOrganization,
+  heldOrganizations,
   previewOrganizationRemoval,
+  restoreOrganization,
   cancelBillingAgain,
   holdOrganizationDurably,
   removeOrganizationDurably,
 } from "./implementation/organization-removal.ts";
 export {
+  eraseHoldsWithoutOwner,
   makeOrganizationRemovals,
   organizationPresent,
   ownerPresent,
