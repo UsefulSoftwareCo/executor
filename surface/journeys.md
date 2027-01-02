@@ -4,6 +4,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 
 ## `local-web`: Local web dashboard
 
+- `accounts.app-accounts/changed-elsewhere` (works): journey `app-accounts.changed-elsewhere`
 - `accounts.app-accounts/link-existing` (works): blocked: product defect: after linking another account to an app's requirement, the account it replaced can keep the check status it had while linked (Working, with a time) on a settled page; a reload never shows it. The row takes that account's status from the live overview (apps/local/web/src/contracts/api.ts, overviewAtom; accounts={overview.accounts} on the Accounts tab), and the link refreshes only the link lists and choices (apps/local/web/src/contracts/app-accounts.ts, linkChanged). The server marks the overview stale when the link is written, but computes and pushes the new snapshot only after the link has answered (packages/reactivity/src/implementation/store.ts, subscribe), so until that push arrives the page shows the old snapshot, and nothing on the page counts the push as pending. In the gate's journey admission under the adopted cell, 27 of 60 runs read it: idle 2, 3 and 3 of 10 at 1, 4 and 9 workers, CPU-starved 6, 5 and 8 of 10
 - `accounts.app-accounts/reconnect-refused-account` (works): journey `app-accounts.reconnect`
 - `accounts.app-accounts/refused-account` (works): journey `app-accounts.reconnect`
@@ -660,6 +661,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `automation.webhooks/registration-handshake` (works): none
 - `automation.webhooks/setup-after-deletion` (works): none
 - `automation.workflows/api-start` (works): journey `api-runtime.workflows-local`
+- `automation.workflows/sign-in-outage` (works): none
 - `local.open-dashboard/api-pair` (works): journey `api-runtime.pair-local`
 - `publishing.install-published/api-registry` (works): blocked: needs a registry stand-in: Local lists, installs and publishes through the hosted registry at EXECUTOR_REGISTRY_URL, by default the public Executor origin, which a no-network journey cannot reach
 - `publishing.publish/api-publish` (works): blocked: needs a registry stand-in: Local lists, installs and publishes through the hosted registry at EXECUTOR_REGISTRY_URL, by default the public Executor origin, which a no-network journey cannot reach
@@ -952,6 +954,8 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `tools.executor-app/own-account-kept` (refuses): journey `executor-app.check-own-account`
 - `tools.executor-app/send-feedback` (works): blocked: feedback is accepted only with product analytics on, which sends to the network; needs a stand-in analytics endpoint
 - `tools.find-and-call/account-input-types` (works): none
+- `tools.find-and-call/app-page-missing` (fails): blocked: the harness's MCP agent cannot read an app's page; needs resources/read in that agent and a test app whose page is missing or fails on request. The mcp-app-pages-say-why-they-are-missing and apps-host-app-pages-name-their-failure invariants cover the answers.
+- `tools.find-and-call/app-page-shown` (works): blocked: the harness's MCP agent cannot read an app's page; needs resources/read in that agent and a test app whose page is missing or fails on request. The mcp-app-pages-say-why-they-are-missing and apps-host-app-pages-name-their-failure invariants cover the answers.
 - `tools.find-and-call/app-tool-account-unclear` (works): none
 - `tools.find-and-call/app-tool-inputs` (works): none
 - `tools.find-and-call/app-tool-two-accounts` (refuses): none
@@ -966,6 +970,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `tools.find-and-call/local-command-programs` (works): none
 - `tools.find-and-call/local-command-variables` (works): none
 - `tools.find-and-call/local-stdio` (works): none
+- `tools.find-and-call/per-app-tool-description` (works): none
 - `tools.find-and-call/request-too-large` (refuses): none
 - `tools.find-and-call/retired-local-command` (refuses): none
 - `tools.find-and-call/search-by-words` (works): journey `find-and-call.search-mcp`

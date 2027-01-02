@@ -83,6 +83,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `replace-link` works: Linking another account to a requirement that takes one replaces the previous link.
 - behavior `replace-link` proof: Only the new account is shown under the requirement.
 - behavior `replace-link` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `changed-elsewhere` works: An open app page shows which account each requirement uses, also after an agent or another tab changed it.
+- behavior `changed-elsewhere` proof: The requirement shows the account linked meanwhile without a reload, and the app's tools run with that account.
+- behavior `changed-elsewhere` only on: `local-web`
 - behavior `unlink` works: Unlink removes the account from the app and keeps the saved account.
 - behavior `unlink` proof: The requirement shows No account linked, and the account remains on the Accounts page.
 - behavior `unlink` only on: `local-web`, `cloud-web`, `self-host-web`
@@ -1483,6 +1486,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `no-workflows` works: An app whose version has no workflows says This version has no workflows.
 - behavior `no-workflows` proof: Nothing can be started.
 - behavior `no-workflows` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `sign-in-outage` works: When a service's sign-in is down for a moment, a step that sets retries is tried again and the run goes on. A step without retries ends the run as Failed.
+- behavior `sign-in-outage` proof: No finished step runs again, and the step that was tried again does its work once.
+- behavior `sign-in-outage` only on: `local-api`
 - behavior `api-start` works: POST to an app's workflow runs starts a workflow with the given input.
 - behavior `api-start` proof: The run is listed with its status and can be terminated through the API.
 - behavior `api-start` only on: `local-api`, `cloud-api`, `self-host-api`
@@ -3033,6 +3039,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `search-by-words` works: search returns matching tools with exact paths, one-line descriptions and input types, listing each app and its linked accounts once. Router namespaces include the title and first line of the description when provided.
 - behavior `search-by-words` proof: A tool listed on an app's Tools tab is found by a word from its description.
 - behavior `search-by-words` only on: `mcp`, `cli`
+- behavior `per-app-tool-description` works: With one tool per app, that tool's description includes the first line of the app's description before its operations. That is the author's, or the connected service's own when the author wrote none. An app with neither keeps the operations-only text.
+- behavior `per-app-tool-description` proof: An app whose root router describes the library lists that sentence on its MCP tool, an app that only connects an API lists the API document's own first line, and an app with no description lists only its name and operations.
+- behavior `per-app-tool-description` only on: `mcp`
 - behavior `search-pages` works: When there are more matches than fit, search returns a next value that reads the following page.
 - behavior `search-pages` proof: The last page returns no next value, and no tool repeats across pages.
 - behavior `search-pages` only on: `mcp`, `cli`
@@ -3081,6 +3090,12 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `unavailable-app` fails: search reports apps that cannot list tools right now, such as one whose account needs reconnecting.
 - behavior `unavailable-app` proof: The app's tools are absent, and a failed OpenAPI download identifies the source origin and HTTP status when available.
 - behavior `unavailable-app` only on: `mcp`
+- behavior `app-page-shown` works: A chat that shows a tool's page reads it from the app through Executor.
+- behavior `app-page-shown` proof: The read returns the page the app gave, under the address Executor listed.
+- behavior `app-page-shown` only on: `mcp`
+- behavior `app-page-missing` fails: When a chat can't get an app's page, the error says whether the page is not there or the app could not provide it.
+- behavior `app-page-missing` proof: A page the app doesn't have is not found, and a page the app fails to give names the app as the cause. A failure of Executor's own blames neither.
+- behavior `app-page-missing` only on: `mcp`
 - behavior `request-too-large` refuses: A request larger than one MCP request may carry, such as a call with very large input, is refused with a message giving the limit, saying nothing was done and to send less in one call.
 - behavior `request-too-large` proof: The refusal comes before any tool runs, and a call within the limit still answers.
 - behavior `request-too-large` only on: `mcp`

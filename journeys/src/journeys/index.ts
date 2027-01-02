@@ -195,6 +195,7 @@ export const journeys: ReadonlyArray<Journey> = [
   agentApprovals.cannotOpen,
   appAccounts.unlink,
   appAccounts.reconnect,
+  appAccounts.changedElsewhere,
   browseAccounts.search,
   browseTools.list,
   browseTools.none,

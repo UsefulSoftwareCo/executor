@@ -87,7 +87,12 @@ import {
   releaseFormat,
   type AppFormat,
 } from "./storage.ts";
-import { activeDescription, type Membership } from "./accounts.ts";
+import {
+  activeDescription,
+  declarationOf,
+  unreadableProvider,
+  type Membership,
+} from "./accounts.ts";
 import { activeForRequest } from "./request-deployments.ts";
 import { accountCapabilityParts, withRemovals } from "./account-capabilities.ts";
 import { Digest, SecureRandom } from "effect/crypto";
@@ -420,16 +425,21 @@ const webCryptoServices = Effect.gen(function* () {
 }).pipe(Effect.provide(Layer.mergeAll(SecureRandom.layerWebCrypto, Digest.layerWebCrypto)));
 
 const declaredAccounts = (sql: SqlClient.SqlClient, app: string) =>
-  Effect.flatMap(activeDescription(sql, app), accountsOf).pipe(
+  Effect.flatMap(activeDescription(sql, app), (description) => accountsOf(app, description)).pipe(
     Effect.mapError(() => new StorageError()),
   );
 
-const accountsOf = (description: AppDescription | undefined) =>
+const accountsOf = (app: string, description: AppDescription | undefined) =>
   Effect.gen(function* () {
     if (description === undefined) return undefined;
     const crypto = yield* webCryptoServices;
     const accounts: Record<string, AccountRequirement> = {};
     for (const declaration of description.accounts) {
+      const unreadable = unreadableProvider(declaration);
+      if (unreadable !== undefined) {
+        yield* Effect.logError("An app's account is not listed", { app, unreadable });
+        continue;
+      }
       const { checked, ...definition } = declaration.provider;
       const identified = yield* identifyProvider(definition as ProviderDefinition, crypto);
       accounts[declaration.name] = {
@@ -442,6 +452,9 @@ const accountsOf = (description: AppDescription | undefined) =>
     }
     return accounts;
   }).pipe(Effect.mapError(() => new StorageError()));
+
+const unreadableProviders = (description: AppDescription) =>
+  description.accounts.flatMap((declaration) => unreadableProvider(declaration) ?? []);
 
 const declaredSettings = (
   sql: SqlClient.SqlClient,
@@ -472,7 +485,7 @@ const withDeclaredAccounts = <A extends { readonly id: string; readonly owner: s
     const accounts =
       known === undefined
         ? yield* declaredAccounts(sql, app.id)
-        : yield* accountsOf(known.description);
+        : yield* accountsOf(app.id, known.description);
     if (accounts === undefined) return app;
     const declared: DeclaredAccounts = {
       declared: Object.entries(accounts).map(([name, requirement]) => ({
@@ -487,13 +500,11 @@ const withDeclaredAccounts = <A extends { readonly id: string; readonly owner: s
     return { ...app, accounts: declared };
   });
 
-const accountChanges = (
-  before: Readonly<Record<string, AccountRequirement>> | undefined,
-  after: Readonly<Record<string, AccountRequirement>>,
-) => {
-  const key = (name: string, requirement: AccountRequirement) => `${name} (${requirement.scope})`;
-  const was = new Set(Object.entries(before ?? {}).map(([name, value]) => key(name, value)));
-  const now = new Set(Object.entries(after).map(([name, value]) => key(name, value)));
+const accountChanges = (before: AppDescription | undefined, after: AppDescription | undefined) => {
+  const slots = (description: AppDescription | undefined) =>
+    new Set((description?.accounts ?? []).map(({ name, owner }) => `${name} (${owner})`));
+  const was = slots(before);
+  const now = slots(after);
   return {
     required: [...now].filter((entry) => !was.has(entry)).sort(),
     noLongerRequired: [...was].filter((entry) => !now.has(entry)).sort(),
@@ -641,8 +652,11 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
       identity: options.identity,
       checkDescription: (description) =>
         Effect.gen(function* () {
+          const unreadable = unreadableProviders(description);
           const problems =
-            accounts === undefined ? [] : hostProblems(description, accounts.options.hostPolicy);
+            unreadable.length > 0 || accounts === undefined
+              ? unreadable
+              : hostProblems(description, accounts.options.hostPolicy);
           if (problems.length > 0) return problems.join(" ");
           const help = yield* setupHelpProblems(
             options.markdown,
@@ -832,22 +846,22 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
             } satisfies AppAddress);
       });
     const answered = <R extends { readonly app: App; readonly narrowed?: ReadonlyArray<Narrowed> }>(
-      before: Readonly<Record<string, AccountRequirement>> | undefined,
+      before: AppDescription | undefined,
       result: R,
     ) =>
       Effect.gen(function* () {
         const description = yield* activeDescription(options.sql, result.app.id).pipe(
           Effect.mapError(() => new StorageError()),
         );
-        const after = (yield* accountsOf(description)) ?? {};
-        const changed = Object.entries(after).flatMap(([name, requirement]) => {
-          const was = before?.[name];
-          return was !== undefined &&
-            was.scope === requirement.scope &&
-            was.provider !== requirement.provider
+        const after = (yield* accountsOf(result.app.id, description)) ?? {};
+        const was = (yield* accountsOf(result.app.id, before)) ?? {};
+        const changed = Object.entries(after).flatMap(([name, requirement]) =>
+          before !== undefined &&
+          declarationOf(before, name)?.owner === requirement.scope &&
+          was[name]?.provider !== requirement.provider
             ? [{ name, definition: requirement.definition }]
-            : [];
-        });
+            : [],
+        );
         const outgrown =
           accounts === undefined || changed.length === 0
             ? new Set<string>()
@@ -878,7 +892,7 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
                 ],
               }),
           accountChanges: {
-            ...accountChanges(before, after),
+            ...accountChanges(before, description),
             needsReconnection: Object.entries(after)
               .filter(([name]) => outgrown.has(name))
               .map(([name, requirement]) => `${name} (${requirement.scope})`)
@@ -974,7 +988,9 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
         yield* admitDeploy(input.owner);
         if (target !== undefined) {
           yield* claim(target, "apps-host");
-          const before = yield* declaredAccounts(options.sql, target.id);
+          const before = yield* activeDescription(options.sql, target.id).pipe(
+            Effect.mapError(() => new StorageError()),
+          );
           return yield* answered(
             before,
             yield* activated(

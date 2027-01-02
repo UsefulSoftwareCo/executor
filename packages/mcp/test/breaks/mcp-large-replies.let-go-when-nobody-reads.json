@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a session waits for hours before it gives up on a reply nobody reads, the whole result stays in memory meanwhile."
+}

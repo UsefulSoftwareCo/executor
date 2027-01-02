@@ -1,0 +1,11 @@
+--- a/packages/mcp/src/implementation/native-apps.ts
++++ b/packages/mcp/src/implementation/native-apps.ts
+@@ -31,7 +31,7 @@ const pageOf = (uri: string): { readonly slug: string; readonly uri: string } |
+ const missingPage = (page: string, missing: NativePageMissing) =>
+   new McpSchema.InternalError({
+     message:
+-      missing === "not-found"
++      missing !== undefined
+         ? `Resource '${page}' not found`
+         : "The app could not provide its page",
+     data: { page: missing },

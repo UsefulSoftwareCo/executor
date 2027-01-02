@@ -64,11 +64,19 @@ const eventsOf = (
 ) => {
   const { body } = response;
   if (response.status >= 400) return errorEvents(ids);
-  if (body instanceof HttpBody.Stream) return body.stream;
-  if (!(body instanceof HttpBody.Uint8Array)) return errorEvents(ids);
+  const message =
+    body instanceof HttpBody.Stream
+      ? body.stream
+      : body instanceof HttpBody.Uint8Array
+        ? Stream.succeed(body.body)
+        : undefined;
+  if (message === undefined) return errorEvents(ids);
   return isEventStream(response)
-    ? Stream.succeed(body.body)
-    : Stream.make(dataField, body.body, messageEnd);
+    ? message
+    : Stream.succeed(dataField).pipe(
+        Stream.concat(message),
+        Stream.concat(Stream.succeed(messageEnd)),
+      );
 };
 
 export const openingWhileQuiet = <E, R>(

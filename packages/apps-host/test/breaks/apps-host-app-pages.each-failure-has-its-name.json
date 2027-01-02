@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Every failure of an app would look like a page that is not there."
+}

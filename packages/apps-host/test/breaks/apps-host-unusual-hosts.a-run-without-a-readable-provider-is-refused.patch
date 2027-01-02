@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/accounts.ts b/packages/apps-host/src/node/accounts.ts
+--- a/packages/apps-host/src/node/accounts.ts
++++ b/packages/apps-host/src/node/accounts.ts
+@@ -617,7 +617,7 @@ export const makeBroker = (options: {
+           `The app declares no ${ref.owner.kind} account "${ref.name}"`,
+         );
+       const unreadable = unreadableProvider(declaration);
+-      if (unreadable !== undefined) return failure("Unavailable", unreadable);
++      if (unreadable !== undefined && ref.name === "") return failure("Unavailable", unreadable);
+       const candidates =
+         pinned === undefined
+           ? undefined

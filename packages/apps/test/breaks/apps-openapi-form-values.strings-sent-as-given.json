@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without encoding each value first, Swagger parses a string that reads as JSON, so 1503435956.000240 is sent as 1503435956.00024 and a 20-digit ID is rounded."
+}

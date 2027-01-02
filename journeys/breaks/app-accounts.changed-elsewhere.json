@@ -1,0 +1,4 @@
+{
+  "fails": "linked",
+  "why": "The overview names an account once per app, so an open page doesn't learn that another requirement uses it too."
+}

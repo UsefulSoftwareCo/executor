@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import type { Socket } from "node:net";
 import { Effect, Ref } from "effect";
 import { JourneyStepFailed } from "../contracts/journey.ts";
 import type { HttpExchange } from "./http-recorder.ts";
@@ -34,6 +35,23 @@ export const fixedAnswer = (
   headers,
 });
 
+const answersInTurnTag: unique symbol = Symbol.for("@executor-js/lab/AnswersInTurn");
+
+export interface AnswersInTurn {
+  readonly [answersInTurnTag]: true;
+  readonly first: ReadonlyArray<unknown>;
+  readonly last: unknown;
+}
+
+export const answersInTurn = (first: ReadonlyArray<unknown>, last: unknown): AnswersInTurn => ({
+  [answersInTurnTag]: true,
+  first,
+  last,
+});
+
+const isAnswersInTurn = (value: unknown): value is AnswersInTurn =>
+  typeof value === "object" && value !== null && answersInTurnTag in value;
+
 const isFixedAnswer = (value: unknown): value is FixedAnswer =>
   typeof value === "object" && value !== null && fixedAnswerTag in value;
 
@@ -58,18 +76,39 @@ export const startFixedServer = (
     readonly recordBodies?: boolean;
     readonly methods?: ReadonlyArray<string>;
     readonly requiredHeaders?: Readonly<Record<string, string | undefined>>;
+    readonly resetReusedConnections?: boolean;
   } = {},
 ) =>
   Effect.gen(function* () {
     const served = new Map(Object.entries(routes));
     const exchanges = yield* Ref.make<ReadonlyArray<StandInExchange>>([]);
+    const answered = new WeakSet<Socket>();
     const server = yield* Effect.acquireRelease(
       Effect.callback<ReturnType<typeof createServer>, JourneyStepFailed>((resume) => {
         const opened = createServer((request, response) => {
+          if (options.resetReusedConnections === true && answered.has(request.socket)) {
+            Effect.runSync(
+              Ref.update(exchanges, (all) => [
+                ...all,
+                {
+                  from: options.name ?? "stand-in",
+                  method: request.method ?? "GET",
+                  path: new URL(request.url ?? "/", "http://fixed-server").pathname,
+                  status: 0,
+                },
+              ]),
+            );
+            request.socket.resetAndDestroy();
+            return;
+          }
+          answered.add(request.socket);
           const chunks: Array<Buffer> = [];
           const respond = () => {
             const path = new URL(request.url ?? "/", "http://fixed-server").pathname;
-            const found = served.get(path);
+            const route = served.get(path);
+            const [next, ...later] = isAnswersInTurn(route) ? route.first : [];
+            const found = !isAnswersInTurn(route) ? route : next === undefined ? route.last : next;
+            if (isAnswersInTurn(route)) served.set(path, answersInTurn(later, route.last));
             const allowed = options.methods?.includes(request.method ?? "GET") ?? true;
             const admitted = Object.entries(options.requiredHeaders ?? {}).every(
               ([name, value]) => request.headers[name.toLowerCase()] === value,
@@ -120,6 +159,7 @@ export const startFixedServer = (
             ),
           ),
         );
+        if (options.resetReusedConnections === true) opened.keepAliveTimeout = 0;
         opened.listen(0, "127.0.0.1", () => resume(Effect.succeed(opened)));
       }),
       (opened) =>

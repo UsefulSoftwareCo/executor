@@ -48,12 +48,14 @@ export * from "./contracts/desktop.ts";
 export { dialogText, menuText, openDesktop } from "./implementation/desktop.ts";
 export { freePort, serviceHandle } from "./implementation/service.ts";
 export {
+  answersInTurn,
   fixedAnswer,
   type StandInExchange,
   startFixedServer,
   type FixedAnswer,
   type FixedServer,
 } from "./implementation/fixed-server.ts";
+export { startOutageService, type OutageService } from "./implementation/outage-service.ts";
 export { startWebSocketEcho } from "./implementation/websocket-echo.ts";
 export { startEventCallback } from "./implementation/event-callback.ts";
 export { openAgent } from "./implementation/agent.ts";

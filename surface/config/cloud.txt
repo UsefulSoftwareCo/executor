@@ -67,6 +67,7 @@ EXECUTOR_ENCRYPTION_KEY  Config.Redacted in apps/hosted/cloud/src/infrastructure
 EXECUTOR_ENVIRONMENT  Config.String in packages/apps-host/src/node/forward.ts
 EXECUTOR_ENVIRONMENT  Config.String in packages/telemetry/src/config.ts
 EXECUTOR_MCP_QUIET_STREAMS  Config.String in apps/hosted/cloud/src/infrastructure/quiet-streams-binding.ts
+EXECUTOR_MCP_REPLIES_IN_PIECES_FROM  Config.String in apps/hosted/cloud/src/infrastructure/large-replies-binding.ts
 EXECUTOR_OAUTH_CALLBACK_URL  Config.String in apps/hosted/cloud/src/implementation/oauth-proxy-settings.ts
 EXECUTOR_OAUTH_CALLBACK_URL  Config.String in apps/hosted/server/src/implementation/auth.ts
 EXECUTOR_OAUTH_CLIENT_METADATA_URL  Config.String in apps/hosted/cloud/src/infrastructure/client-metadata.ts

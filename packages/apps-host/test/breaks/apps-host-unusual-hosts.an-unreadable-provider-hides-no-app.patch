@@ -1,0 +1,13 @@
+diff --git a/packages/apps-host/src/node/executor.ts b/packages/apps-host/src/node/executor.ts
+--- a/packages/apps-host/src/node/executor.ts
++++ b/packages/apps-host/src/node/executor.ts
+@@ -437,8 +437,7 @@ const accountsOf = (app: string, description: AppDescription | undefined) =>
+     for (const declaration of description.accounts) {
+       const unreadable = unreadableProvider(declaration);
+       if (unreadable !== undefined) {
+-        yield* Effect.logError("An app's account is not listed", { app, unreadable });
+-        continue;
++        return yield* new StorageError();
+       }
+       const { checked, ...definition } = declaration.provider;
+       const identified = yield* identifyProvider(definition as ProviderDefinition, crypto);

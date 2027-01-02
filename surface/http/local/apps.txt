@@ -251,7 +251,7 @@ GET /v1/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5
 GET /v1/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5.type: "oauth2"
 GET /v1/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5: closed object
 GET /v1/apps  200 application/json[].requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
-GET /v1/apps  200 application/json[].requirements.accounts.*.definition.hosts?: Array<string | string>
+GET /v1/apps  200 application/json[].requirements.accounts.*.definition.hosts?: Array<string>
 GET /v1/apps  200 application/json[].requirements.accounts.*.definition.name: string (minLength 1)
 GET /v1/apps  200 application/json[].requirements.accounts.*.definition: closed object
 GET /v1/apps  200 application/json[].requirements.accounts.*.health?: true
@@ -536,7 +536,7 @@ GET /v1/apps/:app  200 application/json.requirements.accounts.*.definition.auth.
 GET /v1/apps/:app  200 application/json.requirements.accounts.*.definition.auth.*|5.type: "oauth2"
 GET /v1/apps/:app  200 application/json.requirements.accounts.*.definition.auth.*|5: closed object
 GET /v1/apps/:app  200 application/json.requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
-GET /v1/apps/:app  200 application/json.requirements.accounts.*.definition.hosts?: Array<string | string>
+GET /v1/apps/:app  200 application/json.requirements.accounts.*.definition.hosts?: Array<string>
 GET /v1/apps/:app  200 application/json.requirements.accounts.*.definition.name: string (minLength 1)
 GET /v1/apps/:app  200 application/json.requirements.accounts.*.definition: closed object
 GET /v1/apps/:app  200 application/json.requirements.accounts.*.health?: true
@@ -808,7 +808,7 @@ GET /v1/apps/:app/deployment  200 application/json.requirements.accounts.*.defin
 GET /v1/apps/:app/deployment  200 application/json.requirements.accounts.*.definition.auth.*|5.type: "oauth2"
 GET /v1/apps/:app/deployment  200 application/json.requirements.accounts.*.definition.auth.*|5: closed object
 GET /v1/apps/:app/deployment  200 application/json.requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
-GET /v1/apps/:app/deployment  200 application/json.requirements.accounts.*.definition.hosts?: Array<string | string>
+GET /v1/apps/:app/deployment  200 application/json.requirements.accounts.*.definition.hosts?: Array<string>
 GET /v1/apps/:app/deployment  200 application/json.requirements.accounts.*.definition.name: string (minLength 1)
 GET /v1/apps/:app/deployment  200 application/json.requirements.accounts.*.definition: closed object
 GET /v1/apps/:app/deployment  200 application/json.requirements.accounts.*.health?: true
@@ -1225,7 +1225,7 @@ GET /v1/apps/:app/version  200 application/json.requirements.accounts.*.definiti
 GET /v1/apps/:app/version  200 application/json.requirements.accounts.*.definition.auth.*|5.type: "oauth2"
 GET /v1/apps/:app/version  200 application/json.requirements.accounts.*.definition.auth.*|5: closed object
 GET /v1/apps/:app/version  200 application/json.requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
-GET /v1/apps/:app/version  200 application/json.requirements.accounts.*.definition.hosts?: Array<string | string>
+GET /v1/apps/:app/version  200 application/json.requirements.accounts.*.definition.hosts?: Array<string>
 GET /v1/apps/:app/version  200 application/json.requirements.accounts.*.definition.name: string (minLength 1)
 GET /v1/apps/:app/version  200 application/json.requirements.accounts.*.definition: closed object
 GET /v1/apps/:app/version  200 application/json.requirements.accounts.*.health?: true
@@ -1582,7 +1582,7 @@ PATCH /v1/apps/:app/name  200 application/json.requirements.accounts.*.definitio
 PATCH /v1/apps/:app/name  200 application/json.requirements.accounts.*.definition.auth.*|5.type: "oauth2"
 PATCH /v1/apps/:app/name  200 application/json.requirements.accounts.*.definition.auth.*|5: closed object
 PATCH /v1/apps/:app/name  200 application/json.requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
-PATCH /v1/apps/:app/name  200 application/json.requirements.accounts.*.definition.hosts?: Array<string | string>
+PATCH /v1/apps/:app/name  200 application/json.requirements.accounts.*.definition.hosts?: Array<string>
 PATCH /v1/apps/:app/name  200 application/json.requirements.accounts.*.definition.name: string (minLength 1)
 PATCH /v1/apps/:app/name  200 application/json.requirements.accounts.*.definition: closed object
 PATCH /v1/apps/:app/name  200 application/json.requirements.accounts.*.health?: true
@@ -1870,7 +1870,7 @@ POST /v1/apps  200 application/json.requirements.accounts.*.definition.auth.*|5.
 POST /v1/apps  200 application/json.requirements.accounts.*.definition.auth.*|5.type: "oauth2"
 POST /v1/apps  200 application/json.requirements.accounts.*.definition.auth.*|5: closed object
 POST /v1/apps  200 application/json.requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
-POST /v1/apps  200 application/json.requirements.accounts.*.definition.hosts?: Array<string | string>
+POST /v1/apps  200 application/json.requirements.accounts.*.definition.hosts?: Array<string>
 POST /v1/apps  200 application/json.requirements.accounts.*.definition.name: string (minLength 1)
 POST /v1/apps  200 application/json.requirements.accounts.*.definition: closed object
 POST /v1/apps  200 application/json.requirements.accounts.*.health?: true
@@ -2189,7 +2189,7 @@ POST /v1/apps/:app/activate  200 application/json.requirements.accounts.*.defini
 POST /v1/apps/:app/activate  200 application/json.requirements.accounts.*.definition.auth.*|5.type: "oauth2"
 POST /v1/apps/:app/activate  200 application/json.requirements.accounts.*.definition.auth.*|5: closed object
 POST /v1/apps/:app/activate  200 application/json.requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
-POST /v1/apps/:app/activate  200 application/json.requirements.accounts.*.definition.hosts?: Array<string | string>
+POST /v1/apps/:app/activate  200 application/json.requirements.accounts.*.definition.hosts?: Array<string>
 POST /v1/apps/:app/activate  200 application/json.requirements.accounts.*.definition.name: string (minLength 1)
 POST /v1/apps/:app/activate  200 application/json.requirements.accounts.*.definition: closed object
 POST /v1/apps/:app/activate  200 application/json.requirements.accounts.*.health?: true
@@ -2573,7 +2573,7 @@ POST /v1/apps/copies  200 application/json.requirements.accounts.*.definition.au
 POST /v1/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|5.type: "oauth2"
 POST /v1/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|5: closed object
 POST /v1/apps/copies  200 application/json.requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
-POST /v1/apps/copies  200 application/json.requirements.accounts.*.definition.hosts?: Array<string | string>
+POST /v1/apps/copies  200 application/json.requirements.accounts.*.definition.hosts?: Array<string>
 POST /v1/apps/copies  200 application/json.requirements.accounts.*.definition.name: string (minLength 1)
 POST /v1/apps/copies  200 application/json.requirements.accounts.*.definition: closed object
 POST /v1/apps/copies  200 application/json.requirements.accounts.*.health?: true
@@ -2922,7 +2922,7 @@ POST /v1/apps/deploy  200 application/json.app.requirements.accounts.*.definitio
 POST /v1/apps/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|5.type: "oauth2"
 POST /v1/apps/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|5: closed object
 POST /v1/apps/deploy  200 application/json.app.requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
-POST /v1/apps/deploy  200 application/json.app.requirements.accounts.*.definition.hosts?: Array<string | string>
+POST /v1/apps/deploy  200 application/json.app.requirements.accounts.*.definition.hosts?: Array<string>
 POST /v1/apps/deploy  200 application/json.app.requirements.accounts.*.definition.name: string (minLength 1)
 POST /v1/apps/deploy  200 application/json.app.requirements.accounts.*.definition: closed object
 POST /v1/apps/deploy  200 application/json.app.requirements.accounts.*.health?: true

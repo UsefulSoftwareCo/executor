@@ -9,6 +9,7 @@ export const noteAudiences: ReadonlyArray<{
   readonly audience: readonly [NoteProduct, ...ReadonlyArray<NoteProduct>];
 }> = [
   { hash: "543a7d77f57f2d88", audience: ["local"] },
+  { hash: "7ced3b5f172b1250", audience: ["local"] },
   { hash: "5b06cb1791f8db06", audience: ["cloud", "self-host"] },
   { hash: "13a2567753a0e62e", audience: ["local"] },
   { hash: "3fbfbec806533436", audience: ["local"] },
@@ -36,6 +37,7 @@ export const noteAudiences: ReadonlyArray<{
   { hash: "1071815c84f3a0db", audience: ["cloud", "self-host"] },
   { hash: "8cd64056d38f192d", audience: ["cloud", "local", "self-host"] },
   { hash: "c3f687aa706af026", audience: ["cloud", "local", "self-host"] },
+  { hash: "79e383ebd4f8ef5e", audience: ["local"] },
   { hash: "b1351d33fd9236de", audience: ["local"] },
   { hash: "e393b4780407fa27", audience: ["local"] },
   { hash: "075671771080f073", audience: ["local"] },
@@ -124,6 +126,7 @@ export const noteAudiences: ReadonlyArray<{
   { hash: "35cdf55521411f04", audience: ["local"] },
   { hash: "c9a80cb9f53c8186", audience: ["self-host"] },
   { hash: "fe87c96607ca9d72", audience: ["cloud"] },
+  { hash: "af2ad96586b2c343", audience: ["cloud"] },
 ];
 
 export const noteAudience = (text: string): ReadonlyArray<NoteProduct> | undefined => {

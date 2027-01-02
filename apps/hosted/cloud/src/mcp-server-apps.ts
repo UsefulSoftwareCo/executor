@@ -2,6 +2,7 @@ import * as Cloudflare from "alchemy/Cloudflare";
 import { Effect, Layer } from "effect";
 import { Api } from "./infrastructure/api-worker.ts";
 import { coloBindings } from "./infrastructure/colo.ts";
+import { largeRepliesBinding } from "./infrastructure/large-replies-binding.ts";
 import { doLocationHintBinding } from "./infrastructure/location-hint.ts";
 import { cloudInvocationDatabase } from "./infrastructure/invocation-database.ts";
 import { McpSession, sessionWorkerLimits } from "./infrastructure/mcp.ts";
@@ -48,6 +49,7 @@ export default McpServerApps.make(
         ...(yield* sentryBindings("McpServerApps")).env,
         ...(yield* coloBindings),
         ...(yield* doLocationHintBinding),
+        ...(yield* largeRepliesBinding),
       },
     };
   }),

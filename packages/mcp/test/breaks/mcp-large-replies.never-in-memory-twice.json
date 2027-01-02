@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a large result is written as a whole, the session holds it several times over until the client has the reply."
+}

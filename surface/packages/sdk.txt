@@ -801,6 +801,11 @@
 @executor-js/sdk  AppSqlStorage.sql.exec{1}.toArray: () => Array<Record<string, SqlValue>>
 @executor-js/sdk  AppSqlStorage.sql: object
 @executor-js/sdk  AppSqlStorage.transactionSync: <T>(work: () => T) => T
+@executor-js/sdk  AppUseRefused  class
+@executor-js/sdk  AppUseRefused  extends: {1} & YieldableError
+@executor-js/sdk  AppUseRefused  extends{1}._tag: "AppUseRefused"
+@executor-js/sdk  AppUseRefused  static new: (...args: [undefined | {1}?, MakeOptions | undefined?]) => AppUseRefused
+@executor-js/sdk  AppUseRefused  static{1}._tag?: "AppUseRefused" | undefined
 @executor-js/sdk  AppVersionChanged  const, type
 @executor-js/sdk  AppVersionChanged  type: (typeof AppVersionChanged)["Type"]
 @executor-js/sdk  AppVersionChanged  value: Class<AppVersionChanged, ErrorFields@packages/utils/src/api-error.ts<"AppVersionChanged", {1}>, ApiError>
@@ -3881,9 +3886,11 @@
 @executor-js/sdk  ExecutorDatabase.toolSearch.listing{1}.superseded: null | number
 @executor-js/sdk  ExecutorDatabase.toolSearch.listing{2}: same shape as ExecutorDatabase.openedByEarlierRelease{1}
 @executor-js/sdk  ExecutorDatabase.toolSearch.outline: (input: {1}) => Effect<ReadonlyArray<{2}>, {3} & UserFacingError, never>
+@executor-js/sdk  ExecutorDatabase.toolSearch.outline{1}.appDescription?: number | undefined
 @executor-js/sdk  ExecutorDatabase.toolSearch.outline{1}.described: number
 @executor-js/sdk  ExecutorDatabase.toolSearch.outline{1}.targets: ReadonlyArray<RankedTarget>
 @executor-js/sdk  ExecutorDatabase.toolSearch.outline{1}.tools: number
+@executor-js/sdk  ExecutorDatabase.toolSearch.outline{2}.appDescription: null | string
 @executor-js/sdk  ExecutorDatabase.toolSearch.outline{2}.target: number
 @executor-js/sdk  ExecutorDatabase.toolSearch.outline{2}.tools: ReadonlyArray<{1}>
 @executor-js/sdk  ExecutorDatabase.toolSearch.outline{2}.tools{1}.accountInput: null | {1}
@@ -5890,7 +5897,7 @@
 @executor-js/sdk  ProviderDefinition  type: (typeof ProviderDefinition)["Type"]
 @executor-js/sdk  ProviderDefinition  value: Struct<{1}>
 @executor-js/sdk  ProviderDefinition  value{1}.auth: $Record<NonEmptyString, typeof ProviderAuthMethod>
-@executor-js/sdk  ProviderDefinition  value{1}.hosts: optionalKey<$Array<Union<readonly [String, String]>>>
+@executor-js/sdk  ProviderDefinition  value{1}.hosts: optionalKey<$Array<String>>
 @executor-js/sdk  ProviderDefinition  value{1}.name: NonEmptyString
 @executor-js/sdk  ProviderError  declared in packages/apps/src/contracts/provider-error.ts, not exported
 @executor-js/sdk  ProviderError  extends: {1} & YieldableError
@@ -6606,7 +6613,7 @@
 @executor-js/sdk  ResourceLifecycle.appLinks: (input: {1}) => Effect<ReadonlyArray<AccountLinkRecord>, StorageError, never>
 @executor-js/sdk  ResourceLifecycle.appLinks{1}.app: string & Brand<"app">
 @executor-js/sdk  ResourceLifecycle.appRemoving: (app: string & Brand<"app">) => Effect<void, StorageError, never>
-@executor-js/sdk  ResourceLifecycle.appResolving: (app: {1}, accounts: ReadonlyArray<Pick<Account, "id" | "owner">>, appUses: ReadonlyArray<AppAccountUse>) => Effect<ReadonlySet<string & Brand<"acc">>, StorageError, never>
+@executor-js/sdk  ResourceLifecycle.appResolving: (app: {1}, accounts: ReadonlyArray<Pick<Account, "id" | "owner">>, appUses: ReadonlyArray<AppAccountUse>) => Effect<ReadonlySet<string & Brand<"acc">>, AppUseRefused | StorageError, never>
 @executor-js/sdk  ResourceLifecycle.appResolving{1}.id: string & Brand<"app">
 @executor-js/sdk  ResourceLifecycle.appResolving{1}.owner: string & Brand<"OwnerId">
 @executor-js/sdk  ResourceLifecycle.appVersionActivating?: (input: {1}) => Effect<void, StorageError, never> | undefined
@@ -8142,6 +8149,7 @@
 @executor-js/sdk  ToolSearchInput.limit: number
 @executor-js/sdk  ToolSearchInput.offset: number
 @executor-js/sdk  ToolSearchInput.outline?: undefined | {1}
+@executor-js/sdk  ToolSearchInput.outline?{1}.appDescription?: number | undefined
 @executor-js/sdk  ToolSearchInput.outline?{1}.described: number
 @executor-js/sdk  ToolSearchInput.outline?{1}.tools: number
 @executor-js/sdk  ToolSearchInput.presence?: true | undefined
@@ -8163,6 +8171,7 @@
 @executor-js/sdk  ToolSearchListing  type: (typeof ToolSearchListing)["Type"]
 @executor-js/sdk  ToolSearchListing  value: brand<String, "ToolSearchListing">
 @executor-js/sdk  ToolSearchPage  interface
+@executor-js/sdk  ToolSearchPage.appDescriptions?: ReadonlyArray<string | undefined> | undefined
 @executor-js/sdk  ToolSearchPage.items: ReadonlyArray<ToolSearchItem>
 @executor-js/sdk  ToolSearchPage.lists?: ReadonlyArray<number> | undefined
 @executor-js/sdk  ToolSearchPage.missing: ReadonlyArray<number>
@@ -8617,11 +8626,7 @@
 @executor-js/sdk  WorkflowFailureDetail  value: object
 @executor-js/sdk  WorkflowHost  declared in packages/sdk/src/contracts/workflow-runtime.ts, not exported
 @executor-js/sdk  WorkflowHost  value: typeof WorkflowHost
-@executor-js/sdk  WorkflowHost.context: (run: string & Brand<"wfr">) => Effect<HostContext & {1}, WorkflowFailure, never>
-@executor-js/sdk  WorkflowHost.context{1}.database: boolean
-@executor-js/sdk  WorkflowHost.context{1}.hostApi: undefined | {1}
-@executor-js/sdk  WorkflowHost.context{1}.hostApi{1}.documents: ReadonlyArray<string>
-@executor-js/sdk  WorkflowHost.context{1}.hostApi{1}.revision: string
+@executor-js/sdk  WorkflowHost.context: (run: string & Brand<"wfr">) => Effect<WorkflowRunContext, WorkflowFailure, never>
 @executor-js/sdk  WorkflowHost.execute: (run: string & Brand<"wfr">, driver: WorkflowDriver) => Effect<Json, WorkflowFailure, never>
 @executor-js/sdk  WorkflowHost.finish: (run: string & Brand<"wfr">, result: {1}) => Effect<void, WorkflowFailure, never>
 @executor-js/sdk  WorkflowHost.finish{1}|ok=false: {1}
@@ -8641,17 +8646,19 @@
 @executor-js/sdk  WorkflowHost.invoke{1}.name: string
 @executor-js/sdk  WorkflowHost.invoke{1}.stepId: string
 @executor-js/sdk  WorkflowHost.invoke{1}.timeout: number
+@executor-js/sdk  WorkflowHost.open: (run: string & Brand<"wfr">) => Effect<{1}, WorkflowFailure, never>
+@executor-js/sdk  WorkflowHost.open{1}.context: WorkflowRunContext
+@executor-js/sdk  WorkflowHost.open{1}.seed.app: string & Brand<"app">
+@executor-js/sdk  WorkflowHost.open{1}.seed.build: string & Brand<"bld">
+@executor-js/sdk  WorkflowHost.open{1}.seed.hostApi?: undefined | {1}
+@executor-js/sdk  WorkflowHost.open{1}.seed.hostApi?{1}.documents: ReadonlyArray<string>
+@executor-js/sdk  WorkflowHost.open{1}.seed.hostApi?{1}.revision: string
+@executor-js/sdk  WorkflowHost.open{1}.seed.input: Json
+@executor-js/sdk  WorkflowHost.open{1}.seed.name: string
+@executor-js/sdk  WorkflowHost.open{1}.seed.runId: string & Brand<"wfr">
+@executor-js/sdk  WorkflowHost.open{1}.seed.version: string & Brand<"dpl">
+@executor-js/sdk  WorkflowHost.open{1}.seed: object
 @executor-js/sdk  WorkflowHost.reconcile: Effect<void, WorkflowFailure, never>
-@executor-js/sdk  WorkflowHost.seed: (run: string & Brand<"wfr">) => Effect<{1}, WorkflowFailure, never>
-@executor-js/sdk  WorkflowHost.seed{1}.app: string & Brand<"app">
-@executor-js/sdk  WorkflowHost.seed{1}.build: string & Brand<"bld">
-@executor-js/sdk  WorkflowHost.seed{1}.hostApi?: undefined | {1}
-@executor-js/sdk  WorkflowHost.seed{1}.hostApi?{1}.documents: ReadonlyArray<string>
-@executor-js/sdk  WorkflowHost.seed{1}.hostApi?{1}.revision: string
-@executor-js/sdk  WorkflowHost.seed{1}.input: Json
-@executor-js/sdk  WorkflowHost.seed{1}.name: string
-@executor-js/sdk  WorkflowHost.seed{1}.runId: string & Brand<"wfr">
-@executor-js/sdk  WorkflowHost.seed{1}.version: string & Brand<"dpl">
 @executor-js/sdk  WorkflowHostControls  declared in packages/apps/src/contracts/workflows.ts, not exported
 @executor-js/sdk  WorkflowHostControls.get: (input: {1}) => Effect<WorkflowRun, WorkflowFailure, never>
 @executor-js/sdk  WorkflowHostControls.get{1}.run: string
@@ -8699,6 +8706,12 @@
 @executor-js/sdk  WorkflowRun  value{7}.version: NonEmptyString
 @executor-js/sdk  WorkflowRun  value{7}.workflow: NonEmptyString
 @executor-js/sdk  WorkflowRun  value{8}.version: "deployment"
+@executor-js/sdk  WorkflowRunContext  declared in packages/sdk/src/contracts/workflow-runtime.ts, not exported
+@executor-js/sdk  WorkflowRunContext  type: HostContext & {1}
+@executor-js/sdk  WorkflowRunContext  type{1}.database: boolean
+@executor-js/sdk  WorkflowRunContext  type{1}.hostApi: undefined | {1}
+@executor-js/sdk  WorkflowRunContext  type{1}.hostApi{1}.documents: ReadonlyArray<string>
+@executor-js/sdk  WorkflowRunContext  type{1}.hostApi{1}.revision: string
 @executor-js/sdk  WorkflowRunFailure  declared in packages/apps/src/contracts/workflows.ts, not exported
 @executor-js/sdk  WorkflowRunFailure  type: (typeof WorkflowRunFailure)["Type"]
 @executor-js/sdk  WorkflowRunFailure  value: Struct<typeof WorkflowFailureDetail>

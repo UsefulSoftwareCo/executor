@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If capitals were not read as lower case, an app with a working host name could not be deployed."
+}

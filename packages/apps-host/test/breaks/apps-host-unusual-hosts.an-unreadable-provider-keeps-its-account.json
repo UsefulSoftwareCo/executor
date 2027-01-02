@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If opening the tab started a check of an account whose provider cannot be read, its result would change the saved link."
+}

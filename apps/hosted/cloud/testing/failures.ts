@@ -9,6 +9,7 @@ import {
   ToolName,
   VersionId,
 } from "@executor-js/sdk/core";
+import type { NativePageMissing } from "@executor-js/mcp";
 import { AppEgressFailed } from "../src/implementation/app-egress.ts";
 
 const app = { app: AppId.make("app_desk"), version: VersionId.make("dpl_desk") };
@@ -27,6 +28,10 @@ const unreadableSkill = {
     fault: "it has no header between --- lines",
   },
 } as const;
+
+const protocolError = (data: unknown) =>
+  Object.assign(new Error("It failed"), { _tag: "ProtocolError", code: -32603, data });
+const appPage = (missing: NativePageMissing) => protocolError({ page: missing });
 
 export const expected = {
   "a service refuses": () =>
@@ -59,6 +64,9 @@ export const expected = {
   "an app's skill file cannot be read": () => new AppEvaluationFailed(unreadableSkill),
   "an app's workflow step throws": () =>
     new WorkflowFailure({ reason: "execution", retryable: false, errorName: "Error" }),
+  "an app cannot give its page": () => appPage("app-error"),
+  "an app's page cannot be read": () => appPage("unreadable"),
+  "a page is not there": () => appPage("not-found"),
   "the caller left": () =>
     Object.assign(new Error("The client has disconnected"), { name: "AbortError" }),
 };
@@ -121,5 +129,8 @@ export const ours = {
   "a service was not reached": () => new AppProviderFailed({ ...app, reason: "unavailable" }),
   "the workflow engine fails": () => new WorkflowFailure({ reason: "engine", retryable: true }),
   "the app network fails": () => new AppEgressFailed({ stage: "send", failure: "internal" }),
+  "an app is not reached for its page": () => appPage("unreachable"),
+  "an app takes too long over its page": () => appPage("timed-out"),
+  "an MCP request fails": () => protocolError(undefined),
   "code throws": () => new TypeError("undefined is not a function"),
 };

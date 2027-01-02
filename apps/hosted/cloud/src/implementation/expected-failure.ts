@@ -50,6 +50,12 @@ const Expected = Schema.Union([
     errorName: except("CacheError", "DatabaseLimitExceeded", "NetworkRefused"),
   }),
   Schema.Struct({
+    _tag: Schema.Literal("ProtocolError"),
+    data: Schema.Struct({
+      page: Schema.Literals(["not-found", "app-error", "unreadable"]),
+    }),
+  }),
+  Schema.Struct({
     name: Schema.Literal("AbortError"),
     message: Schema.Literal("The client has disconnected"),
   }),

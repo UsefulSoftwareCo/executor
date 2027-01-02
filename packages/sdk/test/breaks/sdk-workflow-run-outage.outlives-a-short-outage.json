@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The way out of the app's own process then turns every failed account read into one worth trying again, so a step is tried again after its sign-in has ended."
+}

@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/provider-hosts.ts b/packages/apps-host/src/node/provider-hosts.ts
+--- a/packages/apps-host/src/node/provider-hosts.ts
++++ b/packages/apps-host/src/node/provider-hosts.ts
+@@ -51,7 +51,7 @@ const hostName =
+   /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/u;
+ 
+ const hostProblem = (pattern: string, policy: HostPolicy): string | undefined => {
+-  const { host, port } = splitPort(pattern.toLowerCase());
++  const { host, port } = splitPort(pattern);
+   const name = host.startsWith("*.") ? host.slice(2) : host;
+   if (name === "" || !/^[a-z0-9.\-[\]:]+$/u.test(name)) return `"${pattern}" is not a host name.`;
+   if (host.startsWith("*.") && name.split(".").filter((label) => label !== "").length < 2)

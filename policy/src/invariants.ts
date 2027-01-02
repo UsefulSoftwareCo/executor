@@ -658,6 +658,27 @@ export const invariants = {
       "node:url",
     ],
   },
+  "release-cli-reaches-its-own-addresses-directly": {
+    file: "ci/test/cli-built.test.ts",
+    rule: "Requests of the released CLI and its server to this computer's own addresses go direct. For every other request the person's proxy environment variables stay as they are.",
+    whyNoSurface:
+      "The compiled release runs on Bun, which applies proxy environment variables to fetch. Journeys and the lab run the command line from source on Node.",
+    imports: [
+      "../src/implementation/cli-chunks.ts",
+      "../src/implementation/cli-start.ts",
+      "../src/implementation/installed-cli.ts",
+      "../src/implementation/on-demand-names.ts",
+      "../src/implementation/recipes/cli.ts",
+      "../src/implementation/recipes/runtime.ts",
+      "@effect/platform-node/NodeServices",
+      "node:child_process",
+      "node:fs",
+      "node:http",
+      "node:os",
+      "node:path",
+      "node:url",
+    ],
+  },
   "npm-launcher-follows-setup-and-choice": {
     file: "ci/test/npm-launcher.test.ts",
     rule: "A stable launcher starts the major version named by --v1 or --v2, else by EXECUTOR_MAJOR, else by the choice saved in the data folder, else Executor 1 only when that folder holds an Executor 1 setup and no use of Executor 2. The flag and a detected Executor 1 are saved, EXECUTOR_MAJOR is not, all other arguments reach the program, and the launcher itself never writes to stdout.",
@@ -989,6 +1010,18 @@ export const invariants = {
       "The app stopped waiting for the cancelled request, so no surface receives its status. It shows only in Cloud's own traces.",
     imports: ["../src/implementation/app-egress.ts"],
   },
+  "apps-host-app-answers-are-measured": {
+    file: "packages/apps-host/test/app-pages.test.ts",
+    rule: "The trace holds the kind and the size in bytes of each answer the app host reads from an app, and nothing else from it. An answer that breaks off or takes too long counts as far as it was read.",
+    whyNoSurface: "No surface shows the trace.",
+    imports: ["../testing/undeclared-lists.ts"],
+  },
+  "apps-host-app-pages-name-their-failure": {
+    file: "packages/apps-host/test/app-pages.test.ts",
+    rule: "The app host reads an app's page from a plain or a streamed answer, and names each way the app can fail to give it. When Executor's own storage or app host fails, the read fails too, and the app is not blamed.",
+    whyNoSurface: "No surface can make an app fail in each of these ways.",
+    imports: ["../src/contracts/host-api.ts", "../testing/undeclared-lists.ts"],
+  },
   "cloud-sign-in-library-shared-once-started": {
     file: "apps/hosted/cloud/test/auth-start.test.ts",
     rule: "Requests share the sign-in library only once it has started.",
@@ -1166,6 +1199,39 @@ export const invariants = {
       "../src/implementation/openapi.ts",
     ],
   },
+  "openapi-form-strings-sent-as-given": {
+    file: "packages/apps/test/openapi-form-values.test.ts",
+    rule: "An OpenAPI tool sends each string of a URL-encoded or multipart form unchanged, alone or in a list, including one that reads as a number, null or other JSON. Fields that declare allowReserved are left out: their reserved characters, such as +, are not escaped.",
+    whyNoSurface:
+      "Only the service receives the form, and it can accept a changed value. The test compiles a description and reads the form that reaches fetch.",
+    imports: [
+      "../src/contracts/schema.ts",
+      "../src/implementation/openapi-compile.ts",
+      "../src/implementation/openapi.ts",
+    ],
+  },
+  "openapi-form-other-values-unchanged": {
+    file: "packages/apps/test/openapi-form-values.test.ts",
+    rule: "A URL-encoded or multipart form sends plain text, numbers, booleans and null as their text, a list of plain values joined by commas, a list of objects or an object as JSON text, and a file byte for byte.",
+    whyNoSurface:
+      "Only the service receives the form. The test compiles a description and reads the form that reaches fetch.",
+    imports: [
+      "../src/contracts/schema.ts",
+      "../src/implementation/openapi-compile.ts",
+      "../src/implementation/openapi.ts",
+    ],
+  },
+  "openapi-json-form-field-sent-as-json": {
+    file: "packages/apps/test/openapi-form-values.test.ts",
+    rule: "A list or object in a form field that declares application/json and no style is sent as its JSON text, so a list of one number stays a list, in URL-encoded and multipart forms.",
+    whyNoSurface:
+      "A caller sees the service's answer, not the encoding. The test reads the form that reaches fetch.",
+    imports: [
+      "../src/contracts/schema.ts",
+      "../src/implementation/openapi-compile.ts",
+      "../src/implementation/openapi.ts",
+    ],
+  },
   "invocation-fetch-query-sent-as-written": {
     file: "packages/telemetry/test/invocation-fetch-query.test.ts",
     rule: "A tool's fetch sends its URL's path and query exactly as serialized, dropping the fragment and preserving repeated keys, empty values, a bare ?, commas, slashes, colons and escapes on GET, text, keepalive and streamed requests.",
@@ -1249,6 +1315,13 @@ export const invariants = {
     whyNoSurface:
       "The record reaches only the operator's collector, where a monitor counts it; the test reads the batches the isolate sends.",
     imports: ["../src/app-forwarder.ts", "../src/isolate.ts", "../src/transport.ts"],
+  },
+  "cloud-telemetry-details-expire": {
+    file: "apps/hosted/cloud/test/telemetry-retention.test.ts",
+    rule: "A production deploy sets a limit of 180 days on the traces dataset and the logs dataset. It sets none on the metrics dataset, and no other stage sets one on its traces and logs. The security log keeps its own limit of 400 days.",
+    whyNoSurface:
+      "The limit is a setting of the operator's own log storage; the test reads the settings a deploy declares.",
+    imports: ["../src/infrastructure/telemetry.ts", "alchemy", "alchemy/Axiom", "alchemy/Stage"],
   },
   "cloud-telemetry-security-log-keeps-named-fields": {
     file: "packages/telemetry/test/security-audit.test.ts",
@@ -1844,6 +1917,27 @@ export const invariants = {
       "The moment between a deploy's answer and the end of its call is too short for a surface to stop a program in it.",
     imports: ["../testing/deployed-format.ts"],
   },
+  "mcp-large-replies-are-the-same-message": {
+    file: "packages/mcp/test/large-replies.test.ts",
+    rule: "On a host that writes large replies in pieces, a reply to a tool call whose result has, by estimate, more characters than the host's limit is written piece by piece while the client takes it. Together the pieces are, character for character, the reply of the same host without that limit, its images, sounds, resources and `_meta` included: on every MCP version Executor speaks, with and without a session, answered at once or after a quiet wait, for Executor's own tools and for an app's tools listed by name.",
+    whyNoSurface:
+      "A client sees only the finished message, not how it was written. The test asks two hosts for the same result, one with the limit and one without, for many shapes of results.",
+    imports: ["../testing/reply-versions.ts"],
+  },
+  "mcp-large-replies-are-held-once": {
+    file: "packages/mcp/test/large-replies.test.ts",
+    rule: "While a session sends a result of 29 MB, which a reply holds twice, its memory stays less than 50 MB above where it began, read after a collection at several points of the reply. This goes for one long text, one long field name and a list of many small items. Nothing of the result is left once the client has the reply.",
+    whyNoSurface:
+      "Memory is not visible to a client until Cloudflare ends the isolate, and no local host has that limit.",
+    imports: ["../testing/large-replies.ts"],
+  },
+  "mcp-large-replies-are-let-go": {
+    file: "packages/mcp/test/large-replies.test.ts",
+    rule: "A session lets go of a large result, its images, sounds and resources included, when the client leaves in the middle of the reply, and when a client that stays connected has taken nothing of the reply for 10 to 20 minutes, counted from the moment the result was ready. If such a client reads on later, the reply breaks off with an error and never looks finished. A client that keeps reading gets the whole reply, however slowly it reads. Until a part is sent, only a short mark stands for it in the message that the MCP library keeps, so that nothing else holds it. Long names inside a result's `_meta` are the exception.",
+    whyNoSurface:
+      "Memory is not visible to a client, and a real client would have to wait for 20 minutes. The test uses a test clock.",
+    imports: ["../testing/large-replies.ts"],
+  },
   "mcp-approved-results-fit-the-session": {
     file: "packages/mcp/test/approved-result.test.ts",
     rule: "When a host approves a tool call on the caller's behalf, the result that arrives after the approval is held to the same bound as the result of a call that needed none. A result that arrives after any approval counts among those its unfinished program holds, and the call counts as running meanwhile.",
@@ -1969,6 +2063,13 @@ export const invariants = {
     whyNoSurface:
       "Registering takes less than a millisecond, and no surface can stop a request at a chosen step of it. The test stops a list after each step in turn and asks the server what it has.",
     imports: ["../testing/native-registration.ts"],
+  },
+  "mcp-app-pages-say-why-they-are-missing": {
+    file: "packages/mcp/test/app-pages.test.ts",
+    rule: "Reading an app's page answers with the page, says that it is not there, or says that the app could not provide it, and the trace holds which. A failure of Executor's own stays an internal error and is reported as itself.",
+    whyNoSurface:
+      "No surface can make each kind of failure happen, and none shows the trace or the report.",
+    imports: ["../testing/app-pages.ts"],
   },
   "mcp-idle-sessions-rest": {
     file: "packages/mcp/test/idle-subscription.test.ts",
@@ -2223,7 +2324,7 @@ export const invariants = {
   },
   "app-answers-arrive-the-same-in-every-form": {
     file: "packages/sdk/test/large-answers.test.ts",
-    rule: "A caller gets the same answer of an app whether its runner sent text, one packed body or packed parts. A runner sends a packed form only to a caller that asked for it, so callers and runners of different versions work together.",
+    rule: "A caller gets the same answer of an app whether its runner sent text, one packed body or packed parts. A runner sends a packed form only to a caller that asked for it, so callers and runners of different versions work together. Of a very large answer in parts, the caller keeps no part once it has read them.",
     whyNoSurface:
       "The result is the same on every surface. The test sends one answer in each form.",
     imports: ["../testing/large-answers.ts"],
@@ -6763,7 +6864,7 @@ export const invariants = {
   },
   "tool-outline-matches-each-listing": {
     file: "packages/sdk/test/tool-outline.test.ts",
-    rule: "An outline of several targets lists, for each target, the first tools that listing the target alone returns under the same scopes and router, in the same order, and counts the rest; its tools keep their name and read-only flag, and the first described ones also their argument names in order and their required list. A target whose listing is gone or belongs to another app is reported missing and lists nothing.",
+    rule: "An outline of several targets lists, for each target, the first tools that listing the target alone returns under the same scopes and router, in the same order, and counts the rest; its tools keep their name and read-only flag, and the first described ones also their argument names in order and their required list. A target whose listing is gone or belongs to another app is reported missing and lists nothing. An app's description comes with the outline only for a target that lists a tool under its scopes, cut to the length asked for, and is left out when Postgres cannot read it.",
     whyNoSurface:
       "tools/list shows the outline as one app's tool, already shortened, so it cannot show that the batched read and each app's own listing agree for every grant; the batch exists to cost the shared Postgres less.",
     imports: [
@@ -7389,6 +7490,62 @@ export const invariants = {
     whyNoSurface:
       "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test asks the function every host's deploy uses.",
     imports: ["../src/node/provider-hosts.ts"],
+  },
+  "apps-host-lists-apps-with-any-saved-hosts": {
+    file: "packages/apps-host/test/unusual-hosts.test.ts",
+    rule: "An app that is already saved is always listed, with the hosts its provider names, whatever those are. It never keeps another app, its page or its accounts from being listed.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test deploys through the wrapper every host uses, with a stand-in for the process that runs apps.",
+    imports: ["../testing/unusual-hosts.ts"],
+  },
+  "apps-host-unreadable-provider-hides-no-app": {
+    file: "packages/apps-host/test/unusual-hosts.test.ts",
+    rule: "When the provider of a saved app's account cannot be read, the app is listed without that account and the error is logged. Every other app is listed as before.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test deploys through the wrapper every host uses, with a stand-in for the process that runs apps.",
+    imports: ["../testing/unusual-hosts.ts"],
+  },
+  "apps-host-refuses-unusable-providers-before-activation": {
+    file: "packages/apps-host/test/unusual-hosts.test.ts",
+    rule: "A deploy of a new-format app whose provider names something that is no host name, or cannot be read, is refused with the reason before anything is activated. The version that was active stays active, and an app that had none still has none.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test deploys through the wrapper every host uses, with a stand-in for the process that runs apps.",
+    imports: ["../testing/unusual-hosts.ts"],
+  },
+  "apps-host-corrected-deploy-repairs": {
+    file: "packages/apps-host/test/unusual-hosts.test.ts",
+    rule: "An app that was saved with a provider a deploy would refuse is repaired by deploying it again with a usable one.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test deploys through the wrapper every host uses, with a stand-in for the process that runs apps.",
+    imports: ["../testing/unusual-hosts.ts"],
+  },
+  "apps-host-accepts-host-names-in-capitals": {
+    file: "packages/apps-host/test/unusual-hosts.test.ts",
+    rule: "A provider's hosts may write a host name in capitals. The app deploys, its account can be linked, and the account's requests to that host carry the key.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test deploys through the wrapper every host uses, with a stand-in for the process that runs apps.",
+    imports: ["../testing/unusual-hosts.ts"],
+  },
+  "apps-host-refuses-keys-of-unreadable-providers": {
+    file: "packages/apps-host/test/unusual-hosts.test.ts",
+    rule: "When the provider of a linked account cannot be read, a run that needs the account is refused with the reason. It never goes on with another account, and it works again once the app is deployed with a provider that can be read.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test deploys through the wrapper every host uses, with a stand-in for the process that runs apps.",
+    imports: ["../testing/unusual-hosts.ts"],
+  },
+  "apps-host-keeps-accounts-of-unreadable-providers": {
+    file: "packages/apps-host/test/unusual-hosts.test.ts",
+    rule: "An account whose provider cannot be read stays saved and linked. Listing the app, running it, a refused deploy and the deploy that repairs it change neither, and the deploy does not say that the account is newly required or no longer required.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test deploys through the wrapper every host uses, with a stand-in for the process that runs apps.",
+    imports: ["../testing/unusual-hosts.ts"],
+  },
+  "apps-host-shows-accounts-of-unreadable-providers": {
+    file: "packages/apps-host/test/unusual-hosts.test.ts",
+    rule: "The app's Accounts tab shows a linked account whose provider cannot be read, with the reason where a failed check stands.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test deploys through the wrapper every host uses, with a stand-in for the process that runs apps.",
+    imports: ["../testing/unusual-hosts.ts"],
   },
   "apps-host-says-the-stated-reason": {
     file: "packages/apps-host/test/stated-reason.test.ts",
@@ -8029,6 +8186,42 @@ export const invariants = {
     whyNoSurface:
       "It takes a failed or hanging statement at a chosen moment among overlapping checks, which no surface can arrange.",
     imports: ["../testing/gathered-checks.ts"],
+  },
+  "workflow-run-ends-without-the-app": {
+    file: "apps/hosted/server/test/workflow-app-refusal.test.ts",
+    rule: "A workflow run of a person who may no longer use the app ends at once, when it opens and at its next step, whether or not it uses an account. The hosted check's refusal is told apart from storage being down, which the run waits out.",
+    whyNoSurface:
+      "Access has to end between two steps of one run, and a surface shows only that the run failed, not that it wasn't tried again first.",
+    imports: ["../testing/workflow-app-refusal.ts"],
+  },
+  "workflow-run-outlives-a-short-outage": {
+    file: "packages/sdk/test/workflow-run-outage.test.ts",
+    rule: "When a workflow run's accounts cannot be read, opening the run is tried again for about half a minute, and a step is tried again as its own retry options or the host's engine say, also when the app runs in a process of its own. No finished step runs again. Only a certain answer ends the run at once: the sign-in has ended, an account is missing or its use is refused.",
+    whyNoSurface:
+      "Storage or a sign-in service has to fail at one exact read of a run and work again at the next.",
+    imports: ["../testing/workflow-outage.ts"],
+  },
+  "workflow-run-waits-for-a-kept-sign-in": {
+    file: "packages/sdk/test/oauth-refused-renewals.test.ts",
+    rule: "Executor asks to reconnect an account once its service has refused every renewal for a day, but keeps the saved sign-in and tries it again every few hours. Workflow runs count that as an outage. Only a sign-in the service says has ended is certain and ends the run at once.",
+    whyNoSurface:
+      "Every state here follows a day of a service refusing renewals, which no journey waits for. The test signs in and renews through the SDK's real OAuth code over a real database and a controlled clock, against a stand-in service.",
+    imports: [
+      "../testing/oauth-callbacks.ts",
+      "../src/implementation/through-outage.ts",
+      "../src/implementation/tools.ts",
+    ],
+  },
+  "workflow-run-waits-for-a-missing-client": {
+    file: "packages/sdk/test/oauth-refused-renewals.test.ts",
+    rule: "An account signed in through the operator's own OAuth client can't be renewed while that client isn't configured. Its saved sign-in still works once the client is back, so workflow runs count that as an outage. A sign-in that has expired and has nothing to renew it with is certain and ends the run at once.",
+    whyNoSurface:
+      "The operator's client has to go missing after an account signed in and come back later, which no surface can do to a running host.",
+    imports: [
+      "../testing/oauth-callbacks.ts",
+      "../src/implementation/through-outage.ts",
+      "../src/implementation/tools.ts",
+    ],
   },
   "workflow-starts-overlap": {
     file: "apps/hosted/server/test/workflow-starts.test.ts",

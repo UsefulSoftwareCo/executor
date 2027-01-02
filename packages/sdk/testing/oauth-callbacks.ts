@@ -56,6 +56,7 @@ export type RenewalAnswer =
   | "request refused"
   | "address missing"
   | "address removed"
+  | "sign-in ended"
   | "unavailable"
   | "rate limited"
   | "unreadable";
@@ -172,6 +173,7 @@ const standInServer = () => {
       tokenRequests.push({ grant, redirect: form.get("redirect_uri") });
       if (grant === "refresh_token") {
         if (renewal === "client rejected") return json({ error: "invalid_client" }, 401);
+        if (renewal === "sign-in ended") return json({ error: "invalid_grant" }, 400);
         if (renewal === "token refused" || renewal === "request refused")
           return json(
             {

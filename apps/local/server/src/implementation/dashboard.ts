@@ -305,16 +305,20 @@ export const dashboard = (
       ],
       { concurrency: "unbounded" },
     );
-    const pairs = (subjectScoped: boolean) => {
-      const seen = new Set<string>();
-      return all.flatMap((link) => {
-        const key = `${link.app}\u0000${link.account}`;
-        if ((subjectScoped && link.subject === null) || seen.has(key)) return [];
-        seen.add(key);
-        return [{ app: link.app, account: link.account }];
-      });
+    const pairs = (from: typeof all) => {
+      const seen = new Map<string, { app: AppId; account: AccountId; requirements: string[] }>();
+      for (const { app, account, requirement } of from) {
+        const key = `${app}\u0000${account}`;
+        const pair = seen.get(key) ?? { app, account, requirements: [] };
+        pair.requirements.push(requirement);
+        seen.set(key, pair);
+      }
+      return [...seen.values()].map((pair) => ({
+        ...pair,
+        requirements: pair.requirements.toSorted(),
+      }));
     };
-    const links = pairs(true);
+    const links = pairs(all.filter((link) => link.subject !== null));
     const listed = new Map(accounts.map((account) => [account.id, account]));
     const appLinks = all.flatMap((link) => {
       const account = listed.get(link.account);
@@ -332,7 +336,7 @@ export const dashboard = (
     });
     const [health, setup, signIns] = yield* Effect.all(
       [
-        executor.accounts.listHealth({ links: pairs(false) }),
+        executor.accounts.listHealth({ links: pairs(all) }),
         appsHost === undefined ? Effect.succeed([]) : appsHost.setup,
         Effect.forEach(accounts, (account) => signIn(account.id), {
           concurrency: signInConcurrency,

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a deploy failed on what an earlier version had saved, its author could never repair the app."
+}

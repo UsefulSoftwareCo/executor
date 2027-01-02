@@ -23,6 +23,7 @@ import {
   Redacted,
   Schema,
   type Scope,
+  Tracer,
 } from "effect";
 import { McpProtocol, McpSchema, McpServer, Tool, Toolkit } from "effect/ai";
 import { HttpRouter } from "effect/http";
@@ -33,6 +34,7 @@ import { memoryBlobStore } from "../../sdk/src/implementation/memory-blobs.ts";
 import { makeControlPlane } from "../src/node/control-plane.ts";
 import { AppsHostPlane } from "../src/node/executor.ts";
 import { appsHostBackend } from "../src/node/gateway.ts";
+import { AppsHostUnavailable } from "../src/contracts/errors.ts";
 import type { AppsHost } from "../src/node/host-client.ts";
 import { migrateAppsHost } from "../src/node/storage-migrations.ts";
 import { recordPending } from "../src/node/storage.ts";
@@ -154,6 +156,8 @@ export interface ListsApp {
   readonly deployUnready: Effect.Effect<void, unknown>;
   readonly serve: (serving: Serving) => Effect.Effect<void>;
   readonly stop: Effect.Effect<void>;
+  readonly declarePage: (uri: string) => Effect.Effect<void, unknown>;
+  readonly answerWith: (answer: (request: Request) => Promise<Response>) => Effect.Effect<void>;
   readonly settingsChanged: Effect.Effect<void, unknown>;
   readonly whileListed: (
     request: Effect.Effect<unknown, unknown>,
@@ -183,10 +187,42 @@ export interface ListsHost {
     tool: string,
   ) => Effect.Effect<unknown, unknown>;
   readonly mostListedAtOnce: <A, E>(work: Effect.Effect<A, E>) => Effect.Effect<number, E>;
+  readonly sixMinutesLater: <A, E>(
+    work: Effect.Effect<A, E>,
+    steps?: { readonly after?: Promise<void>; readonly meanwhile?: () => void },
+  ) => Effect.Effect<A, E>;
+  readonly loseDeployments: Effect.Effect<void, unknown>;
+  readonly withoutAppsHost: <A, E>(work: Effect.Effect<A, E>) => Effect.Effect<A, E>;
+  readonly measuredDuring: <A, E>(
+    work: Effect.Effect<A, E>,
+  ) => Effect.Effect<ReadonlyArray<Readonly<Record<string, unknown>>>, E>;
   readonly askedDuring: <A, E>(
     work: Effect.Effect<A, E>,
   ) => Effect.Effect<{ readonly value: A; readonly asked: ReadonlyArray<Asked> }, E>;
 }
+
+export const secret = "only in the answer";
+
+export const unfinished = (start: Uint8Array, ending: "breaks" | "hangs") => {
+  let reach = () => {};
+  const reached = new Promise<void>((resolve) => (reach = resolve));
+  let sent = false;
+  const source = new ReadableStream<Uint8Array>(
+    {
+      pull: (controller) => {
+        if (!sent) {
+          sent = true;
+          return controller.enqueue(start);
+        }
+        reach();
+        if (ending === "breaks") throw new Error(`socket hang up: ${secret}`);
+        return new Promise<void>(() => undefined);
+      },
+    },
+    { highWaterMark: 0 },
+  );
+  return { source, reached };
+};
 
 interface Running {
   readonly build: string;
@@ -277,9 +313,14 @@ export const withListsHost = <A, E>(
       remove: (app: string) => Effect.sync(() => running.delete(app)),
       pruneBuilds: () => Effect.succeed({ kept: 0, removed: 0, removedBytes: 0 }),
     } as unknown as AppsHost;
+    let hostLost = false;
     const scope = yield* Effect.scope;
     const plane = yield* makeControlPlane({
-      host: Effect.succeed(host),
+      host: Effect.suspend(() =>
+        hostLost
+          ? Effect.fail(new AppsHostUnavailable({ message: "The app host did not start" }))
+          : Effect.succeed(host),
+      ),
       sql,
       toolSearch: storage.toolSearch,
       appUrl: () => Effect.succeed("https://manual.example"),
@@ -371,6 +412,24 @@ export const withListsHost = <A, E>(
             const live = running.get(app);
             if (live !== undefined) running.set(app, { ...live, answer: notStarted });
           }),
+          declarePage: (uri) => {
+            const tools = [
+              {
+                name: "open",
+                description: "Opens the page",
+                inputSchema: { type: "object" },
+                readOnly: true,
+                ui: { resourceUri: uri },
+              },
+            ];
+            return sql`update apps_host_deployments set tools = ${JSON.stringify(tools)}::jsonb
+              where app = ${app} and status = 'active'`;
+          },
+          answerWith: (answer) =>
+            Effect.sync(() => {
+              const live = running.get(app);
+              if (live !== undefined) running.set(app, { ...live, answer });
+            }),
           settingsChanged: withItsWork(plane.settingsChanged(app)),
           whileListed: (request, meanwhile) =>
             Effect.gen(function* () {
@@ -433,6 +492,41 @@ export const withListsHost = <A, E>(
         ),
       call: (backend, app, tool) =>
         withItsWork(backend.callTool({ app, tool: ToolName.make(tool), input: {} })),
+      sixMinutesLater: (work, { after = Promise.resolve(), meanwhile = () => {} } = {}) =>
+        Effect.gen(function* () {
+          const working = yield* Effect.forkChild(work, { startImmediately: true });
+          yield* Effect.promise(() => after);
+          yield* TestClock.adjust("6 minutes");
+          meanwhile();
+          return yield* Fiber.join(working);
+        }),
+      loseDeployments: sql`alter table apps_host_active rename to moved`,
+      withoutAppsHost: (work) =>
+        Effect.suspend(() => {
+          hostLost = true;
+          return Effect.ensuring(
+            work,
+            Effect.sync(() => (hostLost = false)),
+          );
+        }),
+      measuredDuring: (work) =>
+        Effect.suspend(() => {
+          const spans: Array<Tracer.NativeSpan> = [];
+          const tracer = Tracer.make({
+            span: (options) => {
+              const span = new Tracer.NativeSpan(options);
+              if (options.name === "apps-host.app_answer") spans.push(span);
+              return span;
+            },
+          });
+          return Effect.map(Effect.withTracer(work, tracer), () =>
+            spans.map(({ attributes, status }) => {
+              const kept = status._tag === "Ended" ? JSON.stringify(status.exit) : "";
+              if (kept.includes(secret)) throw new Error("The trace holds the answer");
+              return Object.fromEntries(attributes);
+            }),
+          );
+        }),
       mostListedAtOnce: (work) =>
         Effect.suspend(() => {
           Object.assign(listing, { most: 0, statements: 20 });

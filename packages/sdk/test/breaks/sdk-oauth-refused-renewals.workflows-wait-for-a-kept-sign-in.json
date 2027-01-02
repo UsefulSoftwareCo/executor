@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A token X has refused for a day then counts as an ended sign-in, though Executor keeps it and tries it again, so a run ends that could have gone on."
+}

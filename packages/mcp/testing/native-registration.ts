@@ -31,7 +31,8 @@ export const stoppedLists = Effect.gen(function* () {
           return stopAfter === 0 ? [] : [app];
         }),
         visible: Effect.sync(() => new Set(app.tools.map(({ name }) => `${app.slug}.${name}`))),
-        readPage: ({ slug, uri }) => Effect.succeed([{ uri, text: `${slug} shows ${uri}` }]),
+        readPage: ({ slug, uri }) =>
+          Effect.succeed({ contents: [{ uri, text: `${slug} shows ${uri}` }] }),
         served: Effect.succeed([]),
         resources: Effect.succeed([]),
         resourceTemplates: Effect.succeed([]),
