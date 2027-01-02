@@ -1041,45 +1041,119 @@ func startingGate(opened <-chan struct{}, next http.Handler) http.Handler {
 // publicHandler serves the public listener. fullDuplex sits outside the compressor so it reaches
 // the connection's own writer; Git's streamed requests and responses pass through unencoded.
 func publicHandler(proxy http.Handler) http.Handler {
-	return fullDuplex(pausedUploads(compressedHandler(proxy), uploadPauseLimit))
+	return fullDuplex(uploads(compressedHandler(proxy), uploadPauseLimit, unreadUploadTime))
 }
 
 // A request body may not pause for longer than this.
 const uploadPauseLimit = 60 * time.Second
 
-// pausedUploads ends a request whose body stops arriving. Only a read in progress has a deadline:
+// What a client may still send once it has its answer, before its connection closes. The time is
+// what net/http itself waits before it closes a connection that could have been kept alive.
+const (
+	unreadUploadTime  = 500 * time.Millisecond
+	unreadUploadBytes = 64 << 20
+)
+
+// uploads ends a request whose body stops arriving. Only a read in progress has a deadline:
 // a product that reads slowly, or an answer that streams for hours, is not affected.
-func pausedUploads(next http.Handler, limit time.Duration) http.Handler {
+//
+// It also lets a 413, which comes before the end of the body, reach a client that asked for the
+// connection to close. If that client declared the body's length, net/http closes the
+// connection at once, which resets it while the client still sends, and the client can lose the
+// answer: nginx, which asks for that by default, then answers 502. So the rest of the body is read
+// and dropped first, within the limits above. In every other case net/http itself waits.
+func uploads(next http.Handler, pause, unread time.Duration) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Body != nil && r.Body != http.NoBody {
-			paused := new(atomic.Bool)
-			r = r.WithContext(context.WithValue(r.Context(), uploadPaused{}, paused))
-			r.Body = &pausingBody{ReadCloser: r.Body, connection: http.NewResponseController(w), limit: limit, paused: paused}
+		if r.Body == nil || r.Body == http.NoBody {
+			next.ServeHTTP(w, r)
+			return
 		}
+		body := &upload{ReadCloser: r.Body, connection: http.NewResponseController(w), limit: pause, closing: r.Close && r.ContentLength > 0}
+		r = r.WithContext(context.WithValue(r.Context(), uploadKey{}, body))
+		r.Body = body
 		next.ServeHTTP(w, r)
+		if body.closing {
+			if body.refused.Load() && !body.ended.Load() {
+				body.drop(unread)
+			}
+			body.ReadCloser.Close()
+		}
 	})
 }
 
-// uploadPaused is the context key of whether a request's body paused too long. The proxy's error
-// does not always say so: the transport can report the connection it closed as a result instead.
-type uploadPaused struct{}
+// uploadKey is the context key of a request's upload.
+type uploadKey struct{}
 
-type pausingBody struct {
+func uploadOf(r *http.Request) *upload {
+	body, _ := r.Context().Value(uploadKey{}).(*upload)
+	return body
+}
+
+type upload struct {
 	io.ReadCloser
 	connection *http.ResponseController
 	limit      time.Duration
-	paused     *atomic.Bool
+	// closing is whether net/http would close the connection right after the answer.
+	closing bool
+	// paused is set once the body paused too long. The proxy's error does not always say so: the
+	// transport can report the connection it closed as a result instead.
+	paused atomic.Bool
+	// refused is set once the product answered 413.
+	refused atomic.Bool
+	// ended is set once the body was read to its end.
+	ended atomic.Bool
+	// closed is set once the proxy is done with the body.
+	closed atomic.Bool
+
+	mutex sync.Mutex
+	// until is when drop stops reading. The transport may still be in a read when drop starts, so
+	// from then on no read sets another deadline.
+	until time.Time
 }
 
-func (b *pausingBody) Read(data []byte) (int, error) {
-	b.connection.SetReadDeadline(time.Now().Add(b.limit))
+func (b *upload) deadline(at time.Time) {
+	b.mutex.Lock()
+	defer b.mutex.Unlock()
+	if b.until.IsZero() {
+		b.connection.SetReadDeadline(at)
+	}
+}
+
+func (b *upload) Read(data []byte) (int, error) {
+	if b.closed.Load() {
+		return 0, http.ErrBodyReadAfterClose
+	}
+	b.deadline(time.Now().Add(b.limit))
 	n, err := b.ReadCloser.Read(data)
+	if errors.Is(err, io.EOF) {
+		b.ended.Store(true)
+	}
 	if errors.Is(err, os.ErrDeadlineExceeded) {
 		b.paused.Store(true)
 	} else {
-		b.connection.SetReadDeadline(time.Time{})
+		b.deadline(time.Time{})
 	}
 	return n, err
+}
+
+// Close leaves the body of a closing connection to uploads: drop cannot read it once it is closed.
+func (b *upload) Close() error {
+	b.closed.Store(true)
+	if b.closing {
+		return nil
+	}
+	return b.ReadCloser.Close()
+}
+
+// drop sends the answer, then reads the rest of the body and keeps none of it.
+func (b *upload) drop(limit time.Duration) {
+	b.closed.Store(true)
+	b.connection.Flush()
+	b.mutex.Lock()
+	b.until = time.Now().Add(limit)
+	b.connection.SetReadDeadline(b.until)
+	b.mutex.Unlock()
+	io.CopyN(io.Discard, b.ReadCloser, unreadUploadBytes)
 }
 
 // fullDuplex lets a response start before its request body is read. A Git push streams its
@@ -1185,13 +1259,19 @@ func productProxy(socket string, upstreamIdleTimeout time.Duration, trusted ...n
 			IdleConnTimeout: upstreamIdleTimeout / 2,
 		},
 		FlushInterval: -1,
+		ModifyResponse: func(response *http.Response) error {
+			if body := uploadOf(response.Request); body != nil {
+				body.refused.Store(response.StatusCode == http.StatusRequestEntityTooLarge)
+			}
+			return nil
+		},
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
 			// Until workerd listens, its socket is missing or refuses connections.
 			if errors.Is(err, syscall.ENOENT) || errors.Is(err, syscall.ECONNREFUSED) {
 				http.Error(w, "Executor is starting", http.StatusServiceUnavailable)
 				return
 			}
-			if paused, _ := r.Context().Value(uploadPaused{}).(*atomic.Bool); paused != nil && paused.Load() {
+			if body := uploadOf(r); body != nil && body.paused.Load() {
 				w.Header().Set("Connection", "close")
 				http.Error(w, "The request stopped arriving, so Executor ended it. Send it again.", http.StatusRequestTimeout)
 				return

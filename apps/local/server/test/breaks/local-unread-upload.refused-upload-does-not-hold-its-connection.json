@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If reading the rest has no short end, a client that sends slowly holds its connection for as long as it likes."
+}

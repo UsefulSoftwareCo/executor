@@ -1,8 +1,13 @@
 import type { HostPipeline } from "@executor-js/dashboard-start/in-process";
-import type { Effect, Layer } from "effect";
+import { ByteSize, Duration, type Effect, type Layer } from "effect";
 import type { LocalAuth } from "../implementation/auth.ts";
 import type { ServerConfig } from "./config.ts";
 import type { HttpPlatform, HttpRouter, HttpServerResponse } from "effect/http";
+
+export const unreadUploadLimits = {
+  time: Duration.millis(500),
+  size: ByteSize.mebibytes(64),
+} as const;
 
 export type LocalHttpHandler = Effect.Effect<
   HttpServerResponse.HttpServerResponse,

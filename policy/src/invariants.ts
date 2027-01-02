@@ -10857,6 +10857,20 @@ export const invariants = {
       "Which ports a process Local starts listens on is not part of any answer; the test asks the operating system.",
     imports: ["../testing/listening-ports.ts"],
   },
+  "local-refusal-reaches-a-client-that-sends-first": {
+    file: "apps/local/server/test/unread-upload.test.ts",
+    rule: "A Local on Bun that refuses an upload as too large lets a client that is still sending finish and read the 413.",
+    whyNoSurface:
+      "The other tests run Local on Node, which does not close a connection right after an early answer. Only Bun, which the packaged Local runs on, does.",
+    imports: ["../testing/unread-upload.ts"],
+  },
+  "local-refused-upload-does-not-hold-its-connection": {
+    file: "apps/local/server/test/unread-upload.test.ts",
+    rule: "A Local on Bun closes the connection of a client that goes on sending after its upload was refused as too large.",
+    whyNoSurface:
+      "How long a refused connection lives is not part of any answer, and it depends on Bun, which the packaged Local runs on.",
+    imports: ["../testing/unread-upload.ts"],
+  },
   "local-does-not-start-on-newer-data": {
     file: "apps/local/server/test/older-data.test.ts",
     rule: "Local does not start on data that a newer version has updated, says so, and leaves the data as it was.",
