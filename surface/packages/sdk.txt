@@ -3960,6 +3960,7 @@
 @executor-js/sdk  ExecutorEvents.deliver: (options: {1}) => Effect<boolean, StorageError, never>
 @executor-js/sdk  ExecutorEvents.deliver{1}.maxDeliveries: number
 @executor-js/sdk  ExecutorEvents.find: (key: EventSubscriptionKey) => Effect<EventSubscription | null, StorageError, never>
+@executor-js/sdk  ExecutorEvents.lapsed: Effect<boolean, StorageError, never>
 @executor-js/sdk  ExecutorEvents.list: (input: {1}) => Effect<ReadonlyArray<EventSubscription>, StorageError, never>
 @executor-js/sdk  ExecutorEvents.list{1}.app: string & Brand<"app">
 @executor-js/sdk  ExecutorEvents.nextWake: Effect<Date | null, StorageError, never>
@@ -8478,6 +8479,7 @@
 @executor-js/sdk  WebhookSourceConfig  const
 @executor-js/sdk  WebhookSourceConfig  value: $Record<NonEmptyString, Codec<Json, Json, never, never>>
 @executor-js/sdk  WebhookSourceDispatcher  interface
+@executor-js/sdk  WebhookSourceDispatcher.due: (suspended?: (owner: string & Brand<"OwnerId">) => Effect<boolean, StorageError, never> | undefined) => Effect<boolean, StorageError, never>
 @executor-js/sdk  WebhookSourceDispatcher.tick: (limit: number, suspended?: (owner: string & Brand<"OwnerId">) => Effect<boolean, StorageError, never> | undefined) => Effect<boolean, StorageError, never>
 @executor-js/sdk  WebhookSourceFields  const
 @executor-js/sdk  WebhookSourceFields  value: Struct<{1}>

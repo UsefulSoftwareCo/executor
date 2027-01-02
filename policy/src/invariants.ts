@@ -2050,6 +2050,20 @@ export const invariants = {
       "../src/implementation/result-room.ts",
     ],
   },
+  "cloud-quiet-coordinator-sleeps": {
+    file: "apps/hosted/cloud/test/schedule-alarm.test.ts",
+    rule: "While nothing is due, Cloud's schedule coordinator makes one full pass an hour, no more and no fewer, also when it takes over an alarm set for a later day. The cron's look each minute reads when something is due next and starts no pass.",
+    whyNoSurface:
+      "A pass that finds nothing shows nowhere. The test drives the coordinator's alarm through hours and counts.",
+    imports: ["../testing/sleeping-coordinator.ts"],
+  },
+  "cloud-due-work-starts-while-the-coordinator-sleeps": {
+    file: "apps/hosted/cloud/test/schedule-alarm.test.ts",
+    rule: "On Cloud a schedule or a saved delivery starts within two seconds of its time and a webhook source's retry or a subscription's end within a minute, also when the coordinator was replaced. When the wake after a change is lost, the alarm is gone or held by the runtime, or storage can't be read, work starts within about a minute of that being over.",
+    whyNoSurface:
+      "A request can't lose a wake, hold the runtime's alarm or stop storage at a chosen moment. The test does each and measures when the work starts.",
+    imports: ["../testing/sleeping-coordinator.ts"],
+  },
   "cloud-mcp-keep-alives-survive-a-deploy": {
     file: "apps/hosted/cloud/test/mcp-keep-alive.test.ts",
     rule: "The gateway in front of Cloud MCP sessions tells each session that it sends the keep-alives, and a session leaves them to it only then. So while a deploy has old and new versions of the two running together, an idle connection still gets one every five seconds, and two at most.",
@@ -2702,6 +2716,22 @@ export const invariants = {
       "../src/implementation/host-crypto.ts",
       "../src/implementation/schedules.ts",
       "../src/implementation/storage.ts",
+      "fumadb-effect/pglite",
+    ],
+  },
+  "a-look-sees-what-a-pass-would-take": {
+    file: "packages/sdk/test/quiet-checks.test.ts",
+    rule: "For a host that sleeps between passes, one read says whether a pass would take a webhook source now, and another whether it would end a subscription that ran out. A source that isn't due yet, a source that is set up and a source put off while its owner is suspended don't count. Once the owner is back, its source counts again at once.",
+    whyNoSurface:
+      "Only the host asks, between two passes; what people see is the work itself, done on time. The test saves each state and compares the answer with what a pass takes.",
+    imports: [
+      "../src/contracts/app-slug.ts",
+      "../src/contracts/shared.ts",
+      "../src/implementation/database.ts",
+      "../src/implementation/events.ts",
+      "../src/implementation/host-crypto.ts",
+      "../src/implementation/storage.ts",
+      "../src/implementation/webhook-sources.ts",
       "fumadb-effect/pglite",
     ],
   },

@@ -279,6 +279,13 @@ export interface WebhookSourceDispatcher {
     limit: number,
     suspended?: (owner: OwnerId) => Effect.Effect<boolean, StorageError>,
   ) => Effect.Effect<boolean, StorageError>;
+  /**
+   * Whether a source waits for `tick` by now, for hosts that sleep between passes. One that `tick`
+   * put off because its owner was `suspended` waits again as soon as the owner no longer is.
+   */
+  readonly due: (
+    suspended?: (owner: OwnerId) => Effect.Effect<boolean, StorageError>,
+  ) => Effect.Effect<boolean, StorageError>;
 }
 
 /** Host-created delivery envelope; public callback senders supply only the enclosed request. */
