@@ -33,7 +33,7 @@ import {
   keyStorageConfig,
   keyStorageInvalid,
   type LocalConfigurationReason,
-} from "../contracts/auth.ts";
+} from "../contracts/client.ts";
 import {
   ServiceFailed,
   ServiceInfo,

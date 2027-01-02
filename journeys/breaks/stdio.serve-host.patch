@@ -1,8 +1,8 @@
-diff --git a/packages/app-management/src/implementation/tools-client.ts b/packages/app-management/src/implementation/tools-client.ts
-index 4113bf6cd3..3e7003b41c 100644
---- a/packages/app-management/src/implementation/tools-client.ts
-+++ b/packages/app-management/src/implementation/tools-client.ts
-@@ -250,9 +250,7 @@ export const relay = <E>(target: ToolsTarget<E>) =>
+diff --git a/packages/app-management/src/implementation/relay.ts b/packages/app-management/src/implementation/relay.ts
+index a1ac536fc..51ccf31ab 100644
+--- a/packages/app-management/src/implementation/relay.ts
++++ b/packages/app-management/src/implementation/relay.ts
+@@ -102,9 +102,7 @@ export const relay = <E>(target: ToolsTarget<E>) =>
      const report = (message: string) => Effect.runForkWith(services)(Console.error(message));
      const failures: Array<unknown> = [];
      const open = () =>

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Help, completions and unknown flags after mcp reach a CLI that knows only mcp, so completions list one command."
+}

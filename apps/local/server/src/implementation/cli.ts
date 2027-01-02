@@ -1,10 +1,8 @@
-import { appsCommand, loadModule, LocalServerUnavailable } from "@executor-js/app-management/cli";
+import { appsCommand } from "@executor-js/app-management/cli";
 import { toolCommands } from "@executor-js/app-management/tools-cli";
-import { Config, Console, Effect, Option, Schema } from "effect";
+import { Console, Effect } from "effect";
 import { CliError, Command } from "effect/cli";
 import {
-  ServiceFailed,
-  ServiceSettingInvalid,
   serviceCommand,
   serviceGetCommand,
   servicePairCommand,
@@ -16,16 +14,12 @@ import {
   serviceStopCommand,
   serviceUnsetCommand,
 } from "../contracts/service.ts";
-import {
-  PairFailed,
-  executorCommand,
-  serveCommand,
-  UpgradeFailed,
-  upgradeCommand,
-} from "../contracts/startup.ts";
-import { LocalConfigurationError } from "../contracts/auth.ts";
+import { executorCommand, serveCommand, upgradeCommand } from "../contracts/startup.ts";
 import { exitLine } from "./exit-line.ts";
+import { localServer } from "./local-server.ts";
 import { processOutput } from "./process-output.ts";
+
+export { explained } from "./local-server.ts";
 
 const loaded = <M, A, E, R>(
   load: () => Promise<M>,
@@ -42,33 +36,6 @@ export const entry = process.env.EXECUTOR_LAUNCHER ?? process.argv[1];
 const launcherNode =
   process.env.EXECUTOR_LAUNCHER_NODE ??
   (process.versions.bun === undefined ? process.versions.node : undefined);
-export const explained = Schema.is(
-  Schema.Union([
-    LocalConfigurationError,
-    PairFailed,
-    UpgradeFailed,
-    ServiceFailed,
-    ServiceSettingInvalid,
-  ]),
-);
-
-const localServer = Effect.gen(function* () {
-  const supplied = yield* Config.Redacted("EXECUTOR_API_KEY").pipe(Config.option);
-  const [{ ensure, standalone }, { readSettings, serviceDirectory }] = yield* loadModule(
-    "the local server client",
-    () => Promise.all([import("./service-client.ts"), import("./service-files.ts")]),
-  );
-  const directory = yield* serviceDirectory;
-  const service =
-    (yield* readSettings(directory)).disabled === true
-      ? yield* standalone
-      : yield* ensure(directory, { version: "ignore" });
-  return { url: service.url, token: Option.getOrElse(supplied, () => service.password) };
-}).pipe(
-  Effect.mapError((error) =>
-    explained(error) ? new LocalServerUnavailable({ message: error.message }) : error,
-  ),
-);
 
 export const cli = executorCommand.pipe(
   Command.withHandler((options) =>

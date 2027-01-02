@@ -15,9 +15,14 @@ export const standaloneEntry = "scripts/releases/standalone-entry.ts";
 export const serverModule = /(?:^|\/)server-process\.ts(?:-[A-Z0-9]+\.mjs)?$/u;
 export const engineModule = /^packages\/(?:fumadb-effect|sdk\/src\/implementation)\//u;
 
-export const readAtStart = (chunks: Chunks, entry: string) => {
+const wholeCli =
+  /(?:^|\/)(?:apps\/local\/server\/src\/implementation|packages\/app-management\/src)\/cli\.ts(?:\.mjs)?$|^cli\.ts-[A-Z0-9]+\.mjs$/u;
+const wholeCliChunks = 2;
+
+export const readWith = (chunks: Chunks, entry: string, loads: ReadonlyArray<string> = []) => {
   const pending = Object.keys(chunks).filter((file) => chunks[file]?.entryPoint === entry);
   if (pending.length !== 1) throw new Error(`The bundle has ${pending.length} chunks for ${entry}`);
+  pending.push(...loads);
   const read = new Map<string, Chunks[string]>();
   for (const file of pending) {
     const chunk = chunks[file];
@@ -26,9 +31,24 @@ export const readAtStart = (chunks: Chunks, entry: string) => {
     for (const { path, kind } of chunk.imports)
       if (kind !== "dynamic-import" || chunk.entryPoint === entry) pending.push(path);
   }
-  const started = [...read.values()];
+  return read;
+};
+
+export const readAtStart = (chunks: Chunks, entry: string) => {
+  const start = readWith(chunks, entry);
+  const onDemand = [...start.values()].flatMap(({ imports }) =>
+    imports.filter(({ kind }) => kind === "dynamic-import").map(({ path }) => path),
+  );
+  const cli = [...new Set(onDemand)].filter((file) =>
+    wholeCli.test(chunks[file]?.entryPoint ?? ""),
+  );
+  if (cli.length !== wholeCliChunks)
+    throw new Error(
+      `The bundle has ${cli.length} of the ${wholeCliChunks} chunks that hold the whole CLI, so no check would cover what its commands read first. Teach readAtStart their names.`,
+    );
+  const started = [...readWith(chunks, entry, cli).values()];
   return {
-    files: [...read.keys()],
+    files: [...start.keys()],
     bytes: started.reduce((total, chunk) => total + chunk.bytes, 0),
     modules: [...new Set(started.flatMap((chunk) => Object.keys(chunk.inputs)))].toSorted(),
   };

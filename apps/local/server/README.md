@@ -451,8 +451,9 @@ saved. Choose one with `executor switch` before running more commands.
 
 The commands live in `packages/app-management/src/tools-cli.ts` and `cli.ts`.
 In `src/implementation/`, `hosts.ts` resolves the host and credentials,
-`node-auth.ts` stores each sign-in, `tools-client.ts` runs the MCP client and
-relay, and `paused-calls.ts` stores browser approvals by profile and request.
+`node-auth.ts` stores each sign-in, `tools-client.ts` runs the MCP client,
+`relay.ts` is `executor mcp`, and `paused-calls.ts` stores browser approvals by
+profile and request.
 
 Do not configure a client with the `server.json` password, which changes every
 time the server starts. The client reaches the background server only while it

@@ -1,0 +1,13 @@
+diff --git a/apps/local/server/src/implementation/only-relays.ts b/apps/local/server/src/implementation/only-relays.ts
+index 9a4b3cad8..63903bae0 100644
+--- a/apps/local/server/src/implementation/only-relays.ts
++++ b/apps/local/server/src/implementation/only-relays.ts
+@@ -4,7 +4,7 @@ export const onlyRelays = ([command, ...rest]: ReadonlyArray<string>): boolean =
+   if (command !== "mcp") return false;
+   for (let index = 0; index < rest.length; index++) {
+     const [flag = "", ...inline] = rest[index]!.split("=");
+-    if (!relayFlags.has(flag)) return false;
++    if (!relayFlags.has(flag)) continue;
+     const value = inline.length > 0 ? inline.join("=") : rest[++index];
+     if (value === undefined || value.startsWith("-")) return false;
+   }

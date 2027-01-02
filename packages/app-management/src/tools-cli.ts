@@ -23,6 +23,7 @@ import {
   type TargetFlags,
 } from "./implementation/hosts.ts";
 import { headerEnvSetting } from "./contracts/header-env.ts";
+import { mcpCommand } from "./mcp-command.ts";
 import {
   hostHeaders,
   listProfiles,
@@ -471,16 +472,6 @@ export const toolCommands = <E, R>(
         ),
       ),
     ),
-    Command.make("mcp", { host: targetFlags }).pipe(
-      Command.withGlobalFlags([headerEnvSetting]),
-      Command.withDescription(
-        "Serve the resolved host's MCP endpoint over stdio, with this CLI's sign-in, for MCP clients such as `claude mcp add executor -- executor mcp`",
-      ),
-      Command.withHandler(({ host }) =>
-        toolsTarget(host, localServer, { fresh: true }).pipe(
-          Effect.flatMap((target) => Effect.flatMap(toolsClient, ({ relay }) => relay(target))),
-        ),
-      ),
-    ),
+    mcpCommand(localServer),
   ];
 };

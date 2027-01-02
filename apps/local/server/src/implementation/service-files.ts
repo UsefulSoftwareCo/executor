@@ -17,7 +17,7 @@ import {
 import { Base64Url } from "effect/encoding";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import { lock, type LockOptions } from "proper-lockfile";
-import { BrowserSession } from "../contracts/auth.ts";
+import { BrowserSession } from "../contracts/client.ts";
 import {
   dataDirectoryConfig,
   EarlierServerRecord,

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The SDK's contracts entry holds the hosted address too, but importing it there makes every MCP session keep all of the SDK's schemas in memory."
+}
