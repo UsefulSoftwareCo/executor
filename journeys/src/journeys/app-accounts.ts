@@ -43,3 +43,24 @@ export const reconnect = {
     },
   ],
 } as const satisfies Journey;
+
+export const changedElsewhere = {
+  id: "app-accounts.changed-elsewhere",
+  feature: "accounts.app-accounts",
+  surface: "local-web",
+  title: "An open app page shows the account an agent linked to one of two requirements",
+  instance: "local",
+  proves: ["accounts.app-accounts/changed-elsewhere"],
+  checkpoints: [
+    {
+      id: "linked",
+      behavior: "accounts.app-accounts/changed-elsewhere",
+      caption: "The account that already reads is now also the one that writes",
+    },
+    {
+      id: "changed",
+      behavior: "accounts.app-accounts/changed-elsewhere",
+      caption: "The other account writes now",
+    },
+  ],
+} as const satisfies Journey;

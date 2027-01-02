@@ -1994,6 +1994,7 @@ GET /dashboard/api/overview  200 application/json.links: Array<closed object>
 GET /dashboard/api/overview  200 application/json.links[].account: string (pattern "^acc_", minLength 3)
 GET /dashboard/api/overview  200 application/json.links[].app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 GET /dashboard/api/overview  200 application/json.links[].app: string (pattern "^app_[\\s\\S]+$")
+GET /dashboard/api/overview  200 application/json.links[].requirements?: Array<string>
 GET /dashboard/api/overview  200 application/json.links[]: closed object
 GET /dashboard/api/overview  200 application/json.setup?: Array<closed object>
 GET /dashboard/api/overview  200 application/json.setup?[].app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.

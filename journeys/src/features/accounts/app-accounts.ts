@@ -111,6 +111,15 @@ export const feature: Feature = {
       surfaces: ["local-web", "cloud-web", "self-host-web"],
     },
     {
+      id: "changed-elsewhere",
+      outcome: "works",
+      observed:
+        "An open app page shows which account each requirement uses, also after an agent or another tab changed it.",
+      proof:
+        "The requirement shows the account linked meanwhile without a reload, and the app's tools run with that account.",
+      surfaces: ["local-web"],
+    },
+    {
       id: "unlink",
       outcome: "works",
       observed: "Unlink removes the account from the app and keeps the saved account.",

@@ -4,6 +4,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 
 ## `local-web`: Local web dashboard
 
+- `accounts.app-accounts/changed-elsewhere` (works): journey `app-accounts.changed-elsewhere`
 - `accounts.app-accounts/link-existing` (works): blocked: product defect: after linking another account to an app's requirement, the account it replaced can keep the check status it had while linked (Working, with a time) on a settled page; a reload never shows it. The row takes that account's status from the live overview (apps/local/web/src/contracts/api.ts, overviewAtom; accounts={overview.accounts} on the Accounts tab), and the link refreshes only the link lists and choices (apps/local/web/src/contracts/app-accounts.ts, linkChanged). The server marks the overview stale when the link is written, but computes and pushes the new snapshot only after the link has answered (packages/reactivity/src/implementation/store.ts, subscribe), so until that push arrives the page shows the old snapshot, and nothing on the page counts the push as pending. In the gate's journey admission under the adopted cell, 27 of 60 runs read it: idle 2, 3 and 3 of 10 at 1, 4 and 9 workers, CPU-starved 6, 5 and 8 of 10
 - `accounts.app-accounts/reconnect-refused-account` (works): journey `app-accounts.reconnect`
 - `accounts.app-accounts/refused-account` (works): journey `app-accounts.reconnect`

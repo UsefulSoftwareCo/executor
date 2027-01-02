@@ -1,5 +1,6 @@
 export const behaviorIds = [
   "accounts.app-accounts/api-credential-check",
+  "accounts.app-accounts/changed-elsewhere",
   "accounts.app-accounts/changed-executor-app",
   "accounts.app-accounts/link-existing",
   "accounts.app-accounts/only-editors-link-app-accounts",

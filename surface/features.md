@@ -83,6 +83,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `replace-link` works: Linking another account to a requirement that takes one replaces the previous link.
 - behavior `replace-link` proof: Only the new account is shown under the requirement.
 - behavior `replace-link` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `changed-elsewhere` works: An open app page shows which account each requirement uses, also after an agent or another tab changed it.
+- behavior `changed-elsewhere` proof: The requirement shows the account linked meanwhile without a reload, and the app's tools run with that account.
+- behavior `changed-elsewhere` only on: `local-web`
 - behavior `unlink` works: Unlink removes the account from the app and keeps the saved account.
 - behavior `unlink` proof: The requirement shows No account linked, and the account remains on the Accounts page.
 - behavior `unlink` only on: `local-web`, `cloud-web`, `self-host-web`

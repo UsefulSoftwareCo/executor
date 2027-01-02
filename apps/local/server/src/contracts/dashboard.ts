@@ -400,7 +400,13 @@ export const AppSetupNeeded = Schema.Struct({
 export type AppSetupNeeded = typeof AppSetupNeeded.Type;
 export const DashboardOverview = Schema.Struct({
   apps: Schema.Array(App),
-  links: Schema.Array(Schema.Struct({ app: AppId, account: AccountId })),
+  links: Schema.Array(
+    Schema.Struct({
+      app: AppId,
+      account: AccountId,
+      requirements: Schema.optionalKey(Schema.Array(Schema.String)),
+    }),
+  ),
   appLinks: Schema.Array(
     Schema.Struct({
       app: AppId,
